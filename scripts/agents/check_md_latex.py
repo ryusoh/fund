@@ -15,6 +15,8 @@ GitHub's GFM math parser (cmark-gfm) silently fails to render math when:
    breaking KaTeX text mode.
 6. CommonMark ``_`` emphasis pairing (e.g. ``}_i`` paired with ``E_{``) across or
    within inline ``$...$`` math spans in a paragraph.
+7. Inline ``$...$`` inside ``**bold**`` spans, where Prettier and Markdown
+   renderers escape or break LaTeX underscores inside bold emphasis.
 
 Fenced code blocks and inline code spans are left untouched.
 """
@@ -53,6 +55,7 @@ INLINE_CODE_RE = re.compile(r'(`+)(?:(?!\1).)*?\1')
 HEADING_OR_RULE_RE = re.compile(r'^\s*(?:#{1,6}\s|[-*_]{3,}\s*$)')
 LIST_ITEM_RE = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s')
 TEXT_CMD_RE = re.compile(r'\\(?:text|mathrm|operatorname|mathbf|mathit)\{')
+BOLD_SPAN_RE = re.compile(r'(?<!\*)\*\*(?!\s)(?:(?!(?<!\*)\*\*).)+?(?<!\s)\*\*(?!\*)', re.DOTALL)
 PUNCT_CHARS = frozenset(string.punctuation)
 UNFIXABLE_CODES = frozenset(
     {
@@ -61,6 +64,7 @@ UNFIXABLE_CODES = frozenset(
         'escaped-underscore-in-math',
         'text-underscore-in-math',
         'emphasis-underscore-in-math',
+        'math-in-bold',
     }
 )
 
@@ -190,6 +194,8 @@ def _find_inline_math_close(line: str, start: int) -> int:
         if ch == '\\':
             j += 2
             continue
+        if ch == '*' and j + 1 < n and line[j + 1] == '*':
+            return -1
         if ch == '$':
             if j + 1 < n and line[j + 1] == '$':
                 return -1
@@ -572,6 +578,20 @@ def _check_inline_container(
                 )
         elif can_open:
             openers.append(idx)
+
+    for bold_match in BOLD_SPAN_RE.finditer(joined):
+        b_start = bold_match.start()
+        bold_inner = bold_match.group(0)[2:-2].replace('\n', ' ')
+        if _find_inline_math_spans(bold_inner):
+            lno = container_lines[0][0] + joined[:b_start].count('\n')
+            violations.append(
+                LatexViolation(
+                    path=path,
+                    line_no=lno,
+                    code='math-in-bold',
+                    message='move inline $...$ outside **bold** so Prettier and renderers do not mangle math',
+                )
+            )
 
 
 def _check_math_underscores(lines: list[str], path: Path, violations: list[LatexViolation]) -> None:

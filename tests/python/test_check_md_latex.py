@@ -164,3 +164,23 @@ def test_commonmark_emphasis_underscore_pairing_in_math_is_flagged(tmp_path: Pat
     )
     _, safe_violations = check_text(safe, Path('safe.md'))
     assert safe_violations == []
+
+
+def test_inline_math_inside_bold_is_flagged(tmp_path: Path) -> None:
+    """Inline $...$ wrapped inside **...** fails check and --fix as math-in-bold."""
+    bad = '- **Half-life ($t_{50\\%}$):** value.\n'
+    _, violations = check_text(bad, Path('bold.md'))
+    assert [v.code for v in violations] == ['math-in-bold']
+
+    md = tmp_path / 'bold.md'
+    md.write_text(bad, encoding='utf-8')
+    assert main([str(md)]) == 1
+    assert main(['--fix', str(md)]) == 1
+
+    ok = '- **Half-life** ($t_{50\\%}$): value.\n'
+    _, ok_violations = check_text(ok, Path('ok.md'))
+    assert ok_violations == []
+
+    currency = '**$(47.5)M**, capex **$(548.9)M** and **$210.8M**.\n'
+    _, currency_violations = check_text(currency, Path('currency.md'))
+    assert currency_violations == []
