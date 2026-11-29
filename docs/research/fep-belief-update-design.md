@@ -130,9 +130,9 @@ $$
 
 When $w_{\text{curr}} > 0$ and $\lvert w_{\text{curr}} - w_{\text{rec}} \rvert > \delta$, let $w_{\text{target}} = \min(w_{\text{curr}}, w_{\text{max}})$ (capped at `kellyScale * 1.0`, since `KELLY_FRACTION_CAP = 1.0`):
 
-1. **Implied Volatility ($\sigma^{\ast}$):** Since GH-7 Kelly is monotonically non-increasing in $\sigma$ for excess-return distributions, bisect $\sigma \in [0, 3.0]$ (60 iterations) to solve $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}, \sigma^{\ast}) = w_{\text{target}}$ when reachable (`UNREACHABLE` if even $\sigma = 0$ falls short of $w_{\text{target}}$ or $w_{\text{target}} > \text{kellyScale}$).
+1. **Implied Volatility** ($\sigma^{\ast}$): Since GH-7 Kelly is monotonically non-increasing in $\sigma$ for excess-return distributions, bisect $\sigma \in [0, 3.0]$ (60 iterations) to solve $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}, \sigma^{\ast}) = w_{\text{target}}$ when reachable (`UNREACHABLE` if even $\sigma = 0$ falls short of $w_{\text{target}}$ or $w_{\text{target}} > \text{kellyScale}$).
 2. **Implied Kelly Growth Shift** ($\Delta g_{\text{kelly}}^{\ast}$): Holding $\sigma$ fixed, bisect $\Delta g \in [-0.8, 2.0]$ (60 iterations) solving $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}(\Delta g), \sigma) = w_{\text{target}}$.
-3. **Counterfactual Forward-EPS Half-Kelly ($\tfrac{1}{2}K(\text{forwardEps})$):** Recompute annualized scenario returns replacing `eps` with `market.forwardEps` (when `> 0`) and report $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}_{\text{fwd}}, \sigma)$.
+3. **Counterfactual Forward-EPS Half-Kelly** ($\tfrac{1}{2}K(\text{forwardEps})$): Recompute annualized scenario returns replacing `eps` with `market.forwardEps` (when `> 0`) and report $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}_{\text{fwd}}, \sigma)$.
 
 ### 3.5 Step 2 — Expected Information Gain (EIG) Sensitivity & Epistemic Context
 
