@@ -67,10 +67,14 @@ def resolve_filings_workspace(override: Optional[Path | str] = None) -> Path:
 
 
 def tracked_tickers(data_dir: Path) -> list[str]:
-    """Tracked universe: data/analysis/*.json minus non-ticker configs."""
+    """Tracked universe: data/analysis/*.json minus non-ticker and history configs."""
     if not data_dir.exists() or not data_dir.is_dir():
         return []
-    return sorted(p.stem for p in data_dir.glob("*.json") if p.name not in SKIP_FILES)
+    return sorted(
+        p.stem
+        for p in data_dir.glob("*.json")
+        if p.name not in SKIP_FILES and not p.name.endswith(".history.json")
+    )
 
 
 def reviewed_filing_urls(data_dir: Path, tickers: list[str]) -> set[str]:

@@ -34,7 +34,7 @@ def scan_predictions(
         return stale, upcoming
 
     for file_path in sorted(data_dir.glob("*.json")):
-        if file_path.name == "index.json":
+        if file_path.name == "index.json" or file_path.name.endswith(".history.json"):
             continue
         ticker = file_path.stem
 
