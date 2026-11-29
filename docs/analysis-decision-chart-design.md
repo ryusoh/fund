@@ -8,7 +8,9 @@ trim / sell decision tool.
 Prior visual-polish work on the 9-screen Bloomberg layout lives in
 `docs/analysis-pane-visual-design.md` (WO1–WO11, executed). Merge mechanics
 live in `docs/terminal-analysis-merge.md`. Underlying math lives in
-`docs/fermat-pascal-kelly-system.md`. This document evaluates why the current
+`docs/fermat-pascal-kelly-system.md`. Out-of-band FEP belief-gap diagnostics
+(`scripts/analysis/belief_gap.py` + `/thesis-update <TICKER> gap`) live in
+`docs/research/fep-belief-update-design.md`. This document evaluates why the current
 visual architecture sees low daily usage and specifies a single-chart redesign
 grounded in primary-source financial models, visualization science, and this
 repository's actual ticker data.

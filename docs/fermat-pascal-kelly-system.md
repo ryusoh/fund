@@ -135,6 +135,8 @@ For each scenario compute:
 
 ## 4. Bayesian Updating Layer
 
+For the FEP expectations-inversion and epistemic-foraging workflow (`scripts/analysis/belief_gap.py` + `/thesis-update <TICKER> gap`), see `docs/research/fep-belief-update-design.md`.
+
 ### 4.1 Priors
 
 - User supplies scenario probabilities and parameters (EPS CAGR, exit PE).
