@@ -10,15 +10,15 @@
 
 Resolved interactively via `/grill-me` (two rounds, Q1–Q7) and live codebase/math verification:
 
-| Branch                                     | Locked Decision                                                                                                                                                                                                                                                                                                                                               |
-| :----------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Q1 · Surface & UI Coupling**             | **CLI & skill-only — zero changes to `event_scanner.py`, `event_flags.json`, or `decision.js`.** Keep `plot valuation` deterministic and uncluttered, avoid market-noise CI failures in `prediction-sweep.yml`, and put all FEP diagnostics into `scripts/analysis/belief_gap.py` + `/thesis-update`.                                                         |
-| **Q2 · Expectations-Inversion Anchor**     | **Dual-anchor: `targetCagr` (`V_buy` hurdle, e.g. `12%` stocks / `8%` `VT`) primary + `benchmark` (`V_fair`, e.g. `6.5%` / `5%`) secondary.** Avoids the `10y` discounting distortion where `6.5%` makes `GOOG` look `-62%` undervalued (`g_base* = -11.5%`), while `12%` yields realistic hurdle expectations (`g_base* = 5.4%`).                            |
-| **Q3 · Surprisal Scope**                   | **Audit both Price-vs-Value surprisal AND Revealed-Preference Kelly surprisal.** Decompose both market-vs-model price divergence ($\lvert \ln(P_0 / V_{\text{buy}}) \rvert$) and portfolio-vs-model weight divergence ($\lvert w_{\text{curr}} - w_{\text{rec}} \rvert > \delta$, especially when `decision_journal` logs `HOLD`).                            |
-| **Q4 · Investigation & Clearance Storage** | **Reuse existing `data/analysis/<TICKER>.json` schema (`open_questions`, `predictions[]`, `decision_journal`, `belief_state.as_of`) + `/thesis-update <SYM> gap` mode.** Zero new JSON keys in `sync_configs.py` and zero orphan TODO markdown files.                                                                                                         |
-| **Q5 · Price & Weight Parity Source**      | **Match `lab.js` localhost parity by default** (`data/fund_data.json` prices + `data/holdings_details.json` normalized weights for held tickers, falling back to `<SYM>.json` `market.price` for watchlist tickers; honor `overrides.price`), with `--snapshot-only` to use `<SYM>.json` strictly as-is.                                                      |
-| **Q6 · GH-7 Kelly Surprisal Inversion**    | **Solve all three Kelly-justifying levers for $\min(w\_{\text{curr}}, w\_{\text{max}})$** (flagging any $w_{\text{curr}} > w_{\text{max}}$ cap breach separately): **(1)** implied volatility $\sigma^{\ast}$, **(2)** implied uniform scenario growth shift $\Delta g_{\text{kelly}}^{\ast}$, and **(3)** counterfactual $\tfrac{1}{2}K(\text{forwardEps})$. |
-| **Q7 · Skill Escalation Boundary**         | **Default to inline single-agent `/thesis-update <SYM> gap`** (`belief_gap.py` + `filings_adapter` + primary web check), and **prompt the user before escalating** to 4-subagent `/deep-research` (`~15x` token cost).                                                                                                                                        |
+| Branch                                     | Locked Decision                                                                                                                                                                                                                                                                                                                                             |
+| :----------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Q1 · Surface & UI Coupling**             | **CLI & skill-only — zero changes to `event_scanner.py`, `event_flags.json`, or `decision.js`.** Keep `plot valuation` deterministic and uncluttered, avoid market-noise CI failures in `prediction-sweep.yml`, and put all FEP diagnostics into `scripts/analysis/belief_gap.py` + `/thesis-update`.                                                       |
+| **Q2 · Expectations-Inversion Anchor**     | **Dual-anchor: `targetCagr` (`V_buy` hurdle, e.g. `12%` stocks / `8%` `VT`) primary + `benchmark` (`V_fair`, e.g. `6.5%` / `5%`) secondary.** Avoids the `10y` discounting distortion where `6.5%` makes `GOOG` look `-62%` undervalued (`g_base* = -11.5%`), while `12%` yields realistic hurdle expectations (`g_base* = 5.4%`).                          |
+| **Q3 · Surprisal Scope**                   | **Audit both Price-vs-Value surprisal AND Revealed-Preference Kelly surprisal.** Decompose both market-vs-model price divergence ($\lvert \ln(P_0 / V_{\text{buy}}) \rvert$) and portfolio-vs-model weight divergence ($\lvert w_{\text{curr}} - w_{\text{rec}} \rvert > \delta$, especially when `decision_journal` logs `HOLD`).                          |
+| **Q4 · Investigation & Clearance Storage** | **Reuse existing `data/analysis/<TICKER>.json` schema (`open_questions`, `predictions[]`, `decision_journal`, `belief_state.as_of`) + `/thesis-update <SYM> gap` mode.** Zero new JSON keys in `sync_configs.py` and zero orphan TODO markdown files.                                                                                                       |
+| **Q5 · Price & Weight Parity Source**      | **Match `lab.js` localhost parity by default** (`data/fund_data.json` prices + `data/holdings_details.json` normalized weights for held tickers, falling back to `<SYM>.json` `market.price` for watchlist tickers; honor `overrides.price`), with `--snapshot-only` to use `<SYM>.json` strictly as-is.                                                    |
+| **Q6 · GH-7 Kelly Surprisal Inversion**    | **Solve all three Kelly-justifying levers** for $\min(w_{\text{curr}}, w_{\text{max}})$ (flagging any $w_{\text{curr}} > w_{\text{max}}$ cap breach separately): **(1)** implied volatility $\sigma^{\ast}$, **(2)** implied uniform scenario growth shift $\Delta g_{\text{kelly}}^{\ast}$, and **(3)** counterfactual $\tfrac{1}{2}K(\text{forwardEps})$. |
+| **Q7 · Skill Escalation Boundary**         | **Default to inline single-agent `/thesis-update <SYM> gap`** (`belief_gap.py` + `filings_adapter` + primary web check), and **prompt the user before escalating** to 4-subagent `/deep-research` (`~15x` token cost).                                                                                                                                      |
 
 ---
 
@@ -26,8 +26,8 @@ Resolved interactively via `/grill-me` (two rounds, Q1–Q7) and live codebase/m
 
 Under Karl Friston's **Free Energy Principle (Active Inference)**, an investor maintaining a generative model $q(\theta)$ of an asset's fundamental value faces **variational prediction error (surprisal)** in two channels:
 
-1. **Sensory / Price Surprisal ($P_0 \neq V\_{\text{buy}}$):** The market price implies expectations that diverge sharply from modeled scenarios (`DEEP_VALUE`, `OVERVALUED`, or silent mid-quarter trigger crossings).
-2. **Policy / Revealed-Preference Surprisal ($w\_{\text{curr}} \neq w\_{\text{rec}}$):** Actual portfolio allocation diverges substantially from the model's GH-7 Half-Kelly recommendation beyond the Constantinides no-trade deadband $\delta = \max(0.005, 0.10 \cdot w_{\text{max}})$, while `decision_journal` continues recording `HOLD`.
+1. **Sensory / Price Surprisal** ($P_0 \neq V_{\text{buy}}$): The market price implies expectations that diverge sharply from modeled scenarios (`DEEP_VALUE`, `OVERVALUED`, or silent mid-quarter trigger crossings).
+2. **Policy / Revealed-Preference Surprisal** ($w_{\text{curr}} \neq w_{\text{rec}}$): Actual portfolio allocation diverges substantially from the model's GH-7 Half-Kelly recommendation beyond the Constantinides no-trade deadband $\delta = \max(0.005, 0.10 \cdot w_{\text{max}})$, while `decision_journal` continues recording `HOLD`.
 
 Minimizing variational free energy $F$ requires choosing between **Pragmatic Action** (buy/add/trim/sell in the world) and **Epistemic Inference** (foraging for missing primary evidence or fixing basis/parameter drift in $q(\theta)$).
 
@@ -113,7 +113,7 @@ Emit structured anomaly flags before scenario inversions:
 
 For anchor rate $r \in \{r_{\text{target}}, r_{\text{bench}}\}$ and required terminal wealth $TV^{\ast}(r) = P_0 (1 + r)^T$:
 
-- **Implied Bear Probability ($p\_{\text{bear}}^{\ast}$):** Let $TV_{\text{non-bear}} = \frac{\sum_{i \neq \text{bear}} p_i TV_{i,T}}{1 - p_{\text{bear}}}$. When $TV_{\text{non-bear}} \neq TV_{\text{bear}, T}$:
+- **Implied Bear Probability** ($p_{\text{bear}}^{\ast}$): Let $TV_{\text{non-bear}} = \frac{\sum_{i \neq \text{bear}} p_i TV_{i,T}}{1 - p_{\text{bear}}}$. When $TV_{\text{non-bear}} \neq TV_{\text{bear}, T}$:
 
 $$
 p_{\text{bear}}^{\ast}(r) = \frac{TV_{\text{non-bear}} - TV^{\ast}(r)}{TV_{\text{non-bear}} - TV_{\text{bear}, T}}
@@ -122,24 +122,24 @@ $$
 - **Tail-Space Diagnostics:**
     - If $TV^{\ast}(r) < \min_i TV_{i,T}$ ($p_{\text{bear}}^{\ast} > 1$): emit **`UNMODELED_LEFT_TAIL`** (market prices a catastrophe state worse than 100% Bear).
     - If $TV^{\ast}(r) > \max_i TV_{i,T}$: emit **`UNMODELED_RIGHT_TAIL`** (market prices S-curve optionality above 100% Bull).
-- **Implied Base EPS CAGR ($g\_{\text{base}}^{\ast}$):** With $TV_{\text{base}}^{\ast}(r) = \frac{TV^{\ast}(r) - \sum_{i \neq \text{base}} p_i TV_{i,T}}{p_{\text{base}}}$, return $\bigl(TV_{\text{base}}^{\ast}(r) / [\text{eps} \cdot \text{exitPe}_{\text{base}} (1 + d)^T]\bigr)^{1/T} - 1$ if $TV_{\text{base}}^{\ast}(r) > 0$, else `null` (`IMPOSSIBLE_BASE_ONLY`).
-- **Implied Uniform Growth Shift ($\Delta g^{\ast}$):** 80-step bisection on $\Delta g \in [-0.95, 2.0]$ solving $\sum_i p_i \text{eps} \max(10^{-9}, 1 + g_i + \Delta g)^T \text{exitPe}_i (1 + d)^T = TV^{\ast}(r)$.
-- **Implied Base Exit P/E ($PE\_{\text{base}}^{\ast}$):** $TV_{\text{base}}^{\ast}(r) / [\text{eps} (1 + g_{\text{base}})^T (1 + d)^T]$ when $TV_{\text{base}}^{\ast}(r) > 0$, plus uniform multiple scalar $\kappa^{\ast}(r) = P_0 / V(r)$.
+- **Implied Base EPS CAGR** ($g_{\text{base}}^{\ast}$): With $TV_{\text{base}}^{\ast}(r) = \frac{TV^{\ast}(r) - \sum_{i \neq \text{base}} p_i TV_{i,T}}{p_{\text{base}}}$, return $\bigl(TV_{\text{base}}^{\ast}(r) / [\text{eps} \cdot PE_{\text{base}} (1 + d)^T]\bigr)^{1/T} - 1$ if $TV_{\text{base}}^{\ast}(r) > 0$, else `null` (`IMPOSSIBLE_BASE_ONLY`).
+- **Implied Uniform Growth Shift** ($\Delta g^{\ast}$): 80-step bisection on $\Delta g \in [-0.95, 2.0]$ solving $\sum_i p_i \text{eps} \max(10^{-9}, 1 + g_i + \Delta g)^T PE_i (1 + d)^T = TV^{\ast}(r)$.
+- **Implied Base Exit P/E** ($PE_{\text{base}}^{\ast}$): $TV_{\text{base}}^{\ast}(r) / [\text{eps} (1 + g_{\text{base}})^T (1 + d)^T]$ when $TV_{\text{base}}^{\ast}(r) > 0$, plus uniform multiple scalar $\kappa^{\ast}(r) = P_0 / V(r)$.
 
 ### 3.4 Step 1B — Revealed-Preference GH-7 Kelly Inversion
 
 When $w_{\text{curr}} > 0$ and $\lvert w_{\text{curr}} - w_{\text{rec}} \rvert > \delta$, let $w_{\text{target}} = \min(w_{\text{curr}}, w_{\text{max}})$ (capped at `kellyScale * 1.0`, since `KELLY_FRACTION_CAP = 1.0`):
 
-1. **Implied Volatility ($\sigma^{\ast}$):** Since GH-7 Kelly is monotonically non-increasing in $\sigma$ for excess-return distributions, bisect $\sigma \in [0, 3.0]$ (60 iterations) to solve $\text{kellyScale} \cdot \text{solve\_gh7\_kelly}(\text{rets}, \sigma^{\ast}) = w_{\text{target}}$ when reachable (`UNREACHABLE` if even $\sigma = 0$ falls short of $w_{\text{target}}$ or $w_{\text{target}} > \text{kellyScale}$).
-2. **Implied Kelly Growth Shift ($\Delta g\_{\text{kelly}}^{\ast}$):** Holding $\sigma$ fixed, bisect $\Delta g \in [-0.8, 2.0]$ (60 iterations) solving $\text{kellyScale} \cdot \text{solve\_gh7\_kelly}(\text{rets}(\Delta g), \sigma) = w_{\text{target}}$.
-3. **Counterfactual Forward-EPS Half-Kelly ($\tfrac{1}{2}K(\text{forwardEps})$):** Recompute annualized scenario returns replacing `eps` with `market.forwardEps` (when `> 0`) and report $\text{kellyScale} \cdot \text{solve\_gh7\_kelly}(\text{rets}_{\text{fwd}}, \sigma)$.
+1. **Implied Volatility ($\sigma^{\ast}$):** Since GH-7 Kelly is monotonically non-increasing in $\sigma$ for excess-return distributions, bisect $\sigma \in [0, 3.0]$ (60 iterations) to solve $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}, \sigma^{\ast}) = w_{\text{target}}$ when reachable (`UNREACHABLE` if even $\sigma = 0$ falls short of $w_{\text{target}}$ or $w_{\text{target}} > \text{kellyScale}$).
+2. **Implied Kelly Growth Shift** ($\Delta g_{\text{kelly}}^{\ast}$): Holding $\sigma$ fixed, bisect $\Delta g \in [-0.8, 2.0]$ (60 iterations) solving $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}(\Delta g), \sigma) = w_{\text{target}}$.
+3. **Counterfactual Forward-EPS Half-Kelly ($\tfrac{1}{2}K(\text{forwardEps})$):** Recompute annualized scenario returns replacing `eps` with `market.forwardEps` (when `> 0`) and report $\text{kellyScale} \cdot \text{solveGh7Kelly}(\text{rets}_{\text{fwd}}, \sigma)$.
 
 ### 3.5 Step 2 — Expected Information Gain (EIG) Sensitivity & Epistemic Context
 
 Rank investigation targets deterministically so `/thesis-update <SYM> gap` starts from the highest-leverage assumptions:
 
-1. **Scenario Wealth Shares & Elasticities:** For each active scenario $i$, compute terminal-wealth contribution $s_i = \frac{p_i TV_{i,T}}{E[TV_T]}$, exit-multiple elasticity $E_{\text{exitPe}_i} = s_i$, and growth-factor elasticity $E_{1 + g_i} = T \cdot s_i$, sorted descending by $s_i$.
-2. **Driver Build Shares:** For any scenario carrying `drivers.revenueBuild`, rank each revenue leg $k$ by revenue share $\text{valueB}_k / \text{derivedRevenueB}$ alongside its `sources` and `drivers.falsifiers` prediction IDs.
+1. **Scenario Wealth Shares & Elasticities:** For each active scenario $i$, compute terminal-wealth contribution $s_i = \frac{p_i TV_{i,T}}{E[TV_T]}$, exit-multiple elasticity $E_{\text{exitPe}, i} = s_i$, and growth-factor elasticity $E_{1 + g_i} = T \cdot s_i$, sorted descending by $s_i$.
+2. **Driver Build Shares:** For any scenario carrying `drivers.revenueBuild`, rank each revenue leg $k$ by revenue share $\text{valueB}(k) / \text{derivedRevenueB}$ alongside its `sources` and `drivers.falsifiers` prediction IDs.
 3. **Active Epistemic State Digest:** Surface `belief_state.as_of`, `thesis_intact_probability`, `confidence`, `belief_state.open_questions`, unresolved `predictions[]` sorted by `target_date` (marking overdue / due within 30 days), and `industry_thesis` path (for Markov-blanket peer checks).
 
 ---

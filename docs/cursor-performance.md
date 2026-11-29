@@ -188,7 +188,7 @@ $$
     - That constitutes **7,200 loop executions, 14,400 GSAP calls, and 14,400 DOM style writes per minute of complete idle**.
     - Wastes CPU cycles, drains laptop batteries, and keeps the GPU compositor awake.
 - **Sleeping/Wake Architecture:**
-    - In `loop()`, test convergence: if $|x_{\text{current}} - x_{\text{value}}| < 0.05\text{ px}$, $|y_{\text{current}} - y_{\text{value}}| < 0.05\text{ px}$, and $|\text{opacity}_{\text{current}} - \text{opacity}_{\text{value}}| < 0.005$, snap values to target, apply final styles, set `this.isLooping = false`, and **do not** call `requestAnimationFrame`.
+    - In `loop()`, test convergence: if $|x_{\text{current}} - x_{\text{value}}| < 0.05\text{ px}$, $|y_{\text{current}} - y_{\text{value}}| < 0.05\text{ px}$, and $|opacity_{\text{current}} - opacity_{\text{value}}| < 0.005$, snap values to target, apply final styles, set `this.isLooping = false`, and **do not** call `requestAnimationFrame`.
     - In `onPointerMove`: if `!this.isLooping`, set `this.isLooping = true`, update `this.lastFrameTime = performance.now()`, and call `requestAnimationFrame(this.loop)`.
 
 ---
