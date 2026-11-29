@@ -27,8 +27,9 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   modules, no Python data pipeline); Python tooling lives under
   `tools/sync_commands.py` + `tools/__tests__/` (pytest via
   `/Users/lz/dev/.venv`, wired into a pre-push hook `pytest -q || [ $? -eq 5 ]`,
-  unwired in Makefile; mypy hook targets `^scripts/|^tests/python/`, catching
-  a legacy `scripts/sync_commands.py` while missing `tools/`). Default branch:
+  unwired in Makefile; mypy requires `--explicit-package-bases` on `tools/`
+  because `tools/` lacks `__init__.py` and collides with legacy
+  `scripts/sync_commands.py`; no `pyproject.toml` or black hook). Default branch:
   **`master`**. CI gate: `make precommit-fix` (runs `.pre-commit-config.yaml`
   hooks, `sync-check`, `bot-pr-check`, Jest+coverage, and `git add -u` — use
   `make gate`, which also runs `sync-pages-check`/`thinking-check`, while
@@ -47,7 +48,8 @@ sync-check thinking-check bot-pr-check`); `precommit-fix` with `YOLO=1`/
   import-linter works). Has a generated `data/` dir (`data/anki/`) and
   Conventional Commits. Jest runs only under `review_heatmap/tests/`; scoped
   Python tests run from repo root (`conftest.py` mocks `aqt`/`anki`) via
-  `make test-py SUITE=<addon>/tests` or `make test-addon ADDON=<dir>`. Doc
+  `make test-py SUITE=<addon>/tests` or `make test-addon ADDON=<dir>`;
+  `xenon --max-average A` targets `tools` as a directory (`xenon --max-average A --max-modules F --max-absolute F tools`), not individual files. Doc
   gates: `tools/test_doc_tool_references.py` checks `tools/*` and `bin/*`
   citations in `AGENTS.md`/skills; `tests/test_docs_liquid_guard.py` blocks
   bare `{{` in Pages-visible markdown; `tests/test_docs_index.py` requires
@@ -57,7 +59,10 @@ sync-check thinking-check bot-pr-check`); `precommit-fix` with `YOLO=1`/
   `make precommit` (on macOS: `make precommit-docker`, because raw-socket
   tests fail on host; host `make test-py`/`lint`/`thinking-check` need
   `PY=/Users/lz/dev/.venv/bin/python3` when system `python3` lacks
-  `pytest`/`xenon`). `precommit-docker` exits 0 amid noisy logs — judge by
+  `pytest`/`xenon`; on host `make fmt-check` runs `prettier --check .` and
+  trips on `.mypy_cache/` once mypy has run, so invoke
+  `lint thinking-check bot-pr-check type test test-py sync-check` directly when
+  skipping Docker). `precommit-docker` exits 0 amid noisy logs — judge by
   exit code; cold path (colima + image build + tests) takes 10+ min, so warm
   Docker early and run once at the end. `Dockerfile.precommit` installs
   `requirements-dev.txt` + `npm ci`. `AGENTS.md` #6 restricts unrequested
