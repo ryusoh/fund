@@ -117,3 +117,50 @@ def test_main_check_and_fix_cli(tmp_path: Path, capsys: pytest.CaptureFixture[st
     assert main(['--fix', str(md)]) == 0
     assert main([str(md)]) == 0
     assert md.read_text(encoding='utf-8') == 'Text\n\n$$\nx = f^{\\ast}\n$$\n\nMore text\n'
+
+
+def test_escaped_underscore_and_text_underscore_in_math_fail_check_and_fix(
+    tmp_path: Path,
+) -> None:
+    """Escaped \\_ in inline math and unescaped _ in \\text{} fail check and --fix."""
+    raw = (
+        '**Label ($V\\_{\\text{buy}}$):** $\\text{solve\\_gh7\\_kelly}(x)$ and '
+        '$\\text{bad_name}(x)$.\n'
+        '\n'
+        '$$\n'
+        '\\mathrm{snake_case} = 1\n'
+        '$$\n'
+    )
+    fixed, violations = check_text(raw, Path('bad.md'))
+    codes = [v.code for v in violations]
+    assert codes.count('escaped-underscore-in-math') == 2
+    assert codes.count('text-underscore-in-math') == 2
+    assert fixed == raw
+
+    md = tmp_path / 'bad.md'
+    md.write_text(raw, encoding='utf-8')
+    assert main([str(md)]) == 1
+    assert main(['--fix', str(md)]) == 1
+
+
+def test_commonmark_emphasis_underscore_pairing_in_math_is_flagged(tmp_path: Path) -> None:
+    """CommonMark pairing }_i with E_{ across inline math triggers emphasis-underscore-in-math."""
+    bad = 'Elasticity $E_{\\text{exitPe}_i} = s_i$ and $E_{1 + g_i} = T \\cdot s_i$.\n'
+    _, violations = check_text(bad, Path('em.md'))
+    assert [v.code for v in violations] == ['emphasis-underscore-in-math']
+
+    md = tmp_path / 'em.md'
+    md.write_text(bad, encoding='utf-8')
+    assert main(['--fix', str(md)]) == 1
+
+    # Safe forms (no }_x opener, or separate list items / table cells) must pass cleanly
+    safe = (
+        'Elasticity $E_{\\text{exitPe}, i} = s_i$ and $E_{1 + g_i} = T \\cdot s_i$.\n\n'
+        '- $E_{\\text{exitPe}_i} = s_i$\n'
+        '- $E_{1 + g_i} = T \\cdot s_i$\n\n'
+        '| Col A | Col B |\n'
+        '| :--- | :--- |\n'
+        '| $E_{\\text{exitPe}_i} = s_i$ | $E_{1 + g_i} = T$ |\n'
+    )
+    _, safe_violations = check_text(safe, Path('safe.md'))
+    assert safe_violations == []
