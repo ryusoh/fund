@@ -25,9 +25,12 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
       earnings 8-Ks, `ingest` often fetches only the body and misses Exhibit
       99.1 — inspect the filing index and fetch the SEC exhibit directly
       before confirming earnings numbers.
-    - **Internal state:** audit `data/analysis/<TICKER>.json`,
-      `*.evidence.jsonl`, and `docs/thesis/**` for prior beliefs, prediction
-      track records, and open questions.
+    - **Internal state:** run
+      `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` as
+      pre-flight so all workers and the red team anchor on exact
+      market-implied expectations and EIG driver sensitivities, then audit
+      `data/analysis/<TICKER>.json`, `*.evidence.jsonl`, and `docs/thesis/**`
+      for prior beliefs, prediction track records, and open questions.
     - **Web (primary sources only):** regulatory disclosures, IR decks,
       earnings-call transcripts, and standards bodies (skip blogs and
       aggregators).

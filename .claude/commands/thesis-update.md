@@ -7,8 +7,10 @@ description: Update an investment thesis and scenario analysis from new filings 
 Update `docs/thesis/<TICKER>.md`, `data/analysis/<TICKER>.json`, and
 `data/analysis/<TICKER>.evidence.jsonl` directly in chat with local repo tools
 (no external LLM APIs). Usage:
-`/thesis-update <TICKER> [optional: filing ref, topic, or clip]`. Design
-context: `docs/ai_update_flow.md`, `docs/research/compounding-research-engine.md`.
+`/thesis-update <TICKER> [optional: filing ref, topic, or clip]` or
+`/thesis-update <TICKER> gap` (FEP valuation/Kelly divergence audit). Design
+context: `docs/ai_update_flow.md`, `docs/research/compounding-research-engine.md`,
+`docs/research/fep-belief-update-design.md`.
 
 ## Ownership & data boundaries
 
@@ -97,3 +99,34 @@ npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_conf
 
 Ask the user for acknowledgement before staging/committing, and suggest
 `/anki-capture` to convert the new thesis insights into 金融 deck flashcards.
+
+## Gap-audit mode (`/thesis-update <TICKER> gap`)
+
+Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
+(`DEEP_VALUE`, `OVERVALUED`, `|w_curr - w_rec| >> deadband`, or a `HOLD` /
+`WATCH` journal conflict). Keep the run single-agent inline by default:
+
+1. **Deterministic Step 0 (`belief_gap.py`):** Run
+   `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` first.
+   Triage Step 0 hygiene flags (`FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
+   `EV_MC_DISTORTION`, `CAP_BREACH`, `JOURNAL_ACTION_CONFLICT`) against the
+   latest 10-Q/10-K/20-F via `filings_adapter` before searching external
+   narratives.
+2. **Bayesian hypothesis reversal ("Prove market / sizing gap right"):**
+   Anchor the search on the inverted expectations (`p_bear*`, `g_base*`, `Δg*`,
+   `exitPe*`, `σ*`, `½K(fwdEps)`) and top EIG drivers. Inspect `filings_adapter`,
+   `industry_thesis` peer/customer disclosures, and primary IR/regulatory
+   sources since `belief_state.as_of`. If `UNMODELED_LEFT_TAIL` or
+   `UNMODELED_RIGHT_TAIL` fires or evidence spans multiple un-ingested filings
+   or peers, **ask the user before escalating** to 4-subagent `/deep-research`
+   (`~15×` token cost).
+3. **Close the loop in canonical git state:**
+    - **Model missed evidence / basis drift:** Patch `scenarios`, `drivers`,
+      `overrides.eps`, or `thesis_intact_probability` in
+      `data/analysis/<TICKER>.json`, update `docs/thesis/<TICKER>.md` and
+      `*.evidence.jsonl`, add new falsifiers to `predictions[]`, and run
+      `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`.
+    - **Market overreaction / thesis confirmed:** Append a `decision_journal`
+      entry documenting why the inverted market numbers (`g_base*`, `p_bear*`,
+      or `½K` tension) were rejected with a next `review_date`, and update
+      `belief_state.as_of`.
