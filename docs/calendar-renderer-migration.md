@@ -199,7 +199,7 @@ Fixes applied (keep them):
    week-column then across (rows = weekday). The spike matched this with
    `grid-template-rows: repeat(7, …); grid-auto-flow: column;` + leading blank
    cells for the first weekday offset.
-4. **Calendar height invariance across months (7 days/week $\implies$ constant height).**
+4. **Calendar height invariance across months** (7 days/week $\implies$ constant height).
    There are always 7 days in a week, so the vertical row count is constant across
    all months. While the number of week columns varies between 4, 5, or 6 weeks
    (changing rendered width between 218px, 269px, and 320px), the vertical height

@@ -50,10 +50,10 @@ $$
 $$
 
 - **Convergence metrics for `followEase: 0.4`:**
-    - **Half-life ($t_{50\%}$):** $\tau \ln(2) \approx 22.62\text{ ms}$ (1.36 frames at 60Hz).
-    - **90% convergence ($t_{90\%}$):** $\tau \ln(10) \approx 75.13\text{ ms}$ (4.51 frames at 60Hz).
-    - **95% convergence ($t_{95\%}$):** $\tau \ln(20) \approx 97.74\text{ ms}$ (5.86 frames at 60Hz).
-    - **99% convergence ($t_{99\%}$):** $\tau \ln(100) \approx 150.27\text{ ms}$ (9.02 frames at 60Hz).
+    - **Half-life** ($t_{50\%}$): $\tau \ln(2) \approx 22.62\text{ ms}$ (1.36 frames at 60Hz).
+    - **90% convergence** ($t_{90\%}$): $\tau \ln(10) \approx 75.13\text{ ms}$ (4.51 frames at 60Hz).
+    - **95% convergence** ($t_{95\%}$): $\tau \ln(20) \approx 97.74\text{ ms}$ (5.86 frames at 60Hz).
+    - **99% convergence** ($t_{99\%}$): $\tau \ln(100) \approx 150.27\text{ ms}$ (9.02 frames at 60Hz).
 - **Physical tracking error under motion:**
   When moving at constant velocity $v$, the steady-state tracking error is exactly $D = v \cdot \tau$:
     - At $1000\text{ px/s}$ (moderate cursor travel across viewport):

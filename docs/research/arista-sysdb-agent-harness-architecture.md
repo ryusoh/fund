@@ -17,7 +17,7 @@
 The fundamental failure mode in contemporary LLM multi-agent harnesses is **unbounded context degradation and state drift across multi-step execution**. In traditional multi-agent workflows, state is passed conversationally between agents as natural-language chat logs or tool call histories. Over extended trajectories ($N > 5$ steps), this design triggers three acute system failures:
 
 1. **Attention Dilution & Context Pollution**: Critical instructions and task specifications are buried in accumulating conversational tokens ("Lost in the Middle"), degrading effective working memory.
-2. **Multiplicative Error Cascades ($P = p^N$)**: In a tightly coupled conversational chain, an error or hallucination in step $k$ permanently corrupts all downstream context for steps $k+1 \dots N$.
+2. **Multiplicative Error Cascades** ($P = p^N$): In a tightly coupled conversational chain, an error or hallucination in step $k$ permanently corrupts all downstream context for steps $k+1 \dots N$.
 3. **Fate-Sharing & Inability to Recover**: When an agent crashes, times out, or hits a token limit, the entire task state is lost because the execution history was tacitly held in the LLM's volatile context window.
 
 This failure mode is mathematically and structurally identical to the historical crisis in **Network Operating Systems (NOS)** prior to Arista EOS. Legacy operating systems relied on monolithic processes communicating via direct Inter-Process Communication (IPC) message queues. When one process dropped a message, hung, or crashed, the entire network switch suffered fatal cascading state corruption ("fate-sharing").

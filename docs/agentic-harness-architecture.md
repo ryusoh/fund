@@ -36,7 +36,7 @@ timeline
 
 Standard multi-turn LLM agent workflows suffer from four fatal vulnerabilities:
 
-1. **The Multiplicative Reliability Decay ($P = p^N$)**: Multi-turn agents using conversational memory compound step-level errors exponentially.
+1. **The Multiplicative Reliability Decay** ($P = p^N$): Multi-turn agents using conversational memory compound step-level errors exponentially.
 2. **Context Pollution & Attention Degradation**: As chat history grows, autoregressive attention is diluted across irrelevant tokens, increasing hallucination rates.
 3. **Monolithic Chassis Fragility**: Entrusting multi-file refactors to a single persistent agent creates single points of failure with catastrophic blast radii.
 4. **Open-Loop Execution Drift**: Imperative scripts assuming step $N$ succeeds silently derail when intermediate assumptions fail.

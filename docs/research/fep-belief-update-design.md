@@ -152,7 +152,7 @@ Extend `.agents/skills/thesis-update/SKILL.md` (with a matching cross-reference 
     - Execute `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>`.
     - Triage **Step 0 Hygiene Flags** first: if the gap is explained by `FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`, or `EV_MC_DISTORTION`, verify the exact accounting basis in the latest 10-Q/10-K/20-F via `filings_adapter` before searching external narratives.
 2. **Step 1 — Bayesian Hypothesis Reversal ("Prove Market / Sizing Gap Right"):**
-    - Frame the investigation explicitly around the inverted numbers: _"To justify `$P_0` at hurdle (`12%`), Base EPS CAGR must be `g_base*` (or Bear prob `p_bear*`); to justify held weight `w_curr`, volatility must be `σ*` or forward EPS `fwdEps` must hold."_
+    - Frame the investigation explicitly around the inverted numbers: _"To justify `P_0` at hurdle (`12%`), Base EPS CAGR must be `g_base*` (or Bear prob `p_bear*`); to justify held weight `w_curr`, volatility must be `σ*` or forward EPS `fwdEps` must hold."_
     - Query `filings_adapter` (`list`, `candidates`, `verify`), check `industry_thesis` peer/customer catalysts if `industry_thesis` is set, and inspect primary IR/regulatory sources since `belief_state.as_of`.
     - **Escalation guardrail (Q7):** Stay single-agent inline by default. If `UNMODELED_LEFT_TAIL` / `UNMODELED_RIGHT_TAIL` fires or primary evidence spans multiple un-ingested filings/peers, ask the user before invoking 4-subagent `/deep-research` (`~15x` token cost).
 3. **Step 2 — Close the Free-Energy Loop in Canonical Git Artifacts:**
