@@ -10,7 +10,7 @@ import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, TypeGuard, cast
+from typing import Any, Dict, cast
 
 try:
     import yfinance as yf
@@ -22,6 +22,13 @@ try:
 except Exception as e:
     logging.warning(f"Error: {e}")
     yf = None
+
+from scripts.analysis.kelly_math import (
+    is_finite_number as _is_finite_number,
+)
+from scripts.analysis.kelly_math import (
+    solve_gh7_kelly,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
@@ -141,10 +148,6 @@ def maybe_round(value: Any) -> Any:
             return float(f"{value:.2f}")
         return float(f"{value:.4f}")
     return value
-
-
-def _is_finite_number(value: Any) -> TypeGuard[int | float]:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def normalize_dividend_yield(value: Any, source_unit: str = 'percentage-points') -> Any:
@@ -596,97 +599,6 @@ def ensure_structure(symbol: str, config: dict) -> dict:
         config['decision_journal'] = config['decision_journal']
 
     return config
-
-
-GH7_NODES = (
-    -3.7504397177,
-    -2.3667594107,
-    -1.1544053947,
-    0.0,
-    1.1544053947,
-    2.3667594107,
-    3.7504397177,
-)
-GH7_WEIGHTS = (
-    0.0005482689,
-    0.030757124,
-    0.2401231786,
-    0.4571428571,
-    0.2401231786,
-    0.030757124,
-    0.0005482689,
-)
-
-
-def solve_gh7_kelly(
-    scenario_returns: list[tuple[float, float]],
-    sigma: Any,
-    risk_free_rate: float = 0.04,
-    cap: float = 1.0,
-) -> float | None:
-    """Solve long-only Kelly over annualized scenario returns with GH-7 shocks."""
-    if not _is_finite_number(sigma) or sigma < 0 or not scenario_returns:
-        return None
-    if not _is_finite_number(risk_free_rate) or 1 + risk_free_rate <= 0:
-        return None
-    if not _is_finite_number(cap) or cap < 0:
-        return None
-
-    probability_total = 0.0
-    for probability, annual_return in scenario_returns:
-        if not _is_finite_number(probability) or not 0 <= probability <= 1:
-            return None
-        if not _is_finite_number(annual_return) or 1 + annual_return <= 0:
-            return None
-        probability_total += float(probability)
-    if not math.isclose(probability_total, 1.0, rel_tol=0.0, abs_tol=1e-9):
-        return None
-    if cap == 0:
-        return 0.0
-
-    sigma_value = float(sigma)
-    states: list[tuple[float, float]] = []
-    try:
-        for probability, annual_return in scenario_returns:
-            if probability == 0:
-                continue
-            if sigma_value == 0:
-                states.append((float(probability), float(annual_return)))
-                continue
-            for node, weight in zip(GH7_NODES, GH7_WEIGHTS, strict=True):
-                shocked_return = (1 + annual_return) * math.exp(
-                    sigma_value * node - 0.5 * sigma_value**2
-                ) - 1
-                if not math.isfinite(shocked_return) or shocked_return <= -1:
-                    return None
-                states.append((probability * weight, shocked_return))
-    except OverflowError:
-        return None
-
-    rate = float(risk_free_rate)
-    hi = float(cap)
-    for _, annual_return in states:
-        if annual_return < rate:
-            hi = min(hi, (1 + rate) / (rate - annual_return) * (1 - 1e-7))
-
-    def derivative(fraction: float) -> float:
-        return sum(
-            probability * (annual_return - rate) / (1 + rate + fraction * (annual_return - rate))
-            for probability, annual_return in states
-        )
-
-    if derivative(0.0) <= 0:
-        return 0.0
-    if derivative(hi) >= 0:
-        return hi
-    lo = 0.0
-    for _ in range(80):
-        midpoint = (lo + hi) / 2
-        if derivative(midpoint) > 0:
-            lo = midpoint
-        else:
-            hi = midpoint
-    return (lo + hi) / 2
 
 
 def _compute_scenario_metrics(

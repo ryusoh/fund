@@ -1,0 +1,1213 @@
+"""Fermat-Pascal + GH-7 Kelly expectations inverter and FEP epistemic brief.
+
+Read-only diagnostic CLI that decomposes price-vs-value and sizing-vs-Kelly
+surprisal into basis/hygiene anomalies, exact market-implied expectations,
+GH-7 Kelly-justifying levers, and sensitivity-ranked drivers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.kelly_math import is_finite_number as _is_finite_number
+from scripts.analysis.kelly_math import solve_gh7_kelly
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DATA_DIR = ROOT / "data" / "analysis"
+SKIP_FILES = {"index.json", "theme_timeline.json", "watchlist.json", "event_flags.json"}
+
+DEFAULT_RISK_FREE_RATE = 0.04
+KELLY_FRACTION_CAP = 1.0
+FWD_EPS_REL_THRESHOLD = 0.15
+DRIVER_DRIFT_REL_THRESHOLD = 0.05
+EV_MC_LOW = 0.75
+EV_MC_HIGH = 1.25
+BELIEF_STALE_DAYS = 30
+PREDICTION_DUE_WARN_DAYS = 30
+
+
+def _load_json(path: Path) -> Any:
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _dict(obj: Any, key: str) -> dict[str, Any]:
+    if not isinstance(obj, dict):
+        return {}
+    val = obj.get(key)
+    return val if isinstance(val, dict) else {}
+
+
+def _bisect(lo: float, hi: float, steps: int, move_lo: Any) -> float:
+    for _ in range(steps):
+        mid = (lo + hi) / 2
+        if move_lo(mid):
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
+def _to_finite(value: Any) -> float | None:
+    return float(value) if _is_finite_number(value) else None
+
+
+def _to_positive_finite(value: Any) -> float | None:
+    parsed = _to_finite(value)
+    return parsed if parsed is not None and parsed > 0 else None
+
+
+def _parse_iso_day(raw: Any) -> date | None:
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        return date.fromisoformat(raw.strip()[:10])
+    except ValueError:
+        return None
+
+
+def _is_retired_scenario(scenario: dict[str, Any]) -> bool:
+    return str(scenario.get("name") or "").strip().upper().startswith("RETIRED")
+
+
+def _active_scenarios(config: dict[str, Any]) -> list[dict[str, Any]]:
+    raw = config.get("scenarios") or []
+    return [s for s in raw if isinstance(s, dict) and not _is_retired_scenario(s)]
+
+
+def _latest_journal_entry(journal: Any) -> dict[str, Any] | None:
+    if not isinstance(journal, list):
+        return None
+    indexed = [
+        (str(entry.get("date") or ""), idx, entry)
+        for idx, entry in enumerate(journal)
+        if isinstance(entry, dict)
+    ]
+    if not indexed:
+        return None
+    indexed.sort(key=lambda item: (item[0], item[1]))
+    return indexed[-1][2]
+
+
+def _tracked_symbols(data_dir: Path) -> list[str]:
+    if not data_dir.is_dir():
+        return []
+    return sorted(
+        p.stem.upper()
+        for p in data_dir.glob("*.json")
+        if p.name not in SKIP_FILES and not p.name.endswith(".history.json")
+    )
+
+
+def _resolve_effective_price(
+    config: dict[str, Any],
+    fund_prices: dict[str, Any],
+    snapshot_only: bool,
+) -> tuple[float | None, str]:
+    overrides = _dict(_dict(_dict(config, "model"), "preferences"), "overrides")
+    override_price = _to_positive_finite(overrides.get("price"))
+    if override_price is not None:
+        return override_price, "override"
+
+    symbol = str(config.get("symbol") or "").upper()
+    live_price = None if snapshot_only else _to_positive_finite(fund_prices.get(symbol))
+    if live_price is not None:
+        return live_price, "static_fund_data"
+
+    market_price = _to_positive_finite(_dict(config, "market").get("price"))
+    return (market_price, "config_snapshot") if market_price is not None else (None, "unavailable")
+
+
+def _values_from_holdings(
+    configs: dict[str, dict[str, Any]],
+    fund_prices: dict[str, Any],
+    holdings: dict[str, Any],
+    snapshot_only: bool,
+) -> dict[str, float]:
+    values: dict[str, float] = {}
+    for sym, details in holdings.items():
+        if not isinstance(details, dict):
+            continue
+        shares = _to_positive_finite(details.get("shares")) or (
+            float(details["shares"])
+            if isinstance(details.get("shares"), str) and details["shares"].strip()
+            else 0.0
+        )
+        if shares <= 0:
+            continue
+        cfg = configs.get(sym.upper(), {"symbol": sym.upper()})
+        price, _ = _resolve_effective_price(cfg, fund_prices, snapshot_only)
+        if price is not None:
+            values[sym.upper()] = shares * price
+    return values
+
+
+def _values_from_configs(
+    configs: dict[str, dict[str, Any]],
+    fund_prices: dict[str, Any],
+    snapshot_only: bool,
+) -> dict[str, float]:
+    values: dict[str, float] = {}
+    for sym, cfg in configs.items():
+        shares = _to_positive_finite((cfg.get("position") or {}).get("shares"))
+        price, _ = _resolve_effective_price(cfg, fund_prices, snapshot_only)
+        if shares is not None and price is not None:
+            values[sym] = shares * price
+    return values
+
+
+def _compute_portfolio_weights(
+    configs: dict[str, dict[str, Any]],
+    fund_prices: dict[str, Any],
+    holdings: dict[str, Any],
+    snapshot_only: bool,
+) -> dict[str, float]:
+    if isinstance(holdings, dict) and holdings:
+        values = _values_from_holdings(configs, fund_prices, holdings, snapshot_only)
+    else:
+        values = _values_from_configs(configs, fund_prices, snapshot_only)
+    total = sum(values.values())
+    if total <= 0:
+        return {sym: 0.0 for sym in configs}
+    return {sym: values.get(sym, 0.0) / total for sym in configs}
+
+
+def _resolve_effective_eps(overrides: dict[str, Any], market: dict[str, Any]) -> float | None:
+    override_eps = _to_finite(overrides.get("eps"))
+    if override_eps is not None and override_eps != 0:
+        return override_eps
+    return _to_finite(market.get("eps"))
+
+
+def _resolve_volatility(
+    overrides: dict[str, Any], risk: dict[str, Any], market: dict[str, Any]
+) -> float | None:
+    for candidate in (
+        overrides.get("volatility"),
+        risk.get("volatility"),
+        market.get("volatility"),
+    ):
+        if candidate is None or candidate == "":
+            continue
+        parsed = _to_finite(candidate)
+        return parsed if parsed is not None and parsed >= 0 else None
+    return None
+
+
+def _resolve_dividend_rate(market: dict[str, Any]) -> float:
+    raw_div = market.get("dividendYield")
+    if raw_div in (None, ""):
+        return 0.0
+    parsed = _to_finite(raw_div)
+    return min(0.25, max(0.0, parsed / 100.0)) if parsed is not None else 0.0
+
+
+def _resolve_benchmark(prefs: dict[str, Any]) -> float:
+    bench_obj = prefs.get("benchmark")
+    raw = bench_obj.get("value") if isinstance(bench_obj, dict) else bench_obj
+    parsed = _to_finite(raw)
+    return parsed if parsed is not None else 0.065
+
+
+def _finite_or(value: Any, default: float) -> float:
+    parsed = _to_finite(value)
+    return parsed if parsed is not None else default
+
+
+def _positive_or(value: Any, default: float) -> float:
+    parsed = _to_positive_finite(value)
+    return parsed if parsed is not None else default
+
+
+def _extract_model_inputs(config: dict[str, Any], price: float | None) -> dict[str, Any]:
+    prefs = _dict(_dict(config, "model"), "preferences")
+    overrides = _dict(prefs, "overrides")
+    market = _dict(config, "market")
+    risk = _dict(config, "risk")
+    constraints = _dict(_dict(config, "position"), "constraints")
+
+    max_w_val = _to_finite(constraints.get("maxWeight"))
+    w_max = max_w_val if max_w_val is not None and max_w_val >= 0 else 0.3
+    return {
+        "price": price,
+        "eps": _resolve_effective_eps(overrides, market),
+        "forwardEps": _to_finite(market.get("forwardEps")),
+        "horizon": _positive_or(prefs.get("horizon"), 5.0),
+        "targetCagr": _finite_or(prefs.get("targetCagr"), 0.12),
+        "benchmark": _resolve_benchmark(prefs),
+        "riskFreeRate": _finite_or(prefs.get("riskFreeRate"), DEFAULT_RISK_FREE_RATE),
+        "kellyScale": _finite_or(prefs.get("kellyScale"), 0.5),
+        "volatility": _resolve_volatility(overrides, risk, market),
+        "divRate": _resolve_dividend_rate(market),
+        "maxWeight": w_max,
+        "deadband": max(0.005, 0.10 * w_max),
+    }
+
+
+def _evaluate_gate1(
+    config: dict[str, Any],
+    latest_journal: dict[str, Any] | None,
+    eps: float | None,
+) -> tuple[bool, list[str]]:
+    action = str((latest_journal or {}).get("action") or "").strip().upper()
+    tip = _to_finite((config.get("belief_state") or {}).get("thesis_intact_probability"))
+    checks = (
+        ("journal-closed", action in {"CLOSE_LONG", "EXIT"}),
+        ("scenarios-retired", bool(config.get("scenarios")) and not _active_scenarios(config)),
+        ("non-positive-eps", eps is None or eps <= 0),
+        ("thesis-intact-low", tip is not None and tip < 0.15),
+    )
+    reasons = [label for label, tripped in checks if tripped]
+    return bool(reasons), reasons
+
+
+def _nested_float(obj: dict[str, Any], group_key: str, leaf_key: str) -> float | None:
+    group = obj.get(group_key)
+    raw = group.get(leaf_key) if isinstance(group, dict) else obj.get(leaf_key)
+    return _to_finite(raw)
+
+
+def _scenario_inputs_valid(prob: float | None, cagr: float | None, exit_pe: float | None) -> bool:
+    if prob is None or cagr is None or exit_pe is None:
+        return False
+    return 0 <= prob <= 1 and exit_pe > 0
+
+
+def _parse_single_outcome(
+    scenario: dict[str, Any],
+    eps: float,
+    price: float,
+    horizon: float,
+    div_rate: float,
+    dg: float,
+) -> dict[str, Any] | None:
+    prob = _to_finite(scenario.get("prob"))
+    cagr = _nested_float(scenario, "growth", "epsCagr")
+    exit_pe = _nested_float(scenario, "valuation", "exitPe")
+    if not _scenario_inputs_valid(prob, cagr, exit_pe):
+        return None
+    assert prob is not None and cagr is not None and exit_pe is not None
+    adj_cagr = cagr + dg
+    tv = (
+        eps * ((1 + adj_cagr) ** horizon) * exit_pe * ((1 + div_rate) ** horizon)
+        if 1 + adj_cagr > 0
+        else 0.0
+    )
+    if not math.isfinite(tv) or tv <= 0:
+        return None
+    mult = tv / price
+    sid = str(scenario.get("id") or scenario.get("name") or "scenario")
+    return {
+        "id": sid,
+        "name": str(scenario.get("name") or sid),
+        "prob": prob,
+        "epsCagr": adj_cagr,
+        "exitPe": exit_pe,
+        "terminalTotalValue": tv,
+        "multiple": mult,
+        "totalReturnCagr": mult ** (1 / horizon) - 1,
+        "drivers": scenario.get("drivers"),
+    }
+
+
+def _build_scenario_outcomes(
+    config: dict[str, Any],
+    eps: float,
+    price: float,
+    horizon: float,
+    div_rate: float,
+    dg: float = 0.0,
+) -> list[dict[str, Any]] | None:
+    active = _active_scenarios(config)
+    if not active or eps <= 0 or price <= 0:
+        return None
+    outcomes: list[dict[str, Any]] = []
+    for scenario in active:
+        parsed = _parse_single_outcome(scenario, eps, price, horizon, div_rate, dg)
+        if parsed is None:
+            return None
+        outcomes.append(parsed)
+    prob_sum = sum(o["prob"] for o in outcomes)
+    return outcomes if math.isclose(prob_sum, 1.0, rel_tol=0.0, abs_tol=1e-9) else None
+
+
+def _classify_zone(price: float, bands: dict[str, float], geo_cagr: float, r_tgt: float) -> str:
+    if price <= bands["strongBuy"] and geo_cagr >= r_tgt:
+        return "DEEP_VALUE"
+    if price <= bands["buy"]:
+        return "BUY"
+    if price <= bands["fair"]:
+        return "FAIR"
+    if price <= bands["sell"]:
+        return "RICH"
+    return "OVERVALUED"
+
+
+def _compute_valuation_summary(
+    outcomes: list[dict[str, Any]],
+    inputs: dict[str, Any],
+) -> dict[str, Any]:
+    price = float(inputs["price"])
+    horizon = float(inputs["horizon"])
+    e_tv = float(sum(o["prob"] * o["terminalTotalValue"] for o in outcomes))
+    e_mult = e_tv / price
+    expected_cagr = e_mult ** (1 / horizon) - 1
+    geo_cagr = math.exp(sum(o["prob"] * math.log(o["multiple"]) for o in outcomes) / horizon) - 1
+
+    r_tgt = float(inputs["targetCagr"])
+    r_rf = float(inputs["riskFreeRate"])
+    bands = {
+        "strongBuy": e_tv / ((1 + r_tgt + 0.05) ** horizon),
+        "buy": e_tv / ((1 + r_tgt) ** horizon),
+        "fair": e_tv / ((1 + float(inputs["benchmark"])) ** horizon),
+        "sell": e_tv / ((1 + r_rf) ** horizon),
+    }
+
+    kelly_states = [(o["prob"], o["totalReturnCagr"]) for o in outcomes if o["prob"] > 0]
+    full_k = solve_gh7_kelly(kelly_states, inputs["volatility"], r_rf, KELLY_FRACTION_CAP)
+    scaled_k = full_k * float(inputs["kellyScale"]) if full_k is not None else None
+    w_rec = min(scaled_k, float(inputs["maxWeight"])) if scaled_k is not None else None
+
+    return {
+        "expectedTerminalTotalValue": e_tv,
+        "expectedMultiple": e_mult,
+        "expectedCagr": expected_cagr,
+        "geometricCagr": geo_cagr,
+        "bands": bands,
+        "zone": _classify_zone(price, bands, geo_cagr, r_tgt),
+        "fullKelly": full_k,
+        "scaledKelly": scaled_k,
+        "recommendedWeight": w_rec,
+    }
+
+
+def _find_role_outcome(outcomes: list[dict[str, Any]], role: str) -> dict[str, Any]:
+    for o in outcomes:
+        if o["id"].strip().lower().startswith(role) or o["name"].strip().lower().startswith(role):
+            return o
+    ordered = sorted(outcomes, key=lambda o: o["terminalTotalValue"])
+    if role == "bear":
+        return ordered[0]
+    if role == "bull":
+        return ordered[-1]
+    return ordered[len(ordered) // 2]
+
+
+def _extract_scenario_cagrs(config: dict[str, Any]) -> list[float]:
+    cagrs: list[float] = []
+    for scenario in _active_scenarios(config):
+        growth = scenario.get("growth")
+        raw = growth.get("epsCagr") if isinstance(growth, dict) else scenario.get("epsCagr")
+        cagr = _to_finite(raw)
+        if cagr is not None:
+            cagrs.append(cagr)
+    return cagrs
+
+
+def _solve_uniform_growth_shift(
+    config: dict[str, Any],
+    inputs: dict[str, Any],
+    tv_star: float,
+) -> float | None:
+    cagrs = _extract_scenario_cagrs(config)
+    if not cagrs:
+        return None
+    eps = float(inputs["eps"])
+    price = float(inputs["price"])
+    horizon = float(inputs["horizon"])
+    div_rate = float(inputs["divRate"])
+    lo = max(-0.95, -(1.0 + min(cagrs)) + 1e-4)
+    hi = 2.0
+
+    def wealth(dg: float) -> float | None:
+        outs = _build_scenario_outcomes(config, eps, price, horizon, div_rate, dg=dg)
+        return float(sum(o["prob"] * o["terminalTotalValue"] for o in outs)) if outs else None
+
+    w_lo, w_hi = wealth(lo), wealth(hi)
+    if w_lo is None or w_hi is None or tv_star < w_lo or tv_star > w_hi:
+        return None
+    return _bisect(lo, hi, 80, lambda m: (w := wealth(m)) is None or w < tv_star)
+
+
+def _solve_bear_prob_inversion(
+    outcomes: list[dict[str, Any]], tv_star: float
+) -> tuple[float | None, float]:
+    bear = _find_role_outcome(outcomes, "bear")
+    if bear["prob"] >= 1.0:
+        return None, float(bear["prob"])
+    tv_non_bear = sum(o["prob"] * o["terminalTotalValue"] for o in outcomes if o is not bear) / (
+        1.0 - bear["prob"]
+    )
+    denom = tv_non_bear - bear["terminalTotalValue"]
+    if abs(denom) <= 1e-12:
+        return None, float(bear["prob"])
+    return float((tv_non_bear - tv_star) / denom), float(bear["prob"])
+
+
+def _solve_base_inversion(
+    outcomes: list[dict[str, Any]],
+    inputs: dict[str, Any],
+    tv_star: float,
+) -> tuple[float | None, float | None, dict[str, Any]]:
+    base = _find_role_outcome(outcomes, "base")
+    if base["prob"] <= 0:
+        return None, None, base
+    tv_others = sum(o["prob"] * o["terminalTotalValue"] for o in outcomes if o is not base)
+    tv_base_star = (tv_star - tv_others) / base["prob"]
+    if tv_base_star <= 0:
+        return None, None, base
+    eps = float(inputs["eps"])
+    horizon = float(inputs["horizon"])
+    div_rate = float(inputs["divRate"])
+    g_star = (tv_base_star / (eps * base["exitPe"] * ((1 + div_rate) ** horizon))) ** (
+        1 / horizon
+    ) - 1
+    pe_star = tv_base_star / (
+        eps * ((1 + base["epsCagr"]) ** horizon) * ((1 + div_rate) ** horizon)
+    )
+    return float(g_star), float(pe_star), base
+
+
+def _invert_price_at_anchor(
+    config: dict[str, Any],
+    outcomes: list[dict[str, Any]],
+    inputs: dict[str, Any],
+    label: str,
+    rate: float,
+    v_anchor: float,
+) -> dict[str, Any]:
+    price = float(inputs["price"])
+    horizon = float(inputs["horizon"])
+    tv_star = price * ((1 + rate) ** horizon)
+    p_bear_star, model_bear_prob = _solve_bear_prob_inversion(outcomes, tv_star)
+    g_base_star, exit_pe_base_star, base = _solve_base_inversion(outcomes, inputs, tv_star)
+
+    tv_values = [o["terminalTotalValue"] for o in outcomes]
+    tail_flags: list[str] = []
+    if tv_star < min(tv_values):
+        tail_flags.append("UNMODELED_LEFT_TAIL")
+    elif tv_star > max(tv_values):
+        tail_flags.append("UNMODELED_RIGHT_TAIL")
+
+    return {
+        "anchor": label,
+        "discountRate": rate,
+        "anchorPrice": v_anchor,
+        "logGap": math.log(price / v_anchor) if v_anchor > 0 else None,
+        "multipleRatio": price / v_anchor if v_anchor > 0 else None,
+        "impliedBearProb": p_bear_star,
+        "modelBearProb": model_bear_prob,
+        "impliedBaseEpsCagr": g_base_star,
+        "modelBaseEpsCagr": base["epsCagr"],
+        "impliedBaseExitPe": exit_pe_base_star,
+        "modelBaseExitPe": base["exitPe"],
+        "uniformGrowthShift": _solve_uniform_growth_shift(config, inputs, tv_star),
+        "tailFlags": tail_flags,
+    }
+
+
+def _half_kelly_for(
+    config: dict[str, Any],
+    eps_val: float,
+    sigma_val: float | None,
+    inputs: dict[str, Any],
+    dg: float = 0.0,
+) -> float | None:
+    if sigma_val is None or eps_val <= 0:
+        return None
+    outs = _build_scenario_outcomes(
+        config,
+        eps_val,
+        float(inputs["price"]),
+        float(inputs["horizon"]),
+        float(inputs["divRate"]),
+        dg=dg,
+    )
+    if not outs:
+        return None
+    states = [(o["prob"], o["totalReturnCagr"]) for o in outs if o["prob"] > 0]
+    fk = solve_gh7_kelly(states, sigma_val, float(inputs["riskFreeRate"]), KELLY_FRACTION_CAP)
+    return fk * float(inputs["kellyScale"]) if fk is not None else None
+
+
+def _solve_implied_sigma(
+    config: dict[str, Any], inputs: dict[str, Any], target_hk: float
+) -> float | None:
+    eps = float(inputs["eps"])
+    if target_hk <= 0 or target_hk > float(inputs["kellyScale"]) + 1e-9:
+        return None
+    hk_zero = _half_kelly_for(config, eps, 0.0, inputs)
+    hk_hi = _half_kelly_for(config, eps, 3.0, inputs)
+    if hk_zero is None or hk_zero < target_hk - 1e-6 or (hk_hi is not None and hk_hi > target_hk):
+        return None
+    return _bisect(
+        0.0,
+        3.0,
+        60,
+        lambda m: (v := _half_kelly_for(config, eps, m, inputs)) is not None and v > target_hk,
+    )
+
+
+def _kelly_bracket_valid(hk_lo: float | None, hk_hi: float | None, target_hk: float) -> bool:
+    if hk_hi is None or hk_hi < target_hk - 1e-6:
+        return False
+    return not (hk_lo is not None and hk_lo > target_hk + 1e-6)
+
+
+def _solve_kelly_growth_shift(
+    config: dict[str, Any], inputs: dict[str, Any], target_hk: float
+) -> float | None:
+    sigma = inputs["volatility"]
+    cagrs = _extract_scenario_cagrs(config)
+    if target_hk <= 0 or sigma is None or not cagrs:
+        return None
+    if target_hk > float(inputs["kellyScale"]) + 1e-9:
+        return None
+    eps = float(inputs["eps"])
+    lo = max(-0.8, -(1.0 + min(cagrs)) + 1e-4)
+    hi = 2.0
+    if not _kelly_bracket_valid(
+        _half_kelly_for(config, eps, sigma, inputs, dg=lo),
+        _half_kelly_for(config, eps, sigma, inputs, dg=hi),
+        target_hk,
+    ):
+        return None
+    return _bisect(
+        lo,
+        hi,
+        60,
+        lambda m: (v := _half_kelly_for(config, eps, sigma, inputs, dg=m)) is None or v < target_hk,
+    )
+
+
+def _compute_kelly_inversion(
+    config: dict[str, Any],
+    inputs: dict[str, Any],
+    valuation: dict[str, Any] | None,
+    w_curr: float,
+) -> dict[str, Any] | None:
+    if valuation is None:
+        return None
+    w_rec = valuation.get("recommendedWeight")
+    fwd_eps = _to_positive_finite(inputs.get("forwardEps"))
+    fwd_hk = _half_kelly_for(config, fwd_eps, inputs["volatility"], inputs) if fwd_eps else None
+    triggered = w_rec is not None and w_curr > 0 and abs(w_curr - w_rec) > float(inputs["deadband"])
+    w_target = min(w_curr, float(inputs["maxWeight"]))
+    return {
+        "triggered": triggered,
+        "currentWeight": w_curr,
+        "recommendedWeight": w_rec,
+        "weightDelta": (w_curr - w_rec) if w_rec is not None else None,
+        "targetWeightForInversion": w_target,
+        "forwardEpsHalfKelly": fwd_hk,
+        "impliedVolatility": _solve_implied_sigma(config, inputs, w_target) if triggered else None,
+        "modelVolatility": inputs["volatility"],
+        "impliedKellyGrowthShift": (
+            _solve_kelly_growth_shift(config, inputs, w_target) if triggered else None
+        ),
+    }
+
+
+def _counterfactual_fwd_fields(
+    config: dict[str, Any], inputs: dict[str, Any], fwd_eps: float
+) -> dict[str, Any]:
+    outs = _build_scenario_outcomes(
+        config, fwd_eps, float(inputs["price"]), float(inputs["horizon"]), inputs["divRate"]
+    )
+    cf_val = _compute_valuation_summary(outs, inputs) if outs else None
+    if cf_val is None:
+        return {
+            "counterfactualBuyPrice": None,
+            "counterfactualExpectedCagr": None,
+            "counterfactualScaledKelly": None,
+        }
+    return {
+        "counterfactualBuyPrice": cf_val["bands"]["buy"],
+        "counterfactualExpectedCagr": cf_val["expectedCagr"],
+        "counterfactualScaledKelly": cf_val["scaledKelly"],
+    }
+
+
+def _check_fwd_eps_flag(config: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any] | None:
+    eps = _to_positive_finite(inputs["eps"])
+    fwd_eps = _to_positive_finite(inputs["forwardEps"])
+    if eps is None or fwd_eps is None:
+        return None
+    rel_gap = fwd_eps / eps - 1.0
+    if abs(rel_gap) <= FWD_EPS_REL_THRESHOLD:
+        return None
+    return {
+        "code": "FWD_EPS_DIVERGENCE",
+        "detail": f"forwardEps ${fwd_eps:.2f} vs effective eps ${eps:.2f} ({rel_gap:+.1%})",
+        **_counterfactual_fwd_fields(config, inputs, fwd_eps),
+    }
+
+
+def _check_driver_drift_flags(
+    outcomes: list[dict[str, Any]] | None, inputs: dict[str, Any]
+) -> list[dict[str, Any]]:
+    eps = inputs["eps"]
+    if outcomes is None or eps is None or eps <= 0:
+        return []
+    horizon = float(inputs["horizon"])
+    flags: list[dict[str, Any]] = []
+    for o in outcomes:
+        drv = o.get("drivers")
+        drv_eps = _to_positive_finite(drv.get("derivedEps")) if isinstance(drv, dict) else None
+        if drv_eps is None:
+            continue
+        model_eps = eps * ((1 + o["epsCagr"]) ** horizon)
+        drift = model_eps / drv_eps - 1.0
+        if abs(drift) > DRIVER_DRIFT_REL_THRESHOLD:
+            flags.append(
+                {
+                    "code": "DRIVER_SCENARIO_DRIFT",
+                    "scenarioId": o["id"],
+                    "detail": (
+                        f"{o['id']} scenario terminal EPS ${model_eps:.2f} vs "
+                        f"drivers.derivedEps ${drv_eps:.2f} ({drift:+.1%})"
+                    ),
+                }
+            )
+    return flags
+
+
+def _check_ev_mc_flag(config: dict[str, Any]) -> dict[str, Any] | None:
+    market = config.get("market") or {}
+    ev = _to_positive_finite(market.get("enterpriseValue"))
+    mc = _to_positive_finite(market.get("marketCap"))
+    if ev is None or mc is None:
+        return None
+    ev_mc = ev / mc
+    if EV_MC_LOW <= ev_mc <= EV_MC_HIGH:
+        return None
+    return {
+        "code": "EV_MC_DISTORTION",
+        "evToMc": ev_mc,
+        "detail": f"EV/MarketCap = {ev_mc:.2f}x (outside 0.75x-1.25x)",
+    }
+
+
+def _sizing_conflict_text(
+    action: str, w_curr: float, w_rec: float | None, deadband: float
+) -> str | None:
+    if action != "HOLD" or w_rec is None or abs(w_curr - w_rec) <= deadband:
+        return None
+    return f"latest journal HOLD vs sizing gap {w_curr - w_rec:+.1%}"
+
+
+def _watch_conflict_text(action: str, zone: Any) -> str | None:
+    if action != "WATCH" or zone not in {"DEEP_VALUE", "BUY"}:
+        return None
+    return f"latest journal WATCH vs zone {zone}"
+
+
+def _stale_belief_text(belief_age: int | None) -> str | None:
+    if belief_age is None or belief_age <= BELIEF_STALE_DAYS:
+        return None
+    return f"belief_state.as_of {belief_age}d old (> {BELIEF_STALE_DAYS}d)"
+
+
+def _build_journal_conflict_flag(
+    config: dict[str, Any],
+    valuation: dict[str, Any] | None,
+    w_curr: float,
+    deadband: float,
+    latest_journal: dict[str, Any] | None,
+    as_of_date: date,
+) -> dict[str, Any] | None:
+    action = str((latest_journal or {}).get("action", "")).strip().upper()
+    belief_date = _parse_iso_day(_dict(config, "belief_state").get("as_of"))
+    belief_age = (as_of_date - belief_date).days if belief_date else None
+    val = valuation or {}
+    conflicts = [
+        item
+        for item in (
+            _watch_conflict_text(action, val.get("zone")),
+            _sizing_conflict_text(action, w_curr, val.get("recommendedWeight"), deadband),
+            _stale_belief_text(belief_age),
+        )
+        if item
+    ]
+    return (
+        {"code": "JOURNAL_ACTION_CONFLICT", "detail": "; ".join(conflicts)} if conflicts else None
+    )
+
+
+def _check_hygiene_flags(
+    config: dict[str, Any],
+    inputs: dict[str, Any],
+    valuation: dict[str, Any] | None,
+    outcomes: list[dict[str, Any]] | None,
+    w_curr: float,
+    latest_journal: dict[str, Any] | None,
+    as_of_date: date,
+) -> list[dict[str, Any]]:
+    flags: list[dict[str, Any]] = []
+    for maybe_flag in (_check_fwd_eps_flag(config, inputs), _check_ev_mc_flag(config)):
+        if maybe_flag is not None:
+            flags.append(maybe_flag)
+    flags.extend(_check_driver_drift_flags(outcomes, inputs))
+
+    w_max, deadband = float(inputs["maxWeight"]), float(inputs["deadband"])
+    if w_curr > w_max + deadband:
+        flags.append(
+            {
+                "code": "CAP_BREACH",
+                "detail": f"currentWeight {w_curr:.1%} exceeds maxWeight {w_max:.1%} + {deadband:.1%}",
+            }
+        )
+    conflict_flag = _build_journal_conflict_flag(
+        config, valuation, w_curr, deadband, latest_journal, as_of_date
+    )
+    if conflict_flag is not None:
+        flags.append(conflict_flag)
+    return flags
+
+
+def _build_driver_leg_record(
+    scenario_id: str, leg: dict[str, Any], rev_total: float
+) -> dict[str, Any]:
+    val_b = _to_finite(leg.get("valueB")) or 0.0
+    return {
+        "scenarioId": scenario_id,
+        "id": str(leg.get("id") or ""),
+        "label": str(leg.get("label") or ""),
+        "valueB": val_b,
+        "revenueShare": (val_b / rev_total) if rev_total > 0 else None,
+        "inputs": leg.get("inputs") or {},
+        "sources": leg.get("sources") or [],
+    }
+
+
+def _driver_legs_for_outcome(outcome: dict[str, Any]) -> list[dict[str, Any]]:
+    drv = outcome.get("drivers")
+    if not isinstance(drv, dict):
+        return []
+    rev_build = drv.get("revenueBuild")
+    if not isinstance(rev_build, list):
+        return []
+    rev_total = _to_positive_finite(drv.get("derivedRevenueB")) or 0.0
+    return [
+        _build_driver_leg_record(outcome["id"], leg, rev_total)
+        for leg in rev_build
+        if isinstance(leg, dict)
+    ]
+
+
+def _extract_driver_sensitivities(outcomes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    driver_ranks = [leg for o in outcomes for leg in _driver_legs_for_outcome(o)]
+    driver_ranks.sort(key=lambda r: r["revenueShare"] or 0.0, reverse=True)
+    return driver_ranks
+
+
+def _rank_eig_sensitivities(
+    outcomes: list[dict[str, Any]] | None,
+    valuation: dict[str, Any] | None,
+    horizon: float,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    if not outcomes or not valuation or valuation["expectedTerminalTotalValue"] <= 0:
+        return [], []
+    e_tv = float(valuation["expectedTerminalTotalValue"])
+    scen_ranks = [
+        {
+            "id": o["id"],
+            "name": o["name"],
+            "wealthShare": (o["prob"] * o["terminalTotalValue"]) / e_tv,
+            "exitPeElasticity": (o["prob"] * o["terminalTotalValue"]) / e_tv,
+            "growthFactorElasticity": horizon * ((o["prob"] * o["terminalTotalValue"]) / e_tv),
+        }
+        for o in outcomes
+    ]
+    scen_ranks.sort(key=lambda r: r["wealthShare"], reverse=True)
+    return scen_ranks, _extract_driver_sensitivities(outcomes)
+
+
+def _format_prediction_item(pred: dict[str, Any], as_of_date: date) -> dict[str, Any]:
+    target_dt = _parse_iso_day(pred.get("target_date"))
+    days_due = (target_dt - as_of_date).days if target_dt else None
+    return {
+        "id": str(pred.get("id") or ""),
+        "claim": str(pred.get("claim") or ""),
+        "targetDate": pred.get("target_date"),
+        "probability": _to_finite(pred.get("probability")),
+        "daysUntilDue": days_due,
+        "overdue": days_due is not None and days_due < 0,
+        "dueSoon": days_due is not None and 0 <= days_due <= PREDICTION_DUE_WARN_DAYS,
+    }
+
+
+def _build_unresolved_predictions(config: dict[str, Any], as_of_date: date) -> list[dict[str, Any]]:
+    unresolved = [
+        _format_prediction_item(pred, as_of_date)
+        for pred in (config.get("predictions") or [])
+        if isinstance(pred, dict) and pred.get("resolved") is not True
+    ]
+    unresolved.sort(key=lambda p: str(p.get("targetDate") or "9999-12-31"))
+    return unresolved
+
+
+def _build_epistemic_context(
+    config: dict[str, Any],
+    latest_journal: dict[str, Any] | None,
+    as_of_date: date,
+) -> dict[str, Any]:
+    belief = config.get("belief_state") or {}
+    belief_date = _parse_iso_day(belief.get("as_of"))
+    return {
+        "beliefAsOf": belief.get("as_of"),
+        "beliefAgeDays": (as_of_date - belief_date).days if belief_date else None,
+        "thesisIntactProbability": _to_finite(belief.get("thesis_intact_probability")),
+        "confidence": _to_finite(belief.get("confidence")),
+        "openQuestions": list(belief.get("open_questions") or []),
+        "unresolvedPredictions": _build_unresolved_predictions(config, as_of_date),
+        "industryThesis": config.get("industry_thesis"),
+        "latestJournal": (
+            {
+                "date": latest_journal.get("date"),
+                "action": latest_journal.get("action"),
+                "reviewDate": latest_journal.get("review_date"),
+            }
+            if latest_journal
+            else None
+        ),
+    }
+
+
+def _compute_surprisal_score(
+    gate1_broken: bool,
+    price_inversions: list[dict[str, Any]],
+    kelly_inversion: dict[str, Any] | None,
+    hygiene_flags: list[dict[str, Any]],
+) -> float:
+    if gate1_broken:
+        return 0.0
+    score = 0.05 * len(hygiene_flags)
+    if price_inversions and price_inversions[0].get("logGap") is not None:
+        score += abs(float(price_inversions[0]["logGap"]))
+        if price_inversions[0].get("tailFlags"):
+            score += 0.25
+    if kelly_inversion and kelly_inversion.get("weightDelta") is not None:
+        score += abs(float(kelly_inversion["weightDelta"]))
+    return round(score, 4)
+
+
+def analyze_ticker_gap(
+    symbol: str,
+    configs: dict[str, dict[str, Any]],
+    fund_prices: dict[str, Any],
+    holdings: dict[str, Any],
+    *,
+    snapshot_only: bool = False,
+    as_of: date | None = None,
+) -> dict[str, Any]:
+    """Compute full FEP expectations inversion, Kelly surprisal, and EIG brief for one ticker."""
+    sym = symbol.upper()
+    if sym not in configs:
+        raise KeyError(f"Unknown ticker symbol: {sym}")
+
+    as_of_date = as_of or datetime.now(timezone.utc).date()
+    config = configs[sym]
+    w_curr = _compute_portfolio_weights(configs, fund_prices, holdings, snapshot_only).get(sym, 0.0)
+    price, price_source = _resolve_effective_price(config, fund_prices, snapshot_only)
+    inputs = _extract_model_inputs(config, price)
+    latest_journal = _latest_journal_entry(config.get("decision_journal"))
+    gate1_broken, gate1_reasons = _evaluate_gate1(config, latest_journal, inputs["eps"])
+
+    outcomes: list[dict[str, Any]] | None = None
+    valuation: dict[str, Any] | None = None
+    price_inversions: list[dict[str, Any]] = []
+    if not gate1_broken and price is not None and inputs["eps"] is not None:
+        outcomes = _build_scenario_outcomes(
+            config,
+            float(inputs["eps"]),
+            float(price),
+            float(inputs["horizon"]),
+            float(inputs["divRate"]),
+        )
+        if outcomes is not None:
+            valuation = _compute_valuation_summary(outcomes, inputs)
+            bands = valuation["bands"]
+            price_inversions = [
+                _invert_price_at_anchor(
+                    config, outcomes, inputs, "V_buy", float(inputs["targetCagr"]), bands["buy"]
+                ),
+                _invert_price_at_anchor(
+                    config, outcomes, inputs, "V_fair", float(inputs["benchmark"]), bands["fair"]
+                ),
+            ]
+
+    kelly_inversion = _compute_kelly_inversion(config, inputs, valuation, w_curr)
+    hygiene_flags = _check_hygiene_flags(
+        config, inputs, valuation, outcomes, w_curr, latest_journal, as_of_date
+    )
+    scen_eig, driver_eig = _rank_eig_sensitivities(outcomes, valuation, float(inputs["horizon"]))
+    return {
+        "symbol": sym,
+        "name": str(config.get("name") or sym),
+        "asOf": as_of_date.isoformat(),
+        "priceSource": price_source,
+        "price": price,
+        "effectiveEps": inputs["eps"],
+        "forwardEps": inputs["forwardEps"],
+        "horizon": inputs["horizon"],
+        "currentWeight": w_curr,
+        "maxWeight": inputs["maxWeight"],
+        "deadband": inputs["deadband"],
+        "gate1Broken": gate1_broken,
+        "gate1Reasons": gate1_reasons,
+        "valuation": valuation,
+        "hygieneFlags": hygiene_flags,
+        "priceInversions": price_inversions,
+        "kellyInversion": kelly_inversion,
+        "scenarioSensitivities": scen_eig,
+        "driverSensitivities": driver_eig,
+        "epistemicContext": _build_epistemic_context(config, latest_journal, as_of_date),
+        "surprisalScore": _compute_surprisal_score(
+            gate1_broken, price_inversions, kelly_inversion, hygiene_flags
+        ),
+    }
+
+
+def load_analysis_universe(
+    data_dir: Path = DEFAULT_DATA_DIR,
+    fund_file: Path | None = None,
+    holdings_file: Path | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
+    """Load all tracked ticker configs plus sibling fund_data and holdings_details."""
+    configs: dict[str, dict[str, Any]] = {}
+    for sym in _tracked_symbols(data_dir):
+        data = _load_json(data_dir / f"{sym}.json")
+        if isinstance(data, dict):
+            data.setdefault("symbol", sym)
+            configs[sym] = data
+
+    fund_raw = _load_json(
+        fund_file if fund_file is not None else data_dir.parent / "fund_data.json"
+    )
+    holdings_raw = _load_json(
+        holdings_file if holdings_file is not None else data_dir.parent / "holdings_details.json"
+    )
+    return (
+        configs,
+        fund_raw if isinstance(fund_raw, dict) else {},
+        holdings_raw if isinstance(holdings_raw, dict) else {},
+    )
+
+
+def analyze_portfolio_gaps(
+    data_dir: Path = DEFAULT_DATA_DIR,
+    *,
+    snapshot_only: bool = False,
+    as_of: date | None = None,
+    fund_file: Path | None = None,
+    holdings_file: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Analyze every tracked ticker and sort descending by surprisalScore."""
+    configs, fund_prices, holdings = load_analysis_universe(data_dir, fund_file, holdings_file)
+    reports = [
+        analyze_ticker_gap(
+            sym, configs, fund_prices, holdings, snapshot_only=snapshot_only, as_of=as_of
+        )
+        for sym in configs
+    ]
+    reports.sort(key=lambda r: (-float(r["surprisalScore"]), r["symbol"]))
+    return reports
+
+
+def _fmt_pct(val: float | None, signed: bool = False) -> str:
+    if val is None:
+        return "n/a"
+    return f"{val:+.1%}" if signed else f"{val:.1%}"
+
+
+def _fmt_price(val: float | None) -> str:
+    return f"${val:.2f}" if val is not None else "n/a"
+
+
+def _format_hygiene_lines(hygiene_flags: list[dict[str, Any]]) -> list[str]:
+    lines = ["Step 0 — Hygiene & Basis Flags:"]
+    if not hygiene_flags:
+        return [*lines, "  - None"]
+    for flag in hygiene_flags:
+        extra = ""
+        if flag["code"] == "FWD_EPS_DIVERGENCE" and flag.get("counterfactualBuyPrice"):
+            extra = (
+                f" -> cf V_buy {_fmt_price(flag['counterfactualBuyPrice'])}, "
+                f"E[CAGR] {_fmt_pct(flag['counterfactualExpectedCagr'])}, "
+                f"½K {_fmt_pct(flag['counterfactualScaledKelly'])}"
+            )
+        lines.append(f"  - [{flag['code']}] {flag['detail']}{extra}")
+    return lines
+
+
+def _format_price_inversion_line(inv: dict[str, Any]) -> str:
+    tails = f" [{', '.join(inv['tailFlags'])}]" if inv["tailFlags"] else ""
+    pe_val = inv["impliedBaseExitPe"]
+    pe_str = f"{pe_val:.1f}x" if pe_val is not None else "IMPOSSIBLE"
+    return (
+        f"  - {inv['anchor']} ({inv['discountRate']:.1%}): "
+        f"ln(P0/V) {_fmt_pct(inv['logGap'], signed=True)} | "
+        f"p_bear* {_fmt_pct(inv['impliedBearProb'])} (vs {inv['modelBearProb']:.0%}) | "
+        f"g_base* {_fmt_pct(inv['impliedBaseEpsCagr'])} (vs {inv['modelBaseEpsCagr']:.1%}) | "
+        f"Δg* {_fmt_pct(inv['uniformGrowthShift'], signed=True)} | "
+        f"exitPe* {pe_str} (vs {inv['modelBaseExitPe']:.1f}x){tails}"
+    )
+
+
+def _format_kelly_lines(kelly: dict[str, Any] | None) -> list[str]:
+    if not kelly or not (kelly["triggered"] or kelly.get("forwardEpsHalfKelly") is not None):
+        return []
+    return [
+        "Step 1B — GH-7 Kelly Sizing Inversion:",
+        (
+            f"  - w_curr {kelly['currentWeight']:.1%} vs w_rec {_fmt_pct(kelly['recommendedWeight'])} "
+            f"(Δ {_fmt_pct(kelly['weightDelta'], signed=True)}) | "
+            f"½K(fwdEps) {_fmt_pct(kelly['forwardEpsHalfKelly'])} | "
+            f"σ* {_fmt_pct(kelly['impliedVolatility'])} (vs {_fmt_pct(kelly['modelVolatility'])}) | "
+            f"Δg_kelly* {_fmt_pct(kelly['impliedKellyGrowthShift'], signed=True)}"
+        ),
+    ]
+
+
+def _format_inversion_lines(report: dict[str, Any]) -> list[str]:
+    lines: list[str] = []
+    if report["priceInversions"]:
+        lines.append("Step 1A — Market-Implied Expectations:")
+        lines.extend(_format_price_inversion_line(inv) for inv in report["priceInversions"])
+    lines.extend(_format_kelly_lines(report.get("kellyInversion")))
+    return lines
+
+
+def _format_epistemic_lines(report: dict[str, Any]) -> list[str]:
+    lines: list[str] = []
+    if report["scenarioSensitivities"]:
+        lines.append("Step 2 — EIG Sensitivity Ranking:")
+        scen_bits = [
+            f"{s['id']} ({s['wealthShare']:.0%} wealth, E_g={s['growthFactorElasticity']:.2f})"
+            for s in report["scenarioSensitivities"]
+        ]
+        lines.append(f"  - Scenarios: {' | '.join(scen_bits)}")
+        for drv in report["driverSensitivities"]:
+            lines.append(
+                f"  - Driver [{drv['scenarioId']}] {drv['id']}: "
+                f"{_fmt_pct(drv['revenueShare'])} rev share (${drv['valueB']:.2f}B)"
+            )
+    epi = report["epistemicContext"]
+    lines.append(
+        f"Epistemic Context: belief_as_of={epi['beliefAsOf']} ({epi['beliefAgeDays']}d) | "
+        f"thesis_intact={_fmt_pct(epi['thesisIntactProbability'])} | "
+        f"industry_thesis={epi['industryThesis'] or 'none'}"
+    )
+    for q in epi["openQuestions"][:3]:
+        lines.append(f"  - Open Q: {q}")
+    for p in epi["unresolvedPredictions"][:3]:
+        lines.append(
+            f"  - Pred {p['id']} (due {p['targetDate']}, p={_fmt_pct(p['probability'])}): {p['claim']}"
+        )
+    return lines
+
+
+def format_ticker_report(report: dict[str, Any]) -> str:
+    """Format a concise deterministic FEP brief for chat/terminal consumption."""
+    lines = [
+        f"=== {report['symbol']} ({report['name']}) — FEP Belief Gap Brief [{report['asOf']}] ===",
+        (
+            f"Price: {_fmt_price(report['price'])} ({report['priceSource']}) | "
+            f"Eff EPS: {_fmt_price(report['effectiveEps'])} | "
+            f"Fwd EPS: {_fmt_price(report['forwardEps'])} | "
+            f"Horizon: {int(report['horizon'])}y | "
+            f"Weight: {report['currentWeight']:.1%} (cap {report['maxWeight']:.0%})"
+        ),
+    ]
+    if report["gate1Broken"]:
+        lines.append(f"Gate 1: BROKEN ({', '.join(report['gate1Reasons'])})")
+    elif report["valuation"]:
+        val = report["valuation"]
+        lines.append(
+            f"Zone: {val['zone']} | E[CAGR] {val['expectedCagr']:.2%} (Geo {val['geometricCagr']:.2%}) | "
+            f"V_buy {_fmt_price(val['bands']['buy'])} | V_fair {_fmt_price(val['bands']['fair'])} | "
+            f"Rec wt {_fmt_pct(val['recommendedWeight'])} (½K {_fmt_pct(val['scaledKelly'])})"
+        )
+    lines.extend(_format_hygiene_lines(report["hygieneFlags"]))
+    lines.extend(_format_inversion_lines(report))
+    lines.extend(_format_epistemic_lines(report))
+    return "\n".join(lines)
+
+
+def _format_portfolio_row(r: dict[str, Any]) -> str:
+    val = r["valuation"] or {}
+    bands = val.get("bands") or {}
+    inv = r["priceInversions"][0] if r["priceInversions"] else {}
+    zone = "BROKEN" if r["gate1Broken"] else val.get("zone", "N/A")
+    codes = [f["code"] for f in r["hygieneFlags"]] + list(inv.get("tailFlags") or [])
+    return (
+        f"{r['symbol']:<6} {zone:<11} {_fmt_price(r['price']):>8} {_fmt_price(bands.get('buy')):>8} "
+        f"{_fmt_pct(inv.get('logGap'), signed=True):>7} {r['currentWeight']:>5.1%} "
+        f"{_fmt_pct(val.get('recommendedWeight')):>6} {_fmt_pct(inv.get('impliedBearProb')):>8} "
+        f"{_fmt_pct(inv.get('impliedBaseEpsCagr')):>8} {r['surprisalScore']:>6.2f} "
+        f"{','.join(codes) or '-'}"
+    )
+
+
+def format_portfolio_summary(reports: list[dict[str, Any]]) -> str:
+    """Format a compact ranked table across all tracked tickers."""
+    header = (
+        f"{'SYM':<6} {'ZONE':<11} {'P0':>8} {'V_BUY':>8} {'GAP':>7} "
+        f"{'W_CUR':>6} {'W_REC':>6} {'P_BEAR*':>8} {'G_BASE*':>8} {'SCORE':>6} FLAGS"
+    )
+    return "\n".join([header, "-" * len(header), *(_format_portfolio_row(r) for r in reports)])
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--ticker", type=str, help="Ticker symbol to diagnose.")
+    group.add_argument("--all", action="store_true", help="Diagnose all tracked tickers.")
+    parser.add_argument(
+        "--snapshot-only",
+        action="store_true",
+        help="Ignore fund_data.json prices and evaluate <SYM>.json snapshots strictly.",
+    )
+    parser.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--as-of", type=str, default=None, help="Override YYYY-MM-DD date.")
+    args = parser.parse_args(argv)
+
+    as_of_date = _parse_iso_day(args.as_of) if args.as_of else None
+    if args.as_of and as_of_date is None:
+        sys.stderr.write(f"Error: invalid --as-of date: {args.as_of}\n")
+        return 2
+
+    if args.all:
+        reports = analyze_portfolio_gaps(
+            args.data_dir, snapshot_only=args.snapshot_only, as_of=as_of_date
+        )
+        print(json.dumps(reports, indent=2) if args.json else format_portfolio_summary(reports))
+        return 0
+
+    configs, fund_prices, holdings = load_analysis_universe(args.data_dir)
+    sym = args.ticker.upper()
+    if sym not in configs:
+        sys.stderr.write(f"Error: ticker {sym} not found in {args.data_dir}\n")
+        return 1
+    report = analyze_ticker_gap(
+        sym, configs, fund_prices, holdings, snapshot_only=args.snapshot_only, as_of=as_of_date
+    )
+    print(json.dumps(report, indent=2) if args.json else format_ticker_report(report))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
