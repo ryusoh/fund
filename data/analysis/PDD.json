@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-11-30T20:31:10.891168+00:00",
+        "asOf": "2026-12-01T12:04:11.673594+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,28 +29,28 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.5719,
-        "forwardPe": 6.966,
+        "pe": 9.72,
+        "forwardPe": 6.9889,
         "beta": -0.079,
-        "marketCap": 125073850368.0,
-        "enterpriseValue": 57218534778.44,
+        "marketCap": 125486637056.0,
+        "enterpriseValue": 57631321466.44,
         "ebitda": 15843772844.62,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-11-30T20:31:10.747300+00:00",
-        "evToEbitda": 3.6114,
-        "eps": 9.18,
-        "price": 87.87,
-        "fiftyDayAverage": 80.2506,
-        "twoHundredDayAverage": 88.9141,
-        "averageVolume": 6736780.0,
-        "averageDailyVolume10Day": 10247610.0,
+        "marketDataUpdatedAt": "2026-12-01T12:04:09.461588+00:00",
+        "evToEbitda": 3.6375,
+        "eps": 9.07,
+        "price": 88.16,
+        "fiftyDayAverage": 80.4358,
+        "twoHundredDayAverage": 88.8538,
+        "averageVolume": 6783464.0,
+        "averageDailyVolume10Day": 11343310.0,
         "pegRatio": 0.38,
         "dividendYield": 0.0
     },
     "risk": {
-        "volatility": 0.3492,
+        "volatility": 0.3491,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -113,12 +113,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0731,
-        "expectedMultiple": 1.4231,
+        "expectedCagr": 0.0698,
+        "expectedMultiple": 1.4014,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0804,
-            "scaledKelly": 0.0402
+            "fullKelly": 0.0581,
+            "scaledKelly": 0.0291
         }
     },
     "belief_state": {
@@ -134,7 +134,7 @@
             "FY2025 Form 20-F Note 15 (ASU 2023-09) revealed Non-PRC pre-tax profit swung from +RMB 6.38B (FY24) to a -RMB 6.12B loss (FY25) with a RMB 1.83B valuation allowance charge (RMB 2.55B ending balance), while PRC pre-tax profit already plateaued at -0.5% YoY.",
             "Escalating EU regulatory pincer: following a €200M DSA Art. 34 fine on May 28, 2026 (IP/26/1178), the European Commission issued preliminary DSA Art. 35 breach findings on Nov 17, 2026 (IP/26/2463) carrying fine exposure up to 6% of global annual turnover.",
             "Below-the-line earnings erosion and tax cliff: 9M 2026 GAAP net income fell -7.4% YoY (Non-GAAP -9.2%), Q3 Non-GAAP net income fell -1.2% YoY, ETR jumped to 18.2% in Q3 (19.5% in 9M), and both core PRC 15% HNTE certificates (RMB 9.60B FY25 tax benefit) expire in 2026.",
-            "Cash black box and governance discount: financing cash flow was <RMB 1M in 9M 2026 (zero buybacks/dividends), Cayman parent held only RMB 45.99M cash at YE25 vs RMB 232.57B inside the VIE and RMB 125.92B legally restricted net assets (plus up to 10% PRC dividend withholding tax), and net PP&E/software surged +386% YTD without cash-flow line disclosure."
+            "Cash black box and governance discount: financing cash flow was <RMB 1M in 9M 2026 (zero buybacks/dividends), Cayman parent held only RMB 45.99M cash at YE25 vs RMB 232.57B inside the VIE and RMB 125.92B legally restricted net assets (plus up to 10% PRC dividend withholding tax), the Nov 24 AGM Form 6-K (Dec 18 meeting) proposes only five routine director re-elections with zero capital-return resolution, and net PP&E/software surged +386% YTD without cash-flow line disclosure."
         ],
         "open_questions": [
             "Will Q4 2026 Transaction Services contract further (>15% YoY) once the Nov 1 EU €2 handling fee stacks on top of the July 1 €3 duty?",
@@ -144,7 +144,7 @@
             "What drove the +386% YTD jump in net PP&E and software (RMB 1.31B to RMB 6.35B) and the RMB 9.50B 9M 2026 Other loss?",
             "What threshold of balance-sheet cash will trigger an inaugural buyback or dividend policy?"
         ],
-        "as_of": "2026-11-19T14:35:00Z",
+        "as_of": "2026-12-01T12:00:00Z",
         "thesis_intact_probability": 0.55
     },
     "predictions": [
@@ -238,6 +238,23 @@
             "situation": "WO8 explicit thesis-intact probability review: set belief_state.thesis_intact_probability = 0.55 (legacy probability preserved separately). Domestic Pinduoduo monetization (+12.1% YoY Online Marketing, 28.8% GAAP OPM, RMB 85.13B 9M OCF) sustains the core cash engine above Gate 1's 0.15 kill threshold, but Non-PRC losses (-RMB 6.12B FY25), US/EU de minimis abolition (Transaction Services -11.7%), Nov 17 EC DSA Art. 35 breach findings, RMB 45.99M Cayman cash with zero capital return, and 2026 HNTE expirations create substantial impairment hazard.",
             "alternatives_rejected": [
                 "Copy legacy probability (0.35) or drop below 0.15 pre-emptively before Q4/FY2026 triggers resolve (rejected: domestic cash generation remains resilient and Q3 consolidated revenue stayed non-negative)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets flat/breakeven Temu": 0.5,
+                "regulatory/tariff & cash-black-box value trap": 0.35,
+                "capital return + Temu stabilization re-rating": 0.15
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-01",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "FEP Belief Gap Audit at $88.16 (FAIR zone: V_buy $70.10, V_fair $90.17, E[CAGR] 6.98%, w_curr 20.0% vs w_rec 2.9%, Δ +17.1% on refreshed $9.07 trailingEps). Step 0 basis audit against SEC EDGAR Q3 2026 6-K (0001104659-26-130116, 100% parity) and Q4 2025 6-K (0001104659-26-034813) resolved FWD_EPS_DIVERGENCE ($12.61 vs $9.07, +39.1%) as a fiscal-year + Non-GAAP + FX mismatch: exact TTM GAAP EPADS is RMB 63.44 ($9.55 at 6.6406 spot FX -> ½K 6.7%), TTM Non-GAAP is RMB 67.54 ($10.17 -> ½K 11.4%), FY26E Non-GAAP consensus is ~$10.78 (½K 14.9% at 4.75y), while Yahoo forwardEps $12.61 is FY27E Non-GAAP consensus (6.99x, double-counting 1.25y growth and assuming HNTE renewal + no major DSA fine). EV/MC = 0.46x reflects $68.6B cash+ST ($86.0B broad liquid, 2.8x-7.4x ex-cash EV/NOPAT across 0%-50% cash haircuts), but Nov 24 AGM Form 6-K (0001104659-26-131295, Dec 18 meeting) lists only five director re-elections with zero capital-return agenda. Rejected market-implied 12% hurdle expectations (g_base* 15.7%, p_bear* 3.7%, exitPe* 15.5x above capital-returning BABA 10.5x-13.6x) and kept scenarios unchanged. Pragmatic sizing conflict (+17.1% overweight vs 2.9% GAAP ½K and above 5-10% normal policy target) remains unresolved: PDD is an active TRIM candidate toward 5-12% on strength unless Q4 2026 (Mar 2027) proves Transaction Services stability, HNTE renewal, or inaugural capital return.",
+            "alternatives_rejected": [
+                "Override model.preferences.overrides.eps to vendor forwardEps $12.61 (rejected: FY27E Non-GAAP consensus double-counts 1.25y of growth and embeds unverified HNTE/DSA assumptions).",
+                "Raise Base growth/exit P/E to justify 20.0% weight (rejected: requires +4.8%/yr uniform growth shift or 15.5x exit P/E without capital return, contradicting Nov 24 AGM 6-K and Q3 revenue stall).",
+                "Execute immediate unprompted trim in journal without user trade execution (rejected: logged as HOLD with explicit TRIM-candidate flag for user portfolio rebalancing review)."
             ],
             "expected_outcomes": {
                 "domestic cash cow resilience offsets flat/breakeven Temu": 0.5,

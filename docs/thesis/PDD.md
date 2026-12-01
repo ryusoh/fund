@@ -6,7 +6,7 @@
 # PDD – Investment Thesis
 
 - **Ticker / Name**: PDD – PDD Holdings Inc.
-- **Date**: 2026-11-19 (initiated 2025-11-15)
+- **Date**: 2026-12-01 (initiated 2025-11-15)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (global equity proxy)
 - **Target CAGR (Hurdle)**: 12%
@@ -395,6 +395,20 @@ Detailed notes can live in separate files under `docs/thesis/PDD/`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-01 – FEP Belief Gap Audit (`/thesis-update PDD gap`)
+
+- Dated market & portfolio snapshot: `$88.16` (`fund_data.json`), `FAIR` zone (`V_buy $70.10` at 12% hurdle, `V_fair $90.17` at 6.5% benchmark, `E[CAGR] 6.98%`, `Geo 4.30%` on refreshed `$9.07` `trailingEps`), held weight `20.0%` (`3,138.48` shares) vs. GH-7 Half-Kelly `2.9%` (`Δ +17.1%`, triggering `JOURNAL_ACTION_CONFLICT`).
+- Primary SEC filings verified:
+    - **Q3 2026 Form 6-K (`0001104659-26-130116`, filed 2026-11-19):** Confirmed 100% verbatim parity with the Nov 19 GlobeNewswire earnings release (`RMB 108,341M` revenue, `RMB 59,819M` Online Marketing, `RMB 48,522M` Transaction Services, `RMB 20.04` GAAP / `RMB 21.04` Non-GAAP Q3 diluted EPADS, `RMB 46.93` / `RMB 49.85` 9M diluted EPADS, `RMB 6,352M` net PP&E/software, `-RMB 9,500M` 9M `Other loss, net`, zero mention of buybacks/dividends).
+    - **Q4 2025 Form 6-K (`0001104659-26-034813`, filed 2026-03-26):** Confirmed Q4 2025 diluted EPADS (`RMB 16.51` GAAP / `RMB 17.69` Non-GAAP), pinning exact TTM diluted EPADS at `RMB 63.44` GAAP (`$9.55` at `6.6406` spot FX) and `RMB 67.54` Non-GAAP (`$10.17`).
+    - **2026 AGM Form 6-K (`0001104659-26-131295`, filed 2026-11-24):** Sets virtual AGM for December 18, 2026 with strictly five routine director re-elections (Lei Chen, Jiazhen Zhao, Anthony Kam Ping Leung, Haifeng Lin, George Yong-Boon Yeo) and zero share-repurchase or dividend resolution.
+- Step 0 basis & Bayesian hypothesis reversal:
+    - **`FWD_EPS_DIVERGENCE` (`$12.61` vs. `$9.07`, `+39.1%`):** Decomposed into stale Yahoo historical FX (`$9.07 → $9.55`, `½K 6.7%`), GAAP→Non-GAAP SBC add-back (`$10.17`, `½K 11.4%`), FY26E Non-GAAP (`~$10.78`, `½K 14.9%` at `4.75y`), and fiscal-year rollover: Yahoo's `$12.61` (`6.99×`) is **FY2027E Non-GAAP consensus** (matching Bernstein's Nov 23 _Outperform_ upgrade at `~6.9×` 2027E), which double-counts `1.25y` of growth in a 5-year engine and assumes clean HNTE renewal + no material EU DSA Art. 35 fine. Rejected overriding `overrides.eps` to `$12.61`.
+    - **`EV_MC_DISTORTION` (`EV/MC = 0.46×`):** Diluted market cap `$129.97B` (`1,474.25M` diluted ADS) vs. `$68.58B` cash & ST investments (`$86.01B` broad liquid including LT deposits; `$7.33B` net merchant-payable float above restricted cash) implies `2.8×–5.0×` core ex-cash EV/NOPAT (or `6.9×–7.4×` even with a 50% trapped-cash haircut). Downside asset backing is real, but Nov 24 AGM 6-K confirms zero near-term capital-return catalyst, contrasting with capital-returning peers BABA (`10.5×–13.6×` fwd P/E) and JD (`6.4×–7.2×` fwd P/E, `6%–12%` total shareholder yield).
+    - **Rejected hurdle-implied expectations & sizing takeaway:** At `$88.16`, the market prices PDD right at our `6.5%` benchmark (`V_fair $90.17`, `p_bear* 37.7%`), but justifying `12%` hurdle or `20.0%` portfolio weight requires `g_base* = 15.7%`, `p_bear* = 3.7%`, `exitPe* = 15.5×`, `σ* = 9.9%`, or `+4.8%/yr` uniform growth uplift. Even on spot-FX TTM GAAP (`6.7%`) or TTM Non-GAAP (`11.4%`), Half-Kelly sits well below the `20.0%` held weight and aligns with §6.1's `5%–10%` normal target.
+- Action:
+    - **HOLD (active TRIM candidate for portfolio rebalancing review; 0 shares changed in journal).** Scenarios and `thesis_intact_probability` (`0.55`) confirmed unchanged; next scheduled catalyst review remains `2027-03-31` (Q4 2026 earnings) or earlier on a final EC DSA Art. 35 order.
+
 #### 2026-11-23 – Explicit thesis-intact probability review (WO8 migration)
 
 - What happened:
@@ -445,7 +459,7 @@ Detailed notes can live in separate files under `docs/thesis/PDD/`.
     - Purpose of the +386% YTD jump in net PP&E and software (RMB 1.31B → RMB 6.35B) and composition of the RMB 9.50B 9M 2026 `Other loss, net`.
     - What internal cash threshold or governance change, if any, will trigger an inaugural share repurchase or dividend program.
 - Planned research:
-    - Confirm Q3 2026 Form 6-K on EDGAR and read the verbatim Q3 2026 earnings call transcript once available.
+    - Read the verbatim Q3 2026 earnings call transcript once available to resolve quarantined call Q&A items (Q3 2026 Form 6-K `0001104659-26-130116` confirmed 100% parity on EDGAR on 2026-12-01).
     - Re-audit FY2026 Form 20-F (Note 15 Non-PRC PBT, HNTE renewal, Cayman/VIE cash split, and full cash-flow capex line) upon release in spring 2027.
     - Track EU DSA Article 35 enforcement milestones and Q4 2026 Transaction Services / S&M elasticity against registered falsifier predictions.
 
