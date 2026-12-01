@@ -856,7 +856,7 @@
             "2026-11-06": 9.669999999999998
         },
         "currency": "USD",
-        "current_ttm": 11.12
+        "current_ttm": 10.9
     },
     "CI": {
         "points": {
@@ -3501,7 +3501,7 @@
             "2026-10-20": 3.46
         },
         "currency": "USD",
-        "current_ttm": 3.43
+        "current_ttm": 3.46
     },
     "NLY": {
         "points": {
@@ -3662,7 +3662,7 @@
             "2026-11-17": 9.350000000000001
         },
         "currency": "USD",
-        "current_ttm": 9.18
+        "current_ttm": 9.31
     },
     "O": {
         "points": {
@@ -5176,7 +5176,7 @@
             "2026-10-29": 10.389999999999999
         },
         "currency": "USD",
-        "current_ttm": 10.0
+        "current_ttm": 9.88
     },
     "TSLA": {
         "points": {
