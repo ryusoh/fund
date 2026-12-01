@@ -106,12 +106,17 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
 (`DEEP_VALUE`, `OVERVALUED`, `|w_curr - w_rec| >> deadband`, or a `HOLD` /
 `WATCH` journal conflict). Keep the run single-agent inline by default:
 
-1. **Deterministic Step 0 (`belief_gap.py`):** Run
-   `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` first.
+1. **Deterministic Step 0 (`belief_gap.py`):** Refresh market data first via
+   `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` if
+   `marketDataUpdatedAt` is stale so dated journal/thesis snapshots are written
+   once, then run `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>`.
    Triage Step 0 hygiene flags (`FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
    `EV_MC_DISTORTION`, `CAP_BREACH`, `JOURNAL_ACTION_CONFLICT`) against the
-   latest 10-Q/10-K/20-F via `filings_adapter` before searching external
-   narratives.
+   latest 10-Q/10-K/20-F/6-K via `filings_adapter` (or EDGAR for 6-K exhibits)
+   before searching external narratives. Use
+   `belief_gap --ticker <TICKER> --eps <VAL>` to test counterfactual EPS bases
+   (e.g. spot-FX GAAP for ADRs or TTM Non-GAAP; check whether late-year
+   `forwardEps` has rolled to FY+2 consensus).
 2. **Bayesian hypothesis reversal ("Prove market / sizing gap right"):**
    Anchor the search on the inverted expectations (`p_bear*`, `g_base*`, `Δg*`,
    `exitPe*`, `σ*`, `½K(fwdEps)`) and top EIG drivers. Inspect `filings_adapter`,

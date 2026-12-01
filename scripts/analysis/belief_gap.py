@@ -911,6 +911,7 @@ def analyze_ticker_gap(
     *,
     snapshot_only: bool = False,
     as_of: date | None = None,
+    eps_override: float | None = None,
 ) -> dict[str, Any]:
     """Compute full FEP expectations inversion, Kelly surprisal, and EIG brief for one ticker."""
     sym = symbol.upper()
@@ -922,6 +923,8 @@ def analyze_ticker_gap(
     w_curr = _compute_portfolio_weights(configs, fund_prices, holdings, snapshot_only).get(sym, 0.0)
     price, price_source = _resolve_effective_price(config, fund_prices, snapshot_only)
     inputs = _extract_model_inputs(config, price)
+    if eps_override is not None:
+        inputs["eps"] = eps_override
     latest_journal = _latest_journal_entry(config.get("decision_journal"))
     gate1_broken, gate1_reasons = _evaluate_gate1(config, latest_journal, inputs["eps"])
 
@@ -1170,7 +1173,7 @@ def format_portfolio_summary(reports: list[dict[str, Any]]) -> str:
     return "\n".join([header, "-" * len(header), *(_format_portfolio_row(r) for r in reports)])
 
 
-def main(argv: list[str] | None = None) -> int:
+def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--ticker", type=str, help="Ticker symbol to diagnose.")
@@ -1183,11 +1186,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--as-of", type=str, default=None, help="Override YYYY-MM-DD date.")
-    args = parser.parse_args(argv)
+    parser.add_argument(
+        "--eps",
+        type=float,
+        default=None,
+        help="Counterfactual effective EPS for --ticker sensitivity checks (read-only).",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_arg_parser().parse_args(argv)
 
     as_of_date = _parse_iso_day(args.as_of) if args.as_of else None
     if args.as_of and as_of_date is None:
         sys.stderr.write(f"Error: invalid --as-of date: {args.as_of}\n")
+        return 2
+    if args.eps is not None and not math.isfinite(args.eps):
+        sys.stderr.write(f"Error: invalid --eps value: {args.eps}\n")
         return 2
 
     if args.all:
@@ -1203,7 +1219,13 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"Error: ticker {sym} not found in {args.data_dir}\n")
         return 1
     report = analyze_ticker_gap(
-        sym, configs, fund_prices, holdings, snapshot_only=args.snapshot_only, as_of=as_of_date
+        sym,
+        configs,
+        fund_prices,
+        holdings,
+        snapshot_only=args.snapshot_only,
+        as_of=as_of_date,
+        eps_override=args.eps,
     )
     print(json.dumps(report, indent=2) if args.json else format_ticker_report(report))
     return 0

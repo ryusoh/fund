@@ -390,3 +390,24 @@ def test_cli_main_modes_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture
 
     assert belief_gap.main(["--ticker", "MISSING", "--data-dir", str(analysis_dir)]) == 1
     assert belief_gap.main(["--all", "--data-dir", str(analysis_dir), "--as-of", "not-a-date"]) == 2
+    assert (
+        belief_gap.main(["--ticker", "AAA", "--data-dir", str(analysis_dir), "--eps", "nan"]) == 2
+    )
+
+    rc_eps = belief_gap.main(
+        [
+            "--ticker",
+            "AAA",
+            "--json",
+            "--data-dir",
+            str(analysis_dir),
+            "--as-of",
+            "2026-11-29",
+            "--eps",
+            "12.5",
+        ]
+    )
+    assert rc_eps == 0
+    eps_parsed = json.loads(capsys.readouterr().out)
+    assert eps_parsed["effectiveEps"] == 12.5
+    assert eps_parsed["valuation"]["bands"]["buy"] > parsed["valuation"]["bands"]["buy"]

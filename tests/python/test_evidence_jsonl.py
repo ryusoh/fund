@@ -1,0 +1,43 @@
+"""Integrity tests for data/analysis/*.evidence.jsonl append-only logs."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+ANALYSIS_DIR = Path(__file__).resolve().parents[2] / "data" / "analysis"
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+VALID_DIRECTIONS = {"bullish", "bearish", "neutral"}
+
+
+def test_evidence_jsonl_files_are_strict_jsonl() -> None:
+    files = sorted(ANALYSIS_DIR.glob("*.evidence.jsonl"))
+    assert files, f"No *.evidence.jsonl files found under {ANALYSIS_DIR}"
+
+    for path in files:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        assert lines, f"{path.name} must not be empty"
+        for idx, line in enumerate(lines, start=1):
+            assert line.strip() != "", f"{path.name}:{idx} contains a blank line"
+            obj = json.loads(line)
+            assert isinstance(obj, dict), f"{path.name}:{idx} must be a JSON object"
+            assert ISO_DATE_RE.match(
+                str(obj.get("date", ""))
+            ), f"{path.name}:{idx} invalid date: {obj.get('date')!r}"
+            assert (
+                isinstance(obj.get("claim"), str) and obj["claim"].strip()
+            ), f"{path.name}:{idx} missing non-empty claim"
+            assert (
+                obj.get("direction") in VALID_DIRECTIONS
+            ), f"{path.name}:{idx} invalid direction: {obj.get('direction')!r}"
+            strength = obj.get("strength")
+            assert isinstance(strength, (int, float)) and not isinstance(
+                strength, bool
+            ), f"{path.name}:{idx} non-numeric strength: {strength!r}"
+            assert (
+                0.0 <= float(strength) <= 1.0
+            ), f"{path.name}:{idx} strength out of [0, 1]: {strength}"
+            assert (
+                isinstance(obj.get("source_url"), str) and obj["source_url"].strip()
+            ), f"{path.name}:{idx} missing non-empty source_url"
