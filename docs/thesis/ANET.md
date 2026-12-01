@@ -497,6 +497,26 @@ Detailed notes live under `docs/thesis/ANET/`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-01 – FEP belief-gap audit: zero price surprisal, structural Kelly/cap override (+24.4%)
+
+- What happened:
+    - Ran `/thesis-update ANET gap` (`sync_configs --ticker ANET` + `belief_gap --ticker ANET`) at **$182.13** (`31.8%` portfolio weight vs `30.0%` hard cap, `15.0%` §6.1 discretionary risk cap, and `7.4%` GH-7 Half-Kelly). Ingested and directly read the [Q3 2026 10-Q](https://www.sec.gov/Archives/edgar/data/1596532/000159653226000254/anet-20260930.htm) (`fil_0001596532-26-000254`).
+    - **Step 0 hygiene triage:**
+        - `FWD_EPS_DIVERGENCE` (`$6.04` vs `$3.97`, `+52.1%`): Verified EPS ladder — SEC TTM GAAP diluted EPS **$3.73** (Q3 10-Q Note 6 `s_0002_c18`: 9M'26 `$2.98` + Q4'25 `$0.75`), TTM Non-GAAP **$3.91** (`$0.82+$0.87+$1.02+$1.20`), Yahoo Finance vendor `market.eps` **$3.97**, FY2026E consensus **$4.38**, and `forwardEps` **$6.04** = late-year rolled **FY2027E** consensus. Rejected overriding with `$6.04` (double-counts ~1.25y growth).
+        - `DRIVER_SCENARIO_DRIFT` (`$9.08` vs `$7.49`, `+21.3%`): Primarily a horizon offset — `drivers` models **FY2030** (`4.25y` from Q3'26), whereas the engine compounds 5.0 rolling years (`$3.97 × 1.18⁵ = $9.08`, late FY2031). Aligned to the same 4.25-year FY2030 window on SEC GAAP `$3.73`, `$3.73 × 1.18^4.25 = $7.54` vs `$7.49` (`+0.7%`).
+        - `JOURNAL_ACTION_CONFLICT` (`+24.4%` sizing gap): **Genuine revealed-preference surprisal.** Price-vs-value surprisal is near zero (`V_buy $185.02`, `E[CAGR] 12.35%`, `ln(P0/V_buy) -1.6%`, `p_bear* 17.1%` vs `15%`, `g_base* 17.0%` vs `18.0%`; on SEC GAAP `$3.73`, `V_buy $173.84`, `E[CAGR] 10.96%`, `½K 5.7%`). By contrast, `31.8%` held breaches the `30%` hard cap (`+1.8%`) and cannot be justified by any EPS basis (`½K(fwdEps) = 19.3%` even on double-counted FY2027E `$6.04`; `σ* = 29.8%` vs actual `59.4%` vol; `Δg_kelly* = +20.2%/yr`), compounded by shared AI-capex factor correlation with GOOG (`docs/thesis/industry/ai-networking.md` §5).
+    - **New primary evidence since 2026-11-17 (offsetting):**
+        - **Bullish / reassuring:** Q3 10-Q Note 3 (`s_0002_c10`) deferred-revenue roll-forward showed $1,715.0M recognized from beginning balance (2.45× Q3'25's $699.7M) and $1,688.6M in new Q3 deferrals (+27.5% YoY), confirming Q3's -0.4% ending dip reflected faster customer acceptances rather than an order stall. Inventory breakdown verified ($1,137.9M raw materials, $2,071.9M finished goods incl. $874.3M evaluation; `s_0002_c08`); zero 9M buybacks confirmed ($817.9M authorization remaining; `s_0002_c15`). Mid-Nov expansion of EtherLink R4 5nm routing platforms for distributed AI inference.
+        - **Bearish / competitive:** NVIDIA Q3 FY27 (reported 2026-11-17) networking revenue exceeded **$21B** in a single quarter (>$84B run rate), with **Meta** expanding deployments of Vera Rubin systems using **NVIDIA Spectrum-X Ethernet** and BlueField-4 DPUs, and NVIDIA Photonics CPO switches live in production at Lambda (>10,000 GB300 GPUs). Dell'Oro 2026 AI back-end Ethernet switch tracking ranks **Celestica (ODM)** and **NVIDIA (Spectrum-X)** #1/#2 with **Arista #3** (narrower gap adjusting for deferred revenue) and Cisco #4 gaining sequential share.
+- Impact on scenarios:
+    - **Bull 0.35 / Base 0.50 / Bear 0.15, EPS CAGRs (28%/18%/8%), exit P/Es (38x/28x/20x), and `thesis_intact_probability` (0.80) unchanged.** Positive Q3 10-Q deferred-revenue conversion offsets incremental competitive evidence from NVIDIA Q3 FY27 and Dell'Oro rankings; added prediction `anet-q4-fy26-deferred-rev` to test year-end deferred revenue vs `$5,372.4M` without inventory reserves.
+- Action:
+    - **HOLD (logged pending user trim decision; explicit governance flag).** Operating thesis and fair valuation are intact, so the only live tension is position sizing (`31.8%` vs `30%` hard cap / `15%` §6.1 discretionary cap / `5.7–7.4%` ½K). Any trim is a pure risk-budget / cap-compliance decision, not a valuation call. Scheduled review remains `2027-02-15`.
+- TODO:
+    - User decision: trim ANET back inside the `30%` hard cap (and evaluate path toward `15%` §6.1 risk cap / correlated Kelly budget alongside GOOG).
+    - Roll the FY2030 driver build forward to FY2031 upon FY2026 10-K publication (Feb 2027) to eliminate the `DRIVER_SCENARIO_DRIFT` horizon offset.
+    - Obtain exact Dell'Oro/Crehan percentage shares (including deferred-revenue-adjusted share) and Meta's Vera Rubin Spectrum-X vs EtherLink networking split.
+
 #### 2026-11-23 – Explicit thesis-intact probability review (WO8 migration)
 
 - What happened:
