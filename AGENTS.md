@@ -251,3 +251,8 @@ doc before touching the area.
   their direction (overvalued names never trigger `BUY`). Market data uses two
   staleness scopes: per-ticker `market.marketDataUpdatedAt` vs. global
   `event_flags.generatedAt`.
+- **Anki R2 privacy boundary** (`~/dev/anki/docs/anki-knowledge-graph-architecture.md`).
+  Card fields (`flds`), user tags, and private deck topic counts under
+  `~/dev/anki/data/cloudflare/` are private R2 data — never transcribe them into
+  git-tracked `fund` docs, code, tests, or `data/`. Keep local aliases, caches,
+  and staged card JSONLs under gitignored `.agents/state/`.

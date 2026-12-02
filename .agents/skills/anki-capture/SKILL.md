@@ -14,7 +14,8 @@ flashcards in the Anki **金融** deck. Design context:
 
 - **Downstream of committed docs:** author cards strictly from an artifact in
   git (or being committed this session) so every claim traces to persisted
-  source lines.
+  source lines. Never transcribe private `~/dev/anki/data/cloudflare/` card
+  fields, user tags, or deck topic counts into git-tracked `fund` files.
 - **LLM authors, code gates:** write JSONL to `.agents/state/anki_cards.jsonl`
   (gitignored; overwrite fresh each run) and let the networking repo's
   validator, density gate, dedup, and AnkiConnect importer control what enters
@@ -50,7 +51,8 @@ python3 ~/dev/networking/tools/research/anki_retention.py --gaps --top 10
 python3 ~/dev/networking/tools/research/anki_card_validator.py \
     /Users/lz/dev/fund/.agents/state/anki_cards.jsonl
 
-# 3. Density gate (against pinned 金融 baseline; re-author any enrich/consolidate flags)
+# 3. Density gate (defaults to --mode auto: AnkiConnect with staged fallback;
+#    re-author any enrich/consolidate flags)
 python3 ~/dev/networking/tools/research/anki_density_gate.py \
     --cards /Users/lz/dev/fund/.agents/state/anki_cards.jsonl
 
@@ -60,7 +62,7 @@ python3 ~/dev/networking/tools/research/anki_density_gate.py \
 
 # 5. Human review: show the JSONL diff to the user before importing.
 
-# 6. Import (re-runs validator internally; --auto-launch starts Anki; dedupes by front hash)
+# 6. Import (re-runs validator internally; --auto-launch starts Anki; bypasses system proxies on loopback)
 python3 ~/dev/networking/tools/research/anki_generator.py --import --deck "金融" \
     --cards /Users/lz/dev/fund/.agents/state/anki_cards.jsonl --auto-launch
 ```
@@ -69,20 +71,20 @@ python3 ~/dev/networking/tools/research/anki_generator.py --import --deck "金�
 
 - **Update in place** (non-falsifying refinements that preserve review history
   and stay synced with source docs): edit the staged JSONL, re-run steps 2–3,
-  then run `anki_generator.py` with `--update` instead of `--import`. It matches
-  notes via the coverage ledger's `note_id`, skips unchanged cards, and re-adds
-  deleted/new ones. To refine a pre-system Basic (`Front`/`Back`) note that has
-  no `.anki_coverage.json` entry, include `"note_id": <int>` on that JSONL line
-  (preserves existing note tags and rejects non-Basic notes).
+  then run `anki_generator.py` with `--update` (supports `--auto-launch`). It
+  matches notes via the coverage ledger's `note_id`, skips unchanged cards, and
+  re-adds deleted/new ones. To refine a pre-system Basic (`Front`/`Back`) note
+  that has no `.anki_coverage.json` entry, include `"note_id": <int>` on that
+  JSONL line (preserves existing note tags and rejects non-Basic notes).
 - **Supersede a falsified legacy card** (FEP Regime 2 — when primary evidence
   refutes the prior card, so FSRS must reset to `ivl = 0` on a replacement card
   instead of keeping a multi-year interval): show the diff and get user
-  confirmation, suspend and tag the old note `superseded`, then import the new
-  replacement card via steps 1–6:
+  confirmation, suspend and tag the old note `superseded` (`--auto-launch`
+  supported), then import the new replacement card via steps 1–6:
 
 ```bash
 python3 ~/dev/networking/tools/research/anki_generator.py \
-    --supersede-notes <NOTE_ID> --deck "金融"
+    --supersede-notes <NOTE_ID> --deck "金融" --auto-launch
 ```
 
 - **Single ad-hoc card:**
