@@ -89,8 +89,10 @@ The user, other agents, and background sessions edit this tree concurrently.
 
 ## Visual changes
 
-You can't judge rendering, and unit tests can't see colour, layout, or the
-Chromium-only liquid-glass lens. For a visual change: green tests, then one
+Read `DESIGN.md` before changing UI, CSS, or Canvas styling — it defines the
+repo's dark-only palette, typography, page-scoping boundaries, and glass
+conventions. You can't judge rendering, and unit tests can't see colour, layout,
+or the Chromium-only liquid-glass lens. For a visual change: green tests, then one
 `make screenshot URL=/<page>/` (read the PNG) to confirm it rendered and is
 placed, then hand off. Report objectively checkable facts (DOM attribute,
 contrast ratio, passing test) and leave aesthetic or "matches the reference"
