@@ -1,8 +1,8 @@
 # Free Energy Principle (FEP) Belief-Update & Epistemic Foraging Design
 
-**Status: Locked Design & Executable Implementation Plan (`/grill-me` Resolved)**
-**Date: 2026-11-29**
-**Related Docs:** `docs/fermat-pascal-kelly-system.md` · `docs/analysis-decision-chart-design.md` · `docs/ai_update_flow.md` · `docs/research/compounding-research-engine.md` · `docs/research/kelly-tier-b-design.md`
+**Status: Locked Design & Executable Implementation Plan (`Q1–Q7` Implemented · Phase 2 `Q8–Q13` `/grill-me` Resolved)**
+**Date: 2026-11-29 (Phase 2 locked 2026-12-02)**
+**Related Docs:** `docs/fermat-pascal-kelly-system.md` · `docs/analysis-decision-chart-design.md` · `docs/ai_update_flow.md` · `docs/research/compounding-research-engine.md` · `docs/research/cross-repo-anki-synergy.md` · `docs/research/kelly-tier-b-design.md`
 
 ---
 
@@ -212,4 +212,139 @@ venv/bin/python scripts/sync_commands.py && make sync-check && venv/bin/pytest t
 
 ```bash
 npx prettier --write docs/fermat-pascal-kelly-system.md docs/analysis-decision-chart-design.md docs/research/fep-belief-update-design.md && make precommit-fix
+```
+
+---
+
+## 6. Phase 2 — Hierarchical First-Principles Prior (`金融` Deck) & Bi-Directional Memory Reconsolidation
+
+### 6.1 The Missing Generative Layer: $q_{\text{json}}(\theta)$ as a Lossy Projection of $\psi_{\text{anki}}$
+
+Phase 1 (`WO1–WO3`) closed the loop between Market Price ($P_0$), Portfolio Allocation ($w_{\text{curr}}$), and the Parametric Scenario Config ($q_{\text{json}}(\theta)$ in `data/analysis/<TICKER>.json`), treating Anki strictly as a **downstream write sink (`COMMIT → DISTILL`)** via `/anki-capture`.
+
+However, the investor's first-principles knowledge universe was researched and consolidated into the **`金融` Anki deck** _before_ `data/analysis/<TICKER>.json` and `docs/thesis/<TICKER>.md` existed. Under Active Inference, variational free energy decomposes into a **hierarchical prior-divergence (complexity)** term plus an **empirical observation-accuracy** term:
+
+$$
+F = \underbrace{D_{\text{KL}}\!\bigl[q_{\text{json}}(\theta) \,\|\, p(\theta \mid \psi_{\text{anki}})\bigr]}_{\text{Projection loss vs. 金融 first-principles prior}} - \underbrace{\mathbb{E}_{q_{\text{json}}}[\ln p(o_{\text{filings}, P_0} \mid \theta)]}_{\text{Empirical accuracy on recent filings \& price}}
+$$
+
+Auditing only $q_{\text{json}}(\theta)$ against $o_{\text{filings}, P_0}$ leaves `/thesis-update <TICKER> gap` blind to $p(\theta \mid \psi_{\text{anki}})$:
+
+1. **Revealed-Preference Misattribution:** When $w_{\text{curr}} \gg w_{\text{rec}}$, a 2-way audit cannot distinguish **(a)** uncompiled causal priors in `金融` (structural unit-economics floors or switching-cost mechanics) that justify tighter downside bounds from **(b)** a stale pre-system mental card refuted by post-card disclosures, or **(c)** unanchored sizing drift.
+2. **Missing Prior Precision ($\Pi$):** In FEP, prediction error updates are scaled by inverse-variance precision ($\Pi_{\text{obs}} / (\Pi_{\text{prior}} + \Pi_{\text{obs}})$). The local Anki graph and review logs already encode both **structural precision** (PageRank centrality over explicit cross-references) and **cognitive consolidation precision** (review stability: `reps`, `ivl`, `lapses`).
+3. **Unreconsolidated Biological Memory:** When a `gap` audit falsifies a pre-system causal syllogism (e.g., _"Ethernet wins therefore Arista wins"_ in `data/analysis/ANET.json`), patching `<TICKER>.json` alone leaves any corresponding flashcard intact — so FSRS continues rehearsing a refuted prior across future review cycles.
+
+```mermaid
+flowchart LR
+    ANKI["金融 Deck (Local Staged Notes, Graph & FSRS Stats)"] -->|"Step 0B: anki_prior"| PRIOR["Prior Brief: Consolidated Hubs, Fragile Gaps, 1-Hop Blanket"]
+    PV["plot valuation"] --> BG["belief_gap.py (Inversions + EIG)"]
+    BG & PRIOR --> TRI["Step 1: 3-Way FEP Triangulation (P0 x q_json x q_anki)"]
+    TRI -->|"1. Uncompiled Prior"| COMP["Compile mechanism -> scenarios / drivers / thesis"]
+    TRI -->|"2. Falsified Card"| DUAL["Patch JSON + stage 金融 card reconsolidation"]
+    TRI -->|"3. Market Mispricing"| ACT["High-Π conviction -> decision_journal -> Act"]
+    TRI -->|"4. Unanchored Drift"| TRIM["Flag governance cap / sizing trim"]
+```
+
+---
+
+### 6.2 Local Architecture, Privacy Boundary & Cross-Repo Wiring Gaps
+
+**Strict Privacy Invariant (matching `~/dev/anki/docs/anki-knowledge-graph-architecture.md`):** Full card fields (`flds`), user `tags`, and private topic distributions under `~/dev/anki/data/cloudflare/` are private R2-gated data and must **never** be copied, quoted, hardcoded, or summarized into git-tracked docs, source code, test fixtures, or `data/` artifacts in public repositories. All local prior caches live strictly under gitignored `.agents/state/`.
+
+Read-side prior retrieval requires **zero external APIs and zero live Anki Desktop dependency**, reading local exports in `~/dev/anki` when present and failing open cleanly in CI:
+
+- **Private Staged Note Fields (`~/dev/anki/data/cloudflare/collection/notes.json.gz`):** Local R2-staged note records (`guid`, `mid`, `flds`, `tags`, `deck`) filtered at runtime to `deck == "金融"`.
+- **Precomputed Knowledge Graph (`~/dev/anki/graph/graph_data.json`):** Deck-scoped nodes (`id` = `guid`, `label`, `pagerank`) and weighted intra-deck cross-reference edges (`source`, `target`, `weight`).
+- **Offline Review Telemetry (`~/dev/anki/data/anki/{notes,cards}.json.gz`):** Anonymized scheduling records joinable offline via `guid ↔ nid` to obtain `reps`, `lapses`, `ivl`, `factor`, and `due`.
+
+| FEP Capability                                                                       | Existing Infrastructure                                                                                                                             | Code-Verified Gap                                                                                                                                                                                                                     |
+| :----------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Bilingual Prior Retrieval** ($\psi_{\text{anki}}$)                                 | Local staged `notes.json.gz` (`~/dev/anki`) · BM25 + dense RRF in `~/dev/networking/tools/research/search_chunks.py` · `jieba` in `anki_density.py` | `search_chunks.py` indexes `networking/research/` courseware only using `\b\w+\b`; `fund`'s `venv` is stdlib-only (`stdlib` CJK unigrams/bigrams + ASCII tokens avoid new pip deps).                                                  |
+| **Structural Precision & 1-Hop Markov Blanket** ($\Pi_{\text{struct}}, \mathcal{B}$) | `graph_data.json` (`~/dev/anki`) · `~/dev/networking/tools/research/anki_graph_bridge.py`                                                           | `AnkiGraphBridge` matches front `label` with ASCII-only `\b[A-Za-z0-9_-]{3,}\b`, missing CJK concept titles and ignoring `links` 1-hop neighborhood traversal.                                                                        |
+| **Offline Memory Precision** ($\Pi_{\text{mem}}$)                                    | `cards.json.gz` + `notes.json.gz` (`~/dev/anki`) · `~/dev/networking/tools/research/anki_retention.py`                                              | `anki_retention.py` queries live `AnkiConnect` (`127.0.0.1:8765`) — failing open to `[]` whenever Anki Desktop is closed instead of reading local `.json.gz` exports.                                                                 |
+| **Legacy Card Reconsolidation**                                                      | `~/dev/networking/tools/research/anki_generator.py` (`--import`, `--update`) + `anki_card_validator.py` + `anki_density_gate.py`                    | `update_reviewed_cards()` resolves `note_id` exclusively via `networking/research/.anki_coverage.json` (`chunk_id`), so pre-system cards (keyed by `guid`/`nid`) cannot be updated in place without explicit `guid`/`note_id` lookup. |
+
+---
+
+### 6.3 Enhanced `/thesis-update <TICKER> gap` Architecture
+
+1. **Step 0B — Offline Prior & Blanket Brief (`scripts/analysis/anki_prior.py`):**
+    - Run alongside `belief_gap.py` over local `~/dev/anki` exports (caching a gitignored index under `.agents/state/` keyed on source `mtime`, and gracefully returning a skipped status in CI or hosts without `~/dev/anki`).
+    - Auto-seed queries from public `<TICKER>.json` fields (`symbol`, `name`, `drivers`, `open_questions`, `industry_thesis`) plus optional gitignored local alias/tag-exclusion rules (`.agents/state/anki_prior_config.json`) and CLI `--query`; rank with CJK-bigram + ASCII BM25 and expand 1-hop along `graph_data.json` edges to surface Markov-blanket mechanism hubs.
+    - Partition retrieved priors into **Consolidated Hyperpriors** (`ivl >= 180d`, `reps >= 3`, `lapses == 0`), **Fragile / Recent Priors** (`lapses >= 1` or `ivl < 90d` or `reps <= 2`), and **Uncovered EIG Drivers** (`0` matching cards).
+2. **Step 1 — Three-Way Surprisal Triangulation** ($P_0 \times q_{\text{json}} \times q_{\text{anki}}$):
+    - Classify each price or Kelly gap into one of four regimes before proposing edits:
+        - **Regime 1 · Uncompiled Prior (Projection Loss):** High-precision `金融` mechanisms explain the conviction behind `w_curr` and hold up against primary SEC/IR sources, but `<TICKER>.json` lacks them → compile into `scenarios`, `drivers`, `exitPe` anchors, or `thesis_intact_probability` (strictly after `verify >= 0.60` primary-source confirmation; `risk.volatility` stays market-derived).
+        - **Regime 2 · Falsified Legacy Prior:** Market + recent primary disclosures refute a causal rule recorded in a pre-system `金融` card → update `<TICKER>.json` **and** stage a surprisal-matched `金融` reconsolidation action (suspend + tag refuted note `superseded` via AnkiConnect, and import a fresh `ivl = 0` replacement card via `/anki-capture` so FSRS actively rehearses the new posterior).
+        - **Regime 3 · High-Precision Market Mispricing:** Both $q_{\text{anki}}$ and $q_{\text{json}}$ align and survive the "Prove Market Right" confirm pass → log high-$\Pi$ conviction in `decision_journal` (citing public primary sources only) and surface pragmatic action (`BUY`/`ADD`/`HOLD`).
+        - **Regime 4 · Unanchored Sizing Drift:** Neither `金融` priors nor primary filings support `σ*` / `Δg_kelly*` → surface explicit governance `TRIM` / cap-override decision without bending scenario inputs.
+3. **Step 2 — Precision-Modulated EIG & Bayesian Inertia:**
+    - Prioritize inline primary-source checks on `driverSensitivity × PriorFragility` (uncovered drivers and fragile/lapsed hubs first).
+    - Apply precision-weighted inertia: overturning a high-PageRank, consolidated structural prior requires direct primary-source falsification (`filings_adapter verify >= 0.60`), whereas peripheral/unconsolidated assumptions update readily.
+4. **Step 3 — Bi-Directional Memory Reconsolidation (`金融` Write-Back):**
+    - **New structural discoveries & falsified-prior replacements:** Feed into `/anki-capture` (`ivl = 0`) using CJK-aware hub matching so new card fronts wire into existing `金融` PageRank hubs; suspend + tag any falsified legacy `note_id` as `superseded` after user confirmation.
+    - **Non-falsifying refinements on Basic cards:** Stage an explicit `note_id` update in `.agents/state/anki_cards.jsonl` via `anki_generator.py --update` to preserve FSRS `ivl`/`reps`.
+
+---
+
+### 6.4 Locked Phase 2 Design Decisions (`Q8–Q13`, `/grill-me` Resolved)
+
+| Branch                                                                   | Locked Decision                                                                                                                                                                                                                                                                                                                                                                                                      |
+| :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Q8 · Repo Ownership & Read CLI Surface**                               | **Standalone stdlib `scripts/analysis/anki_prior.py` in `fund`.** Reads local `~/dev/anki` exports offline, caches deck-scoped index state in gitignored `.agents/state/`, and fails open cleanly when `~/dev/anki` is absent (e.g., CI); AnkiConnect write/validation/bridge gates remain in `~/dev/networking`.                                                                                                    |
+| **Q9 · Retrieval & Markov-Blanket Scope**                                | **Two-stage Graph-Seeded Hybrid Retrieval.** Auto-seed queries from public `<SYM>.json` (`symbol`, `name`, `drivers`, `open_questions`, `industry_thesis`) + optional gitignored `.agents/state/anki_prior_config.json` (for private CJK aliases and off-domain tag exclusions) + `--query`; rank via stdlib CJK unigram/bigram + ASCII BM25 and expand 1-hop along `graph_data.json` edges for Markov-blanket hubs. |
+| **Q10 · Prior Precision ($\Pi_c$) Definition**                           | **Orthogonal 2D Buckets (`PageRank ⊥ FSRS`).** Rank retrieved priors by relevance × `PageRank` percentile, tagging each card `Consolidated` (`ivl >= 180d`, `reps >= 3`, `lapses == 0`) vs `Fragile/Recent` (`lapses >= 1` or `ivl < 90d` or `reps <= 2`), plus flagging `Uncovered EIG Drivers` (`0` matching cards).                                                                                               |
+| **Q11 · Allowed Model Coupling** ($q_{\text{anki}} \to q_{\text{json}}$) | **Scenarios, `drivers`, `exitPe` anchors, and `thesis_intact_probability` only (after primary-source confirm pass `>= 0.60`).** Keep `risk.volatility` market-derived — never override `volatility` downward from qualitative card conviction.                                                                                                                                                                       |
+| **Q12 · Legacy Card Reconsolidation Policy**                             | **Surprisal-Matched Reconsolidation (Human-Gated).** When primary evidence falsifies a legacy card, suspend + tag the old `note_id` as `superseded` via AnkiConnect and import a fresh `ivl = 0` posterior card via `/anki-capture` so FSRS actively schedules early repetitions; reserve in-place `updateNoteFields` (by `note_id`) for non-falsifying refinements on Basic cards.                                  |
+| **Q13 · Public Repo Provenance & Privacy Boundary**                      | **Strictly Ephemeral Anki Reads, Public-Source-Only Git Writes.** Keep `anki_prior.py` outputs strictly in chat + gitignored `.agents/state/`; git-tracked `fund` files (`docs/thesis/`, `decision_journal`, `*.evidence.jsonl`) cite only public primary sources — zero private card text, tags, counts, or `guid`s.                                                                                                |
+
+---
+
+## 7. Phase 2 Implementation Plan — Locked Work Orders (`WO4–WO6`)
+
+Ready for execution via `/implement-action-items` or inline step-by-step verification:
+
+### `WO4` — Implement `scripts/analysis/anki_prior.py` & `tests/python/test_anki_prior.py` (`fund` repo)
+
+- **Files to create/touch:**
+    - Create `scripts/analysis/anki_prior.py`
+    - Create `tests/python/test_anki_prior.py`
+- **CLI & Architecture Details:**
+    - Interface: `venv/bin/python -m scripts.analysis.anki_prior --ticker <SYM> [--query "<extra terms>"] [--top <N>] [--anki-root <PATH>] [--config <PATH>] [--no-cache] [--json]`.
+    - **Fail-open guarantee:** When `--anki-root` (default `~/dev/anki` or `$ANKI_REPO_ROOT`) or staged files (`data/cloudflare/collection/notes.json.gz`, `data/anki/notes.json.gz`, `data/anki/cards.json.gz`, `graph/graph_data.json`) are absent, exit `0` with `{"available": false, "reason": "..."}` (or a 1-line human notice) and never fail CI.
+    - **Mtime-keyed local cache:** Materialize deck-filtered index metadata in gitignored `.agents/state/anki_prior_cache.json.gz` keyed on input files' `(mtime_ns, size)` so repeat runs finish in `<250ms`.
+    - **Privacy-clean config:** Read optional gitignored `.agents/state/anki_prior_config.json` (`{"aliases": {"SYM": [...]}, "exclude_tags": [...]}`) with zero private tags or private card strings hardcoded in source or tests.
+    - **Retrieval & Precision:** Tokenize normalized HTML-stripped `flds` into ASCII alphanumeric tokens + CJK unigrams/bigrams; compute Okapi BM25 per seed group (`ticker/entity`, each `drivers.revenueBuild` leg, `open_questions`); expand 1-hop `graph_data.json` neighbors to emit Markov-blanket hubs; classify `Consolidated` (`ivl >= 180`, `reps >= 3`, `lapses == 0`) vs `Fragile/Recent` (`lapses >= 1` or `ivl < 90` or `reps <= 2`) and list `uncoveredDrivers`.
+    - Keep all functions within `xenon` complexity bounds (`<= B`) and strict `mypy` typing.
+- **Test coverage (`>= 90%` diff-coverage using synthetic fixtures only):**
+    - Synthetic `.json.gz` + `graph_data.json` tmpdir fixtures testing CJK + English BM25 ranking, tag exclusion via config, 1-hop Markov-blanket neighbor expansion, `guid ↔ nid` review join (`Consolidated` vs `Fragile/Recent`), `uncoveredDrivers` detection, cache invalidation on `mtime` change, and fail-open behavior when `anki_root` is missing.
+- **Verify:**
+
+```bash
+venv/bin/pytest tests/python/test_anki_prior.py -q && venv/bin/ruff check scripts/analysis/anki_prior.py tests/python/test_anki_prior.py && venv/bin/mypy scripts/analysis/anki_prior.py tests/python/test_anki_prior.py && venv/bin/xenon --max-absolute B --max-modules A --max-average A scripts/analysis/anki_prior.py
+```
+
+### `WO5` — Upgrade CJK Graph Bridge, Offline Retention & Reconsolidation Gates (`networking` repo)
+
+- **Files to touch in `~/dev/networking` (separate commit & `make precommit` gate in `~/dev/networking`):**
+    - `~/dev/networking/tools/research/anki_graph_bridge.py`: extend node indexing and `get_related_hubs()` to tokenize CJK concept terms alongside ASCII tokens and expose `get_neighbor_hubs(guids, top_n)` over `self.links`.
+    - `~/dev/networking/tools/research/anki_retention.py`: add offline fallback reading `~/dev/anki/data/anki/{notes,cards}.json.gz` when `AnkiConnect` (`127.0.0.1:8765`) is unreachable so `--gaps` and `--stable` work offline.
+    - `~/dev/networking/tools/research/anki_generator.py`: (1) allow optional explicit `"note_id"` in `anki_cards.jsonl` entries during `--update` for in-place Basic card refinements without requiring a prior `.anki_coverage.json` entry; (2) add `--supersede-notes <nid1> [<nid2> ...]` (suspends cards of those notes via AnkiConnect `suspend` and appends tag `superseded` via `addTags`, logging to `anki_review.jsonl`).
+    - `~/dev/networking/tools/research/__tests__/`: unit tests with synthetic fixtures covering CJK hub matching, offline retention fallback, explicit `note_id` `--update`, and `--supersede-notes`.
+- **Verify:**
+
+```bash
+cd ~/dev/networking && python3 -m pytest tools/research/__tests__/ -q && make precommit
+```
+
+### `WO6` — Wire `/thesis-update` & `/anki-capture` Skills + Full CI Gate (`fund` repo)
+
+- **Files to touch (execute after `WO4` lands `scripts/analysis/anki_prior.py`):**
+    - `.agents/skills/thesis-update/SKILL.md`: add Step 0B (`venv/bin/python -m scripts.analysis.anki_prior --ticker <TICKER>`), the 4-regime 3-way FEP triangulation (`Uncompiled Prior`, `Falsified Legacy Prior`, `Market Mispricing`, `Unanchored Sizing Drift`), `Q11` volatility guardrail, `Q12` surprisal-matched reconsolidation handoff, and `Q13` public-source-only git privacy rule.
+    - `.agents/skills/anki-capture/SKILL.md`: document `--supersede-notes <nid>` for falsified legacy cards and explicit `"note_id"` support in `--update` for Basic refinements.
+    - `.claude/commands/thesis-update.md` & `.claude/commands/anki-capture.md` (regenerated via `scripts/sync_commands.py`).
+- **Verify:**
+
+```bash
+venv/bin/python scripts/sync_commands.py && make sync-check && venv/bin/pytest tests/python/test_skills.py tests/python/test_doc_tool_references.py -q && npx prettier --write .agents/skills/thesis-update/SKILL.md .agents/skills/anki-capture/SKILL.md docs/research/fep-belief-update-design.md && npx markdownlint-cli2 .agents/skills/thesis-update/SKILL.md .agents/skills/anki-capture/SKILL.md docs/research/fep-belief-update-design.md && make precommit-fix
 ```
