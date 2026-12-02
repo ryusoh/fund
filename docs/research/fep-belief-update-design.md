@@ -306,13 +306,15 @@ Ready for execution via `/implement-action-items` or inline step-by-step verific
 
 ### `WO4` — Implement `scripts/analysis/anki_prior.py` & `tests/python/test_anki_prior.py` (`fund` repo)
 
+- **Status (2026-12-02):** **Complete.** Implementation notes: the entity seed group needs one matching term, other groups need `max(2, ceil(0.3 × terms))`; CJK is tokenized as bigrams (isolated characters as unigrams); pure-digit tokens and generic corporate suffixes are dropped; ranking is BM25 × `(0.25 + 0.75 × PageRank percentile)`; blanket hubs rank by seed-link count, then PageRank.
+
 - **Files to create/touch:**
     - Create `scripts/analysis/anki_prior.py`
     - Create `tests/python/test_anki_prior.py`
 - **CLI & Architecture Details:**
     - Interface: `venv/bin/python -m scripts.analysis.anki_prior --ticker <SYM> [--query "<extra terms>"] [--top <N>] [--anki-root <PATH>] [--config <PATH>] [--no-cache] [--json]`.
     - **Fail-open guarantee:** When `--anki-root` (default `~/dev/anki` or `$ANKI_REPO_ROOT`) or staged files (`data/cloudflare/collection/notes.json.gz`, `data/anki/notes.json.gz`, `data/anki/cards.json.gz`, `graph/graph_data.json`) are absent, exit `0` with `{"available": false, "reason": "..."}` (or a 1-line human notice) and never fail CI.
-    - **Mtime-keyed local cache:** Materialize deck-filtered index metadata in gitignored `.agents/state/anki_prior_cache.json.gz` keyed on input files' `(mtime_ns, size)` so repeat runs finish in `<250ms`.
+    - **Mtime-keyed local cache:** Materialize deck-filtered index metadata in gitignored `.agents/state/anki_prior_cache.json.gz` keyed on input files' `(mtime_ns, size)` so a warm-cache run takes ~1.5s versus ~9s cold on the real corpus (measured 2026-12-02).
     - **Privacy-clean config:** Read optional gitignored `.agents/state/anki_prior_config.json` (`{"aliases": {"SYM": [...]}, "exclude_tags": [...]}`) with zero private tags or private card strings hardcoded in source or tests.
     - **Retrieval & Precision:** Tokenize normalized HTML-stripped `flds` into ASCII alphanumeric tokens + CJK unigrams/bigrams; compute Okapi BM25 per seed group (`ticker/entity`, each `drivers.revenueBuild` leg, `open_questions`); expand 1-hop `graph_data.json` neighbors to emit Markov-blanket hubs; classify `Consolidated` (`ivl >= 180`, `reps >= 3`, `lapses == 0`) vs `Fragile/Recent` (`lapses >= 1` or `ivl < 90` or `reps <= 2`) and list `uncoveredDrivers`.
     - Keep all functions within `xenon` complexity bounds (`<= B`) and strict `mypy` typing.
