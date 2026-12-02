@@ -561,6 +561,33 @@ def extract_evidence_candidates(
     return candidates
 
 
+def _select_sections(
+    sections: list[dict[str, Any]],
+    *,
+    query: Optional[str] = None,
+    limit: Optional[int] = None,
+    show_all: bool = False,
+) -> tuple[list[dict[str, Any]], int]:
+    """Filter and slice filing sections for CLI display."""
+    filtered = sections
+    if query:
+        needle = query.strip().lower()
+        filtered = [
+            s
+            for s in sections
+            if needle in str(s.get("title") or "").lower()
+            or needle in str(s.get("topic") or "").lower()
+            or needle in str(s.get("ref") or "").lower()
+        ]
+    total_matching = len(filtered)
+    if show_all or (limit is not None and limit <= 0):
+        return filtered, total_matching
+    effective_limit = limit if limit is not None else (None if query else 25)
+    if effective_limit is None:
+        return filtered, total_matching
+    return filtered[:effective_limit], total_matching
+
+
 def main() -> None:
     """CLI entrypoint for filings adapter operations."""
     parser = argparse.ArgumentParser(description="SEC Filings Tooling & Manifest Adapter")
@@ -575,6 +602,20 @@ def main() -> None:
     sec_p = subparsers.add_parser("sections", help="List section tree for a filing")
     sec_p.add_argument("--ticker", required=True)
     sec_p.add_argument("--doc", default=None, help="Document ID (defaults to latest annual report)")
+    sec_p.add_argument(
+        "--all", action="store_true", dest="show_all", help="Print all sections without truncation"
+    )
+    sec_p.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Maximum sections to print (default: 25; 0 for all)",
+    )
+    sec_p.add_argument(
+        "--filter",
+        default=None,
+        help="Case-insensitive substring filter on title, topic, or ref",
+    )
     sec_p.add_argument("--workspace", default=None)
 
     # read
@@ -644,10 +685,22 @@ def main() -> None:
     elif args.command == "sections":
         res = get_document_sections_tree(service, args.ticker, args.doc)
         sections = res.get("sections", [])
-        print(f"Sections for {args.ticker.upper()} ({len(sections)} items):")
-        for s in sections[:25]:
+        displayed, total_matching = _select_sections(
+            sections, query=args.filter, limit=args.limit, show_all=args.show_all
+        )
+        if args.filter:
+            print(
+                f"Sections for {args.ticker.upper()} ({total_matching} matching of {len(sections)} items):"
+            )
+        else:
+            print(f"Sections for {args.ticker.upper()} ({total_matching} items):")
+        for s in displayed:
             indent = "  " * (s.get("level", 1) - 1)
             print(f"{indent}- [{s.get('ref')}] {s.get('title')} ({s.get('topic') or 'general'})")
+        if len(displayed) < total_matching:
+            print(
+                f"... (showing {len(displayed)} of {total_matching}; pass --all, --limit N, or --filter <text>)"
+            )
 
     elif args.command == "read":
         sec = read_filing_section(service, args.ticker, args.ref, args.doc)

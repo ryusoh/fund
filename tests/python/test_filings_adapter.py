@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from scripts.analysis.filings_adapter import (
     _extract_clean_search_keywords,
     _infer_fiscal_context,
+    _select_sections,
     build_filings_service,
     estimate_token_count,
     export_chunks_manifest,
@@ -610,3 +611,78 @@ def test_cli_ingest_dispatch(capsys, monkeypatch, tmp_path: Path) -> None:
     out = capsys.readouterr().out
     assert "Ingested 1 filing(s) for AEHR" in out
     mock_ingest.assert_called_once()
+
+
+def test_select_sections_filtering_and_limits() -> None:
+    sections = [
+        {"ref": f"s_{i:02d}", "title": f"Section {i}", "topic": "general"} for i in range(30)
+    ]
+    sections[27] = {
+        "ref": "s_27_eq",
+        "title": "Gains and Losses on Equity Securities",
+        "topic": "financial_statements",
+    }
+
+    default_items, default_total = _select_sections(sections)
+    assert len(default_items) == 25
+    assert default_total == 30
+
+    all_items, all_total = _select_sections(sections, show_all=True)
+    assert len(all_items) == 30
+    assert all_total == 30
+
+    filtered_items, filtered_total = _select_sections(sections, query="EQUITY")
+    assert filtered_total == 1
+    assert [s["ref"] for s in filtered_items] == ["s_27_eq"]
+
+
+def test_cli_sections_flags(capsys, monkeypatch) -> None:
+    sections = [
+        {"ref": f"s_{i:02d}", "title": f"Section {i}", "level": 1, "topic": "general"}
+        for i in range(30)
+    ]
+    sections[28] = {
+        "ref": "s_28_eq",
+        "title": "Gains on Equity Securities",
+        "level": 2,
+        "topic": "financial_statements",
+    }
+    mock_service = MagicMock()
+    mock_service.list_documents.return_value = {
+        "documents": [{"document_id": "doc1", "document_type": "quarterly_report"}]
+    }
+    mock_service.get_document_sections.return_value = {
+        "ticker": "GOOG",
+        "document_id": "doc1",
+        "sections": sections,
+    }
+
+    with patch("scripts.analysis.filings_adapter.build_filings_service", return_value=mock_service):
+        monkeypatch.setattr("sys.argv", ["filings_adapter", "sections", "--ticker", "GOOG"])
+        main()
+        out_default = capsys.readouterr().out
+        assert "showing 25 of 30; pass --all" in out_default
+        assert "s_28_eq" not in out_default
+
+        monkeypatch.setattr(
+            "sys.argv", ["filings_adapter", "sections", "--ticker", "GOOG", "--all"]
+        )
+        main()
+        out_all = capsys.readouterr().out
+        assert "s_28_eq" in out_all
+        assert "showing 25 of 30" not in out_all
+
+        monkeypatch.setattr(
+            "sys.argv", ["filings_adapter", "sections", "--ticker", "GOOG", "--limit", "5"]
+        )
+        main()
+        out_limit = capsys.readouterr().out
+        assert "showing 5 of 30" in out_limit
+
+        monkeypatch.setattr(
+            "sys.argv", ["filings_adapter", "sections", "--ticker", "GOOG", "--filter", "equity"]
+        )
+        main()
+        out_filter = capsys.readouterr().out
+        assert "1 matching of 30 items" in out_filter
+        assert "s_28_eq" in out_filter

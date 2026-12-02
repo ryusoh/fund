@@ -75,6 +75,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('ANET', {
                 market: { price: 170.99, eps: 3.73, dividendYield: 0 },
                 risk: { volatility: 0.58 },
+                preferences: { overrides: {} },
             }),
             weight: 0.3136,
         },
@@ -82,6 +83,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('PDD', {
                 market: { price: 85.56, eps: 9.07, dividendYield: 0 },
                 risk: { volatility: 0.35 },
+                preferences: { overrides: {} },
             }),
             weight: 0.2036,
         },
@@ -89,6 +91,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('VT', {
                 market: { price: 144.96, eps: 8.0197, pe: 18.0755, dividendYield: 1.56 },
                 risk: { volatility: 0.15 },
+                preferences: { overrides: {} },
             }),
             weight: 0.2861,
         },
@@ -96,6 +99,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('AEHR', {
                 market: { price: 40.92, eps: -0.23, dividendYield: 0 },
                 risk: { volatility: 1.31 },
+                preferences: { overrides: { eps: 0.895 } },
             }),
             weight: 0,
         },
@@ -103,6 +107,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('CBRS', {
                 market: { price: 91.25, eps: -5.17, dividendYield: 0 },
                 risk: { volatility: 1.13 },
+                preferences: { overrides: {} },
             }),
             weight: 0,
         },
@@ -212,6 +217,7 @@ describe('decision engine (WO3)', () => {
         const aehrAtDeepPrice = buildSnapshotConfig('AEHR', {
             market: { price: 38.0, eps: -0.23, dividendYield: 0 },
             risk: { volatility: 1.31 },
+            preferences: { overrides: { eps: 0.895 } },
         });
         const metrics = computeMetrics(aehrAtDeepPrice);
         const bands = computeIsoCagrBands(

@@ -18,6 +18,9 @@ venv/bin/python -m scripts.analysis.filings_adapter {ingest,list,sections,read,e
 `read` requires a section ref as well as the filing document:
 `venv/bin/python -m scripts.analysis.filings_adapter read --ticker <T> --ref <section-ref> --doc <document>`.
 
+`sections` defaults to the first 25 items; filter or expand with `--filter "<keyword>"`, `--limit N`, or `--all`:
+`venv/bin/python -m scripts.analysis.filings_adapter sections --ticker <T> --doc <document> --filter "<keyword>"` (or `--all`).
+
 ## Workspace resolution
 
 `filings_adapter.resolve_workspace` (`scripts/analysis/filings_adapter.py:29`):
@@ -51,6 +54,8 @@ SEC_USER_AGENT="Your Name contact@example.com" \
   nearest May 31, June 30 from FY2027), so never assume calendar quarters.
 
 ### Proxy failures during ingest
+
+Run `ingest` with the default environment first — macOS system proxies (e.g. `127.0.0.1:1082`) may be required to reach EDGAR; clear proxy variables only if `httpx.InvalidURL` is raised.
 
 If ingest fails with `httpx.InvalidURL: Invalid port: ':1]'`, inspect all effective
 proxy keys; a malformed `NO_PROXY` entry can remain after clearing only the HTTP,
@@ -89,10 +94,6 @@ Treat it as coarse grounding, not proof.
   Claims sourced from an older filing then FAIL at 0%, and PASSes can anchor on
   non-number-bearing boilerplate spans. Always pass `--doc fil_<accession>`;
   check that matched spans actually contain the claim's numbers.
-- **`sections` CLI prints only the first 25 of N sections** (hard-coded
-  `sections[:25]`, `scripts/analysis/filings_adapter.py:648`) though the header
-  reports the true count. Page via the underlying `get_document_sections_tree`
-  API for longer filings.
 - **Large HTML prospectuses (S-1/424B4) have no processor**: `sections` and
   `verify` on an ~8.5MB S-1 raise `ValueError: no usable processor found`
   (reproduced 3/3). Workaround: direct text extraction of the cached `.htm`

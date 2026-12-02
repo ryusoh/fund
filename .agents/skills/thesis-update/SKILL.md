@@ -47,7 +47,7 @@ prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`, or SEC filings:
 ```bash
 venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K,10-Q  # refresh latest filings first
 venv/bin/python -m scripts.analysis.filings_adapter list --ticker <TICKER>
-venv/bin/python -m scripts.analysis.filings_adapter sections --ticker <TICKER> --doc <DOC>
+venv/bin/python -m scripts.analysis.filings_adapter sections --ticker <TICKER> --doc <DOC> [--all | --filter "<TOPIC>"]
 venv/bin/python -m scripts.analysis.filings_adapter read --ticker <TICKER> --doc <DOC> --ref <REF>
 venv/bin/python -m scripts.analysis.filings_adapter candidates --ticker <TICKER>
 venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <TICKER> --claim "<EXACT CLAIM TEXT>"
@@ -135,7 +135,10 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
     before searching external narratives. Use
     `belief_gap --ticker <TICKER> --eps <VAL>` to test counterfactual EPS bases
     (e.g. spot-FX GAAP for ADRs or TTM Non-GAAP; check whether late-year
-    `forwardEps` has rolled to FY+2 consensus).
+    `forwardEps` has rolled to FY+2 consensus, and treat negative
+    `FWD_EPS_DIVERGENCE` where `forwardEps << trailing GAAP eps` as a signal of
+    non-operating gains such as equity-securities marks inflating GAAP EPS —
+    build a 4-quarter SEC operating-EPS bridge and pin it in `overrides.eps`).
 
 2. **Three-Way Surprisal Triangulation & Bayesian Hypothesis Reversal**
    ($P_0 \times q_{\text{json}} \times q_{\text{anki}}$):
