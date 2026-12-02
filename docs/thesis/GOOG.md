@@ -7,7 +7,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-11-17 (FY2025 Cloud margin prediction resolution)
+- **Last updated**: 2026-12-02 (FEP belief-gap audit, Q3 2026 10-Q review & normalized operating EPS baseline)
 - **Time Horizon**: 10 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -192,7 +192,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 ### 4.1 Shared baseline assumptions
 
-- Starting EPS: pipeline-owned forward EPS in `data/analysis/GOOG.json`; never hard-copy it here. Trailing GAAP EPS must be normalized for equity-securities marks, preferred dividends, and potential dilution before being used as an operating baseline.
+- Starting EPS: pinned in `data/analysis/GOOG.json` (`model.preferences.overrides.eps`) to the SEC-verified 4-quarter normalized operating EPS bridge (stripping equity-securities marks at the 21% US statutory DTL rate and deducting annualized 6.25% mandatory convertible preferred dividends); never hard-copy live figures here.
 - Starting PE: pipeline-owned live valuation; dated observations belong only in §8.2 and the decision journal.
 - Time horizon: 10 years
 - Balance sheet / share count:
@@ -379,7 +379,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 - Scenario inputs: `data/analysis/GOOG.json` is canonical for probabilities, EPS CAGRs, exit multiples, and the ten-year horizon.
 - Expected CAGR, expected multiple, fair-value range, and Kelly outputs: pipeline-owned — see the JSON `derived` block and analysis lab after `sync_configs`; do not transcribe stale engine outputs here.
-- Valuation hygiene: use pipeline-owned forward EPS for the engine and separately normalize trailing operating EPS for equity-securities marks, preferred dividends, and potential conversion dilution.
+- Valuation hygiene: `data/analysis/GOOG.json` (`model.preferences.overrides.eps`) pins the engine's starting EPS to the SEC-verified trailing normalized operating baseline (ex-equity securities marks at 21% statutory DTL, net of annualized preferred dividends) rather than raw GAAP EPS or forward consensus.
 
 ### 5.1 Interpretation vs benchmark and hurdle
 
@@ -483,6 +483,20 @@ Detailed notes can live in separate files under `docs/thesis/GOOG/`.
 - Bear evidence file: `docs/thesis/GOOG/GOOG-bear-evidence.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-02 – FEP belief-gap audit, Q3 2026 10-Q review & normalized operating EPS rebase
+
+- What happened:
+    - **FEP belief-gap audit (`$296.60`) diagnosed a basis-contamination mirage:** Leaving `model.preferences.overrides` empty caused the engine to run on raw TTM GAAP EPS (`$19.15` = Q4 2025 `$2.82` + 9M 2026 `$16.33`), inflating `E[CAGR]` to `12.34%` (`BUY`, `½K 28.3%`). Per the [Q3 2026 Form 10-Q](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) and [FY2025 Form 10-K](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm), TTM GAAP pre-tax income (`$287.637B`) includes **`$129.584B` of net equity-securities gains** (`$2.302B` Q4 2025 + `$127.282B` 9M 2026). Stripping those marks at the 21% US statutory DTL rate (`$27.213B`, consistent with Balance Sheet DTL rising `+$26.914B` in 9M 2026) leaves `$158.053B` TTM ex-equity EBT, `$24.730B` operating tax (`15.65%` ETR), and `$133.323B` operating net income; deducting `$1.192B` annualized 6.25% mandatory convertible preferred dividends (`$298M × 4`) across `12,368M` Q3 diluted shares yields **`$10.68` normalized operating EPS** (cross-checks: `$10.73` if-converted with `54.5M` max conversion shares; `$10.68` Q3 annualized ex-equity run rate).
+    - **Q3 2026 10-Q and 2026-11-24 8-K findings:**
+        - **Moat / operating positives:** Total RPO reached **`$567.7B`** (`$560.8B` Google Cloud, `>55%` expected within 24 months, including `$16.8B` with unconsolidated JV Crux AI); Search paid clicks rose `+8%` YoY (`+11%` 9M) with CPC `+4%` YoY (`+4%` 9M) and 9M Google Services operating margin reached `42.5%`; in September 2026, the E.D. Virginia District Court denied DOJ structural divestitures in the ad tech remedies ruling, ordering behavioral remedies only.
+        - **Capital intensity & financing:** PP&E not yet in service climbed to **`$145.270B`** (from `$122.814B` Q2 / `$78.592B` YE25); off-balance-sheet material purchase commitments reached **`$924.4B`** (`$802.1B` >1yr) alongside **`$130.5B`** uncommenced leases (`+$45.3B` QoQ) and **`$13.308B`** inventory (up `5.46x` YTD, primarily TPU hardware/devices); 2026 external funding totaled `$42.9B` common (`$20.5B` public, `$10.0B` Berkshire private placement, `$12.4B` Q3 ATM), `$19.0B` 6.25% mandatory convertible preferred stock, `$125.102B` LT debt at Sept 30, plus `€6B` ([2026-11-05 8-K](https://www.sec.gov/Archives/edgar/data/1652044/000119312526449835/d174184d8k.htm)) and `C$6B` ([2026-11-24 8-K](https://www.sec.gov/Archives/edgar/data/1652044/000119312526475973/d91615d8k.htm)) senior notes.
+- Impact on scenarios and valuation:
+    - Pinned `model.preferences.overrides.eps = 10.68`. Held `scenarios` (`0.20 / 0.60 / 0.20`, `14% / 8% / 2%`, `25x / 20x / 15x`) and `thesis_intact_probability` (`0.85`) unchanged: RPO and Search resilience protect the moat, while massive multi-year commitments and dilution offset any upward CAGR revision.
+    - At `$296.60`, clean engine outputs shift to **`RICH`**: `E[CAGR] = 5.96%` (`Geo 4.63%`), `V_buy = $170.43`, `V_fair = $281.99`, and `½K = 3.0%` vs `19.6%` current portfolio weight (`+16.6%` sizing gap; `σ* = 12.7%` vs `33.7%` vol). Counterfactuals: SOTP crediting `~$14.46/sh` after-tax equity portfolio (`$282.10` operating price) still yields `6.50%` `E[CAGR]` / `5.1%` `½K`; upgrading Bull/Base to `15% / 10% / 2%` yields `7.40%` `E[CAGR]` / `8.4%` `½K`; only rolled FY2027E consensus `forwardEps` (`$15.30`) reaches `9.84%` `E[CAGR]` / `18.4%` `½K`.
+- Action & predictions:
+    - **HOLD** in journal (`shares_changed = 0`), with an **active governance TRIM / sizing review flag** (`19.6%` sits at the top of §6.1's `15–20%` trim band and `~2×` the `5–10%` normal target while clean `E[CAGR]` is below the `6.5%` benchmark).
+    - Added FY2026 falsifiers `goog-norm-op-eps-fy26` (`> $11.20`) and `goog-ttm-fcf-positive-fy26` (`> $0`), both due **`2027-02-15`**.
 
 #### 2026-11-23 – Explicit thesis-intact probability review (WO8 migration)
 

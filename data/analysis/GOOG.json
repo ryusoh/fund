@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-02T05:00:25.037861+00:00",
+        "asOf": "2026-12-02T06:49:00.917739+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -24,13 +24,15 @@
             },
             "kellyScale": 0.5,
             "targetCagr": 0.12,
-            "overrides": {}
+            "overrides": {
+                "eps": 10.68
+            }
         }
     },
     "market": {
-        "forwardEps": 15.2974,
-        "pe": 15.4883,
-        "forwardPe": 19.3889,
+        "forwardEps": 15.4072,
+        "pe": 15.4078,
+        "forwardPe": 19.2508,
         "beta": 1.226,
         "marketCap": 3646400233472.0,
         "enterpriseValue": 3549656514560.0,
@@ -39,9 +41,9 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 260.692,
-        "marketDataUpdatedAt": "2026-12-02T05:00:24.911052+00:00",
+        "marketDataUpdatedAt": "2026-12-02T06:49:00.189853+00:00",
         "evToEbitda": 19.134,
-        "eps": 19.15,
+        "eps": 19.25,
         "price": 296.6,
         "fiftyDayAverage": 312.8084,
         "twoHundredDayAverage": 333.8553,
@@ -113,12 +115,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1234,
-        "expectedMultiple": 3.2,
+        "expectedCagr": 0.0596,
+        "expectedMultiple": 1.7847,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.5666,
-            "scaledKelly": 0.2833
+            "fullKelly": 0.06,
+            "scaledKelly": 0.03
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
@@ -126,23 +128,24 @@
         "probability": 0.5,
         "confidence": 0.8,
         "evidence_for": [
-            "Q3 2026 Google Search & other revenue grew 12% YoY to $63.350 billion; the full-year positive-growth prediction remains open.",
-            "Q3 2026 Google Cloud revenue grew 103% to $30.709 billion with a 36.214% calculated operating margin.",
-            "The Gemini app reached one billion users and first-party model APIs processed nearly 32 billion tokens per minute."
+            "Q3 2026 Google Search & other revenue grew 12% YoY to $63.350 billion (paid clicks +8%, CPC +4%; 9M paid clicks +11%, CPC +4%), and 9M Google Services operating margin reached 42.5%; the full-year positive-growth prediction remains open.",
+            "Q3 2026 Google Cloud revenue grew 103% to $30.709 billion with a 36.214% calculated operating margin, backed by $560.8 billion of Cloud RPO ($567.7 billion total RPO, >55% expected within 24 months, including $16.8 billion with unconsolidated JV Crux AI).",
+            "The Gemini app reached one billion monthly active users and first-party model APIs processed nearly 32 billion tokens per minute.",
+            "In September 2026, the E.D. Virginia District Court denied the DOJ's request for structural divestitures in the ad tech remedies ruling and imposed behavioral remedies only (mirroring the Search judgment, both under appeal)."
         ],
         "evidence_against": [
-            "Q3 2026 FCF was negative $9.065 billion and YTD FCF was negative $4.804 billion as capex exceeded operating cash flow.",
-            "YTD repurchases were zero versus $39.810 billion in the prior-year period, while Q3 diluted shares increased 1.352% YoY and Alphabet used external financing.",
-            "Q3 depreciation increased 49.153% YoY to $8.369 billion, with further returns dependent on utilization and monetization.",
-            "DOJ antitrust search remedies create uncertainty around default distribution agreements."
+            "Q3 2026 FCF was negative $9.065 billion and YTD FCF was negative $4.804 billion as 9M capex reached $131.953 billion; Q3 depreciation rose 49.153% YoY to $8.369 billion while PP&E not yet in service climbed to $145.270 billion at Sept 30 (from $122.814 billion Q2 and $78.592 billion YE25).",
+            "Off-balance-sheet obligations escalated in the Q3 10-Q: $924.4 billion material purchase commitments ($802.1 billion >1yr for infra/supply/energy), $130.5 billion uncommenced data-center/energy leases (up $45.3 billion QoQ), and $13.308 billion inventory (up 5.46x YTD, primarily TPU hardware and devices).",
+            "YTD repurchases were zero versus $39.810 billion in the prior-year period while Q3 diluted shares increased 1.352% YoY; 2026 financing includes $42.9 billion common issuance ($20.5 billion public, $10.0 billion Berkshire private placement, $12.4 billion Q3 ATM), $19.0 billion 6.25% mandatory convertible preferred stock (43.6M-54.5M common shares on May 15, 2029 conversion), $125.102 billion long-term debt at Sept 30, plus €6 billion (Nov 5) and C$6 billion (Nov 24) senior notes.",
+            "TTM GAAP diluted EPS ($19.15) is distorted by $129.584 billion of pre-tax net equity-securities gains ($127.282 billion in 9M 2026) versus $10.68 of SEC-verified TTM normalized operating EPS."
         ],
         "open_questions": [
             "What are revenue, inference cost, and contribution profit per AI Search query relative to traditional Search?",
-            "What are ex-TPU Cloud growth, TPU-system margins, and fully loaded returns on shared AI infrastructure?",
-            "Can TTM FCF recover while capex remains high, and will fully diluted shares resume declining?",
-            "What normalized operating EPS excludes securities marks, preferred dividends, and potential conversion dilution?"
+            "What are ex-TPU Cloud growth, TPU-system hardware margins, and conversion/write-down risk on the $13.308 billion inventory balance?",
+            "Can TTM FCF recover as $145.270 billion of assets not yet in service enter depreciation and $924.4 billion of purchase commitments plus $130.5 billion of uncommenced leases come due?",
+            "Will FY2027 operating EPS grow toward Street consensus (~$14.90-$15.30) after higher depreciation, senior-note interest expense, and $1.192 billion annualized preferred dividends?"
         ],
-        "as_of": "2026-10-29T00:00:00Z",
+        "as_of": "2026-12-02T00:00:00Z",
         "thesis_intact_probability": 0.85
     },
     "reviewed_filings": [
@@ -150,6 +153,16 @@
             "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526449835/d174184d8k.htm",
             "reviewed_date": "2026-11-17",
             "note": "Reviewed the 2026-11-05 closing of Alphabet's €6B euro-denominated senior notes offering; external-financing mechanism confirmed with no scenario change."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm",
+            "reviewed_date": "2026-12-02",
+            "note": "Reviewed Q3 2026 Form 10-Q (filed 2026-10-29): $567.7B total / $560.8B Cloud RPO (>55% in 24m, $16.8B Crux AI JV), $127.282B 9M equity-securities gains, $145.270B assets not yet in service, $924.4B purchase commitments ($802.1B >1yr), $130.5B uncommenced leases, $13.308B inventory, $125.102B LT debt, $42.9B common + $19.0B 6.25% mandatory convertible preferred issuance, and Sept 2026 E.D. Va. DOJ Ad Tech behavioral-only remedies ruling."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526475973/d91615d8k.htm",
+            "reviewed_date": "2026-12-02",
+            "note": "Reviewed 2026-11-24 Form 8-K: closing of C$6B Canadian dollar senior notes offering (4.100%-6.000% tranches due 2029-2066), continuing external debt funding for AI capex."
         }
     ],
     "predictions": [
@@ -172,6 +185,26 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Validates resilience of core search moat against standalone AI agents."
+        },
+        {
+            "id": "goog-norm-op-eps-fy26",
+            "claim": "FY2026 normalized operating diluted EPS (ex-equity securities marks at 21% statutory DTL, net of preferred dividends) exceeds $11.20",
+            "target_date": "2027-02-15",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests whether core operating EPS grows beyond the $10.68 Q3-2026 TTM run rate in Q4 2026 despite rising depreciation and financing costs."
+        },
+        {
+            "id": "goog-ttm-fcf-positive-fy26",
+            "claim": "FY2026 full-year non-GAAP free cash flow (operating cash flow less capex) remains positive (> $0)",
+            "target_date": "2027-02-15",
+            "probability": 0.35,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests whether Q4 operating cash flow offsets YTD negative $4.804B FCF or capex keeps full-year FCF negative."
         }
     ],
     "decision_journal": [
@@ -218,6 +251,23 @@
                 "prolonged cash deficit and dilution lower per-share returns": 0.45
             },
             "review_date": "2026-11-30"
+        },
+        {
+            "date": "2026-12-02",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "FEP Belief-Gap audit (/thesis-update GOOG gap) at $296.60: identified severe basis contamination in vendor market.eps ($19.15, exact SEC TTM GAAP diluted EPS Q4'25 $2.82 + 9M'26 $16.33), which included $129,584M of pre-tax equity-securities gains ($2,302M Q4'25 + $127,282M 9M'26). Pinned model.preferences.overrides.eps = $10.68 from the SEC-verified 4Q operating bridge (TTM ex-equity EBT $158,053M less $24,730M op tax after 21% DTL on equity marks = $133,323M op NI, less $1,192M annualized 6.25% mandatory convertible preferred dividends / 12,368M diluted shares = $10.68; cross-checks: $10.73 if-converted, $10.68 Q3 annualized ex-equity run rate). Rebasing flips GOOG from a false BUY mirage (12.34% E[CAGR], 28.3% ½K) to RICH (E[CAGR] 5.96%, Geo 4.63%, V_buy $170.43, V_fair $281.99, ½K 3.0% vs 19.6% held, +16.6% sizing gap, implied σ* 12.7% vs 33.7% vol, Δg_kelly* +4.2%/yr). Counterfactuals: SOTP crediting ~$14.46/sh after-tax equity portfolio ($282.10 operating price) still yields 6.50% E[CAGR] / 5.1% ½K; upgrading Bull/Base EPS CAGRs to 15%/10%/2% for $560.8B Cloud RPO yields 7.40% E[CAGR] / 8.4% ½K; only substituting rolled FY27E forwardEps $15.30 reaches 9.84% E[CAGR] / 18.4% ½K. Q3 10-Q ($567.7B RPO, Search clicks +8%/CPC +4%, DOJ Ad Tech divestiture denied) confirms moat resilience (thesis_intact_probability held at 0.85), while $145.270B assets not in service, $924.4B purchase commitments, $130.5B uncommenced leases, $13.308B inventory, $42.9B common + $19.0B preferred issuance, and Nov 24 C$6B notes keep scenarios unchanged (0.20/0.60/0.20; 14%/8%/2%; 25x/20x/15x). Active governance TRIM / sizing review flagged for user execution (19.6% weight at top of §6.1 15-20% trim band and ~2x 5-10% normal target while E[CAGR] < 6.5% benchmark).",
+            "alternatives_rejected": [
+                "Retain raw TTM GAAP EPS $19.15 as valuation baseline (rejected: treats $129.584B of non-operating equity-securities remeasurements as recurring earnings, generating a spurious BUY and 28.3% ½K).",
+                "Substitute Street FY2027E forwardEps ($15.30) into overrides.eps (rejected: double-counts near-term growth in a 10y horizon and unverified against $145.3B assets entering depreciation, $125.1B+ debt interest, and $1.19B annualized preferred dividends).",
+                "Raise Base/Bull 10y epsCagr or lower risk.volatility (33.7%) to justify the 19.6% weight (rejected: heavy off-balance-sheet AI commitments and equity/debt funding prohibit bending scenarios to match current sizing)."
+            ],
+            "expected_outcomes": {
+                "Core Search/Cloud resilience holds, Q4 operating EPS approaches ~$11+ run rate, and position is reviewed/trimmed toward thesis target": 0.6,
+                "Rising depreciation on $145.3B assets entering service and AI Search margin friction compress operating EPS or FCF recovery": 0.25,
+                "Cloud RPO monetization accelerates ex-TPU economics and FCF recovers faster than modeled, shifting expectations toward Bull": 0.15
+            },
+            "review_date": "2027-02-15"
         }
     ]
 }

@@ -56,6 +56,7 @@ function buildSnapshotConfig(symbol, overrides = {}) {
             ...cfg.belief_state,
             ...(overrides.belief_state || {}),
         },
+        decision_journal: overrides.decision_journal || cfg.decision_journal,
     };
 }
 
@@ -65,6 +66,8 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('GOOG', {
                 market: { price: 274.99, eps: 19.15, dividendYield: 0.32 },
                 risk: { volatility: 0.33 },
+                preferences: { overrides: {} },
+                decision_journal: [{ date: '2026-10-29', review_date: '2026-11-30' }],
             }),
             weight: 0.1967,
         },
@@ -330,17 +333,25 @@ describe('decision engine (WO3)', () => {
         expect(decision.tickerWarnings).toContain('1 PRED OVERDUE');
     });
 
-    it('sorts decision_journal ascending by ISO date to resolve latest entry and GOOG review_date 2026-11-30', () => {
+    it('sorts decision_journal ascending by ISO date to resolve latest entry', () => {
         const goog = loadLiveConfig('GOOG');
         const latest = getLatestJournalEntry(goog.decision_journal);
-        expect(latest.date).toBe('2026-11-23');
-        expect(latest.review_date).toBe('2026-11-30');
+        const maxDate = [...goog.decision_journal]
+            .map((e) => e.date)
+            .sort()
+            .at(-1);
+        expect(latest.date).toBe(maxDate);
+        expect(latest.review_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
         const outOfOrder = [
             { date: '2026-10-29', review_date: '2026-11-30' },
             { date: '2026-09-29', review_date: '2026-12-15' },
+            { date: '2026-11-23', review_date: '2026-11-30' },
         ];
-        expect(getLatestJournalEntry(outOfOrder).date).toBe('2026-10-29');
+        expect(getLatestJournalEntry(outOfOrder)).toEqual({
+            date: '2026-11-23',
+            review_date: '2026-11-30',
+        });
     });
 
     it('keeps Gate 1 probability test disabled and flags unmigrated board when thesis_intact_probability is omitted even if legacy probability=0.01', () => {
