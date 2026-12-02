@@ -16,7 +16,11 @@ def test_evidence_jsonl_files_are_strict_jsonl() -> None:
     assert files, f"No *.evidence.jsonl files found under {ANALYSIS_DIR}"
 
     for path in files:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        raw = path.read_text(encoding="utf-8")
+        assert raw.endswith(
+            "\n"
+        ), f"{path.name} must end with a trailing newline (required by end-of-file-fixer)"
+        lines = raw.splitlines()
         assert lines, f"{path.name} must not be empty"
         for idx, line in enumerate(lines, start=1):
             assert line.strip() != "", f"{path.name}:{idx} contains a blank line"

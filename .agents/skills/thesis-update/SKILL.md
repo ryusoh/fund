@@ -45,7 +45,10 @@ Read `docs/thesis/<TICKER>.md`, `data/analysis/<TICKER>.json`, and
 prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`, or SEC filings:
 
 ```bash
+venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K,10-Q  # refresh latest filings first
 venv/bin/python -m scripts.analysis.filings_adapter list --ticker <TICKER>
+venv/bin/python -m scripts.analysis.filings_adapter sections --ticker <TICKER> --doc <DOC>
+venv/bin/python -m scripts.analysis.filings_adapter read --ticker <TICKER> --doc <DOC> --ref <REF>
 venv/bin/python -m scripts.analysis.filings_adapter candidates --ticker <TICKER>
 venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <TICKER> --claim "<EXACT CLAIM TEXT>"
 ```
@@ -90,12 +93,13 @@ shrink the anchor):
 3. **`data/analysis/<TICKER>.evidence.jsonl`:** append one JSON line with
    date, direction, strength, citation locator, `valid_from` (defaults to
    record date), and `valid_to` (`null` while active; set `valid_to` when
-   later evidence supersedes a record so history stays append-only).
+   later evidence supersedes a record so history stays append-only), and keep
+   a trailing newline at EOF (`end-of-file-fixer` / `test_evidence_jsonl.py`).
 
 ### 4. Verify & hand off
 
 ```bash
-npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py
+npx prettier --write docs/thesis/<TICKER>.md && npx markdownlint-cli2 --fix docs/thesis/<TICKER>.md && npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py tests/python/test_belief_gap.py tests/python/test_evidence_jsonl.py -q
 ```
 
 Ask the user for acknowledgement before staging/committing, and suggest
