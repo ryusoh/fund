@@ -30,10 +30,15 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   because `tools/` lacks `__init__.py` and collides with legacy
   `scripts/sync_commands.py`; no `pyproject.toml` or black hook). Default branch:
   **`master`**. CI gate: `make precommit-fix` (runs `.pre-commit-config.yaml`
-  hooks, `sync-check`, `bot-pr-check`, Jest+coverage, and `git add -u` — use
-  `make gate`, which also runs `sync-pages-check`/`thinking-check`, while
-  iterating or with dirty trees). `lint-js` uses `--max-warnings=0`; prettier
-  runs via `./scripts/run-npx.sh prettier`. `tests/js/doc-tool-references.test.js`
+  hooks with `--hook-stage manual` while CI runs the default `pre-commit` stage,
+  so local hooks need `stages: [pre-commit, manual]`; also runs `sync-check`,
+  `bot-pr-check`, Jest+coverage, and `git add -u` — use `make gate`, which
+  includes `design-check`, `sync-pages-check`, and `thinking-check`, while
+  iterating or with dirty trees; `.pre-commit-config.yaml` includes
+  `design-md-lint` for `DESIGN.md`). `lint-js` uses `--max-warnings=0`;
+  prettier runs via `./scripts/run-npx.sh prettier` (under `npm@12`,
+  `git commit` from an agent PTY needs `< /dev/null` so the `prettier@3.8.1`
+  hook does not stall on open stdin). `tests/js/doc-tool-references.test.js`
   verifies bare `scripts/`/`tools/`/`bin/` paths in `AGENTS.md` and skills, so
   prefix cross-repo paths with `~/dev/<repo>/`. `package-lock.json` is
   authoritative (`pnpm-lock.yaml` drifts out-of-band). Its `ship` skill is a
@@ -41,17 +46,19 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   screenshot/smoke/serve targets.
 - **`~/dev/anki`** — JS + Python Anki addons; no `.pre-commit-config.yaml`. CI
   gate: `make precommit SKIP=1` (`fmt-check lint typecheck-js quality-py check
-sync-check thinking-check bot-pr-check`); `precommit-fix` with `YOLO=1`/
-  `MSG=` runs `git add -A`. Aliases via `package.json` `imports` (`#js/*`,
-  `#ui/*`). Addon dirs are real Python packages (`__init__.py` present —
-  import-linter works). Has a generated `data/` dir (`data/anki/`) and
-  Conventional Commits. Jest runs only under `review_heatmap/tests/`; scoped
-  Python tests run from repo root (`conftest.py` mocks `aqt`/`anki`) via
-  `make test-py SUITE=<addon>/tests` or `make test-addon ADDON=<dir>`;
-  `xenon --max-average A` targets `tools` as a directory (`xenon --max-average A --max-modules F --max-absolute F tools`), not individual files. Doc
-  gates: `tools/test_doc_tool_references.py` checks `tools/*` and `bin/*`
-  citations in `AGENTS.md`/skills; `tests/test_docs_liquid_guard.py` blocks
-  bare `{{` in Pages-visible markdown; `tests/test_docs_index.py` requires
+sync-check thinking-check bot-pr-check`, with `lint` including `design-check`);
+  `precommit-fix` with `YOLO=1`/`MSG=` runs `git add -A`. Aliases via
+  `package.json` `imports` (`#js/*`, `#ui/*`). Addon dirs are real Python
+  packages (`__init__.py` present — import-linter works). Has a generated
+  `data/` dir (`data/anki/`) and Conventional Commits. Jest runs only under
+  `review_heatmap/tests/`; scoped Python tests run from repo root (`conftest.py`
+  mocks `aqt`/`anki`) via `make test-py SUITE=<addon>/tests` or
+  `make test-addon ADDON=<dir>`; `xenon --max-average A` (`complexity-py`) scans
+  all of `$(PY_ALL)` excluding vendored dirs. Doc gates:
+  `tools/test_doc_tool_references.py` checks `tools/*` and `bin/*` citations in
+  `AGENTS.md`/skills; `tests/test_docs_liquid_guard.py` blocks bare `{{` in
+  tracked Pages-visible markdown (`git ls-files "*.md"`, so check untracked
+  `.md` files directly before staging); `tests/test_docs_index.py` requires
   every `docs/*.md` to be linked in `docs/README.md`. Durable guidance:
   `AGENTS.md`, `docs/lint-and-quality.md`, `docs/gotchas.md`.
 - **`~/dev/networking`** — JS + Python; no `.pre-commit-config.yaml`. CI gate:
@@ -78,9 +85,11 @@ sync-check thinking-check bot-pr-check`); `precommit-fix` with `YOLO=1`/
 ## Process
 
 Delegate one subagent per sibling repo to research, edit, and run scoped fast
-checks in parallel, **but serialize/stagger the final full-repo CI-parity gate
-(one repo at a time) to avoid CPU oversubscription on the shared host**. Brief
-each with:
+checks in parallel, **but serialize `npm install` / uncached `npx` calls
+(shared `~/.npm` cache lock) and the final full-repo CI-parity gate (one repo
+at a time) to avoid cache-lock hangs and CPU oversubscription on the shared
+host**. When installing npm devDependencies, pass `--prefer-offline --no-audit
+--no-fund` with a bounded timeout. Brief each with:
 
 1. **Reference implementation:** concrete files in `~/dev/fund` carrying the
    pattern (config, Makefile target, hook, doc).
