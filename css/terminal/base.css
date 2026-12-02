@@ -160,12 +160,6 @@ body {
     overflow-x: hidden;
 }
 
-.body-terminal #currencyToggleContainer {
-    position: fixed;
-    top: 15px;
-    left: 15px;
-}
-
 @media (max-width: 768px) {
     .hide-on-mobile {
         display: none !important;

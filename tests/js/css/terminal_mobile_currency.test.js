@@ -26,4 +26,11 @@ describe('currency dock symmetry (top-left counterpart to nav dock)', () => {
         expect(toggleRule[0]).toMatch(/width:\s*30px;/);
         expect(toggleRule[0]).toMatch(/height:\s*30px;/);
     });
+
+    it('is not overridden with stale coordinates in terminal/base.css', () => {
+        const terminalBaseCss = readRepoFile('css/terminal/base.css');
+        expect(terminalBaseCss).not.toMatch(
+            /\.body-terminal\s+#currencyToggleContainer\s*\{[^}]*(?:top|left):/
+        );
+    });
 });
