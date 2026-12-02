@@ -497,6 +497,16 @@ Detailed notes live under `docs/thesis/ANET/`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-02 – FEP belief-gap audit: CAP_BREACH tripped at $195.71 (`33.2%` vs `3.8%` ½K)
+
+- What happened:
+    - Ran `/thesis-update ANET gap` at **$195.71** (`+7.5%` vs `2026-12-01`) on pipeline-refreshed SEC TTM GAAP EPS **$3.73** and `59.8%` realized volatility. Portfolio weight rose to **33.2%**, tripping **`CAP_BREACH`** (`> 30.0%` hard cap + `3.0%` deadband), while valuation shifted into **`FAIR`** (`E[CAGR] 9.38%`, `Geo 6.86%`, `V_buy $173.84`, `ln(P0/V_buy) +11.9%`, implied `p_bear* -1.7%` vs `15%`, `g_base* 24.8%` vs `18.0%`, `exitPe* 37.0x` vs `28.0x`) and GH-7 Half-Kelly dropped to **3.8%** (`+29.3%` sizing gap; `σ* 20.9%` vs `59.8%`; `Δg_kelly* +24.4%/yr`). Counterfactual `½K` remains well below held weight across all EPS bases: `5.0%` on TTM Non-GAAP (`$3.91`), `8.0%` on FY2026E (`$4.38`), and `16.9%` even on double-counted FY2027E (`$6.04`).
+    - **Primary catalyst check since 2026-12-01:** No new SEC filing. At the **30th Annual UBS Global Technology & AI Conference** (`2026-12-01`), CFO Chantelle Breithaupt reaffirmed the `~$18.5B` (`38–40%`) FY2027 revenue outlook, `$7B` AI fabrics target, `62–64%` GM, and `~49%` op margin while clarifying that scale-up Ethernet revenue will be _de minimis_ in FY2027.
+- Impact on scenarios:
+    - **Bull 0.35 / Base 0.50 / Bear 0.15, EPS CAGRs (28%/18%/8%), exit P/Es (38x/28x/20x), and `thesis_intact_probability` (0.80) unchanged.** The UBS remarks reiterate prior Q3 guidance rather than introducing new fundamental upside, and existing moats do not justify suppressing realized `59.8%` volatility.
+- Action:
+    - **HOLD (logged pending user trim execution; active `CAP_BREACH` governance `TRIM` flag).** Unlike `2026-12-01` (when price sat near `V_buy`), ANET now trades `+11.9%` above `V_buy` at `9.38%` `E[CAGR]` while breaching `maxWeight + deadband` (`33.2% > 33.0%`). Flagged for user trim at least back below `30.0%` (and toward the `15%` §6.1 risk cap). Scheduled review remains `2027-02-15`.
+
 #### 2026-12-01 – FEP belief-gap audit: zero price surprisal, structural Kelly/cap override (+24.4%)
 
 - What happened:

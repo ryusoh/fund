@@ -224,7 +224,7 @@
             "What do third-party share data (Dell'Oro/Crehan/IDC) show for exact Spectrum-X vs EtherLink port and revenue share percentages in 2026–2027 AI back-end builds after adjusting for Arista's deferred revenue, and how does Meta split Vera Rubin networking between Spectrum-X and EtherLink?",
             "Does the FY2026 10-K disclose a third >=10% customer (prediction anet-third-10pct-customer-fy26)?"
         ],
-        "as_of": "2026-12-01T00:00:00Z",
+        "as_of": "2026-12-02T00:00:00Z",
         "thesis_intact_probability": 0.8
     },
     "reviewed_filings": [
@@ -452,6 +452,22 @@
                 "Set overrides.eps = $6.04 (forwardEps) to narrow the Kelly gap (rejected: $6.04 is FY2027E consensus; inserting it into a 5y rolling CAGR double-counts ~1.25y of growth and still yields only 19.3% ½K vs 31.8% held).",
                 "Raise Bear probability to 0.20 on NVIDIA Q3 FY27 >$21B networking / Meta Spectrum-X + Dell'Oro #3 AI back-end rank (rejected for now: Q3 10-Q deferred-revenue conversion of $1,715M and +27.5% YoY new deferrals offset near-term bullwhip risk, and FY2027 guide ~$7B AI fabrics remains intact; re-evaluate at FY2026 10-K).",
                 "Re-justify the 31.8% weight by lowering volatility or raising scenario CAGRs (rejected: implied σ* 29.8% is half realized 59.4% volatility and Δg_kelly* +20.2%/yr is implausible; the gap is a portfolio risk-override requiring a user trim decision, not a model parameter defect)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered, year-end deferred revenue holds above $5.37B, and FY2027 ~$18.5B outlook stays intact": 0.65,
+                "NVIDIA Spectrum-X / ODM share competition caps post-FY2027 AI growth or compresses margins toward 62%": 0.25,
+                "Acceptance or capex slowdown triggers inventory/commitment bullwhip; bear weight rises toward 0.25": 0.1
+            },
+            "review_date": "2027-02-15"
+        },
+        {
+            "date": "2026-12-02",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "FEP Belief-Gap audit (/thesis-update ANET gap) at $195.71 (+7.5% vs 2026-12-01) on pipeline-refreshed SEC TTM GAAP EPS $3.73 and 59.8% realized vol. Weight rose to 33.2%, tripping CAP_BREACH (>30.0% hard cap + 3.0% deadband) while valuation moved into FAIR (E[CAGR] 9.38%, Geo 6.86%, V_buy $173.84, ln(P0/V_buy) +11.9%, implied p_bear* -1.7% vs 15%, g_base* 24.8% vs 18.0%, exitPe* 37.0x vs 28.0x) and GH-7 Half-Kelly fell to 3.8% (sizing gap +29.3%; σ* 20.9% vs 59.8%, Δg_kelly* +24.4%/yr; counterfactual ½K is 5.0% on $3.91 TTM Non-GAAP, 8.0% on $4.38 FY26E, and 16.9% even on double-counted $6.04 FY27E). Primary check since 2026-12-01: at the Dec 1, 2026 UBS Global Technology & AI Conference, CFO Chantelle Breithaupt reaffirmed the ~$18.5B (38-40%) FY2027 revenue outlook, $7B AI fabrics target, 62-64% GM, and ~49% op margin while noting scale-up Ethernet revenue is de minimis in 2027 — operational reaffirmation with no new SEC filing. Scenarios (0.35/0.50/0.15) and thesis_intact_probability (0.80) held unchanged; active CAP_BREACH + FAIR hurdle shortfall flagged for user TRIM execution back inside the 30% hard cap (or toward the 15% risk cap).",
+            "alternatives_rejected": [
+                "Override risk.volatility down from 59.8% toward σ* 20.9% or raise base epsCagr toward 24.8% after the UBS conference reaffirmation (rejected: UBS remarks reiterated existing Q3 guidance with de minimis 2027 scale-up revenue, and qualitative moat conviction does not justify suppressing realized equity volatility in GH-7 Kelly sizing).",
+                "Substitute forwardEps $6.04 (FY2027E) or FY2026E $4.38 into overrides.eps to resolve the sizing conflict (rejected: $6.04 double-counts growth in a 5y rolling horizon and still yields only 16.9% ½K vs 33.2% held; $4.38 yields 8.0% ½K, leaving a +25.2% gap)."
             ],
             "expected_outcomes": {
                 "FY2026 ~$13.3B guide delivered, year-end deferred revenue holds above $5.37B, and FY2027 ~$18.5B outlook stays intact": 0.65,
