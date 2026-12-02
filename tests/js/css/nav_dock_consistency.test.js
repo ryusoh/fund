@@ -9,9 +9,17 @@ describe('nav dock consistency (matching ryusoh.github.io)', () => {
 
     it('positions the nav dock at top-right by default', () => {
         expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?position:\s*fixed;/);
-        expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?top:\s*15px;/);
-        expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?right:\s*15px;/);
+        expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?top:\s*16px;/);
+        expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?right:\s*20px;/);
         expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?z-index:\s*1000;/);
+    });
+
+    it('keeps custom cursor persistent across view transitions', () => {
+        const cursorCss = readRepoFile('css/cursor.css');
+        expect(cursorCss).toMatch(
+            /\.custom-cursor--wrapper\s*\{[\s\S]*?view-transition-name:\s*custom-cursor;/
+        );
+        expect(css).toMatch(/::view-transition-group\(custom-cursor\)/);
     });
 
     it('supports iOS safe-area top and right insets', () => {

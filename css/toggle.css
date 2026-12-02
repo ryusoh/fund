@@ -1,7 +1,7 @@
 #currencyToggleContainer {
     position: fixed;
-    top: 15px;
-    left: 15px;
+    top: 16px;
+    left: 20px;
     display: flex;
     flex-direction: row;
     background-color: rgba(50, 50, 50, 0.4); /* Dark grey, half-transparent for dark theme */
@@ -17,13 +17,13 @@
 /* iOS web app safe area support for currency toggle */
 @supports (top: env(safe-area-inset-top)) {
     #currencyToggleContainer {
-        top: calc(15px + env(safe-area-inset-top));
+        top: calc(16px + env(safe-area-inset-top));
     }
 }
 
 @supports (left: env(safe-area-inset-left)) {
     #currencyToggleContainer {
-        left: calc(15px + env(safe-area-inset-left));
+        left: calc(20px + env(safe-area-inset-left));
     }
 }
 

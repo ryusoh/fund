@@ -52,6 +52,7 @@ spacing:
     sm: 8px
     md: 16px
     lg: 24px
+    dock-padding: 3px
     pane-padding: 16px
     card-padding-x: 24px
     card-padding-y: 22px
@@ -65,11 +66,18 @@ spacing:
 rounded:
     xs: 2px
     sm: 4px
+    dock: 6px
     md: 8px
     lg: 16px
     xl: 18px
     full: 9999px
 components:
+    nav-dock:
+        backgroundColor: '{colors.surface-canvas}'
+        textColor: '{colors.label-primary}'
+        typography: '{typography.body-md}'
+        rounded: '{rounded.dock}'
+        padding: '{spacing.dock-padding}'
     terminal-pane:
         backgroundColor: '{colors.surface}'
         textColor: '{colors.on-surface}'
@@ -137,7 +145,8 @@ All semantic color tokens originate in `css/terminal/base.css` and are mirrored 
     - `/calendar/` (`css/calendar.css`): Vertically centered heatmap container with horizontal scroll on narrow viewports.
     - `/terminal/` (`css/terminal/*.css`): Stacked desktop panes separated by `24px` vertical gaps; `.chart-card` and `#analysisSection` clamp height to `min(clamp(320px, 50vh, 480px), calc(100vh - 260px))` (`max-height: min(560px, 62vh)` on `.analysis-pane`).
 - **Breakpoints:** `768px` separates mobile and desktop across every page (`.terminal` is hidden below `768px`, and mobile inputs force `16px` font size to prevent iOS Safari zoom). `1024px` expands `/position/` tables to full intrinsic width.
-- **Safe areas:** Always honor `env(safe-area-inset-*)` on fixed backdrops, mobile containers, and overscroll guards.
+- **Safe areas:** Always honor `env(safe-area-inset-*)` on fixed backdrops, docks (`top: calc(16px + env(safe-area-inset-top))`, `right`/`left: calc(20px + env(safe-area-inset-*))`), mobile containers, and overscroll guards.
+- **Cross-Document View Transitions (`css/container.css`):** `@view-transition { navigation: auto; }` keeps `.nav-container` (`main-nav`), `#currencyToggleContainer` (`currency-toggle`), `footer` (`site-footer`), and `.custom-cursor--wrapper` (`custom-cursor`) snapped in place (`0s`) while cross-fading `root` over `0.18s`, disabled under `prefers-reduced-motion: reduce`.
 
 ## Elevation & Depth
 
@@ -147,17 +156,20 @@ Depth is conveyed through **translucent glass layering and optical refraction**,
     1. Chromium-only SVG `backdrop-filter: url(#...)` refraction lens (`js/ui/liquidGlassRefraction.js`).
     2. WebGL thin-film iridescence and spotlight shader (`js/ui/tableGlassWebGL.js`) plus Canvas 2D ambient trails (`js/ui/tableGlassEffect.js`).
     3. CSS static volumetric sheen (`rgba(30, 30, 33, 0.4)` base, `160deg` specular wash gradient, `backdrop-filter: blur(24px|36px) saturate(180%)`, and inset catchlight/occlusion `box-shadow` with `border: none` to prevent Safari backdrop bleed).
+- **Floating Chrome ("The Obsidian Monolith", `css/container.css`, `css/toggle.css`):** Compact top-right `.nav-container` and symmetric top-left `#currencyToggleContainer` docks (`rgba(50, 50, 50, 0.4)`, `backdrop-filter: blur(10px)`, `box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3)`), with `rgba(0, 0, 0, 0.5)` active pill backing and `rgba(40, 40, 40, 0.6)` on `/calendar/`.
 - **Non-terminal containers (`.content-block` on `/position/`):** Uses the CSS fluid-glass base (`blur(24px) saturate(180%)`) without the terminal-only JS refraction stack.
+- **Custom cursor (`css/cursor.css`):** `20px` `#fff` `mix-blend-mode: difference` ring (`scale(3)` on hover) with `view-transition-name: custom-cursor` so it persists cleanly across page navigations.
 - **Focus visibility:** Keyboard focus uses a `2px solid rgba(255, 255, 255, 0.5)` inset outline (`outline-offset: -2px`) matching the container's radius.
 
 ## Shapes
 
 - **Glass panes:** `16px` radius on `.terminal` and `.table-responsive-container`; `18px` radius on `.chart-card` (charts and analysis pane).
-- **Standard cards & wrappers:** `8px` radius on `.content-block`, scrollbars, and calendar focus rings.
-- **Micro-elements:** `4px` on focus outlines/inputs; `2px` on compact progress tracks (`.val-spark-track`, `.mini-bullet-track`); `50%` on sparkline dots.
+- **Standard cards & docks:** `8px` radius on `.content-block`, scrollbars, and calendar focus rings; `6px` on `.nav-container` and `#currencyToggleContainer`.
+- **Micro-elements:** `4px` on active dock buttons and focus outlines/inputs; `2px` on compact progress tracks (`.val-spark-track`, `.mini-bullet-track`); `50%` on sparkline dots and the custom cursor ring.
 
 ## Components
 
+- **Navigation & Currency Docks (`.nav-container`, `#currencyToggleContainer`):** Fixed `top: 16px` horizontal pill bars (`right: 20px` nav, `left: 20px` currency, `3px` padding, `6px` radius, `30px × 30px` icon buttons with `4px` active radius) matching the shared cross-site dock layout.
 - **Terminal Pane (`.terminal`):** `16px` radius, `16px` padding, `270px` scrollable output history (`170px` mobile), green bold prompt prefix (`.prompt-user`), transparent borderless mono input (`.terminal-input`).
 - **Chart Card & Analysis Pane (`.chart-card`, `.analysis-pane`):** `18px` radius, `22px 24px 26px` padding, flex column layout (`min-height: 0` on children so canvases never overflow the `320px` desktop floor). Houses two analysis views only: 6-row Portfolio Decision Board and single-ticker Decision Chart (`docs/analysis-decision-chart-design.md`).
 - **Holdings & Transaction Tables:** Borderless cells separated only by subtle bottom hairlines (`rgba(109, 121, 155, 0.16)`–`0.35`), sticky headers on scrollable terminal tables, tabular numerals, and right-aligned numeric columns.

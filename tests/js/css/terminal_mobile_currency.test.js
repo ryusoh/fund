@@ -9,8 +9,8 @@ describe('currency dock symmetry (top-left counterpart to nav dock)', () => {
 
     it('positions the currency dock at top-left across desktop and mobile', () => {
         expect(css).toMatch(/#currencyToggleContainer\s*\{[\s\S]*?position:\s*fixed;/);
-        expect(css).toMatch(/#currencyToggleContainer\s*\{[\s\S]*?top:\s*15px;/);
-        expect(css).toMatch(/#currencyToggleContainer\s*\{[\s\S]*?left:\s*15px;/);
+        expect(css).toMatch(/#currencyToggleContainer\s*\{[\s\S]*?top:\s*16px;/);
+        expect(css).toMatch(/#currencyToggleContainer\s*\{[\s\S]*?left:\s*20px;/);
         expect(css).toMatch(/#currencyToggleContainer\s*\{[\s\S]*?flex-direction:\s*row;/);
         expect(css).toMatch(/#currencyToggleContainer\s*\{[\s\S]*?z-index:\s*1000;/);
     });

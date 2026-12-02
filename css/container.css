@@ -9,8 +9,8 @@
 .nav-container {
     position: fixed;
     z-index: 1000;
-    top: 15px;
-    right: 15px;
+    top: 16px;
+    right: 20px;
     margin: 0;
     line-height: 1;
     box-sizing: border-box;
@@ -32,14 +32,14 @@
 @supports (top: env(safe-area-inset-top)) {
     .container,
     .nav-container {
-        top: calc(15px + env(safe-area-inset-top));
+        top: calc(16px + env(safe-area-inset-top));
     }
 }
 
 @supports (right: env(safe-area-inset-right)) {
     .container,
     .nav-container {
-        right: calc(15px + env(safe-area-inset-right));
+        right: calc(20px + env(safe-area-inset-right));
     }
 }
 
@@ -163,7 +163,8 @@ footer {
 /* Persistent chrome: snap into place, no morph or fade */
 ::view-transition-group(main-nav),
 ::view-transition-group(currency-toggle),
-::view-transition-group(site-footer) {
+::view-transition-group(site-footer),
+::view-transition-group(custom-cursor) {
     animation-duration: 0s;
 }
 
@@ -172,7 +173,9 @@ footer {
 ::view-transition-old(currency-toggle),
 ::view-transition-new(currency-toggle),
 ::view-transition-old(site-footer),
-::view-transition-new(site-footer) {
+::view-transition-new(site-footer),
+::view-transition-old(custom-cursor),
+::view-transition-new(custom-cursor) {
     animation-duration: 0s;
 }
 
