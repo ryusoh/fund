@@ -28,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = ROOT / "data" / "analysis"
 DEFAULT_CACHE_PATH = ROOT / ".agents" / "state" / "anki_prior_cache.json.gz"
 DEFAULT_CONFIG_PATH = ROOT / ".agents" / "state" / "anki_prior_config.json"
+DEFAULT_EXCERPT_CHARS = 600
 
 DECK_NAME = "金融"
 FIELD_SEP = "\x1f"
@@ -102,7 +103,7 @@ def _source_paths(anki_root: Path) -> dict[str, Path]:
 
 
 def _cache_key(paths: dict[str, Path]) -> str:
-    parts = []
+    parts = ["v2"]
     for name in sorted(paths):
         path = paths[name]
         if path.is_file():
@@ -166,25 +167,34 @@ def _load_graph(
     return pagerank, _graph_adjacency(data.get("links", []), pagerank)
 
 
+def _load_note_ids(anki_notes_path: Path, deck_guids: set[str]) -> dict[str, int]:
+    """Map deck note guid -> Anki note id."""
+    if not anki_notes_path.is_file():
+        return {}
+    note_ids: dict[str, int] = {}
+    for note in _read_json_gz(anki_notes_path):
+        guid = note.get("guid")
+        nid = note.get("id")
+        if guid in deck_guids and nid is not None:
+            note_ids[guid] = int(nid)
+    return note_ids
+
+
 def _reviewed_cards_by_guid(
-    paths: dict[str, Path], deck_guids: set[str]
+    cards_path: Path, note_ids: dict[str, int]
 ) -> dict[str, list[dict[str, Any]]]:
-    nid_to_guid = {
-        n["id"]: n["guid"]
-        for n in _read_json_gz(paths["anki_notes"])
-        if n.get("guid") in deck_guids
-    }
+    nid_to_guid = {nid: guid for guid, nid in note_ids.items()}
     per_note: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for card in _read_json_gz(paths["cards"]):
+    for card in _read_json_gz(cards_path):
         guid = nid_to_guid.get(card.get("nid"))
         if guid is not None and int(card.get("reps") or 0) > 0:
             per_note[guid].append(card)
     return per_note
 
 
-def _load_review_stats(paths: dict[str, Path], deck_guids: set[str]) -> dict[str, list[int]]:
+def _load_review_stats(cards_path: Path, note_ids: dict[str, int]) -> dict[str, list[int]]:
     """Per-guid [min reps, total lapses, min ivl] across reviewed cards."""
-    if not (paths["anki_notes"].is_file() and paths["cards"].is_file()):
+    if not (note_ids and cards_path.is_file()):
         return {}
     return {
         guid: [
@@ -192,7 +202,7 @@ def _load_review_stats(paths: dict[str, Path], deck_guids: set[str]) -> dict[str
             sum(int(c.get("lapses") or 0) for c in cards),
             min(int(c.get("ivl") or 0) for c in cards),
         ]
-        for guid, cards in _reviewed_cards_by_guid(paths, deck_guids).items()
+        for guid, cards in _reviewed_cards_by_guid(cards_path, note_ids).items()
     }
 
 
@@ -200,11 +210,13 @@ def _build_corpus(paths: dict[str, Path]) -> dict[str, Any]:
     docs = _load_deck_docs(paths["notes"])
     guids = {d["guid"] for d in docs}
     pagerank, adjacency = _load_graph(paths["graph"], guids)
+    note_ids = _load_note_ids(paths["anki_notes"], guids)
     return {
         "docs": docs,
         "pagerank": pagerank,
         "adjacency": adjacency,
-        "stats": _load_review_stats(paths, guids),
+        "noteIds": note_ids,
+        "stats": _load_review_stats(paths["cards"], note_ids),
     }
 
 
@@ -284,11 +296,18 @@ def _derived_groups(config: dict[str, Any]) -> list[dict[str, Any]]:
     return groups
 
 
+def _normalize_queries(extra_query: str | list[str] | None) -> list[str]:
+    if extra_query is None:
+        return []
+    raw = [extra_query] if isinstance(extra_query, str) else extra_query
+    return [q.strip() for q in raw if q and q.strip()]
+
+
 def build_seed_groups(
     symbol: str,
     config: dict[str, Any],
     local_config: dict[str, Any],
-    extra_query: str | None,
+    extra_query: str | list[str] | None,
 ) -> list[dict[str, Any]]:
     """Seed groups from public ticker config plus optional local aliases and --query."""
     aliases = (local_config.get("aliases") or {}).get(symbol.upper()) or []
@@ -297,8 +316,12 @@ def build_seed_groups(
         {"id": "entity", "kind": "entity", "text": entity, "minMatch": 1, "minFraction": 0.0},
         *_derived_groups(config),
     ]
-    if extra_query:
-        groups.append({"id": "query", "kind": "query", "text": extra_query})
+    queries = _normalize_queries(extra_query)
+    for idx, query in enumerate(queries):
+        qid = "query" if len(queries) == 1 else f"query:{idx + 1}"
+        groups.append(
+            {"id": qid, "kind": "query", "text": query, "minMatch": 1, "minFraction": 0.0}
+        )
     return groups
 
 
@@ -391,11 +414,14 @@ def _doc_record(
     score: float,
     corpus: dict[str, Any],
     percentiles: dict[str, float],
+    *,
+    excerpt_chars: int = 0,
 ) -> dict[str, Any]:
     guid = doc["guid"]
     stats = corpus["stats"].get(guid)
-    return {
+    record: dict[str, Any] = {
         "guid": guid,
+        "noteId": (corpus.get("noteIds") or {}).get(guid),
         "label": doc["label"],
         "score": round(score, 4),
         "pagerankPct": round(percentiles.get(guid, 0.0), 4),
@@ -404,6 +430,9 @@ def _doc_record(
         "lapses": stats[1] if stats else None,
         "ivlDays": stats[2] if stats else None,
     }
+    if excerpt_chars > 0:
+        record["excerpt"] = doc["text"][:excerpt_chars]
+    return record
 
 
 def _rank_hits(
@@ -412,13 +441,18 @@ def _rank_hits(
     corpus: dict[str, Any],
     percentiles: dict[str, float],
     top: int,
+    *,
+    excerpt_chars: int = 0,
 ) -> list[dict[str, Any]]:
     weighted = sorted(
         scores.items(),
         key=lambda item: item[1] * (0.25 + 0.75 * percentiles.get(docs[item[0]]["guid"], 0.0)),
         reverse=True,
     )
-    return [_doc_record(docs[idx], score, corpus, percentiles) for idx, score in weighted[:top]]
+    return [
+        _doc_record(docs[idx], score, corpus, percentiles, excerpt_chars=excerpt_chars)
+        for idx, score in weighted[:top]
+    ]
 
 
 def _blanket_hubs(
@@ -427,6 +461,8 @@ def _blanket_hubs(
     corpus: dict[str, Any],
     percentiles: dict[str, float],
     top: int,
+    *,
+    excerpt_chars: int = 0,
 ) -> list[dict[str, Any]]:
     seeds = set(seed_guids)
     link_counts: Counter[str] = Counter()
@@ -441,7 +477,9 @@ def _blanket_hubs(
     )
     hubs = []
     for guid in ranked[:top]:
-        record = _doc_record(docs_by_guid[guid], 0.0, corpus, percentiles)
+        record = _doc_record(
+            docs_by_guid[guid], 0.0, corpus, percentiles, excerpt_chars=excerpt_chars
+        )
         record["seedLinks"] = link_counts[guid]
         hubs.append(record)
     return hubs
@@ -471,8 +509,9 @@ def build_prior_brief(
     corpus: dict[str, Any],
     local_config: dict[str, Any],
     *,
-    extra_query: str | None = None,
+    extra_query: str | list[str] | None = None,
     top: int = 5,
+    excerpt_chars: int = 0,
 ) -> dict[str, Any]:
     """Retrieve, bucket and graph-expand priors for one ticker."""
     docs = _filter_docs(corpus["docs"], list(local_config.get("exclude_tags") or []))
@@ -482,7 +521,7 @@ def build_prior_brief(
     all_scores = score_groups(docs, seeds)
     groups: list[dict[str, Any]] = []
     for seed, scores in zip(seeds, all_scores, strict=True):
-        hits = _rank_hits(scores, docs, corpus, percentiles, top)
+        hits = _rank_hits(scores, docs, corpus, percentiles, top, excerpt_chars=excerpt_chars)
         groups.append({"id": seed["id"], "kind": seed["kind"], "covered": bool(hits), "hits": hits})
     seed_guids = [h["guid"] for g in groups for h in g["hits"][:SEED_HITS_FOR_BLANKET]]
     return {
@@ -492,7 +531,9 @@ def build_prior_brief(
         "groups": groups,
         "uncoveredDrivers": [g["id"] for g in groups if g["kind"] == "driver" and not g["covered"]],
         "bucketCounts": _bucket_counts(groups),
-        "blanket": _blanket_hubs(seed_guids, docs_by_guid, corpus, percentiles, top),
+        "blanket": _blanket_hubs(
+            seed_guids, docs_by_guid, corpus, percentiles, top, excerpt_chars=excerpt_chars
+        ),
     }
 
 
@@ -506,7 +547,13 @@ def _format_hit(hit: dict[str, Any]) -> str:
         if hit["reps"] is not None
         else "no reviews"
     )
-    return f"    - [{hit['bucket']}] {hit['label']} (PR {hit['pagerankPct']:.0%}, {review})"
+    note_id = f"id={hit['noteId']}, " if hit.get("noteId") is not None else ""
+    line = (
+        f"    - [{hit['bucket']}] {hit['label']} ({note_id}PR {hit['pagerankPct']:.0%}, {review})"
+    )
+    if hit.get("excerpt"):
+        line += f"\n      {hit['excerpt']}"
+    return line
 
 
 def format_brief(brief: dict[str, Any]) -> str:
@@ -532,8 +579,21 @@ def format_brief(brief: dict[str, Any]) -> str:
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ticker", required=True, help="Ticker symbol to brief.")
-    parser.add_argument("--query", default=None, help="Extra free-text seed group.")
+    parser.add_argument(
+        "--query", action="append", default=None, help="Extra free-text seed group (repeatable)."
+    )
     parser.add_argument("--top", type=int, default=5, help="Hits per seed group.")
+    parser.add_argument(
+        "--show-body",
+        action="store_true",
+        help="Include truncated plain-text note bodies for epistemic review.",
+    )
+    parser.add_argument(
+        "--excerpt-chars",
+        type=int,
+        default=DEFAULT_EXCERPT_CHARS,
+        help="Max characters for --show-body excerpts.",
+    )
     parser.add_argument("--anki-root", type=Path, default=None, help="Anki repo root.")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
@@ -559,6 +619,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         load_config(args.config),
         extra_query=args.query,
         top=args.top,
+        excerpt_chars=args.excerpt_chars if args.show_body else 0,
     )
 
 

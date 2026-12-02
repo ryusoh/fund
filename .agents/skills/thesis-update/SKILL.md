@@ -124,7 +124,10 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
       exports are absent). Surfaces **Consolidated** hubs
       (`ivl >= 180d, reps >= 3, lapses == 0`), **Fragile/Recent** priors
       (`lapses >= 1`, `ivl < 90d`, or `reps <= 2`), **Uncovered EIG Drivers**,
-      and 1-hop Markov-blanket hubs.
+      and 1-hop Markov-blanket hubs, along with `noteId`s for `--supersede-notes`
+      / `--update`. Pass `--show-body` to inspect truncated note bodies inline,
+      and repeatable `--query "<中文关键词>"` when English `open_questions` come
+      back `UNCOVERED` against Chinese cards.
 
     Triage Step 0A hygiene flags (`FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
     `EV_MC_DISTORTION`, `CAP_BREACH`, `JOURNAL_ACTION_CONFLICT`) against the
@@ -181,7 +184,7 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
       `belief_state.as_of`.
     - **Bi-directional `金融` reconsolidation (human-gated via `/anki-capture`):**
       For a **falsified** legacy card, show the diff and ask confirmation before
-      running `anki_generator.py --supersede-notes <note_id>` (suspends cards
-      and tags `superseded`) + importing a fresh `ivl = 0` replacement card; for
-      non-falsifying Basic card refinements, stage an explicit `"note_id"`
-      update via `--update`.
+      running `anki_generator.py --supersede-notes <note_id ...>` (space-separated;
+      suspends cards and tags `superseded`) + importing a fresh `ivl = 0`
+      replacement card; for non-falsifying Basic card refinements, stage an
+      explicit `"note_id"` update via `--update`.

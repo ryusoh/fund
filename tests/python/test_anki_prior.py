@@ -345,7 +345,60 @@ def test_format_hit_without_reviews() -> None:
         "lapses": None,
         "ivlDays": None,
     }
-    assert "no reviews" in anki_prior._format_hit(hit)
+    formatted = anki_prior._format_hit(hit)
+    assert "no reviews" in formatted and "id=" not in formatted
+
+
+def test_note_ids_and_show_body_excerpts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _make_anki_root(tmp_path)
+    assert anki_prior.main(_cli_args(tmp_path, root, "--json", "--query", "credit")) == 0
+    plain_payload = json.loads(capsys.readouterr().out)
+    plain_hit = _group(plain_payload, "query")["hits"][0]
+    assert plain_hit["noteId"] == 12
+    assert "excerpt" not in plain_hit
+
+    assert (
+        anki_prior.main(_cli_args(tmp_path, root, "--json", "--show-body", "--excerpt-chars", "25"))
+        == 0
+    )
+    body_payload = json.loads(capsys.readouterr().out)
+    entity_hit = _group(body_payload, "entity")["hits"][0]
+    assert entity_hit["noteId"] in (11, 12)
+    assert len(entity_hit["excerpt"]) == 25
+    assert body_payload["blanket"][0]["noteId"] == 14
+    assert "excerpt" in body_payload["blanket"][0]
+
+    assert anki_prior.main(_cli_args(tmp_path, root, "--show-body", "--excerpt-chars", "20")) == 0
+    text_out = capsys.readouterr().out
+    assert "id=11," in text_out and "\n      " in text_out
+
+
+def test_note_ids_none_when_anki_notes_absent(tmp_path: Path) -> None:
+    corpus = _load(tmp_path, with_cards=False)
+    assert corpus["noteIds"] == {}
+    brief = anki_prior.build_prior_brief("TST", _ticker_config(), corpus, {})
+    assert _group(brief, "entity")["hits"][0]["noteId"] is None
+
+
+def test_repeatable_or_ranked_queries(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root = _make_anki_root(tmp_path)
+    args = _cli_args(
+        tmp_path,
+        root,
+        "--json",
+        "--query",
+        "credit",
+        "--query",
+        "光模块 nonexistentterm",
+    )
+    assert anki_prior.main(args) == 0
+    payload = json.loads(capsys.readouterr().out)
+    q1 = _group(payload, "query:1")
+    q2 = _group(payload, "query:2")
+    assert q1["covered"] and q1["hits"][0]["guid"] == "g2"
+    assert q2["covered"] and q2["hits"][0]["guid"] == "g3"
 
 
 def test_pagerank_percentiles_empty() -> None:

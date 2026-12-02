@@ -37,22 +37,22 @@ cd ~/dev/networking && export PYTHONPATH=~/dev/networking
 
 # 0. Optional: reuse existing 金融 hub concept names verbatim (builds PageRank edges;
 #    AnkiGraphBridge indexes both English and CJK concept titles)
-python3 ~/dev/anki/graph/analyze.py --deck F --top 20 --hubs
+~/dev/networking/venv/bin/python ~/dev/anki/graph/analyze.py --deck F --top 20 --hubs
 # 0b. Optional: prioritize high-PageRank retention-gap hubs (falls back to staged
 #     ~/dev/anki exports offline when AnkiConnect is closed)
-python3 ~/dev/networking/tools/research/anki_retention.py --gaps --top 10
+~/dev/networking/venv/bin/python ~/dev/networking/tools/research/anki_retention.py --gaps --top 10
 
 # 1. Author JSONL → /Users/lz/dev/fund/.agents/state/anki_cards.jsonl
 #    Schema: {chunk_id, front, back, tags, citation}
 #    chunk_id := "fund/<relpath>:card-<n>"   citation := "<relpath>#L<start>-L<end>"
 
 # 2. Structural validation (hard gate)
-python3 ~/dev/networking/tools/research/anki_card_validator.py \
+~/dev/networking/venv/bin/python ~/dev/networking/tools/research/anki_card_validator.py \
     /Users/lz/dev/fund/.agents/state/anki_cards.jsonl
 
 # 3. Density gate (defaults to --mode auto: AnkiConnect with staged fallback;
 #    re-author any enrich/consolidate flags)
-python3 ~/dev/networking/tools/research/anki_density_gate.py \
+~/dev/networking/venv/bin/python ~/dev/networking/tools/research/anki_density_gate.py \
     --cards /Users/lz/dev/fund/.agents/state/anki_cards.jsonl
 
 # 4. Judge pre-screen (you, in chat): re-read each cited line range and verify
@@ -62,7 +62,7 @@ python3 ~/dev/networking/tools/research/anki_density_gate.py \
 # 5. Human review: show the JSONL diff to the user before importing.
 
 # 6. Import (re-runs validator internally; --auto-launch starts Anki; bypasses system proxies on loopback)
-python3 ~/dev/networking/tools/research/anki_generator.py --import --deck "金融" \
+~/dev/networking/venv/bin/python ~/dev/networking/tools/research/anki_generator.py --import --deck "金融" \
     --cards /Users/lz/dev/fund/.agents/state/anki_cards.jsonl --auto-launch
 ```
 
@@ -72,24 +72,27 @@ python3 ~/dev/networking/tools/research/anki_generator.py --import --deck "金�
   and stay synced with source docs): edit the staged JSONL, re-run steps 2–3,
   then run `anki_generator.py` with `--update` (supports `--auto-launch`). It
   matches notes via the coverage ledger's `note_id`, skips unchanged cards, and
-  re-adds deleted/new ones. To refine a pre-system Basic (`Front`/`Back`) note
-  that has no `.anki_coverage.json` entry, include `"note_id": <int>` on that
-  JSONL line (preserves existing note tags and rejects non-Basic notes).
+  adds any new cards in the same JSONL pass (so one `--update` call can both
+  update existing notes and import new `ivl = 0` cards). To refine a pre-system
+  Basic (`Front`/`Back`) note that has no `.anki_coverage.json` entry, include
+  `"note_id": <int>` on that JSONL line (preserves existing note tags and rejects
+  non-Basic notes).
 - **Supersede a falsified legacy card** (FEP Regime 2 — when primary evidence
   refutes the prior card, so FSRS must reset to `ivl = 0` on a replacement card
   instead of keeping a multi-year interval): show the diff and get user
-  confirmation, suspend and tag the old note `superseded` (`--auto-launch`
-  supported), then import the new replacement card via steps 1–6:
+  confirmation, suspend and tag the old note `superseded` (space-separated
+  `--supersede-notes`; `--auto-launch` supported), then import the new
+  replacement card via steps 1–6:
 
 ```bash
-python3 ~/dev/networking/tools/research/anki_generator.py \
-    --supersede-notes <NOTE_ID> --deck "金融" --auto-launch
+~/dev/networking/venv/bin/python ~/dev/networking/tools/research/anki_generator.py \
+    --supersede-notes <NOTE_ID> [<NOTE_ID> ...] --deck "金融" --auto-launch
 ```
 
 - **Single ad-hoc card:**
 
 ```bash
-python3 ~/dev/networking/tools/research/anki_generator.py \
+~/dev/networking/venv/bin/python ~/dev/networking/tools/research/anki_generator.py \
     --front "<strong>中文概念</strong>: 具体问题？" --back "<b>…</b>…" \
     --deck "金融" --tags "research finance" --auto-launch
 ```
@@ -114,11 +117,11 @@ enforced by `anki_card_validator.py`:
 - **Acronyms:** expand on first use with an English parenthetical whose
   initials subsequence-match (`DCF (Discounted Cash Flow)`). The scanner
   flags every uppercase token — including tickers (`AEHR`) and product names
-  (`FOX`) — unless exempt in `COMMON_ACRONYMS` or
-  `~/dev/networking/research/.anki_deck_acronyms.json` (built by
-  `anki_deck_acronyms.py` for acronyms already taught in 金融). Pre-check
-  candidate tokens against that JSON or paraphrase around tickers/units
-  (`该公司`, `每秒 21 拍字节`).
+  (`FOX`) — unless in `COMMON_ACRONYMS` or the `"exempt"` array (not every key
+  under `"acronyms"`) of `~/dev/networking/research/.anki_deck_acronyms.json`
+  (built by `anki_deck_acronyms.py` for acronyms already taught in 金融).
+  Pre-check candidate tokens against `"exempt"` or paraphrase around
+  tickers/units (`该公司`, `每秒 21 拍字节`).
 - **Citation:** back ends with `源码与文档引用 (Source Citation):` linking to
   line ranges in this repo:
   `[docs/thesis/ANET.md#L10-L20](file:///Users/lz/dev/fund/docs/thesis/ANET.md#L10-L20)`.
@@ -138,7 +141,7 @@ enforced by `anki_card_validator.py`:
 - Inspect per-component scores with:
 
 ```bash
-python3 -c 'import json; from tools.research.anki_density import card_density; from tools.research.anki_density_baseline import compute_baseline, DEFAULT_BASELINE_CACHE_PATH; b=compute_baseline(deck="金融",k=10,cache_path=DEFAULT_BASELINE_CACHE_PATH); [print(c["chunk_id"], *(round(x,3) for x in (r.composite,r.d_comp,r.d_lex,r.d_concept,r.d_domain))) for l in open("/Users/lz/dev/fund/.agents/state/anki_cards.jsonl") for c in [json.loads(l)] for r in [card_density(c["front"],c["back"],b.lexicon)]]'
+~/dev/networking/venv/bin/python -c 'import json; from tools.research.anki_density import card_density; from tools.research.anki_density_baseline import compute_baseline, DEFAULT_BASELINE_CACHE_PATH; b=compute_baseline(deck="金融",k=10,cache_path=DEFAULT_BASELINE_CACHE_PATH); [print(c["chunk_id"], *(round(x,3) for x in (r.composite,r.d_comp,r.d_lex,r.d_concept,r.d_domain))) for l in open("/Users/lz/dev/fund/.agents/state/anki_cards.jsonl") for c in [json.loads(l)] for r in [card_density(c["front"],c["back"],b.lexicon)]]'
 ```
 
 ## After import
