@@ -111,32 +111,77 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
 (`DEEP_VALUE`, `OVERVALUED`, `|w_curr - w_rec| >> deadband`, or a `HOLD` /
 `WATCH` journal conflict). Keep the run single-agent inline by default:
 
-1. **Deterministic Step 0 (`belief_gap.py`):** Refresh market data first via
+1. **Deterministic Step 0 (`belief_gap.py` + `anki_prior.py`):** Refresh market
+   data first via
    `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` if
    `marketDataUpdatedAt` is stale so dated journal/thesis snapshots are written
-   once, then run `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>`.
-   Triage Step 0 hygiene flags (`FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
-   `EV_MC_DISTORTION`, `CAP_BREACH`, `JOURNAL_ACTION_CONFLICT`) against the
-   latest 10-Q/10-K/20-F/6-K via `filings_adapter` (or EDGAR for 6-K exhibits)
-   before searching external narratives. Use
-   `belief_gap --ticker <TICKER> --eps <VAL>` to test counterfactual EPS bases
-   (e.g. spot-FX GAAP for ADRs or TTM Non-GAAP; check whether late-year
-   `forwardEps` has rolled to FY+2 consensus).
-2. **Bayesian hypothesis reversal ("Prove market / sizing gap right"):**
+   once, then run both:
+    - `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` (Step
+      0A: expectations inversion, Kelly sizing inversion, EIG driver sensitivities,
+      and hygiene flags).
+    - `venv/bin/python -m scripts.analysis.anki_prior --ticker <TICKER>` (Step
+      0B: offline `金融` deck prior brief, failing open cleanly if `~/dev/anki`
+      exports are absent). Surfaces **Consolidated** hubs
+      (`ivl >= 180d, reps >= 3, lapses == 0`), **Fragile/Recent** priors
+      (`lapses >= 1`, `ivl < 90d`, or `reps <= 2`), **Uncovered EIG Drivers**,
+      and 1-hop Markov-blanket hubs.
+
+    Triage Step 0A hygiene flags (`FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
+    `EV_MC_DISTORTION`, `CAP_BREACH`, `JOURNAL_ACTION_CONFLICT`) against the
+    latest 10-Q/10-K/20-F/6-K via `filings_adapter` (or EDGAR for 6-K exhibits)
+    before searching external narratives. Use
+    `belief_gap --ticker <TICKER> --eps <VAL>` to test counterfactual EPS bases
+    (e.g. spot-FX GAAP for ADRs or TTM Non-GAAP; check whether late-year
+    `forwardEps` has rolled to FY+2 consensus).
+
+2. **Three-Way Surprisal Triangulation & Bayesian Hypothesis Reversal**
+   ($P_0 \times q_{\text{json}} \times q_{\text{anki}}$):
    Anchor the search on the inverted expectations (`p_bear*`, `g_base*`, `Δg*`,
-   `exitPe*`, `σ*`, `½K(fwdEps)`) and top EIG drivers. Inspect `filings_adapter`,
-   `industry_thesis` peer/customer disclosures, and primary IR/regulatory
-   sources since `belief_state.as_of`. If `UNMODELED_LEFT_TAIL` or
-   `UNMODELED_RIGHT_TAIL` fires or evidence spans multiple un-ingested filings
-   or peers, **ask the user before escalating** to 4-subagent `/deep-research`
-   (`~15×` token cost).
-3. **Close the loop in canonical git state:**
-    - **Model missed evidence / basis drift:** Patch `scenarios`, `drivers`,
-      `overrides.eps`, or `thesis_intact_probability` in
-      `data/analysis/<TICKER>.json`, update `docs/thesis/<TICKER>.md` and
-      `*.evidence.jsonl`, add new falsifiers to `predictions[]`, and run
+   `exitPe*`, `σ*`, `½K(fwdEps)`) and prioritize inline checks by
+   `driverSensitivity × PriorFragility` (uncovered drivers and fragile/lapsed
+   `金融` hubs first). Inspect `filings_adapter`, `industry_thesis`
+   peer/customer disclosures, and primary IR/regulatory sources since
+   `belief_state.as_of`, applying precision-weighted inertia (overturning a
+   high-PageRank, consolidated prior requires direct primary-source
+   falsification at `verify >= 0.60`). Classify the gap into one of four
+   regimes:
+    - **Uncompiled Prior (Projection Loss):** Consolidated `金融` mechanisms
+      explain `w_curr` and pass primary-source verification (`>= 0.60`), but
+      `<TICKER>.json` omitted them → compile into `scenarios`, `drivers`,
+      `exitPe` anchors, or `thesis_intact_probability` (keep `risk.volatility`
+      market-derived — never lower `volatility` from qualitative conviction).
+    - **Falsified Legacy Prior:** Market + recent primary disclosures refute a
+      causal rule in a pre-system `金融` card → update `<TICKER>.json` **and**
+      stage a human-gated `金融` reconsolidation action.
+    - **High-Precision Market Mispricing:** Both `q_anki` and `q_json` align and
+      survive the "Prove Market Right" confirm pass → log conviction in
+      `decision_journal`.
+    - **Unanchored Sizing Drift:** Neither `金融` priors nor primary filings
+      justify `σ*` / `Δg_kelly*` → flag governance `TRIM` / cap override without
+      bending scenario parameters.
+
+    If `UNMODELED_LEFT_TAIL` or `UNMODELED_RIGHT_TAIL` fires or evidence spans
+    multiple un-ingested filings or peers, **ask the user before escalating** to
+    4-subagent `/deep-research` (`~15×` token cost).
+
+3. **Close the loop in canonical git state (Public-Source-Only Privacy Rule):**
+   Keep `anki_prior.py` outputs strictly ephemeral in chat and gitignored
+   `.agents/state/`; git-tracked `fund` files (`docs/thesis/`,
+   `decision_journal`, `*.evidence.jsonl`) must cite **only public primary
+   sources** — never copy private card text, tags, counts, or `guid`s into git.
+    - **Model missed evidence / basis drift / uncompiled prior:** Patch
+      `scenarios`, `drivers`, `overrides.eps`, `exitPe`, or
+      `thesis_intact_probability` in `data/analysis/<TICKER>.json`, update
+      `docs/thesis/<TICKER>.md` and `*.evidence.jsonl`, add new falsifiers to
+      `predictions[]`, and run
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`.
     - **Market overreaction / thesis confirmed:** Append a `decision_journal`
       entry documenting why the inverted market numbers (`g_base*`, `p_bear*`,
       or `½K` tension) were rejected with a next `review_date`, and update
       `belief_state.as_of`.
+    - **Bi-directional `金融` reconsolidation (human-gated via `/anki-capture`):**
+      For a **falsified** legacy card, show the diff and ask confirmation before
+      running `anki_generator.py --supersede-notes <note_id>` (suspends cards
+      and tags `superseded`) + importing a fresh `ivl = 0` replacement card; for
+      non-falsifying Basic card refinements, stage an explicit `"note_id"`
+      update via `--update`.

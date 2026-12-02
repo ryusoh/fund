@@ -35,9 +35,11 @@ command from `~/dev/networking`:
 ```bash
 cd ~/dev/networking && export PYTHONPATH=~/dev/networking
 
-# 0. Optional: reuse existing 金融 hub concept names verbatim (builds PageRank edges)
+# 0. Optional: reuse existing 金融 hub concept names verbatim (builds PageRank edges;
+#    AnkiGraphBridge indexes both English and CJK concept titles)
 python3 ~/dev/anki/graph/analyze.py --deck F --top 20 --hubs
-# 0b. Optional: prioritize high-PageRank retention-gap hubs (fails open if Anki is closed)
+# 0b. Optional: prioritize high-PageRank retention-gap hubs (falls back to staged
+#     ~/dev/anki exports offline when AnkiConnect is closed)
 python3 ~/dev/networking/tools/research/anki_retention.py --gaps --top 10
 
 # 1. Author JSONL → /Users/lz/dev/fund/.agents/state/anki_cards.jsonl
@@ -63,12 +65,26 @@ python3 ~/dev/networking/tools/research/anki_generator.py --import --deck "金�
     --cards /Users/lz/dev/fund/.agents/state/anki_cards.jsonl --auto-launch
 ```
 
-### Revising or one-shot cards
+### Revising or superseding cards
 
-- **Update in place** (preserves review history and stays synced with source
-  docs): edit the staged JSONL, re-run steps 2–3, then run `anki_generator.py`
-  with `--update` instead of `--import`. It matches notes via the coverage
-  ledger's `note_id`, skips unchanged cards, and re-adds deleted/new ones.
+- **Update in place** (non-falsifying refinements that preserve review history
+  and stay synced with source docs): edit the staged JSONL, re-run steps 2–3,
+  then run `anki_generator.py` with `--update` instead of `--import`. It matches
+  notes via the coverage ledger's `note_id`, skips unchanged cards, and re-adds
+  deleted/new ones. To refine a pre-system Basic (`Front`/`Back`) note that has
+  no `.anki_coverage.json` entry, include `"note_id": <int>` on that JSONL line
+  (preserves existing note tags and rejects non-Basic notes).
+- **Supersede a falsified legacy card** (FEP Regime 2 — when primary evidence
+  refutes the prior card, so FSRS must reset to `ivl = 0` on a replacement card
+  instead of keeping a multi-year interval): show the diff and get user
+  confirmation, suspend and tag the old note `superseded`, then import the new
+  replacement card via steps 1–6:
+
+```bash
+python3 ~/dev/networking/tools/research/anki_generator.py \
+    --supersede-notes <NOTE_ID> --deck "金融"
+```
+
 - **Single ad-hoc card:**
 
 ```bash
