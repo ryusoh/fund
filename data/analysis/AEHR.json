@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-11-30T20:31:08.889043+00:00",
+        "asOf": "2026-12-02T05:00:23.948250+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -30,29 +30,29 @@
         }
     },
     "market": {
-        "price": 45.6199,
-        "eps": -0.24,
+        "price": 54.02,
+        "eps": -0.27,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 27.1144,
+        "forwardPe": 32.107,
         "beta": 3.33,
-        "marketCap": 1496095104.0,
+        "marketCap": 1771574656.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-11-30T20:31:08.732789+00:00",
+        "marketDataUpdatedAt": "2026-12-02T05:00:23.822762+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1334754944.0,
+        "enterpriseValue": 1676476672.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 70.2152,
-        "twoHundredDayAverage": 76.778,
-        "averageVolume": 2808668.0,
-        "averageDailyVolume10Day": 2432400.0,
+        "fiftyDayAverage": 69.2724,
+        "twoHundredDayAverage": 76.8703,
+        "averageVolume": 2826659.0,
+        "averageDailyVolume10Day": 2482820.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -117.6618
+        "evToEbitda": -147.7853
     },
     "risk": {
-        "volatility": 1.3378,
+        "volatility": 1.3479,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -115,15 +115,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1306,
-        "expectedMultiple": 1.8471,
+        "expectedCagr": 0.093,
+        "expectedMultiple": 1.5599,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0102,
-            "scaledKelly": 0.0051
+            "fullKelly": 0.002,
+            "scaledKelly": 0.001
         }
     },
     "industry_thesis": null,

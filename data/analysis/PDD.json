@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-01T12:04:11.673594+00:00",
+        "asOf": "2026-12-02T05:00:25.394101+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,23 +29,23 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.72,
-        "forwardPe": 6.9889,
+        "pe": 9.7147,
+        "forwardPe": 7.0314,
         "beta": -0.079,
-        "marketCap": 125486637056.0,
-        "enterpriseValue": 57631321466.44,
-        "ebitda": 15843772844.62,
+        "marketCap": 126248148992.0,
+        "enterpriseValue": 58517267452.8,
+        "ebitda": 15814718306.88,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-01T12:04:09.461588+00:00",
-        "evToEbitda": 3.6375,
-        "eps": 9.07,
-        "price": 88.16,
+        "marketDataUpdatedAt": "2026-12-02T05:00:25.274073+00:00",
+        "evToEbitda": 3.7002,
+        "eps": 9.13,
+        "price": 88.695,
         "fiftyDayAverage": 80.4358,
         "twoHundredDayAverage": 88.8538,
-        "averageVolume": 6783464.0,
-        "averageDailyVolume10Day": 11343310.0,
+        "averageVolume": 6783783.0,
+        "averageDailyVolume10Day": 11345290.0,
         "pegRatio": 0.38,
         "dividendYield": 0.0
     },
@@ -113,12 +113,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0698,
-        "expectedMultiple": 1.4014,
+        "expectedCagr": 0.0699,
+        "expectedMultiple": 1.4021,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0581,
-            "scaledKelly": 0.0291
+            "fullKelly": 0.0589,
+            "scaledKelly": 0.0294
         }
     },
     "belief_state": {

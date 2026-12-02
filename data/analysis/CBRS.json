@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-11-30T20:31:09.869539+00:00",
+        "asOf": "2026-12-02T05:00:24.701052+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -28,29 +28,29 @@
         }
     },
     "market": {
-        "price": 97.99,
+        "price": 116.77,
         "eps": -5.17,
         "forwardEps": 1.8584,
         "pe": null,
-        "forwardPe": 52.729,
+        "forwardPe": 62.8346,
         "beta": null,
-        "marketCap": 23811899392.0,
+        "marketCap": 28375500800.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-11-30T20:31:09.719076+00:00",
+        "marketDataUpdatedAt": "2026-12-02T05:00:24.567666+00:00",
         "pegRatio": null,
-        "enterpriseValue": 16990080000.0,
+        "enterpriseValue": 22464946176.0,
         "ebitda": -661307008.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 133.0406,
-        "twoHundredDayAverage": 184.2664,
-        "averageVolume": 10059922.0,
-        "averageDailyVolume10Day": 15018330.0,
+        "fiftyDayAverage": 131.0644,
+        "twoHundredDayAverage": 183.6525,
+        "averageVolume": 10216583.0,
+        "averageDailyVolume10Day": 12402950.0,
         "fiftyTwoWeekHigh": 386.34,
         "fiftyTwoWeekLow": 77.84,
-        "evToEbitda": -25.6917
+        "evToEbitda": -33.9705
     },
     "risk": {
-        "volatility": 1.1561,
+        "volatility": 1.1783,
         "estimateSource": "historical",
         "correlations": null
     },

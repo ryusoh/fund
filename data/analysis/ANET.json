@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-01T12:54:12.243887+00:00",
+        "asOf": "2026-12-02T05:00:24.332055+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,28 +29,28 @@
     },
     "market": {
         "forwardEps": 6.037,
-        "pe": 45.8766,
-        "forwardPe": 30.169,
+        "pe": 52.4692,
+        "forwardPe": 32.4184,
         "beta": 1.637,
-        "marketCap": 230103482368.0,
-        "enterpriseValue": 215744462848.0,
+        "marketCap": 247260479488.0,
+        "enterpriseValue": 232901476352.0,
         "ebitda": 5304200192.0,
         "currency": "USD",
         "fiftyTwoWeekHigh": 217.41,
         "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2026-12-01T12:54:10.899777+00:00",
-        "evToEbitda": 40.6743,
-        "eps": 3.97,
-        "price": 182.13,
+        "marketDataUpdatedAt": "2026-12-02T05:00:24.225378+00:00",
+        "evToEbitda": 43.9089,
+        "eps": 3.73,
+        "price": 195.71,
         "fiftyDayAverage": 189.8252,
         "twoHundredDayAverage": 169.4235,
-        "averageVolume": 6745785.0,
-        "averageDailyVolume10Day": 8211850.0,
-        "pegRatio": 1.02,
+        "averageVolume": 6745953.0,
+        "averageDailyVolume10Day": 8212890.0,
+        "pegRatio": 1.13,
         "dividendYield": 0.0
     },
     "risk": {
-        "volatility": 0.5938,
+        "volatility": 0.5982,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -183,15 +183,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1235,
-        "expectedMultiple": 1.7903,
+        "expectedCagr": 0.0938,
+        "expectedMultiple": 1.5654,
         "fairValueRange": [
             100.0,
             130.0
         ],
         "kelly": {
-            "fullKelly": 0.1477,
-            "scaledKelly": 0.0739
+            "fullKelly": 0.0763,
+            "scaledKelly": 0.0382
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
