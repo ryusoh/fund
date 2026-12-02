@@ -59,6 +59,15 @@ repos:
                     '#.claude/**',
                 ]
 
+    - repo: local
+      hooks:
+          - id: design-md-lint
+            name: design.md lint (DESIGN.md tokens & WCAG contrast)
+            entry: bash -lc 'BIN=./node_modules/.bin/designmd; if [ -x "$BIN" ]; then "$BIN" lint "$@"; elif command -v npx >/dev/null 2>&1; then npx --yes @google/design.md lint "$@"; else echo "designmd/npx missing; skipping"; fi' --
+            language: system
+            files: '^DESIGN\.md$'
+            pass_filenames: true
+
     # JavaScript tooling (commit): format + lint
     - repo: local
       hooks:

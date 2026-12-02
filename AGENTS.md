@@ -134,6 +134,7 @@ visual is a draft marked "visual review required".
 | One CSS file lint                       | `npx stylelint <path.css>`                              |
 | Generated-commands freshness check      | `make sync-check`                                       |
 | Dependency-structure gate (JS)          | `make depcheck`                                         |
+| Validate DESIGN.md tokens & contrast    | `make design-check`                                     |
 | JS mutation test (scoped, manual only)  | `make mutate-js MUTATE=js/utils/host.js`                |
 | Py mutation test (scoped, manual only)  | `make mutate-py SCOPE='scripts.utils.security_utils.*'` |
 | Dev server (serves repo root at :8000)  | `make serve`                                            |
