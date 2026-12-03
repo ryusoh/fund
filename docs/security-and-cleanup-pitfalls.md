@@ -1,7 +1,7 @@
 # Security, error-handling, and dead-code pitfalls
 
 Repo-specific lessons carried over from the retired Sentinel and Janitor
-personas (see `docs/jules-retirement-plan.md`). The personas themselves remain
+personas (see `docs/research/jules-retirement-plan.md`). The personas themselves remain
 in Git history at `034e6c55`.
 
 ## Attack surface

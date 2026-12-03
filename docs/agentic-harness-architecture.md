@@ -197,7 +197,7 @@ gates in §6 (empty-PR rejection, bot-commit hygiene, the complexity ratchet).
 The personas, lane table, and routine prompts were removed from the active tree
 and remain in Git history at `034e6c55`; durable repository knowledge was moved
 to `docs/security-and-cleanup-pitfalls.md` and `AGENTS.md`. See
-`docs/jules-retirement-plan.md` for the retirement decision and scope.
+`docs/research/jules-retirement-plan.md` for the retirement decision and scope.
 
 ---
 

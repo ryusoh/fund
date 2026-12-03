@@ -9,7 +9,7 @@ adopt from (or inspired by) that gates-instead-of-review approach?** Read before
 adding any new check to `make verify` or a new CI workflow.
 
 > **Historical note (2026-11-12):** the `.jules/` personas and Jules routines cited
-> below were retired (see `docs/jules-retirement-plan.md`); their files remain
+> below were retired (see `docs/research/jules-retirement-plan.md`); their files remain
 > in Git history at `034e6c55`. The gates themselves are unchanged.
 
 ## TL;DR

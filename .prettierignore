@@ -29,4 +29,4 @@ js/ui/cal-heatmap-src/cal-heatmap.scss
 # TeX math doc: prettier >= 3.9.9 escapes `_` before `{` inside `$...$`
 # ($t_{50\%}$ -> $t\_{50\%}$, breaking the subscript when rendered);
 # upstream issue prettier/prettier#16100.
-docs/cursor-performance.md
+docs/research/cursor-performance.md

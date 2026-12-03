@@ -14,6 +14,22 @@
 - `scripts/vendor/`: Node scripts to fetch/verify/clean vendor assets.
 - `bin/`: Thin launchers for local use (`./bin/fund`, etc.).
 
+## CLI Quick Reference
+
+| Entry Point                             | Purpose                                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------- |
+| `./bin/fund` (`python3 -m scripts.cli`) | Main CLI (`./bin/fund --help`, `./bin/fund holdings`)                         |
+| `./bin/portfolio`                       | Display current holdings                                                      |
+| `./bin/holdings`                        | Holdings manager (`./bin/holdings buy <SYM> <SHARES> <PRICE>`)                |
+| `./bin/update-all`                      | Batch data update (`fund forex`, `fund-data`, `daily-pnl`, `extract-history`) |
+| `npm run fund:<task>`                   | NPM wrappers (`holdings`, `forex`, `data`, `pnl`, `history`, `update-all`)    |
+| `./scripts/setup-aliases.sh`            | Optional shell aliases (`portfolio`, `p`, `buy`, `sell`, `fundby`)            |
+
+Holdings (`scripts/portfolio/manage_holdings.py`, `--file` / `--transactions`
+optional) persist `shares` and `average_price` as `Decimal`-encoded strings in
+`data/holdings_details.json` and append rows to `data/transactions.csv` on
+`buy` / `sell` / `list`.
+
 ## Add a new CLI subcommand
 
 1. Create `scripts/commands/<name>.py`:

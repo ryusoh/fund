@@ -11,7 +11,7 @@ A static vanilla-JS/CSS financial dashboard (no build step; pages load ES
 modules via an import map) plus a Python pipeline that generates the JSON/CSV
 the frontend reads. You are an interactive agent working with the user in chat;
 unattended automation is limited to GitHub Actions workflows (the Jules
-routines were retired in November 2026 — `docs/jules-retirement-plan.md`). Edit
+routines were retired in November 2026 — `docs/research/jules-retirement-plan.md`). Edit
 build files, configs, and dependencies whenever the task calls for it.
 
 ## How the user works
