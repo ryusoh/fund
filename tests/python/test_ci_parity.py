@@ -6,6 +6,9 @@ This ensures CI parity with local development - any checks added to
 'make precommit-fix' will automatically run in CI.
 """
 
+import ast
+import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -138,3 +141,98 @@ class TestCIParity:
             assert (
                 "npx --yes wrangler deploy" in content
             ), "Makefile should use 'npx --yes wrangler deploy' for CI compatibility"
+
+    def test_python_imports_declared_in_requirements(self):
+        """Verify top-level Python imports exist in requirements*.txt (CI parity)."""
+        req_files = [Path("requirements.txt"), Path("requirements-dev.txt")]
+        if not all(p.exists() for p in req_files):
+            pytest.skip("requirements files not found")
+
+        declared = _load_declared_python_imports(req_files)
+        local_modules = _collect_local_python_modules()
+        scan_files = [
+            p
+            for p in sorted(Path("scripts").rglob("*.py"))
+            if "vendor" not in p.parts and "filings" not in p.parts
+        ] + sorted(Path("tests/python").glob("test_*.py"))
+
+        undeclared = _find_undeclared_imports(scan_files, declared, local_modules)
+        assert (
+            not undeclared
+        ), "Top-level imports missing from requirements.txt / requirements-dev.txt:\n" + "\n".join(
+            f"  - {mod}: {', '.join(files)}" for mod, files in sorted(undeclared.items())
+        )
+
+    def test_undeclared_import_scanner_flags_missing_package(self, tmp_path: Path):
+        """Verify the AST import scanner rejects undeclared packages like defusedxml."""
+        probe = tmp_path / "probe.py"
+        probe.write_text("import defusedxml.ElementTree\n", encoding="utf-8")
+        undeclared = _find_undeclared_imports([probe], {"pandas", "numpy"}, {"scripts"})
+        assert undeclared == {"defusedxml": [str(probe)]}
+
+
+_DIST_IMPORT_MAP: dict[str, set[str]] = {
+    "pillow": {"PIL"},
+    "beautifulsoup4": {"bs4"},
+    "edgartools": {"edgar"},
+    "pandas": {"pandas", "numpy"},
+    "pytest-mock": {"pytest_mock"},
+    "pytest-cov": {"pytest_cov"},
+}
+
+# Optional local-only visualization script not collected by pytest or CI
+_OPTIONAL_LOCAL_IMPORTS = {"plotly"}
+
+
+def _load_declared_python_imports(req_files: list[Path]) -> set[str]:
+    imports = set(_OPTIONAL_LOCAL_IMPORTS)
+    for req_path in req_files:
+        for raw_line in req_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.split("#", 1)[0].strip()
+            if not line or line.startswith("-"):
+                continue
+            pkg_raw = re.split(r"[;\[<>=!~ ]", line, maxsplit=1)[0].strip()
+            if not pkg_raw:
+                continue
+            norm = re.sub(r"[-_.]+", "-", pkg_raw).lower()
+            imports.add(norm.replace("-", "_"))
+            imports.update(_DIST_IMPORT_MAP.get(norm, ()))
+    return imports
+
+
+def _collect_local_python_modules() -> set[str]:
+    local = {"scripts", "tests", "bin"}
+    scripts_dir = Path("scripts")
+    if scripts_dir.is_dir():
+        for path in scripts_dir.rglob("*.py"):
+            local.add(path.stem)
+        for path in scripts_dir.rglob("*"):
+            if path.is_dir() and not path.name.startswith(("__", ".")):
+                local.add(path.name)
+    return local
+
+
+def _top_level_unconditional_imports(py_path: Path) -> set[str]:
+    tree = ast.parse(py_path.read_text(encoding="utf-8"))
+    modules: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                modules.add(alias.name.split(".", 1)[0])
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            modules.add(node.module.split(".", 1)[0])
+    return modules
+
+
+def _find_undeclared_imports(
+    py_files: list[Path],
+    declared: set[str],
+    local_modules: set[str],
+) -> dict[str, list[str]]:
+    allowed = set(sys.stdlib_module_names) | declared | local_modules
+    undeclared: dict[str, list[str]] = {}
+    for py_path in py_files:
+        for mod in _top_level_unconditional_imports(py_path):
+            if mod not in allowed:
+                undeclared.setdefault(mod, []).append(str(py_path))
+    return undeclared

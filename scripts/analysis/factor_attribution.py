@@ -13,8 +13,8 @@ import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree as ET
 
-import defusedxml.ElementTree as DET
 import numpy as np
 import pandas as pd
 import requests
@@ -103,7 +103,7 @@ def parse_ken_french_csv(raw_text: str, rename_map: dict[str, str] | None = None
 def _read_xlsx_shared_strings(zf: zipfile.ZipFile) -> list[str]:
     if "xl/sharedStrings.xml" not in zf.namelist():
         return []
-    root = DET.fromstring(zf.read("xl/sharedStrings.xml"))
+    root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
     out: list[str] = []
     for si in root.findall("m:si", _XLSX_NS):
         out.append("".join(t.text or "" for t in si.findall(".//m:t", _XLSX_NS)))
@@ -157,7 +157,7 @@ def parse_aqr_xlsx(raw_bytes: bytes, region: str = "USA", factor_name: str = "BA
     """Parse an AQR monthly factor XLSX workbook for the requested region column."""
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
         shared_strings = _read_xlsx_shared_strings(zf)
-        ws_root = DET.fromstring(zf.read("xl/worksheets/sheet1.xml"))
+        ws_root = ET.fromstring(zf.read("xl/worksheets/sheet1.xml"))
 
     rows = ws_root.findall(".//m:sheetData/m:row", _XLSX_NS)
     date_col = ""
