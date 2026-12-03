@@ -25,8 +25,8 @@ DOC_PATH_PATTERN = re.compile(r"(?<!/)\bdocs/([a-zA-Z0-9_\-/\.]+\.md)\b")
 
 
 def _collect_markdown_files() -> list[Path]:
-    """Collect AGENTS.md and agent skill definitions."""
-    md_files = [REPO_ROOT / "AGENTS.md"]
+    """Collect AGENTS.md, DESIGN.md, and agent skill definitions."""
+    md_files = [REPO_ROOT / "AGENTS.md", REPO_ROOT / "DESIGN.md"]
 
     skills_dir = REPO_ROOT / ".agents" / "skills"
     if skills_dir.is_dir():

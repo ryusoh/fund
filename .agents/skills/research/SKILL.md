@@ -32,11 +32,15 @@ what I couldn't verify" section.
 
 ## Store
 
-Save following this repo's convention: durable subsystem knowledge lives under
-`docs/` (the same place the read-before-touching docs live). If the finding maps
-to an existing subsystem doc, extend it rather than creating a duplicate; if it's
-a genuinely new area, add a new `docs/<topic>.md` and note the location in your
-reply.
+Save following this repo's two-tier convention:
+
+- **Point-in-time findings, proposals, and action-item plans:** save under
+  `docs/research/<topic>.md` so top-level `docs/` stays reserved for lean
+  living subsystem specs and operational runbooks.
+- **Durable subsystem knowledge:** if a finding extends an existing subsystem
+  runbook, update that `docs/<subsystem>.md` directly; when a new design ships,
+  distill the living spec into `docs/<topic>.md` (or run `/consolidate-docs`)
+  and keep the research doc in `docs/research/`.
 
 If the user asks for ranked action items, put them in a section of the same
 findings doc (e.g. `## Action items`) rather than spawning a second file. Only

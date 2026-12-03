@@ -175,8 +175,9 @@ visual is a draft marked "visual review required".
   scripts and docs referenced by agent docs and skills exist.
 - `bin/` — CLI entry points (`fund`, `portfolio`, `holdings`, `update-all`).
 - `data/` — generated JSON/CSV for the frontend. `tests/js/**` (jest),
-  `tests/python/**` (pytest). `docs/` — read the subsystem doc before deep
-  work there.
+  `tests/python/**` (pytest). `docs/` — living subsystem specs & runbooks (read
+  before deep work there); `docs/research/` — point-in-time findings, proposals,
+  and archived design/WO history.
 
 ## Subsystem landmines
 
