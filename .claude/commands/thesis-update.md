@@ -9,7 +9,7 @@ Update `docs/thesis/<TICKER>.md`, `data/analysis/<TICKER>.json`, and
 (no external LLM APIs). Usage:
 `/thesis-update <TICKER> [optional: filing ref, topic, or clip]` or
 `/thesis-update <TICKER> gap` (FEP valuation/Kelly divergence audit). Design
-context: `docs/ai_update_flow.md`, `docs/research/compounding-research-engine.md`,
+context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-research-engine.md`,
 `docs/research/fep-belief-update-design.md`.
 
 ## Ownership & data boundaries
@@ -80,7 +80,7 @@ shrink the anchor):
 1. **`data/analysis/<TICKER>.json`:**
     - For watchlist / initial coverage outside current holdings, register
       `<TICKER>` in `data/analysis/watchlist.json` first (`sync_configs`
-      prunes configs outside holdings ∪ watchlist — `docs/ai_update_flow.md`
+      prunes configs outside holdings ∪ watchlist — `docs/fermat-pascal-kelly-system.md`
       §1.1).
     - Apply belief/scenario edits, then run:
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`

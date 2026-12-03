@@ -171,7 +171,7 @@ Depth is conveyed through **translucent glass layering and optical refraction**,
 
 - **Navigation & Currency Docks (`.nav-container`, `#currencyToggleContainer`):** Fixed `top: 16px` horizontal pill bars (`right: 20px` nav, `left: 20px` currency, `3px` padding, `6px` radius, `30px × 30px` icon buttons with `4px` active radius) matching the shared cross-site dock layout.
 - **Terminal Pane (`.terminal`):** `16px` radius, `16px` padding, `270px` scrollable output history (`170px` mobile), green bold prompt prefix (`.prompt-user`), transparent borderless mono input (`.terminal-input`).
-- **Chart Card & Analysis Pane (`.chart-card`, `.analysis-pane`):** `18px` radius, `22px 24px 26px` padding, flex column layout (`min-height: 0` on children so canvases never overflow the `320px` desktop floor). Houses two analysis views only: 6-row Portfolio Decision Board and single-ticker Decision Chart (`docs/analysis-decision-chart-design.md`).
+- **Chart Card & Analysis Pane (`.chart-card`, `.analysis-pane`):** `18px` radius, `22px 24px 26px` padding, flex column layout (`min-height: 0` on children so canvases never overflow the `320px` desktop floor). Houses two analysis views only: 6-row Portfolio Decision Board and single-ticker Decision Chart (`docs/analysis-ui.md`).
 - **Holdings & Transaction Tables:** Borderless cells separated only by subtle bottom hairlines (`rgba(109, 121, 155, 0.16)`–`0.35`), sticky headers on scrollable terminal tables, tabular numerals, and right-aligned numeric columns.
 - **Verdict Badges & Spark Bars (`.analysis-pane`):** Semantic tone classes (`.tone-green`, `.tone-gold`, `.tone-red`, `.tone-muted`) mapped strictly to `css/terminal/base.css` variables, paired with compact `6px`-tall horizontal tracks.
 

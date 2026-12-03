@@ -1,0 +1,118 @@
+# Terminal Valuation UI (`plot valuation`)
+
+Canonical specification of the valuation pane (`#analysisSection`) inside
+`/terminal/`, covering `js/transactions/terminal/handlers/analysis.js`,
+`js/pages/analysis/lab.js`, and `js/pages/analysis/decisionChart.js`.
+
+For the underlying scenario math, GH-7 Kelly sizing, and 3-Gate verdict rules,
+see [docs/fermat-pascal-kelly-system.md](fermat-pascal-kelly-system.md). For
+original visual/architecture rationale and completed work orders, see
+[docs/research/analysis-decision-chart-design.md](research/analysis-decision-chart-design.md)
+and [docs/research/terminal-analysis-merge.md](research/terminal-analysis-merge.md).
+
+---
+
+## 1. Command Grammar & Pane Lifecycle
+
+- **Commands (`js/transactions/terminal/handlers/analysis.js`):**
+    - `plot valuation` (alias `p val`) — opens or toggles the Portfolio Decision
+      Board (`PORT`) and prints a compact portfolio summary + budget line
+      (`Σw_curr`, `Σw_rec`, `Residual Target Cash`) to `#terminalOutput`.
+    - `plot valuation <TICKER> [all]` (alias `p val <TICKER> [all]`) — opens or
+      toggles that ticker's Decision Chart (`2y` forward cone by default; `all`
+      for full horizon $T$) and prints the ticker's decision snapshot line.
+- **Contextual shortcuts while `#analysisSection` is visible
+  (`handleActiveValuationShortcut`):**
+    - `<TICKER> [all]` switches directly to that ticker's Decision Chart.
+    - `all` expands the currently active ticker chart to its full horizon $T$.
+- **Lazy loading & pane exclusivity:**
+    - `handlers/analysis.js` lazy-loads `@pages/analysis/lab.js` on first use,
+      initializes `#analysisSection`, registers tracked symbols with
+      `autocomplete.js` (`setAnalysisAutocompleteSymbols`), and hides
+      `.table-responsive-container` and `#runningAmountSection` when opening.
+    - `reset` / `clear` hide `#analysisSection`.
+
+---
+
+## 2. Layout, Glass & Accessibility Contract
+
+- **Pane shell & viewport gate:** `#analysisSection` lives inside `.chart-card`
+  (`320px–480px` desktop height; `DESIGN.md`). `checkPaneViewportFit()` and
+  `make analysis-layout-check` (`scripts/check_analysis_pane_layout.mjs`) gate
+  `scrollHeight - clientHeight <= 1px` across both views at `1280×580` (`320px`
+  pane floor).
+- **Liquid glass & tokens:** Inherits `/terminal/` `.chart-card` glass
+  (`docs/liquid-glass.md`); colors read dynamically from `css/terminal/base.css`
+  custom properties (`--text-color`, `--muted-text`, `--primary-color`,
+  `--green-color`, `--red-color`, `--blue-color`) mapped to `.tone-green`,
+  `.tone-gold`, `.tone-red`, and `.tone-muted` (`DESIGN.md`), always paired with
+  text labels or numeric signs.
+- **Keyboard-first & debiasing rules:**
+    - Navigation is keyboard-driven (`plot valuation` / `p val`, ticker
+      shortcuts, autocomplete); interactive pointer hover is limited to the
+      chart crosshair on `#decisionChartCanvas`.
+    - Historical cost basis (`average_price`) and past trade markers are omitted
+      from the chart so visual anchoring stays on forward expected return.
+
+---
+
+## 3. Portfolio Decision Board (`PORT`)
+
+Rendered in `#decisionBoard` (`role="table"`), sorted by action urgency
+(`EXIT` / `AVOID` broken $\to$ `SELL` $\to$ `TRIM` $\to$ `STRONG BUY` / `ADD` /
+`BUY · INITIATE` $\to$ `HOLD` $\to$ `WATCH` / `PASS`):
+
+- **Columns:** `TICKER` | `VERDICT` (with hover title carrying full
+  `verdictDisplay`) | `VALUATION` (log-scaled spark track across
+  `[0.85 * strongBuy .. 1.15 * sell]` + signed directional trigger `%`) | `MEAN`
+  (`expectedCagr`) | `SIZING` (`mini-bullet` bar scaled to
+  `max(w_max * 1.25, w_curr * 1.15, 0.10)` with `w_curr → w_rec` readout, or
+  `Kelly n/a`) | `PROBS / FLAGS` (`Bull/Base/Bear · c<Conf>%` + `⚑` badge).
+- **Live price & weight normalization (`js/pages/analysis/lab.js`):**
+    - Reads freshest `fetchRealTimeData()` (localhost reads static
+      `data/fund_data.json`; production queries the Worker with fallback; offline
+      falls back to `holdings_details.json` × `market.price`).
+    - Portfolio weights normalize USD values: `tickerWeights[sym] / balance` or
+      `composition[i].percent / 100` (never raw USD `tickerWeights[sym]` or
+      unnormalized `composition.percent` values).
+- **Budget summary (`buildBoardSnapshot`):** Printed in terminal output
+  (`Σw_curr`, `Σw_rec`, `Residual Target Cash = 100% - Σw_rec`; `Σw_rec`
+  includes watchlist recommendations and is a modeled target allocation, not
+  actual cash).
+
+---
+
+## 4. Single-Ticker Decision Chart (`#decisionChartCanvas`)
+
+Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
+`js/pages/analysis/decisionChart.js`, paired with an accessible `aria-label`
+(`buildChartAriaLabel`) and a terminal text snapshot (`buildDecisionSnapshot`):
+
+- **Logarithmic USD Y-axis:** Reuses the strict no-overlap tick collision
+  pipeline (`docs/y-axis-tick-algorithm.md`, `CHART_FONT_SIZE = 10`, FX
+  conversion via `LATEST_FX_DATE = '9999-12-31'`).
+- **X-axis split at `TODAY` (`PRICE → TOTAL-RETURN VALUE`):**
+    - `splitRatio = clamp(pastYears / (pastYears + futureYears), 0.30, 0.60)`,
+      yielding `50% / 50%` in default `2y` EPS-corridor/broken modes,
+      `33.3% / 66.7%` in `2y` horizontal-band mode (`1y` past / `2y` future), and
+      a `//` scale-break marker when compressed in `all` mode (`hasScaleBreak`).
+- **Left side (Past — `data/analysis/<SYM>.history.json`, weekly closes
+  `auto_adjust=False`):**
+    - _Mode 1 (`eps-corridor`, `Thesis×EPS · cached`):_ When `history.eps` has at
+      least two positive points overlapping the past window, scales step-held
+      cached TTM EPS by today's model multiples normalized to the latest cached
+      EPS at `TODAY`. Disclosed in crosshair/details as cached and not strictly
+      point-in-time (`docs/pe-forward-pe-pipeline.md`).
+    - _Mode 2 (`horizontal-bands`):_ When positive EPS history is absent (e.g.
+      `VT`, `AEHR`), plots 1Y closes against horizontal current-thesis bands.
+    - _Mode 3 (`thesis-broken`):_ When Gate 1 trips, plots 2Y price history in
+      muted red with `THESIS BROKEN` and suppresses green valuation zones.
+- **Right side (Future — `2y` default or full horizon `T` via `all`):**
+    - Plots dashed iso-CAGR entry-value curves $V(r, t) = E[TV_T]/(1 + r)^{T - t}$
+      and three scenario total-return account-value rays $V_i(t) = P_0(1 + r_i)^t$
+      over a shaded Bear–Bull envelope (`Scenario range (3 states)`), with
+      greedily packed right-edge `→TV` labels.
+- **Hover crosshair (`attachDecisionChartInteractions`):** rAF-throttled pointer
+  tracking renders past (`Date · Raw/Legacy Close · Historical Implied Zone ·
+EPS caveat`) or future (`Date (+X.Xy) · Bear/Base/Bull Total Value · Buy/Fair
+Entry Value`) readouts via `updateCrosshairUI` (`js/transactions/chart/interaction.js`).

@@ -1,5 +1,11 @@
 # Single-Ticker Decision Chart Design for Terminal Analysis
 
+> **Archived Design Research & Completed Implementation History (WO1–WO8):**
+> The canonical living specifications now live in
+> [docs/fermat-pascal-kelly-system.md](../fermat-pascal-kelly-system.md) (math &
+> engine) and [docs/analysis-ui.md](../analysis-ui.md) (terminal UI & `plot
+valuation` command grammar).
+
 Findings doc researching the optimal single-chart visual representation for the
 analysis subsystem (`js/pages/analysis/`) inside `/terminal/`, aimed at turning
 a verbose 9-view diagnostic pane into an intuitive 2-second buy / add / hold /

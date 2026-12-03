@@ -217,7 +217,7 @@ doc before touching the area.
   the skill directory. `scripts/sync_commands.py` regenerates
   `.claude/commands/` from scratch, so edits made there are lost;
   `tests/python/test_skills.py` validates every skill.
-- **Data flow** → `docs/overview.md`, `docs/ai_update_flow.md`.
+- **Data flow** → `docs/overview.md`, `docs/fermat-pascal-kelly-system.md`.
 - **TWRR price pipeline** → `docs/twrr-data-pipeline.md`. `step03` fetch
   failures plus `step04`'s `fillna(0.0)` turn missing prices into $0
   valuations across all history; stale upstream snapshots pass as success and
@@ -235,8 +235,8 @@ doc before touching the area.
   `docs/security-and-cleanup-pitfalls.md` (CORS origin matching, secret
   scrubbing across URL encodings, fail-closed financial RNG, repo-wide
   reference search before deleting).
-- **Portfolio math** → `docs/fermat-pascal-kelly-system.md`.
-- **Analysis Decision Chart pane** → `docs/analysis-decision-chart-design.md`.
+- **Portfolio math & valuation engine** → `docs/fermat-pascal-kelly-system.md`.
+- **Analysis Decision Chart pane** → `docs/analysis-ui.md`.
   The terminal `plot valuation` (`p val`) command has a 2-view toggle grammar
   (`plot valuation` → Decision Board; `plot valuation <ticker> [all]` → Decision
   Chart; repeat to hide; while open, `<ticker>` switches tickers and `all`
