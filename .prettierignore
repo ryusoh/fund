@@ -16,7 +16,6 @@ venv/
 .git/
 ai/status/
 js/vendor/
-docs/reference/
 **/*.min.js
 .claude/
 .import_linter_cache/
