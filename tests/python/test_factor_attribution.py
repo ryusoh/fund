@@ -1,0 +1,280 @@
+"""Tests for scripts/analysis/factor_attribution.py."""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from scripts.analysis.factor_attribution import (
+    analyze_portfolio_factors,
+    load_or_fetch_factors,
+    load_portfolio_monthly_returns,
+    main,
+    parse_aqr_xlsx,
+    parse_ken_french_csv,
+    run_factor_regression,
+)
+
+
+def _make_aqr_xlsx(rows: list[list[tuple[str, str]]], shared_strings: list[str]) -> bytes:
+    """Build a minimal in-memory XLSX zip matching AQR workbook structure."""
+    ss_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        + "".join(f"<si><t>{s}</t></si>" for s in shared_strings)
+        + "</sst>"
+    )
+    row_xml_parts: list[str] = []
+    for r_idx, row in enumerate(rows, start=1):
+        cells_xml = []
+        for c_idx, (ctype, cval) in enumerate(row):
+            col_letter = chr(ord("A") + c_idx)
+            ref = f"{col_letter}{r_idx}"
+            if ctype == "s":
+                cells_xml.append(f'<c r="{ref}" t="s"><v>{cval}</v></c>')
+            else:
+                cells_xml.append(f'<c r="{ref}"><v>{cval}</v></c>')
+        row_xml_parts.append(f'<row r="{r_idx}">{"".join(cells_xml)}</row>')
+
+    ws_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        f'<sheetData>{"".join(row_xml_parts)}</sheetData>'
+        "</worksheet>"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("xl/sharedStrings.xml", ss_xml)
+        zf.writestr("xl/worksheets/sheet1.xml", ws_xml)
+    return buf.getvalue()
+
+
+def test_parse_ken_french_csv_handles_preamble_sentinels_and_annual_cutoff() -> None:
+    raw = (
+        "This file was created using CRSP.\n"
+        "The 1-month TBill rate...\n"
+        "\n"
+        " ,Mkt-RF,SMB,HML,RMW,CMA,RF\n"
+        "202501,  2.50, -1.00,  0.50,  0.25, -0.10,  0.35\n"
+        "202502, -99.99,  1.20, -0.80,  0.40,  0.10,  0.33\n"
+        "\n"
+        " Annual Factors: January-December \n"
+        "2024, 15.00, 1.00, 2.00, 3.00, 4.00, 5.00\n"
+    )
+    df = parse_ken_french_csv(raw, rename_map={"Mkt-RF": "MKT"})
+    assert list(df.index) == ["2025-01", "2025-02"]
+    assert df.loc["2025-01", "MKT"] == pytest.approx(0.025)
+    assert df.loc["2025-01", "RF"] == pytest.approx(0.0035)
+    assert pd.isna(df.loc["2025-02", "MKT"])
+    assert "2024" not in df.index
+
+
+def test_parse_aqr_xlsx_supports_string_and_serial_dates() -> None:
+    # Shared strings: 0=AQR, 1=DATE, 2=USA, 3=Global, 4=01/31/2025
+    shared = ["AQR Header", "DATE", "USA", "Global", "01/31/2025"]
+    # Serial 45716 -> 2025-02-28 (1899-12-30 + 45716 days)
+    rows = [
+        [("s", "0")],
+        [("s", "1"), ("s", "2"), ("s", "3")],
+        [("s", "4"), ("", "0.0215"), ("", "0.0110")],
+        [("", "45716"), ("", "-0.0130"), ("", "-0.0050")],
+        [("", "45747"), ("", ""), ("", "0.0040")],  # blank USA cell skipped
+    ]
+    raw_bytes = _make_aqr_xlsx(rows, shared)
+    usa = parse_aqr_xlsx(raw_bytes, region="USA", factor_name="BAB")
+    assert list(usa.index) == ["2025-01", "2025-02"]
+    assert usa.loc["2025-01"] == pytest.approx(0.0215)
+    assert usa.loc["2025-02"] == pytest.approx(-0.0130)
+
+    glb = parse_aqr_xlsx(raw_bytes, region="Global", factor_name="BAB")
+    assert list(glb.index) == ["2025-01", "2025-02", "2025-03"]
+    assert glb.loc["2025-03"] == pytest.approx(0.0040)
+
+
+def test_run_factor_regression_recovers_known_alpha_and_betas() -> None:
+    rng = np.random.default_rng(42)
+    n = 72
+    names = ["MKT", "SMB", "HML", "UMD", "BAB", "QMJ"]
+    true_betas = np.array([1.10, 0.20, -0.30, 0.15, -0.25, 0.40])
+    true_alpha_m = 0.004  # +4.80% annualized
+
+    F = rng.normal(0.005, 0.03, size=(n, len(names)))
+    noise = rng.normal(0.0, 0.002, size=n)
+    y = true_alpha_m + F @ true_betas + noise
+
+    res = run_factor_regression(y, F, names)
+    assert res["n_months"] == n
+    assert res["alpha_annual"] == pytest.approx(0.048, abs=0.006)
+    assert res["r_squared"] > 0.99
+    assert res["alpha_t_ols"] > 5.0
+    assert res["alpha_t_hac"] > 5.0
+    assert res["appraisal_ratio"] > 1.0
+    for name, expected in zip(names, true_betas, strict=True):
+        assert res["betas"][name]["beta"] == pytest.approx(expected, abs=0.05)
+
+
+def test_newey_west_hac_inflates_se_on_autocorrelated_residuals() -> None:
+    rng = np.random.default_rng(7)
+    n = 60
+    F = rng.normal(0.0, 0.04, size=(n, 1))
+    eps = np.zeros(n)
+    innov = rng.normal(0.0, 0.01, size=n)
+    for t in range(1, n):
+        eps[t] = 0.75 * eps[t - 1] + innov[t]
+    y = 0.002 + 1.0 * F[:, 0] + eps
+
+    res = run_factor_regression(y, F, ["MKT"])
+    # Positive AR(1) residuals produce smaller HAC t-stat (larger SE) than classical OLS
+    assert abs(res["alpha_t_hac"]) < abs(res["alpha_t_ols"])
+
+
+def test_run_factor_regression_rejects_short_sample() -> None:
+    F = np.zeros((5, 4))
+    y = np.zeros(5)
+    with pytest.raises(ValueError, match="Insufficient overlapping months"):
+        run_factor_regression(y, F, ["MKT", "SMB", "HML", "UMD"])
+
+
+def test_end_to_end_cli_with_factors_csv_and_offline_guard(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rng = np.random.default_rng(123)
+    dates = pd.date_range("2022-01-31", periods=37, freq="ME")
+    months = [d.strftime("%Y-%m") for d in dates]
+
+    # Build monthly factor CSV (36 return months after 2022-01 baseline)
+    ret_months = months[1:]
+    n = len(ret_months)
+    mkt = rng.normal(0.008, 0.035, size=n)
+    smb = rng.normal(0.001, 0.02, size=n)
+    hml = rng.normal(0.001, 0.02, size=n)
+    rmw = rng.normal(0.002, 0.015, size=n)
+    cma = rng.normal(0.000, 0.015, size=n)
+    umd = rng.normal(0.003, 0.025, size=n)
+    bab = rng.normal(0.002, 0.02, size=n)
+    qmj = rng.normal(0.003, 0.02, size=n)
+    rf = np.full(n, 0.003)
+    port_ret = rf + 0.002 + 1.05 * mkt + 0.3 * qmj + rng.normal(0.0, 0.004, size=n)
+
+    factors_df = pd.DataFrame(
+        {
+            "month": ret_months,
+            "MKT": mkt,
+            "SMB": smb,
+            "HML": hml,
+            "RMW": rmw,
+            "CMA": cma,
+            "UMD": umd,
+            "BAB": bab,
+            "QMJ": qmj,
+            "RF": rf,
+        }
+    )
+    factors_csv = tmp_path / "factors.csv"
+    factors_df.to_csv(factors_csv, index=False)
+
+    # Cumulative portfolio value series
+    vals = [1.0]
+    for r in port_ret:
+        vals.append(vals[-1] * (1.0 + r))
+    perf_path = tmp_path / "performance_series.json"
+    perf_path.write_text(
+        json.dumps(
+            {
+                "^LZ": [
+                    {"date": d.strftime("%Y-%m-%d"), "value": float(v)}
+                    for d, v in zip(dates, vals, strict=True)
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    loaded_port = load_portfolio_monthly_returns(perf_path, "^LZ")
+    assert len(loaded_port) == n
+
+    exit_code = main(
+        [
+            "--series",
+            "^LZ",
+            "--perf-path",
+            str(perf_path),
+            "--factors-csv",
+            str(factors_csv),
+            "--json",
+        ]
+    )
+    assert exit_code == 0
+    captured = json.loads(capsys.readouterr().out)
+    assert set(captured["models"].keys()) == {"CAPM", "Carhart-4", "FF5+Mom", "Buffett-6 (FKP)"}
+    assert captured["n_months"] == n
+    assert np.isfinite(captured["sharpe_monthly"])
+
+    # Also test plain text table output
+    exit_code_txt = main(
+        [
+            "--series",
+            "^LZ",
+            "--perf-path",
+            str(perf_path),
+            "--factors-csv",
+            str(factors_csv),
+        ]
+    )
+    assert exit_code_txt == 0
+    out_txt = capsys.readouterr().out
+    assert "Buffett's Alpha Factor Attribution" in out_txt
+    assert "Buffett-6 (FKP)" in out_txt
+
+    # Offline guard fails cleanly when cache is absent
+    empty_cache = tmp_path / "empty_cache"
+    with pytest.raises(FileNotFoundError, match="Cached factor data not found"):
+        load_or_fetch_factors(empty_cache, region="USA", offline=True)
+
+    assert (
+        main(
+            [
+                "--series",
+                "^LZ",
+                "--perf-path",
+                str(perf_path),
+                "--cache-dir",
+                str(empty_cache),
+                "--offline",
+            ]
+        )
+        == 1
+    )
+    capsys.readouterr()
+
+    # Non-existent series also exits cleanly with code 1
+    assert (
+        main(
+            [
+                "--series",
+                "^NOPE",
+                "--perf-path",
+                str(perf_path),
+                "--factors-csv",
+                str(factors_csv),
+            ]
+        )
+        == 1
+    )
+    capsys.readouterr()
+
+
+def test_analyze_portfolio_factors_rejects_tiny_overlap() -> None:
+    port = pd.Series([0.01, 0.02], index=["2025-01", "2025-02"], name="^LZ")
+    factors = pd.DataFrame(
+        {"MKT": [0.01, 0.01], "RF": [0.003, 0.003]},
+        index=["2025-01", "2025-02"],
+    )
+    with pytest.raises(ValueError, match="Insufficient overlapping months"):
+        analyze_portfolio_factors(port, factors, "^LZ", "USA")

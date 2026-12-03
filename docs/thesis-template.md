@@ -71,6 +71,11 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
     - {{ROIC / ROE quality, or qualitative assessment if numbers noisy}}
 - Cyclicality:
     - {{How sensitive are volumes / prices / margins to macro, policy, or commodity prices?}}
+- QMJ Quality Scorecard (Frazzini–Kabiller–Pedersen; anchor for `exitPe` and bear-case durability):
+    - **Profitability & cash conversion:** gross profits/assets, ROE/ROA, FCF / owner earnings vs. GAAP net income (low accruals).
+    - **Profitability growth:** multi-year trend in ROIC, operating margins, and owner earnings per share.
+    - **Safety:** balance-sheet leverage, earnings/margin volatility, beta.
+    - **Payout & dilution discipline:** net share issuance (SBC vs. buybacks), dividends, debt issuance.
 
 ### 2.3 Management & capital allocation
 

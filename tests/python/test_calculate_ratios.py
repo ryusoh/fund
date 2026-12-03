@@ -405,6 +405,89 @@ class TestCalculateRatios(unittest.TestCase):
         res = self.cr.calculate_ratios(series_map)
         self.assertIn("RISK RATIOS", res)
         self.assertIn("^LZ", res)
+        self.assertIn("4.0% risk-free rate", res)
+        self.assertIn("N/A", res)
+
+    def test_calculate_ratios_weekday_filtering_and_nonzero_rf(self):
+        if not self.has_pandas:
+            self.skipTest("pandas is not available")
+        import pandas as pd
+
+        # Create 20 weekdays with alternating returns, then ffill across weekends
+        bdays = pd.bdate_range('2025-01-01', periods=20)
+        rets = [0.01 if i % 2 == 0 else -0.005 for i in range(19)]
+        vals = [100.0]
+        for r in rets:
+            vals.append(vals[-1] * (1.0 + r))
+        wk_series = pd.Series(vals, index=bdays)
+        cal_series = wk_series.reindex(pd.date_range(bdays[0], bdays[-1], freq='D')).ffill()
+
+        wk_points = [
+            {'date': d.strftime('%Y-%m-%d'), 'value': float(v)} for d, v in wk_series.items()
+        ]
+        cal_points = [
+            {'date': d.strftime('%Y-%m-%d'), 'value': float(v)} for d, v in cal_series.items()
+        ]
+
+        out_wk = self.cr.calculate_ratios({'^LZ': wk_points}, risk_free_rate=0.04)
+        out_cal = self.cr.calculate_ratios({'^LZ': cal_points}, risk_free_rate=0.04)
+        self.assertEqual(out_wk, out_cal)
+
+        # Custom rf=0.0 produces higher Sharpe than default rf=0.04
+        wk_ret = self.cr._compute_weekday_daily_returns(cal_points)
+        m_default = self.cr._compute_series_ratios(wk_ret, None, 0.04)
+        m_zero = self.cr._compute_series_ratios(wk_ret, None, 0.0)
+        self.assertIsNotNone(m_default['sharpe'])
+        self.assertIsNotNone(m_zero['sharpe'])
+        self.assertGreater(m_zero['sharpe'], m_default['sharpe'])
+        # Full-sample semi-deviation on positive-drift mixed series yields Sortino > Sharpe
+        self.assertIsNotNone(m_default['sortino'])
+        self.assertGreater(m_default['sortino'], m_default['sharpe'])
+
+    def test_calculate_ratios_capm_beta_alpha_and_ir(self):
+        if not self.has_pandas:
+            self.skipTest("pandas is not available")
+        import numpy as np
+        import pandas as pd
+
+        rng = np.random.default_rng(101)
+        bdays = pd.bdate_range('2024-01-02', periods=60)
+        rf_daily = 0.04 / 252.0
+        r_m = rng.normal(0.0005, 0.01, size=59)
+        # Construct r_p = rf_daily + 0.0002 + 1.5 * (r_m - rf_daily) + tiny orthogonal noise
+        eps = rng.normal(0.0, 0.0005, size=59)
+        eps = eps - eps.mean()
+        eps = eps - (np.dot(eps, r_m - r_m.mean()) / np.dot(r_m - r_m.mean(), r_m - r_m.mean())) * (
+            r_m - r_m.mean()
+        )
+        r_p = rf_daily + 0.0002 + 1.5 * (r_m - rf_daily) + eps
+
+        def to_pts(rets):
+            v = [100.0]
+            for r in rets:
+                v.append(v[-1] * (1.0 + float(r)))
+            return [
+                {'date': d.strftime('%Y-%m-%d'), 'value': val}
+                for d, val in zip(bdays, v, strict=False)
+            ]
+
+        series_map = {'^LZ': to_pts(r_p), '^GSPC': to_pts(r_m)}
+        wk_p = self.cr._compute_weekday_daily_returns(series_map['^LZ'])
+        wk_m = self.cr._compute_weekday_daily_returns(series_map['^GSPC'])
+
+        m_p = self.cr._compute_series_ratios(wk_p, wk_m, 0.04)
+        self.assertAlmostEqual(m_p['beta'], 1.50, places=2)
+        self.assertAlmostEqual(m_p['alpha'], 0.0002 * 252, places=3)
+        self.assertIsNotNone(m_p['info_ratio'])
+
+        m_m = self.cr._compute_series_ratios(wk_m, wk_m, 0.04)
+        self.assertAlmostEqual(m_m['beta'], 1.0, places=6)
+        self.assertAlmostEqual(m_m['alpha'], 0.0, places=6)
+        self.assertIsNone(m_m['info_ratio'])
+
+        table = self.cr.calculate_ratios(series_map, risk_free_rate=0.04)
+        self.assertIn("1.50", table)
+        self.assertIn("+5.04%", table)
 
     def test_calculate_stats(self):
         if not self.has_pandas:

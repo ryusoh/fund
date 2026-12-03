@@ -44,7 +44,7 @@ export async function handleStatsCommand(args, { appendMessage }) {
             '  stats concentration - Show Herfindahl concentration & effective holdings\n' +
             '  stats cagr          - Show CAGR based on TWRR series\n' +
             '  stats return        - Show annual returns for portfolio and benchmarks\n' +
-            '  stats ratio         - Show Sharpe and Sortino ratios\n' +
+            '  stats ratio         - Show Sharpe, Sortino, CAPM alpha, beta, and info ratio\n' +
             '  stats geography     - Show geographic allocation by continent/region\n' +
             '\nUsage: stats <subcommand> or s <subcommand>';
         appendMessage(result);

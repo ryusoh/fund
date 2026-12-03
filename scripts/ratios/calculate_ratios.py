@@ -13,6 +13,9 @@ import pandas as pd
 getcontext().prec = 12
 
 PORTFOLIO_SERIES_KEY = '^LZ'
+BENCHMARK_SERIES_KEY = '^GSPC'
+DEFAULT_RISK_FREE_RATE = 0.04
+TRADING_DAYS_PER_YEAR = 252
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
@@ -598,50 +601,133 @@ def calculate_annual_returns(series_map):
     return '\n' + table + '\n'
 
 
-def calculate_ratios(series_map, risk_free_rate=0.0):
-    daily_returns = {name: compute_returns(points, 'daily') for name, points in series_map.items()}
+def _compute_weekday_daily_returns(points: List[Dict[str, Any]]) -> Any:
+    """Return weekday-only daily returns (falls back to all days if < 2 weekday points)."""
+    if not points or len(points) < 2:
+        return pd.Series(dtype=float)
 
-    ratio_data = []
-    for name, returns in daily_returns.items():
+    df = pd.DataFrame(points)
+    df['date'] = pd.to_datetime(df['date'])
+    df = df.set_index('date').sort_index()
+    weekday_df = df[cast(pd.DatetimeIndex, df.index).dayofweek < 5]
+    if len(weekday_df) >= 2:
+        df = weekday_df
+    return df['value'].pct_change().dropna()
+
+
+def _compute_relative_metrics(
+    returns: Any,
+    bench_returns: Any,
+    risk_free_rate: float,
+) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+    """Compute CAPM beta, annualized alpha, and information ratio against benchmark."""
+    if bench_returns is None or len(bench_returns) < 2:
+        return None, None, None
+
+    aligned = pd.concat([returns.rename('p'), bench_returns.rename('m')], axis=1).dropna()
+    if len(aligned) < 2:
+        return None, None, None
+
+    bench_var = float(aligned['m'].var())
+    beta = float(aligned['p'].cov(aligned['m']) / bench_var) if bench_var > 0 else None
+    alpha: Optional[float] = None
+    if beta is not None:
+        port_excess = float(aligned['p'].mean()) * TRADING_DAYS_PER_YEAR - risk_free_rate
+        bench_excess = float(aligned['m'].mean()) * TRADING_DAYS_PER_YEAR - risk_free_rate
+        alpha = port_excess - beta * bench_excess
+
+    active = aligned['p'] - aligned['m']
+    tracking_error = float(active.std()) * float(np.sqrt(TRADING_DAYS_PER_YEAR))
+    info_ratio = (
+        (float(active.mean()) * TRADING_DAYS_PER_YEAR) / tracking_error
+        if tracking_error > 1e-12
+        else None
+    )
+    return beta, alpha, info_ratio
+
+
+def _compute_series_ratios(
+    returns: Any,
+    bench_returns: Any,
+    risk_free_rate: float,
+) -> Dict[str, Optional[float]]:
+    """Compute Sharpe, full-sample Sortino, Beta, Alpha, and Info Ratio."""
+    mean_ann = float(returns.mean()) * TRADING_DAYS_PER_YEAR
+    std_dev = float(returns.std())
+    excess_return = mean_ann - risk_free_rate
+    sharpe = (
+        excess_return / (std_dev * float(np.sqrt(TRADING_DAYS_PER_YEAR))) if std_dev > 0 else None
+    )
+
+    rf_daily = risk_free_rate / TRADING_DAYS_PER_YEAR
+    downside_diff = np.minimum(returns.to_numpy(dtype=float) - rf_daily, 0.0)
+    downside_dev = float(np.sqrt(np.mean(downside_diff**2))) if len(downside_diff) > 0 else 0.0
+    sortino = (
+        excess_return / (downside_dev * float(np.sqrt(TRADING_DAYS_PER_YEAR)))
+        if downside_dev > 0
+        else None
+    )
+
+    beta, alpha, info_ratio = _compute_relative_metrics(returns, bench_returns, risk_free_rate)
+    return {
+        'sharpe': sharpe,
+        'sortino': sortino,
+        'beta': beta,
+        'alpha': alpha,
+        'info_ratio': info_ratio,
+    }
+
+
+def _format_ratio_value(value: Optional[float], spec: str) -> str:
+    return format(value, spec) if value is not None else 'N/A'
+
+
+def calculate_ratios(
+    series_map: Dict[str, List[Dict[str, Any]]],
+    risk_free_rate: float = DEFAULT_RISK_FREE_RATE,
+    benchmark_key: str = BENCHMARK_SERIES_KEY,
+) -> str:
+    weekday_returns = {
+        name: _compute_weekday_daily_returns(points) for name, points in series_map.items()
+    }
+    bench_returns = weekday_returns.get(benchmark_key)
+
+    ratio_data: List[Dict[str, Any]] = []
+    for name, returns in weekday_returns.items():
         if len(returns) < 2:
             continue
-
-        mean_return = returns.mean()
-        std_dev = returns.std()
-        excess_return = mean_return * 252 - risk_free_rate
-        sharpe = excess_return / (std_dev * np.sqrt(252)) if std_dev > 0 else None
-
-        downside_returns = returns[returns < 0]
-        downside_deviation = (
-            np.sqrt((downside_returns**2).mean()) if len(downside_returns) > 0 else 0
-        )
-        sortino = (
-            excess_return / (downside_deviation * np.sqrt(252)) if downside_deviation > 0 else None
-        )
-
-        ratio_data.append({'name': name, 'sharpe': sharpe, 'sortino': sortino})
+        metrics = _compute_series_ratios(returns, bench_returns, risk_free_rate)
+        ratio_data.append({'name': name, **metrics})
 
     sorted_items = sorted(ratio_data, key=lambda x: (x['name'] != PORTFOLIO_SERIES_KEY, x['name']))
-    rows = []
-    for item in sorted_items:
-        sharpe_str = f"{item['sharpe']:.3f}" if item['sharpe'] is not None else 'N/A'
-        sortino_str = f"{item['sortino']:.3f}" if item['sortino'] is not None else 'N/A'
-        rows.append([item['name'], sharpe_str, sortino_str])
+    rows = [
+        [
+            item['name'],
+            _format_ratio_value(item['sharpe'], '.3f'),
+            _format_ratio_value(item['sortino'], '.3f'),
+            _format_ratio_value(item['beta'], '.2f'),
+            _format_ratio_value(item['alpha'], '+.2%'),
+            _format_ratio_value(item['info_ratio'], '.3f'),
+        ]
+        for item in sorted_items
+    ]
 
     table, _ = render_box_table(
         title='RISK RATIOS',
-        headers=['Series', 'Sharpe Ratio', 'Sortino Ratio'],
+        headers=['Series', 'Sharpe', 'Sortino', 'Beta', 'Alpha', 'Info Ratio'],
         rows=rows,
-        alignments=['left', 'right', 'right'],
+        alignments=['left', 'right', 'right', 'right', 'right', 'right'],
     )
 
     indent = '  '
     notes = [
-        f"{indent}Note: Ratios assume a 0% minimum acceptable (risk-free) return.",
+        f"{indent}Note: Weekday daily returns, {risk_free_rate:.1%} risk-free rate, {benchmark_key} benchmark.",
         f"{indent}Higher values indicate better risk-adjusted returns.",
         '',
-        f"{indent}- Sharpe Ratio: (Return - Risk-Free) / Volatility (Std. Dev. of returns)",
-        f"{indent}- Sortino Ratio: (Return - Risk-Free) / Downside Volatility",
+        f"{indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday returns)",
+        f"{indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f/252",
+        f"{indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. {benchmark_key}",
+        f"{indent}- Info Ratio: Annualized active return vs. {benchmark_key} / Tracking Error",
     ]
     return '\n'.join(['', table, ''] + notes) + '\n'
 

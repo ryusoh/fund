@@ -57,6 +57,7 @@ Build a reusable analysis engine that:
 - Exact discrete Kelly over the scenario set: f<sub>full</sub> maximizes G(f) = Σ p<sub>i</sub> ln(1 + r<sub>f</sub> + f·(r<sub>i</sub> − r<sub>f</sub>)), where r<sub>i</sub> is the scenario's annualized return and r<sub>f</sub> the risk-free rate. Solved by bisection on the first-order condition Σ p<sub>i</sub>(r<sub>i</sub> − r<sub>f</sub>) / (1 + r<sub>f</sub> + f·(r<sub>i</sub> − r<sub>f</sub>)) = 0, subject to the feasibility bound f < (1 + r<sub>f</sub>) / (r<sub>f</sub> − r<sub>i</sub>) for every losing scenario; capped (10×) when all scenarios beat r<sub>f</sub>. Long-only: assets with no excess return over r<sub>f</sub> get f = 0 rather than a short signal.
 - The continuous approximation f ≈ excess return ÷ variance (Thorp 2006, §7) is retained only as a fallback when no scenario returns exist; its numerator is excess over the **risk-free rate**, not over a benchmark index.
 - Apply a risk-scaling factor (e.g., 0.5) for a practical allocation.
+- **Financing asymmetry & BAB guardrail (Frazzini–Kabiller–Pedersen 2018):** Long-only sizing (`cap = 1.0`) uses the risk-free rate `r_f` (4% default). Any future levered extension (`cap > 1.0`) must step up financing cost above `f = 1` to real margin borrowing cost (`r_borrow > r_f`) and pair with drawdown-constrained sizing (`docs/research/kelly-tier-b-design.md`, Design 2) — retail margin is callable and expensive, unlike Berkshire's cheap, sticky, non-callable insurance float. Pair high-volatility concentrated holdings against risk-adjusted Sharpe / BAB attribution so leverage-constrained high-beta exposure isn't mistaken for alpha.
 
 ---
 
@@ -130,6 +131,11 @@ For each scenario compute:
 
 - **Sortino ratio:** (expected return − threshold) ÷ downside deviation.
 - **Omega ratio:** probability-weighted gains above the threshold ÷ probability-weighted losses below it, E[(R−τ)⁺] ÷ E[(τ−R)⁺] (Keating &amp; Shadwick 2002) — integrals of the return distribution, not a ratio of probabilities.
+
+### 3.4 Portfolio Risk-Adjusted & Factor Attribution
+
+- **Terminal `stats ratio` (`scripts/ratios/calculate_ratios.py`):** Computes portfolio and benchmark risk metrics from weekday-filtered daily returns (eliminating calendar-day weekend forward-fill distortion) using `DEFAULT_RISK_FREE_RATE = 0.04` (matching the Kelly numeraire), full-sample downside semi-deviation below the daily risk-free minimum acceptable return (`r_f / 252`), and `^GSPC`-benchmarked CAPM `Beta`, annualized Jensen's `Alpha`, and `Info Ratio` (active return ÷ tracking error).
+- **Offline Multi-Factor Attribution (`scripts/analysis/factor_attribution.py`, `make factor-attribution`):** Regresses monthly TWRR excess returns (`data/output/performance_series.json` minus real Ken French 1-month T-bill `RF`) against Ken French 5-Factor + Momentum and AQR `BAB` &amp; `QMJ` monthly factor series cached under gitignored `.agents/state/factors/` (never fetched during nightly CI). Reports CAPM, Carhart 4-Factor, FF5+MOM, and Frazzini–Kabiller–Pedersen 6-Factor (`MKT + SMB + HML + UMD + BAB + QMJ`) with classical OLS and Newey–West HAC t-statistics, `R²`, residual volatility, and appraisal ratio.
 
 ---
 

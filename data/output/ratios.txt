@@ -1,20 +1,22 @@
 
-+--------+--------------+---------------+
-|              RISK RATIOS              |
-+--------+--------------+---------------+
-| Series | Sharpe Ratio | Sortino Ratio |
-+========+==============+===============+
-| ^LZ    |        0.737 |         0.632 |
-| ^DJI   |        0.654 |         0.535 |
-| ^GSPC  |        0.745 |         0.604 |
-| ^HSI   |        0.060 |         0.051 |
-| ^IXIC  |        0.613 |         0.489 |
-| ^N225  |        0.668 |         0.540 |
-| ^SSEC  |        0.242 |         0.193 |
-+--------+--------------+---------------+
++--------+--------+---------+------+---------+------------+
+|                       RISK RATIOS                       |
++--------+--------+---------+------+---------+------------+
+| Series | Sharpe | Sortino | Beta |   Alpha | Info Ratio |
++========+========+=========+======+=========+============+
+| ^LZ    |  0.686 |   1.007 | 1.09 |  +3.30% |      0.351 |
+| ^DJI   |  0.501 |   0.718 | 0.81 |  -1.16% |     -0.463 |
+| ^GSPC  |  0.639 |   0.910 | 1.00 |  +0.00% |        N/A |
+| ^HSI   | -0.101 |  -0.144 | 0.15 |  -3.92% |     -0.476 |
+| ^IXIC  |  0.545 |   0.773 | 1.28 |  -1.40% |      0.190 |
+| ^N225  |  0.608 |   0.873 | 0.18 | +11.45% |      0.110 |
+| ^SSEC  |  0.029 |   0.040 | 0.09 |  -0.55% |     -0.469 |
++--------+--------+---------+------+---------+------------+
 
-  Note: Ratios assume a 0% minimum acceptable (risk-free) return.
+  Note: Weekday daily returns, 4.0% risk-free rate, ^GSPC benchmark.
   Higher values indicate better risk-adjusted returns.
 
-  - Sharpe Ratio: (Return - Risk-Free) / Volatility (Std. Dev. of returns)
-  - Sortino Ratio: (Return - Risk-Free) / Downside Volatility
+  - Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday returns)
+  - Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f/252
+  - Beta & Alpha: CAPM slope and annualized excess alpha vs. ^GSPC
+  - Info Ratio: Annualized active return vs. ^GSPC / Tracking Error

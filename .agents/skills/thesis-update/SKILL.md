@@ -59,6 +59,9 @@ Present:
 
 1. **Classification:** Bull / Base / Bear / Neutral.
 2. **Key insight:** 3–5 concise bullets on moat, unit economics, or tail risks.
+   Whenever revising `exitPe` or bear-case durability, sanity-check the 4 QMJ
+   quality pillars (profitability & owner-earnings cash conversion vs. accruals,
+   profitability growth, balance-sheet safety, and net share issuance/buybacks).
 3. **Scenario impact:** proposed edits to `prob` (summing to 1.0), `epsCagr`,
    exit P/E, `belief_state` (`thesis_intact_probability`, `confidence`,
    `evidence_for`, `evidence_against`, `open_questions`; never overwrite or infer
