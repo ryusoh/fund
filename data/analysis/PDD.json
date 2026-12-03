@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-02T05:00:25.394101+00:00",
+        "asOf": "2026-12-03T09:26:43.041081+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,28 +29,28 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.7147,
-        "forwardPe": 7.0314,
+        "pe": 9.5788,
+        "forwardPe": 6.8875,
         "beta": -0.079,
-        "marketCap": 126248148992.0,
-        "enterpriseValue": 58517267452.8,
-        "ebitda": 15814718306.88,
+        "marketCap": 123664678912.0,
+        "enterpriseValue": 56011083226.46,
+        "ebitda": 15796672565.01,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-02T05:00:25.274073+00:00",
-        "evToEbitda": 3.7002,
-        "eps": 9.13,
-        "price": 88.695,
-        "fiftyDayAverage": 80.4358,
-        "twoHundredDayAverage": 88.8538,
-        "averageVolume": 6783783.0,
-        "averageDailyVolume10Day": 11345290.0,
+        "marketDataUpdatedAt": "2026-12-03T09:26:42.926365+00:00",
+        "evToEbitda": 3.5458,
+        "eps": 9.07,
+        "price": 86.88,
+        "fiftyDayAverage": 80.6238,
+        "twoHundredDayAverage": 88.7959,
+        "averageVolume": 6810137.0,
+        "averageDailyVolume10Day": 11350880.0,
         "pegRatio": 0.38,
         "dividendYield": 0.0
     },
     "risk": {
-        "volatility": 0.3491,
+        "volatility": 0.3494,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -113,12 +113,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0699,
-        "expectedMultiple": 1.4021,
+        "expectedCagr": 0.073,
+        "expectedMultiple": 1.422,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0589,
-            "scaledKelly": 0.0294
+            "fullKelly": 0.0793,
+            "scaledKelly": 0.0396
         }
     },
     "belief_state": {

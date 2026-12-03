@@ -1,17 +1,4 @@
 {
-  "generatedAt": "2026-12-02T05:00:28.446061+00:00",
-  "flags": [
-    {
-      "ticker": "GOOG",
-      "kind": "filing",
-      "form": "8-K",
-      "date": "2026-11-24",
-      "url": "https://www.sec.gov/Archives/edgar/data/1652044/000119312526475973/d91615d8k.htm"
-    },
-    {
-      "ticker": "GOOG",
-      "kind": "review-date",
-      "date": "2026-11-30"
-    }
-  ]
+  "generatedAt": "2026-12-03T09:26:46.041934+00:00",
+  "flags": []
 }
