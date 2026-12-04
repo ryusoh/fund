@@ -4,17 +4,17 @@ PORTFOLIO GEOGRAPHIC ALLOCATION - HIERARCHICAL SUMMARY
 
 CONTINENT BREAKDOWN (Ranked)
 ----------------------------------------------------------------------
-  North America              71.84%  ███████████████████████████████████
-  Asia                       23.24%  ███████████
-  Europe                      4.23%  ██
+  North America              72.18%  ████████████████████████████████████
+  Asia                       22.90%  ███████████
+  Europe                      4.24%  ██
   Oceania                     0.42%  
   South America               0.11%  
 
 SUB-REGION BREAKDOWN (Ranked)
 ----------------------------------------------------------------------
-  Northern America           71.80%  ███████████████████████████████████
-  East Asia                  22.60%  ███████████
-  Western Europe              3.34%  █
+  Northern America           72.14%  ████████████████████████████████████
+  East Asia                  22.26%  ███████████
+  Western Europe              3.35%  █
   Northern Europe             0.44%  
   Australasia                 0.42%  
   Southern Europe             0.41%  
@@ -25,8 +25,8 @@ SUB-REGION BREAKDOWN (Ranked)
 
 ALL COUNTRIES (Ranked)
 ----------------------------------------------------------------------
-   1. United States            70.96%  ███████████████████████████████████
-   2. China                    19.62%  █████████
+   1. United States            71.30%  ███████████████████████████████████
+   2. China                    19.27%  █████████
    3. Japan                     1.45%  
    4. United Kingdom            0.95%  
    5. Taiwan                    0.86%  
