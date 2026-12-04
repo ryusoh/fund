@@ -1759,7 +1759,7 @@
             "2026-10-27": 4.1600019999999995
         },
         "currency": "USD",
-        "current_ttm": 4.92
+        "current_ttm": 4.96
     },
     "FE": {
         "points": {
@@ -3389,7 +3389,7 @@
             "2026-11-04": 12.559999999999999
         },
         "currency": "USD",
-        "current_ttm": 12.43
+        "current_ttm": 12.55
     },
     "MU": {
         "points": {
@@ -3658,7 +3658,7 @@
             "2026-11-17": 9.350000000000001
         },
         "currency": "USD",
-        "current_ttm": 9.31
+        "current_ttm": 9.24
     },
     "O": {
         "points": {
@@ -3910,7 +3910,7 @@
             "2026-11-09": 7.55
         },
         "currency": "USD",
-        "current_ttm": 4.49
+        "current_ttm": 4.4
     },
     "PANW": {
         "points": {
@@ -4164,7 +4164,7 @@
             "2026-10-22": 6.9
         },
         "currency": "USD",
-        "current_ttm": 6.64
+        "current_ttm": 6.67
     },
     "PSN": {
         "points": {
@@ -4308,7 +4308,7 @@
             "2026-11-04": 12.8
         },
         "currency": "USD",
-        "current_ttm": 12.7
+        "current_ttm": 12.89
     },
     "QSR": {
         "points": {
@@ -4740,7 +4740,7 @@
             "2026-10-29": 2.223983
         },
         "currency": "USD",
-        "current_ttm": 2.21
+        "current_ttm": 2.2
     },
     "SCI": {
         "points": {
@@ -4848,7 +4848,7 @@
             "2026-10-27": 11.91
         },
         "currency": "USD",
-        "current_ttm": 10.87
+        "current_ttm": 10.93
     },
     "SIG": {
         "points": {
