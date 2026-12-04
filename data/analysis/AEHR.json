@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-03T09:26:41.616620+00:00",
+        "asOf": "2026-12-04T16:25:39.821635+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -30,29 +30,29 @@
         }
     },
     "market": {
-        "price": 53.83,
-        "eps": -0.27,
+        "price": 52.59,
+        "eps": -0.23,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 31.9941,
-        "beta": 3.33,
-        "marketCap": 1765343744.0,
+        "forwardPe": 31.2571,
+        "beta": 3.361,
+        "marketCap": 1724678144.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-03T09:26:41.478207+00:00",
+        "marketDataUpdatedAt": "2026-12-04T16:25:39.634922+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1670245632.0,
+        "enterpriseValue": 1780108160.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 68.4142,
-        "twoHundredDayAverage": 76.9962,
-        "averageVolume": 2821577.0,
-        "averageDailyVolume10Day": 2589530.0,
+        "fiftyDayAverage": 66.6748,
+        "twoHundredDayAverage": 77.2638,
+        "averageVolume": 2732062.0,
+        "averageDailyVolume10Day": 2502780.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -147.236
+        "evToEbitda": -156.9207
     },
     "risk": {
-        "volatility": 1.3445,
+        "volatility": 1.3456,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -115,15 +115,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0938,
-        "expectedMultiple": 1.5654,
+        "expectedCagr": 0.0989,
+        "expectedMultiple": 1.6023,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0022,
-            "scaledKelly": 0.0011
+            "fullKelly": 0.0032,
+            "scaledKelly": 0.0016
         }
     },
     "industry_thesis": null,

@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-03T09:26:42.680739+00:00",
+        "asOf": "2026-12-04T16:25:40.916448+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -30,29 +30,29 @@
         }
     },
     "market": {
-        "forwardEps": 15.2974,
-        "pe": 15.0648,
-        "forwardPe": 18.8588,
-        "beta": 1.226,
-        "marketCap": 3546695860224.0,
-        "enterpriseValue": 3449952141312.0,
+        "forwardEps": 15.4072,
+        "pe": 14.7725,
+        "forwardPe": 18.457,
+        "beta": 1.197,
+        "marketCap": 3496044658688.0,
+        "enterpriseValue": 3440731488256.0,
         "ebitda": 185515999232.0,
         "dividendYield": 0.31,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 260.692,
-        "marketDataUpdatedAt": "2026-12-03T09:26:42.560478+00:00",
-        "evToEbitda": 18.5965,
-        "eps": 19.15,
-        "price": 288.49,
-        "fiftyDayAverage": 311.723,
-        "twoHundredDayAverage": 333.8082,
-        "averageVolume": 21832530.0,
-        "averageDailyVolume10Day": 28279060.0,
+        "marketDataUpdatedAt": "2026-12-04T16:25:40.783465+00:00",
+        "evToEbitda": 18.5468,
+        "eps": 19.25,
+        "price": 284.37,
+        "fiftyDayAverage": 309.5998,
+        "twoHundredDayAverage": 333.6556,
+        "averageVolume": 21992212.0,
+        "averageDailyVolume10Day": 27590440.0,
         "pegRatio": 0.51
     },
     "risk": {
-        "volatility": 0.338,
+        "volatility": 0.3375,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -115,12 +115,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0627,
-        "expectedMultiple": 1.8367,
+        "expectedCagr": 0.0642,
+        "expectedMultiple": 1.8633,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0834,
-            "scaledKelly": 0.0417
+            "fullKelly": 0.0957,
+            "scaledKelly": 0.0479
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
