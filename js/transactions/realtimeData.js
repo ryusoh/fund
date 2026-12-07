@@ -1,5 +1,5 @@
 import { logger } from '@utils/logger.js';
-import { getNyDate, isTradingDay } from '@utils/date.js';
+import { getEffectiveTradingDate, getNyDate, isTradingDay } from '@utils/date.js';
 import {
     fetchPortfolioData,
     fetchMarketRatiosForTickers,
@@ -138,7 +138,7 @@ export function fetchRealTimeData() {
 
 async function fetchRealTimeDataUncached() {
     try {
-        const today = getNyDate();
+        const today = getEffectiveTradingDate(getNyDate());
         if (!isTradingDay(today)) {
             // Optional: You might still want to return data if you want to show
             // the "latest" closed price even on weekends, but usually charts

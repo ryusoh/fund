@@ -12,7 +12,7 @@ global.d3 = {
     csv: jest.fn(),
     json: jest.fn(),
 };
-import { getNyDate, isTradingDay } from '@utils/date.js';
+import { getEffectiveTradingDate, getNyDate, isTradingDay } from '@utils/date.js';
 
 // Mock dependencies
 global.fetch = jest.fn();
@@ -38,6 +38,9 @@ jest.mock('@utils/host.js', () => ({
 jest.mock('@utils/date.js', () => ({
     getNyDate: jest.fn(),
     isTradingDay: jest.fn(),
+    getEffectiveTradingDate: jest.fn((d) =>
+        jest.requireActual('@utils/date.js').getEffectiveTradingDate(d)
+    ),
 }));
 
 jest.mock('@utils/formatting.js', () => ({
@@ -88,6 +91,10 @@ describe('dataService', () => {
         d3.json.mockClear();
         getNyDate.mockClear();
         isTradingDay.mockClear();
+        getEffectiveTradingDate.mockClear();
+        getEffectiveTradingDate.mockImplementation((d) =>
+            jest.requireActual('@utils/date.js').getEffectiveTradingDate(d)
+        );
 
         // Default mock for getNyDate (Monday)
         const mockDate = new Date('2024-01-15T10:00:00Z');
@@ -988,6 +995,20 @@ describe('dataService', () => {
             expect(document.querySelector('.day-pnl-amount')).toBeNull();
         });
 
+        it('renders day-change during Sunday 21:30 ET overnight open for Monday session', async () => {
+            getNyDate.mockReturnValue(new Date('2026-12-06T21:30:00'));
+            isTradingDay.mockImplementation(jest.requireActual('@utils/date.js').isTradingDay);
+            mockFetches(mockBaseline);
+
+            await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
+
+            const checkedDate = isTradingDay.mock.calls[0][0];
+            expect(checkedDate.getFullYear()).toBe(2026);
+            expect(checkedDate.getMonth()).toBe(11);
+            expect(checkedDate.getDate()).toBe(7);
+            expect(document.querySelector('td.price .day-change-stack')).not.toBeNull();
+        });
+
         it('shows a flat day change on localhost, where the static close is both price and baseline', async () => {
             isLocalhost.mockReturnValue(true);
             mockFetches({ AAPL: 160.0 });
@@ -1470,6 +1491,90 @@ describe('dataService', () => {
             // No Saturday data should be present
             const saturdayEntry = result.processedData.find((d) => d.date === todayStr);
             expect(saturdayEntry).toBeUndefined();
+        });
+
+        it('appends Monday realtime PnL on Sunday 21:30 ET overnight open', async () => {
+            getNyDate.mockReturnValue(new Date('2026-12-06T21:30:00'));
+            isTradingDay.mockImplementation(jest.requireActual('@utils/date.js').isTradingDay);
+
+            const mockHistoricalCsv = [{ date: '2026-12-04', value_usd: '1000' }];
+            const mockFx = { rates: { USD: 1.0 } };
+            const mockHoldings = { AAPL: { shares: '10' } };
+            const mockFund = { AAPL: '110.00' };
+
+            d3.csv.mockResolvedValue(mockHistoricalCsv);
+            d3.json.mockImplementation((url) => {
+                if (url.includes('fx')) {
+                    return Promise.resolve(mockFx);
+                }
+                return Promise.reject(new Error('Unexpected URL'));
+            });
+            fetch.mockImplementation((url) => {
+                if (url.includes('holdings_details.json')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
+                }
+                if (url.includes('fund_data.json')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve(mockFund) });
+                }
+                return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+            });
+
+            const result = await getCalendarData({
+                historical: 'historical.csv',
+                fx: 'fx.json',
+                holdings: 'holdings.json',
+                fund: 'fund.json',
+            });
+
+            const mondayEntry = result.processedData.find((d) => d.date === '2026-12-07');
+            expect(mondayEntry).toBeDefined();
+            expect(mondayEntry.total).toBe(1100);
+            expect(mondayEntry.dailyChange).toBe(100);
+        });
+
+        it('preserves Monday historical entry and appends Tuesday realtime PnL at Monday 21:30 ET', async () => {
+            getNyDate.mockReturnValue(new Date('2026-12-07T21:30:00'));
+            isTradingDay.mockImplementation(jest.requireActual('@utils/date.js').isTradingDay);
+
+            const mockHistoricalCsv = [
+                { date: '2026-12-04', value_usd: '950' },
+                { date: '2026-12-07', value_usd: '1000' },
+            ];
+            const mockFx = { rates: { USD: 1.0 } };
+            const mockHoldings = { AAPL: { shares: '10' } };
+            const mockFund = { AAPL: '110.00' };
+
+            d3.csv.mockResolvedValue(mockHistoricalCsv);
+            d3.json.mockImplementation((url) => {
+                if (url.includes('fx')) {
+                    return Promise.resolve(mockFx);
+                }
+                return Promise.reject(new Error('Unexpected URL'));
+            });
+            fetch.mockImplementation((url) => {
+                if (url.includes('holdings_details.json')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
+                }
+                if (url.includes('fund_data.json')) {
+                    return Promise.resolve({ ok: true, json: () => Promise.resolve(mockFund) });
+                }
+                return Promise.reject(new Error(`Unexpected fetch: ${url}`));
+            });
+
+            const result = await getCalendarData({
+                historical: 'historical.csv',
+                fx: 'fx.json',
+                holdings: 'holdings.json',
+                fund: 'fund.json',
+            });
+
+            const mondayEntry = result.processedData.find((d) => d.date === '2026-12-07');
+            const tuesdayEntry = result.processedData.find((d) => d.date === '2026-12-08');
+            expect(mondayEntry).toBeDefined();
+            expect(mondayEntry.total).toBe(1000);
+            expect(tuesdayEntry).toBeDefined();
+            expect(tuesdayEntry.total).toBe(1100);
+            expect(tuesdayEntry.dailyChange).toBe(100);
         });
     });
     describe('additional coverage: processAndEnrichHoldings / createHoldingRow / processHistoricalData / calculateRealtimePnl', () => {

@@ -209,6 +209,22 @@ export function isTradingDay(date) {
 }
 
 /**
+ * Resolves the effective trading session date for a NY wall-clock date under
+ * 23/5 trading hours. Sun–Thu from 21:00 ET onward belong to the next
+ * calendar day's trading session.
+ * @param {Date} [nyDate=getNyDate()] NY wall-clock Date.
+ * @returns {Date} Effective trading session Date in NY wall-clock domain.
+ */
+export function getEffectiveTradingDate(nyDate = getNyDate()) {
+    const effective = new Date(nyDate.getTime());
+    const dayOfWeek = effective.getDay();
+    if (dayOfWeek >= 0 && dayOfWeek <= 4 && effective.getHours() >= 21) {
+        effective.setDate(effective.getDate() + 1);
+    }
+    return effective;
+}
+
+/**
  * Gets the current NY date only if it's a trading day, otherwise returns null.
  * @param {Date|null} [dateOverride] - Optional date to check instead of current NY date
  * @returns {Date|null} The current date in New York if it's a trading day, null otherwise.
