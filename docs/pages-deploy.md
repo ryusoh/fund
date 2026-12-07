@@ -73,6 +73,22 @@ named "github-pages"` — every attempt uploads another artifact into the
   deploy step once automatically; if both attempts fail, re-dispatch before
   digging.
 
+## Cloudflare Worker deploy (`worker/src/index.js`)
+
+- `pages.yml` deploys only the static frontend. Edits to `worker/src/index.js`
+  deploy via `.github/workflows/deploy-worker.yml` (on `main` pushes touching
+  `worker/**`, plus `workflow_dispatch`; requires `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` repository secrets) or manually via `make deploy-worker`
+  (`cd worker && npx --yes wrangler deploy`).
+- For manual deploys, check Wrangler CLI auth non-interactively first:
+  `cd worker && npx wrangler whoami`. Running `wrangler deploy` without a CLI
+  token opens an interactive browser OAuth callback on `localhost:8976` and
+  blocks until approved (signing into `dash.cloudflare.com` separately does not
+  authorize Wrangler CLI).
+- Verify the live deploy with
+  `curl -sS -i "https://api.lyeutsaon.com/prices?symbols=VT,ANET,GOOG,PDD"`
+  (expect `HTTP/2 200` and all held tickers).
+
 ## Workflow conventions (match these when editing/adding workflows)
 
 - Action pins: `actions/checkout@v7`, `actions/setup-node@v7`,

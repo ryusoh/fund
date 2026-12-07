@@ -149,6 +149,32 @@ days by `isTradingDay`.
   before the pipeline appended the latest close, it was always one trading
   session stale during the following session (two after a holiday).
 
+## Real-time prices & 23/5 schedule (`worker/src/index.js`)
+
+Live quotes (`api.lyeutsaon.com`) and the nightly baseline (`data/fund_data.json`)
+are intentionally split:
+
+- **`data/fund_data.json`** (`scripts/data/update_fund_data.py`) holds the
+  `16:00 ET` official regular-session close for day-change baselines and offline
+  fallback. `_OVERNIGHT_START = 20:00 ET` stays conservative because official
+  closes are still set at `16:00 ET` and Yahoo/ATS rollovers can still begin at
+  `20:00 ET`.
+- **`worker/src/index.js`** serves live prices across five ET session states:
+    - `regular` (`09:30–16:00` Mon–Fri, `60s` TTL): Alpaca default feed → Yahoo
+      fallback.
+    - `extended` (`04:00–09:30` & `16:00–20:00` Mon–Fri, `300s` TTL): skips Alpaca
+      IEX and serves Yahoo `preMarketPrice` / `postMarketPrice`.
+    - `pause` (`20:00–21:00` Mon–Thu maintenance halt, `300s` TTL): skips Alpaca
+      IEX so Yahoo retains the `20:00 ET` post-market quote instead of reverting
+      to `16:00 ET`.
+    - `overnight` (`21:00–04:00` Sun–Thu nights, `300s` TTL): Alpaca
+      `feed=overnight` → Yahoo `overnightMarketPrice` fallback.
+    - `closed` (Fri `20:00`–Sun `21:00`, `3600s` TTL).
+- **Frontend session rollover:** `getEffectiveTradingDate()` in
+  `js/utils/date.js` rolls Sun–Thu `>= 21:00 ET` forward one calendar day so
+  `/position/` day-change, `/calendar/` live PnL, and `/terminal/` realtime
+  points light up when the 23/5 week opens on Sunday at `21:00 ET`.
+
 ## The gate
 
 `make twrr-validate` (`scripts/twrr/step_validate.py`) runs in

@@ -121,30 +121,31 @@ visual is a draft marked "visual review required".
 
 ## Commands — prefer `make` (matches CI)
 
-| Need                                    | Command                                                 |
-| --------------------------------------- | ------------------------------------------------------- |
-| CI gate (fix, then check)               | `make precommit-fix`                                    |
-| All checks (lint + types + sec + tests) | `make verify`                                           |
-| Lint (JS + CSS + Python + Markdown)     | `make lint`                                             |
-| Auto-fix lint + format                  | `make fix`                                              |
-| Full test suite (JS + Python, coverage) | `make test`                                             |
-| Scoped JS test (fast, no coverage)      | `npx jest <path/to/test>`                               |
-| Scoped Python check (fast)              | `venv/bin/ruff check <path>` (also `black`, `mypy`)     |
-| JS strict type check                    | `npx tsc -p jsconfig.json`                              |
-| One CSS file lint                       | `npx stylelint <path.css>`                              |
-| Generated-commands freshness check      | `make sync-check`                                       |
-| Dependency-structure gate (JS)          | `make depcheck`                                         |
-| Validate DESIGN.md tokens & contrast    | `make design-check`                                     |
-| JS mutation test (scoped, manual only)  | `make mutate-js MUTATE=js/utils/host.js`                |
-| Py mutation test (scoped, manual only)  | `make mutate-py SCOPE='scripts.utils.security_utils.*'` |
-| Dev server (serves repo root at :8000)  | `make serve`                                            |
-| Headless screenshot (visual verify)     | `make screenshot URL=/terminal/`                        |
-| Page smoke (console/CSP errors)         | `make smoke`                                            |
-| Analysis pane layout gate (headless)    | `make analysis-layout-check`                            |
-| Install Chromium for headless gates     | `make ensure-playwright`                                |
-| Run TWRR data pipeline locally          | `make twrr-refresh`                                     |
-| Validate regenerated TWRR data (gate)   | `make twrr-validate`                                    |
-| Regenerate AVIF/WebP background tiers   | `make images`                                           |
+| Need                                           | Command                                                 |
+| ---------------------------------------------- | ------------------------------------------------------- |
+| CI gate (fix, then check)                      | `make precommit-fix`                                    |
+| All checks (lint + types + sec + tests)        | `make verify`                                           |
+| Lint (JS + CSS + Python + Markdown)            | `make lint`                                             |
+| Auto-fix lint + format                         | `make fix`                                              |
+| Full test suite (JS + Python, coverage)        | `make test`                                             |
+| Scoped JS test (fast, no coverage)             | `npx jest <path/to/test>`                               |
+| Scoped Python check (fast)                     | `venv/bin/ruff check <path>` (also `black`, `mypy`)     |
+| JS strict type check                           | `npx tsc -p jsconfig.json`                              |
+| One CSS file lint                              | `npx stylelint <path.css>`                              |
+| Generated-commands freshness check             | `make sync-check`                                       |
+| Dependency-structure gate (JS)                 | `make depcheck`                                         |
+| Validate DESIGN.md tokens & contrast           | `make design-check`                                     |
+| JS mutation test (scoped, manual only)         | `make mutate-js MUTATE=js/utils/host.js`                |
+| Py mutation test (scoped, manual only)         | `make mutate-py SCOPE='scripts.utils.security_utils.*'` |
+| Dev server (serves repo root at :8000)         | `make serve`                                            |
+| Headless screenshot (visual verify)            | `make screenshot URL=/terminal/`                        |
+| Page smoke (console/CSP errors)                | `make smoke`                                            |
+| Analysis pane layout gate (headless)           | `make analysis-layout-check`                            |
+| Install Chromium for headless gates            | `make ensure-playwright`                                |
+| Run TWRR data pipeline locally                 | `make twrr-refresh`                                     |
+| Validate regenerated TWRR data (gate)          | `make twrr-validate`                                    |
+| Regenerate AVIF/WebP background tiers          | `make images`                                           |
+| Deploy Cloudflare Worker (`api.lyeutsaon.com`) | `make deploy-worker`                                    |
 
 - Use scoped commands for the edit→verify loop and `make` targets for
   whole-repo runs. Gate internals (complexity ratchet, mutation testing,
@@ -223,11 +224,16 @@ doc before touching the area.
   failures plus `step04`'s `fillna(0.0)` turn missing prices into $0
   valuations across all history; stale upstream snapshots pass as success and
   get flat-lined by ffill. `make twrr-validate` gates the bot's auto-commit.
-- **Position day-change baseline (`fund_data.json`)** → baseline section of
-  `docs/twrr-data-pipeline.md`. `update_fund_data.py` writes the official
-  regular-session close of the last completed session; fetchers pick the bar
-  by session date vs. run time because Actions delays can push the nightly run
-  past the 20:00 ET overnight open or into the next session.
+- **Position day-change baseline (`fund_data.json`) & live quotes** →
+  baseline & 23/5 sections of `docs/twrr-data-pipeline.md`, plus
+  `docs/pages-deploy.md` for Worker deploys. `update_fund_data.py` writes the
+  16:00 ET official regular-session close (fetchers pick bars by session date
+  vs. run time because Actions delays can push runs past overnight open). Live
+  quotes come from `worker/src/index.js` (`api.lyeutsaon.com`, deployed via
+  `.github/workflows/deploy-worker.yml` on `worker/**` pushes to `main` or
+  manually via `make deploy-worker` — not `pages.yml`), and frontend
+  intraday/realtime dates roll forward at 21:00 ET Sun–Thu via
+  `getEffectiveTradingDate()` in `js/utils/date.js`.
 - **SEC filings adapter** → `docs/filings-adapter.md`. Run it as
   `venv/bin/python -m scripts.analysis.filings_adapter`; `ingest` a new ticker
   before `list`/`verify`; `verify` confidence is numeric-anchored, so confirm
