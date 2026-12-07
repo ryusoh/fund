@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-04T16:25:39.821635+00:00",
+        "asOf": "2026-12-07T21:00:51.583001+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -30,29 +30,29 @@
         }
     },
     "market": {
-        "price": 52.59,
+        "price": 45.89,
         "eps": -0.23,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 31.2571,
+        "forwardPe": 27.2749,
         "beta": 3.361,
-        "marketCap": 1724678144.0,
+        "marketCap": 1504952960.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-04T16:25:39.634922+00:00",
+        "marketDataUpdatedAt": "2026-12-07T21:00:51.437318+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1780108160.0,
+        "enterpriseValue": 1591538048.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 66.6748,
-        "twoHundredDayAverage": 77.2638,
-        "averageVolume": 2732062.0,
-        "averageDailyVolume10Day": 2502780.0,
+        "fiftyDayAverage": 65.755,
+        "twoHundredDayAverage": 77.3696,
+        "averageVolume": 2715668.0,
+        "averageDailyVolume10Day": 2449310.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -156.9207
+        "evToEbitda": -140.2978
     },
     "risk": {
-        "volatility": 1.3456,
+        "volatility": 1.3535,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -115,15 +115,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0989,
-        "expectedMultiple": 1.6023,
+        "expectedCagr": 0.1292,
+        "expectedMultiple": 1.8363,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0032,
-            "scaledKelly": 0.0016
+            "fullKelly": 0.0094,
+            "scaledKelly": 0.0047
         }
     },
     "industry_thesis": null,
