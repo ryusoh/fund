@@ -65,16 +65,16 @@
   "VT": {
     "_comment": "VT (Vanguard Total World Stock ETF) - FTSE Global All Cap Index",
     "_source": "ETFRC.com cap bands; Mega split from Large via previous ratio",
-    "_last_updated": "2026-10-23",
+    "_last_updated": "2026-12-07",
     "_methodology": "Market cap weighted global index covering large, mid, and small cap stocks across developed and emerging markets",
     "Mega Cap": 54,
     "Large Cap": 33,
-    "Mid Cap": 7,
+    "Mid Cap": 8,
     "Small Cap": 1,
     "Bond": 0,
     "Commodity": 0,
     "Real Estate": 0,
-    "Cash/Other": 5
+    "Cash/Other": 4
   },
   "VTI": {
     "_comment": "Vanguard Total Stock Market - CRSP US Total Market",
