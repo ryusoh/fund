@@ -24,6 +24,9 @@ jest.mock('@utils/logger.js', () => ({
 jest.mock('@utils/date.js', () => ({
     getNyDate: jest.fn(() => new Date()),
     isTradingDay: jest.fn(() => true),
+    getEffectiveTradingDate: jest.fn((d) =>
+        jest.requireActual('@utils/date.js').getEffectiveTradingDate(d)
+    ),
 }));
 
 describe('realtimeData', () => {
@@ -236,6 +239,23 @@ describe('realtimeData', () => {
 
             expect(mockFetchPortfolioData).toHaveBeenCalledTimes(1);
             expect(a).toEqual(b);
+        });
+
+        it('rolls Sunday 21:30 ET to Monday date string for 23/5 overnight open', async () => {
+            const { getNyDate } = require('@utils/date.js');
+            getNyDate.mockReturnValueOnce(new Date('2026-12-06T21:30:00'));
+
+            mockFetchPortfolioData.mockResolvedValueOnce({
+                holdingsDetails: { VT: { shares: '100', average_price: '100' } },
+                prices: { VT: 110 },
+            });
+            mockFx({ USD: 1.0 });
+
+            await loadModule();
+            const result = await fetchRealTimeData();
+
+            expect(result).not.toBeNull();
+            expect(result.date).toBe('2026-12-07');
         });
 
         it('re-fetches after the in-flight call settles', async () => {

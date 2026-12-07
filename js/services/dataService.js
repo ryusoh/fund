@@ -1,4 +1,4 @@
-import { getNyDate, isTradingDay } from '@utils/date.js';
+import { getEffectiveTradingDate, getNyDate, isTradingDay } from '@utils/date.js';
 import { formatCurrency } from '@utils/formatting.js';
 import { getBlueColorForSlice, hexToRgba } from '@utils/colors.js';
 import { updatePieChart } from '@charts/allocationChartManager.js';
@@ -817,7 +817,7 @@ function calculateRealtimePnl(holdingsData, fundData, baselineEntry, rates = {})
         return null;
     }
 
-    const today = getNyDate();
+    const today = getEffectiveTradingDate(getNyDate());
 
     if (!isTradingDay(today)) {
         return null;
@@ -1257,7 +1257,9 @@ export async function loadAndDisplayPortfolioData(currentCurrency, exchangeRates
         // Intraday day-change is only meaningful while the market trades; on
         // weekends/holidays the live quote just restates the last close.
         const showIntraday =
-            isTradingDay(getNyDate()) && baselinePrices && typeof baselinePrices === 'object'
+            isTradingDay(getEffectiveTradingDate(getNyDate())) &&
+            baselinePrices &&
+            typeof baselinePrices === 'object'
                 ? baselinePrices
                 : null;
 
@@ -1313,7 +1315,7 @@ export async function getCalendarData(dataPaths) {
         throw new Error('No historical data available.');
     }
 
-    const today = getNyDate();
+    const today = getEffectiveTradingDate(getNyDate());
     const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
     const lastHistoricalData = historicalData[historicalData.length - 1];

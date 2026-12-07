@@ -174,6 +174,45 @@ describe('Yahoo Finance extended-hours price selection', () => {
         });
         expect(price).toBe(100.0);
     });
+
+    it('uses overnightMarketPrice when newer than regularMarketTime and postMarketTime', async () => {
+        const price = await priceViaYahoo({
+            symbol: 'VT',
+            regularMarketPrice: 100.0,
+            regularMarketTime: 1000,
+            postMarketPrice: 101.0,
+            postMarketTime: 1500,
+            overnightMarketPrice: 103.25,
+            overnightMarketTime: 2000, // newer than both
+        });
+        expect(price).toBe(103.25);
+    });
+
+    it('prefers newer preMarketPrice over older postMarketPrice and overnightMarketPrice', async () => {
+        const price = await priceViaYahoo({
+            symbol: 'VT',
+            regularMarketPrice: 100.0,
+            regularMarketTime: 1000,
+            postMarketPrice: 101.0,
+            postMarketTime: 1500,
+            overnightMarketPrice: 102.0,
+            overnightMarketTime: 2000,
+            preMarketPrice: 104.5,
+            preMarketTime: 2500,
+        });
+        expect(price).toBe(104.5);
+    });
+
+    it('ignores overnightMarketPrice when older than regularMarketTime', async () => {
+        const price = await priceViaYahoo({
+            symbol: 'VT',
+            regularMarketPrice: 100.0,
+            regularMarketTime: 3000,
+            overnightMarketPrice: 98.5,
+            overnightMarketTime: 2000,
+        });
+        expect(price).toBe(100.0);
+    });
 });
 
 // ---------------------------------------------------------------------------
@@ -181,7 +220,7 @@ describe('Yahoo Finance extended-hours price selection', () => {
 // ---------------------------------------------------------------------------
 
 describe('Alpaca feed parameter', () => {
-    it('adds feed=overnight during overnight hours (20:00–04:00 ET)', async () => {
+    it('adds feed=overnight during overnight hours (21:00–04:00 ET)', async () => {
         jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('3/23/2026, 10:00:00 PM');
         mockFetch.mockResolvedValueOnce(alpacaOk({ VT: 139.49 }));
 
@@ -337,6 +376,118 @@ describe('KV cache', () => {
         expect(mockFetch).toHaveBeenCalledTimes(1);
         expect(res.headers.get('X-Cache')).toBe('MISS');
         expect(ctx.waitUntil).toHaveBeenCalledTimes(1);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// 23/5 trading schedule & session TTLs
+// ---------------------------------------------------------------------------
+
+describe('23/5 trading schedule & session TTLs', () => {
+    const cachePutTtl = (env) => {
+        const shortPut = env.PRICE_CACHE.put.mock.calls.find(([key]) => !key.endsWith(':lkg'));
+        return shortPut?.[2]?.expirationTtl;
+    };
+
+    it('treats Sunday 20:30 ET as closed (TTL 3600, no feed=overnight)', async () => {
+        jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('12/6/2026, 8:30:00 PM');
+        mockFetch.mockResolvedValueOnce(alpacaOk({ VT: 150.83 }));
+        const env = makeEnv();
+
+        await worker.fetch(makeReq('VT'), env, makeCtx());
+
+        expect(mockFetch.mock.calls[0][0]).not.toContain('feed=');
+        expect(cachePutTtl(env)).toBe(3600);
+    });
+
+    it('treats Sunday 21:00 ET as overnight (TTL 300, calls Alpaca with feed=overnight)', async () => {
+        jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('12/6/2026, 9:00:00 PM');
+        const todayISO = new Date().toISOString().slice(0, 10);
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+                snapshots: { VT: { latestTrade: { p: 151.1, t: `${todayISO}T02:05:00Z` } } },
+            }),
+        });
+        const env = makeEnv();
+
+        const res = await worker.fetch(makeReq('VT'), env, makeCtx());
+
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        expect(mockFetch.mock.calls[0][0]).toContain('feed=overnight');
+        expect((await res.json()).VT).toBe(151.1);
+        expect(cachePutTtl(env)).toBe(300);
+    });
+
+    it('treats Mon–Thu 20:30 ET maintenance pause as pause (TTL 300, skips Alpaca for Yahoo)', async () => {
+        jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('12/7/2026, 8:30:00 PM');
+        mockFetch.mockResolvedValueOnce(
+            yahooOk([
+                {
+                    symbol: 'VT',
+                    regularMarketPrice: 150.83,
+                    regularMarketTime: 1000,
+                    postMarketPrice: 151.25,
+                    postMarketTime: 2000,
+                },
+            ])
+        );
+        const env = makeEnv();
+
+        const res = await worker.fetch(makeReq('VT'), env, makeCtx());
+
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        expect(mockFetch.mock.calls[0][0]).toContain('yahoo.com');
+        expect((await res.json()).VT).toBe(151.25);
+        expect(cachePutTtl(env)).toBe(300);
+    });
+
+    it('treats Mon–Thu 21:30 ET as overnight (TTL 300, calls Alpaca with feed=overnight)', async () => {
+        jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('12/7/2026, 9:30:00 PM');
+        const todayISO = new Date().toISOString().slice(0, 10);
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+                snapshots: { VT: { latestTrade: { p: 151.5, t: `${todayISO}T02:35:00Z` } } },
+            }),
+        });
+        const env = makeEnv();
+
+        const res = await worker.fetch(makeReq('VT'), env, makeCtx());
+
+        expect(mockFetch.mock.calls[0][0]).toContain('feed=overnight');
+        expect((await res.json()).VT).toBe(151.5);
+        expect(cachePutTtl(env)).toBe(300);
+    });
+
+    it('treats Tue 01:00 ET as overnight (TTL 300, calls Alpaca with feed=overnight)', async () => {
+        jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('12/8/2026, 1:00:00 AM');
+        const todayISO = new Date().toISOString().slice(0, 10);
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({
+                snapshots: { VT: { latestTrade: { p: 151.8, t: `${todayISO}T06:00:00Z` } } },
+            }),
+        });
+        const env = makeEnv();
+
+        await worker.fetch(makeReq('VT'), env, makeCtx());
+
+        expect(mockFetch.mock.calls[0][0]).toContain('feed=overnight');
+        expect(cachePutTtl(env)).toBe(300);
+    });
+
+    it('treats Friday 20:30 ET and Saturday 02:00 ET as closed (TTL 3600, no feed=overnight)', async () => {
+        for (const etTime of ['12/11/2026, 8:30:00 PM', '12/12/2026, 2:00:00 AM']) {
+            jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue(etTime);
+            mockFetch.mockResolvedValueOnce(alpacaOk({ VT: 150.83 }));
+            const env = makeEnv();
+
+            await worker.fetch(makeReq('VT'), env, makeCtx());
+
+            expect(mockFetch.mock.calls.at(-1)[0]).not.toContain('feed=');
+            expect(cachePutTtl(env)).toBe(3600);
+        }
     });
 });
 

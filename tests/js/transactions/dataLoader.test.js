@@ -821,6 +821,7 @@ describe('dataLoader real-time integration', () => {
         jest.unstable_mockModule('@utils/date.js', () => ({
             getNyDate: jest.fn(() => new Date()),
             isTradingDay: jest.fn(() => true),
+            getEffectiveTradingDate: jest.fn((d) => d),
         }));
 
         // Mock realtimeData so this describe focuses on dataLoader fetch sharing,

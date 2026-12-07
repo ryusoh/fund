@@ -3,6 +3,7 @@ import * as dateUtils from '@utils/date.js';
 const {
     getNyDate,
     isTradingDay,
+    getEffectiveTradingDate,
     toIsoDate,
     parseYearFromDate,
     parseQuarterToken,
@@ -449,6 +450,75 @@ describe('Date Utils', () => {
             expect(normalized.getMonth()).toBe(0);
             expect(normalized.getDate()).toBe(1);
             expect(normalized.getHours()).toBe(0);
+        });
+    });
+
+    describe('getEffectiveTradingDate', () => {
+        it('keeps Sunday before 21:00 ET on Sunday and rolls Sunday 21:00+ ET to Monday', () => {
+            const sunBefore = new Date('2026-12-06T20:59:00');
+            const sunOpen = new Date('2026-12-06T21:00:00');
+
+            const effBefore = getEffectiveTradingDate(sunBefore);
+            expect(effBefore.getFullYear()).toBe(2026);
+            expect(effBefore.getMonth()).toBe(11);
+            expect(effBefore.getDate()).toBe(6);
+            expect(isTradingDay(effBefore)).toBe(false);
+
+            const effOpen = getEffectiveTradingDate(sunOpen);
+            expect(effOpen.getFullYear()).toBe(2026);
+            expect(effOpen.getMonth()).toBe(11);
+            expect(effOpen.getDate()).toBe(7);
+            expect(isTradingDay(effOpen)).toBe(true);
+        });
+
+        it('rolls Sunday 21:30 ET to Monday and respects Monday market holidays', () => {
+            const sunBeforeLaborDay = new Date('2026-09-06T21:30:00');
+            const eff = getEffectiveTradingDate(sunBeforeLaborDay);
+
+            expect(eff.getFullYear()).toBe(2026);
+            expect(eff.getMonth()).toBe(8);
+            expect(eff.getDate()).toBe(7);
+            expect(isTradingDay(eff)).toBe(false);
+        });
+
+        it('rolls Monday holiday 21:00 ET to Tuesday', () => {
+            const laborDayNight = new Date('2026-09-07T21:00:00');
+            const eff = getEffectiveTradingDate(laborDayNight);
+
+            expect(eff.getFullYear()).toBe(2026);
+            expect(eff.getMonth()).toBe(8);
+            expect(eff.getDate()).toBe(8);
+            expect(isTradingDay(eff)).toBe(true);
+        });
+
+        it('rolls Mon–Thu 21:00+ ET across month/year boundaries and respects New Years Day', () => {
+            const thuNewYearsEve = new Date('2026-12-31T21:00:00');
+            const eff = getEffectiveTradingDate(thuNewYearsEve);
+
+            expect(eff.getFullYear()).toBe(2027);
+            expect(eff.getMonth()).toBe(0);
+            expect(eff.getDate()).toBe(1);
+            expect(isTradingDay(eff)).toBe(false);
+        });
+
+        it('does not roll Friday or Saturday 21:30 ET forward', () => {
+            const friNight = new Date('2026-12-11T21:30:00');
+            const satNight = new Date('2026-12-12T21:30:00');
+
+            const effFri = getEffectiveTradingDate(friNight);
+            expect(effFri.getFullYear()).toBe(2026);
+            expect(effFri.getMonth()).toBe(11);
+            expect(effFri.getDate()).toBe(11);
+
+            const effSat = getEffectiveTradingDate(satNight);
+            expect(effSat.getFullYear()).toBe(2026);
+            expect(effSat.getMonth()).toBe(11);
+            expect(effSat.getDate()).toBe(12);
+        });
+
+        it('defaults to getNyDate when called without arguments', () => {
+            const eff = getEffectiveTradingDate();
+            expect(eff).toBeInstanceOf(Date);
         });
     });
 });

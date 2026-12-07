@@ -19,10 +19,12 @@ function scrubSecrets(text, secrets) {
 const TTL = {
     regular: 60, // 09:30–16:00 ET Mon–Fri
     extended: 300, // 04:00–09:30 and 16:00–20:00 ET Mon–Fri
-    closed: 3600, // overnight and weekends
+    overnight: 300, // 21:00–04:00 ET Sun–Thu nights (into Mon–Fri 04:00)
+    pause: 300, // 20:00–21:00 ET Mon–Thu daily maintenance pause
+    closed: 3600, // Fri 20:00–Sun 21:00 ET weekend
 };
 
-// Returns 'regular', 'extended', or 'closed'
+// Returns 'regular', 'extended', 'overnight', 'pause', or 'closed'
 function getTradingSession() {
     const now = new Date();
     const etString = now.toLocaleString('en-US', { timeZone: 'America/New_York' });
@@ -32,9 +34,12 @@ function getTradingSession() {
     if (day === 6) {
         return 'closed';
     }
-    // Sunday: Alpaca overnight session starts at 20:00 ET (beginning of Monday's week)
+    // Sunday: 23/5 trading week opens at 21:00 ET (beginning of Monday's session)
     if (day === 0) {
-        return t >= 20 * 60 ? 'extended' : 'closed';
+        return t >= 21 * 60 ? 'overnight' : 'closed';
+    }
+    if (t < 4 * 60) {
+        return 'overnight';
     }
     if (t >= 9 * 60 + 30 && t < 16 * 60) {
         return 'regular';
@@ -42,7 +47,10 @@ function getTradingSession() {
     if (t >= 4 * 60 && t < 20 * 60) {
         return 'extended';
     }
-    return 'closed';
+    if (day === 5) {
+        return 'closed';
+    }
+    return t < 21 * 60 ? 'pause' : 'overnight';
 }
 
 function corsHeaders(origin) {
@@ -88,14 +96,8 @@ function jsonResponse(data, status, origin, extraHeaders = {}) {
     });
 }
 
-function isOvernightET() {
-    const etString = new Date().toLocaleString('en-US', { timeZone: 'America/New_York' });
-    const h = new Date(etString).getHours();
-    return h >= 20 || h < 4; // 20:00–04:00 ET
-}
-
-function _isValidAlpacaTradeDate(snapshot, todayUTC) {
-    if (!isOvernightET()) {
+function _isValidAlpacaTradeDate(snapshot, todayUTC, isOvernight) {
+    if (!isOvernight) {
         return true;
     }
     const tradeDate = snapshot?.latestTrade?.t
@@ -104,28 +106,29 @@ function _isValidAlpacaTradeDate(snapshot, todayUTC) {
     return tradeDate && tradeDate >= todayUTC;
 }
 
-function _processAlpacaSnapshots(snapshots) {
+function _processAlpacaSnapshots(snapshots, isOvernight) {
     const todayUTC = new Date().toISOString().slice(0, 10);
     const prices = {};
     for (const [ticker, snapshot] of Object.entries(snapshots)) {
         const price = snapshot?.latestTrade?.p ?? null;
-        if (price !== null && _isValidAlpacaTradeDate(snapshot, todayUTC)) {
+        if (price !== null && _isValidAlpacaTradeDate(snapshot, todayUTC, isOvernight)) {
             prices[ticker] = price;
         }
     }
     return prices;
 }
 
-async function fetchFromAlpaca(symbols, env) {
-    // During pre/post-market extended hours (04:00–09:30 and 16:00–20:00 ET),
-    // the Alpaca free-tier IEX feed only carries regular-session trades.
-    // latestTrade.p would be the stale last-close — skip Alpaca so Yahoo Finance
-    // can serve fresh preMarketPrice / postMarketPrice instead.
-    if (getTradingSession() === 'extended') {
-        throw new Error('Alpaca skipped: extended-hours session, using Yahoo Finance');
+async function fetchFromAlpaca(symbols, env, session) {
+    // During pre/post-market extended hours (04:00–09:30 and 16:00–20:00 ET)
+    // and the 20:00–21:00 ET maintenance pause, the Alpaca free-tier IEX feed
+    // only carries regular-session trades. latestTrade.p would be the stale
+    // last close — skip Alpaca so Yahoo Finance can serve fresh
+    // preMarketPrice / postMarketPrice instead.
+    if (session === 'extended' || session === 'pause') {
+        throw new Error(`Alpaca skipped: ${session} session, using Yahoo Finance`);
     }
-    const feed = isOvernightET() ? 'overnight' : '';
-    const feedParam = feed ? `&feed=${feed}` : '';
+    const isOvernight = session === 'overnight';
+    const feedParam = isOvernight ? '&feed=overnight' : '';
     const url = `${ALPACA_SNAPSHOTS_URL}?symbols=${encodeURIComponent(symbols.join(','))}${feedParam}`;
     const response = await fetch(url, {
         headers: {
@@ -144,7 +147,7 @@ async function fetchFromAlpaca(symbols, env) {
     // During overnight, skip tickers whose last trade predates today (UTC) — they didn't
     // trade in this overnight session and the caller will fill the gap via Yahoo Finance.
     const snapshots = data.snapshots ?? data; // API may return object directly
-    return _processAlpacaSnapshots(snapshots);
+    return _processAlpacaSnapshots(snapshots, isOvernight);
 }
 
 const YAHOO_UA =
@@ -198,17 +201,22 @@ function _resolveYahooPrice(quote) {
         return null;
     }
 
-    const regular = quote.regularMarketPrice ?? null;
-    const regularTime = quote.regularMarketTime ?? 0;
+    let bestPrice = quote.regularMarketPrice ?? null;
+    let bestTime = quote.regularMarketTime ?? 0;
 
-    if ((quote.postMarketTime ?? 0) > regularTime && quote.postMarketPrice != null) {
-        return quote.postMarketPrice;
-    }
-    if ((quote.preMarketTime ?? 0) > regularTime && quote.preMarketPrice != null) {
-        return quote.preMarketPrice;
+    const candidates = [
+        [quote.postMarketPrice, quote.postMarketTime],
+        [quote.preMarketPrice, quote.preMarketTime],
+        [quote.overnightMarketPrice, quote.overnightMarketTime],
+    ];
+    for (const [price, time] of candidates) {
+        if (price != null && (time ?? 0) > bestTime) {
+            bestPrice = price;
+            bestTime = time ?? 0;
+        }
     }
 
-    return regular;
+    return bestPrice;
 }
 
 function _parseYahooPrices(results) {
@@ -276,10 +284,10 @@ function _parseSymbols(symbolsParam) {
     ];
 }
 
-async function _fetchPricesWithFallback(symbols, env) {
+async function _fetchPricesWithFallback(symbols, env, session) {
     let prices = {};
     try {
-        prices = await fetchFromAlpaca(symbols, env);
+        prices = await fetchFromAlpaca(symbols, env, session);
     } catch (err) {
         const safeMsg = scrubSecrets(err.message || String(err), [
             env.ALPACA_API_KEY,
@@ -287,7 +295,7 @@ async function _fetchPricesWithFallback(symbols, env) {
         ]);
         // eslint-disable-next-line no-console
         console.error('Error fetching from Alpaca:', safeMsg);
-        // Alpaca failed or was skipped (extended session) — Yahoo handles everything
+        // Alpaca failed or was skipped (extended/pause session) — Yahoo handles everything
     }
 
     const missingFromAlpaca = symbols.filter((s) => !(s in prices));
@@ -413,7 +421,8 @@ export default {
         const symbols = parsed.symbols;
 
         const cacheKey = `prices:${symbols.sort().join(',')}`;
-        const ttl = TTL[getTradingSession()];
+        const session = getTradingSession();
+        const ttl = TTL[session];
 
         // 1. Try KV cache
         const cached = await env.PRICE_CACHE.get(cacheKey, { type: 'json' });
@@ -422,7 +431,7 @@ export default {
         }
 
         // 2. Fetch prices: Alpaca first, Yahoo Finance for any gaps
-        const resolvedResult = await _fetchPricesWithFallback(symbols, env);
+        const resolvedResult = await _fetchPricesWithFallback(symbols, env, session);
 
         if (resolvedResult && resolvedResult.error) {
             return _handleFetchError(resolvedResult, env, cacheKey, origin);
