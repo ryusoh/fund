@@ -36,6 +36,7 @@ jest.mock('@utils/host.js', () => ({
 
 // Mock utils
 jest.mock('@utils/date.js', () => ({
+    ...jest.requireActual('@utils/date.js'),
     getNyDate: jest.fn(),
     isTradingDay: jest.fn(),
     getEffectiveTradingDate: jest.fn((d) =>

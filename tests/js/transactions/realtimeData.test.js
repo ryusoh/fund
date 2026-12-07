@@ -22,6 +22,7 @@ jest.mock('@utils/logger.js', () => ({
 }));
 
 jest.mock('@utils/date.js', () => ({
+    ...jest.requireActual('@utils/date.js'),
     getNyDate: jest.fn(() => new Date()),
     isTradingDay: jest.fn(() => true),
     getEffectiveTradingDate: jest.fn((d) =>
