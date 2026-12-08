@@ -26,6 +26,7 @@ except Exception:
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.anki_screener_seed import (
+    compute_holding_overlap,
     load_or_build_anki_context,
     score_ticker_competence,
 )
@@ -384,6 +385,17 @@ def run_screener(
         now_utc=now,
     )
 
+    holding_neighborhoods: dict[str, dict[str, float]] = {}
+    if anki_ctx.get("available"):
+        for hsym in sorted(held_syms):
+            h_comp = score_ticker_competence(
+                hsym,
+                anki_ctx.get("corpus"),
+                anki_ctx.get("localConfig") or {},
+                domain_keywords=universe_keywords,
+            )
+            holding_neighborhoods[hsym] = h_comp.get("neighborhood") or {}
+
     candidates: list[dict[str, Any]] = []
     for sym, meta in sorted(entries.items()):
         info = infos.get(sym)
@@ -410,6 +422,15 @@ def run_screener(
             domain_keywords=meta.get("keywords") or universe_keywords,
             company_name=metrics.get("shortName"),
         )
+        overlap_tag, max_overlap, _overlap_sym = (
+            compute_holding_overlap(
+                competence.get("neighborhood") or {},
+                holding_neighborhoods,
+                exclude_symbol=sym,
+            )
+            if anki_ctx.get("available")
+            else ("N/A", 0.0, None)
+        )
 
         candidates.append(
             {
@@ -427,6 +448,10 @@ def run_screener(
                 "ankiNotes": competence["totalNotes"],
                 "ankiConsolidated": competence["consolidatedNotes"],
                 "domainHubHits": competence["domainHubHits"],
+                "graphScore": competence["graphScore"],
+                "firstPrinciplesHits": competence["firstPrinciplesHits"],
+                "overlapTag": overlap_tag,
+                "maxHoldingOverlap": max_overlap,
                 "metrics": {
                     "price": metrics["price"],
                     "forwardPE": metrics["forwardPE"],
@@ -450,6 +475,7 @@ def run_screener(
             -BUCKET_RANK.get(c["screenBucket"], 0),
             -DD_TIER_RANK.get(c["ddTier"], 0),
             -float(c["compositeScore"]),
+            -float(c["graphScore"]),
             c["symbol"],
         )
     )
@@ -481,7 +507,8 @@ def format_screener_table(payload: dict[str, Any]) -> str:
         f"=== Munger Quality & Fat-Pitch Screener (Anki DD prior: {anki_flag}) ===",
         (
             f"{'SYM':<7} {'BUCKET':<14} {'DD':<8} {'STAT':<9} {'SRC':<7} "
-            f"{'QUAL':>5} {'VAL':>5} {'COMP':>5} {'FWD_PE':>7} {'FCF_Y':>6} {'DD_52W':>7} FLAGS"
+            f"{'QUAL':>5} {'VAL':>5} {'COMP':>5} {'GRAPH':>5} {'OVERLAP':<15} "
+            f"{'FWD_PE':>7} {'FCF_Y':>6} {'DD_52W':>7} FLAGS"
         ),
     ]
     for c in payload.get("candidates") or []:
@@ -491,6 +518,7 @@ def format_screener_table(payload: dict[str, Any]) -> str:
             f"{c['symbol']:<7} {c['screenBucket']:<14} {c['ddTier']:<8} "
             f"{c['trackingStatus']:<9} {c['source']:<7} "
             f"{c['qualityScore']:>5.1f} {c['valuationScore']:>5.1f} {c['compositeScore']:>5.1f} "
+            f"{float(c.get('graphScore') or 0.0):>5.2f} {str(c.get('overlapTag') or 'N/A'):<15} "
             f"{_fmt_num(m.get('forwardPE'), '.1f'):>7} "
             f"{_fmt_num(m.get('fcfYield'), '.1%'):>6} "
             f"{_fmt_num(m.get('drawdownFrom52wHigh'), '+.1%'):>7} {flags}"

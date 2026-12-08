@@ -403,3 +403,51 @@ def test_repeatable_or_ranked_queries(tmp_path: Path, capsys: pytest.CaptureFixt
 
 def test_pagerank_percentiles_empty() -> None:
     assert anki_prior._pagerank_percentiles({}) == {}
+
+
+def test_first_principles_two_hop_anchors() -> None:
+    corpus = {
+        "docs": [
+            {"guid": "seed1", "label": "TST switch", "tags": [], "text": "TST ethernet"},
+            {"guid": "b1", "label": "SerDes hub", "tags": [], "text": "pam4 serdes"},
+            {"guid": "fp_ok", "label": "Shannon capacity", "tags": [], "text": "physics limit"},
+            {"guid": "fp_frag", "label": "Fragile math", "tags": [], "text": "fragile concept"},
+            {"guid": "fp_low", "label": "Low PR hub", "tags": [], "text": "minor concept"},
+            {"guid": "d1", "label": "Filler 1", "tags": [], "text": "filler one"},
+            {"guid": "d2", "label": "Filler 2", "tags": [], "text": "filler two"},
+            {"guid": "d3", "label": "Filler 3", "tags": [], "text": "filler three"},
+        ],
+        "pagerank": {
+            "seed1": 0.2,
+            "b1": 0.3,
+            "fp_ok": 0.95,
+            "fp_frag": 0.99,
+            "fp_low": 0.1,
+            "d1": 0.05,
+            "d2": 0.06,
+            "d3": 0.07,
+        },
+        "adjacency": {
+            "seed1": ["b1"],
+            "b1": ["seed1", "fp_ok", "fp_frag", "fp_low"],
+            "fp_ok": ["b1"],
+            "fp_frag": ["b1"],
+            "fp_low": ["b1"],
+        },
+        "noteIds": {"seed1": 1, "b1": 2, "fp_ok": 3, "fp_frag": 4, "fp_low": 5},
+        "stats": {
+            "seed1": [4, 0, 200],
+            "b1": [4, 0, 200],
+            "fp_ok": [5, 0, 240],
+            "fp_frag": [1, 1, 20],
+            "fp_low": [4, 0, 200],
+        },
+    }
+    brief = anki_prior.build_prior_brief("TST", {"name": "TST", "scenarios": []}, corpus, {})
+    assert [h["guid"] for h in brief["firstPrinciples"]] == ["fp_ok"]
+    assert brief["firstPrinciples"][0]["bridgeLinks"] == 1
+    rendered = anki_prior.format_brief(brief)
+    assert "First-principles anchors" in rendered
+    assert "Shannon capacity" in rendered
+    assert "Fragile math" not in rendered
+    assert "Low PR hub" not in rendered

@@ -239,6 +239,17 @@ UPPER_WORD_RE = re.compile(r"\b([A-Z]{2,5}(?:-[A-Z])?)\b")
 MIN_SEED_NOTES = 2
 MIN_SEED_CONSOLIDATED = 1
 MIN_SEED_PAGERANK_PCT = 0.75
+GRAPH_SEED_SCORE_FLOOR = 0.75
+OVERLAP_CORRELATED_THRESHOLD = 0.25
+FIRST_PRINCIPLES_MIN_PR_PCT = 0.75
+
+BUCKET_WEIGHTS: dict[str, float] = {
+    "consolidated": 1.0,
+    "intermediate": 0.5,
+    "fragile": 0.2,
+    "unreviewed": 0.1,
+}
+HOP_DECAY: dict[int, float] = {0: 1.0, 1: 0.5, 2: 0.25}
 
 
 def load_known_tickers(
@@ -306,6 +317,77 @@ def _doc_matched_tickers(
     return matched
 
 
+def compute_node_neighborhood(
+    seed_guids: set[str],
+    corpus: dict[str, Any],
+    percentiles: dict[str, float],
+) -> tuple[dict[str, float], float, int]:
+    """Propagate PageRank-weighted competence across 0, 1, and 2 hops."""
+    if not seed_guids:
+        return {}, 0.0, 0
+
+    adjacency = corpus.get("adjacency") or {}
+    stats_map = corpus.get("stats") or {}
+    min_hop: dict[str, int] = {g: 0 for g in seed_guids}
+    frontier = set(seed_guids)
+    for hop in (1, 2):
+        next_frontier: set[str] = set()
+        for guid in frontier:
+            for neighbor in adjacency.get(guid, []):
+                if neighbor not in min_hop:
+                    min_hop[neighbor] = hop
+                    next_frontier.add(neighbor)
+        frontier = next_frontier
+
+    neighborhood: dict[str, float] = {}
+    fp_hits = 0
+    for guid, hop in min_hop.items():
+        bucket = classify_bucket(stats_map.get(guid))
+        pr_pct = float(percentiles.get(guid, 0.0))
+        weight = HOP_DECAY[hop] * BUCKET_WEIGHTS.get(bucket, 0.1) * (0.25 + 0.75 * pr_pct)
+        neighborhood[guid] = weight
+        if hop == 2 and bucket == "consolidated" and pr_pct >= FIRST_PRINCIPLES_MIN_PR_PCT:
+            fp_hits += 1
+
+    graph_score = round(sum(w for g, w in neighborhood.items() if g not in seed_guids), 3)
+    return neighborhood, graph_score, fp_hits
+
+
+def compute_holding_overlap(
+    candidate_neighborhood: dict[str, float],
+    holding_neighborhoods: dict[str, dict[str, float]],
+    *,
+    exclude_symbol: str | None = None,
+) -> tuple[str, float, str | None]:
+    """Compute weighted Jaccard overlap against current holdings' graph neighborhoods."""
+    if not candidate_neighborhood:
+        return "N/A", 0.0, None
+
+    best_sym: str | None = None
+    best_score = 0.0
+    comparable = False
+    for hold_sym, hold_nb in sorted(holding_neighborhoods.items()):
+        if exclude_symbol and hold_sym == exclude_symbol:
+            continue
+        if not hold_nb:
+            continue
+        comparable = True
+        keys = set(candidate_neighborhood) | set(hold_nb)
+        num = sum(min(candidate_neighborhood.get(k, 0.0), hold_nb.get(k, 0.0)) for k in keys)
+        den = sum(max(candidate_neighborhood.get(k, 0.0), hold_nb.get(k, 0.0)) for k in keys)
+        score = (num / den) if den > 0 else 0.0
+        if score > best_score:
+            best_score = score
+            best_sym = hold_sym
+
+    if not comparable:
+        return "N/A", 0.0, None
+    rounded = round(best_score, 3)
+    if best_sym is not None and best_score >= OVERLAP_CORRELATED_THRESHOLD:
+        return f"CORRELATED:{best_sym}", rounded, best_sym
+    return "ORTHOGONAL", rounded, None
+
+
 def extract_anki_seeds(
     corpus: dict[str, Any],
     local_config: dict[str, Any],
@@ -316,6 +398,7 @@ def extract_anki_seeds(
     stats_map = corpus.get("stats") or {}
     percentiles = _pagerank_percentiles(corpus.get("pagerank") or {})
     aliases_by_sym = _compile_alias_patterns(local_config)
+    seed_guids_by_sym: dict[str, set[str]] = defaultdict(set)
 
     tallies: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
@@ -339,6 +422,7 @@ def extract_anki_seeds(
         pr_pct = float(percentiles.get(guid, 0.0))
         bucket_key = f"{bucket}Notes"
         for sym in syms:
+            seed_guids_by_sym[sym].add(guid)
             row = tallies[sym]
             row["totalNotes"] += 1
             if bucket_key in row:
@@ -349,10 +433,14 @@ def extract_anki_seeds(
     seeds: dict[str, dict[str, Any]] = {}
     for sym, row in sorted(tallies.items()):
         pr_pct = round(float(row["maxPagerankPct"]), 4)
+        _nb, graph_score, fp_hits = compute_node_neighborhood(
+            seed_guids_by_sym[sym], corpus, percentiles
+        )
         qualifies = (
             row["totalNotes"] >= MIN_SEED_NOTES
             or row["consolidatedNotes"] >= MIN_SEED_CONSOLIDATED
             or pr_pct >= MIN_SEED_PAGERANK_PCT
+            or graph_score >= GRAPH_SEED_SCORE_FLOOR
         )
         if not qualifies:
             continue
@@ -363,6 +451,8 @@ def extract_anki_seeds(
             "intermediateNotes": int(row["intermediateNotes"]),
             "fragileNotes": int(row["fragileNotes"]),
             "maxPagerankPct": pr_pct,
+            "graphScore": graph_score,
+            "firstPrinciplesHits": fp_hits,
         }
     return seeds
 
@@ -372,10 +462,15 @@ def _assign_dd_tier(
     consolidated_notes: int,
     max_pagerank_pct: float,
     domain_hub_hits: int,
+    graph_score: float,
 ) -> str:
-    if consolidated_notes >= 2 or (consolidated_notes >= 1 and max_pagerank_pct >= 0.75):
+    if (
+        consolidated_notes >= 2
+        or (consolidated_notes >= 1 and max_pagerank_pct >= 0.75)
+        or (total_notes >= 1 and graph_score >= 1.5)
+    ):
         return "WARM"
-    if total_notes >= 1 or domain_hub_hits >= 2:
+    if total_notes >= 1 or domain_hub_hits >= 2 or graph_score >= GRAPH_SEED_SCORE_FLOOR:
         return "PARTIAL"
     return "COLD"
 
@@ -397,6 +492,9 @@ def score_ticker_competence(
             "consolidatedNotes": 0,
             "domainHubHits": 0,
             "maxPagerankPct": 0.0,
+            "graphScore": 0.0,
+            "firstPrinciplesHits": 0,
+            "neighborhood": {},
         }
 
     sym = symbol.strip().upper()
@@ -415,6 +513,8 @@ def score_ticker_competence(
     consolidated_notes = 0
     domain_hub_hits = 0
     max_pr = 0.0
+    direct_guids: set[str] = set()
+    domain_guids: set[str] = set()
 
     for doc in corpus.get("docs") or []:
         if not isinstance(doc, dict):
@@ -428,6 +528,7 @@ def score_ticker_competence(
 
         if direct_hit:
             total_notes += 1
+            direct_guids.add(guid)
             if bucket == "consolidated":
                 consolidated_notes += 1
             if pr_pct > max_pr:
@@ -436,8 +537,12 @@ def score_ticker_competence(
             doc_tokens = set(tokenize(lowered))
             if len(doc_tokens & kw_tokens) >= 2:
                 domain_hub_hits += 1
+                domain_guids.add(guid)
 
-    dd_tier = _assign_dd_tier(total_notes, consolidated_notes, max_pr, domain_hub_hits)
+    neighborhood, graph_score, fp_hits = compute_node_neighborhood(
+        direct_guids | domain_guids, corpus, percentiles
+    )
+    dd_tier = _assign_dd_tier(total_notes, consolidated_notes, max_pr, domain_hub_hits, graph_score)
     return {
         "available": True,
         "ddTier": dd_tier,
@@ -445,6 +550,9 @@ def score_ticker_competence(
         "consolidatedNotes": consolidated_notes,
         "domainHubHits": domain_hub_hits,
         "maxPagerankPct": round(max_pr, 4),
+        "graphScore": graph_score,
+        "firstPrinciplesHits": fp_hits,
+        "neighborhood": neighborhood,
     }
 
 

@@ -409,13 +409,13 @@ confirms strong deterministic boundaries (`sync_configs.py` owns `market`/`deriv
 LLM authors scenarios and `belief_state`, SEC claims pass numeric-anchored verification), while
 identifying five concrete gaps where passive diagnostics or manual steps leave the loop incomplete:
 
-| Item | Focus                                                     | Status                   |
-| ---- | --------------------------------------------------------- | ------------------------ |
-| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`) |
-| P2   | Post-mortem & calibration feedback loop                   | Implemented (`e0d72a2f`) |
-| P3   | Structured artifact & session provenance                  | Implemented (`c8d83fde`) |
-| P4   | Deterministic screening funnel                            | Implemented              |
-| P5   | Broker trade import & holdings reconciliation             | Pending design           |
+| Item | Focus                                                     | Status                            |
+| ---- | --------------------------------------------------------- | --------------------------------- |
+| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`)          |
+| P2   | Post-mortem & calibration feedback loop                   | Implemented (`e0d72a2f`)          |
+| P3   | Structured artifact & session provenance                  | Implemented (`c8d83fde`)          |
+| P4   | Deterministic screening funnel                            | Implemented (`4268776e` + WO-P4d) |
+| P5   | Broker trade import & holdings reconciliation             | Pending design                    |
 
 ### P1 — Active Monitoring, Risk-Redline & Pipeline-Failure Alerting
 
@@ -704,6 +704,12 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       `docs/fermat-pascal-kelly-system.md` (§1.1, §5).
     - `WO-P4c` [done]: Created `scripts/analysis/anki_screener_seed.py` for Anki `金融`-deck
       seeding and `WARM` / `PARTIAL` / `COLD` DD-effort ranking under `.agents/state/`.
+    - `WO-P4d` [done]: Upgraded `scripts/analysis/anki_screener_seed.py` and
+      `scripts/analysis/screener.py` with 1–2 hop PageRank graph competence (`graphScore`,
+      `firstPrinciplesHits`) and holding-hub overlap (`ORTHOGONAL` / `CORRELATED:<SYM>`), and
+      added 2-hop consolidated top-quartile PageRank **First-Principles Anchors** to
+      `scripts/analysis/anki_prior.py` (`+ tests/python/test_anki_prior.py` and
+      `.agents/skills/thesis-update/SKILL.md`).
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 

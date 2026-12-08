@@ -273,3 +273,128 @@ def test_run_screener_offline_ranking_and_privacy(tmp_path: Path) -> None:
         ]
     )
     assert rc == 0
+
+
+def test_graph_propagation_first_principles_and_holding_overlap(tmp_path: Path) -> None:
+    anki_root = tmp_path / "anki_graph"
+    notes = [
+        {"guid": "av1", "deck": "金融", "flds": "AVGO switch\x1fmerchant silicon", "tags": ""},
+        {"guid": "co1", "deck": "金融", "flds": "COHR optics\x1foptical link", "tags": ""},
+        {"guid": "h1", "deck": "金融", "flds": "SerDes hub\x1fpam4 copper", "tags": ""},
+        {"guid": "h2", "deck": "金融", "flds": "LPO hub\x1fpower efficiency", "tags": ""},
+        {"guid": "phys1", "deck": "金融", "flds": "Skin effect\x1fattenuation limit", "tags": ""},
+        {"guid": "phys2", "deck": "金融", "flds": "Shannon bound\x1fchannel capacity", "tags": ""},
+        {"guid": "cs1", "deck": "金融", "flds": "COST warehouse\x1fscale economies", "tags": ""},
+        {"guid": "d1", "deck": "金融", "flds": "Filler A\x1funrelated", "tags": ""},
+        {"guid": "d2", "deck": "金融", "flds": "Filler B\x1funrelated", "tags": ""},
+    ]
+    anki_notes = [{"guid": n["guid"], "id": idx} for idx, n in enumerate(notes, start=1)]
+    cards = [
+        {"nid": 1, "reps": 5, "lapses": 0, "ivl": 220},
+        {"nid": 2, "reps": 1, "lapses": 1, "ivl": 15},  # COHR alone is 1 fragile note
+        {"nid": 3, "reps": 5, "lapses": 0, "ivl": 240},
+        {"nid": 4, "reps": 5, "lapses": 0, "ivl": 240},
+        {"nid": 5, "reps": 6, "lapses": 0, "ivl": 300},  # 2-hop consolidated physics
+        {"nid": 6, "reps": 6, "lapses": 0, "ivl": 300},  # 2-hop consolidated physics
+        {"nid": 7, "reps": 5, "lapses": 0, "ivl": 240},
+    ]
+    graph = {
+        "nodes": [
+            {"id": "av1", "deck": "金融", "pagerank": 0.50},
+            {"id": "co1", "deck": "金融", "pagerank": 0.20},
+            {"id": "h1", "deck": "金融", "pagerank": 0.85},
+            {"id": "h2", "deck": "金融", "pagerank": 0.88},
+            {"id": "phys1", "deck": "金融", "pagerank": 0.95},
+            {"id": "phys2", "deck": "金融", "pagerank": 0.99},
+            {"id": "cs1", "deck": "金融", "pagerank": 0.60},
+            {"id": "d1", "deck": "金融", "pagerank": 0.05},
+            {"id": "d2", "deck": "金融", "pagerank": 0.06},
+        ],
+        "links": [
+            {"source": "av1", "target": "h1"},
+            {"source": "av1", "target": "h2"},
+            {"source": "co1", "target": "h1"},
+            {"source": "co1", "target": "h2"},
+            {"source": "h1", "target": "phys1"},
+            {"source": "h2", "target": "phys2"},
+        ],
+    }
+    _write_gz_json(anki_root / "data" / "cloudflare" / "collection" / "notes.json.gz", notes)
+    _write_gz_json(anki_root / "data" / "anki" / "notes.json.gz", anki_notes)
+    _write_gz_json(anki_root / "data" / "anki" / "cards.json.gz", cards)
+    (anki_root / "graph").mkdir(parents=True, exist_ok=True)
+    (anki_root / "graph" / "graph_data.json").write_text(json.dumps(graph), encoding="utf-8")
+
+    universe_path = tmp_path / "screener_universe.json"
+    universe_path.write_text(
+        json.dumps(
+            {
+                "buckets": {
+                    "net": {"label": "Net", "keywords": [], "tickers": ["AVGO", "COHR", "COST"]}
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    holdings_path = tmp_path / "holdings.json"
+    holdings_path.write_text(json.dumps({"AVGO": {"shares": "10"}}), encoding="utf-8")
+    watchlist_path = tmp_path / "watchlist.json"
+    watchlist_path.write_text(json.dumps({"tickers": []}), encoding="utf-8")
+
+    good_info = {
+        "shortName": "Co",
+        "currentPrice": 140.0,
+        "fiftyTwoWeekHigh": 200.0,
+        "averageVolume": 8_000_000,
+        "enterpriseValue": 100_000_000_000,
+        "ebitda": 10_000_000_000,
+        "totalDebt": 1_000_000_000,
+        "totalCash": 5_000_000_000,
+        "operatingCashflow": 9_000_000_000,
+        "freeCashflow": 8_000_000_000,
+        "totalRevenue": 25_000_000_000,
+        "operatingMargins": 0.30,
+        "returnOnEquity": 0.28,
+        "forwardPE": 16.0,
+        "enterpriseToEbitda": 10.0,
+        "revenueGrowth": 0.22,
+    }
+    now_iso = "2026-12-08T12:00:00+00:00"
+    cache_path = tmp_path / "cache.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "AVGO": {"fetchedAt": now_iso, "info": good_info},
+                "COHR": {"fetchedAt": now_iso, "info": good_info},
+                "COST": {"fetchedAt": now_iso, "info": good_info},
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_path = tmp_path / "out.json"
+
+    payload = screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+        watchlist_path=watchlist_path,
+        cache_path=cache_path,
+        out_path=out_path,
+        offline=True,
+        use_anki=True,
+        anki_root=anki_root,
+        now_utc=datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc),
+    )
+
+    by_sym = {c["symbol"]: c for c in payload["candidates"]}
+    # COHR has only 1 fragile direct card, yet graph propagation sees h1/h2 + 2 physics hubs -> graphScore > 0.75
+    assert by_sym["COHR"]["graphScore"] >= 0.75
+    assert by_sym["COHR"]["firstPrinciplesHits"] == 2
+    assert by_sym["COHR"]["ddTier"] == "PARTIAL"
+    assert by_sym["COHR"]["overlapTag"] == "CORRELATED:AVGO"
+    assert by_sym["COST"]["overlapTag"] == "ORTHOGONAL"
+
+    # Privacy check: never persist internal neighborhood GUID maps
+    raw_out = out_path.read_text(encoding="utf-8")
+    assert "neighborhood" not in raw_out
+    assert "phys1" not in raw_out
+    assert "CORRELATED:AVGO" in screener.format_screener_table(payload)

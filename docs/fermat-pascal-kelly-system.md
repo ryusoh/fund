@@ -289,9 +289,11 @@ Full mathematical derivations and `/grill-me` decisions live in
        elasticity to prioritize epistemic foraging in `/thesis-update <SYM> gap`.
 - **Offline `金融` Anki Prior (`scripts/analysis/anki_prior.py`):** Read-only,
   fail-open prior brief from local `~/dev/anki` exports (`--ticker`,
-  `--show-body`, `--query`). Respects the R2 privacy boundary: card fields,
-  tags, counts, and `noteId`s stay in chat or gitignored `.agents/state/` and
-  are never transcribed into git-tracked `fund` files.
+  `--show-body`, `--query`). Surfaces 1-hop Markov-blanket hubs plus 2-hop
+  consolidated top-quartile PageRank **First-Principles Anchors** (physics/math
+  scaling limits) while respecting the R2 privacy boundary: card fields, tags,
+  counts, and `noteId`s stay in chat or gitignored `.agents/state/` and are
+  never transcribed into git-tracked `fund` files.
 - **Event, Risk-Alert & Calibration Sweeps:**
     - `scripts/analysis/event_scanner.py` scans EDGAR filings
       (`8-K`, `10-Q`, `10-K`, `S-1`, `424B4`) and journal `review_date`s to emit
@@ -323,9 +325,11 @@ Full mathematical derivations and `/grill-me` decisions live in
     - `scripts/analysis/screener.py` (`make screen`) and
       `scripts/analysis/anki_screener_seed.py` screen `data/analysis/screener_universe.json`
       plus optional `金融`-deck Circle-of-Competence seeds on Munger QMJ quality,
-      valuation, inversion disqualifiers, and `WARM` / `PARTIAL` / `COLD` DD
-      effort tiers, persisting outputs strictly to gitignored `.agents/state/`
-      to preserve the R2 privacy boundary.
+      valuation, inversion disqualifiers, 1–2 hop PageRank graph competence
+      (`graphScore`, `firstPrinciplesHits`), `WARM` / `PARTIAL` / `COLD` DD
+      effort tiers, and holding-hub overlap (`ORTHOGONAL` /
+      `CORRELATED:<SYM>`), persisting outputs strictly to gitignored
+      `.agents/state/` to preserve the R2 privacy boundary.
 
 ---
 

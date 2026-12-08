@@ -42,6 +42,7 @@ CONSOLIDATED_MIN_REPS = 3
 FRAGILE_IVL_DAYS = 90
 FRAGILE_MAX_REPS = 2
 SEED_HITS_FOR_BLANKET = 3
+FIRST_PRINCIPLES_MIN_PR_PCT = 0.75
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _ASCII_RE = re.compile(r"[a-z0-9][a-z0-9_+.-]*[a-z0-9]|[a-z0-9]")
@@ -485,6 +486,45 @@ def _blanket_hubs(
     return hubs
 
 
+def _first_principles_anchors(
+    seed_guids: list[str],
+    blanket_guids: list[str],
+    docs_by_guid: dict[str, dict[str, Any]],
+    corpus: dict[str, Any],
+    percentiles: dict[str, float],
+    top: int,
+    *,
+    excerpt_chars: int = 0,
+) -> list[dict[str, Any]]:
+    excluded = set(seed_guids) | set(blanket_guids)
+    bridge_counts: Counter[str] = Counter()
+    stats_map = corpus.get("stats") or {}
+    adjacency = corpus.get("adjacency") or {}
+    for b_guid in blanket_guids:
+        for neighbor in adjacency.get(b_guid, []):
+            if neighbor in excluded or neighbor not in docs_by_guid:
+                continue
+            if classify_bucket(stats_map.get(neighbor)) != "consolidated":
+                continue
+            if percentiles.get(neighbor, 0.0) < FIRST_PRINCIPLES_MIN_PR_PCT:
+                continue
+            bridge_counts[neighbor] += 1
+
+    ranked = sorted(
+        bridge_counts,
+        key=lambda g: (bridge_counts[g], corpus["pagerank"].get(g, 0.0)),
+        reverse=True,
+    )
+    anchors = []
+    for guid in ranked[:top]:
+        record = _doc_record(
+            docs_by_guid[guid], 0.0, corpus, percentiles, excerpt_chars=excerpt_chars
+        )
+        record["bridgeLinks"] = bridge_counts[guid]
+        anchors.append(record)
+    return anchors
+
+
 def _filter_docs(docs: list[dict[str, Any]], exclude_tags: list[str]) -> list[dict[str, Any]]:
     blocked = {t.lower() for t in exclude_tags}
     if not blocked:
@@ -524,6 +564,10 @@ def build_prior_brief(
         hits = _rank_hits(scores, docs, corpus, percentiles, top, excerpt_chars=excerpt_chars)
         groups.append({"id": seed["id"], "kind": seed["kind"], "covered": bool(hits), "hits": hits})
     seed_guids = [h["guid"] for g in groups for h in g["hits"][:SEED_HITS_FOR_BLANKET]]
+    blanket = _blanket_hubs(
+        seed_guids, docs_by_guid, corpus, percentiles, top, excerpt_chars=excerpt_chars
+    )
+    blanket_guids = [h["guid"] for h in blanket]
     return {
         "available": True,
         "symbol": symbol.upper(),
@@ -531,8 +575,15 @@ def build_prior_brief(
         "groups": groups,
         "uncoveredDrivers": [g["id"] for g in groups if g["kind"] == "driver" and not g["covered"]],
         "bucketCounts": _bucket_counts(groups),
-        "blanket": _blanket_hubs(
-            seed_guids, docs_by_guid, corpus, percentiles, top, excerpt_chars=excerpt_chars
+        "blanket": blanket,
+        "firstPrinciples": _first_principles_anchors(
+            seed_guids,
+            blanket_guids,
+            docs_by_guid,
+            corpus,
+            percentiles,
+            top,
+            excerpt_chars=excerpt_chars,
         ),
     }
 
@@ -573,6 +624,9 @@ def format_brief(brief: dict[str, Any]) -> str:
     if brief["blanket"]:
         lines.append("Markov blanket (1-hop neighbors):")
         lines.extend(_format_hit(hit) for hit in brief["blanket"])
+    if brief.get("firstPrinciples"):
+        lines.append("First-principles anchors (2-hop consolidated top-quartile PR hubs):")
+        lines.extend(_format_hit(hit) for hit in brief["firstPrinciples"])
     return "\n".join(lines)
 
 
