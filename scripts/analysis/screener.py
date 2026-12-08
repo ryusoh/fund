@@ -114,7 +114,15 @@ def extract_metrics(symbol: str, raw_info: dict[str, Any]) -> dict[str, Any]:
     )
     fcf_margin = (fcf / rev) if (fcf is not None and rev is not None and rev > 0) else None
     fcf_to_ocf = (fcf / ocf) if (fcf is not None and ocf is not None and ocf > 0) else None
-    fcf_yield = (fcf / ev) if (fcf is not None and ev is not None and ev > 0) else None
+    price_cur = str(raw_info.get("currency") or "").strip().upper()
+    fin_cur = str(raw_info.get("financialCurrency") or "").strip().upper()
+    fx_mismatch = bool(price_cur and fin_cur and price_cur != fin_cur)
+    fcf_yield = (
+        None
+        if fx_mismatch
+        else ((fcf / ev) if (fcf is not None and ev is not None and ev > 0) else None)
+    )
+    ev_ebitda = None if fx_mismatch else _finite(raw_info.get("enterpriseToEbitda"))
     drawdown_52w = (
         (price / high_52w) - 1.0
         if (price is not None and high_52w is not None and high_52w > 0)
@@ -124,6 +132,7 @@ def extract_metrics(symbol: str, raw_info: dict[str, Any]) -> dict[str, Any]:
     return {
         "symbol": symbol.upper(),
         "shortName": str(raw_info.get("shortName") or raw_info.get("longName") or symbol.upper()),
+        "fxMismatch": fx_mismatch,
         "price": price,
         "fiftyTwoWeekHigh": high_52w,
         "averageVolume": avg_vol,
@@ -145,7 +154,7 @@ def extract_metrics(symbol: str, raw_info: dict[str, Any]) -> dict[str, Any]:
         "fcfYield": fcf_yield,
         "forwardPE": _finite(raw_info.get("forwardPE")),
         "trailingPE": _finite(raw_info.get("trailingPE")),
-        "enterpriseToEbitda": _finite(raw_info.get("enterpriseToEbitda")),
+        "enterpriseToEbitda": ev_ebitda,
         "revenueGrowth": _finite(raw_info.get("revenueGrowth")),
         "drawdownFrom52wHigh": drawdown_52w,
     }
@@ -212,6 +221,8 @@ def score_valuation(metrics: dict[str, Any]) -> float:
     fcf_yield_pts = _linear_score(metrics.get("fcfYield"), 0.0, 0.06, 25.0)
     dd = metrics.get("drawdownFrom52wHigh")
     drawdown_pts = _linear_score(dd, 0.0, -0.30, 25.0) if dd is not None else 5.0
+    if metrics.get("fxMismatch"):
+        return round((fwd_pe_pts + drawdown_pts) * 2.0, 1)
     return round(fwd_pe_pts + ev_ebitda_pts + fcf_yield_pts + drawdown_pts, 1)
 
 
@@ -340,13 +351,17 @@ def _resolve_info_map(
     return infos, errors
 
 
+def _is_otc_foreign_ordinary(symbol: str) -> bool:
+    return len(symbol) == 5 and symbol.isalpha() and symbol.endswith("F")
+
+
 def _merge_market_entries(
     entries: dict[str, dict[str, Any]], market_tickers: list[str]
 ) -> None:
     for sym in market_tickers:
         if sym in entries:
             if entries[sym]["source"] == "curated":
-                entries[sym]["source"] = "curated+mkt"
+                entries[sym]["source"] = "cur+mkt"
         else:
             entries[sym] = {
                 "symbol": sym,
@@ -370,7 +385,11 @@ def fetch_market_screen_tickers(
     cached = _load_cache(cache_path)
     raw_tickers = cached.get("tickers")
     cached_syms = (
-        [str(s).strip().upper() for s in raw_tickers if str(s).strip()][:limit]
+        [
+            sym
+            for s in raw_tickers
+            if (sym := str(s).strip().upper()) and not _is_otc_foreign_ordinary(sym)
+        ][:limit]
         if isinstance(raw_tickers, list)
         else []
     )
@@ -396,25 +415,31 @@ def fetch_market_screen_tickers(
             [
                 yf.EquityQuery("eq", ["region", "us"]),
                 yf.EquityQuery("gt", ["intradaymarketcap", 5_000_000_000]),
+                yf.EquityQuery("gt", ["avgdailyvol3m", 500_000]),
                 yf.EquityQuery("gt", ["returnonequity.lasttwelvemonths", 15]),
                 yf.EquityQuery("gt", ["cashfromoperations.lasttwelvemonths", 0]),
                 yf.EquityQuery("lt", ["netdebtebitda.lasttwelvemonths", 3.5]),
                 yf.EquityQuery("btwn", ["peratio.lasttwelvemonths", 5, 30]),
             ],
         )
-        result = yf.screen(query, size=limit, sortField="intradaymarketcap", sortAsc=False)
+        result = yf.screen(
+            query, size=min(limit * 2, 100), sortField="intradaymarketcap", sortAsc=False
+        )
         quotes = result.get("quotes") if isinstance(result, dict) else []
         symbols = [
-            str(q["symbol"]).strip().upper()
+            sym
             for q in (quotes or [])
-            if isinstance(q, dict) and q.get("symbol")
-        ]
+            if isinstance(q, dict)
+            and q.get("symbol")
+            and (sym := str(q["symbol"]).strip().upper())
+            and not _is_otc_foreign_ordinary(sym)
+        ][:limit]
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(
             json.dumps({"fetchedAt": now.isoformat(), "tickers": symbols}, indent=2) + "\n",
             encoding="utf-8",
         )
-        return symbols[:limit], []
+        return symbols, []
     except Exception as exc:
         err = [{"symbol": "MARKET_SCREEN", "error": str(exc)}]
         return (cached_syms, err) if cached_syms else ([], err)

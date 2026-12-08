@@ -822,4 +822,78 @@ def test_market_screen_offline_cache_and_industry_centroid(tmp_path: Path) -> No
     assert by_sym["MKTCO"]["themeBucket"] == "market_screen"
     assert by_sym["MKTCO"]["domainHubHits"] == 2
     assert by_sym["MKTCO"]["ddTier"] == "PARTIAL"
-    assert by_sym["TSM"]["source"] == "curated+mkt"
+    assert by_sym["TSM"]["source"] == "cur+mkt"
+
+
+def test_shortname_boilerplate_fx_mismatch_and_otc_filter(tmp_path: Path) -> None:
+    docs = [
+        {"guid": "g_new", "label": "New product cycle", "tags": [], "text": "new pricing model"},
+        {"guid": "g_semi", "label": "Semiconductor manufacturing", "tags": [], "text": "foundry tech"},
+        {"guid": "g_coh", "label": "Coherent optics", "tags": [], "text": "coherent detection"},
+        {"guid": "g_cost", "label": "Costco flywheel", "tags": [], "text": "Costco membership"},
+    ]
+    corpus = {
+        "docs": docs,
+        "pagerank": {d["guid"]: 0.5 for d in docs},
+        "adjacency": {},
+        "stats": {d["guid"]: [5, 0, 240] for d in docs},
+    }
+
+    assert (
+        anki_screener_seed.find_direct_ticker_guids(
+            "BRK-B", corpus, {}, company_name="Berkshire Hathaway Inc. New"
+        )[1]
+        == 0
+    )
+    assert (
+        anki_screener_seed.find_direct_ticker_guids(
+            "TSM", corpus, {}, company_name="Taiwan Semiconductor Manufactur"
+        )[1]
+        == 0
+    )
+    assert (
+        anki_screener_seed.find_direct_ticker_guids(
+            "COHR", corpus, {}, company_name="Coherent Corp."
+        )[1]
+        == 0
+    )
+    assert (
+        anki_screener_seed.find_direct_ticker_guids(
+            "COST", corpus, {}, company_name="Costco Wholesale Corporation"
+        )[1]
+        == 1
+    )
+
+    fx_metrics = screener.extract_metrics(
+        "JD",
+        {
+            "shortName": "JD.com",
+            "currency": "USD",
+            "financialCurrency": "CNY",
+            "currentPrice": 70.0,
+            "fiftyTwoWeekHigh": 100.0,
+            "enterpriseValue": 6_000_000_000,
+            "freeCashflow": 7_100_000_000,
+            "enterpriseToEbitda": 2.0,
+            "forwardPE": 15.0,
+        },
+    )
+    assert fx_metrics["fxMismatch"] is True
+    assert fx_metrics["fcfYield"] is None
+    assert fx_metrics["enterpriseToEbitda"] is None
+    assert screener.score_valuation(fx_metrics) == 100.0
+
+    mkt_cache = tmp_path / "mkt.json"
+    now = datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc)
+    mkt_cache.write_text(
+        json.dumps(
+            {
+                "fetchedAt": now.isoformat(),
+                "tickers": ["NVO", "NONOF", "TCEHY", "TCTZF", "SAP", "SAPGF"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    filtered, errs = screener.fetch_market_screen_tickers(mkt_cache, offline=True, now_utc=now)
+    assert errs == []
+    assert filtered == ["NVO", "TCEHY", "SAP"]

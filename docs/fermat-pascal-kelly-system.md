@@ -342,7 +342,10 @@ Full mathematical derivations and `/grill-me` decisions live in
       shared peer-ticker 1-hop bucket or industry graph centroids
       (`build_peer_graph_centroid()`, weighted at `seed_hop = 1`, no hardcoded
       keywords needed) with bounded BM25 `industry`/`sector` fallback
-      (`DOMAIN_FALLBACK_TOP_K = 5`), persisting outputs strictly to gitignored
+      (`DOMAIN_FALLBACK_TOP_K = 5`), guards against Yahoo cross-currency EV
+      mismatches (`financialCurrency != currency` skips `FCF/EV` and
+      `EV/EBITDA`), filters 5-letter OTC `*F` foreign ordinaries and boilerplate
+      `shortName` tokens, and persists outputs strictly to gitignored
       `.agents/state/` to preserve the R2 privacy boundary.
 
 ---

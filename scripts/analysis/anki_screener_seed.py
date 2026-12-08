@@ -567,15 +567,160 @@ def _assign_dd_tier(
     return "COLD"
 
 
-def _ticker_extra_terms(
-    symbol: str, local_config: dict[str, Any], company_name: str | None
-) -> list[str]:
-    terms = list(_compile_alias_patterns(local_config).get(symbol) or [])
-    if company_name:
-        terms.extend(
-            t for t in tokenize(company_name) if len(t) >= 3 or (len(t) == 2 and not t.isascii())
+_COMPANY_NAME_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "new",
+        "inc",
+        "corp",
+        "corporation",
+        "incorporated",
+        "holding",
+        "holdings",
+        "ltd",
+        "limited",
+        "group",
+        "plc",
+        "n.v",
+        "nv",
+        "sa",
+        "se",
+        "ag",
+        "co",
+        "company",
+        "class",
+        "common",
+        "stock",
+        "shares",
+        "adr",
+        "ads",
+        "york",
+        "re",
+        "reg",
+        "registered",
+        "taiwan",
+        "china",
+        "america",
+        "american",
+        "national",
+        "united",
+        "global",
+        "international",
+        "worldwide",
+        "technology",
+        "technologies",
+        "semiconductor",
+        "semiconductors",
+        "manufacturing",
+        "manufactur",
+        "wholesale",
+        "retail",
+        "systems",
+        "solutions",
+        "services",
+        "communications",
+        "networks",
+        "industries",
+        "industrial",
+        "energy",
+        "financial",
+        "resources",
+        "health",
+        "healthcare",
+        "pharmaceutical",
+        "pharmaceuticals",
+        "therapeutics",
+        "electronics",
+        "materials",
+        "motors",
+        "automotive",
+        "bank",
+        "banking",
+        "trust",
+        "capital",
+        "partners",
+        "enterprises",
+        "products",
+        "brands",
+        "labs",
+        "laboratories",
+        "software",
+        "cloud",
+        "digital",
+        "media",
+        "entertainment",
+        "telecom",
+        "telecommunications",
+        "insurance",
+        "properties",
+        "realty",
+        "coherent",
+        "applied",
+        "general",
+        "standard",
+        "first",
+        "southern",
+        "northern",
+        "western",
+        "eastern",
+        "pacific",
+        "atlantic",
+        "central",
+        "public",
+        "state",
+        "power",
+        "electric",
+        "gas",
+        "oil",
+        "mining",
+        "metals",
+        "chemical",
+        "chemicals",
+        "medical",
+        "bio",
+        "biosciences",
+    }
+)
+
+
+def _company_name_matchers(
+    company_name: str | None,
+) -> tuple[re.Pattern[str] | None, list[str]]:
+    if not company_name:
+        return None, []
+    ascii_tokens: list[str] = []
+    cjk_tokens: list[str] = []
+    for tok in tokenize(company_name):
+        if tok in _COMPANY_NAME_STOPWORDS or tok in FINANCIAL_ACRONYM_STOPLIST:
+            continue
+        if tok.isascii():
+            if len(tok) >= 4:
+                ascii_tokens.append(tok)
+        elif len(tok) >= 2:
+            cjk_tokens.append(tok)
+    ascii_re = (
+        re.compile(
+            rf"(?<![a-z0-9])(?:{'|'.join(re.escape(t) for t in ascii_tokens)})(?![a-z0-9])"
         )
-    return terms
+        if ascii_tokens
+        else None
+    )
+    return ascii_re, cjk_tokens
+
+
+def _doc_matches_ticker(
+    raw_text: str,
+    lowered: str,
+    sym_pattern: re.Pattern[str],
+    alias_terms: list[str],
+    name_ascii_re: re.Pattern[str] | None,
+    name_cjk_terms: list[str],
+) -> bool:
+    return bool(
+        sym_pattern.search(raw_text)
+        or any(alias in lowered for alias in alias_terms)
+        or (name_ascii_re is not None and name_ascii_re.search(lowered))
+        or any(term in lowered for term in name_cjk_terms)
+    )
 
 
 def find_direct_ticker_guids(
@@ -588,7 +733,8 @@ def find_direct_ticker_guids(
 ) -> tuple[set[str], int, int, float]:
     """Return (direct_guids, total_notes, consolidated_notes, max_pagerank_pct) for one ticker."""
     sym = symbol.strip().upper()
-    extra_terms = _ticker_extra_terms(sym, local_config, company_name)
+    alias_terms = list(_compile_alias_patterns(local_config).get(sym) or [])
+    name_ascii_re, name_cjk_terms = _company_name_matchers(company_name)
     sym_pattern = re.compile(rf"(?<![A-Z0-9]){re.escape(sym)}(?![A-Z0-9])")
     stats_map = corpus.get("stats") or {}
     pct_map = (
@@ -606,7 +752,9 @@ def find_direct_ticker_guids(
             continue
         raw_text = f"{doc.get('text') or ''} {' '.join(doc.get('tags') or [])}"
         lowered = raw_text.lower()
-        if not (sym_pattern.search(raw_text) or any(t in lowered for t in extra_terms)):
+        if not _doc_matches_ticker(
+            raw_text, lowered, sym_pattern, alias_terms, name_ascii_re, name_cjk_terms
+        ):
             continue
         guid = str(doc.get("guid") or "")
         direct_guids.add(guid)

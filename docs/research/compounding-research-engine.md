@@ -762,6 +762,12 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       with industry-level peer graph centroids (`scripts/analysis/anki_screener_seed.py`,
       `scripts/analysis/screener.py`, `Makefile`, `tests/python/test_screener.py`,
       `docs/fermat-pascal-kelly-system.md`).
+    - `WO-P4h` [done]: Fixed four live `make screen-market` bugs — expanded corporate/generic
+      stopwords + word-boundary matching for `shortName` (`_company_name_matchers`), neutralized
+      cross-currency `enterpriseValue` distortions (`financialCurrency != currency`), filtered
+      illiquid 5-letter OTC `*F` ordinaries (plus `avgdailyvol3m > 500k`), and aligned table
+      `cur+mkt` formatting (`scripts/analysis/anki_screener_seed.py`, `scripts/analysis/screener.py`,
+      `tests/python/test_screener.py`, `docs/fermat-pascal-kelly-system.md`).
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 
