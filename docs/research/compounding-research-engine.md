@@ -409,13 +409,13 @@ confirms strong deterministic boundaries (`sync_configs.py` owns `market`/`deriv
 LLM authors scenarios and `belief_state`, SEC claims pass numeric-anchored verification), while
 identifying five concrete gaps where passive diagnostics or manual steps leave the loop incomplete:
 
-| Item | Focus                                                     | Status         |
-| ---- | --------------------------------------------------------- | -------------- |
-| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented    |
-| P2   | Post-mortem & calibration feedback loop                   | Pending design |
-| P3   | Structured artifact & session provenance                  | Pending design |
-| P4   | Deterministic screening funnel                            | Pending design |
-| P5   | Broker trade import & holdings reconciliation             | Pending design |
+| Item | Focus                                                     | Status                   |
+| ---- | --------------------------------------------------------- | ------------------------ |
+| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`) |
+| P2   | Post-mortem & calibration feedback loop                   | Pending design           |
+| P3   | Structured artifact & session provenance                  | Pending design           |
+| P4   | Deterministic screening funnel                            | Pending design           |
+| P5   | Broker trade import & holdings reconciliation             | Pending design           |
 
 ### P1 — Active Monitoring, Risk-Redline & Pipeline-Failure Alerting
 

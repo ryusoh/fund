@@ -29,16 +29,22 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
   `{"tickers": ["AEHR"]}`).
 - **Orphan pruning:** `scripts/analysis/sync_configs.py` deletes any
   `data/analysis/<SYM>.json` outside that union — register a new watchlist
-  ticker in `data/analysis/watchlist.json` before creating its config.
+  ticker in `data/analysis/watchlist.json` before creating its config. Non-ticker
+  metadata files exempt from pruning are defined centrally in
+  `scripts/analysis/constants.py` (`NON_TICKER_ANALYSIS_FILES`: `index.json`,
+  `theme_timeline.json`, `watchlist.json`, `event_flags.json`,
+  `risk_policy.json`, `alerts.json`).
 - **Scoped updates:** For single-ticker thesis updates, always pass
   `--ticker <SYM>` (`venv/bin/python -m scripts.analysis.sync_configs --ticker <SYM>`).
   Other configs are read to rebuild `data/analysis/index.json` without
   refreshing unrelated tickers' `market` blocks. Full-universe refreshes are
   handled by the nightly `analysis-sync.yml` workflow.
-- **Generated auxiliary artifacts:** `data/analysis/<SYM>.history.json` holds
+- **Generated & policy auxiliary artifacts:** `data/analysis/<SYM>.history.json` holds
   compact 2Y weekly unadjusted closes (`auto_adjust=False`) plus cached TTM EPS
   for Decision Chart rendering. `data/analysis/theme_timeline.json` is generated
-  and gitignored.
+  and gitignored. `data/analysis/risk_policy.json` holds the author-owned
+  Munger-calibrated portfolio risk policy, and `data/analysis/alerts.json` holds
+  the pipeline-owned active monitor snapshot.
 
 ### 1.2 Field Ownership & Schema Contracts
 
@@ -280,10 +286,22 @@ Full mathematical derivations and `/grill-me` decisions live in
   `--show-body`, `--query`). Respects the R2 privacy boundary: card fields,
   tags, counts, and `noteId`s stay in chat or gitignored `.agents/state/` and
   are never transcribed into git-tracked `fund` files.
-- **Event & Calibration Sweeps:**
+- **Event, Risk-Alert & Calibration Sweeps:**
     - `scripts/analysis/event_scanner.py` scans EDGAR filings
       (`8-K`, `10-Q`, `10-K`, `S-1`, `424B4`) and journal `review_date`s to emit
-      `data/analysis/event_flags.json`.
+      `data/analysis/event_flags.json` (with structured `errors[]`,
+      `edgarCheckedCount`, and optional `edgarSkippedReason` telemetry).
+    - `scripts/analysis/risk_alerts.py` (`make risk-alerts`) evaluates
+      Munger-calibrated Gate 1, valuation zones (`OVERVALUED`/`DEEP_VALUE`),
+      `CAP_BREACH`, look-through sector and thematic cluster caps, ADV exit
+      liquidity, unreviewed filings, overdue predictions, and EDGAR outage
+      telemetry against `data/analysis/risk_policy.json`, persists state-diffed
+      `data/analysis/alerts.json`, and drives the rolling GitHub Issue
+      (`[Monitor] Active Portfolio & Pipeline Alerts`, label `monitor`) via
+      `.github/workflows/analysis-sync.yml` (nightly transitions),
+      `.github/workflows/prediction-sweep.yml` (Monday digest), and
+      `.github/workflows/pipeline-failure-alert.yml` (`workflow_run` failure
+      watcher).
     - `scripts/analysis/prediction_sweeper.py` reports overdue unresolved
       predictions in `data/analysis/*.json`.
     - `scripts/analysis/scenario_checkpoints.py` proposes dated EPS-checkpoint
