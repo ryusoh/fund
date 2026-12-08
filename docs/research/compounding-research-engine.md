@@ -987,6 +987,103 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       pre-activation corporate actions never rewrite history, and new observed lots coexist with
       inferred/aggregate history without changing its anchored shares or total cost.
 
+### WO-P6 [proposed] — Read-only per-sale LP/MILP lot inference
+
+- **Motivation and boundary:**
+    - WO-P5c applies one ticker-wide disposal rule (`fifo`, `lifo`, `hifo`, `lofo`, or pro-rata) to
+      every legacy sell. It therefore cannot represent actual specific-lot behavior that varies by
+      sale. The 2026-12-08 read-only live probe found no acceptable match for ANET, GOOG, PDD, or VT;
+      all four correctly remained `AGGREGATE_ESTIMATE`.
+    - Replace the ticker-wide rule search with a deterministic per-sale constrained optimizer. Monte
+      Carlo may remain a cross-check, but it is not the primary solver: sampling cannot prove
+      feasibility, optimality, or the feasible cost interval.
+    - The first implementation is read-only and offline. It consumes only existing repository files,
+      writes no ledger/baseline/holdings changes, does not run in TWRR/CI, and never promotes an
+      optimized allocation to brokerage tax-lot truth. Observed explicit allocations remain fixed.
+    - No solver dependency is assumed by this design. Audit installed/back-end options and obtain
+      owner approval before adding a dependency; every solver call has explicit time, node/iteration,
+      solution-count, and memory limits with a deterministic fallback report on exhaustion.
+
+- **Terminal-share linear model (per ticker):**
+    - Convert every buy-lot quantity `Q[b]` and legacy-sell quantity `Q[s]` into terminal-share
+      equivalents using the cumulative forward/reverse-split factors between the event and the
+      anchor date. Total lot basis is unchanged by splits, so each lot has constant terminal-share
+      unit cost `c[b] = total_basis[b] / Q[b]`. Buy fees included in the ledger enter `total_basis`;
+      sell fees affect proceeds, not remaining basis.
+    - For every unallocated legacy sell `s` and earlier acquisition lot `b`, define continuous
+      `x[s,b] >= 0` as the terminal-share-equivalent quantity consumed. Later lots and same-day rows
+      after the sell have `x[s,b] = 0`; explicit observed allocations are constants, not variables.
+    - Hard constraints:
+        - Full disposal: `sum_b x[s,b] = Q[s]` for every legacy sell.
+        - Chronological inventory: for every lot and every event prefix, cumulative consumption from
+          that lot is `<= Q[b]`; a lot cannot be oversold at an intermediate date even if later
+          splits or purchases make the final aggregate feasible.
+        - Final shares: `sum_b Q[b] - sum_s Q[s] = anchored_shares` after including fixed
+          acquisitions/dispositions. This is normally redundant with the observed share ledger but
+          remains an explicit model invariant.
+        - Remaining cost: `C(x) = sum_b c[b] * (Q[b] - sum_s x[s,b])`, including unchanged
+          unallocated lots and fixed observed events.
+    - Represent the brokerage basis as an interval `[C_anchor_low, C_anchor_high]`, derived from the
+      displayed average-price precision and share quantity, rather than an infinitely exact target.
+      Basis adjustments absent from the CSV (wash sales, unsupported corporate actions, undocumented
+      fees) can make the interval unreachable; the solver must report that instead of forcing a fit.
+
+- **Solve sequence and identifiability:**
+    1. **Feasible envelope:** minimize and maximize `C(x)` under the hard constraints. If the anchor
+       interval does not intersect the feasible envelope, return `INFERENCE_ANCHOR_MISMATCH` and
+       retain the aggregate fallback.
+    2. **Closest fit:** minimize absolute distance from `C(x)` to the anchor interval using linear
+       under/over deviation variables. This is an LP; squared error adds no statistical meaning when
+       each ticker has only one current aggregate-cost anchor.
+    3. **Near-optimal set:** freeze the achieved cost tolerance and solve a bounded, deterministic set
+       of alternative objectives. For material sell/lot pairs, re-solve selected `min/max x[s,b]`
+       queries to obtain allocation bounds. A continuous feasible polytope can contain infinitely
+       many solutions, so report ranges and representative solutions—not a misleading finite
+       "candidate count".
+    4. **Stability:** perturb the anchor within its rounding interval and replay the bounded solves.
+       Report per-lot min/max allocations, unchanged allocation fraction, cost residual, feasible
+       envelope, and sensitivity. Exact cost equality establishes feasibility only, never uniqueness
+       or independent validation.
+    5. **Optional sparsity:** only after the LP result is understood, MILP may introduce binary
+       `y[s,b]` with `x[s,b] <= Q[s] * y[s,b]`. Lexicographically preserve the accepted cost tolerance,
+       then minimize `sum y[s,b]` to prefer fewer sell/lot pairs. Sparsity is a presentation heuristic,
+       not evidence of actual broker behavior; resource exhaustion returns the LP result unchanged.
+
+- **Read-only report contract:**
+    - Include model version, canonical input hashes, ticker, solver/backend, deterministic settings,
+      resource limits and termination reason, anchor interval, feasible cost envelope, best residual,
+      representative `INFERRED` allocations, per-lot allocation bounds, stability metrics, and issues.
+    - Full share-count/allocation reports default to gitignored `.agents/state/lot_inference/`; stdout
+      summarizes status and cost distances. No raw statement data, account identifiers, network calls,
+      automatic migration, re-baseline, commit, or push is involved.
+    - The ordinary `make reconcile-holdings` / `make twrr-validate` pro-rata gate remains unchanged.
+      A separate future reviewed-migration work order is required before any inferred allocation can
+      be written to the ledger.
+
+- **Acceptance tests:**
+    - A synthetic history with different disposal rules on different sells is feasible and matches its
+      known final cost even though every ticker-wide WO-P5c rule fails.
+    - Full-disposal, intermediate-inventory, same-day row-order, forward/reverse-split, fractional-
+      quantity, buy-fee, and fixed observed-allocation fixtures cannot oversell or change basis.
+    - An underdetermined fixture reports non-trivial allocation bounds and multiple representative
+      optima; tests never assert that the generating allocation was uniquely recovered.
+    - An anchor below/above the feasible envelope returns `INFERENCE_ANCHOR_MISMATCH` and
+      `AGGREGATE_ESTIMATE`; anchor-rounding interval edges classify correctly.
+    - Identical inputs and limits produce byte-identical reports across repeated runs. Solver timeout/
+      node/memory exhaustion produces a bounded partial report and leaves every input hash unchanged.
+    - ANET/GOOG/PDD/VT live probes are diagnostic only (no golden inferred lots): assert valid model
+      construction, finite bounded output, and no file writes, never that an exact match must exist.
+
+- **Work-order breakdown:**
+    - `WO-P6a` [proposed]: Build and independently verify the terminal-share event/model transformer;
+      add the synthetic feasibility and basis-invariant fixtures without selecting a solver backend.
+    - `WO-P6b` [proposed]: After backend approval, implement bounded LP feasible-envelope and closest-
+      fit solves with deterministic machine-readable reports and aggregate fallback.
+    - `WO-P6c` [proposed]: Add allocation bounds, representative alternatives, rounding-interval
+      sensitivity, and live read-only diagnostics with strict resource limits.
+    - `WO-P6d` [proposed]: Evaluate optional MILP sparsity against LP quality/runtime; ship only if it
+      adds measurable value without weakening the cost constraint or failure-closed read-only contract.
+
 ### Explicit Non-Goals (2026-12-08 Audit)
 
 - Keep Git-tracked JSON/JSONL/Markdown and Parquet for core research state instead of migrating to
