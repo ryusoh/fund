@@ -798,31 +798,33 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       incorrect moving-weighted-average disposal assumption: the actual sells consumed specific tax
       lots, but `transactions.csv` records no lot allocations. Historical average cost is therefore
       **indeterminate from the existing CSV**, not evidence that `holdings_details.json` is wrong.
-      A strict cost gate needs lot-level backfill or an explicit, human-reviewed open-lot anchor.
+      The default gate therefore anchors current aggregate cost directly from `holdings_details.json`
+      and labels earlier lot-level history indeterminate; repository-only inference is optional
+      granularity, never a backfill requirement.
     - Yahoo Finance stock-actions cross-check (retrieved 2026-12-08): ANET `4:1` on `2021-11-18`
       and `2024-12-04`, and NVDA `4:1` on `2021-07-20` plus `10:1` on `2024-06-10`, agree with
       `split_history.csv`. SCHD is `3:1` on `2024-10-11` in Yahoo versus `2024-10-10` locally;
       VT has dividend rows but no split rows. Yahoo is therefore an advisory cross-check, not an
       authority that may silently rewrite corporate-action dates.
 - **Locked Design Decisions (2026-12-08):**
-    1. **Three-way authority model; broker statements stay local:**
-        - `transactions.csv` + `split_history.csv` remain the git-reviewed economic event ledger;
-          `holdings_details.json` is the current projection consumed by live pages; the broker
-          position statement is the independent external truth for as-of share counts.
-          Reconciliation compares all three rather than declaring the projection authoritative.
-          Broker cost figures are reconciled at open-lot level when lot detail is available: each
-          lot's remaining quantity and total cost roll up to the ticker average. Otherwise the
-          reviewed aggregate snapshot is the accepted starting estimate. Specific-lot, FIFO, or
-          other broker disposal methods are valid inputs, not method mismatches; aggregate average
-          price alone must never overwrite known lot-level state.
-        - Raw statements, account identifiers, parsed payloads, source IDs, backups, and import
-          receipts live only under gitignored `.agents/state/broker_imports/`. Raw brokerage data
-          is never sent to an LLM or any network service. Committed fixtures must be synthetic and
-          anonymized.
-        - Import is local CLI-only and dry-run by default. An explicit apply operation writes only
-          after parsing, duplicate review, and reconciliation against temporary outputs all pass;
-          it never auto-commits, pushes, or invokes the TWRR network pipeline itself.
-    2. **Import formats and deterministic identity:**
+    1. **Repository-only by default; broker import is an optional future upgrade:**
+        - The default implementation uses only `transactions.csv`, `split_history.csv`, and
+          `holdings_details.json`. **No brokerage statement re-import, open-lot document collection,
+          or account-by-account migration is required.** Existing transactions supply observed
+          dates, sides, quantities, and prices; splits supply adjustment events; current holdings
+          supply the accepted share and total-cost anchor.
+        - Every result carries a fidelity label: `OBSERVED` for source fields, `DERIVED_EXACT` for
+          share/cash-flow arithmetic, `INFERRED` for mathematical lot allocations, and `ESTIMATED`
+          for aggregate-lot disposals. Improving fidelity must never mean presenting an inference
+          as recovered brokerage fact.
+        - A future broker position/open-lot import can independently upgrade any ticker from
+          `INFERRED` to observed lots. Raw statements, account identifiers, parsed payloads, source
+          IDs, backups, and receipts remain local-only under `.agents/state/broker_imports/`, are
+          never sent to an LLM or network service, and use synthetic committed fixtures only.
+        - Future import remains local CLI-only and dry-run by default. Explicit apply writes only
+          after parsing, duplicate review, and reconciliation against temporary outputs pass; it
+          never auto-commits, pushes, or invokes the TWRR network pipeline itself.
+    2. **Optional future import formats and deterministic identity:**
         - Initial adapters: **IBKR Flex XML** (`Trade`, `CorporateAction`, `CashTransaction`, and
           position snapshots), **OFX 2.x XML** investment-statement transactions plus `INVPOSLIST`,
           and **generic CSV only through an explicit saved column mapping**. Arbitrary CSV header
@@ -863,7 +865,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           remaining lots. `Executed Price` remains the actual fill price—fees are never folded into
           it. No account IDs, raw broker source IDs, or raw currency metadata enter public CSV;
           only pseudonymous lot IDs and their quantities are added.
-    4. **Decimal tax-lot replay, explicit tolerances, and an open-lot anchor:**
+    4. **Decimal tax-lot replay, explicit tolerances, and a current-cost anchor:**
         - `scripts/portfolio/reconcile_holdings.py` uses `Decimal` end to end (no binary floats) and
           original CSV row number as the deterministic tiebreaker for same-day trades. Each buy,
           DRIP, or incoming transfer creates a lot; each sell consumes its explicitly allocated
@@ -878,33 +880,35 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           position is an error. Average-cost tolerance is
           `max(0.0001 USD/share, expected_average * Decimal("1e-8"))`; calculations never round
           mid-replay.
-        - Generate one git-reviewed `data/holdings_reconciliation_baseline.json` from the accepted
-          current position snapshot. Use actual open broker lots **when readily available**;
-          otherwise create one `LEGACY_AGGREGATE` lot per ticker from current shares and total
-          cost. This is the low-friction Schwab consolidation path—no historical sold-lot documents
-          are required. The anchor records an as-of date, transaction and split-history prefix
-          counts plus canonical hashes, and each opening lot's pseudonymous ID, quantity, and total
-          cost. Append-only future events keep it valid; editing either prefix makes it stale. CI
-          replays forward from the anchor and strictly checks shares; average cost is exact for
-          known lots and explicitly estimated for aggregate-pool disposals.
+        - Generate one git-reviewed `data/holdings_reconciliation_baseline.json` directly from the
+          existing `holdings_details.json`: one `LEGACY_AGGREGATE` opening lot per ticker with its
+          current shares and total cost. This is the default Schwab consolidation path and requires
+          zero historical sold-lot documents. The anchor records an as-of date, transaction and
+          split-history prefix counts plus canonical hashes, and each opening lot's pseudonymous ID,
+          quantity, and total cost. Append-only future events keep it valid; editing either prefix
+          makes it stale. CI replays forward from the anchor and strictly checks shares; average
+          cost is exact for known lots and explicitly estimated for aggregate-pool disposals.
         - New purchases always create separately tracked lots. A sale allocated to a
           `LEGACY_AGGREGATE` lot consumes that pool at its average unit cost and is labeled
           `ESTIMATED`: portfolio shares and aggregate average-cost bookkeeping remain consistent,
-          but the allocation is not tax-lot truth. A later Schwab open-lot import may replace the
-          aggregate through reviewed re-baselining, never silently. Full-history replay over
-          unallocated legacy sells reports cost as indeterminate. Re-baselining is never an
-          importer side effect or an automatic fix for a red gate.
-        - **Optional mathematical/statistical lot inference is proposal-only.** Allocation variables
-          must satisfy sell quantities, per-lot inventory, splits, transfers, and any observed
-          realized-P&L or historical cost snapshots. A constraint solver can enumerate feasible
-          allocations; integer optimization or Bayesian ranking can prefer the broker's default
-          disposal rule, holding-period/tax behavior, and minimal deviation from prior lots. Current
-          shares plus one current average price provide only two aggregate constraints and normally
-          admit many solutions, so the tool must report the candidate count, feasible average-cost
-          interval, objective/heuristic score, and sensitivity—not claim a unique recovery or an
-          uncalibrated probability. Fitting the current average is not independent validation.
-          Inferred allocations require explicit human confirmation before apply; CI accepts only
-          confirmed allocations or the reviewed open-lot anchor.
+          but the allocation is not tax-lot truth. Optional inference may subdivide the aggregate
+          into candidate open lots while preserving its exact total quantity and cost; an optional
+          future Schwab open-lot import may replace it through reviewed re-baselining, never
+          silently. Full-history replay over unallocated legacy sells reports cost as indeterminate.
+          Re-baselining is never an importer side effect or an automatic fix for a red gate.
+        - **Repository-only lot inference improves granularity without claiming recovery.** The
+          solver consumes only existing buy/sell rows, splits, and current holdings. Allocation
+          variables must satisfy sell quantities, chronological per-lot inventory, splits, current
+          shares, and current total cost. Constraint solving enumerates feasible allocations;
+          integer optimization or Bayesian ranking can prefer sparse specific-lot choices, broker-
+          like disposal rules, holding-period/tax behavior, and stable candidates across objective
+          perturbations. No additional statements are required.
+        - Current shares plus one current average price provide only two aggregate constraints and
+          normally admit many solutions. Report candidate count, feasible cost interval, heuristic
+          score, and sensitivity—not a unique recovery or uncalibrated probability. Fitting current
+          average is not independent validation. Inferred open lots may drive CLI suggestions and
+          portfolio analytics, but remain `INFERRED`, never become tax-lot truth, and are not used
+          to prove reconciliation accuracy. The aggregate anchor always remains a valid fallback.
     5. **Corporate actions, dividends, DRIP, and Yahoo's limited role:**
         - `Split Date` means the **ex-date / first post-split trading date**, because `step02`
           adjusts trades strictly before it. Audit the SCHD `2024-10-10` versus Yahoo
@@ -925,52 +929,55 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           changes, and other complex corporate actions are quarantined for manual review. No zero-
           priced buy may invent basis. Tax optimization, wash-sale/tax advice, and cash-dividend
           total-return accounting are explicit non-goals; specific-lot accounting is in scope.
-    6. **Read-only gate and failure-closed apply:**
-        - Add `make reconcile-holdings` for the deterministic three-way report and JSON diagnostics;
-          wire the anchored gate into both `make precommit` (therefore CI) and `make twrr-validate`
-          before generated outputs can be committed. Importers and Yahoo checks never run in CI.
+    6. **Read-only repository gate and failure-closed future apply:**
+        - Add `make reconcile-holdings` for the deterministic repository-only report, fidelity
+          labels, and JSON diagnostics; optional future broker snapshots add a third comparison but
+          are never required. Wire the anchored gate into both `make precommit` (therefore CI) and
+          `make twrr-validate` before generated outputs can be committed. Importers and Yahoo
+          checks never run in CI.
         - Apply stages transaction, split, and holdings-projection changes in temporary files,
           reruns reconciliation, then uses same-directory atomic replacement with local backup /
           rollback across the multi-file write. Any unsupported event, negative position, stale
           baseline, or post-apply mismatch aborts without publishing partial state.
 - **Work-order breakdown:**
-    - `WO-P5a` [pending]: Build the pure Decimal tax-lot replay/read-only report in
+    - `WO-P5a` [pending/core]: Build the pure Decimal tax-lot replay/read-only report in
       `scripts/portfolio/reconcile_holdings.py`; add fixtures for specific-lot and partial-lot
       sells, fractional fills, repeated identical fills, same-day ordering, forward/reverse splits,
       split-date boundary trades, unallocated legacy sells, dust, lot oversells, and extra/missing
       positions in `tests/python/test_reconcile_holdings.py`.
-    - `WO-P5b` [pending]: Add optional `Fee`, `Cashflow Type`, `Lot ID`, and `Lot Allocations`
+    - `WO-P5b` [pending/core]: Add optional `Fee`, `Cashflow Type`, `Lot ID`, and `Lot Allocations`
       handling to TWRR `step01`/`step05` and `manage_holdings.py`; add the interactive candidate-
-      lot prompt and non-interactive allocation flags, generate stable internal lot hashes, create
-      the reviewed open-lot or `LEGACY_AGGREGATE` Schwab anchor, audit SCHD's split date, and enforce
-      the anchored share/average-cost gate. Extend tests with external, internal, fee-bearing,
-      aggregate-lot estimated sells, stale-anchor, and indeterminate-legacy-cost cases.
-    - `WO-P5c` [pending]: Implement `scripts/portfolio/import_broker_trades.py` with normalized
-      acquisition/disposition events, local-only receipts, source-ID + multiset dedupe, redacted
-      dry-run diagnostics, and failure-closed staged apply/rollback. Test repeated imports,
-      identical legitimate fills, ambiguous duplicates, missing lot allocations, unsupported
-      currencies, and write failures without real statements.
-    - `WO-P5d` [pending]: Add IBKR Flex, OFX 2.x, and explicitly mapped CSV adapters with synthetic
-      fixtures. Cover execution-vs-settlement dates, position/open-lot snapshots and as-of dates,
-      broker closed-lot/disposition records, pseudonymous lot mapping, symbol mapping, fees,
-      fractional quantities, DTD/entity rejection, malformed rows, and unsupported OFX 1.x /
-      ambiguous CSV fail-closed behavior. A trade-only export lacking lot allocations may update
-      shares in preview but cannot pass the cost-basis gate.
-    - `WO-P5e` [pending]: Add split proposal/deduplication across every open lot, ordinary-dividend
+      lot prompt and non-interactive allocation flags, generate stable internal lot hashes, and
+      create the `LEGACY_AGGREGATE` anchor directly from existing holdings. Extend tests with
+      external, internal, fee-bearing, aggregate-lot estimated sells, stale-anchor, and
+      indeterminate-legacy-cost cases.
+    - `WO-P5c` [pending/core]: Implement deterministic repository-only lot inference with hard
+      quantity/inventory/split/current-cost constraints, ranked candidate open-lot decompositions,
+      feasible intervals, fidelity labels, and sensitivity analysis. Evaluate against synthetic
+      known-lot histories; prove determinism, exact preservation of current aggregate cost, and
+      graceful fallback when candidates are non-unique. No brokerage files or network are inputs.
+    - `WO-P5d` [pending/core]: Add split proposal/deduplication across open lots, ordinary-dividend
       exclusion, new-lot DRIP and lot-allocated cash-in-lieu internal events, and the optional
       cached Yahoo actions cross-check. Cover ANET/NVDA agreements, the SCHD date discrepancy,
-      reverse splits, transfer basis/lot preservation, and quarantined complex actions; assert no
-      network access in default import/reconcile paths.
-    - `WO-P5f` [pending]: Wire `make reconcile-holdings`, `make precommit`, and
-      `make twrr-validate`; update `docs/twrr-data-pipeline.md` and CLI help; run an end-to-end
-      dry-run and apply against temporary copies, then prove repeated import is a no-op, a
-      specific-lot sell reproduces the broker average, and a deliberate ledger/projection mismatch
-      fails the gate.
-    - `WO-P5g` [optional/research]: Add read-only lot-allocation inference with hard quantity /
-      inventory constraints, ranked candidate generation, feasible cost intervals, and sensitivity
-      analysis. Evaluate it against synthetic known-lot histories and any confirmed broker-lot
-      sample before exposing proposals; never auto-apply inferred lots or use fitted current
-      averages as proof of accuracy.
+      reverse splits, and quarantined complex actions; default reconcile/inference paths stay
+      offline.
+    - `WO-P5e` [pending/core]: Wire `make reconcile-holdings`, `make precommit`, and
+      `make twrr-validate`; update `docs/twrr-data-pipeline.md` and CLI help. Prove the complete
+      migration runs from existing repository files alone, inferred output preserves current
+      holdings cost, aggregate fallback needs no prompt, and a deliberate share mismatch fails.
+    - `WO-P5f` [future/optional]: Implement `scripts/portfolio/import_broker_trades.py` with
+      normalized acquisition/disposition events, local-only receipts, source-ID + multiset dedupe,
+      redacted dry-run diagnostics, and failure-closed staged apply/rollback. Test repeated imports,
+      identical legitimate fills, ambiguous duplicates, missing lot allocations, unsupported
+      currencies, and write failures without real statements.
+    - `WO-P5g` [future/optional]: Add IBKR Flex, OFX 2.x, and explicitly mapped CSV adapters with
+      synthetic fixtures. Cover execution-vs-settlement dates, position/open-lot snapshots and
+      as-of dates, broker closed-lot/disposition records, pseudonymous lot mapping, symbol mapping,
+      fees, fractional quantities, DTD/entity rejection, malformed rows, and unsupported OFX 1.x /
+      ambiguous CSV fail-closed behavior.
+    - `WO-P5h` [future/optional]: Extend the importer with broker-sourced corporate actions and
+      open-lot fidelity upgrades; prove repeated import is a no-op and reviewed re-baselining can
+      replace inferred/aggregate lots without changing their exact aggregate shares or total cost.
 
 ### Explicit Non-Goals (2026-12-08 Audit)
 
