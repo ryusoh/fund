@@ -413,7 +413,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 | ---- | --------------------------------------------------------- | ------------------------ |
 | P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`) |
 | P2   | Post-mortem & calibration feedback loop                   | Implemented (`e0d72a2f`) |
-| P3   | Structured artifact & session provenance                  | Designed                 |
+| P3   | Structured artifact & session provenance                  | Implemented              |
 | P4   | Deterministic screening funnel                            | Pending design           |
 | P5   | Broker trade import & holdings reconciliation             | Pending design           |
 
@@ -629,14 +629,14 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           `decision_journal[]` entries and optionally log local `session_id` via
           `scripts/analysis/provenance.py record`.
 - **Work-order breakdown:**
-    - `WO-P3a`: Create `scripts/analysis/provenance.py` (`record` / `show` / `verify`,
-      `make provenance`), backfill `artifact_path` on the 6 matching journal entries in
-      `data/analysis/{AEHR,ANET,CBRS}.json`, and add schema/privacy tests in
+    - `WO-P3a` [done]: Created `scripts/analysis/provenance.py` (`record` / `show` / `verify`,
+      `make provenance`), backfilled `artifact_path` on the 6 matching journal entries in
+      `data/analysis/{AEHR,ANET,CBRS}.json`, and added schema/privacy tests in
       `tests/python/test_provenance.py` + `tests/python/test_evidence_jsonl.py`.
-    - `WO-P3b`: Surface `latestArtifactPath` / `Ref: <artifact_path>` in
+    - `WO-P3b` [done]: Surfaced `latestArtifactPath` / `Ref: <artifact_path>` in
       `js/pages/analysis/decision.js` (+ `tests/js/pages/analysis/decision.test.js`) and
       `artifactPath` in `scripts/analysis/belief_gap.py` (+ `tests/python/test_belief_gap.py`).
-    - `WO-P3c`: Update `.agents/skills/thesis-update/SKILL.md`,
+    - `WO-P3c` [done]: Updated `.agents/skills/thesis-update/SKILL.md`,
       `.agents/skills/deep-research/SKILL.md` (+ `scripts/sync_commands.py`), and
       `docs/fermat-pascal-kelly-system.md` (§1.2, §1.3, §5).
 

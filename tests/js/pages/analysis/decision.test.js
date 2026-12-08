@@ -240,6 +240,39 @@ describe('decision engine (WO3)', () => {
         expect(calibratedSnap.text).toContain('Brier 0.034 (n=5)');
         expect(calibratedSnap.text).not.toContain('low-N');
 
+        const noArtSnap = buildDecisionSnapshot(
+            {
+                ...decisions.GOOG.config,
+                decision_journal: [{ date: '2026-12-01', action: 'HOLD' }],
+            },
+            decisions.GOOG.decision,
+            decisions.GOOG.metrics
+        );
+        expect(noArtSnap.latestArtifactPath).toBeNull();
+        expect(noArtSnap.text).not.toContain('Ref: ');
+
+        const artSnap = buildDecisionSnapshot(
+            {
+                ...decisions.GOOG.config,
+                decision_journal: [
+                    {
+                        date: '2026-11-04',
+                        action: 'HOLD',
+                        artifact_path: 'docs/research/tickers/anet-q3-2026-deep-research.md',
+                    },
+                    { date: '2026-12-02', action: 'HOLD' },
+                ],
+            },
+            decisions.GOOG.decision,
+            decisions.GOOG.metrics
+        );
+        expect(artSnap.latestArtifactPath).toBe(
+            'docs/research/tickers/anet-q3-2026-deep-research.md'
+        );
+        expect(artSnap.text.split('\n').pop()).toBe(
+            'Ref: docs/research/tickers/anet-q3-2026-deep-research.md'
+        );
+
         const board = buildBoardSnapshot(rows, {
             flagsGeneratedAt: FLAGS_GENERATED_AT,
             nowMs: SNAPSHOT_NOW_MS,

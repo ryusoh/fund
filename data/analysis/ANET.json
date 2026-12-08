@@ -409,7 +409,8 @@
                 "Q3 in line but GM at/below 62% or deferred-revenue growth stalls (bullwhip early signal)": 0.25,
                 "Q3 miss on supply or acceptance-clause stalls; bear case confirms, re-weight toward 0.25 and cut position toward Kelly": 0.2
             },
-            "review_date": "2026-11-04"
+            "review_date": "2026-11-04",
+            "artifact_path": "docs/research/tickers/anet-deep-research-2026-10.md"
         },
         {
             "date": "2026-11-04",
@@ -426,7 +427,8 @@
                 "Demand remains intact but inventory/commitments create margin and cash-conversion volatility": 0.25,
                 "Acceptance or order slowdown triggers the bullwhip branch; bear weight rises toward 0.25 and sizing is reassessed": 0.1
             },
-            "review_date": "2027-02-15"
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/research/tickers/anet-q3-2026-deep-research.md"
         },
         {
             "date": "2026-11-23",

@@ -390,6 +390,18 @@ def test_cli_main_modes_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture
     assert parsed["symbol"] == "AAA"
     assert parsed["epistemicContext"]["brierScore"] == 0.16
     assert parsed["epistemicContext"]["resolvedPredictionCount"] == 1
+    assert parsed["epistemicContext"]["latestArtifactPath"] is None
+
+    aaa_cfg = _make_config(symbol="AAA", price=80.0, with_drivers=True)
+    aaa_cfg["decision_journal"][0]["artifact_path"] = "docs/research/tickers/aaa.md"
+    (analysis_dir / "AAA.json").write_text(json.dumps(aaa_cfg), encoding="utf-8")
+    assert (
+        belief_gap.main(
+            ["--ticker", "AAA", "--data-dir", str(analysis_dir), "--as-of", "2026-11-29"]
+        )
+        == 0
+    )
+    assert "Artifact: docs/research/tickers/aaa.md" in capsys.readouterr().out
 
     assert belief_gap.main(["--ticker", "MISSING", "--data-dir", str(analysis_dir)]) == 1
     assert belief_gap.main(["--all", "--data-dir", str(analysis_dir), "--as-of", "not-a-date"]) == 2

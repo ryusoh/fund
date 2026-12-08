@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+from scripts.analysis.provenance import scan_forbidden_keys, validate_artifact_path
+
 ANALYSIS_DIR = Path(__file__).resolve().parents[2] / "data" / "analysis"
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 VALID_DIRECTIONS = {"bullish", "bearish", "neutral"}
@@ -45,3 +47,8 @@ def test_evidence_jsonl_files_are_strict_jsonl() -> None:
             assert (
                 isinstance(obj.get("source_url"), str) and obj["source_url"].strip()
             ), f"{path.name}:{idx} missing non-empty source_url"
+            forbidden = scan_forbidden_keys(obj)
+            assert not forbidden, f"{path.name}:{idx} {forbidden}"
+            if "artifact_path" in obj and obj["artifact_path"] is not None:
+                err = validate_artifact_path(obj["artifact_path"])
+                assert err is None, f"{path.name}:{idx} {err}"

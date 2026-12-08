@@ -54,7 +54,10 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
   or evidence prose.
 - **Author-owned (Human / `/thesis-update`):** `scenarios[]` (`prob`,
   `growth.epsCagr`, `valuation.exitPe`), optional `drivers`, `belief_state`,
-  `predictions[]`, `decision_journal[]`, and `model.preferences.overrides.*`.
+  `predictions[]`, `decision_journal[]` (including optional git-tracked
+  `artifact_path` under `docs/` and `thesis_commit` git SHA; local
+  `session_id` / `agent_provider` / `resume_hint` live strictly in gitignored
+  `.agents/state/session_index.json`), and `model.preferences.overrides.*`.
 - **Dividend yield unit:** `market.dividendYield` is stored in percentage points
   (`0.32` means `0.32%`) and normalized via
   `clamp(dividendYield / 100, 0, 0.25)` in both `sync_configs.py` and
@@ -74,11 +77,12 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
 
 Each `data/analysis/<SYM>.evidence.jsonl` is an append-only JSONL stream of
 evidence entries (`date`, `claim`, `source_url`, `direction`, `strength`,
-`valid_from`, `valid_to`, and optional `thesis_commit_ref`), validated by
-`tests/python/test_evidence_jsonl.py` (`valid_to: null` while active; set
-`valid_to` when superseded rather than mutating history). Prediction Brier
-scoring is implemented by `computeBrierScore()` in `js/pages/analysis/bayes.js`
-and surfaced in `buildDecisionSnapshot()` (`js/pages/analysis/decision.js`).
+`valid_from`, `valid_to`, optional `thesis_commit_ref`, and optional
+`artifact_path`), validated by `tests/python/test_evidence_jsonl.py`
+(`valid_to: null` while active; set `valid_to` when superseded rather than
+mutating history). Prediction Brier scoring is implemented by
+`computeBrierScore()` in `js/pages/analysis/bayes.js` and surfaced in
+`buildDecisionSnapshot()` (`js/pages/analysis/decision.js`).
 
 ---
 
@@ -309,6 +313,10 @@ Full mathematical derivations and `/grill-me` decisions live in
       driver falsifier reconciliation, and missing `checkpoint:*` holdings.
     - `scripts/analysis/scenario_checkpoints.py` proposes dated EPS-checkpoint
       predictions from scenario configs (`kelly-tier-b-design.md`, Design 4).
+    - `scripts/analysis/provenance.py` (`make provenance`, `record` / `show` /
+      `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
+      with gitignored `.agents/state/session_index.json` session records and
+      enforces the public-repo privacy guard.
 
 ---
 

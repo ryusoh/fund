@@ -87,6 +87,13 @@ shrink the anchor):
       `<TICKER>` in `data/analysis/watchlist.json` first (`sync_configs`
       prunes configs outside holdings ∪ watchlist — `docs/fermat-pascal-kelly-system.md`
       §1.1).
+    - When a `decision_journal[]` entry is backed by a committed research or
+      thesis doc, set optional `artifact_path` (`docs/...`) and optional
+      `thesis_commit` (lowercase git SHA). Never write `session_id`,
+      `agent_provider`, or `resume_hint` into git-tracked files — log local
+      session references via
+      `venv/bin/python -m scripts.analysis.provenance record --ticker <TICKER> --date <YYYY-MM-DD> --provider <PROVIDER> --session-id <ID> --artifact-path <DOCS_PATH>`
+      into gitignored `.agents/state/session_index.json`.
     - Apply belief/scenario edits, then run:
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
       Always pass `--ticker` so only this ticker refreshes (leave full

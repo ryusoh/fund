@@ -876,6 +876,24 @@ def _summarize_resolved_brier(config: dict[str, Any]) -> tuple[float | None, int
     return round(sum_sq / len(resolved), 4), len(resolved)
 
 
+def _latest_artifact_path(journal: Any) -> str | None:
+    if not isinstance(journal, list):
+        return None
+    best_path: str | None = None
+    best_date = ""
+    for entry in journal:
+        if not isinstance(entry, dict):
+            continue
+        raw_path = entry.get("artifact_path")
+        if not isinstance(raw_path, str) or not raw_path.strip():
+            continue
+        date_str = str(entry.get("date") or "")
+        if best_path is None or date_str >= best_date:
+            best_path = raw_path.strip()
+            best_date = date_str
+    return best_path
+
+
 def _build_epistemic_context(
     config: dict[str, Any],
     latest_journal: dict[str, Any] | None,
@@ -891,6 +909,7 @@ def _build_epistemic_context(
         "confidence": _to_finite(belief.get("confidence")),
         "brierScore": brier_score,
         "resolvedPredictionCount": resolved_count,
+        "latestArtifactPath": _latest_artifact_path(config.get("decision_journal")),
         "openQuestions": list(belief.get("open_questions") or []),
         "unresolvedPredictions": _build_unresolved_predictions(config, as_of_date),
         "industryThesis": config.get("industry_thesis"),
@@ -899,6 +918,7 @@ def _build_epistemic_context(
                 "date": latest_journal.get("date"),
                 "action": latest_journal.get("action"),
                 "reviewDate": latest_journal.get("review_date"),
+                "artifactPath": latest_journal.get("artifact_path"),
             }
             if latest_journal
             else None
@@ -1137,6 +1157,8 @@ def _format_epistemic_lines(report: dict[str, Any]) -> list[str]:
         f"brier={brier_str} (n={epi.get('resolvedPredictionCount', 0)}) | "
         f"industry_thesis={epi['industryThesis'] or 'none'}"
     )
+    if epi.get("latestArtifactPath"):
+        lines.append(f"  - Artifact: {epi['latestArtifactPath']}")
     for q in epi["openQuestions"][:3]:
         lines.append(f"  - Open Q: {q}")
     for p in epi["unresolvedPredictions"][:3]:

@@ -280,7 +280,8 @@
                 "Guide-consistent print but continued overhang/ambiguity keeps the stock ranging toward the $50-70 zone": 0.35,
                 "Q3 miss or MRA/Ultrafast disclosure breaks the anchor; de-rating accelerates": 0.25
             },
-            "review_date": "2026-11-13"
+            "review_date": "2026-11-13",
+            "artifact_path": "docs/research/tickers/cerebras-customer-economics.md"
         },
         {
             "date": "2026-11-07",
@@ -297,7 +298,8 @@
                 "Base: committed capacity delivers while optionality lapses and pricing erodes": 0.4,
                 "Bear: OpenAI decode migration or delivery failure breaks the anchor economics": 0.35
             },
-            "review_date": "2026-11-13"
+            "review_date": "2026-11-13",
+            "artifact_path": "docs/research/tickers/cerebras-wafer-scale-rebuttal.md"
         },
         {
             "date": "2026-11-13",
@@ -313,7 +315,8 @@
             "expected_outcomes": {
                 "No position under the invalidated long thesis; future entry requires a new underwrite": 1.0
             },
-            "review_date": "2027-03-31"
+            "review_date": "2027-03-31",
+            "artifact_path": "docs/research/tickers/cerebras-q3-2026.md"
         },
         {
             "date": "2026-11-23",

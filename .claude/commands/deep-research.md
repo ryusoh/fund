@@ -51,7 +51,10 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    Sections: executive summary, baseline vs. new evidence, red-team case,
    claim-by-claim evidence with anchors, open questions / unverified claims,
    and action items. Commit findings before updating `docs/thesis/<TICKER>.md`
-   or `data/analysis/*.json`.
+   or `data/analysis/*.json`. When updating `data/analysis/<TICKER>.json`
+   afterwards, set `decision_journal[].artifact_path` to the committed
+   `docs/research/tickers/<topic>.md` path and optionally log the local
+   session via `venv/bin/python -m scripts.analysis.provenance record`.
 
 ## Quarterly primary-source sweep & evidence discipline
 

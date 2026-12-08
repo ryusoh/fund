@@ -1209,20 +1209,44 @@ function formatSnapshotSizing(metrics, dec, deltaUsdFormatted, calibration = nul
     return `Sizing: ${sizingCore}${geoBit}${revBit}${calBit}`;
 }
 
-export function buildDecisionSnapshot(config, decision, metricsArg = null, options = {}) {
-    const cfg = config || {};
-    const metrics = metricsArg || cfg.metrics || {};
-    const dec = decision || {};
+function resolveLatestArtifactPath(journal) {
+    if (!Array.isArray(journal) || journal.length === 0) {
+        return null;
+    }
+    let bestPath = null;
+    let bestDate = '';
+    for (let i = 0; i < journal.length; i++) {
+        const entry = journal[i];
+        const rawPath =
+            entry && typeof entry.artifact_path === 'string' ? entry.artifact_path.trim() : '';
+        if (!rawPath) {
+            continue;
+        }
+        const dateStr = typeof entry.date === 'string' ? entry.date : '';
+        if (!bestPath || dateStr >= bestDate) {
+            bestPath = rawPath;
+            bestDate = dateStr;
+        }
+    }
+    return bestPath;
+}
+
+function formatSnapshotText(
+    symbol,
+    verdict,
+    metrics,
+    dec,
+    options,
+    calibration,
+    latestArtifactPath
+) {
     const formatPrice =
         typeof options.formatPrice === 'function' ? options.formatPrice : defaultFormatPrice;
     const meanStr = isFiniteNumber(metrics.expectedCagr)
         ? `${(metrics.expectedCagr * 100).toFixed(1)}%`
         : 'n/a';
     const triggerStr = formatTriggerSummary(dec.nextTrigger);
-    const symbol = cfg.symbol || dec.symbol || '';
-    const verdict = dec.verdictDisplay || dec.verdictLabel || 'HOLD';
     const headline = `${symbol}: ${verdict} · Mean ${meanStr} · ${triggerStr}`;
-    const calibration = computeBrierScore(Array.isArray(cfg.predictions) ? cfg.predictions : []);
     const scenariosLine = formatSnapshotScenarios(metrics, dec, formatPrice);
     const sizingLine = formatSnapshotSizing(
         metrics,
@@ -1230,7 +1254,27 @@ export function buildDecisionSnapshot(config, decision, metricsArg = null, optio
         options.deltaUsdFormatted || null,
         calibration
     );
-    const text = [headline, scenariosLine, sizingLine].filter(Boolean).join('\n');
+    const refLine = latestArtifactPath ? `Ref: ${latestArtifactPath}` : '';
+    return [headline, scenariosLine, sizingLine, refLine].filter(Boolean).join('\n');
+}
+
+export function buildDecisionSnapshot(config, decision, metricsArg = null, options = {}) {
+    const cfg = config || {};
+    const metrics = metricsArg || cfg.metrics || {};
+    const dec = decision || {};
+    const symbol = cfg.symbol || dec.symbol || '';
+    const verdict = dec.verdictDisplay || dec.verdictLabel || 'HOLD';
+    const calibration = computeBrierScore(Array.isArray(cfg.predictions) ? cfg.predictions : []);
+    const latestArtifactPath = resolveLatestArtifactPath(cfg.decision_journal);
+    const text = formatSnapshotText(
+        symbol,
+        verdict,
+        metrics,
+        dec,
+        options,
+        calibration,
+        latestArtifactPath
+    );
     return {
         symbol,
         name: cfg.name || symbol,
@@ -1253,6 +1297,7 @@ export function buildDecisionSnapshot(config, decision, metricsArg = null, optio
         hasFlag: Boolean(dec.hasFlag),
         brierScore: calibration ? calibration.brierScore : null,
         resolvedPredictions: calibration ? calibration.count : 0,
+        latestArtifactPath,
         text,
     };
 }

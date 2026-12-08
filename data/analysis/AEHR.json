@@ -251,7 +251,8 @@
                 "AI burn-in standardizes and the second supplier converts to high-volume production": 0.25,
                 "Backlog, concentration, cash-conversion, or burn-in-intensity risks drive a de-rating": 0.25
             },
-            "review_date": "2027-01-31"
+            "review_date": "2027-01-31",
+            "artifact_path": "docs/research/tickers/aehr-q1-fy2027-earnings.md"
         },
         {
             "date": "2026-11-23",
