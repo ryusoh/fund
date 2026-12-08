@@ -61,6 +61,7 @@ class Transaction:
     executed_price: Decimal
     lot_id: Optional[str]
     lot_allocations: Optional[str]
+    fee: Decimal = Decimal('0')
 
 
 @dataclass(frozen=True)
@@ -201,6 +202,7 @@ def _parse_transaction_row(row: Dict[str, str], row_number: int) -> Transaction:
         raise LotReplayError(f'Row {row_number}: Quantity must be positive')
     if executed_price < 0:
         raise LotReplayError(f'Row {row_number}: Executed Price must be non-negative')
+    fee = _parse_fee(row, row_number)
     lot_id = (row.get('Lot ID') or '').strip() or None
     lot_allocations = (row.get('Lot Allocations') or '').strip() or None
     return Transaction(
@@ -212,7 +214,18 @@ def _parse_transaction_row(row: Dict[str, str], row_number: int) -> Transaction:
         executed_price=executed_price,
         lot_id=lot_id,
         lot_allocations=lot_allocations,
+        fee=fee,
     )
+
+
+def _parse_fee(row: Dict[str, str], row_number: int) -> Decimal:
+    raw = row.get('Fee')
+    if raw is None or not raw.strip():
+        return Decimal('0')
+    fee = _parse_decimal(raw, 'Fee', row_number)
+    if fee < 0:
+        raise LotReplayError(f'Row {row_number}: Fee must be non-negative')
+    return fee
 
 
 def parse_split_ratio(raw: str) -> Decimal:
@@ -304,7 +317,8 @@ def _stable_generated_lot_id(transaction: Transaction, occurrence: int) -> str:
     )
 
 
-def _parse_lot_allocations(raw: str, row_number: int) -> Dict[str, Decimal]:
+def parse_lot_allocations(raw: str, row_number: int) -> Dict[str, Decimal]:
+    """Parse semicolon-separated `lot_id:quantity` allocation entries."""
     allocations: Dict[str, Decimal] = {}
     for entry in raw.split(';'):
         lot_id, separator, quantity_raw = entry.partition(':')
@@ -324,7 +338,7 @@ def _consume_explicit_lots(
     transaction: Transaction, position: Position, lots: Dict[str, OpenLot]
 ) -> None:
     assert transaction.lot_allocations is not None
-    allocations = _parse_lot_allocations(transaction.lot_allocations, transaction.row_number)
+    allocations = parse_lot_allocations(transaction.lot_allocations, transaction.row_number)
     if sum(allocations.values(), Decimal('0')) != transaction.quantity:
         raise LotReplayError(
             f'Row {transaction.row_number}: Lot Allocations must sum to sold quantity'
@@ -397,7 +411,7 @@ def _add_buy_lot(transaction: Transaction, position: Position, occurrence: int) 
         raise LotReplayError(
             f'Row {transaction.row_number}: duplicate Lot ID {lot_id!r} for {transaction.security}'
         )
-    total_cost = transaction.quantity * transaction.executed_price
+    total_cost = transaction.quantity * transaction.executed_price + transaction.fee
     position.lots[lot_id] = OpenLot(
         lot_id=lot_id,
         quantity=transaction.quantity,
