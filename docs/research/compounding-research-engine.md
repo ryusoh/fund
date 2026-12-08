@@ -414,7 +414,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 | P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`) |
 | P2   | Post-mortem & calibration feedback loop                   | Implemented (`e0d72a2f`) |
 | P3   | Structured artifact & session provenance                  | Implemented (`c8d83fde`) |
-| P4   | Deterministic screening funnel                            | Designed                 |
+| P4   | Deterministic screening funnel                            | Implemented              |
 | P5   | Broker trade import & holdings reconciliation             | Pending design           |
 
 ### P1 — Active Monitoring, Risk-Redline & Pipeline-Failure Alerting
@@ -685,15 +685,25 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           `QUALITY_WATCH` (no disqualifiers, `quality >= 65`, `valuation < 60`), `PASS` (no
           disqualifiers, `quality < 65`), `REJECT` (`>= 1` hard disqualifier, displayed with explicit
           red-flag codes).
+    4. **Anki Circle-of-Competence seeding & DD-effort tiering (`scripts/analysis/anki_screener_seed.py`):**
+        - Reuses `scripts/analysis/anki_prior.py` (`load_corpus`, `classify_bucket`, PageRank
+          percentiles) fail-open to extract acronym-filtered ticker seeds (`>= 2` notes, `>= 1`
+          consolidated note, or top-quartile PageRank) into gitignored
+          `.agents/state/anki_screener_seeds.json` without writing private R2 data to git.
+        - Scores every candidate as `WARM`, `PARTIAL`, or `COLD` (plus domain-hub spillover) and
+          ranks `WARM > PARTIAL > COLD` **within** each financial bucket so low-DD-effort fat
+          pitches surface first without overriding quality or price gates.
 - **Work-order breakdown:**
-    - `WO-P4a`: Add `"screener_universe.json"` to `NON_TICKER_ANALYSIS_FILES`
+    - `WO-P4a` [done]: Added `"screener_universe.json"` to `NON_TICKER_ANALYSIS_FILES`
       (`scripts/analysis/constants.py` + preservation tests in
       `tests/python/test_sync_configs_watchlist.py` and `tests/python/test_event_scanner.py`) and
-      create `data/analysis/screener_universe.json`.
-    - `WO-P4b`: Create `scripts/analysis/screener.py` (`make screen` in `Makefile`, `--tickers`,
-      `--bucket`, `--refresh`, `--offline`, `--json`, `--out`), add unit tests in
-      `tests/python/test_screener.py`, and document in `docs/fermat-pascal-kelly-system.md` (§1.1,
-      §5).
+      created `data/analysis/screener_universe.json`.
+    - `WO-P4b` [done]: Created `scripts/analysis/screener.py` (`make screen` in `Makefile`,
+      `--tickers`, `--bucket`, `--refresh`, `--offline`, `--no-anki`, `--json`, `--out`), added
+      unit tests in `tests/python/test_screener.py`, and documented in
+      `docs/fermat-pascal-kelly-system.md` (§1.1, §5).
+    - `WO-P4c` [done]: Created `scripts/analysis/anki_screener_seed.py` for Anki `金融`-deck
+      seeding and `WARM` / `PARTIAL` / `COLD` DD-effort ranking under `.agents/state/`.
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 

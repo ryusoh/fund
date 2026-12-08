@@ -1,0 +1,275 @@
+"""Tests for Munger Screener & Anki Circle-of-Competence Seeding (scripts.analysis.screener)."""
+
+from __future__ import annotations
+
+import datetime
+import gzip
+import json
+from pathlib import Path
+from typing import Any
+
+from scripts.analysis import anki_screener_seed, screener
+
+
+def _write_gz_json(path: Path, payload: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, "wt", encoding="utf-8") as handle:
+        json.dump(payload, handle)
+
+
+def _synthetic_anki_root(tmp_path: Path) -> Path:
+    anki_root = tmp_path / "anki"
+    notes = [
+        # WARM ticker: AVGO with 2 consolidated notes + acronym AI/PE noise
+        {
+            "guid": "g1",
+            "deck": "金融",
+            "flds": "博通 Broadcom AVGO Tomahawk 5\x1fMerchant silicon AI switch AI EV PE ROE",
+            "tags": "semiconductor",
+        },
+        {
+            "guid": "g2",
+            "deck": "金融",
+            "flds": "AVGO Jericho 3AI\x1fData center networking moat FCF margin",
+            "tags": "networking",
+        },
+        # Single-mention fragile ticker: MRVL (only 1 unreviewed/fragile note -> NOT seeded by floor, but PARTIAL if in curated)
+        {
+            "guid": "g3",
+            "deck": "金融",
+            "flds": "Marvell MRVL optical DSP\x1fPAM4 SerDes",
+            "tags": "optical",
+        },
+        # Seeded via consolidated note + Chinese alias: COST
+        {
+            "guid": "g4",
+            "deck": "金融",
+            "flds": "开市客会员费飞轮\x1fScale economies shared moat",
+            "tags": "retail",
+        },
+        # Non-finance deck ignored
+        {
+            "guid": "g5",
+            "deck": "Other",
+            "flds": "NVDA GPU\x1fignored",
+            "tags": "",
+        },
+    ]
+    anki_notes = [{"guid": f"g{i}", "id": i} for i in range(1, 6)]
+    cards = [
+        {"nid": 1, "reps": 5, "lapses": 0, "ivl": 240},  # consolidated
+        {"nid": 2, "reps": 4, "lapses": 0, "ivl": 200},  # consolidated
+        {"nid": 3, "reps": 1, "lapses": 1, "ivl": 20},  # fragile
+        {"nid": 4, "reps": 6, "lapses": 0, "ivl": 300},  # consolidated
+    ]
+    graph = {
+        "nodes": [
+            {"id": "g1", "deck": "金融", "pagerank": 0.9},
+            {"id": "g2", "deck": "金融", "pagerank": 0.8},
+            {"id": "g3", "deck": "金融", "pagerank": 0.1},
+            {"id": "g4", "deck": "金融", "pagerank": 0.7},
+        ],
+        "links": [],
+    }
+    _write_gz_json(anki_root / "data" / "cloudflare" / "collection" / "notes.json.gz", notes)
+    _write_gz_json(anki_root / "data" / "anki" / "notes.json.gz", anki_notes)
+    _write_gz_json(anki_root / "data" / "anki" / "cards.json.gz", cards)
+    (anki_root / "graph").mkdir(parents=True, exist_ok=True)
+    (anki_root / "graph" / "graph_data.json").write_text(json.dumps(graph), encoding="utf-8")
+    return anki_root
+
+
+def test_extract_metrics_and_inversion_disqualifiers() -> None:
+    healthy = screener.extract_metrics(
+        "AVGO",
+        {
+            "currentPrice": 150.0,
+            "fiftyTwoWeekHigh": 200.0,
+            "averageVolume": 10_000_000,
+            "enterpriseValue": 600_000_000_000,
+            "ebitda": 30_000_000_000,
+            "totalDebt": 20_000_000_000,
+            "totalCash": 30_000_000_000,
+            "operatingCashflow": 25_000_000_000,
+            "freeCashflow": 22_000_000_000,
+            "totalRevenue": 55_000_000_000,
+            "operatingMargins": 0.35,
+            "returnOnEquity": 0.32,
+            "forwardPE": 18.0,
+            "enterpriseToEbitda": 12.0,
+            "revenueGrowth": 0.25,
+        },
+    )
+    assert screener.check_inversion_disqualifiers(healthy) == []
+    qual = screener.score_quality(healthy)
+    val = screener.score_valuation(healthy)
+    assert qual >= 90.0
+    assert val >= 65.0
+    assert screener.classify_candidate(qual, val, []) == "FAT_PITCH"
+
+    bad = screener.extract_metrics(
+        "BAD",
+        {
+            "currentPrice": 10.0,
+            "averageVolume": 100_000,  # $1M ADV -> ILLIQUID
+            "ebitda": 100.0,
+            "totalDebt": 500.0,
+            "totalCash": 0.0,  # 5.0x netDebt/EBITDA -> HIGH_LEVERAGE
+            "operatingCashflow": -10.0,  # NEG_OCF
+            "forwardPE": 60.0,
+            "revenueGrowth": 0.05,  # RICH_SLOW_GROWTH
+        },
+    )
+    flags = screener.check_inversion_disqualifiers(bad)
+    assert set(flags) == {"NEG_OCF", "HIGH_LEVERAGE", "ILLIQUID", "RICH_SLOW_GROWTH"}
+    assert screener.classify_candidate(80.0, 80.0, flags) == "REJECT"
+
+
+def test_anki_seeding_filters_acronyms_and_scores_dd_tiers(tmp_path: Path) -> None:
+    anki_root = _synthetic_anki_root(tmp_path)
+    config_path = tmp_path / "anki_prior_config.json"
+    config_path.write_text(json.dumps({"aliases": {"COST": ["开市客"]}}), encoding="utf-8")
+    seeds_out = tmp_path / "anki_screener_seeds.json"
+
+    ctx = anki_screener_seed.load_or_build_anki_context(
+        anki_root=anki_root,
+        cache_path=tmp_path / "anki_cache.json.gz",
+        config_path=config_path,
+        sec_cache_path=tmp_path / "missing_sec.json",
+        seeds_out_path=seeds_out,
+        extra_tickers={"AVGO", "MRVL", "AI", "PE", "ROE"},
+        write_seeds=True,
+    )
+    assert ctx["available"] is True
+    seeds = ctx["seeds"]
+    assert "AVGO" in seeds
+    assert "COST" in seeds  # matched via Chinese alias + consolidated card
+    assert "MRVL" not in seeds  # 1 fragile note below seed floor
+    assert "AI" not in seeds and "PE" not in seeds and "ROE" not in seeds
+    assert seeds_out.is_file()
+
+    avgo_comp = anki_screener_seed.score_ticker_competence(
+        "AVGO", ctx["corpus"], ctx["localConfig"], domain_keywords=["networking", "silicon"]
+    )
+    assert avgo_comp["ddTier"] == "WARM"
+    assert avgo_comp["consolidatedNotes"] == 2
+
+    mrvl_comp = anki_screener_seed.score_ticker_competence(
+        "MRVL", ctx["corpus"], ctx["localConfig"], domain_keywords=["networking", "silicon"]
+    )
+    assert mrvl_comp["ddTier"] == "PARTIAL"
+
+    cold_comp = anki_screener_seed.score_ticker_competence(
+        "ZZZZ", ctx["corpus"], ctx["localConfig"], domain_keywords=["timber"]
+    )
+    assert cold_comp["ddTier"] == "COLD"
+
+    # Fail-open when Anki exports are absent
+    missing_ctx = anki_screener_seed.load_or_build_anki_context(
+        anki_root=tmp_path / "missing_anki",
+        cache_path=None,
+        config_path=None,
+        seeds_out_path=tmp_path / "unused_seeds.json",
+    )
+    assert missing_ctx["available"] is False
+    assert missing_ctx["seeds"] == {}
+
+
+def test_run_screener_offline_ranking_and_privacy(tmp_path: Path) -> None:
+    anki_root = _synthetic_anki_root(tmp_path)
+    universe_path = tmp_path / "screener_universe.json"
+    universe_path.write_text(
+        json.dumps(
+            {
+                "buckets": {
+                    "test": {
+                        "label": "Test",
+                        "keywords": ["networking"],
+                        "tickers": ["AVGO", "COLD", "REJECT_WARM"],
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    holdings_path = tmp_path / "holdings_details.json"
+    holdings_path.write_text(json.dumps({"AVGO": {"shares": "10"}}), encoding="utf-8")
+    watchlist_path = tmp_path / "watchlist.json"
+    watchlist_path.write_text(json.dumps({"tickers": ["COLD"]}), encoding="utf-8")
+
+    good_info = {
+        "shortName": "Great Co",
+        "currentPrice": 140.0,
+        "fiftyTwoWeekHigh": 200.0,
+        "averageVolume": 8_000_000,
+        "enterpriseValue": 100_000_000_000,
+        "ebitda": 10_000_000_000,
+        "totalDebt": 2_000_000_000,
+        "totalCash": 5_000_000_000,
+        "operatingCashflow": 9_000_000_000,
+        "freeCashflow": 8_000_000_000,
+        "totalRevenue": 25_000_000_000,
+        "operatingMargins": 0.30,
+        "returnOnEquity": 0.28,
+        "forwardPE": 16.0,
+        "enterpriseToEbitda": 10.0,
+        "revenueGrowth": 0.22,
+    }
+    bad_warm_info = {**good_info, "operatingCashflow": -100.0}
+
+    cache_path = tmp_path / "screener_cache.json"
+    now_iso = "2026-12-08T12:00:00+00:00"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "AVGO": {"fetchedAt": now_iso, "info": good_info},
+                "COLD": {"fetchedAt": now_iso, "info": good_info},
+                "REJECT_WARM": {"fetchedAt": now_iso, "info": bad_warm_info},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    out_path = tmp_path / "screener_candidates.json"
+    payload = screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+        watchlist_path=watchlist_path,
+        cache_path=cache_path,
+        out_path=out_path,
+        offline=True,
+        use_anki=True,
+        anki_root=anki_root,
+        now_utc=datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc),
+    )
+
+    ranked_syms = [c["symbol"] for c in payload["candidates"]]
+    assert ranked_syms == ["AVGO", "COLD", "REJECT_WARM"]
+    by_sym = {c["symbol"]: c for c in payload["candidates"]}
+    assert by_sym["AVGO"]["ddTier"] == "WARM"
+    assert by_sym["AVGO"]["trackingStatus"] == "HELD"
+    assert by_sym["COLD"]["ddTier"] == "COLD"
+    assert by_sym["COLD"]["trackingStatus"] == "WATCHLIST"
+    assert by_sym["REJECT_WARM"]["screenBucket"] == "REJECT"
+    assert out_path.is_file()
+
+    table = screener.format_screener_table(payload)
+    assert "FAT_PITCH" in table
+    assert "WARM" in table
+    assert "NEG_OCF" in table
+
+    # CLI offline no-anki smoke check
+    rc = screener.main(
+        [
+            "--universe",
+            str(universe_path),
+            "--cache",
+            str(cache_path),
+            "--out",
+            str(out_path),
+            "--offline",
+            "--no-anki",
+            "--json",
+        ]
+    )
+    assert rc == 0

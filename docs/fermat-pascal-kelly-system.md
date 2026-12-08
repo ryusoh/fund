@@ -32,7 +32,8 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
   ticker in `data/analysis/watchlist.json` before creating its config. Non-ticker
   metadata files exempt from pruning are defined centrally in
   `scripts/analysis/constants.py` (`NON_TICKER_ANALYSIS_FILES`: `index.json`,
-  `watchlist.json`, `event_flags.json`, `risk_policy.json`, `alerts.json`).
+  `watchlist.json`, `event_flags.json`, `risk_policy.json`, `alerts.json`,
+  `screener_universe.json`).
 - **Scoped updates:** For single-ticker thesis updates, always pass
   `--ticker <SYM>` (`venv/bin/python -m scripts.analysis.sync_configs --ticker <SYM>`).
   Other configs are read to rebuild `data/analysis/index.json` without
@@ -41,8 +42,10 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
 - **Generated & policy auxiliary artifacts:** `data/analysis/<SYM>.history.json` holds
   compact 2Y weekly unadjusted closes (`auto_adjust=False`) plus cached TTM EPS
   for Decision Chart rendering. `data/analysis/risk_policy.json` holds the
-  author-owned Munger-calibrated portfolio risk policy, and
-  `data/analysis/alerts.json` holds the pipeline-owned active monitor snapshot.
+  author-owned Munger-calibrated portfolio risk policy,
+  `data/analysis/screener_universe.json` holds the curated circle-of-competence
+  screening buckets, and `data/analysis/alerts.json` holds the pipeline-owned
+  active monitor snapshot.
 
 ### 1.2 Field Ownership & Schema Contracts
 
@@ -317,6 +320,12 @@ Full mathematical derivations and `/grill-me` decisions live in
       `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
       with gitignored `.agents/state/session_index.json` session records and
       enforces the public-repo privacy guard.
+    - `scripts/analysis/screener.py` (`make screen`) and
+      `scripts/analysis/anki_screener_seed.py` screen `data/analysis/screener_universe.json`
+      plus optional `金融`-deck Circle-of-Competence seeds on Munger QMJ quality,
+      valuation, inversion disqualifiers, and `WARM` / `PARTIAL` / `COLD` DD
+      effort tiers, persisting outputs strictly to gitignored `.agents/state/`
+      to preserve the R2 privacy boundary.
 
 ---
 

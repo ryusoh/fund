@@ -87,6 +87,7 @@ def test_tracked_tickers_excludes_non_ticker_configs(analysis_dir: Path) -> None
         "event_flags.json",
         "risk_policy.json",
         "alerts.json",
+        "screener_universe.json",
         "AAPL.history.json",
     ):
         (analysis_dir / name).write_text(json.dumps({"tickers": []}), encoding="utf-8")

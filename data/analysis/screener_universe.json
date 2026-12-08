@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.0.0",
+  "buckets": {
+    "ai_networking_silicon": {
+      "label": "AI Networking & Silicon",
+      "keywords": [
+        "networking",
+        "ethernet",
+        "optical",
+        "switch",
+        "semiconductor",
+        "foundry",
+        "lithography"
+      ],
+      "tickers": [
+        "AVGO",
+        "MRVL",
+        "NVDA",
+        "CSCO",
+        "CLS",
+        "COHR",
+        "LITE",
+        "GLW",
+        "AMD",
+        "TSM",
+        "ASML"
+      ]
+    },
+    "hyperscale_cloud": {
+      "label": "Hyperscale Cloud & AI",
+      "keywords": [
+        "cloud",
+        "hyperscaler",
+        "capex",
+        "datacenter",
+        "inference"
+      ],
+      "tickers": ["MSFT", "AMZN", "META", "ORCL"]
+    },
+    "global_compounders": {
+      "label": "Global Compounders",
+      "keywords": [
+        "moat",
+        "retail",
+        "ecommerce",
+        "insurance",
+        "float",
+        "capital allocation"
+      ],
+      "tickers": ["COST", "BRK-B", "BABA", "JD", "MELI"]
+    }
+  }
+}

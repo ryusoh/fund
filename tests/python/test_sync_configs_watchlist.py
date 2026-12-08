@@ -93,9 +93,14 @@ class TestMainWatchlistIntegration:
             json.dumps({"alerts": []}),
             encoding="utf-8",
         )
+        (sandbox / "screener_universe.json").write_text(
+            json.dumps({"schemaVersion": "1.0.0", "buckets": {}}),
+            encoding="utf-8",
+        )
         main()
         assert (sandbox / "risk_policy.json").exists()
         assert (sandbox / "alerts.json").exists()
+        assert (sandbox / "screener_universe.json").exists()
 
 
 if __name__ == "__main__":

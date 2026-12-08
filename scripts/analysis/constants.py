@@ -7,5 +7,6 @@ NON_TICKER_ANALYSIS_FILES: frozenset[str] = frozenset(
         "event_flags.json",
         "risk_policy.json",
         "alerts.json",
+        "screener_universe.json",
     }
 )
