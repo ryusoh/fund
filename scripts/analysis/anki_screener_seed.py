@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import math
 import re
 import sys
 from collections import Counter, defaultdict
@@ -241,11 +242,13 @@ MIN_SEED_NOTES = 2
 MIN_SEED_CONSOLIDATED = 1
 MIN_SEED_PAGERANK_PCT = 0.75
 GRAPH_SEED_SCORE_FLOOR = 0.75
-OVERLAP_CORRELATED_THRESHOLD = 0.25
+OVERLAP_CORRELATED_THRESHOLD = 0.08
 FIRST_PRINCIPLES_MIN_PR_PCT = 0.75
 PEER_CENTROID_TOP_K = 10
 PEER_CENTROID_MIN_PEERS = 2
 DOMAIN_FALLBACK_TOP_K = 5
+HOP1_MAX_NODES = 25
+HOP2_MAX_NODES = 50
 
 BUCKET_WEIGHTS: dict[str, float] = {
     "consolidated": 1.0,
@@ -321,40 +324,116 @@ def _doc_matched_tickers(
     return matched
 
 
+def _expand_degree_dampened_hop(
+    frontier_weights: dict[str, float],
+    visited: set[str],
+    adjacency: dict[str, list[str]],
+) -> dict[str, float]:
+    """Accumulate symmetric degree-normalized edge mass (1 / sqrt(deg(u) * deg(v)))."""
+    mass: dict[str, float] = defaultdict(float)
+    for src, src_w in frontier_weights.items():
+        nbs = adjacency.get(src, [])
+        inv_src = 1.0 / math.sqrt(max(1, len(nbs)))
+        for dst in nbs:
+            if dst not in visited:
+                inv_dst = 1.0 / math.sqrt(max(1, len(adjacency.get(dst, []))))
+                mass[dst] += src_w * inv_src * inv_dst
+    return mass
+
+
+def _populate_direct_and_hop1(
+    seed_guids: set[str],
+    stats_map: dict[str, list[int]],
+    percentiles: dict[str, float],
+    adjacency: dict[str, list[str]],
+) -> tuple[dict[str, float], dict[str, float]]:
+    neighborhood: dict[str, float] = {}
+    for guid in seed_guids:
+        b_w = BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(guid)), 0.1)
+        c = float(percentiles.get(guid, 0.0))
+        neighborhood[guid] = HOP_DECAY[0] * b_w * (0.25 + 0.75 * c)
+
+    mass1 = _expand_degree_dampened_hop(
+        {guid: 1.0 for guid in seed_guids}, set(neighborhood), adjacency
+    )
+    ranked1: list[tuple[float, float, str]] = []
+    for node, mass in mass1.items():
+        b_w = BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(node)), 0.1)
+        c = float(percentiles.get(node, 0.0))
+        w = HOP_DECAY[1] * b_w * (0.25 + 0.75 * c) * min(1.0, mass * 2.0)
+        ranked1.append((mass * b_w, w, node))
+    ranked1.sort(reverse=True)
+
+    hop1_nodes: dict[str, float] = {}
+    for _, w, node in ranked1[:HOP1_MAX_NODES]:
+        neighborhood[node] = w
+        hop1_nodes[node] = w
+    return neighborhood, hop1_nodes
+
+
+def _populate_hop1_centroid(
+    seed_guids: set[str],
+    stats_map: dict[str, list[int]],
+    percentiles: dict[str, float],
+) -> tuple[dict[str, float], dict[str, float]]:
+    c_scale = min(0.5, 1.0 / math.sqrt(max(1, len(seed_guids))))
+    neighborhood: dict[str, float] = {}
+    for guid in seed_guids:
+        b_w = BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(guid)), 0.1)
+        c = float(percentiles.get(guid, 0.0))
+        neighborhood[guid] = HOP_DECAY[1] * b_w * (0.25 + 0.75 * c) * c_scale
+    return neighborhood, dict(neighborhood)
+
+
 def compute_node_neighborhood(
     seed_guids: set[str],
     corpus: dict[str, Any],
     percentiles: dict[str, float],
+    *,
+    seed_hop: int = 0,
 ) -> tuple[dict[str, float], float, int]:
-    """Propagate PageRank-weighted competence across 0, 1, and 2 hops."""
+    """Bounded, degree-dampened centrality propagation across 0, 1, and 2 hops."""
     if not seed_guids:
         return {}, 0.0, 0
 
     adjacency = corpus.get("adjacency") or {}
     stats_map = corpus.get("stats") or {}
-    min_hop: dict[str, int] = {g: 0 for g in seed_guids}
-    frontier = set(seed_guids)
-    for hop in (1, 2):
-        next_frontier: set[str] = set()
-        for guid in frontier:
-            for neighbor in adjacency.get(guid, []):
-                if neighbor not in min_hop:
-                    min_hop[neighbor] = hop
-                    next_frontier.add(neighbor)
-        frontier = next_frontier
+    if seed_hop == 0:
+        neighborhood, hop1_nodes = _populate_direct_and_hop1(
+            seed_guids, stats_map, percentiles, adjacency
+        )
+    else:
+        neighborhood, hop1_nodes = _populate_hop1_centroid(seed_guids, stats_map, percentiles)
 
-    neighborhood: dict[str, float] = {}
+    mass2 = _expand_degree_dampened_hop(hop1_nodes, set(neighborhood), adjacency)
+    ranked2: list[tuple[float, float, str, str, float]] = []
+    for node, mass in mass2.items():
+        bucket = classify_bucket(stats_map.get(node))
+        b_w = BUCKET_WEIGHTS.get(bucket, 0.1)
+        c = float(percentiles.get(node, 0.0))
+        w = HOP_DECAY[2] * b_w * (0.25 + 0.75 * c) * min(1.0, mass * 4.0)
+        ranked2.append((mass * b_w * (0.25 + 0.75 * c), w, node, bucket, c))
+    ranked2.sort(reverse=True)
+
     fp_hits = 0
-    for guid, hop in min_hop.items():
-        bucket = classify_bucket(stats_map.get(guid))
-        pr_pct = float(percentiles.get(guid, 0.0))
-        weight = HOP_DECAY[hop] * BUCKET_WEIGHTS.get(bucket, 0.1) * (0.25 + 0.75 * pr_pct)
-        neighborhood[guid] = weight
-        if hop == 2 and bucket == "consolidated" and pr_pct >= FIRST_PRINCIPLES_MIN_PR_PCT:
+    for _, w, node, bucket, c in ranked2[:HOP2_MAX_NODES]:
+        neighborhood[node] = w
+        if bucket == "consolidated" and c >= FIRST_PRINCIPLES_MIN_PR_PCT:
             fp_hits += 1
 
-    graph_score = round(sum(w for g, w in neighborhood.items() if g not in seed_guids), 3)
+    graph_score = round(
+        sum(w for g, w in neighborhood.items() if seed_hop != 0 or g not in seed_guids), 3
+    )
     return neighborhood, graph_score, fp_hits
+
+
+def _cosine_similarity(vec_a: dict[str, float], vec_b: dict[str, float]) -> float:
+    norm_a = math.sqrt(sum(v * v for v in vec_a.values()))
+    norm_b = math.sqrt(sum(v * v for v in vec_b.values()))
+    if norm_a <= 0.0 or norm_b <= 0.0:
+        return 0.0
+    dot = sum(v * vec_b[k] for k, v in vec_a.items() if k in vec_b)
+    return dot / (norm_a * norm_b)
 
 
 def compute_holding_overlap(
@@ -363,7 +442,7 @@ def compute_holding_overlap(
     *,
     exclude_symbol: str | None = None,
 ) -> tuple[str, float, str | None]:
-    """Compute weighted Jaccard overlap against current holdings' graph neighborhoods."""
+    """Compute L2-normalized cosine similarity against current holdings' graph neighborhoods."""
     if not candidate_neighborhood:
         return "N/A", 0.0, None
 
@@ -376,10 +455,7 @@ def compute_holding_overlap(
         if not hold_nb:
             continue
         comparable = True
-        keys = set(candidate_neighborhood) | set(hold_nb)
-        num = sum(min(candidate_neighborhood.get(k, 0.0), hold_nb.get(k, 0.0)) for k in keys)
-        den = sum(max(candidate_neighborhood.get(k, 0.0), hold_nb.get(k, 0.0)) for k in keys)
-        score = (num / den) if den > 0 else 0.0
+        score = _cosine_similarity(candidate_neighborhood, hold_nb)
         if score > best_score:
             best_score = score
             best_sym = hold_sym
@@ -636,17 +712,20 @@ def score_ticker_competence(
 
     if direct_guids:
         seed_guids = direct_guids
+        seed_hop = 0
         domain_hub_hits = 0
     elif peer_centroid_guids:
         seed_guids = set(peer_centroid_guids)
+        seed_hop = 1
         domain_hub_hits = len(seed_guids)
     else:
         fallback_terms = [*(industry_terms or []), *(domain_keywords or [])]
         seed_guids = _bm25_domain_fallback_guids(corpus, centrality, fallback_terms)
+        seed_hop = 1
         domain_hub_hits = len(seed_guids)
 
     neighborhood, graph_score, fp_hits = compute_node_neighborhood(
-        seed_guids, corpus, centrality
+        seed_guids, corpus, centrality, seed_hop=seed_hop
     )
     dd_tier = _assign_dd_tier(total_notes, consolidated_notes, max_pr, domain_hub_hits, graph_score)
     return {

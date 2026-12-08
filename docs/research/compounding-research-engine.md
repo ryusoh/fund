@@ -750,6 +750,12 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       `scripts/analysis/anki_screener_seed.py`; wired clean holding neighborhoods + per-bucket peer
       centroids in `scripts/analysis/screener.py`; updated synthetic tests in
       `tests/python/test_screener.py` and living spec in `docs/fermat-pascal-kelly-system.md` §5.
+    - `WO-P4f` [done]: Replaced unbounded small-world BFS and Jaccard size-biased overlap with
+      symmetric degree-dampened bounded expansion (`HOP1_MAX_NODES = 25`, `HOP2_MAX_NODES = 50`),
+      hop-1 centroid transfer alignment (`seed_hop = 1`), and L2-normalized cosine holding overlap
+      (`OVERLAP_CORRELATED_THRESHOLD = 0.08`), verified with synthetic unit tests and local graph
+      diagnostics (`scripts/analysis/anki_screener_seed.py`, `tests/python/test_screener.py`,
+      `docs/fermat-pascal-kelly-system.md`).
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 

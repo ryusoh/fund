@@ -558,6 +558,7 @@ def test_cjk_prose_boundaries_and_deterministic_peer_graph_centroid(
         "NEWCO", corpus, {}, peer_centroid_guids=centroid
     )
     assert cold_peer["domainHubHits"] == 2
+    assert cold_peer["firstPrinciplesHits"] == 1
     assert "fp_cjk" in cold_peer["neighborhood"]
     assert cold_peer["graphScore"] >= anki_screener_seed.GRAPH_SEED_SCORE_FLOOR
     assert cold_peer["ddTier"] == "PARTIAL"
@@ -577,3 +578,61 @@ def test_cjk_prose_boundaries_and_deterministic_peer_graph_centroid(
     )
     assert 1 <= bm25_cold["domainHubHits"] <= anki_screener_seed.DOMAIN_FALLBACK_TOP_K
     assert bm25_cold["ddTier"] == "PARTIAL"
+
+
+def test_degree_dampened_bounded_expansion_and_cosine_overlap_invariance() -> None:
+    docs: list[dict[str, Any]] = [
+        *[
+            {"guid": f"anet{i}", "label": f"ANET note {i}", "tags": [], "text": "ANET switch"}
+            for i in range(12)
+        ],
+        {"guid": "avgo0", "label": "AVGO note", "tags": [], "text": "AVGO silicon"},
+        {"guid": "pdd0", "label": "PDD note 0", "tags": [], "text": "PDD retail"},
+        {"guid": "pdd1", "label": "PDD note 1", "tags": [], "text": "PDD marketplace"},
+        {"guid": "spec_hub", "label": "Ethernet SerDes", "tags": [], "text": "optical pam4"},
+        {"guid": "super_hub", "label": "General Macro", "tags": [], "text": "broad macro hub"},
+        *[
+            {"guid": f"noise{i}", "label": f"Noise {i}", "tags": [], "text": f"unrelated {i}"}
+            for i in range(60)
+        ],
+    ]
+    links: list[dict[str, str]] = [
+        {"source": "anet0", "target": "spec_hub"},
+        {"source": "avgo0", "target": "spec_hub"},
+        {"source": "avgo0", "target": "super_hub"},
+        {"source": "pdd0", "target": "super_hub"},
+        {"source": "pdd1", "target": "super_hub"},
+        *[{"source": "super_hub", "target": f"noise{i}"} for i in range(60)],
+    ]
+    note_ids = {d["guid"]: idx for idx, d in enumerate(docs, start=1)}
+    corpus: dict[str, Any] = {
+        "docs": docs,
+        "pagerank": {d["guid"]: 0.5 for d in docs},
+        "adjacency": {},
+        "noteIds": note_ids,
+        "stats": {d["guid"]: [5, 0, 240] for d in docs},
+    }
+    adj: dict[str, list[str]] = {d["guid"]: [] for d in docs}
+    for link in links:
+        s, t = link["source"], link["target"]
+        adj[s].append(t)
+        adj[t].append(s)
+    corpus["adjacency"] = adj
+    corpus["pagerank"]["spec_hub"] = 0.85
+    corpus["pagerank"]["super_hub"] = 0.99
+
+    avgo = anki_screener_seed.score_ticker_competence("AVGO", corpus, {})
+    anet = anki_screener_seed.score_ticker_competence("ANET", corpus, {})
+    pdd = anki_screener_seed.score_ticker_competence("PDD", corpus, {})
+
+    max_nodes = 1 + anki_screener_seed.HOP1_MAX_NODES + anki_screener_seed.HOP2_MAX_NODES
+    assert len(avgo["neighborhood"]) <= max_nodes
+    assert avgo["neighborhood"].get("spec_hub", 0.0) > avgo["neighborhood"].get("super_hub", 0.0)
+
+    overlap_tag, score, sym = anki_screener_seed.compute_holding_overlap(
+        avgo["neighborhood"],
+        {"ANET": anet["neighborhood"], "PDD": pdd["neighborhood"]},
+    )
+    assert overlap_tag == "CORRELATED:ANET"
+    assert sym == "ANET"
+    assert score >= anki_screener_seed.OVERLAP_CORRELATED_THRESHOLD

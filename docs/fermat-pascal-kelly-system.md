@@ -329,15 +329,18 @@ Full mathematical derivations and `/grill-me` decisions live in
       plus optional `金融`-deck Circle-of-Competence seeds (ASCII-boundary
       ticker extraction safe against unspaced CJK+ticker mentions and
       un-whitelisted math/physics parenthesized acronyms) on Munger QMJ quality,
-      valuation, inversion disqualifiers, 1–2 hop composite-centrality graph
-      competence (`graphScore`, `firstPrinciplesHits`), `WARM` / `PARTIAL` /
-      `COLD` DD effort tiers, and holding-hub overlap (`ORTHOGONAL` /
-      `CORRELATED:<SYM>`). Direct-note tickers and holdings walk strictly from
-      their direct Anki notes; 0-direct-note bucket peers resolve deterministically
-      via shared peer-ticker 1-hop graph centroids (`build_peer_graph_centroid()`,
-      no hardcoded keywords needed) with bounded BM25 `industry`/`sector`
-      fallback (`DOMAIN_FALLBACK_TOP_K = 5`), persisting outputs strictly to
-      gitignored `.agents/state/` to preserve the R2 privacy boundary.
+      valuation, inversion disqualifiers, bounded degree-dampened 1–2 hop
+      composite-centrality graph competence (`HOP1_MAX_NODES = 25`,
+      `HOP2_MAX_NODES = 50`, `graphScore`, `firstPrinciplesHits`), `WARM` /
+      `PARTIAL` / `COLD` DD effort tiers, and L2-normalized cosine holding-hub
+      overlap (`ORTHOGONAL` / `CORRELATED:<SYM>`,
+      `OVERLAP_CORRELATED_THRESHOLD = 0.08`). Direct-note tickers and holdings
+      walk strictly from `direct_guids` (`seed_hop = 0`); 0-direct-note bucket
+      peers resolve deterministically via shared peer-ticker 1-hop graph
+      centroids (`build_peer_graph_centroid()`, weighted at `seed_hop = 1`, no
+      hardcoded keywords needed) with bounded BM25 `industry`/`sector` fallback
+      (`DOMAIN_FALLBACK_TOP_K = 5`), persisting outputs strictly to gitignored
+      `.agents/state/` to preserve the R2 privacy boundary.
 
 ---
 
