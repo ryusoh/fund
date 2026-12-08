@@ -148,8 +148,12 @@ visual is a draft marked "visual review required".
 | Deploy Cloudflare Worker (`api.lyeutsaon.com`) | `make deploy-worker`                                    |
 
 - Use scoped commands for the edit→verify loop and `make` targets for
-  whole-repo runs. Gate internals (complexity ratchet, mutation testing,
-  dependency structure) live in `docs/agentic-quality-gates.md`.
+  whole-repo runs. Finish file edits before running tests that import them;
+  do not batch an edit with its dependent test command. Gate internals
+  (complexity ratchet, mutation testing, dependency structure) live in
+  `docs/agentic-quality-gates.md`.
+- The pre-commit hook's whole-tree mypy run is authoritative: a scoped mypy
+  pass does not clear test annotations or `Optional` handling for the full gate.
 - Jest runs silent (`console.log` prints nothing) and under `TZ=UTC`, while
   the user's browser is UTC+8 — a date off-by-one can be green in tests and
   wrong in the browser. Read `docs/testing-notes.md` before debugging an odd

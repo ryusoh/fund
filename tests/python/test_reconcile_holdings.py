@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
@@ -152,6 +152,26 @@ def test_unallocated_legacy_sale_uses_deterministic_pro_rata_estimate() -> None:
     assert position.cost_quality == 'ESTIMATED'
     assert position.lots['lot_a'].quantity == Decimal('5')
     assert position.lots['lot_b'].quantity == Decimal('5')
+
+
+def test_exact_cover_sale_survives_prorata_rounding_dust() -> None:
+    with localcontext() as context:
+        context.prec = reconcile.REPLAY_DECIMAL_PRECISION
+        remaining = Decimal('3')
+        transactions = [
+            _transaction(1, '2026-01-01', 'BUY', '1', '10', lot_id='lot_a'),
+            _transaction(2, '2026-01-02', 'BUY', '1', '20', lot_id='lot_b'),
+            _transaction(3, '2026-01-03', 'BUY', '1', '30', lot_id='lot_c'),
+        ]
+        for row in range(4, 104):
+            quantity = remaining / Decimal('7')
+            transactions.append(_transaction(row, '2026-02-01', 'SELL', str(quantity), '12'))
+            remaining -= quantity
+        transactions.append(_transaction(104, '2026-02-02', 'SELL', str(remaining), '12'))
+        position = _replay(transactions)['XYZ']
+
+    assert abs(position.shares) <= reconcile.POSITION_DUST_SHARES
+    assert position.cost_quality == 'ESTIMATED'
 
 
 def test_lot_allocation_must_fully_cover_sold_quantity() -> None:
