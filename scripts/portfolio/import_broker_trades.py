@@ -332,7 +332,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     import_parser.add_argument('--account', required=True)
     import_parser.add_argument('--file', type=Path, required=True)
-    import_parser.add_argument('--adapter', default='jsonl', choices=sorted(ADAPTERS))
+    import_parser.add_argument('--adapter', default='jsonl', choices=sorted(ADAPTERS) + ['csv'])
+    import_parser.add_argument(
+        '--field-map',
+        action='append',
+        default=[],
+        help='csv adapter: canonical=Column pairs (repeatable, comma-separated)',
+    )
+    import_parser.add_argument(
+        '--symbol-map',
+        action='append',
+        default=[],
+        help='csv adapter: BROKER=TICKER pairs (repeatable)',
+    )
     import_parser.add_argument(
         '--ledger',
         type=Path,
@@ -352,9 +364,18 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _resolve_adapter(args: argparse.Namespace) -> Adapter:
+    if args.adapter == 'jsonl':
+        return ADAPTERS['jsonl']
+    # Deferred import: broker_adapters depends on this module's event types.
+    from scripts.portfolio import broker_adapters
+
+    return broker_adapters.configured_adapter(args.adapter, args.field_map, args.symbol_map)
+
+
 def _run_import(args: argparse.Namespace) -> int:
     watermark = load_activation(args.state_root, args.account)
-    adapter = ADAPTERS[args.adapter]
+    adapter = _resolve_adapter(args)
     events = adapter.parse(args.file, args.account)
     applied = load_applied(args.state_root, args.account)
     candidates, diagnostics = classify_events(events, watermark, applied)

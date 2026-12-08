@@ -977,7 +977,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       apply/rollback. Test repeated imports, boundary and pre-activation rows, identical legitimate
       fills, ambiguous duplicates, missing lot allocations, unsupported currencies, and write
       failures without real statements.
-    - `WO-P5g` [pending/future-transactions]: Add IBKR Flex, OFX 2.x, and explicitly mapped CSV adapters with
+    - `WO-P5g` [done]: Add IBKR Flex, OFX 2.x, and explicitly mapped CSV adapters with
       synthetic fixtures. Cover execution-vs-settlement dates, post-activation position snapshots
       and as-of dates, broker closed-lot/disposition records, pseudonymous lot mapping, symbol mapping,
       fees, fractional quantities, DTD/entity rejection, malformed rows, and unsupported OFX 1.x /
