@@ -962,7 +962,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       feasible intervals, fidelity labels, and sensitivity analysis. Evaluate against synthetic
       known-lot histories; prove determinism, exact preservation of current aggregate cost, and
       graceful fallback when candidates are non-unique. No brokerage files or network are inputs.
-    - `WO-P5d` [pending/core]: Add split proposal/deduplication across open lots, ordinary-dividend
+    - `WO-P5d` [done]: Add split proposal/deduplication across open lots, ordinary-dividend
       exclusion, new-lot DRIP and lot-allocated cash-in-lieu internal events, and the optional
       cached Yahoo actions cross-check. Cover ANET/NVDA agreements, the SCHD date discrepancy,
       reverse splits, and quarantined complex actions; default reconcile/inference paths stay

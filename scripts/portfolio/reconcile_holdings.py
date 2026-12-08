@@ -238,6 +238,7 @@ def load_splits(path: Path) -> Dict[str, List[Split]]:
         if missing:
             raise LotReplayError(f'{path}: missing columns: {", ".join(sorted(missing))}')
         splits: Dict[str, List[Split]] = defaultdict(list)
+        seen: set[Tuple[str, str, str]] = set()
         for row_number, row in enumerate(reader, 2):
             security = _normalize_security(row['Symbol'], row_number)
             try:
@@ -247,6 +248,12 @@ def load_splits(path: Path) -> Dict[str, List[Split]]:
                     f'Row {row_number}: invalid Split Date: {row["Split Date"]!r}'
                 ) from exc
             ratio = (row['Split Ratio'] or '').strip()
+            # Exact (symbol, ex_date, ratio) duplicates apply once; a second
+            # identical row would otherwise multiply open lots twice.
+            key = (security, split_date.isoformat(), ratio)
+            if key in seen:
+                continue
+            seen.add(key)
             splits[security].append(
                 Split(split_date=split_date, factor=parse_split_ratio(ratio), ratio=ratio)
             )
