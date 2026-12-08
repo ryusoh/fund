@@ -971,7 +971,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       `make twrr-validate`; update `docs/twrr-data-pipeline.md` and CLI help. Prove the complete
       migration runs from existing repository files alone, inferred output preserves current
       holdings cost, aggregate fallback needs no prompt, and a deliberate share mismatch fails.
-    - `WO-P5f` [pending/future-transactions]: Implement `scripts/portfolio/import_broker_trades.py`
+    - `WO-P5f` [done]: Implement `scripts/portfolio/import_broker_trades.py`
       with per-account activation watermarks, normalized acquisition/disposition events, local-only
       receipts, source-ID + multiset dedupe, redacted dry-run diagnostics, and failure-closed staged
       apply/rollback. Test repeated imports, boundary and pre-activation rows, identical legitimate

@@ -1,0 +1,392 @@
+"""Import broker trade executions for future transactions only (WO-P5f).
+
+Per-account activation watermarks bound what may ever enter the ledger:
+executions strictly after the watermark are candidates; everything on or
+before it is ignored as history and can never rewrite the historical ledger
+or anchor. Dry-run is the default and prints redacted diagnostics only.
+Explicit apply stages the merged ledger, strictly replays it offline, and
+only then atomically replaces the ledger and the local-only receipt index.
+Any failure leaves the ledger untouched (failure-closed). Raw statements,
+account identifiers, parsed payloads, source IDs, and receipts stay
+local-only under .agents/state/broker_imports/ and are never transmitted.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import os
+import sys
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Dict, List, Optional, Protocol, Sequence, Tuple
+
+from scripts.portfolio import reconcile_holdings
+
+SUPPORTED_CURRENCIES = ('USD',)
+DEFAULT_STATE_ROOT = Path('.agents/state/broker_imports')
+STATUS_PENDING = 'pending'
+STATUS_DUPLICATE = 'duplicate'
+STATUS_HISTORY = 'skipped-history'
+STATUS_NEEDS_ALLOCATION = 'needs-allocation'
+
+
+class ImportFailure(Exception):
+    """Failure-closed import error; the ledger is never modified."""
+
+
+@dataclass(frozen=True)
+class BrokerEvent:
+    """Normalized acquisition/disposition event from any broker adapter."""
+
+    account: str
+    source_id: str
+    trade_date: date
+    ticker: str
+    side: str
+    quantity: Decimal
+    price: Decimal
+    currency: str = 'USD'
+    fee: Decimal = Decimal('0')
+    settle_date: Optional[date] = None
+    lot_allocations: Optional[str] = None
+
+    def canonical_hash(self) -> str:
+        payload = '\x1f'.join(
+            [
+                self.account,
+                self.source_id,
+                self.trade_date.isoformat(),
+                self.ticker,
+                self.side,
+                format(self.quantity, 'f'),
+                format(self.price, 'f'),
+                self.currency,
+                format(self.fee, 'f'),
+                (self.settle_date or self.trade_date).isoformat(),
+                self.lot_allocations or '',
+            ]
+        )
+        return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+    def redacted(self, status: str) -> str:
+        digest = hashlib.sha256(self.source_id.encode('utf-8')).hexdigest()[:8]
+        line = (
+            f'  [{status}] {self.trade_date.isoformat()} {self.side} '
+            f'{self.ticker} x{format(self.quantity, "f")} @ {format(self.price, "f")} '
+            f'{self.currency} fee={format(self.fee, "f")} src=…{digest}'
+        )
+        if self.side == 'SELL' and not self.lot_allocations:
+            line += f' ({STATUS_NEEDS_ALLOCATION}: joins the aggregate pool)'
+        return line
+
+
+class Adapter(Protocol):
+    """Parse a broker statement file into normalized events (WO-P5g adds formats)."""
+
+    def parse(self, path: Path, account: str) -> List[BrokerEvent]: ...
+
+
+class JsonLinesAdapter:
+    """Fixture/local adapter: one normalized event per JSON line.
+
+    Never used with real statements; exists so the pipeline is testable
+    without brokerage files.
+    """
+
+    REQUIRED = ('source_id', 'trade_date', 'ticker', 'side', 'quantity', 'price')
+
+    def parse(self, path: Path, account: str) -> List[BrokerEvent]:
+        events: List[BrokerEvent] = []
+        try:
+            lines = path.read_text(encoding='utf-8').splitlines()
+        except FileNotFoundError as exc:
+            raise ImportFailure(f'missing statement file: {path}') from exc
+        for row_number, line in enumerate(lines, 1):
+            if not line.strip():
+                continue
+            try:
+                raw = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ImportFailure(f'{path}: row {row_number}: invalid JSON') from exc
+            missing = [key for key in self.REQUIRED if key not in raw]
+            if missing:
+                raise ImportFailure(
+                    f'{path}: row {row_number}: missing fields: {", ".join(missing)}'
+                )
+            try:
+                events.append(
+                    BrokerEvent(
+                        account=account,
+                        source_id=str(raw['source_id']),
+                        trade_date=date.fromisoformat(str(raw['trade_date'])),
+                        ticker=str(raw['ticker']).strip().upper(),
+                        side=str(raw['side']).strip().upper(),
+                        quantity=Decimal(str(raw['quantity'])),
+                        price=Decimal(str(raw['price'])),
+                        currency=str(raw.get('currency', 'USD')).strip().upper(),
+                        fee=Decimal(str(raw.get('fee', '0'))),
+                        settle_date=(
+                            date.fromisoformat(str(raw['settle_date']))
+                            if raw.get('settle_date')
+                            else None
+                        ),
+                        lot_allocations=raw.get('lot_allocations'),
+                    )
+                )
+            except (ValueError, ArithmeticError) as exc:
+                raise ImportFailure(f'{path}: row {row_number}: invalid event: {exc}') from exc
+        return events
+
+
+ADAPTERS: Dict[str, Adapter] = {'jsonl': JsonLinesAdapter()}
+
+
+def state_dir(state_root: Path, account: str) -> Path:
+    safe = ''.join(c if c.isalnum() or c in '-_' else '_' for c in account)
+    return state_root / safe
+
+
+def load_activation(state_root: Path, account: str) -> date:
+    path = state_dir(state_root, account) / 'activation.json'
+    if not path.exists():
+        raise ImportFailure(
+            f'{account}: no activation watermark; run '
+            f'"import_broker_trades activate --account {account} --date YYYY-MM-DD" first'
+        )
+    try:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+        return date.fromisoformat(str(payload['activated_on']))
+    except (ValueError, KeyError, json.JSONDecodeError) as exc:
+        raise ImportFailure(f'{path}: invalid activation file: {exc}') from exc
+
+
+def activate(state_root: Path, account: str, activated_on: date) -> Path:
+    directory = state_dir(state_root, account)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / 'activation.json'
+    path.write_text(
+        json.dumps(
+            {'account': account, 'activated_on': activated_on.isoformat()},
+            indent=2,
+        )
+        + '\n',
+        encoding='utf-8',
+    )
+    return path
+
+
+def load_applied(state_root: Path, account: str) -> Dict[str, str]:
+    """source_id -> canonical hash for every event already in the ledger."""
+    path = state_dir(state_root, account) / 'receipts.jsonl'
+    if not path.exists():
+        return {}
+    applied: Dict[str, str] = {}
+    for line in path.read_text(encoding='utf-8').splitlines():
+        if line.strip():
+            receipt = json.loads(line)
+            applied[str(receipt['source_id'])] = str(receipt['canonical_hash'])
+    return applied
+
+
+def classify_events(
+    events: Sequence[BrokerEvent],
+    watermark: date,
+    applied: Dict[str, str],
+) -> Tuple[List[BrokerEvent], List[str]]:
+    """Split events into candidates and diagnostics; duplicates fail closed."""
+    candidates: List[BrokerEvent] = []
+    diagnostics: List[str] = []
+    batch_hashes: Dict[str, str] = {}
+    for event in sorted(events, key=lambda item: (item.trade_date, item.source_id)):
+        if event.trade_date <= watermark:
+            diagnostics.append(event.redacted(STATUS_HISTORY))
+            continue
+        if event.currency not in SUPPORTED_CURRENCIES:
+            raise ImportFailure(
+                f'{event.ticker} {event.trade_date.isoformat()}: '
+                f'unsupported currency {event.currency!r}'
+            )
+        digest = event.canonical_hash()
+        known = applied.get(event.source_id)
+        if known is not None:
+            if known != digest:
+                raise ImportFailure(
+                    f'ambiguous duplicate: source {event.source_id!r} already '
+                    f'imported with different content'
+                )
+            diagnostics.append(event.redacted(STATUS_DUPLICATE))
+            continue
+        seen = batch_hashes.setdefault(event.source_id, digest)
+        if seen != digest:
+            raise ImportFailure(
+                f'ambiguous duplicate: source {event.source_id!r} appears twice '
+                f'with different content'
+            )
+        candidates.append(event)
+        diagnostics.append(event.redacted(STATUS_PENDING))
+    return candidates, diagnostics
+
+
+def ledger_columns(ledger_path: Path) -> List[str]:
+    with ledger_path.open(newline='', encoding='utf-8') as handle:
+        return next(csv.reader(handle))
+
+
+def format_ledger_rows(events: Sequence[BrokerEvent], columns: List[str]) -> List[str]:
+    """Render candidate events as ledger rows matching the existing schema."""
+    rows = []
+    index = {name: position for position, name in enumerate(columns)}
+    for event in events:
+        if event.fee != 0 and 'Fee' not in index:
+            raise ImportFailure(f'{event.ticker}: fee-bearing event but ledger has no Fee column')
+        cells = ['' for _ in columns]
+        cells[index['Trade Date']] = event.trade_date.strftime('%m/%d/%Y')
+        cells[index['Order Type']] = event.side.title()
+        cells[index['Security']] = event.ticker
+        cells[index['Quantity']] = reconcile_holdings.format_decimal(event.quantity)
+        cells[index['Executed Price']] = reconcile_holdings.format_decimal(event.price)
+        if 'Fee' in index:
+            cells[index['Fee']] = reconcile_holdings.format_decimal(event.fee)
+        if 'Cashflow Type' in index:
+            cells[index['Cashflow Type']] = 'External'
+        if 'Lot Allocations' in index and event.lot_allocations:
+            cells[index['Lot Allocations']] = event.lot_allocations
+        rows.append(','.join(cells))
+    return rows
+
+
+def apply_import(
+    ledger_path: Path,
+    rows: Sequence[str],
+    splits_path: Path,
+    state_root: Path,
+    account: str,
+    events: Sequence[BrokerEvent],
+) -> None:
+    """Atomically merge validated rows into the ledger plus receipt index.
+
+    Order is failure-closed: receipts are staged first, the merged ledger is
+    strictly replayed and swapped in, and only then the receipt index is
+    swapped in. A receipt failure rolls the ledger back to its prior bytes.
+    """
+    original = ledger_path.read_text(encoding='utf-8')
+    merged = original.rstrip('\n') + '\n' + '\n'.join(rows) + '\n'
+    ledger_temp = ledger_path.with_suffix(ledger_path.suffix + '.import-tmp')
+    receipt_path = state_dir(state_root, account) / 'receipts.jsonl'
+    receipt_temp = receipt_path.with_suffix('.jsonl.import-tmp')
+    try:
+        ledger_temp.write_text(merged, encoding='utf-8')
+        replayed = reconcile_holdings.load_transactions(ledger_temp)
+        reconcile_holdings.replay_report(
+            replayed, reconcile_holdings.load_splits(splits_path), strict=True
+        )
+        receipt_path.parent.mkdir(parents=True, exist_ok=True)
+        with receipt_temp.open('w', encoding='utf-8') as handle:
+            for event in events:
+                handle.write(
+                    json.dumps(
+                        {
+                            'source_id': event.source_id,
+                            'canonical_hash': event.canonical_hash(),
+                            'ticker': event.ticker,
+                            'trade_date': event.trade_date.isoformat(),
+                        }
+                    )
+                    + '\n'
+                )
+        if receipt_path.exists():
+            with receipt_path.open(encoding='utf-8') as handle:
+                handle_data = handle.read()
+            with receipt_temp.open('a', encoding='utf-8') as handle:
+                handle.write(handle_data)
+        os.replace(ledger_temp, ledger_path)
+        try:
+            os.replace(receipt_temp, receipt_path)
+        except OSError:
+            ledger_path.write_text(original, encoding='utf-8')
+            raise
+    except BaseException:
+        ledger_temp.unlink(missing_ok=True)
+        receipt_temp.unlink(missing_ok=True)
+        raise
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    subparsers = parser.add_subparsers(dest='command', required=True)
+
+    activate_parser = subparsers.add_parser(
+        'activate', help='Record the per-account activation watermark'
+    )
+    activate_parser.add_argument('--account', required=True)
+    activate_parser.add_argument('--date', required=True, help='YYYY-MM-DD')
+    activate_parser.add_argument('--state-root', type=Path, default=DEFAULT_STATE_ROOT)
+
+    import_parser = subparsers.add_parser(
+        'import', help='Stage a statement (dry-run unless --apply)'
+    )
+    import_parser.add_argument('--account', required=True)
+    import_parser.add_argument('--file', type=Path, required=True)
+    import_parser.add_argument('--adapter', default='jsonl', choices=sorted(ADAPTERS))
+    import_parser.add_argument(
+        '--ledger',
+        type=Path,
+        default=reconcile_holdings.DEFAULT_TRANSACTIONS_PATH,
+    )
+    import_parser.add_argument(
+        '--splits',
+        type=Path,
+        default=reconcile_holdings.DEFAULT_SPLITS_PATH,
+    )
+    import_parser.add_argument('--state-root', type=Path, default=DEFAULT_STATE_ROOT)
+    import_parser.add_argument(
+        '--apply',
+        action='store_true',
+        help='Apply candidates after staged validation (default: dry-run)',
+    )
+    return parser
+
+
+def _run_import(args: argparse.Namespace) -> int:
+    watermark = load_activation(args.state_root, args.account)
+    adapter = ADAPTERS[args.adapter]
+    events = adapter.parse(args.file, args.account)
+    applied = load_applied(args.state_root, args.account)
+    candidates, diagnostics = classify_events(events, watermark, applied)
+    for line in diagnostics:
+        print(line)
+    if not args.apply:
+        print(
+            f'DRY-RUN: {len(candidates)} candidate(s); re-run with --apply to write',
+            file=sys.stderr,
+        )
+        return 0
+    if not candidates:
+        print('No new events; ledger unchanged.', file=sys.stderr)
+        return 0
+    rows = format_ledger_rows(candidates, ledger_columns(args.ledger))
+    apply_import(args.ledger, rows, args.splits, args.state_root, args.account, candidates)
+    print(f'APPLIED: {len(candidates)} row(s) to {args.ledger}', file=sys.stderr)
+    return 0
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if args.command == 'activate':
+            path = activate(args.state_root, args.account, date.fromisoformat(args.date))
+            print(f'Activation watermark for {args.account} written to {path}')
+            return 0
+        return _run_import(args)
+    except (ImportFailure, reconcile_holdings.LotReplayError, OSError) as exc:
+        print(f'ERROR: {exc}', file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())
