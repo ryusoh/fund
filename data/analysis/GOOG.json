@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-07T21:00:52.804003+00:00",
+        "asOf": "2026-12-08T19:47:39.577026+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,28 +31,28 @@
     },
     "market": {
         "forwardEps": 15.2974,
-        "pe": 14.8292,
-        "forwardPe": 18.564,
+        "pe": 14.7389,
+        "forwardPe": 18.4509,
         "beta": 1.197,
-        "marketCap": 3491250044928.0,
-        "enterpriseValue": 3367090520064.0,
+        "marketCap": 3469981515776.0,
+        "enterpriseValue": 3394506063872.0,
         "ebitda": 185515999232.0,
         "dividendYield": 0.31,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 260.692,
-        "marketDataUpdatedAt": "2026-12-07T21:00:52.612390+00:00",
-        "evToEbitda": 18.1499,
+        "marketDataUpdatedAt": "2026-12-08T19:47:39.384926+00:00",
+        "evToEbitda": 18.2976,
         "eps": 19.15,
-        "price": 283.98,
-        "fiftyDayAverage": 308.4546,
-        "twoHundredDayAverage": 333.5465,
-        "averageVolume": 21956019.0,
-        "averageDailyVolume10Day": 26635740.0,
+        "price": 282.25,
+        "fiftyDayAverage": 307.3126,
+        "twoHundredDayAverage": 333.3919,
+        "averageVolume": 22014430.0,
+        "averageDailyVolume10Day": 24572350.0,
         "pegRatio": 0.5
     },
     "risk": {
-        "volatility": 0.3377,
+        "volatility": 0.3371,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -115,12 +115,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0644,
-        "expectedMultiple": 1.8658,
+        "expectedCagr": 0.065,
+        "expectedMultiple": 1.8773,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0967,
-            "scaledKelly": 0.0484
+            "fullKelly": 0.1022,
+            "scaledKelly": 0.0511
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

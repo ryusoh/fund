@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T03:48:55.055235+00:00",
+  "generatedAt": "2026-12-08T19:47:44.000140+00:00",
   "asOf": "2026-12-08",
   "consecutiveEdgarErrors": {},
   "alerts": [
@@ -8,8 +8,8 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 34.0% breaches cap (FAIR)",
-      "detail": "weight 34.0% exceeds cap 30% + deadband 3.0% (zone: FAIR)"
+      "title": "ANET weight 33.2% breaches cap (FAIR)",
+      "detail": "weight 33.2% exceeds cap 30% + deadband 3.0% (zone: FAIR)"
     }
   ]
 }

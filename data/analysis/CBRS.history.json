@@ -1,6 +1,6 @@
 {
     "symbol": "CBRS",
-    "asOf": "2026-12-07T21:00:52.450938+00:00",
+    "asOf": "2026-12-08T19:47:39.180769+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": false,
@@ -127,7 +127,7 @@
         },
         {
             "d": "2026-12-07",
-            "c": 98.28
+            "c": 96.99
         }
     ],
     "eps": []
