@@ -1155,6 +1155,15 @@ y[s,b]` minimize active pairs while lexicographically freezing the
       fixtures remain as tested, opt-in evaluation artifacts with no
       diagnostics/CI wiring; sparsity stays a presentation heuristic, not
       evidence of actual broker behavior.
+    - **One-off ANET 600 s probe (2026-12-08, implementation unchanged):** with a 600 s budget HiGHS
+      proved optimality in ~82 s — 20 active pairs (MIP dual bound 19.998125, gap 0.00996%),
+      31% fewer than the LP closest-fit vertex (29) and one fewer than the 30 s incumbent (21).
+      The proven sparse allocation sits exactly at the +0.01 cost-freeze edge; its Decimal-recomputed
+      deviation is 0.010000005953 (5.95e-9 beyond tolerance, float noise at the constraint
+      boundary), so the library's failure-closed cost validation correctly rejected it and kept the
+      LP representative. Conclusion: the 30 s default is conservative but the model is solvable at
+      modest budgets; no default change was requested or made. Raw reports live in gitignored
+      `.agents/state/lot_inference/anet_sparse_600s.json` and `anet_sparse_600s_raw.json`.
 
 ### Explicit Non-Goals (2026-12-08 Audit)
 
