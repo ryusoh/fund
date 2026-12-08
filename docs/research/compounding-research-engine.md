@@ -398,3 +398,134 @@ Completed.
     - Calibrated cross-asset correlation matrix (`ANET:GOOG`, `ANET:VT`, `GOOG:VT`, `ANET:PDD`, `GOOG:PDD`, `PDD:VT`).
     - Portfolio covariance volatility $\sigma_{\text{cov}} = \sqrt{\mathbf{w}^T \mathbf{\Sigma} \mathbf{w}}$ vs diagonal volatility $\sigma_{\text{diag}}$.
     - Dampens inflated independent Kelly sizing on PORT to realistic levels while maintaining fallback for uncorrelated assets.
+
+---
+
+## Next-Wave Backlog (2026-12-08 Workflow Audit: P1–P5)
+
+An audit of the live financial agentic loop against the four-stage closed-loop
+workflow (`Screening -> Deep Research -> Portfolio Construction -> Monitoring, Risk & Post-Mortem`)
+confirms strong deterministic boundaries (`sync_configs.py` owns `market`/`derived`/`position.shares`,
+LLM authors scenarios and `belief_state`, SEC claims pass numeric-anchored verification), while
+identifying five concrete gaps where passive diagnostics or manual steps leave the loop incomplete:
+
+| Item | Focus                                                     | Status         |
+| ---- | --------------------------------------------------------- | -------------- |
+| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Pending design |
+| P2   | Post-mortem & calibration feedback loop                   | Pending design |
+| P3   | Structured artifact & session provenance                  | Pending design |
+| P4   | Deterministic screening funnel                            | Pending design |
+| P5   | Broker trade import & holdings reconciliation             | Pending design |
+
+### P1 — Active Monitoring, Risk-Redline & Pipeline-Failure Alerting
+
+- **Verified anchors & gap:**
+    - `scripts/analysis/belief_gap.py` computes `CAP_BREACH`, `JOURNAL_ACTION_CONFLICT`,
+      `BELIEF_STALE`, `FWD_EPS_DIVERGENCE`, and `DRIVER_SCENARIO_DRIFT`, but is never invoked
+      in any GitHub Actions workflow (manual `make belief-gap` only).
+    - `.github/workflows/prediction-sweep.yml` runs once weekly (`cron: '17 7 * * 1'`) and relies
+      solely on failed-job email noise.
+    - `scripts/analysis/event_scanner.py` is fail-open on EDGAR errors (stderr warning, exit 0),
+      and `.github/workflows/analysis-sync.yml` writes `data/analysis/event_flags.json` passively
+      without active alert routing.
+    - `.github/workflows/twrr-refresh.yaml` has a safety-net cron and `make twrr-validate`, but
+      no push alert if both slots fail.
+    - Portfolio constraints check only single-name `position.constraints.maxWeight`;
+      `data/fund_sector_allocations.json` and `market.averageVolume` exist, yet neither look-through
+      sector caps nor ADV liquidity checks are enforced in `scripts/analysis/belief_gap.py` or
+      `js/pages/analysis/decision.js`.
+- **Target scope:** Run deterministic nightly risk and hygiene checks (`belief_gap --all --json`
+  plus new portfolio-level sector and liquidity checks) inside `.github/workflows/analysis-sync.yml`,
+  and route actionable alerts (workflow failures, `CAP_BREACH`, Gate 1 `THESIS BROKEN`, zone flips
+  to `DEEP_VALUE`/`OVERVALUED`, new unreviewed filings, overdue predictions) with deduplication.
+- **Design decisions to settle:** Alert transport and deduplication mechanism (GitHub Issue upsert
+  vs. webhook/Telegram/email); exact sector-cap and ADV-days thresholds; fail-closed vs. warning
+  threshold for EDGAR fetch outages.
+
+### P2 — Post-Mortem & Calibration Feedback Loop
+
+- **Verified anchors & gap:**
+    - `computeBrierScore()` in `js/pages/analysis/bayes.js` is not imported or rendered anywhere
+      in `js/`.
+    - `docs/fermat-pascal-kelly-system.md` (§1.3) still references a nonexistent `BayesianEngine`
+      in `js/pages/analysis/bayes.js`.
+    - `scripts/analysis/theme_timeline.py` generates gitignored `data/analysis/theme_timeline.json`
+      on every `scripts/analysis/sync_configs.py` run, yet nothing in `js/` or `scripts/` consumes it.
+    - `scripts/analysis/scenario_checkpoints.py` proposes dated EPS checkpoints from scenarios,
+      but is not wired into `.agents/skills/thesis-update/SKILL.md` or any scorecard.
+- **Target scope:** Add a deterministic calibration and assumption-vs-actual CLI (proposed
+  `scripts/analysis/calibration_report.py` / `make calibration-report`) computing portfolio-wide
+  and per-ticker Brier scores, bucketed hit rates, and modeled `drivers` vs. realized SEC actuals;
+  surface resolved count and Brier score in `belief_gap.py` and `plot valuation`; fix the stale
+  `BayesianEngine` doc reference; decide whether to consume or retire `theme_timeline.json`.
+- **Design decisions to settle:** Minimum resolved-prediction sample size before displaying
+  calibration stats; schema for driver-vs-actual reconciliation snapshots; fate of
+  `theme_timeline.json` (wire into `/thesis-update` or prune).
+
+### P3 — Structured Artifact & Session Provenance
+
+- **Verified anchors & gap:**
+    - `data/analysis/<TICKER>.json` `decision_journal[]` mentions `docs/research/tickers/*.md` only
+      inside free-text `situation` prose (e.g., `data/analysis/ANET.json`).
+    - `data/analysis/<TICKER>.evidence.jsonl` `thesis_commit_ref` holds freeform tags (e.g.,
+      `"gap-audit-2026-12-01"`) rather than structured commit SHAs or artifact paths.
+    - No structured link connects conclusions in `plot valuation` or `decision_journal` back to
+      the producing research doc or agent session (`agent_provider`, `session_id`).
+- **Target scope:** Add optional structured provenance fields (`artifact_path`, `thesis_commit`)
+  to `decision_journal[]` (and optionally `evidence.jsonl`), keep local agent session IDs
+  (`agent_provider`, `session_id`) either optional or isolated in gitignored
+  `.agents/state/session_index.json` to keep local tool UUIDs out of git, and surface
+  `artifact_path` in `plot valuation <TICKER>` snapshot output.
+- **Design decisions to settle:** Public-git vs. gitignored `.agents/state/` boundary for
+  `session_id`; schema validation rules in `tests/python/test_evidence_jsonl.py` and JSON tests;
+  terminal output link formatting.
+
+### P4 — Deterministic Screening Funnel
+
+- **Verified anchors & gap:**
+    - Tracked universe is strictly manual: 4 holdings (`data/holdings_details.json`) plus 2 watchlist
+      tickers (`data/analysis/watchlist.json`), with `scripts/analysis/sync_configs.py` pruning
+      configs outside that union.
+    - No automated, zero-token screening pipeline feeds candidates into `watchlist.json` and
+      `/deep-research`.
+- **Target scope:** Add a read-only, deterministic screening CLI (proposed
+  `scripts/analysis/screener.py`) over a curated candidate universe (e.g., peers from
+  `docs/thesis/industry/*.md` or an index constituent list), filtering on margin-of-safety valuation
+  and the 4 QMJ quality pillars, writing a ranked shortlist to gitignored
+  `.agents/state/screener_candidates.json` for human promotion into `watchlist.json`.
+- **Design decisions to settle:** Candidate universe source and refresh cadence; compliant data
+  provider (yfinance vs. SEC XBRL vs. paid API) and local cache storage; quantitative filter
+  thresholds and ranking score.
+
+### P5 — Broker Trade Import & Holdings Reconciliation
+
+- **Verified anchors & gap:**
+    - Trades are recorded manually via `./bin/holdings buy/sell`
+      (`scripts/portfolio/manage_holdings.py`), with `scripts/watch_transactions.py` polling
+      `data/transactions.csv` to rerun `make twrr-refresh`.
+    - No automated broker trade-confirmation importer exists, and no automated invariant check
+      reconciles `data/transactions.csv` + `data/split_history.csv` against
+      `data/holdings_details.json`.
+- **Target scope:** Add a local-only, pure-Python broker CSV/OFX/Flex importer (never passing raw
+  brokerage statements to an LLM) and a deterministic reconciliation check (proposed
+  `scripts/portfolio/reconcile_holdings.py`, wired into verification/CI) asserting that replaying
+  `data/transactions.csv` + `data/split_history.csv` matches `data/holdings_details.json` shares
+  and average cost basis.
+- **Design decisions to settle:** Target broker export format(s); handling of fractional shares,
+  corporate actions/splits, and dividends/DRIP; tolerance for rounding drift in historical
+  average-cost replay.
+
+### Explicit Non-Goals (2026-12-08 Audit)
+
+- Keep Git-tracked JSON/JSONL/Markdown and Parquet for core research state instead of migrating to
+  SQLite (only consider gitignored local SQLite under `.agents/state/` or `~/.cache/` if P4 screens
+  thousands of tickers).
+- Keep GitHub Actions for scheduled pipelines rather than local OS schedulers (close reliability
+  gaps via P1 alerting).
+- Keep stateless, file-backed agent execution (`docs/agentic-harness-architecture.md`) for
+  substantive updates; use P3 `session_id` links for auditability rather than resuming long
+  multi-turn chats.
+- Keep CLI-first agent tools rather than building an MCP server unless non-shell GUI clients are
+  introduced.
+- Treat holdings privacy (raw share counts / `data/transactions.csv` in git vs. normalized
+  weights-only export) as a standalone policy choice outside P1–P5.
