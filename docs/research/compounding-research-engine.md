@@ -413,8 +413,8 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 | ---- | --------------------------------------------------------- | ------------------------ |
 | P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`) |
 | P2   | Post-mortem & calibration feedback loop                   | Implemented (`e0d72a2f`) |
-| P3   | Structured artifact & session provenance                  | Implemented              |
-| P4   | Deterministic screening funnel                            | Pending design           |
+| P3   | Structured artifact & session provenance                  | Implemented (`c8d83fde`) |
+| P4   | Deterministic screening funnel                            | Designed                 |
 | P5   | Broker trade import & holdings reconciliation             | Pending design           |
 
 ### P1 — Active Monitoring, Risk-Redline & Pipeline-Failure Alerting
@@ -642,20 +642,58 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 
 ### P4 — Deterministic Screening Funnel
 
-- **Verified anchors & gap:**
+- **Verified anchors & baseline (2026-12-08):**
     - Tracked universe is strictly manual: 4 holdings (`data/holdings_details.json`) plus 2 watchlist
       tickers (`data/analysis/watchlist.json`), with `scripts/analysis/sync_configs.py` pruning
       configs outside that union.
-    - No automated, zero-token screening pipeline feeds candidates into `watchlist.json` and
-      `/deep-research`.
-- **Target scope:** Add a read-only, deterministic screening CLI (proposed
-  `scripts/analysis/screener.py`) over a curated candidate universe (e.g., peers from
-  `docs/thesis/industry/*.md` or an index constituent list), filtering on margin-of-safety valuation
-  and the 4 QMJ quality pillars, writing a ranked shortlist to gitignored
-  `.agents/state/screener_candidates.json` for human promotion into `watchlist.json`.
-- **Design decisions to settle:** Candidate universe source and refresh cadence; compliant data
-  provider (yfinance vs. SEC XBRL vs. paid API) and local cache storage; quantitative filter
-  thresholds and ranking score.
+    - Existing industry theses (`docs/thesis/industry/ai-networking.md`,
+      `docs/thesis/industry/cloud-ai-ecosystem.md`) already map core value-chain peers, and
+      `yfinance` is already installed in `requirements.txt`.
+- **Locked Design Decisions (2026-12-08):**
+    1. **Candidate universe & cadence (`data/analysis/screener_universe.json`):**
+        - Author-owned, git-tracked circle-of-competence list exempt from `sync_configs.py` pruning
+          via `NON_TICKER_ANALYSIS_FILES` (`scripts/analysis/constants.py`), seeded with 3
+          thematic buckets:
+            - `ai_networking_silicon`: `AVGO`, `MRVL`, `NVDA`, `CSCO`, `CLS`, `COHR`, `LITE`, `GLW`,
+              `AMD`, `TSM`, `ASML`
+            - `hyperscale_cloud`: `MSFT`, `AMZN`, `META`, `ORCL`
+            - `global_compounders`: `COST`, `BRK-B`, `BABA`, `JD`, `MELI`
+        - Supports ad-hoc `--tickers SYM1,SYM2` override and automatically tags each candidate as
+          `HELD` / `WATCHLIST` / `NEW` against `data/holdings_details.json` and
+          `data/analysis/watchlist.json`.
+        - On-demand CLI (`make screen`) only — never runs in nightly CI and never auto-mutates
+          `watchlist.json` (human promotion into `watchlist.json` and `/deep-research` stays
+          strictly gated).
+    2. **Data provider & local cache:**
+        - Uses existing `yfinance` (`Ticker.info`) with zero external API keys, fail-open per
+          ticker.
+        - Persists raw per-ticker snapshots in gitignored `.agents/state/screener_cache.json` (`24h`
+          TTL; `--refresh` forces live fetch; `--offline` replays cached snapshots deterministically
+          without network) and writes ranked output to gitignored
+          `.agents/state/screener_candidates.json` (plus stdout table and `--json`).
+    3. **Munger quality & fat-pitch scoring:**
+        - **Hard inversion disqualifiers (`REJECT`):** `operatingCashflow <= 0`, fragile leverage
+          (`netDebt / EBITDA > 3.5` when debt exceeds cash and EBITDA is positive), illiquid
+          micro-cap (`avg_dollar_volume < 5_000_000` USD), or extreme valuation with weak growth
+          (`forwardPE > 45` and `revenueGrowth < 0.15`).
+        - **Quality Score (`0–100`, 4 QMJ pillars, 25 pts each):** Profitability (operating margin +
+          ROE), Cash Conversion (FCF margin + FCF/OCF), Balance-Sheet Safety (net cash bonus / low
+          net-debt-to-EBITDA), Growth Durability (`revenueGrowth`).
+        - **Valuation / Fat-Pitch Score (`0–100`):** Forward P/E, EV/EBITDA, FCF yield
+          (`FCF / EV`), and 52-week high drawdown.
+        - **Buckets:** `FAT_PITCH` (no disqualifiers, `quality >= 65`, `valuation >= 60`),
+          `QUALITY_WATCH` (no disqualifiers, `quality >= 65`, `valuation < 60`), `PASS` (no
+          disqualifiers, `quality < 65`), `REJECT` (`>= 1` hard disqualifier, displayed with explicit
+          red-flag codes).
+- **Work-order breakdown:**
+    - `WO-P4a`: Add `"screener_universe.json"` to `NON_TICKER_ANALYSIS_FILES`
+      (`scripts/analysis/constants.py` + preservation tests in
+      `tests/python/test_sync_configs_watchlist.py` and `tests/python/test_event_scanner.py`) and
+      create `data/analysis/screener_universe.json`.
+    - `WO-P4b`: Create `scripts/analysis/screener.py` (`make screen` in `Makefile`, `--tickers`,
+      `--bucket`, `--refresh`, `--offline`, `--json`, `--out`), add unit tests in
+      `tests/python/test_screener.py`, and document in `docs/fermat-pascal-kelly-system.md` (§1.1,
+      §5).
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 
