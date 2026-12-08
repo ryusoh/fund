@@ -409,13 +409,13 @@ confirms strong deterministic boundaries (`sync_configs.py` owns `market`/`deriv
 LLM authors scenarios and `belief_state`, SEC claims pass numeric-anchored verification), while
 identifying five concrete gaps where passive diagnostics or manual steps leave the loop incomplete:
 
-| Item | Focus                                                     | Status                            |
-| ---- | --------------------------------------------------------- | --------------------------------- |
-| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`)          |
-| P2   | Post-mortem & calibration feedback loop                   | Implemented (`e0d72a2f`)          |
-| P3   | Structured artifact & session provenance                  | Implemented (`c8d83fde`)          |
-| P4   | Deterministic screening funnel                            | Implemented (`4268776e` + WO-P4d) |
-| P5   | Broker trade import & holdings reconciliation             | Pending design                    |
+| Item | Focus                                                     | Status                                |
+| ---- | --------------------------------------------------------- | ------------------------------------- |
+| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`)              |
+| P2   | Post-mortem & calibration feedback loop                   | Implemented (`e0d72a2f`)              |
+| P3   | Structured artifact & session provenance                  | Implemented (`c8d83fde`)              |
+| P4   | Deterministic screening funnel                            | Implemented (`4268776e` + WO-P4d)     |
+| P5   | Broker trade import & holdings reconciliation             | Design locked; implementation pending |
 
 ### P1 — Active Monitoring, Risk-Redline & Pipeline-Failure Alerting
 
@@ -775,21 +775,149 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 
-- **Verified anchors & gap:**
+- **Verified anchors & baseline (2026-12-08):**
     - Trades are recorded manually via `./bin/holdings buy/sell`
       (`scripts/portfolio/manage_holdings.py`), with `scripts/watch_transactions.py` polling
-      `data/transactions.csv` to rerun `make twrr-refresh`.
-    - No automated broker trade-confirmation importer exists, and no automated invariant check
-      reconciles `data/transactions.csv` + `data/split_history.csv` against
-      `data/holdings_details.json`.
-- **Target scope:** Add a local-only, pure-Python broker CSV/OFX/Flex importer (never passing raw
-  brokerage statements to an LLM) and a deterministic reconciliation check (proposed
-  `scripts/portfolio/reconcile_holdings.py`, wired into verification/CI) asserting that replaying
-  `data/transactions.csv` + `data/split_history.csv` matches `data/holdings_details.json` shares
-  and average cost basis.
-- **Design decisions to settle:** Target broker export format(s); handling of fractional shares,
-  corporate actions/splits, and dividends/DRIP; tolerance for rounding drift in historical
-  average-cost replay.
+      `data/transactions.csv` and `data/split_history.csv` to rerun `make twrr-refresh`.
+      `manage_holdings.py` uses moving weighted-average cost, keeps the remaining average unchanged
+      on sells, supports fractional shares with `Decimal`, and rounds persisted average prices to
+      six decimal places.
+    - TWRR `step01` accepts only `Buy`/`Sell`; `step02` adjusts every trade strictly before a split
+      date; `step04` derives share counts; `step05` treats every non-zero-priced buy/sell as an
+      external cash flow. Thus a DRIP row at a real reinvestment price would currently inflate
+      contributions, while a zero-priced transfer would destroy average-cost provenance.
+    - `calculate_ratios.calculate_holdings()` independently replays split-adjusted shares but merges
+      `average_price` from `holdings_details.json` without checking equality. `step_validate.py`
+      checks only the aggregate historical/live seam at a coarse 10% tolerance, so per-ticker share
+      and cost drift can pass silently.
+    - A read-only Decimal replay probe against the live ledger found all four current positions
+      within `0.00001` share of `holdings_details.json`, plus five closed positions with negative
+      dust no larger than `0.00084` share. However, all four stored average costs differ from a
+      full-history replay. A strict full-history average-cost gate therefore cannot be enabled
+      without an explicit, human-reviewed legacy anchor.
+    - Yahoo Finance stock-actions cross-check (retrieved 2026-12-08): ANET `4:1` on `2021-11-18`
+      and `2024-12-04`, and NVDA `4:1` on `2021-07-20` plus `10:1` on `2024-06-10`, agree with
+      `split_history.csv`. SCHD is `3:1` on `2024-10-11` in Yahoo versus `2024-10-10` locally;
+      VT has dividend rows but no split rows. Yahoo is therefore an advisory cross-check, not an
+      authority that may silently rewrite corporate-action dates.
+- **Locked Design Decisions (2026-12-08):**
+    1. **Three-way authority model; broker statements stay local:**
+        - `transactions.csv` + `split_history.csv` remain the git-reviewed economic event ledger;
+          `holdings_details.json` is the current projection consumed by live pages; the broker
+          position statement is the independent external truth for as-of share counts.
+          Reconciliation compares all three rather than declaring the projection authoritative.
+          Broker cost figures are compared only when the statement supplies total cost on the same
+          moving-average basis; tax-lot/FIFO figures are reported as a method mismatch, never used
+          to overwrite the projection silently.
+        - Raw statements, account identifiers, parsed payloads, source IDs, backups, and import
+          receipts live only under gitignored `.agents/state/broker_imports/`. Raw brokerage data
+          is never sent to an LLM or any network service. Committed fixtures must be synthetic and
+          anonymized.
+        - Import is local CLI-only and dry-run by default. An explicit apply operation writes only
+          after parsing, duplicate review, and reconciliation against temporary outputs all pass;
+          it never auto-commits, pushes, or invokes the TWRR network pipeline itself.
+    2. **Import formats and deterministic identity:**
+        - Initial adapters: **IBKR Flex XML** (`Trade`, `CorporateAction`, `CashTransaction`, and
+          position snapshots), **OFX 2.x XML** investment-statement transactions plus `INVPOSLIST`,
+          and **generic CSV only through an explicit saved column mapping**. Arbitrary CSV header
+          guessing and OFX 1.x SGML are rejected with actionable errors rather than parsed
+          heuristically.
+        - Normalize into an internal event containing broker/account alias, source event ID,
+          execution timestamp, canonical symbol, event kind, signed side, quantity, execution
+          price, total fees, currency, and source fingerprint. XML parsing rejects DTD/entity
+          declarations and never fetches external schemas.
+        - Deduplicate first by `(broker, account_alias, source_event_id)` in local receipts, then
+          adopt legacy rows through a SHA-256 canonical-event **multiset** fingerprint. Multiset
+          counts preserve two genuinely identical fills; a boolean hash must not collapse them.
+          Ambiguous duplicates are quarantined for review, never silently dropped.
+        - Only USD events are initially importable. Non-USD rows, missing broker symbols, and
+          unmapped CUSIP/ISIN identifiers block apply; there is no implicit FX conversion or
+          ticker lookup. Trade/execution date, not settlement date, enters the ledger.
+    3. **Minimal backward-compatible ledger extension for real broker cash semantics:**
+        - Keep the existing five CSV columns and add optional `Fee` and `Cashflow Type` columns.
+          `Fee` is a non-negative USD total of commissions, taxes, and transaction charges;
+          blank legacy fees mean zero. `Cashflow Type` is `External` (blank legacy default) or
+          `Internal` (DRIP, transfer, or corporate-action cash-in-lieu).
+        - `step01` parses and validates these fields; `step05` computes external buy cash flow as
+          `-(quantity * price + fee)` and external sell cash flow as
+          `quantity * price - fee`, while internal events contribute zero. Preserve the legacy
+          zero-price cash-flow exemption. `step02`/`step04` continue to consume only side,
+          quantity, symbol, and date.
+        - Buy fees enter total cost basis; sell fees affect proceeds but not the remaining
+          average cost. `Executed Price` remains the actual fill price—fees are never folded into
+          it. No account IDs, broker source IDs, tax lots, or raw currency metadata enter public
+          CSV.
+    4. **Decimal replay, explicit tolerances, and a legacy anchor:**
+        - `scripts/portfolio/reconcile_holdings.py` uses `Decimal` end to end (no binary floats),
+          moving weighted-average cost, and original CSV row number as the deterministic tiebreaker
+          for same-day trades. Before a split's first post-split trading date, quantity is
+          multiplied and per-share cost divided by the ratio; total cost is unchanged. Sells reduce
+          quantity and total cost at the current average and never reset the remaining average.
+        - Active-position share tolerance is `0.0001` share per ticker. An absent closed position
+          accepts replay dust up to `0.01` share (matching TWRR's existing held-position floor);
+          anything more negative than `-0.01`, any true oversell, or a non-dust missing/extra
+          position is an error. Average-cost tolerance is
+          `max(0.0001 USD/share, expected_average * Decimal("1e-8"))`; calculations never round
+          mid-replay.
+        - Generate one git-reviewed `data/holdings_reconciliation_baseline.json` from the accepted
+          current projection. It records an as-of date, transaction and split-history prefix counts
+          plus canonical hashes, and per-ticker shares/total cost. Append-only future events keep
+          the anchor valid; editing either prefix makes it stale. CI replays forward from that
+          anchor and strictly checks shares and average cost. Full-history replay remains a
+          read-only legacy audit. Re-baselining is a separate reviewed operation and must never be
+          an importer side effect or an automatic fix for a red gate.
+    5. **Corporate actions, dividends, DRIP, and Yahoo's limited role:**
+        - `Split Date` means the **ex-date / first post-split trading date**, because `step02`
+          adjusts trades strictly before it. Audit the SCHD `2024-10-10` versus Yahoo
+          `2024-10-11` discrepancy before enabling the gate; no trade exists on that boundary in
+          the current ledger, but the convention still needs a regression fixture.
+        - Forward and reverse splits live only in `split_history.csv`, deduplicated by
+          `(symbol, ex_date, ratio)`. Broker rows may propose a reviewed split edit; Yahoo
+          `Ticker.actions` is an optional on-demand secondary check only, never a nightly/CI
+          dependency and never an automatic writer. Yahoo dividend history is not a source for
+          broker cash amounts, execution prices, fees, taxes, or DRIP fills.
+        - Ordinary cash dividends create no stock-ledger row. DRIP creates a `Buy` at the broker's
+          actual reinvestment price with `Cashflow Type=Internal`; split/corporate-action
+          fractional cash-in-lieu creates an `Internal` sell at actual proceeds. This keeps TWRR
+          contributions correct while preserving shares and moving-average cost.
+        - Transfers lacking carried-over basis, mergers, spin-offs, ticker changes, and other
+          complex corporate actions are quarantined for manual review. No zero-priced buy may
+          invent basis. Tax-lot FIFO/specific identification and cash-dividend total-return
+          accounting are explicit non-goals for this work stream.
+    6. **Read-only gate and failure-closed apply:**
+        - Add `make reconcile-holdings` for the deterministic three-way report and JSON diagnostics;
+          wire the anchored gate into both `make precommit` (therefore CI) and `make twrr-validate`
+          before generated outputs can be committed. Importers and Yahoo checks never run in CI.
+        - Apply stages transaction, split, and holdings-projection changes in temporary files,
+          reruns reconciliation, then uses same-directory atomic replacement with local backup /
+          rollback across the multi-file write. Any unsupported event, negative position, stale
+          baseline, or post-apply mismatch aborts without publishing partial state.
+- **Work-order breakdown:**
+    - `WO-P5a` [pending]: Build the pure Decimal replay/read-only report in
+      `scripts/portfolio/reconcile_holdings.py`; add fixtures for fractional fills, repeated
+      identical fills, same-day ordering, forward/reverse splits, split-date boundary trades,
+      sells, dust, oversells, and extra/missing positions in
+      `tests/python/test_reconcile_holdings.py`.
+    - `WO-P5b` [pending]: Add optional `Fee` / `Cashflow Type` handling to TWRR `step01`/`step05`,
+      generate the reviewed legacy anchor, audit SCHD's split date, and enforce the anchored share /
+      average-cost gate. Extend TWRR and reconciliation tests with external, internal, fee-bearing,
+      stale-anchor, and legacy-drift cases.
+    - `WO-P5c` [pending]: Implement `scripts/portfolio/import_broker_trades.py` with normalized
+      events, local-only receipts, source-ID + multiset dedupe, redacted dry-run diagnostics, and
+      failure-closed staged apply/rollback. Test repeated imports, identical legitimate fills,
+      ambiguous duplicates, unsupported currencies, and write failures without real statements.
+    - `WO-P5d` [pending]: Add IBKR Flex, OFX 2.x, and explicitly mapped CSV adapters with synthetic
+      fixtures. Cover execution-vs-settlement dates, position snapshots and as-of dates, symbol
+      mapping, fees, fractional quantities, DTD/entity rejection, malformed rows, and unsupported
+      OFX 1.x / ambiguous CSV fail-closed behavior.
+    - `WO-P5e` [pending]: Add split proposal/deduplication, ordinary-dividend exclusion, DRIP and
+      cash-in-lieu internal events, and the optional cached Yahoo actions cross-check. Cover ANET /
+      NVDA agreements, the SCHD date discrepancy, reverse splits, missing transfer basis, and
+      quarantined complex actions; assert no network access in default import/reconcile paths.
+    - `WO-P5f` [pending]: Wire `make reconcile-holdings`, `make precommit`, and
+      `make twrr-validate`; update `docs/twrr-data-pipeline.md` and CLI help; run an end-to-end
+      dry-run and apply against temporary copies, then prove repeated import is a no-op and a
+      deliberate ledger/projection mismatch fails the gate.
 
 ### Explicit Non-Goals (2026-12-08 Audit)
 
