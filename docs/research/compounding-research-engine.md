@@ -967,7 +967,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       cached Yahoo actions cross-check. Cover ANET/NVDA agreements, the SCHD date discrepancy,
       reverse splits, and quarantined complex actions; default reconcile/inference paths stay
       offline.
-    - `WO-P5e` [pending/core]: Wire `make reconcile-holdings`, `make precommit`, and
+    - `WO-P5e` [done]: Wire `make reconcile-holdings`, `make precommit`, and
       `make twrr-validate`; update `docs/twrr-data-pipeline.md` and CLI help. Prove the complete
       migration runs from existing repository files alone, inferred output preserves current
       holdings cost, aggregate fallback needs no prompt, and a deliberate share mismatch fails.

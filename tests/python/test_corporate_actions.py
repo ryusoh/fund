@@ -6,6 +6,7 @@ import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import Dict
 
 import pytest
 
@@ -116,7 +117,7 @@ class TestCompareActions:
 
         report = actions.compare_actions(local, yahoo)
 
-        by_status = {}
+        by_status: Dict[str, list] = {}
         for item in report.comparisons:
             by_status.setdefault(item.status, []).append(item)
         assert [c.ratio for c in by_status[actions.STATUS_MATCH]] == ['1:10']

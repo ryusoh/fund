@@ -130,6 +130,9 @@ class Issue:
 class ReconciliationReport:
     positions: Dict[str, Position] = field(default_factory=dict)
     issues: List[Issue] = field(default_factory=list)
+    # Row number -> ((lot_id, quantity), ...) consumed by each legacy sale,
+    # populated only when replay_report runs with a legacy_priority.
+    legacy_allocations: Dict[int, Tuple[Tuple[str, Decimal], ...]] = field(default_factory=dict)
 
     @property
     def has_issues(self) -> bool:
@@ -352,7 +355,10 @@ def _consume_legacy_pool(
 ) -> None:
     open_lots = [(lot_id, lot) for lot_id, lot in lots.items() if lot.quantity > 0]
     available = sum((lot.quantity for _, lot in open_lots), Decimal('0'))
-    if available <= 0 or transaction.quantity > available:
+    # Pro-rata division under REPLAY_DECIMAL_PRECISION leaks sub-dust
+    # rounding per lot per sale; compare with dust tolerance so cumulative
+    # residue never fails an exactly-covered sale.
+    if available <= 0 or transaction.quantity > available + POSITION_DUST_SHARES:
         raise LotReplayError(
             f'Row {transaction.row_number}: legacy sale exceeds available lot inventory'
         )
@@ -408,6 +414,7 @@ def consume_lots_ordered(
     lots: Dict[str, OpenLot],
     position: Position,
     priority: str,
+    allocations: Optional[List[Tuple[str, Decimal]]] = None,
 ) -> None:
     """Consume a legacy sale greedily by a deterministic disposal priority.
 
@@ -418,7 +425,9 @@ def consume_lots_ordered(
         raise LotReplayError(f'Unknown disposal priority: {priority!r}')
     open_lots = [(lot_id, lot) for lot_id, lot in lots.items() if lot.quantity > 0]
     available = sum((lot.quantity for _, lot in open_lots), Decimal('0'))
-    if available <= 0 or transaction.quantity > available:
+    # Same dust tolerance as _consume_legacy_pool: priority consumption
+    # divides by unit costs too, so residue must not fail an exact cover.
+    if available <= 0 or transaction.quantity > available + POSITION_DUST_SHARES:
         raise LotReplayError(
             f'Row {transaction.row_number}: legacy sale exceeds available lot inventory'
         )
@@ -442,6 +451,8 @@ def consume_lots_ordered(
         lot.total_cost -= consumed * lot.unit_cost
         lot.quantity -= consumed
         remaining -= consumed
+        if allocations is not None:
+            allocations.append((lot_id, consumed))
         if lot.quantity == 0:
             lot.total_cost = Decimal('0')
             del lots[lot_id]
@@ -496,9 +507,15 @@ def replay_report(
                         elif transaction.lot_allocations:
                             _consume_explicit_lots(transaction, position, position.lots)
                         elif legacy_priority is not None:
+                            consumed: List[Tuple[str, Decimal]] = []
                             consume_lots_ordered(
-                                transaction, position.lots, position, legacy_priority
+                                transaction,
+                                position.lots,
+                                position,
+                                legacy_priority,
+                                allocations=consumed,
                             )
+                            report.legacy_allocations[transaction.row_number] = tuple(consumed)
                         else:
                             _consume_legacy_pool(transaction, position.lots, position)
                     except LotReplayError as exc:
@@ -821,6 +838,25 @@ def baseline_positions(baseline: Baseline) -> Dict[str, Position]:
     return positions
 
 
+def gate_issues(report: ReconciliationReport) -> List[Issue]:
+    """Issues that fail the holdings gate.
+
+    AVERAGE_COST_MISMATCH on an EXACT position is a hard failure: the ledger
+    claims exact cost but does not reproduce it. On INFERRED or ESTIMATED
+    positions the mismatch is the honestly labelled approximation of legacy
+    tax-lot truth and stays a warning, not a gate failure.
+    """
+    hard: List[Issue] = []
+    for issue in report.issues:
+        if issue.code != 'AVERAGE_COST_MISMATCH':
+            hard.append(issue)
+            continue
+        position = report.positions.get(issue.ticker)
+        if position is not None and position.cost_quality == 'EXACT':
+            hard.append(issue)
+    return hard
+
+
 def compare_baseline(positions: Dict[str, Position], baseline: Baseline) -> List[Issue]:
     expected: Dict[str, Dict[str, Decimal]] = {}
     for ticker, position in baseline_positions(baseline).items():
@@ -884,17 +920,60 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--splits', type=Path, default=DEFAULT_SPLITS_PATH)
     parser.add_argument('--holdings', type=Path, default=DEFAULT_HOLDINGS_PATH)
     parser.add_argument('--json', action='store_true', help='Emit JSON instead of text')
+    parser.add_argument(
+        '--baseline',
+        type=Path,
+        default=None,
+        help=(
+            'Versioned anchor file; when it exists, check runs anchored against it '
+            '(defaults to data/holdings_baseline.json for the default repo inputs)'
+        ),
+    )
+    parser.add_argument(
+        '--create-baseline',
+        action='store_true',
+        help='Write a fresh baseline from current holdings and exit',
+    )
     return parser
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
+    baseline_path = args.baseline
+    if baseline_path is None and (
+        args.transactions == DEFAULT_TRANSACTIONS_PATH
+        and args.splits == DEFAULT_SPLITS_PATH
+        and args.holdings == DEFAULT_HOLDINGS_PATH
+    ):
+        baseline_path = DEFAULT_BASELINE_PATH
     try:
-        report = reconcile(
-            load_transactions(args.transactions),
-            load_splits(args.splits),
-            load_holdings(args.holdings),
-        )
+        if args.create_baseline:
+            baseline = create_baseline(
+                load_holdings(args.holdings),
+                args.transactions,
+                args.splits,
+                date.today(),
+            )
+            save_baseline(baseline, baseline_path or DEFAULT_BASELINE_PATH)
+            print(
+                f'Wrote baseline for {len(baseline.lots)} ticker(s) to '
+                f'{baseline_path or DEFAULT_BASELINE_PATH}'
+            )
+            return 0
+        transactions = load_transactions(args.transactions)
+        splits = load_splits(args.splits)
+        if baseline_path is not None and baseline_path.exists():
+            anchored = True
+            report = reconcile_anchored(
+                transactions,
+                splits,
+                load_baseline(baseline_path),
+                transactions_path=args.transactions,
+                splits_path=args.splits,
+            )
+        else:
+            anchored = False
+            report = reconcile(transactions, splits, load_holdings(args.holdings))
     except (FileNotFoundError, LotReplayError, json.JSONDecodeError) as exc:
         print(f'ERROR: {exc}', file=sys.stderr)
         return 2
@@ -903,7 +982,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
     else:
         print(render_text(report))
-    return 0
+    # Anchored comparison doubles as the holdings gate: share mismatches,
+    # stale baselines, and exact-position cost drift fail the check, while
+    # labelled ESTIMATED/INFERRED approximation stays a warning.
+    return 2 if anchored and gate_issues(report) else 0
 
 
 if __name__ == '__main__':

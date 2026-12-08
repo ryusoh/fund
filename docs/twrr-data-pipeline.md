@@ -190,6 +190,28 @@ run — so nothing is committed — when:
   the upstream snapshot was stale (mode 3, second variant),
 - the historical tail and the real-time balance differ by > 10% (seam drift).
 
+Since WO-P5e, `make twrr-validate` also runs `make reconcile-holdings`
+(`scripts/portfolio/reconcile_holdings.py`): a Decimal replay of
+`data/transactions.csv` against the versioned anchor in
+`data/holdings_baseline.json`. It fails the run on share mismatches, stale
+baselines (the anchor stores SHA-256 prefixes of the ledger and split files,
+tolerant of appends but not edits), and average-cost drift on positions the
+replay labels `EXACT`. Labelled `ESTIMATED`/`INFERRED` approximation of
+legacy tax-lot truth — the broker average cost a FIFO-style replay cannot
+reproduce — stays a warning, not a failure. The gate is offline and takes
+~1s; it also runs as part of `make precommit`.
+
+The one-shot migration behind the anchor lives in
+`scripts/portfolio/migrate_holdings.py`: it derives the optional
+`Lot Allocations` column for legacy sells from repository files alone,
+non-interactively. When a deterministic disposal rule (fifo/lifo/hifo/lofo)
+reproduces the anchored total cost the sell is labelled INFERRED and written
+with explicit lot hashes; otherwise it honestly falls back to the aggregate
+estimate (`AGGREGATE_ESTIMATE`) and keeps consuming the pro-rata legacy pool.
+Migration output is a mathematical approximation, never recovered brokerage
+tax-lot fact. Re-anchor after the holdings actually change:
+`python3 -m scripts.portfolio.reconcile_holdings --create-baseline`.
+
 The workflow also has a **safety-net cron at 05:12 UTC Tue–Sat** (~00:12 ET,
 past Yahoo's rollover window) that rescues the day when the main run failed or
 was congestion-delayed into the window. The pipeline is **not idempotent** —

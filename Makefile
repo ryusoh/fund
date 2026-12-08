@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap factor-attribution risk-alerts calibration-report provenance screen screen-market screen-public anki-diag _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap factor-attribution risk-alerts calibration-report provenance screen screen-market screen-public anki-diag _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -95,7 +95,7 @@ hooks:
 		fi; \
 	fi
 
-precommit: hooks fmt-check
+precommit: hooks fmt-check reconcile-holdings
 	@# Run pre-commit only if a config exists
 	@if [ -f .pre-commit-config.yaml ]; then \
 		$(PY) -m pre_commit run --all-files --show-diff-on-failure --color never; \
@@ -401,6 +401,14 @@ twrr-validate:
 	@# historical/real-time seam gap). Run after twrr-refresh, before committing.
 	$(PYTHON_BIN) scripts/twrr/step_validate.py
 	$(PYTHON_BIN) scripts/validate_frontend_figures.py data/output/figures
+	@$(MAKE) reconcile-holdings
+
+reconcile-holdings:
+	@# Holdings gate: replay the transaction ledger against the versioned
+	@# baseline anchor (data/holdings_baseline.json). Fails on share
+	@# mismatches, stale baselines, and exact-position cost drift; labelled
+	@# ESTIMATED/INFERRED approximation stays a warning. Offline, ~1s.
+	$(PYTHON_BIN) scripts/portfolio/reconcile_holdings.py
 
 belief-gap:
 	$(PY) -m scripts.analysis.belief_gap --all
