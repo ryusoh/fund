@@ -22,6 +22,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.anki_prior import (
     DEFAULT_CACHE_PATH,
     DEFAULT_CONFIG_PATH,
+    _centrality_percentiles,
     _default_anki_root,
     _pagerank_percentiles,
     classify_bucket,
@@ -228,13 +229,12 @@ FINANCIAL_ACRONYM_STOPLIST: frozenset[str] = frozenset(
 
 EXPLICIT_TICKER_RE = re.compile(
     r"(?:"
-    r"\$([A-Z]{1,5}(?:-[A-Z])?)"
-    r"|\b(?:NYSE|NASDAQ|AMEX)\s*:\s*([A-Z]{1,5}(?:-[A-Z])?)"
-    r"|\(([A-Z]{2,5}(?:-[A-Z])?)\)"
-    r"|\b(\d{4}\.HK|\d{6}\.(?:SS|SZ))\b"
+    r"\$([A-Z]{1,5}(?:-[A-Z])?)(?![A-Za-z0-9])"
+    r"|(?<![A-Za-z0-9])(?:NYSE|NASDAQ|AMEX)\s*[:：]\s*([A-Z]{1,5}(?:-[A-Z])?)(?![A-Za-z0-9])"
+    r"|(?<![A-Za-z0-9])(\d{4}\.HK|\d{6}\.(?:SS|SZ))(?![A-Za-z0-9])"
     r")"
 )
-UPPER_WORD_RE = re.compile(r"\b([A-Z]{2,5}(?:-[A-Z])?)\b")
+UPPER_WORD_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z]{2,5}(?:-[A-Z])?)(?![A-Za-z0-9])")
 
 MIN_SEED_NOTES = 2
 MIN_SEED_CONSOLIDATED = 1
@@ -397,6 +397,9 @@ def extract_anki_seeds(
     docs = corpus.get("docs") or []
     stats_map = corpus.get("stats") or {}
     percentiles = _pagerank_percentiles(corpus.get("pagerank") or {})
+    centrality = _centrality_percentiles(
+        corpus.get("pagerank") or {}, corpus.get("adjacency") or {}
+    )
     aliases_by_sym = _compile_alias_patterns(local_config)
     seed_guids_by_sym: dict[str, set[str]] = defaultdict(set)
 
@@ -434,7 +437,7 @@ def extract_anki_seeds(
     for sym, row in sorted(tallies.items()):
         pr_pct = round(float(row["maxPagerankPct"]), 4)
         _nb, graph_score, fp_hits = compute_node_neighborhood(
-            seed_guids_by_sym[sym], corpus, percentiles
+            seed_guids_by_sym[sym], corpus, centrality
         )
         qualifies = (
             row["totalNotes"] >= MIN_SEED_NOTES
@@ -501,13 +504,17 @@ def score_ticker_competence(
     aliases_by_sym = _compile_alias_patterns(local_config)
     extra_terms = list(aliases_by_sym.get(sym) or [])
     if company_name:
-        extra_terms.extend(t for t in tokenize(company_name) if len(t) >= 3)
+        extra_terms.extend(
+            t for t in tokenize(company_name) if len(t) >= 3 or (len(t) == 2 and not t.isascii())
+        )
 
     sym_pattern = re.compile(rf"(?<![A-Z0-9]){re.escape(sym)}(?![A-Z0-9])")
     kw_tokens = {t.lower() for kw in (domain_keywords or []) for t in tokenize(kw)}
 
     stats_map = corpus.get("stats") or {}
-    percentiles = _pagerank_percentiles(corpus.get("pagerank") or {})
+    pagerank_map = corpus.get("pagerank") or {}
+    percentiles = _pagerank_percentiles(pagerank_map)
+    centrality = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
 
     total_notes = 0
     consolidated_notes = 0
@@ -540,7 +547,7 @@ def score_ticker_competence(
                 domain_guids.add(guid)
 
     neighborhood, graph_score, fp_hits = compute_node_neighborhood(
-        direct_guids | domain_guids, corpus, percentiles
+        direct_guids | domain_guids, corpus, centrality
     )
     dd_tier = _assign_dd_tier(total_notes, consolidated_notes, max_pr, domain_hub_hits, graph_score)
     return {

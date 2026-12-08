@@ -410,6 +410,19 @@ def _pagerank_percentiles(pagerank: dict[str, float]) -> dict[str, float]:
     return {guid: bisect_left(ordered, value) / count for guid, value in pagerank.items()}
 
 
+def _centrality_percentiles(
+    pagerank: dict[str, float], adjacency: dict[str, list[str]]
+) -> dict[str, float]:
+    """Composite centrality percentile: max(directed PR pct, undirected degree pct)."""
+    if not pagerank:
+        return {}
+    pr_pct = _pagerank_percentiles(pagerank)
+    deg_pct = _pagerank_percentiles(
+        {guid: float(len(adjacency.get(guid, []))) for guid in pagerank}
+    )
+    return {guid: max(pr_pct.get(guid, 0.0), deg_pct.get(guid, 0.0)) for guid in pagerank}
+
+
 def _doc_record(
     doc: dict[str, Any],
     score: float,
@@ -492,6 +505,7 @@ def _first_principles_anchors(
     docs_by_guid: dict[str, dict[str, Any]],
     corpus: dict[str, Any],
     percentiles: dict[str, float],
+    centrality: dict[str, float],
     top: int,
     *,
     excerpt_chars: int = 0,
@@ -506,13 +520,13 @@ def _first_principles_anchors(
                 continue
             if classify_bucket(stats_map.get(neighbor)) != "consolidated":
                 continue
-            if percentiles.get(neighbor, 0.0) < FIRST_PRINCIPLES_MIN_PR_PCT:
+            if centrality.get(neighbor, 0.0) < FIRST_PRINCIPLES_MIN_PR_PCT:
                 continue
             bridge_counts[neighbor] += 1
 
     ranked = sorted(
         bridge_counts,
-        key=lambda g: (bridge_counts[g], corpus["pagerank"].get(g, 0.0)),
+        key=lambda g: (bridge_counts[g], centrality.get(g, 0.0), corpus["pagerank"].get(g, 0.0)),
         reverse=True,
     )
     anchors = []
@@ -521,6 +535,7 @@ def _first_principles_anchors(
             docs_by_guid[guid], 0.0, corpus, percentiles, excerpt_chars=excerpt_chars
         )
         record["bridgeLinks"] = bridge_counts[guid]
+        record["centralityPct"] = round(centrality.get(guid, 0.0), 4)
         anchors.append(record)
     return anchors
 
@@ -557,6 +572,7 @@ def build_prior_brief(
     docs = _filter_docs(corpus["docs"], list(local_config.get("exclude_tags") or []))
     docs_by_guid = {d["guid"]: d for d in docs}
     percentiles = _pagerank_percentiles(corpus["pagerank"])
+    centrality = _centrality_percentiles(corpus["pagerank"], corpus["adjacency"])
     seeds = build_seed_groups(symbol, config, local_config, extra_query)
     all_scores = score_groups(docs, seeds)
     groups: list[dict[str, Any]] = []
@@ -582,6 +598,7 @@ def build_prior_brief(
             docs_by_guid,
             corpus,
             percentiles,
+            centrality,
             top,
             excerpt_chars=excerpt_chars,
         ),
@@ -625,7 +642,7 @@ def format_brief(brief: dict[str, Any]) -> str:
         lines.append("Markov blanket (1-hop neighbors):")
         lines.extend(_format_hit(hit) for hit in brief["blanket"])
     if brief.get("firstPrinciples"):
-        lines.append("First-principles anchors (2-hop consolidated top-quartile PR hubs):")
+        lines.append("First-principles anchors (2-hop consolidated top-quartile structural hubs):")
         lines.extend(_format_hit(hit) for hit in brief["firstPrinciples"])
     return "\n".join(lines)
 

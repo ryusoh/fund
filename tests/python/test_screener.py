@@ -398,3 +398,127 @@ def test_graph_propagation_first_principles_and_holding_overlap(tmp_path: Path) 
     assert "neighborhood" not in raw_out
     assert "phys1" not in raw_out
     assert "CORRELATED:AVGO" in screener.format_screener_table(payload)
+
+
+def test_cjk_prose_ticker_boundaries_acronym_filter_and_bilingual_keywords(
+    tmp_path: Path,
+) -> None:
+    anki_root = tmp_path / "anki_cjk"
+    notes = [
+        {
+            "guid": "tsm1",
+            "deck": "金融",
+            "flds": "台积电TSM产能瓶颈\x1f先进封装与晶圆良率",
+            "tags": "",
+        },
+        {
+            "guid": "nv1",
+            "deck": "金融",
+            "flds": "为什么分析（NVDA）护城河需要看系统耦合？\x1f算力集群与光互连",
+            "tags": "",
+        },
+        {
+            "guid": "acr1",
+            "deck": "金融",
+            "flds": "量子色动力学(QCD)与奇异值分解（SVD）\x1f快速傅里叶变换(FFT)数学基础",
+            "tags": "",
+        },
+        {
+            "guid": "dom1",
+            "deck": "金融",
+            "flds": "为什么高速光模块和先进晶圆决定互连极限？\x1f光通信与半导体封装",
+            "tags": "",
+        },
+        {
+            "guid": "hub_b1",
+            "deck": "金融",
+            "flds": "系统互连桥接笔记\x1f连接测试公司与第一性原理",
+            "tags": "",
+        },
+        {
+            "guid": "hub_b2",
+            "deck": "金融",
+            "flds": "先进封装桥接笔记\x1f良率与互连密度",
+            "tags": "",
+        },
+        {
+            "guid": "fp_cjk",
+            "deck": "金融",
+            "flds": "为什么香农极限与热力学能耗下限无法绕过？\x1f第一性原理缩放极限",
+            "tags": "",
+        },
+        {"guid": "c1", "deck": "金融", "flds": "关联一\x1f物理约束", "tags": ""},
+        {"guid": "c2", "deck": "金融", "flds": "关联二\x1f热力学约束", "tags": ""},
+        {"guid": "c3", "deck": "金融", "flds": "关联三\x1f信号完整性", "tags": ""},
+        {"guid": "z1", "deck": "金融", "flds": "Filler A\x1fnoise", "tags": ""},
+        {"guid": "z2", "deck": "金融", "flds": "Filler B\x1fnoise", "tags": ""},
+        {"guid": "z3", "deck": "金融", "flds": "Filler C\x1fnoise", "tags": ""},
+    ]
+    anki_notes = [{"guid": n["guid"], "id": idx} for idx, n in enumerate(notes, start=1)]
+    cards = [
+        {"nid": 1, "reps": 5, "lapses": 0, "ivl": 240},
+        {"nid": 2, "reps": 5, "lapses": 0, "ivl": 240},
+        {"nid": 3, "reps": 5, "lapses": 0, "ivl": 240},
+        {"nid": 4, "reps": 5, "lapses": 0, "ivl": 240},
+        {"nid": 5, "reps": 5, "lapses": 0, "ivl": 240},
+        {"nid": 6, "reps": 5, "lapses": 0, "ivl": 240},
+        {"nid": 7, "reps": 6, "lapses": 0, "ivl": 300},
+    ]
+    # Give fp_cjk low quantized directed PageRank (0.08) but high undirected degree (4 neighbors).
+    graph = {
+        "nodes": [
+            {"id": "tsm1", "deck": "金融", "pagerank": 0.10},
+            {"id": "nv1", "deck": "金融", "pagerank": 0.10},
+            {"id": "acr1", "deck": "金融", "pagerank": 0.20},
+            {"id": "dom1", "deck": "金融", "pagerank": 0.10},
+            {"id": "hub_b1", "deck": "金融", "pagerank": 0.25},
+            {"id": "hub_b2", "deck": "金融", "pagerank": 0.28},
+            {"id": "fp_cjk", "deck": "金融", "pagerank": 0.08},
+            {"id": "c1", "deck": "金融", "pagerank": 0.05},
+            {"id": "c2", "deck": "金融", "pagerank": 0.05},
+            {"id": "c3", "deck": "金融", "pagerank": 0.05},
+            {"id": "z1", "deck": "金融", "pagerank": 0.90},
+            {"id": "z2", "deck": "金融", "pagerank": 0.91},
+            {"id": "z3", "deck": "金融", "pagerank": 0.92},
+        ],
+        "links": [
+            {"source": "dom1", "target": "hub_b1"},
+            {"source": "dom1", "target": "hub_b2"},
+            {"source": "hub_b1", "target": "fp_cjk"},
+            {"source": "fp_cjk", "target": "c1"},
+            {"source": "fp_cjk", "target": "c2"},
+            {"source": "fp_cjk", "target": "c3"},
+        ],
+    }
+    _write_gz_json(anki_root / "data" / "cloudflare" / "collection" / "notes.json.gz", notes)
+    _write_gz_json(anki_root / "data" / "anki" / "notes.json.gz", anki_notes)
+    _write_gz_json(anki_root / "data" / "anki" / "cards.json.gz", cards)
+    (anki_root / "graph").mkdir(parents=True, exist_ok=True)
+    (anki_root / "graph" / "graph_data.json").write_text(json.dumps(graph), encoding="utf-8")
+
+    ctx = anki_screener_seed.load_or_build_anki_context(
+        anki_root=anki_root,
+        cache_path=tmp_path / "cjk_cache.json.gz",
+        config_path=None,
+        sec_cache_path=tmp_path / "missing_sec.json",
+        seeds_out_path=tmp_path / "cjk_seeds.json",
+        extra_tickers={"TSM", "NVDA"},
+        write_seeds=True,
+    )
+    seeds = ctx["seeds"]
+    assert "TSM" in seeds
+    assert "NVDA" in seeds
+    assert "QCD" not in seeds
+    assert "SVD" not in seeds
+    assert "FFT" not in seeds
+
+    comp = anki_screener_seed.score_ticker_competence(
+        "NEWCO",
+        ctx["corpus"],
+        {},
+        domain_keywords=["光模块", "晶圆", "光通信", "半导体"],
+    )
+    assert comp["domainHubHits"] >= 1
+    assert comp["firstPrinciplesHits"] == 1
+    assert comp["graphScore"] >= anki_screener_seed.GRAPH_SEED_SCORE_FLOOR
+    assert comp["ddTier"] == "PARTIAL"

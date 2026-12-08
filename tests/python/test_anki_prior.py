@@ -451,3 +451,52 @@ def test_first_principles_two_hop_anchors() -> None:
     assert "Shannon capacity" in rendered
     assert "Fragile math" not in rendered
     assert "Low PR hub" not in rendered
+
+
+def test_first_principles_cjk_prose_high_degree_low_pr() -> None:
+    corpus = {
+        "docs": [
+            {"guid": "seed1", "label": "TST switch", "tags": [], "text": "TST ethernet"},
+            {"guid": "b1", "label": "光互连核心概念", "tags": [], "text": "光模块 功耗"},
+            {"guid": "fp_cjk", "label": "为什么香农极限决定了光互连的能耗下限？", "tags": [], "text": "信息论 热力学"},
+            {"guid": "fp_low", "label": "普通概念卡", "tags": [], "text": "一般描述"},
+            {"guid": "n1", "label": "关联卡一", "tags": [], "text": "关联一"},
+            {"guid": "n2", "label": "关联卡二", "tags": [], "text": "关联二"},
+            {"guid": "n3", "label": "关联卡三", "tags": [], "text": "关联三"},
+            {"guid": "d1", "label": "Filler A", "tags": [], "text": "filler one"},
+            {"guid": "d2", "label": "Filler B", "tags": [], "text": "filler two"},
+            {"guid": "d3", "label": "Filler C", "tags": [], "text": "filler three"},
+        ],
+        "pagerank": {
+            "seed1": 0.08,
+            "b1": 0.08,
+            "fp_cjk": 0.08,
+            "fp_low": 0.08,
+            "n1": 0.05,
+            "n2": 0.05,
+            "n3": 0.05,
+            "d1": 0.90,
+            "d2": 0.91,
+            "d3": 0.92,
+        },
+        "adjacency": {
+            "seed1": ["b1"],
+            "b1": ["seed1", "fp_cjk", "fp_low"],
+            "fp_cjk": ["b1", "n1", "n2", "n3"],
+            "fp_low": ["b1"],
+            "n1": ["fp_cjk"],
+            "n2": ["fp_cjk"],
+            "n3": ["fp_cjk"],
+        },
+        "noteIds": {"seed1": 1, "b1": 2, "fp_cjk": 3, "fp_low": 4},
+        "stats": {
+            "seed1": [4, 0, 200],
+            "b1": [4, 0, 200],
+            "fp_cjk": [6, 0, 320],
+            "fp_low": [6, 0, 320],
+        },
+    }
+    brief = anki_prior.build_prior_brief("TST", {"name": "TST", "scenarios": []}, corpus, {})
+    assert [h["guid"] for h in brief["firstPrinciples"]] == ["fp_cjk"]
+    assert brief["firstPrinciples"][0]["centralityPct"] >= 0.75
+    assert brief["firstPrinciples"][0]["pagerankPct"] < 0.75
