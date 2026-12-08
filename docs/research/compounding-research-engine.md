@@ -693,6 +693,40 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
         - Scores every candidate as `WARM`, `PARTIAL`, or `COLD` (plus domain-hub spillover) and
           ranks `WARM > PARTIAL > COLD` **within** each financial bucket so low-DD-effort fat
           pitches surface first without overriding quality or price gates.
+    5. **Composite centrality, CJK-safe extraction & deterministic graph-centroid domain
+       resolution (`WO-P4e`):**
+        - **Composite structural centrality (`max(PR_pct, degree_pct)` — shipped in `806820a8`):**
+          Neutralizes directed-PageRank quantization plateaus and in-degree bias on long CJK prose
+          fronts (which cite many concepts outgoing without being matched verbatim as incoming
+          substrings), ensuring both canonical short-front terms and deep CJK first-principles
+          prose cards qualify fairly as top-quartile structural hubs.
+        - **ASCII-boundary ticker extraction (`806820a8`):** Uses
+          `(?<![A-Za-z0-9])...(?![A-Za-z0-9])` so unspaced CJK+ticker mentions match while
+          dropping un-whitelisted parenthesized `(ACRONYM)` matching so physics/math/networking
+          acronyms in CJK prose do not create false-positive ticker seeds.
+        - **Why static bucket `keywords` are retired (`WO-P4e`):** Static JSON keywords drift
+          behind the live Anki deck, require manual bilingual guesswork, and flood every ticker in a
+          bucket with the same broad `domain_guids`, inflating `graphScore` for unfamiliar tickers
+          and washing out per-ticker `compute_holding_overlap()` (`ORTHOGONAL` vs.
+          `CORRELATED:<SYM>`) distinctions.
+        - **Two-tier deterministic graph-centroid resolver (`WO-P4e`):**
+            - **Direct-first rule (zero cross-bucket pollution):** Tickers with `>= 1` direct Anki
+              notes (and all `holding_neighborhoods`) walk 1–2 hops strictly from `direct_guids`,
+              never mixing in bucket-wide seeds.
+            - **Tier 1 — Peer-ticker 1-hop graph centroid (for 0-direct-note tickers):**
+              Precompute each curated bucket's shared 1-hop Markov-blanket hubs across bucket peers'
+              `direct_guids`, keeping consolidated/intermediate nodes linked to `>= 2` distinct peers
+              (`PEER_CENTROID_MIN_PEERS = 2`), ranked deterministically by
+              `(peer_count, centrality, pagerank, guid)` and capped at `PEER_CENTROID_TOP_K = 10`.
+              Automatically language-agnostic (English, CJK prose, physics/math hubs) and strictly
+              in-memory / gitignored (zero R2 privacy leakage).
+            - **Tier 2 — Bounded BM25 fallback (only when both `direct_guids` and peer centroid are
+              empty):** Run `anki_prior.score_groups()` using `yfinance` `industry` + `sector` (plus
+              optional `keywords` override if present), filtered to `consolidated`/`intermediate`
+              notes and capped at `DOMAIN_FALLBACK_TOP_K = 5`.
+        - **Universe schema cleanup:** Remove hardcoded `keywords` arrays from
+          `data/analysis/screener_universe.json` (keeping `keywords` optional in `_load_universe()`
+          for ad-hoc cold-start buckets).
 - **Work-order breakdown:**
     - `WO-P4a` [done]: Added `"screener_universe.json"` to `NON_TICKER_ANALYSIS_FILES`
       (`scripts/analysis/constants.py` + preservation tests in
@@ -710,6 +744,12 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       added 2-hop consolidated top-quartile PageRank **First-Principles Anchors** to
       `scripts/analysis/anki_prior.py` (`+ tests/python/test_anki_prior.py` and
       `.agents/skills/thesis-update/SKILL.md`).
+    - `WO-P4e` [planned]: Replace hardcoded bucket `keywords` in
+      `data/analysis/screener_universe.json` with `find_direct_ticker_guids()`,
+      `build_peer_graph_centroid()`, and bounded `_bm25_domain_fallback_guids()` in
+      `scripts/analysis/anki_screener_seed.py`; wire clean holding neighborhoods + per-bucket peer
+      centroids in `scripts/analysis/screener.py`; update synthetic tests in
+      `tests/python/test_screener.py` and living spec in `docs/fermat-pascal-kelly-system.md` §5.
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 
