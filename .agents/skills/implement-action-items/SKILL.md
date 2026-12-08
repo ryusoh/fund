@@ -42,7 +42,7 @@ verified work order. Pushing stays with the user.
    self-referential commit hashes; the commit body carries the WO number). Stage
    explicit file paths (`git add <files> <doc>` — avoid wildcards over
    partially gitignored directories like `data/analysis/*.json`, which hit
-   gitignored `theme_timeline.json` and exit 1); use a Conventional Commits
+   gitignored files under `data/` and exit 1); use a Conventional Commits
    subject (`type(scope): summary`) with the work-order number in the body.
    Each item gets its own new commit — leave earlier commits and the remote as
    they are.

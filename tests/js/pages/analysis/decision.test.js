@@ -192,6 +192,53 @@ describe('decision engine (WO3)', () => {
         expect(googSnap.text).toContain('Scenarios (');
         expect(googSnap.text).toContain('Sizing: ');
         expect(googSnap.text).not.toContain('Expected CAGR');
+        expect(googSnap.brierScore).toBeCloseTo(0.04, 4);
+        expect(googSnap.resolvedPredictions).toBe(1);
+        expect(googSnap.text).toContain('Brier 0.040 (n=1 · low-N)');
+
+        const noPredSnap = buildDecisionSnapshot(
+            { ...decisions.GOOG.config, predictions: [] },
+            decisions.GOOG.decision,
+            decisions.GOOG.metrics
+        );
+        expect(noPredSnap.brierScore).toBeNull();
+        expect(noPredSnap.resolvedPredictions).toBe(0);
+        expect(noPredSnap.text).not.toContain('Brier ');
+
+        const lowNSnap = buildDecisionSnapshot(
+            {
+                ...decisions.GOOG.config,
+                predictions: [
+                    { id: 'p1', probability: 0.75, resolved: true, outcome: false },
+                    { id: 'p2', probability: 0.4, resolved: true, outcome: false },
+                    { id: 'p3', probability: 0.7, resolved: true, outcome: true },
+                    { id: 'p4', probability: 0.9, resolved: false, outcome: null },
+                ],
+            },
+            decisions.GOOG.decision,
+            decisions.GOOG.metrics
+        );
+        expect(lowNSnap.brierScore).toBeCloseTo(0.2708, 4);
+        expect(lowNSnap.resolvedPredictions).toBe(3);
+        expect(lowNSnap.text).toContain('Brier 0.271 (n=3 · low-N)');
+
+        const calibratedSnap = buildDecisionSnapshot(
+            {
+                ...decisions.GOOG.config,
+                predictions: [
+                    { id: 'p1', probability: 0.8, resolved: true, outcome: true },
+                    { id: 'p2', probability: 0.8, resolved: true, outcome: true },
+                    { id: 'p3', probability: 0.2, resolved: true, outcome: false },
+                    { id: 'p4', probability: 0.2, resolved: true, outcome: false },
+                    { id: 'p5', probability: 0.9, resolved: true, outcome: true },
+                ],
+            },
+            decisions.GOOG.decision,
+            decisions.GOOG.metrics
+        );
+        expect(calibratedSnap.resolvedPredictions).toBe(5);
+        expect(calibratedSnap.text).toContain('Brier 0.034 (n=5)');
+        expect(calibratedSnap.text).not.toContain('low-N');
 
         const board = buildBoardSnapshot(rows, {
             flagsGeneratedAt: FLAGS_GENERATED_AT,

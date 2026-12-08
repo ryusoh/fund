@@ -412,7 +412,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 | Item | Focus                                                     | Status                   |
 | ---- | --------------------------------------------------------- | ------------------------ |
 | P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`) |
-| P2   | Post-mortem & calibration feedback loop                   | Designed                 |
+| P2   | Post-mortem & calibration feedback loop                   | Implemented              |
 | P3   | Structured artifact & session provenance                  | Pending design           |
 | P4   | Deterministic screening funnel                            | Pending design           |
 | P5   | Broker trade import & holdings reconciliation             | Pending design           |
@@ -570,19 +570,19 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           `.agents/skills/implement-action-items/SKILL.md` (then run `scripts/sync_commands.py` /
           `make sync-check`).
 - **Work-order breakdown:**
-    - `WO-P2a`: Create `scripts/analysis/calibration_report.py` (`make calibration-report`), add
-      `brierScore` / `resolvedPredictionCount` to `scripts/analysis/belief_gap.py`, and add unit
-      tests in `tests/python/test_calibration_report.py` + `tests/python/test_belief_gap.py`.
-    - `WO-P2b`: Wire `computeBrierScore()` (`js/pages/analysis/bayes.js`) into
-      `buildDecisionSnapshot()` (`js/pages/analysis/decision.js`), add JS tests in
-      `tests/js/pages/analysis/decision.test.js`, and wire `scenario_checkpoints.py` into
+    - `WO-P2a` [done]: Created `scripts/analysis/calibration_report.py` (`make calibration-report`),
+      added `brierScore` / `resolvedPredictionCount` to `scripts/analysis/belief_gap.py`, and added
+      unit tests in `tests/python/test_calibration_report.py` + `tests/python/test_belief_gap.py`.
+    - `WO-P2b` [done]: Wired `computeBrierScore()` (`js/pages/analysis/bayes.js`) into
+      `buildDecisionSnapshot()` (`js/pages/analysis/decision.js`), added JS tests in
+      `tests/js/pages/analysis/decision.test.js`, and wired `scenario_checkpoints.py` into
       `.agents/skills/thesis-update/SKILL.md` (+ `scripts/sync_commands.py`).
-    - `WO-P2c`: Fix stale `BayesianEngine` doc in `docs/fermat-pascal-kelly-system.md` §1.3,
-      retire `scripts/analysis/theme_timeline.py` and `tests/python/test_theme_timeline.py`, clean
-      up all repo-wide references (`sync_configs.py`, `constants.py`, `.gitignore`,
+    - `WO-P2c` [done]: Fixed stale `BayesianEngine` doc in `docs/fermat-pascal-kelly-system.md`
+      §1.3, retired `scripts/analysis/theme_timeline.py` and `tests/python/test_theme_timeline.py`,
+      cleaned up all repo-wide references (`sync_configs.py`, `constants.py`, `.gitignore`,
       `test_sync_configs_history.py`, `test_event_scanner.py`,
       `implement-action-items/SKILL.md` + `sync_commands.py`, `fermat-pascal-kelly-system.md` §1.1),
-      and remove any local gitignored `data/analysis/theme_timeline.json`.
+      and removed gitignored `data/analysis/theme_timeline.json`.
 
 ### P3 — Structured Artifact & Session Provenance
 

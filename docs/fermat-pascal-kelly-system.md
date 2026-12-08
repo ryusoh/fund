@@ -32,8 +32,7 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
   ticker in `data/analysis/watchlist.json` before creating its config. Non-ticker
   metadata files exempt from pruning are defined centrally in
   `scripts/analysis/constants.py` (`NON_TICKER_ANALYSIS_FILES`: `index.json`,
-  `theme_timeline.json`, `watchlist.json`, `event_flags.json`,
-  `risk_policy.json`, `alerts.json`).
+  `watchlist.json`, `event_flags.json`, `risk_policy.json`, `alerts.json`).
 - **Scoped updates:** For single-ticker thesis updates, always pass
   `--ticker <SYM>` (`venv/bin/python -m scripts.analysis.sync_configs --ticker <SYM>`).
   Other configs are read to rebuild `data/analysis/index.json` without
@@ -41,10 +40,9 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
   handled by the nightly `analysis-sync.yml` workflow.
 - **Generated & policy auxiliary artifacts:** `data/analysis/<SYM>.history.json` holds
   compact 2Y weekly unadjusted closes (`auto_adjust=False`) plus cached TTM EPS
-  for Decision Chart rendering. `data/analysis/theme_timeline.json` is generated
-  and gitignored. `data/analysis/risk_policy.json` holds the author-owned
-  Munger-calibrated portfolio risk policy, and `data/analysis/alerts.json` holds
-  the pipeline-owned active monitor snapshot.
+  for Decision Chart rendering. `data/analysis/risk_policy.json` holds the
+  author-owned Munger-calibrated portfolio risk policy, and
+  `data/analysis/alerts.json` holds the pipeline-owned active monitor snapshot.
 
 ### 1.2 Field Ownership & Schema Contracts
 
@@ -77,9 +75,10 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
 Each `data/analysis/<SYM>.evidence.jsonl` is an append-only JSONL stream of
 evidence entries (`date`, `claim`, `source_url`, `direction`, `strength`,
 `valid_from`, `valid_to`, and optional `thesis_commit_ref`), validated by
-`tests/python/test_evidence_jsonl.py` and replayed by `BayesianEngine` in
-`js/pages/analysis/bayes.js` (`valid_to: null` while active; set `valid_to` when
-superseded rather than mutating history).
+`tests/python/test_evidence_jsonl.py` (`valid_to: null` while active; set
+`valid_to` when superseded rather than mutating history). Prediction Brier
+scoring is implemented by `computeBrierScore()` in `js/pages/analysis/bayes.js`
+and surfaced in `buildDecisionSnapshot()` (`js/pages/analysis/decision.js`).
 
 ---
 
@@ -304,6 +303,10 @@ Full mathematical derivations and `/grill-me` decisions live in
       watcher).
     - `scripts/analysis/prediction_sweeper.py` reports overdue unresolved
       predictions in `data/analysis/*.json`.
+    - `scripts/analysis/calibration_report.py` (`make calibration-report`)
+      reports portfolio and per-ticker Brier scores, Brier Skill Score, mean
+      bias, probability-bucket hit rates, numeric forecast `%` errors, scenario
+      driver falsifier reconciliation, and missing `checkpoint:*` holdings.
     - `scripts/analysis/scenario_checkpoints.py` proposes dated EPS-checkpoint
       predictions from scenario configs (`kelly-tier-b-design.md`, Design 4).
 

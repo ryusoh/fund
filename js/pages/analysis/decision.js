@@ -1,3 +1,5 @@
+import { computeBrierScore } from './bayes.js';
+
 export const GH7_NODES = [
     -3.7504397177, -2.3667594107, -1.1544053947, 0.0, 1.1544053947, 2.3667594107, 3.7504397177,
 ];
@@ -1172,7 +1174,15 @@ function formatHalfKellySummary(metrics) {
     return '½K n/a';
 }
 
-function formatSnapshotSizing(metrics, dec, deltaUsdFormatted) {
+function formatCalibrationSummary(calibration) {
+    if (!calibration || !isFiniteNumber(calibration.brierScore) || calibration.count < 1) {
+        return '';
+    }
+    const lowSuffix = calibration.count < 5 ? ' · low-N' : '';
+    return `Brier ${calibration.brierScore.toFixed(3)} (n=${calibration.count}${lowSuffix})`;
+}
+
+function formatSnapshotSizing(metrics, dec, deltaUsdFormatted, calibration = null) {
     const wCurrStr = isFiniteNumber(dec?.currentWeight)
         ? `${(dec.currentWeight * 100).toFixed(1)}%`
         : '0.0%';
@@ -1194,7 +1204,9 @@ function formatSnapshotSizing(metrics, dec, deltaUsdFormatted) {
         ? ` · Geo ${(metrics.geometricCagr * 100).toFixed(1)}%`
         : '';
     const revBit = dec?.reviewDate ? ` · Rev ${dec.reviewDate}` : '';
-    return `Sizing: ${sizingCore}${geoBit}${revBit}`;
+    const calSummary = formatCalibrationSummary(calibration);
+    const calBit = calSummary ? ` · ${calSummary}` : '';
+    return `Sizing: ${sizingCore}${geoBit}${revBit}${calBit}`;
 }
 
 export function buildDecisionSnapshot(config, decision, metricsArg = null, options = {}) {
@@ -1210,8 +1222,14 @@ export function buildDecisionSnapshot(config, decision, metricsArg = null, optio
     const symbol = cfg.symbol || dec.symbol || '';
     const verdict = dec.verdictDisplay || dec.verdictLabel || 'HOLD';
     const headline = `${symbol}: ${verdict} · Mean ${meanStr} · ${triggerStr}`;
+    const calibration = computeBrierScore(Array.isArray(cfg.predictions) ? cfg.predictions : []);
     const scenariosLine = formatSnapshotScenarios(metrics, dec, formatPrice);
-    const sizingLine = formatSnapshotSizing(metrics, dec, options.deltaUsdFormatted || null);
+    const sizingLine = formatSnapshotSizing(
+        metrics,
+        dec,
+        options.deltaUsdFormatted || null,
+        calibration
+    );
     const text = [headline, scenariosLine, sizingLine].filter(Boolean).join('\n');
     return {
         symbol,
@@ -1233,6 +1251,8 @@ export function buildDecisionSnapshot(config, decision, metricsArg = null, optio
         confidencePct: orNull(dec.confidencePct),
         reviewDate: orNull(dec.reviewDate),
         hasFlag: Boolean(dec.hasFlag),
+        brierScore: calibration ? calibration.brierScore : null,
+        resolvedPredictions: calibration ? calibration.count : 0,
         text,
     };
 }

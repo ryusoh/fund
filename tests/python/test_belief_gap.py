@@ -380,6 +380,7 @@ def test_cli_main_modes_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture
     assert "FEP Belief Gap Brief" in out_ticker
     assert "Step 1A — Market-Implied Expectations:" in out_ticker
     assert "Driver [base] core:" in out_ticker
+    assert "brier=0.160 (n=1)" in out_ticker
 
     rc_json = belief_gap.main(
         ["--ticker", "AAA", "--json", "--data-dir", str(analysis_dir), "--as-of", "2026-11-29"]
@@ -387,6 +388,8 @@ def test_cli_main_modes_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture
     assert rc_json == 0
     parsed = json.loads(capsys.readouterr().out)
     assert parsed["symbol"] == "AAA"
+    assert parsed["epistemicContext"]["brierScore"] == 0.16
+    assert parsed["epistemicContext"]["resolvedPredictionCount"] == 1
 
     assert belief_gap.main(["--ticker", "MISSING", "--data-dir", str(analysis_dir)]) == 1
     assert belief_gap.main(["--all", "--data-dir", str(analysis_dir), "--as-of", "not-a-date"]) == 2

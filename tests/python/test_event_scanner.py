@@ -83,7 +83,6 @@ def test_tracked_tickers_excludes_non_ticker_configs(analysis_dir: Path) -> None
     _write_ticker(analysis_dir, "AAPL", "2027-01-01")
     for name in (
         "index.json",
-        "theme_timeline.json",
         "watchlist.json",
         "event_flags.json",
         "risk_policy.json",

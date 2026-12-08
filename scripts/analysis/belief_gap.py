@@ -859,6 +859,23 @@ def _build_unresolved_predictions(config: dict[str, Any], as_of_date: date) -> l
     return unresolved
 
 
+def _summarize_resolved_brier(config: dict[str, Any]) -> tuple[float | None, int]:
+    resolved = [
+        p
+        for p in (config.get("predictions") or [])
+        if isinstance(p, dict) and p.get("resolved") is True and p.get("outcome") is not None
+    ]
+    if not resolved:
+        return None, 0
+    sum_sq = 0.0
+    for pred in resolved:
+        prob = _to_finite(pred.get("probability"))
+        p_val = prob if prob is not None else 0.5
+        outcome = 1.0 if pred.get("outcome") in (True, 1) else 0.0
+        sum_sq += (p_val - outcome) ** 2
+    return round(sum_sq / len(resolved), 4), len(resolved)
+
+
 def _build_epistemic_context(
     config: dict[str, Any],
     latest_journal: dict[str, Any] | None,
@@ -866,11 +883,14 @@ def _build_epistemic_context(
 ) -> dict[str, Any]:
     belief = config.get("belief_state") or {}
     belief_date = _parse_iso_day(belief.get("as_of"))
+    brier_score, resolved_count = _summarize_resolved_brier(config)
     return {
         "beliefAsOf": belief.get("as_of"),
         "beliefAgeDays": (as_of_date - belief_date).days if belief_date else None,
         "thesisIntactProbability": _to_finite(belief.get("thesis_intact_probability")),
         "confidence": _to_finite(belief.get("confidence")),
+        "brierScore": brier_score,
+        "resolvedPredictionCount": resolved_count,
         "openQuestions": list(belief.get("open_questions") or []),
         "unresolvedPredictions": _build_unresolved_predictions(config, as_of_date),
         "industryThesis": config.get("industry_thesis"),
@@ -1109,9 +1129,12 @@ def _format_epistemic_lines(report: dict[str, Any]) -> list[str]:
                 f"{_fmt_pct(drv['revenueShare'])} rev share (${drv['valueB']:.2f}B)"
             )
     epi = report["epistemicContext"]
+    brier_val = epi.get("brierScore")
+    brier_str = f"{brier_val:.3f}" if brier_val is not None else "n/a"
     lines.append(
         f"Epistemic Context: belief_as_of={epi['beliefAsOf']} ({epi['beliefAgeDays']}d) | "
         f"thesis_intact={_fmt_pct(epi['thesisIntactProbability'])} | "
+        f"brier={brier_str} (n={epi.get('resolvedPredictionCount', 0)}) | "
         f"industry_thesis={epi['industryThesis'] or 'none'}"
     )
     for q in epi["openQuestions"][:3]:

@@ -116,7 +116,7 @@ def test_build_ticker_history_legacy_fallback_disclosure(tmp_path, monkeypatch):
     ]
 
 
-def test_orphan_cleanup_preserves_history_and_theme_timeline(tmp_path, monkeypatch):
+def test_orphan_cleanup_preserves_history_and_metadata(tmp_path, monkeypatch):
     data_dir = tmp_path / "data"
     analysis_dir = data_dir / "analysis"
     analysis_dir.mkdir(parents=True)
@@ -129,7 +129,7 @@ def test_orphan_cleanup_preserves_history_and_theme_timeline(tmp_path, monkeypat
     (analysis_dir / "watchlist.json").write_text(
         json.dumps({"tickers": ["AEHR"]}), encoding="utf-8"
     )
-    (analysis_dir / "theme_timeline.json").write_text(json.dumps({"themes": []}), encoding="utf-8")
+    (analysis_dir / "event_flags.json").write_text(json.dumps({"flags": []}), encoding="utf-8")
     (analysis_dir / "ORPHAN.json").write_text("{}", encoding="utf-8")
     (analysis_dir / "ORPHAN.history.json").write_text("{}", encoding="utf-8")
     vt_history_sentinel = {"symbol": "VT", "sentinel": "keep-in-scoped"}
@@ -153,13 +153,13 @@ def test_orphan_cleanup_preserves_history_and_theme_timeline(tmp_path, monkeypat
         ),
     )
 
-    # Scoped run for AEHR keeps VT.history.json untouched and preserves theme_timeline.json
+    # Scoped run for AEHR keeps VT.history.json untouched and preserves event_flags.json
     monkeypatch.setattr(sys, "argv", ["sync_configs", "--ticker", "AEHR"])
     sync_configs.main()
 
     assert not (analysis_dir / "ORPHAN.json").exists()
     assert not (analysis_dir / "ORPHAN.history.json").exists()
-    assert (analysis_dir / "theme_timeline.json").exists()
+    assert (analysis_dir / "event_flags.json").exists()
     assert json.loads((analysis_dir / "VT.history.json").read_text(encoding="utf-8")) == (
         vt_history_sentinel
     )
