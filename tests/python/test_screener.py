@@ -400,7 +400,7 @@ def test_graph_propagation_first_principles_and_holding_overlap(tmp_path: Path) 
     assert "CORRELATED:AVGO" in screener.format_screener_table(payload)
 
 
-def test_cjk_prose_ticker_boundaries_acronym_filter_and_bilingual_keywords(
+def test_cjk_prose_boundaries_and_deterministic_peer_graph_centroid(
     tmp_path: Path,
 ) -> None:
     anki_root = tmp_path / "anki_cjk"
@@ -426,7 +426,37 @@ def test_cjk_prose_ticker_boundaries_acronym_filter_and_bilingual_keywords(
         {
             "guid": "dom1",
             "deck": "金融",
-            "flds": "为什么高速光模块和先进晶圆决定互连极限？\x1f光通信与半导体封装",
+            "flds": "Optical Networking Semiconductors\x1f高速光模块与先进晶圆",
+            "tags": "",
+        },
+        {
+            "guid": "dom2",
+            "deck": "金融",
+            "flds": "Optical Networking Hardware\x1f高速光通信交换",
+            "tags": "",
+        },
+        {
+            "guid": "dom3",
+            "deck": "金融",
+            "flds": "Semiconductors Foundry\x1f先进制程",
+            "tags": "",
+        },
+        {
+            "guid": "dom4",
+            "deck": "金融",
+            "flds": "Semiconductors Packaging\x1f先进封装",
+            "tags": "",
+        },
+        {
+            "guid": "dom5",
+            "deck": "金融",
+            "flds": "Optical Semiconductors Yield\x1f良率提升",
+            "tags": "",
+        },
+        {
+            "guid": "dom6",
+            "deck": "金融",
+            "flds": "Semiconductors Optical Link\x1f光电协同",
             "tags": "",
         },
         {
@@ -455,22 +485,20 @@ def test_cjk_prose_ticker_boundaries_acronym_filter_and_bilingual_keywords(
         {"guid": "z3", "deck": "金融", "flds": "Filler C\x1fnoise", "tags": ""},
     ]
     anki_notes = [{"guid": n["guid"], "id": idx} for idx, n in enumerate(notes, start=1)]
-    cards = [
-        {"nid": 1, "reps": 5, "lapses": 0, "ivl": 240},
-        {"nid": 2, "reps": 5, "lapses": 0, "ivl": 240},
-        {"nid": 3, "reps": 5, "lapses": 0, "ivl": 240},
-        {"nid": 4, "reps": 5, "lapses": 0, "ivl": 240},
-        {"nid": 5, "reps": 5, "lapses": 0, "ivl": 240},
-        {"nid": 6, "reps": 5, "lapses": 0, "ivl": 240},
-        {"nid": 7, "reps": 6, "lapses": 0, "ivl": 300},
-    ]
+    # First 12 notes (tsm1, nv1, acr1, dom1..dom6, hub_b1, hub_b2, fp_cjk) are consolidated.
+    cards = [{"nid": idx, "reps": 6, "lapses": 0, "ivl": 300} for idx in range(1, 13)]
     # Give fp_cjk low quantized directed PageRank (0.08) but high undirected degree (4 neighbors).
     graph = {
         "nodes": [
-            {"id": "tsm1", "deck": "金融", "pagerank": 0.10},
-            {"id": "nv1", "deck": "金融", "pagerank": 0.10},
+            {"id": "tsm1", "deck": "金融", "pagerank": 0.12},
+            {"id": "nv1", "deck": "金融", "pagerank": 0.12},
             {"id": "acr1", "deck": "金融", "pagerank": 0.20},
-            {"id": "dom1", "deck": "金融", "pagerank": 0.10},
+            {"id": "dom1", "deck": "金融", "pagerank": 0.15},
+            {"id": "dom2", "deck": "金融", "pagerank": 0.14},
+            {"id": "dom3", "deck": "金融", "pagerank": 0.13},
+            {"id": "dom4", "deck": "金融", "pagerank": 0.11},
+            {"id": "dom5", "deck": "金融", "pagerank": 0.10},
+            {"id": "dom6", "deck": "金融", "pagerank": 0.09},
             {"id": "hub_b1", "deck": "金融", "pagerank": 0.25},
             {"id": "hub_b2", "deck": "金融", "pagerank": 0.28},
             {"id": "fp_cjk", "deck": "金融", "pagerank": 0.08},
@@ -482,8 +510,10 @@ def test_cjk_prose_ticker_boundaries_acronym_filter_and_bilingual_keywords(
             {"id": "z3", "deck": "金融", "pagerank": 0.92},
         ],
         "links": [
-            {"source": "dom1", "target": "hub_b1"},
-            {"source": "dom1", "target": "hub_b2"},
+            {"source": "tsm1", "target": "hub_b1"},
+            {"source": "tsm1", "target": "hub_b2"},
+            {"source": "nv1", "target": "hub_b1"},
+            {"source": "nv1", "target": "hub_b2"},
             {"source": "hub_b1", "target": "fp_cjk"},
             {"source": "fp_cjk", "target": "c1"},
             {"source": "fp_cjk", "target": "c2"},
@@ -512,13 +542,38 @@ def test_cjk_prose_ticker_boundaries_acronym_filter_and_bilingual_keywords(
     assert "SVD" not in seeds
     assert "FFT" not in seeds
 
-    comp = anki_screener_seed.score_ticker_competence(
-        "NEWCO",
-        ctx["corpus"],
-        {},
-        domain_keywords=["光模块", "晶圆", "光通信", "半导体"],
+    corpus = ctx["corpus"]
+    centrality = anki_screener_seed._centrality_percentiles(
+        corpus["pagerank"], corpus["adjacency"]
     )
-    assert comp["domainHubHits"] >= 1
-    assert comp["firstPrinciplesHits"] == 1
-    assert comp["graphScore"] >= anki_screener_seed.GRAPH_SEED_SCORE_FLOOR
-    assert comp["ddTier"] == "PARTIAL"
+    peer_direct = {
+        sym: anki_screener_seed.find_direct_ticker_guids(sym, corpus, {})[0]
+        for sym in ("TSM", "NVDA")
+    }
+    centroid = anki_screener_seed.build_peer_graph_centroid(peer_direct, corpus, centrality)
+    assert centroid == {"hub_b1", "hub_b2"}
+
+    # 1. Cold peer in bucket uses deterministic peer centroid without hardcoded keywords.
+    cold_peer = anki_screener_seed.score_ticker_competence(
+        "NEWCO", corpus, {}, peer_centroid_guids=centroid
+    )
+    assert cold_peer["domainHubHits"] == 2
+    assert "fp_cjk" in cold_peer["neighborhood"]
+    assert cold_peer["graphScore"] >= anki_screener_seed.GRAPH_SEED_SCORE_FLOOR
+    assert cold_peer["ddTier"] == "PARTIAL"
+
+    # 2. Direct-first rule: ticker with direct notes ignores peer_centroid_guids
+    #    and counts the 2-hop low-PR high-degree CJK prose card in firstPrinciplesHits.
+    direct_peer = anki_screener_seed.score_ticker_competence(
+        "TSM", corpus, {}, peer_centroid_guids={"dom1", "dom2", "dom3"}
+    )
+    assert direct_peer["domainHubHits"] == 0
+    assert direct_peer["totalNotes"] == 1
+    assert direct_peer["firstPrinciplesHits"] == 1
+
+    # 3. Cold ticker with no peer centroid falls back to bounded BM25 on yfinance industry terms.
+    bm25_cold = anki_screener_seed.score_ticker_competence(
+        "ADHOC", corpus, {}, industry_terms=["Optical Networking", "Semiconductors"]
+    )
+    assert 1 <= bm25_cold["domainHubHits"] <= anki_screener_seed.DOMAIN_FALLBACK_TOP_K
+    assert bm25_cold["ddTier"] == "PARTIAL"

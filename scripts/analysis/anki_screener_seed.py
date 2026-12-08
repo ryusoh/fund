@@ -14,7 +14,7 @@ import datetime
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,7 @@ from scripts.analysis.anki_prior import (
     classify_bucket,
     load_config,
     load_corpus,
+    score_groups,
     tokenize,
 )
 
@@ -242,6 +243,9 @@ MIN_SEED_PAGERANK_PCT = 0.75
 GRAPH_SEED_SCORE_FLOOR = 0.75
 OVERLAP_CORRELATED_THRESHOLD = 0.25
 FIRST_PRINCIPLES_MIN_PR_PCT = 0.75
+PEER_CENTROID_TOP_K = 10
+PEER_CENTROID_MIN_PEERS = 2
+DOMAIN_FALLBACK_TOP_K = 5
 
 BUCKET_WEIGHTS: dict[str, float] = {
     "consolidated": 1.0,
@@ -478,11 +482,130 @@ def _assign_dd_tier(
     return "COLD"
 
 
+def _ticker_extra_terms(
+    symbol: str, local_config: dict[str, Any], company_name: str | None
+) -> list[str]:
+    terms = list(_compile_alias_patterns(local_config).get(symbol) or [])
+    if company_name:
+        terms.extend(
+            t for t in tokenize(company_name) if len(t) >= 3 or (len(t) == 2 and not t.isascii())
+        )
+    return terms
+
+
+def find_direct_ticker_guids(
+    symbol: str,
+    corpus: dict[str, Any],
+    local_config: dict[str, Any],
+    *,
+    company_name: str | None = None,
+    percentiles: dict[str, float] | None = None,
+) -> tuple[set[str], int, int, float]:
+    """Return (direct_guids, total_notes, consolidated_notes, max_pagerank_pct) for one ticker."""
+    sym = symbol.strip().upper()
+    extra_terms = _ticker_extra_terms(sym, local_config, company_name)
+    sym_pattern = re.compile(rf"(?<![A-Z0-9]){re.escape(sym)}(?![A-Z0-9])")
+    stats_map = corpus.get("stats") or {}
+    pct_map = (
+        percentiles
+        if percentiles is not None
+        else _pagerank_percentiles(corpus.get("pagerank") or {})
+    )
+
+    direct_guids: set[str] = set()
+    consolidated_notes = 0
+    max_pr = 0.0
+
+    for doc in corpus.get("docs") or []:
+        if not isinstance(doc, dict):
+            continue
+        raw_text = f"{doc.get('text') or ''} {' '.join(doc.get('tags') or [])}"
+        lowered = raw_text.lower()
+        if not (sym_pattern.search(raw_text) or any(t in lowered for t in extra_terms)):
+            continue
+        guid = str(doc.get("guid") or "")
+        direct_guids.add(guid)
+        if classify_bucket(stats_map.get(guid)) == "consolidated":
+            consolidated_notes += 1
+        max_pr = max(max_pr, float(pct_map.get(guid, 0.0)))
+
+    return direct_guids, len(direct_guids), consolidated_notes, max_pr
+
+
+def build_peer_graph_centroid(
+    peer_direct_guids: dict[str, set[str]],
+    corpus: dict[str, Any],
+    centrality: dict[str, float],
+    *,
+    top_k: int = PEER_CENTROID_TOP_K,
+    min_peers: int = PEER_CENTROID_MIN_PEERS,
+) -> set[str]:
+    """Derive a deterministic domain hub centroid from bucket peers' 1-hop graph neighbors."""
+    adjacency = corpus.get("adjacency") or {}
+    stats_map = corpus.get("stats") or {}
+    pagerank_map = corpus.get("pagerank") or {}
+    valid_guids = {
+        str(d.get("guid") or "") for d in (corpus.get("docs") or []) if isinstance(d, dict)
+    }
+
+    peer_counts: Counter[str] = Counter()
+    for guids in peer_direct_guids.values():
+        if not guids:
+            continue
+        reached = set(guids)
+        for guid in guids:
+            reached.update(adjacency.get(guid, []))
+        for node in reached:
+            if node in valid_guids and classify_bucket(stats_map.get(node)) in (
+                "consolidated",
+                "intermediate",
+            ):
+                peer_counts[node] += 1
+
+    eligible = [guid for guid, count in peer_counts.items() if count >= min_peers]
+    ranked = sorted(
+        eligible,
+        key=lambda g: (peer_counts[g], centrality.get(g, 0.0), float(pagerank_map.get(g, 0.0)), g),
+        reverse=True,
+    )
+    return set(ranked[:top_k])
+
+
+def _bm25_domain_fallback_guids(
+    corpus: dict[str, Any],
+    centrality: dict[str, float],
+    terms: list[str],
+    *,
+    top_k: int = DOMAIN_FALLBACK_TOP_K,
+) -> set[str]:
+    """Bounded BM25 fallback over yfinance industry/sector terms when no peer centroid exists."""
+    cleaned = [t.strip() for t in terms if isinstance(t, str) and t.strip()]
+    docs = [d for d in (corpus.get("docs") or []) if isinstance(d, dict)]
+    if not cleaned or not docs:
+        return set()
+
+    stats_map = corpus.get("stats") or {}
+    raw_scores = score_groups(docs, [{"id": "domain", "kind": "domain", "text": " ".join(cleaned)}])[
+        0
+    ]
+    scored: list[tuple[float, str]] = []
+    for idx, bm25_score in raw_scores.items():
+        guid = str(docs[idx].get("guid") or "")
+        if classify_bucket(stats_map.get(guid)) not in ("consolidated", "intermediate"):
+            continue
+        weight = bm25_score * (0.25 + 0.75 * centrality.get(guid, 0.0))
+        scored.append((weight, guid))
+    scored.sort(reverse=True)
+    return {guid for _, guid in scored[:top_k]}
+
+
 def score_ticker_competence(
     symbol: str,
     corpus: dict[str, Any] | None,
     local_config: dict[str, Any],
     *,
+    peer_centroid_guids: set[str] | None = None,
+    industry_terms: list[str] | None = None,
     domain_keywords: list[str] | None = None,
     company_name: str | None = None,
 ) -> dict[str, Any]:
@@ -500,54 +623,30 @@ def score_ticker_competence(
             "neighborhood": {},
         }
 
-    sym = symbol.strip().upper()
-    aliases_by_sym = _compile_alias_patterns(local_config)
-    extra_terms = list(aliases_by_sym.get(sym) or [])
-    if company_name:
-        extra_terms.extend(
-            t for t in tokenize(company_name) if len(t) >= 3 or (len(t) == 2 and not t.isascii())
-        )
-
-    sym_pattern = re.compile(rf"(?<![A-Z0-9]){re.escape(sym)}(?![A-Z0-9])")
-    kw_tokens = {t.lower() for kw in (domain_keywords or []) for t in tokenize(kw)}
-
-    stats_map = corpus.get("stats") or {}
     pagerank_map = corpus.get("pagerank") or {}
     percentiles = _pagerank_percentiles(pagerank_map)
     centrality = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
+    direct_guids, total_notes, consolidated_notes, max_pr = find_direct_ticker_guids(
+        symbol,
+        corpus,
+        local_config,
+        company_name=company_name,
+        percentiles=percentiles,
+    )
 
-    total_notes = 0
-    consolidated_notes = 0
-    domain_hub_hits = 0
-    max_pr = 0.0
-    direct_guids: set[str] = set()
-    domain_guids: set[str] = set()
-
-    for doc in corpus.get("docs") or []:
-        if not isinstance(doc, dict):
-            continue
-        raw_text = f"{doc.get('text') or ''} {' '.join(doc.get('tags') or [])}"
-        lowered = raw_text.lower()
-        direct_hit = bool(sym_pattern.search(raw_text)) or any(t in lowered for t in extra_terms)
-        guid = str(doc.get("guid") or "")
-        bucket = classify_bucket(stats_map.get(guid))
-        pr_pct = float(percentiles.get(guid, 0.0))
-
-        if direct_hit:
-            total_notes += 1
-            direct_guids.add(guid)
-            if bucket == "consolidated":
-                consolidated_notes += 1
-            if pr_pct > max_pr:
-                max_pr = pr_pct
-        elif kw_tokens and bucket in ("consolidated", "intermediate"):
-            doc_tokens = set(tokenize(lowered))
-            if len(doc_tokens & kw_tokens) >= 2:
-                domain_hub_hits += 1
-                domain_guids.add(guid)
+    if direct_guids:
+        seed_guids = direct_guids
+        domain_hub_hits = 0
+    elif peer_centroid_guids:
+        seed_guids = set(peer_centroid_guids)
+        domain_hub_hits = len(seed_guids)
+    else:
+        fallback_terms = [*(industry_terms or []), *(domain_keywords or [])]
+        seed_guids = _bm25_domain_fallback_guids(corpus, centrality, fallback_terms)
+        domain_hub_hits = len(seed_guids)
 
     neighborhood, graph_score, fp_hits = compute_node_neighborhood(
-        direct_guids | domain_guids, corpus, centrality
+        seed_guids, corpus, centrality
     )
     dd_tier = _assign_dd_tier(total_notes, consolidated_notes, max_pr, domain_hub_hits, graph_score)
     return {

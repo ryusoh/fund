@@ -744,11 +744,11 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       added 2-hop consolidated top-quartile PageRank **First-Principles Anchors** to
       `scripts/analysis/anki_prior.py` (`+ tests/python/test_anki_prior.py` and
       `.agents/skills/thesis-update/SKILL.md`).
-    - `WO-P4e` [planned]: Replace hardcoded bucket `keywords` in
+    - `WO-P4e` [done]: Replaced hardcoded bucket `keywords` in
       `data/analysis/screener_universe.json` with `find_direct_ticker_guids()`,
       `build_peer_graph_centroid()`, and bounded `_bm25_domain_fallback_guids()` in
-      `scripts/analysis/anki_screener_seed.py`; wire clean holding neighborhoods + per-bucket peer
-      centroids in `scripts/analysis/screener.py`; update synthetic tests in
+      `scripts/analysis/anki_screener_seed.py`; wired clean holding neighborhoods + per-bucket peer
+      centroids in `scripts/analysis/screener.py`; updated synthetic tests in
       `tests/python/test_screener.py` and living spec in `docs/fermat-pascal-kelly-system.md` §5.
 
 ### P5 — Broker Trade Import & Holdings Reconciliation

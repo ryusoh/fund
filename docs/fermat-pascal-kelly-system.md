@@ -326,15 +326,18 @@ Full mathematical derivations and `/grill-me` decisions live in
       enforces the public-repo privacy guard.
     - `scripts/analysis/screener.py` (`make screen`) and
       `scripts/analysis/anki_screener_seed.py` screen `data/analysis/screener_universe.json`
-      (bilingual EN + CJK public domain keywords) plus optional `金融`-deck
-      Circle-of-Competence seeds (ASCII-boundary ticker extraction safe against
-      unspaced CJK+ticker mentions and un-whitelisted math/physics parenthesized
-      acronyms) on Munger QMJ quality, valuation, inversion disqualifiers, 1–2
-      hop composite-centrality graph competence (`graphScore`,
-      `firstPrinciplesHits`), `WARM` / `PARTIAL` / `COLD` DD effort tiers, and
-      holding-hub overlap (`ORTHOGONAL` / `CORRELATED:<SYM>`), persisting
-      outputs strictly to gitignored `.agents/state/` to preserve the R2 privacy
-      boundary.
+      plus optional `金融`-deck Circle-of-Competence seeds (ASCII-boundary
+      ticker extraction safe against unspaced CJK+ticker mentions and
+      un-whitelisted math/physics parenthesized acronyms) on Munger QMJ quality,
+      valuation, inversion disqualifiers, 1–2 hop composite-centrality graph
+      competence (`graphScore`, `firstPrinciplesHits`), `WARM` / `PARTIAL` /
+      `COLD` DD effort tiers, and holding-hub overlap (`ORTHOGONAL` /
+      `CORRELATED:<SYM>`). Direct-note tickers and holdings walk strictly from
+      their direct Anki notes; 0-direct-note bucket peers resolve deterministically
+      via shared peer-ticker 1-hop graph centroids (`build_peer_graph_centroid()`,
+      no hardcoded keywords needed) with bounded BM25 `industry`/`sector`
+      fallback (`DOMAIN_FALLBACK_TOP_K = 5`), persisting outputs strictly to
+      gitignored `.agents/state/` to preserve the R2 privacy boundary.
 
 ---
 

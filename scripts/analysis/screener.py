@@ -25,8 +25,11 @@ except Exception:
     yf = None
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.anki_prior import _centrality_percentiles, _pagerank_percentiles
 from scripts.analysis.anki_screener_seed import (
+    build_peer_graph_centroid,
     compute_holding_overlap,
+    find_direct_ticker_guids,
     load_or_build_anki_context,
     score_ticker_competence,
 )
@@ -334,6 +337,54 @@ def _resolve_info_map(
     return infos, errors
 
 
+def _extract_industry_terms(info: dict[str, Any]) -> list[str]:
+    terms: list[str] = []
+    for key in ("industry", "sector"):
+        val = info.get(key)
+        if isinstance(val, str) and val.strip():
+            terms.append(val.strip())
+    return terms
+
+
+def _build_bucket_centroids(
+    entries: dict[str, dict[str, Any]],
+    infos: dict[str, dict[str, Any]],
+    anki_ctx: dict[str, Any],
+) -> dict[str, set[str]]:
+    corpus = anki_ctx.get("corpus")
+    if not (anki_ctx.get("available") and isinstance(corpus, dict)):
+        return {}
+
+    local_config = anki_ctx.get("localConfig") or {}
+    pagerank_map = corpus.get("pagerank") or {}
+    percentiles = _pagerank_percentiles(pagerank_map)
+    centrality = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
+
+    bucket_syms: dict[str, list[str]] = {}
+    for sym, meta in entries.items():
+        bucket_id = str(meta.get("bucket") or "")
+        if bucket_id in ("", "cli", "anki_seed"):
+            continue
+        bucket_syms.setdefault(bucket_id, []).append(sym)
+
+    centroids: dict[str, set[str]] = {}
+    for bucket_id, syms in bucket_syms.items():
+        peer_direct = {
+            sym: find_direct_ticker_guids(
+                sym,
+                corpus,
+                local_config,
+                company_name=(infos.get(sym) or {}).get("shortName"),
+                percentiles=percentiles,
+            )[0]
+            for sym in syms
+        }
+        centroid = build_peer_graph_centroid(peer_direct, corpus, centrality)
+        if centroid:
+            centroids[bucket_id] = centroid
+    return centroids
+
+
 def run_screener(
     *,
     universe_path: Path = DEFAULT_UNIVERSE_PATH,
@@ -352,7 +403,7 @@ def run_screener(
 ) -> dict[str, Any]:
     """Screen curated + optional Anki candidates and persist gitignored results."""
     now = now_utc or datetime.datetime.now(datetime.timezone.utc)
-    entries, universe_keywords = _load_universe(universe_path, bucket, cli_tickers)
+    entries, _ = _load_universe(universe_path, bucket, cli_tickers)
 
     holdings_raw = _load_json(holdings_path)
     held_syms = {str(k).upper() for k in holdings_raw} if isinstance(holdings_raw, dict) else set()
@@ -373,7 +424,7 @@ def run_screener(
                         "symbol": sym,
                         "source": "anki",
                         "bucket": "anki_seed",
-                        "keywords": universe_keywords,
+                        "keywords": [],
                     }
 
     infos, errors = _resolve_info_map(
@@ -392,9 +443,10 @@ def run_screener(
                 hsym,
                 anki_ctx.get("corpus"),
                 anki_ctx.get("localConfig") or {},
-                domain_keywords=universe_keywords,
             )
             holding_neighborhoods[hsym] = h_comp.get("neighborhood") or {}
+
+    bucket_centroids = _build_bucket_centroids(entries, infos, anki_ctx)
 
     candidates: list[dict[str, Any]] = []
     for sym, meta in sorted(entries.items()):
@@ -419,7 +471,9 @@ def run_screener(
             sym,
             anki_ctx.get("corpus"),
             anki_ctx.get("localConfig") or {},
-            domain_keywords=meta.get("keywords") or universe_keywords,
+            peer_centroid_guids=bucket_centroids.get(meta["bucket"]),
+            industry_terms=_extract_industry_terms(info),
+            domain_keywords=meta.get("keywords") or None,
             company_name=metrics.get("shortName"),
         )
         overlap_tag, max_overlap, _overlap_sym = (

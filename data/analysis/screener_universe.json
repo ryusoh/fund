@@ -3,28 +3,6 @@
   "buckets": {
     "ai_networking_silicon": {
       "label": "AI Networking & Silicon",
-      "keywords": [
-        "networking",
-        "ethernet",
-        "optical",
-        "switch",
-        "semiconductor",
-        "foundry",
-        "lithography",
-        "网络",
-        "以太网",
-        "光模块",
-        "光通信",
-        "交换机",
-        "半导体",
-        "晶圆",
-        "光刻",
-        "芯片",
-        "封装",
-        "算力",
-        "热力学",
-        "香农"
-      ],
       "tickers": [
         "AVGO",
         "MRVL",
@@ -41,39 +19,10 @@
     },
     "hyperscale_cloud": {
       "label": "Hyperscale Cloud & AI",
-      "keywords": [
-        "cloud",
-        "hyperscaler",
-        "capex",
-        "datacenter",
-        "inference",
-        "云计算",
-        "超大规模",
-        "资本开支",
-        "数据中心",
-        "推理",
-        "大模型"
-      ],
       "tickers": ["MSFT", "AMZN", "META", "ORCL"]
     },
     "global_compounders": {
       "label": "Global Compounders",
-      "keywords": [
-        "moat",
-        "retail",
-        "ecommerce",
-        "insurance",
-        "float",
-        "capital allocation",
-        "护城河",
-        "零售",
-        "电商",
-        "保险",
-        "浮存金",
-        "资本配置",
-        "复利",
-        "凯利"
-      ],
       "tickers": ["COST", "BRK-B", "BABA", "JD", "MELI"]
     }
   }
