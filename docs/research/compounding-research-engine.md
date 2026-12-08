@@ -412,7 +412,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 | Item | Focus                                                     | Status                   |
 | ---- | --------------------------------------------------------- | ------------------------ |
 | P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`) |
-| P2   | Post-mortem & calibration feedback loop                   | Pending design           |
+| P2   | Post-mortem & calibration feedback loop                   | Designed                 |
 | P3   | Structured artifact & session provenance                  | Pending design           |
 | P4   | Deterministic screening funnel                            | Pending design           |
 | P5   | Broker trade import & holdings reconciliation             | Pending design           |
@@ -520,23 +520,69 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 
 ### P2 — Post-Mortem & Calibration Feedback Loop
 
-- **Verified anchors & gap:**
-    - `computeBrierScore()` in `js/pages/analysis/bayes.js` is not imported or rendered anywhere
-      in `js/`.
-    - `docs/fermat-pascal-kelly-system.md` (§1.3) still references a nonexistent `BayesianEngine`
-      in `js/pages/analysis/bayes.js`.
-    - `scripts/analysis/theme_timeline.py` generates gitignored `data/analysis/theme_timeline.json`
-      on every `scripts/analysis/sync_configs.py` run, yet nothing in `js/` or `scripts/` consumes it.
-    - `scripts/analysis/scenario_checkpoints.py` proposes dated EPS checkpoints from scenarios,
-      but is not wired into `.agents/skills/thesis-update/SKILL.md` or any scorecard.
-- **Target scope:** Add a deterministic calibration and assumption-vs-actual CLI (proposed
-  `scripts/analysis/calibration_report.py` / `make calibration-report`) computing portfolio-wide
-  and per-ticker Brier scores, bucketed hit rates, and modeled `drivers` vs. realized SEC actuals;
-  surface resolved count and Brier score in `belief_gap.py` and `plot valuation`; fix the stale
-  `BayesianEngine` doc reference; decide whether to consume or retire `theme_timeline.json`.
-- **Design decisions to settle:** Minimum resolved-prediction sample size before displaying
-  calibration stats; schema for driver-vs-actual reconciliation snapshots; fate of
-  `theme_timeline.json` (wire into `/thesis-update` or prune).
+- **Verified anchors & baseline (2026-12-08):**
+    - `32` predictions across 6 tickers (`AEHR`: 5, `ANET`: 12, `CBRS`: 5, `GOOG`: 4, `PDD`: 5,
+      `VT`: 1); `7` resolved (`AEHR`: 1, `ANET`: 3, `CBRS`: 2, `GOOG`: 1, `PDD`: 0, `VT`: 0);
+      live portfolio Brier score = `0.2311` vs. `0.25` naive 50/50 baseline (`+0.05` mean
+      `p - outcome` overconfidence bias).
+    - `computeBrierScore()` in `js/pages/analysis/bayes.js` is unused in `js/`;
+      `docs/fermat-pascal-kelly-system.md` (§1.3) still references a nonexistent `BayesianEngine`.
+    - `scripts/analysis/theme_timeline.py` regenerates gitignored `data/analysis/theme_timeline.json`
+      on every `scripts/analysis/sync_configs.py` run with zero consumers.
+    - `scripts/analysis/scenario_checkpoints.py` is standalone and not wired into
+      `.agents/skills/thesis-update/SKILL.md` or any scorecard; only `ANET` (`base`) currently
+      carries a `drivers` block.
+- **Locked Design Decisions (2026-12-08):**
+    1. **Sample-size guardrails & Brier surfaces:**
+        - **Terminal UI (`plot valuation <TICKER>`):** Wire `computeBrierScore()`
+          (`js/pages/analysis/bayes.js`) into `buildDecisionSnapshot()`
+          (`js/pages/analysis/decision.js`), appending `Brier 0.271 (n=3 · low-N)` to the sizing
+          line when `n >= 1` (`· low-N` suffix when `n < 5`; omitted when `n == 0`) and exposing
+          `brierScore` / `resolvedPredictions` fields on the snapshot object.
+        - **CLI scorecard (`scripts/analysis/calibration_report.py`, `make calibration-report`):**
+          Pure read-only CLI (`--ticker`, `--json`, `--as-of`) outputting portfolio Brier score,
+          Brier Skill Score (`1 - brier / 0.25`), mean bias (`mean(p - outcome)`), hit rate, and
+          probability-bucket calibration (`0–25%`, `25–50%`, `50–75%`, `75–100%`) with an explicit
+          `low-N` banner while portfolio `n < 10`, plus a per-ticker breakdown (`resolved`,
+          `open`, `overdue`, `brierScore`).
+        - **`belief_gap.py` integration:** Include per-ticker `brierScore` and
+          `resolvedPredictionCount` in `_build_epistemic_context()` and render
+          `brier=<val> (n=<N>)` in `format_ticker_report()`.
+    2. **Driver & EPS-checkpoint reconciliation (zero new hand-maintained files):**
+        - Support optional backward-compatible fields `modeled_value`, `actual_value`, `unit` on
+          `predictions[]` entries so resolved numeric predictions report signed `%` forecast error
+          (`(actual - modeled) / |modeled|`) in `calibration_report.py`.
+        - Audit `drivers.falsifiers[]` against `predictions[]` (flagging dangling IDs, open vs.
+          resolved falsifiers, and driver-implied EPS vs. scenario EPS drift) and flag held tickers
+          with zero `checkpoint:*` predictions (printing the `scenario_checkpoints --ticker <SYM>`
+          command).
+        - Wire `scripts/analysis/scenario_checkpoints.py` into `.agents/skills/thesis-update/SKILL.md`
+          as a standard step on annual / major thesis updates.
+    3. **Doc fix & retire `theme_timeline` (Option A — Prune):**
+        - Fix `docs/fermat-pascal-kelly-system.md` §1.3 to remove the nonexistent `BayesianEngine`
+          reference and accurately describe `computeBrierScore()` in `js/pages/analysis/bayes.js`.
+        - Retire `scripts/analysis/theme_timeline.py`, delete
+          `tests/python/test_theme_timeline.py`, remove `theme_timeline` generation from
+          `scripts/analysis/sync_configs.py`, drop `"theme_timeline.json"` from
+          `scripts/analysis/constants.py`, `.gitignore`, and `docs/fermat-pascal-kelly-system.md`
+          §1.1, and update references in `tests/python/test_event_scanner.py`,
+          `tests/python/test_sync_configs_history.py`, and
+          `.agents/skills/implement-action-items/SKILL.md` (then run `scripts/sync_commands.py` /
+          `make sync-check`).
+- **Work-order breakdown:**
+    - `WO-P2a`: Create `scripts/analysis/calibration_report.py` (`make calibration-report`), add
+      `brierScore` / `resolvedPredictionCount` to `scripts/analysis/belief_gap.py`, and add unit
+      tests in `tests/python/test_calibration_report.py` + `tests/python/test_belief_gap.py`.
+    - `WO-P2b`: Wire `computeBrierScore()` (`js/pages/analysis/bayes.js`) into
+      `buildDecisionSnapshot()` (`js/pages/analysis/decision.js`), add JS tests in
+      `tests/js/pages/analysis/decision.test.js`, and wire `scenario_checkpoints.py` into
+      `.agents/skills/thesis-update/SKILL.md` (+ `scripts/sync_commands.py`).
+    - `WO-P2c`: Fix stale `BayesianEngine` doc in `docs/fermat-pascal-kelly-system.md` §1.3,
+      retire `scripts/analysis/theme_timeline.py` and `tests/python/test_theme_timeline.py`, clean
+      up all repo-wide references (`sync_configs.py`, `constants.py`, `.gitignore`,
+      `test_sync_configs_history.py`, `test_event_scanner.py`,
+      `implement-action-items/SKILL.md` + `sync_commands.py`, `fermat-pascal-kelly-system.md` §1.1),
+      and remove any local gitignored `data/analysis/theme_timeline.json`.
 
 ### P3 — Structured Artifact & Session Provenance
 
