@@ -44,6 +44,7 @@ DEFAULT_WATCHLIST_PATH = DEFAULT_ANALYSIS_DIR / "watchlist.json"
 DEFAULT_CACHE_PATH = ROOT / ".agents" / "state" / "screener_cache.json"
 DEFAULT_MARKET_CACHE_PATH = ROOT / ".agents" / "state" / "screener_market_cache.json"
 DEFAULT_OUT_PATH = ROOT / ".agents" / "state" / "screener_candidates.json"
+DEFAULT_PUBLIC_OUT_PATH = DEFAULT_ANALYSIS_DIR / "screener_public.json"
 DEFAULT_CACHE_TTL_HOURS = 24.0
 DEFAULT_MARKET_CACHE_TTL_HOURS = 168.0
 DEFAULT_MARKET_LIMIT = 50
@@ -510,6 +511,46 @@ def _build_bucket_and_industry_centroids(
     )
 
 
+def build_public_screener_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Strip all Anki-derived fields and Anki-only seeds for safe public git tracking."""
+    public_candidates: list[dict[str, Any]] = []
+    for item in payload.get("candidates") or []:
+        if not isinstance(item, dict):
+            continue
+        raw_source = str(item.get("source") or "")
+        if raw_source == "anki":
+            continue
+        public_source = "curated" if raw_source == "both" else raw_source
+        public_candidates.append(
+            {
+                "symbol": item["symbol"],
+                "name": item["name"],
+                "source": public_source,
+                "themeBucket": item["themeBucket"],
+                "trackingStatus": item["trackingStatus"],
+                "screenBucket": item["screenBucket"],
+                "qualityScore": item["qualityScore"],
+                "valuationScore": item["valuationScore"],
+                "compositeScore": item["compositeScore"],
+                "disqualifiers": list(item.get("disqualifiers") or []),
+                "metrics": dict(item.get("metrics") or {}),
+            }
+        )
+    public_candidates.sort(
+        key=lambda c: (
+            -BUCKET_RANK.get(c["screenBucket"], 0),
+            -float(c["compositeScore"]),
+            str(c["symbol"]),
+        )
+    )
+    return {
+        "schemaVersion": "1.0.0",
+        "generatedAt": payload.get("generatedAt"),
+        "candidateCount": len(public_candidates),
+        "candidates": public_candidates,
+    }
+
+
 def run_screener(
     *,
     universe_path: Path = DEFAULT_UNIVERSE_PATH,
@@ -518,6 +559,7 @@ def run_screener(
     cache_path: Path = DEFAULT_CACHE_PATH,
     market_cache_path: Path = DEFAULT_MARKET_CACHE_PATH,
     out_path: Path | None = DEFAULT_OUT_PATH,
+    public_out_path: Path | None = None,
     bucket: str | None = None,
     cli_tickers: str | None = None,
     include_market: bool = False,
@@ -695,6 +737,12 @@ def run_screener(
         out_path.write_text(
             json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
+    if public_out_path is not None:
+        public_payload = build_public_screener_payload(payload)
+        public_out_path.parent.mkdir(parents=True, exist_ok=True)
+        public_out_path.write_text(
+            json.dumps(public_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     return payload
 
 
@@ -738,6 +786,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE_PATH)
     parser.add_argument("--market-cache", type=Path, default=DEFAULT_MARKET_CACHE_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
+    parser.add_argument(
+        "--public-out",
+        type=Path,
+        default=None,
+        help="Write public financial-only JSON (zero Anki fields) to PATH.",
+    )
     parser.add_argument("--ttl-hours", type=float, default=DEFAULT_CACHE_TTL_HOURS)
     parser.add_argument(
         "--market",
@@ -759,6 +813,7 @@ def main(argv: list[str] | None = None) -> int:
         cache_path=args.cache,
         market_cache_path=args.market_cache,
         out_path=args.out,
+        public_out_path=args.public_out,
         bucket=args.bucket,
         cli_tickers=args.tickers,
         include_market=args.market,

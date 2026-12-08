@@ -768,6 +768,10 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       illiquid 5-letter OTC `*F` ordinaries (plus `avgdailyvol3m > 500k`), and aligned table
       `cur+mkt` formatting (`scripts/analysis/anki_screener_seed.py`, `scripts/analysis/screener.py`,
       `tests/python/test_screener.py`, `docs/fermat-pascal-kelly-system.md`).
+    - `WO-P4i` [done]: Automated public weekly screening (`data/analysis/screener_public.json` via
+      `.github/workflows/screener-sync.yml` with `--no-anki --public-out`, stripping all private Anki
+      fields), added `/terminal/` `stats screen [fat|watch|all|<SYM>]` (`screenerSummary.js`,
+      `stats.js`, `help.js`, `constants.js`), and made `--market` default in `make screen`.
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 

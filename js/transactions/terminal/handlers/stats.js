@@ -13,6 +13,7 @@ import {
     getTechnicalStatsText,
 } from '../../terminalStats.js';
 import { getGeographySummaryText } from './geographySummary.js';
+import { getScreenerSummaryText } from './screenerSummary.js';
 import { STATS_SUBCOMMANDS } from '../constants.js';
 
 const STATS_DISPATCH = {
@@ -28,6 +29,7 @@ const STATS_DISPATCH = {
     lifespan: () => getLifespanStatsText(),
     concentration: () => getConcentrationText(),
     geography: () => getGeographySummaryText(),
+    screen: (extraArgs) => getScreenerSummaryText(extraArgs),
 };
 
 export async function handleStatsCommand(args, { appendMessage }) {
@@ -46,6 +48,7 @@ export async function handleStatsCommand(args, { appendMessage }) {
             '  stats return        - Show annual returns for portfolio and benchmarks\n' +
             '  stats ratio         - Show Sharpe, Sortino, CAPM alpha, beta, and info ratio\n' +
             '  stats geography     - Show geographic allocation by continent/region\n' +
+            '  stats screen        - Show weekly public Munger quality & fat-pitch screen\n' +
             '\nUsage: stats <subcommand> or s <subcommand>';
         appendMessage(result);
         return;
@@ -62,7 +65,7 @@ export async function handleStatsCommand(args, { appendMessage }) {
     let result = '';
 
     if (Object.hasOwn(STATS_DISPATCH, subcommand)) {
-        result = await STATS_DISPATCH[subcommand]();
+        result = await STATS_DISPATCH[subcommand](args.slice(1));
     } else {
         result = `Unknown stats subcommand: ${subcommand}\nAvailable: ${STATS_SUBCOMMANDS.join(', ')}`;
     }

@@ -897,3 +897,94 @@ def test_shortname_boilerplate_fx_mismatch_and_otc_filter(tmp_path: Path) -> Non
     filtered, errs = screener.fetch_market_screen_tickers(mkt_cache, offline=True, now_utc=now)
     assert errs == []
     assert filtered == ["NVO", "TCEHY", "SAP"]
+
+
+def test_public_screener_payload_strips_private_anki_fields(tmp_path: Path) -> None:
+    anki_root = _synthetic_anki_root(tmp_path)
+    universe_path = tmp_path / "universe.json"
+    universe_path.write_text(
+        json.dumps({"buckets": {"net": {"label": "Net", "tickers": ["AVGO", "COST"]}}}),
+        encoding="utf-8",
+    )
+    holdings_path = tmp_path / "holdings.json"
+    holdings_path.write_text(json.dumps({}), encoding="utf-8")
+    watchlist_path = tmp_path / "watchlist.json"
+    watchlist_path.write_text(json.dumps({"tickers": []}), encoding="utf-8")
+
+    good_info = {
+        "shortName": "Solid Co",
+        "currentPrice": 140.0,
+        "fiftyTwoWeekHigh": 200.0,
+        "averageVolume": 8_000_000,
+        "enterpriseValue": 100_000_000_000,
+        "ebitda": 10_000_000_000,
+        "totalDebt": 1_000_000_000,
+        "totalCash": 5_000_000_000,
+        "operatingCashflow": 9_000_000_000,
+        "freeCashflow": 8_000_000_000,
+        "totalRevenue": 25_000_000_000,
+        "operatingMargins": 0.30,
+        "returnOnEquity": 0.28,
+        "forwardPE": 16.0,
+        "enterpriseToEbitda": 10.0,
+        "revenueGrowth": 0.22,
+    }
+    now_iso = "2026-12-08T12:00:00+00:00"
+    cache_path = tmp_path / "cache.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "AVGO": {"fetchedAt": now_iso, "info": good_info},
+                "COST": {"fetchedAt": now_iso, "info": good_info},
+                "ANKI_ONLY": {"fetchedAt": now_iso, "info": good_info},
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_path = tmp_path / "private_out.json"
+    public_out_path = tmp_path / "screener_public.json"
+
+    raw_payload = screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+        watchlist_path=watchlist_path,
+        cache_path=cache_path,
+        out_path=out_path,
+        public_out_path=public_out_path,
+        offline=True,
+        use_anki=True,
+        anki_root=anki_root,
+        now_utc=datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc),
+    )
+    # Force an anki-only candidate check cleanly via build_public_screener_payload.
+    synthetic_with_anki = {
+        **raw_payload,
+        "candidates": [
+            *raw_payload["candidates"],
+            {
+                **raw_payload["candidates"][0],
+                "symbol": "PRIV_ONLY",
+                "source": "anki",
+            },
+        ],
+    }
+    pub_checked = screener.build_public_screener_payload(synthetic_with_anki)
+    pub_syms = {c["symbol"] for c in pub_checked["candidates"]}
+    assert "PRIV_ONLY" not in pub_syms
+    assert "AVGO" in pub_syms
+
+    pub_text = public_out_path.read_text(encoding="utf-8")
+    for forbidden in (
+        "ankiAvailable",
+        "ddTier",
+        "ankiNotes",
+        "ankiConsolidated",
+        "domainHubHits",
+        "graphScore",
+        "firstPrinciplesHits",
+        "overlapTag",
+        "maxHoldingOverlap",
+        '"source": "both"',
+    ):
+        assert forbidden not in pub_text
+    assert json.loads(pub_text)["schemaVersion"] == "1.0.0"

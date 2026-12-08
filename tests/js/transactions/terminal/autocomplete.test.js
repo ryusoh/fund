@@ -119,6 +119,12 @@ describe('autocomplete.js', () => {
             expect(input.value).toBe('stats return');
         });
 
+        test('should autocomplete stats screen subcommand uniquely', () => {
+            input.value = 'stats sc';
+            autocompleteCommand(input);
+            expect(input.value).toBe('stats screen ');
+        });
+
         test('should list all help subcommands starting with letter', () => {
             input.value = 'help f';
             autocompleteCommand(input);

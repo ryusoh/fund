@@ -6,6 +6,7 @@ import {
 } from '../../../../../js/transactions/state.js';
 import * as terminalStats from '../../../../../js/transactions/terminalStats.js';
 import { getGeographySummaryText } from '../../../../../js/transactions/terminal/handlers/geographySummary.js';
+import { getScreenerSummaryText } from '../../../../../js/transactions/terminal/handlers/screenerSummary.js';
 
 jest.mock('../../../../../js/transactions/state.js', () => ({
     transactionState: {
@@ -33,6 +34,10 @@ jest.mock('../../../../../js/transactions/terminal/handlers/geographySummary.js'
     getGeographySummaryText: jest.fn(),
 }));
 
+jest.mock('../../../../../js/transactions/terminal/handlers/screenerSummary.js', () => ({
+    getScreenerSummaryText: jest.fn(),
+}));
+
 jest.mock('../../../../../js/transactions/terminal/constants.js', () => ({
     STATS_SUBCOMMANDS: [
         'transactions',
@@ -46,6 +51,7 @@ jest.mock('../../../../../js/transactions/terminal/constants.js', () => ({
         'lifespan',
         'concentration',
         'geography',
+        'screen',
     ],
 }));
 
@@ -180,6 +186,14 @@ describe('handleStatsCommand', () => {
 
         expect(getGeographySummaryText).toHaveBeenCalled();
         expect(appendMessage).toHaveBeenCalledWith('Mocked Geography Stats');
+    });
+
+    it('handles "screen" subcommand and forwards optional filter arguments', async () => {
+        getScreenerSummaryText.mockResolvedValue('Mocked Screener Summary');
+        await handleStatsCommand(['screen', 'fat'], { appendMessage });
+
+        expect(getScreenerSummaryText).toHaveBeenCalledWith(['fat']);
+        expect(appendMessage).toHaveBeenCalledWith('Mocked Screener Summary');
     });
 
     it('handles unknown subcommands', async () => {

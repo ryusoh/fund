@@ -8,8 +8,9 @@ export function handleHelpCommand(args, { appendMessage }) {
             '  stats (s)          - Statistics commands\n' +
             '                       Use "stats" or "s" for subcommands\n' +
             '                       Subcommands: transactions, holdings, financial, technical, duration,\n' +
-            '                                    lifespan, concentration, cagr, return, ratio, geography\n' +
-            '                       Examples: stats lifespan, s cagr, stats concentration\n' +
+            '                                    lifespan, concentration, cagr, return, ratio, geography,\n' +
+            '                                    screen\n' +
+            '                       Examples: stats lifespan, s cagr, stats concentration, s screen\n' +
             '  plot (p)           - Chart commands\n' +
             '                       Use "plot" or "p" for subcommands\n' +
             '                       Subcommands: balance, performance, drawdown, rolling, volatility, beta, yield,\n' +

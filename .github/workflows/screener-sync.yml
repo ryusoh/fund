@@ -1,0 +1,71 @@
+name: Weekly Screener Sync
+
+on:
+    workflow_dispatch:
+    schedule:
+        - cron: '5 7 * * 1'
+
+concurrency:
+    group: ${{ github.workflow }}
+    cancel-in-progress: true
+
+permissions:
+    contents: write
+    actions: write
+
+jobs:
+    sync:
+        runs-on: ubuntu-latest
+        env:
+            FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v7
+
+            - name: Set up Python
+              uses: actions/setup-python@v7
+              with:
+                  python-version: '3.13'
+
+            - name: Install dependencies
+              run: pip install yfinance requests
+
+            - name: Run public Munger screener
+              run: |
+                  python -m scripts.analysis.screener \
+                    --market \
+                    --no-anki \
+                    --refresh \
+                    --public-out data/analysis/screener_public.json
+
+            - name: Commit public screener snapshot
+              id: autocommit
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git add data/analysis/screener_public.json
+                  if git diff --cached --quiet; then
+                    echo 'No changes to commit.'
+                  else
+                    git commit -m "chore(data): update weekly public screener [skip ci]"
+                    pushed=''
+                    for i in 1 2 3; do
+                      if git push; then
+                        pushed=true
+                        echo "changes_detected=true" >> "$GITHUB_OUTPUT"
+                        break
+                      fi
+                      echo "Push failed (attempt $i), rebasing and retrying..."
+                      git pull --rebase
+                    done
+                    if [ -z "$pushed" ]; then
+                      echo 'Push failed after 3 attempts.'
+                      exit 1
+                    fi
+                  fi
+
+            - name: Trigger Pages deploy
+              if: steps.autocommit.outputs.changes_detected == 'true'
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: gh workflow run pages.yml --ref main

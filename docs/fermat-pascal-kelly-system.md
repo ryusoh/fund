@@ -33,7 +33,7 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
   metadata files exempt from pruning are defined centrally in
   `scripts/analysis/constants.py` (`NON_TICKER_ANALYSIS_FILES`: `index.json`,
   `watchlist.json`, `event_flags.json`, `risk_policy.json`, `alerts.json`,
-  `screener_universe.json`).
+  `screener_universe.json`, `screener_public.json`).
 - **Scoped updates:** For single-ticker thesis updates, always pass
   `--ticker <SYM>` (`venv/bin/python -m scripts.analysis.sync_configs --ticker <SYM>`).
   Other configs are read to rebuild `data/analysis/index.json` without
@@ -44,7 +44,10 @@ belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
   for Decision Chart rendering. `data/analysis/risk_policy.json` holds the
   author-owned Munger-calibrated portfolio risk policy,
   `data/analysis/screener_universe.json` holds the curated circle-of-competence
-  screening buckets, and `data/analysis/alerts.json` holds the pipeline-owned
+  screening buckets, `data/analysis/screener_public.json` holds the weekly
+  public financial-only screener snapshot (populated by
+  `.github/workflows/screener-sync.yml` with zero Anki fields for `/terminal/`
+  `stats screen`), and `data/analysis/alerts.json` holds the pipeline-owned
   active monitor snapshot.
 
 ### 1.2 Field Ownership & Schema Contracts
@@ -324,29 +327,33 @@ Full mathematical derivations and `/grill-me` decisions live in
       `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
       with gitignored `.agents/state/session_index.json` session records and
       enforces the public-repo privacy guard.
-    - `scripts/analysis/screener.py` (`make screen`, `make screen-market`) and
-      `scripts/analysis/anki_screener_seed.py` (`--diagnose` / `make anki-diag`,
-      `--refresh-sec`) combine curated buckets (`data/analysis/screener_universe.json`),
-      Anki `金融`-deck Circle-of-Competence seeds (auto-cached SEC ticker
-      whitelist when `SEC_USER_AGENT` is set plus ASCII-boundary extraction safe
-      against unspaced CJK+ticker mentions and un-whitelisted math/physics
-      acronyms), and opt-in `yfinance.screen()` market-wide financial pre-screens
-      (`--market`). Ranks candidates on Munger QMJ quality, valuation, inversion
-      disqualifiers, bounded degree-dampened 1–2 hop composite-centrality graph
-      competence (`HOP1_MAX_NODES = 25`, `HOP2_MAX_NODES = 50`, `graphScore`,
-      `firstPrinciplesHits`), `WARM` / `PARTIAL` / `COLD` DD effort tiers, and
-      L2-normalized cosine holding-hub overlap (`ORTHOGONAL` /
-      `CORRELATED:<SYM>`, `OVERLAP_CORRELATED_THRESHOLD = 0.08`). Direct-note
-      tickers and holdings walk strictly from `direct_guids` (`seed_hop = 0`);
-      0-direct-note bucket and `market_screen` peers resolve deterministically via
-      shared peer-ticker 1-hop bucket or industry graph centroids
-      (`build_peer_graph_centroid()`, weighted at `seed_hop = 1`, no hardcoded
-      keywords needed) with bounded BM25 `industry`/`sector` fallback
-      (`DOMAIN_FALLBACK_TOP_K = 5`), guards against Yahoo cross-currency EV
-      mismatches (`financialCurrency != currency` skips `FCF/EV` and
-      `EV/EBITDA`), filters 5-letter OTC `*F` foreign ordinaries and boilerplate
-      `shortName` tokens, and persists outputs strictly to gitignored
-      `.agents/state/` to preserve the R2 privacy boundary.
+    - `scripts/analysis/screener.py` (`make screen`, `make screen-market`,
+      `make screen-public`) and `scripts/analysis/anki_screener_seed.py`
+      (`--diagnose` / `make anki-diag`, `--refresh-sec`) combine curated buckets
+      (`data/analysis/screener_universe.json`), Anki `金融`-deck
+      Circle-of-Competence seeds (auto-cached SEC ticker whitelist when
+      `SEC_USER_AGENT` is set plus ASCII-boundary extraction safe against
+      unspaced CJK+ticker mentions and un-whitelisted math/physics acronyms), and
+      market-wide financial pre-screens (`--market`, now default in `make screen`
+      and run weekly without Anki in `.github/workflows/screener-sync.yml` to
+      refresh `data/analysis/screener_public.json` for `/terminal/`
+      `stats screen`). Ranks candidates on Munger QMJ quality, valuation,
+      inversion disqualifiers, bounded degree-dampened 1–2 hop
+      composite-centrality graph competence (`HOP1_MAX_NODES = 25`,
+      `HOP2_MAX_NODES = 50`, `graphScore`, `firstPrinciplesHits`), `WARM` /
+      `PARTIAL` / `COLD` DD effort tiers, and L2-normalized cosine holding-hub
+      overlap (`ORTHOGONAL` / `CORRELATED:<SYM>`,
+      `OVERLAP_CORRELATED_THRESHOLD = 0.08`). Direct-note tickers and holdings
+      walk strictly from `direct_guids` (`seed_hop = 0`); 0-direct-note bucket
+      and `market_screen` peers resolve deterministically via shared peer-ticker
+      1-hop bucket or industry graph centroids (`build_peer_graph_centroid()`,
+      weighted at `seed_hop = 1`, no hardcoded keywords needed) with bounded BM25
+      `industry`/`sector` fallback (`DOMAIN_FALLBACK_TOP_K = 5`), guards against
+      Yahoo cross-currency EV mismatches (`financialCurrency != currency` skips
+      `FCF/EV` and `EV/EBITDA`), filters 5-letter OTC `*F` foreign ordinaries and
+      boilerplate `shortName` tokens, and persists private Anki outputs strictly
+      to gitignored `.agents/state/` while `--public-out` writes strictly
+      financial-only JSON for git/Pages.
 
 ---
 

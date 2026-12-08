@@ -7,6 +7,7 @@ on:
             - 'Sync Analysis Configs'
             - 'Daily Forex Data Update'
             - 'Weekly VT Sector & Country Composition Update'
+            - 'Weekly Screener Sync'
         types:
             - completed
 

@@ -8,5 +8,6 @@ NON_TICKER_ANALYSIS_FILES: frozenset[str] = frozenset(
         "risk_policy.json",
         "alerts.json",
         "screener_universe.json",
+        "screener_public.json",
     }
 )
