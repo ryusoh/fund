@@ -545,9 +545,7 @@ def test_cjk_prose_boundaries_and_deterministic_peer_graph_centroid(
     assert "FFT" not in seeds
 
     corpus = ctx["corpus"]
-    centrality = anki_screener_seed._centrality_percentiles(
-        corpus["pagerank"], corpus["adjacency"]
-    )
+    centrality = anki_screener_seed._centrality_percentiles(corpus["pagerank"], corpus["adjacency"])
     peer_direct = {
         sym: anki_screener_seed.find_direct_ticker_guids(sym, corpus, {})[0]
         for sym in ("TSM", "NVDA")
@@ -677,7 +675,9 @@ def test_anki_diagnostic_privacy_and_fail_open(
     assert "SKIPPED" in anki_screener_seed.format_anki_diagnostic(missing)
 
     monkeypatch.setenv("ANKI_REPO_ROOT", str(anki_root))
-    monkeypatch.setattr(anki_screener_seed, "DEFAULT_CACHE_PATH", tmp_path / "cli_diag_cache.json.gz")
+    monkeypatch.setattr(
+        anki_screener_seed, "DEFAULT_CACHE_PATH", tmp_path / "cli_diag_cache.json.gz"
+    )
     monkeypatch.setattr(anki_screener_seed, "DEFAULT_CONFIG_PATH", config_path)
     rc = anki_screener_seed.main(
         [
@@ -731,8 +731,18 @@ def test_market_screen_offline_cache_and_industry_centroid(tmp_path: Path) -> No
     notes = [
         {"guid": "t1", "deck": "金融", "flds": "TSM foundry\x1fleading node", "tags": ""},
         {"guid": "n1", "deck": "金融", "flds": "NVDA GPU\x1fcompute fabric", "tags": ""},
-        {"guid": "ind1", "deck": "金融", "flds": "EUV lithography\x1fsemiconductor hub", "tags": ""},
-        {"guid": "ind2", "deck": "金融", "flds": "CoWoS packaging\x1fadvanced packaging hub", "tags": ""},
+        {
+            "guid": "ind1",
+            "deck": "金融",
+            "flds": "EUV lithography\x1fsemiconductor hub",
+            "tags": "",
+        },
+        {
+            "guid": "ind2",
+            "deck": "金融",
+            "flds": "CoWoS packaging\x1fadvanced packaging hub",
+            "tags": "",
+        },
     ]
     anki_notes = [{"guid": n["guid"], "id": idx} for idx, n in enumerate(notes, start=1)]
     cards = [{"nid": idx, "reps": 5, "lapses": 0, "ivl": 240} for idx in range(1, 5)]
@@ -793,7 +803,10 @@ def test_market_screen_offline_cache_and_industry_centroid(tmp_path: Path) -> No
             {
                 "TSM": {"fetchedAt": now_iso, "info": semi_info},
                 "NVDA": {"fetchedAt": now_iso, "info": semi_info},
-                "MKTCO": {"fetchedAt": now_iso, "info": {**semi_info, "shortName": "Alpine Zenith"}},
+                "MKTCO": {
+                    "fetchedAt": now_iso,
+                    "info": {**semi_info, "shortName": "Alpine Zenith"},
+                },
             }
         ),
         encoding="utf-8",
@@ -828,7 +841,12 @@ def test_market_screen_offline_cache_and_industry_centroid(tmp_path: Path) -> No
 def test_shortname_boilerplate_fx_mismatch_and_otc_filter(tmp_path: Path) -> None:
     docs = [
         {"guid": "g_new", "label": "New product cycle", "tags": [], "text": "new pricing model"},
-        {"guid": "g_semi", "label": "Semiconductor manufacturing", "tags": [], "text": "foundry tech"},
+        {
+            "guid": "g_semi",
+            "label": "Semiconductor manufacturing",
+            "tags": [],
+            "text": "foundry tech",
+        },
         {"guid": "g_coh", "label": "Coherent optics", "tags": [], "text": "coherent detection"},
         {"guid": "g_cost", "label": "Costco flywheel", "tags": [], "text": "Costco membership"},
     ]

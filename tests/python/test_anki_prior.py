@@ -458,7 +458,12 @@ def test_first_principles_cjk_prose_high_degree_low_pr() -> None:
         "docs": [
             {"guid": "seed1", "label": "TST switch", "tags": [], "text": "TST ethernet"},
             {"guid": "b1", "label": "光互连核心概念", "tags": [], "text": "光模块 功耗"},
-            {"guid": "fp_cjk", "label": "为什么香农极限决定了光互连的能耗下限？", "tags": [], "text": "信息论 热力学"},
+            {
+                "guid": "fp_cjk",
+                "label": "为什么香农极限决定了光互连的能耗下限？",
+                "tags": [],
+                "text": "信息论 热力学",
+            },
             {"guid": "fp_low", "label": "普通概念卡", "tags": [], "text": "一般描述"},
             {"guid": "n1", "label": "关联卡一", "tags": [], "text": "关联一"},
             {"guid": "n2", "label": "关联卡二", "tags": [], "text": "关联二"},

@@ -698,9 +698,7 @@ def _company_name_matchers(
         elif len(tok) >= 2:
             cjk_tokens.append(tok)
     ascii_re = (
-        re.compile(
-            rf"(?<![a-z0-9])(?:{'|'.join(re.escape(t) for t in ascii_tokens)})(?![a-z0-9])"
-        )
+        re.compile(rf"(?<![a-z0-9])(?:{'|'.join(re.escape(t) for t in ascii_tokens)})(?![a-z0-9])")
         if ascii_tokens
         else None
     )
@@ -818,9 +816,9 @@ def _bm25_domain_fallback_guids(
         return set()
 
     stats_map = corpus.get("stats") or {}
-    raw_scores = score_groups(docs, [{"id": "domain", "kind": "domain", "text": " ".join(cleaned)}])[
-        0
-    ]
+    raw_scores = score_groups(
+        docs, [{"id": "domain", "kind": "domain", "text": " ".join(cleaned)}]
+    )[0]
     scored: list[tuple[float, str]] = []
     for idx, bm25_score in raw_scores.items():
         guid = str(docs[idx].get("guid") or "")

@@ -356,9 +356,7 @@ def _is_otc_foreign_ordinary(symbol: str) -> bool:
     return len(symbol) == 5 and symbol.isalpha() and symbol.endswith("F")
 
 
-def _merge_market_entries(
-    entries: dict[str, dict[str, Any]], market_tickers: list[str]
-) -> None:
+def _merge_market_entries(entries: dict[str, dict[str, Any]], market_tickers: list[str]) -> None:
     for sym in market_tickers:
         if sym in entries:
             if entries[sym]["source"] == "curated":
@@ -395,19 +393,25 @@ def fetch_market_screen_tickers(
         else []
     )
 
-    if not refresh and cached_syms and _is_fresh(
-        {"fetchedAt": cached.get("fetchedAt"), "info": {}}, now, ttl_hours
+    if (
+        not refresh
+        and cached_syms
+        and _is_fresh({"fetchedAt": cached.get("fetchedAt"), "info": {}}, now, ttl_hours)
     ):
         return cached_syms, []
 
     if offline:
         if cached_syms:
             return cached_syms, []
-        return [], [{"symbol": "MARKET_SCREEN", "error": "missing market screen cache in offline mode"}]
+        return [], [
+            {"symbol": "MARKET_SCREEN", "error": "missing market screen cache in offline mode"}
+        ]
 
     if yf is None or not hasattr(yf, "screen") or not hasattr(yf, "EquityQuery"):
         if cached_syms:
-            return cached_syms, [{"symbol": "MARKET_SCREEN", "error": "yfinance.screen unavailable"}]
+            return cached_syms, [
+                {"symbol": "MARKET_SCREEN", "error": "yfinance.screen unavailable"}
+            ]
         return [], [{"symbol": "MARKET_SCREEN", "error": "yfinance.screen unavailable"}]
 
     try:
