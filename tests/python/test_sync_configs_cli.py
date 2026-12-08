@@ -9,14 +9,11 @@ argv keep working.
 
 import json
 import sys
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts" / "analysis"))
-
-import sync_configs
-from sync_configs import main
+from scripts.analysis import sync_configs
+from scripts.analysis.sync_configs import main
 
 
 class TestCliArgs:
@@ -28,7 +25,7 @@ class TestCliArgs:
 
     def test_unknown_args_tolerated(self, monkeypatch, tmp_path):
         monkeypatch.setattr(sys, "argv", ["pytest", "-q", "tests/python/"])
-        monkeypatch.setattr("sync_configs.FUND_FILE", tmp_path / "missing.json")
+        monkeypatch.setattr("scripts.analysis.sync_configs.FUND_FILE", tmp_path / "missing.json")
         with pytest.raises(SystemExit) as exc:
             main()
         assert exc.value.code != 2

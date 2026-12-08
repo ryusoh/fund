@@ -5,15 +5,11 @@ This test ensures that financial metrics (EBITDA, Enterprise Value, Market Cap)
 for Chinese companies trading as USD ADRs are properly converted from CNY to USD.
 """
 
-import sys
 from pathlib import Path
 
 import pytest
 
-# Add scripts/analysis to path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts" / "analysis"))
-
-from sync_configs import (
+from scripts.analysis.sync_configs import (
     CURRENCY_CONVERSION_TICKERS,
     convert_financial_currency,
     load_fx_rates,

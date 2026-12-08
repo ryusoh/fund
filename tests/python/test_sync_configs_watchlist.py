@@ -6,15 +6,11 @@ holdings but exempt from orphan-config deletion.
 """
 
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "scripts" / "analysis"))
-
-import sync_configs
-from sync_configs import load_watchlist, main
+from scripts.analysis import sync_configs
+from scripts.analysis.sync_configs import load_watchlist, main
 
 
 class TestLoadWatchlist:
