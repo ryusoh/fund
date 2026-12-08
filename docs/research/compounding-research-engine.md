@@ -880,6 +880,17 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           over unallocated legacy sells reports cost as indeterminate rather than inventing a
           disposal method. Re-baselining is a separate reviewed operation and must never be an
           importer side effect or an automatic fix for a red gate.
+        - **Optional mathematical/statistical lot inference is proposal-only.** Allocation variables
+          must satisfy sell quantities, per-lot inventory, splits, transfers, and any observed
+          realized-P&L or historical cost snapshots. A constraint solver can enumerate feasible
+          allocations; integer optimization or Bayesian ranking can prefer the broker's default
+          disposal rule, holding-period/tax behavior, and minimal deviation from prior lots. Current
+          shares plus one current average price provide only two aggregate constraints and normally
+          admit many solutions, so the tool must report the candidate count, feasible average-cost
+          interval, objective/heuristic score, and sensitivity—not claim a unique recovery or an
+          uncalibrated probability. Fitting the current average is not independent validation.
+          Inferred allocations require explicit human confirmation before apply; CI accepts only
+          confirmed allocations or the reviewed open-lot anchor.
     5. **Corporate actions, dividends, DRIP, and Yahoo's limited role:**
         - `Split Date` means the **ex-date / first post-split trading date**, because `step02`
           adjusts trades strictly before it. Audit the SCHD `2024-10-10` versus Yahoo
@@ -940,6 +951,11 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       dry-run and apply against temporary copies, then prove repeated import is a no-op, a
       specific-lot sell reproduces the broker average, and a deliberate ledger/projection mismatch
       fails the gate.
+    - `WO-P5g` [optional/research]: Add read-only lot-allocation inference with hard quantity /
+      inventory constraints, ranked candidate generation, feasible cost intervals, and sensitivity
+      analysis. Evaluate it against synthetic known-lot histories and any confirmed broker-lot
+      sample before exposing proposals; never auto-apply inferred lots or use fitted current
+      averages as proof of accuracy.
 
 ### Explicit Non-Goals (2026-12-08 Audit)
 
