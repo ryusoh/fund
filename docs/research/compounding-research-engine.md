@@ -412,8 +412,8 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 | Item | Focus                                                     | Status                   |
 | ---- | --------------------------------------------------------- | ------------------------ |
 | P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented (`2f2403d2`) |
-| P2   | Post-mortem & calibration feedback loop                   | Implemented              |
-| P3   | Structured artifact & session provenance                  | Pending design           |
+| P2   | Post-mortem & calibration feedback loop                   | Implemented (`e0d72a2f`) |
+| P3   | Structured artifact & session provenance                  | Designed                 |
 | P4   | Deterministic screening funnel                            | Pending design           |
 | P5   | Broker trade import & holdings reconciliation             | Pending design           |
 
@@ -586,21 +586,59 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 
 ### P3 — Structured Artifact & Session Provenance
 
-- **Verified anchors & gap:**
-    - `data/analysis/<TICKER>.json` `decision_journal[]` mentions `docs/research/tickers/*.md` only
-      inside free-text `situation` prose (e.g., `data/analysis/ANET.json`).
-    - `data/analysis/<TICKER>.evidence.jsonl` `thesis_commit_ref` holds freeform tags (e.g.,
-      `"gap-audit-2026-12-01"`) rather than structured commit SHAs or artifact paths.
-    - No structured link connects conclusions in `plot valuation` or `decision_journal` back to
-      the producing research doc or agent session (`agent_provider`, `session_id`).
-- **Target scope:** Add optional structured provenance fields (`artifact_path`, `thesis_commit`)
-  to `decision_journal[]` (and optionally `evidence.jsonl`), keep local agent session IDs
-  (`agent_provider`, `session_id`) either optional or isolated in gitignored
-  `.agents/state/session_index.json` to keep local tool UUIDs out of git, and surface
-  `artifact_path` in `plot valuation <TICKER>` snapshot output.
-- **Design decisions to settle:** Public-git vs. gitignored `.agents/state/` boundary for
-  `session_id`; schema validation rules in `tests/python/test_evidence_jsonl.py` and JSON tests;
-  terminal output link formatting.
+- **Verified anchors & baseline (2026-12-08):**
+    - `26` `decision_journal[]` entries across 6 tickers (`AEHR`: 3, `ANET`: 7, `CBRS`: 6,
+      `GOOG`: 4, `PDD`: 4, `VT`: 2), all sharing 7 keys (`action`, `alternatives_rejected`, `date`,
+      `expected_outcomes`, `review_date`, `shares_changed`, `situation`).
+    - `10` ticker research reports exist under `docs/research/tickers/`; `6` existing journal
+      entries (`AEHR` 2026-11-04, `ANET` 2026-10-28 & 2026-11-04, `CBRS` 2026-10-23, 2026-11-07 &
+      2026-11-13) already cite a single `docs/research/tickers/*.md` file inside `situation` prose.
+    - `js/transactions/terminal/handlers/analysis.js` prints `snapshot.text` as plain text via
+      `appendMessage()`.
+- **Locked Design Decisions (2026-12-08):**
+    1. **Public-git vs. local-only provenance boundary:**
+        - **Git-tracked (`data/analysis/<TICKER>.json` `decision_journal[]` and
+          `*.evidence.jsonl`):** optional `artifact_path` (repo-relative `docs/...` Markdown path)
+          and optional `thesis_commit` on `decision_journal[]` (`7–40` char lowercase git SHA;
+          existing `thesis_commit_ref` in `*.evidence.jsonl` stays untouched for backward
+          compatibility).
+        - **Local-only in gitignored `.agents/state/session_index.json` (never committed):**
+          `{ticker, date, artifact_path, agent_provider, session_id, resume_hint}` managed via
+          `scripts/analysis/provenance.py` (`record` / `show` / `verify`, `make provenance`), keeping
+          workstation session UUIDs out of the public repo while preserving one-command local
+          session lookup.
+        - **Backfill:** Populate `artifact_path` on the 6 existing journal entries whose
+          `situation` prose already explicitly cites a `docs/research/tickers/*.md` file.
+    2. **Schema & privacy validation rules:**
+        - New fields remain optional and backward-compatible.
+        - Enforce via `tests/python/test_evidence_jsonl.py` and new `tests/python/test_provenance.py`:
+            - When `artifact_path` is present, it must start with `docs/`, contain no `..`, and
+              exist on disk.
+            - When `thesis_commit` is present, it must match `^[0-9a-f]{7,40}$`.
+            - Privacy guard: reject any `session_id` or `agent_provider` keys inside git-tracked
+              `data/analysis/*.json` or `*.evidence.jsonl`.
+    3. **Terminal UI (`plot valuation`), `belief_gap`, & skills:**
+        - `js/pages/analysis/decision.js` (`buildDecisionSnapshot`): resolve `latestArtifactPath`
+          from the latest `decision_journal` entry carrying `artifact_path` (or `null`), expose
+          `latestArtifactPath` on the snapshot object, and append a plain-text 4th line
+          `Ref: <artifact_path>` to `snapshot.text` when non-null.
+        - `scripts/analysis/belief_gap.py`: include `artifactPath` on
+          `epistemicContext.latestJournal` and render it in `format_ticker_report()` when present.
+        - `.agents/skills/thesis-update/SKILL.md` and `.agents/skills/deep-research/SKILL.md` (+
+          `scripts/sync_commands.py`): instruct runs to record `artifact_path` on new
+          `decision_journal[]` entries and optionally log local `session_id` via
+          `scripts/analysis/provenance.py record`.
+- **Work-order breakdown:**
+    - `WO-P3a`: Create `scripts/analysis/provenance.py` (`record` / `show` / `verify`,
+      `make provenance`), backfill `artifact_path` on the 6 matching journal entries in
+      `data/analysis/{AEHR,ANET,CBRS}.json`, and add schema/privacy tests in
+      `tests/python/test_provenance.py` + `tests/python/test_evidence_jsonl.py`.
+    - `WO-P3b`: Surface `latestArtifactPath` / `Ref: <artifact_path>` in
+      `js/pages/analysis/decision.js` (+ `tests/js/pages/analysis/decision.test.js`) and
+      `artifactPath` in `scripts/analysis/belief_gap.py` (+ `tests/python/test_belief_gap.py`).
+    - `WO-P3c`: Update `.agents/skills/thesis-update/SKILL.md`,
+      `.agents/skills/deep-research/SKILL.md` (+ `scripts/sync_commands.py`), and
+      `docs/fermat-pascal-kelly-system.md` (§1.2, §1.3, §5).
 
 ### P4 — Deterministic Screening Funnel
 
