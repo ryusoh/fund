@@ -23,6 +23,13 @@ CHECKPOINT_PATH = CHECKPOINT_DIR / 'transactions_clean.parquet'
 STEP_NAME = 'step-01_loader'
 TOOL_NAME = 'codex'
 
+OPTIONAL_COLUMN_RENAMES = {
+    'Fee': 'fee',
+    'Cashflow Type': 'cashflow_type',
+    'Lot ID': 'lot_id',
+    'Lot Allocations': 'lot_allocations',
+}
+
 
 def ensure_directories() -> None:
     CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
@@ -40,6 +47,10 @@ def load_transactions() -> pd.DataFrame:
     if not RAW_TRANSACTIONS_PATH.exists():
         raise FileNotFoundError(f"Missing transactions file: {RAW_TRANSACTIONS_PATH}")
 
+    header = pd.read_csv(RAW_TRANSACTIONS_PATH, nrows=0)
+    for column in OPTIONAL_COLUMN_RENAMES:
+        if column in header.columns:
+            dtype_spec[column] = 'string'  # type: ignore
     df = pd.read_csv(RAW_TRANSACTIONS_PATH, dtype=dtype_spec)  # type: ignore
     return df
 
@@ -52,6 +63,9 @@ def clean_transactions(df: pd.DataFrame) -> pd.DataFrame:
         'Quantity': 'quantity',
         'Executed Price': 'executed_price',
     }
+    rename_map.update(
+        {label: key for label, key in OPTIONAL_COLUMN_RENAMES.items() if label in df.columns}
+    )
     df = df.rename(columns=rename_map)
 
     # Parse dates
@@ -82,6 +96,11 @@ def clean_transactions(df: pd.DataFrame) -> pd.DataFrame:
 
     df['trade_value'] = df['quantity'] * df['executed_price']
 
+    df = _clean_fee(df)
+    df = _clean_cashflow_type(df)
+    df['lot_id'] = _clean_optional_text(df, 'lot_id')
+    df['lot_allocations'] = _clean_optional_text(df, 'lot_allocations')
+
     zero_price_mask = df['executed_price'].fillna(0) == 0
     if zero_price_mask.any():
         zero_rows = df.loc[zero_price_mask]
@@ -92,6 +111,47 @@ def clean_transactions(df: pd.DataFrame) -> pd.DataFrame:
 
     df = df.sort_values('trade_date').reset_index(drop=True)
     return df
+
+
+def _clean_fee(df: pd.DataFrame) -> pd.DataFrame:
+    if 'fee' not in df.columns:
+        df['fee'] = 0.0
+        return df
+    blank_mask = df['fee'].isna() | (df['fee'].astype('string').str.strip() == '')
+    parsed = pd.to_numeric(df['fee'], errors='coerce')
+    invalid = ~blank_mask & parsed.isna()
+    if invalid.any():
+        print('ERROR: The following rows have non-numeric Fee values:')
+        print(df.loc[invalid])
+        raise ValueError('Fee must be numeric or blank')
+    fee = parsed.fillna(0.0)
+    negative = fee < 0
+    if negative.any():
+        print('ERROR: The following rows have negative Fee values:')
+        print(df.loc[negative])
+        raise ValueError('Fee must be non-negative')
+    df['fee'] = fee
+    return df
+
+
+def _clean_cashflow_type(df: pd.DataFrame) -> pd.DataFrame:
+    if 'cashflow_type' not in df.columns:
+        df['cashflow_type'] = 'External'
+        return df
+    cashflow_type = df['cashflow_type'].fillna('').astype('string').str.strip().str.title()
+    invalid = ~cashflow_type.isin(['', 'External', 'Internal'])
+    if invalid.any():
+        print('ERROR: Invalid cashflow_type values detected:')
+        print(df.loc[invalid])
+        raise ValueError('Cashflow Type must be either "External" or "Internal"')
+    df['cashflow_type'] = cashflow_type.replace('', 'External')
+    return df
+
+
+def _clean_optional_text(df: pd.DataFrame, column: str) -> pd.Series:
+    if column not in df.columns:
+        return pd.Series('', index=df.index, dtype='string')
+    return df[column].fillna('').astype('string').str.strip()
 
 
 def write_checkpoint(df: pd.DataFrame) -> None:

@@ -1,0 +1,142 @@
+"""Tests for optional ledger columns in the step01 transactions loader."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+TWRR_DIR = PROJECT_ROOT / 'scripts' / 'twrr'
+
+
+def _load_twrr_module(module_name: str):
+    """Load a scripts/twrr module by file path, isolated from sys.modules.
+
+    Mirrors tests/python/test_twrr_acceptance.py: the step modules do
+    `from utils import append_changelog_entry`, but a bare `import utils` can
+    resolve to scripts/utils/ once other tests put scripts/ on sys.path.
+    """
+    utils_spec = importlib.util.spec_from_file_location('step01_test_utils', TWRR_DIR / 'utils.py')
+    twrr_utils = importlib.util.module_from_spec(utils_spec)
+    utils_spec.loader.exec_module(twrr_utils)
+
+    spec = importlib.util.spec_from_file_location(
+        f'step01_test_{module_name}', TWRR_DIR / f'{module_name}.py'
+    )
+    module = importlib.util.module_from_spec(spec)
+    previous_utils = sys.modules.get('utils')
+    sys.modules['utils'] = twrr_utils
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        if previous_utils is None:
+            del sys.modules['utils']
+        else:
+            sys.modules['utils'] = previous_utils
+    return module
+
+
+step01 = _load_twrr_module('step01_load_transactions')
+
+BASE_COLUMNS = ("Trade Date", "Order Type", "Security", "Quantity", "Executed Price")
+FEE_COLUMNS = BASE_COLUMNS + ("Fee",)
+FULL_COLUMNS = BASE_COLUMNS + ("Fee", "Cashflow Type", "Lot ID", "Lot Allocations")
+
+
+def _frame(rows: list, columns: tuple = BASE_COLUMNS) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=list(columns))
+
+
+def test_legacy_five_column_frame_gets_optional_defaults() -> None:
+    df = step01.clean_transactions(_frame([["01/02/2024", "Buy", "AAPL", 1.0, 100.0]]))
+
+    assert df["fee"].tolist() == [0.0]
+    assert df["cashflow_type"].tolist() == ["External"]
+    assert df["lot_id"].tolist() == [""]
+    assert df["lot_allocations"].tolist() == [""]
+
+
+def test_fee_blank_defaults_to_zero_and_numeric_fee_is_preserved() -> None:
+    df = step01.clean_transactions(
+        _frame(
+            [
+                ["01/02/2024", "Buy", "AAPL", 1.0, 100.0, ""],
+                ["01/03/2024", "Sell", "AAPL", 1.0, 110.0, "1.5"],
+            ],
+            columns=FEE_COLUMNS,
+        )
+    )
+
+    assert df["fee"].tolist() == [0.0, 1.5]
+
+
+def test_negative_fee_is_rejected() -> None:
+    with pytest.raises(ValueError, match="non-negative"):
+        step01.clean_transactions(
+            _frame([["01/02/2024", "Buy", "AAPL", 1.0, 100.0, "-0.5"]], columns=FEE_COLUMNS)
+        )
+
+
+def test_non_numeric_fee_is_rejected() -> None:
+    with pytest.raises(ValueError, match="numeric"):
+        step01.clean_transactions(
+            _frame([["01/02/2024", "Buy", "AAPL", 1.0, 100.0, "abc"]], columns=FEE_COLUMNS)
+        )
+
+
+def test_cashflow_type_is_case_insensitive_with_external_default() -> None:
+    df = step01.clean_transactions(
+        _frame(
+            [
+                ["01/02/2024", "Buy", "AAPL", 1.0, 100.0, "", "EXTERNAL", "", ""],
+                ["01/03/2024", "Sell", "AAPL", 1.0, 110.0, "", "internal", "", ""],
+                ["01/04/2024", "Buy", "AAPL", 1.0, 105.0, "", "", "", ""],
+            ],
+            columns=FULL_COLUMNS,
+        )
+    )
+
+    assert df["cashflow_type"].tolist() == ["External", "Internal", "External"]
+
+
+def test_invalid_cashflow_type_is_rejected() -> None:
+    with pytest.raises(ValueError, match="External"):
+        step01.clean_transactions(
+            _frame(
+                [["01/02/2024", "Buy", "AAPL", 1.0, 100.0, "", "Transfer", "", ""]],
+                columns=FULL_COLUMNS,
+            )
+        )
+
+
+def test_lot_columns_are_stripped_and_preserved() -> None:
+    df = step01.clean_transactions(
+        _frame(
+            [["01/02/2024", "Buy", "AAPL", 1.0, 100.0, "", "", " lot_abc ", ""]],
+            columns=FULL_COLUMNS,
+        )
+    )
+
+    assert df["lot_id"].tolist() == ["lot_abc"]
+    assert df["lot_allocations"].tolist() == [""]
+
+
+def test_load_transactions_reads_optional_columns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    csv_path = tmp_path / "transactions.csv"
+    csv_path.write_text(
+        "Trade Date,Order Type,Security,Quantity,Executed Price,Fee,Cashflow Type,Lot ID,Lot Allocations\n"
+        "01/02/2024,Buy,AAPL,1.0,100.0,2.5,External,lot_abc,\n"
+    )
+    monkeypatch.setattr(step01, "RAW_TRANSACTIONS_PATH", csv_path)
+
+    df = step01.clean_transactions(step01.load_transactions())
+
+    assert df["fee"].tolist() == [2.5]
+    assert df["cashflow_type"].tolist() == ["External"]
+    assert df["lot_id"].tolist() == ["lot_abc"]

@@ -45,6 +45,15 @@ def compute_cashflows(transactions: pd.DataFrame) -> pd.Series:
     df = transactions.copy()
     df['trade_date'] = pd.to_datetime(df['trade_date']).dt.tz_localize(None)
 
+    if 'fee' in df.columns:
+        fee = pd.to_numeric(df['fee'], errors='coerce').fillna(0.0)
+    else:
+        fee = pd.Series(0.0, index=df.index)
+    if 'cashflow_type' in df.columns:
+        external_mask = df['cashflow_type'].astype('string').str.strip().str.lower() != 'internal'
+    else:
+        external_mask = pd.Series(True, index=df.index)
+
     order_type_lower = df['order_type'].str.lower()
     cashflow = pd.Series(0.0, index=df.index)
 
@@ -52,9 +61,10 @@ def compute_cashflows(transactions: pd.DataFrame) -> pd.Series:
     sell_mask = order_type_lower == 'sell'
     zero_price_mask = df['executed_price'].fillna(0) == 0
 
-    cashflow.loc[buy_mask & ~zero_price_mask] = -df.loc[buy_mask & ~zero_price_mask, 'trade_value']
-    cashflow.loc[sell_mask & ~zero_price_mask] = df.loc[sell_mask & ~zero_price_mask, 'trade_value']
-    cashflow.loc[zero_price_mask] = 0.0
+    buy_external = buy_mask & external_mask & ~zero_price_mask
+    sell_external = sell_mask & external_mask & ~zero_price_mask
+    cashflow.loc[buy_external] = -(df.loc[buy_external, 'trade_value'] + fee.loc[buy_external])
+    cashflow.loc[sell_external] = df.loc[sell_external, 'trade_value'] - fee.loc[sell_external]
 
     df['cashflow'] = cashflow
 

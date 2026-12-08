@@ -32,6 +32,10 @@ AVERAGE_COST_ABS_TOLERANCE = Decimal('0.0001')
 AVERAGE_COST_REL_TOLERANCE = Decimal('1e-8')
 REPLAY_DECIMAL_PRECISION = 50
 
+BASELINE_VERSION = 1
+AGGREGATE_LOT_ID = 'LEGACY_AGGREGATE'
+DEFAULT_BASELINE_PATH = PROJECT_ROOT / 'data' / 'holdings_baseline.json'
+
 REQUIRED_TRANSACTION_COLUMNS = {
     'Trade Date',
     'Order Type',
@@ -266,18 +270,27 @@ def load_holdings(path: Path) -> Dict[str, Dict[str, Decimal]]:
     return holdings
 
 
-def _stable_generated_lot_id(transaction: Transaction, occurrence: int) -> str:
-    canonical = '\x1f'.join(
-        [
-            transaction.trade_date.isoformat(),
-            transaction.security,
-            format_decimal(transaction.quantity),
-            format_decimal(transaction.executed_price),
-            str(occurrence),
-        ]
-    )
+def stable_lot_id(
+    trade_date_iso: str,
+    security: str,
+    quantity: str,
+    executed_price: str,
+    occurrence: int,
+) -> str:
+    """Deterministic internal lot hash from a buy's canonical identifying fields."""
+    canonical = '\x1f'.join([trade_date_iso, security, quantity, executed_price, str(occurrence)])
     digest = hashlib.sha256(canonical.encode('utf-8')).hexdigest()[:16]
     return f'lot_{digest}'
+
+
+def _stable_generated_lot_id(transaction: Transaction, occurrence: int) -> str:
+    return stable_lot_id(
+        transaction.trade_date.isoformat(),
+        transaction.security,
+        format_decimal(transaction.quantity),
+        format_decimal(transaction.executed_price),
+        occurrence,
+    )
 
 
 def _parse_lot_allocations(raw: str, row_number: int) -> Dict[str, Decimal]:
@@ -354,7 +367,7 @@ def _consume_legacy_pool(
         if lot.quantity == 0:
             lot.total_cost = Decimal('0')
             del lots[lot_id]
-    position.cost_quality = 'ESTIMATED'
+    position.cost_quality = 'INDETERMINATE' if available_cost == 0 else 'ESTIMATED'
 
 
 def _apply_split_to_lots(lots: Dict[str, OpenLot], split: Split) -> None:
@@ -508,6 +521,269 @@ def reconcile(
     replayed = replay_report(transactions, splits)
     replayed.issues.extend(compare_holdings(replayed.positions, holdings))
     return replayed
+
+
+@dataclass(frozen=True)
+class SourcePrefix:
+    """Hash over the header plus the first row_count data rows of a ledger file.
+
+    Hashing a prefix instead of the whole file means append-only row additions
+    never invalidate the baseline; editing or removing a hashed row does.
+    """
+
+    path: str
+    row_count: int
+    sha256: str
+
+
+@dataclass(frozen=True)
+class BaselineLot:
+    ticker: str
+    quantity: Decimal
+    total_cost: Decimal
+
+
+@dataclass(frozen=True)
+class Baseline:
+    version: int
+    as_of: date
+    transactions: SourcePrefix
+    splits: SourcePrefix
+    lots: Dict[str, BaselineLot]
+
+
+def count_data_rows(path: Path) -> int:
+    if not path.exists():
+        return 0
+    with path.open('r', encoding='utf-8', newline='') as handle:
+        row_count = sum(1 for _ in csv.reader(handle))
+    return max(row_count - 1, 0)
+
+
+def hash_data_row_prefix(path: Path, row_count: int) -> str:
+    if row_count < 0:
+        raise LotReplayError(f'row_count must be non-negative: {row_count}')
+    if not path.exists():
+        if row_count == 0:
+            return ''
+        raise LotReplayError(f'{path}: missing file for {row_count} baseline rows')
+    with path.open('r', encoding='utf-8', newline='') as handle:
+        lines = handle.read().splitlines()
+    prefix = lines[: row_count + 1]
+    return hashlib.sha256('\n'.join(prefix).encode('utf-8')).hexdigest()
+
+
+def create_baseline(
+    holdings: Dict[str, Dict[str, Decimal]],
+    transactions_path: Path,
+    splits_path: Path,
+    as_of: date,
+) -> Baseline:
+    """Anchor one LEGACY_AGGREGATE lot per held ticker from current holdings."""
+    lots = {
+        ticker: BaselineLot(
+            ticker=ticker,
+            quantity=details['shares'],
+            total_cost=details['shares'] * details['average_price'],
+        )
+        for ticker, details in sorted(holdings.items())
+        if details['shares'] > 0
+    }
+    transaction_rows = count_data_rows(transactions_path)
+    split_rows = count_data_rows(splits_path)
+    return Baseline(
+        version=BASELINE_VERSION,
+        as_of=as_of,
+        transactions=SourcePrefix(
+            str(transactions_path),
+            transaction_rows,
+            hash_data_row_prefix(transactions_path, transaction_rows),
+        ),
+        splits=SourcePrefix(
+            str(splits_path), split_rows, hash_data_row_prefix(splits_path, split_rows)
+        ),
+        lots=lots,
+    )
+
+
+def _decimal_from_json(raw: object, field_name: str) -> Decimal:
+    try:
+        return Decimal(str(raw))
+    except InvalidOperation as exc:
+        raise LotReplayError(f'baseline: invalid {field_name}: {raw!r}') from exc
+
+
+def _source_prefix_from_dict(raw: Dict[str, object], field_name: str) -> SourcePrefix:
+    row_count = raw.get('row_count')
+    sha256 = raw.get('sha256')
+    if not isinstance(row_count, int) or isinstance(row_count, bool):
+        raise LotReplayError(f'baseline: {field_name}.row_count must be an integer')
+    if row_count < 0:
+        raise LotReplayError(f'baseline: {field_name}.row_count must be non-negative')
+    if not isinstance(sha256, str):
+        raise LotReplayError(f'baseline: {field_name}.sha256 must be a string')
+    return SourcePrefix(str(raw.get('path', '')), row_count, sha256)
+
+
+def baseline_to_dict(baseline: Baseline) -> Dict[str, object]:
+    def source_to_dict(source: SourcePrefix) -> Dict[str, object]:
+        return {
+            'path': source.path,
+            'row_count': source.row_count,
+            'sha256': source.sha256,
+        }
+
+    return {
+        'version': baseline.version,
+        'as_of': baseline.as_of.isoformat(),
+        'transactions': source_to_dict(baseline.transactions),
+        'splits': source_to_dict(baseline.splits),
+        'lots': {
+            ticker: {
+                'lot_id': AGGREGATE_LOT_ID,
+                'quantity': format_decimal(lot.quantity),
+                'total_cost': format_decimal(lot.total_cost),
+            }
+            for ticker, lot in sorted(baseline.lots.items())
+        },
+    }
+
+
+def save_baseline(baseline: Baseline, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(baseline_to_dict(baseline), indent=2) + '\n', encoding='utf-8')
+
+
+def load_baseline(path: Path) -> Baseline:
+    if not path.exists():
+        raise FileNotFoundError(f'Missing baseline file: {path}')
+    try:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as exc:
+        raise LotReplayError(f'{path}: invalid JSON: {exc}') from exc
+    if not isinstance(payload, dict):
+        raise LotReplayError(f'{path}: baseline must be a JSON object')
+    version = payload.get('version')
+    if version != BASELINE_VERSION:
+        raise LotReplayError(f'{path}: unsupported baseline version: {version!r}')
+    try:
+        as_of = date.fromisoformat(str(payload.get('as_of')))
+    except ValueError as exc:
+        raise LotReplayError(f'{path}: invalid as_of date') from exc
+    transactions_raw = payload.get('transactions')
+    splits_raw = payload.get('splits')
+    lots_raw = payload.get('lots')
+    if not isinstance(transactions_raw, dict) or not isinstance(splits_raw, dict):
+        raise LotReplayError(f'{path}: baseline sources must be objects')
+    if not isinstance(lots_raw, dict):
+        raise LotReplayError(f'{path}: baseline lots must be an object')
+    lots: Dict[str, BaselineLot] = {}
+    for raw_ticker, raw_lot in lots_raw.items():
+        if not isinstance(raw_lot, dict):
+            raise LotReplayError(f'{path}: baseline lot for {raw_ticker} must be an object')
+        ticker = _SECURITY_NORMALIZATION.sub('', str(raw_ticker)).upper()
+        lots[ticker] = BaselineLot(
+            ticker=ticker,
+            quantity=_decimal_from_json(raw_lot.get('quantity', '0'), 'quantity'),
+            total_cost=_decimal_from_json(raw_lot.get('total_cost', '0'), 'total_cost'),
+        )
+    return Baseline(
+        version=version,
+        as_of=as_of,
+        transactions=_source_prefix_from_dict(transactions_raw, 'transactions'),
+        splits=_source_prefix_from_dict(splits_raw, 'splits'),
+        lots=lots,
+    )
+
+
+def validate_baseline(
+    baseline: Baseline,
+    transactions_path: Path,
+    splits_path: Path,
+) -> List[Issue]:
+    """Check the baseline against current ledger files; appends are not stale."""
+    issues: List[Issue] = []
+    sources = (
+        ('transactions', baseline.transactions, transactions_path),
+        ('splits', baseline.splits, splits_path),
+    )
+    for label, source, path in sources:
+        current_rows = count_data_rows(path)
+        if current_rows < source.row_count:
+            issues.append(
+                Issue(
+                    'STALE_BASELINE',
+                    'ledger',
+                    f'{label} rows {current_rows} < baseline {source.row_count}',
+                )
+            )
+            continue
+        current_hash = hash_data_row_prefix(path, source.row_count)
+        if current_hash != source.sha256:
+            issues.append(
+                Issue(
+                    'STALE_BASELINE',
+                    'ledger',
+                    f'{label} prefix hash mismatch at {source.row_count} rows '
+                    f'(edited or removed history?)',
+                )
+            )
+    return issues
+
+
+def baseline_positions(baseline: Baseline) -> Dict[str, Position]:
+    """One LEGACY_AGGREGATE open lot per ticker anchored from current holdings."""
+    positions: Dict[str, Position] = {}
+    for ticker, lot in baseline.lots.items():
+        quality = 'INDETERMINATE' if lot.quantity > 0 and lot.total_cost == 0 else 'EXACT'
+        positions[ticker] = Position(
+            shares=lot.quantity,
+            total_cost=lot.total_cost,
+            cost_quality=quality,
+            lots={
+                AGGREGATE_LOT_ID: OpenLot(
+                    lot_id=AGGREGATE_LOT_ID,
+                    quantity=lot.quantity,
+                    total_cost=lot.total_cost,
+                )
+            },
+        )
+    return positions
+
+
+def compare_baseline(positions: Dict[str, Position], baseline: Baseline) -> List[Issue]:
+    expected: Dict[str, Dict[str, Decimal]] = {}
+    for ticker, position in baseline_positions(baseline).items():
+        average = position.average_price
+        if position.shares > POSITION_DUST_SHARES and average is not None:
+            expected[ticker] = {'shares': position.shares, 'average_price': average}
+    issues = compare_holdings(positions, expected)
+    for ticker, lot in sorted(baseline.lots.items()):
+        if lot.quantity > POSITION_DUST_SHARES and lot.total_cost == 0:
+            issues.append(
+                Issue(
+                    'INDETERMINATE_LEGACY_COST',
+                    ticker,
+                    'Baseline aggregate lot has zero total cost; '
+                    'legacy sale cost is indeterminate',
+                )
+            )
+    return issues
+
+
+def reconcile_anchored(
+    transactions: Iterable[Transaction],
+    splits: Dict[str, List[Split]],
+    baseline: Baseline,
+    transactions_path: Optional[Path] = None,
+    splits_path: Optional[Path] = None,
+) -> ReconciliationReport:
+    """Replay and compare against the baseline anchor, flagging stale sources."""
+    report = replay_report(transactions, splits)
+    if transactions_path is not None and splits_path is not None:
+        report.issues.extend(validate_baseline(baseline, transactions_path, splits_path))
+    report.issues.extend(compare_baseline(report.positions, baseline))
+    return report
 
 
 def render_text(report: ReconciliationReport) -> str:

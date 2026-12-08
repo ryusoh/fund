@@ -386,3 +386,216 @@ def test_cli_reports_structural_errors_without_traceback(
     assert exit_code == 2
     captured = capsys.readouterr()
     assert 'Quantity must be positive' in captured.err
+
+
+LEDGER_HEADER = 'Trade Date,Order Type,Security,Quantity,Executed Price\n'
+SPLITS_HEADER = 'Symbol,Split Date,Split Ratio\n'
+
+
+def _write_ledger(path: Path, rows: str) -> None:
+    path.write_text(LEDGER_HEADER + rows, encoding='utf-8')
+
+
+def _write_splits(path: Path, rows: str = '') -> None:
+    path.write_text(SPLITS_HEADER + rows, encoding='utf-8')
+
+
+def test_stable_lot_id_matches_replay_generated_ids() -> None:
+    positions = _replay([_transaction(1, '2026-01-01', 'BUY', '10', '10')])
+    replayed_id = next(iter(positions['XYZ'].lots))
+
+    direct_id = reconcile.stable_lot_id('2026-01-01', 'XYZ', '10', '10', 0)
+
+    assert direct_id == replayed_id
+    assert direct_id.startswith('lot_')
+    assert reconcile.stable_lot_id('2026-01-01', 'XYZ', '10', '10', 1) != direct_id
+
+
+def test_baseline_roundtrip_preserves_anchor(tmp_path: Path) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    _write_ledger(transactions, '01/01/2026,Buy,XYZ,10,100\n')
+    _write_splits(splits)
+
+    holdings = {'XYZ': {'shares': Decimal('10'), 'average_price': Decimal('100')}}
+    baseline = reconcile.create_baseline(holdings, transactions, splits, date(2026, 6, 1))
+
+    assert baseline.lots['XYZ'].quantity == Decimal('10')
+    assert baseline.lots['XYZ'].total_cost == Decimal('1000')
+    assert baseline.transactions.row_count == 1
+
+    baseline_path = tmp_path / 'baseline.json'
+    reconcile.save_baseline(baseline, baseline_path)
+    loaded = reconcile.load_baseline(baseline_path)
+
+    assert loaded == baseline
+
+
+def test_baseline_stays_valid_after_append_only_growth(tmp_path: Path) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    _write_ledger(transactions, '01/01/2026,Buy,XYZ,10,100\n')
+    _write_splits(splits)
+    baseline = reconcile.create_baseline(
+        {'XYZ': {'shares': Decimal('10'), 'average_price': Decimal('100')}},
+        transactions,
+        splits,
+        date(2026, 6, 1),
+    )
+
+    with transactions.open('a', encoding='utf-8') as handle:
+        handle.write('01/02/2026,Buy,XYZ,5,110\n')
+
+    assert reconcile.validate_baseline(baseline, transactions, splits) == []
+
+
+def test_baseline_flags_edited_history_as_stale(tmp_path: Path) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    _write_ledger(
+        transactions,
+        '01/01/2026,Buy,XYZ,10,100\n01/02/2026,Buy,XYZ,5,110\n',
+    )
+    _write_splits(splits)
+    baseline = reconcile.create_baseline(
+        {'XYZ': {'shares': Decimal('15'), 'average_price': Decimal('100')}},
+        transactions,
+        splits,
+        date(2026, 6, 1),
+    )
+
+    _write_ledger(
+        transactions,
+        '01/01/2026,Buy,XYZ,10,105\n01/02/2026,Buy,XYZ,5,110\n',
+    )
+
+    issues = reconcile.validate_baseline(baseline, transactions, splits)
+    assert [issue.code for issue in issues] == ['STALE_BASELINE']
+
+
+def test_baseline_flags_truncated_history_as_stale(tmp_path: Path) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    _write_ledger(
+        transactions,
+        '01/01/2026,Buy,XYZ,10,100\n01/02/2026,Buy,XYZ,5,110\n',
+    )
+    _write_splits(splits)
+    baseline = reconcile.create_baseline(
+        {'XYZ': {'shares': Decimal('15'), 'average_price': Decimal('100')}},
+        transactions,
+        splits,
+        date(2026, 6, 1),
+    )
+
+    _write_ledger(transactions, '01/01/2026,Buy,XYZ,10,100\n')
+
+    issues = reconcile.validate_baseline(baseline, transactions, splits)
+    assert [issue.code for issue in issues] == ['STALE_BASELINE']
+
+
+def test_load_baseline_rejects_malformed_files(tmp_path: Path) -> None:
+    baseline_path = tmp_path / 'baseline.json'
+    baseline_path.write_text('{"version": 99}', encoding='utf-8')
+    with pytest.raises(reconcile.LotReplayError, match='version'):
+        reconcile.load_baseline(baseline_path)
+
+    baseline_path.write_text('not json', encoding='utf-8')
+    with pytest.raises(reconcile.LotReplayError, match='JSON'):
+        reconcile.load_baseline(baseline_path)
+
+
+def test_baseline_positions_anchor_single_aggregate_lot(tmp_path: Path) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    _write_ledger(transactions, '')
+    _write_splits(splits)
+    baseline = reconcile.create_baseline(
+        {
+            'XYZ': {'shares': Decimal('12'), 'average_price': Decimal('50')},
+            'ZERO': {'shares': Decimal('3'), 'average_price': Decimal('0')},
+        },
+        transactions,
+        splits,
+        date(2026, 6, 1),
+    )
+
+    positions = reconcile.baseline_positions(baseline)
+
+    xyz = positions['XYZ']
+    assert xyz.shares == Decimal('12')
+    assert xyz.total_cost == Decimal('600')
+    assert xyz.cost_quality == 'EXACT'
+    assert list(xyz.lots) == [reconcile.AGGREGATE_LOT_ID]
+    zero = positions['ZERO']
+    assert zero.cost_quality == 'INDETERMINATE'
+
+
+def test_reconcile_anchored_matches_consistent_ledger(tmp_path: Path) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    _write_ledger(
+        transactions,
+        '01/01/2026,Buy,XYZ,10,100\n01/02/2026,Buy,XYZ,10,200\n01/03/2026,Sell,XYZ,5,300\n',
+    )
+    _write_splits(splits)
+    baseline = reconcile.create_baseline(
+        {'XYZ': {'shares': Decimal('15'), 'average_price': Decimal('150')}},
+        transactions,
+        splits,
+        date(2026, 6, 1),
+    )
+
+    report = reconcile.reconcile_anchored(
+        reconcile.load_transactions(transactions),
+        reconcile.load_splits(splits),
+        baseline,
+        transactions,
+        splits,
+    )
+
+    share_issues = [issue for issue in report.issues if issue.code != 'INDETERMINATE_LEGACY_COST']
+    assert share_issues == []
+    assert report.positions['XYZ'].cost_quality == 'ESTIMATED'
+
+
+def test_reconcile_anchored_flags_share_mismatch_and_indeterminate_cost(
+    tmp_path: Path,
+) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    _write_ledger(transactions, '01/01/2026,Buy,XYZ,10,100\n')
+    _write_splits(splits)
+    baseline = reconcile.create_baseline(
+        {
+            'XYZ': {'shares': Decimal('12'), 'average_price': Decimal('100')},
+            'ZERO': {'shares': Decimal('3'), 'average_price': Decimal('0')},
+        },
+        transactions,
+        splits,
+        date(2026, 6, 1),
+    )
+
+    report = reconcile.reconcile_anchored(
+        reconcile.load_transactions(transactions),
+        reconcile.load_splits(splits),
+        baseline,
+    )
+
+    codes = {issue.code for issue in report.issues}
+    assert 'SHARE_MISMATCH' in codes
+    assert 'INDETERMINATE_LEGACY_COST' in codes
+
+
+def test_zero_cost_legacy_sell_marks_cost_indeterminate() -> None:
+    positions = _replay(
+        [
+            _transaction(1, '2026-01-01', 'BUY', '10', '0'),
+            _transaction(2, '2026-01-02', 'SELL', '4', '1'),
+        ]
+    )
+
+    position = positions['XYZ']
+    assert position.shares == Decimal('6')
+    assert position.total_cost == Decimal('0')
+    assert position.cost_quality == 'INDETERMINATE'

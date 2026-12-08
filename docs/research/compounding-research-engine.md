@@ -951,7 +951,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       sells, fractional fills, repeated identical fills, same-day ordering, forward/reverse splits,
       split-date boundary trades, unallocated legacy sells, dust, lot oversells, and extra/missing
       positions in `tests/python/test_reconcile_holdings.py`.
-    - `WO-P5b` [pending/core]: Add optional `Fee`, `Cashflow Type`, `Lot ID`, and `Lot Allocations`
+    - `WO-P5b` [done]: Add optional `Fee`, `Cashflow Type`, `Lot ID`, and `Lot Allocations`
       handling to TWRR `step01`/`step05` and `manage_holdings.py`; add the interactive candidate-
       lot prompt and non-interactive allocation flags, generate stable internal lot hashes, and
       create the `LEGACY_AGGREGATE` anchor directly from existing holdings. Extend tests with

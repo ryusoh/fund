@@ -1,0 +1,119 @@
+"""Tests for fee-aware, internal-aware daily cashflow computation in step05."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+TWRR_DIR = PROJECT_ROOT / 'scripts' / 'twrr'
+
+
+def _load_twrr_module(module_name: str):
+    """Load a scripts/twrr module by file path, isolated from sys.modules.
+
+    Mirrors tests/python/test_twrr_acceptance.py: the step modules do
+    `from utils import append_changelog_entry`, but a bare `import utils` can
+    resolve to scripts/utils/ once other tests put scripts/ on sys.path.
+    """
+    utils_spec = importlib.util.spec_from_file_location('step05_test_utils', TWRR_DIR / 'utils.py')
+    twrr_utils = importlib.util.module_from_spec(utils_spec)
+    utils_spec.loader.exec_module(twrr_utils)
+
+    spec = importlib.util.spec_from_file_location(
+        f'step05_test_{module_name}', TWRR_DIR / f'{module_name}.py'
+    )
+    module = importlib.util.module_from_spec(spec)
+    previous_utils = sys.modules.get('utils')
+    sys.modules['utils'] = twrr_utils
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        if previous_utils is None:
+            del sys.modules['utils']
+        else:
+            sys.modules['utils'] = previous_utils
+    return module
+
+
+step05 = _load_twrr_module('step05_cashflows')
+
+COLUMNS = ("trade_date", "order_type", "security", "quantity", "executed_price", "trade_value")
+
+
+def _transactions(rows: list, with_fee: bool = True, with_type: bool = True) -> pd.DataFrame:
+    columns = list(COLUMNS)
+    if with_fee:
+        columns.append("fee")
+    if with_type:
+        columns.append("cashflow_type")
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _row(day: str, order: str, value: float, fee: object = 0.0, flow: str = "External") -> list:
+    return [day, order, "XYZ", 1.0, value, value, fee, flow]
+
+
+def test_external_buy_and_sell_include_fee() -> None:
+    daily = step05.compute_cashflows(
+        _transactions(
+            [_row("2024-01-02", "Buy", 1000.0, 5.0), _row("2024-01-03", "Sell", 1200.0, 2.0)]
+        )
+    )
+
+    assert daily.loc[pd.Timestamp("2024-01-02")] == -1005.0
+    assert daily.loc[pd.Timestamp("2024-01-03")] == 1198.0
+
+
+def test_internal_rows_contribute_zero_even_with_fee() -> None:
+    daily = step05.compute_cashflows(
+        _transactions(
+            [
+                _row("2024-01-02", "Buy", 1000.0, 5.0, "Internal"),
+                _row("2024-01-03", "Sell", 1200.0, 2.0, "internal"),
+            ]
+        )
+    )
+
+    assert daily.loc[pd.Timestamp("2024-01-02")] == 0.0
+    assert daily.loc[pd.Timestamp("2024-01-03")] == 0.0
+
+
+def test_zero_price_rows_contribute_zero() -> None:
+    daily = step05.compute_cashflows(_transactions([_row("2024-01-02", "Buy", 0.0, 5.0)]))
+
+    assert daily.loc[pd.Timestamp("2024-01-02")] == 0.0
+
+
+def test_fee_and_cashflow_columns_default_when_absent() -> None:
+    daily = step05.compute_cashflows(
+        _transactions(
+            [
+                ["2024-01-02", "Buy", "XYZ", 1.0, 1000.0, 1000.0],
+                ["2024-01-03", "Sell", "XYZ", 1.0, 1200.0, 1200.0],
+            ],
+            with_fee=False,
+            with_type=False,
+        )
+    )
+
+    assert daily.loc[pd.Timestamp("2024-01-02")] == -1000.0
+    assert daily.loc[pd.Timestamp("2024-01-03")] == 1200.0
+
+
+def test_same_day_cashflows_are_summed() -> None:
+    daily = step05.compute_cashflows(
+        _transactions(
+            [
+                _row("2024-01-02", "Buy", 1000.0, 5.0),
+                _row("2024-01-02", "Sell", 500.0, 0.0),
+                _row("2024-01-02", "Buy", 300.0, 0.0, "Internal"),
+            ]
+        )
+    )
+
+    assert len(daily) == 1
+    assert daily.loc[pd.Timestamp("2024-01-02")] == -505.0

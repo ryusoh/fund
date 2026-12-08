@@ -3,10 +3,15 @@ import csv
 import json
 import logging
 import os
+import sys
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from scripts.portfolio import reconcile_holdings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
@@ -15,6 +20,11 @@ DEFAULT_HOLDINGS_FILE_NAME = "holdings_details.json"
 DEFAULT_HOLDINGS_FILE_PATH = BASE_DIR / "data" / DEFAULT_HOLDINGS_FILE_NAME
 DEFAULT_TRANSACTIONS_FILE_NAME = "transactions.csv"
 DEFAULT_TRANSACTIONS_FILE_PATH = BASE_DIR / "data" / DEFAULT_TRANSACTIONS_FILE_NAME
+DEFAULT_SPLITS_FILE_PATH = BASE_DIR / "data" / "split_history.csv"
+
+BASE_LEDGER_COLUMNS = ["Trade Date", "Order Type", "Security", "Quantity", "Executed Price"]
+OPTIONAL_LEDGER_COLUMNS = ["Fee", "Cashflow Type", "Lot ID", "Lot Allocations"]
+AGGREGATE_FALLBACK = "aggregate"
 
 HoldingsType = Dict[str, Dict[str, Decimal]]
 
@@ -43,40 +53,270 @@ def _file_missing_trailing_newline(filepath: Path) -> bool:
         return False
 
 
+def _read_ledger_header(filepath: Path) -> List[str]:
+    if not filepath.exists() or filepath.stat().st_size == 0:
+        return []
+    with filepath.open("r", encoding="utf-8", newline="") as csvfile:
+        return next(csv.reader(csvfile), [])
+
+
+def _validate_fee(fee: Optional[object]) -> str:
+    if fee is None:
+        return ""
+    try:
+        fee_decimal = Decimal(str(fee))
+    except InvalidOperation as exc:
+        raise ValueError(f"Fee must be a valid number: {fee!r}") from exc
+    if fee_decimal < 0:
+        raise ValueError("Fee must be non-negative")
+    return _decimal_to_string(fee_decimal)
+
+
+def _validate_cashflow_type(cashflow_type: Optional[str]) -> str:
+    if cashflow_type is None:
+        return ""
+    normalized = cashflow_type.strip().title()
+    if normalized not in ("External", "Internal"):
+        raise ValueError('Cashflow Type must be "External" or "Internal"')
+    return normalized
+
+
 def record_transaction(
     order_type: str,
     ticker: str,
     shares: Decimal,
     price: Decimal,
     filepath: Path = DEFAULT_TRANSACTIONS_FILE_PATH,
+    fee: Optional[object] = None,
+    cashflow_type: Optional[str] = None,
+    lot_id: Optional[str] = None,
+    lot_allocations: Optional[str] = None,
 ) -> None:
     """
     Append the executed order to the transactions CSV.
+
+    Optional ledger columns (Fee, Cashflow Type, Lot ID, Lot Allocations) are
+    written only when the file already carries them or the file is new; a
+    legacy five-column ledger is never rewritten and stays valid.
     """
     try:
         filepath.parent.mkdir(parents=True, exist_ok=True)
-        write_header = not filepath.exists() or filepath.stat().st_size == 0
+        header = _read_ledger_header(filepath)
+        optional_values = {
+            "Fee": _validate_fee(fee),
+            "Cashflow Type": _validate_cashflow_type(cashflow_type),
+            "Lot ID": lot_id or "",
+            "Lot Allocations": lot_allocations or "",
+        }
+        wants_optional = any(optional_values.values())
+        has_optional_columns = all(column in header for column in OPTIONAL_LEDGER_COLUMNS)
+        if header and not has_optional_columns and wants_optional:
+            raise ValueError(
+                f"{filepath} uses the legacy five-column ledger; "
+                "refusing to append fee/lot columns"
+            )
+        write_header = not header
+        if write_header:
+            full_header = (
+                BASE_LEDGER_COLUMNS + OPTIONAL_LEDGER_COLUMNS
+                if wants_optional
+                else BASE_LEDGER_COLUMNS
+            )
+        else:
+            full_header = header
         needs_leading_newline = not write_header and _file_missing_trailing_newline(filepath)
         with filepath.open("a", encoding="utf-8", newline="") as csvfile:
             writer = csv.writer(csvfile)
             if write_header:
-                writer.writerow(
-                    ["Trade Date", "Order Type", "Security", "Quantity", "Executed Price"]
-                )
+                writer.writerow(full_header)
             elif needs_leading_newline:
                 csvfile.write("\n")
-            writer.writerow(
-                [
-                    datetime.now().strftime("%m/%d/%Y"),
-                    order_type,
-                    ticker,
-                    _decimal_to_string(shares),
-                    _decimal_to_string(price),
-                ]
-            )
+            row = [
+                datetime.now().strftime("%m/%d/%Y"),
+                order_type,
+                ticker,
+                _decimal_to_string(shares),
+                _decimal_to_string(price),
+            ]
+            row.extend(optional_values.get(column, "") for column in full_header[5:])
+            writer.writerow(row)
         logging.info(f"Recorded {order_type.lower()} transaction in {filepath}")
     except OSError as exc:
         logging.error(f"Unable to record transaction in {filepath}: {exc}")
+
+
+def _count_identical_rows(filepath: Path, ticker: str, shares: Decimal, price: Decimal) -> int:
+    """
+    Count existing ledger rows identical to the fill being recorded today.
+
+    Mirrors the replay occurrence counter, which keys on
+    (trade date, quantity, executed price) regardless of order type.
+    """
+    today = datetime.now().strftime("%m/%d/%Y")
+    shares_text = reconcile_holdings.format_decimal(shares)
+    price_text = reconcile_holdings.format_decimal(price)
+    count = 0
+    if not filepath.exists() or filepath.stat().st_size == 0:
+        return 0
+    with filepath.open("r", encoding="utf-8", newline="") as csvfile:
+        reader = csv.reader(csvfile)
+        next(reader, None)
+        for row in reader:
+            if len(row) < 5:
+                continue
+            if row[0].strip() != today or row[2].strip().upper() != ticker:
+                continue
+            try:
+                if (
+                    reconcile_holdings.format_decimal(Decimal(row[3].strip())) == shares_text
+                    and reconcile_holdings.format_decimal(Decimal(row[4].strip())) == price_text
+                ):
+                    count += 1
+            except InvalidOperation:
+                continue
+    return count
+
+
+def generate_lot_id(filepath: Path, ticker: str, shares: Decimal, price: Decimal) -> str:
+    """Stable internal lot hash for a buy, matching the replay's occurrence rule."""
+    occurrence = _count_identical_rows(filepath, ticker, shares, price)
+    return reconcile_holdings.stable_lot_id(
+        datetime.now().strftime("%Y-%m-%d"),
+        ticker,
+        reconcile_holdings.format_decimal(shares),
+        reconcile_holdings.format_decimal(price),
+        occurrence,
+    )
+
+
+def candidate_lots(
+    ticker: str,
+    transactions_path: Path = DEFAULT_TRANSACTIONS_FILE_PATH,
+    splits_path: Path = DEFAULT_SPLITS_FILE_PATH,
+) -> List[reconcile_holdings.OpenLot]:
+    """Open replayed lots for a ticker; empty when the ledger cannot be replayed."""
+    try:
+        transactions = reconcile_holdings.load_transactions(transactions_path)
+        splits = reconcile_holdings.load_splits(splits_path)
+        report = reconcile_holdings.replay_report(transactions, splits)
+    except (OSError, ValueError) as exc:
+        logging.warning(f"Unable to replay ledger for lot candidates: {exc}")
+        return []
+    position = report.positions.get(ticker)
+    if position is None:
+        return []
+    return [lot for lot in position.lots.values() if lot.quantity > 0]
+
+
+def parse_allocation_selection(
+    raw: str,
+    candidates: List[reconcile_holdings.OpenLot],
+    shares_to_sell: Decimal,
+) -> Dict[str, Decimal]:
+    """
+    Parse '1:5;3:2' (1-based candidate indexes) or 'lot_id:qty;...' into a
+    full allocation of shares_to_sell. Raises ValueError on any invalid input.
+    """
+    allocations: Dict[str, Decimal] = {}
+    for entry in raw.split(";"):
+        entry = entry.strip()
+        if not entry:
+            continue
+        token, separator, quantity_raw = entry.partition(":")
+        if not separator or not token.strip() or not quantity_raw.strip():
+            raise ValueError(f"Invalid allocation entry: {entry!r}")
+        token = token.strip()
+        quantity = Decimal(quantity_raw.strip())
+        if quantity <= 0:
+            raise ValueError(f"Allocation quantity must be positive: {entry!r}")
+        if token.isdigit():
+            index = int(token)
+            if not 1 <= index <= len(candidates):
+                raise ValueError(f"Candidate index out of range: {token}")
+            lot_id = candidates[index - 1].lot_id
+        else:
+            lot_id = token
+            if all(lot.lot_id != lot_id for lot in candidates):
+                raise ValueError(f"Unknown lot id: {lot_id}")
+        allocations[lot_id] = allocations.get(lot_id, Decimal("0")) + quantity
+    total = sum(allocations.values(), Decimal("0"))
+    if total != shares_to_sell:
+        raise ValueError(
+            f"Allocations sum to {reconcile_holdings.format_decimal(total)}, "
+            f"but the sell is for {reconcile_holdings.format_decimal(shares_to_sell)} shares"
+        )
+    available = {lot.lot_id: lot.quantity for lot in candidates}
+    for lot_id, quantity in allocations.items():
+        if quantity > available[lot_id]:
+            raise ValueError(
+                f"Allocation for {lot_id} exceeds open quantity "
+                f"{reconcile_holdings.format_decimal(available[lot_id])}"
+            )
+    return allocations
+
+
+def prompt_for_allocations(
+    ticker: str, shares_to_sell: Decimal, candidates: List[reconcile_holdings.OpenLot]
+) -> Optional[Dict[str, Decimal]]:
+    """
+    Interactive candidate-lot prompt. Returns a full allocation, {} for the
+    pro-rata aggregate fallback, or None when the user aborts.
+    """
+    print(f"Open lots for {ticker}:")
+    for index, lot in enumerate(candidates, 1):
+        print(
+            f"  {index}. {lot.lot_id}  qty={reconcile_holdings.format_decimal(lot.quantity)}  "
+            f"unit_cost={reconcile_holdings.format_decimal(lot.unit_cost)}"
+        )
+    print(
+        "Enter allocations as '1:5;3:2', lot ids 'lot_abc:5', or "
+        "'a' for the pro-rata aggregate fallback."
+    )
+    while True:
+        try:
+            raw = input("Lot allocations: ")
+        except EOFError:
+            print()
+            return None
+        selection = raw.strip()
+        if not selection or selection.lower() in (AGGREGATE_FALLBACK, "a"):
+            return {}
+        try:
+            return parse_allocation_selection(selection, candidates, shares_to_sell)
+        except (ValueError, InvalidOperation) as exc:
+            print(f"Invalid allocation: {exc}")
+
+
+def resolve_sell_allocations(
+    ticker: str,
+    shares_to_sell: Decimal,
+    allocations_arg: Optional[str],
+    transactions_path: Path = DEFAULT_TRANSACTIONS_FILE_PATH,
+    splits_path: Path = DEFAULT_SPLITS_FILE_PATH,
+) -> Optional[Dict[str, Decimal]]:
+    """
+    Decide the lot allocation for a sell.
+
+    Returns a full allocation dict, {} for the unallocated legacy/pro-rata
+    path, or None when the sell must be aborted.
+    """
+    candidates = candidate_lots(ticker, transactions_path, splits_path)
+    if not candidates:
+        return {}
+    if allocations_arg:
+        try:
+            return parse_allocation_selection(allocations_arg, candidates, shares_to_sell)
+        except (ValueError, InvalidOperation) as exc:
+            logging.error(f"Invalid --allocations: {exc}")
+            return None
+    if sys.stdin.isatty():
+        return prompt_for_allocations(ticker, shares_to_sell, candidates)
+    logging.warning(
+        f"{ticker} has {len(candidates)} open lots but stdin is not a TTY; "
+        "recording an unallocated legacy sell (pro-rata estimate). "
+        "Pass --allocations to assign lots non-interactively."
+    )
+    return {}
 
 
 def _convert_list_format(loaded_data: list, filepath: Path) -> HoldingsType:
@@ -261,7 +501,21 @@ def list_holdings(holdings: HoldingsType) -> None:
     logging.info(separator)
 
 
-def main() -> None:
+def _cashflow_type_arg(raw: str) -> str:
+    normalized = raw.strip().title()
+    if normalized not in ("External", "Internal"):
+        raise argparse.ArgumentTypeError('Cashflow Type must be "External" or "Internal"')
+    return normalized
+
+
+def _allocations_to_string(allocations: Dict[str, Decimal]) -> str:
+    return ";".join(
+        f"{lot_id}:{reconcile_holdings.format_decimal(quantity)}"
+        for lot_id, quantity in sorted(allocations.items())
+    )
+
+
+def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Manage your stock holdings.")
     parser.add_argument(
         "--file",
@@ -275,6 +529,12 @@ def main() -> None:
         default=DEFAULT_TRANSACTIONS_FILE_PATH,
         help=f"Path to the transactions CSV file (default: {DEFAULT_TRANSACTIONS_FILE_PATH})",
     )
+    parser.add_argument(
+        "--splits",
+        type=Path,
+        default=DEFAULT_SPLITS_FILE_PATH,
+        help=f"Path to the split history CSV file (default: {DEFAULT_SPLITS_FILE_PATH})",
+    )
 
     subparsers = parser.add_subparsers(dest="command", required=True, help="buy|sell|list")
 
@@ -282,29 +542,94 @@ def main() -> None:
     buy_parser.add_argument("ticker", type=str, help="Ticker (e.g., AAPL)")
     buy_parser.add_argument("shares", type=str, help="Shares (can be fractional)")
     buy_parser.add_argument("price", type=str, help="Price per share")
+    buy_parser.add_argument("--fee", type=str, default=None, help="Transaction fee (non-negative)")
+    buy_parser.add_argument(
+        "--cashflow-type",
+        type=_cashflow_type_arg,
+        default=None,
+        help='External (default) or Internal (e.g. account transfers)',
+    )
 
     sell_parser = subparsers.add_parser("sell", help="Record a sell transaction")
     sell_parser.add_argument("ticker", type=str, help="Ticker (e.g., AAPL)")
     sell_parser.add_argument("shares", type=str, help="Shares (can be fractional)")
     sell_parser.add_argument("price", type=str, help="Price per share")
+    sell_parser.add_argument("--fee", type=str, default=None, help="Transaction fee (non-negative)")
+    sell_parser.add_argument(
+        "--cashflow-type",
+        type=_cashflow_type_arg,
+        default=None,
+        help='External (default) or Internal (e.g. account transfers)',
+    )
+    sell_parser.add_argument(
+        "--allocations",
+        type=str,
+        default=None,
+        help=(
+            "Lot allocations for this sell, e.g. 'lot_abc:5;lot_def:3' or "
+            "1-based candidate indexes '1:5;2:3'. Without it, a TTY session "
+            "prompts for candidate lots; non-interactive sessions fall back to "
+            "an unallocated legacy sell."
+        ),
+    )
 
     subparsers.add_parser("list", help="List current holdings")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     holdings = load_holdings(args.file)
 
     if args.command == "buy":
         result = buy_shares(holdings, args.ticker, args.shares, args.price)
         if result:
             ticker, shares_bought, purchase_price = result
+            lot_id = generate_lot_id(args.transactions, ticker, shares_bought, purchase_price)
+            header = _read_ledger_header(args.transactions)
+            persist_lot = not header or all(column in header for column in OPTIONAL_LEDGER_COLUMNS)
+            if not persist_lot:
+                logging.info(
+                    f"Ledger uses the legacy five-column format; "
+                    f"generated lot id {lot_id} is not persisted."
+                )
             save_holdings(args.file, holdings)
-            record_transaction("Buy", ticker, shares_bought, purchase_price, args.transactions)
+            record_transaction(
+                "Buy",
+                ticker,
+                shares_bought,
+                purchase_price,
+                args.transactions,
+                fee=args.fee,
+                cashflow_type=args.cashflow_type,
+                lot_id=lot_id if persist_lot else None,
+            )
     elif args.command == "sell":
+        try:
+            shares_to_sell = Decimal(args.shares)
+        except InvalidOperation:
+            logging.error("Shares must be a valid number.")
+            return
+        allocations = resolve_sell_allocations(
+            args.ticker.upper(),
+            shares_to_sell,
+            args.allocations,
+            args.transactions,
+            args.splits,
+        )
+        if allocations is None:
+            return
         result = sell_shares(holdings, args.ticker, args.shares, args.price)
         if result:
             ticker, shares_sold, sell_price = result
             save_holdings(args.file, holdings)
-            record_transaction("Sell", ticker, shares_sold, sell_price, args.transactions)
+            record_transaction(
+                "Sell",
+                ticker,
+                shares_sold,
+                sell_price,
+                args.transactions,
+                fee=args.fee,
+                cashflow_type=args.cashflow_type,
+                lot_allocations=_allocations_to_string(allocations) or None,
+            )
     elif args.command == "list":
         list_holdings(holdings)
 
