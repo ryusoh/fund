@@ -144,6 +144,8 @@ visual is a draft marked "visual review required".
 | Install Chromium for headless gates            | `make ensure-playwright`                                |
 | Run TWRR data pipeline locally                 | `make twrr-refresh`                                     |
 | Validate regenerated TWRR data (gate)          | `make twrr-validate`                                    |
+| Run market + Anki circle-of-competence screen  | `make screen` (public JSON: `make screen-public`)       |
+| Privacy-safe Anki graph & alias diagnostic     | `make anki-diag`                                        |
 | Regenerate AVIF/WebP background tiers          | `make images`                                           |
 | Deploy Cloudflare Worker (`api.lyeutsaon.com`) | `make deploy-worker`                                    |
 
@@ -262,8 +264,18 @@ doc before touching the area.
   their direction (overvalued names never trigger `BUY`). Market data uses two
   staleness scopes: per-ticker `market.marketDataUpdatedAt` vs. global
   `event_flags.generatedAt`.
-- **Anki R2 privacy boundary** (`~/dev/anki/docs/anki-knowledge-graph-architecture.md`).
+- **Anki R2 privacy boundary & graph/screener quirks**
+  (`~/dev/anki/docs/anki-knowledge-graph-architecture.md`, `make anki-diag`).
   Card fields (`flds`), user tags, and private deck topic counts under
   `~/dev/anki/data/cloudflare/` are private R2 data — never transcribe them into
   git-tracked `fund` docs, code, tests, or `data/`. Keep local aliases, caches,
-  and staged card JSONLs under gitignored `.agents/state/`.
+  and staged card JSONLs under gitignored `.agents/state/`. `graph_data.json`
+  quantizes directed PageRank to `1e-06` and under-links long CJK prose
+  fronts, while unbounded 2-hop BFS hits super-hubs; `anki_prior.py` /
+  `anki_screener_seed.py` use composite centrality `max(PR_pct, deg_pct)` and
+  degree-dampened bounded hops (re-check live with `make anki-diag`). In
+  `screener.py`, `yfinance` corrupts `enterpriseValue` when
+  `financialCurrency != currency` and `yfinance.screen()` returns 5-letter OTC
+  `*F` duplicates; `make screen-public` exports financial-only
+  `data/analysis/screener_public.json` (gated by
+  `test_committed_screener_public_privacy_and_hygiene`).

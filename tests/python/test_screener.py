@@ -1006,3 +1006,31 @@ def test_public_screener_payload_strips_private_anki_fields(tmp_path: Path) -> N
     ):
         assert forbidden not in pub_text
     assert json.loads(pub_text)["schemaVersion"] == "1.0.0"
+
+
+def test_committed_screener_public_privacy_and_hygiene() -> None:
+    pub_path = Path("data/analysis/screener_public.json")
+    assert pub_path.is_file()
+    raw = pub_path.read_text(encoding="utf-8")
+    for forbidden in (
+        "ankiAvailable",
+        "ddTier",
+        "ankiNotes",
+        "ankiConsolidated",
+        "domainHubHits",
+        "graphScore",
+        "firstPrinciplesHits",
+        "overlapTag",
+        "maxHoldingOverlap",
+    ):
+        assert forbidden not in raw
+
+    payload = json.loads(raw)
+    assert payload.get("schemaVersion") == "1.0.0"
+    candidates = payload.get("candidates")
+    assert isinstance(candidates, list) and len(candidates) > 0
+    for item in candidates:
+        assert item["source"] not in ("anki", "both")
+        assert not screener._is_otc_foreign_ordinary(str(item["symbol"]))
+        fcf_y = (item.get("metrics") or {}).get("fcfYield")
+        assert fcf_y is None or abs(float(fcf_y)) <= 0.50

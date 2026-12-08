@@ -25,7 +25,16 @@ except Exception:
     yf = None
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis.anki_prior import _centrality_percentiles, _pagerank_percentiles
+from scripts.analysis.anki_prior import (
+    DEFAULT_CACHE_PATH as DEFAULT_ANKI_CACHE_PATH,
+)
+from scripts.analysis.anki_prior import (
+    DEFAULT_CONFIG_PATH as DEFAULT_ANKI_CONFIG_PATH,
+)
+from scripts.analysis.anki_prior import (
+    _centrality_percentiles,
+    _pagerank_percentiles,
+)
 from scripts.analysis.anki_screener_seed import (
     build_peer_graph_centroid,
     compute_holding_overlap,
@@ -599,6 +608,8 @@ def run_screener(
         extra = set(entries) | held_syms | watch_syms
         anki_ctx = load_or_build_anki_context(
             anki_root=anki_root,
+            cache_path=None if anki_root is not None else DEFAULT_ANKI_CACHE_PATH,
+            config_path=None if anki_root is not None else DEFAULT_ANKI_CONFIG_PATH,
             extra_tickers=extra,
             write_seeds=(out_path is not None and anki_root is None),
             refresh_sec=(not offline),

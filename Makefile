@@ -72,6 +72,9 @@ help:
 	@echo "  analysis-layout-check Headless 1280x580 viewport-fit gate for analysis pane"
 	@echo "  ensure-playwright Install Playwright Chromium binary for headless gates"
 	@echo "  images        Regenerate AVIF/WebP tiers for CSS background JPEGs"
+	@echo "  screen        Run market + Anki circle-of-competence screener (local .agents/state/)"
+	@echo "  screen-public Regenerate financial-only data/analysis/screener_public.json"
+	@echo "  anki-diag     Run privacy-safe Anki graph & alias diagnostic"
 	@echo "  fund          Show CLI help"
 	@echo "  deploy-worker Deploy Cloudflare Worker"
 
