@@ -946,7 +946,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           rollback across the multi-file write. Any unsupported event, negative position, stale
           baseline, or post-apply mismatch aborts without publishing partial state.
 - **Work-order breakdown:**
-    - `WO-P5a` [pending/core]: Build the pure Decimal tax-lot replay/read-only report in
+    - `WO-P5a` [done]: Build the pure Decimal tax-lot replay/read-only report in
       `scripts/portfolio/reconcile_holdings.py`; add fixtures for specific-lot and partial-lot
       sells, fractional fills, repeated identical fills, same-day ordering, forward/reverse splits,
       split-date boundary trades, unallocated legacy sells, dust, lot oversells, and extra/missing

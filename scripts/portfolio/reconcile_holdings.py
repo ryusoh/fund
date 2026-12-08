@@ -1,0 +1,564 @@
+#!/usr/bin/env python3.11
+"""Read-only, Decimal-based replay of transactions and split-adjusted tax lots.
+
+The report distinguishes exact explicit-lot arithmetic from deterministic pro-rata
+estimates used when a legacy sale has no lot allocation. It never mutates ledger
+or holdings files.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import re
+import sys
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal, InvalidOperation, localcontext
+from pathlib import Path
+from typing import Dict, Iterable, List, Optional, Tuple
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_TRANSACTIONS_PATH = PROJECT_ROOT / 'data' / 'transactions.csv'
+DEFAULT_SPLITS_PATH = PROJECT_ROOT / 'data' / 'split_history.csv'
+DEFAULT_HOLDINGS_PATH = PROJECT_ROOT / 'data' / 'holdings_details.json'
+
+POSITION_DUST_SHARES = Decimal('0.01')
+ACTIVE_SHARE_TOLERANCE = Decimal('0.0001')
+AVERAGE_COST_ABS_TOLERANCE = Decimal('0.0001')
+AVERAGE_COST_REL_TOLERANCE = Decimal('1e-8')
+REPLAY_DECIMAL_PRECISION = 50
+
+REQUIRED_TRANSACTION_COLUMNS = {
+    'Trade Date',
+    'Order Type',
+    'Security',
+    'Quantity',
+    'Executed Price',
+}
+REQUIRED_SPLIT_COLUMNS = {'Symbol', 'Split Date', 'Split Ratio'}
+_SECURITY_NORMALIZATION = re.compile(r'[\s\-]+')
+
+
+class LotReplayError(ValueError):
+    """Raised when a ledger row or lot allocation is structurally invalid."""
+
+
+@dataclass(frozen=True)
+class Transaction:
+    row_number: int
+    trade_date: date
+    order_type: str
+    security: str
+    quantity: Decimal
+    executed_price: Decimal
+    lot_id: Optional[str]
+    lot_allocations: Optional[str]
+
+
+@dataclass(frozen=True)
+class Split:
+    split_date: date
+    factor: Decimal
+    ratio: str
+
+
+@dataclass
+class OpenLot:
+    lot_id: str
+    quantity: Decimal
+    total_cost: Decimal
+
+    @property
+    def unit_cost(self) -> Decimal:
+        if self.quantity == 0:
+            return Decimal('0')
+        return self.total_cost / self.quantity
+
+    def to_dict(self) -> Dict[str, str]:
+        return {
+            'lot_id': self.lot_id,
+            'quantity': format_decimal(self.quantity),
+            'total_cost': format_decimal(self.total_cost),
+            'unit_cost': format_decimal(self.unit_cost),
+        }
+
+
+@dataclass
+class Position:
+    shares: Decimal = Decimal('0')
+    total_cost: Decimal = Decimal('0')
+    cost_quality: str = 'EXACT'
+    lots: Dict[str, OpenLot] = field(default_factory=dict)
+
+    @property
+    def average_price(self) -> Optional[Decimal]:
+        if self.shares == 0:
+            return None
+        return self.total_cost / self.shares
+
+    def to_dict(self) -> Dict[str, object]:
+        average = self.average_price
+        return {
+            'shares': format_decimal(self.shares),
+            'total_cost': format_decimal(self.total_cost),
+            'average_price': format_decimal(average) if average is not None else None,
+            'cost_quality': self.cost_quality,
+            'lots': {lot_id: lot.to_dict() for lot_id, lot in sorted(self.lots.items())},
+        }
+
+
+@dataclass(frozen=True)
+class Issue:
+    code: str
+    ticker: str
+    message: str
+
+    def to_dict(self) -> Dict[str, str]:
+        return {'code': self.code, 'ticker': self.ticker, 'message': self.message}
+
+
+@dataclass
+class ReconciliationReport:
+    positions: Dict[str, Position] = field(default_factory=dict)
+    issues: List[Issue] = field(default_factory=list)
+
+    @property
+    def has_issues(self) -> bool:
+        return bool(self.issues)
+
+    def to_dict(self) -> Dict[str, object]:
+        return {
+            'positions': {
+                ticker: position.to_dict() for ticker, position in sorted(self.positions.items())
+            },
+            'issues': [issue.to_dict() for issue in self.issues],
+        }
+
+
+def format_decimal(value: Optional[Decimal]) -> str:
+    if value is None:
+        return ''
+    return format(value.normalize(), 'f')
+
+
+def _parse_decimal(raw: str, field_name: str, row_number: int) -> Decimal:
+    try:
+        return Decimal(raw.strip())
+    except (InvalidOperation, AttributeError) as exc:
+        raise LotReplayError(f'Row {row_number}: invalid {field_name}: {raw!r}') from exc
+
+
+def _parse_trade_date(raw: str, row_number: int) -> date:
+    try:
+        return date.fromisoformat(raw.strip())
+    except ValueError:
+        pass
+    try:
+        month, day, year = (int(part) for part in raw.strip().split('/'))
+        return date(year, month, day)
+    except (ValueError, TypeError) as exc:
+        raise LotReplayError(f'Row {row_number}: invalid Trade Date: {raw!r}') from exc
+
+
+def _normalize_security(raw: str, row_number: int) -> str:
+    security = _SECURITY_NORMALIZATION.sub('', raw.strip()).upper()
+    if not security:
+        raise LotReplayError(f'Row {row_number}: Security is empty')
+    return security
+
+
+def load_transactions(path: Path) -> List[Transaction]:
+    if not path.exists():
+        raise FileNotFoundError(f'Missing transactions file: {path}')
+    with path.open('r', encoding='utf-8', newline='') as handle:
+        reader = csv.DictReader(handle)
+        missing = REQUIRED_TRANSACTION_COLUMNS.difference(reader.fieldnames or [])
+        if missing:
+            raise LotReplayError(f'{path}: missing columns: {", ".join(sorted(missing))}')
+        transactions = [_parse_transaction_row(row, index) for index, row in enumerate(reader, 2)]
+    return transactions
+
+
+def _parse_transaction_row(row: Dict[str, str], row_number: int) -> Transaction:
+    quantity = _parse_decimal(row['Quantity'], 'Quantity', row_number)
+    executed_price = _parse_decimal(row['Executed Price'], 'Executed Price', row_number)
+    order_type = (row['Order Type'] or '').strip().upper()
+    if order_type not in {'BUY', 'SELL'}:
+        raise LotReplayError(f'Row {row_number}: Order Type must be Buy or Sell')
+    if quantity <= 0:
+        raise LotReplayError(f'Row {row_number}: Quantity must be positive')
+    if executed_price < 0:
+        raise LotReplayError(f'Row {row_number}: Executed Price must be non-negative')
+    lot_id = (row.get('Lot ID') or '').strip() or None
+    lot_allocations = (row.get('Lot Allocations') or '').strip() or None
+    return Transaction(
+        row_number=row_number,
+        trade_date=_parse_trade_date(row['Trade Date'], row_number),
+        order_type=order_type,
+        security=_normalize_security(row['Security'], row_number),
+        quantity=quantity,
+        executed_price=executed_price,
+        lot_id=lot_id,
+        lot_allocations=lot_allocations,
+    )
+
+
+def parse_split_ratio(raw: str) -> Decimal:
+    parts = raw.strip().split(':', 1)
+    if len(parts) != 2:
+        raise LotReplayError(f'Invalid split ratio: {raw!r}')
+    try:
+        numerator = Decimal(parts[0].strip())
+        denominator = Decimal(parts[1].strip())
+    except InvalidOperation as exc:
+        raise LotReplayError(f'Non-numeric split ratio: {raw!r}') from exc
+    if denominator == 0:
+        raise LotReplayError(f'Split ratio denominator is zero: {raw!r}')
+    factor = numerator / denominator
+    if factor <= 0:
+        raise LotReplayError(f'Split ratio must be positive: {raw!r}')
+    return factor
+
+
+def load_splits(path: Path) -> Dict[str, List[Split]]:
+    if not path.exists():
+        return {}
+    with path.open('r', encoding='utf-8', newline='') as handle:
+        reader = csv.DictReader(handle)
+        missing = REQUIRED_SPLIT_COLUMNS.difference(reader.fieldnames or [])
+        if missing:
+            raise LotReplayError(f'{path}: missing columns: {", ".join(sorted(missing))}')
+        splits: Dict[str, List[Split]] = defaultdict(list)
+        for row_number, row in enumerate(reader, 2):
+            security = _normalize_security(row['Symbol'], row_number)
+            try:
+                split_date = date.fromisoformat((row['Split Date'] or '').strip())
+            except ValueError as exc:
+                raise LotReplayError(
+                    f'Row {row_number}: invalid Split Date: {row["Split Date"]!r}'
+                ) from exc
+            ratio = (row['Split Ratio'] or '').strip()
+            splits[security].append(
+                Split(split_date=split_date, factor=parse_split_ratio(ratio), ratio=ratio)
+            )
+    for security_splits in splits.values():
+        security_splits.sort(key=lambda split: split.split_date)
+    return dict(splits)
+
+
+def load_holdings(path: Path) -> Dict[str, Dict[str, Decimal]]:
+    if not path.exists():
+        return {}
+    payload = json.loads(path.read_text(encoding='utf-8'))
+    holdings: Dict[str, Dict[str, Decimal]] = {}
+    for raw_ticker, details in payload.items():
+        ticker = _SECURITY_NORMALIZATION.sub('', str(raw_ticker)).upper()
+        try:
+            shares = Decimal(str(details.get('shares', '0')))
+            average_price = Decimal(str(details.get('average_price', '0')))
+        except InvalidOperation as exc:
+            raise LotReplayError(f'{path}: invalid holdings value for {ticker}') from exc
+        holdings[ticker] = {'shares': shares, 'average_price': average_price}
+    return holdings
+
+
+def _stable_generated_lot_id(transaction: Transaction, occurrence: int) -> str:
+    canonical = '\x1f'.join(
+        [
+            transaction.trade_date.isoformat(),
+            transaction.security,
+            format_decimal(transaction.quantity),
+            format_decimal(transaction.executed_price),
+            str(occurrence),
+        ]
+    )
+    digest = hashlib.sha256(canonical.encode('utf-8')).hexdigest()[:16]
+    return f'lot_{digest}'
+
+
+def _parse_lot_allocations(raw: str, row_number: int) -> Dict[str, Decimal]:
+    allocations: Dict[str, Decimal] = {}
+    for entry in raw.split(';'):
+        lot_id, separator, quantity_raw = entry.partition(':')
+        if not separator or not lot_id.strip() or not quantity_raw.strip():
+            raise LotReplayError(
+                f'Row {row_number}: Lot Allocations entries must use lot_id:quantity'
+            )
+        lot_key = lot_id.strip()
+        quantity = _parse_decimal(quantity_raw, 'Lot allocation quantity', row_number)
+        if quantity <= 0:
+            raise LotReplayError(f'Row {row_number}: Lot allocation quantity must be positive')
+        allocations[lot_key] = allocations.get(lot_key, Decimal('0')) + quantity
+    return allocations
+
+
+def _consume_explicit_lots(
+    transaction: Transaction, position: Position, lots: Dict[str, OpenLot]
+) -> None:
+    assert transaction.lot_allocations is not None
+    allocations = _parse_lot_allocations(transaction.lot_allocations, transaction.row_number)
+    if sum(allocations.values(), Decimal('0')) != transaction.quantity:
+        raise LotReplayError(
+            f'Row {transaction.row_number}: Lot Allocations must sum to sold quantity'
+        )
+    for lot_id, quantity in allocations.items():
+        lot = lots.get(lot_id)
+        if lot is None:
+            raise LotReplayError(
+                f'Row {transaction.row_number}: unknown Lot ID {lot_id!r} in allocation'
+            )
+        if quantity > lot.quantity:
+            raise LotReplayError(
+                f'Row {transaction.row_number}: oversells lot {lot_id!r} '
+                f'by {format_decimal(quantity - lot.quantity)} shares'
+            )
+    for lot_id, quantity in allocations.items():
+        lot = lots[lot_id]
+        removed_cost = quantity * lot.unit_cost
+        lot.quantity -= quantity
+        lot.total_cost -= removed_cost
+        if lot.quantity == 0:
+            lot.total_cost = Decimal('0')
+            del lots[lot_id]
+
+
+def _consume_legacy_pool(
+    transaction: Transaction, lots: Dict[str, OpenLot], position: Position
+) -> None:
+    open_lots = [(lot_id, lot) for lot_id, lot in lots.items() if lot.quantity > 0]
+    available = sum((lot.quantity for _, lot in open_lots), Decimal('0'))
+    if available <= 0 or transaction.quantity > available:
+        raise LotReplayError(
+            f'Row {transaction.row_number}: legacy sale exceeds available lot inventory'
+        )
+
+    available_cost = sum((lot.total_cost for _, lot in open_lots), Decimal('0'))
+    removed_cost = transaction.quantity * available_cost / available
+    removed_so_far = Decimal('0')
+    cost_removed_so_far = Decimal('0')
+    for index, (lot_id, lot) in enumerate(open_lots):
+        if index == len(open_lots) - 1:
+            quantity = transaction.quantity - removed_so_far
+            cost = removed_cost - cost_removed_so_far
+        else:
+            quantity = transaction.quantity * lot.quantity / available
+            cost = removed_cost * lot.quantity / available
+        lot.quantity -= quantity
+        lot.total_cost -= cost
+        removed_so_far += quantity
+        cost_removed_so_far += cost
+        if lot.quantity == 0:
+            lot.total_cost = Decimal('0')
+            del lots[lot_id]
+    position.cost_quality = 'ESTIMATED'
+
+
+def _apply_split_to_lots(lots: Dict[str, OpenLot], split: Split) -> None:
+    with localcontext() as context:
+        context.prec = REPLAY_DECIMAL_PRECISION
+        for lot in lots.values():
+            lot.quantity *= split.factor
+
+
+def _add_buy_lot(transaction: Transaction, position: Position, occurrence: int) -> None:
+    lot_id = transaction.lot_id or _stable_generated_lot_id(transaction, occurrence)
+    if lot_id in position.lots:
+        raise LotReplayError(
+            f'Row {transaction.row_number}: duplicate Lot ID {lot_id!r} for {transaction.security}'
+        )
+    total_cost = transaction.quantity * transaction.executed_price
+    position.lots[lot_id] = OpenLot(
+        lot_id=lot_id,
+        quantity=transaction.quantity,
+        total_cost=total_cost,
+    )
+
+
+def replay_report(
+    transactions: Iterable[Transaction],
+    splits: Dict[str, List[Split]],
+    strict: bool = False,
+) -> ReconciliationReport:
+    """Replay lots, quarantining invalid lot events unless strict replay is requested."""
+    report = ReconciliationReport()
+    transactions_by_security: Dict[str, List[Transaction]] = defaultdict(list)
+    for transaction in transactions:
+        transactions_by_security[transaction.security].append(transaction)
+
+    with localcontext() as context:
+        context.prec = REPLAY_DECIMAL_PRECISION
+        for security in sorted(set(transactions_by_security) | set(splits)):
+            position = Position()
+            splits_by_date: Dict[date, List[Split]] = defaultdict(list)
+            for split in splits.get(security, []):
+                splits_by_date[split.split_date].append(split)
+            trades_by_date: Dict[date, List[Transaction]] = defaultdict(list)
+            for transaction in transactions_by_security.get(security, []):
+                trades_by_date[transaction.trade_date].append(transaction)
+
+            occurrence_counts: Dict[Tuple[str, str, str], int] = defaultdict(int)
+            for event_date in sorted(set(splits_by_date) | set(trades_by_date)):
+                for split in splits_by_date.get(event_date, []):
+                    _apply_split_to_lots(position.lots, split)
+                for transaction in trades_by_date.get(event_date, []):
+                    key = (
+                        transaction.trade_date.isoformat(),
+                        format_decimal(transaction.quantity),
+                        format_decimal(transaction.executed_price),
+                    )
+                    occurrence = occurrence_counts[key]
+                    occurrence_counts[key] += 1
+                    try:
+                        if transaction.order_type == 'BUY':
+                            _add_buy_lot(transaction, position, occurrence)
+                        elif transaction.lot_allocations:
+                            _consume_explicit_lots(transaction, position, position.lots)
+                        else:
+                            _consume_legacy_pool(transaction, position.lots, position)
+                    except LotReplayError as exc:
+                        if strict:
+                            raise
+                        report.issues.append(Issue('LOT_REPLAY_ERROR', security, str(exc)))
+
+            for lot_id in [lot_id for lot_id, lot in position.lots.items() if lot.quantity == 0]:
+                del position.lots[lot_id]
+            position.shares = sum((lot.quantity for lot in position.lots.values()), Decimal('0'))
+            position.total_cost = sum(
+                (lot.total_cost for lot in position.lots.values()), Decimal('0')
+            )
+            report.positions[security] = position
+    return report
+
+
+def replay_lots(
+    transactions: Iterable[Transaction], splits: Dict[str, List[Split]]
+) -> Dict[str, Position]:
+    """Strictly replay transactions into split-adjusted open lots without mutating files."""
+    return replay_report(transactions, splits, strict=True).positions
+
+
+def compare_holdings(
+    positions: Dict[str, Position], holdings: Dict[str, Dict[str, Decimal]]
+) -> List[Issue]:
+    issues: List[Issue] = []
+    for ticker in sorted(set(positions) | set(holdings)):
+        replayed = positions.get(ticker, Position())
+        expected = holdings.get(ticker)
+        if expected is None:
+            if replayed.shares > POSITION_DUST_SHARES:
+                issues.append(
+                    Issue('EXTRA_POSITION', ticker, 'Replayed position is not in holdings_details')
+                )
+            elif replayed.shares < -POSITION_DUST_SHARES:
+                issues.append(
+                    Issue('NEGATIVE_POSITION', ticker, 'Replayed position is beyond dust tolerance')
+                )
+            continue
+
+        expected_shares = expected['shares']
+        if expected_shares > POSITION_DUST_SHARES:
+            if replayed.shares <= POSITION_DUST_SHARES:
+                issues.append(
+                    Issue('MISSING_POSITION', ticker, 'Holdings position has no replayed shares')
+                )
+                continue
+            if abs(replayed.shares - expected_shares) > ACTIVE_SHARE_TOLERANCE:
+                issues.append(
+                    Issue(
+                        'SHARE_MISMATCH',
+                        ticker,
+                        f'Replayed {format_decimal(replayed.shares)} shares; '
+                        f'holdings has {format_decimal(expected_shares)}',
+                    )
+                )
+                continue
+            expected_average = expected['average_price']
+            replayed_average = replayed.average_price
+            if replayed_average is not None and expected_shares != 0:
+                tolerance = max(
+                    AVERAGE_COST_ABS_TOLERANCE,
+                    expected_average * AVERAGE_COST_REL_TOLERANCE,
+                )
+                if abs(replayed_average - expected_average) > tolerance:
+                    issues.append(
+                        Issue(
+                            'AVERAGE_COST_MISMATCH',
+                            ticker,
+                            f'Replayed {format_decimal(replayed_average)}; '
+                            f'holdings has {format_decimal(expected_average)} '
+                            f'({replayed.cost_quality})',
+                        )
+                    )
+        elif abs(replayed.shares) > POSITION_DUST_SHARES:
+            issues.append(
+                Issue('MISSING_POSITION', ticker, 'Holdings position has no replayed shares')
+            )
+    return issues
+
+
+def reconcile(
+    transactions: Iterable[Transaction],
+    splits: Dict[str, List[Split]],
+    holdings: Dict[str, Dict[str, Decimal]],
+) -> ReconciliationReport:
+    replayed = replay_report(transactions, splits)
+    replayed.issues.extend(compare_holdings(replayed.positions, holdings))
+    return replayed
+
+
+def render_text(report: ReconciliationReport) -> str:
+    lines = ['HOLDINGS RECONCILIATION', '=' * 24]
+    for ticker, position in sorted(report.positions.items()):
+        average = position.average_price
+        lines.extend(
+            [
+                f'{ticker}:',
+                f'  shares: {format_decimal(position.shares)}',
+                f'  average: {format_decimal(average) if average is not None else "closed"}',
+                f'  cost_quality: {position.cost_quality}',
+            ]
+        )
+    if not report.issues:
+        lines.append('No reconciliation issues.')
+    else:
+        lines.append('')
+        lines.append('ISSUES')
+        for issue in report.issues:
+            lines.append(f'  [{issue.code}] {issue.ticker}: {issue.message}')
+    return '\n'.join(lines)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--transactions', type=Path, default=DEFAULT_TRANSACTIONS_PATH)
+    parser.add_argument('--splits', type=Path, default=DEFAULT_SPLITS_PATH)
+    parser.add_argument('--holdings', type=Path, default=DEFAULT_HOLDINGS_PATH)
+    parser.add_argument('--json', action='store_true', help='Emit JSON instead of text')
+    return parser
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        report = reconcile(
+            load_transactions(args.transactions),
+            load_splits(args.splits),
+            load_holdings(args.holdings),
+        )
+    except (FileNotFoundError, LotReplayError, json.JSONDecodeError) as exc:
+        print(f'ERROR: {exc}', file=sys.stderr)
+        return 2
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
+    else:
+        print(render_text(report))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

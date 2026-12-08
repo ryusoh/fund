@@ -1,0 +1,388 @@
+"""Tests for read-only tax-lot replay and holdings comparison."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Dict, Iterable, List, Optional
+
+import pytest
+
+from scripts.portfolio import reconcile_holdings as reconcile
+
+
+def _transaction(
+    row: int,
+    trade_date: str,
+    order_type: str,
+    quantity: str,
+    price: str,
+    lot_id: Optional[str] = None,
+    lot_allocations: Optional[str] = None,
+    security: str = 'XYZ',
+) -> reconcile.Transaction:
+    return reconcile.Transaction(
+        row_number=row,
+        trade_date=date.fromisoformat(trade_date),
+        order_type=order_type,
+        security=security,
+        quantity=Decimal(quantity),
+        executed_price=Decimal(price),
+        lot_id=lot_id,
+        lot_allocations=lot_allocations,
+    )
+
+
+def _replay(
+    transactions: Iterable[reconcile.Transaction],
+    splits: Optional[Dict[str, List[reconcile.Split]]] = None,
+) -> Dict[str, reconcile.Position]:
+    return reconcile.replay_lots(transactions, splits or {})
+
+
+def _split(day: str, ratio: str) -> reconcile.Split:
+    return reconcile.Split(
+        split_date=date.fromisoformat(day), factor=reconcile.parse_split_ratio(ratio), ratio=ratio
+    )
+
+
+def test_explicit_partial_lot_sell_updates_average() -> None:
+    positions = _replay(
+        [
+            _transaction(1, '2026-01-01', 'BUY', '10', '10', lot_id='lot_a'),
+            _transaction(2, '2026-01-02', 'BUY', '10', '20', lot_id='lot_b'),
+            _transaction(3, '2026-01-03', 'SELL', '5', '30', lot_allocations='lot_a:5'),
+        ]
+    )
+
+    position = positions['XYZ']
+    assert position.shares == Decimal('15')
+    assert position.total_cost == Decimal('250')
+    assert position.average_price == Decimal('250') / Decimal('15')
+    assert position.cost_quality == 'EXACT'
+    assert position.lots['lot_a'].quantity == Decimal('5')
+    assert position.lots['lot_a'].total_cost == Decimal('50')
+    assert position.lots['lot_b'].quantity == Decimal('10')
+    assert position.lots['lot_b'].total_cost == Decimal('200')
+
+
+def test_repeated_identical_buys_get_distinct_stable_lots() -> None:
+    transactions = [
+        _transaction(1, '2026-01-01', 'BUY', '1', '10'),
+        _transaction(2, '2026-01-02', 'BUY', '1', '10'),
+    ]
+    lots = list(_replay(transactions)['XYZ'].lots)
+    assert len(lots) == 2
+    assert len(set(lots)) == 2
+    assert all(lot_id.startswith('lot_') for lot_id in lots)
+
+    allocations = ';'.join(f'{lot_id}:1' for lot_id in lots)
+    final = _replay(
+        [
+            *transactions,
+            _transaction(3, '2026-01-03', 'SELL', '2', '12', lot_allocations=allocations),
+        ]
+    )
+    position = final['XYZ']
+    assert position.shares == 0
+    assert position.total_cost == 0
+    assert position.average_price is None
+    assert position.cost_quality == 'EXACT'
+
+
+def test_same_day_row_order_controls_explicit_lot_selection() -> None:
+    positions = _replay(
+        [
+            _transaction(1, '2026-01-01', 'BUY', '1', '10', lot_id='lot_a'),
+            _transaction(2, '2026-01-01', 'BUY', '1', '20', lot_id='lot_b'),
+            _transaction(3, '2026-01-01', 'SELL', '1', '25', lot_allocations='lot_a:1'),
+        ]
+    )
+
+    position = positions['XYZ']
+    assert 'lot_a' not in position.lots
+    assert position.lots['lot_b'].total_cost == Decimal('20')
+    assert position.average_price == Decimal('20')
+
+
+def test_split_applies_only_to_lots_open_before_boundary_date() -> None:
+    positions = _replay(
+        [
+            _transaction(1, '2026-01-01', 'BUY', '1', '100', lot_id='lot_a'),
+            _transaction(2, '2026-01-02', 'BUY', '1', '25', lot_id='lot_b'),
+        ],
+        {'XYZ': [_split('2026-01-02', '2:1')]},
+    )
+
+    position = positions['XYZ']
+    assert position.shares == Decimal('3')
+    assert position.total_cost == Decimal('125')
+    assert position.average_price == Decimal('125') / Decimal('3')
+    assert position.lots['lot_a'].quantity == Decimal('2')
+    assert position.lots['lot_b'].quantity == Decimal('1')
+
+
+def test_reverse_split_preserves_total_cost() -> None:
+    positions = _replay(
+        [_transaction(1, '2026-01-01', 'BUY', '4', '20', lot_id='lot_a')],
+        {'XYZ': [_split('2026-01-02', '1:2')]},
+    )
+
+    position = positions['XYZ']
+    assert position.shares == Decimal('2')
+    assert position.total_cost == Decimal('80')
+    assert position.average_price == Decimal('40')
+
+
+def test_unallocated_legacy_sale_uses_deterministic_pro_rata_estimate() -> None:
+    positions = _replay(
+        [
+            _transaction(1, '2026-01-01', 'BUY', '10', '10', lot_id='lot_a'),
+            _transaction(2, '2026-01-02', 'BUY', '10', '20', lot_id='lot_b'),
+            _transaction(3, '2026-01-03', 'SELL', '10', '15'),
+        ]
+    )
+
+    position = positions['XYZ']
+    assert position.shares == Decimal('10')
+    assert position.total_cost == Decimal('150')
+    assert position.average_price == Decimal('15')
+    assert position.cost_quality == 'ESTIMATED'
+    assert position.lots['lot_a'].quantity == Decimal('5')
+    assert position.lots['lot_b'].quantity == Decimal('5')
+
+
+def test_lot_allocation_must_fully_cover_sold_quantity() -> None:
+    with pytest.raises(reconcile.LotReplayError, match='must sum to sold quantity'):
+        _replay(
+            [
+                _transaction(1, '2026-01-01', 'BUY', '10', '10', lot_id='lot_a'),
+                _transaction(2, '2026-01-02', 'SELL', '2', '12', lot_allocations='lot_a:1'),
+            ]
+        )
+
+
+def test_explicit_lot_sale_cannot_oversell_a_lot() -> None:
+    with pytest.raises(reconcile.LotReplayError, match='oversells lot'):
+        _replay(
+            [
+                _transaction(1, '2026-01-01', 'BUY', '1', '10', lot_id='lot_a'),
+                _transaction(2, '2026-01-02', 'SELL', '2', '12', lot_allocations='lot_a:2'),
+            ]
+        )
+
+
+def test_explicit_lot_sale_rejects_unknown_lot_id() -> None:
+    with pytest.raises(reconcile.LotReplayError, match='unknown Lot ID'):
+        _replay(
+            [
+                _transaction(1, '2026-01-01', 'BUY', '1', '10', lot_id='lot_a'),
+                _transaction(2, '2026-01-02', 'SELL', '1', '12', lot_allocations='lot_b:1'),
+            ]
+        )
+
+
+def test_duplicate_buy_lot_id_is_rejected() -> None:
+    with pytest.raises(reconcile.LotReplayError, match='duplicate Lot ID'):
+        _replay(
+            [
+                _transaction(1, '2026-01-01', 'BUY', '1', '10', lot_id='lot_a'),
+                _transaction(2, '2026-01-02', 'BUY', '1', '20', lot_id='lot_a'),
+            ]
+        )
+
+
+def test_legacy_sale_without_open_inventory_is_rejected() -> None:
+    with pytest.raises(reconcile.LotReplayError, match='exceeds available lot inventory'):
+        _replay([_transaction(1, '2026-01-01', 'SELL', '1', '10')])
+
+
+def test_reconcile_quarantines_oversale_and_continues_read_only_replay() -> None:
+    report = reconcile.reconcile(
+        [
+            _transaction(1, '2026-01-01', 'BUY', '1', '10', lot_id='lot_a'),
+            _transaction(2, '2026-01-02', 'SELL', '2', '12', lot_allocations='lot_a:2'),
+            _transaction(3, '2026-01-03', 'BUY', '2', '20', lot_id='lot_b'),
+        ],
+        {},
+        {},
+    )
+
+    assert [issue.code for issue in report.issues] == ['LOT_REPLAY_ERROR', 'EXTRA_POSITION']
+    assert report.positions['XYZ'].shares == Decimal('3')
+    assert report.positions['XYZ'].lots['lot_a'].quantity == Decimal('1')
+    assert report.positions['XYZ'].lots['lot_b'].quantity == Decimal('2')
+
+
+def test_load_transactions_parses_optional_lot_columns_and_normalizes_tickers(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / 'transactions.csv'
+    path.write_text(
+        'Trade Date,Order Type,Security,Quantity,Executed Price,Lot ID,Lot Allocations\n'
+        '01/02/2026,Buy,BRK-B,1.5,100,lot_a,\n'
+        '01/03/2026,Sell,brk b,0.5,120,,lot_a:0.5\n',
+        encoding='utf-8',
+    )
+
+    transactions = reconcile.load_transactions(path)
+    assert len(transactions) == 2
+    assert transactions[0].security == 'BRKB'
+    assert transactions[0].lot_id == 'lot_a'
+    assert transactions[1].security == 'BRKB'
+    assert transactions[1].lot_allocations == 'lot_a:0.5'
+
+
+def test_load_transactions_rejects_invalid_rows(tmp_path: Path) -> None:
+    path = tmp_path / 'transactions.csv'
+    path.write_text(
+        'Trade Date,Order Type,Security,Quantity,Executed Price\n' 'not-a-date,Buy,XYZ,1,10\n',
+        encoding='utf-8',
+    )
+    with pytest.raises(reconcile.LotReplayError, match='invalid Trade Date'):
+        reconcile.load_transactions(path)
+
+
+def test_load_splits_parses_and_sorts_ratios(tmp_path: Path) -> None:
+    path = tmp_path / 'splits.csv'
+    path.write_text(
+        'Symbol,Split Date,Split Ratio,Split Multiplier,Notes\n'
+        'XYZ,2026-01-03,1:2,0.5,reverse\n'
+        'XYZ,2026-01-02,2:1,2.0,forward\n',
+        encoding='utf-8',
+    )
+
+    splits = reconcile.load_splits(path)
+    assert [split.ratio for split in splits['XYZ']] == ['2:1', '1:2']
+    assert splits['XYZ'][0].factor == 2
+    assert splits['XYZ'][1].factor == Decimal('0.5')
+
+
+@pytest.mark.parametrize('ratio', ['2', 'x:2', '2:0', '-2:1'])
+def test_parse_split_ratio_rejects_invalid_values(ratio: str) -> None:
+    with pytest.raises(reconcile.LotReplayError):
+        reconcile.parse_split_ratio(ratio)
+
+
+def test_compare_accepts_active_position_within_share_tolerance() -> None:
+    positions = {'XYZ': reconcile.Position(shares=Decimal('10'), total_cost=Decimal('1000'))}
+    holdings = {
+        'XYZ': {
+            'shares': Decimal('10.00005'),
+            'average_price': Decimal('100'),
+        }
+    }
+    assert reconcile.compare_holdings(positions, holdings) == []
+
+
+def test_compare_reports_average_cost_mismatch() -> None:
+    positions = {'XYZ': reconcile.Position(shares=Decimal('10'), total_cost=Decimal('150'))}
+    holdings = {'XYZ': {'shares': Decimal('10'), 'average_price': Decimal('100')}}
+    issues = reconcile.compare_holdings(positions, holdings)
+    assert [issue.code for issue in issues] == ['AVERAGE_COST_MISMATCH']
+
+
+def test_compare_ignores_closed_dust_but_reports_negative_dust() -> None:
+    dust = {'XYZ': reconcile.Position(shares=Decimal('-0.001'))}
+    assert reconcile.compare_holdings(dust, {}) == []
+    negative = {'XYZ': reconcile.Position(shares=Decimal('-0.02'))}
+    assert [issue.code for issue in reconcile.compare_holdings(negative, {})] == [
+        'NEGATIVE_POSITION'
+    ]
+
+
+def test_compare_reports_extra_and_missing_positions() -> None:
+    extra = reconcile.compare_holdings({'XYZ': reconcile.Position(shares=Decimal('1'))}, {})
+    assert [issue.code for issue in extra] == ['EXTRA_POSITION']
+
+    missing = reconcile.compare_holdings(
+        {}, {'XYZ': {'shares': Decimal('1'), 'average_price': Decimal('10')}}
+    )
+    assert [issue.code for issue in missing] == ['MISSING_POSITION']
+
+
+def test_reconcile_combines_replay_and_comparison_issues() -> None:
+    report = reconcile.reconcile(
+        [_transaction(1, '2026-01-01', 'BUY', '1', '10')],
+        {},
+        {'XYZ': {'shares': Decimal('2'), 'average_price': Decimal('10')}},
+    )
+    assert [issue.code for issue in report.issues] == ['SHARE_MISMATCH']
+    assert report.positions['XYZ'].shares == Decimal('1')
+
+
+def test_report_json_and_text_rendering() -> None:
+    report = reconcile.reconcile(
+        [_transaction(1, '2026-01-01', 'BUY', '1', '10', lot_id='lot_a')],
+        {},
+        {'XYZ': {'shares': Decimal('1'), 'average_price': Decimal('10')}},
+    )
+    rendered = reconcile.render_text(report)
+    assert 'XYZ' in rendered
+    assert 'cost_quality: EXACT' in rendered
+    assert 'No reconciliation issues.' in rendered
+
+    payload = json.loads(json.dumps(report.to_dict()))
+    assert payload['positions']['XYZ']['lots']['lot_a']['quantity'] == '1'
+    assert payload['positions']['XYZ']['total_cost'] == '10'
+
+
+def test_cli_json_output(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    holdings = tmp_path / 'holdings.json'
+    transactions.write_text(
+        'Trade Date,Order Type,Security,Quantity,Executed Price,Lot ID\n'
+        '01/01/2026,Buy,XYZ,1,10,lot_a\n',
+        encoding='utf-8',
+    )
+    splits.write_text('Symbol,Split Date,Split Ratio\n', encoding='utf-8')
+    holdings.write_text(
+        json.dumps({'XYZ': {'shares': '1', 'average_price': '10'}}), encoding='utf-8'
+    )
+
+    exit_code = reconcile.main(
+        [
+            '--transactions',
+            str(transactions),
+            '--splits',
+            str(splits),
+            '--holdings',
+            str(holdings),
+            '--json',
+        ]
+    )
+    assert exit_code == 0
+    output = json.loads(capsys.readouterr().out)
+    assert output['positions']['XYZ']['cost_quality'] == 'EXACT'
+    assert output['issues'] == []
+
+
+def test_cli_reports_structural_errors_without_traceback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    holdings = tmp_path / 'holdings.json'
+    transactions.write_text(
+        'Trade Date,Order Type,Security,Quantity,Executed Price\n' '01/01/2026,Buy,XYZ,-1,10\n',
+        encoding='utf-8',
+    )
+    splits.write_text('Symbol,Split Date,Split Ratio\n', encoding='utf-8')
+    holdings.write_text('{}', encoding='utf-8')
+
+    exit_code = reconcile.main(
+        [
+            '--transactions',
+            str(transactions),
+            '--splits',
+            str(splits),
+            '--holdings',
+            str(holdings),
+        ]
+    )
+    assert exit_code == 2
+    captured = capsys.readouterr()
+    assert 'Quantity must be positive' in captured.err
