@@ -1,0 +1,759 @@
+"""Portfolio Risk-Redline & Pipeline Alert Evaluator (scripts/analysis/risk_alerts.py).
+
+Evaluates deterministic risk, valuation, event, prediction, look-through sector,
+thematic cluster, and liquidity guardrails, diffs against prior persisted alert
+state (data/analysis/alerts.json), and renders edge-triggered Markdown outputs for
+a single rolling GitHub Issue.
+
+Privacy invariant: never emits dollar balances or share counts in alert details
+or rendered Markdown (suitable for public repositories).
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import datetime
+import json
+import math
+import sys
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.belief_gap import analyze_portfolio_gaps, load_analysis_universe
+from scripts.analysis.prediction_sweeper import scan_predictions
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ROOT_DATA_DIR = ROOT / "data"
+DEFAULT_ANALYSIS_DIR = DEFAULT_ROOT_DATA_DIR / "analysis"
+DEFAULT_POLICY_PATH = DEFAULT_ANALYSIS_DIR / "risk_policy.json"
+DEFAULT_EVENT_FLAGS_PATH = DEFAULT_ANALYSIS_DIR / "event_flags.json"
+DEFAULT_ALERTS_PATH = DEFAULT_ANALYSIS_DIR / "alerts.json"
+
+SEVERITY_RANK: dict[str, int] = {"OPPORTUNITY": 1, "WARN": 2, "CRITICAL": 3}
+
+DEFAULT_RISK_POLICY: dict[str, Any] = {
+    "schemaVersion": "1.0.0",
+    "lookthroughSectorCap": {"warn": 0.60, "critical": 0.75},
+    "thematicClusters": [
+        {
+            "id": "ai_capex",
+            "label": "AI Hyperscaler Capex",
+            "tickers": ["ANET", "GOOG", "AEHR", "CBRS"],
+            "warn": 0.60,
+            "critical": 0.75,
+        }
+    ],
+    "liquidity": {
+        "participationRate": 0.10,
+        "warnDays": 3.0,
+        "criticalDays": 5.0,
+        "minAdvUsdWarn": 5000000.0,
+        "minAdvUsdCritical": 1000000.0,
+    },
+    "edgarOutage": {
+        "consecutiveTickerWarnRuns": 2,
+        "systemicErrorFractionCritical": 0.50,
+    },
+}
+
+
+def _load_json_dict(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _to_positive_float(val: Any) -> float | None:
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) and num > 0 else None
+
+
+def load_risk_policy(policy_path: Path = DEFAULT_POLICY_PATH) -> dict[str, Any]:
+    """Load risk_policy.json merged over Munger-calibrated defaults."""
+    policy = copy.deepcopy(DEFAULT_RISK_POLICY)
+    raw = _load_json_dict(policy_path)
+    for key in ("lookthroughSectorCap", "liquidity", "edgarOutage"):
+        if isinstance(raw.get(key), dict):
+            policy[key].update(raw[key])
+    if isinstance(raw.get("thematicClusters"), list):
+        policy["thematicClusters"] = raw["thematicClusters"]
+    return policy
+
+
+def _make_alert(
+    alert_id: str,
+    severity: str,
+    category: str,
+    ticker: str | None,
+    title: str,
+    detail: str,
+) -> dict[str, Any]:
+    return {
+        "id": alert_id,
+        "severity": severity,
+        "category": category,
+        "ticker": ticker,
+        "title": title,
+        "detail": detail,
+    }
+
+
+def evaluate_ticker_alerts(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Map per-ticker belief_gap reports to actionable CRITICAL/WARN/OPPORTUNITY alerts."""
+    alerts: list[dict[str, Any]] = []
+    for report in reports:
+        sym = str(report.get("symbol") or "").upper()
+        w_curr = float(report.get("currentWeight") or 0.0)
+        broken = bool(report.get("gate1Broken"))
+        valuation = report.get("valuation") or {}
+        zone = str(valuation.get("zone") or "")
+
+        if broken and w_curr > 0:
+            reasons = ", ".join(report.get("gate1Reasons") or []) or "gate1 triggered"
+            alerts.append(
+                _make_alert(
+                    f"GATE1:{sym}",
+                    "CRITICAL",
+                    "thesis",
+                    sym,
+                    f"{sym} Gate 1 THESIS BROKEN (held {w_curr:.1%})",
+                    f"weight {w_curr:.1%}; reasons: {reasons}",
+                )
+            )
+        elif not broken and zone == "OVERVALUED" and w_curr > 0:
+            cagr = float(valuation.get("expectedCagr") or 0.0)
+            alerts.append(
+                _make_alert(
+                    f"ZONE:{sym}:OVERVALUED",
+                    "CRITICAL",
+                    "valuation",
+                    sym,
+                    f"{sym} in OVERVALUED zone (held {w_curr:.1%})",
+                    f"weight {w_curr:.1%}, E[CAGR] {cagr:.1%} below risk-free floor",
+                )
+            )
+        elif not broken and zone == "DEEP_VALUE":
+            cagr = float(valuation.get("expectedCagr") or 0.0)
+            geo = float(valuation.get("geometricCagr") or 0.0)
+            alerts.append(
+                _make_alert(
+                    f"ZONE:{sym}:DEEP_VALUE",
+                    "OPPORTUNITY",
+                    "valuation",
+                    sym,
+                    f"{sym} entered DEEP_VALUE zone",
+                    f"weight {w_curr:.1%}, E[CAGR] {cagr:.1%}, Geo {geo:.1%}",
+                )
+            )
+
+        for flag in report.get("hygieneFlags") or []:
+            if flag.get("code") == "CAP_BREACH":
+                sev = "CRITICAL" if zone in {"RICH", "OVERVALUED"} else "WARN"
+                cap = float(report.get("maxWeight") or 0.0)
+                db = float(report.get("deadband") or 0.0)
+                alerts.append(
+                    _make_alert(
+                        f"CAP_BREACH:{sym}",
+                        sev,
+                        "sizing",
+                        sym,
+                        f"{sym} weight {w_curr:.1%} breaches cap ({zone or 'N/A'})",
+                        f"weight {w_curr:.1%} exceeds cap {cap:.0%} + deadband {db:.1%} (zone: {zone or 'N/A'})",
+                    )
+                )
+    return alerts
+
+
+def _compute_lookthrough_sectors(
+    reports: list[dict[str, Any]],
+    sector_allocations: dict[str, Any],
+    ticker_metadata: dict[str, Any],
+) -> dict[str, float]:
+    sector_weights: dict[str, float] = defaultdict(float)
+    for report in reports:
+        sym = str(report.get("symbol") or "").upper()
+        w = float(report.get("currentWeight") or 0.0)
+        if w <= 0:
+            continue
+        etf_sectors = sector_allocations.get(sym)
+        if isinstance(etf_sectors, dict) and etf_sectors:
+            for sector, pct in etf_sectors.items():
+                pct_val = _to_positive_float(pct)
+                if pct_val is not None:
+                    sector_weights[str(sector)] += w * (pct_val / 100.0)
+        else:
+            meta = ticker_metadata.get(sym)
+            sector = meta.get("sector") if isinstance(meta, dict) else None
+            if isinstance(sector, str) and sector.strip():
+                sector_weights[sector.strip()] += w
+    return dict(sector_weights)
+
+
+def evaluate_sector_and_cluster_alerts(
+    reports: list[dict[str, Any]],
+    policy: dict[str, Any],
+    sector_allocations: dict[str, Any],
+    ticker_metadata: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Check look-through GICS sector weights and named thematic clusters."""
+    alerts: list[dict[str, Any]] = []
+    sec_cap = policy.get("lookthroughSectorCap") or {}
+    sec_warn = float(sec_cap.get("warn", 0.60))
+    sec_crit = float(sec_cap.get("critical", 0.75))
+
+    sector_weights = _compute_lookthrough_sectors(reports, sector_allocations, ticker_metadata)
+    for sector, weight in sorted(sector_weights.items()):
+        if weight >= sec_crit:
+            alerts.append(
+                _make_alert(
+                    f"SECTOR_CAP:{sector}",
+                    "CRITICAL",
+                    "concentration",
+                    None,
+                    f"Look-through {sector} exposure at {weight:.1%}",
+                    f"{weight:.1%} >= critical threshold {sec_crit:.0%}",
+                )
+            )
+        elif weight >= sec_warn:
+            alerts.append(
+                _make_alert(
+                    f"SECTOR_CAP:{sector}",
+                    "WARN",
+                    "concentration",
+                    None,
+                    f"Look-through {sector} exposure at {weight:.1%}",
+                    f"{weight:.1%} >= warn threshold {sec_warn:.0%}",
+                )
+            )
+
+    weights_by_sym = {
+        str(r.get("symbol") or "").upper(): float(r.get("currentWeight") or 0.0) for r in reports
+    }
+    for cluster in policy.get("thematicClusters") or []:
+        if not isinstance(cluster, dict):
+            continue
+        cid = str(cluster.get("id") or "").strip()
+        if not cid:
+            continue
+        label = str(cluster.get("label") or cid)
+        members = [str(t).upper() for t in (cluster.get("tickers") or [])]
+        total_w = sum(weights_by_sym.get(t, 0.0) for t in members)
+        warn_t = float(cluster.get("warn", 0.60))
+        crit_t = float(cluster.get("critical", 0.75))
+        if total_w >= crit_t:
+            alerts.append(
+                _make_alert(
+                    f"CLUSTER_CAP:{cid}",
+                    "CRITICAL",
+                    "concentration",
+                    None,
+                    f"Cluster '{label}' exposure at {total_w:.1%}",
+                    f"{','.join(members)} total {total_w:.1%} >= critical {crit_t:.0%}",
+                )
+            )
+        elif total_w >= warn_t:
+            alerts.append(
+                _make_alert(
+                    f"CLUSTER_CAP:{cid}",
+                    "WARN",
+                    "concentration",
+                    None,
+                    f"Cluster '{label}' exposure at {total_w:.1%}",
+                    f"{','.join(members)} total {total_w:.1%} >= warn {warn_t:.0%}",
+                )
+            )
+    return alerts
+
+
+def evaluate_liquidity_alerts(
+    reports: list[dict[str, Any]],
+    configs: dict[str, dict[str, Any]],
+    holdings: dict[str, Any],
+    policy: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Flag held positions that exceed days-to-liquidate or minimum ADV thresholds."""
+    liq = policy.get("liquidity") or {}
+    rate = float(liq.get("participationRate", 0.10))
+    warn_days = float(liq.get("warnDays", 3.0))
+    crit_days = float(liq.get("criticalDays", 5.0))
+    min_adv_warn = float(liq.get("minAdvUsdWarn", 5_000_000.0))
+    min_adv_crit = float(liq.get("minAdvUsdCritical", 1_000_000.0))
+
+    alerts: list[dict[str, Any]] = []
+    for report in reports:
+        sym = str(report.get("symbol") or "").upper()
+        if float(report.get("currentWeight") or 0.0) <= 0:
+            continue
+        price = _to_positive_float(report.get("price"))
+        raw_holding = holdings.get(sym)
+        holding: dict[str, Any] = raw_holding if isinstance(raw_holding, dict) else {}
+        shares = _to_positive_float(holding.get("shares"))
+        market = (configs.get(sym) or {}).get("market") or {}
+        avg_vol = _to_positive_float(market.get("averageVolume"))
+        if price is None or shares is None or avg_vol is None or rate <= 0:
+            continue
+
+        adv_usd = avg_vol * price
+        days = (shares * price) / (rate * adv_usd)
+        sev: str | None = None
+        reasons: list[str] = []
+        if days > crit_days or adv_usd < min_adv_crit:
+            sev = "CRITICAL"
+        elif days > warn_days or adv_usd < min_adv_warn:
+            sev = "WARN"
+
+        if sev is None:
+            continue
+        if days > warn_days:
+            reasons.append(f"{days:.1f}d exit at {rate:.0%} ADV")
+        if adv_usd < min_adv_warn:
+            reasons.append("low daily dollar volume")
+        alerts.append(
+            _make_alert(
+                f"LIQUIDITY:{sym}",
+                sev,
+                "liquidity",
+                sym,
+                f"{sym} liquidity guardrail ({days:.1f}d exit)",
+                "; ".join(reasons),
+            )
+        )
+    return alerts
+
+
+def evaluate_event_and_edgar_alerts(
+    event_flags_data: dict[str, Any],
+    prev_consecutive_errors: dict[str, int],
+    policy: dict[str, Any],
+    as_of: datetime.date,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Evaluate new unreviewed filings, due review dates, and EDGAR outage telemetry."""
+    alerts: list[dict[str, Any]] = []
+    as_of_iso = as_of.isoformat()
+
+    for flag in event_flags_data.get("flags") or []:
+        if not isinstance(flag, dict):
+            continue
+        ticker = str(flag.get("ticker") or "").upper()
+        kind = flag.get("kind")
+        date_str = str(flag.get("date") or "")
+        if kind == "filing":
+            form = str(flag.get("form") or "FILING")
+            url = str(flag.get("url") or "")
+            alerts.append(
+                _make_alert(
+                    f"FILING:{ticker}:{date_str}:{form}",
+                    "WARN",
+                    "event",
+                    ticker,
+                    f"{ticker} unreviewed {form} ({date_str})",
+                    f"{form} filed {date_str}: {url}",
+                )
+            )
+        elif kind == "review-date" and date_str and date_str <= as_of_iso:
+            alerts.append(
+                _make_alert(
+                    f"REVIEW_DUE:{ticker}",
+                    "WARN",
+                    "event",
+                    ticker,
+                    f"{ticker} journal review_date due ({date_str})",
+                    f"decision_journal review_date {date_str} is on or before {as_of_iso}",
+                )
+            )
+
+    edgar_cfg = policy.get("edgarOutage") or {}
+    warn_runs = int(edgar_cfg.get("consecutiveTickerWarnRuns", 2))
+    crit_frac = float(edgar_cfg.get("systemicErrorFractionCritical", 0.50))
+
+    skipped_reason = event_flags_data.get("edgarSkippedReason")
+    if isinstance(skipped_reason, str) and skipped_reason.strip():
+        alerts.append(
+            _make_alert(
+                "EDGAR_SKIPPED",
+                "WARN",
+                "pipeline",
+                None,
+                "EDGAR filing scan skipped",
+                skipped_reason.strip(),
+            )
+        )
+        return alerts, dict(prev_consecutive_errors)
+
+    raw_errors = event_flags_data.get("errors") or []
+    error_by_ticker = {
+        str(e.get("ticker") or "").upper(): str(e.get("error") or "unknown")
+        for e in raw_errors
+        if isinstance(e, dict) and e.get("ticker")
+    }
+    next_errors: dict[str, int] = {
+        sym: int(prev_consecutive_errors.get(sym, 0)) + 1 for sym in sorted(error_by_ticker)
+    }
+
+    checked_count = int(event_flags_data.get("edgarCheckedCount") or 0)
+    if checked_count > 0 and len(error_by_ticker) / checked_count >= crit_frac:
+        tickers_str = ", ".join(sorted(error_by_ticker))
+        alerts.append(
+            _make_alert(
+                "EDGAR_OUTAGE:SYSTEMIC",
+                "CRITICAL",
+                "pipeline",
+                None,
+                f"Systemic EDGAR outage ({len(error_by_ticker)}/{checked_count} tickers)",
+                f"failed tickers: {tickers_str}",
+            )
+        )
+    else:
+        for sym, count in sorted(next_errors.items()):
+            if count >= warn_runs:
+                alerts.append(
+                    _make_alert(
+                        f"EDGAR_OUTAGE:{sym}",
+                        "WARN",
+                        "pipeline",
+                        sym,
+                        f"{sym} EDGAR scan failed {count} consecutive runs",
+                        error_by_ticker[sym],
+                    )
+                )
+
+    return alerts, next_errors
+
+
+def evaluate_prediction_alerts(stale_predictions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert overdue unresolved predictions into WARN alerts."""
+    alerts: list[dict[str, Any]] = []
+    for pred in stale_predictions:
+        pid = str(pred.get("id") or "unknown")
+        sym = str(pred.get("ticker") or "").upper() or None
+        claim = str(pred.get("claim") or "").strip()
+        if len(claim) > 120:
+            claim = claim[:117] + "..."
+        days_over = int(pred.get("days_overdue") or 0)
+        target_date = str(pred.get("target_date") or "")
+        alerts.append(
+            _make_alert(
+                f"PRED_OVERDUE:{pid}",
+                "WARN",
+                "calibration",
+                sym,
+                f"{sym or ''} prediction {pid} overdue ({days_over}d)".strip(),
+                f"due {target_date} ({days_over}d overdue): {claim}",
+            )
+        )
+    return alerts
+
+
+def sort_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Sort alerts by descending severity rank, then ascending alert ID."""
+    return sorted(alerts, key=lambda a: (-SEVERITY_RANK.get(a["severity"], 0), a["id"]))
+
+
+def diff_alerts(
+    prev_alerts: list[dict[str, Any]],
+    current_alerts: list[dict[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    """Compute edge-triggered transitions between prior and current alert snapshots."""
+    prev_map = {
+        str(a["id"]): a for a in prev_alerts if isinstance(a, dict) and a.get("id") is not None
+    }
+    curr_map = {str(a["id"]): a for a in current_alerts}
+
+    new: list[dict[str, Any]] = []
+    escalated: list[dict[str, Any]] = []
+    unchanged: list[dict[str, Any]] = []
+    resolved: list[dict[str, Any]] = []
+
+    for alert in sort_alerts(current_alerts):
+        aid = alert["id"]
+        prev = prev_map.get(aid)
+        if prev is None:
+            new.append(alert)
+        elif SEVERITY_RANK.get(alert["severity"], 0) > SEVERITY_RANK.get(
+            str(prev.get("severity") or ""), 0
+        ):
+            escalated.append(alert)
+        else:
+            unchanged.append(alert)
+
+    for aid, prev in sorted(prev_map.items()):
+        if aid not in curr_map:
+            resolved.append(prev)
+
+    return {"new": new, "escalated": escalated, "unchanged": unchanged, "resolved": resolved}
+
+
+def alerts_body_changed(
+    prev_alerts: list[dict[str, Any]],
+    current_alerts: list[dict[str, Any]],
+) -> bool:
+    """Return True if the active alert content changed vs. the previous snapshot."""
+
+    def _key(items: list[dict[str, Any]]) -> list[tuple[str, str, str, str]]:
+        return sorted(
+            (
+                str(a.get("id") or ""),
+                str(a.get("severity") or ""),
+                str(a.get("title") or ""),
+                str(a.get("detail") or ""),
+            )
+            for a in items
+            if isinstance(a, dict)
+        )
+
+    return _key(prev_alerts) != _key(current_alerts)
+
+
+def render_issue_body(alerts: list[dict[str, Any]], as_of: str) -> str:
+    """Render the rolling GitHub Issue body (never includes dollar balances)."""
+    ordered = sort_alerts(alerts)
+    if not ordered:
+        return (
+            f"# Portfolio & Pipeline Monitor (`{as_of}`)\n\n"
+            "All clear — 0 active portfolio or pipeline alerts.\n"
+        )
+
+    counts = {
+        sev: sum(1 for a in ordered if a["severity"] == sev)
+        for sev in ("CRITICAL", "OPPORTUNITY", "WARN")
+    }
+    lines = [
+        f"# Portfolio & Pipeline Monitor (`{as_of}`)",
+        "",
+        (
+            f"**Active alerts:** {len(ordered)} "
+            f"(CRITICAL: {counts['CRITICAL']}, "
+            f"OPPORTUNITY: {counts['OPPORTUNITY']}, "
+            f"WARN: {counts['WARN']})"
+        ),
+        "",
+        "| Severity | ID | Summary | Detail |",
+        "| --- | --- | --- | --- |",
+    ]
+    for a in ordered:
+        detail = a["detail"].replace("|", "\\|")
+        title = a["title"].replace("|", "\\|")
+        lines.append(f"| `{a['severity']}` | `{a['id']}` | {title} | {detail} |")
+    lines.extend(
+        [
+            "",
+            "---",
+            "Inspect diagnostics locally via `make belief-gap` or `/thesis-update <TICKER> gap`.",
+        ]
+    )
+    return "\n".join(lines) + "\n"
+
+
+def render_transition_comment(diff: dict[str, list[dict[str, Any]]], as_of: str) -> str:
+    """Render a comment for NEW or ESCALATED transitions; empty when nothing new."""
+    if not diff["new"] and not diff["escalated"]:
+        return ""
+    lines = [f"### Monitor Transition (`{as_of}`)", ""]
+    if diff["new"]:
+        lines.append("**New alerts:**")
+        for a in diff["new"]:
+            lines.append(f"- `{a['severity']}` `{a['id']}` — {a['title']} ({a['detail']})")
+        lines.append("")
+    if diff["escalated"]:
+        lines.append("**Escalated alerts:**")
+        for a in diff["escalated"]:
+            lines.append(f"- `{a['severity']}` `{a['id']}` — {a['title']} ({a['detail']})")
+        lines.append("")
+    if diff["resolved"]:
+        resolved_ids = ", ".join(f"`{a['id']}`" for a in diff["resolved"])
+        lines.append(f"**Resolved since last check:** {resolved_ids}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def render_weekly_digest(alerts: list[dict[str, Any]], as_of: str) -> str:
+    """Render the Monday digest for open CRITICAL alerts and overdue predictions."""
+    digest_items = [
+        a
+        for a in sort_alerts(alerts)
+        if a["severity"] == "CRITICAL" or str(a["id"]).startswith("PRED_OVERDUE:")
+    ]
+    if not digest_items:
+        return ""
+    lines = [f"### Weekly Monitor Digest (`{as_of}`)", ""]
+    for a in digest_items:
+        lines.append(f"- `{a['severity']}` `{a['id']}` — {a['title']} ({a['detail']})")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def evaluate_all_alerts(
+    *,
+    analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
+    root_data_dir: Path = DEFAULT_ROOT_DATA_DIR,
+    policy_path: Path = DEFAULT_POLICY_PATH,
+    event_flags_path: Path = DEFAULT_EVENT_FLAGS_PATH,
+    alerts_path: Path = DEFAULT_ALERTS_PATH,
+    as_of: datetime.date | None = None,
+    snapshot_only: bool = False,
+) -> dict[str, Any]:
+    """Evaluate all P1 rules and diff against the previous alerts.json state."""
+    today = as_of or datetime.datetime.now(datetime.timezone.utc).date()
+    policy = load_risk_policy(policy_path)
+
+    fund_file = root_data_dir / "fund_data.json"
+    holdings_file = root_data_dir / "holdings_details.json"
+    configs, _fund_prices, holdings = load_analysis_universe(
+        analysis_dir, fund_file=fund_file, holdings_file=holdings_file
+    )
+    reports = analyze_portfolio_gaps(
+        analysis_dir,
+        snapshot_only=snapshot_only,
+        as_of=today,
+        fund_file=fund_file,
+        holdings_file=holdings_file,
+    )
+
+    sector_allocations = _load_json_dict(root_data_dir / "fund_sector_allocations.json")
+    ticker_metadata = _load_json_dict(root_data_dir / "ticker_metadata.json")
+    event_flags_data = _load_json_dict(event_flags_path)
+    prev_state = _load_json_dict(alerts_path)
+    raw_prev_alerts = prev_state.get("alerts")
+    prev_alerts: list[dict[str, Any]] = (
+        [a for a in raw_prev_alerts if isinstance(a, dict)]
+        if isinstance(raw_prev_alerts, list)
+        else []
+    )
+    raw_prev_err = prev_state.get("consecutiveEdgarErrors")
+    prev_consecutive_errors = (
+        {str(k).upper(): int(v) for k, v in raw_prev_err.items()}
+        if isinstance(raw_prev_err, dict)
+        else {}
+    )
+
+    stale_predictions, _upcoming = scan_predictions(data_dir=analysis_dir, as_of=today)
+    event_alerts, next_edgar_errors = evaluate_event_and_edgar_alerts(
+        event_flags_data, prev_consecutive_errors, policy, today
+    )
+
+    current_alerts = sort_alerts(
+        [
+            *evaluate_ticker_alerts(reports),
+            *evaluate_sector_and_cluster_alerts(
+                reports, policy, sector_allocations, ticker_metadata
+            ),
+            *evaluate_liquidity_alerts(reports, configs, holdings, policy),
+            *event_alerts,
+            *evaluate_prediction_alerts(stale_predictions),
+        ]
+    )
+
+    diff = diff_alerts(prev_alerts, current_alerts)
+    as_of_str = today.isoformat()
+    issue_body = render_issue_body(current_alerts, as_of_str)
+    transition_comment = render_transition_comment(diff, as_of_str)
+    digest_comment = render_weekly_digest(current_alerts, as_of_str)
+
+    payload = {
+        "generatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "asOf": as_of_str,
+        "consecutiveEdgarErrors": next_edgar_errors,
+        "alerts": current_alerts,
+    }
+    state = {
+        "activeCount": len(current_alerts),
+        "bodyChanged": alerts_body_changed(prev_alerts, current_alerts),
+        "shouldComment": bool(transition_comment),
+        "hasDigest": bool(digest_comment),
+        "newCount": len(diff["new"]),
+        "escalatedCount": len(diff["escalated"]),
+        "resolvedCount": len(diff["resolved"]),
+    }
+    return {
+        "payload": payload,
+        "diff": diff,
+        "state": state,
+        "issueBody": issue_body,
+        "transitionComment": transition_comment,
+        "digestComment": digest_comment,
+    }
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_ANALYSIS_DIR)
+    parser.add_argument("--root-data-dir", type=Path, default=DEFAULT_ROOT_DATA_DIR)
+    parser.add_argument("--policy", type=Path, default=None)
+    parser.add_argument("--event-flags", type=Path, default=None)
+    parser.add_argument("--alerts-file", type=Path, default=None)
+    parser.add_argument("--as-of", type=str, default=None)
+    parser.add_argument("--snapshot-only", action="store_true")
+    parser.add_argument("--write", action="store_true", help="Persist alerts.json.")
+    parser.add_argument(
+        "--github-out",
+        type=Path,
+        default=None,
+        help="Write issue_body.md, transition_comment.md, digest_comment.md, and state.json.",
+    )
+    parser.add_argument("--json", action="store_true", help="Print payload JSON to stdout.")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    as_of_date: datetime.date | None = None
+    if args.as_of:
+        try:
+            as_of_date = datetime.date.fromisoformat(args.as_of)
+        except ValueError:
+            sys.stderr.write(f"Error: invalid --as-of date: {args.as_of}\n")
+            return 2
+
+    alerts_path = args.alerts_file or (args.data_dir / "alerts.json")
+    policy_path = args.policy or (args.data_dir / "risk_policy.json")
+    event_flags_path = args.event_flags or (args.data_dir / "event_flags.json")
+
+    result = evaluate_all_alerts(
+        analysis_dir=args.data_dir,
+        root_data_dir=args.root_data_dir,
+        policy_path=policy_path,
+        event_flags_path=event_flags_path,
+        alerts_path=alerts_path,
+        as_of=as_of_date,
+        snapshot_only=args.snapshot_only,
+    )
+
+    if args.write:
+        alerts_path.parent.mkdir(parents=True, exist_ok=True)
+        alerts_path.write_text(
+            json.dumps(result["payload"], indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+    if args.github_out is not None:
+        args.github_out.mkdir(parents=True, exist_ok=True)
+        (args.github_out / "issue_body.md").write_text(result["issueBody"], encoding="utf-8")
+        (args.github_out / "transition_comment.md").write_text(
+            result["transitionComment"], encoding="utf-8"
+        )
+        (args.github_out / "digest_comment.md").write_text(
+            result["digestComment"], encoding="utf-8"
+        )
+        (args.github_out / "state.json").write_text(
+            json.dumps(result["state"], indent=2) + "\n", encoding="utf-8"
+        )
+
+    if args.json:
+        print(json.dumps(result["payload"], indent=2, ensure_ascii=False))
+    else:
+        print(result["issueBody"], end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

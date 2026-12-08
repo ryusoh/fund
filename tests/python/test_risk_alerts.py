@@ -1,0 +1,316 @@
+"""Tests for Portfolio Risk-Redline & Pipeline Alert Evaluator (scripts.analysis.risk_alerts)."""
+
+from __future__ import annotations
+
+import datetime
+import json
+from pathlib import Path
+from typing import Any
+
+from scripts.analysis import risk_alerts
+
+
+def _base_policy() -> dict[str, Any]:
+    return risk_alerts.load_risk_policy(Path("/nonexistent/risk_policy.json"))
+
+
+def test_evaluate_ticker_alerts_rules_and_silence() -> None:
+    reports = [
+        {
+            "symbol": "AEHR",
+            "currentWeight": 0.0,
+            "maxWeight": 0.1,
+            "deadband": 0.01,
+            "gate1Broken": True,
+            "gate1Reasons": ["eps <= 0"],
+            "valuation": None,
+            "hygieneFlags": [],
+        },
+        {
+            "symbol": "CBRS",
+            "currentWeight": 0.05,
+            "maxWeight": 0.1,
+            "deadband": 0.01,
+            "gate1Broken": True,
+            "gate1Reasons": ["thesis_intact_probability < 0.15"],
+            "valuation": None,
+            "hygieneFlags": [],
+        },
+        {
+            "symbol": "NVDA",
+            "currentWeight": 0.15,
+            "maxWeight": 0.1,
+            "deadband": 0.01,
+            "gate1Broken": False,
+            "gate1Reasons": [],
+            "valuation": {"zone": "OVERVALUED", "expectedCagr": 0.02, "geometricCagr": 0.01},
+            "hygieneFlags": [{"code": "CAP_BREACH"}, {"code": "JOURNAL_ACTION_CONFLICT"}],
+        },
+        {
+            "symbol": "PDD",
+            "currentWeight": 0.0,
+            "maxWeight": 0.2,
+            "deadband": 0.02,
+            "gate1Broken": False,
+            "gate1Reasons": [],
+            "valuation": {"zone": "DEEP_VALUE", "expectedCagr": 0.22, "geometricCagr": 0.18},
+            "hygieneFlags": [
+                {"code": "FWD_EPS_DIVERGENCE"},
+                {"code": "DRIVER_SCENARIO_DRIFT"},
+                {"code": "BELIEF_STALE"},
+            ],
+        },
+        {
+            "symbol": "ANET",
+            "currentWeight": 0.34,
+            "maxWeight": 0.3,
+            "deadband": 0.03,
+            "gate1Broken": False,
+            "gate1Reasons": [],
+            "valuation": {"zone": "FAIR", "expectedCagr": 0.09, "geometricCagr": 0.07},
+            "hygieneFlags": [{"code": "CAP_BREACH"}],
+        },
+    ]
+
+    alerts = risk_alerts.evaluate_ticker_alerts(reports)
+    by_id = {a["id"]: a for a in alerts}
+
+    assert "GATE1:AEHR" not in by_id  # unheld broken thesis is not a held-position loss alert
+    assert by_id["GATE1:CBRS"]["severity"] == "CRITICAL"
+    assert by_id["ZONE:NVDA:OVERVALUED"]["severity"] == "CRITICAL"
+    assert by_id["CAP_BREACH:NVDA"]["severity"] == "CRITICAL"  # RICH/OVERVALUED -> CRITICAL
+    assert by_id["ZONE:PDD:DEEP_VALUE"]["severity"] == "OPPORTUNITY"
+    assert by_id["CAP_BREACH:ANET"]["severity"] == "WARN"  # BUY/FAIR -> WARN
+    assert len(alerts) == 5  # noisy hygiene flags suppressed
+
+
+def test_evaluate_sector_and_cluster_alerts() -> None:
+    policy = _base_policy()
+    reports = [
+        {"symbol": "ANET", "currentWeight": 0.45},
+        {"symbol": "GOOG", "currentWeight": 0.32},
+        {"symbol": "VT", "currentWeight": 0.23},
+    ]
+    sector_allocations = {"VT": {"Technology": 80.0, "Financials": 20.0}}
+    ticker_metadata = {
+        "ANET": {"sector": "Technology"},
+        "GOOG": {"sector": "Communication Services"},
+    }
+
+    alerts = risk_alerts.evaluate_sector_and_cluster_alerts(
+        reports, policy, sector_allocations, ticker_metadata
+    )
+    by_id = {a["id"]: a for a in alerts}
+
+    # Tech = 0.45 + 0.23 * 0.80 = 0.634 (>= 0.60 WARN, < 0.75)
+    assert by_id["SECTOR_CAP:Technology"]["severity"] == "WARN"
+    # ai_capex = 0.45 + 0.32 = 0.77 (>= 0.75 CRITICAL)
+    assert by_id["CLUSTER_CAP:ai_capex"]["severity"] == "CRITICAL"
+
+
+def test_evaluate_liquidity_alerts_and_privacy_invariant() -> None:
+    policy = _base_policy()
+    reports = [
+        {"symbol": "THIN", "currentWeight": 0.10, "price": 10.0},
+        {"symbol": "MICRO", "currentWeight": 0.05, "price": 5.0},
+        {"symbol": "LIQ", "currentWeight": 0.50, "price": 100.0},
+    ]
+    # THIN: 400k shares * $10 = $4M pos; ADV = 100k * $10 = $1M -> 40d @ 10% ADV (CRITICAL)
+    # MICRO: 100k shares * $5 = $500k pos; ADV = 600k * $5 = $3M (< $5M WARN) -> 1.67d
+    # LIQ: 1k shares * $100 = $100k pos; ADV = 10M * $100 = $1B -> fine
+    configs = {
+        "THIN": {"market": {"averageVolume": 100_000}},
+        "MICRO": {"market": {"averageVolume": 600_000}},
+        "LIQ": {"market": {"averageVolume": 10_000_000}},
+    }
+    holdings = {
+        "THIN": {"shares": "400000"},
+        "MICRO": {"shares": "100000"},
+        "LIQ": {"shares": "1000"},
+    }
+
+    alerts = risk_alerts.evaluate_liquidity_alerts(reports, configs, holdings, policy)
+    by_id = {a["id"]: a for a in alerts}
+    assert by_id["LIQUIDITY:THIN"]["severity"] == "CRITICAL"
+    assert by_id["LIQUIDITY:MICRO"]["severity"] == "WARN"
+    assert "LIQUIDITY:LIQ" not in by_id
+
+    # Privacy check: no share counts or dollar balances in details/titles
+    for alert in alerts:
+        text = f"{alert['title']} {alert['detail']}"
+        assert "400000" not in text
+        assert "4,000,000" not in text
+        assert "$" not in text
+
+
+def test_evaluate_event_and_edgar_alerts_consecutive_and_systemic() -> None:
+    policy = _base_policy()
+    today = datetime.date(2026, 12, 8)
+
+    # Run 1: single ticker error (1 of 4) -> not yet consecutive warn (2 runs)
+    flags_day1 = {
+        "flags": [
+            {"ticker": "ANET", "kind": "filing", "form": "8-K", "date": "2026-12-07", "url": "u"},
+            {"ticker": "GOOG", "kind": "review-date", "date": "2026-12-08"},
+            {"ticker": "PDD", "kind": "review-date", "date": "2026-12-20"},  # future -> skip
+        ],
+        "errors": [{"ticker": "AEHR", "error": "timeout"}],
+        "edgarCheckedCount": 4,
+    }
+    alerts1, next_err1 = risk_alerts.evaluate_event_and_edgar_alerts(flags_day1, {}, policy, today)
+    ids1 = {a["id"] for a in alerts1}
+    assert ids1 == {"FILING:ANET:2026-12-07:8-K", "REVIEW_DUE:GOOG"}
+    assert next_err1 == {"AEHR": 1}
+
+    # Run 2: same ticker fails again -> consecutive=2 -> WARN
+    alerts2, next_err2 = risk_alerts.evaluate_event_and_edgar_alerts(
+        {"flags": [], "errors": [{"ticker": "AEHR", "error": "503"}], "edgarCheckedCount": 4},
+        next_err1,
+        policy,
+        today,
+    )
+    assert [a["id"] for a in alerts2] == ["EDGAR_OUTAGE:AEHR"]
+    assert alerts2[0]["severity"] == "WARN"
+    assert next_err2 == {"AEHR": 2}
+
+    # Systemic outage (>= 50% of 4 tickers) -> CRITICAL
+    alerts3, _ = risk_alerts.evaluate_event_and_edgar_alerts(
+        {
+            "flags": [],
+            "errors": [{"ticker": "AEHR", "error": "503"}, {"ticker": "ANET", "error": "503"}],
+            "edgarCheckedCount": 4,
+        },
+        next_err2,
+        policy,
+        today,
+    )
+    assert [a["id"] for a in alerts3] == ["EDGAR_OUTAGE:SYSTEMIC"]
+    assert alerts3[0]["severity"] == "CRITICAL"
+
+    # Skipped preserves previous error counts
+    alerts4, next_err4 = risk_alerts.evaluate_event_and_edgar_alerts(
+        {"flags": [], "errors": [], "edgarSkippedReason": "SEC_USER_AGENT unset"},
+        next_err2,
+        policy,
+        today,
+    )
+    assert [a["id"] for a in alerts4] == ["EDGAR_SKIPPED"]
+    assert next_err4 == next_err2
+
+
+def test_diff_alerts_and_markdown_renderers() -> None:
+    prev = [
+        {"id": "CAP_BREACH:ANET", "severity": "WARN", "title": "ANET cap", "detail": "d1"},
+        {"id": "FILING:GOOG:2026-12-01:8-K", "severity": "WARN", "title": "GOOG", "detail": "d2"},
+    ]
+    curr = [
+        {"id": "CAP_BREACH:ANET", "severity": "CRITICAL", "title": "ANET cap", "detail": "d1"},
+        {"id": "ZONE:PDD:DEEP_VALUE", "severity": "OPPORTUNITY", "title": "PDD", "detail": "d3"},
+    ]
+    diff = risk_alerts.diff_alerts(prev, curr)
+    assert [a["id"] for a in diff["new"]] == ["ZONE:PDD:DEEP_VALUE"]
+    assert [a["id"] for a in diff["escalated"]] == ["CAP_BREACH:ANET"]
+    assert [a["id"] for a in diff["resolved"]] == ["FILING:GOOG:2026-12-01:8-K"]
+    assert risk_alerts.alerts_body_changed(prev, curr) is True
+
+    comment = risk_alerts.render_transition_comment(diff, "2026-12-08")
+    assert "New alerts:" in comment
+    assert "Escalated alerts:" in comment
+    assert "Resolved since last check:" in comment
+
+    # Unchanged alerts produce empty transition comment
+    no_change = risk_alerts.diff_alerts(curr, curr)
+    assert risk_alerts.render_transition_comment(no_change, "2026-12-08") == ""
+    assert risk_alerts.alerts_body_changed(curr, curr) is False
+
+    # Weekly digest only includes CRITICAL and PRED_OVERDUE
+    digest = risk_alerts.render_weekly_digest(
+        [*curr, {"id": "PRED_OVERDUE:p1", "severity": "WARN", "title": "p1", "detail": "due"}],
+        "2026-12-08",
+    )
+    assert "CAP_BREACH:ANET" in digest
+    assert "PRED_OVERDUE:p1" in digest
+    assert "ZONE:PDD:DEEP_VALUE" not in digest
+
+    # Empty alerts render all-clear body
+    assert "All clear" in risk_alerts.render_issue_body([], "2026-12-08")
+
+
+def test_cli_write_and_github_out_roundtrip(tmp_path: Path) -> None:
+    root_data = tmp_path / "data"
+    analysis_dir = root_data / "analysis"
+    analysis_dir.mkdir(parents=True)
+    gh_out = tmp_path / "gh_out"
+
+    (root_data / "fund_data.json").write_text(json.dumps({"ANET": 100.0}), encoding="utf-8")
+    (root_data / "holdings_details.json").write_text(
+        json.dumps({"ANET": {"shares": "10", "average_price": "50"}}), encoding="utf-8"
+    )
+    (root_data / "fund_sector_allocations.json").write_text("{}", encoding="utf-8")
+    (root_data / "ticker_metadata.json").write_text(
+        json.dumps({"ANET": {"sector": "Technology"}}), encoding="utf-8"
+    )
+    (analysis_dir / "risk_policy.json").write_text(json.dumps(_base_policy()), encoding="utf-8")
+    (analysis_dir / "event_flags.json").write_text(
+        json.dumps({"generatedAt": "2026-12-08T00:00:00Z", "flags": [], "errors": []}),
+        encoding="utf-8",
+    )
+    (analysis_dir / "ANET.json").write_text(
+        json.dumps(
+            {
+                "symbol": "ANET",
+                "name": "Arista",
+                "model": {
+                    "preferences": {
+                        "horizon": 5,
+                        "benchmark": {"value": 0.065},
+                        "kellyScale": 0.5,
+                        "targetCagr": 0.12,
+                    }
+                },
+                "market": {"price": 100.0, "eps": 2.0, "averageVolume": 1_000_000},
+                "risk": {"volatility": 0.4},
+                "position": {"constraints": {"maxWeight": 0.3}},
+                "scenarios": [
+                    {
+                        "id": "base",
+                        "prob": 1.0,
+                        "growth": {"epsCagr": 0.15},
+                        "valuation": {"exitPe": 25.0},
+                    }
+                ],
+                "predictions": [
+                    {
+                        "id": "anet-past",
+                        "claim": "Revenue exceeds target",
+                        "target_date": "2026-12-01",
+                        "probability": 0.7,
+                        "resolved": False,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    code = risk_alerts.main(
+        [
+            "--data-dir",
+            str(analysis_dir),
+            "--root-data-dir",
+            str(root_data),
+            "--as-of",
+            "2026-12-08",
+            "--write",
+            "--github-out",
+            str(gh_out),
+        ]
+    )
+    assert code == 0
+    saved = json.loads((analysis_dir / "alerts.json").read_text(encoding="utf-8"))
+    state = json.loads((gh_out / "state.json").read_text(encoding="utf-8"))
+    assert state["activeCount"] == len(saved["alerts"])
+    assert state["shouldComment"] is True
+    assert state["hasDigest"] is True  # PRED_OVERDUE:anet-past
+    assert "CAP_BREACH:ANET" in (gh_out / "issue_body.md").read_text(encoding="utf-8")
+    assert "PRED_OVERDUE:anet-past" in (gh_out / "digest_comment.md").read_text(encoding="utf-8")

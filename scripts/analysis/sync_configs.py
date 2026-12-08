@@ -23,6 +23,7 @@ except Exception as e:
     logging.warning(f"Error: {e}")
     yf = None
 
+from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.analysis.kelly_math import (
     is_finite_number as _is_finite_number,
 )
@@ -899,7 +900,7 @@ def main() -> None:
         raise SystemExit(f"--ticker {scoped} is not in holdings ∪ watchlist {tracked_symbols}")
 
     for path in ANALYSIS_DIR.glob('*.json'):
-        if path.name in ('index.json', 'watchlist.json', 'event_flags.json', 'theme_timeline.json'):
+        if path.name in NON_TICKER_ANALYSIS_FILES:
             continue
         if path.name.endswith('.history.json'):
             history_symbol = path.name[: -len('.history.json')]

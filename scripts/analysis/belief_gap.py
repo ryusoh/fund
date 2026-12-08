@@ -16,12 +16,13 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.analysis.kelly_math import is_finite_number as _is_finite_number
 from scripts.analysis.kelly_math import solve_gh7_kelly
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = ROOT / "data" / "analysis"
-SKIP_FILES = {"index.json", "theme_timeline.json", "watchlist.json", "event_flags.json"}
+SKIP_FILES = NON_TICKER_ANALYSIS_FILES
 
 DEFAULT_RISK_FREE_RATE = 0.04
 KELLY_FRACTION_CAP = 1.0

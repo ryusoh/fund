@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap factor-attribution _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap factor-attribution risk-alerts _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -407,3 +407,6 @@ belief-gap:
 
 factor-attribution:
 	$(PY) -m scripts.analysis.factor_attribution
+
+risk-alerts:
+	$(PY) -m scripts.analysis.risk_alerts

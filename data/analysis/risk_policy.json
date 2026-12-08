@@ -1,0 +1,27 @@
+{
+    "schemaVersion": "1.0.0",
+    "lookthroughSectorCap": {
+        "warn": 0.6,
+        "critical": 0.75
+    },
+    "thematicClusters": [
+        {
+            "id": "ai_capex",
+            "label": "AI Hyperscaler Capex",
+            "tickers": ["ANET", "GOOG", "AEHR", "CBRS"],
+            "warn": 0.6,
+            "critical": 0.75
+        }
+    ],
+    "liquidity": {
+        "participationRate": 0.1,
+        "warnDays": 3.0,
+        "criticalDays": 5.0,
+        "minAdvUsdWarn": 5000000,
+        "minAdvUsdCritical": 1000000
+    },
+    "edgarOutage": {
+        "consecutiveTickerWarnRuns": 2,
+        "systemicErrorFractionCritical": 0.5
+    }
+}

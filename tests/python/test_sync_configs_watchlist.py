@@ -84,6 +84,19 @@ class TestMainWatchlistIntegration:
         main()
         assert (sandbox / "event_flags.json").exists()
 
+    def test_risk_policy_and_alerts_kept_by_orphan_cleanup(self, sandbox):
+        (sandbox / "risk_policy.json").write_text(
+            json.dumps({"schemaVersion": "1.0.0"}),
+            encoding="utf-8",
+        )
+        (sandbox / "alerts.json").write_text(
+            json.dumps({"alerts": []}),
+            encoding="utf-8",
+        )
+        main()
+        assert (sandbox / "risk_policy.json").exists()
+        assert (sandbox / "alerts.json").exists()
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

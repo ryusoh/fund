@@ -86,6 +86,8 @@ def test_tracked_tickers_excludes_non_ticker_configs(analysis_dir: Path) -> None
         "theme_timeline.json",
         "watchlist.json",
         "event_flags.json",
+        "risk_policy.json",
+        "alerts.json",
         "AAPL.history.json",
     ):
         (analysis_dir / name).write_text(json.dumps({"tickers": []}), encoding="utf-8")
@@ -331,3 +333,37 @@ def test_json_out_dump(
     }
     review = dumped["flags"][1]
     assert review == {"ticker": "AAPL", "kind": "review-date", "date": "2026-06-20"}
+    assert dumped["errors"] == []
+    assert dumped["edgarCheckedCount"] == 1
+    assert "edgarSkippedReason" not in dumped
+
+
+def test_json_out_records_edgar_errors_and_skipped_reason(
+    fake_downloader: type[_FakeDownloader],
+    analysis_dir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _write_ticker(analysis_dir, "AAPL", "2027-01-01")
+    _write_ticker(analysis_dir, "VT", "2027-01-01")
+    fake_downloader.payload = RuntimeError("EDGAR HTTP 503")
+    out_path = tmp_path / "event_flags.json"
+
+    code = main(
+        ["--data-dir", str(analysis_dir), "--as-of", "2026-06-15", "--json-out", str(out_path)]
+    )
+    assert code == 0
+    dumped = json.loads(out_path.read_text(encoding="utf-8"))
+    assert dumped["errors"] == [{"ticker": "AAPL", "error": "EDGAR HTTP 503"}]
+    assert dumped["edgarCheckedCount"] == 1
+    assert "edgarSkippedReason" not in dumped
+
+    monkeypatch.delenv(SEC_USER_AGENT_ENV, raising=False)
+    code = main(
+        ["--data-dir", str(analysis_dir), "--as-of", "2026-06-15", "--json-out", str(out_path)]
+    )
+    assert code == 0
+    skipped = json.loads(out_path.read_text(encoding="utf-8"))
+    assert skipped["errors"] == []
+    assert skipped["edgarCheckedCount"] == 1
+    assert skipped["edgarSkippedReason"] == f"{SEC_USER_AGENT_ENV} unset"

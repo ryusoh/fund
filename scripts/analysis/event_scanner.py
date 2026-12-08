@@ -26,13 +26,14 @@ from pathlib import Path
 from typing import Any, Optional
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
 from scripts.filings.fins.downloaders.sec_downloader import SecDownloader
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "analysis"
 
 WATCH_FORMS = ("8-K", "10-Q", "10-K", "S-1", "424B4")
-SKIP_FILES = {"index.json", "theme_timeline.json", "watchlist.json", "event_flags.json"}
+SKIP_FILES = NON_TICKER_ANALYSIS_FILES
 DEFAULT_LOOKBACK_DAYS = 14
 REVIEW_WARN_DAYS = 14
 EDGAR_ARCHIVES_BASE = "https://www.sec.gov/Archives/edgar/data"
@@ -146,16 +147,17 @@ async def _recent_filings(
     return filings
 
 
-def scan_edgar_leg(
+def scan_edgar_leg_with_errors(
     tickers: list[str], workspace: Path, today: datetime.date, lookback_days: int
-) -> list[dict[str, Any]]:
-    """Fetch and filter recent filings per ticker. Fail-open, never raises."""
+) -> tuple[list[dict[str, Any]], list[dict[str, str]], str | None]:
+    """Fetch and filter recent filings per ticker, returning structured outage info."""
     flags: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
     if not os.environ.get(SEC_USER_AGENT_ENV):
         sys.stderr.write(
             f"Warning: {SEC_USER_AGENT_ENV} unset; skipping EDGAR leg for all tickers.\n"
         )
-        return flags
+        return flags, errors, f"{SEC_USER_AGENT_ENV} unset"
     for ticker in tickers:
         if ticker.upper() in EDGAR_SKIP_TICKERS:
             continue
@@ -163,6 +165,15 @@ def scan_edgar_leg(
             flags.extend(asyncio.run(_recent_filings(ticker, workspace, today, lookback_days)))
         except Exception as e:
             sys.stderr.write(f"Warning: EDGAR leg failed for {ticker}: {e}\n")
+            errors.append({"ticker": ticker, "error": str(e)})
+    return flags, errors, None
+
+
+def scan_edgar_leg(
+    tickers: list[str], workspace: Path, today: datetime.date, lookback_days: int
+) -> list[dict[str, Any]]:
+    """Fetch and filter recent filings per ticker. Fail-open, never raises."""
+    flags, _errors, _skipped = scan_edgar_leg_with_errors(tickers, workspace, today, lookback_days)
     return flags
 
 
@@ -305,7 +316,10 @@ def main(argv: list[str] | None = None) -> int:
     tickers = tracked_tickers(args.data_dir)
     workspace = resolve_filings_workspace()
 
-    flags = scan_edgar_leg(tickers, workspace, today, args.lookback_days)
+    flags, edgar_errors, edgar_skipped_reason = scan_edgar_leg_with_errors(
+        tickers, workspace, today, args.lookback_days
+    )
+    edgar_checked_count = sum(1 for t in tickers if t.upper() not in EDGAR_SKIP_TICKERS)
     reviewed_urls = reviewed_filing_urls(args.data_dir, tickers)
     flags = [flag for flag in flags if flag["type"] != "filing" or flag["url"] not in reviewed_urls]
     flags += scan_review_dates(args.data_dir, tickers, today, REVIEW_WARN_DAYS)
@@ -320,10 +334,14 @@ def main(argv: list[str] | None = None) -> int:
         print("Summary: 0 event flags found.")
 
     if args.json_out is not None:
-        payload = {
+        payload: dict[str, Any] = {
             "generatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
             "flags": _contract_flags(flags),
+            "errors": edgar_errors,
+            "edgarCheckedCount": edgar_checked_count,
         }
+        if edgar_skipped_reason is not None:
+            payload["edgarSkippedReason"] = edgar_skipped_reason
         args.json_out.write_text(
             json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )

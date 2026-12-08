@@ -13,6 +13,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
+
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "analysis"
 
 
@@ -34,7 +37,7 @@ def scan_predictions(
         return stale, upcoming
 
     for file_path in sorted(data_dir.glob("*.json")):
-        if file_path.name == "index.json" or file_path.name.endswith(".history.json"):
+        if file_path.name in NON_TICKER_ANALYSIS_FILES or file_path.name.endswith(".history.json"):
             continue
         ticker = file_path.stem
 

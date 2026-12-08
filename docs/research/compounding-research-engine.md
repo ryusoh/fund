@@ -411,7 +411,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 
 | Item | Focus                                                     | Status         |
 | ---- | --------------------------------------------------------- | -------------- |
-| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Designed       |
+| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Implemented    |
 | P2   | Post-mortem & calibration feedback loop                   | Pending design |
 | P3   | Structured artifact & session provenance                  | Pending design |
 | P4   | Deterministic screening funnel                            | Pending design |
@@ -506,16 +506,17 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       `NON_TICKER_ANALYSIS_FILES` constant (including `risk_policy.json` and `alerts.json`) and
       cover preservation in `tests/python/test_sync_configs_watchlist.py`,
       `tests/python/test_event_scanner.py`, and `tests/python/test_belief_gap.py`.
-    - `WO-P1a`: Shared `NON_TICKER_ANALYSIS_FILES` constant + `data/analysis/risk_policy.json` +
-      structured `errors[]` in `scripts/analysis/event_scanner.py` (+ unit tests).
-    - `WO-P1b`: Deterministic `scripts/analysis/risk_alerts.py` (evaluates `belief_gap` +
+    - `WO-P1a` [done]: Shared `NON_TICKER_ANALYSIS_FILES` constant (`scripts/analysis/constants.py`)
+        - `data/analysis/risk_policy.json` + structured `errors[]` in
+          `scripts/analysis/event_scanner.py` (+ unit tests).
+    - `WO-P1b` [done]: Deterministic `scripts/analysis/risk_alerts.py` (evaluates `belief_gap` +
       `event_flags` + `prediction_sweeper` + look-through sector/cluster/ADV policy, diffs against
       prior `data/analysis/alerts.json`, emits Markdown issue body and transition comment) (+ full
       pytest suite).
-    - `WO-P1c`: Wire `monitor` label in `.github/workflows/sync-labels.yml`, nightly rolling-issue
-      upsert in `.github/workflows/analysis-sync.yml` (`issues: write`), Monday weekly digest in
-      `.github/workflows/prediction-sweep.yml`, and `workflow_run` failure watcher in
-      `.github/workflows/pipeline-failure-alert.yml`.
+    - `WO-P1c` [done]: Wired `monitor` label in `.github/workflows/sync-labels.yml`, nightly
+      rolling-issue upsert in `.github/workflows/analysis-sync.yml` (`issues: write`), Monday
+      weekly digest in `.github/workflows/prediction-sweep.yml`, and `workflow_run` failure watcher
+      in `.github/workflows/pipeline-failure-alert.yml`.
 
 ### P2 — Post-Mortem & Calibration Feedback Loop
 

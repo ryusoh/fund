@@ -23,6 +23,7 @@ jobs:
                         { name: 'npm',          color: '0e8a16', description: 'JavaScript dependency updates' },
                         { name: 'ci',           color: '5319e7', description: 'Continuous Integration' },
                         { name: 'automerge',    color: '0e8a16', description: 'Automatically enable auto-merge when present' },
+                        { name: 'monitor',      color: 'd93f0b', description: 'Automated portfolio & pipeline monitoring alerts' },
                       ];
                       for (const l of labels) {
                         try {

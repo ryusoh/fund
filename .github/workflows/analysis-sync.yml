@@ -12,6 +12,7 @@ concurrency:
 permissions:
     contents: write # Required to commit changes back to the repository
     actions: write # Required to dispatch the Pages deploy workflow
+    issues: write # Required to sync the rolling monitor issue
 
 jobs:
     sync:
@@ -32,7 +33,8 @@ jobs:
                   SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
               run: |
                   python -m scripts.analysis.sync_configs
-                  python3 scripts/analysis/event_scanner.py --json-out data/analysis/event_flags.json
+                  python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json
+                  python -m scripts.analysis.risk_alerts --write --github-out /tmp/risk_alerts
             - name: Commit changes
               id: autocommit
               run: |
@@ -67,3 +69,57 @@ jobs:
               env:
                   GH_TOKEN: ${{ github.token }}
               run: gh workflow run pages.yml --ref main
+
+            - name: Sync rolling monitor issue
+              uses: actions/github-script@v9
+              with:
+                  script: |
+                      const fs = require('fs');
+                      const state = JSON.parse(fs.readFileSync('/tmp/risk_alerts/state.json', 'utf8'));
+                      const issueBody = fs.readFileSync('/tmp/risk_alerts/issue_body.md', 'utf8');
+                      const transitionComment = fs.readFileSync('/tmp/risk_alerts/transition_comment.md', 'utf8');
+                      const title = '[Monitor] Active Portfolio & Pipeline Alerts';
+                      const { data: openIssues } = await github.rest.issues.listForRepo({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        state: 'open',
+                        labels: 'monitor',
+                        per_page: 20,
+                      });
+                      const existing = openIssues.find((i) => !i.pull_request && i.title === title);
+                      if (state.activeCount > 0) {
+                        if (!existing) {
+                          await github.rest.issues.create({
+                            owner: context.repo.owner,
+                            repo: context.repo.repo,
+                            title,
+                            body: issueBody,
+                            labels: ['monitor'],
+                          });
+                        } else {
+                          if (state.bodyChanged) {
+                            await github.rest.issues.update({
+                              owner: context.repo.owner,
+                              repo: context.repo.repo,
+                              issue_number: existing.number,
+                              body: issueBody,
+                            });
+                          }
+                          if (state.shouldComment && transitionComment.trim()) {
+                            await github.rest.issues.createComment({
+                              owner: context.repo.owner,
+                              repo: context.repo.repo,
+                              issue_number: existing.number,
+                              body: transitionComment,
+                            });
+                          }
+                        }
+                      } else if (existing) {
+                        await github.rest.issues.update({
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          issue_number: existing.number,
+                          body: issueBody,
+                          state: 'closed',
+                        });
+                      }

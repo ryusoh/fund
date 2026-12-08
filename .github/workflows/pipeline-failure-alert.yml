@@ -1,0 +1,68 @@
+name: Pipeline Failure Alert
+
+on:
+    workflow_run:
+        workflows:
+            - 'TWRR Refresh'
+            - 'Sync Analysis Configs'
+            - 'Daily Forex Data Update'
+            - 'Weekly VT Sector & Country Composition Update'
+        types:
+            - completed
+
+permissions:
+    contents: read
+    issues: write
+
+jobs:
+    notify:
+        if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+        runs-on: ubuntu-latest
+        env:
+            FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+        steps:
+            - uses: actions/github-script@v9
+              with:
+                  script: |
+                      const run = context.payload.workflow_run;
+                      if (run.name === 'TWRR Refresh' && run.event === 'schedule') {
+                        const hourUtc = new Date(run.created_at).getUTCHours();
+                        if (hourUtc >= 18) {
+                          core.info(
+                            `Skipping TWRR Refresh main-slot failure (${run.created_at}); safety-net cron will rescue.`
+                          );
+                          return;
+                        }
+                      }
+                      const title = '[Monitor] Active Portfolio & Pipeline Alerts';
+                      const { data: openIssues } = await github.rest.issues.listForRepo({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        state: 'open',
+                        labels: 'monitor',
+                        per_page: 20,
+                      });
+                      let issue = openIssues.find((i) => !i.pull_request && i.title === title);
+                      if (!issue) {
+                        const created = await github.rest.issues.create({
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          title,
+                          body: 'Rolling monitor issue opened by automated pipeline failure watcher.\n',
+                          labels: ['monitor'],
+                        });
+                        issue = created.data;
+                      }
+                      const body = [
+                        `### \`CRITICAL\` Pipeline Failure: ${run.name}`,
+                        '',
+                        `- **Event:** \`${run.event}\``,
+                        `- **Run:** ${run.html_url}`,
+                        `- **Created (UTC):** \`${run.created_at}\``,
+                      ].join('\n');
+                      await github.rest.issues.createComment({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        issue_number: issue.number,
+                        body,
+                      });

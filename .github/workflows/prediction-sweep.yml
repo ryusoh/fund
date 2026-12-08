@@ -10,20 +10,54 @@ concurrency:
 
 permissions:
     contents: read
+    issues: write
 
 jobs:
     sweep:
         runs-on: ubuntu-latest
+        env:
+            FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         steps:
             - uses: actions/checkout@v7
             - uses: actions/setup-python@v7
               with:
                   python-version: '3.13'
-            - name: Install event scanner dependency
-              run: python3 -m pip install httpx
-            - name: Flag stale unresolved predictions
-              run: python3 scripts/analysis/prediction_sweeper.py --fail-on-stale
-            - name: Flag new filings and upcoming review dates
-              env:
-                  SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
-              run: python3 scripts/analysis/event_scanner.py --fail-on-flag
+            - name: Evaluate weekly digest from committed analysis state
+              run: python -m scripts.analysis.risk_alerts --github-out /tmp/risk_alerts
+            - name: Post weekly monitor digest
+              uses: actions/github-script@v9
+              with:
+                  script: |
+                      const fs = require('fs');
+                      const state = JSON.parse(fs.readFileSync('/tmp/risk_alerts/state.json', 'utf8'));
+                      const issueBody = fs.readFileSync('/tmp/risk_alerts/issue_body.md', 'utf8');
+                      const digestComment = fs.readFileSync('/tmp/risk_alerts/digest_comment.md', 'utf8');
+                      if (!state.hasDigest || !digestComment.trim()) {
+                        core.info('No CRITICAL alerts or overdue predictions; skipping weekly digest.');
+                        return;
+                      }
+                      const title = '[Monitor] Active Portfolio & Pipeline Alerts';
+                      const { data: openIssues } = await github.rest.issues.listForRepo({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        state: 'open',
+                        labels: 'monitor',
+                        per_page: 20,
+                      });
+                      let issue = openIssues.find((i) => !i.pull_request && i.title === title);
+                      if (!issue) {
+                        const created = await github.rest.issues.create({
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          title,
+                          body: issueBody,
+                          labels: ['monitor'],
+                        });
+                        issue = created.data;
+                      }
+                      await github.rest.issues.createComment({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        issue_number: issue.number,
+                        body: digestComment,
+                      });
