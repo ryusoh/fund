@@ -810,10 +810,11 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           `holdings_details.json` is the current projection consumed by live pages; the broker
           position statement is the independent external truth for as-of share counts.
           Reconciliation compares all three rather than declaring the projection authoritative.
-          Broker cost figures are reconciled at open-lot level: each lot's remaining quantity and
-          total cost roll up to the ticker average. Specific-lot, FIFO, or other broker disposal
-          methods are valid inputs, not method mismatches; aggregate average price alone must never
-          overwrite lot-level state.
+          Broker cost figures are reconciled at open-lot level when lot detail is available: each
+          lot's remaining quantity and total cost roll up to the ticker average. Otherwise the
+          reviewed aggregate snapshot is the accepted starting estimate. Specific-lot, FIFO, or
+          other broker disposal methods are valid inputs, not method mismatches; aggregate average
+          price alone must never overwrite known lot-level state.
         - Raw statements, account identifiers, parsed payloads, source IDs, backups, and import
           receipts live only under gitignored `.agents/state/broker_imports/`. Raw brokerage data
           is never sent to an LLM or any network service. Committed fixtures must be synthetic and
@@ -844,10 +845,15 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           `Lot Allocations` columns. `Fee` is a non-negative USD total of commissions, taxes, and
           transaction charges; blank legacy fees mean zero. `Cashflow Type` is `External` (blank
           legacy default) or `Internal` (DRIP, transfer, or corporate-action cash-in-lieu).
-        - Every new acquisition lot carries a stable pseudonymous `Lot ID` (a hash, never the raw
-          broker ID). Every new sell carries semicolon-separated `lot_id:quantity` entries in
-          `Lot Allocations`, fully allocated across one or more lots with no oversell. Blank legacy
-          allocations mean **unknown**, never weighted-average or FIFO by implication.
+        - Every new acquisition lot carries a stable pseudonymous `Lot ID`, generated from the
+          source event ID when available or from the canonical buy row plus occurrence index when
+          not. The broker transaction ID is therefore optional; users see only a short hash.
+        - For a new sell, the interactive CLI displays candidate open lots (short ID, acquisition
+          date, remaining quantity, unit cost, and holding period) and supports splitting across
+          lots. Non-interactive use requires explicit allocations or a configured default rule.
+          Every sell stores semicolon-separated `lot_id:quantity` entries in `Lot Allocations`,
+          fully allocated with no oversell. Blank legacy allocations mean **unknown**, never
+          weighted-average or FIFO by implication.
         - `step01` parses and validates these fields; `step05` computes external buy cash flow as
           `-(quantity * price + fee)` and external sell cash flow as
           `quantity * price - fee`, while internal events contribute zero. Preserve the legacy
@@ -872,13 +878,21 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           position is an error. Average-cost tolerance is
           `max(0.0001 USD/share, expected_average * Decimal("1e-8"))`; calculations never round
           mid-replay.
-        - Generate one git-reviewed `data/holdings_reconciliation_baseline.json` from accepted open
-          broker lots. It records an as-of date, transaction and split-history prefix counts plus
-          canonical hashes, and each open lot's pseudonymous ID, quantity, and total cost. Append-
-          only future events keep the anchor valid; editing either prefix makes it stale. CI replays
-          forward from those lots and strictly checks shares and average cost. Full-history replay
-          over unallocated legacy sells reports cost as indeterminate rather than inventing a
-          disposal method. Re-baselining is a separate reviewed operation and must never be an
+        - Generate one git-reviewed `data/holdings_reconciliation_baseline.json` from the accepted
+          current position snapshot. Use actual open broker lots **when readily available**;
+          otherwise create one `LEGACY_AGGREGATE` lot per ticker from current shares and total
+          cost. This is the low-friction Schwab consolidation path—no historical sold-lot documents
+          are required. The anchor records an as-of date, transaction and split-history prefix
+          counts plus canonical hashes, and each opening lot's pseudonymous ID, quantity, and total
+          cost. Append-only future events keep it valid; editing either prefix makes it stale. CI
+          replays forward from the anchor and strictly checks shares; average cost is exact for
+          known lots and explicitly estimated for aggregate-pool disposals.
+        - New purchases always create separately tracked lots. A sale allocated to a
+          `LEGACY_AGGREGATE` lot consumes that pool at its average unit cost and is labeled
+          `ESTIMATED`: portfolio shares and aggregate average-cost bookkeeping remain consistent,
+          but the allocation is not tax-lot truth. A later Schwab open-lot import may replace the
+          aggregate through reviewed re-baselining, never silently. Full-history replay over
+          unallocated legacy sells reports cost as indeterminate. Re-baselining is never an
           importer side effect or an automatic fix for a red gate.
         - **Optional mathematical/statistical lot inference is proposal-only.** Allocation variables
           must satisfy sell quantities, per-lot inventory, splits, transfers, and any observed
@@ -926,10 +940,11 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       split-date boundary trades, unallocated legacy sells, dust, lot oversells, and extra/missing
       positions in `tests/python/test_reconcile_holdings.py`.
     - `WO-P5b` [pending]: Add optional `Fee`, `Cashflow Type`, `Lot ID`, and `Lot Allocations`
-      handling to TWRR `step01`/`step05` and `manage_holdings.py`; require full lot allocation for
-      new sells, generate the reviewed open-lot anchor, audit SCHD's split date, and enforce the
-      anchored share/average-cost gate. Extend tests with external, internal, fee-bearing,
-      stale-anchor, and indeterminate-legacy-cost cases.
+      handling to TWRR `step01`/`step05` and `manage_holdings.py`; add the interactive candidate-
+      lot prompt and non-interactive allocation flags, generate stable internal lot hashes, create
+      the reviewed open-lot or `LEGACY_AGGREGATE` Schwab anchor, audit SCHD's split date, and enforce
+      the anchored share/average-cost gate. Extend tests with external, internal, fee-bearing,
+      aggregate-lot estimated sells, stale-anchor, and indeterminate-legacy-cost cases.
     - `WO-P5c` [pending]: Implement `scripts/portfolio/import_broker_trades.py` with normalized
       acquisition/disposition events, local-only receipts, source-ID + multiset dedupe, redacted
       dry-run diagnostics, and failure-closed staged apply/rollback. Test repeated imports,
