@@ -225,6 +225,7 @@ class TestResolveSellAllocations:
         monkeypatch.setattr("builtins.input", lambda prompt="": "1:5")
 
         allocations = mh.resolve_sell_allocations("XYZ", Decimal("5"), None, ledger, splits)
+        assert allocations is not None
         assert len(allocations) == 1
 
 

@@ -12,7 +12,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TWRR_DIR = PROJECT_ROOT / 'scripts' / 'twrr'
 
 
-def _load_twrr_module(module_name: str):
+def _load_twrr_module(module_name):
     """Load a scripts/twrr module by file path, isolated from sys.modules.
 
     Mirrors tests/python/test_twrr_acceptance.py: the step modules do

@@ -957,7 +957,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       create the `LEGACY_AGGREGATE` anchor directly from existing holdings. Extend tests with
       external, internal, fee-bearing, aggregate-lot estimated sells, stale-anchor, and
       indeterminate-legacy-cost cases.
-    - `WO-P5c` [pending/core]: Implement deterministic repository-only lot inference with hard
+    - `WO-P5c` [done]: Implement deterministic repository-only lot inference with hard
       quantity/inventory/split/current-cost constraints, ranked candidate open-lot decompositions,
       feasible intervals, fidelity labels, and sensitivity analysis. Evaluate against synthetic
       known-lot histories; prove determinism, exact preservation of current aggregate cost, and

@@ -75,6 +75,7 @@ class OpenLot:
     lot_id: str
     quantity: Decimal
     total_cost: Decimal
+    opened_on: Optional[date] = None
 
     @property
     def unit_cost(self) -> Decimal:
@@ -388,15 +389,72 @@ def _add_buy_lot(transaction: Transaction, position: Position, occurrence: int) 
         lot_id=lot_id,
         quantity=transaction.quantity,
         total_cost=total_cost,
+        opened_on=transaction.trade_date,
     )
+
+
+LEGACY_PRIORITIES = ('fifo', 'lifo', 'hifo', 'lofo')
+
+
+def consume_lots_ordered(
+    transaction: Transaction,
+    lots: Dict[str, OpenLot],
+    position: Position,
+    priority: str,
+) -> None:
+    """Consume a legacy sale greedily by a deterministic disposal priority.
+
+    Used by repository-only inference to generate candidate decompositions;
+    the result is an estimate, never tax-lot truth.
+    """
+    if priority not in LEGACY_PRIORITIES:
+        raise LotReplayError(f'Unknown disposal priority: {priority!r}')
+    open_lots = [(lot_id, lot) for lot_id, lot in lots.items() if lot.quantity > 0]
+    available = sum((lot.quantity for _, lot in open_lots), Decimal('0'))
+    if available <= 0 or transaction.quantity > available:
+        raise LotReplayError(
+            f'Row {transaction.row_number}: legacy sale exceeds available lot inventory'
+        )
+    available_cost = sum((lot.total_cost for _, lot in open_lots), Decimal('0'))
+
+    def sort_key(entry: Tuple[str, OpenLot]) -> Tuple[object, ...]:
+        lot_id, lot = entry
+        opened = lot.opened_on or date.min
+        if priority in ('fifo', 'lifo'):
+            return (opened, lot_id)
+        return (lot.unit_cost, opened, lot_id)
+
+    ordered = sorted(open_lots, key=sort_key)
+    if priority in ('lifo', 'hifo'):
+        ordered.reverse()
+    remaining = transaction.quantity
+    for lot_id, lot in ordered:
+        if remaining <= 0:
+            break
+        consumed = min(remaining, lot.quantity)
+        lot.total_cost -= consumed * lot.unit_cost
+        lot.quantity -= consumed
+        remaining -= consumed
+        if lot.quantity == 0:
+            lot.total_cost = Decimal('0')
+            del lots[lot_id]
+    position.cost_quality = 'INDETERMINATE' if available_cost == 0 else 'ESTIMATED'
 
 
 def replay_report(
     transactions: Iterable[Transaction],
     splits: Dict[str, List[Split]],
     strict: bool = False,
+    legacy_priority: Optional[str] = None,
 ) -> ReconciliationReport:
-    """Replay lots, quarantining invalid lot events unless strict replay is requested."""
+    """Replay lots, quarantining invalid lot events unless strict replay is requested.
+
+    When legacy_priority is one of LEGACY_PRIORITIES, unallocated legacy sells
+    consume open lots by that deterministic disposal priority instead of the
+    default pro-rata aggregate pool.
+    """
+    if legacy_priority is not None and legacy_priority not in LEGACY_PRIORITIES:
+        raise LotReplayError(f'Unknown legacy disposal priority: {legacy_priority!r}')
     report = ReconciliationReport()
     transactions_by_security: Dict[str, List[Transaction]] = defaultdict(list)
     for transaction in transactions:
@@ -430,6 +488,10 @@ def replay_report(
                             _add_buy_lot(transaction, position, occurrence)
                         elif transaction.lot_allocations:
                             _consume_explicit_lots(transaction, position, position.lots)
+                        elif legacy_priority is not None:
+                            consume_lots_ordered(
+                                transaction, position.lots, position, legacy_priority
+                            )
                         else:
                             _consume_legacy_pool(transaction, position.lots, position)
                     except LotReplayError as exc:
@@ -745,6 +807,7 @@ def baseline_positions(baseline: Baseline) -> Dict[str, Position]:
                     lot_id=AGGREGATE_LOT_ID,
                     quantity=lot.quantity,
                     total_cost=lot.total_cost,
+                    opened_on=baseline.as_of,
                 )
             },
         )
