@@ -54,6 +54,7 @@ class BrokerEvent:
     fee: Decimal = Decimal('0')
     settle_date: Optional[date] = None
     lot_allocations: Optional[str] = None
+    lot_id: Optional[str] = None
 
     def canonical_hash(self) -> str:
         payload = '\x1f'.join(
@@ -89,6 +90,46 @@ class Adapter(Protocol):
     """Parse a broker statement file into normalized events (WO-P5g adds formats)."""
 
     def parse(self, path: Path, account: str) -> List[BrokerEvent]: ...
+
+
+@dataclass(frozen=True)
+class CorporateActionEvent:
+    """Normalized post-activation broker corporate action (WO-P5h).
+
+    Splits may append to split_history.csv; dividends carry no share effect
+    and are diagnosed only. Actions on or before the activation watermark
+    are ignored as history and never rewrite split_history.csv.
+    """
+
+    account: str
+    source_id: str
+    ex_date: date
+    ticker: str
+    kind: str  # 'split' | 'dividend'
+    ratio: Optional[str] = None  # 'a:b' for splits
+    description: str = ''
+
+    def canonical_hash(self) -> str:
+        payload = '\x1f'.join(
+            [
+                self.account,
+                self.source_id,
+                self.ex_date.isoformat(),
+                self.ticker,
+                self.kind,
+                self.ratio or '',
+                self.description,
+            ]
+        )
+        return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+    def redacted(self, status: str) -> str:
+        digest = hashlib.sha256(self.source_id.encode('utf-8')).hexdigest()[:8]
+        ratio = f' {self.ratio}' if self.ratio else ''
+        return (
+            f'  [{status}] {self.ex_date.isoformat()} {self.kind} '
+            f'{self.ticker}{ratio} src=…{digest}'
+        )
 
 
 class JsonLinesAdapter:
@@ -136,6 +177,7 @@ class JsonLinesAdapter:
                             else None
                         ),
                         lot_allocations=raw.get('lot_allocations'),
+                        lot_id=raw.get('lot_id'),
                     )
                 )
             except (ValueError, ArithmeticError) as exc:
@@ -180,8 +222,8 @@ def activate(state_root: Path, account: str, activated_on: date) -> Path:
     return path
 
 
-def load_applied(state_root: Path, account: str) -> Dict[str, str]:
-    """source_id -> canonical hash for every event already in the ledger."""
+def load_applied(state_root: Path, account: str, kind: str = 'trade') -> Dict[str, str]:
+    """source_id -> canonical hash for every applied event of one kind."""
     path = state_dir(state_root, account) / 'receipts.jsonl'
     if not path.exists():
         return {}
@@ -189,7 +231,8 @@ def load_applied(state_root: Path, account: str) -> Dict[str, str]:
     for line in path.read_text(encoding='utf-8').splitlines():
         if line.strip():
             receipt = json.loads(line)
-            applied[str(receipt['source_id'])] = str(receipt['canonical_hash'])
+            if str(receipt.get('kind', 'trade')) == kind:
+                applied[str(receipt['source_id'])] = str(receipt['canonical_hash'])
     return applied
 
 
@@ -256,8 +299,138 @@ def format_ledger_rows(events: Sequence[BrokerEvent], columns: List[str]) -> Lis
             cells[index['Cashflow Type']] = 'External'
         if 'Lot Allocations' in index and event.lot_allocations:
             cells[index['Lot Allocations']] = event.lot_allocations
+        if 'Lot ID' in index and event.lot_id:
+            cells[index['Lot ID']] = event.lot_id
         rows.append(','.join(cells))
     return rows
+
+
+def split_key_set(splits_path: Path) -> set:
+    """(symbol, ex_date, ratio) triples already present in split_history.csv."""
+    splits = reconcile_holdings.load_splits(splits_path)
+    return {
+        (symbol, item.split_date, item.ratio) for symbol, items in splits.items() for item in items
+    }
+
+
+def classify_actions(
+    actions: Sequence[CorporateActionEvent],
+    watermark: date,
+    applied: Dict[str, str],
+    existing: set,
+) -> Tuple[List[CorporateActionEvent], List[str]]:
+    """Split corporate actions into candidates and diagnostics (WO-P5h)."""
+    candidates: List[CorporateActionEvent] = []
+    diagnostics: List[str] = []
+    for action in sorted(actions, key=lambda item: (item.ex_date, item.source_id)):
+        if action.ex_date <= watermark:
+            diagnostics.append(action.redacted(STATUS_HISTORY))
+            continue
+        digest = action.canonical_hash()
+        known = applied.get(action.source_id)
+        if known is not None:
+            if known != digest:
+                raise ImportFailure(
+                    f'ambiguous duplicate: action {action.source_id!r} already '
+                    f'imported with different content'
+                )
+            diagnostics.append(action.redacted(STATUS_DUPLICATE))
+            continue
+        if action.kind == 'dividend':
+            diagnostics.append(action.redacted('ignored-dividend'))
+            continue
+        if action.kind != 'split':
+            raise ImportFailure(f'unsupported corporate action kind {action.kind!r}')
+        if not action.ratio:
+            raise ImportFailure(
+                f'{action.ticker} {action.ex_date.isoformat()}: split without ratio'
+            )
+        if (action.ticker, action.ex_date, action.ratio) in existing:
+            diagnostics.append(action.redacted(STATUS_DUPLICATE))
+            continue
+        candidates.append(action)
+        diagnostics.append(action.redacted(STATUS_PENDING))
+    return candidates, diagnostics
+
+
+def format_split_rows(actions: Sequence[CorporateActionEvent], columns: List[str]) -> List[str]:
+    """Render split candidates as split_history.csv rows matching its schema."""
+    rows = []
+    index = {name: position for position, name in enumerate(columns)}
+    for action in actions:
+        ratio = action.ratio or ''
+        numerator, _, denominator = ratio.partition(':')
+        multiplier = Decimal(numerator) / Decimal(denominator)
+        cells = ['' for _ in columns]
+        cells[index['Symbol']] = action.ticker
+        cells[index['Split Date']] = action.ex_date.isoformat()
+        cells[index['Split Ratio']] = ratio
+        if 'Split Multiplier' in index:
+            cells[index['Split Multiplier']] = format(multiplier.normalize(), 'f')
+        if 'Notes' in index:
+            digest = hashlib.sha256(action.source_id.encode('utf-8')).hexdigest()[:8]
+            cells[index['Notes']] = f'imported split (src …{digest})'
+        rows.append(','.join(cells))
+    return rows
+
+
+def receipt_entry(event: BrokerEvent) -> Dict[str, str]:
+    return {
+        'kind': 'trade',
+        'source_id': event.source_id,
+        'canonical_hash': event.canonical_hash(),
+        'ticker': event.ticker,
+        'trade_date': event.trade_date.isoformat(),
+    }
+
+
+def action_receipt_entry(action: CorporateActionEvent) -> Dict[str, str]:
+    return {
+        'kind': action.kind,
+        'source_id': action.source_id,
+        'canonical_hash': action.canonical_hash(),
+        'ticker': action.ticker,
+        'trade_date': action.ex_date.isoformat(),
+    }
+
+
+def _stage_and_swap(
+    target_path: Path,
+    merged: str,
+    receipt_entries: List[Dict[str, str]],
+    receipt_path: Path,
+    validate,
+) -> None:
+    """Atomic failure-closed write: temp + validate, swap, swap receipts.
+
+    `validate` receives the staged temp path and must raise on any
+    inconsistency before anything is swapped. A receipt-index failure rolls
+    the target back to its prior bytes so the dedupe index never diverges
+    from the files it describes.
+    """
+    original = target_path.read_text(encoding='utf-8')
+    target_temp = target_path.with_suffix(target_path.suffix + '.import-tmp')
+    receipt_temp = receipt_path.with_suffix('.jsonl.import-tmp')
+    try:
+        target_temp.write_text(merged, encoding='utf-8')
+        validate(target_temp)
+        receipt_path.parent.mkdir(parents=True, exist_ok=True)
+        with receipt_temp.open('w', encoding='utf-8') as handle:
+            for entry in receipt_entries:
+                handle.write(json.dumps(entry) + '\n')
+        if receipt_path.exists():
+            with receipt_temp.open('a', encoding='utf-8') as handle:
+                handle.write(receipt_path.read_text(encoding='utf-8'))
+        os.replace(target_temp, target_path)
+        try:
+            os.replace(receipt_temp, receipt_path)
+        except OSError:
+            target_path.write_text(original, encoding='utf-8')
+            raise
+    except BaseException:
+        target_temp.unlink(missing_ok=True)
+        receipt_temp.unlink(missing_ok=True)
+        raise
 
 
 def apply_import(
@@ -268,52 +441,62 @@ def apply_import(
     account: str,
     events: Sequence[BrokerEvent],
 ) -> None:
-    """Atomically merge validated rows into the ledger plus receipt index.
-
-    Order is failure-closed: receipts are staged first, the merged ledger is
-    strictly replayed and swapped in, and only then the receipt index is
-    swapped in. A receipt failure rolls the ledger back to its prior bytes.
-    """
+    """Merge trade rows into the ledger after a strict offline replay."""
     original = ledger_path.read_text(encoding='utf-8')
     merged = original.rstrip('\n') + '\n' + '\n'.join(rows) + '\n'
-    ledger_temp = ledger_path.with_suffix(ledger_path.suffix + '.import-tmp')
-    receipt_path = state_dir(state_root, account) / 'receipts.jsonl'
-    receipt_temp = receipt_path.with_suffix('.jsonl.import-tmp')
-    try:
-        ledger_temp.write_text(merged, encoding='utf-8')
-        replayed = reconcile_holdings.load_transactions(ledger_temp)
+
+    def validate(temp_path: Path) -> None:
+        replayed = reconcile_holdings.load_transactions(temp_path)
         reconcile_holdings.replay_report(
             replayed, reconcile_holdings.load_splits(splits_path), strict=True
         )
-        receipt_path.parent.mkdir(parents=True, exist_ok=True)
-        with receipt_temp.open('w', encoding='utf-8') as handle:
-            for event in events:
-                handle.write(
-                    json.dumps(
-                        {
-                            'source_id': event.source_id,
-                            'canonical_hash': event.canonical_hash(),
-                            'ticker': event.ticker,
-                            'trade_date': event.trade_date.isoformat(),
-                        }
-                    )
-                    + '\n'
-                )
-        if receipt_path.exists():
-            with receipt_path.open(encoding='utf-8') as handle:
-                handle_data = handle.read()
-            with receipt_temp.open('a', encoding='utf-8') as handle:
-                handle.write(handle_data)
-        os.replace(ledger_temp, ledger_path)
-        try:
-            os.replace(receipt_temp, receipt_path)
-        except OSError:
-            ledger_path.write_text(original, encoding='utf-8')
-            raise
-    except BaseException:
-        ledger_temp.unlink(missing_ok=True)
-        receipt_temp.unlink(missing_ok=True)
-        raise
+
+    _stage_and_swap(
+        ledger_path,
+        merged,
+        [receipt_entry(event) for event in events],
+        state_dir(state_root, account) / 'receipts.jsonl',
+        validate,
+    )
+
+
+def apply_action_import(
+    splits_path: Path,
+    rows: Sequence[str],
+    ledger_path: Path,
+    state_root: Path,
+    account: str,
+    actions: Sequence[CorporateActionEvent],
+) -> None:
+    """Merge split rows into split_history.csv after a strict ledger replay.
+
+    The current ledger replays against the staged splits file: a
+    broker-reported split that contradicts history fails closed before
+    anything is swapped.
+    """
+    original = splits_path.read_text(encoding='utf-8')
+    merged = original.rstrip('\n') + '\n' + '\n'.join(rows) + '\n'
+
+    def validate(temp_path: Path) -> None:
+        replayed = reconcile_holdings.load_transactions(ledger_path)
+        reconcile_holdings.replay_report(
+            replayed, reconcile_holdings.load_splits(temp_path), strict=True
+        )
+
+    _stage_and_swap(
+        splits_path,
+        merged,
+        [action_receipt_entry(action) for action in actions],
+        state_dir(state_root, account) / 'receipts.jsonl',
+        validate,
+    )
+
+
+def _adapter_names() -> List[str]:
+    # Deferred import: broker_adapters depends on this module's event types.
+    from scripts.portfolio import broker_adapters
+
+    return sorted(set(ADAPTERS) | set(broker_adapters.ADAPTERS) | {'csv'})
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -332,7 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     import_parser.add_argument('--account', required=True)
     import_parser.add_argument('--file', type=Path, required=True)
-    import_parser.add_argument('--adapter', default='jsonl', choices=sorted(ADAPTERS) + ['csv'])
+    import_parser.add_argument('--adapter', default='jsonl', choices=_adapter_names())
     import_parser.add_argument(
         '--field-map',
         action='append',
@@ -373,26 +556,54 @@ def _resolve_adapter(args: argparse.Namespace) -> Adapter:
     return broker_adapters.configured_adapter(args.adapter, args.field_map, args.symbol_map)
 
 
+def _file_actions(
+    adapter: Adapter, args: argparse.Namespace, watermark: date
+) -> Tuple[List[CorporateActionEvent], List[str]]:
+    """Classify corporate actions from adapters that report them (WO-P5h)."""
+    parse_actions = getattr(adapter, 'parse_actions', None)
+    if parse_actions is None:
+        return [], []
+    actions = parse_actions(args.file, args.account)
+    if not actions:
+        return [], []
+    applied = load_applied(args.state_root, args.account, 'split')
+    return classify_actions(actions, watermark, applied, split_key_set(args.splits))
+
+
 def _run_import(args: argparse.Namespace) -> int:
     watermark = load_activation(args.state_root, args.account)
     adapter = _resolve_adapter(args)
     events = adapter.parse(args.file, args.account)
-    applied = load_applied(args.state_root, args.account)
+    applied = load_applied(args.state_root, args.account, 'trade')
     candidates, diagnostics = classify_events(events, watermark, applied)
-    for line in diagnostics:
+    action_candidates, action_diagnostics = _file_actions(adapter, args, watermark)
+    for line in diagnostics + action_diagnostics:
         print(line)
     if not args.apply:
-        print(
-            f'DRY-RUN: {len(candidates)} candidate(s); re-run with --apply to write',
-            file=sys.stderr,
-        )
+        total = len(candidates) + len(action_candidates)
+        print(f'DRY-RUN: {total} candidate(s); re-run with --apply to write', file=sys.stderr)
         return 0
-    if not candidates:
+    if not candidates and not action_candidates:
         print('No new events; ledger unchanged.', file=sys.stderr)
         return 0
-    rows = format_ledger_rows(candidates, ledger_columns(args.ledger))
-    apply_import(args.ledger, rows, args.splits, args.state_root, args.account, candidates)
-    print(f'APPLIED: {len(candidates)} row(s) to {args.ledger}', file=sys.stderr)
+    if candidates:
+        rows = format_ledger_rows(candidates, ledger_columns(args.ledger))
+        apply_import(args.ledger, rows, args.splits, args.state_root, args.account, candidates)
+        print(f'APPLIED: {len(candidates)} row(s) to {args.ledger}', file=sys.stderr)
+    if action_candidates:
+        rows = format_split_rows(action_candidates, ledger_columns(args.splits))
+        apply_action_import(
+            args.splits,
+            rows,
+            args.ledger,
+            args.state_root,
+            args.account,
+            action_candidates,
+        )
+        print(
+            f'APPLIED: {len(action_candidates)} split(s) to {args.splits}',
+            file=sys.stderr,
+        )
     return 0
 
 

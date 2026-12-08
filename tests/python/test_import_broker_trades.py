@@ -192,3 +192,161 @@ def test_import_without_activation_fails(tmp_path: Path) -> None:
     )
     assert exit_code == 2
     assert ledger.read_text(encoding='utf-8') == LEDGER
+
+
+# WO-P5h: post-activation broker corporate actions and observed lots.
+
+SPLITS_HEADER = 'Symbol,Split Date,Split Ratio,Split Multiplier,Notes\n'
+
+FLEX_WITH_ACTIONS = """<?xml version="1.0" encoding="UTF-8"?>
+<FlexQueryResponse>
+  <FlexStatements count="1">
+    <FlexStatement accountId="U123" fromDate="20260701" toDate="20260731">
+      <Trades>
+        <Trade assetClass="STOCK" currency="USD" symbol="XYZ" dateTime="20260701;093000"
+               buySell="BUY" quantity="2" price="100" commission="0"
+               tradeID="t200" settleDateTarget="20260703"/>
+      </Trades>
+      <CorporateActions>
+        <CorporateAction date="20260710" symbol="XYZ" type="Split"
+                         description="2 for 1" currency="USD" amount="0" quantity="0"/>
+        <CorporateAction date="20260715" symbol="XYZ" type="Dividend"
+                         description="XYZ Cash Dividend 0.25" currency="USD"
+                         amount="0.5" quantity="0"/>
+      </CorporateActions>
+    </FlexStatement>
+  </FlexStatements>
+</FlexQueryResponse>
+"""
+
+
+def _repo_with_splits(tmp_path: Path, ledger_text: str = LEDGER) -> dict:
+    ledger = tmp_path / 'transactions.csv'
+    ledger.write_text(ledger_text, encoding='utf-8')
+    splits = tmp_path / 'split_history.csv'
+    splits.write_text(SPLITS_HEADER, encoding='utf-8')
+    state = tmp_path / 'state'
+    assert (
+        importer.main(
+            [
+                'activate',
+                '--account',
+                'schwab',
+                '--date',
+                WATERMARK,
+                '--state-root',
+                str(state),
+            ]
+        )
+        == 0
+    )
+    return {'ledger': ledger, 'splits': splits, 'state': state}
+
+
+def _flex_args(repo: dict, statement: Path, *extra: str) -> list:
+    return [
+        'import',
+        '--account',
+        'schwab',
+        '--adapter',
+        'ibkr-flex',
+        '--file',
+        str(statement),
+        '--ledger',
+        str(repo['ledger']),
+        '--splits',
+        str(repo['splits']),
+        '--state-root',
+        str(repo['state']),
+        *extra,
+    ]
+
+
+def test_post_activation_split_applies_and_repeat_is_noop(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo_with_splits(tmp_path)
+    statement = _write(tmp_path, 'flex.xml', FLEX_WITH_ACTIONS)
+    assert importer.main(_flex_args(repo, statement, '--apply')) == 0
+    splits_text = repo['splits'].read_text(encoding='utf-8')
+    assert 'XYZ,2026-07-10,2:1,2,' in splits_text
+    assert 'ignored-dividend' in capsys.readouterr().out
+
+    assert importer.main(_flex_args(repo, statement, '--apply')) == 0
+    assert repo['splits'].read_text(encoding='utf-8') == splits_text
+    assert 'duplicate' in capsys.readouterr().out
+
+
+def test_pre_activation_split_never_rewrites_history(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo_with_splits(tmp_path)
+    statement = _write(
+        tmp_path,
+        'flex.xml',
+        FLEX_WITH_ACTIONS.replace('date="20260710"', 'date="20260515"'),
+    )
+    before = repo['splits'].read_text(encoding='utf-8')
+    assert importer.main(_flex_args(repo, statement, '--apply')) == 0
+    assert repo['splits'].read_text(encoding='utf-8') == before
+    assert 'skipped-history' in capsys.readouterr().out
+
+
+LEGACY_LEDGER = (
+    'Trade Date,Order Type,Security,Quantity,Executed Price,'
+    'Fee,Cashflow Type,Lot ID,Lot Allocations\n'
+    '01/01/2026,Buy,XYZ,5,100,,,,\n'
+    '02/01/2026,Sell,XYZ,1,150,,,,\n'
+)
+
+
+def _write(tmp_path: Path, name: str, content: str) -> Path:
+    path = tmp_path / name
+    path.write_text(content, encoding='utf-8')
+    return path
+
+
+def test_observed_lots_coexist_with_aggregate_history(
+    tmp_path: Path,
+) -> None:
+    from scripts.portfolio import reconcile_holdings as reconcile
+
+    repo = _repo_with_splits(tmp_path, ledger_text=LEGACY_LEDGER)
+    before = reconcile.replay_lots(
+        reconcile.load_transactions(repo['ledger']),
+        reconcile.load_splits(repo['splits']),
+    )['XYZ']
+    assert before.shares == reconcile.Decimal('4')
+    assert before.total_cost == reconcile.Decimal('400')
+
+    statement = _statement(
+        tmp_path,
+        [
+            _buy('obs1', '2026-07-01', quantity='2', price='200', lot_id='lot_obs1'),
+            _buy(
+                'obs2',
+                '2026-07-02',
+                quantity='1',
+                price='210',
+                side='SELL',
+                lot_allocations='lot_obs1:1',
+            ),
+        ],
+    )
+    assert importer.main(_import_args(repo, statement, '--apply')) == 0
+
+    after = reconcile.replay_lots(
+        reconcile.load_transactions(repo['ledger']),
+        reconcile.load_splits(repo['splits']),
+    )['XYZ']
+    # The anchored legacy aggregate portion is untouched: 4 shares @ 400.
+    assert after.shares == reconcile.Decimal('5')
+    assert after.total_cost == reconcile.Decimal('600')
+    observed = after.lots['lot_obs1']
+    assert observed.quantity == reconcile.Decimal('1')
+    assert observed.total_cost == reconcile.Decimal('200')
+    # The legacy pool lots still hold exactly their prior shares and cost.
+    legacy_cost = sum(lot.total_cost for lot_id, lot in after.lots.items() if lot_id != 'lot_obs1')
+    legacy_shares = sum(lot.quantity for lot_id, lot in after.lots.items() if lot_id != 'lot_obs1')
+    assert legacy_shares == before.shares
+    assert legacy_cost == before.total_cost

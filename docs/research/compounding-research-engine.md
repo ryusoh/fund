@@ -982,7 +982,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       and as-of dates, broker closed-lot/disposition records, pseudonymous lot mapping, symbol mapping,
       fees, fractional quantities, DTD/entity rejection, malformed rows, and unsupported OFX 1.x /
       ambiguous CSV fail-closed behavior.
-    - `WO-P5h` [pending/future-transactions]: Extend the importer with post-activation broker
+    - `WO-P5h` [done]: Extend the importer with post-activation broker
       corporate actions and observed acquisition/disposition lots; prove repeated import is a no-op,
       pre-activation corporate actions never rewrite history, and new observed lots coexist with
       inferred/aggregate history without changing its anchored shares or total cost.

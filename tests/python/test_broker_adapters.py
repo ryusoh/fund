@@ -60,10 +60,11 @@ class TestMappedCsvAdapter:
         )
         adapter = MappedCsvAdapter.from_spec([FIELD_MAP + ',lot_allocations=Lots'], [])
         event = adapter.parse(statement, ACCOUNT)[0]
-        first, _, second = event.lot_allocations.partition(';')  # type: ignore[union-attr]
+        allocations = event.lot_allocations or ''
+        first, _, second = allocations.partition(';')
         assert first.split(':')[0] == pseudonymous_lot_id(ACCOUNT, 'ACCT-123-LOT-A')
         assert second.split(':')[0] == pseudonymous_lot_id(ACCOUNT, 'ACCT-123-LOT-B')
-        assert 'ACCT-123' not in event.lot_allocations
+        assert 'ACCT-123' not in allocations
 
     def test_missing_required_mapping_fails_closed(self) -> None:
         with pytest.raises(ImportFailure, match='missing required fields'):

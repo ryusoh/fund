@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import re
 import xml.etree.ElementTree as ET
 from datetime import date
 from decimal import Decimal
@@ -22,6 +23,7 @@ from typing import Dict, List, Optional
 from scripts.portfolio.import_broker_trades import (
     Adapter,
     BrokerEvent,
+    CorporateActionEvent,
     ImportFailure,
 )
 
@@ -67,7 +69,7 @@ class MappedCsvAdapter:
     fails closed with its row number.
     """
 
-    OPTIONAL = ('fee', 'currency', 'settle_date', 'lot_allocations')
+    OPTIONAL = ('fee', 'currency', 'settle_date', 'lot_allocations', 'lot_id')
 
     def __init__(
         self,
@@ -147,6 +149,11 @@ class MappedCsvAdapter:
                             if 'lot_allocations' in self.field_map
                             else None
                         ),
+                        lot_id=(
+                            row.get(self.field_map.get('lot_id', ''), '').strip() or None
+                            if 'lot_id' in self.field_map
+                            else None
+                        ),
                     )
                 )
         return events
@@ -167,6 +174,68 @@ class MappedCsvAdapter:
 
 class IbkrFlexAdapter:
     """IBKR Flex XML trade report adapter (assetClass STOCK only)."""
+
+    def parse_actions(self, path: Path, account: str) -> List[CorporateActionEvent]:
+        """Parse the Flex CorporateActions section (WO-P5h).
+
+        The source id is a deterministic digest of the action's own fields,
+        so re-importing the same statement is a dedupe no-op without any
+        account identifier reaching the receipt index.
+        """
+        try:
+            content = path.read_text(encoding='utf-8')
+        except FileNotFoundError as exc:
+            raise ImportFailure(f'missing statement file: {path}') from exc
+        _reject_dtd(content, path)
+        try:
+            root = ET.fromstring(content)
+        except ET.ParseError as exc:
+            raise ImportFailure(f'{path}: invalid Flex XML: {exc}') from exc
+        actions: List[CorporateActionEvent] = []
+        for element in root.iter():
+            if _strip_namespace(element.tag) == 'CORPORATEACTION':
+                actions.append(self._action(element, account, path))
+        return actions
+
+    def _action(self, element: ET.Element, account: str, path: Path) -> CorporateActionEvent:
+        raw_type = (element.get('type') or '').upper()
+        if 'SPLIT' in raw_type:
+            kind = 'split'
+        elif 'DIVIDEND' in raw_type:
+            kind = 'dividend'
+        else:
+            raise ImportFailure(f'{path}: unsupported action type {raw_type!r}')
+        stamp = element.get('date') or ''
+        try:
+            ex_date = date(int(stamp[0:4]), int(stamp[4:6]), int(stamp[6:8]))
+        except (ValueError, IndexError) as exc:
+            raise ImportFailure(f'{path}: invalid action date {stamp!r}') from exc
+        description = element.get('description') or ''
+        source_id = (
+            'ca-'
+            + hashlib.sha256(
+                f'{account}\x1f{element.get("symbol")}\x1f{stamp}\x1f{raw_type}'
+                f'\x1f{description}'.encode('utf-8')
+            ).hexdigest()[:12]
+        )
+        return CorporateActionEvent(
+            account=account,
+            source_id=source_id,
+            ex_date=ex_date,
+            ticker=(element.get('symbol') or '').strip().upper(),
+            kind=kind,
+            ratio=self._split_ratio(description, path) if kind == 'split' else None,
+            description=description,
+        )
+
+    @staticmethod
+    def _split_ratio(description: str, path: Path) -> str:
+        match = re.search(r'(\d+(?:\.\d+)?)\s*(?:for|:)\s*(\d+(?:\.\d+)?)', description)
+        if not match:
+            raise ImportFailure(f'{path}: cannot determine split ratio from {description!r}')
+        left = Decimal(match.group(1)).normalize()
+        right = Decimal(match.group(2)).normalize()
+        return f'{format(left, "f")}:{format(right, "f")}'
 
     def parse(self, path: Path, account: str) -> List[BrokerEvent]:
         try:
