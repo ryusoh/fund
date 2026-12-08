@@ -987,7 +987,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       pre-activation corporate actions never rewrite history, and new observed lots coexist with
       inferred/aggregate history without changing its anchored shares or total cost.
 
-### WO-P6 [proposed] — Read-only per-sale LP/MILP lot inference
+### WO-P6 [done] — Read-only per-sale LP/MILP lot inference
 
 - **Motivation and boundary:**
     - WO-P5c applies one ticker-wide disposal rule (`fifo`, `lifo`, `hifo`, `lofo`, or pro-rata) to
@@ -1074,15 +1074,87 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
     - ANET/GOOG/PDD/VT live probes are diagnostic only (no golden inferred lots): assert valid model
       construction, finite bounded output, and no file writes, never that an exact match must exist.
 
+- **Backend audit (2026-12-08, no installation performed):**
+    - No LP/MILP backend is installed or declared in this repository. Current candidates were audited
+      against Python 3.11 compatibility, wheel/runtime footprint, dependency risk, and the eventual
+      LP + optional MILP path.
+    - **Recommended: `highspy==1.16.1`.** It supports Python `>=3.9`, has an approximately `2.2 MiB`
+      macOS arm64 wheel, exposes HiGHS LP/MIP through one small Python wrapper, and its `numpy` runtime
+      dependency is already present transitively through pandas. Pin the exact version so report output
+      records a stable backend; set solver time/random/parallel options explicitly.
+    - **Viable but heavier: `scipy==1.17.1`.** The Python 3.11-compatible wheel is approximately
+      `19.4 MiB`; SciPy 1.18 has already dropped Python 3.11, creating a future upgrade ceiling. Use
+      only if a broader SciPy dependency is wanted for unrelated numerical work.
+    - **Not recommended:** OR-Tools 9.15 is approximately `20.9 MiB` with five runtime dependencies;
+      Python 3.11-stable PuLP is an older 3.3.x line with solver-packaging extras; CVXPY brings a
+      multi-solver modeling stack we do not need.
+    - A dependency-free min-cost-flow implementation is theoretically possible because the model is a
+      transportation network, but the repository would then own solver numerical correctness,
+      performance, timeout behavior, and MILP extension. Keep it as a fallback idea, not the primary
+      WO-P6b backend.
+    - **Approval gate:** Resolved 2026-12-08 — the owner approved adding `highspy==1.16.1` to
+      `requirements-dev.txt` (development-only; the TWRR runtime does not install it), and the
+      backend was installed and verified in `venv`.
+
 - **Work-order breakdown:**
-    - `WO-P6a` [proposed]: Build and independently verify the terminal-share event/model transformer;
-      add the synthetic feasibility and basis-invariant fixtures without selecting a solver backend.
-    - `WO-P6b` [proposed]: After backend approval, implement bounded LP feasible-envelope and closest-
-      fit solves with deterministic machine-readable reports and aggregate fallback.
-    - `WO-P6c` [proposed]: Add allocation bounds, representative alternatives, rounding-interval
-      sensitivity, and live read-only diagnostics with strict resource limits.
-    - `WO-P6d` [proposed]: Evaluate optional MILP sparsity against LP quality/runtime; ship only if it
-      adds measurable value without weakening the cost constraint or failure-closed read-only contract.
+    - `WO-P6a` [done]: Built and independently verified the terminal-share event/model transformer in
+      `scripts/portfolio/lot_lp_model.py`; added synthetic full-disposal, chronological-inventory,
+      split-boundary/reverse-split, fractional-quantity, buy-fee, fixed-allocation, failure-closed, and
+      deterministic-report fixtures in `tests/python/test_lot_lp_model.py` without selecting a solver
+      backend.
+    - `WO-P6b` [done]: Implemented bounded LP feasible-envelope (min/max remaining cost) and
+      closest-fit solves in `scripts/portfolio/lot_lp_solver.py` on the approved `highspy==1.16.1`
+      backend, with deterministic options (`random_seed=0`, one thread, logging off, 5 s time limit),
+      three bounded solves per ticker, Decimal revalidation of disposal/inventory/bound feasibility,
+      and machine-readable reports that label `INFERRED` only when shares match and the anchor
+      residual is within one cent; otherwise the report retains `AGGREGATE_ESTIMATE` semantics.
+      Ten synthetic fixtures in `tests/python/test_lot_lp_solver.py` cover varying-per-sale
+      histories, underdetermined allocations, out-of-envelope anchors, fixed allocations,
+      forward/reverse splits, missing-backend and build-error fallbacks, and deterministic
+      serialization. A per-lot inventory-filtering regression (sell demand must pool across lots)
+      was found by the live probe and locked by test. Read-only live probe (2026-12-08): GOOG is
+      `INFERRED` (anchor cost 186,632.50 inside the feasible envelope [186,595.38, 186,668.49]);
+      ANET, PDD, and VT stay `AGGREGATE_ESTIMATE` with the brokerage anchor 3,037.26 below,
+      0.56 above, and 9.60 below their respective feasible envelopes — recorded buy basis in the
+      ledger cannot reproduce the brokerage basis exactly, which the design reports instead of
+      forcing a fit.
+    - `WO-P6c` [done]: Implemented read-only diagnostics in
+      `scripts/portfolio/lot_lp_diagnostics.py` on top of an accepted WO-P6b
+      solve: five representative solutions (min-cost, max-cost, closest-fit,
+      and both anchor rounding edges) with positive per-pair allocations;
+      min/max allocation bounds for material pairs (>= 1% of the sell, capped
+      at 128 pairs, ranked by representative allocation) under the achieved
+      cost frozen to +-1 cent; per-lot remaining-quantity bounds; an unchanged
+      allocation fraction measured against the cost-free share width
+      (`cost_tolerance / min_unit_cost_gap`, none when lots share a unit
+      cost); and anchor-edge sensitivity points. Every solve is a fresh,
+      bounded, deterministic LP; truncation and solve counts are reported.
+      Eight synthetic fixtures in `tests/python/test_lot_lp_diagnostics.py`
+      cover underdetermined and degenerate bounds, deterministic truncation,
+      out-of-envelope anchors, skip paths, missing backend, and serialization.
+      Read-only live probe (2026-12-08): GOOG `INFERRED` with
+      unchanged_fraction 1.0 (the anchor-exact allocation is fully determined
+      given the recorded ledger); PDD unchanged_fraction 1.0 but the anchor
+      stays 0.56 above the feasible envelope; ANET (4.9% unchanged) and VT
+      (52.1% unchanged, 1498 pairs truncated) retain large near-optimal sets
+      and anchors outside the envelope. VT diagnostics take ~42 s offline
+      under the 128-solve cap; the probe remains offline-only with no CLI,
+      ledger, or CI wiring.
+    - `WO-P6d` [done]: Evaluated MILP sparsity in
+      `scripts/portfolio/lot_lp_sparsity.py` against the live read-only
+      probes. Binary gating variables `y[s,b]` with `x[s,b] <= upper_bound *
+y[s,b]` minimize active pairs while lexicographically freezing the
+      achieved remaining cost to +-1 cent; time limits, infeasible freezes,
+      and cost-tolerance violations all fall back to the LP representative
+      unchanged. Verdict: **rejected as a default presentation path**. LP
+      closest-fit vertices are already near-minimal on real data — GOOG
+      4→4 pairs (0.01 s, optimal), PDD 3→3 (0.01 s, optimal), VT 27→25
+      (0.69 s, optimal) — and ANET's 29→21 improvement (27% fewer pairs)
+      could not be proven optimal within the 30 s deterministic limit
+      (7.1% MIP gap on the incumbent). The module and its six synthetic
+      fixtures remain as tested, opt-in evaluation artifacts with no
+      diagnostics/CI wiring; sparsity stays a presentation heuristic, not
+      evidence of actual broker behavior.
 
 ### Explicit Non-Goals (2026-12-08 Audit)
 

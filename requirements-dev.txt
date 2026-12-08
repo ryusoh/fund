@@ -16,5 +16,8 @@ argcomplete
 types-pytz
 types-requests
 
+# LP/MILP backend for read-only per-sale lot inference
+highspy==1.16.1
+
 # Include runtime deps for test environment
 -r requirements.txt
