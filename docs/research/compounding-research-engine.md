@@ -807,7 +807,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       VT has dividend rows but no split rows. Yahoo is therefore an advisory cross-check, not an
       authority that may silently rewrite corporate-action dates.
 - **Locked Design Decisions (2026-12-08):**
-    1. **Repository-only by default; broker import is an optional future upgrade:**
+    1. **Repository-only history; broker import is implemented for future transactions only:**
         - The default implementation uses only `transactions.csv`, `split_history.csv`, and
           `holdings_details.json`. **No brokerage statement re-import, open-lot document collection,
           or account-by-account migration is required.** Existing transactions supply observed
@@ -817,14 +817,19 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           share/cash-flow arithmetic, `INFERRED` for mathematical lot allocations, and `ESTIMATED`
           for aggregate-lot disposals. Improving fidelity must never mean presenting an inference
           as recovered brokerage fact.
-        - A future broker position/open-lot import can independently upgrade any ticker from
-          `INFERRED` to observed lots. Raw statements, account identifiers, parsed payloads, source
-          IDs, backups, and receipts remain local-only under `.agents/state/broker_imports/`, are
-          never sent to an LLM or network service, and use synthetic committed fixtures only.
-        - Future import remains local CLI-only and dry-run by default. Explicit apply writes only
-          after parsing, duplicate review, and reconciliation against temporary outputs pass; it
-          never auto-commits, pushes, or invokes the TWRR network pipeline itself.
-    2. **Optional future import formats and deterministic identity:**
+        - Broker import is still implemented, but only for executions **strictly after a recorded
+          per-account activation watermark**. Older rows are ignored as history and can never
+          rewrite the historical ledger or anchor. Future imported acquisitions/dispositions become
+          `OBSERVED`; historical `INFERRED`/`LEGACY_AGGREGATE` state remains untouched and naturally
+          runs down through future sales.
+        - Raw statements, account identifiers, parsed payloads, source IDs, backups, and receipts
+          remain local-only under `.agents/state/broker_imports/`, are never sent to an LLM or
+          network service, and use synthetic committed fixtures only.
+        - Future-transaction import is local CLI-only and dry-run by default. Explicit apply writes
+          only after parsing, duplicate review, watermark checks, and reconciliation against
+          temporary outputs pass; it never auto-commits, pushes, re-baselines history, or invokes
+          the TWRR network pipeline itself.
+    2. **Future-transaction import formats and deterministic identity:**
         - Initial adapters: **IBKR Flex XML** (`Trade`, `CorporateAction`, `CashTransaction`, and
           position snapshots), **OFX 2.x XML** investment-statement transactions plus `INVPOSLIST`,
           and **generic CSV only through an explicit saved column mapping**. Arbitrary CSV header
@@ -892,10 +897,11 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           `LEGACY_AGGREGATE` lot consumes that pool at its average unit cost and is labeled
           `ESTIMATED`: portfolio shares and aggregate average-cost bookkeeping remain consistent,
           but the allocation is not tax-lot truth. Optional inference may subdivide the aggregate
-          into candidate open lots while preserving its exact total quantity and cost; an optional
-          future Schwab open-lot import may replace it through reviewed re-baselining, never
-          silently. Full-history replay over unallocated legacy sells reports cost as indeterminate.
-          Re-baselining is never an importer side effect or an automatic fix for a red gate.
+          into candidate open lots while preserving its exact total quantity and cost; future
+          imported transactions add observed lots alongside it. No historical open-lot import or
+          replacement is part of P5. Full-history replay over unallocated legacy sells reports cost
+          as indeterminate. Re-baselining is never an importer side effect or an automatic fix for
+          a red gate.
         - **Repository-only lot inference improves granularity without claiming recovery.** The
           solver consumes only existing buy/sell rows, splits, and current holdings. Allocation
           variables must satisfy sell quantities, chronological per-lot inventory, splits, current
@@ -931,10 +937,10 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
           total-return accounting are explicit non-goals; specific-lot accounting is in scope.
     6. **Read-only repository gate and failure-closed future apply:**
         - Add `make reconcile-holdings` for the deterministic repository-only report, fidelity
-          labels, and JSON diagnostics; optional future broker snapshots add a third comparison but
-          are never required. Wire the anchored gate into both `make precommit` (therefore CI) and
-          `make twrr-validate` before generated outputs can be committed. Importers and Yahoo
-          checks never run in CI.
+          labels, and JSON diagnostics; future imported transactions add observed fields without
+          introducing a historical-import dependency. Wire the anchored gate into both
+          `make precommit` (therefore CI) and `make twrr-validate` before generated outputs can be
+          committed. Importers and Yahoo checks never run in CI.
         - Apply stages transaction, split, and holdings-projection changes in temporary files,
           reruns reconciliation, then uses same-directory atomic replacement with local backup /
           rollback across the multi-file write. Any unsupported event, negative position, stale
@@ -965,19 +971,21 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       `make twrr-validate`; update `docs/twrr-data-pipeline.md` and CLI help. Prove the complete
       migration runs from existing repository files alone, inferred output preserves current
       holdings cost, aggregate fallback needs no prompt, and a deliberate share mismatch fails.
-    - `WO-P5f` [future/optional]: Implement `scripts/portfolio/import_broker_trades.py` with
-      normalized acquisition/disposition events, local-only receipts, source-ID + multiset dedupe,
-      redacted dry-run diagnostics, and failure-closed staged apply/rollback. Test repeated imports,
-      identical legitimate fills, ambiguous duplicates, missing lot allocations, unsupported
-      currencies, and write failures without real statements.
-    - `WO-P5g` [future/optional]: Add IBKR Flex, OFX 2.x, and explicitly mapped CSV adapters with
-      synthetic fixtures. Cover execution-vs-settlement dates, position/open-lot snapshots and
-      as-of dates, broker closed-lot/disposition records, pseudonymous lot mapping, symbol mapping,
+    - `WO-P5f` [pending/future-transactions]: Implement `scripts/portfolio/import_broker_trades.py`
+      with per-account activation watermarks, normalized acquisition/disposition events, local-only
+      receipts, source-ID + multiset dedupe, redacted dry-run diagnostics, and failure-closed staged
+      apply/rollback. Test repeated imports, boundary and pre-activation rows, identical legitimate
+      fills, ambiguous duplicates, missing lot allocations, unsupported currencies, and write
+      failures without real statements.
+    - `WO-P5g` [pending/future-transactions]: Add IBKR Flex, OFX 2.x, and explicitly mapped CSV adapters with
+      synthetic fixtures. Cover execution-vs-settlement dates, post-activation position snapshots
+      and as-of dates, broker closed-lot/disposition records, pseudonymous lot mapping, symbol mapping,
       fees, fractional quantities, DTD/entity rejection, malformed rows, and unsupported OFX 1.x /
       ambiguous CSV fail-closed behavior.
-    - `WO-P5h` [future/optional]: Extend the importer with broker-sourced corporate actions and
-      open-lot fidelity upgrades; prove repeated import is a no-op and reviewed re-baselining can
-      replace inferred/aggregate lots without changing their exact aggregate shares or total cost.
+    - `WO-P5h` [pending/future-transactions]: Extend the importer with post-activation broker
+      corporate actions and observed acquisition/disposition lots; prove repeated import is a no-op,
+      pre-activation corporate actions never rewrite history, and new observed lots coexist with
+      inferred/aggregate history without changing its anchored shares or total cost.
 
 ### Explicit Non-Goals (2026-12-08 Audit)
 
