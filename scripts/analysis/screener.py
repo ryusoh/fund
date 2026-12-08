@@ -42,8 +42,11 @@ DEFAULT_UNIVERSE_PATH = DEFAULT_ANALYSIS_DIR / "screener_universe.json"
 DEFAULT_HOLDINGS_PATH = DEFAULT_ROOT_DATA_DIR / "holdings_details.json"
 DEFAULT_WATCHLIST_PATH = DEFAULT_ANALYSIS_DIR / "watchlist.json"
 DEFAULT_CACHE_PATH = ROOT / ".agents" / "state" / "screener_cache.json"
+DEFAULT_MARKET_CACHE_PATH = ROOT / ".agents" / "state" / "screener_market_cache.json"
 DEFAULT_OUT_PATH = ROOT / ".agents" / "state" / "screener_candidates.json"
 DEFAULT_CACHE_TTL_HOURS = 24.0
+DEFAULT_MARKET_CACHE_TTL_HOURS = 168.0
+DEFAULT_MARKET_LIMIT = 50
 
 BUCKET_RANK: dict[str, int] = {
     "FAT_PITCH": 4,
@@ -337,6 +340,86 @@ def _resolve_info_map(
     return infos, errors
 
 
+def _merge_market_entries(
+    entries: dict[str, dict[str, Any]], market_tickers: list[str]
+) -> None:
+    for sym in market_tickers:
+        if sym in entries:
+            if entries[sym]["source"] == "curated":
+                entries[sym]["source"] = "curated+mkt"
+        else:
+            entries[sym] = {
+                "symbol": sym,
+                "source": "market",
+                "bucket": "market_screen",
+                "keywords": [],
+            }
+
+
+def fetch_market_screen_tickers(
+    cache_path: Path = DEFAULT_MARKET_CACHE_PATH,
+    *,
+    limit: int = DEFAULT_MARKET_LIMIT,
+    ttl_hours: float = DEFAULT_MARKET_CACHE_TTL_HOURS,
+    refresh: bool = False,
+    offline: bool = False,
+    now_utc: datetime.datetime | None = None,
+) -> tuple[list[str], list[dict[str, str]]]:
+    """Fetch or replay cached market-wide Munger pre-screen equities via yfinance.screen()."""
+    now = now_utc or datetime.datetime.now(datetime.timezone.utc)
+    cached = _load_cache(cache_path)
+    raw_tickers = cached.get("tickers")
+    cached_syms = (
+        [str(s).strip().upper() for s in raw_tickers if str(s).strip()][:limit]
+        if isinstance(raw_tickers, list)
+        else []
+    )
+
+    if not refresh and cached_syms and _is_fresh(
+        {"fetchedAt": cached.get("fetchedAt"), "info": {}}, now, ttl_hours
+    ):
+        return cached_syms, []
+
+    if offline:
+        if cached_syms:
+            return cached_syms, []
+        return [], [{"symbol": "MARKET_SCREEN", "error": "missing market screen cache in offline mode"}]
+
+    if yf is None or not hasattr(yf, "screen") or not hasattr(yf, "EquityQuery"):
+        if cached_syms:
+            return cached_syms, [{"symbol": "MARKET_SCREEN", "error": "yfinance.screen unavailable"}]
+        return [], [{"symbol": "MARKET_SCREEN", "error": "yfinance.screen unavailable"}]
+
+    try:
+        query = yf.EquityQuery(
+            "and",
+            [
+                yf.EquityQuery("eq", ["region", "us"]),
+                yf.EquityQuery("gt", ["intradaymarketcap", 5_000_000_000]),
+                yf.EquityQuery("gt", ["returnonequity.lasttwelvemonths", 15]),
+                yf.EquityQuery("gt", ["cashfromoperations.lasttwelvemonths", 0]),
+                yf.EquityQuery("lt", ["netdebtebitda.lasttwelvemonths", 3.5]),
+                yf.EquityQuery("btwn", ["peratio.lasttwelvemonths", 5, 30]),
+            ],
+        )
+        result = yf.screen(query, size=limit, sortField="intradaymarketcap", sortAsc=False)
+        quotes = result.get("quotes") if isinstance(result, dict) else []
+        symbols = [
+            str(q["symbol"]).strip().upper()
+            for q in (quotes or [])
+            if isinstance(q, dict) and q.get("symbol")
+        ]
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(
+            json.dumps({"fetchedAt": now.isoformat(), "tickers": symbols}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        return symbols[:limit], []
+    except Exception as exc:
+        err = [{"symbol": "MARKET_SCREEN", "error": str(exc)}]
+        return (cached_syms, err) if cached_syms else ([], err)
+
+
 def _extract_industry_terms(info: dict[str, Any]) -> list[str]:
     terms: list[str] = []
     for key in ("industry", "sector"):
@@ -346,43 +429,60 @@ def _extract_industry_terms(info: dict[str, Any]) -> list[str]:
     return terms
 
 
-def _build_bucket_centroids(
+def _build_group_centroids(
+    grouped_syms: dict[str, list[str]],
+    direct_by_sym: dict[str, set[str]],
+    corpus: dict[str, Any],
+    centrality: dict[str, float],
+) -> dict[str, set[str]]:
+    centroids: dict[str, set[str]] = {}
+    for group_id, syms in grouped_syms.items():
+        peer_direct = {sym: direct_by_sym.get(sym, set()) for sym in syms}
+        centroid = build_peer_graph_centroid(peer_direct, corpus, centrality)
+        if centroid:
+            centroids[group_id] = centroid
+    return centroids
+
+
+def _build_bucket_and_industry_centroids(
     entries: dict[str, dict[str, Any]],
     infos: dict[str, dict[str, Any]],
     anki_ctx: dict[str, Any],
-) -> dict[str, set[str]]:
+) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     corpus = anki_ctx.get("corpus")
     if not (anki_ctx.get("available") and isinstance(corpus, dict)):
-        return {}
+        return {}, {}
 
     local_config = anki_ctx.get("localConfig") or {}
     pagerank_map = corpus.get("pagerank") or {}
     percentiles = _pagerank_percentiles(pagerank_map)
     centrality = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
 
+    direct_by_sym = {
+        sym: find_direct_ticker_guids(
+            sym,
+            corpus,
+            local_config,
+            company_name=(infos.get(sym) or {}).get("shortName"),
+            percentiles=percentiles,
+        )[0]
+        for sym in entries
+    }
+
     bucket_syms: dict[str, list[str]] = {}
+    industry_syms: dict[str, list[str]] = {}
     for sym, meta in entries.items():
         bucket_id = str(meta.get("bucket") or "")
-        if bucket_id in ("", "cli", "anki_seed"):
-            continue
-        bucket_syms.setdefault(bucket_id, []).append(sym)
+        if bucket_id not in ("", "cli", "anki_seed", "market_screen"):
+            bucket_syms.setdefault(bucket_id, []).append(sym)
+        ind = str((infos.get(sym) or {}).get("industry") or "").strip().lower()
+        if ind:
+            industry_syms.setdefault(ind, []).append(sym)
 
-    centroids: dict[str, set[str]] = {}
-    for bucket_id, syms in bucket_syms.items():
-        peer_direct = {
-            sym: find_direct_ticker_guids(
-                sym,
-                corpus,
-                local_config,
-                company_name=(infos.get(sym) or {}).get("shortName"),
-                percentiles=percentiles,
-            )[0]
-            for sym in syms
-        }
-        centroid = build_peer_graph_centroid(peer_direct, corpus, centrality)
-        if centroid:
-            centroids[bucket_id] = centroid
-    return centroids
+    return (
+        _build_group_centroids(bucket_syms, direct_by_sym, corpus, centrality),
+        _build_group_centroids(industry_syms, direct_by_sym, corpus, centrality),
+    )
 
 
 def run_screener(
@@ -391,9 +491,12 @@ def run_screener(
     holdings_path: Path = DEFAULT_HOLDINGS_PATH,
     watchlist_path: Path = DEFAULT_WATCHLIST_PATH,
     cache_path: Path = DEFAULT_CACHE_PATH,
+    market_cache_path: Path = DEFAULT_MARKET_CACHE_PATH,
     out_path: Path | None = DEFAULT_OUT_PATH,
     bucket: str | None = None,
     cli_tickers: str | None = None,
+    include_market: bool = False,
+    market_limit: int = DEFAULT_MARKET_LIMIT,
     ttl_hours: float = DEFAULT_CACHE_TTL_HOURS,
     refresh: bool = False,
     offline: bool = False,
@@ -401,7 +504,7 @@ def run_screener(
     anki_root: Path | None = None,
     now_utc: datetime.datetime | None = None,
 ) -> dict[str, Any]:
-    """Screen curated + optional Anki candidates and persist gitignored results."""
+    """Screen curated + optional Anki + optional market candidates cleanly."""
     now = now_utc or datetime.datetime.now(datetime.timezone.utc)
     entries, _ = _load_universe(universe_path, bucket, cli_tickers)
 
@@ -409,16 +512,31 @@ def run_screener(
     held_syms = {str(k).upper() for k in holdings_raw} if isinstance(holdings_raw, dict) else set()
     watch_syms = {s.upper() for s in load_watchlist(watchlist_path)}
 
+    market_errors: list[dict[str, str]] = []
+    if include_market and not cli_tickers and not bucket:
+        market_tickers, market_errors = fetch_market_screen_tickers(
+            market_cache_path,
+            limit=market_limit,
+            refresh=refresh,
+            offline=offline,
+            now_utc=now,
+        )
+        _merge_market_entries(entries, market_tickers)
+
     anki_ctx: dict[str, Any] = {"available": False, "corpus": None, "localConfig": {}, "seeds": {}}
     if use_anki:
         extra = set(entries) | held_syms | watch_syms
         anki_ctx = load_or_build_anki_context(
-            anki_root=anki_root, extra_tickers=extra, write_seeds=(out_path is not None)
+            anki_root=anki_root,
+            extra_tickers=extra,
+            write_seeds=(out_path is not None and anki_root is None),
+            refresh_sec=(not offline),
         )
         if not cli_tickers and not bucket:
             for sym in anki_ctx.get("seeds") or {}:
                 if sym in entries:
-                    entries[sym]["source"] = "both"
+                    if entries[sym]["source"] == "curated":
+                        entries[sym]["source"] = "both"
                 else:
                     entries[sym] = {
                         "symbol": sym,
@@ -435,6 +553,7 @@ def run_screener(
         offline=offline,
         now_utc=now,
     )
+    errors = [*market_errors, *errors]
 
     holding_neighborhoods: dict[str, dict[str, float]] = {}
     if anki_ctx.get("available"):
@@ -446,7 +565,9 @@ def run_screener(
             )
             holding_neighborhoods[hsym] = h_comp.get("neighborhood") or {}
 
-    bucket_centroids = _build_bucket_centroids(entries, infos, anki_ctx)
+    bucket_centroids, industry_centroids = _build_bucket_and_industry_centroids(
+        entries, infos, anki_ctx
+    )
 
     candidates: list[dict[str, Any]] = []
     for sym, meta in sorted(entries.items()):
@@ -467,11 +588,13 @@ def run_screener(
         else:
             tracking = "NEW"
 
+        industry_key = str(info.get("industry") or "").strip().lower()
+        centroid = bucket_centroids.get(meta["bucket"]) or industry_centroids.get(industry_key)
         competence = score_ticker_competence(
             sym,
             anki_ctx.get("corpus"),
             anki_ctx.get("localConfig") or {},
-            peer_centroid_guids=bucket_centroids.get(meta["bucket"]),
+            peer_centroid_guids=centroid,
             industry_terms=_extract_industry_terms(info),
             domain_keywords=meta.get("keywords") or None,
             company_name=metrics.get("shortName"),
@@ -588,8 +711,15 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bucket", type=str, default=None, help="Filter curated theme bucket.")
     parser.add_argument("--tickers", type=str, default=None, help="Comma-separated ticker list.")
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE_PATH)
+    parser.add_argument("--market-cache", type=Path, default=DEFAULT_MARKET_CACHE_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
     parser.add_argument("--ttl-hours", type=float, default=DEFAULT_CACHE_TTL_HOURS)
+    parser.add_argument(
+        "--market",
+        action="store_true",
+        help="Include market-wide Munger financial pre-screen via yfinance.screen().",
+    )
+    parser.add_argument("--market-limit", type=int, default=DEFAULT_MARKET_LIMIT)
     parser.add_argument("--refresh", action="store_true", help="Ignore cache TTL and fetch live.")
     parser.add_argument("--offline", action="store_true", help="Use cached snapshots only.")
     parser.add_argument("--no-anki", action="store_true", help="Disable Anki seeding & DD scoring.")
@@ -602,9 +732,12 @@ def main(argv: list[str] | None = None) -> int:
     payload = run_screener(
         universe_path=args.universe,
         cache_path=args.cache,
+        market_cache_path=args.market_cache,
         out_path=args.out,
         bucket=args.bucket,
         cli_tickers=args.tickers,
+        include_market=args.market,
+        market_limit=args.market_limit,
         ttl_hours=args.ttl_hours,
         refresh=args.refresh,
         offline=args.offline,

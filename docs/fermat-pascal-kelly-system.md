@@ -324,21 +324,24 @@ Full mathematical derivations and `/grill-me` decisions live in
       `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
       with gitignored `.agents/state/session_index.json` session records and
       enforces the public-repo privacy guard.
-    - `scripts/analysis/screener.py` (`make screen`) and
-      `scripts/analysis/anki_screener_seed.py` screen `data/analysis/screener_universe.json`
-      plus optional `金融`-deck Circle-of-Competence seeds (ASCII-boundary
-      ticker extraction safe against unspaced CJK+ticker mentions and
-      un-whitelisted math/physics parenthesized acronyms) on Munger QMJ quality,
-      valuation, inversion disqualifiers, bounded degree-dampened 1–2 hop
-      composite-centrality graph competence (`HOP1_MAX_NODES = 25`,
-      `HOP2_MAX_NODES = 50`, `graphScore`, `firstPrinciplesHits`), `WARM` /
-      `PARTIAL` / `COLD` DD effort tiers, and L2-normalized cosine holding-hub
-      overlap (`ORTHOGONAL` / `CORRELATED:<SYM>`,
-      `OVERLAP_CORRELATED_THRESHOLD = 0.08`). Direct-note tickers and holdings
-      walk strictly from `direct_guids` (`seed_hop = 0`); 0-direct-note bucket
-      peers resolve deterministically via shared peer-ticker 1-hop graph
-      centroids (`build_peer_graph_centroid()`, weighted at `seed_hop = 1`, no
-      hardcoded keywords needed) with bounded BM25 `industry`/`sector` fallback
+    - `scripts/analysis/screener.py` (`make screen`, `make screen-market`) and
+      `scripts/analysis/anki_screener_seed.py` (`--diagnose` / `make anki-diag`,
+      `--refresh-sec`) combine curated buckets (`data/analysis/screener_universe.json`),
+      Anki `金融`-deck Circle-of-Competence seeds (auto-cached SEC ticker
+      whitelist when `SEC_USER_AGENT` is set plus ASCII-boundary extraction safe
+      against unspaced CJK+ticker mentions and un-whitelisted math/physics
+      acronyms), and opt-in `yfinance.screen()` market-wide financial pre-screens
+      (`--market`). Ranks candidates on Munger QMJ quality, valuation, inversion
+      disqualifiers, bounded degree-dampened 1–2 hop composite-centrality graph
+      competence (`HOP1_MAX_NODES = 25`, `HOP2_MAX_NODES = 50`, `graphScore`,
+      `firstPrinciplesHits`), `WARM` / `PARTIAL` / `COLD` DD effort tiers, and
+      L2-normalized cosine holding-hub overlap (`ORTHOGONAL` /
+      `CORRELATED:<SYM>`, `OVERLAP_CORRELATED_THRESHOLD = 0.08`). Direct-note
+      tickers and holdings walk strictly from `direct_guids` (`seed_hop = 0`);
+      0-direct-note bucket and `market_screen` peers resolve deterministically via
+      shared peer-ticker 1-hop bucket or industry graph centroids
+      (`build_peer_graph_centroid()`, weighted at `seed_hop = 1`, no hardcoded
+      keywords needed) with bounded BM25 `industry`/`sector` fallback
       (`DOMAIN_FALLBACK_TOP_K = 5`), persisting outputs strictly to gitignored
       `.agents/state/` to preserve the R2 privacy boundary.
 

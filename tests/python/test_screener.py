@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from scripts.analysis import anki_screener_seed, screener
 
 
@@ -636,3 +638,188 @@ def test_degree_dampened_bounded_expansion_and_cosine_overlap_invariance() -> No
     assert overlap_tag == "CORRELATED:ANET"
     assert sym == "ANET"
     assert score >= anki_screener_seed.OVERLAP_CORRELATED_THRESHOLD
+
+
+def test_anki_diagnostic_privacy_and_fail_open(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    anki_root = _synthetic_anki_root(tmp_path)
+    config_path = tmp_path / "anki_prior_config.json"
+    config_path.write_text(json.dumps({"aliases": {"COST": ["开市客"]}}), encoding="utf-8")
+    universe_path = tmp_path / "screener_universe.json"
+    universe_path.write_text(
+        json.dumps({"buckets": {"net": {"label": "Net", "tickers": ["AVGO", "MRVL", "COST"]}}}),
+        encoding="utf-8",
+    )
+    holdings_path = tmp_path / "holdings.json"
+    holdings_path.write_text(json.dumps({"AVGO": {"shares": "10"}}), encoding="utf-8")
+
+    diag = anki_screener_seed.run_anki_diagnostic(
+        anki_root=anki_root,
+        cache_path=tmp_path / "diag_cache.json.gz",
+        config_path=config_path,
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+    )
+    assert diag["available"] is True
+    assert diag["corpusHealth"]["totalDocs"] == 4
+    assert diag["holdings"][0]["symbol"] == "AVGO"
+    assert diag["buckets"][0]["bucket"] == "net"
+
+    rendered = anki_screener_seed.format_anki_diagnostic(diag)
+    dumped = json.dumps(diag, ensure_ascii=False)
+    for sensitive in ("Tomahawk", "Jericho", "开市客", "PAM4", "g1", "semiconductor"):
+        assert sensitive not in dumped
+        assert sensitive not in rendered
+
+    missing = anki_screener_seed.run_anki_diagnostic(anki_root=tmp_path / "missing_anki")
+    assert missing["available"] is False
+    assert "SKIPPED" in anki_screener_seed.format_anki_diagnostic(missing)
+
+    monkeypatch.setenv("ANKI_REPO_ROOT", str(anki_root))
+    monkeypatch.setattr(anki_screener_seed, "DEFAULT_CACHE_PATH", tmp_path / "cli_diag_cache.json.gz")
+    monkeypatch.setattr(anki_screener_seed, "DEFAULT_CONFIG_PATH", config_path)
+    rc = anki_screener_seed.main(
+        [
+            "--diagnose",
+            "--json",
+            "--universe",
+            str(universe_path),
+            "--holdings",
+            str(holdings_path),
+        ]
+    )
+    assert rc == 0
+    assert json.loads(capsys.readouterr().out)["available"] is True
+
+
+def test_sec_tickers_cache_refresh_and_fail_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sec_path = tmp_path / "sec_tickers.json"
+    monkeypatch.delenv(anki_screener_seed.SEC_USER_AGENT_ENV, raising=False)
+    assert anki_screener_seed.refresh_sec_tickers_cache(sec_path) is False
+    assert not sec_path.exists()
+
+    calls: list[str] = []
+
+    class _FakeResp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, Any]:
+            return {"0": {"ticker": "MKTCO", "title": "Market Co"}}
+
+    def _fake_get(url: str, *, headers: dict[str, str], timeout: int) -> _FakeResp:
+        calls.append(f"{url}|{headers.get('User-Agent')}|{timeout}")
+        return _FakeResp()
+
+    monkeypatch.setenv(anki_screener_seed.SEC_USER_AGENT_ENV, "FundResearch test@example.com")
+    monkeypatch.setattr(anki_screener_seed.requests, "get", _fake_get)
+    assert anki_screener_seed.refresh_sec_tickers_cache(sec_path) is True
+    assert sec_path.is_file()
+    assert len(calls) == 1
+    assert "MKTCO" in anki_screener_seed.load_known_tickers(sec_path)
+
+    # Fresh cache reuses local file without another HTTP request.
+    assert anki_screener_seed.refresh_sec_tickers_cache(sec_path) is True
+    assert len(calls) == 1
+
+
+def test_market_screen_offline_cache_and_industry_centroid(tmp_path: Path) -> None:
+    anki_root = tmp_path / "anki_mkt"
+    notes = [
+        {"guid": "t1", "deck": "金融", "flds": "TSM foundry\x1fleading node", "tags": ""},
+        {"guid": "n1", "deck": "金融", "flds": "NVDA GPU\x1fcompute fabric", "tags": ""},
+        {"guid": "ind1", "deck": "金融", "flds": "EUV lithography\x1fsemiconductor hub", "tags": ""},
+        {"guid": "ind2", "deck": "金融", "flds": "CoWoS packaging\x1fadvanced packaging hub", "tags": ""},
+    ]
+    anki_notes = [{"guid": n["guid"], "id": idx} for idx, n in enumerate(notes, start=1)]
+    cards = [{"nid": idx, "reps": 5, "lapses": 0, "ivl": 240} for idx in range(1, 5)]
+    graph = {
+        "nodes": [
+            {"id": "t1", "deck": "金融", "pagerank": 0.4},
+            {"id": "n1", "deck": "金融", "pagerank": 0.4},
+            {"id": "ind1", "deck": "金融", "pagerank": 0.85},
+            {"id": "ind2", "deck": "金融", "pagerank": 0.90},
+        ],
+        "links": [
+            {"source": "t1", "target": "ind1"},
+            {"source": "t1", "target": "ind2"},
+            {"source": "n1", "target": "ind1"},
+            {"source": "n1", "target": "ind2"},
+        ],
+    }
+    _write_gz_json(anki_root / "data" / "cloudflare" / "collection" / "notes.json.gz", notes)
+    _write_gz_json(anki_root / "data" / "anki" / "notes.json.gz", anki_notes)
+    _write_gz_json(anki_root / "data" / "anki" / "cards.json.gz", cards)
+    (anki_root / "graph").mkdir(parents=True, exist_ok=True)
+    (anki_root / "graph" / "graph_data.json").write_text(json.dumps(graph), encoding="utf-8")
+
+    universe_path = tmp_path / "universe.json"
+    universe_path.write_text(
+        json.dumps({"buckets": {"semi": {"label": "Semi", "tickers": ["TSM", "NVDA"]}}}),
+        encoding="utf-8",
+    )
+    holdings_path = tmp_path / "holdings.json"
+    holdings_path.write_text(json.dumps({}), encoding="utf-8")
+    watchlist_path = tmp_path / "watchlist.json"
+    watchlist_path.write_text(json.dumps({"tickers": []}), encoding="utf-8")
+
+    semi_info = {
+        "shortName": "Widget Co",
+        "industry": "Semiconductors",
+        "sector": "Technology",
+        "currentPrice": 120.0,
+        "fiftyTwoWeekHigh": 180.0,
+        "averageVolume": 8_000_000,
+        "enterpriseValue": 100_000_000_000,
+        "ebitda": 10_000_000_000,
+        "totalDebt": 1_000_000_000,
+        "totalCash": 5_000_000_000,
+        "operatingCashflow": 9_000_000_000,
+        "freeCashflow": 8_000_000_000,
+        "totalRevenue": 25_000_000_000,
+        "operatingMargins": 0.30,
+        "returnOnEquity": 0.28,
+        "forwardPE": 16.0,
+        "enterpriseToEbitda": 10.0,
+        "revenueGrowth": 0.22,
+    }
+    now_iso = "2026-12-08T12:00:00+00:00"
+    cache_path = tmp_path / "screener_cache.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "TSM": {"fetchedAt": now_iso, "info": semi_info},
+                "NVDA": {"fetchedAt": now_iso, "info": semi_info},
+                "MKTCO": {"fetchedAt": now_iso, "info": {**semi_info, "shortName": "Alpine Zenith"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    market_cache_path = tmp_path / "screener_market_cache.json"
+    market_cache_path.write_text(
+        json.dumps({"fetchedAt": now_iso, "tickers": ["MKTCO", "TSM"]}),
+        encoding="utf-8",
+    )
+
+    payload = screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+        watchlist_path=watchlist_path,
+        cache_path=cache_path,
+        market_cache_path=market_cache_path,
+        out_path=tmp_path / "out.json",
+        include_market=True,
+        offline=True,
+        use_anki=True,
+        anki_root=anki_root,
+        now_utc=datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc),
+    )
+    by_sym = {c["symbol"]: c for c in payload["candidates"]}
+    assert by_sym["MKTCO"]["source"] == "market"
+    assert by_sym["MKTCO"]["themeBucket"] == "market_screen"
+    assert by_sym["MKTCO"]["domainHubHits"] == 2
+    assert by_sym["MKTCO"]["ddTier"] == "PARTIAL"
+    assert by_sym["TSM"]["source"] == "curated+mkt"

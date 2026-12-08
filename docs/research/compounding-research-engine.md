@@ -756,6 +756,12 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
       (`OVERLAP_CORRELATED_THRESHOLD = 0.08`), verified with synthetic unit tests and local graph
       diagnostics (`scripts/analysis/anki_screener_seed.py`, `tests/python/test_screener.py`,
       `docs/fermat-pascal-kelly-system.md`).
+    - `WO-P4g` [done]: Added reusable privacy-safe `--diagnose` (`make anki-diag`), 30-day cached
+      SEC `company_tickers.json` whitelist auto-refresh (`SEC_USER_AGENT` gated), and opt-in
+      `yfinance.screen()` market-wide Munger pre-screen (`--market` / `make screen-market`)
+      with industry-level peer graph centroids (`scripts/analysis/anki_screener_seed.py`,
+      `scripts/analysis/screener.py`, `Makefile`, `tests/python/test_screener.py`,
+      `docs/fermat-pascal-kelly-system.md`).
 
 ### P5 — Broker Trade Import & Holdings Reconciliation
 

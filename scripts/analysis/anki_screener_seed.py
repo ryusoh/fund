@@ -13,11 +13,14 @@ import argparse
 import datetime
 import json
 import math
+import os
 import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
+
+import requests
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.anki_prior import (
@@ -32,10 +35,16 @@ from scripts.analysis.anki_prior import (
     score_groups,
     tokenize,
 )
+from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SEEDS_PATH = ROOT / ".agents" / "state" / "anki_screener_seeds.json"
 DEFAULT_SEC_TICKERS_CACHE = ROOT / ".agents" / "state" / "sec_company_tickers.json"
+DEFAULT_UNIVERSE_PATH = ROOT / "data" / "analysis" / "screener_universe.json"
+DEFAULT_HOLDINGS_PATH = ROOT / "data" / "holdings_details.json"
+SEC_COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
+SEC_CACHE_TTL_DAYS = 30.0
+_CJK_CHAR_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
 
 FINANCIAL_ACRONYM_STOPLIST: frozenset[str] = frozenset(
     {
@@ -741,6 +750,232 @@ def score_ticker_competence(
     }
 
 
+def refresh_sec_tickers_cache(
+    sec_cache_path: Path = DEFAULT_SEC_TICKERS_CACHE,
+    *,
+    ttl_days: float = SEC_CACHE_TTL_DAYS,
+    force: bool = False,
+    now_utc: datetime.datetime | None = None,
+) -> bool:
+    """Auto-fetch and cache SEC company_tickers.json when SEC_USER_AGENT is set."""
+    now = now_utc or datetime.datetime.now(datetime.timezone.utc)
+    if not force and sec_cache_path.is_file():
+        mtime = datetime.datetime.fromtimestamp(
+            sec_cache_path.stat().st_mtime, tz=datetime.timezone.utc
+        )
+        if (now - mtime).total_seconds() / 86400.0 <= ttl_days:
+            return True
+
+    user_agent = os.environ.get(SEC_USER_AGENT_ENV, "").strip()
+    if not user_agent:
+        return False
+
+    try:
+        resp = requests.get(
+            SEC_COMPANY_TICKERS_URL,
+            headers={"User-Agent": user_agent},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        if not isinstance(payload, dict) or not payload:
+            return False
+        sec_cache_path.parent.mkdir(parents=True, exist_ok=True)
+        sec_cache_path.write_text(json.dumps(payload), encoding="utf-8")
+        return True
+    except (requests.RequestException, ValueError, OSError):
+        return False
+
+
+def _diagnose_corpus_health(
+    corpus: dict[str, Any], pct_map: dict[str, float], cent_map: dict[str, float]
+) -> dict[str, int]:
+    cjk_docs = 0
+    ascii_docs = 0
+    cjk_pr_ge75 = 0
+    cjk_cent_ge75 = 0
+    ascii_pr_ge75 = 0
+    ascii_cent_ge75 = 0
+    for doc in corpus.get("docs") or []:
+        if not isinstance(doc, dict):
+            continue
+        guid = str(doc.get("guid") or "")
+        is_cjk = bool(_CJK_CHAR_RE.search(str(doc.get("label") or "")))
+        pr_hit = pct_map.get(guid, 0.0) >= FIRST_PRINCIPLES_MIN_PR_PCT
+        cent_hit = cent_map.get(guid, 0.0) >= FIRST_PRINCIPLES_MIN_PR_PCT
+        if is_cjk:
+            cjk_docs += 1
+            cjk_pr_ge75 += int(pr_hit)
+            cjk_cent_ge75 += int(cent_hit)
+        else:
+            ascii_docs += 1
+            ascii_pr_ge75 += int(pr_hit)
+            ascii_cent_ge75 += int(cent_hit)
+    return {
+        "totalDocs": cjk_docs + ascii_docs,
+        "cjkDocs": cjk_docs,
+        "asciiDocs": ascii_docs,
+        "cjkTopQuartilePr": cjk_pr_ge75,
+        "cjkTopQuartileCentrality": cjk_cent_ge75,
+        "asciiTopQuartilePr": ascii_pr_ge75,
+        "asciiTopQuartileCentrality": ascii_cent_ge75,
+    }
+
+
+def _diagnose_holdings(
+    holdings_path: Path,
+    corpus: dict[str, Any],
+    local_config: dict[str, Any],
+    pct_map: dict[str, float],
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, float]]]:
+    raw = load_config(holdings_path)
+    held_syms = sorted(str(k).upper() for k in raw)
+    rows: list[dict[str, Any]] = []
+    holding_nbs: dict[str, dict[str, float]] = {}
+    for sym in held_syms:
+        sym_only = find_direct_ticker_guids(sym, corpus, {}, percentiles=pct_map)[1]
+        comp = score_ticker_competence(sym, corpus, local_config)
+        nb = comp.get("neighborhood") or {}
+        holding_nbs[sym] = nb
+        rows.append(
+            {
+                "symbol": sym,
+                "symbolOnlyNotes": sym_only,
+                "withAliasNotes": comp["totalNotes"],
+                "consolidatedNotes": comp["consolidatedNotes"],
+                "ddTier": comp["ddTier"],
+                "graphScore": comp["graphScore"],
+                "firstPrinciplesHits": comp["firstPrinciplesHits"],
+                "nbSize": len(nb),
+            }
+        )
+    return rows, holding_nbs
+
+
+def _diagnose_buckets(
+    universe_path: Path,
+    corpus: dict[str, Any],
+    local_config: dict[str, Any],
+    pct_map: dict[str, float],
+    cent_map: dict[str, float],
+    holding_nbs: dict[str, dict[str, float]],
+) -> list[dict[str, Any]]:
+    raw = load_config(universe_path)
+    raw_buckets = raw.get("buckets")
+    buckets: dict[str, Any] = raw_buckets if isinstance(raw_buckets, dict) else {}
+    docs_by_guid = {
+        str(d.get("guid") or ""): str(d.get("label") or "")
+        for d in (corpus.get("docs") or [])
+        if isinstance(d, dict)
+    }
+    summaries: list[dict[str, Any]] = []
+    for bid, bdata in buckets.items():
+        if not isinstance(bdata, dict):
+            continue
+        syms = [str(s).strip().upper() for s in (bdata.get("tickers") or []) if str(s).strip()]
+        peer_direct = {
+            sym: find_direct_ticker_guids(sym, corpus, local_config, percentiles=pct_map)[0]
+            for sym in syms
+        }
+        centroid = build_peer_graph_centroid(peer_direct, corpus, cent_map)
+        cjk_cnt = sum(1 for g in centroid if _CJK_CHAR_RE.search(docs_by_guid.get(g, "")))
+        ticker_rows: list[dict[str, Any]] = []
+        for sym in syms:
+            comp = score_ticker_competence(
+                sym, corpus, local_config, peer_centroid_guids=centroid or None
+            )
+            ov_tag, max_ov, _ = compute_holding_overlap(
+                comp.get("neighborhood") or {}, holding_nbs, exclude_symbol=sym
+            )
+            ticker_rows.append(
+                {
+                    "symbol": sym,
+                    "directNotes": comp["totalNotes"],
+                    "domainHubHits": comp["domainHubHits"],
+                    "nbSize": len(comp.get("neighborhood") or {}),
+                    "ddTier": comp["ddTier"],
+                    "graphScore": comp["graphScore"],
+                    "firstPrinciplesHits": comp["firstPrinciplesHits"],
+                    "overlapTag": ov_tag,
+                    "maxHoldingOverlap": max_ov,
+                }
+            )
+        summaries.append(
+            {
+                "bucket": str(bid),
+                "tickerCount": len(syms),
+                "directTickerCount": sum(1 for g in peer_direct.values() if g),
+                "centroidSize": len(centroid),
+                "centroidCjkCount": cjk_cnt,
+                "centroidAsciiCount": len(centroid) - cjk_cnt,
+                "tickers": ticker_rows,
+            }
+        )
+    return summaries
+
+
+def run_anki_diagnostic(
+    *,
+    anki_root: Path | None = None,
+    cache_path: Path | None = DEFAULT_CACHE_PATH,
+    config_path: Path | None = DEFAULT_CONFIG_PATH,
+    universe_path: Path = DEFAULT_UNIVERSE_PATH,
+    holdings_path: Path = DEFAULT_HOLDINGS_PATH,
+) -> dict[str, Any]:
+    """Run privacy-safe aggregate diagnostics over local Anki graph & screener health."""
+    root = anki_root or _default_anki_root()
+    corpus = load_corpus(root, cache_path)
+    if corpus is None:
+        return {"available": False, "reason": f"Anki exports not found under {root}"}
+
+    local_config = load_config(config_path)
+    pagerank_map = corpus.get("pagerank") or {}
+    pct_map = _pagerank_percentiles(pagerank_map)
+    cent_map = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
+    holding_rows, holding_nbs = _diagnose_holdings(holdings_path, corpus, local_config, pct_map)
+    return {
+        "available": True,
+        "corpusHealth": _diagnose_corpus_health(corpus, pct_map, cent_map),
+        "holdings": holding_rows,
+        "buckets": _diagnose_buckets(
+            universe_path, corpus, local_config, pct_map, cent_map, holding_nbs
+        ),
+    }
+
+
+def format_anki_diagnostic(diag: dict[str, Any]) -> str:
+    """Format privacy-safe Anki knowledge-graph diagnostic metrics for chat/terminal."""
+    if not diag.get("available"):
+        return f"=== Anki Graph Diagnostic: SKIPPED ({diag.get('reason')}) ===\n"
+    ch = diag["corpusHealth"]
+    lines = [
+        f"=== Anki 金融 Graph Diagnostic ({ch['totalDocs']} docs: CJK={ch['cjkDocs']}, ASCII={ch['asciiDocs']}) ===",
+        (
+            f"Top-quartile centrality: CJK PR={ch['cjkTopQuartilePr']} -> Composite={ch['cjkTopQuartileCentrality']} | "
+            f"ASCII PR={ch['asciiTopQuartilePr']} -> Composite={ch['asciiTopQuartileCentrality']}"
+        ),
+        "Holdings (alias sanity & bounded nb):",
+    ]
+    for h in diag.get("holdings") or []:
+        lines.append(
+            f"  {h['symbol']:<6} sym={h['symbolOnlyNotes']:>3} alias={h['withAliasNotes']:>4} "
+            f"cons={h['consolidatedNotes']:>4} nb={h['nbSize']:>4} dd={h['ddTier']:<7} "
+            f"graph={h['graphScore']:>6.2f} fp={h['firstPrinciplesHits']:>2}"
+        )
+    for b in diag.get("buckets") or []:
+        lines.append(
+            f"Bucket {b['bucket']} ({b['directTickerCount']}/{b['tickerCount']} direct | "
+            f"centroid={b['centroidSize']}: CJK={b['centroidCjkCount']}, ASCII={b['centroidAsciiCount']}):"
+        )
+        for t in b.get("tickers") or []:
+            lines.append(
+                f"  {t['symbol']:<6} dir={t['directNotes']:>3} hub={t['domainHubHits']:>2} "
+                f"nb={t['nbSize']:>3} dd={t['ddTier']:<7} graph={t['graphScore']:>5.2f} "
+                f"fp={t['firstPrinciplesHits']:>2} {t['overlapTag']:<16} ({t['maxHoldingOverlap']:.3f})"
+            )
+    return "\n".join(lines) + "\n"
+
+
 def load_or_build_anki_context(
     *,
     anki_root: Path | None = None,
@@ -750,6 +985,7 @@ def load_or_build_anki_context(
     seeds_out_path: Path = DEFAULT_SEEDS_PATH,
     extra_tickers: set[str] | list[str] | None = None,
     write_seeds: bool = True,
+    refresh_sec: bool = False,
 ) -> dict[str, Any]:
     """Load Anki corpus fail-open and optionally persist gitignored ticker seeds."""
     root = anki_root or _default_anki_root()
@@ -758,6 +994,8 @@ def load_or_build_anki_context(
     if corpus is None:
         return {"available": False, "corpus": None, "localConfig": local_config, "seeds": {}}
 
+    if refresh_sec:
+        refresh_sec_tickers_cache(sec_cache_path)
     known = load_known_tickers(sec_cache_path, extra_tickers=extra_tickers)
     seeds = extract_anki_seeds(corpus, local_config, known)
     if write_seeds:
@@ -776,12 +1014,30 @@ def load_or_build_anki_context(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--json", action="store_true", help="Print seed payload as JSON.")
+    parser.add_argument("--json", action="store_true", help="Print JSON output.")
     parser.add_argument("--no-write", action="store_true", help="Do not write .agents/state/ file.")
     parser.add_argument("--out", type=Path, default=DEFAULT_SEEDS_PATH)
+    parser.add_argument(
+        "--diagnose", action="store_true", help="Run privacy-safe graph diagnostic."
+    )
+    parser.add_argument(
+        "--refresh-sec", action="store_true", help="Refresh SEC company_tickers cache if stale."
+    )
+    parser.add_argument("--universe", type=Path, default=DEFAULT_UNIVERSE_PATH)
+    parser.add_argument("--holdings", type=Path, default=DEFAULT_HOLDINGS_PATH)
     args = parser.parse_args(argv)
 
-    ctx = load_or_build_anki_context(seeds_out_path=args.out, write_seeds=not args.no_write)
+    if args.diagnose:
+        diag = run_anki_diagnostic(universe_path=args.universe, holdings_path=args.holdings)
+        if args.json:
+            print(json.dumps(diag, indent=2, ensure_ascii=False))
+        else:
+            print(format_anki_diagnostic(diag), end="")
+        return 0
+
+    ctx = load_or_build_anki_context(
+        seeds_out_path=args.out, write_seeds=not args.no_write, refresh_sec=args.refresh_sec
+    )
     if not ctx["available"]:
         print("Anki exports unavailable; failed open with 0 seeds.")
         return 0
