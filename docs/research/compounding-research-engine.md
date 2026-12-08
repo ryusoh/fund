@@ -411,7 +411,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 
 | Item | Focus                                                     | Status         |
 | ---- | --------------------------------------------------------- | -------------- |
-| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Pending design |
+| P1   | Active monitoring, risk-redline & pipeline-failure alerts | Designed       |
 | P2   | Post-mortem & calibration feedback loop                   | Pending design |
 | P3   | Structured artifact & session provenance                  | Pending design |
 | P4   | Deterministic screening funnel                            | Pending design |
@@ -431,16 +431,91 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
     - `.github/workflows/twrr-refresh.yaml` has a safety-net cron and `make twrr-validate`, but
       no push alert if both slots fail.
     - Portfolio constraints check only single-name `position.constraints.maxWeight`;
-      `data/fund_sector_allocations.json` and `market.averageVolume` exist, yet neither look-through
-      sector caps nor ADV liquidity checks are enforced in `scripts/analysis/belief_gap.py` or
-      `js/pages/analysis/decision.js`.
-- **Target scope:** Run deterministic nightly risk and hygiene checks (`belief_gap --all --json`
-  plus new portfolio-level sector and liquidity checks) inside `.github/workflows/analysis-sync.yml`,
-  and route actionable alerts (workflow failures, `CAP_BREACH`, Gate 1 `THESIS BROKEN`, zone flips
-  to `DEEP_VALUE`/`OVERVALUED`, new unreviewed filings, overdue predictions) with deduplication.
-- **Design decisions to settle:** Alert transport and deduplication mechanism (GitHub Issue upsert
-  vs. webhook/Telegram/email); exact sector-cap and ADV-days thresholds; fail-closed vs. warning
-  threshold for EDGAR fetch outages.
+      `data/fund_sector_allocations.json` and `data/ticker_metadata.json` (`market.averageVolume`)
+      exist, yet neither look-through sector caps nor ADV liquidity checks are enforced in
+      `scripts/analysis/belief_gap.py` or `js/pages/analysis/decision.js`.
+- **Locked Design Decisions (2026-12-08):**
+    1. **Transport & deduplication — Rolling GitHub Issue only (zero external secrets):**
+        - Decouple alerting from data commits in `.github/workflows/analysis-sync.yml` so
+          refreshed market data and GitHub Pages deploys always proceed even when risk alerts fire.
+        - Persist active alert state in git-tracked `data/analysis/alerts.json` (keyed by stable
+          alert `id`, e.g., `GATE1:AEHR`, `CAP_BREACH:ANET`, `ZONE:ANET:OVERVALUED`,
+          `ZONE:PDD:DEEP_VALUE`, `SECTOR_CAP:Technology`, `CLUSTER_CAP:ai_capex`,
+          `FILING:ANET:<accession>`, `PRED_OVERDUE:<id>`, `EDGAR_OUTAGE:<ticker>`).
+        - A pure diff function `(prev_alerts, current_alerts) -> {new, escalated, unchanged, resolved}`
+          drives edge-triggered updates to **one rolling GitHub Issue** titled
+          `[Monitor] Active Portfolio & Pipeline Alerts` (label `monitor`, synced via
+          `.github/workflows/sync-labels.yml`):
+            - Edit the issue body in place whenever active alerts change (percentages and rule
+              codes only — never dollar balances, since `ryusoh/fund` is public).
+            - Post a comment **only** on `NEW` or `ESCALATED` transitions (zero weekday spam on
+              intentional chronic overrides).
+            - Auto-close the issue when 0 active alerts remain; reopen or create when a new alert
+              appears.
+        - Repurpose `.github/workflows/prediction-sweep.yml` (Monday 07:17 UTC) into a **weekly
+          digest comment** on the rolling issue listing still-open `CRITICAL` alerts and overdue
+          predictions (no-op if empty).
+        - Add `.github/workflows/pipeline-failure-alert.yml` triggered by `workflow_run`
+          (`conclusion == 'failure'`) watching `TWRR Refresh`, `Sync Analysis Configs`,
+          `Daily Forex Update`, and `Update VT Sectors`. For `TWRR Refresh`, alert only on the
+          `05:12 UTC` safety-net run or `workflow_dispatch` (or if no TWRR commit landed in the
+          prior 12h), avoiding false alarms when the `21:15 UTC` run is rescued by the safety net.
+    2. **Munger-calibrated risk policy (`data/analysis/risk_policy.json`):**
+        - Philosophy: concentration in intact, high-conviction businesses is a feature (avoid
+          "deworsification"); redlines target **inversion / permanent capital loss**, **zero margin
+          of safety**, **extreme correlated single-regime bets**, and **exit liquidity traps**,
+          while ringing an opportunity bell on **fat pitches** (`DEEP_VALUE`).
+        - **Alert severity taxonomy:**
+            - `CRITICAL`: Gate 1 `THESIS BROKEN` (held); Gate 2 `OVERVALUED` (held,
+              `P0 > V(r_f, 0)`); `CAP_BREACH` while in `RICH` or `OVERVALUED` zone (concentrated
+              with no margin of safety); look-through sector `>= 0.75`; correlated thematic cluster `>= 0.75`;
+              liquidity `> 5.0` days at 10% ADV (or `avg_dollar_volume < 1_000_000` USD);
+              pipeline failure (safety-net TWRR / `analysis-sync`); EDGAR outage `>= 50%` of tracked
+              tickers.
+            - `OPPORTUNITY`: Gate 2 `DEEP_VALUE` (held or watchlist — fat-pitch alert).
+            - `WARN`: `CAP_BREACH` while in `BUY` or `FAIR` zone (soft governance review above
+              ticker's own `position.constraints.maxWeight` + deadband); look-through sector >=
+              `0.60`; correlated thematic cluster >= `0.60`; liquidity `> 3.0` days at 10% ADV (or
+              `avg_dollar_volume < 5_000_000` USD); unreviewed SEC filing (`event_flags.json`);
+              overdue prediction (`prediction_sweeper.py`); past-due `decision_journal`
+              `review_date`; missing `SEC_USER_AGENT` or single-ticker EDGAR failure for 2
+              consecutive nightly runs.
+            - **Silenced from alerts (remain interactive CLI diagnostics in `belief_gap.py` only):**
+              `JOURNAL_ACTION_CONFLICT`, `FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
+              `BELIEF_STALE` (prevents alert fatigue for a patient sit-on-your-ass investor).
+        - **Initial `data/analysis/risk_policy.json` defaults:**
+            - `lookthroughSectorCap`: `{"warn": 0.60, "critical": 0.75}` (current portfolio:
+              Technology 42.0%, Consumer Cyclical 22.0%, Communication Services 21.1% — zero noise
+              today).
+            - `thematicClusters`:
+              `[{"id": "ai_capex", "tickers": ["ANET", "GOOG", "AEHR", "CBRS"], "warn": 0.60, "critical": 0.75}]`
+              (current portfolio: 52.5% — tracks real cross-sector correlation without nagging).
+            - `liquidity`:
+              `{"participationRate": 0.10, "warnDays": 3.0, "criticalDays": 5.0, "minAdvUsdWarn": 5000000, "minAdvUsdCritical": 1000000}`.
+    3. **EDGAR outage telemetry (`scripts/analysis/event_scanner.py`):**
+        - Stay fail-open for commits so transient SEC hiccups never block nightly `sync_configs.py`.
+        - Add backward-compatible `errors: [{"ticker": "...", "error": "..."}]` (and optional
+          `edgarSkippedReason`) to `data/analysis/event_flags.json` (`js/pages/analysis/lab.js`
+          reads only `flags` and `generatedAt`).
+        - Track `consecutiveEdgarErrors` per ticker in `data/analysis/alerts.json`; alert `WARN` at
+          2 consecutive failures or `CRITICAL` when >= 50% of EDGAR tickers fail in one run.
+- **Implementation landmine & work-order breakdown:**
+    - **Critical skip-list landmine:** `scripts/analysis/sync_configs.py` unlinks any
+      `data/analysis/*.json` outside its skip set, and `event_scanner.py`, `belief_gap.py`, and
+      `prediction_sweeper.py` also scan `data/analysis/*.json`. Extract a shared
+      `NON_TICKER_ANALYSIS_FILES` constant (including `risk_policy.json` and `alerts.json`) and
+      cover preservation in `tests/python/test_sync_configs_watchlist.py`,
+      `tests/python/test_event_scanner.py`, and `tests/python/test_belief_gap.py`.
+    - `WO-P1a`: Shared `NON_TICKER_ANALYSIS_FILES` constant + `data/analysis/risk_policy.json` +
+      structured `errors[]` in `scripts/analysis/event_scanner.py` (+ unit tests).
+    - `WO-P1b`: Deterministic `scripts/analysis/risk_alerts.py` (evaluates `belief_gap` +
+      `event_flags` + `prediction_sweeper` + look-through sector/cluster/ADV policy, diffs against
+      prior `data/analysis/alerts.json`, emits Markdown issue body and transition comment) (+ full
+      pytest suite).
+    - `WO-P1c`: Wire `monitor` label in `.github/workflows/sync-labels.yml`, nightly rolling-issue
+      upsert in `.github/workflows/analysis-sync.yml` (`issues: write`), Monday weekly digest in
+      `.github/workflows/prediction-sweep.yml`, and `workflow_run` failure watcher in
+      `.github/workflows/pipeline-failure-alert.yml`.
 
 ### P2 — Post-Mortem & Calibration Feedback Loop
 
