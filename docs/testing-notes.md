@@ -246,6 +246,23 @@ const july4 = new Date(
 const july4 = new Date('2024-07-04T12:00:00');
 ```
 
+### 21:00 ET overnight rollover in real-time tests
+
+`realtimeData.js` and `dataService.js` key intraday dates via
+`toLocalIsoDate(getEffectiveTradingDate(getNyDate()))`, which rolls forward to
+the next calendar day during 21:00–23:59 ET Sun–Thu (02:00–05:00 UTC /
+10:00–13:00 UTC+8). Tests asserting against the real-time date must compute it
+through `getEffectiveTradingDate(getNyDate())` (never raw
+`toLocaleDateString('en-CA', { timeZone: 'America/New_York' })`) and pin
+rollover timestamps deterministically with `jest.useFakeTimers().setSystemTime(...)`.
+
+### `jest.unstable_mockModule` is a no-op under `babel-jest`
+
+Jest executes tests in CommonJS mode via `babel-jest`, so
+`jest.unstable_mockModule(...)` silently does nothing (banned via
+`no-restricted-syntax` in `eslint.config.cjs`). Use `jest.mock()` or
+`jest.spyOn()` instead.
+
 ### Scratch files go in the artifact dir, not the repo root
 
 When debugging, don't create `scratch.js` / `fix_*.js` in the repo root — ESLint

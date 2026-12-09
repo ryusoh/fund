@@ -3,6 +3,7 @@
  */
 
 import { jest } from '@jest/globals';
+import { getEffectiveTradingDate, getNyDate, toLocalIsoDate } from '@utils/date.js';
 
 // Regex to verify date format YYYY-MM-DD
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -25,15 +26,6 @@ describe('dataLoader basic history loaders', () => {
 
         mockFetch = jest.fn();
         global.fetch = mockFetch;
-
-        // Mock logger
-        jest.unstable_mockModule('@utils/logger.js', () => ({
-            logger: {
-                warn: jest.fn(),
-                error: jest.fn(),
-                log: jest.fn(),
-            },
-        }));
     });
 
     afterEach(() => {
@@ -807,28 +799,6 @@ describe('dataLoader real-time integration', () => {
 
         mockFetch = jest.fn();
         global.fetch = mockFetch;
-
-        // Mock logger
-        jest.unstable_mockModule('@utils/logger.js', () => ({
-            logger: {
-                warn: jest.fn(),
-                error: jest.fn(),
-                log: jest.fn(),
-            },
-        }));
-
-        // Mock date utils
-        jest.unstable_mockModule('@utils/date.js', () => ({
-            getNyDate: jest.fn(() => new Date()),
-            isTradingDay: jest.fn(() => true),
-            getEffectiveTradingDate: jest.fn((d) => d),
-        }));
-
-        // Mock realtimeData so this describe focuses on dataLoader fetch sharing,
-        // not the internals of fetchRealTimeData.
-        jest.unstable_mockModule('../../../js/transactions/realtimeData.js', () => ({
-            fetchRealTimeData: jest.fn(() => Promise.resolve(null)),
-        }));
     });
 
     afterEach(() => {
@@ -1140,9 +1110,8 @@ describe('dataLoader real-time integration', () => {
         });
 
         it('should update existing composition point if real-time date matches last historical date', async () => {
-            // Use NY date to match what realtimeData.js likely returns (bypassing potentially failing mock)
-            const now = new Date();
-            const todayStr = now.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+            // Match realtimeData.js's effective trading date (rolls forward at 21:00 ET Sun-Thu)
+            const todayStr = toLocalIsoDate(getEffectiveTradingDate(getNyDate()));
 
             mockFetch
                 .mockResolvedValueOnce(
@@ -1187,6 +1156,48 @@ describe('dataLoader real-time integration', () => {
             // Verify composition percentages updated
             expect(result.composition.VT[1]).toBeCloseTo(92.3, 1);
             expect(result.composition.GOOG[1]).toBeCloseTo(7.7, 1);
+        });
+
+        it('should update existing composition point across the 21:00 ET overnight rollover', async () => {
+            jest.useFakeTimers().setSystemTime(new Date('2026-12-09T02:15:00Z'));
+            try {
+                mockFetch
+                    .mockResolvedValueOnce(
+                        createMockResponse({
+                            dates: ['2024-12-03', '2026-12-09'],
+                            composition: {
+                                VT: [80, 80],
+                                GOOG: [20, 20],
+                            },
+                            total_values: [10000, 10000],
+                        })
+                    )
+                    .mockResolvedValueOnce(
+                        createMockResponse({
+                            VT: { shares: '100', average_price: '120' },
+                            GOOG: { shares: '10', average_price: '150' },
+                        })
+                    )
+                    .mockResolvedValueOnce(
+                        createMockResponse({
+                            rates: { USD: 1.0 },
+                        })
+                    )
+                    .mockResolvedValueOnce(
+                        createMockResponse({
+                            VT: 120,
+                            GOOG: 100,
+                        })
+                    );
+
+                await loadModule();
+                const result = await loadCompositionSnapshotData();
+
+                expect(result.dates).toEqual(['2024-12-03', '2026-12-09']);
+                expect(result.total_values[1]).toBe(13000);
+            } finally {
+                jest.useRealTimers();
+            }
         });
 
         it('loadCompositionSnapshotData caches the result on repeated calls', async () => {

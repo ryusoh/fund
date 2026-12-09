@@ -121,33 +121,33 @@ visual is a draft marked "visual review required".
 
 ## Commands — prefer `make` (matches CI)
 
-| Need                                           | Command                                                 |
-| ---------------------------------------------- | ------------------------------------------------------- |
-| CI gate (fix, then check)                      | `make precommit-fix`                                    |
-| All checks (lint + types + sec + tests)        | `make verify`                                           |
-| Lint (JS + CSS + Python + Markdown)            | `make lint`                                             |
-| Auto-fix lint + format                         | `make fix`                                              |
-| Full test suite (JS + Python, coverage)        | `make test`                                             |
-| Scoped JS test (fast, no coverage)             | `npx jest <path/to/test>`                               |
-| Scoped Python check (fast)                     | `venv/bin/ruff check <path>` (also `black`, `mypy`)     |
-| JS strict type check                           | `npx tsc -p jsconfig.json`                              |
-| One CSS file lint                              | `npx stylelint <path.css>`                              |
-| Generated-commands freshness check             | `make sync-check`                                       |
-| Dependency-structure gate (JS)                 | `make depcheck`                                         |
-| Validate DESIGN.md tokens & contrast           | `make design-check`                                     |
-| JS mutation test (scoped, manual only)         | `make mutate-js MUTATE=js/utils/host.js`                |
-| Py mutation test (scoped, manual only)         | `make mutate-py SCOPE='scripts.utils.security_utils.*'` |
-| Dev server (serves repo root at :8000)         | `make serve`                                            |
-| Headless screenshot (visual verify)            | `make screenshot URL=/terminal/`                        |
-| Page smoke (console/CSP errors)                | `make smoke`                                            |
-| Analysis pane layout gate (headless)           | `make analysis-layout-check`                            |
-| Install Chromium for headless gates            | `make ensure-playwright`                                |
-| Run TWRR data pipeline locally                 | `make twrr-refresh`                                     |
-| Validate regenerated TWRR data (gate)          | `make twrr-validate`                                    |
-| Run market + Anki circle-of-competence screen  | `make screen` (public JSON: `make screen-public`)       |
-| Privacy-safe Anki graph & alias diagnostic     | `make anki-diag`                                        |
-| Regenerate AVIF/WebP background tiers          | `make images`                                           |
-| Deploy Cloudflare Worker (`api.lyeutsaon.com`) | `make deploy-worker`                                    |
+| Need                                           | Command                                                                                                                           |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| CI gate (fix, then check)                      | `make precommit-fix`                                                                                                              |
+| All checks (lint + types + sec + tests)        | `make verify`                                                                                                                     |
+| Lint (JS + CSS + Python + Markdown)            | `make lint`                                                                                                                       |
+| Auto-fix lint + format                         | `make fix`                                                                                                                        |
+| Full test suite (JS + Python, coverage)        | `make test`                                                                                                                       |
+| Scoped JS test (fast, no coverage)             | `npx jest <path/to/test>`                                                                                                         |
+| Scoped Python check (fast)                     | `venv/bin/ruff check <path>` (also `black`, `mypy`)                                                                               |
+| JS strict type check                           | `npx tsc -p jsconfig.json`                                                                                                        |
+| Scoped JS / CSS / LaTeX lint                   | `npx eslint <path.js> --max-warnings=0`, `npx stylelint <path.css>`, `venv/bin/python -m scripts.agents.check_md_latex <path.md>` |
+| Generated-commands freshness check             | `make sync-check`                                                                                                                 |
+| Dependency-structure gate (JS)                 | `make depcheck`                                                                                                                   |
+| Validate DESIGN.md tokens & contrast           | `make design-check`                                                                                                               |
+| JS mutation test (scoped, manual only)         | `make mutate-js MUTATE=js/utils/host.js`                                                                                          |
+| Py mutation test (scoped, manual only)         | `make mutate-py SCOPE='scripts.utils.security_utils.*'`                                                                           |
+| Dev server (serves repo root at :8000)         | `make serve`                                                                                                                      |
+| Headless screenshot (visual verify)            | `make screenshot URL=/terminal/`                                                                                                  |
+| Page smoke (console/CSP errors)                | `make smoke`                                                                                                                      |
+| Analysis pane layout gate (headless)           | `make analysis-layout-check`                                                                                                      |
+| Install Chromium for headless gates            | `make ensure-playwright`                                                                                                          |
+| Run TWRR data pipeline locally                 | `make twrr-refresh`                                                                                                               |
+| Validate regenerated TWRR data (gate)          | `make twrr-validate`                                                                                                              |
+| Run market + Anki circle-of-competence screen  | `make screen` (public JSON: `make screen-public`)                                                                                 |
+| Privacy-safe Anki graph & alias diagnostic     | `make anki-diag`                                                                                                                  |
+| Regenerate AVIF/WebP background tiers          | `make images`                                                                                                                     |
+| Deploy Cloudflare Worker (`api.lyeutsaon.com`) | `make deploy-worker`                                                                                                              |
 
 - Use scoped commands for the edit→verify loop and `make` targets for
   whole-repo runs. Finish file edits before running tests that import them;
@@ -166,6 +166,10 @@ visual is a draft marked "visual review required".
   `venv/bin/`. A linked worktree has no local `venv/`: `make` resolves the
   main checkout's, and direct calls use
   `$(git rev-parse --path-format=absolute --git-common-dir | sed 's|/.git$||')/venv/bin/<tool>`.
+  Direct `pytest --cov` runs should pass dotted module names
+  (`--cov=scripts.<mod>`) and
+  `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`
+  (matching `Makefile`) to avoid macOS Python 3.13 `curl_cffi` GC segfaults.
 - Setup: `make install-dev` (pip + `requirements-dev.txt` + `npm ci`). Without
   the Python side, `make test` silently runs only the JS half — confirm both
   jest and pytest ran.

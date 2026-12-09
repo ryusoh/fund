@@ -156,6 +156,15 @@ module.exports = [
         },
         rules: {
             'no-console': 'off',
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector:
+                        "CallExpression[callee.object.name='jest'][callee.property.name='unstable_mockModule']",
+                    message:
+                        'Jest runs in CJS mode via babel-jest; jest.unstable_mockModule is a silent no-op. Use jest.mock() or jest.spyOn() instead (see docs/testing-notes.md).',
+                },
+            ],
         },
     },
     {
