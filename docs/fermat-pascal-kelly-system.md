@@ -462,6 +462,33 @@ Full mathematical derivations and `/grill-me` decisions live in
       to gitignored `.agents/state/` while `--public-out` writes strictly
       financial-only JSON for git/Pages.
 
+### 5.1 Harness-Neutral Yahoo CSV Screener Input
+
+`scripts/analysis/screener.py --yahoo-csv PATH` imports Yahoo-compatible
+stock-info CSV rows into the selected `--cache` before screening. The importer
+(`scripts/analysis/yahoo_csv.py`) uses only the Python standard library: any
+agent harness, direct export, or manual acquisition step can produce the input.
+It normalizes known numeric metrics, uppercases symbols, omits null fields, and
+rejects malformed values or duplicate symbols without modifying an existing
+cache. Unrelated cache entries are preserved, and no production `data/` files
+are written.
+
+Use `--offline` to prevent live fetches. This verified smoke command screens the
+synthetic AVGO fixture without network or Anki access:
+
+```bash
+venv/bin/python -m scripts.analysis.screener \
+  --yahoo-csv tests/python/fixtures/yahoo_stock_info.csv \
+  --cache .agents/state/yahoo_csv_smoke_cache.json \
+  --tickers AVGO \
+  --offline --no-anki \
+  --out .agents/state/yahoo_csv_smoke_out.json
+```
+
+For an actual snapshot, replace the fixture path with the exported CSV. Omit the
+custom `--cache` and `--out` options to use the screener's normal gitignored
+`.agents/state/` locations.
+
 ---
 
 ## 6. Portfolio Risk-Adjusted Ratios & Multi-Factor Attribution

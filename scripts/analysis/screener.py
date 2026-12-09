@@ -43,6 +43,7 @@ from scripts.analysis.anki_screener_seed import (
     score_ticker_competence,
 )
 from scripts.analysis.sync_configs import load_watchlist
+from scripts.analysis.yahoo_csv import import_yahoo_csv
 from scripts.utils.yf_cache import configure_yfinance_cache
 
 if yf is not None:
@@ -803,6 +804,13 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--bucket", type=str, default=None, help="Filter curated theme bucket.")
     parser.add_argument("--tickers", type=str, default=None, help="Comma-separated ticker list.")
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE_PATH)
+    parser.add_argument(
+        "--yahoo-csv",
+        type=Path,
+        default=None,
+        metavar="PATH",
+        help="Import Yahoo-compatible stock-info CSV into --cache before screening.",
+    )
     parser.add_argument("--market-cache", type=Path, default=DEFAULT_MARKET_CACHE_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PATH)
     parser.add_argument(
@@ -826,7 +834,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _build_parser().parse_args(argv)
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    if args.yahoo_csv is not None:
+        try:
+            import_yahoo_csv(args.yahoo_csv, args.cache)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     payload = run_screener(
         universe_path=args.universe,
         cache_path=args.cache,
