@@ -102,6 +102,13 @@ is pinned by tests):
 
 ## Design 2 — Drawdown-constrained sizing
 
+> **Status note (2026-12-09):** Implemented via the deterministic Busseti–Ryu–Boyd
+> (2016, arXiv:1603.06183) convex supermartingale bound instead of the
+> Monte Carlo worker grid search below (`scripts/analysis/kelly_math.py`,
+> `js/pages/analysis/decision.js`, and `scripts/analysis/portfolio_kelly.py`).
+> See [docs/fermat-pascal-kelly-system.md](../fermat-pascal-kelly-system.md)
+> §3.3–3.4.
+
 **Goal:** answer "what fraction keeps my drawdown risk tolerable?" alongside
 "what fraction maximizes growth?". Theory anchor: Grossman & Zhou 1993
 (growth-optimal s.t. wealth never below a floor fraction of its running max);

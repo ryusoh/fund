@@ -23,5 +23,15 @@
     "edgarOutage": {
         "consecutiveTickerWarnRuns": 2,
         "systemicErrorFractionCritical": 0.5
+    },
+    "correlation": {
+        "lookbackDays": 60,
+        "minOverlapDays": 30,
+        "excludeBroadEtfs": true,
+        "broadEtfMinSectors": 3,
+        "pairWarn": 0.65,
+        "pairCritical": 0.8,
+        "portfolioAvgWarn": 0.55,
+        "portfolioAvgCritical": 0.7
     }
 }

@@ -426,3 +426,23 @@ def test_cli_main_modes_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture
     eps_parsed = json.loads(capsys.readouterr().out)
     assert eps_parsed["effectiveEps"] == 12.5
     assert eps_parsed["valuation"]["bands"]["buy"] > parsed["valuation"]["bands"]["buy"]
+
+
+def test_valuation_summary_and_report_include_brb_fields(tmp_path: Path) -> None:
+    from scripts.analysis.belief_gap import (
+        analyze_ticker_gap,
+        format_ticker_report,
+        load_analysis_universe,
+    )
+
+    configs, fund_prices, holdings = load_analysis_universe()
+    rep = analyze_ticker_gap("VT", configs, fund_prices, holdings, snapshot_only=True)
+    val = rep["valuation"]
+    assert val is not None
+    assert val["brbKelly"] is not None
+    assert val["brbDrawdownBound"] is not None
+    assert 0.0 <= val["brbKelly"] <= val["fullKelly"]
+    assert 0.0 <= val["brbDrawdownBound"] <= 1.0
+    text = format_ticker_report(rep)
+    assert "BRB(30%,5%)" in text
+    assert "P(DD>30%)≤" in text

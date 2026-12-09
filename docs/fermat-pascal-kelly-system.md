@@ -203,6 +203,65 @@ non-callable insurance float. Pair high-volatility concentrated holdings against
 risk-adjusted Sharpe / `BAB` attribution (§6) so leverage-constrained high-beta
 exposure is not mistaken for alpha.
 
+### 3.3 Busseti–Ryu–Boyd Drawdown-Constrained Kelly & Probability Bound
+
+Following Busseti, Ryu & Boyd (2016, _Risk-Constrained Kelly Gambling_,
+arXiv:1603.06183), we pair unconstrained GH-7 Kelly with a convex moment bound
+over the exact same GH-7 state set $(p_{i,k}, R_{i,k})$. For drawdown tolerance
+$(\alpha, \beta)$ — defaulting to `DEFAULT_MAX_DRAWDOWN = 0.30` ($\alpha = 1 -
+0.30$) and `DEFAULT_DRAWDOWN_TOLERANCE = 0.05` — define risk-aversion exponent
+$\lambda = \ln\beta / \ln(1 - d_{\max})$. When portfolio gross returns satisfy
+
+$$
+\mathbb{E}\!\left[\bigl(1 + r_f + f(R_{i,k} - r_f)\bigr)^{-\lambda}\right] \le 1
+$$
+
+wealth raised to $-\lambda$ forms a non-negative supermartingale, so Ville's
+maximal inequality guarantees $\mathbb{P}(\inf_{t \ge 0} W_t < (1 - d_{\max})
+W_0) \le \beta$.
+
+- **Parity implementations:** `solve_brb_kelly` and `compute_brb_drawdown_bound`
+  in `scripts/analysis/kelly_math.py`, mirrored 1:1 by `solveBrbKelly` and
+  `computeBrbDrawdownBound` in `js/pages/analysis/decision.js` (gated to
+  `1e-4` parity in `tests/python/test_analysis_math_parity.py`) and surfaced in
+  `scripts/analysis/belief_gap.py`.
+- **Single-asset raw vs. excess-over-risk-free behavior:** In 1D isolation against
+  $r_f = 4\%$, the raw moment bound is naturally slack on single stocks with
+  moderate `fullKelly` (the cash cushion $(1+r_f)^{-\lambda} < 1$ absorbs most
+  of the risk, binding mainly on near-100% positions such as `VT`), whereas the
+  discounted excess-over-$r_f$ variant (`excess_only=True`) reduces near
+  lognormality to $f_{\text{BRB}} \approx \frac{2}{\lambda+1} f^{\ast}$ while
+  penalizing severe discrete Bear tails more sharply than uniform Half-Kelly.
+- **Role in Gate 3:** `derived.kelly` (`fullKelly`, `scaledKelly`) and Gate 3
+  `targetWeight` remain Half-Kelly for single-ticker verdicts; `brbKelly` and
+  `brbDrawdownBound` (evaluated at `scaledKelly`) are diagnostic risk readouts
+  and prerequisites for any future `cap > 1.0` levered sizing.
+
+### 3.4 Joint Multi-Asset BRB Portfolio Optimizer
+
+Single-ticker sizing treats each holding against cash in isolation and misses
+cross-asset co-movement (where Half-Kelly scales all positions uniformly). The
+offline CLI `scripts/analysis/portfolio_kelly.py` (`make portfolio-kelly`) solves
+the joint multi-asset BRB problem over `data/historical_prices.json` and
+per-ticker `data/analysis/<SYM>.json` expectations:
+
+1. **Expectations + empirical covariance alignment:** Extracts aligned weekday
+   simple returns over the trailing 252 trading days (`extract_aligned_daily_returns`)
+   and multiplicatively recenters each asset's daily gross return so its sample
+   mean matches its Fermat–Pascal model $(1 + \text{expectedCagr})^{1/252}$ while
+   preserving empirical cross-asset correlation, volatility, and joint crash
+   days (`build_recentered_gross_returns`), alongside a daily $r_f$ cash column.
+2. **Dual-bisection projected-gradient solver:** Maximizes
+   $\mathbb{E}[\ln(r_t^\top b)] - \nu\,\mathbb{E}[(r_t^\top b)^{-\lambda}]$ over
+   the capped simplex $\{0 \le b \le w_{\max}, \sum b_i = 1\}$ via Barzilai–Borwein
+   projected gradient (`solve_penalized_kelly`) and bisection on $\nu \ge 0$
+   (`solve_joint_brb_kelly`) until $\mathbb{E}[(r_t^\top b)^{-\lambda}] \le 1$.
+3. **Diagnostic output:** Compares `Current`, `Per-Ticker 1/2K`, `Joint FullK
+(capped)`, `Joint BRB (capped)`, and `Joint BRB (uncapped)` with annualized
+   geometric CAGR, volatility, `compute_portfolio_brb_bound`, and weighted
+   average pairwise correlation $\bar{\rho}$. Privacy-safe (weights and ratios
+   only; zero dollar balances or share counts).
+
 ---
 
 ## 4. Deterministic 3-Gate Decision Engine
@@ -306,15 +365,23 @@ Full mathematical derivations and `/grill-me` decisions live in
       `edgarCheckedCount`, and optional `edgarSkippedReason` telemetry).
     - `scripts/analysis/risk_alerts.py` (`make risk-alerts`) evaluates
       Munger-calibrated Gate 1, valuation zones (`OVERVALUED`/`DEEP_VALUE`),
-      `CAP_BREACH`, look-through sector and thematic cluster caps, ADV exit
-      liquidity, unreviewed filings, overdue predictions, and EDGAR outage
-      telemetry against `data/analysis/risk_policy.json`, persists state-diffed
+      `CAP_BREACH`, look-through sector and thematic cluster caps, trailing
+      60-day realized return correlation (`CORR_PAIR` excluding broad
+      multi-sector ETFs, plus `CORR_PORTFOLIO_AVG` and the diversification Sharpe
+      multiplier $\sqrt{N/(1+(N-1)\bar{\rho})}$, configured in
+      `data/analysis/risk_policy.json` `correlation`), ADV exit liquidity,
+      unreviewed filings, overdue predictions, and EDGAR outage telemetry
+      against `data/analysis/risk_policy.json`, persists state-diffed
       `data/analysis/alerts.json`, and drives the rolling GitHub Issue
       (`[Monitor] Active Portfolio & Pipeline Alerts`, label `monitor`) via
       `.github/workflows/analysis-sync.yml` (nightly transitions),
       `.github/workflows/prediction-sweep.yml` (Monday digest), and
       `.github/workflows/pipeline-failure-alert.yml` (`workflow_run` failure
-      watcher).
+      watcher). Mechanical $-5\% / -7.5\%$ price stop-losses from pod-shop
+      playbooks are intentionally **not** used: at $34\text{--}60\%$ equity
+      volatility they fire on routine short-term noise, so position exits remain
+      thesis- and calibration-driven via Gate 1 (`thesis_intact_probability`)
+      and `calibration_report.py`.
     - `scripts/analysis/prediction_sweeper.py` reports overdue unresolved
       predictions in `data/analysis/*.json`.
     - `scripts/analysis/calibration_report.py` (`make calibration-report`)
@@ -385,11 +452,11 @@ Deferred Tier-B layers are specified in
 legacy browser Monte Carlo was removed from the terminal pane during the
 Decision Chart redesign.
 
-| Layer                          | Status          | Design Reference                                                         |
-| ------------------------------ | --------------- | ------------------------------------------------------------------------ |
-| Monte Carlo path simulation    | Not implemented | `kelly-tier-b-design.md` Design 1 (correlated CAGR/PE + path simulation) |
-| Drawdown-constrained sizing    | Not implemented | `kelly-tier-b-design.md` Design 2 (pair with any `cap > 1.0` leverage)   |
-| Joint multi-asset macro states | Not implemented | `kelly-tier-b-design.md` Design 3 (shared macro state covariance)        |
-| Calibration checkpoints        | Partial         | `scenario_checkpoints.py` + `prediction_sweeper.py` (Design 4)           |
-| Bayesian parameter posteriors  | Not implemented | `kelly-tier-b-design.md` Design 5                                        |
-| Option-implied RND comparison  | Not implemented | Breeden–Litzenberger smile extraction vs. subjective scenario tails      |
+| Layer                          | Status                                 | Design Reference                                                         |
+| ------------------------------ | -------------------------------------- | ------------------------------------------------------------------------ |
+| Monte Carlo path simulation    | Not implemented                        | `kelly-tier-b-design.md` Design 1 (correlated CAGR/PE + path simulation) |
+| Drawdown-constrained sizing    | Implemented (BRB convex bound)         | §3.3 (`kelly_math.py`, `decision.js`, `portfolio_kelly.py`)              |
+| Joint multi-asset macro states | Partial (empirical-covariance BRB CLI) | §3.4 (`portfolio_kelly.py`); explicit `macroState` scenarios deferred    |
+| Calibration checkpoints        | Partial                                | `scenario_checkpoints.py` + `prediction_sweeper.py` (Design 4)           |
+| Bayesian parameter posteriors  | Not implemented                        | `kelly-tier-b-design.md` Design 5                                        |
+| Option-implied RND comparison  | Not implemented                        | Breeden–Litzenberger smile extraction vs. subjective scenario tails      |

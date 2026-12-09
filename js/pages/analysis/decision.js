@@ -10,6 +10,8 @@ export const GH7_WEIGHTS = [
 
 export const DEFAULT_RISK_FREE_RATE = 0.04;
 export const KELLY_FRACTION_CAP = 1;
+export const DEFAULT_MAX_DRAWDOWN = 0.3;
+export const DEFAULT_DRAWDOWN_TOLERANCE = 0.05;
 
 const DAY_MS = 86_400_000;
 const STALE_AGE_MS = 7 * DAY_MS;
@@ -384,6 +386,198 @@ export function solveGh7Kelly(
     return (lo + hi) / 2;
 }
 
+function computeBrbLambda(maxDrawdown, drawdownTolerance) {
+    if (!isFiniteNumber(maxDrawdown) || maxDrawdown <= 0 || maxDrawdown >= 1) {
+        return null;
+    }
+    if (!isFiniteNumber(drawdownTolerance) || drawdownTolerance <= 0 || drawdownTolerance >= 1) {
+        return null;
+    }
+    return Math.log(drawdownTolerance) / Math.log(1 - maxDrawdown);
+}
+
+function computeBrbMoment(states, riskFreeRate, fraction, lam, excessOnly) {
+    const num = excessOnly ? 1 + riskFreeRate : 1;
+    let total = 0;
+    for (let i = 0; i < states.length; i++) {
+        const { prob, ret } = states[i];
+        const ratio = (1 + riskFreeRate + fraction * (ret - riskFreeRate)) / num;
+        if (ratio <= 0) {
+            return Infinity;
+        }
+        const exponent = -lam * Math.log(ratio);
+        if (exponent > 700) {
+            return Infinity;
+        }
+        total += prob * Math.exp(exponent);
+    }
+    return total;
+}
+
+function areBrbBaseParamsValid(sigma, riskFreeRate, extraNonNegative) {
+    if (!isFiniteNumber(sigma) || sigma < 0) {
+        return false;
+    }
+    if (!isFiniteNumber(riskFreeRate) || 1 + riskFreeRate <= 0) {
+        return false;
+    }
+    return isFiniteNumber(extraNonNegative) && extraNonNegative >= 0;
+}
+
+function bisectBrbFraction(states, riskFreeRate, fullKelly, lam, excessOnly) {
+    let lo = 0;
+    let hi = fullKelly;
+    for (let i = 0; i < 80; i++) {
+        const mid = (lo + hi) / 2;
+        if (computeBrbMoment(states, riskFreeRate, mid, lam, excessOnly) <= 1) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return (lo + hi) / 2;
+}
+
+export function solveBrbKelly(
+    kellyReturns,
+    sigma,
+    {
+        riskFreeRate = DEFAULT_RISK_FREE_RATE,
+        cap = KELLY_FRACTION_CAP,
+        maxDrawdown = DEFAULT_MAX_DRAWDOWN,
+        drawdownTolerance = DEFAULT_DRAWDOWN_TOLERANCE,
+        excessOnly = false,
+    } = {}
+) {
+    const lam = computeBrbLambda(maxDrawdown, drawdownTolerance);
+    if (!areBrbBaseParamsValid(sigma, riskFreeRate, cap) || lam === null) {
+        return null;
+    }
+    const states = expandGh7States(kellyReturns, sigma);
+    const fullKelly = states ? solveGh7Kelly(kellyReturns, sigma, riskFreeRate, cap) : null;
+    if (fullKelly === null || fullKelly === 0) {
+        return fullKelly;
+    }
+    if (computeBrbMoment(states, riskFreeRate, fullKelly, lam, excessOnly) <= 1) {
+        return fullKelly;
+    }
+    if (!excessOnly && computeBrbMoment(states, riskFreeRate, 0, lam, false) > 1) {
+        return 0;
+    }
+    return bisectBrbFraction(states, riskFreeRate, fullKelly, lam, excessOnly);
+}
+
+function collectBrbStateRatios(states, riskFreeRate, fraction, excessOnly) {
+    const num = excessOnly ? 1 + riskFreeRate : 1;
+    const ratios = [];
+    for (let i = 0; i < states.length; i++) {
+        const ratio = (1 + riskFreeRate + fraction * (states[i].ret - riskFreeRate)) / num;
+        if (ratio <= 0) {
+            return null;
+        }
+        ratios.push({ prob: states[i].prob, ratio });
+    }
+    return ratios;
+}
+
+function summarizeRatioGrowth(ratios) {
+    let logGrowth = 0;
+    let allAboveOne = true;
+    for (let i = 0; i < ratios.length; i++) {
+        logGrowth += ratios[i].prob * Math.log(ratios[i].ratio);
+        if (ratios[i].ratio < 1) {
+            allAboveOne = false;
+        }
+    }
+    return { logGrowth, allAboveOne };
+}
+
+function solveBrbLambdaRoot(states, riskFreeRate, fraction, excessOnly) {
+    let lamHi = 1;
+    while (
+        computeBrbMoment(states, riskFreeRate, fraction, lamHi, excessOnly) <= 1 &&
+        lamHi < 1e6
+    ) {
+        lamHi *= 2;
+    }
+    if (computeBrbMoment(states, riskFreeRate, fraction, lamHi, excessOnly) <= 1) {
+        return null;
+    }
+    let lo = 0;
+    let hi = lamHi;
+    for (let i = 0; i < 80; i++) {
+        const mid = (lo + hi) / 2;
+        if (computeBrbMoment(states, riskFreeRate, fraction, mid, excessOnly) <= 1) {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    return (lo + hi) / 2;
+}
+
+export function computeBrbDrawdownBound(
+    kellyReturns,
+    sigma,
+    fraction,
+    {
+        riskFreeRate = DEFAULT_RISK_FREE_RATE,
+        maxDrawdown = DEFAULT_MAX_DRAWDOWN,
+        excessOnly = false,
+    } = {}
+) {
+    if (
+        !areBrbBaseParamsValid(sigma, riskFreeRate, fraction) ||
+        !isFiniteNumber(maxDrawdown) ||
+        maxDrawdown <= 0 ||
+        maxDrawdown >= 1
+    ) {
+        return null;
+    }
+    const states = expandGh7States(kellyReturns, sigma);
+    if (!states) {
+        return null;
+    }
+    const ratios = collectBrbStateRatios(states, riskFreeRate, fraction, excessOnly);
+    if (!ratios) {
+        return 1;
+    }
+    const { logGrowth, allAboveOne } = summarizeRatioGrowth(ratios);
+    if (logGrowth <= 0) {
+        return 1;
+    }
+    if (allAboveOne) {
+        return 0;
+    }
+    const lamStar = solveBrbLambdaRoot(states, riskFreeRate, fraction, excessOnly);
+    if (lamStar === null) {
+        return 0;
+    }
+    return Math.min(1, Math.max(0, Math.exp(lamStar * Math.log(1 - maxDrawdown))));
+}
+
+function computeBrbMetrics(kellyReturns, volatility, riskFreeRate, scaledKelly, preferences) {
+    const maxDrawdown = pickFiniteNumber([preferences.maxDrawdown], DEFAULT_MAX_DRAWDOWN);
+    const drawdownTolerance = pickFiniteNumber(
+        [preferences.drawdownTolerance],
+        DEFAULT_DRAWDOWN_TOLERANCE
+    );
+    const brbKelly = solveBrbKelly(kellyReturns, volatility, {
+        riskFreeRate,
+        cap: KELLY_FRACTION_CAP,
+        maxDrawdown,
+        drawdownTolerance,
+    });
+    const brbDrawdownBound =
+        scaledKelly !== null
+            ? computeBrbDrawdownBound(kellyReturns, volatility, scaledKelly, {
+                  riskFreeRate,
+                  maxDrawdown,
+              })
+            : null;
+    return { brbKelly, brbDrawdownBound };
+}
+
 function buildEmptyMetrics(baseMeta, outcomes) {
     return {
         ...baseMeta,
@@ -394,6 +588,8 @@ function buildEmptyMetrics(baseMeta, outcomes) {
         edge: null,
         fullKelly: null,
         scaledKelly: null,
+        brbKelly: null,
+        brbDrawdownBound: null,
         scenarioVolatility: null,
         kellyReturns: [],
         expectedTerminalPrice: null,
@@ -473,6 +669,13 @@ export function computeMetrics(config) {
     const scenarioVolatility = computeScenarioVolatility(kellyReturns);
     const fullKelly = solveGh7Kelly(kellyReturns, volatility, riskFreeRate, KELLY_FRACTION_CAP);
     const scaledKelly = fullKelly !== null && kellyScale >= 0 ? fullKelly * kellyScale : null;
+    const { brbKelly, brbDrawdownBound } = computeBrbMetrics(
+        kellyReturns,
+        volatility,
+        riskFreeRate,
+        scaledKelly,
+        preferences
+    );
     const expectedTerminalTotalValue = expectedMultiple * price;
     const hasPriceOnly = outcomes.every((o) => isFiniteNumber(o.terminalPrice));
     const expectedTerminalPrice = hasPriceOnly
@@ -490,6 +693,8 @@ export function computeMetrics(config) {
         edge: expectedCagr - benchmark,
         fullKelly,
         scaledKelly,
+        brbKelly,
+        brbDrawdownBound,
         scenarioVolatility,
         kellyReturns,
         expectedTerminalPrice,

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from scripts.analysis import sync_configs
+from scripts.analysis.kelly_math import compute_brb_drawdown_bound, solve_brb_kelly
 
 ROOT = Path(__file__).resolve().parents[2]
 DECISION_JS = ROOT / "js" / "pages" / "analysis" / "decision.js"
@@ -26,6 +27,8 @@ def _run_js_metrics(configs: list[dict]) -> list[dict]:
         "    expectedCagr: m.expectedCagr,\n"
         "    fullKelly: m.fullKelly,\n"
         "    scaledKelly: m.scaledKelly,\n"
+        "    brbKelly: m.brbKelly,\n"
+        "    brbDrawdownBound: m.brbDrawdownBound,\n"
         "  };\n"
         "});\n"
         "process.stdout.write(JSON.stringify(out));\n"
@@ -150,3 +153,31 @@ def test_python_js_math_parity_on_live_and_edge_configs() -> None:
         _assert_parity(py_derived["expectedCagr"], js_out["expectedCagr"], f"{sym}.expectedCagr")
         _assert_parity(py_kelly["fullKelly"], js_out["fullKelly"], f"{sym}.fullKelly")
         _assert_parity(py_kelly["scaledKelly"], js_out["scaledKelly"], f"{sym}.scaledKelly")
+
+        metrics = sync_configs._compute_scenario_metrics(py_cfg)
+        if metrics is None:
+            py_brb = None
+            py_dd_bound = None
+        else:
+            _, _, scenario_returns = metrics
+            prefs = (py_cfg.get("model") or {}).get("preferences") or {}
+            overrides = prefs.get("overrides") or {}
+            sigma = overrides.get("volatility", (py_cfg.get("risk") or {}).get("volatility"))
+            rf = prefs.get("riskFreeRate", 0.04)
+            kelly_scale = prefs.get("kellyScale", 0.5)
+            py_brb = solve_brb_kelly(scenario_returns, sigma, rf)
+            py_fk = py_kelly["fullKelly"]
+            raw_fk = (
+                py_kelly["scaledKelly"] / kelly_scale
+                if py_kelly["scaledKelly"] is not None and kelly_scale > 0
+                else py_fk
+            )
+            py_dd_bound = (
+                compute_brb_drawdown_bound(
+                    scenario_returns, sigma, raw_fk * kelly_scale, risk_free_rate=rf
+                )
+                if raw_fk is not None and kelly_scale >= 0
+                else None
+            )
+        _assert_parity(py_brb, js_out["brbKelly"], f"{sym}.brbKelly")
+        _assert_parity(py_dd_bound, js_out["brbDrawdownBound"], f"{sym}.brbDrawdownBound")

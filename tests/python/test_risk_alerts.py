@@ -314,3 +314,80 @@ def test_cli_write_and_github_out_roundtrip(tmp_path: Path) -> None:
     assert state["hasDigest"] is True  # PRED_OVERDUE:anet-past
     assert "CAP_BREACH:ANET" in (gh_out / "issue_body.md").read_text(encoding="utf-8")
     assert "PRED_OVERDUE:anet-past" in (gh_out / "digest_comment.md").read_text(encoding="utf-8")
+
+
+def _build_weekday_prices(returns: list[float], start_price: float = 100.0) -> dict[str, float]:
+    out: dict[str, float] = {}
+    cur = datetime.date(2026, 9, 1)
+    price = start_price
+    idx = 0
+    while idx <= len(returns):
+        if cur.weekday() < 5:
+            out[cur.isoformat()] = round(price, 6)
+            if idx < len(returns):
+                price *= 1.0 + returns[idx]
+            idx += 1
+        cur += datetime.timedelta(days=1)
+    return out
+
+
+def test_evaluate_correlation_alerts_pairs_etf_exclusion_and_portfolio_avg() -> None:
+    policy = _base_policy()
+    reports = [
+        {"symbol": "AAA", "currentWeight": 0.40},
+        {"symbol": "BBB", "currentWeight": 0.35},
+        {"symbol": "VT", "currentWeight": 0.25},
+    ]
+    base_rets = [0.012 if i % 2 == 0 else -0.009 for i in range(60)]
+    near_dup = [r + (0.0005 if i % 3 == 0 else -0.0005) for i, r in enumerate(base_rets)]
+    historical_prices = {
+        "AAA": _build_weekday_prices(base_rets),
+        "BBB": _build_weekday_prices(near_dup),
+        "VT": _build_weekday_prices(base_rets),
+    }
+    sector_allocations = {"VT": {"Technology": 40.0, "Financials": 30.0, "Industrials": 30.0}}
+
+    alerts = risk_alerts.evaluate_correlation_alerts(
+        reports, historical_prices, sector_allocations, policy
+    )
+    by_id = {a["id"]: a for a in alerts}
+    assert by_id["CORR_PAIR:AAA:BBB"]["severity"] == "CRITICAL"
+    # VT is a broad >=3 sector ETF so pairwise CORR_PAIR alerts against VT are excluded
+    assert "CORR_PAIR:AAA:VT" not in by_id
+    assert "CORR_PAIR:BBB:VT" not in by_id
+    # Portfolio weighted average still includes all held assets and triggers CRITICAL (> 0.70)
+    assert by_id["CORR_PORTFOLIO_AVG"]["severity"] == "CRITICAL"
+    for alert in alerts:
+        assert "$" not in f"{alert['title']} {alert['detail']}"
+
+    # When excludeBroadEtfs is disabled, VT pairwise alerts fire too; WARN threshold also tested
+    policy_include_etf = {
+        **policy,
+        "correlation": {**policy["correlation"], "excludeBroadEtfs": False, "pairCritical": 1.1},
+    }
+    alerts_with_etf = risk_alerts.evaluate_correlation_alerts(
+        reports, historical_prices, sector_allocations, policy_include_etf
+    )
+    etf_by_id = {a["id"]: a for a in alerts_with_etf}
+    assert etf_by_id["CORR_PAIR:AAA:VT"]["severity"] == "WARN"
+
+
+def test_evaluate_correlation_alerts_skips_short_overlap_zero_var_and_empty_prices() -> None:
+    policy = _base_policy()
+    reports = [
+        {"symbol": "AAA", "currentWeight": 0.50},
+        {"symbol": "BBB", "currentWeight": 0.50},
+    ]
+    assert risk_alerts.evaluate_correlation_alerts(reports, {}, {}, policy) == []
+
+    short_prices = {
+        "AAA": _build_weekday_prices([0.01, -0.01] * 5),
+        "BBB": _build_weekday_prices([0.01, -0.01] * 5),
+    }
+    assert risk_alerts.evaluate_correlation_alerts(reports, short_prices, {}, policy) == []
+
+    flat_prices = {
+        "AAA": _build_weekday_prices([0.0] * 40),
+        "BBB": _build_weekday_prices([0.01 if i % 2 == 0 else -0.01 for i in range(40)]),
+    }
+    assert risk_alerts.evaluate_correlation_alerts(reports, flat_prices, {}, policy) == []

@@ -1,0 +1,134 @@
+"""Tests for Busseti-Ryu-Boyd drawdown-constrained Kelly and probability bound."""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from scripts.analysis.kelly_math import (
+    _brb_lambda,
+    _brb_moment,
+    _expand_gh7_states,
+    compute_brb_drawdown_bound,
+    solve_brb_kelly,
+    solve_gh7_kelly,
+)
+
+
+def test_brb_kelly_non_binding_matches_full_kelly_and_binding_reduces() -> None:
+    # High expected return, moderate vol: full Kelly is high, raw BRB binds below 1.0
+    returns = [(0.6, 0.25), (0.4, -0.15)]
+    sigma = 0.20
+    rf = 0.04
+
+    fk = solve_gh7_kelly(returns, sigma, rf, cap=1.0)
+    assert fk is not None and fk > 0.6
+
+    # Loose constraint (40% DD, 20% tol) vs tight constraint (20% DD, 5% tol)
+    loose = solve_brb_kelly(returns, sigma, rf, cap=1.0, max_drawdown=0.40, drawdown_tolerance=0.20)
+    tight = solve_brb_kelly(returns, sigma, rf, cap=1.0, max_drawdown=0.20, drawdown_tolerance=0.05)
+    assert loose is not None and tight is not None
+    assert 0.0 < tight < loose <= fk
+
+    # Verify BRB moment inequality holds tightly at binding solution
+    lam = _brb_lambda(0.20, 0.05)
+    states = _expand_gh7_states(returns, sigma)
+    assert lam is not None and states is not None
+    assert _brb_moment(states, rf, tight, lam, excess_only=False) == pytest.approx(1.0, abs=1e-4)
+
+
+def test_brb_excess_only_captures_skew_and_approaches_thorp_on_lognormal() -> None:
+    # Mild edge, zero rf -> excess_only == raw; check monotonicity and skew sensitivity
+    symmetric = [(0.5, 0.16), (0.5, -0.08)]
+    skewed = [(0.9, 0.10), (0.1, -0.50)]
+
+    k_sym_fk = solve_gh7_kelly(symmetric, 0.0, risk_free_rate=0.0, cap=1.0)
+    k_sym_brb = solve_brb_kelly(
+        symmetric, 0.0, risk_free_rate=0.0, cap=1.0, max_drawdown=0.30, drawdown_tolerance=0.10
+    )
+    assert k_sym_fk is not None and k_sym_brb is not None
+    assert k_sym_brb < k_sym_fk
+
+    k_skew_fk = solve_gh7_kelly(skewed, 0.0, risk_free_rate=0.0, cap=1.0)
+    k_skew_brb = solve_brb_kelly(
+        skewed, 0.0, risk_free_rate=0.0, cap=1.0, max_drawdown=0.30, drawdown_tolerance=0.05
+    )
+    assert k_skew_fk is not None and k_skew_brb is not None
+    # Severe -50% tail forces BRB fraction far below Half-Kelly
+    assert k_skew_brb < 0.5 * k_skew_fk
+
+    # Excess-only mode vs raw mode when rf > 0
+    raw_k = solve_brb_kelly(
+        symmetric, 0.15, risk_free_rate=0.04, cap=1.0, max_drawdown=0.30, drawdown_tolerance=0.10
+    )
+    exc_k = solve_brb_kelly(
+        symmetric,
+        0.15,
+        risk_free_rate=0.04,
+        cap=1.0,
+        max_drawdown=0.30,
+        drawdown_tolerance=0.10,
+        excess_only=True,
+    )
+    assert raw_k is not None and exc_k is not None
+    assert exc_k <= raw_k
+
+
+def test_brb_drawdown_bound_inverts_solve_brb_kelly_and_matches_thorp_limit() -> None:
+    returns = [(0.6, 0.25), (0.4, -0.15)]
+    sigma = 0.20
+    rf = 0.04
+    max_dd = 0.25
+    tol = 0.08
+
+    k_brb = solve_brb_kelly(
+        returns, sigma, rf, cap=1.0, max_drawdown=max_dd, drawdown_tolerance=tol
+    )
+    assert k_brb is not None
+    bound = compute_brb_drawdown_bound(
+        returns, sigma, k_brb, risk_free_rate=rf, max_drawdown=max_dd
+    )
+    assert bound == pytest.approx(tol, abs=1e-4)
+
+    # Negative log-growth gives bound 1.0; all-winning states give 0.0
+    assert compute_brb_drawdown_bound([(1.0, -0.05)], 0.0, 1.0, risk_free_rate=0.04) == 1.0
+    assert (
+        compute_brb_drawdown_bound([(1.0, 0.01)], 0.0, 1.0, risk_free_rate=0.04, excess_only=True)
+        == 1.0
+    )
+    assert compute_brb_drawdown_bound([(1.0, 0.12)], 0.0, 1.0, risk_free_rate=0.04) == 0.0
+
+    # Continuous-limit sanity: small drift & vol at zero rf -> bound approx (1 - max_dd)^(2/c - 1)
+    # Use small annualized step (0.04 drift, 0.20 vol) scaled by 1/16 to approximate diffusion
+    dt = 1.0 / 16.0
+    mu_dt = 0.08 * dt
+    sig_dt = 0.20 * math.sqrt(dt)
+    fk_diff = solve_gh7_kelly([(1.0, mu_dt)], sig_dt, risk_free_rate=0.0, cap=10.0)
+    assert fk_diff is not None
+    half_k = 0.5 * fk_diff
+    brb_bound = compute_brb_drawdown_bound(
+        [(1.0, mu_dt)], sig_dt, half_k, risk_free_rate=0.0, max_drawdown=0.30
+    )
+    thorp_approx = (1.0 - 0.30) ** (2.0 / 0.5 - 1.0)
+    assert brb_bound is not None
+    assert brb_bound == pytest.approx(thorp_approx, abs=0.03)
+
+
+@pytest.mark.parametrize(
+    ("kwargs"),
+    [
+        {"max_drawdown": 0.0},
+        {"max_drawdown": 1.0},
+        {"max_drawdown": -0.2},
+        {"drawdown_tolerance": 0.0},
+        {"drawdown_tolerance": 1.0},
+        {"sigma": None},
+        {"sigma": 1000.0},
+    ],
+)
+def test_brb_invalid_inputs_fail_closed(kwargs: dict) -> None:
+    sigma = kwargs.pop("sigma", 0.2)
+    assert solve_brb_kelly([(1.0, 0.1)], sigma, **kwargs) is None
+    if "drawdown_tolerance" not in kwargs:
+        assert compute_brb_drawdown_bound([(1.0, 0.1)], sigma, 0.5, **kwargs) is None

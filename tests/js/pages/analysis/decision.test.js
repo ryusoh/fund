@@ -8,6 +8,8 @@ import {
     buildDecisionSnapshot,
     buildBoardSnapshot,
     solveGh7Kelly,
+    solveBrbKelly,
+    computeBrbDrawdownBound,
 } from '../../../../js/pages/analysis/decision.js';
 
 const ROOT = path.resolve(process.cwd());
@@ -489,5 +491,50 @@ describe('decision engine (WO3)', () => {
         });
         expect(decision.gate1Broken).toBe(true);
         expect(decision.gate1Reasons).toContain('non-positive-eps');
+    });
+
+    it('computes Busseti-Ryu-Boyd drawdown-constrained Kelly and probability bound', () => {
+        const returns = [
+            { prob: 0.6, ret: 0.25 },
+            { prob: 0.4, ret: -0.15 },
+        ];
+        const fk = solveGh7Kelly(returns, 0.2, 0.04, 1);
+        const brb = solveBrbKelly(returns, 0.2, {
+            riskFreeRate: 0.04,
+            cap: 1,
+            maxDrawdown: 0.2,
+            drawdownTolerance: 0.05,
+        });
+        expect(fk).toBeGreaterThan(0.6);
+        expect(brb).toBeGreaterThan(0);
+        expect(brb).toBeLessThan(fk);
+
+        const bound = computeBrbDrawdownBound(returns, 0.2, brb, {
+            riskFreeRate: 0.04,
+            maxDrawdown: 0.2,
+        });
+        expect(bound).toBeCloseTo(0.05, 3);
+
+        // Missing volatility fails closed to null on computeMetrics
+        const novolCfg = buildSnapshotConfig('GOOG', {
+            preferences: { overrides: {} },
+        });
+        novolCfg.risk = {};
+        delete novolCfg.market.volatility;
+        const novolMetrics = computeMetrics(novolCfg);
+        expect(novolMetrics.brbKelly).toBeNull();
+        expect(novolMetrics.brbDrawdownBound).toBeNull();
+
+        // High-fullKelly VT config binds under tight BRB drawdown preference
+        const vtCfg = buildSnapshotConfig('VT', {
+            market: { price: 144.96, eps: 8.0197, pe: 18.0755, dividendYield: 1.56 },
+            risk: { volatility: 0.16 },
+            preferences: { overrides: {}, maxDrawdown: 0.3, drawdownTolerance: 0.05 },
+        });
+        const vtMetrics = computeMetrics(vtCfg);
+        expect(vtMetrics.fullKelly).toBeCloseTo(1.0, 4);
+        expect(vtMetrics.brbKelly).toBeLessThan(vtMetrics.fullKelly);
+        expect(vtMetrics.brbDrawdownBound).toBeGreaterThanOrEqual(0);
+        expect(vtMetrics.brbDrawdownBound).toBeLessThanOrEqual(1);
     });
 });

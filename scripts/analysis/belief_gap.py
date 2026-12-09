@@ -17,8 +17,14 @@ from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
+from scripts.analysis.kelly_math import (
+    DEFAULT_DRAWDOWN_TOLERANCE,
+    DEFAULT_MAX_DRAWDOWN,
+    compute_brb_drawdown_bound,
+    solve_brb_kelly,
+    solve_gh7_kelly,
+)
 from scripts.analysis.kelly_math import is_finite_number as _is_finite_number
-from scripts.analysis.kelly_math import solve_gh7_kelly
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = ROOT / "data" / "analysis"
@@ -249,6 +255,8 @@ def _extract_model_inputs(config: dict[str, Any], price: float | None) -> dict[s
         "benchmark": _resolve_benchmark(prefs),
         "riskFreeRate": _finite_or(prefs.get("riskFreeRate"), DEFAULT_RISK_FREE_RATE),
         "kellyScale": _finite_or(prefs.get("kellyScale"), 0.5),
+        "maxDrawdown": _finite_or(prefs.get("maxDrawdown"), DEFAULT_MAX_DRAWDOWN),
+        "drawdownTolerance": _finite_or(prefs.get("drawdownTolerance"), DEFAULT_DRAWDOWN_TOLERANCE),
         "volatility": _resolve_volatility(overrides, risk, market),
         "divRate": _resolve_dividend_rate(market),
         "maxWeight": w_max,
@@ -379,6 +387,27 @@ def _compute_valuation_summary(
     full_k = solve_gh7_kelly(kelly_states, inputs["volatility"], r_rf, KELLY_FRACTION_CAP)
     scaled_k = full_k * float(inputs["kellyScale"]) if full_k is not None else None
     w_rec = min(scaled_k, float(inputs["maxWeight"])) if scaled_k is not None else None
+    max_dd = float(inputs["maxDrawdown"])
+    dd_tol = float(inputs["drawdownTolerance"])
+    brb_k = solve_brb_kelly(
+        kelly_states,
+        inputs["volatility"],
+        r_rf,
+        KELLY_FRACTION_CAP,
+        max_drawdown=max_dd,
+        drawdown_tolerance=dd_tol,
+    )
+    brb_dd_bound = (
+        compute_brb_drawdown_bound(
+            kelly_states,
+            inputs["volatility"],
+            scaled_k,
+            risk_free_rate=r_rf,
+            max_drawdown=max_dd,
+        )
+        if scaled_k is not None
+        else None
+    )
 
     return {
         "expectedTerminalTotalValue": e_tv,
@@ -389,6 +418,8 @@ def _compute_valuation_summary(
         "zone": _classify_zone(price, bands, geo_cagr, r_tgt),
         "fullKelly": full_k,
         "scaledKelly": scaled_k,
+        "brbKelly": brb_k,
+        "brbDrawdownBound": brb_dd_bound,
         "recommendedWeight": w_rec,
     }
 
@@ -1184,10 +1215,17 @@ def format_ticker_report(report: dict[str, Any]) -> str:
         lines.append(f"Gate 1: BROKEN ({', '.join(report['gate1Reasons'])})")
     elif report["valuation"]:
         val = report["valuation"]
+        brb_bit = ""
+        if val.get("brbKelly") is not None:
+            brb_bit = (
+                f" | BRB(30%,5%) {_fmt_pct(val.get('brbKelly'))} "
+                f"(P(DD>30%)≤{_fmt_pct(val.get('brbDrawdownBound'))})"
+            )
         lines.append(
             f"Zone: {val['zone']} | E[CAGR] {val['expectedCagr']:.2%} (Geo {val['geometricCagr']:.2%}) | "
             f"V_buy {_fmt_price(val['bands']['buy'])} | V_fair {_fmt_price(val['bands']['fair'])} | "
             f"Rec wt {_fmt_pct(val['recommendedWeight'])} (½K {_fmt_pct(val['scaledKelly'])})"
+            f"{brb_bit}"
         )
     lines.extend(_format_hygiene_lines(report["hygieneFlags"]))
     lines.extend(_format_inversion_lines(report))

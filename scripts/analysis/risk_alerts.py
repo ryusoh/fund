@@ -57,6 +57,16 @@ DEFAULT_RISK_POLICY: dict[str, Any] = {
         "consecutiveTickerWarnRuns": 2,
         "systemicErrorFractionCritical": 0.50,
     },
+    "correlation": {
+        "lookbackDays": 60,
+        "minOverlapDays": 30,
+        "excludeBroadEtfs": True,
+        "broadEtfMinSectors": 3,
+        "pairWarn": 0.65,
+        "pairCritical": 0.80,
+        "portfolioAvgWarn": 0.55,
+        "portfolioAvgCritical": 0.70,
+    },
 }
 
 
@@ -82,7 +92,7 @@ def load_risk_policy(policy_path: Path = DEFAULT_POLICY_PATH) -> dict[str, Any]:
     """Load risk_policy.json merged over Munger-calibrated defaults."""
     policy = copy.deepcopy(DEFAULT_RISK_POLICY)
     raw = _load_json_dict(policy_path)
-    for key in ("lookthroughSectorCap", "liquidity", "edgarOutage"):
+    for key in ("lookthroughSectorCap", "liquidity", "edgarOutage", "correlation"):
         if isinstance(raw.get(key), dict):
             policy[key].update(raw[key])
     if isinstance(raw.get("thematicClusters"), list):
@@ -270,6 +280,176 @@ def evaluate_sector_and_cluster_alerts(
                     None,
                     f"Cluster '{label}' exposure at {total_w:.1%}",
                     f"{','.join(members)} total {total_w:.1%} >= warn {warn_t:.0%}",
+                )
+            )
+    return alerts
+
+
+def _is_broad_etf(symbol: str, sector_allocations: dict[str, Any], min_sectors: int) -> bool:
+    etf_sectors = sector_allocations.get(symbol)
+    if not isinstance(etf_sectors, dict):
+        return False
+    active = sum(1 for pct in etf_sectors.values() if _to_positive_float(pct) is not None)
+    return active >= min_sectors
+
+
+def _weekday_daily_returns(price_map: Any, lookback_days: int) -> dict[str, float]:
+    if not isinstance(price_map, dict):
+        return {}
+    points: list[tuple[str, float]] = []
+    for raw_day, raw_price in price_map.items():
+        if not isinstance(raw_day, str):
+            continue
+        price = _to_positive_float(raw_price)
+        if price is None:
+            continue
+        try:
+            parsed = datetime.date.fromisoformat(raw_day[:10])
+        except ValueError:
+            continue
+        if parsed.weekday() < 5:
+            points.append((parsed.isoformat(), price))
+    points.sort(key=lambda item: item[0])
+    if lookback_days > 0:
+        points = points[-(lookback_days + 1) :]
+    return {
+        day_cur: (price_cur / price_prev) - 1.0
+        for (_, price_prev), (day_cur, price_cur) in zip(points, points[1:], strict=False)
+    }
+
+
+def _pearson_correlation(
+    series_a: dict[str, float],
+    series_b: dict[str, float],
+    min_overlap: int,
+) -> tuple[float, int] | None:
+    common = sorted(set(series_a) & set(series_b))
+    n = len(common)
+    if n < min_overlap:
+        return None
+    xs = [series_a[d] for d in common]
+    ys = [series_b[d] for d in common]
+    mx = sum(xs) / n
+    my = sum(ys) / n
+    cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True))
+    vx = sum((x - mx) ** 2 for x in xs)
+    vy = sum((y - my) ** 2 for y in ys)
+    if vx <= 0.0 or vy <= 0.0:
+        return None
+    return max(-1.0, min(1.0, cov / math.sqrt(vx * vy))), n
+
+
+def _pair_correlation_alert(
+    sym_a: str,
+    sym_b: str,
+    rho: float,
+    n_days: int,
+    pair_warn: float,
+    pair_crit: float,
+) -> dict[str, Any] | None:
+    if rho >= pair_crit:
+        sev = "CRITICAL"
+        thresh = pair_crit
+    elif rho >= pair_warn:
+        sev = "WARN"
+        thresh = pair_warn
+    else:
+        return None
+    return _make_alert(
+        f"CORR_PAIR:{sym_a}:{sym_b}",
+        sev,
+        "correlation",
+        None,
+        f"{sym_a}/{sym_b} {n_days}d return correlation at {rho:+.2f}",
+        f"pairwise r={rho:+.2f} >= {thresh:.2f} over {n_days} overlapping trading days",
+    )
+
+
+def evaluate_correlation_alerts(
+    reports: list[dict[str, Any]],
+    historical_prices: dict[str, Any],
+    sector_allocations: dict[str, Any],
+    policy: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Flag crowded return correlations across held positions over the trailing window."""
+    if not historical_prices:
+        return []
+    corr_cfg = policy.get("correlation") or {}
+    lookback = int(corr_cfg.get("lookbackDays", 60))
+    min_overlap = int(corr_cfg.get("minOverlapDays", 30))
+    exclude_etfs = bool(corr_cfg.get("excludeBroadEtfs", True))
+    min_sectors = int(corr_cfg.get("broadEtfMinSectors", 3))
+    pair_warn = float(corr_cfg.get("pairWarn", 0.65))
+    pair_crit = float(corr_cfg.get("pairCritical", 0.80))
+    port_warn = float(corr_cfg.get("portfolioAvgWarn", 0.55))
+    port_crit = float(corr_cfg.get("portfolioAvgCritical", 0.70))
+
+    weights: dict[str, float] = {}
+    series_by_sym: dict[str, dict[str, float]] = {}
+    for report in reports:
+        sym = str(report.get("symbol") or "").upper()
+        w = float(report.get("currentWeight") or 0.0)
+        if w <= 0.0 or sym not in historical_prices:
+            continue
+        rets = _weekday_daily_returns(historical_prices.get(sym), lookback)
+        if len(rets) >= min_overlap:
+            weights[sym] = w
+            series_by_sym[sym] = rets
+
+    held_syms = sorted(series_by_sym)
+    if len(held_syms) < 2:
+        return []
+
+    broad_flags = {sym: _is_broad_etf(sym, sector_allocations, min_sectors) for sym in held_syms}
+    alerts: list[dict[str, Any]] = []
+    weighted_num = 0.0
+    weighted_den = 0.0
+
+    for idx, sym_a in enumerate(held_syms):
+        for sym_b in held_syms[idx + 1 :]:
+            res = _pearson_correlation(series_by_sym[sym_a], series_by_sym[sym_b], min_overlap)
+            if res is None:
+                continue
+            rho, n_days = res
+            pair_w = weights[sym_a] * weights[sym_b]
+            weighted_num += pair_w * rho
+            weighted_den += pair_w
+            if exclude_etfs and (broad_flags[sym_a] or broad_flags[sym_b]):
+                continue
+            pair_alert = _pair_correlation_alert(sym_a, sym_b, rho, n_days, pair_warn, pair_crit)
+            if pair_alert is not None:
+                alerts.append(pair_alert)
+
+    if weighted_den > 0.0:
+        avg_rho = weighted_num / weighted_den
+        n_assets = len(held_syms)
+        div_mult = math.sqrt(n_assets / (1.0 + (n_assets - 1) * max(avg_rho, 0.0)))
+        if avg_rho >= port_crit:
+            alerts.append(
+                _make_alert(
+                    "CORR_PORTFOLIO_AVG",
+                    "CRITICAL",
+                    "correlation",
+                    None,
+                    f"Portfolio {lookback}d avg correlation at {avg_rho:+.2f}",
+                    (
+                        f"weighted avg pairwise r={avg_rho:+.2f} >= {port_crit:.2f} "
+                        f"(Sharpe multiplier {div_mult:.2f}x across {n_assets} holdings)"
+                    ),
+                )
+            )
+        elif avg_rho >= port_warn:
+            alerts.append(
+                _make_alert(
+                    "CORR_PORTFOLIO_AVG",
+                    "WARN",
+                    "correlation",
+                    None,
+                    f"Portfolio {lookback}d avg correlation at {avg_rho:+.2f}",
+                    (
+                        f"weighted avg pairwise r={avg_rho:+.2f} >= {port_warn:.2f} "
+                        f"(Sharpe multiplier {div_mult:.2f}x across {n_assets} holdings)"
+                    ),
                 )
             )
     return alerts
@@ -621,6 +801,7 @@ def evaluate_all_alerts(
 
     sector_allocations = _load_json_dict(root_data_dir / "fund_sector_allocations.json")
     ticker_metadata = _load_json_dict(root_data_dir / "ticker_metadata.json")
+    historical_prices = _load_json_dict(root_data_dir / "historical_prices.json")
     event_flags_data = _load_json_dict(event_flags_path)
     prev_state = _load_json_dict(alerts_path)
     raw_prev_alerts = prev_state.get("alerts")
@@ -647,6 +828,7 @@ def evaluate_all_alerts(
             *evaluate_sector_and_cluster_alerts(
                 reports, policy, sector_allocations, ticker_metadata
             ),
+            *evaluate_correlation_alerts(reports, historical_prices, sector_allocations, policy),
             *evaluate_liquidity_alerts(reports, configs, holdings, policy),
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),

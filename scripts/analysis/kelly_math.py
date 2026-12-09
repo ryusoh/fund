@@ -1,9 +1,12 @@
-"""Pure-stdlib 7-point Gauss-Hermite Volatility-Blended Discrete Kelly solver."""
+"""Pure-stdlib 7-point Gauss-Hermite & Busseti-Ryu-Boyd Discrete Kelly solver."""
 
 from __future__ import annotations
 
 import math
 from typing import Any, TypeGuard
+
+DEFAULT_MAX_DRAWDOWN = 0.30
+DEFAULT_DRAWDOWN_TOLERANCE = 0.05
 
 GH7_NODES = (
     -3.7504397177,
@@ -101,6 +104,12 @@ def _bisect_kelly(states: list[tuple[float, float]], rate: float, hi: float) -> 
     return (lo + hi) / 2
 
 
+def _upper_fraction_bound(states: list[tuple[float, float]], rate: float, cap: float) -> float:
+    return min(
+        [float(cap)] + [(1 + rate) / (rate - ret) * (1 - 1e-7) for _, ret in states if ret < rate]
+    )
+
+
 def solve_gh7_kelly(
     scenario_returns: list[tuple[float, float]],
     sigma: Any,
@@ -117,11 +126,137 @@ def solve_gh7_kelly(
         return 0.0
 
     rate = float(risk_free_rate)
-    hi = min(
-        [float(cap)] + [(1 + rate) / (rate - ret) * (1 - 1e-7) for _, ret in states if ret < rate]
-    )
+    hi = _upper_fraction_bound(states, rate, float(cap))
     if _kelly_derivative(states, rate, 0.0) <= 0:
         return 0.0
     if _kelly_derivative(states, rate, hi) >= 0:
         return hi
     return _bisect_kelly(states, rate, hi)
+
+
+def _brb_lambda(max_drawdown: Any, drawdown_tolerance: Any) -> float | None:
+    if not is_finite_number(max_drawdown) or not 0.0 < float(max_drawdown) < 1.0:
+        return None
+    if not is_finite_number(drawdown_tolerance) or not 0.0 < float(drawdown_tolerance) < 1.0:
+        return None
+    return math.log(float(drawdown_tolerance)) / math.log(1.0 - float(max_drawdown))
+
+
+def _brb_moment(
+    states: list[tuple[float, float]],
+    rate: float,
+    fraction: float,
+    lam: float,
+    excess_only: bool,
+) -> float:
+    num = (1.0 + rate) if excess_only else 1.0
+    total = 0.0
+    for prob, ret in states:
+        ratio = (1.0 + rate + fraction * (ret - rate)) / num
+        if ratio <= 0.0:
+            return math.inf
+        exponent = -lam * math.log(ratio)
+        if exponent > 700.0:
+            return math.inf
+        total += prob * math.exp(exponent)
+    return total
+
+
+def solve_brb_kelly(
+    scenario_returns: list[tuple[float, float]],
+    sigma: Any,
+    risk_free_rate: float = 0.04,
+    cap: float = 1.0,
+    max_drawdown: float = DEFAULT_MAX_DRAWDOWN,
+    drawdown_tolerance: float = DEFAULT_DRAWDOWN_TOLERANCE,
+    excess_only: bool = False,
+) -> float | None:
+    """Solve Busseti-Ryu-Boyd drawdown-constrained Kelly fraction over GH-7 states."""
+    if not _kelly_inputs_valid(scenario_returns, sigma, risk_free_rate, cap):
+        return None
+    lam = _brb_lambda(max_drawdown, drawdown_tolerance)
+    if lam is None:
+        return None
+    states = _expand_gh7_states(scenario_returns, float(sigma))
+    if states is None:
+        return None
+    full_kelly = solve_gh7_kelly(scenario_returns, sigma, risk_free_rate, cap)
+    if full_kelly is None or full_kelly == 0.0:
+        return full_kelly
+
+    rate = float(risk_free_rate)
+    if _brb_moment(states, rate, full_kelly, lam, excess_only) <= 1.0:
+        return full_kelly
+    if not excess_only and _brb_moment(states, rate, 0.0, lam, False) > 1.0:
+        return 0.0
+
+    lo, hi = 0.0, full_kelly
+    for _ in range(80):
+        midpoint = (lo + hi) / 2.0
+        if _brb_moment(states, rate, midpoint, lam, excess_only) <= 1.0:
+            lo = midpoint
+        else:
+            hi = midpoint
+    return (lo + hi) / 2.0
+
+
+def _brb_state_ratios(
+    states: list[tuple[float, float]],
+    rate: float,
+    fraction: float,
+    excess_only: bool,
+) -> list[tuple[float, float]] | None:
+    num = (1.0 + rate) if excess_only else 1.0
+    ratios: list[tuple[float, float]] = []
+    for prob, ret in states:
+        ratio = (1.0 + rate + fraction * (ret - rate)) / num
+        if ratio <= 0.0:
+            return None
+        ratios.append((prob, ratio))
+    return ratios
+
+
+def compute_brb_drawdown_bound(
+    scenario_returns: list[tuple[float, float]],
+    sigma: Any,
+    fraction: Any,
+    risk_free_rate: float = 0.04,
+    max_drawdown: float = DEFAULT_MAX_DRAWDOWN,
+    excess_only: bool = False,
+) -> float | None:
+    """Return BRB Ville supermartingale upper bound on P(inf_t W_t < (1 - max_drawdown) W_0)."""
+    if not is_finite_number(fraction) or float(fraction) < 0.0:
+        return None
+    if not is_finite_number(max_drawdown) or not 0.0 < float(max_drawdown) < 1.0:
+        return None
+    if not _kelly_inputs_valid(scenario_returns, sigma, risk_free_rate, 1.0):
+        return None
+    states = _expand_gh7_states(scenario_returns, float(sigma))
+    if states is None:
+        return None
+
+    rate = float(risk_free_rate)
+    frac = float(fraction)
+    ratios = _brb_state_ratios(states, rate, frac, excess_only)
+    if ratios is None:
+        return 1.0
+    if sum(prob * math.log(ratio) for prob, ratio in ratios) <= 0.0:
+        return 1.0
+    if all(ratio >= 1.0 for _, ratio in ratios):
+        return 0.0
+
+    lam_hi = 1.0
+    while _brb_moment(states, rate, frac, lam_hi, excess_only) <= 1.0 and lam_hi < 1e6:
+        lam_hi *= 2.0
+    if _brb_moment(states, rate, frac, lam_hi, excess_only) <= 1.0:
+        return 0.0
+
+    lo, hi = 0.0, lam_hi
+    for _ in range(80):
+        midpoint = (lo + hi) / 2.0
+        if _brb_moment(states, rate, frac, midpoint, excess_only) <= 1.0:
+            lo = midpoint
+        else:
+            hi = midpoint
+    lam_star = (lo + hi) / 2.0
+    return min(1.0, max(0.0, math.exp(lam_star * math.log(1.0 - float(max_drawdown)))))
