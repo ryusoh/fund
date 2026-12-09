@@ -430,6 +430,70 @@ scores alone do not establish parameter accuracy. Any future sizing integration
 is a separate design and review after that evaluation; it is not part of this
 prototype.
 
+### Evaluation-data audit (2026-12-09)
+
+The six ticker configs (AEHR, ANET, CBRS, GOOG, PDD, and VT), their evidence logs,
+and Git history contain no eligible resolved parameter observation:
+
+- Seven predictions are resolved, all as binary outcomes; none has a numerical
+  `modeled_value`.
+- No current evidence record supplies `parameter`, `estimate`, or
+  `standardError`; Git history contains no `standardError` record or positive
+  parameter sigma, and no current scenario has a positive parameter sigma.
+- Resolved revenue, margin, and concentration records measure neither EPS CAGR
+  nor exit PE. Annual EPS thresholds cannot be substituted for a full-horizon
+  CAGR without changing the target.
+
+### First pre-registered evaluation: ANET fixed-horizon EPS CAGR
+
+The following registration is prospective as of 2026-12-09. It freezes the
+2026-11-04 driver cross-check and prospectively designates the existing 18% base
+assumption as the fixed-horizon comparator; it does not claim that the rolling
+scenario parameter was originally authored for FY2025–FY2030.
+
+```yaml
+evaluationId: ANET-FIXED-EPS-CAGR-FY2025-FY2030
+registeredAt: 2026-12-09
+diagnosticOriginDate: 2026-11-04
+baselineRegistrationDate: 2026-12-09
+status: BASELINE_AND_POINT_ESTIMATE_REGISTERED
+ticker: ANET
+parameter: fixedHorizonEpsCagr
+scenarioReference: base
+startFiscalYear: 2025
+endFiscalYear: 2030
+years: 5
+startingGaapDilutedEps: 2.75
+baselineEstimate: 0.18
+diagnosticTerminalGaapDilutedEps: 7.49
+diagnosticEstimate: 0.221883569013
+priorSigma: null
+standardError: null
+independenceGroup: anet-internal-driver-model
+resolutionSource: first FY2030 10-K
+resolutionField: GAAP diluted EPS
+expectedResolutionBy: 2031-02-28
+realizedCagrFormula: (EPS_2030 / 2.75)^(1/5) - 1
+nonpositiveTerminalEps: UNDEFINED
+```
+
+The diagnostic estimate is calculated from the frozen, documented $2.75 and
+$7.49 inputs. The resolution uses the first FY2030 10-K's GAAP diluted EPS; do
+not substitute non-GAAP EPS, later restatements, or a different fiscal horizon.
+A non-positive terminal EPS makes the CAGR undefined rather than inviting an ad
+hoc transformation. A missing filing by the expected date remains unresolved.
+
+This is an evaluation-only fixed-horizon target, not an `epsCagr` observation for
+the rolling production model. The 0.18 baseline and 0.221883569013 point estimate
+can eventually be compared on signed and absolute error. There is no posterior
+or interval-coverage result while `priorSigma` and `standardError` are null. Both
+must have defensible provenance and be registered before the FY2030 actual is
+available; otherwise this record remains point-estimate-only. All revisions of
+the internal driver build share the same independence group and cannot count as
+independent evidence channels. Later reconciliations may create new origins but
+must not overwrite this frozen record. One eventual observation cannot establish
+calibration or justify production promotion by itself.
+
 ---
 
 ## Current disposition & effort
