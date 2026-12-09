@@ -47,7 +47,7 @@ def test_check_text_detects_and_fixes_misaligned_box_with_annotations() -> None:
 
 
 def test_check_text_trims_excess_cjk_padding_to_border_width() -> None:
-    """Wide CJK chars with extra trailing padding trim back to the border width."""
+    """Wide CJK chars with extra trailing padding trim back and still flag wide chars."""
     raw = (
         '```text\n'
         '┌────────────┐\n'
@@ -57,10 +57,22 @@ def test_check_text_trims_excess_cjk_padding_to_border_width() -> None:
         '```\n'
     )
     fixed, violations = check_text(raw, Path('cjk.md'))
-    assert len(violations) == 1
+    assert len(violations) == 2
     assert violations[0].actual_width == 13
     assert violations[0].expected_width == 12
+    assert violations[1].reason is not None
+    assert 'wide' in violations[1].reason
     assert '│ x -> 金融  │' in fixed
+
+
+def test_check_text_rejects_wide_chars_in_width_matched_box() -> None:
+    """Even when terminal display_width matches, wide CJK chars in boxes fail the gate."""
+    raw = '```text\n' '┌───────────┐\n' '│ x -> 金融 │\n' '└───────────┘\n' '```\n'
+    fixed, violations = check_text(raw, Path('cjk_matched.md'))
+    assert fixed == raw
+    assert len(violations) == 1
+    assert violations[0].line_no == 3
+    assert violations[0].reason is not None
 
 
 def test_check_text_ignores_open_trees_and_flow_arrows() -> None:

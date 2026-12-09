@@ -66,6 +66,12 @@ class BoxViolation:
     line_no: int
     actual_width: int
     expected_width: int
+    reason: str | None = None
+
+
+def _has_wide_chars(text: str) -> bool:
+    """Return True if text contains East Asian Wide/Fullwidth chars that break GitHub box alignment."""
+    return any(unicodedata.east_asian_width(ch) in ('W', 'F') for ch in text)
 
 
 def display_width(text: str) -> int:
@@ -285,6 +291,16 @@ def check_text(text: str, path: Path) -> tuple[str, list[BoxViolation]]:
                     )
                 )
                 updated_lines[row.index] = _format_row(row, target_width)
+            if row.kind == 'content' and _has_wide_chars(row.interior):
+                violations.append(
+                    BoxViolation(
+                        path=path,
+                        line_no=row.line_no,
+                        actual_width=actual_width,
+                        expected_width=target_width,
+                        reason='wide (CJK/fullwidth) characters inside box misalign on GitHub',
+                    )
+                )
 
     fixed_text = '\n'.join(updated_lines)
     if has_trailing_nl and fixed_text:
@@ -357,10 +373,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             all_violations.extend(violations)
 
-    if args.fix:
-        if fixed_count:
-            print(f'md-box-align: fixed {fixed_count} file(s).')
-        return 0
+    if args.fix and fixed_count:
+        print(f'md-box-align: fixed {fixed_count} file(s).')
 
     if all_violations:
         for v in all_violations:
@@ -368,11 +382,12 @@ def main(argv: list[str] | None = None) -> int:
                 rel = v.path.relative_to(REPO_ROOT)
             except ValueError:
                 rel = v.path
-            print(
-                f'{rel}:{v.line_no}: box border misaligned '
-                f'(width {v.actual_width} != expected {v.expected_width})',
-                file=sys.stderr,
+            detail = (
+                v.reason
+                if v.reason is not None
+                else f'box border misaligned (width {v.actual_width} != expected {v.expected_width})'
             )
+            print(f'{rel}:{v.line_no}: {detail}', file=sys.stderr)
         return 1
     return 0
 
