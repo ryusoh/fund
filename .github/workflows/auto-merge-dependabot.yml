@@ -1,4 +1,34 @@
 name: Auto-merge Dependabot PRs
+
+# This workflow is correct as written; the pull_request_target path also needs
+# two one-time repo settings or every PR-event run dies silently (the
+# schedule/workflow_dispatch sweep still runs and merges PRs only on its
+# 30-minute cadence):
+#
+# 1. Actions event policy allowing `pull_request_target` FOR THIS FILE.
+#    GitHub blocks pull_request_target by default in public repos since
+#    2026-12-02. Every pull_request_target run since 2026-12-07 has died as
+#    startup_failure: zero jobs, no logs — read that pattern as "the platform
+#    refused", not "the YAML is broken".
+#    Fix (repo admin, one time):
+#      gh api -X POST repos/ryusoh/fund/actions/policies \
+#        -H "Accept: application/vnd.github+json" \
+#        -H "X-GitHub-Api-Version: 2026-03-10" \
+#        -f name="Allow pull_request_target for dependabot auto-merge" \
+#        -f 'conditions[workflow_path][include][]=.github/workflows/auto-merge-dependabot.yml' \
+#        -f 'rules[][type]=restrict_action_events' \
+#        -f 'rules[][parameters][allowed_events][]=pull_request_target'
+#    (The sweep is schedule/dispatch-triggered, so it is not affected by the
+#    event block — only the PR-triggered steps below are.)
+# 2. Settings > General > "Allow auto-merge" (GraphQL
+#    enablePullRequestAutoMerge, with a direct squash-merge fallback).
+#
+# Approval uses the AUTO_APPROVE_TOKEN PAT when configured; without it the
+# default-token approve fallback additionally needs Settings > Actions >
+# General > "Allow GitHub Actions to create and approve pull requests".
+#
+# Safe under pull_request_target: it executes no PR-controlled code — the
+# steps only call the GitHub API against PR metadata.
 on:
     pull_request_target:
         types: [opened, synchronize, reopened, labeled]
