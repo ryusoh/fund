@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -43,6 +43,10 @@ PRETTIER_FILE_LIST = $(shell git ls-files --cached --others --exclude-standard '
 	':!assets/**' ':!js/vendor/**' ':!data/**' ':!.claude/**' \
 	':!package-lock.json' ':!pnpm-lock.yaml' ':!eslint-suppressions.json' \
 	':!docs/research/cursor-performance.md' ':!**/*.min.js' ':!ai/status/**' 2>/dev/null | while read -r file; do if [ -f "$$file" ]; then printf '%s ' "$$file"; fi; done)
+
+# Cross-repo sync-cache janitor: local checkouts whose .agents/state may hold
+# sibling-repo staging copies (all gitignored, regenerable).
+SYNC_CACHE_ROOTS ?= $(HOME)/dev/fund $(HOME)/dev/anki $(HOME)/dev/networking $(HOME)/dev/ryusoh.github.io
 
 help:
 	@echo "Targets:"
@@ -490,3 +494,6 @@ screen-public:
 
 anki-diag:
 	$(PY) -m scripts.analysis.anki_screener_seed --diagnose
+
+prune-sync-caches:
+	$(PY) -m scripts.agents.prune_sync_caches prune --roots $(SYNC_CACHE_ROOTS)
