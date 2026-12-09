@@ -148,6 +148,7 @@ visual is a draft marked "visual review required".
 | Validate regenerated TWRR data (gate)          | `make twrr-validate`                                                                                                              |
 | Run market + Anki circle-of-competence screen  | `make screen` (public JSON: `make screen-public`)                                                                                 |
 | Privacy-safe Anki graph & alias diagnostic     | `make anki-diag`                                                                                                                  |
+| Prune stale cross-repo sync caches             | `make prune-sync-caches`                                                                                                          |
 | Regenerate AVIF/WebP background tiers          | `make images`                                                                                                                     |
 | Deploy Cloudflare Worker (`api.lyeutsaon.com`) | `make deploy-worker`                                                                                                              |
 

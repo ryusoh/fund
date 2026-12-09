@@ -87,6 +87,12 @@ exported symbols, and constants directly against source code; never copy draft
 commands or DOM layouts without checking the implementation. When archiving,
 add a short blockquote below the title linking to the canonical living guide.
 Delete shipped scratchpads only after preserving durable invariants elsewhere.
+When a run stages sibling-repo checkouts under
+`.agents/state/sibling-consolidate-sync/` for diffing or probing, delete
+that staging dir when the run finishes — the copies are regenerable, and
+whole-repo linters and formatters must never see them (see the
+sibling-repo-sync skill's cache-lint note). Stale leftovers across all four
+checkouts are pruned by `make prune-sync-caches`.
 
 Present the classification table and confirm with the user before moving or
 deleting files unless they already asked to execute directly.

@@ -28,7 +28,10 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   runs with `--ignore-path .gitignore`; networking — no md linter, but
   `.prettierignore` lists caches without `.agents/` (no state dir today).
   When adding a gate to any repo, prefer gitignore-aware targeting or an
-  explicit ignore entry for `.agents/state/`.
+  explicit ignore entry for `.agents/state/`. Staging dirs themselves
+  (`sibling-sync`, `sibling-consolidate-sync`) must be deleted when a run
+  finishes; fund's `make prune-sync-caches` prunes stale ones across all four
+  checkouts.
 - This skill exists in all four repos with perspective flipped to the home
   repo; sync improvements to this skill back to the other three copies.
 
