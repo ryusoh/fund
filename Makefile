@@ -440,7 +440,7 @@ reconcile-holdings:
 	@# baseline anchor (data/holdings_baseline.json). Fails on share
 	@# mismatches, stale baselines, and exact-position cost drift; labelled
 	@# ESTIMATED/INFERRED approximation stays a warning. Offline, ~1s.
-	$(PYTHON_BIN) scripts/portfolio/reconcile_holdings.py
+	$(PYTHON_BIN) scripts/portfolio/reconcile_holdings.py --summary
 
 belief-gap:
 	$(PY) -m scripts.analysis.belief_gap --all

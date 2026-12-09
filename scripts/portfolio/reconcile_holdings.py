@@ -906,9 +906,13 @@ def reconcile_anchored(
     return report
 
 
-def render_text(report: ReconciliationReport) -> str:
+def render_text(report: ReconciliationReport, *, summary: bool = False) -> str:
     lines = ['HOLDINGS RECONCILIATION', '=' * 24]
+    omitted = 0
     for ticker, position in sorted(report.positions.items()):
+        if summary and abs(position.shares) <= POSITION_DUST_SHARES:
+            omitted += 1
+            continue
         average = position.average_price
         lines.extend(
             [
@@ -918,6 +922,8 @@ def render_text(report: ReconciliationReport) -> str:
                 f'  cost_quality: {position.cost_quality}',
             ]
         )
+    if summary and omitted:
+        lines.append(f'Closed/dust positions omitted: {omitted}')
     if not report.issues:
         lines.append('No reconciliation issues.')
     else:
@@ -934,6 +940,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--splits', type=Path, default=DEFAULT_SPLITS_PATH)
     parser.add_argument('--holdings', type=Path, default=DEFAULT_HOLDINGS_PATH)
     parser.add_argument('--json', action='store_true', help='Emit JSON instead of text')
+    parser.add_argument(
+        '--summary',
+        action='store_true',
+        help='Omit closed and dust-level positions from text output',
+    )
     parser.add_argument(
         '--baseline',
         type=Path,
@@ -995,7 +1006,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.json:
         print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
     else:
-        print(render_text(report))
+        print(render_text(report, summary=args.summary))
     # Anchored comparison doubles as the holdings gate: share mismatches,
     # stale baselines, and exact-position cost drift fail the check, while
     # labelled ESTIMATED/INFERRED approximation stays a warning.

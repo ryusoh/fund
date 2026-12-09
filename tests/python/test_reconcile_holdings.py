@@ -349,6 +349,47 @@ def test_report_json_and_text_rendering() -> None:
     assert payload['positions']['XYZ']['total_cost'] == '10'
 
 
+def test_render_text_summary_omits_closed_and_dust_positions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    transactions = tmp_path / 'transactions.csv'
+    splits = tmp_path / 'splits.csv'
+    holdings = tmp_path / 'holdings.json'
+    transactions.write_text(
+        'Trade Date,Order Type,Security,Quantity,Executed Price\n'
+        '01/01/2026,Buy,ACTIVE,2,10\n'
+        '01/01/2026,Buy,CLOSED,1,10\n'
+        '01/02/2026,Sell,CLOSED,1,12\n'
+        '01/01/2026,Buy,DUST,1,10\n'
+        '01/02/2026,Sell,DUST,1.0005,10\n',
+        encoding='utf-8',
+    )
+    splits.write_text('Symbol,Split Date,Split Ratio\n', encoding='utf-8')
+    holdings.write_text(
+        json.dumps({'ACTIVE': {'shares': '2', 'average_price': '10'}}),
+        encoding='utf-8',
+    )
+
+    exit_code = reconcile.main(
+        [
+            '--transactions',
+            str(transactions),
+            '--splits',
+            str(splits),
+            '--holdings',
+            str(holdings),
+            '--summary',
+        ]
+    )
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert 'ACTIVE:' in out
+    assert 'CLOSED:' not in out
+    assert 'DUST:' not in out
+    assert 'Closed/dust positions omitted: 2' in out
+    assert 'No reconciliation issues.' in out
+
+
 def test_cli_json_output(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     transactions = tmp_path / 'transactions.csv'
     splits = tmp_path / 'splits.csv'
