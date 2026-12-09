@@ -1206,10 +1206,10 @@ trading mechanics are **explicit non-goals**:
 | ---- | ---------------- | ------------------------------------------------------------------------------ | -------- | ----------- |
 | L1   | Agentic System   | Blind Checker pass & deterministic thesis verification gate (`/thesis-update`) | High     | Implemented |
 | L2   | Agentic System   | Event-driven pre-research triage loop (without auto-trading)                   | Medium   | Proposed    |
-| L3   | Agentic System   | Structured cross-ticker investment lessons ledger (separate from `/retro`)     | High     | Proposed    |
+| L3   | Agentic System   | Structured cross-ticker investment lessons ledger (separate from `/retro`)     | High     | Implemented |
 | L4   | Agentic System   | Comprehension-debt defense, weekly Curiosity Budget & risk-monitor isolation   | High     | Proposed    |
-| L5   | Valuation & Risk | High-cadence falsifiable checkpoints for small-N calibration                   | High     | Proposed    |
-| L6   | Valuation & Risk | Verification-debt & rot closure (calibration -> sizing & quarterly gate audit) | High     | Proposed    |
+| L5   | Valuation & Risk | High-cadence falsifiable checkpoints for small-N calibration                   | High     | Implemented |
+| L6   | Valuation & Risk | Verification-debt & rot closure (calibration -> sizing & quarterly gate audit) | High     | Implemented |
 | L7   | Valuation & Risk | End-to-end decision -> trade -> factor attribution join key                    | Medium   | Proposed    |
 | L8   | Valuation & Risk | Discrete `macroState` stress tests & portfolio drawdown / alpha-decay alert    | Medium   | Proposed    |
 
@@ -1261,6 +1261,11 @@ trading mechanics are **explicit non-goals**:
       start of every `/thesis-update` and `/deep-research` run. Require a brief Maker + Checker
       retrospective whenever (1) a prediction resolves wrong with `|p - outcome| >= 0.65`, (2) a
       position is trimmed or exited, or (3) a `gap` audit uncovers a repeatable modeling trap.
+    - **Implemented (2026-12-09):** Added `data/analysis/lessons.jsonl` (seeded with four
+      publicly sourced modeling rules) and `scripts/analysis/investment_lessons.py` (`make lessons`,
+      `show` / `record` / `verify`, `tests/python/test_investment_lessons.py`), and wired pre-flight
+      reads plus post-mortem capture into `.agents/skills/thesis-update/SKILL.md` and
+      `.agents/skills/deep-research/SKILL.md`.
 
 - **`L4` — Comprehension-Debt Defense, Curiosity Budget & Risk-Monitor Isolation:**
     - Pair `scripts/analysis/anki_prior.py` + `/anki-capture` (FSRS active recall of causal mental
@@ -1284,6 +1289,11 @@ trading mechanics are **explicit non-goals**:
       predictions (`scripts/analysis/scenario_checkpoints.py`) mandatory on every holding and add
       quarterly revenue/margin driver milestones so the engine accumulates 40–60 resolved
       predictions per year.
+    - **Implemented (2026-12-09):** Upgraded `scripts/analysis/scenario_checkpoints.py` to honor
+      `model.preferences.overrides.eps`, attach `modeled_value`/`unit`, and support `--quarterly`
+      and opt-in `--apply` (`tests/python/test_scenario_checkpoints.py`), and seeded annual
+      `checkpoint:*` EPS predictions across all four current holdings (`ANET`, `GOOG`, `PDD`,
+      `VT`).
 
 - **`L6` — Verification-Debt & Verification-Rot Closure (Calibration -> Sizing Loop & Quarterly Gate Audit):**
     - **Baseline:** Core valuation and sizing thresholds (`DEFAULT_RISK_FREE_RATE = 0.04` in
@@ -1300,6 +1310,12 @@ trading mechanics are **explicit non-goals**:
           against realized Ken French `RF` (`scripts/analysis/factor_attribution.py`), fixed
           `kellyScale` assumptions, and historical alert hit rates (whether `DEEP_VALUE` /
           `OVERVALUED` / `TRIM` alerts preceded superior forward risk-adjusted outcomes).
+    - **Implemented (2026-12-09):** Added `CALIBRATION_ROT` (`data/analysis/risk_policy.json`
+      `calibration`, `scripts/analysis/risk_alerts.py`, `tests/python/test_risk_alerts.py`) and
+      created `scripts/analysis/audit_gates.py` (`make audit-gates`,
+      `tests/python/test_audit_gates.py`) auditing trailing 12M Ken French `RF` drift, calibration
+      rot vs. `kellyScale`, `decision_journal[]` forward-return hit rates, and static
+      `verify_thesis` + Blind Checker health.
 
 - **`L7` — End-to-End Decision -> Trade -> Factor Attribution:**
     - **Baseline:** `data/transactions.csv`, `decision_journal[]`, `scripts/analysis/provenance.py`,

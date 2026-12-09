@@ -391,3 +391,47 @@ def test_evaluate_correlation_alerts_skips_short_overlap_zero_var_and_empty_pric
         "BBB": _build_weekday_prices([0.01 if i % 2 == 0 else -0.01 for i in range(40)]),
     }
     assert risk_alerts.evaluate_correlation_alerts(reports, flat_prices, {}, policy) == []
+
+
+def test_evaluate_calibration_alerts_low_n_rot_and_well_calibrated() -> None:
+    policy = _base_policy()
+
+    # Below minResolved (10) -> suppressed.
+    small_configs = {
+        "ANET": {
+            "predictions": [
+                {"id": f"p{i}", "probability": 0.90, "resolved": True, "outcome": False}
+                for i in range(9)
+            ]
+        }
+    }
+    assert risk_alerts.evaluate_calibration_alerts(small_configs, policy) == []
+
+    # Well-calibrated N=10 -> no alert.
+    clean_preds = [
+        {"id": f"c{i}", "probability": 0.80, "resolved": True, "outcome": i < 8} for i in range(10)
+    ]
+    assert (
+        risk_alerts.evaluate_calibration_alerts({"GOOG": {"predictions": clean_preds}}, policy)
+        == []
+    )
+
+    # High overconfidence + negative BSS at N=10 -> fires ticker + PORTFOLIO CALIBRATION_ROT.
+    rot_preds = [
+        {"id": f"r{i}", "probability": 0.85, "resolved": True, "outcome": False} for i in range(10)
+    ]
+    alerts = risk_alerts.evaluate_calibration_alerts({"ANET": {"predictions": rot_preds}}, policy)
+    by_id = {a["id"]: a for a in alerts}
+    assert by_id["CALIBRATION_ROT:ANET"]["severity"] == "WARN"
+    assert by_id["CALIBRATION_ROT:PORTFOLIO"]["severity"] == "WARN"
+    assert "0.35" in by_id["CALIBRATION_ROT:PORTFOLIO"]["detail"]
+    assert "$" not in by_id["CALIBRATION_ROT:PORTFOLIO"]["detail"]
+
+    # Portfolio aggregate rot even when each ticker alone has <10 resolved.
+    split_configs = {
+        "AAA": {"predictions": rot_preds[:5]},
+        "BBB": {"predictions": rot_preds[5:]},
+    }
+    split_ids = {a["id"] for a in risk_alerts.evaluate_calibration_alerts(split_configs, policy)}
+    assert "CALIBRATION_ROT:PORTFOLIO" in split_ids
+    assert "CALIBRATION_ROT:AAA" not in split_ids

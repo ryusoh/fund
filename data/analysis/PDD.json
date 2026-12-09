@@ -197,6 +197,116 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Falsifier #5 from Q3 2026 deep research: both Shanghai Xunmeng and Walnut Street Shanghai 15% HNTE certificates expire in 2026 (RMB 9.60B FY25 benefit)."
+        },
+        {
+            "id": "checkpoint:PDD:fy2027:base",
+            "claim": "FY2027 EPS >= 9.7 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 9.7,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2028:base",
+            "claim": "FY2028 EPS >= 10.38 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.38,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2029:base",
+            "claim": "FY2029 EPS >= 11.11 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 11.11,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2030:base",
+            "claim": "FY2030 EPS >= 11.89 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 11.89,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2031:base",
+            "claim": "FY2031 EPS >= 12.72 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.72,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2027:bull",
+            "claim": "FY2027 EPS >= 10.34 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.15,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.34,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2028:bull",
+            "claim": "FY2028 EPS >= 11.79 (bull-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.15,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 11.79,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2029:bull",
+            "claim": "FY2029 EPS >= 13.44 (bull-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.15,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 13.44,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2030:bull",
+            "claim": "FY2030 EPS >= 15.32 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.15,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 15.32,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2031:bull",
+            "claim": "FY2031 EPS >= 17.46 (bull-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.15,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 17.46,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
         }
     ],
     "decision_journal": [

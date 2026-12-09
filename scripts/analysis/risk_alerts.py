@@ -23,6 +23,7 @@ from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import analyze_portfolio_gaps, load_analysis_universe
+from scripts.analysis.calibration_report import compute_brier_summary
 from scripts.analysis.prediction_sweeper import scan_predictions
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,6 +68,12 @@ DEFAULT_RISK_POLICY: dict[str, Any] = {
         "portfolioAvgWarn": 0.55,
         "portfolioAvgCritical": 0.70,
     },
+    "calibration": {
+        "minResolved": 10,
+        "minBrierSkillScore": 0.0,
+        "maxMeanBias": 0.15,
+        "recommendedKellyScale": 0.35,
+    },
 }
 
 
@@ -92,7 +99,7 @@ def load_risk_policy(policy_path: Path = DEFAULT_POLICY_PATH) -> dict[str, Any]:
     """Load risk_policy.json merged over Munger-calibrated defaults."""
     policy = copy.deepcopy(DEFAULT_RISK_POLICY)
     raw = _load_json_dict(policy_path)
-    for key in ("lookthroughSectorCap", "liquidity", "edgarOutage", "correlation"):
+    for key in ("lookthroughSectorCap", "liquidity", "edgarOutage", "correlation", "calibration"):
         if isinstance(raw.get(key), dict):
             policy[key].update(raw[key])
     if isinstance(raw.get("thematicClusters"), list):
@@ -634,6 +641,86 @@ def evaluate_prediction_alerts(stale_predictions: list[dict[str, Any]]) -> list[
     return alerts
 
 
+def _evaluate_calibration_scope(
+    scope: str,
+    predictions: list[Any],
+    *,
+    min_resolved: int,
+    min_bss: float,
+    max_bias: float,
+    rec_kelly_scale: float,
+) -> dict[str, Any] | None:
+    summary = compute_brier_summary(predictions, low_n_threshold=min_resolved)
+    count = int(summary["count"])
+    bss = summary.get("brierSkillScore")
+    bias = summary.get("meanBias")
+    brier = summary.get("brierScore")
+    if count < min_resolved or bss is None or bias is None or brier is None:
+        return None
+    reasons: list[str] = []
+    if float(bss) < min_bss:
+        reasons.append(f"BSS {float(bss):+.3f} < {min_bss:+.3f}")
+    if float(bias) > max_bias:
+        reasons.append(f"bias {float(bias):+.1%} > {max_bias:+.1%}")
+    if not reasons:
+        return None
+    ticker = None if scope == "PORTFOLIO" else scope
+    return _make_alert(
+        f"CALIBRATION_ROT:{scope}",
+        "WARN",
+        "calibration",
+        ticker,
+        f"{scope} calibration rot ({'; '.join(reasons)})",
+        (
+            f"n={count}, Brier={float(brier):.4f}, BSS={float(bss):+.3f}, "
+            f"meanBias={float(bias):+.1%}; tighten kellyScale to {rec_kelly_scale:.2f} until recovered"
+        ),
+    )
+
+
+def evaluate_calibration_alerts(
+    configs: dict[str, dict[str, Any]],
+    policy: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Emit CALIBRATION_ROT alerts when resolved Brier skill or bias degrades past thresholds."""
+    cal_cfg = policy.get("calibration") or {}
+    min_resolved = int(cal_cfg.get("minResolved", 10))
+    min_bss = float(cal_cfg.get("minBrierSkillScore", 0.0))
+    max_bias = float(cal_cfg.get("maxMeanBias", 0.15))
+    rec_scale = float(cal_cfg.get("recommendedKellyScale", 0.35))
+
+    alerts: list[dict[str, Any]] = []
+    all_preds: list[Any] = []
+    for sym in sorted(configs):
+        cfg = configs[sym]
+        if not isinstance(cfg, dict):
+            continue
+        preds = [p for p in (cfg.get("predictions") or []) if isinstance(p, dict)]
+        all_preds.extend(preds)
+        alert = _evaluate_calibration_scope(
+            sym,
+            preds,
+            min_resolved=min_resolved,
+            min_bss=min_bss,
+            max_bias=max_bias,
+            rec_kelly_scale=rec_scale,
+        )
+        if alert is not None:
+            alerts.append(alert)
+
+    port_alert = _evaluate_calibration_scope(
+        "PORTFOLIO",
+        all_preds,
+        min_resolved=min_resolved,
+        min_bss=min_bss,
+        max_bias=max_bias,
+        rec_kelly_scale=rec_scale,
+    )
+    if port_alert is not None:
+        alerts.append(port_alert)
+    return alerts
+
+
 def sort_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Sort alerts by descending severity rank, then ascending alert ID."""
     return sorted(alerts, key=lambda a: (-SEVERITY_RANK.get(a["severity"], 0), a["id"]))
@@ -832,6 +919,7 @@ def evaluate_all_alerts(
             *evaluate_liquidity_alerts(reports, configs, holdings, policy),
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),
+            *evaluate_calibration_alerts(configs, policy),
         ]
     )
 

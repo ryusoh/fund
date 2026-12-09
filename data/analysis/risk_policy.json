@@ -33,5 +33,11 @@
         "pairCritical": 0.8,
         "portfolioAvgWarn": 0.55,
         "portfolioAvgCritical": 0.7
+    },
+    "calibration": {
+        "minResolved": 10,
+        "minBrierSkillScore": 0.0,
+        "maxMeanBias": 0.15,
+        "recommendedKellyScale": 0.35
     }
 }

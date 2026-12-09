@@ -44,8 +44,10 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
 ### 1. Gather inputs & confirm facts
 
 Read `docs/thesis/<TICKER>.md`, `data/analysis/<TICKER>.json`, and
-`data/analysis/<TICKER>.evidence.jsonl`. Pull new material from the user
-prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`, or SEC filings:
+`data/analysis/<TICKER>.evidence.jsonl`, and load active cross-ticker lessons
+from `data/analysis/lessons.jsonl` first (`venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`).
+Pull new material from the user prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`,
+or SEC filings:
 
 ```bash
 venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K,10-Q  # refresh latest filings first
@@ -143,7 +145,14 @@ venv/bin/python -m scripts.analysis.verify_thesis stats
 ```
 
 Resolve any `REVISE` or `REJECT` findings and re-run `verify_thesis` before
-handing off.
+handing off. 4. **Investment lesson capture:** Whenever (a) a prediction resolves wrong with
+`|p - outcome| >= 0.65`, (b) a position is trimmed or exited, or (c) a `gap`
+audit uncovers a repeatable modeling trap, record a structured rule in
+`data/analysis/lessons.jsonl`:
+
+```bash
+venv/bin/python -m scripts.analysis.investment_lessons record --date <YYYY-MM-DD> --ticker <TICKER|PORTFOLIO> --regime <SLUG> --failure-mode "<WHAT_FAILED>" --rule "<FUTURE_CONSTRAINT>" --source-ref "<DOCS_OR_EVIDENCE_REF>"
+```
 
 ### 5. Verify & hand off
 

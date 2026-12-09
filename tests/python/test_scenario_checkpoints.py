@@ -5,11 +5,20 @@ from __future__ import annotations
 import json
 from datetime import date
 from pathlib import Path
+from typing import Any
 
-from scripts.analysis.scenario_checkpoints import build_checkpoints, main
+import pytest
+
+from scripts.analysis import scenario_checkpoints
+from scripts.analysis.scenario_checkpoints import (
+    apply_checkpoints,
+    build_checkpoints,
+    build_quarterly_checkpoints,
+    main,
+)
 
 
-def _config() -> dict:
+def _config() -> dict[str, Any]:
     return {
         "symbol": "X",
         "market": {"eps": 10.0},
@@ -24,24 +33,35 @@ def _config() -> dict:
 
 
 class TestBuildCheckpoints:
-    def test_checkpoint_values_and_probabilities(self):
+    def test_checkpoint_values_and_probabilities(self) -> None:
         proposals = build_checkpoints(_config(), date(2026, 1, 1))
         # worst scenario (bear) skipped; base and bull each get 2 years
         assert len(proposals) == 4
         base_fy27 = next(p for p in proposals if p["id"] == "checkpoint:X:fy2027:base")
         assert base_fy27["claim"] == "FY2027 EPS >= 11.0 (base-path checkpoint)"
         assert base_fy27["probability"] == 0.8  # base + bull probability mass
+        assert base_fy27["modeled_value"] == 11.0
+        assert base_fy27["unit"] == "USD/share"
         bull_fy28 = next(p for p in proposals if p["id"] == "checkpoint:X:fy2028:bull")
         assert bull_fy28["claim"] == "FY2028 EPS >= 15.62 (bull-path checkpoint)"
         assert bull_fy28["probability"] == 0.3
+        assert bull_fy28["modeled_value"] == 15.62
 
-    def test_skips_existing_ids(self):
+    def test_overrides_eps_takes_precedence(self) -> None:
+        config = _config()
+        config["market"] = {"eps": 20.0}
+        config["model"] = {"preferences": {"horizon": 2, "overrides": {"eps": 10.0}}}
+        proposals = build_checkpoints(config, date(2026, 1, 1))
+        base_fy27 = next(p for p in proposals if p["id"] == "checkpoint:X:fy2027:base")
+        assert base_fy27["modeled_value"] == 11.0
+
+    def test_skips_existing_ids(self) -> None:
         config = _config()
         config["predictions"] = [{"id": "checkpoint:X:fy2027:base"}]
         proposals = build_checkpoints(config, date(2026, 1, 1))
         assert all(p["id"] != "checkpoint:X:fy2027:base" for p in proposals)
 
-    def test_empty_when_no_eps_or_scenarios(self):
+    def test_empty_when_no_eps_or_scenarios(self) -> None:
         config = _config()
         config["market"] = {"eps": 0}
         assert build_checkpoints(config, date(2026, 1, 1)) == []
@@ -50,11 +70,45 @@ class TestBuildCheckpoints:
         assert build_checkpoints(config, date(2026, 1, 1)) == []
 
 
-def test_main_prints_json(tmp_path: Path, capsys, monkeypatch):
+def test_build_quarterly_checkpoints_and_apply_idempotency(tmp_path: Path) -> None:
+    cfg = _config()
+    q_props = build_quarterly_checkpoints(cfg, date(2026, 12, 9), quarters=4)
+    # 2 scenarios (base, bull) * 4 quarters = 8
+    assert len(q_props) == 8
+    first_base = next(p for p in q_props if p["id"] == "checkpoint:X:q4fy2026:base")
+    assert first_base["target_date"] == "2026-12-31"
+    assert first_base["modeled_value"] == pytest.approx(round(10.0 * (1.10**0.25), 2))
+    q1_next = next(p for p in q_props if p["id"] == "checkpoint:X:q1fy2027:base")
+    assert q1_next["target_date"] == "2027-03-31"
+
     analysis_dir = tmp_path / "analysis"
     analysis_dir.mkdir()
-    (analysis_dir / "X.json").write_text(json.dumps(_config()))
-    monkeypatch.setattr("scripts.analysis.scenario_checkpoints.ANALYSIS_DIR", analysis_dir)
+    (analysis_dir / "X.json").write_text(json.dumps(cfg), encoding="utf-8")
+
+    added_first = apply_checkpoints("X", q_props, analysis_dir=analysis_dir)
+    assert added_first == 8
+    added_second = apply_checkpoints("X", q_props, analysis_dir=analysis_dir)
+    assert added_second == 0
+
+    stored = json.loads((analysis_dir / "X.json").read_text(encoding="utf-8"))
+    assert len(stored["predictions"]) == 8
+
+
+def test_main_prints_json_and_apply_flag(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    (analysis_dir / "X.json").write_text(json.dumps(_config()), encoding="utf-8")
+    monkeypatch.setattr(scenario_checkpoints, "ANALYSIS_DIR", analysis_dir)
+
     assert main(["--ticker", "X", "--as-of", "2026-01-01"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert len(out) == 4
+
+    assert main(["--ticker", "X", "--as-of", "2026-12-09", "--quarterly", "--apply"]) == 0
+    _ = capsys.readouterr()
+    stored = json.loads((analysis_dir / "X.json").read_text(encoding="utf-8"))
+    assert len(stored["predictions"]) == 8

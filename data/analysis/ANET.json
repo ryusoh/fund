@@ -359,6 +359,116 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Tests the bullwhip / acceptance-conversion risk alongside $3,209.8M inventory ($874.3M evaluation) and $11.4B purchase commitments. Q3 10-Q Note 3 confirmed $1,715.0M acceptance recognition and $1,688.6M new deferrals (+27.5% YoY); Q4 tests whether the year-end balance stays above $5,372.4M as management guided."
+        },
+        {
+            "id": "checkpoint:ANET:fy2027:base",
+            "claim": "FY2027 EPS >= 4.4 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.85,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 4.4,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2028:base",
+            "claim": "FY2028 EPS >= 5.19 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.85,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 5.19,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2029:base",
+            "claim": "FY2029 EPS >= 6.13 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.85,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 6.13,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2030:base",
+            "claim": "FY2030 EPS >= 7.23 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.85,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 7.23,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2031:base",
+            "claim": "FY2031 EPS >= 8.53 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.85,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 8.53,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2027:bull",
+            "claim": "FY2027 EPS >= 4.77 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.35,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 4.77,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2028:bull",
+            "claim": "FY2028 EPS >= 6.11 (bull-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.35,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 6.11,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2029:bull",
+            "claim": "FY2029 EPS >= 7.82 (bull-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.35,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 7.82,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2030:bull",
+            "claim": "FY2030 EPS >= 10.01 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.35,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.01,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2031:bull",
+            "claim": "FY2031 EPS >= 12.82 (bull-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.35,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.82,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
         }
     ],
     "decision_journal": [

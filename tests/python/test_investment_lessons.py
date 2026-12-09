@@ -43,7 +43,9 @@ def test_validate_lesson_record_and_privacy_guard() -> None:
     assert any("session_id" in e for e in errs)
 
     bad_valid_to = _sample_lesson(valid_to="not-a-date")
-    assert any("invalid valid_to" in e for e in investment_lessons.validate_lesson_record(bad_valid_to))
+    assert any(
+        "invalid valid_to" in e for e in investment_lessons.validate_lesson_record(bad_valid_to)
+    )
 
 
 def test_validate_lessons_file_contracts(tmp_path: Path) -> None:
@@ -101,7 +103,9 @@ def test_load_and_record_lessons_filtering(tmp_path: Path) -> None:
     anet_rows = investment_lessons.load_lessons(path, ticker="ANET")
     assert [r["ticker"] for r in anet_rows] == ["ANET", "PORTFOLIO"]
 
-    basis_rows = investment_lessons.load_lessons(path, regime_tag="earnings-basis", active_only=False)
+    basis_rows = investment_lessons.load_lessons(
+        path, regime_tag="earnings-basis", active_only=False
+    )
     assert [r["ticker"] for r in basis_rows] == ["GOOG", "PORTFOLIO"]
 
     with pytest.raises(ValueError):

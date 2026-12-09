@@ -1,28 +1,43 @@
-"""Propose dated EPS-checkpoint predictions from scenario configs.
+"""Propose (and optionally apply) dated EPS-checkpoint predictions from scenario configs.
 
-Reads data/analysis/<TICKER>.json and prints proposed prediction entries as
-JSON to stdout. Never writes anything — a human/agent appends accepted entries
-to the config's predictions array (the nightly sync passes predictions through
-untouched). Design: docs/research/kelly-tier-b-design.md, Design 4.
+Reads ``data/analysis/<TICKER>.json`` and prints proposed prediction entries as
+JSON to stdout. Remains read-only by default; pass ``--apply`` to append new
+non-duplicate checkpoints to ``predictions[]`` and ``--quarterly`` to generate
+upcoming quarter-end TTM EPS milestones. Design:
+docs/research/kelly-tier-b-design.md (Design 4) & compounding-research-engine.md (L5).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 ANALYSIS_DIR = Path(__file__).resolve().parents[2] / "data" / "analysis"
+_QUARTER_END_MONTH_DAYS: tuple[tuple[int, int], ...] = (
+    (3, 31),
+    (6, 30),
+    (9, 30),
+    (12, 31),
+)
 
 
 def load_config(ticker: str, analysis_dir: Path | None = None) -> dict[str, Any]:
     directory = analysis_dir or ANALYSIS_DIR
-    with open(directory / f"{ticker.upper()}.json") as f:
+    with open(directory / f"{ticker.upper()}.json", encoding="utf-8") as f:
         config: dict[str, Any] = json.load(f)
     return config
+
+
+def _positive_float(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    val = float(value)
+    return val if math.isfinite(val) and val > 0 else None
 
 
 def _extract_valid_scenarios(config: dict[str, Any]) -> list[dict[str, Any]]:
@@ -31,6 +46,7 @@ def _extract_valid_scenarios(config: dict[str, Any]) -> list[dict[str, Any]]:
         for s in (config.get("scenarios") or [])
         if isinstance(s.get("growth"), dict)
         and isinstance(s["growth"].get("epsCagr"), (int, float))
+        and not str(s.get("name") or "").upper().startswith("RETIRED")
     ]
     scenarios.sort(key=lambda s: float(s["growth"]["epsCagr"]))
     return scenarios
@@ -41,6 +57,28 @@ def _get_existing_prediction_ids(config: dict[str, Any]) -> set[str]:
         str(p.get("id"))
         for p in (config.get("predictions") or [])
         if isinstance(p, dict) and p.get("id") is not None
+    }
+
+
+def _make_checkpoint_entry(
+    *,
+    pred_id: str,
+    claim: str,
+    target_date: str,
+    prob: float,
+    checkpoint: float,
+    notes: str,
+) -> dict[str, Any]:
+    return {
+        "id": pred_id,
+        "claim": claim,
+        "target_date": target_date,
+        "probability": round(prob, 4),
+        "resolved": False,
+        "outcome": None,
+        "modeled_value": checkpoint,
+        "unit": "USD/share",
+        "notes": notes,
     }
 
 
@@ -58,7 +96,7 @@ def _build_scenario_proposals(
     proposals = []
     g = float(scenario["growth"]["epsCagr"])
     prob = sum(float(s.get("prob") or 0) for s in scenarios[idx:]) / total_prob
-    sid = scenario.get("id") or scenario.get("name") or f"s{idx}"
+    sid = str(scenario.get("id") or scenario.get("name") or f"s{idx}")
     for t in range(1, horizon + 1):
         year = as_of.year + t
         checkpoint = round(eps * (1 + g) ** t, 2)
@@ -66,29 +104,79 @@ def _build_scenario_proposals(
         if pred_id in existing_ids:
             continue
         proposals.append(
-            {
-                "id": pred_id,
-                "claim": f"FY{year} EPS >= {checkpoint} ({sid}-path checkpoint)",
-                "target_date": f"{year}-12-31",
-                "probability": round(prob, 4),
-                "resolved": False,
-                "outcome": None,
-                "notes": f"auto-proposed {as_of.isoformat()} from scenario '{sid}'",
-            }
+            _make_checkpoint_entry(
+                pred_id=pred_id,
+                claim=f"FY{year} EPS >= {checkpoint} ({sid}-path checkpoint)",
+                target_date=f"{year}-12-31",
+                prob=prob,
+                checkpoint=checkpoint,
+                notes=f"auto-proposed {as_of.isoformat()} from scenario '{sid}'",
+            )
+        )
+    return proposals
+
+
+def _upcoming_quarter_ends(as_of: date, quarters: int) -> list[tuple[int, int, date]]:
+    year = as_of.year
+    q_idx = (as_of.month - 1) // 3  # 0..3
+    out: list[tuple[int, int, date]] = []
+    while len(out) < quarters:
+        month, day = _QUARTER_END_MONTH_DAYS[q_idx]
+        q_end = date(year, month, day)
+        if q_end > as_of:
+            out.append((year, q_idx + 1, q_end))
+        q_idx += 1
+        if q_idx == 4:
+            q_idx = 0
+            year += 1
+    return out
+
+
+def _build_quarterly_proposals(
+    scenario: dict[str, Any],
+    idx: int,
+    scenarios: list[dict[str, Any]],
+    total_prob: float,
+    eps: float,
+    symbol: str,
+    quarters: int,
+    as_of: date,
+    existing_ids: set[str],
+) -> list[dict[str, Any]]:
+    proposals = []
+    g = float(scenario["growth"]["epsCagr"])
+    prob = sum(float(s.get("prob") or 0) for s in scenarios[idx:]) / total_prob
+    sid = str(scenario.get("id") or scenario.get("name") or f"s{idx}")
+    for step, (year, q_num, q_end) in enumerate(_upcoming_quarter_ends(as_of, quarters), start=1):
+        checkpoint = round(eps * (1 + g) ** (step / 4.0), 2)
+        pred_id = f"checkpoint:{symbol}:q{q_num}fy{year}:{sid}"
+        if pred_id in existing_ids:
+            continue
+        proposals.append(
+            _make_checkpoint_entry(
+                pred_id=pred_id,
+                claim=f"Q{q_num} FY{year} TTM EPS >= {checkpoint} ({sid}-path quarterly checkpoint)",
+                target_date=q_end.isoformat(),
+                prob=prob,
+                checkpoint=checkpoint,
+                notes=f"auto-proposed {as_of.isoformat()} quarterly from scenario '{sid}'",
+            )
         )
     return proposals
 
 
 def _extract_config_params(config: dict[str, Any]) -> tuple[str, float, int]:
     symbol = str(config.get("symbol", "?")).upper()
-    market = config.get("market") or {}
-    eps = float(market.get("eps") or 0)
     preferences = (config.get("model") or {}).get("preferences") or {}
+    overrides = preferences.get("overrides") or {}
+    market = config.get("market") or {}
+    eps = _positive_float(overrides.get("eps")) or _positive_float(market.get("eps")) or 0.0
     horizon = int(preferences.get("horizon") or 5)
     return symbol, eps, horizon
 
 
 def build_checkpoints(config: dict[str, Any], as_of: date) -> list[dict[str, Any]]:
+    """Build annual EPS checkpoints above the worst-case scenario."""
     symbol, eps, horizon = _extract_config_params(config)
 
     scenarios = _extract_valid_scenarios(config)
@@ -111,14 +199,97 @@ def build_checkpoints(config: dict[str, Any], as_of: date) -> list[dict[str, Any
     return proposals
 
 
+def build_quarterly_checkpoints(
+    config: dict[str, Any],
+    as_of: date,
+    *,
+    quarters: int = 4,
+) -> list[dict[str, Any]]:
+    """Build upcoming quarterly TTM EPS path checkpoints above the worst-case scenario."""
+    symbol, eps, _horizon = _extract_config_params(config)
+    scenarios = _extract_valid_scenarios(config)
+    if eps <= 0 or not scenarios or quarters <= 0:
+        return []
+
+    total_prob = sum(float(s.get("prob") or 0) for s in scenarios)
+    if total_prob <= 0:
+        return []
+
+    existing_ids = _get_existing_prediction_ids(config)
+    proposals = []
+    for idx, scenario in enumerate(scenarios[1:], start=1):
+        proposals.extend(
+            _build_quarterly_proposals(
+                scenario, idx, scenarios, total_prob, eps, symbol, quarters, as_of, existing_ids
+            )
+        )
+    return proposals
+
+
+def apply_checkpoints(
+    ticker: str,
+    proposals: list[dict[str, Any]],
+    analysis_dir: Path | None = None,
+) -> int:
+    """Append non-duplicate proposed checkpoints into <TICKER>.json predictions[]."""
+    directory = analysis_dir or ANALYSIS_DIR
+    config_path = directory / f"{ticker.upper()}.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(f"Expected JSON object in {config_path}")
+
+    preds = config.get("predictions")
+    if not isinstance(preds, list):
+        preds = []
+        config["predictions"] = preds
+
+    existing_ids = _get_existing_prediction_ids(config)
+    added = 0
+    for item in proposals:
+        pid = str(item.get("id") or "")
+        if not pid or pid in existing_ids:
+            continue
+        preds.append(item)
+        existing_ids.add(pid)
+        added += 1
+
+    if added > 0:
+        config_path.write_text(
+            json.dumps(config, indent=4, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    return added
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ticker", required=True)
     parser.add_argument("--as-of", default=date.today().isoformat())
+    parser.add_argument(
+        "--quarterly",
+        action="store_true",
+        help="Propose upcoming quarterly TTM EPS checkpoints instead of annual ones.",
+    )
+    parser.add_argument("--quarters", type=int, default=4)
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Append non-duplicate proposals into data/analysis/<TICKER>.json.",
+    )
     args = parser.parse_args(argv)
     as_of = date.fromisoformat(args.as_of)
-    proposals = build_checkpoints(load_config(args.ticker), as_of)
-    json.dump(proposals, sys.stdout, indent=2)
+    config = load_config(args.ticker)
+    proposals = (
+        build_quarterly_checkpoints(config, as_of, quarters=args.quarters)
+        if args.quarterly
+        else build_checkpoints(config, as_of)
+    )
+    if args.apply:
+        added = apply_checkpoints(args.ticker, proposals)
+        sys.stderr.write(
+            f"Applied {added} checkpoint(s) to {(ANALYSIS_DIR / f'{args.ticker.upper()}.json').name}\n"
+        )
+    json.dump(proposals, sys.stdout, indent=2, ensure_ascii=False)
     sys.stdout.write("\n")
     return 0
 

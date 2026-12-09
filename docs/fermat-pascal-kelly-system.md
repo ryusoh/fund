@@ -369,7 +369,10 @@ Full mathematical derivations and `/grill-me` decisions live in
       60-day realized return correlation (`CORR_PAIR` excluding broad
       multi-sector ETFs, plus `CORR_PORTFOLIO_AVG` and the diversification Sharpe
       multiplier $\sqrt{N/(1+(N-1)\bar{\rho})}$, configured in
-      `data/analysis/risk_policy.json` `correlation`), ADV exit liquidity,
+      `data/analysis/risk_policy.json` `correlation`), `CALIBRATION_ROT`
+      (triggered once resolved `N >= minResolved` when rolling `BSS < 0` or
+      `meanBias > maxMeanBias`, recommending a `kellyScale` haircut via
+      `data/analysis/risk_policy.json` `calibration`), ADV exit liquidity,
       unreviewed filings, overdue predictions, and EDGAR outage telemetry
       against `data/analysis/risk_policy.json`, persists state-diffed
       `data/analysis/alerts.json`, and drives the rolling GitHub Issue
@@ -388,8 +391,20 @@ Full mathematical derivations and `/grill-me` decisions live in
       reports portfolio and per-ticker Brier scores, Brier Skill Score, mean
       bias, probability-bucket hit rates, numeric forecast `%` errors, scenario
       driver falsifier reconciliation, and missing `checkpoint:*` holdings.
-    - `scripts/analysis/scenario_checkpoints.py` proposes dated EPS-checkpoint
-      predictions from scenario configs (`kelly-tier-b-design.md`, Design 4).
+    - `scripts/analysis/scenario_checkpoints.py` proposes dated annual and
+      quarterly (`--quarterly`) EPS-checkpoint predictions from scenario configs
+      (honoring `overrides.eps` ahead of `market.eps`, populating
+      `modeled_value`/`unit`, and supporting opt-in `--apply` persistence;
+      `kelly-tier-b-design.md`, Design 4).
+    - `scripts/analysis/investment_lessons.py` (`make lessons`, `show` /
+      `record` / `verify`) maintains the git-tracked cross-ticker investment
+      post-mortem ledger (`data/analysis/lessons.jsonl`), loaded at the start
+      of `/thesis-update` and `/deep-research`.
+    - `scripts/analysis/audit_gates.py` (`make audit-gates`) performs the
+      read-only quarterly gate-recalibration audit (trailing 12M Ken French `RF`
+      vs. `DEFAULT_RISK_FREE_RATE`, `CALIBRATION_ROT` vs. `kellyScale`,
+      `decision_journal[]` directional forward-return hit rates, and static
+      `verify_thesis` + Blind Checker telemetry health).
     - `scripts/analysis/provenance.py` (`make provenance`, `record` / `show` /
       `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
       with gitignored `.agents/state/session_index.json` session records and
