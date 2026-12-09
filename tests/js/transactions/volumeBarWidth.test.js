@@ -100,7 +100,7 @@ describe('Volume bar width and centering', () => {
 
     test('diverging geometry: buy bars extend above baseline, sell bars extend below', () => {
         // Regression guard — a previous edit silently reverted the diverging geometry
-        // (zero baseline at midpoint, buys up, sells down). See docs/y-axis-tick-algorithm.md
+        // (zero baseline at midpoint, buys up, sells down). See docs/ui/y-axis-tick-algorithm.md
         const opts = makeOptions();
         const data = [makeEntry('2024-03-15', 'buy', 5000), makeEntry('2024-09-15', 'sell', 3000)];
 

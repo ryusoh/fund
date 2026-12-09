@@ -26,7 +26,7 @@ skills, and agent instructions retain stable links.
 | Concern                               | Canonical Location                                                                            | Notes                                                   |
 | ------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
 | Math, data contract & decision engine | [docs/fermat-pascal-kelly-system.md](fermat-pascal-kelly-system.md)                           | This document                                           |
-| Terminal valuation UI & charts        | [docs/analysis-ui.md](analysis-ui.md)                                                         | `plot valuation` (`p val`), Decision Board & Chart      |
+| Terminal valuation UI & charts        | [docs/ui/analysis-ui.md](ui/analysis-ui.md)                                                   | `plot valuation` (`p val`), Decision Board & Chart      |
 | Thesis authoring & gap-audit workflow | [thesis-update SKILL](../.agents/skills/thesis-update/SKILL.md)                               | `/thesis-update`, `/deep-research`, `/anki-capture`     |
 | Investment thesis markdown template   | [docs/thesis-template.md](thesis-template.md)                                                 | Template for `docs/thesis/<TICKER>.md`                  |
 | SEC EDGAR filings adapter             | [docs/filings-adapter.md](filings-adapter.md)                                                 | `scripts.analysis.filings_adapter` CLI & confirm pass   |

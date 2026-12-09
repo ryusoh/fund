@@ -43,7 +43,7 @@ derivation in **two** places — keep them in sync:
 **If `ratio` is missing/null, both guards fail and VT shows trailing-only.** It is
 not an error — the cell just renders `24.81` instead of `24.81/19.66`. This is the
 same silent-degradation class as the chart-crosshair `dates`-field gotcha
-(`docs/chart-crosshair-layout.md`): a dropped data field reads as a plausible wrong
+(`docs/ui/chart-crosshair-layout.md`): a dropped data field reads as a plausible wrong
 value, not a crash. **Verify forward-PE changes in the rendered table**, not just
 green unit tests.
 

@@ -27,7 +27,7 @@ AGENTS.md lists the per-subsystem ones (TZ off-by-one, crosshair 0%, terminal
   (`docs/pages-deploy.md`).
 - **"Caustics" is ambiguous** — the lens's `causticGain`, the glass3dPlugin
   shadow ring, or the former `WebGLCaustics`. Confirm which one the user means
-  (`docs/liquid-glass.md`).
+  (`docs/ui/liquid-glass.md`).
 
 ## Phase 1 — Build a red-capable loop (most of the effort goes here)
 

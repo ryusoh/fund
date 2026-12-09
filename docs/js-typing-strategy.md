@@ -106,7 +106,7 @@ no build" — the **least** urgent case for migration.
   cost, no safety.
 - **Don't conflate this with the calendar migration.** The 36 in-tree `.ts` files
   are vendored cal-heatmap source under the DOM-renderer migration
-  (`docs/calendar-renderer-migration.md`); `esbuild`/`build-calendar.js` serve
+  (`docs/ui/calendar-renderer-migration.md`); `esbuild`/`build-calendar.js` serve
   only that. It is **not** evidence the main frontend is "going TS."
 
 ## Bottom line

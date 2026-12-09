@@ -5,10 +5,10 @@ Canonical specification of the valuation pane (`#analysisSection`) inside
 `js/pages/analysis/lab.js`, and `js/pages/analysis/decisionChart.js`.
 
 For the underlying scenario math, GH-7 Kelly sizing, and 3-Gate verdict rules,
-see [docs/fermat-pascal-kelly-system.md](fermat-pascal-kelly-system.md). For
+see [docs/fermat-pascal-kelly-system.md](../fermat-pascal-kelly-system.md). For
 original visual/architecture rationale and completed work orders, see
-[docs/research/analysis-decision-chart-design.md](research/analysis-decision-chart-design.md)
-and [docs/research/terminal-analysis-merge.md](research/terminal-analysis-merge.md).
+[docs/research/analysis-decision-chart-design.md](../research/analysis-decision-chart-design.md)
+and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-merge.md).
 
 ---
 
@@ -42,7 +42,7 @@ and [docs/research/terminal-analysis-merge.md](research/terminal-analysis-merge.
   `scrollHeight - clientHeight <= 1px` across both views at `1280×580` (`320px`
   pane floor).
 - **Liquid glass & tokens:** Inherits `/terminal/` `.chart-card` glass
-  (`docs/liquid-glass.md`); colors read dynamically from `css/terminal/base.css`
+  (`docs/ui/liquid-glass.md`); colors read dynamically from `css/terminal/base.css`
   custom properties (`--text-color`, `--muted-text`, `--primary-color`,
   `--green-color`, `--red-color`, `--blue-color`) mapped to `.tone-green`,
   `.tone-gold`, `.tone-red`, and `.tone-muted` (`DESIGN.md`), always paired with
@@ -89,7 +89,7 @@ Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
 (`buildChartAriaLabel`) and a terminal text snapshot (`buildDecisionSnapshot`):
 
 - **Logarithmic USD Y-axis:** Reuses the strict no-overlap tick collision
-  pipeline (`docs/y-axis-tick-algorithm.md`, `CHART_FONT_SIZE = 10`, FX
+  pipeline (`docs/ui/y-axis-tick-algorithm.md`, `CHART_FONT_SIZE = 10`, FX
   conversion via `LATEST_FX_DATE = '9999-12-31'`).
 - **X-axis split at `TODAY` (`PRICE → TOTAL-RETURN VALUE`):**
     - `splitRatio = clamp(pastYears / (pastYears + futureYears), 0.30, 0.60)`,

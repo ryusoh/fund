@@ -2,7 +2,7 @@
 
 > **Superseded:** The 9-section analysis pane layout and subcommand
 > presentation described in this document have been superseded by the canonical
-> living spec in [docs/analysis-ui.md](../analysis-ui.md) (and its design
+> living spec in [docs/ui/analysis-ui.md](../ui/analysis-ui.md) (and its design
 > rationale in
 > [analysis-decision-chart-design.md](analysis-decision-chart-design.md)). Shell
 > chrome, `.chart-card` glass integration, and `1280×580` layout gating
@@ -67,7 +67,7 @@ page?
 - Glass: explicit `#analysisSection` target, bezelWidth 16, frost
   `blur(20px) saturate(1.7)`, magnification `TERMINAL_GLASS_MAGNIFICATION`
   (`js/pages/terminal/index.js:337-347`; = 0.05 at `js/config.js:720`).
-  Chromium-only and purely visual (`docs/liquid-glass.md:38`).
+  Chromium-only and purely visual (`docs/ui/liquid-glass.md:38`).
 - Zoom choreography knows the pane: measure at `js/transactions/zoom.js:44-49`,
   fade-out at 134-147, fade-in at 237-249 (zoom-out never removes
   `chart-zoomed-out` — deliberate mirror of the table's quirk per merge-doc
@@ -493,12 +493,12 @@ final legibility is a human-review item.
 - **Glass-surface legibility remains a human-review item.** The contrast table
   above is computed against modeled composites of the actual background photo;
   the Chromium refraction lens, WebGL overlay, and canvas-2D overlay
-  (`docs/liquid-glass.md:34-41`) shift the effective background in ways I
+  (`docs/ui/liquid-glass.md:34-41`) shift the effective background in ways I
   cannot see. I did verify the render headlessly this session:
   `make screenshot URL=/terminal/ ARGS='--keys "analysis kelly" --gl plain --wait 1800 --settle 2000 --probe "#analysisSection" --probe "#kellyCurveCanvas"'`
   (probe output: pane visible 672×450, canvas visible 584×195). Two findings
   from that run: (1) the flag is `--keys`, repeatable — the `--type` examples
-  in `docs/liquid-glass.md:118-126` are stale against `scripts/screenshot.mjs`;
+  in `docs/ui/liquid-glass.md:118-126` are stale against `scripts/screenshot.mjs`;
   (2) at 1440×900 the pane lands directly over the photo's bright face region,
   so the worst case in the contrast table is the operative one, not a corner
   case. `--gl plain` was required — the default SwiftShader backend wedged

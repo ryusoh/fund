@@ -15,7 +15,7 @@ import { ensureEntryDisplay } from '@pages/calendar/displayCache.js';
  * colours, today/min/max, navigation (`next`/`previous`/`jumpTo`), and the
  * `'fill'`/`'date-change'` events. Per-cell P/L labels and currency-toggle
  * recolour without repaint are deferred to Step 3 (see
- * docs/calendar-renderer-migration.md).
+ * docs/ui/calendar-renderer-migration.md).
  */
 
 const STYLE_ID = 'domcal-styles';

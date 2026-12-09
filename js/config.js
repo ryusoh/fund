@@ -425,7 +425,7 @@ export const getCalendarRange = () => {
 // Which calendar renderer to use: 'svg' = legacy Cal-Heatmap (D3/SVG, polished
 // specular glass) | 'dom' = hand-rolled DOM/CSS grid (no D3/SVG). A `?renderer=`
 // query param overrides this at runtime (handy for A/B comparison). See
-// docs/calendar-renderer-migration.md.
+// docs/ui/calendar-renderer-migration.md.
 export const CALENDAR_RENDERER = 'svg';
 
 export const CALENDAR_CONFIG = {

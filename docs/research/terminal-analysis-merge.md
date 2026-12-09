@@ -4,7 +4,7 @@
 > removal and `#analysisSection` glass/zoom integration described below remain in
 > effect, while the 9-section function-code architecture (`kelly`, `mc`,
 > `belief`, …) has been superseded by the canonical 2-view Decision pane spec in
-> [docs/analysis-ui.md](../analysis-ui.md) (design rationale in
+> [docs/ui/analysis-ui.md](../ui/analysis-ui.md) (design rationale in
 > [analysis-decision-chart-design.md](analysis-decision-chart-design.md)).
 
 Findings doc for the question: _how to merge `analysis/index.html` into
@@ -147,7 +147,7 @@ import `@pages/analysis/lab.js` and rely on `__SKIP_ANALYSIS_AUTO_INIT__`.
    canvases use fixed `width`/`height` attrs (render off-screen safely); any
    resize-on-reveal logic must not measure while `.is-hidden` (see the
    position-table landmine in AGENTS.md).
-7. **Crosshair contract** (`docs/chart-crosshair-layout.md`) applies only if
+7. **Crosshair contract** (`docs/ui/chart-crosshair-layout.md`) applies only if
    analysis charts go through `chartManager`/`chartLayouts`. Keeping the
    analysis canvases self-contained bypasses it — simpler, but no crosshair /
    legend / FX reuse.

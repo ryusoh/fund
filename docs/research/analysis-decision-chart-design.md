@@ -3,7 +3,7 @@
 > **Archived Design Research & Completed Implementation History (WO1–WO8):**
 > The canonical living specifications now live in
 > [docs/fermat-pascal-kelly-system.md](../fermat-pascal-kelly-system.md) (math &
-> engine) and [docs/analysis-ui.md](../analysis-ui.md) (terminal UI & `plot
+> engine) and [docs/ui/analysis-ui.md](../ui/analysis-ui.md) (terminal UI & `plot
 valuation` command grammar).
 
 Findings doc researching the optimal single-chart visual representation for the
@@ -587,7 +587,7 @@ that Gate 1 test and shows the board-level migration warning until WO8.
 ### 4.3 Layer 2 — Unified Valuation Corridor + Forward Scenario Fan Canvas
 
 - **Y-axis and units:** Logarithmic USD scale (`Cleveland 1993`), reusing the
-  strict no-overlap collision pipeline in `docs/y-axis-tick-algorithm.md`, with
+  strict no-overlap collision pipeline in `docs/ui/y-axis-tick-algorithm.md`, with
   `FONT_SIZE = 10` (`10px "JetBrains Mono", monospace`) and currency conversion
   via `LATEST_FX_DATE = '9999-12-31'`. The axis header and crosshair always
   distinguish `raw close / entry price` on the left from `total-return entry
@@ -1101,7 +1101,7 @@ eventFlags = [], flagsGeneratedAt = null, nowMs })` with required
   `../../transactions/state.js`. Reuse the DPR backing-store guard pattern from
   `js/transactions/chart.js:75-93` and the greedy collision invariant
   (`minSpacingPixels = Math.floor(fontSize)`) from
-  `docs/y-axis-tick-algorithm.md`.
+  `docs/ui/y-axis-tick-algorithm.md`.
 - **Change:** Create `js/pages/analysis/decisionChart.js` split into **pure
   geometry / hit-testing** and **canvas painting / pointer lifecycle**:
     1. **Typography & padding:** `CHART_FONT_SIZE = 10` (`10px "JetBrains Mono",
@@ -1112,7 +1112,7 @@ monospace`, ~`6px/char`); default
     2. **Export `computeLogTicks(...)`:** Generate `{1, 1.5, 2, 3, 5, 7} *
 10^k` candidates plus current `P0` and outer bounds; greedily pack by
        priority with at least `Math.floor(fontSize)` vertical separation, per
-       `docs/y-axis-tick-algorithm.md`.
+       `docs/ui/y-axis-tick-algorithm.md`.
     3. **Export `buildDecisionChartGeometry({ config, history, decision, metrics,
 horizonMode = '2y', width, height, padding })`:**
         - **Mode selection:** `'thesis-broken'` when Gate 1 trips;
@@ -1633,7 +1633,7 @@ min-height: 160px`, `#sizingBullet` `22px`, `#riskFooter` `20px`, and
 - `css/terminal/analysis.css` & `css/terminal/responsive.css` — Pane sizing
   (`18-20`, `186-191`) and canvas rules (`296-301`).
 - `js/transactions/chart.js`, `js/transactions/chart/interaction.js`,
-  `docs/chart-crosshair-layout.md`, `docs/y-axis-tick-algorithm.md` — Existing
+  `docs/ui/chart-crosshair-layout.md`, `docs/ui/y-axis-tick-algorithm.md` — Existing
   terminal DPR canvas, crosshair, and tick-collision infrastructure.
 - `scripts/analysis/sync_configs.py`, `scripts/twrr/step03_fetch_prices.py`,
   `js/transactions/realtimeData.js`, `data/analysis/*.json`,

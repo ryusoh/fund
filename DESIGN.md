@@ -152,7 +152,7 @@ All semantic color tokens originate in `css/terminal/base.css` and are mirrored 
 
 Depth is conveyed through **translucent glass layering and optical refraction**, never flat opaque light cards:
 
-- **Terminal panes (`.terminal`, `.chart-card`, `.table-responsive-container`, `#analysisSection`):** Three-layer liquid glass system documented in `docs/liquid-glass.md`:
+- **Terminal panes (`.terminal`, `.chart-card`, `.table-responsive-container`, `#analysisSection`):** Three-layer liquid glass system documented in `docs/ui/liquid-glass.md`:
     1. Chromium-only SVG `backdrop-filter: url(#...)` refraction lens (`js/ui/liquidGlassRefraction.js`).
     2. WebGL thin-film iridescence and spotlight shader (`js/ui/tableGlassWebGL.js`) plus Canvas 2D ambient trails (`js/ui/tableGlassEffect.js`).
     3. CSS static volumetric sheen (`rgba(30, 30, 33, 0.4)` base, `160deg` specular wash gradient, `backdrop-filter: blur(24px|36px) saturate(180%)`, and inset catchlight/occlusion `box-shadow` with `border: none` to prevent Safari backdrop bleed).
@@ -171,7 +171,7 @@ Depth is conveyed through **translucent glass layering and optical refraction**,
 
 - **Navigation & Currency Docks (`.nav-container`, `#currencyToggleContainer`):** Fixed `top: 16px` horizontal pill bars (`right: 20px` nav, `left: 20px` currency, `3px` padding, `6px` radius, `30px × 30px` icon buttons with `4px` active radius) matching the shared cross-site dock layout.
 - **Terminal Pane (`.terminal`):** `16px` radius, `16px` padding, `270px` scrollable output history (`170px` mobile), green bold prompt prefix (`.prompt-user`), transparent borderless mono input (`.terminal-input`).
-- **Chart Card & Analysis Pane (`.chart-card`, `.analysis-pane`):** `18px` radius, `22px 24px 26px` padding, flex column layout (`min-height: 0` on children so canvases never overflow the `320px` desktop floor). Houses two analysis views only: 6-row Portfolio Decision Board and single-ticker Decision Chart (`docs/analysis-ui.md`).
+- **Chart Card & Analysis Pane (`.chart-card`, `.analysis-pane`):** `18px` radius, `22px 24px 26px` padding, flex column layout (`min-height: 0` on children so canvases never overflow the `320px` desktop floor). Houses two analysis views only: 6-row Portfolio Decision Board and single-ticker Decision Chart (`docs/ui/analysis-ui.md`).
 - **Holdings & Transaction Tables:** Borderless cells separated only by subtle bottom hairlines (`rgba(109, 121, 155, 0.16)`–`0.35`), sticky headers on scrollable terminal tables, tabular numerals, and right-aligned numeric columns.
 - **Verdict Badges & Spark Bars (`.analysis-pane`):** Semantic tone classes (`.tone-green`, `.tone-gold`, `.tone-red`, `.tone-muted`) mapped strictly to `css/terminal/base.css` variables, paired with compact `6px`-tall horizontal tracks.
 
@@ -182,7 +182,7 @@ Depth is conveyed through **translucent glass layering and optical refraction**,
 - **Do** pair every semantic color with a text label or numeric sign (`+`/`-`, `BUY`/`HOLD`/`TRIM`) — never rely on color alone.
 - **Do** keep every number drawn on a Canvas duplicated in accessible DOM text (or `aria-label`) and render canvases at DPR resolution.
 - **Do** measure hidden `/position/` table geometry only on reveal (e.g., via `ResizeObserver`), since `.content-block` starts `display: none`.
-- **Don't** try to fake specular glass lighting with stacked pure-CSS gradients; use or leave intact the SVG/WebGL/Canvas stack documented in `docs/liquid-glass.md`.
+- **Don't** try to fake specular glass lighting with stacked pure-CSS gradients; use or leave intact the SVG/WebGL/Canvas stack documented in `docs/ui/liquid-glass.md`.
 - **Don't** add physical CSS `border` rules on `backdrop-filter` glass panes (use inset `box-shadow` rims to avoid Safari bleed artifacts).
 - **Don't** introduce light mode, extra font families, or build-step CSS frameworks (e.g., Tailwind).
 - **Don't** change visual defaults (glass parameters, lighting, layout spacing) without verifying via `make screenshot URL=/<page>/` and getting human visual review.

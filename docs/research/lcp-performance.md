@@ -412,7 +412,7 @@ stylistic win; do only with human direction.
   deferred classic scripts execute before later module scripts in practice,
   but the SvgRenderer's dependency on the global `d3`/`CalHeatmap` should be
   re-verified if item 1 is implemented (the DOM renderer behind
-  `?renderer=dom` doesn't need d3 — docs/calendar-renderer-migration.md).
+  `?renderer=dom` doesn't need d3 — docs/ui/calendar-renderer-migration.md).
 - **Service worker effect.** `sw.js` (registered on all pages,
   e.g. terminal/index.html:286-291) may serve cached data/fonts on repeat
   visits and change the waterfalls substantially; its caching strategy was not

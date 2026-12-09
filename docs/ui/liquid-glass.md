@@ -29,7 +29,7 @@ specular/refraction needs an actual model — **SVG filter** (`feSpecularLightin
 `feDisplacementMap`), **WebGL**, or **Canvas**. If the goal is convincing glass,
 reach for those layers below, not more gradient layers. (Cautionary tale: the
 calendar DOM-renderer tried to match the SVG glass in pure CSS and failed the
-eye test — see `docs/calendar-renderer-migration.md`.)
+eye test — see `docs/ui/calendar-renderer-migration.md`.)
 
 ## The three layers
 

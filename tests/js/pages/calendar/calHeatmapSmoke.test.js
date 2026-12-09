@@ -8,7 +8,7 @@
  * page does (UMD d3 global + the IIFE bundle) and actually paints, asserting cells
  * render. It tests the bundle AS COMMITTED, so it tolerates source↔bundle drift
  * (stale or intentionally hand-tweaked) as long as what ships works.
- * See docs/calendar-renderer-migration.md.
+ * See docs/ui/calendar-renderer-migration.md.
  */
 import fs from 'fs';
 import path from 'path';

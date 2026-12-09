@@ -198,16 +198,16 @@ visual is a draft marked "visual review required".
 Several of these fail as silent wrong output rather than an error. Read the
 doc before touching the area.
 
-- **Liquid glass** (terminal panes, position donut) → `docs/liquid-glass.md`.
+- **Liquid glass** (terminal panes, position donut) → `docs/ui/liquid-glass.md`.
   Layered Canvas/WebGL/SVG, Chromium-only; verify in Chrome (`make serve`,
   `/terminal/`). The doc's gotcha checklist saves a debugging round-trip.
-- **Transaction chart crosshair** → `docs/chart-crosshair-layout.md`.
+- **Transaction chart crosshair** → `docs/ui/chart-crosshair-layout.md`.
   `interaction.js` reads layout fields by name; a stacked renderer that omits
   one (e.g. `dates`) renders 0%.
 - **Calendar renderer migration** (Cal-Heatmap → DOM/CSS behind a flag) →
-  `docs/calendar-renderer-migration.md`, before touching `js/pages/calendar/`
+  `docs/ui/calendar-renderer-migration.md`, before touching `js/pages/calendar/`
   or `js/ui/cal-heatmap-src/`.
-- **Y-axis ticks** → `docs/y-axis-tick-algorithm.md`: a generate→collide
+- **Y-axis ticks** → `docs/ui/y-axis-tick-algorithm.md`: a generate→collide
   pipeline with a strict no-overlap invariant (`generateConcreteTicks`, the
   `drawAxes` collision filter in `core.js`).
 - **PE pipeline** → `docs/pe-forward-pe-pipeline.md`. VT's forward P/E derives
@@ -256,7 +256,7 @@ doc before touching the area.
   scrubbing across URL encodings, fail-closed financial RNG, repo-wide
   reference search before deleting).
 - **Portfolio math & valuation engine** → `docs/fermat-pascal-kelly-system.md`.
-- **Analysis Decision Chart pane** → `docs/analysis-ui.md`.
+- **Analysis Decision Chart pane** → `docs/ui/analysis-ui.md`.
   The terminal `plot valuation` (`p val`) command has a 2-view toggle grammar
   (`plot valuation` → Decision Board; `plot valuation <ticker> [all]` → Decision
   Chart; repeat to hide; while open, `<ticker>` switches tickers and `all`
