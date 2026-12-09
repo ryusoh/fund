@@ -275,10 +275,11 @@ across scenarios is calibrated, years before the terminal date.
 
 ## Design 5 — Guarded Bayesian diagnostics over scenario parameters
 
-**Status (2026-12-09): offline diagnostic-only design; production wiring is
-deferred.** The original sequential conjugate update and MC-Kelly proposal are
-superseded. The immediate goal is to test whether numerical evidence improves
-parameter estimates, not to make position sizing more mechanically complex.
+**Status (2026-12-09): offline diagnostic prototype implemented; production
+wiring is deferred.** The original sequential conjugate update and MC-Kelly
+proposal are superseded. The immediate goal is to test whether numerical evidence
+improves parameter estimates, not to make position sizing more mechanically
+complex.
 
 ### Decision rationale
 
@@ -376,13 +377,28 @@ prior $(\mu_0, \sigma_0)$:
 
 ### Offline interface and output
 
-A future `scripts/analysis/parameter_posteriors.py` CLI will read existing
-configs and evidence logs, write to stdout or gitignored
-`.agents/state/parameter_posteriors/<SYM>.json`, and leave every tracked input
+`scripts/analysis/parameter_posteriors.py` reads existing configs and evidence
+logs, writes to stdout or a caller-selected file under gitignored
+`.agents/state/parameter_posteriors/`, and leaves every tracked input
 byte-identical. Each result records the prior, posterior, accepted and skipped
 counts, conflicts, independence-group caps, variance floor, source evidence
 indices, and input hashes. It emits no Kelly weights, verdicts, or scenario
-rewrites.
+rewrites. Sigma floors are unit-specific and required only when valid numerical
+observations exist for that parameter; no mechanical default is supplied.
+
+Read-only stdout report:
+
+```bash
+venv/bin/python -m scripts.analysis.parameter_posteriors --ticker GOOG
+```
+
+Gitignored file report with explicit floors:
+
+```bash
+venv/bin/python -m scripts.analysis.parameter_posteriors --ticker GOOG \
+  --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1 \
+  --output .agents/state/parameter_posteriors/GOOG.json
+```
 
 ### Acceptance tests
 
@@ -402,6 +418,9 @@ rewrites.
   under a caller-selected gitignored path, and output contains no sizing or
   verdict fields.
 
+These tests live in `tests/python/test_parameter_posteriors.py` alongside the
+stdlib-only `scripts/analysis/parameter_posteriors.py` implementation.
+
 ### Promotion gate
 
 Production consideration requires a pre-registered rolling-origin evaluation on
@@ -415,18 +434,19 @@ prototype.
 
 ## Current disposition & effort
 
-| Design                        | Status                                   | Dependency or promotion gate                                       | Effort if advanced             |
-| ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------ | ------------------------------ |
-| MC path simulation            | Deferred; legacy browser work is retired | A defined path-dependent diagnostic need                           | Requires a new design          |
-| Drawdown-constrained sizing   | Implemented with deterministic BRB       | None                                                               | No remaining Tier-B work order |
-| Joint macro scenarios         | Implemented                              | None                                                               | No remaining Tier-B work order |
-| Checkpoint predictions        | Implemented                              | None                                                               | No remaining Tier-B work order |
-| Guarded parameter diagnostics | Offline prototype proposed               | Numerical evidence, resolved observations, and rolling-origin gate | medium (offline CLI + tests)   |
+| Design                        | Status                                   | Dependency or promotion gate                                           | Effort if advanced             |
+| ----------------------------- | ---------------------------------------- | ---------------------------------------------------------------------- | ------------------------------ |
+| MC path simulation            | Deferred; legacy browser work is retired | A defined path-dependent diagnostic need                               | Requires a new design          |
+| Drawdown-constrained sizing   | Implemented with deterministic BRB       | None                                                                   | No remaining Tier-B work order |
+| Joint macro scenarios         | Implemented                              | None                                                                   | No remaining Tier-B work order |
+| Checkpoint predictions        | Implemented                              | None                                                                   | No remaining Tier-B work order |
+| Guarded parameter diagnostics | Offline prototype implemented            | Resolved observations and rolling-origin gate for production promotion | Promotion evaluation only      |
 
-Only Design 5 has a proposed next step, and it is diagnostic-only. It does not
-depend on Design 1 and excludes MC-Kelly. The other designs have no active
-implementation sequence; reopening deferred simulation work requires a new
-path-dependent use case rather than the historical browser work orders.
+Design 5 remains diagnostic-only; its next step is evaluation rather than
+production wiring. It does not depend on Design 1 and excludes MC-Kelly. The
+other designs have no active implementation sequence; reopening deferred
+simulation work requires a new path-dependent use case rather than the
+historical browser work orders.
 
 ## Design questions and resolutions
 

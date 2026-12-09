@@ -525,7 +525,7 @@ Decision Chart redesign.
 | Drawdown-constrained sizing    | Implemented (BRB convex bound)                             | §3.3 (`kelly_math.py`, `decision.js`, `portfolio_kelly.py`)              |
 | Joint multi-asset macro states | Implemented (BRB CLI + `macroState` stress)                | §3.4 (`portfolio_kelly.py`, `data/analysis/*.json`)                      |
 | Calibration checkpoints        | Implemented (annual + quarterly CLI)                       | `scenario_checkpoints.py` + `prediction_sweeper.py` (Design 4)           |
-| Bayesian parameter posteriors  | Corrected offline diagnostic design; production deferred   | `kelly-tier-b-design.md` Design 5                                        |
+| Bayesian parameter posteriors  | Offline diagnostic implemented; production deferred        | `kelly-tier-b-design.md` Design 5                                        |
 | Option-implied RND comparison  | Deferred; prefer simpler IV/skew/expected-move diagnostics | Breeden–Litzenberger smile extraction vs. subjective scenario tails      |
 
 ### 7.1 Roadmap Decision Rationale (2026-12-09)
@@ -537,8 +537,8 @@ Decision Chart redesign.
   interfaces. Revisit only for sequence-of-returns, rebalancing, or other
   explicitly path-dependent diagnostics; annual Brownian bridges must not be
   presented as calibrated intra-year drawdown estimates.
-- **Bayesian parameter posteriors:** Worth an offline prototype because EPS CAGR
-  and exit PE are judgmental, but not the original sequential browser update.
+- **Bayesian parameter posteriors:** Implemented as an offline diagnostic because
+  EPS CAGR and exit PE are judgmental, not as the original sequential browser update.
   Design 5 now requires same-unit numerical estimates and standard errors,
   explicit scenario and independence mappings, order-independent correlated
   evidence caps, conflict review, variance floors, and out-of-sample evaluation.

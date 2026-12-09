@@ -1,0 +1,502 @@
+"""Compute guarded, offline Bayesian diagnostics for scenario parameters.
+
+Reads ``data/analysis/<TICKER>.json`` and its evidence JSONL without modifying
+inputs. Results go to stdout or a caller-selected file under the gitignored
+``.agents/state/parameter_posteriors/`` directory. This prototype never emits
+scenario rewrites, verdicts, or position-sizing fields.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import re
+import sys
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+ANALYSIS_DIR = ROOT / "data" / "analysis"
+OUTPUT_DIR = ROOT / ".agents" / "state" / "parameter_posteriors"
+PARAMETERS = ("epsCagr", "exitPe")
+PARAMETER_PATHS = {
+    "epsCagr": ("growth", "epsCagr", "epsCagrSigma"),
+    "exitPe": ("valuation", "exitPe", "exitPeSigma"),
+}
+CONFLICT_Z_THRESHOLD = 3.0
+VALID_DIRECTIONS = frozenset({"bullish", "bearish", "neutral"})
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SAFE_TICKER_RE = re.compile(r"^[A-Za-z0-9.-]+$")
+
+
+@dataclass(frozen=True)
+class EvidenceRow:
+    """A parsed evidence object and its one-based source line number."""
+
+    line: int
+    record: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Observation:
+    """A validated numerical parameter observation."""
+
+    line: int
+    estimate: float
+    standard_error: float
+    group: str
+    record: dict[str, Any]
+
+
+def _finite_float(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    result = float(value)
+    return result if math.isfinite(result) else None
+
+
+def _positive_float(value: Any) -> float | None:
+    result = _finite_float(value)
+    return result if result is not None and result > 0 else None
+
+
+def _is_active_evidence(record: dict[str, Any]) -> bool:
+    date_value = str(record.get("date") or "")
+    if not ISO_DATE_RE.fullmatch(date_value):
+        return False
+    try:
+        date.fromisoformat(date_value)
+    except ValueError:
+        return False
+    strength = _finite_float(record.get("strength"))
+    return (
+        record.get("valid_to") is None
+        and isinstance(record.get("claim"), str)
+        and bool(record["claim"].strip())
+        and isinstance(record.get("source_url"), str)
+        and bool(record["source_url"].strip())
+        and record.get("direction") in VALID_DIRECTIONS
+        and strength is not None
+        and 0.0 <= strength <= 1.0
+    )
+
+
+def _skip_diagnostic(row: EvidenceRow, reason: str) -> dict[str, Any]:
+    diagnostic: dict[str, Any] = {"line": row.line, "reason": reason}
+    for field in ("scenarioId", "parameter"):
+        value = row.record.get(field)
+        if isinstance(value, str) and value:
+            diagnostic[field] = value
+    return diagnostic
+
+
+def parse_evidence(raw: str) -> tuple[list[EvidenceRow], list[dict[str, Any]]]:
+    """Parse evidence JSONL while retaining source line numbers."""
+    rows: list[EvidenceRow] = []
+    diagnostics: list[dict[str, Any]] = []
+    for line_number, line in enumerate(raw.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            diagnostics.append({"line": line_number, "reason": "INVALID_JSON"})
+            continue
+        if not isinstance(record, dict):
+            diagnostics.append({"line": line_number, "reason": "EXPECTED_OBJECT"})
+            continue
+        rows.append(EvidenceRow(line=line_number, record=record))
+    return rows, diagnostics
+
+
+def _row_sort_key(row: EvidenceRow) -> str:
+    return json.dumps(row.record, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def _observation_from_row(
+    row: EvidenceRow, scenario_ids: frozenset[str]
+) -> tuple[Observation | None, dict[str, Any] | None]:
+    record = row.record
+    if not _is_active_evidence(record):
+        return None, _skip_diagnostic(row, "INACTIVE_OR_INVALID_EVIDENCE")
+
+    parameter = record.get("parameter")
+    if parameter is None:
+        return None, _skip_diagnostic(row, "MISSING_PARAMETER")
+    if parameter not in PARAMETERS:
+        return None, _skip_diagnostic(row, "INVALID_PARAMETER")
+
+    estimate = _finite_float(record.get("estimate"))
+    if estimate is None:
+        reason = "MISSING_ESTIMATE" if record.get("estimate") is None else "INVALID_ESTIMATE"
+        return None, _skip_diagnostic(row, reason)
+
+    standard_error = _positive_float(record.get("standardError"))
+    if standard_error is None:
+        reason = (
+            "MISSING_STANDARD_ERROR"
+            if record.get("standardError") is None
+            else "INVALID_STANDARD_ERROR"
+        )
+        return None, _skip_diagnostic(row, reason)
+
+    scenario_id = record.get("scenarioId")
+    if not isinstance(scenario_id, str) or not scenario_id:
+        return None, _skip_diagnostic(row, "MISSING_SCENARIO_ID")
+    if scenario_id not in scenario_ids:
+        return None, _skip_diagnostic(row, "UNKNOWN_SCENARIO")
+
+    group = record.get("independenceGroup")
+    if not isinstance(group, str) or not group.strip():
+        return None, _skip_diagnostic(row, "MISSING_INDEPENDENCE_GROUP")
+
+    observation = Observation(
+        line=row.line,
+        estimate=estimate,
+        standard_error=standard_error,
+        group=group,
+        record=record,
+    )
+    return observation, None
+
+
+def _scenario_prior(scenario: dict[str, Any], parameter: str) -> tuple[float | None, Any]:
+    section, mean_field, sigma_field = PARAMETER_PATHS[parameter]
+    values = scenario.get(section)
+    if not isinstance(values, dict):
+        return None, None
+    return _finite_float(values.get(mean_field)), values.get(sigma_field)
+
+
+def _validate_floors(sigma_floors: Mapping[str, float]) -> dict[str, float]:
+    floors: dict[str, float] = {}
+    for parameter, raw_floor in sigma_floors.items():
+        if parameter not in PARAMETERS:
+            raise ValueError(f"Unsupported sigma-floor parameter: {parameter}")
+        floor = _finite_float(raw_floor)
+        if floor is None or floor < 0:
+            raise ValueError(f"Sigma floor for {parameter} must be a finite non-negative number")
+        floors[parameter] = floor
+    return floors
+
+
+def _base_result(
+    scenario_id: str,
+    parameter: str,
+    prior_mean: float | None,
+    prior_sigma: float | None,
+    skipped_count: int,
+    floors: dict[str, float],
+) -> dict[str, Any]:
+    floor = floors.get(parameter)
+    posterior = None
+    if prior_mean is not None:
+        posterior = {"mean": prior_mean, "sigma": prior_sigma}
+    status = "NO_VALID_EVIDENCE" if skipped_count else "NO_NUMERICAL_EVIDENCE"
+    return {
+        "scenarioId": scenario_id,
+        "parameter": parameter,
+        "status": status,
+        "prior": {"mean": prior_mean, "sigma": prior_sigma},
+        "posterior": posterior,
+        "acceptedGroupCount": 0,
+        "acceptedEvidenceCount": 0,
+        "skippedEvidenceCount": skipped_count,
+        "conflictEvidenceCount": 0,
+        "independenceGroups": [],
+        "conflicts": [],
+        "sigmaFloor": floor,
+        "varianceFloor": floor**2 if floor is not None else None,
+        "varianceFloorApplied": False,
+    }
+
+
+def _evidence_provenance(observation: Observation) -> dict[str, Any]:
+    return {
+        "line": observation.line,
+        "date": observation.record["date"],
+        "claim": observation.record["claim"],
+        "sourceUrl": observation.record["source_url"],
+    }
+
+
+def _group_observations(
+    observations: list[Observation], prior_mean: float, prior_sigma: float
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    grouped: dict[str, list[Observation]] = defaultdict(list)
+    for observation in observations:
+        grouped[observation.group].append(observation)
+
+    groups: list[dict[str, Any]] = []
+    accepted: list[dict[str, Any]] = []
+    conflicts: list[dict[str, Any]] = []
+    for group_name in sorted(grouped):
+        members = grouped[group_name]
+        precisions = [1.0 / member.standard_error**2 for member in members]
+        raw_precision = math.fsum(precisions)
+        precision_cap = max(precisions)
+        precision = min(raw_precision, precision_cap)
+        estimate = (
+            math.fsum(
+                precision_i * member.estimate
+                for precision_i, member in zip(precisions, members, strict=True)
+            )
+            / raw_precision
+        )
+        z_score = (estimate - prior_mean) / math.sqrt(prior_sigma**2 + 1.0 / precision)
+        group = {
+            "independenceGroup": group_name,
+            "estimate": estimate,
+            "standardError": math.sqrt(1.0 / precision),
+            "rawPrecision": raw_precision,
+            "precision": precision,
+            "precisionCap": precision_cap,
+            "precisionCapApplied": raw_precision > precision_cap,
+            "zScore": z_score,
+            "status": "CONFLICT" if abs(z_score) > CONFLICT_Z_THRESHOLD else "ACCEPTED",
+            "evidence": [_evidence_provenance(member) for member in members],
+        }
+        groups.append(group)
+        if group["status"] == "CONFLICT":
+            conflicts.append(group)
+        else:
+            accepted.append(group)
+    return groups, accepted, conflicts
+
+
+def _apply_posterior(
+    result: dict[str, Any],
+    accepted: list[dict[str, Any]],
+    prior_mean: float,
+    prior_sigma: float,
+    sigma_floor: float,
+) -> None:
+    prior_precision = 1.0 / prior_sigma**2
+    posterior_precision = prior_precision + math.fsum(group["precision"] for group in accepted)
+    raw_variance = 1.0 / posterior_precision
+    posterior_mean = (
+        prior_mean * prior_precision
+        + math.fsum(group["precision"] * group["estimate"] for group in accepted)
+    ) / posterior_precision
+    posterior_variance = max(raw_variance, sigma_floor**2)
+    result["posterior"] = {
+        "mean": posterior_mean,
+        "sigma": math.sqrt(posterior_variance),
+    }
+    result["status"] = "UPDATED_WITH_CONFLICTS" if result["conflicts"] else "UPDATED"
+    result["acceptedGroupCount"] = len(accepted)
+    result["acceptedEvidenceCount"] = sum(len(group["evidence"]) for group in accepted)
+    result["varianceFloorApplied"] = posterior_variance > raw_variance
+
+
+def _result_for(
+    scenario: dict[str, Any],
+    parameter: str,
+    observations: list[Observation],
+    diagnostics: list[dict[str, Any]],
+    floors: dict[str, float],
+) -> dict[str, Any]:
+    scenario_id = str(scenario["id"])
+    prior_mean, raw_prior_sigma = _scenario_prior(scenario, parameter)
+    prior_sigma = _positive_float(raw_prior_sigma)
+    skipped_count = sum(
+        diagnostic.get("scenarioId") == scenario_id and diagnostic.get("parameter") == parameter
+        for diagnostic in diagnostics
+    )
+    result = _base_result(scenario_id, parameter, prior_mean, prior_sigma, skipped_count, floors)
+    if not observations:
+        return result
+    if prior_mean is None:
+        result["status"] = "SKIPPED_INVALID_PRIOR_MEAN"
+        result["skippedEvidenceCount"] += len(observations)
+        return result
+    if prior_sigma is None:
+        result["status"] = (
+            "SKIPPED_MISSING_SCENARIO_SIGMA"
+            if raw_prior_sigma is None
+            else "SKIPPED_INVALID_SCENARIO_SIGMA"
+        )
+        result["skippedEvidenceCount"] += len(observations)
+        return result
+
+    sigma_floor = floors.get(parameter)
+    if sigma_floor is None:
+        result["status"] = "SKIPPED_MISSING_SIGMA_FLOOR"
+        result["skippedEvidenceCount"] += len(observations)
+        return result
+    if sigma_floor > prior_sigma:
+        result["status"] = "SKIPPED_INVALID_SIGMA_FLOOR"
+        result["skippedEvidenceCount"] += len(observations)
+        return result
+
+    groups, accepted, conflicts = _group_observations(observations, prior_mean, prior_sigma)
+    result["independenceGroups"] = groups
+    result["conflicts"] = conflicts
+    result["conflictEvidenceCount"] = sum(len(group["evidence"]) for group in conflicts)
+    if accepted:
+        _apply_posterior(result, accepted, prior_mean, prior_sigma, sigma_floor)
+    elif conflicts:
+        result["status"] = "CONFLICT"
+    return result
+
+
+def build_report(
+    config: dict[str, Any],
+    evidence: Sequence[EvidenceRow],
+    *,
+    sigma_floors: Mapping[str, float],
+    config_sha256: str = "",
+    evidence_sha256: str = "",
+    parse_diagnostics: Sequence[dict[str, Any]] = (),
+) -> dict[str, Any]:
+    """Build deterministic posterior diagnostics without changing any inputs."""
+    scenarios = config.get("scenarios")
+    if not isinstance(scenarios, list) or not all(
+        isinstance(scenario, dict) and isinstance(scenario.get("id"), str) and scenario["id"]
+        for scenario in scenarios
+    ):
+        raise ValueError("Config scenarios must be objects with non-empty string ids")
+    scenario_ids = [scenario["id"] for scenario in scenarios]
+    if len(set(scenario_ids)) != len(scenario_ids):
+        raise ValueError("Config scenario ids must be unique")
+
+    floors = _validate_floors(sigma_floors)
+    diagnostics = list(parse_diagnostics)
+    buckets: dict[tuple[str, str], list[Observation]] = defaultdict(list)
+    known_ids = frozenset(scenario_ids)
+    for row in sorted(evidence, key=_row_sort_key):
+        observation, diagnostic = _observation_from_row(row, known_ids)
+        if diagnostic is not None:
+            diagnostics.append(diagnostic)
+        if observation is not None:
+            parameter = str(observation.record["parameter"])
+            scenario_id = str(observation.record["scenarioId"])
+            buckets[(scenario_id, parameter)].append(observation)
+
+    results = [
+        _result_for(
+            scenario,
+            parameter,
+            buckets[(scenario["id"], parameter)],
+            diagnostics,
+            floors,
+        )
+        for scenario in scenarios
+        for parameter in PARAMETERS
+    ]
+    diagnostics.sort(
+        key=lambda item: (
+            item["line"],
+            item["reason"],
+            item.get("scenarioId", ""),
+            item.get("parameter", ""),
+        )
+    )
+    return {
+        "schemaVersion": "1.0.0",
+        "diagnosticOnly": True,
+        "ticker": str(config.get("symbol") or "").upper(),
+        "configSha256": config_sha256,
+        "evidenceSha256": evidence_sha256,
+        "conflictZThreshold": CONFLICT_Z_THRESHOLD,
+        "sigmaFloors": {parameter: floors[parameter] for parameter in sorted(floors)},
+        "results": results,
+        "diagnostics": diagnostics,
+    }
+
+
+def _parse_sigma_floor(raw: str) -> tuple[str, float]:
+    parameter, separator, raw_value = raw.partition("=")
+    if not separator or parameter not in PARAMETERS:
+        raise argparse.ArgumentTypeError("expected epsCagr=VALUE or exitPe=VALUE")
+    value = _finite_float(float(raw_value)) if raw_value else None
+    if value is None or value < 0:
+        raise argparse.ArgumentTypeError("sigma floor must be a finite non-negative number")
+    return parameter, value
+
+
+def _collect_floors(items: Sequence[tuple[str, float]]) -> dict[str, float]:
+    floors: dict[str, float] = {}
+    for parameter, value in items:
+        if parameter in floors:
+            raise ValueError(f"Duplicate sigma floor for {parameter}")
+        floors[parameter] = value
+    return floors
+
+
+def _resolve_output(path: Path) -> Path:
+    output_root = OUTPUT_DIR.resolve()
+    candidate = path if path.is_absolute() else ROOT / path
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(output_root):
+        raise ValueError(f"Output must be under gitignored {output_root}")
+    return resolved
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ticker", required=True)
+    parser.add_argument("--analysis-dir", type=Path, default=ANALYSIS_DIR)
+    parser.add_argument(
+        "--evidence",
+        type=Path,
+        help="Evidence JSONL path (default: <analysis-dir>/<TICKER>.evidence.jsonl)",
+    )
+    parser.add_argument(
+        "--sigma-floor",
+        action="append",
+        default=[],
+        type=_parse_sigma_floor,
+        metavar="PARAMETER=VALUE",
+        help="Required for updates to that parameter; may be supplied once per parameter.",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help=f"Write JSON under gitignored {OUTPUT_DIR} instead of stdout.",
+    )
+    args = parser.parse_args(argv)
+
+    ticker = args.ticker.upper()
+    if not SAFE_TICKER_RE.fullmatch(ticker):
+        parser.error("Ticker may contain only letters, digits, dots, and hyphens")
+    try:
+        floors = _collect_floors(args.sigma_floor)
+        output_path = _resolve_output(args.output) if args.output else None
+        config_path = args.analysis_dir / f"{ticker}.json"
+        evidence_path = args.evidence or args.analysis_dir / f"{ticker}.evidence.jsonl"
+        config_raw = config_path.read_bytes()
+        evidence_raw = evidence_path.read_bytes() if evidence_path.is_file() else b""
+        config = json.loads(config_raw)
+        if not isinstance(config, dict):
+            raise ValueError("Config must contain a JSON object")
+        evidence_text = evidence_raw.decode("utf-8")
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+        parser.error(str(exc))
+
+    evidence, parse_diagnostics = parse_evidence(evidence_text)
+    report = build_report(
+        config,
+        evidence,
+        sigma_floors=floors,
+        config_sha256=hashlib.sha256(config_raw).hexdigest(),
+        evidence_sha256=hashlib.sha256(evidence_raw).hexdigest(),
+        parse_diagnostics=parse_diagnostics,
+    )
+    serialized = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    if output_path is not None:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(serialized, encoding="utf-8")
+    else:
+        sys.stdout.write(serialized)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
