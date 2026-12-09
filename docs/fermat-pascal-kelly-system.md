@@ -372,6 +372,23 @@ Full mathematical derivations and `/grill-me` decisions live in
        `½K(forwardEps)`.
     4. _Step 2 (EIG Ranking):_ Ranks scenario parameters and `drivers` by log
        elasticity to prioritize epistemic foraging in `/thesis-update <SYM> gap`.
+
+For anchor rate $r \in \{r_{\text{tgt}}, r_{\text{bench}}\}$, define required terminal wealth $TV^{\ast}(r) = P_0 (1 + r)^T$, non-bear wealth $TV_{\text{non-bear}} = \frac{\sum_{i \neq \text{bear}} p_i TV_{i,T}}{1 - p_{\text{bear}}}$, and required base wealth $TV_{\text{base}}^{\ast}(r) = \frac{TV^{\ast}(r) - \sum_{i \neq \text{base}} p_i TV_{i,T}}{p_{\text{base}}}$ (flagging `UNMODELED_LEFT_TAIL` if $TV^{\ast}(r) < \min_i TV_{i,T}$ and `UNMODELED_RIGHT_TAIL` if $TV^{\ast}(r) > \max_i TV_{i,T}$):
+
+$$
+p_{\text{bear}}^{\ast}(r) = \frac{TV_{\text{non-bear}} - TV^{\ast}(r)}{TV_{\text{non-bear}} - TV_{\text{bear},T}}, \qquad
+g_{\text{base}}^{\ast}(r) = \left(\frac{TV_{\text{base}}^{\ast}(r)}{\text{eps} \cdot \text{exitPe}_{\text{base}} (1 + d)^T}\right)^{1/T} - 1, \qquad
+\text{exitPe}_{\text{base}}^{\ast}(r) = \frac{TV_{\text{base}}^{\ast}(r)}{\text{eps}\,(1 + g_{\text{base}})^T (1 + d)^T}
+$$
+
+where $g_{\text{base}}^{\ast}(r)$ and the implied base exit multiple require $TV_{\text{base}}^{\ast}(r) > 0$. Uniform growth shift $\Delta g^{\ast}$ runs an 80-step bisection on $[\max(-0.95,\,-(1 + \min_i g_i) + 10^{-4}),\,2.0]$ solving $\sum_i p_i TV_{i,T}(\Delta g) = TV^{\ast}(r)$; Kelly inversions run 60-step bisections toward $w_{\text{target}} = \min(w_{\text{curr}}, w_{\max})$ for $\sigma^{\ast} \in [0, 3.0]$ solving $\text{kellyScale} \cdot f^{\ast}(\sigma^{\ast}) = w_{\text{target}}$ and $\Delta g_{\text{kelly}}^{\ast} \in [\max(-0.8,\,-(1 + \min_i g_i) + 10^{-4}),\,2.0]$ at fixed $\sigma$. Scenario EIG sensitivities rank descending by terminal-wealth share $s_i$:
+
+$$
+s_i = \frac{p_i\,TV_{i,T}}{E[TV_T]}, \qquad
+E_{\text{exitPe},i} = s_i, \qquad
+E_{1 + g_i} = T \cdot s_i
+$$
+
 - **Offline `金融` Anki Prior (`scripts/analysis/anki_prior.py`):** Read-only,
   fail-open prior brief from local `~/dev/anki` exports (`--ticker`,
   `--show-body`, `--query`). Surfaces 1-hop Markov-blanket hubs plus 2-hop
@@ -460,11 +477,12 @@ Full mathematical derivations and `/grill-me` decisions live in
       enforces the public-repo privacy guard.
     - `scripts/analysis/verify_thesis.py` (`make verify-thesis`, `check` /
       `record` / `stats`) enforces deterministic thesis-update invariants
-      (`SCENARIO_PROB_SUM`, `DRIVER_EPS_DRIFT`, `DRIVER_FALSIFIER_MISSING`,
-      `HOLDING_CHECKPOINT_COVERAGE`, `SCENARIO_EDIT_EVIDENCE`,
-      `SEC_CONFIRM_GATE`, `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
-      `PROVENANCE_PRIVACY_GUARD`, and `CALIBRATION_OVERCONFIDENCE`) and logs
-      Blind Checker verdicts (`PASS`/`REVISE`/`REJECT`) locally in gitignored
+      (`SCENARIO_PROB_SUM`, `THESIS_MD_SCENARIO_PARITY`, `DRIVER_EPS_DRIFT`,
+      `DRIVER_FALSIFIER_MISSING`, `HOLDING_CHECKPOINT_COVERAGE`,
+      `SCENARIO_EDIT_EVIDENCE`, `SEC_CONFIRM_GATE`, `RISK_POLICY_IMMUTABLE`,
+      `POSITION_CAP_IMMUTABLE`, `PROVENANCE_PRIVACY_GUARD`, and
+      `CALIBRATION_OVERCONFIDENCE`) and logs Blind Checker verdicts
+      (`PASS`/`REVISE`/`REJECT`) locally in gitignored
       `.agents/state/checker_verdicts.jsonl`.
     - `scripts/analysis/screener.py` (`make screen`, `make screen-market`,
       `make screen-public`) and `scripts/analysis/anki_screener_seed.py`
@@ -493,6 +511,25 @@ Full mathematical derivations and `/grill-me` decisions live in
       boilerplate `shortName` tokens, and persists private Anki outputs strictly
       to gitignored `.agents/state/` while `--public-out` writes strictly
       financial-only JSON for git/Pages.
+
+#### Guarded Parameter Posteriors (`parameter_posteriors.py`)
+
+For each `(scenarioId, parameter)` (`parameter` in `epsCagr`, `exitPe`) with authored prior $(\mu_0, \sigma_0)$ ($\sigma_0 > 0$) and explicit same-unit observations $(x_i, \mathrm{SE}_i)$ grouped by `independenceGroup` $g$:
+
+$$
+q_i = \frac{1}{\mathrm{SE}_i^2}, \qquad
+x_g = \frac{\sum_{i \in g} q_i x_i}{\sum_{i \in g} q_i}, \qquad
+Q_g = \min\!\left(\sum_{i \in g} q_i,\; \max_{i \in g} q_i\right) = \max_{i \in g} q_i, \qquad
+z_g = \frac{x_g - \mu_0}{\sqrt{\sigma_0^2 + 1/Q_g}}
+$$
+
+Groups with $\lvert z_g \rvert > 3.0$ (`CONFLICT_Z_THRESHOLD = 3.0`) are excluded and emitted as `CONFLICT` diagnostics without widening variance. Over accepted groups $g \in \mathcal{A}$ with explicit unit-specific floor $\sigma_{\text{floor}}$:
+
+$$
+\sigma_{\text{raw}}^2 = \left(\sigma_0^{-2} + \sum_{g \in \mathcal{A}} Q_g\right)^{-1}, \qquad
+\mu_{+} = \sigma_{\text{raw}}^2 \left(\mu_0 \sigma_0^{-2} + \sum_{g \in \mathcal{A}} Q_g x_g\right), \qquad
+\sigma_{+} = \sqrt{\max\!\left(\sigma_{\text{raw}}^2,\; \sigma_{\text{floor}}^2\right)}
+$$
 
 ### 5.3 Harness-Neutral Yahoo CSV Screener Input
 
