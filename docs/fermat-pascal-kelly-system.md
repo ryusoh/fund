@@ -519,11 +519,41 @@ Deferred Tier-B layers are specified in
 legacy browser Monte Carlo was removed from the terminal pane during the
 Decision Chart redesign.
 
-| Layer                          | Status                                      | Design Reference                                                         |
-| ------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------ |
-| Monte Carlo path simulation    | Not implemented                             | `kelly-tier-b-design.md` Design 1 (correlated CAGR/PE + path simulation) |
-| Drawdown-constrained sizing    | Implemented (BRB convex bound)              | §3.3 (`kelly_math.py`, `decision.js`, `portfolio_kelly.py`)              |
-| Joint multi-asset macro states | Implemented (BRB CLI + `macroState` stress) | §3.4 (`portfolio_kelly.py`, `data/analysis/*.json`)                      |
-| Calibration checkpoints        | Implemented (annual + quarterly CLI)        | `scenario_checkpoints.py` + `prediction_sweeper.py` (Design 4)           |
-| Bayesian parameter posteriors  | Not implemented                             | `kelly-tier-b-design.md` Design 5                                        |
-| Option-implied RND comparison  | Not implemented                             | Breeden–Litzenberger smile extraction vs. subjective scenario tails      |
+| Layer                          | Status                                                     | Design Reference                                                         |
+| ------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Monte Carlo path simulation    | Deferred; diagnostic-only if a path-dependent need emerges | `kelly-tier-b-design.md` Design 1 (correlated CAGR/PE + path simulation) |
+| Drawdown-constrained sizing    | Implemented (BRB convex bound)                             | §3.3 (`kelly_math.py`, `decision.js`, `portfolio_kelly.py`)              |
+| Joint multi-asset macro states | Implemented (BRB CLI + `macroState` stress)                | §3.4 (`portfolio_kelly.py`, `data/analysis/*.json`)                      |
+| Calibration checkpoints        | Implemented (annual + quarterly CLI)                       | `scenario_checkpoints.py` + `prediction_sweeper.py` (Design 4)           |
+| Bayesian parameter posteriors  | Corrected offline diagnostic design; production deferred   | `kelly-tier-b-design.md` Design 5                                        |
+| Option-implied RND comparison  | Deferred; prefer simpler IV/skew/expected-move diagnostics | Breeden–Litzenberger smile extraction vs. subjective scenario tails      |
+
+### 7.1 Roadmap Decision Rationale (2026-12-09)
+
+- **Monte Carlo path simulation:** GH-7 already evaluates terminal scenario
+  uncertainty deterministically, BRB owns drawdown-constrained sizing, and the
+  joint optimizer uses empirical cross-asset returns and macro-state stress.
+  Simulation would add sampling and process assumptions without improving those
+  interfaces. Revisit only for sequence-of-returns, rebalancing, or other
+  explicitly path-dependent diagnostics; annual Brownian bridges must not be
+  presented as calibrated intra-year drawdown estimates.
+- **Bayesian parameter posteriors:** Worth an offline prototype because EPS CAGR
+  and exit PE are judgmental, but not the original sequential browser update.
+  Design 5 now requires same-unit numerical estimates and standard errors,
+  explicit scenario and independence mappings, order-independent correlated
+  evidence caps, conflict review, variance floors, and out-of-sample evaluation.
+  It cannot modify scenarios, verdicts, or Kelly sizing. The original claim that
+  contradictory normal–normal observations widen variance was mathematically
+  incorrect and has been removed.
+- **Option-implied RND:** Deferred because option-derived densities are
+  risk-neutral rather than physical probabilities, liquid expiries do not match
+  multi-year fundamental scenarios, and robust smile extraction requires clean
+  rates, dividends, synchronized quotes, interpolation, and no-arbitrage checks.
+  If market-implied context is needed, begin with read-only implied-volatility,
+  skew, and event expected-move diagnostics instead of full density extraction.
+
+The immediate priority is therefore resolved-evidence quality and calibration,
+not additional stochastic machinery. Bayesian diagnostics may be promoted only
+after a pre-registered rolling-origin evaluation improves numerical parameter
+error or interval coverage over the authored baseline; binary checkpoint Brier
+scores alone are insufficient.

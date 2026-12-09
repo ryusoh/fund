@@ -273,102 +273,179 @@ across scenarios is calibrated, years before the terminal date.
 
 ---
 
-## Design 5 — Bayesian posteriors over scenario parameters
+## Design 5 — Guarded Bayesian diagnostics over scenario parameters
 
-**Goal:** extend the §4 Bayesian layer from scenario _probabilities_ to
-scenario _parameters_ (EPS CAGR, exit PE), so evidence both shifts probability
-mass **and** sharpens/widens parameter estimates — and parameter uncertainty
-feeds Kelly sizing.
+**Status (2026-12-09): offline diagnostic-only design; production wiring is
+deferred.** The original sequential conjugate update and MC-Kelly proposal are
+superseded. The immediate goal is to test whether numerical evidence improves
+parameter estimates, not to make position sizing more mechanically complex.
+
+### Decision rationale
+
+Scenario EPS CAGR and exit PE are judgmental inputs, so structured parameter
+evidence has potential value. The original design nevertheless had three
+problems:
+
+1. Normal–normal posterior variance decreases after every accepted observation;
+   contradictory evidence cannot automatically widen it as previously claimed.
+2. A quarterly EPS print is not a direct observation of a multi-year EPS CAGR,
+   and price volatility is not a unit-compatible substitute for parameter
+   uncertainty.
+3. Chronological updates make results order-dependent and can treat correlated
+   reports about the same event as independent precision.
+
+Monte Carlo is unnecessary for this diagnostic: GH-7 already evaluates the
+terminal scenario mixture deterministically, while BRB and the joint empirical
+optimizer own drawdown and portfolio sizing. Option-implied RND remains separate
+because risk-neutral option densities are not physical probabilities and liquid
+maturities do not match the model's multi-year fundamental horizon.
+
+### Non-goals
+
+- No changes to author-owned scenario configs, Gate 1–3 verdicts, Kelly inputs,
+  `sync_configs.py`, or browser rendering.
+- No Monte Carlo worker, MC-Kelly, or claim that a sampled Kelly difference
+  measures estimation-error drag.
+- No automatic conversion of earnings, filing facts, `direction`, or `strength`
+  into parameter observations.
+- No automatic uncertainty widening after contradictory evidence. Conflicts are
+  held for human review instead.
 
 ### Evidence schema extension (backward compatible)
 
-`*.evidence.jsonl` lines gain optional fields (parseJsonl already preserves
-unknown keys):
+`*.evidence.jsonl` lines may add a numerical parameter estimate. All existing
+evidence provenance and validity fields still apply.
 
 ```json
 {
     "date": "2026-11-05",
-    "claim": "...",
+    "claim": "Sourced FY2027 operating-EPS CAGR estimate",
+    "source_url": "https://example.invalid/source",
     "direction": "bullish",
     "strength": 0.7,
-    "metric": "epsCagr",
-    "observed": 0.31,
-    "noise": 0.04,
-    "appliesTo": "base"
+    "parameter": "epsCagr",
+    "estimate": 0.12,
+    "standardError": 0.04,
+    "scenarioId": "base",
+    "independenceGroup": "fy2027-operating-eps-review",
+    "valid_to": null
 }
 ```
 
-`metric` ∈ `epsCagr` | `exitPe`; `noise` = observation std (how precisely the
-data point pins the parameter — a single quarter is noisy, a full year less
-so); `appliesTo` optional scenario id (omit = update all scenarios' parameter
-posteriors).
+`parameter` ∈ `epsCagr` | `exitPe`; `estimate` is an explicit estimate of that
+parameter, not a raw quarterly growth rate or price change. `standardError > 0`
+is its standard deviation in the same unit. `scenarioId` and
+`independenceGroup` are required for an update. Records missing any numerical
+or mapping field remain ordinary evidence and produce a skipped diagnostic.
 
-### Update rule (conjugate normal–normal, closed form)
+The scenario must also carry a positive `epsCagrSigma` or `exitPeSigma`; there
+is no `volatility × 0.5` fallback. Resolved binary checkpoints remain useful for
+calibration but are not direct numerical parameter observations.
 
-Per scenario, prior `N(μ₀, σ₀²)` with `μ₀ = epsCagr`,
-`σ₀ = epsCagrSigma ?? volatility×0.5` (the worker's existing fallback
-convention). Observation `(x, σ_x)`:
+### Order-independent guarded update
 
-```js
-const postVar = 1 / (1 / priorVar + 1 / noiseVar);
-const postMean = postVar * (priorMean / priorVar + x / noiseVar);
-```
+Run one batch per `(scenarioId, parameter)` against the scenario's authored
+prior $(\mu_0, \sigma_0)$:
 
-Applied in lab.js at config-load time over the evidence log (chronological,
-each observation updates the posterior). The updated `(mean, sigma)` feed
-`computeScenarioOutcome` and the MC worker, so a stream of confirming evidence
-visibly tightens the distribution; contradicting evidence (high `noise`,
-off-mean `observed`) widens it.
+1. **Group correlated evidence.** For observation $i$, precision is
+   $q_i = 1/\mathrm{SE}(i)^2$. Within each `independenceGroup`, compute the
+   inverse-variance-weighted mean $x_g$, then cap the group's total precision at
+   its best individual member's precision:
+   $Q_g = \min(\sum_{i \in g} q_i, \max_{i \in g} q_i) = \max_{i \in g} q_i$.
 
-### Sizing payoff — MC-Kelly and the estimation-risk drag
+    Thus duplicate or correlated reports cannot sharpen the posterior merely by
+    accumulating rows. Distinct `independenceGroup` values represent separate
+    evidence channels and may contribute separately.
 
-The Tier-A solver is generic over discrete return sets, so:
+2. **Gate conflicts before updating.** For each group, calculate
+   $z_g = (x_g - \mu_0) / \sqrt{\sigma_0^2 + 1/Q_g}$.
 
-1. Run the path worker's _parameter-perturbed_ annual returns (Design 1
-   mixture, no bridge needed) → N sampled annual return draws.
-2. `mcKelly = solveKellyFraction(sampledReturns, riskFreeRate)` — Kelly over
-   the full parameter-uncertainty mixture, not just the 3 point scenarios.
-3. Badge: `MC Kelly: NN%` next to `Full Kelly`; the gap `fullKelly − mcKelly`
-   **is** the estimation-error drag the review's B1 section calls for, made
-   visible rather than hidden in an arbitrary 0.5 scaling factor.
+    Groups with $|z_g| > 3$ are excluded and emitted as `CONFLICT` diagnostics
+    with their evidence provenance. The threshold is a review guardrail, not a
+    calibrated regime-break probability.
 
-### Test plan — parameter posteriors
+3. **Batch accepted groups.** With accepted precision–mean pairs $(Q_g, x_g)$,
+   calculate $\sigma_+^2 = (\sigma_0^{-2} + \sum_g Q_g)^{-1}$ and
+   $\mu_+ = \sigma_+^2(\mu_0\sigma_0^{-2} + \sum_g Q_gx_g)$.
 
-- Conjugate update golden values (prior 0.15±0.05, observation 0.31±0.04 →
-  posterior mean ≈ 0.2476, sigma ≈ 0.0312 — compute exactly in the test).
-- Evidence lines without `metric` leave parameters untouched (backward compat).
-- `mcKelly ≤ fullKelly` whenever parameter sigmas are positive (Jensen drag);
-  equal when all sigmas are 0.
+    This is algebraically equivalent to independent sequential normal updates
+    but is invariant to input order. Apply an explicitly configured parameter
+    variance floor before reporting $\sigma_+$ so repeated batches cannot claim
+    certainty approaching zero. The floor is a diagnostic convention and must be
+    shown in the output.
+
+### Offline interface and output
+
+A future `scripts/analysis/parameter_posteriors.py` CLI will read existing
+configs and evidence logs, write to stdout or gitignored
+`.agents/state/parameter_posteriors/<SYM>.json`, and leave every tracked input
+byte-identical. Each result records the prior, posterior, accepted and skipped
+counts, conflicts, independence-group caps, variance floor, source evidence
+indices, and input hashes. It emits no Kelly weights, verdicts, or scenario
+rewrites.
+
+### Acceptance tests
+
+- Golden Gaussian update: prior $0.15 \pm 0.05$ and one observation
+  $0.31 \pm 0.04$ produce posterior mean approximately $0.2476$ and sigma
+  approximately $0.0312$.
+- Two identical observations in one `independenceGroup` produce exactly the
+  same result as one; separate groups can add precision.
+- Shuffling evidence rows leaves posterior values and sorted diagnostic
+  decisions unchanged; raw input hashes and original row locators may differ.
+- A group beyond the conflict threshold leaves the prior unchanged and emits
+  `CONFLICT`; the implementation never claims automatic variance widening.
+- Missing `standardError`, `scenarioId`, `independenceGroup`, or scenario sigma
+  skips the update with a reason; legacy evidence remains valid.
+- The configured sigma floor is enforced and disclosed.
+- Input config and evidence files remain byte-identical, any file output stays
+  under a caller-selected gitignored path, and output contains no sizing or
+  verdict fields.
+
+### Promotion gate
+
+Production consideration requires a pre-registered rolling-origin evaluation on
+resolved numerical observations, comparing the authored baseline with the
+posterior diagnostic on error and interval coverage. Binary checkpoint Brier
+scores alone do not establish parameter accuracy. Any future sizing integration
+is a separate design and review after that evaluation; it is not part of this
+prototype.
 
 ---
 
-## Sequencing & effort
+## Current disposition & effort
 
-| Order | Design                          | Depends on                                                          | Effort                                     |
-| ----- | ------------------------------- | ------------------------------------------------------------------- | ------------------------------------------ |
-| 1     | MC path simulation              | —                                                                   | medium (worker + lab.js + tests)           |
-| 2     | Drawdown-constrained sizing     | Design 1                                                            | medium (Tier 1 trivial, Tier 2 rides on 1) |
-| 3     | Joint macro scenarios           | —                                                                   | medium (sync_configs.py + lab.js + schema) |
-| 4     | Checkpoint predictions          | —                                                                   | low (one stdlib script + tests)            |
-| 5     | Parameter posteriors + MC-Kelly | Design 1 (for MC-Kelly; the conjugate update itself is independent) | medium                                     |
+| Design                        | Status                                   | Dependency or promotion gate                                       | Effort if advanced             |
+| ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------ | ------------------------------ |
+| MC path simulation            | Deferred; legacy browser work is retired | A defined path-dependent diagnostic need                           | Requires a new design          |
+| Drawdown-constrained sizing   | Implemented with deterministic BRB       | None                                                               | No remaining Tier-B work order |
+| Joint macro scenarios         | Implemented                              | None                                                               | No remaining Tier-B work order |
+| Checkpoint predictions        | Implemented                              | None                                                               | No remaining Tier-B work order |
+| Guarded parameter diagnostics | Offline prototype proposed               | Numerical evidence, resolved observations, and rolling-origin gate | medium (offline CLI + tests)   |
 
-Designs 3 and 4 are independent of the others and of each other. Design 2's
-Tier 1 (closed-form badge) can ship immediately without waiting for Design 1.
+Only Design 5 has a proposed next step, and it is diagnostic-only. It does not
+depend on Design 1 and excludes MC-Kelly. The other designs have no active
+implementation sequence; reopening deferred simulation work requires a new
+path-dependent use case rather than the historical browser work orders.
 
-## Open questions
+## Design questions and resolutions
 
-1. **Intra-year drawdown granularity** — annual steps understate max drawdown.
-   v1 accepts this; if the DD cap feels loose in practice, move to quarterly
-   steps (4× RNG cost, no model change).
+1. **Intra-year drawdown granularity — deferred with path simulation.** Annual
+   steps understate max drawdown. If a path-dependent use case reopens Design 1,
+   choose granularity from that diagnostic's requirements rather than presenting
+   annual Brownian bridges as calibrated intra-year drawdown estimates.
 2. **Macro-state taxonomy** — who owns the canonical state list
    (`ai-capex-bust`, `risk-off`, `muddle`…)? Recommendation: a short section
    in `docs/thesis/industry/` conventions, enforced only by convention + the
    sync passthrough, not a registry.
-3. **maxKellyWeight vestigial field** — deprecate or repurpose as the cap;
-   decide when implementing Design 3.
-4. **Observation `noise` provenance** — the noise parameter on evidence is
-   judgment; no mechanical source. Start with convention: quarter = 0.05,
-   full year = 0.02 (annualized EPS-growth units).
+3. **maxKellyWeight vestigial field — separate schema cleanup.** Design 3 is
+   implemented; deprecating or repurposing the field as the cap requires its own
+   migration review and is not part of the Design 5 diagnostic prototype.
+4. **Observation uncertainty provenance — resolved for the offline prototype.**
+   Do not invent quarter/full-year defaults. Records without an explicit,
+   same-unit `standardError` and `independenceGroup` are skipped; whether those
+   fields are sufficiently calibrated is an evaluation question, not a source of
+   mechanical defaults.
 
 ---
 
@@ -545,6 +622,11 @@ expect(kellyMetrics.textContent).toContain('P(DD>30%)');
 `npx jest tests/js/pages/analysis/lab.test.js tests/js/pages/analysis/lab_revival.test.js && npx eslint js/pages/analysis/lab.js tests/js/pages/analysis/lab.test.js tests/js/pages/analysis/lab_revival.test.js`
 
 ### WO-2 [low] — MC-Kelly and estimation-drag cards (Design 5 payoff)
+
+**Status (2026-12-09): retired.** The browser Monte Carlo panel has been
+removed, and Design 5 no longer treats MC-Kelly as an estimation-drag measure.
+The snippet below is a rejected historical proposal, not an executable work
+order.
 
 The worker already returns perturbed terminal prices (`result.paths`); solving
 Kelly over that mixture quantifies the estimation-error drag without any
@@ -884,6 +966,11 @@ STOP and report — do not grow the fixture by guessing required keys.
 
 ### WO-5 [medium] — Path simulation in the Monte Carlo worker (Design 1)
 
+**Status (2026-12-09): deferred.** The referenced browser Monte Carlo worker
+has been removed. Reopen only for a defined path-dependent diagnostic need, not
+for terminal Kelly sizing or restoration of the retired panel. The snippet below
+is historical and is not an executable work order.
+
 New message type; `runSimulation` stays byte-identical (its RNG call count is
 pinned by the existing ρ = 0.4 test).
 
@@ -1103,6 +1190,11 @@ level on every path, f = 0 never does.)
 test pins the old path's RNG call count (5 per path).
 
 ### WO-6 [medium] [visual] — Lab integration: real fan, drawdown cards, DD-capped K (Designs 1 + 2 Tier 2)
+
+**Status (2026-12-09): retired with the legacy browser Monte Carlo panel.**
+Current drawdown sizing uses the deterministic BRB implementation in
+`kelly_math.py`, `decision.js`, and `portfolio_kelly.py`. The snippet below is
+historical and is not an executable work order.
 
 Depends on WO-1 (metrics fields), WO-2 (`mcMetrics` block), WO-5 (worker).
 
@@ -1561,6 +1653,12 @@ deliberately left alone (the design doc's open question #3); the cap source is
 
 ### WO-9 [low] — Conjugate parameter posteriors in bayes.js (Design 5)
 
+**Status (2026-12-09): superseded by the guarded offline diagnostic design.**
+The sequential browser update below is order-dependent, can overcount
+correlated evidence, and cannot widen variance after contradictory evidence.
+The current `bayes.js` contains only prediction Brier scoring. The snippet below
+is a rejected historical proposal, not an executable work order.
+
 **File:** `/Users/lz/dev/fund/js/pages/analysis/bayes.js`
 **Find:**
 
@@ -1711,6 +1809,11 @@ import {
 
 ### WO-10 [medium] — Wire posteriors into config loading (Design 5)
 
+**Status (2026-12-09): withdrawn.** The offline prototype must pass its
+numerical acceptance and evaluation gates before any config-loading or sizing
+integration is designed. The browser wiring below targets the retired analysis
+lab and is not executable.
+
 Depends on WO-9. The wiring point is `buildConfigs` (configs get
 `computeMetrics` there exactly once), which avoids any render-cycle re-entry.
 
@@ -1821,6 +1924,8 @@ rejection must fail open (skip posteriors), never drop the config.
 
 ### Execution order
 
-WO-1 → WO-2 → WO-3 → WO-4 → WO-5 → WO-6 → WO-7 → WO-8 → WO-9 → WO-10.
-(WO-6 needs WO-1/WO-2/WO-5; WO-7 needs WO-4; WO-10 needs WO-9. The rest are
-independent.)
+The original WO-1 → WO-10 sequence is historical, not a remaining
+implementation plan. WO-2, WO-5, WO-6, WO-9, and WO-10 are retired, deferred,
+superseded, or withdrawn as marked above. Design 5 currently has no executable
+production work order; a future offline-prototype order must target the corrected
+Python CLI and acceptance tests rather than the historical browser snippets.
