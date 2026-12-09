@@ -165,7 +165,7 @@ perms:
 
 lint: js-lint depcheck design-check
 	$(PY) -m ruff check scripts tests
-	@# Complexity ratchet (docs/agentic-quality-gates.md): xenon fails if the
+	@# Complexity ratchet (docs/agents/agentic-quality-gates.md): xenon fails if the
 	@# average/worst cyclomatic-complexity rank regresses past these ceilings.
 	$(PY) -m xenon --max-average C --max-modules F --max-absolute F scripts tests
 	$(call NODE_BIN,stylelint) "**/*.css" $(STYLELINT_CACHE)
@@ -182,7 +182,7 @@ design-check:
 	fi
 
 depcheck:
-	@# Dependency-structure gate (docs/agentic-quality-gates.md §3): no cycles,
+	@# Dependency-structure gate (docs/agents/agentic-quality-gates.md §3): no cycles,
 	@# no cross-page imports, no direct vendor imports. Rules: .dependency-cruiser.cjs
 	$(call NODE_BIN,dependency-cruiser) js sw.js worker/src --config .dependency-cruiser.cjs
 
@@ -206,7 +206,7 @@ fmt-check:
 
 type:
 	$(PY) -m mypy --python-version 3.12
-	@echo "JS type check (tsc --checkJs on whitelist; blocking — see docs/js-typing-strategy.md):"
+	@echo "JS type check (tsc --checkJs on whitelist; blocking — see docs/frontend/js-typing-strategy.md):"
 	@$(call NODE_BIN,tsc) -p jsconfig.json
 
 sec:
@@ -307,7 +307,7 @@ thinking-check:
 bot-pr-check:
 	@$(PY) -m scripts.agents.check_bot_pr_hygiene
 
-# Mutation testing (docs/agentic-quality-gates.md §2) — manual/scheduled only.
+# Mutation testing (docs/agents/agentic-quality-gates.md §2) — manual/scheduled only.
 # NEVER part of verify/precommit-fix: a full run multiplies test-suite time by
 # the mutant count. Always run diff-scoped.
 #   make mutate-js MUTATE=js/utils/host.js        (comma-separated globs/files)
@@ -317,7 +317,7 @@ SCOPE ?= scripts.utils.security_utils.*
 
 mutate-js:
 	@# One retry: belt-and-braces against sandbox flakes (the terminal_core
-	@# rAF race itself was fixed — docs/agentic-quality-gates.md §2).
+	@# rAF race itself was fixed — docs/agents/agentic-quality-gates.md §2).
 	TZ=UTC npx --yes stryker run --mutate $(MUTATE) || TZ=UTC npx --yes stryker run --mutate $(MUTATE)
 	$(PY) scripts/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json
 

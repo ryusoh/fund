@@ -24,7 +24,7 @@ ignore = [
 ]
 per-file-ignores = { "bin/*" = ["E402"] }
 
-# Mutation testing (docs/agentic-quality-gates.md §2): manual/scheduled only,
+# Mutation testing (docs/agents/agentic-quality-gates.md §2): manual/scheduled only,
 # NEVER part of `make verify` / `make precommit-fix`. Run via `make mutate-py`.
 # Tests are excluded from mutation: only `scripts/` is a source path, and
 # `do_not_mutate` guards the rest explicitly.

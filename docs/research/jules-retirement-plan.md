@@ -17,10 +17,10 @@
 - **Drain state at cleanup:** no open pull requests (`gh pr list --state open`
   returned none on 2026-11-12).
 - **Knowledge migrated:** Sentinel and Janitor pitfalls →
-  `docs/security-and-cleanup-pitfalls.md`; the gate-clean rule for
+  `docs/operations/security-and-cleanup-pitfalls.md`; the gate-clean rule for
   `make precommit-fix` → `AGENTS.md` non-negotiable #1. Complexity, typing, and
-  coverage guidance was already covered by `docs/agentic-quality-gates.md` and
-  `docs/js-typing-strategy.md`; the remaining persona content (dated incidents,
+  coverage guidance was already covered by `docs/agents/agentic-quality-gates.md` and
+  `docs/frontend/js-typing-strategy.md`; the remaining persona content (dated incidents,
   Bolt/Testpilot routine mechanics) stays in history.
 - **Retained tooling:** `scripts/agents/check_bot_pr_hygiene.py` (bot-commit
   gate in `make bot-pr-check`/CI), `prior_prs`, `gate_guard`, and
@@ -118,7 +118,7 @@ Review related tooling individually rather than deleting it by name:
   depend on it.
 - Keep `prior_prs` if it remains useful for avoiding duplicate work outside
   Jules.
-- Update `docs/agentic-quality-gates.md`, CI documentation, and skill references
+- Update `docs/agents/agentic-quality-gates.md`, CI documentation, and skill references
   only where they describe retired behavior.
 
 ## Phase 4: Final shutdown check (December 31)

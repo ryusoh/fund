@@ -25,7 +25,7 @@ card it through the `anki-capture` pipeline. Design context:
 
 ```bash
 # 1. Export the SEC chunk manifest (ingest the ticker first if it is new —
-#    docs/filings-adapter.md)
+#    docs/data/filings-adapter.md)
 venv/bin/python -m scripts.analysis.filings_adapter export-manifest \
     --ticker {{args}} --out .agents/state/filings_chunks.json
 

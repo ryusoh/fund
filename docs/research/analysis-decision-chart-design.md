@@ -618,7 +618,7 @@ value / account value` on the right; a shared dollar sign does not make those
           gives geometric continuity at `TODAY`, not proof of historical
           information availability.
         - The cache is sorted and step-held without interpolation, but
-          `docs/pe-forward-pe-pipeline.md` records roughly three weeks of
+          `docs/data/pe-forward-pe-pipeline.md` records roughly three weeks of
           look-ahead on quarter-end anchors and possible Yahoo adjusted-EPS
           versus GAAP-statement conflicts. Label the mode `Thesis×EPS · cached`
           and disclose `not strictly point-in-time; not for backtesting` in the
@@ -1381,7 +1381,7 @@ flagsGeneratedAt: eventFlags?.generatedAt, nowMs }`.
 - **Guardrail:** The negated `! rg -n ...` command MUST exit 0 (zero remaining
   references to `monte_carlo.worker`, `BayesianEngine`, or `applyBayesSandbox`
   across `js/` and `tests/`). Preserve `currencyChangedGlobal` gating on
-  `whenTransactionDataReady()` (`docs/terminal-data-readiness.md`).
+  `whenTransactionDataReady()` (`docs/frontend/terminal-data-readiness.md`).
 
 ---
 
@@ -1642,7 +1642,7 @@ min-height: 160px`, `#sizingBullet` `22px`, `#riskFooter` `20px`, and
   `data/checkpoints/fetched_eps_cache.json` — Checked-in configs and data
   coverage as of `2026-11-20`.
 - `docs/analysis-pane-visual-design.md`, `docs/terminal-analysis-merge.md`,
-  `docs/fermat-pascal-kelly-system.md`, `docs/pe-forward-pe-pipeline.md` — Prior
+  `docs/fermat-pascal-kelly-system.md`, `docs/data/pe-forward-pe-pipeline.md` — Prior
   design, mathematical specifications, and EPS-provenance limitations.
 
 ### External primary sources

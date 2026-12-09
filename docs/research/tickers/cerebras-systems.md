@@ -108,7 +108,7 @@ The fundamentals are genuinely dual-sided:
 - S-1 claims (3/3) confirmed by direct verbatim text extraction from the cached S-1 file after reproducing the processor failure (below).
 - Critical web claims re-verified by direct inspection where primary (SEC EDGAR 424B4/10-Q accessions, OpenAI announcement, Q1/Q2 earnings releases). Stock-price and SemiAnalysis items remain SECONDARY-tagged.
 
-### Tool defects reproduced this run (for `docs/filings-adapter.md`)
+### Tool defects reproduced this run (for `docs/data/filings-adapter.md`)
 
 1. **S-1 processing fails outright**: `sections` and `verify` on `fil_0001628280-26-025762` raise `ValueError: no usable processor found` — the 8.5 MB HTML prospectus matches no processor. Reproduced by orchestrator on 2026-10-13 (3/3 attempts). Workaround: direct text extraction of the cached `.htm`.
 2. `sections` CLI prints only 25 of N sections (hard-coded `sections[:25]`, `scripts/analysis/filings_adapter.py:648`).

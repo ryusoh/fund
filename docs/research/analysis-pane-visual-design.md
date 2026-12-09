@@ -377,7 +377,7 @@ in the existing handler-test shape
   `Evidence log unavailable (fetch failed).`, distinct from the empty log.
 - The terminal readiness race does not apply to analysis data (own fetch path)
   but does apply to FX conversion — already gated on `whenTransactionDataReady()`
-  (lab.js:2370-2387; pattern from `docs/terminal-data-readiness.md`).
+  (lab.js:2370-2387; pattern from `docs/frontend/terminal-data-readiness.md`).
 
 ### Interaction
 

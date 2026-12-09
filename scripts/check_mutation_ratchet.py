@@ -1,6 +1,6 @@
 """Check a mutation-testing score against the ratchet floor in mutation-ratchet.json.
 
-Part of the diff-scoped mutation-testing setup (docs/agentic-quality-gates.md
+Part of the diff-scoped mutation-testing setup (docs/agents/agentic-quality-gates.md
 section 2): the weekly scheduled workflow runs Stryker/mutmut incrementally,
 extracts the score with this script, and compares it against the committed
 floor ("don't get worse"). A null floor means report-only — seed it once real

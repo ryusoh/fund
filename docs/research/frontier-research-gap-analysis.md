@@ -59,7 +59,7 @@ Repo-cited characterization of the current pipeline.
   replays evidence.jsonl into posterior trajectories and renders Brier/fan/Kelly views
   (`js/pages/analysis/bayes.js`, per `docs/research/compounding-research-engine.md` WO-7).
 - **Filings tooling** (`scripts/analysis/filings_adapter.py`, 684 lines;
-  `docs/filings-adapter.md`): verbs `ingest, list, sections, read, export-manifest,
+  `docs/data/filings-adapter.md`): verbs `ingest, list, sections, read, export-manifest,
 verify, candidates` over a vendored SEC toolkit. Known limits (documented):
   `verify` is coarse grounding (numeric-anchored confidence 0.60/0.80/0.95, "not
   proof"), silently defaults to the newest filing when `--doc` is omitted, `sections`
@@ -94,7 +94,7 @@ s_0001_c06`); 6/6 key quantitative claims passed the confirm pass at 80%.
   reconciliation against reported results.
 - **Single-agent judgment:** the same model family writes, verifies, and scores;
   the confirm pass is keyword/numeric grounding, not an independent second analyst
-  (`docs/filings-adapter.md` §Confirm-pass semantics).
+  (`docs/data/filings-adapter.md` §Confirm-pass semantics).
 - **Retrieval plane is filings + curated web only** — no transcripts pipeline, no
   alternative data, no conference/standards corpus, no expert input.
 
@@ -225,7 +225,7 @@ Verdicts: **CLOSABLE** = feasible for a one-person agentic fund this quarter;
   central alternative-data teams and "data checks, tracker enhancements" (Citadel
   postings); management access and earnings-cycle conference access (sell-side).
 - **We have:** SEC EDGAR via the vendored filings layer (latest filing per form only;
-  no 8-K exhibit 99.1, no S-1 processor — `docs/filings-adapter.md` §Known gaps), plus
+  no 8-K exhibit 99.1, no S-1 processor — `docs/data/filings-adapter.md` §Known gaps), plus
   curated primary web fetched during a run. No transcripts pipeline, no conference
   corpus, no alternative data, no expert input.
 - **Verdict: PARTIAL.** Paid alt-data and expert networks are structural; but
@@ -281,7 +281,7 @@ Verdicts: **CLOSABLE** = feasible for a one-person agentic fund this quarter;
   process description only).
 - **We have:** a deterministic confirm pass (numeric-anchored spans, ≥0.60) that is
   genuinely stronger than nothing and caught real errors — but it is keyword grounding,
-  not proof (`docs/filings-adapter.md`: "Treat it as coarse grounding, not proof"), and
+  not proof (`docs/data/filings-adapter.md`: "Treat it as coarse grounding, not proof"), and
   the _same model family_ authors, verifies, and judges (correlated blind spots, noted
   in `docs/research/frontier-enhancements.md` WO-3 guardrail).
 - **Verdict: CLOSABLE at the margin.** We cannot buy independence, but we can

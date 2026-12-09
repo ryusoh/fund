@@ -88,7 +88,7 @@ The home page (`index.html`) shares unified personal brand assets and footer geo
 
 ## See also
 
-- [polyrepo-sharing-strategy.md](polyrepo-sharing-strategy.md) — forward-looking
+- [operations/polyrepo-sharing-strategy.md](operations/polyrepo-sharing-strategy.md) — forward-looking
   research (not implemented) on keeping multiple personal repos in sync: shared
   components / visual language, CI, lint configs, workflows, and agent commands.
   Canonical doc now lives in the foundation repo

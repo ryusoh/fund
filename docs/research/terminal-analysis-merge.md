@@ -135,7 +135,7 @@ import `@pages/analysis/lab.js` and rely on `__SKIP_ANALYSIS_AUTO_INIT__`.
    +420px); plot/transaction auto-unzoom. A new pane needs zoom integration and
    glass `pauseResize`/`syncResize` choreography (zoom.js:84–91).
 4. **Data readiness.** Printed text that reads `transactionState` must gate on
-   `whenTransactionDataReady()` (see `docs/terminal-data-readiness.md`).
+   `whenTransactionDataReady()` (see `docs/frontend/terminal-data-readiness.md`).
    Analysis data is fetched independently, so the gate is not needed — but the
    analysis page has no readiness concept and calls `alert()` on failure
    (`lab.js:2008`), unacceptable inside the terminal.

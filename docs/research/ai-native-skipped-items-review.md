@@ -158,7 +158,7 @@ revisiting Semgrep: the repo starts accepting third-party data renders
   errors. Malformed/unparseable JSON breaks a page and fails CI.
 - The residual risk is _parseable but wrong-shaped_ data, which the repo
   currently handles by documented fail-open convention (e.g.
-  `docs/pe-forward-pe-pipeline.md`: a null ratio renders trailing-only, not
+  `docs/data/pe-forward-pe-pipeline.md`: a null ratio renders trailing-only, not
   an error).
 
 **Verdict: implement later.** Full JSON-Schema generation + a JS-side

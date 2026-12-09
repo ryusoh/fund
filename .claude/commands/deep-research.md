@@ -20,7 +20,7 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
 1. **Parallel read-only fan-out (4 subagents):**
     - **Filings:** query SEC filings via
       `venv/bin/python -m scripts.analysis.filings_adapter` (`ingest` first
-      for new tickers — `docs/filings-adapter.md`). Extract financials, risk
+      for new tickers — `docs/data/filings-adapter.md`). Extract financials, risk
       disclosures, customer concentration, and management commentary. For
       earnings 8-Ks, `ingest` often fetches only the body and misses Exhibit
       99.1 — inspect the filing index and fetch the SEC exhibit directly

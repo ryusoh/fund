@@ -29,7 +29,7 @@ skills, and agent instructions retain stable links.
 | Terminal valuation UI & charts        | [docs/ui/analysis-ui.md](ui/analysis-ui.md)                                                   | `plot valuation` (`p val`), Decision Board & Chart      |
 | Thesis authoring & gap-audit workflow | [thesis-update SKILL](../.agents/skills/thesis-update/SKILL.md)                               | `/thesis-update`, `/deep-research`, `/anki-capture`     |
 | Investment thesis markdown template   | [docs/thesis-template.md](thesis-template.md)                                                 | Template for `docs/thesis/<TICKER>.md`                  |
-| SEC EDGAR filings adapter             | [docs/filings-adapter.md](filings-adapter.md)                                                 | `scripts.analysis.filings_adapter` CLI & confirm pass   |
+| SEC EDGAR filings adapter             | [docs/data/filings-adapter.md](data/filings-adapter.md)                                       | `scripts.analysis.filings_adapter` CLI & confirm pass   |
 | Portfolio risk & factor attribution   | [scripts/ratios/calculate_ratios.py](../scripts/ratios/calculate_ratios.py)                   | Plus `scripts/analysis/factor_attribution.py`           |
 | FEP belief-gap & Anki prior design    | [docs/research/fep-belief-update-design.md](research/fep-belief-update-design.md)             | `belief_gap.py` & `anki_prior.py` rationale + work logs |
 | Decision chart design rationale       | [docs/research/analysis-decision-chart-design.md](research/analysis-decision-chart-design.md) | Archived research & completed WO1–WO8 history           |

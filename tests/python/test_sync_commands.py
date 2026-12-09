@@ -1,7 +1,7 @@
 """Tests for scripts.sync_commands.
 
 `.agents/skills/<name>/SKILL.md` is the canonical source; `.claude/commands/`
-is generated. See docs/command-skill-sync.md.
+is generated. See docs/agents/command-skill-sync.md.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 name: Mutation Testing (weekly, non-blocking)
 
-# Diff-scoped mutation testing (docs/agentic-quality-gates.md §2). Runs the
+# Diff-scoped mutation testing (docs/agents/agentic-quality-gates.md §2). Runs the
 # Stryker/mutmut incremental passes over the files changed in the last 7 days
 # and uploads the reports as artifacts. Scheduled-only by design: it never
 # gates PRs and is not part of `make verify` / `make precommit-fix`.
@@ -105,7 +105,7 @@ jobs:
             - name: Run Stryker (JS)
               if: steps.scope.outputs.js_scope != ''
               # One retry: the sandbox dry run can flake on a rAF-timing test
-              # (docs/agentic-quality-gates.md §2).
+              # (docs/agents/agentic-quality-gates.md §2).
               run: |
                   TZ=UTC npx stryker run --mutate "${{ steps.scope.outputs.js_scope }}" || \
                   TZ=UTC npx stryker run --mutate "${{ steps.scope.outputs.js_scope }}"

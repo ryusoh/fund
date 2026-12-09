@@ -1,6 +1,6 @@
 """Acceptance-layer behaviour tests for the TWRR pipeline (scripts/twrr/).
 
-See docs/agentic-quality-gates.md section 5: these are the cheapest honest
+See docs/agents/agentic-quality-gates.md section 5: these are the cheapest honest
 acceptance stream — a handful of end-to-end cases phrased as portfolio
 behaviours, each with tiny hand-computable fixtures, independent of the
 unit tests' mock-heavy structure (tests/python/test_step02_apply_splits.py

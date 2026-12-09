@@ -69,7 +69,7 @@ Sortino/Omega (§3.3). The `useMonteCarlo`/`useBayesianUpdate` flags in
   the chat-native `/thesis-update` skill + `docs/thesis_update_prompt.md`.
 - Deploy reachability is fine: `[skip ci]` in the sync workflow is compensated
   by an explicit `pages.yml` dispatch (`analysis-sync.yml:62-68`, per
-  `docs/pages-deploy.md`); the whole repo (including `analysis/`) is deployed.
+  `docs/operations/pages-deploy.md`); the whole repo (including `analysis/`) is deployed.
 
 ## 3. What's actually broken (verified live in headless Chromium)
 

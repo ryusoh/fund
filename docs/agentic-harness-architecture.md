@@ -183,7 +183,7 @@ graph TD
 
 Unattended automation is limited to GitHub Actions workflows (data pipelines,
 dependency bumps). They commit as `github-actions[bot]` and deploy through the
-explicit Pages dispatch described in `docs/pages-deploy.md`.
+explicit Pages dispatch described in `docs/operations/pages-deploy.md`.
 
 ---
 
@@ -196,7 +196,7 @@ small PRs that a human approved or closed. That model produced several of the
 gates in §6 (empty-PR rejection, bot-commit hygiene, the complexity ratchet).
 The personas, lane table, and routine prompts were removed from the active tree
 and remain in Git history at `034e6c55`; durable repository knowledge was moved
-to `docs/security-and-cleanup-pitfalls.md` and `AGENTS.md`. See
+to `docs/operations/security-and-cleanup-pitfalls.md` and `AGENTS.md`. See
 `docs/research/jules-retirement-plan.md` for the retirement decision and scope.
 
 ---

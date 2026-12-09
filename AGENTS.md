@@ -49,7 +49,7 @@ The user, other agents, and background sessions edit this tree concurrently.
   your own files.
 - When `git pull --rebase` cascades into per-commit conflicts after a
   squash-merged PR, the fix is resetting to `origin/main` (with the user's OK) —
-  see `docs/git-sync-notes.md`.
+  see `docs/operations/git-sync-notes.md`.
 
 ## Quality bar for every change
 
@@ -154,7 +154,7 @@ visual is a draft marked "visual review required".
   whole-repo runs. Finish file edits before running tests that import them;
   do not batch an edit with its dependent test command. Gate internals
   (complexity ratchet, mutation testing, dependency structure) live in
-  `docs/agentic-quality-gates.md`.
+  `docs/agents/agentic-quality-gates.md`.
 - The pre-commit hook's whole-tree mypy run is authoritative: a scoped mypy
   pass does not clear test annotations or `Optional` handling for the full gate.
   Pre-commit's `mirrors-mypy` runs without `numpy` stubs, so annotate arrays as
@@ -164,7 +164,7 @@ visual is a draft marked "visual review required".
   wrong in the browser. Read `docs/testing-notes.md` before debugging an odd
   JS test.
 - `make type` runs mypy (blocking) and JS `tsc` (non-blocking in CI — keep the
-  strict-error count from rising; `docs/js-typing-strategy.md`).
+  strict-error count from rising; `docs/frontend/js-typing-strategy.md`).
 - Python tools (`ruff`, `black`, `mypy`, `pytest`, `diff-cover`) live in
   `venv/bin/`. A linked worktree has no local `venv/`: `make` resolves the
   main checkout's, and direct calls use
@@ -210,15 +210,15 @@ doc before touching the area.
 - **Y-axis ticks** → `docs/ui/y-axis-tick-algorithm.md`: a generate→collide
   pipeline with a strict no-overlap invariant (`generateConcreteTicks`, the
   `drawAxes` collision filter in `core.js`).
-- **PE pipeline** → `docs/pe-forward-pe-pipeline.md`. VT's forward P/E derives
+- **PE pipeline** → `docs/data/pe-forward-pe-pipeline.md`. VT's forward P/E derives
   from `forward_pe.msci_pe_ratio` in `pe_ratio.json`; a null ratio renders the
   cell trailing-only. Historical PE is point-in-time by design — past dates
   stay fixed (the doc lists what can still rewrite them).
-- **Pages deploy and bot data workflows** → `docs/pages-deploy.md`. Bot
+- **Pages deploy and bot data workflows** → `docs/operations/pages-deploy.md`. Bot
   commits reach the live site only via an explicit `workflow_dispatch` of
   `pages.yml`; a skip-ci marker anywhere in a commit message (even quoted in
   the body) suppresses every push workflow, including the deploy.
-- **Terminal output vs. data load** → `docs/terminal-data-readiness.md`.
+- **Terminal output vs. data load** → `docs/frontend/terminal-data-readiness.md`.
   Commands run before `loadTransactions()` settles; output that reads
   `transactionState` must await `whenTransactionDataReady()` or it prints
   "(no data)".
@@ -227,19 +227,19 @@ doc before touching the area.
   Layout measurements during the initial render return 0 — measure on reveal
   (e.g. ResizeObserver), as `alignDayChangeStacks` in
   `js/services/dataService.js` does.
-- **Skill sync** → `docs/command-skill-sync.md`. Author skills in
+- **Skill sync** → `docs/agents/command-skill-sync.md`. Author skills in
   `.agents/skills/<name>/SKILL.md` and keep helper scripts and assets inside
   the skill directory. `scripts/sync_commands.py` regenerates
   `.claude/commands/` from scratch, so edits made there are lost;
   `tests/python/test_skills.py` validates every skill.
 - **Data flow** → `docs/overview.md`, `docs/fermat-pascal-kelly-system.md`.
-- **TWRR price pipeline** → `docs/twrr-data-pipeline.md`. `step03` fetch
+- **TWRR price pipeline** → `docs/data/twrr-data-pipeline.md`. `step03` fetch
   failures plus `step04`'s `fillna(0.0)` turn missing prices into $0
   valuations across all history; stale upstream snapshots pass as success and
   get flat-lined by ffill. `make twrr-validate` gates the bot's auto-commit.
 - **Position day-change baseline (`fund_data.json`) & live quotes** →
-  baseline & 23/5 sections of `docs/twrr-data-pipeline.md`, plus
-  `docs/pages-deploy.md` for Worker deploys. `update_fund_data.py` writes the
+  baseline & 23/5 sections of `docs/data/twrr-data-pipeline.md`, plus
+  `docs/operations/pages-deploy.md` for Worker deploys. `update_fund_data.py` writes the
   16:00 ET official regular-session close (fetchers pick bars by session date
   vs. run time because Actions delays can push runs past overnight open). Live
   quotes come from `worker/src/index.js` (`api.lyeutsaon.com`, deployed via
@@ -247,12 +247,12 @@ doc before touching the area.
   manually via `make deploy-worker` — not `pages.yml`), and frontend
   intraday/realtime dates roll forward at 21:00 ET Sun–Thu via
   `getEffectiveTradingDate()` in `js/utils/date.js`.
-- **SEC filings adapter** → `docs/filings-adapter.md`. Run it as
+- **SEC filings adapter** → `docs/data/filings-adapter.md`. Run it as
   `venv/bin/python -m scripts.analysis.filings_adapter`; `ingest` a new ticker
   before `list`/`verify`; `verify` confidence is numeric-anchored, so confirm
   claims by reading the cited section.
 - **Security, error handling, dead-code removal** →
-  `docs/security-and-cleanup-pitfalls.md` (CORS origin matching, secret
+  `docs/operations/security-and-cleanup-pitfalls.md` (CORS origin matching, secret
   scrubbing across URL encodings, fail-closed financial RNG, repo-wide
   reference search before deleting).
 - **Portfolio math & valuation engine** → `docs/fermat-pascal-kelly-system.md`.

@@ -7,7 +7,7 @@
 
 - Autoregressive Attention Dynamics: Context Dilution & "Lost in the Middle" attention degradation in long-context Transformers.
 - Gated Engineering State Machines: Deterministic discrete state transition models for autonomous workflows.
-- This Repository's Architecture: [AGENTS.md](file:///Users/lz/dev/fund/AGENTS.md), [docs/ai_native_repo_structure.md](file:///Users/lz/dev/fund/docs/ai_native_repo_structure.md), [docs/agentic-quality-gates.md](file:///Users/lz/dev/fund/docs/agentic-quality-gates.md), [.agents/skills/](file:///Users/lz/dev/fund/.agents/skills/).
+- This Repository's Architecture: [AGENTS.md](file:///Users/lz/dev/fund/AGENTS.md), [docs/ai_native_repo_structure.md](file:///Users/lz/dev/fund/docs/ai_native_repo_structure.md), [docs/agents/agentic-quality-gates.md](file:///Users/lz/dev/fund/docs/agents/agentic-quality-gates.md), [.agents/skills/](file:///Users/lz/dev/fund/.agents/skills/).
 
 ---
 

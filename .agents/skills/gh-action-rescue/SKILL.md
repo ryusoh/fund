@@ -24,7 +24,7 @@ keep credentials out of command output and URLs.
 - Record workflow path, run number/ID, head SHA/branch, failing jobs/steps,
   and URL. Compare recent runs across the last-success → first-failure
   boundary (runtime/dependency versions and error signatures).
-- Read the workflow YAML and governing subsystem docs (`docs/pages-deploy.md`
+- Read the workflow YAML and governing subsystem docs (`docs/operations/pages-deploy.md`
   for data/deploy workflows).
 - Check overlapping PRs with `venv/bin/python -m scripts.agents.prior_prs` (or
   the public pulls API if `gh` is unauthenticated).

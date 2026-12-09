@@ -72,7 +72,7 @@ to: null }` — `js/config.js:167-170`, applied at `js/pages/terminal/index.js:3
   carries `hide-on-mobile`).
 - **Data readiness**: chart/stats renderers read `transactionState` directly; anything that
   renders before load settles shows stale/empty output. Await `whenTransactionDataReady()`
-  (see `docs/terminal-data-readiness.md`; pattern at `handlers/plot.js:92-95`).
+  (see `docs/frontend/terminal-data-readiness.md`; pattern at `handlers/plot.js:92-95`).
 - **Mobile layout machinery**: `adjustMobilePanels` (`js/transactions/layout.js:43-68`) sizes
   the table and chart card on ≤768px (skips `is-hidden` panels, sizes the chart card to the
   viewport minus its top offset, subtracts legend height at `layout.js:26-41`). It runs on

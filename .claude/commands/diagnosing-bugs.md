@@ -24,7 +24,7 @@ AGENTS.md lists the per-subsystem ones (TZ off-by-one, crosshair 0%, terminal
   `index.html` meta and in `_headers`) blocks blob URLs, so moving an asset
   from `data:` to `blob:` removes the effect with only a console CSP warning.
   Grep console output for "Content Security Policy" early
-  (`docs/pages-deploy.md`).
+  (`docs/operations/pages-deploy.md`).
 - **"Caustics" is ambiguous** — the lens's `causticGain`, the glass3dPlugin
   shadow ring, or the former `WebGLCaustics`. Confirm which one the user means
   (`docs/ui/liquid-glass.md`).

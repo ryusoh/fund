@@ -102,7 +102,7 @@ Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
       least two positive points overlapping the past window, scales step-held
       cached TTM EPS by today's model multiples normalized to the latest cached
       EPS at `TODAY`. Disclosed in crosshair/details as cached and not strictly
-      point-in-time (`docs/pe-forward-pe-pipeline.md`).
+      point-in-time (`docs/data/pe-forward-pe-pipeline.md`).
     - _Mode 2 (`horizontal-bands`):_ When positive EPS history is absent (e.g.
       `VT`, `AEHR`), plots 1Y closes against horizontal current-thesis bands.
     - _Mode 3 (`thesis-broken`):_ When Gate 1 trips, plots 2Y price history in

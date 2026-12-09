@@ -1,4 +1,4 @@
-// StrykerJS mutation testing (docs/agentic-quality-gates.md §2).
+// StrykerJS mutation testing (docs/agents/agentic-quality-gates.md §2).
 // Manual/scheduled only — NEVER part of `make verify` / `make precommit-fix`.
 // Run via `make mutate-js` (always diff-scoped via --mutate; a full run
 // multiplies the jest suite by the mutant count).

@@ -141,7 +141,7 @@ test with mocked LLM/AnkiConnect (`test_research_agent_e2e.py`).
 - **Machine-refreshed fundamentals** (`data/analysis/<TICKER>.json`):
   price/EPS/P-E/forward P-E/EV-EBITDA/market cap/PEG/beta, refreshed by
   `scripts/analysis/sync_configs.py`; P/E pipeline in
-  `scripts/generate_pe_data.py` (governed by `docs/pe-forward-pe-pipeline.md`).
+  `scripts/generate_pe_data.py` (governed by `docs/data/pe-forward-pe-pipeline.md`).
 - Grep for 金融/flashcard/spaced-repetition: **zero hits** — no Anki-as-study
   integration exists here.
 - Cross-repo precedent: `.agents/skills/sibling-repo-sync/SKILL.md` propagates

@@ -116,7 +116,7 @@ destructive maintenance operation; it is not an automatic benefit of R2.
   regression check when that baseline is unavailable. Removing the Parquet
   baseline without replacing this mechanism would weaken validation. Source:
   `scripts/twrr/step_validate.py:240-252`; governing pipeline documentation:
-  `docs/twrr-data-pipeline.md`.
+  `docs/data/twrr-data-pipeline.md`.
 - Most Actions jobs already use shallow checkout to avoid downloading the
   approximately 1 GB history. `analysis-sync.yml` still uses `fetch-depth: 0`,
   making that job a narrower CI optimization candidate than an R2 migration.
@@ -124,7 +124,7 @@ destructive maintenance operation; it is not an automatic benefit of R2.
   `.github/workflows/analysis-sync.yml:25`.
 - Bot data commits reach the live site through the explicit Pages deployment
   flow. Object uploads would add a second publication path that must remain
-  synchronized with frontend and data versions. Source: `docs/pages-deploy.md`.
+  synchronized with frontend and data versions. Source: `docs/operations/pages-deploy.md`.
 
 ### R2 changes costs and failure modes; it is not just free hosting
 

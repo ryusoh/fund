@@ -4,7 +4,7 @@ module.exports = {
         {
             name: 'no-circular',
             comment:
-                'Circular deps make modules untestable in isolation (docs/agentic-quality-gates.md §3)',
+                'Circular deps make modules untestable in isolation (docs/agents/agentic-quality-gates.md §3)',
             severity: 'error',
             from: {},
             to: { circular: true },

@@ -245,7 +245,7 @@ web fonts, JS-gated reveals, and (on calendar) a long data waterfall.
   tracked, not awaited, before interactive use
   (js/pages/terminal/index.js:409), and its six parallel fetches
   (js/pages/terminal/index.js:239-253) fill initially-hidden sections
-  (terminal/index.html:168, 183). See docs/terminal-data-readiness.md for the
+  (terminal/index.html:168, 183). See docs/frontend/terminal-data-readiness.md for the
   rationale.
 - Two of the six loads also kick off `fetchRealTimeData()` (single-flight,
   js/transactions/realtimeData.js:130-137) which repeats the serial

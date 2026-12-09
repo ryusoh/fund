@@ -2,7 +2,7 @@
 # Block CI-skip markers in local commit messages. GitHub matches them anywhere
 # in the head commit message (body included, even quoted in prose) and then
 # silently skips ALL push workflows — including the Pages deploy. See
-# docs/pages-deploy.md. Bot workflows commit on runners without husky, so
+# docs/operations/pages-deploy.md. Bot workflows commit on runners without husky, so
 # their intentional markers are unaffected.
 #
 # Escape hatch when skipping CI is actually intended:

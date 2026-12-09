@@ -89,7 +89,7 @@ jobs:
             # precommit-fix is a fixer; in CI it may only verify. A mutated
             # tree means the committed files were not gate-clean and the fixer
             # silently masked the drift (cf. the 2026-09 phantom-reformat drift
-            # in docs/agentic-quality-gates.md).
+            # in docs/agents/agentic-quality-gates.md).
             - name: Fail if precommit-fix modified the tree
               if: ${{ env.RUN_PRECOMMIT == 'true' }}
               run: |

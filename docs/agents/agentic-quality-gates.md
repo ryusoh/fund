@@ -284,7 +284,7 @@ Uncle Bob's ATDD-for-agents approach uses two test streams — acceptance and
 unit — so the agent "can't just willy-nilly plop code around"
 ([quoted in the DAE repo](https://github.com/swingerman/disciplined-agentic-engineering)).
 This repo has a strong unit stream (~44.5k LOC of tests, per
-`docs/js-typing-strategy.md`) but no acceptance stream.
+`docs/frontend/js-typing-strategy.md`) but no acceptance stream.
 
 - **Do not** adopt a Gherkin runner wholesale (jest-cucumber / pytest-bdd) —
   the DAE methodology itself generates a project-specific pipeline instead of

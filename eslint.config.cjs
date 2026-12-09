@@ -62,7 +62,7 @@ module.exports = [
         rules: {
             'no-undef': 'error',
             'no-unused-vars': ['warn', { args: 'after-used', ignoreRestSiblings: true }],
-            // Complexity ratchet (docs/agentic-quality-gates.md): error above
+            // Complexity ratchet (docs/agents/agentic-quality-gates.md): error above
             // max 20; eslint-suppressions.json baselines the existing 64
             // violations (ESLint bulk suppressions only apply to errors), so
             // only NEW or worsened violations fail. After fixing one, run
