@@ -1,4 +1,32 @@
-## Project Layout Overview
+# Fund documentation
+
+Living subsystem specifications and runbooks. Point-in-time findings, proposals,
+and archived design history live in [research/](research/).
+
+## Documentation map
+
+### Core references
+
+- [Fermat–Pascal–Kelly investment system](fermat-pascal-kelly-system.md) — canonical
+  portfolio math, valuation engine, and decision rules.
+- [Agentic harness architecture](agentic-harness-architecture.md) — canonical
+  agent-control and automation architecture.
+- [Testing notes](testing-notes.md) — cross-cutting JavaScript and Python testing
+  guidance.
+- [Investment thesis template](thesis-template.md) — shared authoring template for
+  [thesis/](thesis/) documents.
+
+### Subsystem guides
+
+| Category      | Guides                                                                                                                                                                                                                                               |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data          | [TWRR pipeline](data/twrr-data-pipeline.md), [forward P/E pipeline](data/pe-forward-pe-pipeline.md), [SEC filings adapter](data/filings-adapter.md)                                                                                                  |
+| Frontend      | [Terminal data readiness](frontend/terminal-data-readiness.md), [JavaScript typing strategy](frontend/js-typing-strategy.md)                                                                                                                         |
+| UI            | [Analysis UI](ui/analysis-ui.md), [liquid glass](ui/liquid-glass.md), [chart crosshair layout](ui/chart-crosshair-layout.md), [Y-axis tick algorithm](ui/y-axis-tick-algorithm.md), [calendar renderer migration](ui/calendar-renderer-migration.md) |
+| Operations    | [Pages deployment](operations/pages-deploy.md), [Git sync notes](operations/git-sync-notes.md), [security and cleanup pitfalls](operations/security-and-cleanup-pitfalls.md), [polyrepo sharing strategy](operations/polyrepo-sharing-strategy.md)   |
+| Agent tooling | [Agentic quality gates](agents/agentic-quality-gates.md), [command and skill sync](agents/command-skill-sync.md)                                                                                                                                     |
+
+## Project layout overview
 
 - `scripts/cli.py`: Main CLI entry point. Auto-discovers subcommands from
   `scripts/commands`.

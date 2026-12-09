@@ -232,7 +232,7 @@ doc before touching the area.
   the skill directory. `scripts/sync_commands.py` regenerates
   `.claude/commands/` from scratch, so edits made there are lost;
   `tests/python/test_skills.py` validates every skill.
-- **Data flow** → `docs/overview.md`, `docs/fermat-pascal-kelly-system.md`.
+- **Data flow** → `docs/README.md`, `docs/fermat-pascal-kelly-system.md`.
 - **TWRR price pipeline** → `docs/data/twrr-data-pipeline.md`. `step03` fetch
   failures plus `step04`'s `fillna(0.0)` turn missing prices into $0
   valuations across all history; stale upstream snapshots pass as success and
