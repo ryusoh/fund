@@ -106,7 +106,7 @@ visual is a draft marked "visual review required".
   and the `pr-title` check (the squash merge uses the PR title as the commit
   subject): `type(scope): summary` with type ∈ `feat`, `fix`, `refactor`,
   `perf`, `test`, `docs`, `chore`, `build`, `ci`; scope lower-case
-  `[a-z0-9._/-]`; imperative lower-case summary ≤ 72 chars, no emoji. The body
+  `[a-z0-9._/-]`; full subject ≤ 72 chars, imperative lower-case summary, no emoji. The body
   explains what and why at ~72 columns. Check a subject with
   `printf '%s\n' "<subject>" | python3 -m scripts.agents.check_commit_message --stdin`.
   Examples: `fix(worker): enforce https and exact-hostname CORS validation` ·
@@ -128,8 +128,9 @@ visual is a draft marked "visual review required".
 | Lint (JS + CSS + Python + Markdown)            | `make lint`                                                                                                                       |
 | Auto-fix lint + format                         | `make fix`                                                                                                                        |
 | Full test suite (JS + Python, coverage)        | `make test`                                                                                                                       |
-| Scoped JS test (fast, no coverage)             | `npx jest <path/to/test>`                                                                                                         |
-| Scoped Python check (fast)                     | `venv/bin/ruff check <path>` (also `black`, `mypy`)                                                                               |
+| Scoped JS test (fast, no coverage)             | `make test-js FILE=<path/to/test>` or `npx jest <path/to/test>`                                                                   |
+| Scoped Python test (fast, macOS-safe)          | `make test-py FILE=<path> [COV=scripts/<path>.py]`                                                                                |
+| Scoped Python check (fast)                     | `make check-py FILES="<paths>"` (black + ruff + mypy + bandit)                                                                    |
 | JS strict type check                           | `npx tsc -p jsconfig.json`                                                                                                        |
 | Scoped JS / CSS / LaTeX lint                   | `npx eslint <path.js> --max-warnings=0`, `npx stylelint <path.css>`, `venv/bin/python -m scripts.agents.check_md_latex <path.md>` |
 | Generated-commands freshness check             | `make sync-check`                                                                                                                 |
@@ -168,10 +169,10 @@ visual is a draft marked "visual review required".
   `venv/bin/`. A linked worktree has no local `venv/`: `make` resolves the
   main checkout's, and direct calls use
   `$(git rev-parse --path-format=absolute --git-common-dir | sed 's|/.git$||')/venv/bin/<tool>`.
-  Direct `pytest --cov` runs should pass dotted module names
-  (`--cov=scripts.<mod>`) and
-  `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`
-  (matching `Makefile`) to avoid macOS Python 3.13 `curl_cffi` GC segfaults.
+  Prefer `make test-py FILE=... [COV=scripts/<path>.py]`: it sets the macOS
+  OpenMP/BLAS thread caps and avoids dotted `--cov=scripts.<mod>` (which
+  triggers `coverage`'s `sys_modules_saved()` unload of C extensions imported
+  at module load, causing NumPy reload errors and GC segfaults).
 - Setup: `make install-dev` (pip + `requirements-dev.txt` + `npm ci`). Without
   the Python side, `make test` silently runs only the JS half — confirm both
   jest and pytest ran.

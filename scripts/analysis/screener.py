@@ -43,6 +43,10 @@ from scripts.analysis.anki_screener_seed import (
     score_ticker_competence,
 )
 from scripts.analysis.sync_configs import load_watchlist
+from scripts.utils.yf_cache import configure_yfinance_cache
+
+if yf is not None:
+    configure_yfinance_cache(yf)
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"

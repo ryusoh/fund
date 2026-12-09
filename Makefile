@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -57,6 +57,9 @@ help:
 	@echo "  sec           Run bandit security checks"
 	@echo "  test          Run Python and JS tests"
 	@echo "  test-js       Scoped fast JS test, no coverage (FILE=path/to.test.js)"
+	@echo "  test-py       Scoped fast Python test with macOS thread caps (FILE=path [COV=path|mod])"
+	@echo "  check-py      Scoped Python format, ruff fix, mypy, and bandit (FILES='scripts/... tests/...')"
+	@echo "  analysis CLIs verify-thesis | lessons | audit-gates | triage-brief | decision-attribution | portfolio-kelly | risk-alerts | factor-attribution | calibration-report | belief-gap | provenance"
 	@echo "  test-tz       JS suite under UTC− and UTC+ zones (fires TZ regression tests)"
 	@echo "  verify        Lint, type, sec, and tests"
 	@echo "  mutate-js     Scoped JS mutation test (MUTATE=path; manual/scheduled only)"
@@ -232,6 +235,32 @@ js-test:
 #   make test-js FILE=tests/js/ui/liquidGlassRefraction.test.js
 test-js:
 	$(call NODE_BIN,jest) $(FILE)
+
+# Scoped, fast Python test with macOS OpenMP/BLAS thread caps.
+# Uses directory `--cov=scripts` + `coverage report --include` rather than dotted
+# `--cov=scripts.<mod>`: coverage's `source_pkgs` lookup runs inside
+# `sys_modules_saved()`, which unloads C extensions imported at module load
+# (`numpy`/`pandas`/`pyarrow`/`yfinance`) and causes NumPy reload errors or GC segfaults.
+#   make test-py FILE=tests/python/test_factor_attribution.py
+#   make test-py FILE=tests/python/test_factor_attribution.py COV=scripts/analysis/factor_attribution.py
+test-py:
+	@if [ -n "$(COV)" ]; then \
+		COV_INC="$(COV)"; \
+		case "$$COV_INC" in */*|*.py) ;; *) COV_INC="$$(printf '%s' "$$COV_INC" | tr '.' '/').py" ;; esac; \
+		OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m pytest --cov=scripts --cov-report= $(FILE) && \
+		$(PY) -m coverage report -m --include="$$COV_INC"; \
+	else \
+		OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m pytest $(FILE); \
+	fi
+
+# Scoped fast Python gate (format + ruff fix + mypy + bandit) on explicit paths:
+#   make check-py FILES="scripts/analysis/factor_attribution.py tests/python/test_factor_attribution.py"
+check-py:
+	@test -n "$(FILES)" || { echo "Usage: make check-py FILES='scripts/... tests/...'"; exit 2; }
+	$(PY) -m black $(FILES)
+	$(PY) -m ruff check --fix $(FILES)
+	$(PY) -m mypy --python-version 3.12 $(FILES)
+	$(PY) -m bandit -q -lll $(FILES)
 
 # JS suite under a UTC− and a UTC+ zone (no coverage). The default suite runs
 # TZ=UTC, where timezone regression tests pass trivially; these two runs are

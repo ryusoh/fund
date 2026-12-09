@@ -278,3 +278,25 @@ def test_analyze_portfolio_factors_rejects_tiny_overlap() -> None:
     )
     with pytest.raises(ValueError, match="Insufficient overlapping months"):
         analyze_portfolio_factors(port, factors, "^LZ", "USA")
+
+
+def test_run_factor_regression_rejects_constant_factor_column() -> None:
+    rng = np.random.default_rng(7)
+    n = 12
+    mkt = rng.normal(0.01, 0.03, size=n)
+    bab = np.zeros(n)
+    F = np.column_stack([mkt, bab])
+    y = 0.002 + 1.0 * mkt
+    with pytest.raises(ValueError, match=r"constant/zero-variance.*BAB"):
+        run_factor_regression(y, F, ["MKT", "BAB"])
+
+
+def test_run_factor_regression_rejects_collinear_factor_columns() -> None:
+    rng = np.random.default_rng(11)
+    n = 12
+    mkt = rng.normal(0.01, 0.03, size=n)
+    qmj = 2.0 * mkt
+    F = np.column_stack([mkt, qmj])
+    y = 0.001 + 1.0 * mkt
+    with pytest.raises(ValueError, match="Collinear factor design matrix"):
+        run_factor_regression(y, F, ["MKT", "QMJ"])

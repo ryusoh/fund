@@ -26,6 +26,7 @@ from scripts.portfolio.reconcile_holdings import (
     load_splits,
     parse_split_ratio,
 )
+from scripts.utils.yf_cache import configure_yfinance_cache
 
 KIND_SPLIT = 'split'
 KIND_DIVIDEND = 'dividend'
@@ -222,6 +223,8 @@ def fetch_actions(tickers: List[str], cache_path: Path) -> None:
     from fractions import Fraction  # noqa: PLC0415 - deferred: manual use only
 
     import yfinance  # noqa: PLC0415 - deferred: manual use only, never in CI
+
+    configure_yfinance_cache(yfinance)
 
     payload: Dict[str, List[dict]] = {}
     for raw_ticker in tickers:

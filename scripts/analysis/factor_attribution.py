@@ -294,6 +294,31 @@ def _safe_t_stat(coef: float, se: float) -> float:
     return float(coef / se)
 
 
+def _validate_design_rank(
+    X: np.ndarray,
+    F: np.ndarray,
+    factor_names: list[str],
+) -> None:
+    """Reject constant or collinear factor columns before inverting X.T @ X."""
+    rank = int(np.linalg.matrix_rank(X))
+    if rank >= X.shape[1]:
+        return
+    const_cols = [
+        name for idx, name in enumerate(factor_names) if float(np.ptp(F[:, idx])) <= 1e-12
+    ]
+    if const_cols:
+        raise ValueError(
+            "Degenerate factor design matrix (constant/zero-variance columns: "
+            + ", ".join(const_cols)
+            + ")"
+        )
+    raise ValueError(
+        f"Collinear factor design matrix (rank {rank} < {X.shape[1]} for factors "
+        + ", ".join(factor_names)
+        + ")"
+    )
+
+
 def run_factor_regression(
     excess_returns: np.ndarray,
     factor_matrix: np.ndarray,
@@ -313,11 +338,17 @@ def run_factor_regression(
         raise ValueError(f"Insufficient overlapping months ({n}) for {k} factors")
 
     X = np.column_stack([np.ones(n, dtype=float), F])
+    _validate_design_rank(X, F, factor_names)
     coef, _, _, _ = np.linalg.lstsq(X, y, rcond=None)
     resid = y - X @ coef
     dof = n - (k + 1)
 
-    xtx_inv = np.linalg.inv(X.T @ X)
+    try:
+        xtx_inv = np.linalg.inv(X.T @ X)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError(
+            f"Singular factor covariance matrix for {', '.join(factor_names)}"
+        ) from exc
     s2 = float(resid @ resid) / dof
     se_ols = np.sqrt(np.maximum(np.diag(s2 * xtx_inv), 0.0))
     se_hac = _newey_west_se(X, resid, xtx_inv)
