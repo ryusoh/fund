@@ -17,6 +17,9 @@ GitHub's GFM math parser (cmark-gfm) silently fails to render math when:
    within inline ``$...$`` math spans in a paragraph.
 7. Inline ``$...$`` inside ``**bold**`` spans, where Prettier and Markdown
    renderers escape or break LaTeX underscores inside bold emphasis.
+8. Inline ``$...$`` glued to a preceding hyphen or alphanumeric character
+   (e.g. ``excess-over-$r_f$``) or followed by an alphanumeric character, which
+   GitHub's ``cmark-gfm`` renders as literal ``$...$`` text.
 
 Fenced code blocks and inline code spans are left untouched.
 """
@@ -65,6 +68,7 @@ UNFIXABLE_CODES = frozenset(
         'text-underscore-in-math',
         'emphasis-underscore-in-math',
         'math-in-bold',
+        'inline-math-boundary',
     }
 )
 
@@ -552,6 +556,20 @@ def _check_inline_container(
                         line_no=line_no,
                         code='text-underscore-in-math',
                         message='unescaped _ inside \\text{...} breaks KaTeX; use camelCase or backticks',
+                    )
+                )
+            prev_ch = masked[start - 1] if start > 0 else ''
+            next_ch = masked[end + 1] if end + 1 < len(masked) else ''
+            if prev_ch == '-' or prev_ch.isalnum() or next_ch.isalnum():
+                violations.append(
+                    LatexViolation(
+                        path=path,
+                        line_no=line_no,
+                        code='inline-math-boundary',
+                        message=(
+                            'inline $...$ cannot be glued to a hyphen or alphanumeric character '
+                            '(e.g. write "excess over $r_f$" instead of "excess-over-$r_f$")'
+                        ),
                     )
                 )
         offset += len(masked) + 1

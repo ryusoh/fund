@@ -247,7 +247,7 @@ W_0) \le \beta$.
   $r_f = 4\%$, the raw moment bound is naturally slack on single stocks with
   moderate `fullKelly` (the cash cushion $(1+r_f)^{-\lambda} < 1$ absorbs most
   of the risk, binding mainly on near-100% positions such as `VT`), whereas the
-  discounted excess-over-$r_f$ variant (`excess_only=True`) reduces near
+  discounted excess over $r_f$ variant (`excess_only=True`) reduces near
   lognormality to $f_{\text{BRB}} \approx \frac{2}{\lambda+1} f^{\ast}$ while
   penalizing severe discrete Bear tails more sharply than uniform Half-Kelly.
 - **Role in Gate 3:** `derived.kelly` (`fullKelly`, `scaledKelly`) and Gate 3

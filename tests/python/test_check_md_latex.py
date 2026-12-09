@@ -184,3 +184,22 @@ def test_inline_math_inside_bold_is_flagged(tmp_path: Path) -> None:
     currency = '**$(47.5)M**, capex **$(548.9)M** and **$210.8M**.\n'
     _, currency_violations = check_text(currency, Path('currency.md'))
     assert currency_violations == []
+
+
+def test_inline_math_glued_to_hyphen_or_alnum_is_flagged(tmp_path: Path) -> None:
+    """Inline $...$ preceded by hyphen/alnum or followed by alnum fails check and --fix."""
+    bad = (
+        'The excess-over-$r_f$ variant, high-$\\Pi$ conviction, word$x$ gluing, '
+        'and $x$s plural.\n'
+    )
+    _, violations = check_text(bad, Path('boundary.md'))
+    assert [v.code for v in violations] == ['inline-math-boundary'] * 4
+
+    md = tmp_path / 'boundary.md'
+    md.write_text(bad, encoding='utf-8')
+    assert main([str(md)]) == 1
+    assert main(['--fix', str(md)]) == 1
+
+    ok = 'The excess over $r_f$ variant, high $\\Pi$ conviction, and $T$-year horizon.\n'
+    _, ok_violations = check_text(ok, Path('ok.md'))
+    assert ok_violations == []
