@@ -21,6 +21,63 @@ skills, and agent instructions retain stable links.
 | Portfolio attribution          | §6       | Risk-adjusted performance and multi-factor attribution                        |
 | Extensions                     | §7       | Implemented and deferred research layers, with promotion rationale            |
 
+### End-to-End Architecture & Feedback Loop
+
+```mermaid
+flowchart TD
+    subgraph Upstream["Upstream Data & Research Priors"]
+        EDGAR["SEC EDGAR Filings - filings_adapter.py"]
+        MKT["Market Feeds - yfinance and yahoo_csv.py"]
+        ANKI["Anki Prior & Screener - anki_prior.py, screener.py"]
+        PORTDATA["Portfolio & TWRR Data - fund_data, holdings_details, historical_prices, transactions, performance_series"]
+    end
+
+    subgraph Authoring["1. Authoring & Evidence Layer"]
+        THESIS["Thesis Docs - docs/thesis/*.md"]
+        CFG["Ticker Configs - data/analysis/*.json"]
+        EVID["Evidence & Lessons - *.evidence.jsonl, lessons.jsonl"]
+        SYNC["Config Sync - sync_configs.py -> index.json, *.history.json"]
+    end
+
+    subgraph Engine["2-4. Valuation, Sizing & Decision UI"]
+        VAL["Single-Asset Valuation & GH-7 / BRB - kelly_math.py, decision.js"]
+        JBRB["Joint Multi-Asset BRB - portfolio_kelly.py"]
+        GATES["3-Gate Decision Engine - decision.js"]
+        UI["Frontend Surfaces - decisionChart.js and lab.js"]
+    end
+
+    subgraph Ops["5-6. Monitoring, Calibration & Attribution"]
+        MON["Alerts & Triage - event_scanner.py, risk_alerts.py, triage_brief.py"]
+        GAP["Belief-Gap & Posteriors - belief_gap.py, parameter_posteriors.py, rolling_origin_evaluation.py"]
+        CAL["Calibration & Attribution - calibration_report.py, decision_attribution.py, factor_attribution.py, calculate_ratios.py"]
+    end
+
+    EDGAR --> EVID
+    ANKI --> THESIS
+    MKT --> SYNC
+    PORTDATA --> SYNC
+    PORTDATA --> JBRB
+    PORTDATA --> CAL
+    PORTDATA --> GAP
+
+    THESIS --> CFG
+    EVID --> CFG
+    CFG --> SYNC
+    SYNC --> VAL
+    VAL --> JBRB
+    VAL --> GATES
+    GATES --> UI
+
+    CFG --> MON
+    EDGAR --> MON
+    MON --> GAP
+    CFG --> GAP
+    CFG --> CAL
+    EVID --> GAP
+    CAL --> EVID
+    GAP --> THESIS
+```
+
 ## Documentation Map
 
 | Concern                               | Canonical Location                                                                            | Notes                                                   |
@@ -104,9 +161,48 @@ evidence entries (`date`, `claim`, `source_url`, `direction`, `strength`,
 `valid_from`, `valid_to`, optional `thesis_commit_ref`, and optional
 `artifact_path`), validated by `tests/python/test_evidence_jsonl.py`
 (`valid_to: null` while active; set `valid_to` when superseded rather than
-mutating history). Prediction Brier scoring is implemented by
+mutating history). Primary SEC filings are ingested and claim-verified via
+`scripts/analysis/filings_adapter.py` (`ingest` before `list` / `verify`; see
+[docs/data/filings-adapter.md](data/filings-adapter.md)), whose confirm-pass
+confidence feeds `<SYM>.evidence.jsonl` and `verify_thesis.py`'s
+`SEC_CONFIRM_GATE`. Prediction Brier scoring is implemented by
 `computeBrierScore()` in `js/pages/analysis/bayes.js` and surfaced in
 `buildDecisionSnapshot()` (`js/pages/analysis/decision.js`).
+
+### 1.4 Frontend Consumption & Verification Parity Gates
+
+Generated artifacts (`data/analysis/index.json`, `<SYM>.json`,
+`<SYM>.history.json`, `event_flags.json`, and `screener_public.json`) are
+consumed client-side with zero backend compute: `js/pages/analysis/decision.js`
+executes valuation, GH-7/BRB Kelly, and 3-Gate verdicts;
+`js/pages/analysis/decisionChart.js` renders the `/terminal/` `plot valuation`
+Decision Board and Chart (UI layout spec in
+[docs/ui/analysis-ui.md](ui/analysis-ui.md)); and `js/pages/analysis/lab.js`
+powers interactive belief-gap scenario testing.
+
+Cross-layer mathematical and documentation consistency is enforced continuously:
+
+| Verification Gate                                          | Scope & Invariants Enforced                                                                                             |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `tests/python/test_math_properties.py`                     | Hypothesis invariants: GH-7 FOC & monotonicity, BRB duality, Jensen & scaling identities, capped-simplex & joint KKT    |
+| `tests/python/test_analysis_math_parity.py`                | Live, edge, and randomized Hypothesis Python-vs-JS differential fuzzing (`1e-4` tolerance)                              |
+| `tests/python/test_doc_math_parity.py`                     | Canonical spec constants vs. Python/JS defaults and live `docs/thesis/*.md` vs. `data/analysis/*.json` scenarios        |
+| `scripts/analysis/verify_thesis.py` (`make verify-thesis`) | Thesis-update gates (`SCENARIO_PROB_SUM`, `THESIS_MD_SCENARIO_PARITY`, driver drift, checkpoints, SEC confirm, privacy) |
+
+```mermaid
+flowchart LR
+    PY["Python Math - kelly_math.py, sync_configs.py, portfolio_kelly.py"]
+    JS["JS Math - decision.js"]
+    JSON["Analysis Configs - data/analysis/*.json"]
+    SPEC["Canonical Spec - docs/fermat-pascal-kelly-system.md"]
+    TH["Thesis Docs - docs/thesis/*.md"]
+
+    PY <-->|"test_analysis_math_parity.py (1e-4)"| JS
+    PY -->|"test_math_properties.py (Hypothesis)"| PY
+    SPEC <-->|"test_doc_math_parity.py"| PY
+    SPEC <-->|"test_doc_math_parity.py"| JS
+    TH <-->|"verify_thesis.py & test_doc_math_parity.py"| JSON
+```
 
 ---
 
@@ -290,6 +386,45 @@ per-ticker `data/analysis/<SYM>.json` expectations:
 `evaluateTickerDecision` in `js/pages/analysis/decision.js` maps market inputs,
 scenario model outputs, and live portfolio weights into one deterministic
 action verdict.
+
+```mermaid
+flowchart TD
+    IN["Inputs: P_0, eps, scenarios, kelly, w_curr, w_max, belief_state, flags"]
+    G1{"Gate 1 Broken? (CLOSE_LONG/EXIT, all RETIRED, eps <= 0, or intact_prob < 0.15)"}
+    G1ACT["EXIT · THESIS BROKEN (held) / AVOID · THESIS BROKEN (unheld)"]
+    G2{"Gate 2 Iso-CAGR Zone V(r, 0)"}
+    DV["DEEP_VALUE (P_0 <= V(r_tgt + 0.05) and Geo >= r_tgt)"]
+    BUY["BUY (P_0 <= V(r_tgt))"]
+    FAIR["FAIR (V(r_tgt) < P_0 <= V(r_bench))"]
+    RICH["RICH (V(r_bench) < P_0 <= V(r_f))"]
+    OVER["OVERVALUED (P_0 > V(r_f))"]
+    KCHECK{"Kelly available?"}
+    KNULL["HOLD · DATA (held) / WATCH · DATA (unheld)"]
+    G3["Gate 3 Deadband delta = max(0.005, 0.10 * w_max)"]
+    ACT_BUY["STRONG BUY / BUY · INITIATE / ADD / TRIM / HOLD · AT TARGET / WATCH"]
+    ACT_FAIR["TRIM TO CAP / TRIM · OVER KELLY / HOLD / WATCH"]
+    ACT_RICH["TRIM (if w_curr > w_rich + delta) / HOLD · RICH / PASS"]
+    ACT_OVER["SELL or TRIM (held) / AVOID (unheld)"]
+
+    IN --> G1
+    G1 -->|Yes| G1ACT
+    G1 -->|No| G2
+    G2 --> DV
+    G2 --> BUY
+    G2 --> FAIR
+    G2 --> RICH
+    G2 --> OVER
+    DV --> KCHECK
+    BUY --> KCHECK
+    FAIR --> KCHECK
+    RICH --> KCHECK
+    OVER --> ACT_OVER
+    KCHECK -->|null| KNULL
+    KCHECK -->|finite| G3
+    G3 --> ACT_BUY
+    G3 --> ACT_FAIR
+    G3 --> ACT_RICH
+```
 
 ### Gate 1 — Thesis & Data Validity (Value-Trap Override)
 
