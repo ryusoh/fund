@@ -1179,3 +1179,153 @@ y[s,b]` minimize active pairs while lexicographically freezing the
   introduced.
 - Treat holdings privacy (raw share counts / `data/transactions.csv` in git vs. normalized
   weights-only export) as a standalone policy choice outside P1–P5.
+
+---
+
+## Loop-Engineering Follow-Up (2026-12-09 Audit)
+
+A practitioner synthesis (_Loop Engineering for Self-Improving Hedge Funds_, v1.0) frames
+autonomous trading around six primitives (automation, skill, state, verifier, worktree, and
+connector) and a five-stage maker–checker loop. Because this repo runs a **concentrated, 5-year
+Fermat–Pascal–Kelly fundamental engine** (`docs/fermat-pascal-kelly-system.md`) rather than an
+intraday systematic desk, its control-loop architecture applies directly while its high-turnover
+trading mechanics are **explicit non-goals**:
+
+- **No autonomous MCP broker execution or 1-minute flatten-all kill switch:** Consistent with
+  `docs/fermat-pascal-kelly-system.md` §5, position exits stay thesis- and calibration-driven via
+  Gate 1 (`thesis_intact_probability`) and `calibration_report.py`, with trade execution strictly
+  human-gated.
+- **No hourly LLM signal loops:** Clock-driven hourly maker/checker cycles burn roughly \$40–\$90/day
+  and induce narrative churn on multi-year theses; triggers remain event-driven (SEC filings,
+  Gate 2 zone flips, or overdue predictions).
+- **No 1,000-trade backtest-Sharpe overfitting:** With a 4–6 position concentrated book,
+  statistical rigor comes from quarterly micro-checkpoints and Newey–West factor attribution rather
+  than trade-level backtests.
+
+| Item | Domain           | Focus                                                                          | Priority | Status   |
+| ---- | ---------------- | ------------------------------------------------------------------------------ | -------- | -------- |
+| L1   | Agentic System   | Blind Checker pass & deterministic thesis verification gate (`/thesis-update`) | High     | Proposed |
+| L2   | Agentic System   | Event-driven pre-research triage loop (without auto-trading)                   | Medium   | Proposed |
+| L3   | Agentic System   | Structured cross-ticker investment lessons ledger (separate from `/retro`)     | High     | Proposed |
+| L4   | Agentic System   | Comprehension-debt defense, weekly Curiosity Budget & risk-monitor isolation   | High     | Proposed |
+| L5   | Valuation & Risk | High-cadence falsifiable checkpoints for small-N calibration                   | High     | Proposed |
+| L6   | Valuation & Risk | Verification-debt & rot closure (calibration -> sizing & quarterly gate audit) | High     | Proposed |
+| L7   | Valuation & Risk | End-to-end decision -> trade -> factor attribution join key                    | Medium   | Proposed |
+| L8   | Valuation & Risk | Discrete `macroState` stress tests & portfolio drawdown / alpha-decay alert    | Medium   | Proposed |
+
+### Agentic System Improvements (L1–L4)
+
+- **`L1` — Blind Checker Pass & Deterministic Thesis Verification Gate for `/thesis-update`:**
+    - **Baseline (2026-12-09):** `/deep-research` already runs a fresh-context confirm pass, whereas
+      routine `/thesis-update` and `/thesis-update <SYM> gap` execute single-agent inline (the maker
+      grades its own edits). Live `scripts/analysis/calibration_report.py` output shows `ANET` at
+      `+28.3%` overconfidence bias (`Brier = 0.2708`, worse than the `0.25` coin-flip baseline) and
+      `-12.2%` drift between its base driver build (`driverEPS = 7.49`) and scenario EPS
+      (`scenEPS = 8.53`).
+    - **Proposal:** Add a blind Checker subagent step to `.agents/skills/thesis-update/SKILL.md`
+      with zero exposure to maker prose—passing only the JSON diff, `belief_gap` output,
+      `calibration_report` bias, `filings_adapter verify` spans, and `data/analysis/risk_policy.json`—backed
+      by a proposed deterministic thesis verifier script enforcing hard inequalities:
+        - `|driverEPS - scenEPS| / scenEPS <= 0.05` (blocks silent driver-to-scenario drift).
+        - Every `prob`, `epsCagr`, or `exitPe` change cites an active `*.evidence.jsonl` record with
+          a primary-source locator (`verify >= 0.60` for SEC claims).
+        - Every held ticker carries active `checkpoint:*` predictions.
+        - `data/analysis/risk_policy.json` and `position.constraints.maxWeight` remain untouched
+          during routine thesis updates.
+    - Track checker rejection/revision rate over time; a 0% rejection rate indicates checker
+      looseness rather than maker perfection.
+
+- **`L2` — Event-Driven Pre-Research Triage Loop (Without Auto-Trading):**
+    - **Baseline:** `.github/workflows/analysis-sync.yml` (`event_scanner.py` + `risk_alerts.py`)
+      surfaces transitions (such as `CAP_BREACH:ANET` in `data/analysis/alerts.json`) to the
+      rolling GitHub Issue and stops, leaving the human as the clock for initiating research.
+    - **Proposal:** Trigger a read-only pre-research packet strictly on state transitions (a new SEC
+      10-Q/10-K/8-K in `data/analysis/event_flags.json`, a Gate 2 zone flip to `DEEP_VALUE` or
+      `OVERVALUED`, or an overdue prediction). The automated step runs `filings_adapter ingest`,
+      `belief_gap --ticker <SYM>`, and `calibration_report` to publish a structured triage brief for
+      human review while keeping capital allocation and execution human-gated.
+
+- **`L3` — Structured Investment Lessons Ledger (Separate from Engineering `/retro`):**
+    - **Baseline:** `.agents/skills/retro/SKILL.md` compounds software-engineering friction into
+      `AGENTS.md` and skills, whereas investment mistakes stay buried inside per-ticker
+      `decision_journal[]` entries and thesis prose (with only ad-hoc modeling traps recorded in
+      `.agents/skills/thesis-update/SKILL.md`, such as late-year FY+2 `forwardEps` rollover and ADR
+      spot-FX GAAP distortions).
+    - **Proposal:** Maintain a compact, git-tracked cross-ticker investment post-mortem ledger
+      (proposed schema: `{date, ticker, regime_tag, failure_mode, rule, source_ref}`) loaded at the
+      start of every `/thesis-update` and `/deep-research` run. Require a brief Maker + Checker
+      retrospective whenever (1) a prediction resolves wrong with `|p - outcome| >= 0.65`, (2) a
+      position is trimmed or exited, or (3) a `gap` audit uncovers a repeatable modeling trap.
+
+- **`L4` — Comprehension-Debt Defense, Curiosity Budget & Risk-Monitor Isolation:**
+    - Pair `scripts/analysis/anki_prior.py` + `/anki-capture` (FSRS active recall of causal mental
+      models) with a scheduled weekly Curiosity Budget (60–90 minutes reviewing `make belief-gap`,
+      `make calibration-report`, and one holding's red-team falsifiers even when
+      `data/analysis/alerts.json` is quiet) as the primary defense against cognitive surrender and
+      comprehension debt.
+    - Preserve the structural isolation of the CI risk monitor (`scripts/analysis/risk_alerts.py` in
+      GitHub Actions) by keeping `data/analysis/risk_policy.json` strictly human-edited so no chat
+      agent can relax caps or thresholds to clear an active warning.
+
+### Valuation & Risk System Improvements (L5–L8)
+
+- **`L5` — High-Cadence Falsifiable Checkpoints for Small-N Learning:**
+    - **Baseline (2026-12-09):** Live `scripts/analysis/calibration_report.py` reports
+      `resolved = 7` across the portfolio (`low-N < 10`), `0/7` `ANET` driver falsifiers resolved,
+      and all four held tickers (`ANET`, `GOOG`, `PDD`, `VT`) missing `checkpoint:*` EPS
+      predictions.
+    - **Proposal:** Compensate for low portfolio turnover by treating each quarterly print as a
+      calibration observation without trading the position: make annual `checkpoint:*` EPS
+      predictions (`scripts/analysis/scenario_checkpoints.py`) mandatory on every holding and add
+      quarterly revenue/margin driver milestones so the engine accumulates 40–60 resolved
+      predictions per year.
+
+- **`L6` — Verification-Debt & Verification-Rot Closure (Calibration -> Sizing Loop & Quarterly Gate Audit):**
+    - **Baseline:** Core valuation and sizing thresholds (`DEFAULT_RISK_FREE_RATE = 0.04` in
+      `scripts/analysis/kelly_math.py` and `js/pages/analysis/decision.js`, fixed `kellyScale = 0.5`)
+      are static, and `calibration_report.py` Brier/bias metrics do not feed back into sizing or
+      alerts. (Trailing 60-day realized correlation monitoring already landed in `058cab6bd` via
+      `risk_alerts.py`.)
+    - **Proposal:**
+        - Couple `calibration_report.py` to `scripts/analysis/risk_alerts.py`: once resolved sample
+          size clears `N >= 10`, emit a `CALIBRATION_ROT` alert when rolling `BSS < 0` or
+          `meanBias > +0.15`, recommending a tightened `kellyScale` haircut (e.g., `0.50 -> 0.30–0.35`)
+          until calibration recovers.
+        - Add a quarterly deterministic gate-recalibration audit verifying `DEFAULT_RISK_FREE_RATE`
+          against realized Ken French `RF` (`scripts/analysis/factor_attribution.py`), fixed
+          `kellyScale` assumptions, and historical alert hit rates (whether `DEEP_VALUE` /
+          `OVERVALUED` / `TRIM` alerts preceded superior forward risk-adjusted outcomes).
+
+- **`L7` — End-to-End Decision -> Trade -> Factor Attribution:**
+    - **Baseline:** `data/transactions.csv`, `decision_journal[]`, `scripts/analysis/provenance.py`,
+      and `scripts/analysis/factor_attribution.py` (which computes FKP 6-factor Newey–West HAC
+      alpha) exist side by side without a join key.
+    - **Proposal:** Add an optional `decision_id` (or `journal_date` + `thesis_commit`) link
+      between recorded fills and the `decision_journal[]` entry that motivated them, enabling
+      quarterly attribution that separates selection alpha, sizing discipline (following vs.
+      overriding `CAP_BREACH` / `TRIM`), and factor beta (`MKT`, `BAB`, `QMJ`).
+
+- **`L8` — Explicit Shared Macro-State Stress Testing & Portfolio Drawdown / Alpha-Decay Review Alert:**
+    - **Baseline (post-`058cab6bd`):** Single-asset and empirical-covariance BRB
+      drawdown-constrained Kelly (`scripts/analysis/kelly_math.py`, `js/pages/analysis/decision.js`,
+      `scripts/analysis/portfolio_kelly.py`) and trailing 60-day correlation guardrails
+      (`CORR_PAIR`, `CORR_PORTFOLIO_AVG` in `scripts/analysis/risk_alerts.py`) are implemented.
+      However, discrete `macroState` fields in `data/analysis/<SYM>.json` remain `null`, and
+      `risk_alerts.py` has no portfolio-level realized drawdown or factor-alpha decay trigger.
+    - **Proposal:** Populate explicit shared `macroState` scenarios across correlated clusters
+      (e.g., `ai_capex`: `ANET`, `GOOG`, `AEHR`, `CBRS`; Tier-B Design 3 in
+      `docs/research/kelly-tier-b-design.md`) to stress-test regime breaks beyond trailing 60-day
+      covariance, and add a portfolio-level drawdown / Newey–West alpha-decay review alert in
+      `scripts/analysis/risk_alerts.py` (reading `data/output/performance_series.json` /
+      `factor_attribution.py`) whose action is **"freeze new adds & run full portfolio audit"**
+      rather than forced liquidation.
+
+### Recommended Sequencing (Highest ROI First)
+
+1. **Wave 1 (`L1`):** Deterministic thesis verification gate + blind Checker pass in
+   `/thesis-update`.
+2. **Wave 2 (`L3` + `L5` + `L6`):** Investment lessons ledger, mandatory `checkpoint:*` coverage
+   across holdings, and the `CALIBRATION_ROT` feedback loop + quarterly gate audit.
+3. **Wave 3 (`L2` + `L7` + `L8`):** Event-driven pre-brief triage, decision-to-trade attribution
+   join, discrete `macroState` stress tests, and portfolio drawdown / alpha-decay review alert — with
+   `L4` adopted immediately as an operating discipline.
