@@ -288,4 +288,38 @@ describe('terminal/handlers/misc graph commands coverage', () => {
         });
         expect(mockAppend).toHaveBeenCalledWith(expect.stringContaining('Showing'));
     });
+
+    test('re-showing runningAmountSection via chart switch commands hides analysisSection and table', async () => {
+        const commandCases = [
+            { chart: 'composition', handler: handleCompositionCommand },
+            { chart: 'sectors', handler: handleSectorsCommand },
+            { chart: 'geography', handler: handleGeographyCommand },
+            { chart: 'marketcap', handler: handleMarketcapCommand },
+            { chart: 'rolling', handler: handleRollingCommand },
+            { chart: 'performance', handler: handleCumulativeCommand },
+        ];
+
+        for (const { chart, handler } of commandCases) {
+            document.body.innerHTML = `
+                <section id="runningAmountSection" class="is-hidden"></section>
+                <section id="analysisSection"></section>
+                <div class="table-responsive-container"></div>
+            `;
+            setActiveChart(chart);
+            transactionState.activeChart = chart;
+            await handler([], { appendMessage: mockAppend, chartManager: mockChartManager });
+
+            expect(
+                document.getElementById('runningAmountSection').classList.contains('is-hidden')
+            ).toBe(false);
+            expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
+                true
+            );
+            expect(
+                document
+                    .querySelector('.table-responsive-container')
+                    .classList.contains('is-hidden')
+            ).toBe(true);
+        }
+    });
 });

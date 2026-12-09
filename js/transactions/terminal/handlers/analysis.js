@@ -1,5 +1,6 @@
 import { setAnalysisAutocompleteSymbols } from '../autocomplete.js';
 import { updateCrosshairUI } from '../../chart/interaction.js';
+import { showOnlyTerminalPane } from '../../paneVisibility.js';
 
 let labModulePromise = null;
 let paneInitialized = false;
@@ -23,16 +24,7 @@ async function openAnalysisPane(lab) {
         await lab.initAnalysisPane(section);
     }
     setAnalysisAutocompleteSymbols(lab.getAnalysisSymbols());
-    const table = document.querySelector('.table-responsive-container');
-    if (table) {
-        table.classList.add('is-hidden');
-    }
-    const chartSection = document.getElementById('runningAmountSection');
-    if (chartSection) {
-        chartSection.classList.add('is-hidden');
-    }
-    section.classList.remove('is-hidden');
-    return section;
+    return showOnlyTerminalPane('analysis');
 }
 
 function formatBoardMessage(board) {

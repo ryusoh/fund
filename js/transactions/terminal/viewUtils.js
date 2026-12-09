@@ -1,5 +1,6 @@
 import { transactionState } from '../state.js';
 import { ensureFilteredPricesLoaded } from '../dataLoader.js';
+import { showOnlyTerminalPane } from '../paneVisibility.js';
 import {
     getDrawdownSnapshotLine,
     getPerformanceSnapshotLine,
@@ -18,18 +19,7 @@ import {
 } from './snapshots.js';
 
 export function ensureTransactionTableVisible() {
-    const tableContainer = document.querySelector('.table-responsive-container');
-    if (tableContainer) {
-        tableContainer.classList.remove('is-hidden');
-    }
-    const plotSection = document.getElementById('runningAmountSection');
-    if (plotSection) {
-        plotSection.classList.add('is-hidden');
-    }
-    const analysisSection = document.getElementById('analysisSection');
-    if (analysisSection) {
-        analysisSection.classList.add('is-hidden');
-    }
+    showOnlyTerminalPane('table');
 }
 
 export function isTransactionTableVisible() {

@@ -5,6 +5,7 @@ import {
 } from '@js/transactions/state.js';
 import { adjustMobilePanels } from '@js/transactions/layout.js';
 import { updateContextYearFromRange } from '@js/transactions/terminal/dateUtils.js';
+import { showOnlyTerminalPane } from '@js/transactions/paneVisibility.js';
 import { INITIAL_CHART_DATE_RANGE } from '../../config.js';
 
 // Full set of 19 available charts for mobile swipe navigation (js/transactions/chart.js).
@@ -44,7 +45,7 @@ export function initMobileControls({ chartManager } = {}) {
         const chart = ALL_CHARTS[currentChartIndex];
         whenTransactionDataReady().then(() => {
             setActiveChart(chart.key);
-            section.classList.remove('is-hidden');
+            showOnlyTerminalPane('plot');
             chartManager.update();
             adjustMobilePanels();
         });

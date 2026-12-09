@@ -6,24 +6,21 @@ import {
 } from './state.js';
 import { adjustMobilePanels } from './layout.js';
 import { refreshTableIfPending } from './table.js';
+import { showOnlyTerminalPane } from './paneVisibility.js';
 
 export function createUiController({ chartManager }) {
     function toggleTable() {
         const tableContainer = document.querySelector('.table-responsive-container');
-        const plotSection = document.getElementById('runningAmountSection');
         const isVisible = tableContainer && !tableContainer.classList.contains('is-hidden');
 
         if (tableContainer) {
             if (isVisible) {
                 tableContainer.classList.add('is-hidden');
             } else {
-                tableContainer.classList.remove('is-hidden');
+                showOnlyTerminalPane('table');
                 const transactionTable = document.getElementById('transactionTable');
                 if (transactionTable) {
                     transactionTable.style.display = 'table';
-                }
-                if (plotSection) {
-                    plotSection.classList.add('is-hidden');
                 }
                 refreshTableIfPending();
             }
@@ -34,7 +31,6 @@ export function createUiController({ chartManager }) {
 
     function togglePlot() {
         const plotSection = document.getElementById('runningAmountSection');
-        const tableContainer = document.querySelector('.table-responsive-container');
         const isVisible = plotSection && !plotSection.classList.contains('is-hidden');
         const wasPerformanceChart = transactionState.activeChart === 'performance';
 
@@ -47,6 +43,7 @@ export function createUiController({ chartManager }) {
 
         // If switching from performance chart, always show contribution chart
         if (wasPerformanceChart && isVisible) {
+            showOnlyTerminalPane('plot');
             // Chart is already visible, just switch to contribution data
             chartManager.update();
             return;
@@ -55,10 +52,7 @@ export function createUiController({ chartManager }) {
         if (isVisible) {
             plotSection.classList.add('is-hidden');
         } else {
-            plotSection.classList.remove('is-hidden');
-            if (tableContainer) {
-                tableContainer.classList.add('is-hidden');
-            }
+            showOnlyTerminalPane('plot');
         }
 
         requestAnimationFrame(() => {
@@ -74,17 +68,13 @@ export function createUiController({ chartManager }) {
         setActiveChart('performance');
         setChartDateRange({ from: null, to: null }); // Reset date range
         const plotSection = document.getElementById('runningAmountSection');
-        const tableContainer = document.querySelector('.table-responsive-container');
 
         if (!plotSection) {
             return;
         }
 
         // Always ensure the plot is visible when this command is run
-        plotSection.classList.remove('is-hidden');
-        if (tableContainer) {
-            tableContainer.classList.add('is-hidden');
-        }
+        showOnlyTerminalPane('plot');
 
         requestAnimationFrame(() => {
             adjustMobilePanels();

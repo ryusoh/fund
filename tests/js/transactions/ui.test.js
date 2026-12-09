@@ -35,6 +35,7 @@ describe('ui controller', () => {
             <div class="table-responsive-container"></div>
             <table id="transactionTable"></table>
             <div id="runningAmountSection"></div>
+            <div id="analysisSection" class="is-hidden"></div>
             <div class="chart-legend">
                 <div class="legend-item" data-series="series1"></div>
                 <div class="legend-item" data-series="series2"></div>
@@ -64,15 +65,18 @@ describe('ui controller', () => {
             expect(adjustMobilePanels).toHaveBeenCalled();
         });
 
-        it('should show table if currently hidden and hide plot', () => {
+        it('should show table if currently hidden and hide plot and analysis', () => {
             const tableContainer = document.querySelector('.table-responsive-container');
             const plotSection = document.getElementById('runningAmountSection');
+            const analysisSection = document.getElementById('analysisSection');
             tableContainer.classList.add('is-hidden');
+            analysisSection.classList.remove('is-hidden');
 
             uiController.toggleTable();
 
             expect(tableContainer.classList.contains('is-hidden')).toBe(false);
             expect(plotSection.classList.contains('is-hidden')).toBe(true);
+            expect(analysisSection.classList.contains('is-hidden')).toBe(true);
             const transactionTable = document.getElementById('transactionTable');
             expect(transactionTable.style.display).toBe('table');
         });
@@ -139,16 +143,19 @@ describe('ui controller', () => {
             expect(plotSection.classList.contains('is-hidden')).toBe(true);
         });
 
-        it('should show plot and hide table if plot currently hidden', () => {
+        it('should show plot and hide table and analysis if plot currently hidden', () => {
             transactionState.activeChart = 'contribution';
             const plotSection = document.getElementById('runningAmountSection');
             const tableContainer = document.querySelector('.table-responsive-container');
+            const analysisSection = document.getElementById('analysisSection');
             plotSection.classList.add('is-hidden');
+            analysisSection.classList.remove('is-hidden');
 
             uiController.togglePlot();
 
             expect(plotSection.classList.contains('is-hidden')).toBe(false);
             expect(tableContainer.classList.contains('is-hidden')).toBe(true);
+            expect(analysisSection.classList.contains('is-hidden')).toBe(true);
             expect(chartManager.update).toHaveBeenCalled();
         });
 
@@ -192,10 +199,12 @@ describe('ui controller', () => {
             expect(setActiveChart).toHaveBeenCalledWith('performance');
         });
 
-        it('should show performance chart and hide table', () => {
+        it('should show performance chart and hide table and analysis', () => {
             const plotSection = document.getElementById('runningAmountSection');
             const tableContainer = document.querySelector('.table-responsive-container');
+            const analysisSection = document.getElementById('analysisSection');
             plotSection.classList.add('is-hidden');
+            analysisSection.classList.remove('is-hidden');
 
             uiController.togglePerformanceChart();
 
@@ -203,6 +212,7 @@ describe('ui controller', () => {
             expect(setChartDateRange).toHaveBeenCalledWith({ from: null, to: null });
             expect(plotSection.classList.contains('is-hidden')).toBe(false);
             expect(tableContainer.classList.contains('is-hidden')).toBe(true);
+            expect(analysisSection.classList.contains('is-hidden')).toBe(true);
             expect(chartManager.redraw).toHaveBeenCalled();
         });
 

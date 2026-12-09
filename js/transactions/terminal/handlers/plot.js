@@ -31,6 +31,7 @@ import { ensureFilteredPricesLoaded } from '../../dataLoader.js';
 import { toggleZoom, getZoomState } from '../../zoom.js';
 import { PLOT_SUBCOMMANDS } from '../constants.js';
 import { handleAnalysisCommand } from './analysis.js';
+import { showOnlyTerminalPane } from '../../paneVisibility.js';
 const TWRR_MESSAGE =
     'TWRR (Time-Weighted Rate of Return) describes how efficiently the portfolio has grown regardless of when money moved in or out. It focuses purely on investment performance, so the result is not distorted by the size or timing of deposits and withdrawals.\n' +
     '\n' +
@@ -192,19 +193,10 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
     };
 
     const toggleCompositionChart = (targetChart) => {
-        const section = document.getElementById('runningAmountSection');
-        const tableContainer = document.querySelector('.table-responsive-container');
         setActiveChart(targetChart);
+        const section = showOnlyTerminalPane('plot');
         if (section) {
-            section.classList.remove('is-hidden');
             chartManager.update();
-        }
-        if (tableContainer) {
-            tableContainer.classList.add('is-hidden');
-        }
-        const analysisSection = document.getElementById('analysisSection');
-        if (analysisSection) {
-            analysisSection.classList.add('is-hidden');
         }
     };
 
@@ -358,17 +350,8 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
             appendMessage(`Hidden ${handler.hiddenName}`);
         } else {
             setActiveChart(handler.key);
-            const tableContainer = document.querySelector('.table-responsive-container');
-            if (section) {
-                section.classList.remove('is-hidden');
+            if (showOnlyTerminalPane('plot')) {
                 chartManager.update();
-            }
-            if (tableContainer) {
-                tableContainer.classList.add('is-hidden');
-            }
-            const analysisSection = document.getElementById('analysisSection');
-            if (analysisSection) {
-                analysisSection.classList.add('is-hidden');
             }
 
             let result = handler.getBaseMsg(dateRange);

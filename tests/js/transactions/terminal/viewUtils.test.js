@@ -71,16 +71,19 @@ describe('viewUtils - ensureTransactionTableVisible', () => {
     beforeEach(() => {
         document.body.innerHTML = `
             <div id="runningAmountSection" class=""></div>
+            <div id="analysisSection" class=""></div>
             <div class="table-responsive-container is-hidden"></div>
         `;
     });
 
-    it('should remove is-hidden from table-responsive-container and add to runningAmountSection', () => {
+    it('should remove is-hidden from table-responsive-container and add to runningAmountSection and analysisSection', () => {
         ensureTransactionTableVisible();
         const table = document.querySelector('.table-responsive-container');
         const section = document.getElementById('runningAmountSection');
+        const analysisSection = document.getElementById('analysisSection');
         expect(table.classList.contains('is-hidden')).toBe(false);
         expect(section.classList.contains('is-hidden')).toBe(true);
+        expect(analysisSection.classList.contains('is-hidden')).toBe(true);
     });
 
     it('should handle missing elements gracefully', () => {

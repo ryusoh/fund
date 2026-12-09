@@ -20,6 +20,7 @@ import {
 import { ensureFilteredPricesLoaded } from '../../dataLoader.js';
 import { toggleZoom } from '../../zoom.js';
 import { requestFadeUpdate, setFadePreserveSecondLast } from '../../fade.js';
+import { showOnlyTerminalPane } from '../../paneVisibility.js';
 
 export async function handleAllCommand(
     args,
@@ -465,9 +466,7 @@ export async function handleRollingCommand(args, { appendMessage, chartManager }
     if (activeChart === 'rolling') {
         if (!isChartVisible) {
             setActiveChart('rolling');
-            if (chartSection) {
-                chartSection.classList.remove('is-hidden');
-            }
+            showOnlyTerminalPane('plot');
             if (chartManager && typeof chartManager.update === 'function') {
                 chartManager.update();
             }
@@ -510,9 +509,7 @@ export async function handleCumulativeCommand(args, { appendMessage, chartManage
     if (activeChart === 'performance') {
         if (!isChartVisible) {
             setActiveChart('performance');
-            if (chartSection) {
-                chartSection.classList.remove('is-hidden');
-            }
+            showOnlyTerminalPane('plot');
             if (chartManager && typeof chartManager.update === 'function') {
                 chartManager.update();
             }
@@ -636,9 +633,7 @@ export async function handleCompositionCommand(args, { appendMessage, chartManag
 
     if (state.needsUpdate) {
         setActiveChart(state.target);
-        if (chartSection) {
-            chartSection.classList.remove('is-hidden');
-        }
+        showOnlyTerminalPane('plot');
         if (chartManager && typeof chartManager.update === 'function') {
             chartManager.update();
         }
@@ -746,9 +741,7 @@ export async function handleSectorsCommand(args, { appendMessage, chartManager }
 
     if (state.needsUpdate) {
         setActiveChart(state.target);
-        if (chartSection) {
-            chartSection.classList.remove('is-hidden');
-        }
+        showOnlyTerminalPane('plot');
         if (chartManager && typeof chartManager.update === 'function') {
             chartManager.update();
         }
@@ -856,9 +849,7 @@ export async function handleGeographyCommand(args, { appendMessage, chartManager
 
     if (state.needsUpdate) {
         setActiveChart(state.target);
-        if (chartSection) {
-            chartSection.classList.remove('is-hidden');
-        }
+        showOnlyTerminalPane('plot');
         if (chartManager && typeof chartManager.update === 'function') {
             chartManager.update();
         }
@@ -966,9 +957,7 @@ export async function handleMarketcapCommand(args, { appendMessage, chartManager
 
     if (state.needsUpdate) {
         setActiveChart(state.target);
-        if (chartSection) {
-            chartSection.classList.remove('is-hidden');
-        }
+        showOnlyTerminalPane('plot');
         if (chartManager && typeof chartManager.update === 'function') {
             chartManager.update();
         }

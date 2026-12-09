@@ -19,11 +19,13 @@ const labModule = require('../../../../../js/pages/analysis/lab.js');
 
 const HANDLER_PATH = '../../../../../js/transactions/terminal/handlers/analysis.js';
 const PLOT_HANDLER_PATH = '../../../../../js/transactions/terminal/handlers/plot.js';
+const TRANSACTION_HANDLER_PATH = '../../../../../js/transactions/terminal/handlers/transaction.js';
+const UI_PATH = '../../../../../js/transactions/ui.js';
 const AUTOCOMPLETE_PATH = '../../../../../js/transactions/terminal/autocomplete.js';
 
 function paneHtml() {
     return (
-        '<div class="table-responsive-container"></div>' +
+        '<div class="table-responsive-container"><table><tbody id="transactionBody"></tbody></table></div>' +
         '<section id="runningAmountSection"></section>' +
         '<section id="analysisSection" class="chart-card analysis-pane is-hidden">' +
         '<h2 id="analysisTitle" class="sr-only">Analysis Lab</h2>' +
@@ -35,6 +37,8 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
     let handleAnalysisCommand;
     let handleActiveValuationShortcut;
     let handlePlotCommand;
+    let handleTransactionCommand;
+    let createUiController;
     let getAnalysisAutocompleteSymbols;
     let appendMessage;
 
@@ -42,6 +46,8 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         jest.isolateModules(() => {
             ({ handleAnalysisCommand, handleActiveValuationShortcut } = require(HANDLER_PATH));
             ({ handlePlotCommand } = require(PLOT_HANDLER_PATH));
+            ({ handleTransactionCommand } = require(TRANSACTION_HANDLER_PATH));
+            ({ createUiController } = require(UI_PATH));
             ({ getAnalysisAutocompleteSymbols } = require(AUTOCOMPLETE_PATH));
         });
         document.body.innerHTML = paneHtml();
@@ -195,5 +201,39 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(realLab.showAnalysisSection).toBeUndefined();
         expect(realLab.setActiveAnalysisSymbol).toBeUndefined();
         expect(realLab.buildAnalysisSnapshot).toBeUndefined();
+    });
+
+    it('hides #analysisSection when switching to transaction table after plot valuation', async () => {
+        const uiController = createUiController({
+            chartManager: { update: jest.fn(), redraw: jest.fn() },
+        });
+        const txContext = {
+            toggleTable: uiController.toggleTable,
+            filterAndSort: jest.fn(),
+            chartManager: { update: jest.fn() },
+            appendMessage,
+        };
+
+        await handlePlotCommand(['valuation'], { appendMessage });
+        const analysisSection = document.getElementById('analysisSection');
+        const plotSection = document.getElementById('runningAmountSection');
+        const tableContainer = document.querySelector('.table-responsive-container');
+        expect(analysisSection.classList.contains('is-hidden')).toBe(false);
+        expect(tableContainer.classList.contains('is-hidden')).toBe(true);
+
+        await handleTransactionCommand([], txContext);
+        expect(analysisSection.classList.contains('is-hidden')).toBe(true);
+        expect(plotSection.classList.contains('is-hidden')).toBe(true);
+        expect(tableContainer.classList.contains('is-hidden')).toBe(false);
+
+        labModule.showTickerDecision.mockReturnValue({ text: 'GOOG: ADD · Mean 13.7%' });
+        await handlePlotCommand(['valuation', 'goog'], { appendMessage });
+        expect(analysisSection.classList.contains('is-hidden')).toBe(false);
+        expect(tableContainer.classList.contains('is-hidden')).toBe(true);
+
+        await handleTransactionCommand([], txContext);
+        expect(analysisSection.classList.contains('is-hidden')).toBe(true);
+        expect(plotSection.classList.contains('is-hidden')).toBe(true);
+        expect(tableContainer.classList.contains('is-hidden')).toBe(false);
     });
 });
