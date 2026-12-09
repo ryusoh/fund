@@ -26,6 +26,7 @@ worker/.wrangler/
 
 # Coverage artifacts
 .coverage*
+.hypothesis/
 
 # Mutation testing (make mutate-py / mutate-js): mutmut copies + cache, Stryker reports
 mutants/

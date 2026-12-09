@@ -287,10 +287,10 @@ def compute_portfolio_brb_bound(
     wealth = gross_returns @ weights
     if np.any(wealth <= 1e-12):
         return 1.0
-    if float(np.mean(np.log(wealth))) <= 0.0:
-        return 1.0
     if bool(np.all(wealth >= 1.0)):
         return 0.0
+    if float(np.mean(np.log(wealth))) <= 0.0:
+        return 1.0
 
     lam_hi = 1.0
     while brb_moment_portfolio(gross_returns, weights, lam_hi) <= 1.0 and lam_hi < 1e6:

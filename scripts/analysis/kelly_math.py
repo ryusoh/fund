@@ -187,7 +187,7 @@ def solve_brb_kelly(
     rate = float(risk_free_rate)
     if _brb_moment(states, rate, full_kelly, lam, excess_only) <= 1.0:
         return full_kelly
-    if not excess_only and _brb_moment(states, rate, 0.0, lam, False) > 1.0:
+    if not excess_only and rate < 0.0:
         return 0.0
 
     lo, hi = 0.0, full_kelly
@@ -240,10 +240,10 @@ def compute_brb_drawdown_bound(
     ratios = _brb_state_ratios(states, rate, frac, excess_only)
     if ratios is None:
         return 1.0
-    if sum(prob * math.log(ratio) for prob, ratio in ratios) <= 0.0:
-        return 1.0
     if all(ratio >= 1.0 for _, ratio in ratios):
         return 0.0
+    if sum(prob * math.log(ratio) for prob, ratio in ratios) <= 0.0:
+        return 1.0
 
     lam_hi = 1.0
     while _brb_moment(states, rate, frac, lam_hi, excess_only) <= 1.0 and lam_hi < 1e6:

@@ -132,3 +132,37 @@ def test_brb_invalid_inputs_fail_closed(kwargs: dict) -> None:
     assert solve_brb_kelly([(1.0, 0.1)], sigma, **kwargs) is None
     if "drawdown_tolerance" not in kwargs:
         assert compute_brb_drawdown_bound([(1.0, 0.1)], sigma, 0.5, **kwargs) is None
+
+
+def test_brb_zero_rf_gh7_and_negative_rf_and_flat_return_edge_cases() -> None:
+    scenarios = [(0.5, 0.0), (0.5, 1.0)]
+    raw_k = solve_brb_kelly(
+        scenarios,
+        0.5,
+        risk_free_rate=0.0,
+        cap=1.0,
+        max_drawdown=0.5,
+        drawdown_tolerance=0.25,
+        excess_only=False,
+    )
+    exc_k = solve_brb_kelly(
+        scenarios,
+        0.5,
+        risk_free_rate=0.0,
+        cap=1.0,
+        max_drawdown=0.5,
+        drawdown_tolerance=0.25,
+        excess_only=True,
+    )
+    assert raw_k is not None and exc_k is not None
+    assert raw_k == pytest.approx(exc_k, abs=1e-9)
+    assert raw_k > 0.7
+
+    assert (
+        solve_brb_kelly([(0.5, 0.2), (0.5, -0.1)], 0.2, risk_free_rate=-0.02, excess_only=False)
+        == 0.0
+    )
+    assert (
+        compute_brb_drawdown_bound([(1.0, 0.0)], 0.0, 1.0, risk_free_rate=0.0, max_drawdown=0.5)
+        == 0.0
+    )

@@ -461,7 +461,7 @@ export function solveBrbKelly(
     if (computeBrbMoment(states, riskFreeRate, fullKelly, lam, excessOnly) <= 1) {
         return fullKelly;
     }
-    if (!excessOnly && computeBrbMoment(states, riskFreeRate, 0, lam, false) > 1) {
+    if (!excessOnly && riskFreeRate < 0) {
         return 0;
     }
     return bisectBrbFraction(states, riskFreeRate, fullKelly, lam, excessOnly);
@@ -543,11 +543,11 @@ export function computeBrbDrawdownBound(
         return 1;
     }
     const { logGrowth, allAboveOne } = summarizeRatioGrowth(ratios);
-    if (logGrowth <= 0) {
-        return 1;
-    }
     if (allAboveOne) {
         return 0;
+    }
+    if (logGrowth <= 0) {
+        return 1;
     }
     const lamStar = solveBrbLambdaRoot(states, riskFreeRate, fraction, excessOnly);
     if (lamStar === null) {

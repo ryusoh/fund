@@ -277,3 +277,14 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
     assert "Shared Macro-State Stress Test" in text
     assert "ai_capex_bust" in text
     assert "$" not in text
+
+
+def test_portfolio_brb_bound_flat_return_is_zero() -> None:
+    assert (
+        portfolio_kelly.compute_portfolio_brb_bound(
+            np.ones((20, 2), dtype=np.float64),
+            np.array([0.5, 0.5], dtype=np.float64),
+            max_drawdown=0.5,
+        )
+        == 0.0
+    )

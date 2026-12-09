@@ -8,8 +8,17 @@ import subprocess
 from pathlib import Path
 from typing import Any, cast
 
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
 from scripts.analysis import sync_configs
-from scripts.analysis.kelly_math import compute_brb_drawdown_bound, solve_brb_kelly
+from scripts.analysis.kelly_math import (
+    DEFAULT_DRAWDOWN_TOLERANCE,
+    DEFAULT_MAX_DRAWDOWN,
+    compute_brb_drawdown_bound,
+    solve_brb_kelly,
+    solve_gh7_kelly,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DECISION_JS = ROOT / "js" / "pages" / "analysis" / "decision.js"
@@ -142,42 +151,118 @@ def test_python_js_math_parity_on_live_and_edge_configs() -> None:
     assert len(js_results) == len(configs)
 
     for cfg, js_out in zip(configs, js_results, strict=True):
-        py_cfg = copy.deepcopy(cfg)
-        sync_configs.recompute_derived(py_cfg)
-        py_derived = py_cfg["derived"]
-        py_kelly = py_derived["kelly"]
-        sym = cfg["symbol"]
-        _assert_parity(
-            py_derived["expectedMultiple"], js_out["expectedMultiple"], f"{sym}.multiple"
-        )
-        _assert_parity(py_derived["expectedCagr"], js_out["expectedCagr"], f"{sym}.expectedCagr")
-        _assert_parity(py_kelly["fullKelly"], js_out["fullKelly"], f"{sym}.fullKelly")
-        _assert_parity(py_kelly["scaledKelly"], js_out["scaledKelly"], f"{sym}.scaledKelly")
+        _assert_config_parity(cfg, js_out)
 
-        metrics = sync_configs._compute_scenario_metrics(py_cfg)
-        if metrics is None:
-            py_brb = None
-            py_dd_bound = None
-        else:
-            _, _, scenario_returns = metrics
-            prefs = (py_cfg.get("model") or {}).get("preferences") or {}
-            overrides = prefs.get("overrides") or {}
-            sigma = overrides.get("volatility", (py_cfg.get("risk") or {}).get("volatility"))
-            rf = prefs.get("riskFreeRate", 0.04)
-            kelly_scale = prefs.get("kellyScale", 0.5)
-            py_brb = solve_brb_kelly(scenario_returns, sigma, rf)
-            py_fk = py_kelly["fullKelly"]
-            raw_fk = (
-                py_kelly["scaledKelly"] / kelly_scale
-                if py_kelly["scaledKelly"] is not None and kelly_scale > 0
-                else py_fk
+
+def _assert_config_parity(cfg: dict[str, Any], js_out: dict[str, Any]) -> None:
+    py_cfg = copy.deepcopy(cfg)
+    sync_configs.recompute_derived(py_cfg)
+    py_derived = py_cfg["derived"]
+    py_kelly = py_derived["kelly"]
+    sym = cfg.get("symbol", "UNKNOWN")
+    _assert_parity(py_derived["expectedMultiple"], js_out["expectedMultiple"], f"{sym}.multiple")
+    _assert_parity(py_derived["expectedCagr"], js_out["expectedCagr"], f"{sym}.expectedCagr")
+    _assert_parity(py_kelly["fullKelly"], js_out["fullKelly"], f"{sym}.fullKelly")
+    _assert_parity(py_kelly["scaledKelly"], js_out["scaledKelly"], f"{sym}.scaledKelly")
+
+    metrics = sync_configs._compute_scenario_metrics(py_cfg)
+    if metrics is None:
+        py_brb = None
+        py_dd_bound = None
+    else:
+        _, _, scenario_returns = metrics
+        prefs = (py_cfg.get("model") or {}).get("preferences") or {}
+        overrides = prefs.get("overrides") or {}
+        sigma = overrides.get("volatility", (py_cfg.get("risk") or {}).get("volatility"))
+        rf = prefs.get("riskFreeRate", 0.04)
+        kelly_scale = prefs.get("kellyScale", 0.5)
+        max_dd = prefs.get("maxDrawdown", DEFAULT_MAX_DRAWDOWN)
+        tol = prefs.get("drawdownTolerance", DEFAULT_DRAWDOWN_TOLERANCE)
+        py_brb = solve_brb_kelly(
+            scenario_returns, sigma, rf, max_drawdown=max_dd, drawdown_tolerance=tol
+        )
+        unrounded_fk = solve_gh7_kelly(scenario_returns, sigma, rf)
+        py_dd_bound = (
+            compute_brb_drawdown_bound(
+                scenario_returns,
+                sigma,
+                unrounded_fk * kelly_scale,
+                risk_free_rate=rf,
+                max_drawdown=max_dd,
             )
-            py_dd_bound = (
-                compute_brb_drawdown_bound(
-                    scenario_returns, sigma, raw_fk * kelly_scale, risk_free_rate=rf
-                )
-                if raw_fk is not None and kelly_scale >= 0
-                else None
-            )
-        _assert_parity(py_brb, js_out["brbKelly"], f"{sym}.brbKelly")
-        _assert_parity(py_dd_bound, js_out["brbDrawdownBound"], f"{sym}.brbDrawdownBound")
+            if unrounded_fk is not None and kelly_scale >= 0
+            else None
+        )
+    _assert_parity(py_brb, js_out["brbKelly"], f"{sym}.brbKelly")
+    _assert_parity(py_dd_bound, js_out["brbDrawdownBound"], f"{sym}.brbDrawdownBound")
+
+
+@st.composite
+def _random_parity_config(draw: st.DrawFn) -> dict[str, Any]:
+    weights = draw(st.lists(st.integers(1, 100), min_size=1, max_size=4))
+    total = float(sum(weights))
+    probs = [w / total for w in weights]
+    probs[-1] = max(0.0, 1.0 - sum(probs[:-1]))
+
+    scenarios: list[dict[str, Any]] = []
+    for idx, prob in enumerate(probs):
+        scenarios.append(
+            {
+                "id": f"s{idx}",
+                "name": f"Scenario {idx}",
+                "prob": prob,
+                "growth": {
+                    "epsCagr": draw(st.floats(-0.35, 0.50, allow_nan=False, allow_infinity=False))
+                },
+                "valuation": {
+                    "exitPe": draw(st.floats(3.0, 60.0, allow_nan=False, allow_infinity=False))
+                },
+            }
+        )
+    if draw(st.booleans()):
+        scenarios.append(
+            {
+                "id": "retired",
+                "name": "RETIRED - Old Bear",
+                "prob": 0.25,
+                "growth": {"epsCagr": -0.5},
+                "valuation": {"exitPe": 5.0},
+            }
+        )
+
+    return {
+        "symbol": "RAND",
+        "model": {
+            "preferences": {
+                "horizon": draw(st.integers(1, 15)),
+                "kellyScale": draw(st.floats(0.0, 1.0, allow_nan=False, allow_infinity=False)),
+                "riskFreeRate": draw(st.floats(0.0, 0.10, allow_nan=False, allow_infinity=False)),
+                "maxDrawdown": draw(st.floats(0.10, 0.60, allow_nan=False, allow_infinity=False)),
+                "drawdownTolerance": draw(
+                    st.floats(0.02, 0.40, allow_nan=False, allow_infinity=False)
+                ),
+            }
+        },
+        "market": {
+            "price": draw(st.floats(1.0, 500.0, allow_nan=False, allow_infinity=False)),
+            "eps": draw(st.floats(0.1, 50.0, allow_nan=False, allow_infinity=False)),
+            "dividendYield": draw(
+                st.one_of(st.none(), st.floats(0.0, 30.0, allow_nan=False, allow_infinity=False))
+            ),
+        },
+        "risk": {
+            "volatility": draw(
+                st.one_of(st.none(), st.floats(0.0, 0.9, allow_nan=False, allow_infinity=False))
+            ),
+        },
+        "scenarios": scenarios,
+    }
+
+
+@given(configs=st.lists(_random_parity_config(), min_size=15, max_size=20))
+@settings(max_examples=5, derandomize=True, database=None, deadline=None)
+def test_python_js_math_parity_randomized_configs(configs: list[dict[str, Any]]) -> None:
+    js_results = _run_js_metrics(configs)
+    assert len(js_results) == len(configs)
+    for cfg, js_out in zip(configs, js_results, strict=True):
+        _assert_config_parity(cfg, js_out)

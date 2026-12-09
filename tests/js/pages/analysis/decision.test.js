@@ -536,5 +536,45 @@ describe('decision engine (WO3)', () => {
         expect(vtMetrics.brbKelly).toBeLessThan(vtMetrics.fullKelly);
         expect(vtMetrics.brbDrawdownBound).toBeGreaterThanOrEqual(0);
         expect(vtMetrics.brbDrawdownBound).toBeLessThanOrEqual(1);
+
+        // Zero risk-free rate with GH-7 shocks: raw BRB must match excessOnly
+        const zeroRfReturns = [
+            { prob: 0.5, ret: 0 },
+            { prob: 0.5, ret: 1 },
+        ];
+        const rawZeroRf = solveBrbKelly(zeroRfReturns, 0.5, {
+            riskFreeRate: 0,
+            cap: 1,
+            maxDrawdown: 0.5,
+            drawdownTolerance: 0.25,
+            excessOnly: false,
+        });
+        const excZeroRf = solveBrbKelly(zeroRfReturns, 0.5, {
+            riskFreeRate: 0,
+            cap: 1,
+            maxDrawdown: 0.5,
+            drawdownTolerance: 0.25,
+            excessOnly: true,
+        });
+        expect(rawZeroRf).toBeGreaterThan(0.7);
+        expect(rawZeroRf).toBeCloseTo(excZeroRf, 9);
+
+        // Negative risk-free rate fails raw moment at f=0 -> 0; flat return -> 0 drawdown bound
+        expect(
+            solveBrbKelly(
+                [
+                    { prob: 0.5, ret: 0.2 },
+                    { prob: 0.5, ret: -0.1 },
+                ],
+                0.2,
+                { riskFreeRate: -0.02, excessOnly: false }
+            )
+        ).toBe(0);
+        expect(
+            computeBrbDrawdownBound([{ prob: 1, ret: 0 }], 0, 1, {
+                riskFreeRate: 0,
+                maxDrawdown: 0.5,
+            })
+        ).toBe(0);
     });
 });
