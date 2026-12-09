@@ -258,9 +258,12 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    (`solve_joint_brb_kelly`) until $\mathbb{E}[(r_t^\top b)^{-\lambda}] \le 1$.
 3. **Diagnostic output:** Compares `Current`, `Per-Ticker 1/2K`, `Joint FullK
 (capped)`, `Joint BRB (capped)`, and `Joint BRB (uncapped)` with annualized
-   geometric CAGR, volatility, `compute_portfolio_brb_bound`, and weighted
-   average pairwise correlation $\bar{\rho}$. Privacy-safe (weights and ratios
-   only; zero dollar balances or share counts).
+   geometric CAGR, volatility, `compute_portfolio_brb_bound`, weighted
+   average pairwise correlation $\bar{\rho}$, and shared discrete `macroState`
+   stress tests (`compute_macro_state_stress`, stressing correlated clusters
+   such as `ai_capex` across `Current` vs. `Joint BRB (capped)` while falling
+   back to expected wealth for orthogonal assets). Privacy-safe (weights and
+   ratios only; zero dollar balances or share counts).
 
 ---
 
@@ -372,7 +375,11 @@ Full mathematical derivations and `/grill-me` decisions live in
       `data/analysis/risk_policy.json` `correlation`), `CALIBRATION_ROT`
       (triggered once resolved `N >= minResolved` when rolling `BSS < 0` or
       `meanBias > maxMeanBias`, recommending a `kellyScale` haircut via
-      `data/analysis/risk_policy.json` `calibration`), ADV exit liquidity,
+      `data/analysis/risk_policy.json` `calibration`), `PORTFOLIO_DRAWDOWN`
+      (peak-to-trough `^LZ` drawdown freeze-adds & audit alert via
+      `portfolioDrawdown`), `ALPHA_DECAY:PORTFOLIO` (offline-cached FKP
+      Newey–West HAC alpha-decay review alert via `alphaDecay`), ADV exit
+      liquidity,
       unreviewed filings, overdue predictions, and EDGAR outage telemetry
       against `data/analysis/risk_policy.json`, persists state-diffed
       `data/analysis/alerts.json`, and drives the rolling GitHub Issue
@@ -405,6 +412,16 @@ Full mathematical derivations and `/grill-me` decisions live in
       vs. `DEFAULT_RISK_FREE_RATE`, `CALIBRATION_ROT` vs. `kellyScale`,
       `decision_journal[]` directional forward-return hit rates, and static
       `verify_thesis` + Blind Checker telemetry health).
+    - `scripts/analysis/triage_brief.py` (`make triage-brief`) builds
+      privacy-safe pre-research triage packets (`belief_gap`,
+      `calibration_report`, `investment_lessons`, optional `SEC_USER_AGENT`-gated
+      `filings_adapter` ingest) triggered by high-signal alert transitions in
+      `.github/workflows/analysis-sync.yml`.
+    - `scripts/analysis/decision_attribution.py` (`make decision-attribution`)
+      joins `data/transactions.csv` (including optional `Decision ID` linkage
+      from `manage_holdings.py` / `step01_load_transactions.py`) with
+      `decision_journal[]`, `VT` forward-return benchmarks, sizing-override
+      governance events, and offline FKP 6-factor attribution.
     - `scripts/analysis/provenance.py` (`make provenance`, `record` / `show` /
       `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
       with gitignored `.agents/state/session_index.json` session records and
@@ -475,11 +492,11 @@ Deferred Tier-B layers are specified in
 legacy browser Monte Carlo was removed from the terminal pane during the
 Decision Chart redesign.
 
-| Layer                          | Status                                 | Design Reference                                                         |
-| ------------------------------ | -------------------------------------- | ------------------------------------------------------------------------ |
-| Monte Carlo path simulation    | Not implemented                        | `kelly-tier-b-design.md` Design 1 (correlated CAGR/PE + path simulation) |
-| Drawdown-constrained sizing    | Implemented (BRB convex bound)         | §3.3 (`kelly_math.py`, `decision.js`, `portfolio_kelly.py`)              |
-| Joint multi-asset macro states | Partial (empirical-covariance BRB CLI) | §3.4 (`portfolio_kelly.py`); explicit `macroState` scenarios deferred    |
-| Calibration checkpoints        | Partial                                | `scenario_checkpoints.py` + `prediction_sweeper.py` (Design 4)           |
-| Bayesian parameter posteriors  | Not implemented                        | `kelly-tier-b-design.md` Design 5                                        |
-| Option-implied RND comparison  | Not implemented                        | Breeden–Litzenberger smile extraction vs. subjective scenario tails      |
+| Layer                          | Status                                      | Design Reference                                                         |
+| ------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------ |
+| Monte Carlo path simulation    | Not implemented                             | `kelly-tier-b-design.md` Design 1 (correlated CAGR/PE + path simulation) |
+| Drawdown-constrained sizing    | Implemented (BRB convex bound)              | §3.3 (`kelly_math.py`, `decision.js`, `portfolio_kelly.py`)              |
+| Joint multi-asset macro states | Implemented (BRB CLI + `macroState` stress) | §3.4 (`portfolio_kelly.py`, `data/analysis/*.json`)                      |
+| Calibration checkpoints        | Implemented (annual + quarterly CLI)        | `scenario_checkpoints.py` + `prediction_sweeper.py` (Design 4)           |
+| Bayesian parameter posteriors  | Not implemented                             | `kelly-tier-b-design.md` Design 5                                        |
+| Option-implied RND comparison  | Not implemented                             | Breeden–Litzenberger smile extraction vs. subjective scenario tails      |

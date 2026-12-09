@@ -39,5 +39,15 @@
         "minBrierSkillScore": 0.0,
         "maxMeanBias": 0.15,
         "recommendedKellyScale": 0.35
+    },
+    "portfolioDrawdown": {
+        "warn": 0.2,
+        "critical": 0.3,
+        "seriesKey": "^LZ"
+    },
+    "alphaDecay": {
+        "minMonths": 24,
+        "warnTHac": -1.5,
+        "modelName": "Buffett-6 (FKP)"
     }
 }

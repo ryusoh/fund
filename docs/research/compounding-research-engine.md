@@ -1205,13 +1205,13 @@ trading mechanics are **explicit non-goals**:
 | Item | Domain           | Focus                                                                          | Priority | Status      |
 | ---- | ---------------- | ------------------------------------------------------------------------------ | -------- | ----------- |
 | L1   | Agentic System   | Blind Checker pass & deterministic thesis verification gate (`/thesis-update`) | High     | Implemented |
-| L2   | Agentic System   | Event-driven pre-research triage loop (without auto-trading)                   | Medium   | Proposed    |
+| L2   | Agentic System   | Event-driven pre-research triage loop (without auto-trading)                   | Medium   | Implemented |
 | L3   | Agentic System   | Structured cross-ticker investment lessons ledger (separate from `/retro`)     | High     | Implemented |
 | L4   | Agentic System   | Comprehension-debt defense, weekly Curiosity Budget & risk-monitor isolation   | High     | Proposed    |
 | L5   | Valuation & Risk | High-cadence falsifiable checkpoints for small-N calibration                   | High     | Implemented |
 | L6   | Valuation & Risk | Verification-debt & rot closure (calibration -> sizing & quarterly gate audit) | High     | Implemented |
-| L7   | Valuation & Risk | End-to-end decision -> trade -> factor attribution join key                    | Medium   | Proposed    |
-| L8   | Valuation & Risk | Discrete `macroState` stress tests & portfolio drawdown / alpha-decay alert    | Medium   | Proposed    |
+| L7   | Valuation & Risk | End-to-end decision -> trade -> factor attribution join key                    | Medium   | Implemented |
+| L8   | Valuation & Risk | Discrete `macroState` stress tests & portfolio drawdown / alpha-decay alert    | Medium   | Implemented |
 
 ### Agentic System Improvements (L1–L4)
 
@@ -1249,6 +1249,10 @@ trading mechanics are **explicit non-goals**:
       `OVERVALUED`, or an overdue prediction). The automated step runs `filings_adapter ingest`,
       `belief_gap --ticker <SYM>`, and `calibration_report` to publish a structured triage brief for
       human review while keeping capital allocation and execution human-gated.
+    - **Implemented (2026-12-09):** Added `scripts/analysis/triage_brief.py` (`make triage-brief`,
+      `tests/python/test_triage_brief.py`), exported `transitionAlerts` from
+      `scripts/analysis/risk_alerts.py`, and wired transition-triggered triage brief generation into
+      `.github/workflows/analysis-sync.yml` monitor comments.
 
 - **`L3` — Structured Investment Lessons Ledger (Separate from Engineering `/retro`):**
     - **Baseline:** `.agents/skills/retro/SKILL.md` compounds software-engineering friction into
@@ -1325,6 +1329,11 @@ trading mechanics are **explicit non-goals**:
       between recorded fills and the `decision_journal[]` entry that motivated them, enabling
       quarterly attribution that separates selection alpha, sizing discipline (following vs.
       overriding `CAP_BREACH` / `TRIM`), and factor beta (`MKT`, `BAB`, `QMJ`).
+    - **Implemented (2026-12-09):** Added optional `Decision ID` column support across
+      `scripts/twrr/step01_load_transactions.py` and `scripts/portfolio/manage_holdings.py`
+      (`--decision-id`) and created `scripts/analysis/decision_attribution.py`
+      (`make decision-attribution`, `tests/python/test_decision_attribution.py`) joining fills,
+      `decision_journal[]`, `VT` selection excess returns, sizing overrides, and offline FKP factors.
 
 - **`L8` — Explicit Shared Macro-State Stress Testing & Portfolio Drawdown / Alpha-Decay Review Alert:**
     - **Baseline (post-`058cab6bd`):** Single-asset and empirical-covariance BRB
@@ -1340,6 +1349,12 @@ trading mechanics are **explicit non-goals**:
       `scripts/analysis/risk_alerts.py` (reading `data/output/performance_series.json` /
       `factor_attribution.py`) whose action is **"freeze new adds & run full portfolio audit"**
       rather than forced liquidation.
+    - **Implemented (2026-12-09):** Populated discrete `macroState` tags in
+      `data/analysis/{ANET,GOOG,AEHR,CBRS,VT,PDD}.json`, added `compute_macro_state_stress()` to
+      `scripts/analysis/portfolio_kelly.py` (`tests/python/test_portfolio_kelly.py`), and added
+      `PORTFOLIO_DRAWDOWN` + fail-open offline `ALPHA_DECAY:PORTFOLIO` review alerts to
+      `data/analysis/risk_policy.json` and `scripts/analysis/risk_alerts.py`
+      (`tests/python/test_risk_alerts.py`).
 
 ### Recommended Sequencing (Highest ROI First)
 

@@ -35,6 +35,7 @@ jobs:
                   python -m scripts.analysis.sync_configs
                   python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json
                   python -m scripts.analysis.risk_alerts --write --github-out /tmp/risk_alerts
+                  python -m scripts.analysis.triage_brief --from-alerts-state /tmp/risk_alerts/state.json --markdown-out /tmp/risk_alerts/triage_brief.md
             - name: Commit changes
               id: autocommit
               run: |
@@ -78,6 +79,13 @@ jobs:
                       const state = JSON.parse(fs.readFileSync('/tmp/risk_alerts/state.json', 'utf8'));
                       const issueBody = fs.readFileSync('/tmp/risk_alerts/issue_body.md', 'utf8');
                       const transitionComment = fs.readFileSync('/tmp/risk_alerts/transition_comment.md', 'utf8');
+                      const triageBriefPath = '/tmp/risk_alerts/triage_brief.md';
+                      const triageBrief = fs.existsSync(triageBriefPath)
+                        ? fs.readFileSync(triageBriefPath, 'utf8').trim()
+                        : '';
+                      const fullTransitionComment = triageBrief
+                        ? `${transitionComment.trimEnd()}\n\n${triageBrief}\n`
+                        : transitionComment;
                       const title = '[Monitor] Active Portfolio & Pipeline Alerts';
                       const { data: openIssues } = await github.rest.issues.listForRepo({
                         owner: context.repo.owner,
@@ -105,12 +113,12 @@ jobs:
                               body: issueBody,
                             });
                           }
-                          if (state.shouldComment && transitionComment.trim()) {
+                          if (state.shouldComment && fullTransitionComment.trim()) {
                             await github.rest.issues.createComment({
                               owner: context.repo.owner,
                               repo: context.repo.repo,
                               issue_number: existing.number,
-                              body: transitionComment,
+                              body: fullTransitionComment,
                             });
                           }
                         }

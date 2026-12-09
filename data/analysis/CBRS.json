@@ -70,7 +70,7 @@
             "id": "bull",
             "name": "RETIRED – Bull – OpenAI MRA Delivers, Wafer-Scale Decode Wins",
             "prob": 0.25,
-            "macroState": null,
+            "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.52,
                 "epsCagrSigma": null
@@ -85,7 +85,7 @@
             "id": "base",
             "name": "RETIRED – Base – Committed Capacity Delivers, Optionality Lapses",
             "prob": 0.4,
-            "macroState": null,
+            "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.27,
                 "epsCagrSigma": null
@@ -100,7 +100,7 @@
             "id": "bear",
             "name": "RETIRED – Bear – OpenAI Entanglement Breaks / Decode Reverts to GPU",
             "prob": 0.35,
-            "macroState": null,
+            "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": -0.1,
                 "epsCagrSigma": null

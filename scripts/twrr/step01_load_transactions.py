@@ -28,6 +28,7 @@ OPTIONAL_COLUMN_RENAMES = {
     'Cashflow Type': 'cashflow_type',
     'Lot ID': 'lot_id',
     'Lot Allocations': 'lot_allocations',
+    'Decision ID': 'decision_id',
 }
 
 

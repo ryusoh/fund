@@ -32,6 +32,7 @@ DEFAULT_ANALYSIS_DIR = DEFAULT_ROOT_DATA_DIR / "analysis"
 DEFAULT_POLICY_PATH = DEFAULT_ANALYSIS_DIR / "risk_policy.json"
 DEFAULT_EVENT_FLAGS_PATH = DEFAULT_ANALYSIS_DIR / "event_flags.json"
 DEFAULT_ALERTS_PATH = DEFAULT_ANALYSIS_DIR / "alerts.json"
+DEFAULT_FACTORS_CSV = ROOT / ".agents" / "state" / "factors" / "factors_usa.csv"
 
 SEVERITY_RANK: dict[str, int] = {"OPPORTUNITY": 1, "WARN": 2, "CRITICAL": 3}
 
@@ -74,6 +75,16 @@ DEFAULT_RISK_POLICY: dict[str, Any] = {
         "maxMeanBias": 0.15,
         "recommendedKellyScale": 0.35,
     },
+    "portfolioDrawdown": {
+        "warn": 0.20,
+        "critical": 0.30,
+        "seriesKey": "^LZ",
+    },
+    "alphaDecay": {
+        "minMonths": 24,
+        "warnTHac": -1.5,
+        "modelName": "Buffett-6 (FKP)",
+    },
 }
 
 
@@ -99,7 +110,15 @@ def load_risk_policy(policy_path: Path = DEFAULT_POLICY_PATH) -> dict[str, Any]:
     """Load risk_policy.json merged over Munger-calibrated defaults."""
     policy = copy.deepcopy(DEFAULT_RISK_POLICY)
     raw = _load_json_dict(policy_path)
-    for key in ("lookthroughSectorCap", "liquidity", "edgarOutage", "correlation", "calibration"):
+    for key in (
+        "lookthroughSectorCap",
+        "liquidity",
+        "edgarOutage",
+        "correlation",
+        "calibration",
+        "portfolioDrawdown",
+        "alphaDecay",
+    ):
         if isinstance(raw.get(key), dict):
             policy[key].update(raw[key])
     if isinstance(raw.get("thematicClusters"), list):
@@ -721,6 +740,119 @@ def evaluate_calibration_alerts(
     return alerts
 
 
+def evaluate_portfolio_drawdown_alerts(
+    performance_series: dict[str, Any],
+    policy: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Emit portfolio peak-to-trough drawdown review alerts (freeze adds & audit, never auto-sell)."""
+    dd_cfg = policy.get("portfolioDrawdown") or {}
+    warn_dd = float(dd_cfg.get("warn", 0.20))
+    crit_dd = float(dd_cfg.get("critical", 0.30))
+    series_key = str(dd_cfg.get("seriesKey") or "^LZ")
+
+    raw_points = performance_series.get(series_key)
+    if not isinstance(raw_points, list) or not raw_points:
+        return []
+
+    values: list[float] = []
+    for row in raw_points:
+        if isinstance(row, dict):
+            val = _to_positive_float(row.get("value"))
+            if val is not None:
+                values.append(val)
+    if len(values) < 2:
+        return []
+
+    peak = max(values)
+    latest = values[-1]
+    drawdown = 1.0 - (latest / peak)
+    if drawdown < warn_dd:
+        return []
+
+    sev = "CRITICAL" if drawdown >= crit_dd else "WARN"
+    thresh = crit_dd if sev == "CRITICAL" else warn_dd
+    return [
+        _make_alert(
+            "PORTFOLIO_DRAWDOWN",
+            sev,
+            "drawdown",
+            None,
+            f"Portfolio drawdown {drawdown:.1%} from peak ({series_key})",
+            (
+                f"drawdown {drawdown:.1%} >= {thresh:.0%} threshold; "
+                "freeze new adds & run full portfolio audit (no mechanical liquidation)"
+            ),
+        )
+    ]
+
+
+def evaluate_alpha_decay_alerts(
+    perf_path: Path,
+    factors_csv: Path,
+    policy: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Emit offline FKP Newey-West alpha-decay review alert when factor cache exists."""
+    if not factors_csv.is_file() or not perf_path.is_file():
+        return []
+    try:
+        from numpy.linalg import LinAlgError
+
+        from scripts.analysis.factor_attribution import (
+            analyze_portfolio_factors,
+            load_or_fetch_factors,
+            load_portfolio_monthly_returns,
+        )
+    except ImportError:
+        return []
+
+    decay_cfg = policy.get("alphaDecay") or {}
+    min_months = int(decay_cfg.get("minMonths", 24))
+    warn_t_hac = float(decay_cfg.get("warnTHac", -1.5))
+    model_name = str(decay_cfg.get("modelName") or "Buffett-6 (FKP)")
+    series_key = str((policy.get("portfolioDrawdown") or {}).get("seriesKey") or "^LZ")
+
+    try:
+        port_monthly = load_portfolio_monthly_returns(perf_path, series_key=series_key)
+        factors_df = load_or_fetch_factors(
+            cache_dir=factors_csv.parent, offline=True, factors_csv=factors_csv
+        )
+        report = analyze_portfolio_factors(
+            port_monthly, factors_df, series_key=series_key, region="USA"
+        )
+    except (FileNotFoundError, KeyError, ValueError, ArithmeticError, LinAlgError):
+        return []
+
+    model_res = (report.get("models") or {}).get(model_name)
+    if not isinstance(model_res, dict):
+        return []
+    n_months = int(model_res.get("n_months") or 0)
+    alpha_ann = model_res.get("alpha_annual")
+    t_hac = model_res.get("alpha_t_hac")
+    if (
+        n_months < min_months
+        or not isinstance(alpha_ann, (int, float))
+        or not isinstance(t_hac, (int, float))
+    ):
+        return []
+
+    if float(alpha_ann) < 0.0 and float(t_hac) <= warn_t_hac:
+        return [
+            _make_alert(
+                "ALPHA_DECAY:PORTFOLIO",
+                "WARN",
+                "attribution",
+                None,
+                f"Negative {model_name} alpha {float(alpha_ann):+.2%}/yr (t_HAC={float(t_hac):+.2f})",
+                (
+                    f"N={n_months}m, alpha={float(alpha_ann):+.2%}/yr, "
+                    f"t_HAC={float(t_hac):+.2f} <= {warn_t_hac:+.2f}; "
+                    "freeze new adds & run full portfolio audit"
+                ),
+            )
+        ]
+    return []
+
+
 def sort_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Sort alerts by descending severity rank, then ascending alert ID."""
     return sorted(alerts, key=lambda a: (-SEVERITY_RANK.get(a["severity"], 0), a["id"]))
@@ -866,6 +998,7 @@ def evaluate_all_alerts(
     policy_path: Path = DEFAULT_POLICY_PATH,
     event_flags_path: Path = DEFAULT_EVENT_FLAGS_PATH,
     alerts_path: Path = DEFAULT_ALERTS_PATH,
+    factors_csv: Path = DEFAULT_FACTORS_CSV,
     as_of: datetime.date | None = None,
     snapshot_only: bool = False,
 ) -> dict[str, Any]:
@@ -889,6 +1022,8 @@ def evaluate_all_alerts(
     sector_allocations = _load_json_dict(root_data_dir / "fund_sector_allocations.json")
     ticker_metadata = _load_json_dict(root_data_dir / "ticker_metadata.json")
     historical_prices = _load_json_dict(root_data_dir / "historical_prices.json")
+    perf_path = root_data_dir / "output" / "performance_series.json"
+    performance_series = _load_json_dict(perf_path)
     event_flags_data = _load_json_dict(event_flags_path)
     prev_state = _load_json_dict(alerts_path)
     raw_prev_alerts = prev_state.get("alerts")
@@ -920,6 +1055,8 @@ def evaluate_all_alerts(
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),
             *evaluate_calibration_alerts(configs, policy),
+            *evaluate_portfolio_drawdown_alerts(performance_series, policy),
+            *evaluate_alpha_decay_alerts(perf_path, factors_csv, policy),
         ]
     )
 
@@ -943,6 +1080,7 @@ def evaluate_all_alerts(
         "newCount": len(diff["new"]),
         "escalatedCount": len(diff["escalated"]),
         "resolvedCount": len(diff["resolved"]),
+        "transitionAlerts": [*diff["new"], *diff["escalated"]],
     }
     return {
         "payload": payload,
@@ -961,6 +1099,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--policy", type=Path, default=None)
     parser.add_argument("--event-flags", type=Path, default=None)
     parser.add_argument("--alerts-file", type=Path, default=None)
+    parser.add_argument("--factors-csv", type=Path, default=DEFAULT_FACTORS_CSV)
     parser.add_argument("--as-of", type=str, default=None)
     parser.add_argument("--snapshot-only", action="store_true")
     parser.add_argument("--write", action="store_true", help="Persist alerts.json.")
@@ -994,6 +1133,7 @@ def main(argv: list[str] | None = None) -> int:
         policy_path=policy_path,
         event_flags_path=event_flags_path,
         alerts_path=alerts_path,
+        factors_csv=args.factors_csv,
         as_of=as_of_date,
         snapshot_only=args.snapshot_only,
     )

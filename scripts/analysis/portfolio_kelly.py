@@ -410,6 +410,106 @@ def _normalize_half_kelly_vector(
     return vec
 
 
+def _extract_ticker_macro_profile(
+    cfg: dict[str, Any],
+) -> tuple[float, float, dict[str, tuple[float, float]]] | None:
+    metrics = _compute_scenario_metrics(cfg)
+    if metrics is None:
+        return None
+    exp_mult, exp_cagr, scen_returns = metrics
+    prefs = (cfg.get("model") or {}).get("preferences") or {}
+    horizon = float(prefs.get("horizon") or 5.0)
+    active = [
+        s
+        for s in (cfg.get("scenarios") or [])
+        if isinstance(s, dict) and not str(s.get("name") or "").startswith("RETIRED")
+    ]
+    by_state: dict[str, tuple[float, float]] = {}
+    for scen, (_prob, r_ann) in zip(active, scen_returns, strict=False):
+        raw_state = scen.get("macroState")
+        if isinstance(raw_state, str) and raw_state.strip():
+            state = raw_state.strip()
+            by_state[state] = (r_ann, (1.0 + r_ann) ** horizon)
+    return exp_mult, exp_cagr, by_state
+
+
+def _eval_weighted_stress(
+    weights_dict: dict[str, float],
+    cash_weight: float,
+    selected: list[str],
+    profiles: dict[str, tuple[float, float, dict[str, tuple[float, float]]]],
+    macro_state: str,
+    risk_free_rate: float,
+) -> dict[str, float]:
+    cash_mult_5y = (1.0 + risk_free_rate) ** 5.0
+    base_5y = cash_weight * cash_mult_5y
+    stressed_1y = cash_weight * risk_free_rate
+    stressed_5y = cash_weight * cash_mult_5y
+    for sym in selected:
+        w = float(weights_dict.get(sym, 0.0))
+        exp_mult, exp_cagr, by_state = profiles[sym]
+        r_1y, mult_5y = by_state.get(macro_state, (exp_cagr, exp_mult))
+        base_5y += w * exp_mult
+        stressed_1y += w * r_1y
+        stressed_5y += w * mult_5y
+    dd_vs_base = (stressed_5y / base_5y - 1.0) if base_5y > 0 else 0.0
+    return {
+        "stressedReturn1y": round(stressed_1y, 4),
+        "stressedMultiple5y": round(stressed_5y, 4),
+        "drawdownVsBaseline5y": round(dd_vs_base, 4),
+    }
+
+
+def compute_macro_state_stress(
+    configs: dict[str, dict[str, Any]],
+    selected: list[str],
+    allocations: dict[str, Any],
+    *,
+    risk_free_rate: float = 0.04,
+) -> list[dict[str, Any]]:
+    """Stress-test current and jointBrbCapped weights across shared discrete macroState regimes."""
+    profiles: dict[str, tuple[float, float, dict[str, tuple[float, float]]]] = {}
+    state_members: dict[str, list[str]] = {}
+    for sym in selected:
+        cfg = configs.get(sym)
+        if not isinstance(cfg, dict):
+            continue
+        prof = _extract_ticker_macro_profile(cfg)
+        if prof is None:
+            continue
+        profiles[sym] = prof
+        for state in prof[2]:
+            state_members.setdefault(state, []).append(sym)
+
+    shared = [(state, syms) for state, syms in sorted(state_members.items()) if len(syms) >= 2]
+    if not shared:
+        return []
+
+    curr_entry = allocations.get("current") or {}
+    brb_entry = allocations.get("jointBrbCapped") or {}
+    curr_w = curr_entry.get("weights") or {}
+    curr_cash = float(curr_entry.get("cashWeight") or 0.0)
+    brb_w = brb_entry.get("weights") or {}
+    brb_cash = float(brb_entry.get("cashWeight") or 0.0)
+    active_selected = [sym for sym in selected if sym in profiles]
+
+    out: list[dict[str, Any]] = []
+    for state, members in shared:
+        out.append(
+            {
+                "macroState": state,
+                "matchedTickers": members,
+                "current": _eval_weighted_stress(
+                    curr_w, curr_cash, active_selected, profiles, state, risk_free_rate
+                ),
+                "jointBrbCapped": _eval_weighted_stress(
+                    brb_w, brb_cash, active_selected, profiles, state, risk_free_rate
+                ),
+            }
+        )
+    return out
+
+
 def analyze_portfolio_kelly(
     *,
     analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
@@ -474,6 +574,9 @@ def analyze_portfolio_kelly(
         },
     }
     avg_rho = _weighted_avg_corr(daily_returns, w_current)
+    macro_stress = compute_macro_state_stress(
+        configs, selected, allocations, risk_free_rate=risk_free_rate
+    )
     return {
         "tickers": selected,
         "windowStart": common_dates[0],
@@ -487,6 +590,7 @@ def analyze_portfolio_kelly(
         "maxWeights": {sym: round(w, 6) for sym, w in zip(selected, max_weights, strict=True)},
         "currentWeightedAvgCorr": round(avg_rho, 4) if avg_rho is not None else None,
         "allocations": allocations,
+        "macroStateStress": macro_stress,
     }
 
 
@@ -522,6 +626,24 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
     avg_rho = result.get("currentWeightedAvgCorr")
     if avg_rho is not None:
         lines.append(f"Current weighted-avg pairwise correlation: {avg_rho:+.3f}")
+    macro_stress = result.get("macroStateStress") or []
+    if macro_stress:
+        lines.extend(
+            [
+                "",
+                "Shared Macro-State Stress Test (Current vs Joint BRB Capped):",
+                f"{'MacroState':<20} {'Tickers':<14} | {'Curr 1Y':>8} {'Curr 5Y':>8} {'vsBase':>8} | {'BRB 1Y':>8} {'BRB 5Y':>8} {'vsBase':>8}",
+            ]
+        )
+        for row in macro_stress:
+            c = row["current"]
+            b = row["jointBrbCapped"]
+            members = ",".join(row["matchedTickers"])
+            lines.append(
+                f"{row['macroState']:<20} {members:<14} | "
+                f"{c['stressedReturn1y']:>+7.1%} {c['stressedMultiple5y']:>7.2f}x {c['drawdownVsBaseline5y']:>+7.1%} | "
+                f"{b['stressedReturn1y']:>+7.1%} {b['stressedMultiple5y']:>7.2f}x {b['drawdownVsBaseline5y']:>+7.1%}"
+            )
     return "\n".join(lines)
 
 

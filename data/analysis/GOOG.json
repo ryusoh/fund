@@ -72,7 +72,7 @@
             "id": "bull",
             "name": "Bull",
             "prob": 0.2,
-            "macroState": null,
+            "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.14,
                 "epsCagrSigma": null
@@ -87,7 +87,7 @@
             "id": "base",
             "name": "Base",
             "prob": 0.6,
-            "macroState": null,
+            "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.08,
                 "epsCagrSigma": null
@@ -102,7 +102,7 @@
             "id": "bear",
             "name": "Bear",
             "prob": 0.2,
-            "macroState": null,
+            "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": 0.02,
                 "epsCagrSigma": null

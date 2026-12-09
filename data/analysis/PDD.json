@@ -70,7 +70,7 @@
             "id": "bull",
             "name": "Bull",
             "prob": 0.15,
-            "macroState": null,
+            "macroState": "china_stimulus",
             "growth": {
                 "epsCagr": 0.14,
                 "epsCagrSigma": null
@@ -85,7 +85,7 @@
             "id": "base",
             "name": "Base",
             "prob": 0.5,
-            "macroState": null,
+            "macroState": "china_normal",
             "growth": {
                 "epsCagr": 0.07,
                 "epsCagrSigma": null
@@ -100,7 +100,7 @@
             "id": "bear",
             "name": "Bear",
             "prob": 0.35,
-            "macroState": null,
+            "macroState": "china_deflation",
             "growth": {
                 "epsCagr": -0.02,
                 "epsCagrSigma": null

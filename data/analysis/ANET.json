@@ -70,7 +70,7 @@
             "id": "bull",
             "name": "Bull – AI Ethernet Champion",
             "prob": 0.35,
-            "macroState": null,
+            "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.28,
                 "epsCagrSigma": null
@@ -85,7 +85,7 @@
             "id": "base",
             "name": "Base – Strong but Shared AI Winner",
             "prob": 0.5,
-            "macroState": null,
+            "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.18,
                 "epsCagrSigma": null
@@ -170,7 +170,7 @@
             "id": "bear",
             "name": "Bear – Capex Hangover & Competition Bite",
             "prob": 0.15,
-            "macroState": null,
+            "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": 0.08,
                 "epsCagrSigma": null

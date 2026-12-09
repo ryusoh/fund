@@ -154,3 +154,126 @@ def test_cli_json_and_text_roundtrip_and_privacy(
     text_out = capsys.readouterr().out
     assert "Joint BRB (capped)" in text_out
     assert "$" not in text_out
+
+
+def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root_data = tmp_path / "data"
+    analysis_dir = root_data / "analysis"
+    analysis_dir.mkdir(parents=True)
+
+    (root_data / "fund_data.json").write_text(
+        json.dumps({"AAA": 100.0, "BBB": 100.0, "CCC": 100.0}), encoding="utf-8"
+    )
+    (root_data / "holdings_details.json").write_text(
+        json.dumps(
+            {
+                "AAA": {"shares": "40", "average_price": "80"},
+                "BBB": {"shares": "40", "average_price": "80"},
+                "CCC": {"shares": "20", "average_price": "80"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    from datetime import date, timedelta
+
+    def _build_weekday_prices(rets: list[float]) -> dict[str, float]:
+        out: dict[str, float] = {}
+        cur = date(2026, 9, 1)
+        px = 100.0
+        idx = 0
+        while idx <= len(rets):
+            if cur.weekday() < 5:
+                out[cur.isoformat()] = round(px, 4)
+                if idx < len(rets):
+                    px *= 1.0 + rets[idx]
+                idx += 1
+            cur += timedelta(days=1)
+        return out
+
+    rets_a = [0.01 if i % 2 == 0 else -0.008 for i in range(60)]
+    rets_b = [0.009 if i % 2 == 0 else -0.007 for i in range(60)]
+    rets_c = [0.005 if i % 3 == 0 else -0.003 for i in range(60)]
+    (root_data / "historical_prices.json").write_text(
+        json.dumps(
+            {
+                "AAA": _build_weekday_prices(rets_a),
+                "BBB": _build_weekday_prices(rets_b),
+                "CCC": _build_weekday_prices(rets_c),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    for sym, exit_pe in [("AAA", 20.0), ("BBB", 20.0)]:
+        (analysis_dir / f"{sym}.json").write_text(
+            json.dumps(
+                {
+                    "symbol": sym,
+                    "model": {"preferences": {"horizon": 5, "riskFreeRate": 0.04}},
+                    "market": {"price": 100.0, "eps": 5.0},
+                    "risk": {"volatility": 0.30},
+                    "position": {"constraints": {"maxWeight": 0.40}},
+                    "scenarios": [
+                        {
+                            "id": "bull",
+                            "name": "Bull",
+                            "prob": 0.4,
+                            "macroState": "ai_capex_boom",
+                            "growth": {"epsCagr": 0.25},
+                            "valuation": {"exitPe": 25.0},
+                        },
+                        {
+                            "id": "bear",
+                            "name": "Bear",
+                            "prob": 0.6,
+                            "macroState": "ai_capex_bust",
+                            "growth": {"epsCagr": -0.05},
+                            "valuation": {"exitPe": exit_pe},
+                        },
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+    # CCC is orthogonal (no ai_capex macroState) -> falls back to expectedCagr / expectedMultiple.
+    (analysis_dir / "CCC.json").write_text(
+        json.dumps(
+            {
+                "symbol": "CCC",
+                "model": {"preferences": {"horizon": 5, "riskFreeRate": 0.04}},
+                "market": {"price": 100.0, "eps": 5.0},
+                "risk": {"volatility": 0.18},
+                "position": {"constraints": {"maxWeight": 0.40}},
+                "scenarios": [
+                    {
+                        "id": "base",
+                        "name": "Base",
+                        "prob": 1.0,
+                        "macroState": "global_normal",
+                        "growth": {"epsCagr": 0.08},
+                        "valuation": {"exitPe": 20.0},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    rc = portfolio_kelly.main(
+        ["--data-dir", str(analysis_dir), "--root-data-dir", str(root_data), "--json"]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    stress = {row["macroState"]: row for row in payload["macroStateStress"]}
+    assert set(stress) == {"ai_capex_boom", "ai_capex_bust"}
+    assert stress["ai_capex_boom"]["matchedTickers"] == ["AAA", "BBB"]
+    assert stress["ai_capex_bust"]["current"]["drawdownVsBaseline5y"] < 0
+    # Only shared (>=2 ticker) macroStates appear; global_normal (CCC only) is excluded.
+    assert "global_normal" not in stress
+
+    text = portfolio_kelly.format_portfolio_kelly_report(payload)
+    assert "Shared Macro-State Stress Test" in text
+    assert "ai_capex_bust" in text
+    assert "$" not in text

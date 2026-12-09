@@ -1,0 +1,563 @@
+"""End-to-end decision -> trade -> factor attribution CLI (scripts/analysis/decision_attribution.py).
+
+Read-only, zero-network, privacy-safe (percentages, forward returns, and counts
+only — never dollar balances or share counts). Joins:
+1. Ledger fills (data/transactions.csv, split-adjusted via data/split_history.csv).
+2. Investment decisions (data/analysis/<SYM>.json decision_journal[]).
+3. Selection alpha vs. VT benchmark (data/historical_prices.json & data/fund_data.json).
+4. Governance / sizing discipline (CAP_BREACH overrides vs. trims/exits).
+5. Offline FKP 6-factor context (.agents/state/factors/factors_usa.csv + performance_series.json).
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import datetime
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.belief_gap import load_analysis_universe
+from scripts.analysis.factor_attribution import (
+    DEFAULT_CACHE_DIR,
+    DEFAULT_PERF_PATH,
+    analyze_portfolio_factors,
+    load_or_fetch_factors,
+    load_portfolio_monthly_returns,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ROOT_DATA_DIR = ROOT / "data"
+DEFAULT_ANALYSIS_DIR = DEFAULT_ROOT_DATA_DIR / "analysis"
+DEFAULT_FACTORS_CSV = DEFAULT_CACHE_DIR / "factors_usa.csv"
+
+BULLISH_JOURNAL_ACTIONS = frozenset({"BUY", "ADD", "INITIATE", "STRONG BUY", "OPEN_LONG"})
+BEARISH_JOURNAL_ACTIONS = frozenset({"TRIM", "SELL", "EXIT", "CLOSE_LONG"})
+DATE_MATCH_WINDOW_DAYS = 14
+
+
+def _load_json_dict(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return raw if isinstance(raw, dict) else {}
+
+
+def _finite_float(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    val = float(value)
+    return val if math.isfinite(val) else None
+
+
+def _parse_date(raw: str) -> datetime.date | None:
+    text = raw.strip()
+    if not text:
+        return None
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y"):
+        try:
+            return datetime.datetime.strptime(text[:10], fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_split_ratio(row: dict[str, str]) -> float | None:
+    raw_mult = (row.get("Split Multiplier") or "").strip()
+    if raw_mult:
+        try:
+            val = float(raw_mult)
+            if math.isfinite(val) and val > 0:
+                return val
+        except ValueError:
+            pass
+    raw_ratio = (row.get("Split Ratio") or "").strip()
+    if ":" in raw_ratio:
+        left, right = raw_ratio.split(":", 1)
+        try:
+            num, den = float(left), float(right)
+            if den > 0 and num > 0:
+                return num / den
+        except ValueError:
+            return None
+    return None
+
+
+def load_splits_map(splits_path: Path) -> dict[str, list[tuple[datetime.date, float]]]:
+    """Load split events keyed by uppercase symbol."""
+    if not splits_path.is_file():
+        return {}
+    splits: dict[str, list[tuple[datetime.date, float]]] = {}
+    with splits_path.open("r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            sym = str(row.get("Symbol") or "").strip().upper()
+            dt = _parse_date(str(row.get("Split Date") or ""))
+            ratio = _parse_split_ratio(row)
+            if sym and dt is not None and ratio is not None:
+                splits.setdefault(sym, []).append((dt, ratio))
+    return splits
+
+
+def adjust_price_for_splits(
+    price: float,
+    trade_date: datetime.date,
+    symbol_splits: list[tuple[datetime.date, float]],
+) -> float:
+    """Adjust an unadjusted fill price forward to post-split basis."""
+    mult = 1.0
+    for split_date, ratio in symbol_splits:
+        if split_date > trade_date:
+            mult *= ratio
+    return price / mult if mult > 0 else price
+
+
+def load_transactions_for_attribution(
+    transactions_path: Path,
+    splits_map: dict[str, list[tuple[datetime.date, float]]],
+    *,
+    tracked_symbols: set[str],
+    ticker_filter: str | None = None,
+) -> list[dict[str, Any]]:
+    """Read Buy/Sell fills in the tracked universe without retaining share counts."""
+    if not transactions_path.is_file():
+        return []
+    rows: list[dict[str, Any]] = []
+    target = ticker_filter.strip().upper() if ticker_filter else None
+
+    with transactions_path.open("r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            sym = str(row.get("Security") or "").strip().upper()
+            if not sym or sym not in tracked_symbols:
+                continue
+            if target and sym != target:
+                continue
+            side = str(row.get("Order Type") or "").strip().title()
+            if side not in {"Buy", "Sell"}:
+                continue
+            dt = _parse_date(str(row.get("Trade Date") or ""))
+            try:
+                raw_price = float(row.get("Executed Price") or "")
+            except ValueError:
+                continue
+            if dt is None or not math.isfinite(raw_price) or raw_price <= 0:
+                continue
+
+            adj_price = adjust_price_for_splits(raw_price, dt, splits_map.get(sym, []))
+            decision_id = str(row.get("Decision ID") or "").strip() or None
+            rows.append(
+                {
+                    "ticker": sym,
+                    "tradeDate": dt,
+                    "side": side,
+                    "adjustedPrice": adj_price,
+                    "decisionId": decision_id,
+                }
+            )
+    rows.sort(key=lambda r: (r["tradeDate"], r["ticker"], r["side"]))
+    return rows
+
+
+def _journal_direction(action: str) -> str | None:
+    upper = action.strip().upper()
+    if upper in BULLISH_JOURNAL_ACTIONS:
+        return "Buy"
+    if upper in BEARISH_JOURNAL_ACTIONS:
+        return "Sell"
+    return None
+
+
+def _collect_journal_index(
+    configs: dict[str, dict[str, Any]],
+) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    by_id: dict[str, dict[str, Any]] = {}
+    by_ticker: dict[str, list[dict[str, Any]]] = {}
+    for sym, cfg in sorted(configs.items()):
+        if not isinstance(cfg, dict):
+            continue
+        for entry in cfg.get("decision_journal") or []:
+            if not isinstance(entry, dict):
+                continue
+            dt = _parse_date(str(entry.get("date") or ""))
+            action = str(entry.get("action") or "").strip().upper()
+            if dt is None or not action:
+                continue
+            jid = str(entry.get("decision_id") or "").strip() or f"{sym}:{dt.isoformat()}:{action}"
+            rec = {
+                "decisionId": jid,
+                "ticker": sym,
+                "date": dt,
+                "action": action,
+                "side": _journal_direction(action),
+                "situation": str(entry.get("situation") or ""),
+                "alternativesRejected": str(entry.get("alternatives_rejected") or ""),
+                "thesisCommit": entry.get("thesis_commit"),
+                "artifactPath": entry.get("artifact_path"),
+            }
+            by_id[jid] = rec
+            by_ticker.setdefault(sym, []).append(rec)
+    return by_id, by_ticker
+
+
+def _match_fill_to_decision(
+    fill: dict[str, Any],
+    by_id: dict[str, dict[str, Any]],
+    by_ticker: dict[str, list[dict[str, Any]]],
+    *,
+    window_days: int = DATE_MATCH_WINDOW_DAYS,
+) -> tuple[dict[str, Any] | None, str]:
+    explicit_id = fill.get("decisionId")
+    if explicit_id and explicit_id in by_id:
+        return by_id[explicit_id], "explicit"
+
+    candidates = [
+        rec
+        for rec in by_ticker.get(fill["ticker"], [])
+        if rec["side"] == fill["side"]
+        and abs((fill["tradeDate"] - rec["date"]).days) <= window_days
+    ]
+    if not candidates:
+        return None, "unlinked"
+    best = min(
+        candidates,
+        key=lambda rec: (abs((fill["tradeDate"] - rec["date"]).days), rec["date"]),
+    )
+    return best, "date_window"
+
+
+def _sorted_price_points(price_map: Any) -> list[tuple[datetime.date, float]]:
+    if not isinstance(price_map, dict):
+        return []
+    out: list[tuple[datetime.date, float]] = []
+    for raw_d, raw_p in price_map.items():
+        if not isinstance(raw_d, str):
+            continue
+        price = _finite_float(raw_p)
+        dt = _parse_date(raw_d)
+        if dt is not None and price is not None and price > 0:
+            out.append((dt, price))
+    out.sort(key=lambda item: item[0])
+    return out
+
+
+def _price_on_or_near(
+    points: list[tuple[datetime.date, float]],
+    target: datetime.date,
+    *,
+    max_lag_days: int = 10,
+) -> float | None:
+    best: tuple[int, float] | None = None
+    for dt, price in points:
+        delta = abs((dt - target).days)
+        if delta <= max_lag_days and (best is None or delta < best[0]):
+            best = (delta, price)
+    return best[1] if best is not None else None
+
+
+def _latest_price(
+    sym: str,
+    fund_data: dict[str, Any],
+    hist_points: list[tuple[datetime.date, float]],
+) -> float | None:
+    fund_val = _finite_float(fund_data.get(sym))
+    if fund_val is not None and fund_val > 0:
+        return fund_val
+    return hist_points[-1][1] if hist_points else None
+
+
+def _summarize_fill_group(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    with_alpha = [r for r in rows if r.get("excessReturnVsVt") is not None]
+    if not with_alpha:
+        return {
+            "count": len(rows),
+            "scoredCount": 0,
+            "avgFillReturn": None,
+            "avgVtReturn": None,
+            "avgExcessVsVt": None,
+            "beatVtRate": None,
+        }
+    avg_fill = sum(float(r["fillForwardReturn"]) for r in with_alpha) / len(with_alpha)
+    avg_vt = sum(float(r["vtForwardReturn"]) for r in with_alpha) / len(with_alpha)
+    avg_ex = sum(float(r["excessReturnVsVt"]) for r in with_alpha) / len(with_alpha)
+    beats = sum(1 for r in with_alpha if float(r["excessReturnVsVt"]) > 0)
+    return {
+        "count": len(rows),
+        "scoredCount": len(with_alpha),
+        "avgFillReturn": round(avg_fill, 4),
+        "avgVtReturn": round(avg_vt, 4),
+        "avgExcessVsVt": round(avg_ex, 4),
+        "beatVtRate": round(beats / len(with_alpha), 4),
+    }
+
+
+def _evaluate_sizing_discipline(
+    configs: dict[str, dict[str, Any]],
+    analysis_dir: Path,
+    *,
+    ticker_filter: str | None = None,
+) -> dict[str, Any]:
+    target = ticker_filter.strip().upper() if ticker_filter else None
+    rows: list[dict[str, Any]] = []
+    for sym, cfg in sorted(configs.items()):
+        if target and sym != target:
+            continue
+        hist_raw = _load_json_dict(analysis_dir / f"{sym}.history.json")
+        hist_pts = _sorted_price_points(
+            {
+                str(p["d"]): p["c"]
+                for p in (hist_raw.get("prices") or [])
+                if isinstance(p, dict) and p.get("d") and p.get("c") is not None
+            }
+        )
+        for entry in cfg.get("decision_journal") or []:
+            if not isinstance(entry, dict):
+                continue
+            action = str(entry.get("action") or "").strip().upper()
+            text = (
+                f"{entry.get('situation') or ''} {entry.get('alternatives_rejected') or ''}"
+            ).lower()
+            is_trim = action in BEARISH_JOURNAL_ACTIONS
+            is_override = action in {"HOLD", "WATCH"} and any(
+                tok in text for tok in ("cap_breach", "override", "kelly", "cap ")
+            )
+            if not (is_trim or is_override):
+                continue
+            dt = _parse_date(str(entry.get("date") or ""))
+            fwd: float | None = None
+            if dt is not None and len(hist_pts) >= 2:
+                entry_px = _price_on_or_near(hist_pts, dt, max_lag_days=14)
+                if entry_px is not None and entry_px > 0:
+                    fwd = round(hist_pts[-1][1] / entry_px - 1.0, 4)
+            rows.append(
+                {
+                    "ticker": sym,
+                    "date": str(entry.get("date") or ""),
+                    "action": action,
+                    "classification": "trim_or_exit" if is_trim else "cap_override",
+                    "forwardReturn": fwd,
+                }
+            )
+    return {
+        "trimOrExitCount": sum(1 for r in rows if r["classification"] == "trim_or_exit"),
+        "capOverrideCount": sum(1 for r in rows if r["classification"] == "cap_override"),
+        "events": rows,
+    }
+
+
+def _load_offline_factor_context(
+    perf_path: Path,
+    factors_csv: Path,
+) -> dict[str, Any] | None:
+    if not perf_path.is_file() or not factors_csv.is_file():
+        return None
+    try:
+        port_m = load_portfolio_monthly_returns(perf_path, series_key="^LZ")
+        factors_df = load_or_fetch_factors(
+            cache_dir=DEFAULT_CACHE_DIR, offline=True, factors_csv=factors_csv
+        )
+        report = analyze_portfolio_factors(port_m, factors_df, series_key="^LZ", region="USA")
+    except (FileNotFoundError, KeyError, ValueError, ArithmeticError, np.linalg.LinAlgError):
+        return None
+    fkp = report["models"].get("Buffett-6 (FKP)")
+    if not isinstance(fkp, dict):
+        return None
+    betas = fkp.get("betas") or {}
+    return {
+        "model": "Buffett-6 (FKP)",
+        "startMonth": fkp.get("start_month"),
+        "endMonth": fkp.get("end_month"),
+        "nMonths": fkp.get("n_months"),
+        "alphaAnnual": fkp.get("alpha_annual"),
+        "alphaTHac": fkp.get("alpha_t_hac"),
+        "betas": {
+            k: round(float(betas[k]["beta"]), 4) for k in ("MKT", "BAB", "QMJ") if k in betas
+        },
+    }
+
+
+def analyze_decision_attribution(
+    *,
+    analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
+    root_data_dir: Path = DEFAULT_ROOT_DATA_DIR,
+    factors_csv: Path = DEFAULT_FACTORS_CSV,
+    perf_path: Path | None = None,
+    ticker: str | None = None,
+) -> dict[str, Any]:
+    """Join transactions, decision_journal entries, VT benchmarks, and offline FKP factors."""
+    fund_file = root_data_dir / "fund_data.json"
+    holdings_file = root_data_dir / "holdings_details.json"
+    configs, fund_data, _holdings = load_analysis_universe(
+        analysis_dir, fund_file=fund_file, holdings_file=holdings_file
+    )
+    tracked_symbols = set(configs)
+    splits_map = load_splits_map(root_data_dir / "split_history.csv")
+    fills = load_transactions_for_attribution(
+        root_data_dir / "transactions.csv",
+        splits_map,
+        tracked_symbols=tracked_symbols,
+        ticker_filter=ticker,
+    )
+    by_id, by_ticker = _collect_journal_index(configs)
+
+    hist_prices = _load_json_dict(root_data_dir / "historical_prices.json")
+    vt_points = _sorted_price_points(hist_prices.get("VT"))
+    vt_latest = _latest_price("VT", fund_data, vt_points)
+    points_cache: dict[str, list[tuple[datetime.date, float]]] = {}
+
+    joined_rows: list[dict[str, Any]] = []
+    for fill in fills:
+        sym = fill["ticker"]
+        if sym not in points_cache:
+            points_cache[sym] = _sorted_price_points(hist_prices.get(sym))
+        sym_latest = _latest_price(sym, fund_data, points_cache[sym])
+        vt_entry = _price_on_or_near(vt_points, fill["tradeDate"])
+
+        fill_ret: float | None = None
+        vt_ret: float | None = None
+        excess_vs_vt: float | None = None
+        if (
+            sym_latest is not None
+            and vt_latest is not None
+            and vt_entry is not None
+            and vt_entry > 0
+        ):
+            raw_move = sym_latest / fill["adjustedPrice"] - 1.0
+            fill_ret = raw_move if fill["side"] == "Buy" else -raw_move
+            vt_move = vt_latest / vt_entry - 1.0
+            vt_ret = vt_move if fill["side"] == "Buy" else -vt_move
+            excess_vs_vt = fill_ret - vt_ret
+
+        decision, matched_by = _match_fill_to_decision(fill, by_id, by_ticker)
+        joined_rows.append(
+            {
+                "ticker": sym,
+                "tradeDate": fill["tradeDate"].isoformat(),
+                "side": fill["side"],
+                "adjustedPrice": round(fill["adjustedPrice"], 4),
+                "matchedBy": matched_by,
+                "decisionId": decision["decisionId"] if decision else None,
+                "decisionDate": decision["date"].isoformat() if decision else None,
+                "decisionAction": decision["action"] if decision else None,
+                "fillForwardReturn": round(fill_ret, 4) if fill_ret is not None else None,
+                "vtForwardReturn": round(vt_ret, 4) if vt_ret is not None else None,
+                "excessReturnVsVt": round(excess_vs_vt, 4) if excess_vs_vt is not None else None,
+            }
+        )
+
+    by_match_mode: dict[str, dict[str, Any]] = {}
+    for mode in ("explicit", "date_window", "unlinked"):
+        sub = [r for r in joined_rows if r["matchedBy"] == mode]
+        by_match_mode[mode] = _summarize_fill_group(sub)
+
+    by_sym: dict[str, dict[str, Any]] = {}
+    for sym in sorted({r["ticker"] for r in joined_rows}):
+        by_sym[sym] = _summarize_fill_group([r for r in joined_rows if r["ticker"] == sym])
+
+    resolved_perf = (
+        perf_path if perf_path is not None else root_data_dir / "output" / "performance_series.json"
+    )
+    if not resolved_perf.is_file() and perf_path is None:
+        resolved_perf = DEFAULT_PERF_PATH
+
+    return {
+        "tickerFilter": ticker.strip().upper() if ticker else None,
+        "summary": _summarize_fill_group(joined_rows),
+        "byMatchMode": by_match_mode,
+        "byTicker": by_sym,
+        "sizingDiscipline": _evaluate_sizing_discipline(
+            configs, analysis_dir, ticker_filter=ticker
+        ),
+        "factorContext": _load_offline_factor_context(resolved_perf, factors_csv),
+        "fills": joined_rows,
+    }
+
+
+def _fmt_pct(val: float | None, *, signed: bool = False) -> str:
+    if val is None:
+        return "n/a"
+    return f"{val:+.1%}" if signed else f"{val:.1%}"
+
+
+def format_decision_attribution(report: dict[str, Any]) -> str:
+    """Format decision-to-trade attribution cleanly without dollar balances or share counts."""
+    s = report["summary"]
+    bm = report["byMatchMode"]
+    sd = report["sizingDiscipline"]
+    fc = report["factorContext"]
+    scope = report["tickerFilter"] or "ALL"
+
+    lines = [
+        f"=== Decision -> Trade -> Factor Attribution [{scope}] ===",
+        (
+            f"Fills (tracked): count={s['count']} (scored={s['scoredCount']}) | "
+            f"avgFill={_fmt_pct(s['avgFillReturn'], signed=True)} vs "
+            f"VT={_fmt_pct(s['avgVtReturn'], signed=True)} | "
+            f"excessVsVT={_fmt_pct(s['avgExcessVsVt'], signed=True)} "
+            f"(beatVT={_fmt_pct(s['beatVtRate'])})"
+        ),
+        (
+            f"Linkage: explicit={bm['explicit']['count']}, "
+            f"date_window(+-14d)={bm['date_window']['count']}, "
+            f"unlinked={bm['unlinked']['count']}"
+        ),
+        (
+            f"Sizing Governance Events: trim/exit={sd['trimOrExitCount']}, "
+            f"cap_overrides={sd['capOverrideCount']}"
+        ),
+    ]
+    if fc is not None:
+        betas_str = ", ".join(f"{k}={v:+.2f}" for k, v in (fc.get("betas") or {}).items())
+        lines.append(
+            f"Factor Context ({fc['model']}, {fc['startMonth']}..{fc['endMonth']}, N={fc['nMonths']}m): "
+            f"alpha={fc['alphaAnnual']:+.2%}/yr (t_HAC={fc['alphaTHac']:+.2f}) | {betas_str}"
+        )
+    if report["byTicker"]:
+        lines.extend(["", "Per-Ticker Fill Attribution:"])
+        for sym, row in report["byTicker"].items():
+            lines.append(
+                f"  - {sym}: n={row['count']} (scored={row['scoredCount']}) | "
+                f"avgFill={_fmt_pct(row['avgFillReturn'], signed=True)} | "
+                f"excessVsVT={_fmt_pct(row['avgExcessVsVt'], signed=True)} "
+                f"(beatVT={_fmt_pct(row['beatVtRate'])})"
+            )
+    return "\n".join(lines) + "\n"
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ticker", type=str, default=None)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_ANALYSIS_DIR)
+    parser.add_argument("--root-data-dir", type=Path, default=DEFAULT_ROOT_DATA_DIR)
+    parser.add_argument("--factors-csv", type=Path, default=DEFAULT_FACTORS_CSV)
+    parser.add_argument("--perf-path", type=Path, default=None)
+    parser.add_argument("--json", action="store_true")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for decision -> trade -> factor attribution."""
+    args = _build_parser().parse_args(argv)
+    report = analyze_decision_attribution(
+        analysis_dir=args.data_dir,
+        root_data_dir=args.root_data_dir,
+        factors_csv=args.factors_csv,
+        perf_path=args.perf_path,
+        ticker=args.ticker,
+    )
+    if args.json:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    else:
+        print(format_decision_attribution(report), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

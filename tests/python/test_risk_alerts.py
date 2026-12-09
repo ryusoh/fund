@@ -435,3 +435,80 @@ def test_evaluate_calibration_alerts_low_n_rot_and_well_calibrated() -> None:
     split_ids = {a["id"] for a in risk_alerts.evaluate_calibration_alerts(split_configs, policy)}
     assert "CALIBRATION_ROT:PORTFOLIO" in split_ids
     assert "CALIBRATION_ROT:AAA" not in split_ids
+
+
+def test_evaluate_portfolio_drawdown_alerts_levels() -> None:
+    policy = _base_policy()
+    assert risk_alerts.evaluate_portfolio_drawdown_alerts({}, policy) == []
+
+    healthy = {"^LZ": [{"value": 1.0}, {"value": 1.5}, {"value": 1.35}]}  # -10%
+    assert risk_alerts.evaluate_portfolio_drawdown_alerts(healthy, policy) == []
+
+    warn_series = {"^LZ": [{"value": 1.0}, {"value": 2.0}, {"value": 1.56}]}  # -22%
+    warn_alerts = risk_alerts.evaluate_portfolio_drawdown_alerts(warn_series, policy)
+    assert len(warn_alerts) == 1
+    assert warn_alerts[0]["id"] == "PORTFOLIO_DRAWDOWN"
+    assert warn_alerts[0]["severity"] == "WARN"
+    assert "freeze new adds" in warn_alerts[0]["detail"]
+
+    crit_series = {"^LZ": [{"value": 1.0}, {"value": 2.0}, {"value": 1.30}]}  # -35%
+    crit_alerts = risk_alerts.evaluate_portfolio_drawdown_alerts(crit_series, policy)
+    assert crit_alerts[0]["severity"] == "CRITICAL"
+
+
+def test_evaluate_alpha_decay_alerts_offline_and_triggers(tmp_path: Path) -> None:
+    import math
+
+    policy = _base_policy()
+    perf_path = tmp_path / "performance_series.json"
+    factors_csv = tmp_path / "factors_usa.csv"
+
+    # Missing cache -> fail-open empty list.
+    assert risk_alerts.evaluate_alpha_decay_alerts(perf_path, factors_csv, policy) == []
+
+    # Build 26 months of linearly independent factors and negative alpha portfolio series.
+    factor_lines = ["month,MKT,SMB,HML,RMW,CMA,RF,UMD,BAB,QMJ"]
+    perf_pos: list[dict[str, Any]] = [{"date": "2024-01-31", "value": 1.0}]
+    perf_neg: list[dict[str, Any]] = [{"date": "2024-01-31", "value": 1.0}]
+    for idx in range(1, 27):
+        year = 2024 + (idx // 12)
+        month = (idx % 12) + 1
+        mkt = round(0.025 * math.sin(idx * 1.1 + 0.1), 6)
+        smb = round(0.012 * math.cos(idx * 1.7 + 0.3), 6)
+        hml = round(0.013 * math.sin(idx * 2.3 + 0.5), 6)
+        rmw = round(0.009 * math.cos(idx * 2.7 + 0.2), 6)
+        cma = round(0.008 * math.sin(idx * 3.1 + 0.9), 6)
+        umd = round(0.015 * math.cos(idx * 2.9 + 0.7), 6)
+        bab = round(0.011 * math.sin(idx * 3.7 + 1.1), 6)
+        qmj = round(0.010 * math.cos(idx * 4.3 + 1.3), 6)
+        rf = 0.003
+        factor_lines.append(
+            f"{year}-{month:02d},{mkt},{smb},{hml},{rmw},{cma},{rf},{umd},{bab},{qmj}"
+        )
+        noise = 0.0005 * math.sin(idx * 5.1)
+        r_pos = rf + 0.006 + 1.0 * mkt + noise
+        r_neg = rf - 0.010 + 1.0 * mkt + noise
+        perf_pos.append(
+            {
+                "date": f"{year}-{month:02d}-28",
+                "value": round(perf_pos[-1]["value"] * (1 + r_pos), 6),
+            }
+        )
+        perf_neg.append(
+            {
+                "date": f"{year}-{month:02d}-28",
+                "value": round(perf_neg[-1]["value"] * (1 + r_neg), 6),
+            }
+        )
+
+    factors_csv.write_text("\n".join(factor_lines) + "\n", encoding="utf-8")
+
+    perf_path.write_text(json.dumps({"^LZ": perf_pos}), encoding="utf-8")
+    assert risk_alerts.evaluate_alpha_decay_alerts(perf_path, factors_csv, policy) == []
+
+    perf_path.write_text(json.dumps({"^LZ": perf_neg}), encoding="utf-8")
+    decay_alerts = risk_alerts.evaluate_alpha_decay_alerts(perf_path, factors_csv, policy)
+    assert len(decay_alerts) == 1
+    assert decay_alerts[0]["id"] == "ALPHA_DECAY:PORTFOLIO"
+    assert decay_alerts[0]["severity"] == "WARN"
+    assert "freeze new adds" in decay_alerts[0]["detail"]

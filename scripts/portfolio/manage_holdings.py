@@ -24,6 +24,7 @@ DEFAULT_SPLITS_FILE_PATH = BASE_DIR / "data" / "split_history.csv"
 
 BASE_LEDGER_COLUMNS = ["Trade Date", "Order Type", "Security", "Quantity", "Executed Price"]
 OPTIONAL_LEDGER_COLUMNS = ["Fee", "Cashflow Type", "Lot ID", "Lot Allocations"]
+DECISION_ID_COLUMN = "Decision ID"
 AGGREGATE_FALLBACK = "aggregate"
 
 HoldingsType = Dict[str, Dict[str, Decimal]]
@@ -91,37 +92,46 @@ def record_transaction(
     cashflow_type: Optional[str] = None,
     lot_id: Optional[str] = None,
     lot_allocations: Optional[str] = None,
+    decision_id: Optional[str] = None,
 ) -> None:
     """
     Append the executed order to the transactions CSV.
 
-    Optional ledger columns (Fee, Cashflow Type, Lot ID, Lot Allocations) are
-    written only when the file already carries them or the file is new; a
-    legacy five-column ledger is never rewritten and stays valid.
+    Optional ledger columns (Fee, Cashflow Type, Lot ID, Lot Allocations,
+    Decision ID) are written only when the file already carries them or the file
+    is new; a legacy five-column ledger is never rewritten and stays valid.
     """
     try:
         filepath.parent.mkdir(parents=True, exist_ok=True)
         header = _read_ledger_header(filepath)
+        clean_decision_id = decision_id.strip() if isinstance(decision_id, str) else ""
         optional_values = {
             "Fee": _validate_fee(fee),
             "Cashflow Type": _validate_cashflow_type(cashflow_type),
             "Lot ID": lot_id or "",
             "Lot Allocations": lot_allocations or "",
+            DECISION_ID_COLUMN: clean_decision_id,
         }
-        wants_optional = any(optional_values.values())
-        has_optional_columns = all(column in header for column in OPTIONAL_LEDGER_COLUMNS)
-        if header and not has_optional_columns and wants_optional:
+        requested_cols = [col for col, val in optional_values.items() if val]
+        missing_cols = [col for col in requested_cols if col not in header]
+        if header and missing_cols:
+            if not all(col in header for col in OPTIONAL_LEDGER_COLUMNS):
+                raise ValueError(
+                    f"{filepath} uses the legacy five-column ledger; "
+                    f"refusing to append {', '.join(missing_cols)}"
+                )
             raise ValueError(
-                f"{filepath} uses the legacy five-column ledger; "
-                "refusing to append fee/lot columns"
+                f"{filepath} ledger header lacks {', '.join(missing_cols)}; "
+                "refusing to rewrite existing columns"
             )
         write_header = not header
         if write_header:
-            full_header = (
-                BASE_LEDGER_COLUMNS + OPTIONAL_LEDGER_COLUMNS
-                if wants_optional
-                else BASE_LEDGER_COLUMNS
-            )
+            wants_lot_cols = any(optional_values.get(c) for c in OPTIONAL_LEDGER_COLUMNS)
+            full_header = list(BASE_LEDGER_COLUMNS)
+            if wants_lot_cols or clean_decision_id:
+                full_header.extend(OPTIONAL_LEDGER_COLUMNS)
+            if clean_decision_id:
+                full_header.append(DECISION_ID_COLUMN)
         else:
             full_header = header
         needs_leading_newline = not write_header and _file_missing_trailing_newline(filepath)
@@ -549,6 +559,12 @@ def main(argv: Optional[List[str]] = None) -> None:
         default=None,
         help='External (default) or Internal (e.g. account transfers)',
     )
+    buy_parser.add_argument(
+        "--decision-id",
+        type=str,
+        default=None,
+        help="Optional decision_journal linkage ID (e.g. ANET:2026-12-09:BUY)",
+    )
 
     sell_parser = subparsers.add_parser("sell", help="Record a sell transaction")
     sell_parser.add_argument("ticker", type=str, help="Ticker (e.g., AAPL)")
@@ -560,6 +576,12 @@ def main(argv: Optional[List[str]] = None) -> None:
         type=_cashflow_type_arg,
         default=None,
         help='External (default) or Internal (e.g. account transfers)',
+    )
+    sell_parser.add_argument(
+        "--decision-id",
+        type=str,
+        default=None,
+        help="Optional decision_journal linkage ID (e.g. ANET:2026-12-09:TRIM)",
     )
     sell_parser.add_argument(
         "--allocations",
@@ -600,6 +622,7 @@ def main(argv: Optional[List[str]] = None) -> None:
                 fee=args.fee,
                 cashflow_type=args.cashflow_type,
                 lot_id=lot_id if persist_lot else None,
+                decision_id=args.decision_id,
             )
     elif args.command == "sell":
         try:
@@ -629,6 +652,7 @@ def main(argv: Optional[List[str]] = None) -> None:
                 fee=args.fee,
                 cashflow_type=args.cashflow_type,
                 lot_allocations=_allocations_to_string(allocations) or None,
+                decision_id=args.decision_id,
             )
     elif args.command == "list":
         list_holdings(holdings)
