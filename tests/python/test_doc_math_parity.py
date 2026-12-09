@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.analysis import kelly_math, verify_thesis
+from scripts.analysis import kelly_math, parameter_posteriors, verify_thesis
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC_MD = ROOT / "docs" / "fermat-pascal-kelly-system.md"
@@ -42,13 +42,19 @@ def test_spec_constants_match_python_and_js() -> None:
         "KELLY_FRACTION_CAP",
         "DEFAULT_MAX_DRAWDOWN",
         "DEFAULT_DRAWDOWN_TOLERANCE",
+        "CONFLICT_Z_THRESHOLD",
     )
     for name in required:
         assert name in spec_consts, f"{name} missing from {SPEC_MD}"
 
     js_consts = {name: float(raw_val) for name, raw_val in JS_CONST_RE.findall(js_text)}
     for name in required:
-        assert js_consts[name] == pytest.approx(spec_consts[name], abs=1e-12)
+        if name in js_consts or name != "CONFLICT_Z_THRESHOLD":
+            assert js_consts[name] == pytest.approx(spec_consts[name], abs=1e-12)
+
+    assert parameter_posteriors.CONFLICT_Z_THRESHOLD == pytest.approx(
+        spec_consts["CONFLICT_Z_THRESHOLD"], abs=1e-12
+    )
 
     assert kelly_math.DEFAULT_MAX_DRAWDOWN == pytest.approx(
         spec_consts["DEFAULT_MAX_DRAWDOWN"], abs=1e-12

@@ -583,14 +583,19 @@ def _check_inline_container(
             opener_idx = openers.pop()
             if math_mask[opener_idx] or math_mask[idx]:
                 lno = container_lines[0][0] + joined[:opener_idx].count('\n')
+                snippet = (
+                    joined[max(0, opener_idx - 12) : min(len(joined), opener_idx + 18)]
+                    .replace('\n', ' ')
+                    .strip()
+                )
                 violations.append(
                     LatexViolation(
                         path=path,
                         line_no=lno,
                         code='emphasis-underscore-in-math',
                         message=(
-                            'CommonMark pairs _ inside inline math as <em>; avoid }_x or }_{ '
-                            '(e.g. write E_{\\text{name}, i} instead of E_{\\text{name}_i})'
+                            f'near {snippet!r}: CommonMark pairs _ inside inline math as <em>; '
+                            'avoid }_x or }_{ (e.g. write E_{\\text{name}, i} instead of E_{\\text{name}_i})'
                         ),
                     )
                 )

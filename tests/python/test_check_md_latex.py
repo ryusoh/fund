@@ -148,6 +148,7 @@ def test_commonmark_emphasis_underscore_pairing_in_math_is_flagged(tmp_path: Pat
     bad = 'Elasticity $E_{\\text{exitPe}_i} = s_i$ and $E_{1 + g_i} = T \\cdot s_i$.\n'
     _, violations = check_text(bad, Path('em.md'))
     assert [v.code for v in violations] == ['emphasis-underscore-in-math']
+    assert 'exitPe' in violations[0].message
 
     md = tmp_path / 'em.md'
     md.write_text(bad, encoding='utf-8')

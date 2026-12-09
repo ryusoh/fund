@@ -156,7 +156,7 @@ venv/bin/python -m scripts.analysis.investment_lessons record --date <YYYY-MM-DD
 ### 5. Verify & hand off
 
 ```bash
-npx prettier --write docs/thesis/<TICKER>.md && npx markdownlint-cli2 --fix docs/thesis/<TICKER>.md && npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py tests/python/test_belief_gap.py tests/python/test_evidence_jsonl.py tests/python/test_verify_thesis.py -q
+make check-md FILES="docs/thesis/<TICKER>.md" && npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py tests/python/test_belief_gap.py tests/python/test_evidence_jsonl.py tests/python/test_verify_thesis.py tests/python/test_doc_math_parity.py -q
 ```
 
 Ask the user for acknowledgement before staging/committing, and suggest

@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -64,6 +64,7 @@ help:
 	@echo "  test-js       Scoped fast JS test, no coverage (FILE=path/to.test.js)"
 	@echo "  test-py       Scoped fast Python test with macOS thread caps (FILE=path [COV=path|mod])"
 	@echo "  check-py      Scoped Python format, ruff fix, mypy, and bandit (FILES='scripts/... tests/...')"
+	@echo "  check-md      Scoped Markdown format, box/LaTeX fix, markdownlint, and docs-check (FILES='docs/...')"
 	@echo "  analysis CLIs verify-thesis | lessons | audit-gates | triage-brief | decision-attribution | portfolio-kelly | risk-alerts | factor-attribution | calibration-report | belief-gap | provenance"
 	@echo "  test-tz       JS suite under UTC− and UTC+ zones (fires TZ regression tests)"
 	@echo "  verify        Lint, type, sec, and tests"
@@ -269,6 +270,16 @@ check-py:
 	$(PY) -m ruff check --fix $(FILES)
 	$(PY) -m mypy --python-version 3.12 $(FILES)
 	$(PY) -m bandit -q -lll $(FILES)
+
+# Scoped fast Markdown gate (prettier + box/LaTeX fix + markdownlint + docs-check):
+#   make check-md FILES="docs/fermat-pascal-kelly-system.md"
+check-md:
+	@test -n "$(FILES)" || { echo "Usage: make check-md FILES='docs/...'"; exit 2; }
+	$(call NODE_BIN,prettier) --write --ignore-path .prettierignore $(FILES)
+	$(PY) -m scripts.agents.check_md_boxes --fix $(FILES)
+	$(PY) -m scripts.agents.check_md_latex --fix $(FILES)
+	$(call NODE_BIN,markdownlint-cli2) --fix $(FILES)
+	$(MAKE) docs-check
 
 # JS suite under a UTC− and a UTC+ zone (no coverage). The default suite runs
 # TZ=UTC, where timezone regression tests pass trivially; these two runs are
