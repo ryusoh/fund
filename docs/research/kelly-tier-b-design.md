@@ -451,31 +451,12 @@ The following registration is prospective as of 2026-12-09. It freezes the
 assumption as the fixed-horizon comparator; it does not claim that the rolling
 scenario parameter was originally authored for FY2025–FY2030.
 
-```yaml
-evaluationId: ANET-FIXED-EPS-CAGR-FY2025-FY2030
-registeredAt: 2026-12-09
-diagnosticOriginDate: 2026-11-04
-baselineRegistrationDate: 2026-12-09
-status: BASELINE_AND_POINT_ESTIMATE_REGISTERED
-ticker: ANET
-parameter: fixedHorizonEpsCagr
-scenarioReference: base
-startFiscalYear: 2025
-endFiscalYear: 2030
-years: 5
-startingGaapDilutedEps: 2.75
-baselineEstimate: 0.18
-diagnosticTerminalGaapDilutedEps: 7.49
-diagnosticEstimate: 0.221883569013
-priorSigma: null
-standardError: null
-independenceGroup: anet-internal-driver-model
-resolutionSource: first FY2030 10-K
-resolutionField: GAAP diluted EPS
-expectedResolutionBy: 2031-02-28
-realizedCagrFormula: (EPS_2030 / 2.75)^(1/5) - 1
-nonpositiveTerminalEps: UNDEFINED
-```
+The canonical machine-readable registration is
+[`parameter-evaluations.json`](parameter-evaluations.json), record
+`ANET-FIXED-EPS-CAGR-FY2025-FY2030`. It is versioned research input under
+`docs/research/`, not generated `data/`; the JSON record is the single schema and
+value source rather than a duplicate YAML block. Its uncertainty fields and
+resolution are null, and its expected resolution date is 2031-02-28.
 
 The diagnostic estimate is calculated from the frozen, documented $2.75 and
 $7.49 inputs. The resolution uses the first FY2030 10-K's GAAP diluted EPS; do
@@ -494,17 +475,50 @@ independent evidence channels. Later reconciliations may create new origins but
 must not overwrite this frozen record. One eventual observation cannot establish
 calibration or justify production promotion by itself.
 
+### Rolling-origin evaluation runner
+
+`scripts/analysis/rolling_origin_evaluation.py` evaluates the registry without
+modifying it. `--evaluation-id` selects one frozen origin, and `--as-of` supports
+historical cutoffs so later registrations or resolutions cannot leak into an
+earlier evaluation. Output defaults to stdout; `--output` is restricted to
+gitignored `.agents/state/parameter_evaluations/`.
+
+A resolved positive terminal value produces the realized fixed-horizon CAGR and
+baseline/diagnostic signed error, absolute error, and aggregate MAE/RMSE.
+Posterior errors and 95% interval coverage additionally require positive
+`priorSigma` and `standardError`, a nonnegative `sigmaFloor` no greater than the
+prior sigma, and `uncertaintyRegisteredAt` no later than resolution. Missing or
+late uncertainty leaves a valid resolved record point-estimate-only; it never
+creates a posterior or coverage claim. Invalid timing, incomplete resolution, and
+nonpositive terminal EPS remain explicit statuses; excessive diagnostic/prior
+conflict is disclosed in posterior output rather than treated as an accepted
+update.
+
+The read-only report was run for the real registry:
+
+```bash
+venv/bin/python -m scripts.analysis.rolling_origin_evaluation --as-of 2026-12-09
+```
+
+It returned one `PENDING_UNCERTAINTY_AND_RESOLUTION` result, zero resolved
+metrics, a null posterior, and `INSUFFICIENT_RESOLVED_DATA`. Even after records
+resolve, the runner returns only `HUMAN_REVIEW_REQUIRED`; it never authorizes
+production promotion, scenario changes, or sizing. Tests in
+`tests/python/test_rolling_origin_evaluation.py` cover cutoff timing, pending and
+invalid states, Gaussian updates, conflict gates, sigma floors, point-only
+scoring, aggregate metrics, filtering, and read-only CLI behavior.
+
 ---
 
 ## Current disposition & effort
 
-| Design                        | Status                                   | Dependency or promotion gate                                           | Effort if advanced             |
-| ----------------------------- | ---------------------------------------- | ---------------------------------------------------------------------- | ------------------------------ |
-| MC path simulation            | Deferred; legacy browser work is retired | A defined path-dependent diagnostic need                               | Requires a new design          |
-| Drawdown-constrained sizing   | Implemented with deterministic BRB       | None                                                                   | No remaining Tier-B work order |
-| Joint macro scenarios         | Implemented                              | None                                                                   | No remaining Tier-B work order |
-| Checkpoint predictions        | Implemented                              | None                                                                   | No remaining Tier-B work order |
-| Guarded parameter diagnostics | Offline prototype implemented            | Resolved observations and rolling-origin gate for production promotion | Promotion evaluation only      |
+| Design                        | Status                                                                   | Dependency or promotion gate                                    | Effort if advanced             |
+| ----------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------ |
+| MC path simulation            | Deferred; legacy browser work is retired                                 | A defined path-dependent diagnostic need                        | Requires a new design          |
+| Drawdown-constrained sizing   | Implemented with deterministic BRB                                       | None                                                            | No remaining Tier-B work order |
+| Joint macro scenarios         | Implemented                                                              | None                                                            | No remaining Tier-B work order |
+| Checkpoint predictions        | Implemented                                                              | None                                                            | No remaining Tier-B work order |
+| Guarded parameter diagnostics | Offline prototype and evaluation runner implemented; ANET origin pending | Resolved observations and human review for production promotion | Evaluation-data accrual only   |
 
 Design 5 remains diagnostic-only; its next step is evaluation rather than
 production wiring. It does not depend on Design 1 and excludes MC-Kelly. The

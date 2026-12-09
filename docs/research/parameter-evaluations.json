@@ -1,0 +1,34 @@
+{
+    "schemaVersion": "1.0.0",
+    "evaluations": [
+        {
+            "evaluationId": "ANET-FIXED-EPS-CAGR-FY2025-FY2030",
+            "registeredAt": "2026-12-09",
+            "diagnosticOriginDate": "2026-11-04",
+            "baselineRegistrationDate": "2026-12-09",
+            "ticker": "ANET",
+            "parameter": "fixedHorizonEpsCagr",
+            "scenarioReference": "base",
+            "startFiscalYear": 2025,
+            "endFiscalYear": 2030,
+            "years": 5,
+            "startingValue": 2.75,
+            "valueBasis": "GAAP diluted EPS",
+            "baselineEstimate": 0.18,
+            "diagnosticTerminalValue": 7.49,
+            "diagnosticEstimate": 0.221883569013,
+            "priorSigma": null,
+            "standardError": null,
+            "sigmaFloor": null,
+            "uncertaintyRegisteredAt": null,
+            "independenceGroup": "anet-internal-driver-model",
+            "resolutionSource": "first FY2030 10-K",
+            "expectedResolutionBy": "2031-02-28",
+            "resolution": {
+                "resolvedAt": null,
+                "terminalValue": null,
+                "sourceUrl": null
+            }
+        }
+    ]
+}

@@ -1,7 +1,25 @@
-# Fermat–Pascal + Kelly Valuation & Positioning Engine
+# Financial Valuation & Portfolio Decision Architecture
 
-Canonical specification of the live financial valuation, position-sizing, and
-belief-audit engine across `scripts/analysis/` and `js/pages/analysis/`.
+Canonical specification of the repository's research-to-decision system across
+`scripts/analysis/` and `js/pages/analysis/`: evidence and data ownership,
+scenario total-return valuation, GH-7/BRB sizing, deterministic decision gates,
+belief and calibration loops, research operations, and portfolio risk attribution.
+
+Fermat–Pascal scenarios and Kelly sizing are core components (§§2–4), not the
+entire architecture. The historical filename remains unchanged so existing docs,
+skills, and agent instructions retain stable links.
+
+## System Map
+
+| Layer                          | Sections | Responsibility                                                                |
+| ------------------------------ | -------- | ----------------------------------------------------------------------------- |
+| Evidence & data foundation     | §1       | Universe, field ownership, generated-data boundaries, and evidence provenance |
+| Valuation                      | §2       | Fermat–Pascal scenario total return, expected CAGR, and entry-value curves    |
+| Position sizing                | §3       | GH-7 Kelly, BRB drawdown constraints, and joint portfolio optimization        |
+| Decisions                      | §4       | Deterministic thesis, valuation, and sizing gates                             |
+| Learning & research operations | §5       | Belief gaps, knowledge priors, calibration, monitoring, and audit workflows   |
+| Portfolio attribution          | §6       | Risk-adjusted performance and multi-factor attribution                        |
+| Extensions                     | §7       | Implemented and deferred research layers, with promotion rationale            |
 
 ## Documentation Map
 
@@ -334,10 +352,12 @@ $\Delta w = w_{\text{rec}} - w_{\text{curr}}$:
 
 ---
 
-## 5. FEP Belief-Gap Diagnostics, Anki Prior & Calibration CLIs
+## 5. Evidence, Belief, Calibration & Research Operations
 
 Full mathematical derivations and `/grill-me` decisions live in
 [docs/research/fep-belief-update-design.md](research/fep-belief-update-design.md).
+
+### 5.1 Belief-gap and knowledge priors
 
 - **Expectations & Kelly Inverter (`scripts/analysis/belief_gap.py`,
   `make belief-gap`):** Read-only, zero-network CLI matching `lab.js` localhost
@@ -361,6 +381,9 @@ Full mathematical derivations and `/grill-me` decisions live in
   PageRank still qualify) while respecting the R2 privacy boundary: card
   fields, tags, counts, and `noteId`s stay in chat or gitignored `.agents/state/`
   and are never transcribed into git-tracked `fund` files.
+
+### 5.2 Monitoring, calibration & decision governance
+
 - **Event, Risk-Alert & Calibration Sweeps:**
     - `scripts/analysis/event_scanner.py` scans EDGAR filings
       (`8-K`, `10-Q`, `10-K`, `S-1`, `424B4`) and journal `review_date`s to emit
@@ -403,6 +426,15 @@ Full mathematical derivations and `/grill-me` decisions live in
       (honoring `overrides.eps` ahead of `market.eps`, populating
       `modeled_value`/`unit`, and supporting opt-in `--apply` persistence;
       `kelly-tier-b-design.md`, Design 4).
+    - `scripts/analysis/parameter_posteriors.py` computes guarded, read-only
+      Gaussian parameter diagnostics from explicit same-unit estimates and
+      standard errors, with correlated-evidence caps, conflict review, and
+      disclosed variance floors. It cannot modify scenarios, verdicts, or sizing.
+    - `scripts/analysis/rolling_origin_evaluation.py` evaluates frozen origins in
+      `docs/research/parameter-evaluations.json` at historical cutoffs. Resolved
+      records score baseline, diagnostic, and eligible posterior errors and
+      interval coverage; unresolved or uncertainty-free records remain pending
+      or point-estimate-only. No report automatically authorizes promotion.
     - `scripts/analysis/investment_lessons.py` (`make lessons`, `show` /
       `record` / `verify`) maintains the git-tracked cross-ticker investment
       post-mortem ledger (`data/analysis/lessons.jsonl`), loaded at the start
@@ -462,7 +494,7 @@ Full mathematical derivations and `/grill-me` decisions live in
       to gitignored `.agents/state/` while `--public-out` writes strictly
       financial-only JSON for git/Pages.
 
-### 5.1 Harness-Neutral Yahoo CSV Screener Input
+### 5.3 Harness-Neutral Yahoo CSV Screener Input
 
 `scripts/analysis/screener.py --yahoo-csv PATH` imports Yahoo-compatible
 stock-info CSV rows into the selected `--cache` before screening. The importer
@@ -491,7 +523,7 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
 
 ---
 
-## 6. Portfolio Risk-Adjusted Ratios & Multi-Factor Attribution
+## 6. Portfolio Risk, Performance & Factor Attribution
 
 - **Terminal `stats ratio` (`scripts/ratios/calculate_ratios.py`):** Computes
   portfolio and benchmark risk metrics from weekday-filtered daily returns
@@ -512,7 +544,7 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
 
 ---
 
-## 7. Unimplemented / Roadmap Layers
+## 7. Research Roadmap & Deferred Layers
 
 Deferred Tier-B layers are specified in
 [docs/research/kelly-tier-b-design.md](research/kelly-tier-b-design.md);
