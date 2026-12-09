@@ -18,6 +18,17 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   `scripts/agents/check_commit_message.py` (keep commit-title guidance generic
   per target `AGENTS.md`). Jules routines and `bot-pr-rescue` are retired
   across all four repos.
+- **Lint targets must never include gitignored cache dirs** (`.agents/state/`
+  holds sibling-repo sync copies; a gate that globs them lints another repo's
+  files). Current protections: fund — `.markdownlint-cli2.jsonc` with
+  `gitignore: true` (CLI2 does not read `.markdownlintignore`), plus
+  `.agents/state/**` in `eslint.config.cjs`/`.stylelintignore`; ryusoh.github.io
+  — CLI-glob `"#.agents/state/**"`, same eslint ignore, `.agents/state/` in
+  `.prettierignore`; anki — all md tools take `git ls-files` lists and prettier
+  runs with `--ignore-path .gitignore`; networking — no md linter, but
+  `.prettierignore` lists caches without `.agents/` (no state dir today).
+  When adding a gate to any repo, prefer gitignore-aware targeting or an
+  explicit ignore entry for `.agents/state/`.
 - This skill exists in all four repos with perspective flipped to the home
   repo; sync improvements to this skill back to the other three copies.
 
