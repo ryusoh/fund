@@ -1,0 +1,5 @@
+{
+    // Respect .gitignore when expanding lint targets: gitignored caches
+    // (e.g. .agents/state/ sibling-repo sync copies) must not gate this repo.
+    "gitignore": true
+}
