@@ -449,6 +449,9 @@ def test_live_repo_read_only_smoke() -> None:
     assert by_sym["CBRS"]["passed"] is True
     assert "DRIVER_EPS_DRIFT" in by_sym["ANET"]["hardFailures"]
     assert "CALIBRATION_OVERCONFIDENCE" in by_sym["ANET"]["warnings"]
+    for item in report["tickers"]:
+        parity = next(c for c in item["checks"] if c["gate"] == "THESIS_MD_SCENARIO_PARITY")
+        assert parity["status"] == "PASS"
 
 
 def test_git_diff_baseline_resolution_and_edge_branches(
@@ -544,3 +547,108 @@ def test_git_diff_baseline_resolution_and_edge_branches(
     )
     assert verify_thesis.main(["stats", "--log-path", str(log_path)]) == 0
     assert "Failed gates: DRIVER_EPS_DRIFT=1" in capsys.readouterr().out
+
+
+def test_thesis_md_scenario_parity_formats_and_drift(tmp_path: Path) -> None:
+    cfg = _base_config()
+    assert (
+        verify_thesis.check_thesis_md_scenario_parity("TEST", cfg, repo_root=tmp_path)["status"]
+        == "SKIP"
+    )
+
+    thesis_dir = tmp_path / "docs" / "thesis"
+    thesis_dir.mkdir(parents=True)
+    thesis_md = thesis_dir / "TEST.md"
+
+    # Inline JSON mapping format (AEHR/CBRS style) passes
+    thesis_md.write_text(
+        "\n".join(
+            [
+                "### 4.2 Bull Case",
+                "- JSON mapping: `prob`: 0.35, `growth.epsCagr`: 0.25, `valuation.exitPe`: 35",
+                "### 4.3 Base Case",
+                "- JSON mapping: `prob`: 0.50, `growth.epsCagr`: 0.15, `valuation.exitPe`: 25",
+                "### 4.4 Bear Case",
+                "- JSON mapping: `prob`: 0.15, `growth.epsCagr`: 0.05, `valuation.exitPe`: 18",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    res_inline = verify_thesis.check_thesis_md_scenario_parity("TEST", cfg, repo_root=tmp_path)
+    assert res_inline["status"] == "PASS"
+
+    # Bullet-list format (ANET/GOOG/PDD/VT style) passes; later #### prose does not overwrite
+    thesis_md.write_text(
+        "\n".join(
+            [
+                "### 4.2 Bull Case",
+                "- `prob`: 0.35",
+                "- `growth.epsCagr`: 0.25",
+                "- `valuation.exitPe`: 35",
+                "#### 4.2.4 Evidence",
+                "- `prob`: 0.99 mentioned only in prose note",
+                "### 4.3 Base Case",
+                "- `prob`: 0.50",
+                "- `growth.epsCagr`: 0.15",
+                "- `valuation.exitPe`: 25",
+                "### 4.4 Bear Case",
+                "- `prob`: 0.15",
+                "- `growth.epsCagr`: 0.05",
+                "- `valuation.exitPe`: 18",
+                "### 4.5 Synthesis",
+                "- Summary section resets active scenario heading",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    res_bullets = verify_thesis.check_thesis_md_scenario_parity("TEST", cfg, repo_root=tmp_path)
+    assert res_bullets["status"] == "PASS"
+
+    # Value drift, missing field, missing scenario, and extra md scenario all FAIL
+    thesis_md.write_text(
+        "\n".join(
+            [
+                "### 4.2 Bull Case",
+                "- `prob`: 0.35",
+                "- `growth.epsCagr`: 0.30",
+                "### 4.3 Base Case",
+                "- `prob`: 0.50",
+                "- `growth.epsCagr`: 0.15",
+                "- `valuation.exitPe`: 25",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    res_fail = verify_thesis.check_thesis_md_scenario_parity("TEST", cfg, repo_root=tmp_path)
+    assert res_fail["status"] == "FAIL"
+    assert "[bull].epsCagr md=0.3 != json=0.25" in res_fail["detail"]
+    assert "[bull].exitPe missing in TEST.md" in res_fail["detail"]
+    assert "[bear] missing in TEST.md" in res_fail["detail"]
+
+    # Extra scenario in md absent from JSON fails; empty incomparable sets skip
+    cfg_no_bear = _base_config()
+    cfg_no_bear["scenarios"] = cfg_no_bear["scenarios"][:2]
+    thesis_md.write_text(
+        "\n".join(
+            [
+                "### 4.2 Bull Case",
+                "- JSON mapping: `prob`: 0.35, `growth.epsCagr`: 0.25, `valuation.exitPe`: 35",
+                "### 4.3 Base Case",
+                "- JSON mapping: `prob`: 0.50, `growth.epsCagr`: 0.15, `valuation.exitPe`: 25",
+                "### 4.4 Bear Case",
+                "- JSON mapping: `prob`: 0.15, `growth.epsCagr`: 0.05, `valuation.exitPe`: 18",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    res_extra = verify_thesis.check_thesis_md_scenario_parity(
+        "TEST", cfg_no_bear, repo_root=tmp_path
+    )
+    assert res_extra["status"] == "FAIL"
+    assert "[bear] in TEST.md missing in TEST.json" in res_extra["detail"]
+
+    thesis_md.write_text("# TEST\n\nNo scenario sections.\n", encoding="utf-8")
+    res_skip = verify_thesis.check_thesis_md_scenario_parity(
+        "TEST", {"scenarios": [{"id": "custom", "prob": 1.0}]}, repo_root=tmp_path
+    )
+    assert res_skip["status"] == "SKIP"

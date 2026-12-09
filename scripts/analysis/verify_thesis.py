@@ -47,6 +47,16 @@ SEC_CONFIRM_RE = re.compile(
     r"(?:confirm(?:ed)?\s*pass|verify)[^\d]{0,16}(\d+(?:\.\d+)?)\s*(%?)",
     re.IGNORECASE,
 )
+THESIS_SCENARIO_HEADING_RE = re.compile(
+    r"^###\s+(?:4\.\d+\s+)?(Bull|Base|Bear)\b",
+    re.IGNORECASE,
+)
+MD_SECTION_BREAK_RE = re.compile(r"^#{1,3}\s+")
+THESIS_FIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("prob", re.compile(r"`prob`\s*:\s*(-?\d+(?:\.\d+)?)")),
+    ("epsCagr", re.compile(r"`growth\.epsCagr`\s*:\s*(-?\d+(?:\.\d+)?)")),
+    ("exitPe", re.compile(r"`valuation\.exitPe`\s*:\s*(-?\d+(?:\.\d+)?)")),
+)
 
 
 def _finite_float(value: Any) -> float | None:
@@ -186,6 +196,108 @@ def check_scenario_prob_sum(config: dict[str, Any]) -> dict[str, Any]:
         "PASS",
         "HARD",
         f"{len(scenarios)} scenarios sum to {total:.4f}",
+    )
+
+
+def parse_thesis_md_scenarios(raw_md: str) -> dict[str, dict[str, float]]:
+    """Extract Bull/Base/Bear prob, growth.epsCagr, and valuation.exitPe from thesis Markdown."""
+    parsed: dict[str, dict[str, float]] = {}
+    current_id: str | None = None
+    for line in raw_md.splitlines():
+        heading = THESIS_SCENARIO_HEADING_RE.match(line)
+        if heading:
+            current_id = heading.group(1).lower()
+            parsed.setdefault(current_id, {})
+            continue
+        if MD_SECTION_BREAK_RE.match(line):
+            current_id = None
+            continue
+        if current_id is None:
+            continue
+        bucket = parsed[current_id]
+        for field_name, pattern in THESIS_FIELD_PATTERNS:
+            if field_name in bucket:
+                continue
+            match = pattern.search(line)
+            if match:
+                bucket[field_name] = float(match.group(1))
+    return parsed
+
+
+def _compare_md_scenario(
+    sid: str,
+    ticker: str,
+    json_scen: dict[str, Any],
+    md_fields: dict[str, float],
+) -> list[str]:
+    raw_growth = json_scen.get("growth")
+    raw_val = json_scen.get("valuation")
+    growth: dict[str, Any] = raw_growth if isinstance(raw_growth, dict) else {}
+    val: dict[str, Any] = raw_val if isinstance(raw_val, dict) else {}
+    json_values = {
+        "prob": _finite_float(json_scen.get("prob")),
+        "epsCagr": _finite_float(growth.get("epsCagr")),
+        "exitPe": _finite_float(val.get("exitPe")),
+    }
+    mismatches: list[str] = []
+    for field_name, json_val in json_values.items():
+        if json_val is None:
+            continue
+        if field_name not in md_fields:
+            mismatches.append(f"[{sid}].{field_name} missing in {ticker}.md")
+        elif abs(md_fields[field_name] - json_val) > 1e-4:
+            mismatches.append(
+                f"[{sid}].{field_name} md={md_fields[field_name]:g} != json={json_val:g}"
+            )
+    return mismatches
+
+
+def check_thesis_md_scenario_parity(
+    ticker: str,
+    config: dict[str, Any],
+    *,
+    repo_root: Path = ROOT,
+) -> dict[str, Any]:
+    """Verify Bull/Base/Bear scenario parameters in docs/thesis/<SYM>.md match JSON."""
+    sym = ticker.upper()
+    thesis_path = repo_root / "docs" / "thesis" / f"{sym}.md"
+    if not thesis_path.is_file():
+        return _make_check(
+            "THESIS_MD_SCENARIO_PARITY",
+            "SKIP",
+            "HARD",
+            f"no docs/thesis/{sym}.md present",
+        )
+
+    md_scenarios = parse_thesis_md_scenarios(thesis_path.read_text(encoding="utf-8"))
+    json_by_id = {
+        str(scen.get("id") or "").strip().lower(): scen
+        for scen in (config.get("scenarios") or [])
+        if isinstance(scen, dict) and scen.get("id")
+    }
+    target_ids = [
+        sid for sid in json_by_id if sid in {"bull", "base", "bear"} or sid in md_scenarios
+    ]
+    if not target_ids and not md_scenarios:
+        return _make_check("THESIS_MD_SCENARIO_PARITY", "SKIP", "HARD", "no comparable scenarios")
+
+    mismatches: list[str] = []
+    for sid in target_ids:
+        if sid not in md_scenarios:
+            mismatches.append(f"[{sid}] missing in {sym}.md")
+        else:
+            mismatches.extend(_compare_md_scenario(sid, sym, json_by_id[sid], md_scenarios[sid]))
+    for sid in md_scenarios:
+        if sid not in json_by_id:
+            mismatches.append(f"[{sid}] in {sym}.md missing in {sym}.json")
+
+    if mismatches:
+        return _make_check("THESIS_MD_SCENARIO_PARITY", "FAIL", "HARD", "; ".join(mismatches))
+    return _make_check(
+        "THESIS_MD_SCENARIO_PARITY",
+        "PASS",
+        "HARD",
+        f"{len(target_ids)} scenario(s) match docs/thesis/{sym}.md",
     )
 
 
@@ -795,6 +907,7 @@ def verify_ticker(
     is_held = sym in holdings
     checks: list[dict[str, Any]] = [
         check_scenario_prob_sum(config),
+        check_thesis_md_scenario_parity(sym, config, repo_root=repo_root),
         *check_driver_reconciliation(config, drift_threshold=drift_threshold),
         check_holding_checkpoints(sym, config, is_held=is_held),
         *check_scenario_edit_evidence(
