@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from numpy.typing import NDArray
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import _compute_portfolio_weights, load_analysis_universe
@@ -34,8 +33,6 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
 DEFAULT_ANALYSIS_DIR = DEFAULT_ROOT_DATA_DIR / "analysis"
 TRADING_DAYS_PER_YEAR = 252
-
-FloatArray = NDArray[np.float64]
 
 
 def _load_json_dict(path: Path) -> dict[str, Any]:
@@ -84,7 +81,7 @@ def extract_aligned_daily_returns(
     symbols: list[str],
     lookback_days: int = TRADING_DAYS_PER_YEAR,
     min_overlap_days: int = 30,
-) -> tuple[list[str], FloatArray]:
+) -> tuple[list[str], np.ndarray]:
     """Return aligned weekday simple daily returns (M x N) for the requested symbols."""
     if not symbols:
         raise ValueError("At least one symbol is required")
@@ -109,10 +106,10 @@ def extract_aligned_daily_returns(
 
 
 def build_recentered_gross_returns(
-    daily_returns: FloatArray,
+    daily_returns: np.ndarray,
     target_cagrs: list[float],
     risk_free_rate: float = 0.04,
-) -> FloatArray:
+) -> np.ndarray:
     """Shift empirical gross returns to match target CAGRs and append daily cash column."""
     if daily_returns.ndim != 2 or daily_returns.shape[0] == 0:
         raise ValueError("daily_returns must be a non-empty 2D array")
@@ -140,7 +137,7 @@ def build_recentered_gross_returns(
     return gross
 
 
-def project_capped_simplex(values: FloatArray, upper: FloatArray) -> FloatArray:
+def project_capped_simplex(values: np.ndarray, upper: np.ndarray) -> np.ndarray:
     """Project values onto {b : 0 <= b <= upper, sum(b) = 1} via 80-step bisection."""
     if np.sum(upper) < 1.0 - 1e-9:
         raise ValueError("Sum of upper bounds must be at least 1.0")
@@ -157,7 +154,7 @@ def project_capped_simplex(values: FloatArray, upper: FloatArray) -> FloatArray:
     return projected / total if total > 0.0 else projected
 
 
-def brb_moment_portfolio(gross_returns: FloatArray, weights: FloatArray, lam: float) -> float:
+def brb_moment_portfolio(gross_returns: np.ndarray, weights: np.ndarray, lam: float) -> float:
     """Evaluate E[(r^T b)^(-lam)] safely; returns math.inf on ruin or float overflow."""
     wealth = gross_returns @ weights
     if np.any(wealth <= 1e-12):
@@ -169,11 +166,11 @@ def brb_moment_portfolio(gross_returns: FloatArray, weights: FloatArray, lam: fl
 
 
 def _penalized_obj_grad(
-    gross_returns: FloatArray,
-    weights: FloatArray,
+    gross_returns: np.ndarray,
+    weights: np.ndarray,
     lam: float,
     nu: float,
-) -> tuple[float, FloatArray]:
+) -> tuple[float, np.ndarray]:
     wealth = gross_returns @ weights
     if np.any(wealth <= 1e-12):
         return -math.inf, np.zeros_like(weights)
@@ -193,15 +190,15 @@ def _penalized_obj_grad(
 
 
 def _line_search_step(
-    gross_returns: FloatArray,
-    upper: FloatArray,
-    weights: FloatArray,
+    gross_returns: np.ndarray,
+    upper: np.ndarray,
+    weights: np.ndarray,
     val: float,
-    grad: FloatArray,
+    grad: np.ndarray,
     step: float,
     lam: float,
     nu: float,
-) -> tuple[FloatArray, float, FloatArray, float]:
+) -> tuple[np.ndarray, float, np.ndarray, float]:
     t = step
     while t > 1e-12:
         candidate = project_capped_simplex(weights + t * grad, upper)
@@ -213,13 +210,13 @@ def _line_search_step(
 
 
 def solve_penalized_kelly(
-    gross_returns: FloatArray,
-    upper: FloatArray,
+    gross_returns: np.ndarray,
+    upper: np.ndarray,
     lam: float,
     nu: float,
-    b0: FloatArray | None = None,
+    b0: np.ndarray | None = None,
     max_iters: int = 800,
-) -> FloatArray:
+) -> np.ndarray:
     """Maximize E[log(r^T b)] - nu * E[(r^T b)^(-lam)] over {0 <= b <= upper, sum b = 1}."""
     if b0 is None:
         init = np.zeros(gross_returns.shape[1], dtype=np.float64)
@@ -248,11 +245,11 @@ def solve_penalized_kelly(
 
 
 def solve_joint_brb_kelly(
-    gross_returns: FloatArray,
-    upper: FloatArray,
+    gross_returns: np.ndarray,
+    upper: np.ndarray,
     max_drawdown: float = DEFAULT_MAX_DRAWDOWN,
     drawdown_tolerance: float = DEFAULT_DRAWDOWN_TOLERANCE,
-) -> tuple[FloatArray, float]:
+) -> tuple[np.ndarray, float]:
     """Solve joint BRB drawdown-constrained Kelly weights and dual multiplier nu."""
     lam = _brb_lambda(max_drawdown, drawdown_tolerance)
     b_full = solve_penalized_kelly(gross_returns, upper, lam, 0.0)
@@ -280,8 +277,8 @@ def solve_joint_brb_kelly(
 
 
 def compute_portfolio_brb_bound(
-    gross_returns: FloatArray,
-    weights: FloatArray,
+    gross_returns: np.ndarray,
+    weights: np.ndarray,
     max_drawdown: float = DEFAULT_MAX_DRAWDOWN,
 ) -> float:
     """Compute BRB supermartingale upper bound on P(inf_t W_t < (1 - max_drawdown) W_0)."""
@@ -313,8 +310,8 @@ def compute_portfolio_brb_bound(
 
 
 def _portfolio_stats(
-    gross_returns: FloatArray,
-    weights: FloatArray,
+    gross_returns: np.ndarray,
+    weights: np.ndarray,
     symbols: list[str],
     max_drawdown: float,
 ) -> dict[str, Any]:
@@ -333,7 +330,7 @@ def _portfolio_stats(
     }
 
 
-def _weighted_avg_corr(daily_returns: FloatArray, weights: FloatArray) -> float | None:
+def _weighted_avg_corr(daily_returns: np.ndarray, weights: np.ndarray) -> float | None:
     risky_w = weights[:-1]
     if daily_returns.shape[1] < 2 or float(np.sum(risky_w)) <= 0.0:
         return None
@@ -394,7 +391,7 @@ def _select_active_tickers(
 def _normalize_half_kelly_vector(
     half_kellys: list[float | None],
     max_weights: list[float],
-) -> FloatArray:
+) -> np.ndarray:
     raw = np.array(
         [
             min(float(hk), w_max) if hk is not None and hk > 0.0 else 0.0

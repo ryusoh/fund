@@ -156,6 +156,8 @@ visual is a draft marked "visual review required".
   `docs/agentic-quality-gates.md`.
 - The pre-commit hook's whole-tree mypy run is authoritative: a scoped mypy
   pass does not clear test annotations or `Optional` handling for the full gate.
+  Pre-commit's `mirrors-mypy` runs without `numpy` stubs, so annotate arrays as
+  `np.ndarray` rather than `NDArray[...]`.
 - Jest runs silent (`console.log` prints nothing) and under `TZ=UTC`, while
   the user's browser is UTC+8 — a date off-by-one can be green in tests and
   wrong in the browser. Read `docs/testing-notes.md` before debugging an odd
