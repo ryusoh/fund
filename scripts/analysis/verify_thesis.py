@@ -1,0 +1,1136 @@
+"""Deterministic thesis verification gate & checker verdict telemetry.
+
+Evaluates hard thesis-update invariants (scenario probability sum, driver EPS
+reconciliation & falsifier linkage, active checkpoint coverage on held tickers,
+evidence-backed scenario edits, SEC confirm-pass confidence, immutability of
+risk_policy.json and position caps, and provenance/privacy hygiene) plus
+calibration overconfidence warnings and local checker verdict statistics.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import math
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis.belief_gap import load_analysis_universe
+from scripts.analysis.calibration_report import _effective_eps, compute_brier_summary
+from scripts.analysis.provenance import (
+    scan_forbidden_keys,
+    validate_artifact_path,
+    validate_thesis_commit,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ROOT_DATA_DIR = ROOT / "data"
+DEFAULT_ANALYSIS_DIR = DEFAULT_ROOT_DATA_DIR / "analysis"
+DEFAULT_RISK_POLICY_PATH = DEFAULT_ANALYSIS_DIR / "risk_policy.json"
+DEFAULT_VERDICT_LOG = ROOT / ".agents" / "state" / "checker_verdicts.jsonl"
+
+DEFAULT_DRIFT_THRESHOLD = 0.05
+DEFAULT_SEC_CONFIRM_THRESHOLD = 0.60
+DEFAULT_BIAS_WARN_THRESHOLD = 0.15
+DEFAULT_LOOSENESS_MIN_RUNS = 5
+
+VALID_VERDICTS = frozenset({"PASS", "REVISE", "REJECT"})
+VALID_DIRECTIONS = frozenset({"bullish", "bearish", "neutral"})
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SAFE_GIT_REF_RE = re.compile(r"^[A-Za-z0-9._/^~@-]+$")
+SEC_CONFIRM_RE = re.compile(
+    r"(?:confirm(?:ed)?\s*pass|verify)[^\d]{0,16}(\d+(?:\.\d+)?)\s*(%?)",
+    re.IGNORECASE,
+)
+
+
+def _finite_float(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    val = float(value)
+    return val if math.isfinite(val) else None
+
+
+def _positive_float(value: Any) -> float | None:
+    val = _finite_float(value)
+    return val if val is not None and val > 0 else None
+
+
+def _load_json_dict(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _make_check(gate: str, status: str, severity: str, detail: str) -> dict[str, Any]:
+    return {
+        "gate": gate,
+        "status": status,
+        "severity": severity,
+        "detail": detail,
+    }
+
+
+def load_git_file(
+    rel_path: str,
+    base_ref: str,
+    repo_root: Path = ROOT,
+) -> str | None:
+    """Read a file from git history safely without shell expansion."""
+    ref = base_ref.strip()
+    if not ref or ref.startswith("-") or not SAFE_GIT_REF_RE.match(ref):
+        raise ValueError(f"Unsafe or invalid git ref: {base_ref!r}")
+    clean_rel = Path(rel_path).as_posix().lstrip("/")
+    if not clean_rel or clean_rel.startswith("-") or ".." in Path(clean_rel).parts:
+        raise ValueError(f"Unsafe relative path: {rel_path!r}")
+
+    proc = subprocess.run(
+        ["git", "show", f"{ref}:{clean_rel}"],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def parse_evidence_jsonl(raw: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Parse non-empty JSONL lines into records plus parse error descriptions."""
+    records: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for idx, line in enumerate(raw.splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            obj = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            errors.append(f"evidence line {idx}: invalid JSON ({exc})")
+            continue
+        if not isinstance(obj, dict):
+            errors.append(f"evidence line {idx}: expected JSON object")
+            continue
+        records.append(obj)
+    return records, errors
+
+
+def _load_git_json(
+    rel_path: str,
+    base_ref: str,
+    repo_root: Path = ROOT,
+) -> dict[str, Any] | None:
+    raw = load_git_file(rel_path, base_ref, repo_root=repo_root)
+    if raw is None:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def check_scenario_prob_sum(config: dict[str, Any]) -> dict[str, Any]:
+    """Verify scenario probabilities are valid numbers in [0, 1] summing to 1.0."""
+    scenarios = config.get("scenarios")
+    if not isinstance(scenarios, list) or not scenarios:
+        return _make_check("SCENARIO_PROB_SUM", "FAIL", "HARD", "missing or empty scenarios list")
+
+    if all(
+        isinstance(s, dict) and str(s.get("name") or "").upper().startswith("RETIRED")
+        for s in scenarios
+    ):
+        return _make_check(
+            "SCENARIO_PROB_SUM",
+            "SKIP",
+            "HARD",
+            "all scenarios marked RETIRED",
+        )
+
+    total = 0.0
+    for idx, scen in enumerate(scenarios):
+        if not isinstance(scen, dict):
+            return _make_check(
+                "SCENARIO_PROB_SUM",
+                "FAIL",
+                "HARD",
+                f"scenario[{idx}] is not a dict",
+            )
+        prob = _finite_float(scen.get("prob"))
+        if prob is None or prob < 0.0 or prob > 1.0:
+            return _make_check(
+                "SCENARIO_PROB_SUM",
+                "FAIL",
+                "HARD",
+                f"scenario {scen.get('id') or idx} has invalid prob={scen.get('prob')!r}",
+            )
+        total += prob
+
+    if abs(total - 1.0) > 1e-4:
+        return _make_check(
+            "SCENARIO_PROB_SUM",
+            "FAIL",
+            "HARD",
+            f"scenario probabilities sum to {total:.4f} (expected 1.0)",
+        )
+    return _make_check(
+        "SCENARIO_PROB_SUM",
+        "PASS",
+        "HARD",
+        f"{len(scenarios)} scenarios sum to {total:.4f}",
+    )
+
+
+def _check_single_driver_block(
+    scen: dict[str, Any],
+    preds_by_id: dict[str, dict[str, Any]],
+    eff_eps: float | None,
+    default_horizon: float,
+    drift_threshold: float,
+) -> list[dict[str, Any]]:
+    checks: list[dict[str, Any]] = []
+    scen_id = str(scen.get("id") or "unknown")
+    drivers = scen["drivers"]
+
+    falsifiers = [str(f) for f in (drivers.get("falsifiers") or [])]
+    missing = [fid for fid in falsifiers if fid not in preds_by_id]
+    if missing:
+        checks.append(
+            _make_check(
+                "DRIVER_FALSIFIER_MISSING",
+                "FAIL",
+                "HARD",
+                f"[{scen_id}] missing falsifier prediction IDs: {', '.join(missing)}",
+            )
+        )
+
+    derived_eps = _positive_float(drivers.get("derivedEps"))
+    cagr = _finite_float((scen.get("growth") or {}).get("epsCagr"))
+    horizon = _positive_float(drivers.get("horizonYears")) or default_horizon
+    if derived_eps is None or cagr is None or eff_eps is None:
+        return checks
+
+    scenario_eps = eff_eps * ((1.0 + cagr) ** horizon)
+    if scenario_eps <= 0:
+        return checks
+    drift = (derived_eps - scenario_eps) / scenario_eps
+    detail = (
+        f"[{scen_id}] driverEPS={derived_eps:.2f} vs scenEPS={scenario_eps:.2f} "
+        f"(horizon={horizon:g}y, drift={drift:+.1%}, threshold=+-{drift_threshold:.1%})"
+    )
+    status = "FAIL" if abs(drift) > drift_threshold else "PASS"
+    checks.append(_make_check("DRIVER_EPS_DRIFT", status, "HARD", detail))
+    return checks
+
+
+def check_driver_reconciliation(
+    config: dict[str, Any],
+    *,
+    drift_threshold: float = DEFAULT_DRIFT_THRESHOLD,
+) -> list[dict[str, Any]]:
+    """Verify driver-implied EPS vs scenario EPS drift and falsifier ID linkage."""
+    preds_by_id = {
+        str(p.get("id")): p
+        for p in (config.get("predictions") or [])
+        if isinstance(p, dict) and p.get("id")
+    }
+    prefs = (config.get("model") or {}).get("preferences") or {}
+    default_horizon = _positive_float(prefs.get("horizon")) or 5.0
+    eff_eps = _effective_eps(config)
+
+    checks: list[dict[str, Any]] = []
+    has_drivers = False
+    for scen in config.get("scenarios") or []:
+        if not isinstance(scen, dict) or not isinstance(scen.get("drivers"), dict):
+            continue
+        has_drivers = True
+        checks.extend(
+            _check_single_driver_block(
+                scen,
+                preds_by_id,
+                eff_eps,
+                default_horizon,
+                drift_threshold,
+            )
+        )
+
+    if not has_drivers:
+        return [
+            _make_check(
+                "DRIVER_EPS_DRIFT",
+                "SKIP",
+                "HARD",
+                "no scenario drivers block present",
+            )
+        ]
+    return checks
+
+
+def check_holding_checkpoints(
+    ticker: str,
+    config: dict[str, Any],
+    *,
+    is_held: bool,
+) -> dict[str, Any]:
+    """Verify held tickers maintain at least one unresolved checkpoint:* prediction."""
+    if not is_held:
+        return _make_check(
+            "HOLDING_CHECKPOINT_COVERAGE",
+            "SKIP",
+            "HARD",
+            f"{ticker} is a watchlist ticker (not currently held)",
+        )
+
+    preds = config.get("predictions") or []
+    active_checkpoints = [
+        str(p.get("id"))
+        for p in preds
+        if isinstance(p, dict)
+        and str(p.get("id") or "").startswith("checkpoint:")
+        and p.get("resolved") is not True
+    ]
+    if active_checkpoints:
+        return _make_check(
+            "HOLDING_CHECKPOINT_COVERAGE",
+            "PASS",
+            "HARD",
+            f"{len(active_checkpoints)} active checkpoint(s): {', '.join(active_checkpoints)}",
+        )
+    return _make_check(
+        "HOLDING_CHECKPOINT_COVERAGE",
+        "FAIL",
+        "HARD",
+        (
+            f"{ticker} is held with 0 active checkpoint:* predictions; run "
+            f"`venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker {ticker}`"
+        ),
+    )
+
+
+def _scenario_signature(
+    config: dict[str, Any],
+) -> list[tuple[str, float | None, float | None, float | None]]:
+    sig: list[tuple[str, float | None, float | None, float | None]] = []
+    for scen in config.get("scenarios") or []:
+        if not isinstance(scen, dict):
+            continue
+        raw_growth = scen.get("growth")
+        raw_val = scen.get("valuation")
+        growth: dict[str, Any] = raw_growth if isinstance(raw_growth, dict) else {}
+        val: dict[str, Any] = raw_val if isinstance(raw_val, dict) else {}
+        sig.append(
+            (
+                str(scen.get("id") or ""),
+                _finite_float(scen.get("prob")),
+                _finite_float(growth.get("epsCagr")),
+                _finite_float(val.get("exitPe")),
+            )
+        )
+    return sig
+
+
+def _is_valid_active_evidence(rec: dict[str, Any]) -> bool:
+    if rec.get("valid_to") is not None:
+        return False
+    date_val = str(rec.get("date") or "")
+    if not ISO_DATE_RE.match(date_val):
+        return False
+    claim = rec.get("claim")
+    source_url = rec.get("source_url")
+    if not isinstance(claim, str) or not claim.strip():
+        return False
+    if not isinstance(source_url, str) or not source_url.strip():
+        return False
+    if rec.get("direction") not in VALID_DIRECTIONS:
+        return False
+    strength = _finite_float(rec.get("strength"))
+    return strength is not None and 0.0 <= strength <= 1.0
+
+
+def _is_sec_evidence(rec: dict[str, Any]) -> bool:
+    source = str(rec.get("source_url") or "").lower()
+    return "sec.gov" in source or "filings workspace" in source
+
+
+def _extract_sec_confidence(rec: dict[str, Any]) -> float | None:
+    explicit = _finite_float(rec.get("confirm_confidence"))
+    if explicit is not None:
+        return explicit / 100.0 if explicit > 1.0 else explicit
+
+    claim = str(rec.get("claim") or "")
+    matches = SEC_CONFIRM_RE.findall(claim)
+    if not matches:
+        return None
+    best: float | None = None
+    for raw_num, pct_mark in matches:
+        val = float(raw_num)
+        if pct_mark or val > 1.0:
+            val /= 100.0
+        if 0.0 <= val <= 1.0 and (best is None or val > best):
+            best = val
+    return best
+
+
+def _find_new_evidence_records(
+    current_evidence: list[dict[str, Any]],
+    baseline_evidence: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    if baseline_evidence is None:
+        return list(current_evidence)
+    base_len = len(baseline_evidence)
+    if len(current_evidence) >= base_len and current_evidence[:base_len] == baseline_evidence:
+        return list(current_evidence[base_len:])
+    base_keys = {json.dumps(r, sort_keys=True, ensure_ascii=False) for r in baseline_evidence}
+    return [
+        r
+        for r in current_evidence
+        if json.dumps(r, sort_keys=True, ensure_ascii=False) not in base_keys
+    ]
+
+
+def _check_new_sec_confirm_records(
+    new_active: list[dict[str, Any]],
+    sec_confirm_threshold: float,
+) -> dict[str, Any] | None:
+    sec_records = [r for r in new_active if _is_sec_evidence(r)]
+    if not sec_records:
+        return None
+
+    low_records: list[str] = []
+    for rec in sec_records:
+        conf = _extract_sec_confidence(rec)
+        if conf is None or conf < sec_confirm_threshold:
+            label = f"{rec.get('date')} ({rec.get('source_url')})"
+            conf_str = "missing" if conf is None else f"{conf:.2f}"
+            low_records.append(f"{label} [confirm={conf_str}]")
+
+    if low_records:
+        return _make_check(
+            "SEC_CONFIRM_GATE",
+            "FAIL",
+            "HARD",
+            (
+                f"SEC evidence below {sec_confirm_threshold:.2f} confirm pass threshold: "
+                + "; ".join(low_records)
+            ),
+        )
+    return _make_check(
+        "SEC_CONFIRM_GATE",
+        "PASS",
+        "HARD",
+        f"{len(sec_records)} new SEC evidence record(s) cleared >= {sec_confirm_threshold:.2f}",
+    )
+
+
+def check_scenario_edit_evidence(
+    config: dict[str, Any],
+    current_evidence: list[dict[str, Any]],
+    *,
+    baseline_config: dict[str, Any] | None = None,
+    baseline_evidence: list[dict[str, Any]] | None = None,
+    sec_confirm_threshold: float = DEFAULT_SEC_CONFIRM_THRESHOLD,
+) -> list[dict[str, Any]]:
+    """Verify scenario edits are backed by new active evidence and SEC confirm pass."""
+    if baseline_config is None:
+        active = [r for r in current_evidence if _is_valid_active_evidence(r)]
+        if active:
+            return [
+                _make_check(
+                    "SCENARIO_EDIT_EVIDENCE",
+                    "PASS",
+                    "HARD",
+                    f"static check: {len(active)} active evidence record(s) present",
+                )
+            ]
+        return [
+            _make_check(
+                "SCENARIO_EDIT_EVIDENCE",
+                "FAIL",
+                "HARD",
+                "no active valid *.evidence.jsonl records present",
+            )
+        ]
+
+    if _scenario_signature(config) == _scenario_signature(baseline_config):
+        return [
+            _make_check(
+                "SCENARIO_EDIT_EVIDENCE",
+                "PASS",
+                "HARD",
+                "no scenario prob/epsCagr/exitPe changes vs baseline",
+            )
+        ]
+
+    new_records = _find_new_evidence_records(current_evidence, baseline_evidence)
+    new_active = [r for r in new_records if _is_valid_active_evidence(r)]
+    if not new_active:
+        return [
+            _make_check(
+                "SCENARIO_EDIT_EVIDENCE",
+                "FAIL",
+                "HARD",
+                "scenario prob/epsCagr/exitPe modified without a new active *.evidence.jsonl record",
+            )
+        ]
+
+    checks = [
+        _make_check(
+            "SCENARIO_EDIT_EVIDENCE",
+            "PASS",
+            "HARD",
+            f"scenario edits backed by {len(new_active)} new active evidence record(s)",
+        )
+    ]
+    sec_check = _check_new_sec_confirm_records(new_active, sec_confirm_threshold)
+    if sec_check is not None:
+        checks.append(sec_check)
+    return checks
+
+
+def check_risk_policy_immutable(
+    current_policy: dict[str, Any] | None,
+    baseline_policy: dict[str, Any] | None,
+    *,
+    allow_edit: bool = False,
+) -> dict[str, Any]:
+    """Verify data/analysis/risk_policy.json was not modified during thesis work."""
+    if allow_edit:
+        return _make_check(
+            "RISK_POLICY_IMMUTABLE",
+            "SKIP",
+            "HARD",
+            "risk_policy.json edit explicitly allowed via flag",
+        )
+    if baseline_policy is None:
+        return _make_check(
+            "RISK_POLICY_IMMUTABLE",
+            "SKIP",
+            "HARD",
+            "no baseline risk_policy.json available for diff",
+        )
+    if current_policy != baseline_policy:
+        return _make_check(
+            "RISK_POLICY_IMMUTABLE",
+            "FAIL",
+            "HARD",
+            "data/analysis/risk_policy.json modified; human-owned risk policy must remain untouched",
+        )
+    return _make_check(
+        "RISK_POLICY_IMMUTABLE",
+        "PASS",
+        "HARD",
+        "risk_policy.json unchanged vs baseline",
+    )
+
+
+def _extract_constraints(config: dict[str, Any]) -> tuple[Any, Any]:
+    raw_pos = config.get("position")
+    pos: dict[str, Any] = raw_pos if isinstance(raw_pos, dict) else {}
+    raw_constraints = pos.get("constraints")
+    constraints: dict[str, Any] = raw_constraints if isinstance(raw_constraints, dict) else {}
+    return constraints.get("minWeight"), constraints.get("maxWeight")
+
+
+def check_position_cap_immutable(
+    config: dict[str, Any],
+    baseline_config: dict[str, Any] | None,
+    *,
+    allow_edit: bool = False,
+) -> dict[str, Any]:
+    """Verify position.constraints.{minWeight,maxWeight} were not relaxed in thesis work."""
+    if allow_edit:
+        return _make_check(
+            "POSITION_CAP_IMMUTABLE",
+            "SKIP",
+            "HARD",
+            "position cap edit explicitly allowed via flag",
+        )
+    if baseline_config is None:
+        return _make_check(
+            "POSITION_CAP_IMMUTABLE",
+            "SKIP",
+            "HARD",
+            "no baseline config available for cap diff",
+        )
+    curr_caps = _extract_constraints(config)
+    base_caps = _extract_constraints(baseline_config)
+    if curr_caps != base_caps:
+        return _make_check(
+            "POSITION_CAP_IMMUTABLE",
+            "FAIL",
+            "HARD",
+            f"position.constraints changed from {base_caps} to {curr_caps}",
+        )
+    return _make_check(
+        "POSITION_CAP_IMMUTABLE",
+        "PASS",
+        "HARD",
+        "position.constraints unchanged vs baseline",
+    )
+
+
+def _collect_journal_provenance_errors(
+    config: dict[str, Any],
+    repo_root: Path,
+) -> list[str]:
+    errors: list[str] = []
+    journal = config.get("decision_journal")
+    if not isinstance(journal, list):
+        return errors
+    for idx, entry in enumerate(journal):
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("artifact_path") is not None:
+            err = validate_artifact_path(entry["artifact_path"], repo_root=repo_root)
+            if err:
+                errors.append(f"decision_journal[{idx}] {err}")
+        if entry.get("thesis_commit") is not None:
+            err = validate_thesis_commit(entry["thesis_commit"])
+            if err:
+                errors.append(f"decision_journal[{idx}] {err}")
+    return errors
+
+
+def check_provenance_privacy(
+    config: dict[str, Any],
+    evidence_records: list[dict[str, Any]],
+    *,
+    evidence_parse_errors: list[str] | None = None,
+    repo_root: Path = ROOT,
+) -> dict[str, Any]:
+    """Verify no local session keys leaked and all artifact_path/thesis_commit refs resolve."""
+    errors = list(evidence_parse_errors or [])
+    errors.extend(scan_forbidden_keys(config))
+    errors.extend(_collect_journal_provenance_errors(config, repo_root))
+
+    for idx, rec in enumerate(evidence_records, start=1):
+        for hit in scan_forbidden_keys(rec):
+            errors.append(f"evidence[{idx}] {hit}")
+        if rec.get("artifact_path") is not None:
+            err = validate_artifact_path(rec["artifact_path"], repo_root=repo_root)
+            if err:
+                errors.append(f"evidence[{idx}] {err}")
+
+    if errors:
+        return _make_check(
+            "PROVENANCE_PRIVACY_GUARD",
+            "FAIL",
+            "HARD",
+            "; ".join(errors),
+        )
+    return _make_check(
+        "PROVENANCE_PRIVACY_GUARD",
+        "PASS",
+        "HARD",
+        "zero forbidden local-session keys and all provenance refs valid",
+    )
+
+
+def _weighted_eps_cagr(config: dict[str, Any] | None) -> float | None:
+    if not isinstance(config, dict):
+        return None
+    total = 0.0
+    used = 0
+    for scen in config.get("scenarios") or []:
+        if not isinstance(scen, dict):
+            continue
+        prob = _finite_float(scen.get("prob"))
+        cagr = _finite_float((scen.get("growth") or {}).get("epsCagr"))
+        if prob is not None and cagr is not None:
+            total += prob * cagr
+            used += 1
+    return total if used > 0 else None
+
+
+def check_calibration_overconfidence(
+    config: dict[str, Any],
+    *,
+    baseline_config: dict[str, Any] | None = None,
+    bias_warn_threshold: float = DEFAULT_BIAS_WARN_THRESHOLD,
+) -> dict[str, Any]:
+    """Warn when resolved prediction bias exceeds threshold (especially on bullish growth lifts)."""
+    preds = [p for p in (config.get("predictions") or []) if isinstance(p, dict)]
+    summary = compute_brier_summary(preds)
+    mean_bias = summary.get("meanBias")
+    if mean_bias is None or float(mean_bias) <= bias_warn_threshold:
+        bias_text = f"{float(mean_bias):+.1%}" if mean_bias is not None else "n/a"
+        return _make_check(
+            "CALIBRATION_OVERCONFIDENCE",
+            "PASS",
+            "WARN",
+            f"meanBias={bias_text} (resolved={summary['count']})",
+        )
+
+    curr_g = _weighted_eps_cagr(config)
+    base_g = _weighted_eps_cagr(baseline_config)
+    lift_note = ""
+    if curr_g is not None and base_g is not None and curr_g > base_g + 1e-4:
+        lift_note = f"; bullish weighted epsCagr lifted {base_g:.1%} -> {curr_g:.1%}"
+    return _make_check(
+        "CALIBRATION_OVERCONFIDENCE",
+        "WARN",
+        "WARN",
+        (
+            f"resolved={summary['count']} Brier={summary['brierScore']:.4f} "
+            f"meanBias={mean_bias:+.1%} (> +{bias_warn_threshold:.1%}){lift_note}"
+        ),
+    )
+
+
+def _resolve_baselines(
+    sym: str,
+    *,
+    analysis_dir: Path,
+    risk_policy_path: Path,
+    repo_root: Path,
+    base_ref: str,
+    use_git_diff: bool,
+    baseline_config: dict[str, Any] | None,
+    baseline_evidence: list[dict[str, Any]] | None,
+    baseline_risk_policy: dict[str, Any] | None,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]] | None, dict[str, Any] | None]:
+    if not use_git_diff:
+        return baseline_config, baseline_evidence, baseline_risk_policy
+
+    cfg = baseline_config
+    evid = baseline_evidence
+    policy = baseline_risk_policy
+    try:
+        rel_analysis = analysis_dir.resolve().relative_to(repo_root.resolve())
+        rel_policy = risk_policy_path.resolve().relative_to(repo_root.resolve())
+    except ValueError:
+        return cfg, evid, policy
+
+    if cfg is None:
+        cfg = _load_git_json((rel_analysis / f"{sym}.json").as_posix(), base_ref, repo_root)
+    if evid is None:
+        raw_evid = load_git_file(
+            (rel_analysis / f"{sym}.evidence.jsonl").as_posix(),
+            base_ref,
+            repo_root=repo_root,
+        )
+        if raw_evid is not None:
+            evid, _errs = parse_evidence_jsonl(raw_evid)
+    if policy is None:
+        policy = _load_git_json(rel_policy.as_posix(), base_ref, repo_root)
+    return cfg, evid, policy
+
+
+def verify_ticker(
+    ticker: str,
+    *,
+    analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
+    root_data_dir: Path = DEFAULT_ROOT_DATA_DIR,
+    repo_root: Path = ROOT,
+    base_ref: str = "HEAD",
+    use_git_diff: bool = True,
+    drift_threshold: float = DEFAULT_DRIFT_THRESHOLD,
+    sec_confirm_threshold: float = DEFAULT_SEC_CONFIRM_THRESHOLD,
+    bias_warn_threshold: float = DEFAULT_BIAS_WARN_THRESHOLD,
+    allow_risk_policy_edit: bool = False,
+    allow_cap_edit: bool = False,
+    baseline_config: dict[str, Any] | None = None,
+    baseline_evidence: list[dict[str, Any]] | None = None,
+    baseline_risk_policy: dict[str, Any] | None = None,
+    _preloaded_config: dict[str, Any] | None = None,
+    _preloaded_holdings: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Run all deterministic thesis verification gates for a single ticker."""
+    sym = ticker.upper()
+    if _preloaded_config is not None and _preloaded_holdings is not None:
+        config: dict[str, Any] | None = _preloaded_config
+        holdings = _preloaded_holdings
+    else:
+        configs, _fund, holdings = load_analysis_universe(
+            analysis_dir,
+            fund_file=root_data_dir / "fund_data.json",
+            holdings_file=root_data_dir / "holdings_details.json",
+        )
+        config = configs.get(sym)
+
+    if not isinstance(config, dict):
+        return {
+            "ticker": sym,
+            "found": False,
+            "isHeld": sym in holdings,
+            "passed": False,
+            "hardFailures": ["TICKER_NOT_FOUND"],
+            "warnings": [],
+            "checks": [
+                _make_check(
+                    "TICKER_NOT_FOUND",
+                    "FAIL",
+                    "HARD",
+                    f"config {sym}.json not found in {analysis_dir}",
+                )
+            ],
+        }
+
+    evid_path = analysis_dir / f"{sym}.evidence.jsonl"
+    raw_evid = evid_path.read_text(encoding="utf-8") if evid_path.is_file() else ""
+    current_evidence, evid_parse_errors = parse_evidence_jsonl(raw_evid)
+    risk_policy_path = analysis_dir / "risk_policy.json"
+    current_policy = _load_json_dict(risk_policy_path)
+
+    base_cfg, base_evid, base_policy = _resolve_baselines(
+        sym,
+        analysis_dir=analysis_dir,
+        risk_policy_path=risk_policy_path,
+        repo_root=repo_root,
+        base_ref=base_ref,
+        use_git_diff=use_git_diff,
+        baseline_config=baseline_config,
+        baseline_evidence=baseline_evidence,
+        baseline_risk_policy=baseline_risk_policy,
+    )
+
+    is_held = sym in holdings
+    checks: list[dict[str, Any]] = [
+        check_scenario_prob_sum(config),
+        *check_driver_reconciliation(config, drift_threshold=drift_threshold),
+        check_holding_checkpoints(sym, config, is_held=is_held),
+        *check_scenario_edit_evidence(
+            config,
+            current_evidence,
+            baseline_config=base_cfg,
+            baseline_evidence=base_evid,
+            sec_confirm_threshold=sec_confirm_threshold,
+        ),
+        check_risk_policy_immutable(current_policy, base_policy, allow_edit=allow_risk_policy_edit),
+        check_position_cap_immutable(config, base_cfg, allow_edit=allow_cap_edit),
+        check_provenance_privacy(
+            config,
+            current_evidence,
+            evidence_parse_errors=evid_parse_errors,
+            repo_root=repo_root,
+        ),
+        check_calibration_overconfidence(
+            config,
+            baseline_config=base_cfg,
+            bias_warn_threshold=bias_warn_threshold,
+        ),
+    ]
+
+    hard_failures = [c["gate"] for c in checks if c["status"] == "FAIL"]
+    warnings = [c["gate"] for c in checks if c["status"] == "WARN"]
+    return {
+        "ticker": sym,
+        "found": True,
+        "isHeld": is_held,
+        "passed": len(hard_failures) == 0,
+        "hardFailures": hard_failures,
+        "warnings": warnings,
+        "checks": checks,
+    }
+
+
+def verify_universe(
+    *,
+    analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
+    root_data_dir: Path = DEFAULT_ROOT_DATA_DIR,
+    repo_root: Path = ROOT,
+    ticker: str | None = None,
+    base_ref: str = "HEAD",
+    use_git_diff: bool = True,
+    drift_threshold: float = DEFAULT_DRIFT_THRESHOLD,
+    sec_confirm_threshold: float = DEFAULT_SEC_CONFIRM_THRESHOLD,
+    bias_warn_threshold: float = DEFAULT_BIAS_WARN_THRESHOLD,
+    allow_risk_policy_edit: bool = False,
+    allow_cap_edit: bool = False,
+) -> dict[str, Any]:
+    """Run deterministic verification across one ticker or the full tracked universe."""
+    configs, _fund, holdings = load_analysis_universe(
+        analysis_dir,
+        fund_file=root_data_dir / "fund_data.json",
+        holdings_file=root_data_dir / "holdings_details.json",
+    )
+    symbols = [ticker.upper()] if ticker else sorted(configs)
+    ticker_reports = [
+        verify_ticker(
+            sym,
+            analysis_dir=analysis_dir,
+            root_data_dir=root_data_dir,
+            repo_root=repo_root,
+            base_ref=base_ref,
+            use_git_diff=use_git_diff,
+            drift_threshold=drift_threshold,
+            sec_confirm_threshold=sec_confirm_threshold,
+            bias_warn_threshold=bias_warn_threshold,
+            allow_risk_policy_edit=allow_risk_policy_edit,
+            allow_cap_edit=allow_cap_edit,
+            _preloaded_config=configs.get(sym),
+            _preloaded_holdings=holdings,
+        )
+        for sym in symbols
+    ]
+
+    hard_failure_count = sum(len(r["hardFailures"]) for r in ticker_reports)
+    warning_count = sum(len(r["warnings"]) for r in ticker_reports)
+    passed = bool(ticker_reports) and all(r["passed"] for r in ticker_reports)
+    return {
+        "asOf": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
+        "mode": "git-diff" if use_git_diff else "static",
+        "baseRef": base_ref if use_git_diff else None,
+        "passed": passed,
+        "tickerCount": len(ticker_reports),
+        "hardFailureCount": hard_failure_count,
+        "warningCount": warning_count,
+        "tickers": ticker_reports,
+    }
+
+
+def format_verification_report(report: dict[str, Any]) -> str:
+    """Format verification results as a concise, grep-friendly report."""
+    verdict = "PASS" if report["passed"] else "FAIL"
+    mode = report["mode"]
+    ref_suffix = f" vs {report['baseRef']}" if report.get("baseRef") else ""
+    lines = [
+        (
+            f"=== Thesis Verification [{report['asOf']}] ({mode}{ref_suffix}) : {verdict} | "
+            f"tickers={report['tickerCount']} hard_failures={report['hardFailureCount']} "
+            f"warnings={report['warningCount']} ==="
+        )
+    ]
+    for item in report["tickers"]:
+        role = "held" if item["isHeld"] else "watchlist"
+        status = "PASS" if item["passed"] else "FAIL"
+        lines.append(f"\n[{item['ticker']}] ({role}) -> {status}")
+        for chk in item["checks"]:
+            lines.append(f"  - {chk['status']:<4} {chk['gate']}: {chk['detail']}")
+    return "\n".join(lines) + "\n"
+
+
+def record_checker_verdict(
+    log_path: Path = DEFAULT_VERDICT_LOG,
+    *,
+    ticker: str,
+    verdict: str,
+    failed_gates: list[str] | tuple[str, ...] = (),
+    notes: str | None = None,
+    timestamp: str | None = None,
+) -> dict[str, Any]:
+    """Append a Blind Checker verdict record to local gitignored JSONL telemetry."""
+    clean_verdict = verdict.strip().upper()
+    if clean_verdict not in VALID_VERDICTS:
+        raise ValueError(f"Invalid verdict {verdict!r}; expected one of {sorted(VALID_VERDICTS)}")
+    clean_ticker = ticker.strip().upper()
+    if not clean_ticker:
+        raise ValueError("ticker must be non-empty")
+
+    clean_gates = [g.strip() for g in failed_gates if g and g.strip()]
+    ts = timestamp or datetime.datetime.now(datetime.timezone.utc).isoformat()
+    entry: dict[str, Any] = {
+        "timestamp": ts,
+        "ticker": clean_ticker,
+        "verdict": clean_verdict,
+        "failed_gates": clean_gates,
+        "notes": notes.strip() if isinstance(notes, str) and notes.strip() else None,
+    }
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return entry
+
+
+def compute_verdict_stats(
+    log_path: Path = DEFAULT_VERDICT_LOG,
+    *,
+    ticker: str | None = None,
+    min_runs_for_looseness: int = DEFAULT_LOOSENESS_MIN_RUNS,
+) -> dict[str, Any]:
+    """Summarize checker verdict counts, rejection rate, and looseness warnings."""
+    target = ticker.strip().upper() if ticker else None
+    counts = {"PASS": 0, "REVISE": 0, "REJECT": 0}
+    gate_counts: dict[str, int] = {}
+
+    if log_path.is_file():
+        for line in log_path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            try:
+                obj = json.loads(stripped)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            if target and str(obj.get("ticker") or "").upper() != target:
+                continue
+            verdict = str(obj.get("verdict") or "").upper()
+            if verdict not in counts:
+                continue
+            counts[verdict] += 1
+            for gate in obj.get("failed_gates") or []:
+                gname = str(gate).strip()
+                if gname:
+                    gate_counts[gname] = gate_counts.get(gname, 0) + 1
+
+    total = sum(counts.values())
+    rejected = counts["REVISE"] + counts["REJECT"]
+    rejection_rate = round(rejected / total, 4) if total > 0 else None
+    looseness_warning = total >= min_runs_for_looseness and rejected == 0
+    return {
+        "tickerFilter": target,
+        "total": total,
+        "counts": counts,
+        "rejectionRate": rejection_rate,
+        "failedGateCounts": dict(sorted(gate_counts.items())),
+        "loosenessWarning": looseness_warning,
+        "logPath": str(log_path),
+    }
+
+
+def format_verdict_stats(stats: dict[str, Any]) -> str:
+    """Format Blind Checker verdict statistics as human-readable text."""
+    scope = stats["tickerFilter"] or "ALL"
+    rate_str = f"{stats['rejectionRate']:.1%}" if stats["rejectionRate"] is not None else "n/a"
+    c = stats["counts"]
+    lines = [
+        (
+            f"=== Blind Checker Verdict Stats [{scope}] : total={stats['total']} | "
+            f"PASS={c['PASS']} REVISE={c['REVISE']} REJECT={c['REJECT']} | "
+            f"rejectionRate={rate_str} ==="
+        )
+    ]
+    if stats["loosenessWarning"]:
+        lines.append(
+            "WARNING: 0% rejection/revision rate across "
+            f"{stats['total']} runs — audit checker prompt for rubber-stamping."
+        )
+    if stats["failedGateCounts"]:
+        gates = ", ".join(f"{k}={v}" for k, v in stats["failedGateCounts"].items())
+        lines.append(f"Failed gates: {gates}")
+    return "\n".join(lines) + "\n"
+
+
+def _add_check_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--ticker", type=str, default=None, help="Single ticker symbol to verify.")
+    parser.add_argument("--all", action="store_true", help="Verify all tracked tickers.")
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_ANALYSIS_DIR)
+    parser.add_argument("--root-data-dir", type=Path, default=DEFAULT_ROOT_DATA_DIR)
+    parser.add_argument("--repo-root", type=Path, default=ROOT)
+    parser.add_argument("--base-ref", type=str, default="HEAD")
+    parser.add_argument(
+        "--no-git-diff",
+        action="store_true",
+        help="Run static checks without comparing against git history.",
+    )
+    parser.add_argument("--drift-threshold", type=float, default=DEFAULT_DRIFT_THRESHOLD)
+    parser.add_argument(
+        "--sec-confirm-threshold",
+        type=float,
+        default=DEFAULT_SEC_CONFIRM_THRESHOLD,
+    )
+    parser.add_argument("--bias-warn-threshold", type=float, default=DEFAULT_BIAS_WARN_THRESHOLD)
+    parser.add_argument("--allow-risk-policy-edit", action="store_true")
+    parser.add_argument("--allow-cap-edit", action="store_true")
+    parser.add_argument("--json", action="store_true", help="Emit JSON output.")
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command")
+
+    chk_p = sub.add_parser("check", help="Run deterministic thesis verification gates.")
+    _add_check_arguments(chk_p)
+
+    rec_p = sub.add_parser(
+        "record",
+        help="Record a Blind Checker verdict into local gitignored telemetry.",
+    )
+    rec_p.add_argument("--ticker", required=True, type=str)
+    rec_p.add_argument("--verdict", required=True, type=str, choices=sorted(VALID_VERDICTS))
+    rec_p.add_argument(
+        "--failed-gates",
+        type=str,
+        default="",
+        help="Comma-separated gate names that failed or triggered revision.",
+    )
+    rec_p.add_argument("--notes", type=str, default=None)
+    rec_p.add_argument("--log-path", type=Path, default=DEFAULT_VERDICT_LOG)
+
+    st_p = sub.add_parser("stats", help="Summarize recorded Blind Checker rejection rates.")
+    st_p.add_argument("--ticker", type=str, default=None)
+    st_p.add_argument("--log-path", type=Path, default=DEFAULT_VERDICT_LOG)
+    st_p.add_argument("--json", action="store_true")
+
+    return parser
+
+
+def _handle_check(args: argparse.Namespace) -> int:
+    if not args.ticker and not args.all:
+        sys.stderr.write("Error: specify --ticker <SYM> or --all.\n")
+        return 2
+    if args.ticker and args.all:
+        sys.stderr.write("Error: specify either --ticker <SYM> or --all, not both.\n")
+        return 2
+
+    try:
+        report = verify_universe(
+            analysis_dir=args.data_dir,
+            root_data_dir=args.root_data_dir,
+            repo_root=args.repo_root,
+            ticker=args.ticker,
+            base_ref=args.base_ref,
+            use_git_diff=not args.no_git_diff,
+            drift_threshold=args.drift_threshold,
+            sec_confirm_threshold=args.sec_confirm_threshold,
+            bias_warn_threshold=args.bias_warn_threshold,
+            allow_risk_policy_edit=args.allow_risk_policy_edit,
+            allow_cap_edit=args.allow_cap_edit,
+        )
+    except ValueError as exc:
+        sys.stderr.write(f"Error: {exc}\n")
+        return 2
+
+    if args.json:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    else:
+        print(format_verification_report(report), end="")
+    return 0 if report["passed"] else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for deterministic thesis verification and verdict telemetry."""
+    args_list = list(sys.argv[1:] if argv is None else argv)
+    if not args_list or args_list[0].startswith("-"):
+        args_list = ["check", *args_list]
+    args = _build_parser().parse_args(args_list)
+
+    if args.command == "record":
+        gates = [g.strip() for g in args.failed_gates.split(",") if g.strip()]
+        try:
+            entry = record_checker_verdict(
+                args.log_path,
+                ticker=args.ticker,
+                verdict=args.verdict,
+                failed_gates=gates,
+                notes=args.notes,
+            )
+        except ValueError as exc:
+            sys.stderr.write(f"Error: {exc}\n")
+            return 2
+        print(json.dumps(entry, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.command == "stats":
+        stats = compute_verdict_stats(args.log_path, ticker=args.ticker)
+        if args.json:
+            print(json.dumps(stats, indent=2, ensure_ascii=False))
+        else:
+            print(format_verdict_stats(stats), end="")
+        return 0
+
+    return _handle_check(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

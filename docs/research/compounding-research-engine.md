@@ -1202,16 +1202,16 @@ trading mechanics are **explicit non-goals**:
   statistical rigor comes from quarterly micro-checkpoints and Newey–West factor attribution rather
   than trade-level backtests.
 
-| Item | Domain           | Focus                                                                          | Priority | Status   |
-| ---- | ---------------- | ------------------------------------------------------------------------------ | -------- | -------- |
-| L1   | Agentic System   | Blind Checker pass & deterministic thesis verification gate (`/thesis-update`) | High     | Proposed |
-| L2   | Agentic System   | Event-driven pre-research triage loop (without auto-trading)                   | Medium   | Proposed |
-| L3   | Agentic System   | Structured cross-ticker investment lessons ledger (separate from `/retro`)     | High     | Proposed |
-| L4   | Agentic System   | Comprehension-debt defense, weekly Curiosity Budget & risk-monitor isolation   | High     | Proposed |
-| L5   | Valuation & Risk | High-cadence falsifiable checkpoints for small-N calibration                   | High     | Proposed |
-| L6   | Valuation & Risk | Verification-debt & rot closure (calibration -> sizing & quarterly gate audit) | High     | Proposed |
-| L7   | Valuation & Risk | End-to-end decision -> trade -> factor attribution join key                    | Medium   | Proposed |
-| L8   | Valuation & Risk | Discrete `macroState` stress tests & portfolio drawdown / alpha-decay alert    | Medium   | Proposed |
+| Item | Domain           | Focus                                                                          | Priority | Status      |
+| ---- | ---------------- | ------------------------------------------------------------------------------ | -------- | ----------- |
+| L1   | Agentic System   | Blind Checker pass & deterministic thesis verification gate (`/thesis-update`) | High     | Implemented |
+| L2   | Agentic System   | Event-driven pre-research triage loop (without auto-trading)                   | Medium   | Proposed    |
+| L3   | Agentic System   | Structured cross-ticker investment lessons ledger (separate from `/retro`)     | High     | Proposed    |
+| L4   | Agentic System   | Comprehension-debt defense, weekly Curiosity Budget & risk-monitor isolation   | High     | Proposed    |
+| L5   | Valuation & Risk | High-cadence falsifiable checkpoints for small-N calibration                   | High     | Proposed    |
+| L6   | Valuation & Risk | Verification-debt & rot closure (calibration -> sizing & quarterly gate audit) | High     | Proposed    |
+| L7   | Valuation & Risk | End-to-end decision -> trade -> factor attribution join key                    | Medium   | Proposed    |
+| L8   | Valuation & Risk | Discrete `macroState` stress tests & portfolio drawdown / alpha-decay alert    | Medium   | Proposed    |
 
 ### Agentic System Improvements (L1–L4)
 
@@ -1234,6 +1234,11 @@ trading mechanics are **explicit non-goals**:
           during routine thesis updates.
     - Track checker rejection/revision rate over time; a 0% rejection rate indicates checker
       looseness rather than maker perfection.
+    - **Implemented (2026-12-09):** Added `scripts/analysis/verify_thesis.py` (`make verify-thesis`,
+      `check` / `record` / `stats`, `tests/python/test_verify_thesis.py`) enforcing all deterministic
+      hard gates plus `CALIBRATION_OVERCONFIDENCE` warnings and local verdict telemetry in
+      `.agents/state/checker_verdicts.jsonl`, and wired the Blind Checker pass into
+      `.agents/skills/thesis-update/SKILL.md` (Step 4).
 
 - **`L2` — Event-Driven Pre-Research Triage Loop (Without Auto-Trading):**
     - **Baseline:** `.github/workflows/analysis-sync.yml` (`event_scanner.py` + `risk_alerts.py`)

@@ -35,6 +35,9 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
   substituting vendor `market.forwardEps`.
 - **Primary-source anchor:** verify empirical SEC claims via the confirm pass
   (confidence ≥ 0.60 with primary text spans) before promoting them.
+- **Human-owned risk boundaries:** `data/analysis/risk_policy.json` and
+  `position.constraints.maxWeight` are human-owned and must remain untouched
+  during `/thesis-update` (enforced by `scripts/analysis/verify_thesis.py`).
 
 ## Protocol
 
@@ -105,15 +108,47 @@ shrink the anchor):
 2. **`docs/thesis/<TICKER>.md`:** edit the specific numbered sections (e.g.
    §4.2, §8.2 dated log) and link `docs/thesis/industry/` docs when relevant.
 3. **`data/analysis/<TICKER>.evidence.jsonl`:** append one JSON line with
-   date, direction, strength, citation locator, `valid_from` (defaults to
+   date, direction, strength, citation locator, optional `"confirm_confidence"`
+   (`0`–`1`, required `>= 0.60` for SEC claims), `valid_from` (defaults to
    record date), and `valid_to` (`null` while active; set `valid_to` when
    later evidence supersedes a record so history stays append-only), and keep
    a trailing newline at EOF (`end-of-file-fixer` / `test_evidence_jsonl.py`).
 
-### 4. Verify & hand off
+### 4. Deterministic Gate & Blind Checker Pass
+
+1. **Deterministic gate (`verify_thesis.py`):** Run
+   `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --json`
+   and resolve any hard failures (`DRIVER_EPS_DRIFT`,
+   `HOLDING_CHECKPOINT_COVERAGE`, `SCENARIO_EDIT_EVIDENCE`, `SEC_CONFIRM_GATE`,
+   `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
+   `PROVENANCE_PRIVACY_GUARD`).
+2. **Blind Checker subagent:** Whenever the update touches `scenarios`,
+   `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`,
+   launch a fresh-context **Blind Checker** subagent (`research` or read-only
+   subagent) with **zero maker reasoning prose** — pass only:
+    - `git diff data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
+    - `verify_thesis --ticker <TICKER> --json` output
+    - `belief_gap --ticker <TICKER>` and `calibration_report --ticker <TICKER>`
+      outputs
+    - `filings_adapter verify` spans for any SEC claims
+    - `data/analysis/risk_policy.json`
+3. **Verdict telemetry:** Record the Blind Checker's verdict (`PASS`,
+   `REVISE`, or `REJECT`) locally in gitignored
+   `.agents/state/checker_verdicts.jsonl` (and inspect rejection rates via
+   `stats` to guard against rubber-stamping):
 
 ```bash
-npx prettier --write docs/thesis/<TICKER>.md && npx markdownlint-cli2 --fix docs/thesis/<TICKER>.md && npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py tests/python/test_belief_gap.py tests/python/test_evidence_jsonl.py -q
+venv/bin/python -m scripts.analysis.verify_thesis record --ticker <TICKER> --verdict <PASS|REVISE|REJECT> --failed-gates "<GATES>" --notes "<SUMMARY>"
+venv/bin/python -m scripts.analysis.verify_thesis stats
+```
+
+Resolve any `REVISE` or `REJECT` findings and re-run `verify_thesis` before
+handing off.
+
+### 5. Verify & hand off
+
+```bash
+npx prettier --write docs/thesis/<TICKER>.md && npx markdownlint-cli2 --fix docs/thesis/<TICKER>.md && npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py tests/python/test_belief_gap.py tests/python/test_evidence_jsonl.py tests/python/test_verify_thesis.py -q
 ```
 
 Ask the user for acknowledgement before staging/committing, and suggest

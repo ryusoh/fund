@@ -394,6 +394,14 @@ Full mathematical derivations and `/grill-me` decisions live in
       `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
       with gitignored `.agents/state/session_index.json` session records and
       enforces the public-repo privacy guard.
+    - `scripts/analysis/verify_thesis.py` (`make verify-thesis`, `check` /
+      `record` / `stats`) enforces deterministic thesis-update invariants
+      (`SCENARIO_PROB_SUM`, `DRIVER_EPS_DRIFT`, `DRIVER_FALSIFIER_MISSING`,
+      `HOLDING_CHECKPOINT_COVERAGE`, `SCENARIO_EDIT_EVIDENCE`,
+      `SEC_CONFIRM_GATE`, `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
+      `PROVENANCE_PRIVACY_GUARD`, and `CALIBRATION_OVERCONFIDENCE`) and logs
+      Blind Checker verdicts (`PASS`/`REVISE`/`REJECT`) locally in gitignored
+      `.agents/state/checker_verdicts.jsonl`.
     - `scripts/analysis/screener.py` (`make screen`, `make screen-market`,
       `make screen-public`) and `scripts/analysis/anki_screener_seed.py`
       (`--diagnose` / `make anki-diag`, `--refresh-sec`) combine curated buckets

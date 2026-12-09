@@ -1,0 +1,546 @@
+"""Tests for deterministic thesis verification gate and checker telemetry."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scripts.analysis import verify_thesis
+
+
+def _base_config(
+    *,
+    prob_bull: float = 0.35,
+    prob_base: float = 0.50,
+    prob_bear: float = 0.15,
+    base_cagr: float = 0.15,
+    max_weight: float = 0.30,
+    predictions: list[dict[str, Any]] | None = None,
+    drivers: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    base_scen: dict[str, Any] = {
+        "id": "base",
+        "name": "Base",
+        "prob": prob_base,
+        "growth": {"epsCagr": base_cagr},
+        "valuation": {"exitPe": 25.0},
+    }
+    if drivers is not None:
+        base_scen["drivers"] = drivers
+    return {
+        "symbol": "TEST",
+        "model": {"preferences": {"horizon": 5}},
+        "market": {"eps": 4.0},
+        "position": {"constraints": {"minWeight": 0.0, "maxWeight": max_weight}},
+        "scenarios": [
+            {
+                "id": "bull",
+                "name": "Bull",
+                "prob": prob_bull,
+                "growth": {"epsCagr": 0.25},
+                "valuation": {"exitPe": 35.0},
+            },
+            base_scen,
+            {
+                "id": "bear",
+                "name": "Bear",
+                "prob": prob_bear,
+                "growth": {"epsCagr": 0.05},
+                "valuation": {"exitPe": 18.0},
+            },
+        ],
+        "predictions": (
+            predictions
+            if predictions is not None
+            else [{"id": "checkpoint:TEST:fy2027:base", "resolved": False}]
+        ),
+        "decision_journal": [],
+    }
+
+
+def _active_evidence(
+    *,
+    source_url: str = "https://investors.example.com/q3",
+    claim: str = "Quarterly operating metrics confirmed.",
+    confirm_confidence: float | None = None,
+    valid_to: str | None = None,
+) -> dict[str, Any]:
+    rec: dict[str, Any] = {
+        "date": "2026-12-09",
+        "claim": claim,
+        "source_url": source_url,
+        "direction": "neutral",
+        "strength": 0.7,
+        "valid_to": valid_to,
+    }
+    if confirm_confidence is not None:
+        rec["confirm_confidence"] = confirm_confidence
+    return rec
+
+
+def test_scenario_prob_sum_variants() -> None:
+    assert verify_thesis.check_scenario_prob_sum(_base_config())["status"] == "PASS"
+
+    bad_sum = verify_thesis.check_scenario_prob_sum(_base_config(prob_bull=0.50))
+    assert bad_sum["status"] == "FAIL"
+
+    bad_range = verify_thesis.check_scenario_prob_sum(_base_config(prob_bull=-0.1, prob_base=1.1))
+    assert bad_range["status"] == "FAIL"
+
+    empty = verify_thesis.check_scenario_prob_sum({"scenarios": []})
+    assert empty["status"] == "FAIL"
+
+    retired = verify_thesis.check_scenario_prob_sum(
+        {
+            "scenarios": [
+                {"id": "x", "name": "RETIRED - thesis broken", "prob": 0.0},
+            ]
+        }
+    )
+    assert retired["status"] == "SKIP"
+
+
+def test_driver_reconciliation_drift_and_falsifiers() -> None:
+    # eps=4.0, base_cagr=0.15, horizon=5 -> scenEPS = 4.0 * 1.15^5 = 8.0454
+    cfg_ok = _base_config(
+        drivers={"derivedEps": 8.05, "falsifiers": ["checkpoint:TEST:fy2027:base"]}
+    )
+    checks_ok = verify_thesis.check_driver_reconciliation(cfg_ok)
+    assert [c["status"] for c in checks_ok] == ["PASS"]
+
+    cfg_drift = _base_config(
+        drivers={"derivedEps": 6.80, "falsifiers": ["checkpoint:TEST:fy2027:base"]}
+    )
+    checks_drift = verify_thesis.check_driver_reconciliation(cfg_drift)
+    assert any(c["gate"] == "DRIVER_EPS_DRIFT" and c["status"] == "FAIL" for c in checks_drift)
+
+    # Explicit horizonYears overrides model.preferences.horizon: 4.0 * 1.15^4 = 6.9960
+    cfg_horizon = _base_config(
+        drivers={
+            "derivedEps": 7.00,
+            "horizonYears": 4,
+            "falsifiers": ["checkpoint:TEST:fy2027:base"],
+        }
+    )
+    checks_h = verify_thesis.check_driver_reconciliation(cfg_horizon)
+    assert [c["status"] for c in checks_h] == ["PASS"]
+
+    cfg_missing_falsifier = _base_config(
+        drivers={"derivedEps": 8.05, "falsifiers": ["nonexistent-falsifier"]}
+    )
+    checks_missing = verify_thesis.check_driver_reconciliation(cfg_missing_falsifier)
+    assert any(
+        c["gate"] == "DRIVER_FALSIFIER_MISSING" and c["status"] == "FAIL" for c in checks_missing
+    )
+
+
+def test_holding_checkpoints_gate() -> None:
+    cfg_ok = _base_config()
+    assert verify_thesis.check_holding_checkpoints("TEST", cfg_ok, is_held=True)["status"] == "PASS"
+
+    cfg_resolved = _base_config(
+        predictions=[{"id": "checkpoint:TEST:fy2026:base", "resolved": True}]
+    )
+    assert (
+        verify_thesis.check_holding_checkpoints("TEST", cfg_resolved, is_held=True)["status"]
+        == "FAIL"
+    )
+
+    cfg_none = _base_config(predictions=[{"id": "other-pred", "resolved": False}])
+    assert (
+        verify_thesis.check_holding_checkpoints("TEST", cfg_none, is_held=True)["status"] == "FAIL"
+    )
+    assert (
+        verify_thesis.check_holding_checkpoints("TEST", cfg_none, is_held=False)["status"] == "SKIP"
+    )
+
+
+def test_scenario_edit_evidence_and_sec_confirm_gate() -> None:
+    base_cfg = _base_config()
+    base_evid = [_active_evidence()]
+
+    # Unchanged scenario passes without new evidence.
+    unchanged = verify_thesis.check_scenario_edit_evidence(
+        base_cfg, base_evid, baseline_config=base_cfg, baseline_evidence=base_evid
+    )
+    assert [c["status"] for c in unchanged] == ["PASS"]
+
+    # Changed scenario without new evidence fails.
+    edited_cfg = _base_config(prob_bull=0.40, prob_base=0.45)
+    no_evid = verify_thesis.check_scenario_edit_evidence(
+        edited_cfg, base_evid, baseline_config=base_cfg, baseline_evidence=base_evid
+    )
+    assert no_evid[0]["gate"] == "SCENARIO_EDIT_EVIDENCE"
+    assert no_evid[0]["status"] == "FAIL"
+
+    # Non-SEC new active evidence passes.
+    with_ir = verify_thesis.check_scenario_edit_evidence(
+        edited_cfg,
+        [*base_evid, _active_evidence(claim="IR deck update")],
+        baseline_config=base_cfg,
+        baseline_evidence=base_evid,
+    )
+    assert [c["status"] for c in with_ir] == ["PASS"]
+
+    # SEC evidence with explicit confirm_confidence >= 0.60 passes.
+    sec_url = "https://www.sec.gov/Archives/edgar/data/123/10q.htm"
+    sec_ok = verify_thesis.check_scenario_edit_evidence(
+        edited_cfg,
+        [*base_evid, _active_evidence(source_url=sec_url, confirm_confidence=0.80)],
+        baseline_config=base_cfg,
+        baseline_evidence=base_evid,
+    )
+    assert [(c["gate"], c["status"]) for c in sec_ok] == [
+        ("SCENARIO_EDIT_EVIDENCE", "PASS"),
+        ("SEC_CONFIRM_GATE", "PASS"),
+    ]
+
+    # SEC evidence with confirm_confidence < 0.60 fails.
+    sec_low = verify_thesis.check_scenario_edit_evidence(
+        edited_cfg,
+        [*base_evid, _active_evidence(source_url=sec_url, confirm_confidence=0.45)],
+        baseline_config=base_cfg,
+        baseline_evidence=base_evid,
+    )
+    assert sec_low[1]["gate"] == "SEC_CONFIRM_GATE"
+    assert sec_low[1]["status"] == "FAIL"
+
+    # SEC evidence with inline "[confirm pass 80%]" passes.
+    sec_inline = verify_thesis.check_scenario_edit_evidence(
+        edited_cfg,
+        [
+            *base_evid,
+            _active_evidence(source_url=sec_url, claim="10-Q Note 3 [confirm pass 80%]"),
+        ],
+        baseline_config=base_cfg,
+        baseline_evidence=base_evid,
+    )
+    assert sec_inline[1]["status"] == "PASS"
+
+    # SEC evidence missing confirmation fails.
+    sec_missing = verify_thesis.check_scenario_edit_evidence(
+        edited_cfg,
+        [*base_evid, _active_evidence(source_url=sec_url, claim="Unverified 10-Q number")],
+        baseline_config=base_cfg,
+        baseline_evidence=base_evid,
+    )
+    assert sec_missing[1]["status"] == "FAIL"
+
+    # Static mode checks.
+    static_ok = verify_thesis.check_scenario_edit_evidence(base_cfg, base_evid)
+    assert static_ok[0]["status"] == "PASS"
+    static_empty = verify_thesis.check_scenario_edit_evidence(base_cfg, [])
+    assert static_empty[0]["status"] == "FAIL"
+
+
+def test_immutability_and_provenance_privacy_gates(tmp_path: Path) -> None:
+    policy = {"lookthroughSectorCap": {"warn": 0.6, "critical": 0.75}}
+    mutated_policy = {"lookthroughSectorCap": {"warn": 0.9, "critical": 0.95}}
+
+    assert verify_thesis.check_risk_policy_immutable(policy, policy)["status"] == "PASS"
+    assert verify_thesis.check_risk_policy_immutable(mutated_policy, policy)["status"] == "FAIL"
+    assert (
+        verify_thesis.check_risk_policy_immutable(mutated_policy, policy, allow_edit=True)["status"]
+        == "SKIP"
+    )
+
+    cfg = _base_config(max_weight=0.30)
+    cfg_cap_up = _base_config(max_weight=0.45)
+    assert verify_thesis.check_position_cap_immutable(cfg, cfg)["status"] == "PASS"
+    assert verify_thesis.check_position_cap_immutable(cfg_cap_up, cfg)["status"] == "FAIL"
+    assert (
+        verify_thesis.check_position_cap_immutable(cfg_cap_up, cfg, allow_edit=True)["status"]
+        == "SKIP"
+    )
+
+    doc_dir = tmp_path / "docs"
+    doc_dir.mkdir()
+    (doc_dir / "note.md").write_text("ok\n", encoding="utf-8")
+    cfg_clean = _base_config()
+    cfg_clean["decision_journal"] = [{"artifact_path": "docs/note.md", "thesis_commit": "abcdef1"}]
+    assert (
+        verify_thesis.check_provenance_privacy(cfg_clean, [_active_evidence()], repo_root=tmp_path)[
+            "status"
+        ]
+        == "PASS"
+    )
+
+    cfg_leak = _base_config()
+    cfg_leak["decision_journal"] = [{"session_id": "secret-123", "thesis_commit": "BADSHA"}]
+    bad_evid = _active_evidence()
+    bad_evid["artifact_path"] = "../escape.md"
+    priv_fail = verify_thesis.check_provenance_privacy(cfg_leak, [bad_evid], repo_root=tmp_path)
+    assert priv_fail["status"] == "FAIL"
+    assert "session_id" in priv_fail["detail"]
+
+
+def test_calibration_overconfidence_warning() -> None:
+    preds = [
+        {"id": "p1", "probability": 0.85, "resolved": True, "outcome": False},
+        {"id": "p2", "probability": 0.80, "resolved": True, "outcome": False},
+        {"id": "p3", "probability": 0.70, "resolved": True, "outcome": True},
+    ]
+    base_cfg = _base_config(base_cagr=0.12, predictions=preds)
+    lifted_cfg = _base_config(base_cagr=0.18, predictions=preds)
+
+    warn = verify_thesis.check_calibration_overconfidence(lifted_cfg, baseline_config=base_cfg)
+    assert warn["status"] == "WARN"
+    assert "bullish weighted epsCagr lifted" in warn["detail"]
+
+    ok_cfg = _base_config(
+        predictions=[{"id": "p1", "probability": 0.50, "resolved": True, "outcome": True}]
+    )
+    assert verify_thesis.check_calibration_overconfidence(ok_cfg)["status"] == "PASS"
+
+
+def test_load_git_file_safety_and_mock(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    with pytest.raises(ValueError):
+        verify_thesis.load_git_file("data/analysis/TEST.json", "--upload-pack=evil", tmp_path)
+    with pytest.raises(ValueError):
+        verify_thesis.load_git_file("data/analysis/TEST.json", "bad ref!", tmp_path)
+    with pytest.raises(ValueError):
+        verify_thesis.load_git_file("../secret", "HEAD", tmp_path)
+
+    def _fake_run(*_args: Any, **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args=[], returncode=0, stdout='{"ok": true}', stderr="")
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    assert (
+        verify_thesis.load_git_file("data/analysis/TEST.json", "HEAD", tmp_path) == '{"ok": true}'
+    )
+
+
+def test_verdict_telemetry_and_looseness_warning(tmp_path: Path) -> None:
+    log_path = tmp_path / "checker_verdicts.jsonl"
+    empty_stats = verify_thesis.compute_verdict_stats(log_path)
+    assert empty_stats["total"] == 0
+    assert empty_stats["rejectionRate"] is None
+    assert empty_stats["loosenessWarning"] is False
+
+    with pytest.raises(ValueError):
+        verify_thesis.record_checker_verdict(log_path, ticker="ANET", verdict="BOGUS")
+
+    for _ in range(5):
+        verify_thesis.record_checker_verdict(log_path, ticker="ANET", verdict="PASS", notes="ok")
+
+    loose_stats = verify_thesis.compute_verdict_stats(log_path, ticker="ANET")
+    assert loose_stats["total"] == 5
+    assert loose_stats["rejectionRate"] == 0.0
+    assert loose_stats["loosenessWarning"] is True
+    assert "rubber-stamping" in verify_thesis.format_verdict_stats(loose_stats)
+
+    verify_thesis.record_checker_verdict(
+        log_path,
+        ticker="GOOG",
+        verdict="REVISE",
+        failed_gates=["DRIVER_EPS_DRIFT", "SEC_CONFIRM_GATE"],
+    )
+    all_stats = verify_thesis.compute_verdict_stats(log_path)
+    assert all_stats["total"] == 6
+    assert all_stats["rejectionRate"] == pytest.approx(1 / 6, abs=1e-4)
+    assert all_stats["loosenessWarning"] is False
+    assert all_stats["failedGateCounts"] == {"DRIVER_EPS_DRIFT": 1, "SEC_CONFIRM_GATE": 1}
+
+
+def _setup_synthetic_repo(tmp_path: Path) -> tuple[Path, Path]:
+    root_data = tmp_path / "data"
+    analysis_dir = root_data / "analysis"
+    analysis_dir.mkdir(parents=True)
+    (root_data / "fund_data.json").write_text("{}", encoding="utf-8")
+    (root_data / "holdings_details.json").write_text(
+        json.dumps({"TEST": {"shares": "10", "average_price": "100.0"}}),
+        encoding="utf-8",
+    )
+    (analysis_dir / "watchlist.json").write_text(
+        json.dumps({"tickers": ["WATCH"]}),
+        encoding="utf-8",
+    )
+    (analysis_dir / "risk_policy.json").write_text(
+        json.dumps({"schemaVersion": "1.0.0"}),
+        encoding="utf-8",
+    )
+    (analysis_dir / "TEST.json").write_text(json.dumps(_base_config()), encoding="utf-8")
+    (analysis_dir / "TEST.evidence.jsonl").write_text(
+        json.dumps(_active_evidence()) + "\n", encoding="utf-8"
+    )
+    watch_cfg = _base_config(predictions=[])
+    watch_cfg["symbol"] = "WATCH"
+    (analysis_dir / "WATCH.json").write_text(json.dumps(watch_cfg), encoding="utf-8")
+    (analysis_dir / "WATCH.evidence.jsonl").write_text(
+        json.dumps(_active_evidence()) + "\n", encoding="utf-8"
+    )
+    return analysis_dir, root_data
+
+
+def test_cli_check_record_and_stats(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    analysis_dir, root_data = _setup_synthetic_repo(tmp_path)
+    log_path = tmp_path / "verdicts.jsonl"
+
+    assert verify_thesis.main([]) == 2
+    assert verify_thesis.main(["--ticker", "TEST", "--all"]) == 2
+
+    rc_ok = verify_thesis.main(
+        [
+            "--all",
+            "--no-git-diff",
+            "--data-dir",
+            str(analysis_dir),
+            "--root-data-dir",
+            str(root_data),
+            "--repo-root",
+            str(tmp_path),
+            "--json",
+        ]
+    )
+    assert rc_ok == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["passed"] is True
+    assert payload["tickerCount"] == 2
+
+    rc_missing = verify_thesis.main(
+        [
+            "--ticker",
+            "MISSING",
+            "--no-git-diff",
+            "--data-dir",
+            str(analysis_dir),
+            "--root-data-dir",
+            str(root_data),
+            "--repo-root",
+            str(tmp_path),
+        ]
+    )
+    assert rc_missing == 1
+    assert "TICKER_NOT_FOUND" in capsys.readouterr().out
+
+    rc_rec = verify_thesis.main(
+        [
+            "record",
+            "--ticker",
+            "TEST",
+            "--verdict",
+            "REJECT",
+            "--failed-gates",
+            "DRIVER_EPS_DRIFT",
+            "--notes",
+            "drift > 5%",
+            "--log-path",
+            str(log_path),
+        ]
+    )
+    assert rc_rec == 0
+    _ = capsys.readouterr()
+
+    rc_stats = verify_thesis.main(["stats", "--log-path", str(log_path), "--json"])
+    assert rc_stats == 0
+    stats_payload = json.loads(capsys.readouterr().out)
+    assert stats_payload["counts"]["REJECT"] == 1
+
+
+def test_live_repo_read_only_smoke() -> None:
+    report = verify_thesis.verify_universe(use_git_diff=False)
+    assert report["tickerCount"] >= 4
+    by_sym = {t["ticker"]: t for t in report["tickers"]}
+    assert by_sym["AEHR"]["passed"] is True
+    assert by_sym["CBRS"]["passed"] is True
+    assert "DRIVER_EPS_DRIFT" in by_sym["ANET"]["hardFailures"]
+    assert "CALIBRATION_OVERCONFIDENCE" in by_sym["ANET"]["warnings"]
+
+
+def test_git_diff_baseline_resolution_and_edge_branches(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    analysis_dir, root_data = _setup_synthetic_repo(tmp_path)
+    base_cfg = _base_config()
+    base_evid = _active_evidence(claim="Initial baseline claim")
+    base_policy = {"schemaVersion": "1.0.0"}
+
+    # Mutate TEST scenario on disk and append non-SEC evidence + reorder baseline to exercise set-diff.
+    edited_cfg = _base_config(prob_bull=0.40, prob_base=0.45)
+    (analysis_dir / "TEST.json").write_text(json.dumps(edited_cfg), encoding="utf-8")
+    (analysis_dir / "TEST.evidence.jsonl").write_text(
+        json.dumps(_active_evidence(claim="New non-SEC claim"))
+        + "\n"
+        + json.dumps(base_evid)
+        + "\n",
+        encoding="utf-8",
+    )
+
+    def _fake_git_run(cmd: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        target = cmd[-1]
+        if target.endswith("TEST.json"):
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(base_cfg), stderr="")
+        if target.endswith("TEST.evidence.jsonl"):
+            return subprocess.CompletedProcess(
+                cmd, 0, stdout=json.dumps(base_evid) + "\n", stderr=""
+            )
+        if target.endswith("risk_policy.json"):
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(base_policy), stderr="")
+        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="not found")
+
+    monkeypatch.setattr(subprocess, "run", _fake_git_run)
+    res = verify_thesis.verify_ticker(
+        "TEST",
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data,
+        repo_root=tmp_path,
+        use_git_diff=True,
+    )
+    assert res["passed"] is True
+
+    # Malformed JSONL, non-dict JSONL, and stats text mode + invalid CLI branches.
+    recs, parse_errs = verify_thesis.parse_evidence_jsonl('not-json\n123\n\n{"ok": 1}\n')
+    assert recs == [{"ok": 1}]
+    assert len(parse_errs) == 2
+
+    bad_file = tmp_path / "bad.json"
+    bad_file.write_text("{broken", encoding="utf-8")
+    assert verify_thesis._load_json_dict(bad_file) is None
+    assert verify_thesis._load_json_dict(tmp_path / "none.json") is None
+    assert verify_thesis.check_scenario_prob_sum({"scenarios": ["not-a-dict"]})["status"] == "FAIL"
+
+    assert (
+        verify_thesis.main(
+            [
+                "--ticker",
+                "TEST",
+                "--base-ref=bad ref!",
+                "--data-dir",
+                str(analysis_dir),
+                "--root-data-dir",
+                str(root_data),
+                "--repo-root",
+                str(tmp_path),
+            ]
+        )
+        == 2
+    )
+    assert (
+        verify_thesis.main(
+            [
+                "record",
+                "--ticker",
+                "   ",
+                "--verdict",
+                "PASS",
+                "--log-path",
+                str(tmp_path / "v.jsonl"),
+            ]
+        )
+        == 2
+    )
+    log_path = tmp_path / "v.jsonl"
+    log_path.write_text(
+        "bad-json\n123\n{\"ticker\":\"TEST\",\"verdict\":\"UNKNOWN\"}\n", encoding="utf-8"
+    )
+    verify_thesis.record_checker_verdict(
+        log_path, ticker="TEST", verdict="REVISE", failed_gates=["DRIVER_EPS_DRIFT"]
+    )
+    assert verify_thesis.main(["stats", "--log-path", str(log_path)]) == 0
+    assert "Failed gates: DRIVER_EPS_DRIFT=1" in capsys.readouterr().out
