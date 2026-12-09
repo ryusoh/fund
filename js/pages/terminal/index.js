@@ -97,6 +97,7 @@ import { initTerminal, updateTerminalCrosshair } from '@js/transactions/terminal
 import { adjustMobilePanels } from '@js/transactions/layout.js';
 import { initCurrencyToggle, cycleCurrency, getStoredCurrency } from '@ui/currencyToggleManager.js';
 import { initMobileControls } from './mobileControls.js';
+import { showOnlyTerminalPane } from '@js/transactions/paneVisibility.js';
 
 let chartManager;
 let tableController;
@@ -418,10 +419,7 @@ function initialize() {
     if (isMobileViewport()) {
         initMobileControls({ chartManager });
         whenTransactionDataReady().then(() => {
-            const section = document.getElementById('runningAmountSection');
-            if (section) {
-                section.classList.remove('is-hidden');
-            }
+            showOnlyTerminalPane('plot');
             if (chartManager && typeof chartManager.update === 'function') {
                 chartManager.update();
             }

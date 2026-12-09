@@ -20,7 +20,7 @@ import {
 import { ensureFilteredPricesLoaded } from '../../dataLoader.js';
 import { toggleZoom } from '../../zoom.js';
 import { requestFadeUpdate, setFadePreserveSecondLast } from '../../fade.js';
-import { showOnlyTerminalPane } from '../../paneVisibility.js';
+import { showOnlyTerminalPane, hideAllTerminalPanes } from '../../paneVisibility.js';
 
 export async function handleAllCommand(
     args,
@@ -155,22 +155,10 @@ export async function handleResetCommand(
         terminalInput.value = '';
     }
     // Hide both table and chart
-    const resetTableContainer = document.querySelector('.table-responsive-container');
-    const resetPlotSection = document.getElementById('runningAmountSection');
+    hideAllTerminalPanes();
     const resetPerformanceSection = document.getElementById('performanceSection');
-    const resetAnalysisSection = document.getElementById('analysisSection');
-
-    if (resetTableContainer) {
-        resetTableContainer.classList.add('is-hidden');
-    }
-    if (resetPlotSection) {
-        resetPlotSection.classList.add('is-hidden');
-    }
     if (resetPerformanceSection) {
         resetPerformanceSection.classList.add('is-hidden');
-    }
-    if (resetAnalysisSection) {
-        resetAnalysisSection.classList.add('is-hidden');
     }
 
     filterAndSort('');
@@ -206,9 +194,7 @@ export function handleClearCommand(
         terminalInput.value = '';
     }
     filterAndSort('');
-    document
-        .querySelectorAll('.table-responsive-container, #runningAmountSection, #analysisSection')
-        .forEach((el) => el.classList.add('is-hidden'));
+    hideAllTerminalPanes();
     requestFadeUpdate();
 }
 

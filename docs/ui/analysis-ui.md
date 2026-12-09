@@ -27,10 +27,14 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
     - `all` expands the currently active ticker chart to its full horizon $T$.
 - **Lazy loading & pane exclusivity:**
     - `handlers/analysis.js` lazy-loads `@pages/analysis/lab.js` on first use,
-      initializes `#analysisSection`, registers tracked symbols with
-      `autocomplete.js` (`setAnalysisAutocompleteSymbols`), and hides
-      `.table-responsive-container` and `#runningAmountSection` when opening.
-    - `reset` / `clear` hide `#analysisSection`.
+      initializes `#analysisSection`, and registers tracked symbols with
+      `autocomplete.js` (`setAnalysisAutocompleteSymbols`).
+    - All terminal pane switches (`#runningAmountSection`, `#analysisSection`,
+      `.table-responsive-container`) route through `showOnlyTerminalPane()` /
+      `hideAllTerminalPanes()` in `js/transactions/paneVisibility.js` (gated by
+      structural invariant tests in `tests/js/transactions/paneVisibility.test.js`),
+      guaranteeing single-pane exclusivity across commands, `reset`/`clear`, and
+      mobile swipe controls.
 
 ---
 
