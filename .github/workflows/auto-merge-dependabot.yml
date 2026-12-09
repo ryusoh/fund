@@ -42,6 +42,10 @@ concurrency:
 
 jobs:
     ensure-and-merge:
+        # Run the PR-event path only for dependabot; schedule/dispatch sweep
+        # always runs. Without this guard every non-dependabot PR shows a
+        # successful (all-steps-skipped) run for this workflow.
+        if: github.event_name != 'pull_request_target' || github.actor == 'dependabot[bot]'
         permissions:
             contents: write
             pull-requests: write
