@@ -4,17 +4,17 @@ PORTFOLIO GEOGRAPHIC ALLOCATION - HIERARCHICAL SUMMARY
 
 CONTINENT BREAKDOWN (Ranked)
 ----------------------------------------------------------------------
-  North America              71.43%  ███████████████████████████████████
-  Asia                       23.63%  ███████████
-  Europe                      4.24%  ██
+  North America              71.08%  ███████████████████████████████████
+  Asia                       24.01%  ████████████
+  Europe                      4.23%  ██
   Oceania                     0.42%  
   South America               0.11%  
 
 SUB-REGION BREAKDOWN (Ranked)
 ----------------------------------------------------------------------
-  Northern America           71.39%  ███████████████████████████████████
-  East Asia                  22.99%  ███████████
-  Western Europe              3.35%  █
+  Northern America           71.04%  ███████████████████████████████████
+  East Asia                  23.37%  ███████████
+  Western Europe              3.34%  █
   Northern Europe             0.44%  
   Australasia                 0.42%  
   Southern Europe             0.41%  
@@ -25,16 +25,16 @@ SUB-REGION BREAKDOWN (Ranked)
 
 ALL COUNTRIES (Ranked)
 ----------------------------------------------------------------------
-   1. United States            70.55%  ███████████████████████████████████
-   2. China                    20.00%  ██████████
+   1. United States            70.20%  ███████████████████████████████████
+   2. China                    20.40%  ██████████
    3. Japan                     1.45%  
    4. United Kingdom            0.95%  
    5. Taiwan                    0.86%  
    6. Canada                    0.84%  
-   7. Switzerland               0.69%  
-   8. South Korea               0.55%  
+   7. Switzerland               0.68%  
+   8. South Korea               0.54%  
    9. Germany                   0.50%  
-  10. France                    0.44%  
+  10. France                    0.43%  
   11. Australia                 0.41%  
   12. Netherlands               0.39%  
   13. India                     0.30%  
