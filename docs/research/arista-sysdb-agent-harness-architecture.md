@@ -8,7 +8,7 @@
 - Ken Duda (Arista Co-Founder & CTO): _"The Software Choices for Cloud Networking"_ & EOS Architecture Whitepapers (Arista Networks).
 - Arista EOS System Architecture Specifications: SysDB In-Memory State Repository, NetDB, and Agent Mount Model.
 - Systems Foundations: State-Oriented Architecture vs. Process-Oriented Message-Passing (IPC) Models.
-- Repository Architecture: [AGENTS.md](file:///Users/lz/dev/fund/AGENTS.md), [docs/ai_native_repo_structure.md](file:///Users/lz/dev/fund/docs/ai_native_repo_structure.md), [docs/research/agent-state-machine-harness.md](file:///Users/lz/dev/fund/docs/research/agent-state-machine-harness.md), [scripts/agents/task_harness.py](file:///Users/lz/dev/fund/scripts/agents/task_harness.py).
+- Repository Architecture: [AGENTS.md](../../AGENTS.md), [docs/research/ai-native-repo-structure.md](ai-native-repo-structure.md), [docs/research/agent-state-machine-harness.md](agent-state-machine-harness.md), [scripts/agents/task_harness.py](../../scripts/agents/task_harness.py).
 
 ---
 
@@ -262,7 +262,7 @@ When resumed, invoked on an in-progress task, or recovering from context compact
 - **Find Anchor:**
   `- **Externalized state & transaction boundaries.**` in `AGENTS.md`
 - **Change:**
-  Document the State-Oriented Architecture principle (SysDB single source of truth, stateless worker agents, zero tacit context across gates) in `AGENTS.md` and expand Principle 5 in `docs/ai_native_repo_structure.md`.
+  Document the State-Oriented Architecture principle (SysDB single source of truth, stateless worker agents, zero tacit context across gates) in `AGENTS.md` and expand Principle 5 in `docs/research/ai-native-repo-structure.md`.
 - **Verify:**
   `make thinking-check && make lint`
 

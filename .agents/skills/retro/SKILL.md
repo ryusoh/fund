@@ -18,7 +18,7 @@ Work through these steps:
    If `{{args}}` is non-empty, focus the retrospective there.
 
 2. **Map each friction point to a principle and a durable artifact.** Use
-   `docs/research/ai_native_repo_structure.md` as the framework (e.g. §2 fast scoped
+   `docs/research/ai-native-repo-structure.md` as the framework (e.g. §2 fast scoped
    verification, §7B knowledge capture, §11 edit precision, §15 cache-stable
    context, §17 the compounding loop). For each, name the artifact that would
    have prevented it: a knowledge doc under `docs/`, a line in `AGENTS.md`, a

@@ -69,7 +69,7 @@ Based on these principles, here is how a hybrid Python/JavaScript repository can
 │
 ├── docs/                     # Architectural documents and design decisions
 │   ├── architecture.md       # High-level system design
-│   └── ai_native_repo_structure.md  # This document
+│   └── ai-native-repo-structure.md  # This document
 │
 ├── frontend/                 # Unified JS/TS client
 │   ├── package.json          # Dependencies for JS
@@ -521,8 +521,8 @@ Sections 1–16 get a repo to Level 2 and enable Level 3. Level 4 is not a struc
   file will contain two matches. The edit target is always the occurrence in
   the doc body (the first match, above this §18), never the quoted copy.
 - After each edit to this doc, run:
-  `npx prettier --write docs/ai_native_repo_structure.md` then
-  `npm exec -- markdownlint-cli2 "docs/ai_native_repo_structure.md"` — both
+  `npx prettier --write docs/research/ai-native-repo-structure.md` then
+  `npm exec -- markdownlint-cli2 "docs/research/ai-native-repo-structure.md"` — both
   must exit 0.
 - Never edit `data/`.
 - Items tagged `[skip]` are **not for you** — they need design judgment or new
@@ -532,32 +532,32 @@ Sections 1–16 get a repo to Level 2 and enable Level 3. Level 4 is not a struc
 
 #### 1. `[trivial]` Fix nonexistent `make sync` / `npm test` in the §7D recipe
 
-- **File**: `docs/ai_native_repo_structure.md`
+- **File**: `docs/research/ai-native-repo-structure.md`
 - **Find**: ``3. Run `make sync` to populate data.``
 - **Change**: replace with ``3. Run `bin/update-all` to populate data.``
 - **Find**: ``4. Run `npm test` and `pytest`.``
 - **Change**: replace with ``4. Run `make test` (JS + Python).``
-- **Verify**: `npm exec -- markdownlint-cli2 "docs/ai_native_repo_structure.md"`
+- **Verify**: `npm exec -- markdownlint-cli2 "docs/research/ai-native-repo-structure.md"`
 - **Guardrail**: there is no `make sync` target in the Makefile (data pipeline
   entry is `bin/update-all`); `npm test` runs jest only — the repo's combined
   JS+Python gate is `make test`.
 
 #### 2. `[trivial]` Fix deprecated `.cursorrules` reference in §6 Strategy 1
 
-- **File**: `docs/ai_native_repo_structure.md`
+- **File**: `docs/research/ai-native-repo-structure.md`
 - **Find**: ``3. **Agent Rules (`.cursorrules` or `.geminiprompt`)**: Provide prompt-level rules to guide the agent through the codebase structure.``
 - **Change**: replace with ``3. **Agent Rules (`AGENTS.md` + `.agents/skills/`)**: Provide prompt-level rules to guide the agent through the codebase structure.``
-- **Verify**: `npm exec -- markdownlint-cli2 "docs/ai_native_repo_structure.md"`
+- **Verify**: `npm exec -- markdownlint-cli2 "docs/research/ai-native-repo-structure.md"`
 - **Guardrail**: `.cursorrules` is deprecated by this doc's own §4.3, and
   neither `.cursorrules` nor `.geminiprompt` exists in this repo; the real
   rule layers are `AGENTS.md` (auto-loaded) and `.agents/skills/`.
 
 #### 3. `[trivial]` Fix nonexistent `docs/architecture.md` reference in §7B
 
-- **File**: `docs/ai_native_repo_structure.md`
+- **File**: `docs/research/ai-native-repo-structure.md`
 - **Find**: ``A short `docs/architecture.md` outlining the data flow``
 - **Change**: replace with ``A short `docs/README.md` outlining the data flow``
-- **Verify**: `npm exec -- markdownlint-cli2 "docs/ai_native_repo_structure.md"`
+- **Verify**: `npm exec -- markdownlint-cli2 "docs/research/ai-native-repo-structure.md"`
 - **Guardrail**: `docs/architecture.md` does not exist; `docs/README.md` is
   the real data-flow doc.
 

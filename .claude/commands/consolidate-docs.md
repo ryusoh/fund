@@ -1,28 +1,39 @@
 ---
-description: Audit and consolidate repo Markdown docs — extract concise living specs under docs/, archive point-in-time findings and completed work orders to docs/research/, retire obsolete wrappers, update all cross-references and build ignores, and verify gates. Use when docs feel scattered, duplicated, or drifted from live code.
+description: Audit and consolidate repo Markdown docs — keep the curated docs/README.md index and living category guides current, archive point-in-time findings and completed work orders to docs/research/, move docs with deterministic reference rewriting, enforce naming and links, and verify gates. Use when docs feel scattered, duplicated, or drifted from live code.
 argument-hint: "[optional scope, e.g. 'valuation' or 'all']"
 ---
 
 # Consolidate Docs (`/consolidate-docs`)
 
-Keep `docs/` crisp under the repository's two-tier documentation structure:
-
-- **`docs/` (top-level):** Lean living subsystem specs, operational runbooks,
-  templates, and active `in progress` handoff docs.
-- **`docs/research/`:** Point-in-time investigation findings, proposals,
-  rejected issues, superseded design docs, and completed work-order history.
+Keep `docs/` navigable, canonical, and mechanically checked. `docs/README.md` is
+the curated documentation hub: every top-level living doc and every living doc
+under a category directory must be linked there. Historical material does not
+need index coverage.
 
 Optional scope from user: `$ARGUMENTS`.
 
-## 1. Fast single-pass inventory
+## 1. Audit the current structure
 
-Run one in-memory Python scan over `git ls-files` instead of spawning per-file
-`git grep` loops (keeps the audit `<1s`):
+Run the deterministic audit before editing:
+
+```bash
+make docs-check
+```
+
+It validates approved categories and top-level docs, lowercase kebab-case
+filenames, README coverage, repo-local Markdown links, and literal `docs/*.md`
+references in living and agent-facing documentation. Prose filenames use
+lowercase kebab-case; `README.md` and thesis ticker/evidence files are the only
+exceptions. External HTTP URLs and historical research prose are not treated as
+live path contracts, but their relative Markdown links must still resolve.
+
+For content inventory, run one in-memory Python scan over `git ls-files` instead
+of spawning per-file `git grep` loops:
 
 ```bash
 python3 -c '
 import glob, os, subprocess
-paths = sorted(glob.glob("docs/*.md") + glob.glob("docs/research/*.md"))
+paths = sorted(glob.glob("docs/**/*.md", recursive=True))
 tracked = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.splitlines()
 corpus = {}
 for t in tracked:
@@ -45,60 +56,89 @@ for p in paths:
 '
 ```
 
-If `$ARGUMENTS` narrows the scope (e.g. a subsystem or directory), focus on the
-matching cluster; otherwise audit all top-level `docs/*.md` files.
+If `$ARGUMENTS` narrows the scope, focus on the matching cluster; otherwise audit
+the complete tree.
 
-## 2. Classify into the two-tier architecture
+## 2. Classify by lifetime and audience
 
-1. **Keep at top-level `docs/`:** Focused living runbooks, schemas, templates,
-   and active `in progress` handoffs.
-2. **Extract / refresh a living spec:** When live behavior is split across
-   stale drafts and large design/WO docs, write or update one concise canonical
-   spec under `docs/` (`<topic>.md`). **Always verify live CLI commands, flags,
-   exported symbol names, and constants directly against source code (`js/`,
-   `scripts/`, `Makefile`)** — never copy draft commands or DOM layouts from
-   design docs without checking the implementation.
-3. **Archive to `docs/research/`:** Point-in-time investigations
-   (`The question` / `Method`), rejected proposals, superseded designs, and
-   completed work-order docs. Add or update a 2–3 line blockquote right below
-   the `#` title linking to the canonical `../<spec>.md`.
-4. **Retire (delete):** Shipped scratchpads marked deletable and legacy
-   pre-skill prompt wrappers, after folding any durable invariants (e.g., CLI
-   entry points, universe pruning, ownership rules) into a canonical spec or
-   skill.
+Use the existing structure rather than promoting every detailed guide to the
+top level:
+
+- **Top-level `docs/`:** Only the curated hub and approved cross-cutting
+  references: the Fermat–Pascal–Kelly system, agentic harness architecture,
+  testing notes, and thesis template.
+- **`docs/ui/`:** User-interface behavior, rendering contracts, and visual
+  subsystem details.
+- **`docs/data/`:** Data acquisition, transformation, valuation, and filings
+  pipelines.
+- **`docs/frontend/`:** Frontend architecture and cross-page implementation
+  contracts that are not UI rendering details.
+- **`docs/operations/`:** Deployment, repository synchronization, security, and
+  operational runbooks.
+- **`docs/agents/`:** Agent workflows, command generation, and quality gates.
+- **`docs/thesis/`:** Investment theses and their evidence.
+- **`docs/research/`:** Point-in-time investigations, proposals, rejected or
+  superseded designs, and completed work-order history.
+
+Extract or refresh one concise canonical living guide when behavior is split
+across stale drafts and large design documents. Verify live CLI commands, flags,
+exported symbols, and constants directly against source code; never copy draft
+commands or DOM layouts without checking the implementation. When archiving,
+add a short blockquote below the title linking to the canonical living guide.
+Delete shipped scratchpads only after preserving durable invariants elsewhere.
 
 Present the classification table and confirm with the user before moving or
 deleting files unless they already asked to execute directly.
 
-## 3. Move, rewrite, and update every reference
+## 3. Move with deterministic reference rewriting
 
-- Use plain `mv` and `rm` (not `git mv` / `git rm`) when leaving changes unstaged
-  for user review.
-- Grep repo-wide for every moved or deleted filename (`git grep -n -E '<pat>'`),
-  explicitly checking:
-    - Build and lint configs (`.prettierignore`, `Makefile`, `.github/workflows/`)
-    - Agent & design docs (`AGENTS.md`, `DESIGN.md`, `.agents/skills/*/SKILL.md`)
-    - Active top-level `docs/*.md` and `tests/`
-- Keep `docs/research/cursor-performance.md` listed in `.prettierignore` and
-  `Makefile` (`PRETTIER_FILE_LIST`) so Prettier never corrupts its TeX
-  subscripts.
-- Run `venv/bin/python scripts/sync_commands.py` after any edit under
-  `.agents/skills/` so `.claude/commands/` stays fresh.
+Do not hand-edit references one file at a time. Preview each move, review the
+reported files, then apply it:
 
-## 4. Format and verify gates
+```bash
+venv/bin/python -m scripts.agents.doc_structure move OLD_PATH NEW_PATH
+venv/bin/python -m scripts.agents.doc_structure move OLD_PATH NEW_PATH --apply
+```
 
-- Format **only** created/edited Markdown files (never run repo-wide Prettier,
-  and never pass `.prettierignore`-excluded TeX docs to Prettier):
-    - `venv/bin/python -m scripts.agents.check_md_boxes --fix <files>`
-    - `venv/bin/python -m scripts.agents.check_md_latex --fix <files>` (keep
-      inline `$...$` math outside `**bold**` spans)
-    - `npx prettier --write <files>`
-    - `npx markdownlint-cli2 --fix <files>`
-- Run targeted checks first:
-    - `make sync-check`
-    - `make design-check` (if `DESIGN.md` changed)
-    - `venv/bin/pytest tests/python/test_doc_tool_references.py tests/python/test_skills.py -q`
-- Run the full CI gate solo: `make precommit-fix` (confirm both Jest and Pytest
-  pass).
-- Check `git status --short` and list every added, modified, and deleted file
-  before asking the user for commit acknowledgement.
+Use full repository-relative paths, with sources and destinations under the
+approved documentation categories. The utility moves the source without staging it,
+rewrites tracked text references and relative Markdown links, handles legacy
+root aliases and basename references, preserves external HTTP URLs and link
+fragments, and refuses missing sources, collisions, or invalid destinations.
+For deletions, use plain `rm`, deliberately preserve durable content, then run
+`make docs-check` and inspect every reported stale reference.
+
+Update `docs/README.md` whenever living documentation is added, moved, renamed,
+or retired. Keep `docs/research/cursor-performance.md` in `.prettierignore` and
+`Makefile` (`PRETTIER_FILE_LIST`) so Prettier never corrupts its TeX subscripts.
+Run `python3 scripts/sync_commands.py` after canonical skill edits so generated
+`.claude/commands/` files stay fresh.
+
+## 4. Verify the complete contract
+
+Format only created/edited Markdown files (never run repo-wide Prettier, and
+never pass `.prettierignore`-excluded TeX docs to Prettier):
+
+```bash
+venv/bin/python -m scripts.agents.check_md_boxes --fix <files>
+venv/bin/python -m scripts.agents.check_md_latex --fix <files>
+npx prettier --write <files>
+npx markdownlint-cli2 --fix <files>
+```
+
+Run focused checks first, including utility tests whenever its behavior changed:
+
+```bash
+make docs-check
+make sync-check
+make test-py FILE=tests/python/test_doc_structure.py COV=scripts/agents/doc_structure.py
+make test-py FILE=tests/python/test_doc_tool_references.py
+make test-py FILE=tests/python/test_skills.py
+make design-check
+```
+
+`make design-check` is required only when `DESIGN.md` changed. Run the full CI
+gate solo with `make precommit-fix`, confirm both Jest and Pytest pass, then
+inspect `git diff --check`, `git status --short`, and the complete diff. List
+all added, modified, renamed, and deleted files when handing work back; leave
+commits to the user unless explicitly authorized.

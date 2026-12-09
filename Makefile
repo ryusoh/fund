@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -50,6 +50,7 @@ help:
 	@echo "  hooks         Install pre-commit git hooks"
 	@echo "  lint          Run ruff and JS/CSS linters"
 	@echo "  design-check  Validate DESIGN.md tokens and WCAG contrast"
+	@echo "  docs-check    Validate documentation structure, index, and references"
 	@echo "  lint-fix      Apply ESLint/Stylelint auto-fixes"
 	@echo "  fmt           Run black and prettier (write)"
 	@echo "  fmt-check     Run Prettier in check mode"
@@ -101,7 +102,7 @@ hooks:
 		fi; \
 	fi
 
-precommit: hooks fmt-check reconcile-holdings
+precommit: hooks fmt-check reconcile-holdings docs-check
 	@# Run pre-commit only if a config exists
 	@if [ -f .pre-commit-config.yaml ]; then \
 		$(PY) -m pre_commit run --all-files --show-diff-on-failure --color never; \
@@ -163,7 +164,7 @@ _pytest:
 perms:
 	chmod +x bin/fund bin/portfolio bin/holdings bin/update-all
 
-lint: js-lint depcheck design-check
+lint: js-lint depcheck design-check docs-check
 	$(PY) -m ruff check scripts tests
 	@# Complexity ratchet (docs/agents/agentic-quality-gates.md): xenon fails if the
 	@# average/worst cyclomatic-complexity rank regresses past these ceilings.
@@ -180,6 +181,9 @@ design-check:
 	else \
 		npx --yes @google/design.md lint DESIGN.md; \
 	fi
+
+docs-check:
+	$(PY) -m scripts.agents.doc_structure check
 
 depcheck:
 	@# Dependency-structure gate (docs/agents/agentic-quality-gates.md §3): no cycles,

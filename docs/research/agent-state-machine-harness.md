@@ -7,7 +7,7 @@
 
 - Autoregressive Attention Dynamics: Context Dilution & "Lost in the Middle" attention degradation in long-context Transformers.
 - Gated Engineering State Machines: Deterministic discrete state transition models for autonomous workflows.
-- This Repository's Architecture: [AGENTS.md](file:///Users/lz/dev/fund/AGENTS.md), [docs/ai_native_repo_structure.md](file:///Users/lz/dev/fund/docs/ai_native_repo_structure.md), [docs/agents/agentic-quality-gates.md](file:///Users/lz/dev/fund/docs/agents/agentic-quality-gates.md), [.agents/skills/](file:///Users/lz/dev/fund/.agents/skills/).
+- This Repository's Architecture: [AGENTS.md](../../AGENTS.md), [docs/research/ai-native-repo-structure.md](ai-native-repo-structure.md), [docs/agents/agentic-quality-gates.md](../agents/agentic-quality-gates.md), [.agents/skills/](../../.agents/skills).
 
 ---
 
@@ -111,10 +111,10 @@ Instead of running one agent across a 30-step task, decompose the workflow into 
 
 Embed a standardized `## Resume` protocol in:
 
-- [.agents/skills/implement-action-items/SKILL.md](file:///Users/lz/dev/fund/.agents/skills/implement-action-items/SKILL.md)
-- [.agents/skills/diagnosing-bugs/SKILL.md](file:///Users/lz/dev/fund/.agents/skills/diagnosing-bugs/SKILL.md)
-- [.agents/skills/tdd/SKILL.md](file:///Users/lz/dev/fund/.agents/skills/tdd/SKILL.md)
-- [.agents/skills/retro/SKILL.md](file:///Users/lz/dev/fund/.agents/skills/retro/SKILL.md)
+- [.agents/skills/implement-action-items/SKILL.md](../../.agents/skills/implement-action-items/SKILL.md)
+- [.agents/skills/diagnosing-bugs/SKILL.md](../../.agents/skills/diagnosing-bugs/SKILL.md)
+- [.agents/skills/tdd/SKILL.md](../../.agents/skills/tdd/SKILL.md)
+- [.agents/skills/retro/SKILL.md](../../.agents/skills/retro/SKILL.md)
 
 **Standard Protocol Text**:
 
@@ -134,7 +134,7 @@ When resumed, invoked on an in-progress task, or recovering from context compact
 
 ### Recommendation D: Machine-Checked Gate State Guard (`scripts/agents/task_harness.py`)
 
-Augment [scripts/agents/gate_guard.py](file:///Users/lz/dev/fund/scripts/agents/gate_guard.py) with a lightweight CLI tool to enforce gate integrity deterministically:
+Augment [scripts/agents/gate_guard.py](../../scripts/agents/gate_guard.py) with a lightweight CLI tool to enforce gate integrity deterministically:
 
 - `python3 -m scripts.agents.task_harness init <doc>`: Parses work orders from markdown into a tracked state file.
 - `python3 -m scripts.agents.task_harness current`: Returns the exact JSON payload for the current pending gate.
@@ -149,9 +149,9 @@ Augment [scripts/agents/gate_guard.py](file:///Users/lz/dev/fund/scripts/agents/
     - Discrete gate verification requires durable artifacts and authoritative evidence on disk; conversation-only results cannot serve as valid state transitions.
 2. **Controller-Worker Isolation**:
     - Orchestration logic must remain strictly decoupled from code-generation tasks. The orchestrator adjudicates gates and tracks residual risks, while scoped workers execute single-concern diffs.
-3. **Context Economy in Agentic Repositories ([docs/ai_native_repo_structure.md:L35-41](file:///Users/lz/dev/fund/docs/ai_native_repo_structure.md#L35-L41))**:
+3. **Context Economy in Agentic Repositories ([docs/research/ai-native-repo-structure.md:L35-41](ai-native-repo-structure.md#L35-L41))**:
     - Highlights _Context Economy_ ("attention dilutes as it fills"), _Imprecise Edits_, and _Loss of State Across Turns_.
-4. **Deterministic Quality Gates ([scripts/agents/gate_guard.py](file:///Users/lz/dev/fund/scripts/agents/gate_guard.py))**:
+4. **Deterministic Quality Gates ([scripts/agents/gate_guard.py](../../scripts/agents/gate_guard.py))**:
     - Enforces deterministic hashing to block redundant CI gate runs on unmodified worktrees.
 
 ---
@@ -167,7 +167,7 @@ Augment [scripts/agents/gate_guard.py](file:///Users/lz/dev/fund/scripts/agents/
 
 ### Work Order 1: Add Universal `## Resume` Section to `implement-action-items`
 
-- **File**: [.agents/skills/implement-action-items/SKILL.md](file:///Users/lz/dev/fund/.agents/skills/implement-action-items/SKILL.md)
+- **File**: [.agents/skills/implement-action-items/SKILL.md](../../.agents/skills/implement-action-items/SKILL.md)
 - **Tag**: `[low]`
 - **Find**: `## Unattended runs`
 - **Change**: Insert the standardized `## Resume Protocol` and transaction boundary reload instructions.
@@ -175,7 +175,7 @@ Augment [scripts/agents/gate_guard.py](file:///Users/lz/dev/fund/scripts/agents/
 
 ### Work Order 2: Add `## Resume` Protocol to `tdd` and `diagnosing-bugs`
 
-- **Files**: [.agents/skills/tdd/SKILL.md](file:///Users/lz/dev/fund/.agents/skills/tdd/SKILL.md), [.agents/skills/diagnosing-bugs/SKILL.md](file:///Users/lz/dev/fund/.agents/skills/diagnosing-bugs/SKILL.md)
+- **Files**: [.agents/skills/tdd/SKILL.md](../../.agents/skills/tdd/SKILL.md), [.agents/skills/diagnosing-bugs/SKILL.md](../../.agents/skills/diagnosing-bugs/SKILL.md)
 - **Tag**: `[low]`
 - **Change**: Add explicit state recovery steps on transaction boundaries.
 - **Verify**: `make sync-check && python3 -m pytest tests/python/test_skills.py`
@@ -187,9 +187,9 @@ Augment [scripts/agents/gate_guard.py](file:///Users/lz/dev/fund/scripts/agents/
 - **Change**: Create helper to parse work orders, track status on disk, and validate commit integrity.
 - **Verify**: `python3 -m pytest tests/python/` with new test suite `tests/python/test_task_harness.py`.
 
-### Work Order 4: Update `docs/ai_native_repo_structure.md` and `AGENTS.md`
+### Work Order 4: Update `docs/research/ai-native-repo-structure.md` and `AGENTS.md`
 
-- **Files**: [docs/ai_native_repo_structure.md](file:///Users/lz/dev/fund/docs/ai_native_repo_structure.md), [AGENTS.md](file:///Users/lz/dev/fund/AGENTS.md)
+- **Files**: [docs/research/ai-native-repo-structure.md](ai-native-repo-structure.md), [AGENTS.md](../../AGENTS.md)
 - **Tag**: `[docs]`
 - **Change**: Document the State Externalization & Gated Dispatch architectural patterns as core repo conventions.
 - **Verify**: `make thinking-check`

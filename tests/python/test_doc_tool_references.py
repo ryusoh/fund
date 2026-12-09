@@ -79,6 +79,7 @@ def test_core_infrastructure_tools_exist() -> None:
         "scripts/agents/prior_prs.py",
         "scripts/agents/coverage_rank.py",
         "scripts/agents/check_commit_message.py",
+        "scripts/agents/doc_structure.py",
         "scripts/check_thinking_comments.py",
         "scripts/check_mutation_ratchet.py",
         "scripts/sync_commands.py",

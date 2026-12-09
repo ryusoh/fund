@@ -2,9 +2,9 @@
 
 ## The question
 
-How can [`js/vendor/cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js) tracking speed, frame responsiveness, and overall runtime efficiency be boosted across the site against primary sources, while eliminating unnecessary CPU loops, rendering pipeline conflicts, synchronous storage I/O, DOM thrashing, and render-blocking script payloads?
+How can [`js/vendor/cursor.js`](../../js/vendor/cursor.js) tracking speed, frame responsiveness, and overall runtime efficiency be boosted across the site against primary sources, while eliminating unnecessary CPU loops, rendering pipeline conflicts, synchronous storage I/O, DOM thrashing, and render-blocking script payloads?
 
-Method: Direct source code tracing across the frontend codebase ([`js/vendor/cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js), [`js/cursor-init.js`](file:///Users/lz/dev/fund/js/cursor-init.js), [`css/cursor.css`](file:///Users/lz/dev/fund/css/cursor.css), [`js/ui/magnetic_nav.js`](file:///Users/lz/dev/fund/js/ui/magnetic_nav.js), [`js/transactions/zoom.js`](file:///Users/lz/dev/fund/js/transactions/zoom.js)), W3C/WHATWG specifications (W3C Pointer Events Level 3, WHATWG Web Storage, CSS Transitions Module Level 1), existing test suites ([`tests/js/cursor/cursor_frame_rate.test.js`](file:///Users/lz/dev/fund/tests/js/cursor/cursor_frame_rate.test.js), [`tests/js/cursor/cursor_init_timing.test.js`](file:///Users/lz/dev/fund/tests/js/cursor/cursor_init_timing.test.js)), and load chain documentation ([`docs/lcp-performance.md`](file:///Users/lz/dev/fund/docs/lcp-performance.md)).
+Method: Direct source code tracing across the frontend codebase ([`js/vendor/cursor.js`](../../js/vendor/cursor.js), [`js/cursor-init.js`](../../js/cursor-init.js), [`css/cursor.css`](../../css/cursor.css), [`js/ui/magnetic_nav.js`](../../js/ui/magnetic_nav.js), [`js/transactions/zoom.js`](../../js/transactions/zoom.js)), W3C/WHATWG specifications (W3C Pointer Events Level 3, WHATWG Web Storage, CSS Transitions Module Level 1), existing test suites ([`tests/js/cursor/cursor_frame_rate.test.js`](../../tests/js/cursor/cursor_frame_rate.test.js), [`tests/js/cursor/cursor_init_timing.test.js`](../../tests/js/cursor/cursor_init_timing.test.js)), and load chain documentation ([`docs/lcp-performance.md`](lcp-performance.md)).
 
 ---
 
@@ -13,10 +13,10 @@ Method: Direct source code tracing across the frontend codebase ([`js/vendor/cur
 The custom cursor subsystem introduces five major performance and responsiveness bottlenecks that degrade pointer feel, burn main-thread CPU time, and postpone page readiness:
 
 1. **Sluggish tracking latency (`followEase: 0.4`):** The exponential lerp with `followEase = 0.4` incurs an effective time constant $\tau \approx 32.6\text{ ms}$, creating a physical trailing lag of 33–65px at normal mouse speeds (1000–2000 px/s). Because the native OS cursor is hidden globally via `html.force-hide-cursor`, the visual target feels sluggish and disconnected from hand movements. Furthermore, listening to compatibility `mousemove` instead of `pointermove` misses early dispatch by the browser's compositor input pipeline.
-2. **Conflicting per-frame render loop & GSAP overhead:** In every animation frame, `cursor.js` calls `gsap.set` twice (allocating two temporary objects per frame) to write inline CSS transforms. Setting inline `transform: scale()` on `.custom-cursor__core` directly collides with CSS `transition: transform 0.15s ease` declared in [`css/cursor.css`](file:///Users/lz/dev/fund/css/cursor.css#L44), continuously restarting a 150ms CSS transition 60–120 times per second and thrashing Blink's style and animation engines. Moreover, the RAF loop spins continuously without an idle sleep threshold.
-3. **Synchronous storage I/O at 60Hz:** In [`js/vendor/cursor.js:234`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L234), every `mousemove` event queues `schedulePersistPosition()`, which invokes `sessionStorage.setItem()` inside a RAF callback. During continuous pointer motion, the main thread executes synchronous, blocking storage serialization and browser IPC up to 60–120 times/second. This is redundant because `pagehide` and `beforeunload` listeners are already bound ([`cursor.js:208-210`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L208-L210)) to persist position on page navigation.
-4. **DOM & event listener overhead:** At boot, [`attachHoverTargets()`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L219) queries the entire DOM and attaches three individual listeners (`mouseenter`, `mouseleave`, `click`) plus inline cursor style overrides to every matching interactive element (~150+ listeners across complex pages), completely failing on dynamically rendered elements. Simultaneously, [`bindPointerListeners()`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L102) captures every `pointerover`, `pointerdown`, and `focusin` event across the entire document to write inline styles on hovered nodes and stores them in a strong `Set` (`overriddenElements`), creating an unbounded DOM node memory leak.
-5. **Blocking vendor script payload (`gsap.min.js`):** A 71.5 KB (27.9 KB gzipped) classic blocking script is loaded on all four pages ([`index.html`](file:///Users/lz/dev/fund/index.html#L148), [`calendar/index.html`](file:///Users/lz/dev/fund/calendar/index.html#L176), [`position/index.html`](file:///Users/lz/dev/fund/position/index.html#L190), [`terminal/index.html`](file:///Users/lz/dev/fund/terminal/index.html#L285)), delaying `DOMContentLoaded` and ES module execution. In [`cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L274), GSAP is only used for `gsap.set` (trivially replaceable by direct `translate3d`). However, a full codebase audit reveals GSAP is also consumed by [`js/ui/magnetic_nav.js`](file:///Users/lz/dev/fund/js/ui/magnetic_nav.js) (all pages) and [`js/transactions/zoom.js`](file:///Users/lz/dev/fund/js/transactions/zoom.js) (terminal only), which must be addressed to unlock full bundle removal.
+2. **Conflicting per-frame render loop & GSAP overhead:** In every animation frame, `cursor.js` calls `gsap.set` twice (allocating two temporary objects per frame) to write inline CSS transforms. Setting inline `transform: scale()` on `.custom-cursor__core` directly collides with CSS `transition: transform 0.15s ease` declared in [`css/cursor.css`](../../css/cursor.css#L44), continuously restarting a 150ms CSS transition 60–120 times per second and thrashing Blink's style and animation engines. Moreover, the RAF loop spins continuously without an idle sleep threshold.
+3. **Synchronous storage I/O at 60Hz:** In [`js/vendor/cursor.js:234`](../../js/vendor/cursor.js#L234), every `mousemove` event queues `schedulePersistPosition()`, which invokes `sessionStorage.setItem()` inside a RAF callback. During continuous pointer motion, the main thread executes synchronous, blocking storage serialization and browser IPC up to 60–120 times/second. This is redundant because `pagehide` and `beforeunload` listeners are already bound ([`cursor.js:208-210`](../../js/vendor/cursor.js#L208-L210)) to persist position on page navigation.
+4. **DOM & event listener overhead:** At boot, [`attachHoverTargets()`](../../js/vendor/cursor.js#L219) queries the entire DOM and attaches three individual listeners (`mouseenter`, `mouseleave`, `click`) plus inline cursor style overrides to every matching interactive element (~150+ listeners across complex pages), completely failing on dynamically rendered elements. Simultaneously, [`bindPointerListeners()`](../../js/vendor/cursor.js#L102) captures every `pointerover`, `pointerdown`, and `focusin` event across the entire document to write inline styles on hovered nodes and stores them in a strong `Set` (`overriddenElements`), creating an unbounded DOM node memory leak.
+5. **Blocking vendor script payload (`gsap.min.js`):** A 71.5 KB (27.9 KB gzipped) classic blocking script is loaded on all four pages ([`index.html`](../../index.html#L148), [`calendar/index.html`](../../calendar/index.html#L176), [`position/index.html`](../../position/index.html#L190), [`terminal/index.html`](../../terminal/index.html#L285)), delaying `DOMContentLoaded` and ES module execution. In [`cursor.js`](../../js/vendor/cursor.js#L274), GSAP is only used for `gsap.set` (trivially replaceable by direct `translate3d`). However, a full codebase audit reveals GSAP is also consumed by [`js/ui/magnetic_nav.js`](../../js/ui/magnetic_nav.js) (all pages) and [`js/transactions/zoom.js`](../../js/transactions/zoom.js) (terminal only), which must be addressed to unlock full bundle removal.
 
 ---
 
@@ -26,8 +26,8 @@ The custom cursor subsystem introduces five major performance and responsiveness
 
 #### A. Mathematical analysis of `followEase: 0.4` and time-scaled lerp
 
-- **Primary sources:** [`js/vendor/cursor.js:258-273`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L258-L273); [`js/cursor-init.js:12`](file:///Users/lz/dev/fund/js/cursor-init.js#L12); [`tests/js/cursor/cursor_frame_rate.test.js:1-8, 72-107`](file:///Users/lz/dev/fund/tests/js/cursor/cursor_frame_rate.test.js#L1-L8).
-- **Behavior:** In [`js/vendor/cursor.js:261-262`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L261-L262), the easing alpha is scaled by elapsed frame time:
+- **Primary sources:** [`js/vendor/cursor.js:258-273`](../../js/vendor/cursor.js#L258-L273); [`js/cursor-init.js:12`](../../js/cursor-init.js#L12); [`tests/js/cursor/cursor_frame_rate.test.js:1-8, 72-107`](../../tests/js/cursor/cursor_frame_rate.test.js#L1-L8).
+- **Behavior:** In [`js/vendor/cursor.js:261-262`](../../js/vendor/cursor.js#L261-L262), the easing alpha is scaled by elapsed frame time:
 
     ```javascript
     const frameScale = dt / (1000 / 60);
@@ -78,8 +78,8 @@ $$
 
 #### B. `mousemove` vs `pointermove` (event dispatch timing, sampling rate, coalescing)
 
-- **Primary sources:** W3C Pointer Events Level 3 (<https://www.w3.org/TR/pointerevents3/>) § 5.2.1, § 9; Chromium Input Pipeline Architecture; [`js/vendor/cursor.js:212, 311`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L212).
-- **Dispatch order:** In Chromium and WebKit, input packets from the operating system are processed by the compositor thread. The browser dispatches `pointermove` events _first_. Only after pointer event processing is complete does the engine synthesize legacy compatibility `mousemove` events. Listening to `mousemove` ([`cursor.js:212`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L212)) introduces unnecessary compatibility dispatch latency.
+- **Primary sources:** W3C Pointer Events Level 3 (<https://www.w3.org/TR/pointerevents3/>) § 5.2.1, § 9; Chromium Input Pipeline Architecture; [`js/vendor/cursor.js:212, 311`](../../js/vendor/cursor.js#L212).
+- **Dispatch order:** In Chromium and WebKit, input packets from the operating system are processed by the compositor thread. The browser dispatches `pointermove` events _first_. Only after pointer event processing is complete does the engine synthesize legacy compatibility `mousemove` events. Listening to `mousemove` ([`cursor.js:212`](../../js/vendor/cursor.js#L212)) introduces unnecessary compatibility dispatch latency.
 - **High-polling hardware and coalesced events:** Modern mice report at 125Hz, 500Hz, or 1000Hz (every 1–8ms). Browsers coalesce high-frequency samples between animation frames into a single dispatched event. `PointerEvent.getCoalescedEvents()` allows reading intermediate coordinates if micro-path smoothing is desired; for direct tracking, the latest `PointerEvent.clientX/Y` reflects the newest hardware state.
 - **Passive listener optimization:** The current code binds with `window.addEventListener('mousemove', this.onMouseMove)` without `{ passive: true }`. Binding `pointermove` with `{ passive: true }` explicitly informs the compositor that `preventDefault()` will not be called, preventing main-thread input hit-test queuing.
 
@@ -89,7 +89,7 @@ $$
 
 #### A. `gsap.set` vs Direct CSS Transforms
 
-- **Primary sources:** [`js/vendor/cursor.js:274-282`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L274-L282); [`css/cursor.css:31-48`](file:///Users/lz/dev/fund/css/cursor.css#L31-L48).
+- **Primary sources:** [`js/vendor/cursor.js:274-282`](../../js/vendor/cursor.js#L274-L282); [`css/cursor.css:31-48`](../../css/cursor.css#L31-L48).
 - **Code in `loop(timestamp)`:**
 
     ```javascript
@@ -107,7 +107,7 @@ $$
 - **Execution cost on every frame (60–120 times per second):**
     1. **Heap churn / GC pressure:** Every frame allocates two new object literals (`{ opacity, x, y, zIndex }` and `{ scale }`), generating 120–240 object allocations per second during animation, causing V8 garbage collection spikes.
     2. **GSAP internal pipeline:** `gsap.set()` passes targets through GSAP's plugin resolver (`CSSPlugin`), builds/inspects `_gsap` cache objects, parses units, constructs transform matrix strings, and writes to `element.style.transform`.
-    3. **Pointless property write:** `zIndex: 100` is written on every frame. In [`css/cursor.css:35`](file:///Users/lz/dev/fund/css/cursor.css#L35), `.custom-cursor--wrapper` already specifies `z-index: 99999 !important;`. The per-frame `zIndex: 100` inline style is both completely ineffective (defeated by `!important`) and redundant.
+    3. **Pointless property write:** `zIndex: 100` is written on every frame. In [`css/cursor.css:35`](../../css/cursor.css#L35), `.custom-cursor--wrapper` already specifies `z-index: 99999 !important;`. The per-frame `zIndex: 100` inline style is both completely ineffective (defeated by `!important`) and redundant.
 - **Direct transform equivalent:**
   Replacing `gsap.set` with direct DOM property assignment:
 
@@ -121,9 +121,9 @@ $$
 
 #### B. The CSS Transition vs JS Lerp Conflict
 
-- **Primary sources:** [`css/cursor.css:44-52`](file:///Users/lz/dev/fund/css/cursor.css#L44-L52); [`js/vendor/cursor.js:243-251, 270, 280-282`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L243-L251).
+- **Primary sources:** [`css/cursor.css:44-52`](../../css/cursor.css#L44-L52); [`js/vendor/cursor.js:243-251, 270, 280-282`](../../js/vendor/cursor.js#L243-L251).
 - **The code:**
-  In [`css/cursor.css:44-52`](file:///Users/lz/dev/fund/css/cursor.css#L44-L52):
+  In [`css/cursor.css:44-52`](../../css/cursor.css#L44-L52):
 
     ```css
     .custom-cursor__core {
@@ -137,7 +137,7 @@ $$
     }
     ```
 
-    In [`js/vendor/cursor.js:243-251`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L243-L251):
+    In [`js/vendor/cursor.js:243-251`](../../js/vendor/cursor.js#L243-L251):
 
     ```javascript
     onMouseEnter() {
@@ -150,7 +150,7 @@ $$
     }
     ```
 
-    In [`js/vendor/cursor.js:270, 280-282`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L270):
+    In [`js/vendor/cursor.js:270, 280-282`](../../js/vendor/cursor.js#L270):
 
     ```javascript
     this.coords.scale.value = lerp(this.coords.scale.value, this.coords.scale.current, fadeAlpha);
@@ -176,7 +176,7 @@ $$
 
 #### C. Continuous Unpausable RAF Loop
 
-- **Primary sources:** [`js/vendor/cursor.js:216, 284`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L216).
+- **Primary sources:** [`js/vendor/cursor.js:216, 284`](../../js/vendor/cursor.js#L216).
 - **Behavior:**
   In constructor: `this.rafId = requestAnimationFrame(this.loop);`
   In `loop()`: `this.rafId = requestAnimationFrame(this.loop);`
@@ -195,9 +195,9 @@ $$
 
 ### 3. Storage & Synchronous I/O Overhead
 
-- **Primary sources:** [`js/vendor/cursor.js:48-63, 230-236, 287-297`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L48-L63); WHATWG Web Storage Specification § 3 (<https://html.spec.whatwg.org/multipage/webstorage.html#the-sessionstorage-attribute>).
+- **Primary sources:** [`js/vendor/cursor.js:48-63, 230-236, 287-297`](../../js/vendor/cursor.js#L48-L63); WHATWG Web Storage Specification § 3 (<https://html.spec.whatwg.org/multipage/webstorage.html#the-sessionstorage-attribute>).
 - **The code:**
-  In [`cursor.js:230-235`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L230-L235):
+  In [`cursor.js:230-235`](../../js/vendor/cursor.js#L230-L235):
 
     ```javascript
     onMouseMove(event) {
@@ -208,7 +208,7 @@ $$
     }
     ```
 
-    In [`cursor.js:287-297`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L287-L297):
+    In [`cursor.js:287-297`](../../js/vendor/cursor.js#L287-L297):
 
     ```javascript
     schedulePersistPosition() {
@@ -226,7 +226,7 @@ $$
 - **Analysis:**
     1. Per the WHATWG Web Storage spec, `sessionStorage.setItem` is **synchronous and blocking**. In Chromium, it executes JSON serialization and inter-process communication (IPC) to the browser process.
     2. While `requestAnimationFrame` throttles calls to at most once per frame, that still means **up to 60 synchronous storage writes per second** during continuous mouse movement (3,600 storage writes per minute of user interaction).
-    3. **Complete redundancy:** Why is cursor position persisted? To restore coordinates when navigating between pages ([`cursor.js:186-188`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L186-L188)).
+    3. **Complete redundancy:** Why is cursor position persisted? To restore coordinates when navigating between pages ([`cursor.js:186-188`](../../js/vendor/cursor.js#L186-L188)).
        Lines 208-210 already register:
 
         ```javascript
@@ -244,7 +244,7 @@ $$
 
 #### A. `attachHoverTargets()` and $3 \times N$ Listeners
 
-- **Primary sources:** [`js/vendor/cursor.js:219-228, 314-321`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L219-L228); [`js/cursor-init.js:11`](file:///Users/lz/dev/fund/js/cursor-init.js#L11).
+- **Primary sources:** [`js/vendor/cursor.js:219-228, 314-321`](../../js/vendor/cursor.js#L219-L228); [`js/cursor-init.js:11`](../../js/cursor-init.js#L11).
 - **The code:**
 
     ```javascript
@@ -301,7 +301,7 @@ $$
 
 #### B. `pointerEventHandler` Inline Style Thrashing & Memory Leak
 
-- **Primary sources:** [`js/vendor/cursor.js:12-16, 65-116`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L12-L16); [`css/cursor.css:7-29`](file:///Users/lz/dev/fund/css/cursor.css#L7-L29).
+- **Primary sources:** [`js/vendor/cursor.js:12-16, 65-116`](../../js/vendor/cursor.js#L12-L16); [`css/cursor.css:7-29`](../../css/cursor.css#L7-L29).
 - **The code:**
 
     ```javascript
@@ -321,13 +321,13 @@ $$
     };
     ```
 
-    In [`bindPointerListeners()`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L102):
+    In [`bindPointerListeners()`](../../js/vendor/cursor.js#L102):
     Capturing listeners (`true`) are registered on `document` for `pointerover`, `pointerdown`, and `focusin`.
 
 - **Flaws:**
     1. **Capturing phase interception:** Every single pointer interaction anywhere in the document triggers `pointerEventHandler`.
     2. **Memory leak:** `overriddenElements` is a standard `Set` holding **strong references** to DOM elements. When dynamic components (such as terminal tables or chart tooltips) remove elements from the DOM, those detached DOM nodes cannot be garbage-collected because they are retained in `overriddenElements`.
-    3. **Universal redundancy:** In [`css/cursor.css:7-13`](file:///Users/lz/dev/fund/css/cursor.css#L7-L13):
+    3. **Universal redundancy:** In [`css/cursor.css:7-13`](../../css/cursor.css#L7-L13):
 
         ```css
         html.force-hide-cursor,
@@ -350,24 +350,24 @@ $$
 - **Primary sources:**
     - File: `js/vendor/gsap.min.js` (71,520 bytes raw, 27,877 bytes gzip).
     - Script tags:
-        - [`index.html:148`](file:///Users/lz/dev/fund/index.html#L148): `<script src="./js/vendor/gsap.min.js"></script>`
-        - [`calendar/index.html:176`](file:///Users/lz/dev/fund/calendar/index.html#L176): `<script src="../js/vendor/gsap.min.js"></script>`
-        - [`position/index.html:190`](file:///Users/lz/dev/fund/position/index.html#L190): `<script src="../js/vendor/gsap.min.js"></script>`
-        - [`terminal/index.html:285`](file:///Users/lz/dev/fund/terminal/index.html#L285): `<script src="../js/vendor/gsap.min.js"></script>`
-        - [`sw.js:38`](file:///Users/lz/dev/fund/sw.js#L38): `'./js/vendor/gsap.min.js'`
+        - [`index.html:148`](../../index.html#L148): `<script src="./js/vendor/gsap.min.js"></script>`
+        - [`calendar/index.html:176`](../../calendar/index.html#L176): `<script src="../js/vendor/gsap.min.js"></script>`
+        - [`position/index.html:190`](../../position/index.html#L190): `<script src="../js/vendor/gsap.min.js"></script>`
+        - [`terminal/index.html:285`](../../terminal/index.html#L285): `<script src="../js/vendor/gsap.min.js"></script>`
+        - [`sw.js:38`](../../sw.js#L38): `'./js/vendor/gsap.min.js'`
 - **Full repository scan for `gsap` references:**
   Grep across all tracked files reveals where GSAP is actually imported or called:
-    1. [`js/vendor/cursor.js:2, 274, 280`](file:///Users/lz/dev/fund/js/vendor/cursor.js#L2):
+    1. [`js/vendor/cursor.js:2, 274, 280`](../../js/vendor/cursor.js#L2):
        `gsap.set(this.element, ...)` and `gsap.set(this.core, ...)`. **Trivially removable** in favor of direct CSS transform properties.
-    2. [`js/cursor-init.js:6-8`](file:///Users/lz/dev/fund/js/cursor-init.js#L6-L8):
+    2. [`js/cursor-init.js:6-8`](../../js/cursor-init.js#L6-L8):
        `if (!window.gsap) return;`. Guard check that exists only because of `cursor.js`.
-    3. [`tests/js/cursor/cursor_init_timing.test.js`](file:///Users/lz/dev/fund/tests/js/cursor/cursor_init_timing.test.js):
+    3. [`tests/js/cursor/cursor_init_timing.test.js`](../../tests/js/cursor/cursor_init_timing.test.js):
        Added in commit `6436245` specifically to test that `cursor-init.js` waits for `window.gsap`. If `cursor.js` no longer requires GSAP, this test must be updated.
-    4. [`js/ui/magnetic_nav.js:2, 33, 43, 54, 63`](file:///Users/lz/dev/fund/js/ui/magnetic_nav.js#L2):
-       Loaded on **all four pages** ([`index.html:149`](file:///Users/lz/dev/fund/index.html#L149), [`calendar/index.html:185`](file:///Users/lz/dev/fund/calendar/index.html#L185), [`position/index.html:197`](file:///Users/lz/dev/fund/position/index.html#L197), [`terminal/index.html:289`](file:///Users/lz/dev/fund/terminal/index.html#L289)). Uses `window.gsap.to(el, { duration: 0.3, ease: 'power2.out' })` and elastic snapback `window.gsap.to(el, { duration: 0.7, ease: 'elastic.out(1, 0.3)' })`.
-    5. [`js/transactions/zoom.js:5, 86, 98, 139, 185, 242`](file:///Users/lz/dev/fund/js/transactions/zoom.js#L5):
+    4. [`js/ui/magnetic_nav.js:2, 33, 43, 54, 63`](../../js/ui/magnetic_nav.js#L2):
+       Loaded on **all four pages** ([`index.html:149`](../../index.html#L149), [`calendar/index.html:185`](../../calendar/index.html#L185), [`position/index.html:197`](../../position/index.html#L197), [`terminal/index.html:289`](../../terminal/index.html#L289)). Uses `window.gsap.to(el, { duration: 0.3, ease: 'power2.out' })` and elastic snapback `window.gsap.to(el, { duration: 0.7, ease: 'elastic.out(1, 0.3)' })`.
+    5. [`js/transactions/zoom.js:5, 86, 98, 139, 185, 242`](../../js/transactions/zoom.js#L5):
        Loaded on **`/terminal/` only**. Uses `gsap.timeline({ onUpdate, onComplete })` for animating terminal output pane expansion into chart area, with `syncResize()` synchronization for the liquid glass canvas.
-    6. [`docs/reference/visualization.js`](file:///Users/lz/dev/fund/docs/reference/visualization.js):
+    6. `docs/reference/visualization.js`:
        Reference document only (not loaded on any page).
 
 #### B. Impact of Dropping GSAP
@@ -375,7 +375,7 @@ $$
 - **Direct impact on `cursor.js`:**
   Removing `gsap.set` makes `cursor.js` 100% vanilla and standalone. It eliminates the startup race condition where cursor initialization failed if GSAP had not finished executing.
 - **Impact on DOMContentLoaded & LCP:**
-  As established in [`docs/lcp-performance.md:155-158`](file:///Users/lz/dev/fund/docs/lcp-performance.md#L155-L158), `gsap.min.js` is a parser-blocking classic script near the bottom of `<body>`. The HTML parser must halt parsing, fetch, and evaluate 71.5 KB of code before emitting `DOMContentLoaded`.
+  As established in [`docs/lcp-performance.md:155-158`](lcp-performance.md#L155-L158), `gsap.min.js` is a parser-blocking classic script near the bottom of `<body>`. The HTML parser must halt parsing, fetch, and evaluate 71.5 KB of code before emitting `DOMContentLoaded`.
     - Removing `gsap.min.js` saves 71.5 KB uncompressed / 27.9 KB gzipped transfer on every initial page visit.
     - Eliminates 15–40ms of V8 main-thread parse/compile time on mobile devices.
     - Once `magnetic_nav.js` is refactored to standard CSS transitions / Web Animations API, `gsap.min.js` can be dropped from `index.html`, `calendar/index.html`, and `position/index.html` immediately.
@@ -413,7 +413,7 @@ $$
 
 ### Work order 1 `[trivial]` — Eliminate per-frame `sessionStorage.setItem` in `cursor.js`
 
-- **File:** [`js/vendor/cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js)
+- **File:** [`js/vendor/cursor.js`](../../js/vendor/cursor.js)
 - **Find:**
 
 ```javascript
@@ -493,7 +493,7 @@ this.lastFrameTime = null;
 
 ### Work order 2 `[low]` — Boost tracking responsiveness (`followEase: 0.75` & `pointermove`)
 
-- **File:** [`js/vendor/cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js)
+- **File:** [`js/vendor/cursor.js`](../../js/vendor/cursor.js)
 - **Find:**
 
 ```javascript
@@ -522,7 +522,7 @@ window.removeEventListener('pointermove', this.onMouseMove);
 window.removeEventListener('mouseout', this.onMouseOut);
 ```
 
-- **File:** [`js/cursor-init.js`](file:///Users/lz/dev/fund/js/cursor-init.js)
+- **File:** [`js/cursor-init.js`](../../js/cursor-init.js)
 - **Find:**
 
 ```javascript
@@ -556,7 +556,7 @@ const { cursor } = initCursor({
 
 ### Work order 3 `[low]` — Resolve CSS transition vs JS scale conflict & drop `gsap.set`
 
-- **File:** [`js/vendor/cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js)
+- **File:** [`js/vendor/cursor.js`](../../js/vendor/cursor.js)
 - **Find:**
 
 ```javascript
@@ -650,7 +650,7 @@ const { cursor } = initCursor({
 
 ### Work order 4 `[low]` — Implement sleeping RAF loop during mouse idle
 
-- **File:** [`js/vendor/cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js)
+- **File:** [`js/vendor/cursor.js`](../../js/vendor/cursor.js)
 - **Find:**
 
 ```javascript
@@ -752,7 +752,7 @@ root.appendChild(this.element);
 
 ### Work order 5 `[low]` — Replace `attachHoverTargets` and `pointerEventHandler` with Event Delegation
 
-- **File:** [`js/vendor/cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js)
+- **File:** [`js/vendor/cursor.js`](../../js/vendor/cursor.js)
 - **Find:**
 
 ```javascript
@@ -941,14 +941,14 @@ releaseForceHideCursor();
 
 ### Work order 6 `[skip]` — Decouple `cursor.js` and `cursor-init.js` from `window.gsap`
 
-- **Files:** [`js/vendor/cursor.js`](file:///Users/lz/dev/fund/js/vendor/cursor.js), [`js/cursor-init.js`](file:///Users/lz/dev/fund/js/cursor-init.js), [`tests/js/cursor/cursor_init_timing.test.js`](file:///Users/lz/dev/fund/tests/js/cursor/cursor_init_timing.test.js)
+- **Files:** [`js/vendor/cursor.js`](../../js/vendor/cursor.js), [`js/cursor-init.js`](../../js/cursor-init.js), [`tests/js/cursor/cursor_init_timing.test.js`](../../tests/js/cursor/cursor_init_timing.test.js)
 - **Why skipped:** `tests/js/cursor/cursor_init_timing.test.js:95-98` asserts `expect(cursorVendorContent).toContain('window.gsap')`. Removing GSAP references requires rewriting the test suite expectations concurrently; route to a stronger model.
 
 ---
 
 ### Work order 7 `[skip]` — Migrate `magnetic_nav.js` and `zoom.js` off GSAP & drop `gsap.min.js` from HTML
 
-- **Files:** [`js/ui/magnetic_nav.js`](file:///Users/lz/dev/fund/js/ui/magnetic_nav.js), [`js/transactions/zoom.js`](file:///Users/lz/dev/fund/js/transactions/zoom.js), [`index.html`](file:///Users/lz/dev/fund/index.html), [`calendar/index.html`](file:///Users/lz/dev/fund/calendar/index.html), [`position/index.html`](file:///Users/lz/dev/fund/position/index.html), [`terminal/index.html`](file:///Users/lz/dev/fund/terminal/index.html), [`sw.js`](file:///Users/lz/dev/fund/sw.js)
+- **Files:** [`js/ui/magnetic_nav.js`](../../js/ui/magnetic_nav.js), [`js/transactions/zoom.js`](../../js/transactions/zoom.js), [`index.html`](../../index.html), [`calendar/index.html`](../../calendar/index.html), [`position/index.html`](../../position/index.html), [`terminal/index.html`](../../terminal/index.html), [`sw.js`](../../sw.js)
 - **Why skipped:** Cross-subsystem refactor requiring Web Animations API replacements for nav magnetism and terminal WebGL canvas sync on zoom (`zoom.js:87-89`). Route to a stronger model with full visual verification.
 
 ---
@@ -956,5 +956,5 @@ releaseForceHideCursor();
 ## Open Questions / What Couldn't Be Verified
 
 1. **High-polling hardware jitter (500Hz/1000Hz gaming mice):** Whether micro-movements at 1000Hz introduce visual jitter with `followEase: 0.75` without moving average smoothing could not be tested directly in headless Jest (no hardware mouse attached).
-2. **Terminal canvas resize sync under Web Animations API:** [`js/transactions/zoom.js:87-89`](file:///Users/lz/dev/fund/js/transactions/zoom.js#L87-L89) uses `timeline.onUpdate(() => terminal.glassEffect?.syncResize())` to resize the WebGL refraction canvas on every frame of the zoom animation. If GSAP is removed from `zoom.js`, this per-frame synchronization must be replicated using a RAF callback during the transition.
+2. **Terminal canvas resize sync under Web Animations API:** [`js/transactions/zoom.js:87-89`](../../js/transactions/zoom.js#L87-L89) uses `timeline.onUpdate(() => terminal.glassEffect?.syncResize())` to resize the WebGL refraction canvas on every frame of the zoom animation. If GSAP is removed from `zoom.js`, this per-frame synchronization must be replicated using a RAF callback during the transition.
 3. **Cross-browser CSS transition interrupt curve:** When rapidly entering and leaving hover targets within $<150\text{ ms}$, whether Chromium/WebKit cleanly reverses the CSS transform transition without visual snapping was not observed in live browsers.

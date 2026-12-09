@@ -1,8 +1,8 @@
-# Review of the 7 `[skip]` items in `docs/ai_native_repo_structure.md` §18
+# Review of the 7 `[skip]` items in `docs/research/ai-native-repo-structure.md` §18
 
 ## The question
 
-§18 of `docs/ai_native_repo_structure.md` lists 7 action items (numbers 4–10)
+§18 of `docs/research/ai-native-repo-structure.md` lists 7 action items (numbers 4–10)
 tagged `[skip]` as needing design judgment. This review investigates each one
 against the repo's actual workflow — one human maintainer, interactive coding
 agents, and six unattended Jules routines opening small PRs — and decides per

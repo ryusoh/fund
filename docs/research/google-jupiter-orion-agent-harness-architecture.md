@@ -246,7 +246,7 @@ In the repository harness:
 - **Find Anchor:**
   `- **Externalized state & transaction boundaries (State-Oriented Architecture).**` in `AGENTS.md`
 - **Change:**
-  Document the SDN control plane paradigm (centralized orchestrator, declarative convergence, dynamic context routing, and blast radius isolation) in `AGENTS.md` and `docs/ai_native_repo_structure.md`.
+  Document the SDN control plane paradigm (centralized orchestrator, declarative convergence, dynamic context routing, and blast radius isolation) in `AGENTS.md` and `docs/research/ai-native-repo-structure.md`.
 - **Verify:**
   `make thinking-check && make lint`
 

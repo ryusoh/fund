@@ -125,7 +125,7 @@ enforced by `anki_card_validator.py`:
   tickers/units (`该公司`, `每秒 21 拍字节`).
 - **Citation:** back ends with `源码与文档引用 (Source Citation):` linking to
   line ranges in this repo:
-  `[docs/thesis/ANET.md#L10-L20](file:///Users/lz/dev/fund/docs/thesis/ANET.md#L10-L20)`.
+  `docs/thesis/ANET.md#L10-L20`.
 - **Tags:** canonical vocabulary only — `research` + `finance`, plus 0–2 of
   `valuation`, `moat`, `earnings`, `industry`, `macro` (or networking concept
   tags for infra cards).

@@ -131,7 +131,7 @@ test with mocked LLM/AnkiConnect (`test_research_agent_e2e.py`).
   (`.agents/skills/research/SKILL.md`); `/action-items` +
   `/implement-action-items` → committed work orders with a git-backed resume
   protocol; `/retro` → session friction becomes docs/gates/skills
-  (`docs/ai_native_repo_structure.md` §17, the "compounding loop" doctrine).
+  (`docs/research/ai-native-repo-structure.md` §17, the "compounding loop" doctrine).
 - **Thesis subsystem** (`docs/ai_update_flow.md`, `docs/thesis-template.md`,
   `docs/thesis/`): raw material → inbox → classify Bull/Base/Bear → patch-style
   diffs to `docs/thesis/<TICKER>.md` + `data/analysis/<TICKER>.json` (single

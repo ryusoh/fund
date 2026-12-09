@@ -193,7 +193,7 @@ Fixes applied (keep them):
    (works, but reintroduces SVG) and reusing `tableGlassEffect.js` (pane-scoped —
    infeasible per-cell; see the Step 5b note in "Done so far").
 2. **Glass is visual — verify in Chrome, not tests.** Unit tests cannot see a
-   bevel. Per `CLAUDE.md` / `docs/research/ai_native_repo_structure.md` §17C, a visual
+   bevel. Per `CLAUDE.md` / `docs/research/ai-native-repo-structure.md` §17C, a visual
    change is verified by looking at the rendered page (`make screenshot`).
 3. **Month layout flow.** Cal-Heatmap's horizontal month = days flow down each
    week-column then across (rows = weekday). The spike matched this with
