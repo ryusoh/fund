@@ -1,5 +1,5 @@
 /** @type {string} */
-const DATA_PATH = '../data/output/figures/twrr.json';
+const DATA_PATH = './twrr.json';
 
 /** @type {unknown} */
 const LAYOUT = {

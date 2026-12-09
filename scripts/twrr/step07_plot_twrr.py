@@ -31,7 +31,7 @@ TWRR_PATH = DATA_DIR / 'twrr_series.parquet'
 OUTPUT_DIR = DATA_DIR / 'output/figures'
 OUTPUT_JSON = OUTPUT_DIR / 'twrr.json'
 OUTPUT_PNG = OUTPUT_DIR / 'twrr.png'
-FRONTEND_HTML = PROJECT_ROOT / 'performance' / 'index.html'
+FRONTEND_HTML = OUTPUT_DIR / 'twrr.html'
 
 STEP_NAME = 'step-07_plot'
 TOOL_NAME = 'codex'
@@ -194,7 +194,7 @@ def summarize(twrr: pd.Series) -> None:
         print(f'Static viewer available at {FRONTEND_HTML}')
     else:
         print(
-            'NOTE: Static viewer HTML not found. Create fund/performance/index.html '
+            'NOTE: Static viewer HTML not found. Create fund/data/output/figures/twrr.html '
             'to consume the JSON data.'
         )
     print('\nTWRR summary:')

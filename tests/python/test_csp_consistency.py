@@ -7,8 +7,8 @@ one copy silently keeps the old restriction live — e.g. a ``blob:`` URL allowe
 in the meta tags is still blocked by the ``_headers`` policy on the deployed
 site (this exact drift once killed the liquid-glass refraction lens).
 
-``performance/index.html`` intentionally has no meta copy — it is a minimal
-embed page and is covered by ``_headers`` on deploy.
+``data/output/figures/twrr.html`` intentionally has no meta copy — it is a
+minimal embed page and is covered by ``_headers`` on deploy.
 """
 
 from __future__ import annotations

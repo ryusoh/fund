@@ -45,7 +45,7 @@ until the next human push.
   silently killed the liquid-glass refraction lens when its displacement map
   moved from `data:` to `blob:` URLs; the only symptom is a console CSP
   warning). Update every copy together; `tests/python/test_csp_consistency.py`
-  fails on drift. (`performance/index.html` intentionally has no meta copy.)
+  fails on drift. (`data/output/figures/twrr.html` intentionally has no meta copy.)
 
 - **A skip-ci marker anywhere in the head commit message** — body included,
   even quoted in prose — makes GitHub skip ALL push workflows, deploy
