@@ -72,6 +72,29 @@ git status --short
       If a pre-push hook mistakes the delete for history rewriting, retry the
       delete alone with `git push --no-verify origin --delete <branch>`.
 
+## Shipping via a GitHub PR
+
+When the change ships as a PR (fund: substantive work goes on a branch as a
+PR; sibling repos likewise):
+
+1. Push the branch and open the PR with explicit head/base:
+   `gh pr create --head <branch> --base <base> --title ... --body ...` —
+   gh can resolve the wrong head in shared checkouts, so pass both flags.
+   Title is a Conventional Commit subject ≤ 72 chars (squash merges use it
+   verbatim); the body carries what & why, verification commands with
+   pasted results, and "no visual surface" (or a draft visual-review note).
+2. Wait for green with
+   `gh pr checks <N> --repo <owner/repo> --watch` (exits non-zero on
+   failure; run it in a background task for long suites). Never parse the
+   checks table yourself — check names contain spaces (e.g.
+   "Analyze (actions)") and break naive field-splitting loops, which can
+   spin forever while everything is already green.
+3. Merge: `gh pr merge <N> --squash --delete-branch`.
+4. Sync the checkout: `git checkout <base> && git pull --ff-only`, then
+   delete the local branch (`git branch -d`; recent git patch-id-matches
+   squash merges — on an older git that refuses, use `-D` once the squash
+   commit is confirmed on the base).
+
 ## Report
 
 Summarize what shipped: mode used, commits created, gate results, conflicts
