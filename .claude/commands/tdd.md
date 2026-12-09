@@ -39,6 +39,9 @@ and which seams matter?") so effort lands on critical paths.
 Work in vertical slices: one seam → one failing test → the minimal code that
 passes it → repeat. Each slice is a tracer bullet; writing all tests up front
 verifies imagined behaviour. Refactoring happens in review after the loop.
+For an adapter or integration, make the first slice exercise the intended
+existing caller (CLI, workflow, or UI): standalone module tests and a direct
+smoke invocation do not prove that any real workflow references the new code.
 
 Smells to correct: tests that break on a refactor with unchanged behaviour
 (coupled to internals), and assertions that recompute the expected value the
