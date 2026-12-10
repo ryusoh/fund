@@ -150,19 +150,25 @@ describe('decisionChart (WO4)', () => {
             ],
         };
         const pddMetrics = computeMetrics(pdd);
-        const pddDecision = evaluateTickerDecision(pdd, pddMetrics, {
-            currentWeight: 0.2,
-            nowMs: NOW_MS,
-        });
-        const pddGeo = buildDecisionChartGeometry({
-            config: pdd,
-            history: pddHistory,
-            decision: pddDecision,
-            metrics: pddMetrics,
-            horizonMode: '2y',
-            width: 672,
-            height: 192,
-        });
+        const pddDecision = evaluateTickerDecision(
+            pdd,
+            pddMetrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
+        const pddGeo = buildDecisionChartGeometry(
+            /** @type {{ horizonMode?: string; padding?: { top: number; right: number; bottom: number; left: number; }; }} */ ({
+                config: pdd,
+                history: pddHistory,
+                decision: pddDecision,
+                metrics: pddMetrics,
+                horizonMode: '2y',
+                width: 672,
+                height: 192,
+            })
+        );
 
         expect(pddGeo.mode).toBe('eps-corridor');
         expect(pddGeo.epsHistAtToday).toBeCloseTo(10.1340807, 6);
@@ -177,19 +183,25 @@ describe('decisionChart (WO4)', () => {
         const vt = loadJson('data/analysis/VT.json');
         const vtHistory = loadJson('data/analysis/VT.history.json');
         const vtMetrics = computeMetrics(vt);
-        const vtDecision = evaluateTickerDecision(vt, vtMetrics, {
-            currentWeight: 0.28,
-            nowMs: NOW_MS,
-        });
-        const vtGeo = buildDecisionChartGeometry({
-            config: vt,
-            history: vtHistory,
-            decision: vtDecision,
-            metrics: vtMetrics,
-            horizonMode: '2y',
-            width: 672,
-            height: 192,
-        });
+        const vtDecision = evaluateTickerDecision(
+            vt,
+            vtMetrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.28,
+                nowMs: NOW_MS,
+            })
+        );
+        const vtGeo = buildDecisionChartGeometry(
+            /** @type {{ horizonMode?: string; padding?: { top: number; right: number; bottom: number; left: number; }; }} */ ({
+                config: vt,
+                history: vtHistory,
+                decision: vtDecision,
+                metrics: vtMetrics,
+                horizonMode: '2y',
+                width: 672,
+                height: 192,
+            })
+        );
         expect(vtGeo.mode).toBe('horizontal-bands');
         expect(vtGeo.pastYears).toBe(1);
         expect(vtGeo.splitRatio).toBeCloseTo(1 / 3, 3);
@@ -198,19 +210,25 @@ describe('decisionChart (WO4)', () => {
         const cbrs = loadJson('data/analysis/CBRS.json');
         const cbrsHistory = loadJson('data/analysis/CBRS.history.json');
         const cbrsMetrics = computeMetrics(cbrs);
-        const cbrsDecision = evaluateTickerDecision(cbrs, cbrsMetrics, {
-            currentWeight: 0,
-            nowMs: NOW_MS,
-        });
-        const cbrsGeo = buildDecisionChartGeometry({
-            config: cbrs,
-            history: cbrsHistory,
-            decision: cbrsDecision,
-            metrics: cbrsMetrics,
-            horizonMode: '2y',
-            width: 672,
-            height: 192,
-        });
+        const cbrsDecision = evaluateTickerDecision(
+            cbrs,
+            cbrsMetrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0,
+                nowMs: NOW_MS,
+            })
+        );
+        const cbrsGeo = buildDecisionChartGeometry(
+            /** @type {{ horizonMode?: string; padding?: { top: number; right: number; bottom: number; left: number; }; }} */ ({
+                config: cbrs,
+                history: cbrsHistory,
+                decision: cbrsDecision,
+                metrics: cbrsMetrics,
+                horizonMode: '2y',
+                width: 672,
+                height: 192,
+            })
+        );
         expect(cbrsGeo.mode).toBe('thesis-broken');
         expect(cbrsGeo.futureCurves).toEqual([]);
         expect(cbrsGeo.scenarioRays).toEqual([]);
@@ -220,19 +238,25 @@ describe('decisionChart (WO4)', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const googHistory = loadJson('data/analysis/GOOG.history.json');
         const metrics = computeMetrics(goog);
-        const decision = evaluateTickerDecision(goog, metrics, {
-            currentWeight: 0.2,
-            nowMs: NOW_MS,
-        });
-        const geoFull = buildDecisionChartGeometry({
-            config: goog,
-            history: googHistory,
-            decision,
+        const decision = evaluateTickerDecision(
+            goog,
             metrics,
-            horizonMode: 'full',
-            width: 672,
-            height: 240,
-        });
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
+        const geoFull = buildDecisionChartGeometry(
+            /** @type {{ horizonMode?: string; padding?: { top: number; right: number; bottom: number; left: number; }; }} */ ({
+                config: goog,
+                history: googHistory,
+                decision,
+                metrics,
+                horizonMode: 'full',
+                width: 672,
+                height: 240,
+            })
+        );
 
         expect(geoFull.futureYears).toBe(10);
         expect(geoFull.splitRatio).toBeCloseTo(0.3, 6);
@@ -305,19 +329,25 @@ describe('decisionChart (WO4)', () => {
             ],
         };
         const metrics = computeMetrics(goog);
-        const decision = evaluateTickerDecision(goog, metrics, {
-            currentWeight: 0.2,
-            nowMs: NOW_MS,
-        });
-        const geo = buildDecisionChartGeometry({
-            config: goog,
-            history: legacyHistory,
-            decision,
+        const decision = evaluateTickerDecision(
+            goog,
             metrics,
-            horizonMode: '2y',
-            width: 672,
-            height: 192,
-        });
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
+        const geo = buildDecisionChartGeometry(
+            /** @type {{ horizonMode?: string; padding?: { top: number; right: number; bottom: number; left: number; }; }} */ ({
+                config: goog,
+                history: legacyHistory,
+                decision,
+                metrics,
+                horizonMode: '2y',
+                width: 672,
+                height: 192,
+            })
+        );
 
         expect(resolveCrosshairHit(geo.plotLeft - 5, geo)).toBeNull();
         expect(resolveCrosshairHit(geo.plotRight + 5, geo)).toBeNull();
@@ -358,10 +388,14 @@ describe('decisionChart (WO4)', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const history = loadJson('data/analysis/GOOG.history.json');
         const metrics = computeMetrics(goog);
-        const decision = evaluateTickerDecision(goog, metrics, {
-            currentWeight: 0.2,
-            nowMs: NOW_MS,
-        });
+        const decision = evaluateTickerDecision(
+            goog,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
 
         const zeroCanvas = makeStubCanvas(0, 0);
         expect(
@@ -388,19 +422,25 @@ describe('decisionChart (WO4)', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const history = loadJson('data/analysis/GOOG.history.json');
         const metrics = computeMetrics(goog);
-        const decision = evaluateTickerDecision(goog, metrics, {
-            currentWeight: 0.2,
-            nowMs: NOW_MS,
-        });
-        const geo = buildDecisionChartGeometry({
-            config: goog,
-            history,
-            decision,
+        const decision = evaluateTickerDecision(
+            goog,
             metrics,
-            horizonMode: '2y',
-            width: 672,
-            height: 226,
-        });
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
+        const geo = buildDecisionChartGeometry(
+            /** @type {{ horizonMode?: string; padding?: { top: number; right: number; bottom: number; left: number; }; }} */ ({
+                config: goog,
+                history,
+                decision,
+                metrics,
+                horizonMode: '2y',
+                width: 672,
+                height: 226,
+            })
+        );
 
         const pastHit = resolveCrosshairHit(geo.plotLeft + 25, geo);
         const pastSnap = buildValuationCrosshairSnapshot(pastHit, geo, goog, {});
@@ -452,10 +492,14 @@ describe('decisionChart (WO4)', () => {
         const goog = loadJson('data/analysis/GOOG.json');
         const history = loadJson('data/analysis/GOOG.history.json');
         const metrics = computeMetrics(goog);
-        const decision = evaluateTickerDecision(goog, metrics, {
-            currentWeight: 0.2,
-            nowMs: NOW_MS,
-        });
+        const decision = evaluateTickerDecision(
+            goog,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
 
         // 1. Without createLinearGradient (fallback color path)
         const fallbackCanvas = makeStubCanvas(672, 226, { withGradients: false });
@@ -543,10 +587,14 @@ describe('decisionChart (WO4)', () => {
             ],
         };
         const metrics = computeMetrics(goog);
-        const decision = evaluateTickerDecision(goog, metrics, {
-            currentWeight: 0.2,
-            nowMs: NOW_MS,
-        });
+        const decision = evaluateTickerDecision(
+            goog,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
         const canvas = makeStubCanvas(672, 226);
         const rendered = renderDecisionChart(
             canvas,

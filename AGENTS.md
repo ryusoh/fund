@@ -55,7 +55,8 @@ The user, other agents, and background sessions edit this tree concurrently.
 
 1. **The CI gate is `make precommit-fix`** (format + lint + JS/Python tests +
    `.pre-commit-config.yaml` hooks: `eslint --max-warnings=0`, `tsc-js` on the
-   typed whitelist, `mypy` on
+   committed whitelist, `tsc-js-tests-ratchet` on the jest-side error count,
+   `mypy` on
    `scripts/` and `tests/python/`, `xenon`, `dependency-cruiser`).
    `make verify` adds `venv` `mypy` + `tsc`, `bandit`, and `sync-check` without
    running the hooks, so it is no substitute. Open a PR only on a green gate, with

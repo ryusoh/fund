@@ -33,9 +33,9 @@ describe('SvgRenderer.renderState staggering', () => {
             rAFCallbacks.push(cb);
             return rAFCallbacks.length;
         });
-        colorUtils.applyCurrencyColors.mockClear();
-        bevelGlassPlugin.applyBevelGlass.mockClear();
-        svgLabels.renderLabels.mockClear();
+        jest.mocked(colorUtils.applyCurrencyColors).mockClear();
+        jest.mocked(bevelGlassPlugin.applyBevelGlass).mockClear();
+        jest.mocked(svgLabels.renderLabels).mockClear();
     });
 
     afterEach(() => {

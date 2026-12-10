@@ -27,7 +27,7 @@ describe('calendar displayCache', () => {
     });
 
     it('shows details for the first data point even when the change is zero', () => {
-        formatNumber
+        jest.mocked(formatNumber)
             .mockImplementationOnce(() => 'Δ$0.00')
             .mockImplementationOnce(() => '$1,000.00');
         const entry = { dailyChange: 0, total: 1000, isInitialDataPoint: true };
@@ -59,7 +59,9 @@ describe('calendar displayCache', () => {
     });
 
     it('shows a zero label for realtime entries flagged isFlat', () => {
-        formatNumber.mockImplementationOnce(() => '$0').mockImplementationOnce(() => '$1,000.00');
+        jest.mocked(formatNumber)
+            .mockImplementationOnce(() => '$0')
+            .mockImplementationOnce(() => '$1,000.00');
         const entry = { dailyChange: 0, total: 1000, isFlat: true };
         const result = ensureEntryDisplay(entry, 'USD', rates, currencySymbols);
         expect(result.showDetails).toBe(true);
@@ -104,7 +106,7 @@ describe('calendar displayCache', () => {
     });
 
     it('precomputes display caches for array', () => {
-        formatNumber.mockReturnValue('fmt');
+        jest.mocked(formatNumber).mockReturnValue('fmt');
         const entries = [{ dailyChange: 100, total: 1000 }];
         precomputeDisplayCaches(entries, currencySymbols, rates);
         expect(entries[0].__displayCache['USD']).toBeDefined();
@@ -112,7 +114,7 @@ describe('calendar displayCache', () => {
     });
 
     it('precomputes display caches for map', () => {
-        formatNumber.mockReturnValue('fmt');
+        jest.mocked(formatNumber).mockReturnValue('fmt');
         const entries = new Map();
         entries.set('a', { dailyChange: 100, total: 1000 });
         precomputeDisplayCaches(entries, currencySymbols, rates);

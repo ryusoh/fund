@@ -67,7 +67,7 @@ describe('TableGlassWebGL', () => {
     });
 
     test('exits early when WebGL is unavailable', () => {
-        HTMLCanvasElement.prototype.getContext.mockImplementationOnce(() => null);
+        jest.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(() => null);
 
         const webgl = new TableGlassWebGL(mockParentEffect);
         expect(webgl.gl).toBeNull();
@@ -80,7 +80,7 @@ describe('TableGlassWebGL', () => {
     });
 
     test('handles compile error gracefully', () => {
-        HTMLCanvasElement.prototype.getContext.mockImplementationOnce(function () {
+        jest.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(function () {
             return {
                 createShader: jest.fn(() => ({})),
                 shaderSource: jest.fn(),
@@ -114,7 +114,7 @@ describe('TableGlassWebGL', () => {
     });
 
     test('handles link error gracefully', () => {
-        HTMLCanvasElement.prototype.getContext.mockImplementationOnce(function () {
+        jest.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(function () {
             return {
                 createShader: jest.fn(() => ({})),
                 shaderSource: jest.fn(),
@@ -148,7 +148,7 @@ describe('TableGlassWebGL', () => {
     });
 
     test('resize handles missing gl context', () => {
-        HTMLCanvasElement.prototype.getContext.mockImplementationOnce(() => null);
+        jest.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(() => null);
         const webgl = new TableGlassWebGL(mockParentEffect);
         expect(() => webgl.resize(800, 600, 2)).not.toThrow();
     });
@@ -297,7 +297,9 @@ describe('TableGlassWebGL', () => {
         const webgl = new TableGlassWebGL(mockParentEffect);
 
         const mockLoseContext = jest.fn();
-        webgl.gl.getExtension.mockImplementationOnce(() => ({ loseContext: mockLoseContext }));
+        jest.mocked(webgl.gl.getExtension).mockImplementationOnce(() => ({
+            loseContext: mockLoseContext,
+        }));
 
         webgl.dispose();
 

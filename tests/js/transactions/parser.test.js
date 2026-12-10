@@ -151,19 +151,19 @@ describe('matchesAssetClass', () => {
     });
 
     it('matches etf', () => {
-        config.getHoldingAssetClass.mockReturnValue('etf');
+        jest.mocked(config.getHoldingAssetClass).mockReturnValue('etf');
         expect(matchesAssetClass('VOO', 'etf')).toBe(true);
         expect(matchesAssetClass('VOO', 'stock')).toBe(false);
     });
 
     it('matches stock', () => {
-        config.getHoldingAssetClass.mockReturnValue('stock');
+        jest.mocked(config.getHoldingAssetClass).mockReturnValue('stock');
         expect(matchesAssetClass('AAPL', 'stock')).toBe(true);
         expect(matchesAssetClass('AAPL', 'etf')).toBe(false);
     });
 
     it('returns true for unknown asset classes if not etf', () => {
-        config.getHoldingAssetClass.mockReturnValue('unknown');
+        jest.mocked(config.getHoldingAssetClass).mockReturnValue('unknown');
         expect(matchesAssetClass('CASH', 'stock')).toBe(true);
     });
 });

@@ -16,17 +16,23 @@ describe('backgroundSweep.js', () => {
     });
 
     test('initBackgroundSweepEffect returns no-op trigger when effectConfig is missing/disabled', () => {
-        const { triggerSweep } = initBackgroundSweepEffect({ effectConfig: { enabled: false } });
+        const { triggerSweep } = initBackgroundSweepEffect(
+            /** @type {{ selector?: string; effectConfig?: { enabled: boolean; sweepDuration: number; sweepPauseTime: number; colors: { color1: string; color2: string; }; }; }} */ ({
+                effectConfig: { enabled: false },
+            })
+        );
         expect(typeof triggerSweep).toBe('function');
         triggerSweep();
         expect(container.classList.contains('sweeping')).toBe(false);
     });
 
     test('initBackgroundSweepEffect returns no-op trigger when container is missing', () => {
-        const { triggerSweep } = initBackgroundSweepEffect({
-            selector: '.non-existent',
-            effectConfig: { enabled: true },
-        });
+        const { triggerSweep } = initBackgroundSweepEffect(
+            /** @type {{ selector?: string; effectConfig?: { enabled: boolean; sweepDuration: number; sweepPauseTime: number; colors: { color1: string; color2: string; }; }; }} */ ({
+                selector: '.non-existent',
+                effectConfig: { enabled: true },
+            })
+        );
         triggerSweep();
         expect(container.classList.contains('sweeping')).toBe(false);
     });
@@ -50,13 +56,15 @@ describe('backgroundSweep.js', () => {
 
     test('initBackgroundSweepEffect handles missing colors in effectConfig', () => {
         const setPropertySpy = jest.spyOn(container.style, 'setProperty');
-        initBackgroundSweepEffect({
-            selector: '.page-wrapper',
-            effectConfig: {
-                enabled: true,
-                sweepDuration: 3,
-            },
-        });
+        initBackgroundSweepEffect(
+            /** @type {{ selector?: string; effectConfig?: { enabled: boolean; sweepDuration: number; sweepPauseTime: number; colors: { color1: string; color2: string; }; }; }} */ ({
+                selector: '.page-wrapper',
+                effectConfig: {
+                    enabled: true,
+                    sweepDuration: 3,
+                },
+            })
+        );
 
         expect(setPropertySpy).toHaveBeenCalledWith('--optic-sweep-duration', '3s');
         expect(setPropertySpy).not.toHaveBeenCalledWith('--optic-color-1', expect.any(String));
@@ -65,10 +73,12 @@ describe('backgroundSweep.js', () => {
     });
 
     test('triggerSweep adds and removes the "sweeping" class', () => {
-        const { triggerSweep } = initBackgroundSweepEffect({
-            selector: '.page-wrapper',
-            effectConfig: { enabled: true, sweepDuration: 3 },
-        });
+        const { triggerSweep } = initBackgroundSweepEffect(
+            /** @type {{ selector?: string; effectConfig?: { enabled: boolean; sweepDuration: number; sweepPauseTime: number; colors: { color1: string; color2: string; }; }; }} */ ({
+                selector: '.page-wrapper',
+                effectConfig: { enabled: true, sweepDuration: 3 },
+            })
+        );
 
         triggerSweep();
 
@@ -80,10 +90,12 @@ describe('backgroundSweep.js', () => {
     });
 
     test('triggerSweep clears existing timers on consecutive calls', () => {
-        const { triggerSweep } = initBackgroundSweepEffect({
-            selector: '.page-wrapper',
-            effectConfig: { enabled: true, sweepDuration: 3 },
-        });
+        const { triggerSweep } = initBackgroundSweepEffect(
+            /** @type {{ selector?: string; effectConfig?: { enabled: boolean; sweepDuration: number; sweepPauseTime: number; colors: { color1: string; color2: string; }; }; }} */ ({
+                selector: '.page-wrapper',
+                effectConfig: { enabled: true, sweepDuration: 3 },
+            })
+        );
 
         triggerSweep();
         jest.advanceTimersByTime(1000); // Wait 1 second
@@ -100,10 +112,12 @@ describe('backgroundSweep.js', () => {
     });
 
     test('triggerSweep does nothing if document.body does not contain wrapper', () => {
-        const { triggerSweep } = initBackgroundSweepEffect({
-            selector: '.page-wrapper',
-            effectConfig: { enabled: true, sweepDuration: 3 },
-        });
+        const { triggerSweep } = initBackgroundSweepEffect(
+            /** @type {{ selector?: string; effectConfig?: { enabled: boolean; sweepDuration: number; sweepPauseTime: number; colors: { color1: string; color2: string; }; }; }} */ ({
+                selector: '.page-wrapper',
+                effectConfig: { enabled: true, sweepDuration: 3 },
+            })
+        );
 
         // Remove from DOM
         container.remove();
@@ -114,10 +128,12 @@ describe('backgroundSweep.js', () => {
     });
 
     test('stopBackgroundSweepEffect removes class and clears timers', () => {
-        const { triggerSweep } = initBackgroundSweepEffect({
-            selector: '.page-wrapper',
-            effectConfig: { enabled: true, sweepDuration: 3 },
-        });
+        const { triggerSweep } = initBackgroundSweepEffect(
+            /** @type {{ selector?: string; effectConfig?: { enabled: boolean; sweepDuration: number; sweepPauseTime: number; colors: { color1: string; color2: string; }; }; }} */ ({
+                selector: '.page-wrapper',
+                effectConfig: { enabled: true, sweepDuration: 3 },
+            })
+        );
 
         triggerSweep();
         expect(container.classList.contains('sweeping')).toBe(true);

@@ -1021,7 +1021,7 @@ describe('chartManager', () => {
             chartManager.updatePieChart(data);
 
             // Access the chart configuration that was passed to Chart constructor
-            const chartConfig = global.Chart.mock.calls[0][1];
+            const chartConfig = jest.mocked(global.Chart).mock.calls[0][1];
             const datalabelsConfig = chartConfig.options.plugins.datalabels;
 
             expect(datalabelsConfig).toBeDefined();
@@ -1041,7 +1041,7 @@ describe('chartManager', () => {
         it('should format datalabels with different values and indices', () => {
             chartManager.updatePieChart(data);
 
-            const chartConfig = global.Chart.mock.calls[0][1];
+            const chartConfig = jest.mocked(global.Chart).mock.calls[0][1];
             const datalabelsConfig = chartConfig.options.plugins.datalabels;
 
             // Test with second index
@@ -1058,7 +1058,7 @@ describe('chartManager', () => {
         it('should format datalabels with decimal precision', () => {
             chartManager.updatePieChart(data);
 
-            const chartConfig = global.Chart.mock.calls[0][1];
+            const chartConfig = jest.mocked(global.Chart).mock.calls[0][1];
             const datalabelsConfig = chartConfig.options.plugins.datalabels;
 
             const mockContext = {
@@ -1074,12 +1074,12 @@ describe('chartManager', () => {
 
         it('should test datalabels connector color function (lines 107-110)', () => {
             const { getBlueColorForSlice, hexToRgba } = require('@utils/colors.js');
-            getBlueColorForSlice.mockReturnValue('#0066CC');
-            hexToRgba.mockReturnValue('rgba(0, 102, 204, 0.5)');
+            jest.mocked(getBlueColorForSlice).mockReturnValue('#0066CC');
+            jest.mocked(hexToRgba).mockReturnValue('rgba(0, 102, 204, 0.5)');
 
             chartManager.updatePieChart(data);
 
-            const chartConfig = global.Chart.mock.calls[0][1];
+            const chartConfig = jest.mocked(global.Chart).mock.calls[0][1];
             const datalabelsConfig = chartConfig.options.plugins.datalabels;
 
             const mockContext = {
@@ -1117,7 +1117,7 @@ describe('chartManager', () => {
         it('should overdraw the inner/outer arc rings with subtle glass-coherent borders', () => {
             chartManager.updatePieChart(data);
 
-            const chartConfig = global.Chart.mock.calls[0][1];
+            const chartConfig = jest.mocked(global.Chart).mock.calls[0][1];
 
             // Slice dividers come from the plugin's radial seam lines; the
             // rings are repainted subtly so they don't read as a bright outline.

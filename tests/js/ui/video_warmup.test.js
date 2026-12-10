@@ -129,12 +129,12 @@ describe('video_warmup.js', () => {
     });
 
     test('falls back to fetch if caches.match fails', async () => {
-        global.caches.match.mockRejectedValue(new Error('Cache error'));
+        jest.mocked(global.caches.match).mockRejectedValue(new Error('Cache error'));
         loadScript();
 
         // Let timers run and microtasks settle
         jest.useRealTimers();
-        window.requestIdleCallback.mock.calls[0][0](); // manually trigger the callback
+        jest.mocked(window.requestIdleCallback).mock.calls[0][0](); // manually trigger the callback
         await new Promise((resolve) => setTimeout(resolve, 10)); // allow catch handlers to settle
         jest.useFakeTimers();
 
@@ -147,7 +147,7 @@ describe('video_warmup.js', () => {
     });
 
     test('fails warmFetchFallback gracefully', () => {
-        global.fetch.mockRejectedValueOnce(new Error('Fetch failed'));
+        jest.mocked(global.fetch).mockRejectedValueOnce(new Error('Fetch failed'));
         // simulate a scenario where we reach warmFetchFallback directly
         delete global.caches;
         loadScript();
@@ -225,7 +225,7 @@ describe('video_warmup.js', () => {
     });
 
     test('does not cache if video is already cached', async () => {
-        global.caches.match.mockResolvedValueOnce({}); // simulate cached
+        jest.mocked(global.caches.match).mockResolvedValueOnce({}); // simulate cached
         loadScript();
         jest.runAllTimers();
         await Promise.resolve();
@@ -235,12 +235,12 @@ describe('video_warmup.js', () => {
     });
 
     test('falls back to fetch if caches API fails', async () => {
-        global.caches.match.mockRejectedValue(new Error('Cache error'));
+        jest.mocked(global.caches.match).mockRejectedValue(new Error('Cache error'));
         loadScript();
 
         // Let timers run and microtasks settle
         jest.useRealTimers();
-        window.requestIdleCallback.mock.calls[0][0](); // manually trigger the callback
+        jest.mocked(window.requestIdleCallback).mock.calls[0][0](); // manually trigger the callback
         await new Promise((resolve) => setTimeout(resolve, 10)); // allow catch handlers to settle
         jest.useFakeTimers();
 
@@ -254,11 +254,11 @@ describe('video_warmup.js', () => {
 
     test('falls back to fetch if caches API add fails', async () => {
         const mockCache = { add: jest.fn().mockRejectedValue(new Error('Cache add error')) };
-        global.caches.open.mockResolvedValue(mockCache);
+        jest.mocked(global.caches.open).mockResolvedValue(mockCache);
         loadScript();
 
         jest.useRealTimers();
-        window.requestIdleCallback.mock.calls[0][0]();
+        jest.mocked(window.requestIdleCallback).mock.calls[0][0]();
         await new Promise((resolve) => setTimeout(resolve, 10));
         jest.useFakeTimers();
 

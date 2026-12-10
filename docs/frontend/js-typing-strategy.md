@@ -91,6 +91,39 @@ detour. The wiring itself is minutes.
   `jest.fn()` reassigned onto the vendor-global signatures, and wrong
   arg counts.
 
+### Phase 3 cleanup (2026-12-10) — codemod + ratchet
+
+- `tests/js/helpers/mockGlobalFetch.js` / `mockGlobalGsap.js` replace the
+  per-file `global.fetch` / `global.gsap` re-declaration pattern.
+- `scripts/agents/codemod_js_test_types.js` mechanically fixes repetitive
+  diagnostics at their positions (run to fixed point, ~2 passes):
+    - **A** TS2339 `recv.mockX` → `jest.mocked(recv).mockX` (runtime identity).
+    - **B** TS2353/2739/2740/2322 object literals → cast to the contextual
+      type when it stringifies under 160 chars.
+    - **C** TS2554 `jest.fn` impl arity → rest-param + destructure (rarely
+      fires; symbol resolution misses destructured `require` results).
+    - **D** TS2339 on the `url` param of
+      `jest.mocked(fetch).mockImplementation((url) => …)` → annotate
+      `/** @type {string} */` (SUTs always fetch by URL string).
+- `js/vendor/three.module.js` and `js/vendor/cursor.js` carry
+  `// @ts-nocheck` — vendored bundles, out of typing scope (they enter the
+  program via dynamic/static import, so `exclude` cannot drop them).
+- `js/types/vendor-globals.d.ts` gained the first-party `window.*` globals
+  (`pieChartGlassEffect`, `cursorInstances`, `Sketch`, `AMBIENT_CONFIG`,
+  `CDNLoader`, `__SW_FORCE_SW_HOSTNAME__`, `__testGlassHelpers`),
+  `Navigator.connection` (+ vendor prefixes), and `CalHeatmap` is
+  interface + `var` (class declarations are not visible on `globalThis`).
+- Result: **14,419 → 1,057** measured the same way (tests-only program:
+  2,233 → 1,057). Remaining backlog: TS2339 on `Element`/`Event` partial
+  mocks, TS2345/TS2322 argument mismatches — absorbed below.
+- **Ratchet:** pre-commit hook `tsc-js-tests-ratchet` runs
+  `scripts/agents/check_js_test_types.js`, which counts
+  `tsc -p jsconfig.test.json` errors and fails when the count exceeds
+  `tests/js/.typecheck-baseline` (1,057). Work the backlog down on edit;
+  after landing intentional fixes, refresh with
+  `node scripts/agents/check_js_test_types.js --update`. `npm run
+typecheck:js:tests` stays the raw, non-gating count.
+
 **Still open (optional, incremental):** typing the remaining ~44k LOC of
 first-party app source — expand the `include` whitelist a module at a time,
 tackling a file's annotations only when you're already editing it. Tests

@@ -29,3 +29,7 @@ js/ui/cal-heatmap-src/cal-heatmap.scss
 # ($t_{50\%}$ -> $t\_{50\%}$, breaking the subscript when rendered);
 # upstream issue prettier/prettier#16100.
 docs/research/cursor-performance.md
+
+# Machine-managed type-error count for the tsc-js-tests-ratchet hook
+# (written by check_js_test_types.js, not prettier-formatted).
+tests/js/.typecheck-baseline

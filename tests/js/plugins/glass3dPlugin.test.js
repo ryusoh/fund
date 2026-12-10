@@ -66,11 +66,11 @@ describe('glass3dPlugin', () => {
         };
         global.performance = { now: jest.fn(() => 1000) };
         window.pieChartGlassEffect = {
-            threeD: {
+            threeD: /** @type {{ enabled?: boolean; seamOffsetRad?: number; }} */ ({
                 depth: { desktop: 18, mobile: 10 },
                 reflection: { speed: 0.08, width: 0.25, intensity: 0.3 },
                 parallax: { maxOffsetPx: 6, damping: 0.2 },
-            },
+            }),
         };
     });
 
@@ -566,7 +566,7 @@ describe('glass3dPlugin', () => {
             )
         ).not.toThrow();
 
-        Math.pow.mockRestore();
+        jest.mocked(Math.pow).mockRestore();
     });
 
     it('should handle edge cases in electric trails (wrap-around reflection, low alpha skipping, default fallbacks)', () => {
@@ -622,7 +622,7 @@ describe('glass3dPlugin', () => {
             )
         ).not.toThrow();
 
-        Math.pow.mockRestore();
+        jest.mocked(Math.pow).mockRestore();
     });
 });
 

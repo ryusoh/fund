@@ -195,13 +195,12 @@ describe('Interaction logic', () => {
 
             // Execute the requestAnimationFrame callback
             if (
-                global.requestAnimationFrame.mock &&
-                global.requestAnimationFrame.mock.calls.length > 0
+                jest.mocked(global.requestAnimationFrame).mock &&
+                jest.mocked(global.requestAnimationFrame).mock.calls.length > 0
             ) {
-                const cb =
-                    global.requestAnimationFrame.mock.calls[
-                        global.requestAnimationFrame.mock.calls.length - 1
-                    ][0];
+                const cb = jest.mocked(global.requestAnimationFrame).mock.calls[
+                    jest.mocked(global.requestAnimationFrame).mock.calls.length - 1
+                ][0];
                 cb();
             } else {
                 // For native requestAnimationFrame in jsdom

@@ -44,7 +44,7 @@ describe('Ambient Loader', () => {
     });
 
     it('should abort if prefers-reduced-motion is true', () => {
-        window.matchMedia.mockImplementation((query) => ({
+        jest.mocked(window.matchMedia).mockImplementation((query) => ({
             matches: query === '(prefers-reduced-motion: reduce)',
         }));
 

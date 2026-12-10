@@ -29,7 +29,7 @@ describe('Configuration', () => {
         });
 
         it('should return an empty string for localhost environments', () => {
-            isLocalhost.mockImplementation((hostname) => hostname === 'localhost');
+            jest.mocked(isLocalhost).mockImplementation((hostname) => hostname === 'localhost');
             expect(
                 getBaseUrl({
                     hostname: 'localhost',
@@ -39,7 +39,7 @@ describe('Configuration', () => {
         });
 
         it('should return "/fund" when served from the fund subdirectory on production', () => {
-            isLocalhost.mockReturnValue(false);
+            jest.mocked(isLocalhost).mockReturnValue(false);
             expect(
                 getBaseUrl({
                     hostname: 'lyeutsaon.com',
@@ -49,7 +49,7 @@ describe('Configuration', () => {
         });
 
         it('should return an empty string when served from the fund subdomain root', () => {
-            isLocalhost.mockReturnValue(false);
+            jest.mocked(isLocalhost).mockReturnValue(false);
             expect(
                 getBaseUrl({
                     hostname: 'fund.lyeutsaon.com',
@@ -59,7 +59,7 @@ describe('Configuration', () => {
         });
 
         it('should match the value derived from the current window location', () => {
-            isLocalhost.mockImplementation((hostname) => hostname === 'localhost');
+            jest.mocked(isLocalhost).mockImplementation((hostname) => hostname === 'localhost');
             expect(BASE_URL).toBe('');
         });
     });

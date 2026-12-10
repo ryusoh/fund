@@ -106,11 +106,11 @@ describe('Sectors Chart Renderer', () => {
         chartLayouts.sectorsAbs = null;
         transactionState.chartVisibility = {};
         transactionState.chartDateRange = { from: null, to: null };
-        loadSectorsSnapshotData.mockClear();
+        jest.mocked(loadSectorsSnapshotData).mockClear();
     });
 
     it('handles empty data gracefully by showing empty state', async () => {
-        loadSectorsSnapshotData.mockResolvedValueOnce(null);
+        jest.mocked(loadSectorsSnapshotData).mockResolvedValueOnce(null);
         await drawSectorsChart(mockCtx, mockChartManager);
 
         expect(loadSectorsSnapshotData).toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe('Sectors Chart Renderer', () => {
     });
 
     it('draws sectors chart with valid data in percent mode', async () => {
-        loadSectorsSnapshotData.mockResolvedValueOnce(testData);
+        jest.mocked(loadSectorsSnapshotData).mockResolvedValueOnce(testData);
         await drawSectorsChart(mockCtx, mockChartManager);
 
         expect(chartLayouts.sectors).not.toBeNull();

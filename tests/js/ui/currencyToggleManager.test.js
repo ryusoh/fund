@@ -69,18 +69,18 @@ describe('currencyToggleManager', () => {
         initCurrencyToggle();
         const jpyButton = document.querySelector('[data-currency="JPY"]');
         expect(jpyButton.classList.contains('active')).toBe(true);
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
 
         const krwButton = document.querySelector('[data-currency="KRW"]');
         krwButton.click();
         expect(document.dispatchEvent).toHaveBeenCalledTimes(1);
-        expect(document.dispatchEvent.mock.calls[0][0].detail.currency).toBe('KRW');
+        expect(jest.mocked(document.dispatchEvent).mock.calls[0][0].detail.currency).toBe('KRW');
         expect(window.localStorage.getItem('fund.selectedCurrency')).toBe('KRW');
     });
 
     it('does not dispatch when clicking the already active currency', () => {
         initCurrencyToggle();
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
         const usdButton = document.querySelector('[data-currency="USD"]');
         usdButton.click();
         expect(document.dispatchEvent).not.toHaveBeenCalled();
@@ -89,14 +89,14 @@ describe('currencyToggleManager', () => {
 
     it('cycles currencies and emits events', () => {
         initCurrencyToggle();
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
         cycleCurrency(1);
         expect(document.dispatchEvent).toHaveBeenCalledTimes(1);
-        expect(document.dispatchEvent.mock.calls[0][0].detail.currency).toBe('CNY');
+        expect(jest.mocked(document.dispatchEvent).mock.calls[0][0].detail.currency).toBe('CNY');
 
         cycleCurrency(-1);
         expect(document.dispatchEvent).toHaveBeenCalledTimes(2);
-        expect(document.dispatchEvent.mock.calls[1][0].detail.currency).toBe('USD');
+        expect(jest.mocked(document.dispatchEvent).mock.calls[1][0].detail.currency).toBe('USD');
     });
 
     it('renders embedded font icons for all supported currencies', () => {
@@ -121,7 +121,7 @@ describe('currencyToggleManager', () => {
 
     it('allows programmatic selection without emitting events', () => {
         initCurrencyToggle();
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
         applyCurrencySelection('KRW', { emitEvent: false });
         expect(document.dispatchEvent).not.toHaveBeenCalled();
         expect(window.localStorage.getItem('fund.selectedCurrency')).toBe('KRW');
@@ -158,7 +158,7 @@ describe('currencyToggleManager', () => {
 
     it('handles dispatchEvent exceptions gracefully', () => {
         initCurrencyToggle();
-        document.dispatchEvent.mockImplementation(() => {
+        jest.mocked(document.dispatchEvent).mockImplementation(() => {
             throw new Error('Dispatch failed');
         });
 
@@ -233,7 +233,7 @@ describe('currencyToggleManager', () => {
         `);
         loadModule();
         initCurrencyToggle();
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
 
         cycleCurrency(1); // Modulo math: (0 + 1) % 1 = 0
         expect(document.dispatchEvent).not.toHaveBeenCalled();
@@ -241,11 +241,11 @@ describe('currencyToggleManager', () => {
 
     it('returns early from attachGlobalListener if isDispatching is true', () => {
         initCurrencyToggle();
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
         // applyCurrencySelection triggers dispatch which sets isDispatching = true
         // But since dispatch is synchronous, we need to mock it in a way that
         // fires another global event while it's dispatching.
-        document.dispatchEvent.mockImplementationOnce((event) => {
+        jest.mocked(document.dispatchEvent).mockImplementationOnce((event) => {
             if (event.type === 'currencyChangedGlobal') {
                 // Fire another one while the first is dispatching
                 document.dispatchEvent(
@@ -265,7 +265,7 @@ describe('currencyToggleManager', () => {
 
     it('returns early from attachGlobalListener if event currency matches currentCurrency', () => {
         initCurrencyToggle();
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
 
         // Trigger global event with USD (which is already active)
         document.dispatchEvent(
@@ -291,7 +291,7 @@ describe('currencyToggleManager', () => {
 
     it('ignores clicks outside of currency buttons', () => {
         initCurrencyToggle();
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
 
         // Render something inside the container that is not a currency-toggle
         const nonButton = document.createElement('span');
@@ -305,7 +305,7 @@ describe('currencyToggleManager', () => {
 
     it('ignores clicks when currency button dataset is invalid/empty', () => {
         initCurrencyToggle();
-        document.dispatchEvent.mockClear();
+        jest.mocked(document.dispatchEvent).mockClear();
 
         // Add a button with no data-currency
         const invalidButton = document.createElement('button');

@@ -150,7 +150,7 @@ describe('drawContributionChart Legend Logic', () => {
         await drawContributionChart(ctx, chartManager, 0, { drawdownMode: false });
 
         expect(updateLegend).toHaveBeenCalled();
-        const callArgs = updateLegend.mock.calls[0][0];
+        const callArgs = jest.mocked(updateLegend).mock.calls[0][0];
         const keys = callArgs.map((i) => i.key);
         expect(keys).toContain('appreciation');
     });
@@ -159,7 +159,7 @@ describe('drawContributionChart Legend Logic', () => {
         await drawContributionChart(ctx, chartManager, 0, { drawdownMode: true });
 
         expect(updateLegend).toHaveBeenCalled();
-        const callArgs = updateLegend.mock.calls[0][0];
+        const callArgs = jest.mocked(updateLegend).mock.calls[0][0];
         const keys = callArgs.map((i) => i.key);
         expect(keys).not.toContain('appreciation');
         expect(keys).toContain('contribution');
@@ -174,7 +174,7 @@ describe('drawContributionChart Legend Logic', () => {
 
         // Logic check: computeAppreciationSeries needs balance data.
         expect(computeAppreciationSeries).toHaveBeenCalled();
-        const args = computeAppreciationSeries.mock.calls[0];
+        const args = jest.mocked(computeAppreciationSeries).mock.calls[0];
         // args[0] is finalBalanceData
         expect(args[0].length).toBeGreaterThan(0);
     });

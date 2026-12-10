@@ -924,7 +924,7 @@ describe('sort after table visible - date parse robustness', () => {
         document.getElementById('header-tradeDate').click();
         expect(document.querySelectorAll('#transactionBody tr').length).toBeGreaterThan(0);
 
-        Date.parse.mockRestore();
+        jest.mocked(Date.parse).mockRestore();
     });
 });
 

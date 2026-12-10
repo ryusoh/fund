@@ -45,11 +45,11 @@ describe('logger', () => {
         beforeEach(async () => {
             process.env.NODE_ENV = 'production';
             // Mock non-localhost window to simulate production
-            global.window = {
+            global.window = /** @type {Window & typeof globalThis} */ ({
                 location: {
                     hostname: 'example.com',
                 },
-            };
+            });
             ({ logger } = await import('@utils/logger.js'));
         });
 
@@ -84,11 +84,11 @@ describe('logger', () => {
         });
 
         test('detects localhost as development', async () => {
-            global.window = {
+            global.window = /** @type {Window & typeof globalThis} */ ({
                 location: {
                     hostname: 'localhost',
                 },
-            };
+            });
             jest.resetModules();
             ({ logger } = await import('@utils/logger.js'));
 
@@ -97,11 +97,11 @@ describe('logger', () => {
         });
 
         test('detects 127.0.0.1 as development', async () => {
-            global.window = {
+            global.window = /** @type {Window & typeof globalThis} */ ({
                 location: {
                     hostname: '127.0.0.1',
                 },
-            };
+            });
             jest.resetModules();
             ({ logger } = await import('@utils/logger.js'));
 
@@ -110,11 +110,11 @@ describe('logger', () => {
         });
 
         test('detects dev subdomain as development', async () => {
-            global.window = {
+            global.window = /** @type {Window & typeof globalThis} */ ({
                 location: {
                     hostname: 'dev.example.com',
                 },
-            };
+            });
             jest.resetModules();
             ({ logger } = await import('@utils/logger.js'));
 
@@ -125,11 +125,11 @@ describe('logger', () => {
         test('detects test hostname as development', async () => {
             // Remove process to force hostname check
             global.process = undefined;
-            global.window = {
+            global.window = /** @type {Window & typeof globalThis} */ ({
                 location: {
                     hostname: 'test.example.com',
                 },
-            };
+            });
             jest.resetModules();
             const { logger, isDevelopment } = await import('@utils/logger.js');
 
@@ -142,11 +142,11 @@ describe('logger', () => {
         test('detects staging hostname as development', async () => {
             // Remove process to force hostname check
             global.process = undefined;
-            global.window = {
+            global.window = /** @type {Window & typeof globalThis} */ ({
                 location: {
                     hostname: 'staging.example.com',
                 },
-            };
+            });
             jest.resetModules();
             const { logger, isDevelopment } = await import('@utils/logger.js');
 
@@ -158,11 +158,11 @@ describe('logger', () => {
 
         test('detects production domain as production', async () => {
             // In pure browser environment, production domains don't match dev patterns
-            global.window = {
+            global.window = /** @type {Window & typeof globalThis} */ ({
                 location: {
                     hostname: 'example.com',
                 },
-            };
+            });
             jest.resetModules();
 
             const { logger } = await import('@utils/logger.js');

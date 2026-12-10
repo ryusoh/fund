@@ -84,25 +84,25 @@ describe('dataService', () => {
         }
 
         // Clear all mocks
-        fetch.mockClear();
-        console.log.mockClear();
-        console.error.mockClear();
-        chartManager.updatePieChart.mockClear();
-        d3.csv.mockClear();
-        d3.json.mockClear();
-        getNyDate.mockClear();
-        isTradingDay.mockClear();
-        getEffectiveTradingDate.mockClear();
-        getEffectiveTradingDate.mockImplementation((d) =>
+        jest.mocked(fetch).mockClear();
+        jest.mocked(console.log).mockClear();
+        jest.mocked(console.error).mockClear();
+        jest.mocked(chartManager.updatePieChart).mockClear();
+        jest.mocked(d3.csv).mockClear();
+        jest.mocked(d3.json).mockClear();
+        jest.mocked(getNyDate).mockClear();
+        jest.mocked(isTradingDay).mockClear();
+        jest.mocked(getEffectiveTradingDate).mockClear();
+        jest.mocked(getEffectiveTradingDate).mockImplementation((d) =>
             jest.requireActual('@utils/date.js').getEffectiveTradingDate(d)
         );
 
         // Default mock for getNyDate (Monday)
         const mockDate = new Date('2024-01-15T10:00:00Z');
-        getNyDate.mockReturnValue(mockDate);
+        jest.mocked(getNyDate).mockReturnValue(mockDate);
 
         // Default mock for isTradingDay (weekday)
-        isTradingDay.mockReturnValue(true);
+        jest.mocked(isTradingDay).mockReturnValue(true);
     });
 
     describe('loadAndDisplayPortfolioData', () => {
@@ -135,7 +135,7 @@ describe('dataService', () => {
                 GOOG: { market: { pe: 25, forwardPe: 22 } },
             };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -195,7 +195,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -231,7 +231,7 @@ describe('dataService', () => {
                 tickers: [{ symbol: 'AAPL', path: '../data/analysis/AAPL.json' }],
             };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -282,7 +282,7 @@ describe('dataService', () => {
                 },
             };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -331,7 +331,7 @@ describe('dataService', () => {
                 msci_pe_ratio: 0.95,
             };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -361,9 +361,9 @@ describe('dataService', () => {
 
             await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
 
-            const peRatioFetches = fetch.mock.calls.filter((c) =>
-                String(c[0]).includes('pe_ratio.json')
-            );
+            const peRatioFetches = jest
+                .mocked(fetch)
+                .mock.calls.filter((c) => String(c[0]).includes('pe_ratio.json'));
             expect(peRatioFetches).toHaveLength(0);
             expect(document.querySelector('tr[data-ticker="VT"] td.per').textContent).toBe(
                 '23.10/20.02'
@@ -380,7 +380,7 @@ describe('dataService', () => {
                 tickers: [{ symbol: 'NVDA', path: '../data/analysis/NVDA.json' }],
             };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -417,7 +417,7 @@ describe('dataService', () => {
 
         it('should handle fetch error with proper error message', async () => {
             // Arrange
-            fetch.mockRejectedValue(new Error('Network error'));
+            jest.mocked(fetch).mockRejectedValue(new Error('Network error'));
 
             // Act
             await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
@@ -431,7 +431,7 @@ describe('dataService', () => {
 
         it('should handle fetch response not ok', async () => {
             // Arrange
-            fetch.mockResolvedValue({
+            jest.mocked(fetch).mockResolvedValue({
                 ok: false,
                 status: 404,
                 statusText: 'Not Found',
@@ -449,7 +449,7 @@ describe('dataService', () => {
 
         it('should return early when holdingsDetails is missing', async () => {
             // Arrange
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(null) });
                 }
@@ -471,7 +471,7 @@ describe('dataService', () => {
 
         it('should return early when prices is missing', async () => {
             // Arrange
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve({ AAPL: {} }) });
                 }
@@ -492,7 +492,7 @@ describe('dataService', () => {
 
         it('should return early when exchangeRates is missing', async () => {
             // Arrange
-            fetch.mockImplementation(() => {
+            jest.mocked(fetch).mockImplementation(() => {
                 return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
             });
 
@@ -507,7 +507,7 @@ describe('dataService', () => {
 
         it('should return early when currencySymbols is missing', async () => {
             // Arrange
-            fetch.mockImplementation(() => {
+            jest.mocked(fetch).mockImplementation(() => {
                 return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
             });
 
@@ -527,7 +527,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' }; // No price for AAPL
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -556,7 +556,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: 'also-invalid' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -581,7 +581,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -607,7 +607,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' }; // Positive PnL
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -636,7 +636,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' }; // Negative PnL
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -665,7 +665,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -690,7 +690,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' }; // Zero PnL
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -718,7 +718,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' }; // Negative PnL
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -750,14 +750,14 @@ describe('dataService', () => {
             };
 
             let chartDrawnBeforeRatiosResolved = false;
-            chartManager.updatePieChart.mockImplementation(() => {
+            jest.mocked(chartManager.updatePieChart).mockImplementation(() => {
                 const perCell = document.querySelector('tr[data-ticker="AAPL"] td.per');
                 if (perCell && perCell.textContent === '—') {
                     chartDrawnBeforeRatiosResolved = true;
                 }
             });
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -795,7 +795,7 @@ describe('dataService', () => {
                 tickers: [{ symbol: 'AAPL', path: '../data/analysis/AAPL.json' }],
             };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -822,7 +822,7 @@ describe('dataService', () => {
             // On the second load (e.g. a currency switch), the rebuilt rows must
             // already carry the cached PER values when the chart updates.
             let perAtChartUpdate = null;
-            chartManager.updatePieChart.mockImplementation(() => {
+            jest.mocked(chartManager.updatePieChart).mockImplementation(() => {
                 perAtChartUpdate = document.querySelector(
                     'tr[data-ticker="AAPL"] td.per'
                 )?.textContent;
@@ -846,7 +846,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -887,7 +887,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAPL: '160.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -926,15 +926,15 @@ describe('dataService', () => {
         const mockBaseline = { AAPL: 155.0 };
 
         beforeEach(() => {
-            isLocalhost.mockReturnValue(false); // day change = live Worker price vs static close
+            jest.mocked(isLocalhost).mockReturnValue(false); // day change = live Worker price vs static close
         });
 
         afterEach(() => {
-            isLocalhost.mockReturnValue(true); // restore default for other tests
+            jest.mocked(isLocalhost).mockReturnValue(true); // restore default for other tests
         });
 
         const mockFetches = (baselinePayload) => {
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -986,7 +986,7 @@ describe('dataService', () => {
         });
 
         it('hides day-change on non-trading days', async () => {
-            isTradingDay.mockReturnValue(false);
+            jest.mocked(isTradingDay).mockReturnValue(false);
             mockFetches(mockBaseline);
 
             await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
@@ -997,13 +997,15 @@ describe('dataService', () => {
         });
 
         it('renders day-change during Sunday 21:30 ET overnight open for Monday session', async () => {
-            getNyDate.mockReturnValue(new Date('2026-12-06T21:30:00'));
-            isTradingDay.mockImplementation(jest.requireActual('@utils/date.js').isTradingDay);
+            jest.mocked(getNyDate).mockReturnValue(new Date('2026-12-06T21:30:00'));
+            jest.mocked(isTradingDay).mockImplementation(
+                jest.requireActual('@utils/date.js').isTradingDay
+            );
             mockFetches(mockBaseline);
 
             await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
 
-            const checkedDate = isTradingDay.mock.calls[0][0];
+            const checkedDate = jest.mocked(isTradingDay).mock.calls[0][0];
             expect(checkedDate.getFullYear()).toBe(2026);
             expect(checkedDate.getMonth()).toBe(11);
             expect(checkedDate.getDate()).toBe(7);
@@ -1011,7 +1013,7 @@ describe('dataService', () => {
         });
 
         it('shows a flat day change on localhost, where the static close is both price and baseline', async () => {
-            isLocalhost.mockReturnValue(true);
+            jest.mocked(isLocalhost).mockReturnValue(true);
             mockFetches({ AAPL: 160.0 });
 
             await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
@@ -1058,25 +1060,31 @@ describe('dataService', () => {
 
     describe('fetchJSON', () => {
         it('uses cache: no-cache and no timestamp by default', async () => {
-            fetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ ok: true }) });
+            jest.mocked(fetch).mockResolvedValueOnce({
+                ok: true,
+                json: () => Promise.resolve({ ok: true }),
+            });
             await __testables.fetchJSON('../data/foo.json');
             expect(fetch).toHaveBeenCalledWith('../data/foo.json', { cache: 'no-cache' });
-            expect(String(fetch.mock.calls[0][0])).not.toMatch(/[?&]t=\d+/);
+            expect(String(jest.mocked(fetch).mock.calls[0][0])).not.toMatch(/[?&]t=\d+/);
         });
 
         it('cache-busts only when explicitly requested', async () => {
-            fetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ ok: true }) });
+            jest.mocked(fetch).mockResolvedValueOnce({
+                ok: true,
+                json: () => Promise.resolve({ ok: true }),
+            });
             await __testables.fetchJSON('../data/foo.json?bar=1', { cacheBust: true });
-            const url = String(fetch.mock.calls[0][0]);
+            const url = String(jest.mocked(fetch).mock.calls[0][0]);
             expect(url).toContain('bar=1');
             expect(url).toMatch(/[?&]t=\d+/);
-            expect(fetch.mock.calls[0][1]).toEqual({ cache: 'no-cache' });
+            expect(jest.mocked(fetch).mock.calls[0][1]).toEqual({ cache: 'no-cache' });
         });
     });
 
     describe('fetchMarketRatiosForTickers', () => {
         it('caches the forward PE sidecar across calls', async () => {
-            fetch
+            jest.mocked(fetch)
                 .mockResolvedValueOnce({
                     ok: true,
                     json: () =>
@@ -1104,14 +1112,14 @@ describe('dataService', () => {
             await fetchMarketRatiosForTickers(['AAPL']);
             await fetchMarketRatiosForTickers(['AAPL']);
 
-            const forwardPeFetches = fetch.mock.calls.filter((c) =>
-                String(c[0]).includes('forward_pe.json')
-            );
+            const forwardPeFetches = jest
+                .mocked(fetch)
+                .mock.calls.filter((c) => String(c[0]).includes('forward_pe.json'));
             expect(forwardPeFetches).toHaveLength(1);
         });
 
         it('caches per-ticker analysis details across calls', async () => {
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('analysis/index')) {
                     return Promise.resolve({
                         ok: true,
@@ -1136,9 +1144,9 @@ describe('dataService', () => {
             await fetchMarketRatiosForTickers(['AAPL']);
             await fetchMarketRatiosForTickers(['AAPL']);
 
-            const detailFetches = fetch.mock.calls.filter((c) =>
-                String(c[0]).includes('analysis/AAPL')
-            );
+            const detailFetches = jest
+                .mocked(fetch)
+                .mock.calls.filter((c) => String(c[0]).includes('analysis/AAPL'));
             expect(detailFetches).toHaveLength(1);
         });
     });
@@ -1149,7 +1157,7 @@ describe('dataService', () => {
             // holdings_details.json and fund_data.json.  Default to null so tests
             // that only care about historical processing don't accidentally get a
             // real-time entry from a previous test's leaked implementation.
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json') || url.includes('fund_data.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(null) });
                 }
@@ -1169,8 +1177,8 @@ describe('dataService', () => {
             const mockHoldings = { AAPL: { shares: '10' } };
             const mockFund = { AAPL: '160.00' };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -1184,7 +1192,7 @@ describe('dataService', () => {
             });
 
             const mockDate = new Date('2024-01-15');
-            getNyDate.mockReturnValue(mockDate);
+            jest.mocked(getNyDate).mockReturnValue(mockDate);
 
             // Act
             const result = await getCalendarData({
@@ -1203,8 +1211,8 @@ describe('dataService', () => {
 
         it('should throw error when historical data is empty', async () => {
             // Arrange
-            d3.csv.mockResolvedValue([]);
-            d3.json.mockResolvedValue({});
+            jest.mocked(d3.csv).mockResolvedValue([]);
+            jest.mocked(d3.json).mockResolvedValue({});
 
             // Act & Assert
             await expect(getCalendarData({})).rejects.toThrow('No historical data available.');
@@ -1214,7 +1222,7 @@ describe('dataService', () => {
             // Arrange
             const today = new Date('2024-01-15T12:00:00Z');
             const todayStr = '2024-01-15';
-            getNyDate.mockReturnValue(today);
+            jest.mocked(getNyDate).mockReturnValue(today);
 
             const mockHistoricalCsv = [
                 { date: '2024-01-14', value_usd: '10000' },
@@ -1224,8 +1232,8 @@ describe('dataService', () => {
             const mockHoldings = { AAPL: { shares: '10' } };
             const mockFund = { AAPL: '160.00' };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -1257,15 +1265,15 @@ describe('dataService', () => {
             // Arrange
             const today = new Date('2024-01-15T12:00:00Z');
             const todayStr = '2024-01-15';
-            getNyDate.mockReturnValue(today);
+            jest.mocked(getNyDate).mockReturnValue(today);
 
             const mockHistoricalCsv = [{ date: todayStr, value_usd: '10200' }];
             const mockFx = { rates: { USD: 1.0 } };
             const mockHoldings = { AAPL: { shares: '10' } };
             const mockFund = { AAPL: '160.00' };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -1298,8 +1306,8 @@ describe('dataService', () => {
             const mockHistoricalCsv = [{ date: '2024-01-01', value_usd: '10000' }];
             const mockFx = { rates: { USD: 1.0 } };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -1313,7 +1321,7 @@ describe('dataService', () => {
             });
 
             const today = new Date('2024-01-15');
-            getNyDate.mockReturnValue(today);
+            jest.mocked(getNyDate).mockReturnValue(today);
 
             // Act
             const result = await getCalendarData({
@@ -1333,8 +1341,8 @@ describe('dataService', () => {
             const mockFx = { rates: { USD: 1.0 } };
             const mockHoldings = { AAPL: { shares: '10' } };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -1348,7 +1356,7 @@ describe('dataService', () => {
             });
 
             const today = new Date('2024-01-15');
-            getNyDate.mockReturnValue(today);
+            jest.mocked(getNyDate).mockReturnValue(today);
 
             // Act
             const result = await getCalendarData({
@@ -1371,8 +1379,8 @@ describe('dataService', () => {
             ];
             const mockFx = { rates: { USD: 1.0 } };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -1380,7 +1388,7 @@ describe('dataService', () => {
             });
 
             const today = new Date('2024-01-15');
-            getNyDate.mockReturnValue(today);
+            jest.mocked(getNyDate).mockReturnValue(today);
 
             // Act
             const result = await getCalendarData({
@@ -1402,7 +1410,7 @@ describe('dataService', () => {
             // Arrange - create scenario where today's date already exists in historical
             const today = new Date('2024-01-15T12:00:00Z');
             const todayStr = '2024-01-15';
-            getNyDate.mockReturnValue(today);
+            jest.mocked(getNyDate).mockReturnValue(today);
 
             const mockHistoricalCsv = [
                 { date: '2024-01-14', value_usd: '10000' },
@@ -1412,14 +1420,14 @@ describe('dataService', () => {
             const mockHoldings = { AAPL: { shares: '15' } }; // Different from historical to trigger replacement
             const mockFund = { AAPL: '170.00' };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1452,8 +1460,8 @@ describe('dataService', () => {
             // Arrange
             const today = new Date('2024-01-13'); // Saturday
             const todayStr = '2024-01-13';
-            getNyDate.mockReturnValue(today);
-            isTradingDay.mockReturnValue(false); // Weekend
+            jest.mocked(getNyDate).mockReturnValue(today);
+            jest.mocked(isTradingDay).mockReturnValue(false); // Weekend
 
             const mockHistoricalCsv = [
                 { date: '2024-01-12', value_usd: '10000' }, // Friday
@@ -1462,8 +1470,8 @@ describe('dataService', () => {
             const mockHoldings = { AAPL: { shares: '10' } };
             const mockFund = { AAPL: '160.00' };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -1495,22 +1503,24 @@ describe('dataService', () => {
         });
 
         it('appends Monday realtime PnL on Sunday 21:30 ET overnight open', async () => {
-            getNyDate.mockReturnValue(new Date('2026-12-06T21:30:00'));
-            isTradingDay.mockImplementation(jest.requireActual('@utils/date.js').isTradingDay);
+            jest.mocked(getNyDate).mockReturnValue(new Date('2026-12-06T21:30:00'));
+            jest.mocked(isTradingDay).mockImplementation(
+                jest.requireActual('@utils/date.js').isTradingDay
+            );
 
             const mockHistoricalCsv = [{ date: '2026-12-04', value_usd: '1000' }];
             const mockFx = { rates: { USD: 1.0 } };
             const mockHoldings = { AAPL: { shares: '10' } };
             const mockFund = { AAPL: '110.00' };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1534,8 +1544,10 @@ describe('dataService', () => {
         });
 
         it('preserves Monday historical entry and appends Tuesday realtime PnL at Monday 21:30 ET', async () => {
-            getNyDate.mockReturnValue(new Date('2026-12-07T21:30:00'));
-            isTradingDay.mockImplementation(jest.requireActual('@utils/date.js').isTradingDay);
+            jest.mocked(getNyDate).mockReturnValue(new Date('2026-12-07T21:30:00'));
+            jest.mocked(isTradingDay).mockImplementation(
+                jest.requireActual('@utils/date.js').isTradingDay
+            );
 
             const mockHistoricalCsv = [
                 { date: '2026-12-04', value_usd: '950' },
@@ -1545,14 +1557,14 @@ describe('dataService', () => {
             const mockHoldings = { AAPL: { shares: '10' } };
             const mockFund = { AAPL: '110.00' };
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1582,7 +1594,7 @@ describe('dataService', () => {
         beforeEach(() => {
             // fetchPortfolioData() uses fetch() directly — provide null defaults so
             // getCalendarData tests that don't care about real-time data are isolated.
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json') || url.includes('fund_data.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(null) });
                 }
@@ -1596,7 +1608,7 @@ describe('dataService', () => {
             const mockHoldings = { ZZZZ: { shares: '3', average_price: '100.00', name: 'Zeta' } };
             const mockPrices = { ZZZZ: '110.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1615,11 +1627,11 @@ describe('dataService', () => {
         });
 
         it('computes daily PnL from previous day (line 190)', async () => {
-            d3.csv.mockResolvedValue([
+            jest.mocked(d3.csv).mockResolvedValue([
                 { date: '2024-01-14', value_usd: '100.00' },
                 { date: '2024-01-15', value_usd: '110.00' },
             ]);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve({ rates: { USD: 1.0 } });
                 }
@@ -1631,7 +1643,7 @@ describe('dataService', () => {
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            getNyDate.mockReturnValue(new Date('2024-01-15T12:00:00Z'));
+            jest.mocked(getNyDate).mockReturnValue(new Date('2024-01-15T12:00:00Z'));
 
             const result = await getCalendarData({
                 historical: 'historical.csv',
@@ -1645,7 +1657,7 @@ describe('dataService', () => {
         });
 
         it('computes per-currency daily changes using historical currency columns', async () => {
-            d3.csv.mockResolvedValue([
+            jest.mocked(d3.csv).mockResolvedValue([
                 {
                     date: '2024-01-14',
                     value_usd: '100.00',
@@ -1661,7 +1673,7 @@ describe('dataService', () => {
                     value_krw: '119000',
                 },
             ]);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve({
                         rates: { USD: 1, CNY: 7, JPY: 110, KRW: 1200 },
@@ -1672,7 +1684,7 @@ describe('dataService', () => {
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            getNyDate.mockReturnValue(new Date('2024-01-15T12:00:00Z'));
+            jest.mocked(getNyDate).mockReturnValue(new Date('2024-01-15T12:00:00Z'));
 
             const result = await getCalendarData({
                 historical: 'historical.csv',
@@ -1690,14 +1702,14 @@ describe('dataService', () => {
         });
 
         it('sums only tickers present in fund data (line 211)', async () => {
-            d3.csv.mockResolvedValue([{ date: '2024-01-14', value_usd: '900' }]);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue([{ date: '2024-01-14', value_usd: '900' }]);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve({ rates: { USD: 1.0 } });
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -1713,7 +1725,7 @@ describe('dataService', () => {
                 }
                 return Promise.reject(new Error(`Unexpected fetch: ${url}`));
             });
-            getNyDate.mockReturnValue(new Date('2024-01-15T12:00:00Z'));
+            jest.mocked(getNyDate).mockReturnValue(new Date('2024-01-15T12:00:00Z'));
 
             const result = await getCalendarData({
                 historical: 'historical.csv',
@@ -1727,8 +1739,8 @@ describe('dataService', () => {
         });
 
         it('snaps sub-cent realtime daily changes to zero (price-precision residue)', async () => {
-            d3.csv.mockResolvedValue([{ date: '2024-01-12', value_usd: '1000.00' }]);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue([{ date: '2024-01-12', value_usd: '1000.00' }]);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve({
                         rates: { USD: 1.0, CNY: 7, JPY: 110, KRW: 1200 },
@@ -1736,7 +1748,7 @@ describe('dataService', () => {
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -1751,7 +1763,7 @@ describe('dataService', () => {
                 }
                 return Promise.reject(new Error(`Unexpected fetch: ${url}`));
             });
-            getNyDate.mockReturnValue(new Date('2024-01-15T12:00:00Z'));
+            jest.mocked(getNyDate).mockReturnValue(new Date('2024-01-15T12:00:00Z'));
 
             const result = await getCalendarData({
                 historical: 'historical.csv',
@@ -1773,14 +1785,14 @@ describe('dataService', () => {
         });
 
         it('keeps realtime daily changes of at least one cent', async () => {
-            d3.csv.mockResolvedValue([{ date: '2024-01-12', value_usd: '1000.00' }]);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue([{ date: '2024-01-12', value_usd: '1000.00' }]);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve({ rates: { USD: 1.0 } });
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -1795,7 +1807,7 @@ describe('dataService', () => {
                 }
                 return Promise.reject(new Error(`Unexpected fetch: ${url}`));
             });
-            getNyDate.mockReturnValue(new Date('2024-01-15T12:00:00Z'));
+            jest.mocked(getNyDate).mockReturnValue(new Date('2024-01-15T12:00:00Z'));
 
             const result = await getCalendarData({
                 historical: 'historical.csv',
@@ -1813,7 +1825,7 @@ describe('dataService', () => {
             const mockHoldings = { ONE: { shares: '2', average_price: '50.00', name: 'One Inc.' } };
             const mockPrices = { ONE: '75.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1834,11 +1846,11 @@ describe('dataService', () => {
         });
 
         it('handles previous value = 0 in daily PnL calc (line 190)', async () => {
-            d3.csv.mockResolvedValue([
+            jest.mocked(d3.csv).mockResolvedValue([
                 { date: '2024-01-14', value_usd: '0' },
                 { date: '2024-01-15', value_usd: '50' },
             ]);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve({ rates: { USD: 1.0 } });
                 }
@@ -1850,7 +1862,7 @@ describe('dataService', () => {
                 }
                 return Promise.reject(new Error('Unexpected URL'));
             });
-            getNyDate.mockReturnValue(new Date('2024-01-15T12:00:00Z'));
+            jest.mocked(getNyDate).mockReturnValue(new Date('2024-01-15T12:00:00Z'));
 
             const result = await getCalendarData({
                 historical: 'historical.csv',
@@ -1871,7 +1883,7 @@ describe('dataService', () => {
             };
             const mockPrices = { GAIN: '75.00' }; // +$50.00 total PnL, +50.00%
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1893,7 +1905,7 @@ describe('dataService', () => {
             const mockHoldings = { ONE: { shares: '2', average_price: '50.00', name: 'One Inc.' } };
             const mockPrices = { ONE: '75.00' }; // currentValue = 150.00
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1919,7 +1931,7 @@ describe('dataService', () => {
             };
             const mockPrices = { AAA: '130.00', BBB: '50.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1941,7 +1953,7 @@ describe('dataService', () => {
             };
             const mockPrices = { ZERO_COST: '150.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1965,7 +1977,7 @@ describe('dataService', () => {
             };
             const mockPrices = { ZERO_SHARES: '150.00' };
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -1991,7 +2003,7 @@ describe('dataService', () => {
             };
             const mockPrices = { LOSS: '150.00' }; // PnL = (150-200)*5 = -250
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -2037,7 +2049,7 @@ describe('dataService', () => {
             };
             const mockPrices = { MISS: '15.00' }; // positive PnL so code would try to write values
 
-            fetch.mockImplementation((url) => {
+            jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
                 if (url.includes('holdings_details.json')) {
                     return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
                 }
@@ -2060,7 +2072,7 @@ describe('dataService', () => {
             expect(pctCellInDom.textContent).toBe('');
 
             // Restore original implementation
-            document.createElement.mockRestore();
+            jest.mocked(document.createElement).mockRestore();
         });
     });
 
@@ -2072,8 +2084,8 @@ describe('dataService', () => {
             const mockHoldings = {};
             const mockFund = {};
 
-            d3.csv.mockResolvedValue([]);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue([]);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -2111,8 +2123,8 @@ describe('dataService', () => {
             const mockHoldings = {};
             const mockFund = {};
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -2146,8 +2158,8 @@ describe('dataService', () => {
             const mockHoldings = {};
             const mockFund = {};
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -2185,8 +2197,8 @@ describe('dataService', () => {
             const mockHoldings = {};
             const mockFund = {};
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -2222,8 +2234,8 @@ describe('dataService', () => {
             const mockHoldings = {};
             const mockFund = {};
 
-            d3.csv.mockResolvedValue(mockHistoricalCsv);
-            d3.json.mockImplementation((url) => {
+            jest.mocked(d3.csv).mockResolvedValue(mockHistoricalCsv);
+            jest.mocked(d3.json).mockImplementation((url) => {
                 if (url.includes('fx')) {
                     return Promise.resolve(mockFx);
                 }
@@ -2355,7 +2367,7 @@ describe('fetchMarketRatiosForTickers', () => {
             AAPL: { quoteType: 'EQUITY' },
         };
 
-        fetch.mockImplementation((url) => {
+        jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
             if (url.includes('analysis/index')) {
                 return Promise.resolve({
                     ok: true,
@@ -2462,16 +2474,16 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
     const mockPrices = { VT: 139.49, ANET: 136.99 };
 
     beforeEach(() => {
-        fetch.mockClear();
-        isLocalhost.mockReturnValue(false); // simulate production
+        jest.mocked(fetch).mockClear();
+        jest.mocked(isLocalhost).mockReturnValue(false); // simulate production
     });
 
     afterEach(() => {
-        isLocalhost.mockReturnValue(true); // restore default for other tests
+        jest.mocked(isLocalhost).mockReturnValue(true); // restore default for other tests
     });
 
     it('calls the Worker URL with symbols derived from holdings', async () => {
-        fetch.mockImplementation((url) => {
+        jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
             if (url.includes('holdings_details.json')) {
                 return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
             }
@@ -2486,9 +2498,11 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
 
         await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
 
-        const workerCall = fetch.mock.calls.find(
-            ([url]) => url.includes('workers.dev') || url.includes('lyeutsaon.com')
-        );
+        const workerCall = jest
+            .mocked(fetch)
+            .mock.calls.find(
+                ([url]) => url.includes('workers.dev') || url.includes('lyeutsaon.com')
+            );
         expect(workerCall).toBeDefined();
         const workerUrl = workerCall[0];
         expect(workerUrl).toContain('/prices');
@@ -2497,7 +2511,7 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
     });
 
     it('falls back to fund_data.json when the Worker call fails', async () => {
-        fetch.mockImplementation((url) => {
+        jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
             if (url.includes('holdings_details.json')) {
                 return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
             }
@@ -2512,7 +2526,9 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
 
         await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
 
-        const fallbackCall = fetch.mock.calls.find(([url]) => url.includes('fund_data.json'));
+        const fallbackCall = jest
+            .mocked(fetch)
+            .mock.calls.find(([url]) => url.includes('fund_data.json'));
         expect(fallbackCall).toBeDefined();
     });
 
@@ -2521,7 +2537,7 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
         // upstream source failed for a single symbol). A held ticker missing
         // from the response must not render as price 0 — the static snapshot
         // fills the gap.
-        fetch.mockImplementation((url) => {
+        jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
             if (url.includes('holdings_details.json')) {
                 return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
             }
@@ -2545,9 +2561,9 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
     });
 
     it('uses fund_data.json directly when on localhost', async () => {
-        isLocalhost.mockReturnValue(true);
+        jest.mocked(isLocalhost).mockReturnValue(true);
 
-        fetch.mockImplementation((url) => {
+        jest.mocked(fetch).mockImplementation((/** @type {string} */ url) => {
             if (url.includes('holdings_details.json')) {
                 return Promise.resolve({ ok: true, json: () => Promise.resolve(mockHoldings) });
             }
@@ -2559,9 +2575,11 @@ describe('fetchPortfolioData — Cloudflare Worker integration', () => {
 
         await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
 
-        const workerCall = fetch.mock.calls.find(
-            ([url]) => url.includes('workers.dev') || url.includes('lyeutsaon.com')
-        );
+        const workerCall = jest
+            .mocked(fetch)
+            .mock.calls.find(
+                ([url]) => url.includes('workers.dev') || url.includes('lyeutsaon.com')
+            );
         expect(workerCall).toBeUndefined();
     });
 });

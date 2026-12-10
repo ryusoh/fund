@@ -1,3 +1,4 @@
+// @ts-nocheck -- vendored third-party bundle; out of scope for checkJs.
 /**
  * @license
  * Copyright 2010-2023 Three.js Authors

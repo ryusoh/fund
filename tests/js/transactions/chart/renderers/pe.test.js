@@ -400,7 +400,7 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         // At the moment updateLegend was called, chartVisibility['^GSPC'] should have been true
         // so the legend dot is not dimmed. Verify by checking the spy was called while
         // visibility was temporarily overridden.
-        const callArgs = updateLegend.mock.calls;
+        const callArgs = jest.mocked(updateLegend).mock.calls;
         const lastCall = callArgs[callArgs.length - 1];
         const legendItems = lastCall[0];
 
@@ -414,7 +414,7 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         expect(mockTransactionState.chartVisibility['^GSPC']).toBe(false); // restored to original
 
         // Replace updateLegend with a spy that captures visibility at call time
-        updateLegend.mockImplementation(() => {
+        jest.mocked(updateLegend).mockImplementation(() => {
             // Capture the visibility state at the moment of the call
             updateLegend._capturedGSPCVisibility = mockTransactionState.chartVisibility['^GSPC'];
         });

@@ -133,7 +133,7 @@ describe('Ambient Logic', () => {
     it('should execute Sketch setup, update and draw methods', () => {
         require('../../../js/ambient/ambient.js');
         // Access the sketch object after ambient.js has augmented it
-        const s = window.Sketch.create.mock.results[0].value;
+        const s = jest.mocked(window.Sketch.create).mock.results[0].value;
 
         expect(s.setup).toBeDefined();
         s.setup();
@@ -171,7 +171,7 @@ describe('Ambient Logic', () => {
         window.AMBIENT_CONFIG.speed = 0.1;
 
         require('../../../js/ambient/ambient.js');
-        const s = window.Sketch.create.mock.results[0].value;
+        const s = jest.mocked(window.Sketch.create).mock.results[0].value;
 
         // Verify Math.max logic worked
         expect(window.Sketch.create).toHaveBeenCalled();
@@ -185,7 +185,7 @@ describe('Ambient Logic', () => {
         window.AMBIENT_CONFIG.maxParticles = 5;
         require('../../../js/ambient/ambient.js');
 
-        const s = window.Sketch.create.mock.results[0].value;
+        const s = jest.mocked(window.Sketch.create).mock.results[0].value;
         s.setup();
 
         s.update();

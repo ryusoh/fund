@@ -109,9 +109,11 @@ declare var d3: D3Global;
 
 /**
  * Cal-Heatmap surface driven through the SvgRenderer adapter
- * (js/pages/calendar/renderers/SvgRenderer.js).
+ * (js/pages/calendar/renderers/SvgRenderer.js). Declared as interface + var
+ * (not `declare class`) so the binding is visible on `globalThis.*` for the
+ * jest tests that eval the vendored bundle and pin it there.
  */
-declare class CalHeatmap {
+interface CalHeatmap {
     options?: {
         options?: { animationDuration?: number };
         set?(key: string, value: unknown): void;
@@ -123,3 +125,70 @@ declare class CalHeatmap {
     on(name: string, fn: (...args: any[]) => void): void;
     destroy(): Promise<unknown> | void;
 }
+
+declare var CalHeatmap: {
+    new (): CalHeatmap;
+    prototype: CalHeatmap;
+};
+
+/* ------------------------------------------------------------------ *
+ * First-party globals assigned on window by app modules.             *
+ * ------------------------------------------------------------------ */
+
+/**
+ * Network Information API surface read by js/ui/nav_prefetch.js,
+ * js/ui/video_warmup.js, and js/plugins/imagePlugin.js. Not part of the
+ * standard DOM lib; vendor-prefixed mirrors included.
+ */
+interface NetworkInformationLike {
+    effectiveType?: string;
+    saveData?: boolean;
+}
+
+interface Navigator {
+    connection?: NetworkInformationLike;
+    mozConnection?: NetworkInformationLike;
+    webkitConnection?: NetworkInformationLike;
+}
+
+/** Pie-chart glass config injected by the position page entry. */
+interface PieChartGlassEffectConfig {
+    enabled?: boolean;
+    opacity?: number;
+    thresholds?: unknown[];
+    threeD?: { enabled?: boolean; seamOffsetRad?: number };
+    liquidGlass?: { distortion?: { overlayColors?: unknown } };
+    [key: string]: unknown;
+}
+
+/** Ambient canvas engine defined by js/ambient/sketch.js. */
+interface SketchGlobal {
+    create(config: Record<string, unknown>): any;
+}
+
+/** CDN fallback loader defined by js/loader/cdnFallback.js. */
+interface CdnLoaderGlobal {
+    preconnect(origins: unknown[]): void;
+    loadScriptSequential(urls: unknown[], attrs?: unknown): void;
+    loadCssWithFallback(href: string): void;
+}
+
+/**
+ * Glass helpers the position page exposes on window only under
+ * NODE_ENV === 'test' (js/pages/position/index.js).
+ */
+interface TestGlassHelpers {
+    [key: string]: (...args: any[]) => any;
+}
+
+interface Window {
+    pieChartGlassEffect?: PieChartGlassEffectConfig;
+    cursorInstances?: { cursor?: unknown };
+    Sketch?: SketchGlobal;
+    AMBIENT_CONFIG?: Record<string, any>;
+    CDNLoader?: CdnLoaderGlobal;
+    __SW_FORCE_SW_HOSTNAME__?: string;
+    __testGlassHelpers?: TestGlassHelpers;
+}
+
+declare var Sketch: SketchGlobal;

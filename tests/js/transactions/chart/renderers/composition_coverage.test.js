@@ -84,7 +84,7 @@ describe('drawCompositionChart', () => {
 
         emptyStateMock = { style: { display: 'none' } };
         jest.spyOn(document, 'getElementById').mockReturnValue(emptyStateMock);
-        loadCompositionSnapshotData.mockClear();
+        jest.mocked(loadCompositionSnapshotData).mockClear();
     });
 
     afterEach(() => {
@@ -92,7 +92,7 @@ describe('drawCompositionChart', () => {
     });
 
     it('should show empty state if composition data fails to load', async () => {
-        loadCompositionSnapshotData.mockRejectedValueOnce(new Error('Network error'));
+        jest.mocked(loadCompositionSnapshotData).mockRejectedValueOnce(new Error('Network error'));
 
         drawCompositionChart(ctxMock, chartManagerMock);
 
@@ -103,7 +103,7 @@ describe('drawCompositionChart', () => {
     });
 
     it('should handle falsy data from data loader', async () => {
-        loadCompositionSnapshotData.mockResolvedValueOnce(null);
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce(null);
 
         drawCompositionChart(ctxMock, chartManagerMock);
 
@@ -114,7 +114,7 @@ describe('drawCompositionChart', () => {
     });
 
     it('should handle invalid data structure', async () => {
-        loadCompositionSnapshotData.mockResolvedValueOnce({ invalid: 'data' });
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce({ invalid: 'data' });
 
         drawCompositionChart(ctxMock, chartManagerMock);
 
@@ -125,7 +125,7 @@ describe('drawCompositionChart', () => {
     });
 
     it('should handle absolute mode with falsy data', async () => {
-        loadCompositionSnapshotData.mockResolvedValueOnce(null);
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce(null);
 
         drawCompositionAbsoluteChart(ctxMock, chartManagerMock);
 

@@ -115,6 +115,13 @@ repos:
             pass_filenames: false
             always_run: true
 
+          - id: tsc-js-tests-ratchet
+            name: tsc (jest type-error ratchet)
+            entry: bash -lc 'if command -v node >/dev/null 2>&1; then node scripts/agents/check_js_test_types.js; else echo "node missing; skipping"; fi'
+            language: system
+            pass_filenames: false
+            always_run: true
+
     - repo: local
       hooks:
           - id: dependency-cruiser

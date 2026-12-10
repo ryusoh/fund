@@ -8,7 +8,7 @@ describe('sortTransactions', () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
-        utils.convertValueToCurrency.mockImplementation((val) => val);
+        jest.mocked(utils.convertValueToCurrency).mockImplementation((val) => val);
 
         transactions = [
             {

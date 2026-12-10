@@ -99,7 +99,7 @@ describe('calendar page', () => {
         // Re-establish getNyDate's default after any prior test's spyOn().mockRestore().
         // mockRestore() on a jest.mock-factory fn leaves it returning undefined, which
         // would make initCalendar throw before constructing the renderer.
-        dateUtils.getNyDate.mockImplementation(() => new Date('2025-01-15T12:00:00Z'));
+        jest.mocked(dateUtils.getNyDate).mockImplementation(() => new Date('2025-01-15T12:00:00Z'));
         global.__d3HeatmapRoot = null;
         global.__d3TextNodes = [];
 
@@ -200,7 +200,7 @@ describe('calendar page', () => {
                 monthlyPnl: new Map([['2025-01', { absoluteChangeUSD: 0, percentChange: 0 }]]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -282,7 +282,7 @@ describe('calendar page', () => {
                 ]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -342,7 +342,7 @@ describe('calendar page', () => {
                 ]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -387,7 +387,7 @@ describe('calendar page', () => {
                 monthlyPnl: new Map([['2025-04', { absoluteChangeUSD: 0, percentChange: 0 }]]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -406,7 +406,7 @@ describe('calendar page', () => {
         const originalWidth = window.innerWidth;
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: 768 });
         // Mock getCalendarRange to return 1 for mobile
-        getCalendarRange.mockReturnValue(1);
+        jest.mocked(getCalendarRange).mockReturnValue(1);
         const nyDateSpy = jest
             .spyOn(dateUtils, 'getNyDate')
             .mockReturnValue(new Date('2026-06-30T12:00:00'));
@@ -439,7 +439,7 @@ describe('calendar page', () => {
                 ]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -450,7 +450,7 @@ describe('calendar page', () => {
         expect(paintArg.range).toBe(1);
 
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
-        getCalendarRange.mockReturnValue(3);
+        jest.mocked(getCalendarRange).mockReturnValue(3);
         nyDateSpy.mockRestore();
     });
 
@@ -462,7 +462,7 @@ describe('calendar page', () => {
     it('renders the current NY month as the rightmost month (UTC domain)', async () => {
         const originalWidth = window.innerWidth;
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: 768 });
-        getCalendarRange.mockReturnValue(1);
+        jest.mocked(getCalendarRange).mockReturnValue(1);
         const nyDateSpy = jest
             .spyOn(dateUtils, 'getNyDate')
             .mockReturnValue(new Date(2026, 6, 6, 9, 30, 0)); // July 6, 2026 NY wall time
@@ -495,7 +495,7 @@ describe('calendar page', () => {
                 ]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -506,7 +506,7 @@ describe('calendar page', () => {
         expect(paintArg.date.start.getUTCMonth()).toBe(6); // July (0-based)
 
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
-        getCalendarRange.mockReturnValue(3);
+        jest.mocked(getCalendarRange).mockReturnValue(3);
         nyDateSpy.mockRestore();
     });
 
@@ -521,7 +521,7 @@ describe('calendar page', () => {
                 totalUSD: 1000,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
 
         // Simulate prev/next clicks - use optional chaining to handle missing calls
@@ -566,7 +566,7 @@ describe('calendar page', () => {
                 totalUSD: 1000,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
 
         // Dispatch a key that is not handled to hit the default case
@@ -585,7 +585,7 @@ describe('calendar page', () => {
                 totalUSD: 1000,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
 
         // Enabled path
@@ -625,7 +625,7 @@ describe('calendar page', () => {
                 totalUSD: 1000,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
 
         // With today button present: should click
@@ -669,7 +669,7 @@ describe('calendar page', () => {
                 totalUSD: 1000,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
 
         // Grab the actual today click handler to schedule the timer
@@ -705,7 +705,7 @@ describe('calendar page', () => {
                 totalUSD: 1000,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
         const byDate = new Map([
             ['2025-01-01', { dailyChange: 10, total: 1000, valueUSD: 1000 }],
@@ -738,7 +738,7 @@ describe('calendar page', () => {
                 dailyChangeUSD: 10,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
         const byDate = new Map([
             ['2025-01-01', { dailyChange: 10, total: 1000, valueUSD: 1000 }],
@@ -778,13 +778,13 @@ describe('calendar page', () => {
                 monthlyPnl: new Map([['2025-01', { absoluteChangeUSD: 100, percentChange: 0.1 }]]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
         const handler = mockCalHeatmapInstance.on.mock.calls.find(
             (c) => c[0] === 'date-change'
         )?.[1];
         expect(handler).toBeDefined();
-        getCalendarData.mockClear();
+        jest.mocked(getCalendarData).mockClear();
         await handler({
             domain: {
                 start: new Date('2025-01-01T00:00:00Z'),
@@ -811,13 +811,13 @@ describe('calendar page', () => {
                 monthlyPnl: new Map([['2025-01', { absoluteChangeUSD: 50, percentChange: 0.05 }]]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
         const handler = mockCalHeatmapInstance.on.mock.calls.find(
             (c) => c[0] === 'date-change'
         )?.[1];
         expect(handler).toBeDefined();
-        getCalendarData.mockClear();
+        jest.mocked(getCalendarData).mockClear();
         const refreshedData = createCalendarData(
             [
                 {
@@ -837,7 +837,7 @@ describe('calendar page', () => {
                 ]),
             }
         );
-        getCalendarData.mockResolvedValueOnce(refreshedData);
+        jest.mocked(getCalendarData).mockResolvedValueOnce(refreshedData);
         await handler({
             domain: {
                 start: new Date('2024-12-01T00:00:00Z'),
@@ -859,7 +859,7 @@ describe('calendar page', () => {
             { date: 'invalid-date', value: 0.1, valueUSD: 0.1, total: 1000, totalUSD: 1000 },
             { date: '2025-01', value: 0.1, valueUSD: 0.1, total: 1000, totalUSD: 1000 },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         // This should exercise the date parsing error handling (line 265)
         await initCalendar();
@@ -910,7 +910,7 @@ describe('calendar page', () => {
                 ]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         // This should complete full initialization including setupEventListeners
         await initCalendar();
@@ -980,7 +980,7 @@ describe('calendar page', () => {
     it('should handle data fetch error and show error message', async () => {
         console.error = jest.fn();
         console.log = jest.fn();
-        getCalendarData.mockRejectedValue(new Error('Network Error'));
+        jest.mocked(getCalendarData).mockRejectedValue(new Error('Network Error'));
         await initCalendar();
         const container = document.querySelector('#calendar-container');
         expect(container.textContent).toContain('Network Error');
@@ -1002,7 +1002,7 @@ describe('calendar page', () => {
             ],
             { rates: { USD: 1, JPY: 110 } }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
         document.dispatchEvent(
             new CustomEvent('currencyChangedGlobal', { detail: { currency: 'JPY' } })
@@ -1022,7 +1022,7 @@ describe('calendar page', () => {
                 totalUSD: 0,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
 
         // Just verify that calendar initialized without error and tooltip works
@@ -1063,7 +1063,7 @@ describe('calendar page', () => {
         nextBtnRef.click = jest.fn();
         todayBtnRef.click = jest.fn();
 
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
         await initCalendar();
 
         // Just verify calendar initialized without errors
@@ -1072,12 +1072,12 @@ describe('calendar page', () => {
         // Check if window.addEventListener exists and try keyboard navigation
         if (
             window.addEventListener &&
-            window.addEventListener.mock &&
-            window.addEventListener.mock.calls
+            jest.mocked(window.addEventListener).mock &&
+            jest.mocked(window.addEventListener).mock.calls
         ) {
-            const keydownListeners = window.addEventListener.mock.calls.filter(
-                (call) => call[0] === 'keydown'
-            );
+            const keydownListeners = jest
+                .mocked(window.addEventListener)
+                .mock.calls.filter((call) => call[0] === 'keydown');
             if (keydownListeners.length > 0) {
                 // ArrowLeft triggers prev when enabled
                 window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowLeft' }));
@@ -1150,7 +1150,7 @@ describe('calendar page', () => {
                 dailyChangeUSD: 10,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -1190,7 +1190,7 @@ describe('calendar page', () => {
                 monthlyPnl: new Map([['2025-01', { absoluteChangeUSD: 10, percentChange: 0.01 }]]),
             }
         );
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -1229,14 +1229,14 @@ describe('calendar page', () => {
     it('restores stored currency selection if available', async () => {
         const { getStoredCurrency, applyCurrencySelection } =
             await import('@ui/currencyToggleManager.js');
-        getStoredCurrency.mockReturnValueOnce('CNY');
+        jest.mocked(getStoredCurrency).mockReturnValueOnce('CNY');
         const mockData = createCalendarData([
             {
                 date: '2025-01-01',
                 dailyChange: 5,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -1246,7 +1246,7 @@ describe('calendar page', () => {
     it('renders error via fallback methods when container lacks replaceChildren', async () => {
         const calendarContainer = document.querySelector('#calendar-container');
         delete calendarContainer.replaceChildren;
-        getCalendarData.mockRejectedValueOnce(new Error('Test initialization error'));
+        jest.mocked(getCalendarData).mockRejectedValueOnce(new Error('Test initialization error'));
 
         await initCalendar();
 
@@ -1262,7 +1262,7 @@ describe('calendar page', () => {
                 dailyChange: 5,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 
@@ -1277,7 +1277,7 @@ describe('calendar page', () => {
                 dailyChange: 5,
             },
         ]);
-        getCalendarData.mockResolvedValue(mockData);
+        jest.mocked(getCalendarData).mockResolvedValue(mockData);
 
         await initCalendar();
 

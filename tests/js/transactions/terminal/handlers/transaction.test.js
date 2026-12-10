@@ -64,13 +64,13 @@ describe('Transaction Command Handler', () => {
 
         it('should apply valid date filter to table when table is visible', async () => {
             // Setup table visible, chart hidden
-            viewUtils.isActiveChartVisible.mockReturnValue(false);
-            viewUtils.isTransactionTableVisible.mockReturnValue(true);
-            viewUtils.ensureTransactionTableVisible.mockReturnValue(true);
+            jest.mocked(viewUtils.isActiveChartVisible).mockReturnValue(false);
+            jest.mocked(viewUtils.isTransactionTableVisible).mockReturnValue(true);
+            jest.mocked(viewUtils.ensureTransactionTableVisible).mockReturnValue(true);
 
             const mockRange = { from: new Date('2023-01-01'), to: new Date('2023-12-31') };
-            dateUtils.parseSimplifiedDateRange.mockReturnValue(mockRange);
-            dateUtils.formatDateRange.mockReturnValue('2023');
+            jest.mocked(dateUtils.parseSimplifiedDateRange).mockReturnValue(mockRange);
+            jest.mocked(dateUtils.formatDateRange).mockReturnValue('2023');
 
             await handleTransactionCommand(['2023'], mockContext);
 
@@ -84,12 +84,12 @@ describe('Transaction Command Handler', () => {
         });
 
         it('should apply valid date filter to active chart when chart is visible', async () => {
-            viewUtils.isActiveChartVisible.mockReturnValue(true);
-            viewUtils.getActiveChartSummaryText.mockResolvedValue('Chart summary');
+            jest.mocked(viewUtils.isActiveChartVisible).mockReturnValue(true);
+            jest.mocked(viewUtils.getActiveChartSummaryText).mockResolvedValue('Chart summary');
 
             const mockRange = { from: new Date('2023-01-01'), to: new Date('2023-12-31') };
-            dateUtils.parseSimplifiedDateRange.mockReturnValue(mockRange);
-            dateUtils.formatDateRange.mockReturnValue('2023');
+            jest.mocked(dateUtils.parseSimplifiedDateRange).mockReturnValue(mockRange);
+            jest.mocked(dateUtils.formatDateRange).mockReturnValue('2023');
 
             await handleTransactionCommand(['2023'], mockContext);
 
@@ -104,8 +104,11 @@ describe('Transaction Command Handler', () => {
         });
 
         it('should fallback to filter string if invalid date range', async () => {
-            dateUtils.parseSimplifiedDateRange.mockReturnValue({ from: null, to: null });
-            viewUtils.getActiveChartSummaryText.mockResolvedValue('Chart summary');
+            jest.mocked(dateUtils.parseSimplifiedDateRange).mockReturnValue({
+                from: null,
+                to: null,
+            });
+            jest.mocked(viewUtils.getActiveChartSummaryText).mockResolvedValue('Chart summary');
 
             await handleTransactionCommand(['invalid'], mockContext);
 
@@ -120,10 +123,13 @@ describe('Transaction Command Handler', () => {
         });
 
         it('should append stats text if transaction table is visible', async () => {
-            viewUtils.isActiveChartVisible.mockReturnValue(false);
-            viewUtils.isTransactionTableVisible.mockReturnValue(true);
-            terminalStats.getDynamicStatsText.mockResolvedValue('Some dynamic stats');
-            dateUtils.parseSimplifiedDateRange.mockReturnValue({ from: null, to: null });
+            jest.mocked(viewUtils.isActiveChartVisible).mockReturnValue(false);
+            jest.mocked(viewUtils.isTransactionTableVisible).mockReturnValue(true);
+            jest.mocked(terminalStats.getDynamicStatsText).mockResolvedValue('Some dynamic stats');
+            jest.mocked(dateUtils.parseSimplifiedDateRange).mockReturnValue({
+                from: null,
+                to: null,
+            });
 
             await handleTransactionCommand(['AAPL'], mockContext);
 
@@ -133,7 +139,7 @@ describe('Transaction Command Handler', () => {
         });
 
         it('should unzoom if zoomed', async () => {
-            zoom.getZoomState.mockReturnValue(true);
+            jest.mocked(zoom.getZoomState).mockReturnValue(true);
             await handleTransactionCommand([], mockContext);
             expect(zoom.toggleZoom).toHaveBeenCalled();
         });
@@ -141,12 +147,14 @@ describe('Transaction Command Handler', () => {
 
     describe('handleDefaultCommand', () => {
         it('should execute date filter if valid date range is parsed', async () => {
-            dateUtils.parseSimplifiedDateRange.mockReturnValue({ from: new Date() });
+            jest.mocked(dateUtils.parseSimplifiedDateRange).mockReturnValue(
+                /** @type {{ from: string; to: string; }} */ ({ from: new Date() })
+            );
 
-            viewUtils.isActiveChartVisible.mockReturnValue(false);
-            viewUtils.isTransactionTableVisible.mockReturnValue(true);
-            viewUtils.ensureTransactionTableVisible.mockReturnValue(true);
-            dateUtils.formatDateRange.mockReturnValue('2023');
+            jest.mocked(viewUtils.isActiveChartVisible).mockReturnValue(false);
+            jest.mocked(viewUtils.isTransactionTableVisible).mockReturnValue(true);
+            jest.mocked(viewUtils.ensureTransactionTableVisible).mockReturnValue(true);
+            jest.mocked(dateUtils.formatDateRange).mockReturnValue('2023');
 
             await handleDefaultCommand('2023', mockContext);
 
@@ -158,9 +166,12 @@ describe('Transaction Command Handler', () => {
         });
 
         it('should filter transactions if command is not a valid date range', async () => {
-            dateUtils.parseSimplifiedDateRange.mockReturnValue({ from: null, to: null });
-            viewUtils.isTransactionTableVisible.mockReturnValue(true);
-            terminalStats.getDynamicStatsText.mockResolvedValue('Some dynamic stats');
+            jest.mocked(dateUtils.parseSimplifiedDateRange).mockReturnValue({
+                from: null,
+                to: null,
+            });
+            jest.mocked(viewUtils.isTransactionTableVisible).mockReturnValue(true);
+            jest.mocked(terminalStats.getDynamicStatsText).mockResolvedValue('Some dynamic stats');
 
             await handleDefaultCommand('notadate', mockContext);
 
@@ -171,9 +182,12 @@ describe('Transaction Command Handler', () => {
         });
 
         it('should append summary text if chart is active instead of table', async () => {
-            dateUtils.parseSimplifiedDateRange.mockReturnValue({ from: null, to: null });
-            viewUtils.isTransactionTableVisible.mockReturnValue(false);
-            viewUtils.getActiveChartSummaryText.mockResolvedValue('Some summary');
+            jest.mocked(dateUtils.parseSimplifiedDateRange).mockReturnValue({
+                from: null,
+                to: null,
+            });
+            jest.mocked(viewUtils.isTransactionTableVisible).mockReturnValue(false);
+            jest.mocked(viewUtils.getActiveChartSummaryText).mockResolvedValue('Some summary');
 
             await handleDefaultCommand('notadate', mockContext);
 

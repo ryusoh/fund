@@ -113,7 +113,7 @@ describe('scroll_control.js', () => {
             // Simulate touchstart
             document.dispatchEvent(
                 new TouchEvent('touchstart', {
-                    touches: [{ clientY: 100 }],
+                    touches: [/** @type {Touch} */ ({ clientY: 100 })],
                     bubbles: true,
                     cancelable: true,
                 })
@@ -124,7 +124,7 @@ describe('scroll_control.js', () => {
             // Simulate touchmove trying to scroll up (finger moves from 100 to 50)
             document.dispatchEvent(
                 new TouchEvent('touchmove', {
-                    touches: [{ clientY: 50 }],
+                    touches: [/** @type {Touch} */ ({ clientY: 50 })],
                     bubbles: true,
                     cancelable: true,
                 })
@@ -137,7 +137,7 @@ describe('scroll_control.js', () => {
             // Simulate touchstart
             document.dispatchEvent(
                 new TouchEvent('touchstart', {
-                    touches: [{ clientY: 50 }],
+                    touches: [/** @type {Touch} */ ({ clientY: 50 })],
                     bubbles: true,
                     cancelable: true,
                 })
@@ -146,7 +146,7 @@ describe('scroll_control.js', () => {
             // Simulate touchmove trying to scroll down (finger moves from 50 to 100)
             document.dispatchEvent(
                 new TouchEvent('touchmove', {
-                    touches: [{ clientY: 100 }],
+                    touches: [/** @type {Touch} */ ({ clientY: 100 })],
                     bubbles: true,
                     cancelable: true,
                 })
@@ -159,7 +159,7 @@ describe('scroll_control.js', () => {
             // Simulate touchstart
             document.dispatchEvent(
                 new TouchEvent('touchstart', {
-                    touches: [{ clientY: 50 }],
+                    touches: [/** @type {Touch} */ ({ clientY: 50 })],
                     bubbles: true,
                     cancelable: true,
                 })
@@ -168,7 +168,7 @@ describe('scroll_control.js', () => {
             // Simulate touchmove with no change in Y
             document.dispatchEvent(
                 new TouchEvent('touchmove', {
-                    touches: [{ clientY: 50 }],
+                    touches: [/** @type {Touch} */ ({ clientY: 50 })],
                     bubbles: true,
                     cancelable: true,
                 })

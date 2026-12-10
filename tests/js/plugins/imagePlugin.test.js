@@ -85,7 +85,7 @@ describe('imagePlugin', () => {
         mockChart.imagePlugin_loadedImages = { 'http://example.com/logo.png': {} };
         imagePlugin.afterDatasetsDraw(mockChart, {}, {});
         const { drawImage } = await import('@charts/imageDrawer.js');
-        drawImage.mockClear();
+        jest.mocked(drawImage).mockClear();
         // Call again after clearing to ensure no draw happens in this pass
         imagePlugin.afterDatasetsDraw(mockChart, {}, {});
         expect(drawImage).not.toHaveBeenCalled();
@@ -96,7 +96,7 @@ describe('imagePlugin', () => {
         mockChart.showLogos = true;
         mockChart.imagePlugin_loadedImages = { 'http://example.com/logo.png': {} };
         const { drawImage } = await import('@charts/imageDrawer.js');
-        drawImage.mockClear();
+        jest.mocked(drawImage).mockClear();
         imagePlugin.afterDatasetsDraw(mockChart, {}, {});
         expect(drawImage).not.toHaveBeenCalled();
     });
@@ -108,7 +108,7 @@ describe('imagePlugin', () => {
         expect(mockChart.imagePlugin_loadedImages).toBeUndefined();
 
         // First pass: plugin should create Image(), set src, set onload, but not draw yet
-        drawImage.mockClear();
+        jest.mocked(drawImage).mockClear();
         imagePlugin.afterDatasetsDraw(mockChart, {}, {});
         expect(createdImages.length).toBe(1);
         expect(mockChart.draw).not.toHaveBeenCalled();
@@ -157,7 +157,7 @@ describe('imagePlugin', () => {
         imagePlugin.afterDatasetsDraw(mockChart, {}, {});
         expect(mockChart.draw).not.toHaveBeenCalled();
         const { drawImage } = await import('@charts/imageDrawer.js');
-        drawImage.mockClear();
+        jest.mocked(drawImage).mockClear();
         expect(drawImage).not.toHaveBeenCalled();
         expect(createdImages.length).toBe(1);
         const preloaded = createdImages[0];
@@ -289,7 +289,7 @@ describe('imagePlugin', () => {
 
     it('calculates magnetic offset when cursor is near the arc', async () => {
         const { drawImage } = await import('@charts/imageDrawer.js');
-        drawImage.mockClear();
+        jest.mocked(drawImage).mockClear();
 
         mockChart.showLogos = true;
         mockChart.imagePlugin_loadedImages = { 'http://example.com/logo.png': {} };
@@ -317,7 +317,7 @@ describe('imagePlugin', () => {
         imagePlugin.afterDatasetsDraw(mockChart, {}, {});
 
         expect(drawImage).toHaveBeenCalled();
-        const callArgs = drawImage.mock.calls[0];
+        const callArgs = jest.mocked(drawImage).mock.calls[0];
         // The magneticOffset is the 5th argument
         const offset = callArgs[4];
         expect(offset).not.toBeNull();
@@ -327,7 +327,7 @@ describe('imagePlugin', () => {
 
     it('returns null magnetic offset when cursor is exactly at logo or far away', async () => {
         const { drawImage } = await import('@charts/imageDrawer.js');
-        drawImage.mockClear();
+        jest.mocked(drawImage).mockClear();
 
         mockChart.showLogos = true;
         mockChart.imagePlugin_loadedImages = { 'http://example.com/logo.png': {} };
@@ -346,11 +346,11 @@ describe('imagePlugin', () => {
         mockChart._cursorPos = { x: 500, y: 500 };
         imagePlugin.afterDatasetsDraw(mockChart, {}, {});
 
-        let callArgs = drawImage.mock.calls[0];
+        let callArgs = jest.mocked(drawImage).mock.calls[0];
         expect(callArgs[4]).toBeNull(); // magneticOffset
 
         // Cursor exactly at logo (distance 0)
-        drawImage.mockClear();
+        jest.mocked(drawImage).mockClear();
         const sliceAngle = arc.startAngle + (arc.endAngle - arc.startAngle) / 2;
         const midR = arc.innerRadius + (arc.outerRadius - arc.innerRadius) / 2;
         mockChart._cursorPos = {
@@ -359,7 +359,7 @@ describe('imagePlugin', () => {
         };
         imagePlugin.afterDatasetsDraw(mockChart, {}, {});
 
-        callArgs = drawImage.mock.calls[0];
+        callArgs = jest.mocked(drawImage).mock.calls[0];
         expect(callArgs[4]).toBeNull();
     });
 });

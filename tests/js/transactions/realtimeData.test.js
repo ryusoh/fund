@@ -128,7 +128,7 @@ describe('realtimeData', () => {
 
         it('should handle weekend case logic correctly', async () => {
             const { isTradingDay } = require('@utils/date.js');
-            isTradingDay.mockReturnValueOnce(false);
+            jest.mocked(isTradingDay).mockReturnValueOnce(false);
 
             mockFetchPortfolioData.mockResolvedValueOnce({
                 holdingsDetails: {
@@ -171,9 +171,9 @@ describe('realtimeData', () => {
             const mockMap = new Map();
             mockMap.set('VT', { trailingValue: 10, forwardValue: 12 });
             mockMap.set('GOOG', { trailingValue: 15, forwardValue: 18 });
-            fetchMarketRatiosForTickers.mockResolvedValueOnce(mockMap);
+            jest.mocked(fetchMarketRatiosForTickers).mockResolvedValueOnce(mockMap);
 
-            _calculateDynamicPeValues.mockImplementation((snapshot) => {
+            jest.mocked(_calculateDynamicPeValues).mockImplementation((snapshot) => {
                 if (snapshot.trailingValue === 10) {
                     return { trailingValue: 10, forwardValue: 12 };
                 }
@@ -244,7 +244,7 @@ describe('realtimeData', () => {
 
         it('rolls Sunday 21:30 ET to Monday date string for 23/5 overnight open', async () => {
             const { getNyDate } = require('@utils/date.js');
-            getNyDate.mockReturnValueOnce(new Date('2026-12-06T21:30:00'));
+            jest.mocked(getNyDate).mockReturnValueOnce(new Date('2026-12-06T21:30:00'));
 
             mockFetchPortfolioData.mockResolvedValueOnce({
                 holdingsDetails: { VT: { shares: '100', average_price: '100' } },

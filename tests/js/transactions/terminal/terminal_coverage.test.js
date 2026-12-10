@@ -192,14 +192,16 @@ describe('initTerminal command processing and events', () => {
         matchCount = document.getElementById('searchMatchCount');
         searchArrows = document.getElementById('searchArrows');
 
-        terminalObj = initTerminal({
-            inputElement,
-            outputContainer,
-            terminal: terminalContainer,
-            searchInput,
-            matchCount,
-            searchArrows,
-        });
+        terminalObj = initTerminal(
+            /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({
+                inputElement,
+                outputContainer,
+                terminal: terminalContainer,
+                searchInput,
+                matchCount,
+                searchArrows,
+            })
+        );
     });
 
     it('handles empty command', async () => {
@@ -217,7 +219,7 @@ describe('initTerminal command processing and events', () => {
 
     it('handles unknown command with hint', async () => {
         // Mock to return false for foobar to trigger 'Command not found'
-        commands.executeCommand.mockResolvedValueOnce(false);
+        jest.mocked(commands.executeCommand).mockResolvedValueOnce(false);
         await terminalObj.processCommand('foobar');
         expect(outputContainer.innerHTML).toContain('foobar');
     });

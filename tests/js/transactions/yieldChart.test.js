@@ -100,7 +100,7 @@ describe('Yield Chart Terminal Integration', () => {
         jest.resetModules();
         const yieldMod = await import('../../../js/transactions/chart/renderers/yield.js');
         loadYieldDataMock = yieldMod.loadYieldData;
-        loadYieldDataMock.mockResolvedValue(mockData);
+        jest.mocked(loadYieldDataMock).mockResolvedValue(mockData);
     });
 
     test('plot yield command updates snapshot summary', async () => {

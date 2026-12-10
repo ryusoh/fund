@@ -34,7 +34,7 @@ describe('calendar page XSS reproduction', () => {
     it('should NOT render error message as HTML (XSS check)', async () => {
         const xssPayload = '<img src=x onerror=window.xssExecuted=true>';
         const error = new Error(xssPayload);
-        getCalendarData.mockRejectedValue(error);
+        jest.mocked(getCalendarData).mockRejectedValue(error);
 
         await initCalendar();
 

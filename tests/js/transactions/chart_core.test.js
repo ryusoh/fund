@@ -141,7 +141,7 @@ describe('createChartManager', () => {
                 expect(mockRenderers[mockFn]).toHaveBeenCalled();
             }
 
-            global.requestAnimationFrame.mockRestore();
+            jest.mocked(global.requestAnimationFrame).mockRestore();
         };
 
         await renderAndCheck('performance', 'drawPerformanceChart');
@@ -164,7 +164,7 @@ describe('createChartManager', () => {
         await renderAndCheck('fx', 'drawFxChart');
         await renderAndCheck('unknown', 'drawContributionChart');
 
-        document.getElementById.mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles zero display width or height early return', async () => {
@@ -192,8 +192,8 @@ describe('createChartManager', () => {
         manager.redraw();
         await rafCallback(1000);
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles missing ctx early return', async () => {
@@ -221,8 +221,8 @@ describe('createChartManager', () => {
         manager.redraw();
         await rafCallback(1000);
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles missing canvas element early return', async () => {
@@ -239,8 +239,8 @@ describe('createChartManager', () => {
         manager.redraw();
         await rafCallback(1000);
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -295,8 +295,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -351,8 +351,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -407,8 +407,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -463,8 +463,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -519,8 +519,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -575,8 +575,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -631,8 +631,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -687,8 +687,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -743,8 +743,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -799,8 +799,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -855,8 +855,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles loadRenderer with un-cached modules', async () => {
@@ -911,8 +911,8 @@ describe('createChartManager', () => {
 
         expect(rendererCache['contribution']).toBeDefined();
 
-        global.requestAnimationFrame.mockRestore();
-        document.getElementById.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
+        jest.mocked(document.getElementById).mockRestore();
     });
 
     it('handles update properly', () => {
@@ -948,7 +948,7 @@ describe('createChartManager', () => {
         manager.redraw();
         expect(global.requestAnimationFrame).toHaveBeenCalledTimes(2);
 
-        global.requestAnimationFrame.mockRestore();
+        jest.mocked(global.requestAnimationFrame).mockRestore();
     });
 });
 

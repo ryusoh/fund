@@ -53,8 +53,8 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         document.body.innerHTML = paneHtml();
         appendMessage = jest.fn();
         jest.clearAllMocks();
-        labModule.getActiveAnalysisConfig.mockReturnValue(null);
-        labModule.getActiveAnalysisHorizonMode.mockReturnValue('2y');
+        jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue(null);
+        jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('2y');
     });
 
     it('opens the Decision Board via plot valuation, hides other panes, and seeds ticker autocomplete', async () => {
@@ -99,10 +99,12 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(appendMessage).toHaveBeenLastCalledWith('Hidden valuation board.');
 
         // Re-open on ticker, then `p val` returns to board instead of closing
-        labModule.showTickerDecision.mockReturnValue({ text: 'GOOG: ADD · Mean 13.7%' });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue({
+            text: 'GOOG: ADD · Mean 13.7%',
+        });
         await handlePlotCommand(['val', 'goog'], { appendMessage });
         expect(section.classList.contains('is-hidden')).toBe(false);
-        labModule.getActiveAnalysisConfig.mockReturnValue({ symbol: 'GOOG' });
+        jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue({ symbol: 'GOOG' });
 
         await handlePlotCommand(['val'], { appendMessage });
         expect(section.classList.contains('is-hidden')).toBe(false);
@@ -110,14 +112,16 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
     });
 
     it('initializes the pane only once across invocations', async () => {
-        labModule.showTickerDecision.mockReturnValue({ text: 'GOOG: ADD · Mean 13.7%' });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue({
+            text: 'GOOG: ADD · Mean 13.7%',
+        });
         await handleAnalysisCommand([], { appendMessage });
         await handleAnalysisCommand(['goog'], { appendMessage });
         expect(labModule.initAnalysisPane).toHaveBeenCalledTimes(1);
     });
 
     it('opens a single ticker in 2y/all modes and toggles closed on repeat with identical ticker+horizon', async () => {
-        labModule.showTickerDecision.mockReturnValue({
+        jest.mocked(labModule.showTickerDecision).mockReturnValue({
             text: 'GOOG: ADD (+5.3% to cap) · Mean 13.7% · Fair > $306.2 (+11.4%)',
         });
 
@@ -130,21 +134,21 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         );
 
         // Switching to `all` updates horizon instead of hiding
-        labModule.getActiveAnalysisConfig.mockReturnValue({ symbol: 'GOOG' });
-        labModule.getActiveAnalysisHorizonMode.mockReturnValue('2y');
+        jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue({ symbol: 'GOOG' });
+        jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('2y');
         await handlePlotCommand(['valuation', 'goog', 'ALL'], { appendMessage });
         expect(section.classList.contains('is-hidden')).toBe(false);
         expect(labModule.showTickerDecision).toHaveBeenCalledWith('GOOG', { horizonMode: 'full' });
 
         // Repeating the same ticker + horizon toggles hidden
-        labModule.getActiveAnalysisHorizonMode.mockReturnValue('full');
+        jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('full');
         await handlePlotCommand(['val', 'goog', 'all'], { appendMessage });
         expect(section.classList.contains('is-hidden')).toBe(true);
         expect(appendMessage).toHaveBeenLastCalledWith('Hidden GOOG valuation chart.');
     });
 
     it('rejects unknown symbols (including retired close) and invalid horizon flags', async () => {
-        labModule.showTickerDecision.mockReturnValue(null);
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(null);
         await handlePlotCommand(['valuation', 'close'], { appendMessage });
         expect(appendMessage).toHaveBeenCalledWith(
             expect.stringContaining('Unknown valuation symbol: close')
@@ -175,14 +179,14 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(await handleActiveValuationShortcut('all', [], { appendMessage })).toBe(false);
 
         // Typing `anet` switches to ANET valuation chart
-        labModule.showTickerDecision.mockReturnValue({
+        jest.mocked(labModule.showTickerDecision).mockReturnValue({
             text: 'ANET: TRIM (-25.3%) · Mean 11.5% · Buy < $174.0 (-2.2%)',
         });
         expect(await handleActiveValuationShortcut('anet', [], { appendMessage })).toBe(true);
         expect(labModule.showTickerDecision).toHaveBeenCalledWith('ANET', { horizonMode: '2y' });
 
         // Typing `all` on ANET valuation chart expands horizon to full
-        labModule.getActiveAnalysisConfig.mockReturnValue({ symbol: 'ANET' });
+        jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue({ symbol: 'ANET' });
         expect(await handleActiveValuationShortcut('all', [], { appendMessage })).toBe(true);
         expect(labModule.showTickerDecision).toHaveBeenCalledWith('ANET', { horizonMode: 'full' });
 
@@ -226,7 +230,9 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(plotSection.classList.contains('is-hidden')).toBe(true);
         expect(tableContainer.classList.contains('is-hidden')).toBe(false);
 
-        labModule.showTickerDecision.mockReturnValue({ text: 'GOOG: ADD · Mean 13.7%' });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue({
+            text: 'GOOG: ADD · Mean 13.7%',
+        });
         await handlePlotCommand(['valuation', 'goog'], { appendMessage });
         expect(analysisSection.classList.contains('is-hidden')).toBe(false);
         expect(tableContainer.classList.contains('is-hidden')).toBe(true);

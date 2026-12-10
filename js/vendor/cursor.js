@@ -1,3 +1,4 @@
+// @ts-nocheck -- vendored third-party bundle; out of scope for checkJs.
 // GSAP is loaded globally via script tag
 const gsap = window.gsap;
 

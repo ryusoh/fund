@@ -145,7 +145,7 @@ describe('drawCompositionChart', () => {
     it('handles empty data', async () => {
         const { loadCompositionSnapshotData } =
             await import('../../../../../js/transactions/dataLoader.js');
-        loadCompositionSnapshotData.mockResolvedValueOnce(null);
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce(null);
 
         const { drawCompositionChart } =
             await import('../../../../../js/transactions/chart/renderers/composition.js');
@@ -188,7 +188,7 @@ describe('drawCompositionChart', () => {
     it('includes both explicit tickers and asset-class-matched tickers with OR logic', async () => {
         const { loadCompositionSnapshotData } =
             await import('../../../../../js/transactions/dataLoader.js');
-        loadCompositionSnapshotData.mockResolvedValueOnce({
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce({
             dates: ['2023-01-01', '2023-01-02'],
             total_values: [1000, 2000],
             composition: {
@@ -202,8 +202,8 @@ describe('drawCompositionChart', () => {
         // AAPL is a stock, VT and VOO are ETFs, MSFT is a stock
         // Filter: etf + MSFT → should show VT, VOO (etf) and MSFT (explicit ticker)
         const stateModule = await import('../../../../../js/transactions/state.js');
-        stateModule.getCompositionFilterTickers.mockReturnValue(['MSFT']);
-        stateModule.getCompositionAssetClassFilter.mockReturnValue('etf');
+        jest.mocked(stateModule.getCompositionFilterTickers).mockReturnValue(['MSFT']);
+        jest.mocked(stateModule.getCompositionAssetClassFilter).mockReturnValue('etf');
 
         jest.mock('../../../../../js/config.js', () => ({
             COLOR_PALETTES: { COMPOSITION_CHART_COLORS: ['#1', '#2', '#3', '#4', '#5'] },
@@ -257,7 +257,7 @@ describe('drawCompositionChart', () => {
         const { loadCompositionSnapshotData } =
             await import('../../../../../js/transactions/dataLoader.js');
 
-        loadCompositionSnapshotData.mockResolvedValueOnce({ valid: true, data: [] });
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce({ valid: true, data: [] });
 
         const ctx = { canvas: { offsetWidth: 800, offsetHeight: 600 } };
         const chartManager = {};

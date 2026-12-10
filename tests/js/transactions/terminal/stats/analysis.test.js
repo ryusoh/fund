@@ -35,7 +35,7 @@ describe('getConcentrationText', () => {
     it('returns error if no snapshot is available', async () => {
         const { loadCompositionSnapshotData } =
             await import('../../../../../js/transactions/dataLoader.js');
-        loadCompositionSnapshotData.mockResolvedValueOnce(null);
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce(null);
 
         const { getConcentrationText } =
             await import('../../../../../js/transactions/terminal/stats/analysis.js');
@@ -50,7 +50,7 @@ describe('getConcentrationText', () => {
             await import('../../../../../js/transactions/dataLoader.js');
         // Need to provide a snapshot that getLatestCompositionSnapshot will parse,
         // but results in holdings with 0 weights
-        loadCompositionSnapshotData.mockResolvedValueOnce({
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce({
             dates: ['2023-01-01'],
             composition: {
                 AAPL: [-1], // Negative weight to trigger empty valid holdings
@@ -135,7 +135,7 @@ describe('getDurationStatsText', () => {
     it('returns error if no snapshot is available', async () => {
         const { loadCompositionSnapshotData } =
             await import('../../../../../js/transactions/dataLoader.js');
-        loadCompositionSnapshotData.mockResolvedValueOnce(null);
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce(null);
 
         const { getDurationStatsText } =
             await import('../../../../../js/transactions/terminal/stats/analysis.js');
@@ -279,7 +279,7 @@ describe('getLifespanStatsText', () => {
     it('returns error if no snapshot is available', async () => {
         const { loadCompositionSnapshotData } =
             await import('../../../../../js/transactions/dataLoader.js');
-        loadCompositionSnapshotData.mockResolvedValueOnce(null);
+        jest.mocked(loadCompositionSnapshotData).mockResolvedValueOnce(null);
 
         const { getLifespanStatsText } =
             await import('../../../../../js/transactions/terminal/stats/analysis.js');

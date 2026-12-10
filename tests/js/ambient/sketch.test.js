@@ -113,13 +113,17 @@ describe('Sketch coverage', () => {
         // Touch events
         canvas.dispatchEvent(
             new TouchEvent('touchstart', {
-                touches: [{ pageX: 50, pageY: 50, clientX: 50, clientY: 50 }],
+                touches: [
+                    /** @type {Touch} */ ({ pageX: 50, pageY: 50, clientX: 50, clientY: 50 }),
+                ],
             })
         );
 
         canvas.dispatchEvent(
             new TouchEvent('touchmove', {
-                touches: [{ pageX: 60, pageY: 60, clientX: 60, clientY: 60 }],
+                touches: [
+                    /** @type {Touch} */ ({ pageX: 60, pageY: 60, clientX: 60, clientY: 60 }),
+                ],
             })
         );
 

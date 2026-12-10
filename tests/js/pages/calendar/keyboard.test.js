@@ -84,7 +84,7 @@ describe('calendar keyboard only tests', () => {
             return { addEventListener: jest.fn(), innerHTML: '', disabled: false };
         });
 
-        getCalendarData.mockResolvedValue(
+        jest.mocked(getCalendarData).mockResolvedValue(
             createCalendarData([
                 {
                     date: '2025-01-01',

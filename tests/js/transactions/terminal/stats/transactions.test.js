@@ -217,7 +217,7 @@ describe('transactions.js test without mocks', () => {
             await freshModule7.getStatsText('USD');
             expect(global.fetch).toHaveBeenCalledTimes(1);
 
-            global.fetch.mockClear();
+            jest.mocked(global.fetch).mockClear();
             await freshModule7.getStatsText('USD');
             expect(global.fetch).not.toHaveBeenCalled(); // cache hit
         });

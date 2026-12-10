@@ -50,13 +50,13 @@ describe('thinFilmPlugin', () => {
 
     beforeEach(() => {
         mockGL = createMockGL();
-        mockOverlay = {
+        mockOverlay = /** @type {any} */ ({
             width: 0,
             height: 0,
             style: {},
             getContext: jest.fn(() => mockGL),
             parentElement: null,
-        };
+        });
 
         const mockCanvas = {
             parentElement: {
@@ -168,10 +168,10 @@ describe('thinFilmPlugin', () => {
     it('should reuse existing overlay on subsequent renders', () => {
         chart.hoveredSliceIndex = 0;
         thinFilmPlugin.afterDatasetsDraw(chart);
-        const createCount = document.createElement.mock.calls.length;
+        const createCount = jest.mocked(document.createElement).mock.calls.length;
 
         thinFilmPlugin.afterDatasetsDraw(chart);
-        expect(document.createElement.mock.calls.length).toBe(createCount);
+        expect(jest.mocked(document.createElement).mock.calls.length).toBe(createCount);
     });
 
     it('should clean up on afterDestroy', () => {

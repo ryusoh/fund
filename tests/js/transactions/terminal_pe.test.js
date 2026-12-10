@@ -107,7 +107,7 @@ describe('PE Ratio Terminal Integration', () => {
         jest.resetModules();
         const peMod = await import('../../../js/transactions/chart/renderers/pe.js');
         loadPEDataMock = peMod.loadPEData;
-        loadPEDataMock.mockResolvedValue(mockData);
+        jest.mocked(loadPEDataMock).mockResolvedValue(mockData);
     });
 
     test('plot pe command appends snapshot summary with component forward PE', async () => {

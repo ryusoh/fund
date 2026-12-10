@@ -98,7 +98,7 @@ describe('position page entry point', () => {
     });
 
     it('should handle failed FX data fetch with ok:false', async () => {
-        global.fetch.mockImplementationOnce(() => Promise.resolve({ ok: false }));
+        jest.mocked(global.fetch).mockImplementationOnce(() => Promise.resolve({ ok: false }));
         await import('@pages/position/index.js');
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
@@ -110,7 +110,7 @@ describe('position page entry point', () => {
     });
 
     it('should handle failed FX data fetch with no rates', async () => {
-        global.fetch.mockImplementationOnce(() =>
+        jest.mocked(global.fetch).mockImplementationOnce(() =>
             Promise.resolve({ ok: true, json: () => Promise.resolve({}) })
         );
         await import('@pages/position/index.js');
@@ -125,7 +125,9 @@ describe('position page entry point', () => {
     });
 
     it('should handle failed FX data fetch', async () => {
-        global.fetch.mockImplementationOnce(() => Promise.reject(new Error('Network error')));
+        jest.mocked(global.fetch).mockImplementationOnce(() =>
+            Promise.reject(new Error('Network error'))
+        );
         await import('@pages/position/index.js');
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
@@ -160,7 +162,7 @@ describe('position page entry point', () => {
     });
 
     it('should handle error during initial data load', async () => {
-        loadAndDisplayPortfolioData.mockImplementationOnce(() =>
+        jest.mocked(loadAndDisplayPortfolioData).mockImplementationOnce(() =>
             Promise.reject(new Error('Initial load error'))
         );
         await import('@pages/position/index.js');
@@ -328,7 +330,7 @@ describe('position page entry point', () => {
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
         }
-        loadAndDisplayPortfolioData.mockImplementationOnce(() =>
+        jest.mocked(loadAndDisplayPortfolioData).mockImplementationOnce(() =>
             Promise.reject(new Error('Currency change error'))
         );
         const event = new CustomEvent('currencyChangedGlobal', { detail: { currency: 'JPY' } });
@@ -456,8 +458,8 @@ describe('position page entry point', () => {
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
         }
-        const prevCycleCalls = cycleCurrency.mock.calls.length;
-        const prevToggleCalls = triggerCenterToggle.mock.calls.length;
+        const prevCycleCalls = jest.mocked(cycleCurrency).mock.calls.length;
+        const prevToggleCalls = jest.mocked(triggerCenterToggle).mock.calls.length;
         const evt = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
         windowEventListeners.keydown(evt);
         expect(cycleCurrency).toHaveBeenCalledTimes(prevCycleCalls);
@@ -500,7 +502,7 @@ describe('position page entry point', () => {
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
         }
-        loadAndDisplayPortfolioData.mockImplementationOnce(() =>
+        jest.mocked(loadAndDisplayPortfolioData).mockImplementationOnce(() =>
             Promise.reject(new Error('Scheduled update error'))
         );
         await setIntervalCallback();
@@ -515,7 +517,7 @@ describe('position page entry point', () => {
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
         }
-        loadAndDisplayPortfolioData.mockImplementationOnce(() =>
+        jest.mocked(loadAndDisplayPortfolioData).mockImplementationOnce(() =>
             Promise.reject(new Error('Visibility error'))
         );
         Object.defineProperty(document, 'hidden', { value: false, configurable: true });
@@ -531,7 +533,7 @@ describe('position page entry point', () => {
         if (documentEventListeners.DOMContentLoaded) {
             await documentEventListeners.DOMContentLoaded();
         }
-        const initialCalls = loadAndDisplayPortfolioData.mock.calls.length;
+        const initialCalls = jest.mocked(loadAndDisplayPortfolioData).mock.calls.length;
         Object.defineProperty(document, 'hidden', { value: true, configurable: true });
         await documentEventListeners.visibilitychange();
         expect(loadAndDisplayPortfolioData).toHaveBeenCalledTimes(initialCalls);
@@ -547,7 +549,7 @@ describe('position page entry point', () => {
 
     it('should ignore pageshow when persisted is false', async () => {
         await import('@pages/position/index.js');
-        const initialCalls = loadAndDisplayPortfolioData.mock.calls.length;
+        const initialCalls = jest.mocked(loadAndDisplayPortfolioData).mock.calls.length;
         const event = new window.PageTransitionEvent('pageshow', { persisted: false });
 
         if (windowEventListeners.pageshow) {

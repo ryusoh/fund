@@ -110,10 +110,12 @@ describe('drawMountainFill offscreen canvas resize behavior', () => {
 
     it('no-ops when the target context has no canvas', () => {
         const canvaslessCtx = { drawImage: jest.fn() };
-        const createElementCalls = global.document.createElement.mock.calls.length;
+        const createElementCalls = jest.mocked(global.document.createElement).mock.calls.length;
         drawMountainFill(canvaslessCtx, coords, 50, { color: '#fff', bounds });
         drawMountainFill(null, coords, 50, { color: '#fff', bounds });
-        expect(global.document.createElement.mock.calls.length).toBe(createElementCalls);
+        expect(jest.mocked(global.document.createElement).mock.calls.length).toBe(
+            createElementCalls
+        );
         expect(canvaslessCtx.drawImage).not.toHaveBeenCalled();
     });
 });

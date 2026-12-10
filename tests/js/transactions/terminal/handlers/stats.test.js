@@ -61,8 +61,8 @@ describe('handleStatsCommand', () => {
     beforeEach(() => {
         appendMessage = jest.fn();
         jest.clearAllMocks();
-        isTransactionDataReady.mockReturnValue(true);
-        whenTransactionDataReady.mockResolvedValue(undefined);
+        jest.mocked(isTransactionDataReady).mockReturnValue(true);
+        jest.mocked(whenTransactionDataReady).mockResolvedValue(undefined);
     });
 
     it('displays help when no arguments are provided', async () => {
@@ -73,7 +73,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "transactions" subcommand', async () => {
-        terminalStats.getStatsText.mockResolvedValue('Mocked Transactions Stats');
+        jest.mocked(terminalStats.getStatsText).mockResolvedValue('Mocked Transactions Stats');
         await handleStatsCommand(['transactions'], { appendMessage });
 
         expect(terminalStats.getStatsText).toHaveBeenCalledWith('USD');
@@ -82,7 +82,7 @@ describe('handleStatsCommand', () => {
 
     it('handles "transactions" subcommand with fallback currency', async () => {
         transactionState.selectedCurrency = null;
-        terminalStats.getStatsText.mockResolvedValue('Mocked Transactions Stats');
+        jest.mocked(terminalStats.getStatsText).mockResolvedValue('Mocked Transactions Stats');
         await handleStatsCommand(['transactions'], { appendMessage });
 
         expect(terminalStats.getStatsText).toHaveBeenCalledWith('USD');
@@ -91,7 +91,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "holdings" subcommand', async () => {
-        terminalStats.getHoldingsText.mockResolvedValue('Mocked Holdings Stats');
+        jest.mocked(terminalStats.getHoldingsText).mockResolvedValue('Mocked Holdings Stats');
         await handleStatsCommand(['holdings'], { appendMessage });
 
         expect(terminalStats.getHoldingsText).toHaveBeenCalledWith('USD');
@@ -100,7 +100,7 @@ describe('handleStatsCommand', () => {
 
     it('handles "holdings" subcommand with fallback currency', async () => {
         transactionState.selectedCurrency = undefined;
-        terminalStats.getHoldingsText.mockResolvedValue('Mocked Holdings Stats');
+        jest.mocked(terminalStats.getHoldingsText).mockResolvedValue('Mocked Holdings Stats');
         await handleStatsCommand(['holdings'], { appendMessage });
 
         expect(terminalStats.getHoldingsText).toHaveBeenCalledWith('USD');
@@ -109,7 +109,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "holdings-debug" subcommand', async () => {
-        terminalStats.getHoldingsDebugText.mockResolvedValue('Mocked Debug Holdings');
+        jest.mocked(terminalStats.getHoldingsDebugText).mockResolvedValue('Mocked Debug Holdings');
         await handleStatsCommand(['holdings-debug'], { appendMessage });
 
         expect(terminalStats.getHoldingsDebugText).toHaveBeenCalled();
@@ -117,7 +117,9 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "financial" subcommand', async () => {
-        terminalStats.getFinancialStatsText.mockResolvedValue('Mocked Financial Stats');
+        jest.mocked(terminalStats.getFinancialStatsText).mockResolvedValue(
+            'Mocked Financial Stats'
+        );
         await handleStatsCommand(['financial'], { appendMessage });
 
         expect(terminalStats.getFinancialStatsText).toHaveBeenCalled();
@@ -125,7 +127,9 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "technical" subcommand', async () => {
-        terminalStats.getTechnicalStatsText.mockResolvedValue('Mocked Technical Stats');
+        jest.mocked(terminalStats.getTechnicalStatsText).mockResolvedValue(
+            'Mocked Technical Stats'
+        );
         await handleStatsCommand(['technical'], { appendMessage });
 
         expect(terminalStats.getTechnicalStatsText).toHaveBeenCalled();
@@ -133,7 +137,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "cagr" subcommand', async () => {
-        terminalStats.getCagrText.mockResolvedValue('Mocked CAGR Stats');
+        jest.mocked(terminalStats.getCagrText).mockResolvedValue('Mocked CAGR Stats');
         await handleStatsCommand(['cagr'], { appendMessage });
 
         expect(terminalStats.getCagrText).toHaveBeenCalled();
@@ -141,7 +145,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "return" subcommand', async () => {
-        terminalStats.getAnnualReturnText.mockResolvedValue('Mocked Return Stats');
+        jest.mocked(terminalStats.getAnnualReturnText).mockResolvedValue('Mocked Return Stats');
         await handleStatsCommand(['return'], { appendMessage });
 
         expect(terminalStats.getAnnualReturnText).toHaveBeenCalled();
@@ -149,7 +153,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "ratio" subcommand', async () => {
-        terminalStats.getRatioText.mockResolvedValue('Mocked Ratio Stats');
+        jest.mocked(terminalStats.getRatioText).mockResolvedValue('Mocked Ratio Stats');
         await handleStatsCommand(['ratio'], { appendMessage });
 
         expect(terminalStats.getRatioText).toHaveBeenCalled();
@@ -157,7 +161,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "duration" subcommand', async () => {
-        terminalStats.getDurationStatsText.mockResolvedValue('Mocked Duration Stats');
+        jest.mocked(terminalStats.getDurationStatsText).mockResolvedValue('Mocked Duration Stats');
         await handleStatsCommand(['duration'], { appendMessage });
 
         expect(terminalStats.getDurationStatsText).toHaveBeenCalled();
@@ -165,7 +169,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "lifespan" subcommand', async () => {
-        terminalStats.getLifespanStatsText.mockResolvedValue('Mocked Lifespan Stats');
+        jest.mocked(terminalStats.getLifespanStatsText).mockResolvedValue('Mocked Lifespan Stats');
         await handleStatsCommand(['lifespan'], { appendMessage });
 
         expect(terminalStats.getLifespanStatsText).toHaveBeenCalled();
@@ -173,7 +177,9 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "concentration" subcommand', async () => {
-        terminalStats.getConcentrationText.mockResolvedValue('Mocked Concentration Stats');
+        jest.mocked(terminalStats.getConcentrationText).mockResolvedValue(
+            'Mocked Concentration Stats'
+        );
         await handleStatsCommand(['concentration'], { appendMessage });
 
         expect(terminalStats.getConcentrationText).toHaveBeenCalled();
@@ -181,7 +187,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "geography" subcommand', async () => {
-        getGeographySummaryText.mockResolvedValue('Mocked Geography Stats');
+        jest.mocked(getGeographySummaryText).mockResolvedValue('Mocked Geography Stats');
         await handleStatsCommand(['geography'], { appendMessage });
 
         expect(getGeographySummaryText).toHaveBeenCalled();
@@ -189,7 +195,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('handles "screen" subcommand and forwards optional filter arguments', async () => {
-        getScreenerSummaryText.mockResolvedValue('Mocked Screener Summary');
+        jest.mocked(getScreenerSummaryText).mockResolvedValue('Mocked Screener Summary');
         await handleStatsCommand(['screen', 'fat'], { appendMessage });
 
         expect(getScreenerSummaryText).toHaveBeenCalledWith(['fat']);
@@ -205,7 +211,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('does not append message if result is empty', async () => {
-        terminalStats.getStatsText.mockResolvedValue('');
+        jest.mocked(terminalStats.getStatsText).mockResolvedValue('');
         await handleStatsCommand(['transactions'], { appendMessage });
 
         expect(appendMessage).not.toHaveBeenCalled();
@@ -213,14 +219,14 @@ describe('handleStatsCommand', () => {
 
     it('waits for a pending initial data load before computing stats', async () => {
         // Simulate the page before loadTransactions() has resolved
-        isTransactionDataReady.mockReturnValue(false);
+        jest.mocked(isTransactionDataReady).mockReturnValue(false);
         let finishLoad;
-        whenTransactionDataReady.mockReturnValue(
+        jest.mocked(whenTransactionDataReady).mockReturnValue(
             new Promise((resolve) => {
                 finishLoad = resolve;
             })
         );
-        terminalStats.getStatsText.mockResolvedValue('Mocked Transactions Stats');
+        jest.mocked(terminalStats.getStatsText).mockResolvedValue('Mocked Transactions Stats');
 
         const pending = handleStatsCommand(['transactions'], { appendMessage });
         await Promise.resolve();
@@ -237,7 +243,7 @@ describe('handleStatsCommand', () => {
     });
 
     it('prints no loading notice when data is already loaded', async () => {
-        terminalStats.getStatsText.mockResolvedValue('Mocked Transactions Stats');
+        jest.mocked(terminalStats.getStatsText).mockResolvedValue('Mocked Transactions Stats');
         await handleStatsCommand(['transactions'], { appendMessage });
 
         expect(appendMessage).not.toHaveBeenCalledWith('Loading portfolio data...');
@@ -245,8 +251,8 @@ describe('handleStatsCommand', () => {
     });
 
     it('does not wait for data when showing help', async () => {
-        isTransactionDataReady.mockReturnValue(false);
-        whenTransactionDataReady.mockReturnValue(new Promise(() => {}));
+        jest.mocked(isTransactionDataReady).mockReturnValue(false);
+        jest.mocked(whenTransactionDataReady).mockReturnValue(new Promise(() => {}));
 
         await handleStatsCommand([], { appendMessage });
 

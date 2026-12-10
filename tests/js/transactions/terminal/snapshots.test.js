@@ -48,7 +48,7 @@ describe('snapshots.js', () => {
 
         it('returns null if buildFxChartSeries returns empty', () => {
             transactionState.activeChart = 'fx';
-            buildFxChartSeries.mockReturnValue([]);
+            jest.mocked(buildFxChartSeries).mockReturnValue([]);
             expect(getFxSnapshotLine()).toBeNull();
         });
 
@@ -61,11 +61,15 @@ describe('snapshots.js', () => {
                 GBP: false, // this one is hidden
                 JPY: true,
             };
-            buildFxChartSeries.mockReturnValue([
+            jest.mocked(buildFxChartSeries).mockReturnValue([
                 { key: 'EUR', quote: 'EUR', data: [{ value: 0.8 }, { value: 0.95 }] },
                 { key: 'GBP', quote: 'GBP', data: [{ value: 0.7 }] },
                 { key: 'JPY', quote: 'JPY', data: [{ value: 110 }] },
-                { key: 'CAD', quote: 'CAD', data: [] }, // empty data should be skipped
+                /** @type {{ key: string; base: string; quote: string; label: string; color: any; data: { date: Date; value: any; }[]; }} */ ({
+                    key: 'CAD',
+                    quote: 'CAD',
+                    data: [],
+                }), // empty data should be skipped
             ]);
 
             // Act
@@ -81,7 +85,7 @@ describe('snapshots.js', () => {
             '\nNote: Early period yields may appear inflated due to the smaller portfolio base and TTM dividend proxy.';
 
         it('returns proper text with USD currency', async () => {
-            loadYieldData.mockResolvedValue([
+            jest.mocked(loadYieldData).mockResolvedValue([
                 { date: '2024-01-01', forward_yield: 2.5, ttm_income: 1000 },
                 { date: '2024-02-01', forward_yield: 3.0, ttm_income: 1500 },
             ]);
@@ -96,7 +100,7 @@ describe('snapshots.js', () => {
         it('returns proper text with converted EUR currency', async () => {
             transactionState.selectedCurrency = 'EUR';
 
-            loadYieldData.mockResolvedValue([
+            jest.mocked(loadYieldData).mockResolvedValue([
                 { date: '2024-01-01', forward_yield: 2.5, ttm_income: 1000 },
                 { date: '2024-02-01', forward_yield: 3.0, ttm_income: 1500 },
             ]);
@@ -112,7 +116,7 @@ describe('snapshots.js', () => {
         it('filters data by date range', async () => {
             transactionState.chartDateRange = { from: '2024-02-01', to: '2024-03-01' };
 
-            loadYieldData.mockResolvedValue([
+            jest.mocked(loadYieldData).mockResolvedValue([
                 { date: '2024-01-01', forward_yield: 2.5, ttm_income: 1000 },
                 { date: '2024-02-15', forward_yield: 3.0, ttm_income: 1500 },
                 { date: '2024-04-01', forward_yield: 4.0, ttm_income: 2000 },
@@ -128,7 +132,7 @@ describe('snapshots.js', () => {
 
         it('returns text when no data in range', async () => {
             transactionState.chartDateRange = { from: '2025-01-01', to: '2025-02-01' };
-            loadYieldData.mockResolvedValue([
+            jest.mocked(loadYieldData).mockResolvedValue([
                 { date: '2024-01-01', forward_yield: 2.5, ttm_income: 1000 },
             ]);
 
@@ -161,20 +165,22 @@ describe('getPESnapshotLine', () => {
         loadPEData = (await import('../../../../js/transactions/chart/renderers/pe.js')).loadPEData;
         const { buildPESeries } = await import('../../../../js/transactions/chart/renderers/pe.js');
 
-        buildPESeries.mockImplementation((dates, portfolioPEs, tickerPEs, weights, from, to) => {
-            const result = [];
-            for (let i = 0; i < dates.length; i++) {
-                const dateObj = new Date(dates[i]);
-                if ((!from || dateObj >= from) && (!to || dateObj <= to)) {
-                    result.push({
-                        pe: portfolioPEs[i],
-                        tickerPEs: tickerPEs ? tickerPEs[dates[i]] : null,
-                        tickerWeights: weights ? weights[dates[i]] : null,
-                    });
+        jest.mocked(buildPESeries).mockImplementation(
+            (dates, portfolioPEs, tickerPEs, weights, from, to) => {
+                const result = [];
+                for (let i = 0; i < dates.length; i++) {
+                    const dateObj = new Date(dates[i]);
+                    if ((!from || dateObj >= from) && (!to || dateObj <= to)) {
+                        result.push({
+                            pe: portfolioPEs[i],
+                            tickerPEs: tickerPEs ? tickerPEs[dates[i]] : null,
+                            tickerWeights: weights ? weights[dates[i]] : null,
+                        });
+                    }
                 }
+                return result;
             }
-            return result;
-        });
+        );
 
         getPESnapshotLine = (await import('../../../../js/transactions/terminal/snapshots.js'))
             .getPESnapshotLine;
@@ -467,7 +473,7 @@ describe('getDrawdownSnapshotLine absolute mode', () => {
             getContributionSeriesForTransactions,
         } = require('../../../../js/transactions/chart/data/contribution.js');
 
-        getContributionSeriesForTransactions.mockReturnValue([
+        jest.mocked(getContributionSeriesForTransactions).mockReturnValue([
             { date: new Date('2025-01-01'), value: 100 },
             { date: new Date('2025-01-02'), value: 100 },
             { date: new Date('2025-01-03'), value: 100 },
@@ -491,15 +497,15 @@ describe('getDrawdownSnapshotLine absolute mode', () => {
         } = require('../../../../js/transactions/chart/data/contribution.js');
         const { hasActiveTransactionFilters } = require('../../../../js/transactions/state.js');
 
-        hasActiveTransactionFilters.mockReturnValue(true);
+        jest.mocked(hasActiveTransactionFilters).mockReturnValue(true);
         transactionState.activeFilterTerm = 'test';
 
-        buildFilteredBalanceSeries.mockReturnValue([
+        jest.mocked(buildFilteredBalanceSeries).mockReturnValue([
             { date: new Date('2025-01-01'), value: 100 },
             { date: new Date('2025-01-02'), value: 80 },
         ]);
 
-        getContributionSeriesForTransactions.mockReturnValue([
+        jest.mocked(getContributionSeriesForTransactions).mockReturnValue([
             { date: new Date('2025-01-01'), value: 100 },
             { date: new Date('2025-01-02'), value: 100 },
         ]);

@@ -128,7 +128,7 @@ describe('Terminal index page', () => {
         it('registers the in-flight data load so terminal commands can await it', () => {
             const stateModule = require('../../../../js/transactions/state.js');
             expect(stateModule.trackTransactionDataLoad).toHaveBeenCalledTimes(1);
-            const registered = stateModule.trackTransactionDataLoad.mock.calls[0][0];
+            const registered = jest.mocked(stateModule.trackTransactionDataLoad).mock.calls[0][0];
             expect(typeof registered.then).toBe('function');
         });
     });

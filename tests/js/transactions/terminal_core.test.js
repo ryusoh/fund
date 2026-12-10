@@ -138,11 +138,13 @@ async function runCommand(
     command,
     { tableVisible = false, chartManager: providedChartManager = null, setupState } = {}
 ) {
-    const session = initTerminalSession({
-        tableVisible,
-        chartManager: providedChartManager,
-        setupState,
-    });
+    const session = initTerminalSession(
+        /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
+            tableVisible,
+            chartManager: providedChartManager,
+            setupState,
+        })
+    );
     await session.submitCommand(command);
     return {
         filterAndSort: session.filterAndSort,
@@ -199,12 +201,14 @@ describe('label command', () => {
     test('turns chart labels off and requests redraw', async () => {
         const chartManager = { update: jest.fn(), redraw: jest.fn() };
         // Ensure labels start as visible (default)
-        const session = initTerminalSession({
-            chartManager,
-            setupState: (state) => {
-                state.showChartLabels = true;
-            },
-        });
+        const session = initTerminalSession(
+            /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
+                chartManager,
+                setupState: (state) => {
+                    state.showChartLabels = true;
+                },
+            })
+        );
 
         await session.submitCommand('label');
 
@@ -215,12 +219,15 @@ describe('label command', () => {
 
     test('turns chart labels back on when already hidden', async () => {
         const chartManager = { update: jest.fn(), redraw: jest.fn() };
-        await runCommand('label', {
-            chartManager,
-            setupState: (state) => {
-                state.showChartLabels = false;
-            },
-        });
+        await runCommand(
+            'label',
+            /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
+                chartManager,
+                setupState: (state) => {
+                    state.showChartLabels = false;
+                },
+            })
+        );
 
         expect(transactionState.showChartLabels).toBe(true);
         expect(chartManager.redraw).toHaveBeenCalledTimes(1);
@@ -237,14 +244,16 @@ describe('allstock command clears ticker filters', () => {
     });
 
     it('removes ticker filters and refreshes chart', async () => {
-        const session = initTerminalSession({
-            chartManager: chartManagerMock,
-            setupState: (state) => {
-                state.compositionFilterTickers = ['ANET', 'GOOG'];
-                state.compositionAssetClassFilter = 'stock';
-                state.activeChart = 'composition';
-            },
-        });
+        const session = initTerminalSession(
+            /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
+                chartManager: chartManagerMock,
+                setupState: (state) => {
+                    state.compositionFilterTickers = ['ANET', 'GOOG'];
+                    state.compositionAssetClassFilter = 'stock';
+                    state.activeChart = 'composition';
+                },
+            })
+        );
 
         // Ensure chart is visible in DOM
         document.getElementById('runningAmountSection').classList.remove('is-hidden');
@@ -269,20 +278,22 @@ describe('Regression: DrawdownAbs Filter Commands', () => {
         // Previously, a require() error would cause commands to stick in the input
         const chartManagerMock = { update: jest.fn(), redraw: jest.fn() };
 
-        initTerminalSession({
-            tableVisible: true,
-            chartManager: chartManagerMock,
-            setupState: (state) => {
-                state.activeChart = 'drawdownAbs';
-                state.selectedCurrency = 'CNY'; // Non-USD to trigger the fixed code path
-                state.portfolioSeriesByCurrency = {
-                    CNY: [
-                        { date: '2024-01-01', value: 7000 },
-                        { date: '2024-02-01', value: 7700 },
-                    ],
-                };
-            },
-        });
+        initTerminalSession(
+            /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
+                tableVisible: true,
+                chartManager: chartManagerMock,
+                setupState: (state) => {
+                    state.activeChart = 'drawdownAbs';
+                    state.selectedCurrency = 'CNY'; // Non-USD to trigger the fixed code path
+                    state.portfolioSeriesByCurrency = {
+                        CNY: [
+                            { date: '2024-01-01', value: 7000 },
+                            { date: '2024-02-01', value: 7700 },
+                        ],
+                    };
+                },
+            })
+        );
 
         document.getElementById('runningAmountSection').classList.remove('is-hidden');
 
@@ -300,20 +311,22 @@ describe('Regression: DrawdownAbs Filter Commands', () => {
     test('sequential filter commands should all process in drawdownAbs mode', async () => {
         const chartManagerMock = { update: jest.fn(), redraw: jest.fn() };
 
-        initTerminalSession({
-            tableVisible: true,
-            chartManager: chartManagerMock,
-            setupState: (state) => {
-                state.activeChart = 'drawdownAbs';
-                state.selectedCurrency = 'CNY';
-                state.portfolioSeriesByCurrency = {
-                    CNY: [
-                        { date: '2024-01-01', value: 7000 },
-                        { date: '2024-02-01', value: 7700 },
-                    ],
-                };
-            },
-        });
+        initTerminalSession(
+            /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
+                tableVisible: true,
+                chartManager: chartManagerMock,
+                setupState: (state) => {
+                    state.activeChart = 'drawdownAbs';
+                    state.selectedCurrency = 'CNY';
+                    state.portfolioSeriesByCurrency = {
+                        CNY: [
+                            { date: '2024-01-01', value: 7000 },
+                            { date: '2024-02-01', value: 7700 },
+                        ],
+                    };
+                },
+            })
+        );
 
         document.getElementById('runningAmountSection').classList.remove('is-hidden');
         const input = document.getElementById('terminalInput');

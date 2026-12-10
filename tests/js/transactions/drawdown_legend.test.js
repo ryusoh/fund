@@ -86,7 +86,7 @@ describe('Drawdown Legend Logic', () => {
         await drawDrawdownChart(ctx, chartManager, 0);
 
         expect(updateLegend).toHaveBeenCalled();
-        const legendCalls = updateLegend.mock.calls;
+        const legendCalls = jest.mocked(updateLegend).mock.calls;
         const lastCallArgs = legendCalls[legendCalls.length - 1];
         const passedEntries = lastCallArgs[0];
 

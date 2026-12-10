@@ -2,7 +2,7 @@ import { jest } from '@jest/globals';
 
 describe('nav_prefetch.js', () => {
     test('queueFetchTask handles cross-origin fetch options', async () => {
-        window.fetch.mockImplementation((url) => {
+        jest.mocked(window.fetch).mockImplementation((/** @type {string} */ url) => {
             if (url && url.endsWith && url.endsWith('manifest.json')) {
                 return Promise.resolve({
                     ok: true,
@@ -30,7 +30,7 @@ describe('nav_prefetch.js', () => {
 
         await new Promise((resolve) => setTimeout(resolve, 150));
 
-        const calls = window.fetch.mock.calls;
+        const calls = jest.mocked(window.fetch).mock.calls;
         const crossOriginCall = calls.find((c) => c[0] === 'https://external.com/asset.js');
         if (crossOriginCall) {
             expect(crossOriginCall[1].mode).toBe('no-cors');
@@ -39,7 +39,7 @@ describe('nav_prefetch.js', () => {
     });
 
     test('queueFetchTask handles network errors', async () => {
-        window.fetch.mockImplementation((url) => {
+        jest.mocked(window.fetch).mockImplementation((/** @type {string} */ url) => {
             if (url && url.endsWith && url.endsWith('manifest.json')) {
                 return Promise.resolve({
                     ok: true,
@@ -208,7 +208,7 @@ describe('nav_prefetch.js', () => {
     test('should extract css backgrounds correctly', () => {
         loadScript();
 
-        const calls = window.fetch.mock.calls.map((c) => c[0]);
+        const calls = jest.mocked(window.fetch).mock.calls.map((c) => c[0]);
         expect(calls.some((url) => url && url.endsWith && url.endsWith('bg1.png'))).toBe(true);
         expect(calls.some((url) => url && url.endsWith && url.endsWith('bg2.jpg'))).toBe(true);
         expect(calls.some((url) => url && url.endsWith && url.endsWith('bg3.webp'))).toBe(true);
@@ -290,7 +290,7 @@ describe('nav_prefetch.js', () => {
         `;
         loadScript();
 
-        const calls = window.fetch.mock.calls.map((c) => c[0]);
+        const calls = jest.mocked(window.fetch).mock.calls.map((c) => c[0]);
         expect(calls.some((url) => url && url.includes && url.includes('other-domain.com'))).toBe(
             false
         );

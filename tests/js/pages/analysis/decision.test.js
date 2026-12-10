@@ -124,12 +124,16 @@ describe('decision engine (WO3)', () => {
 
         Object.entries(portfolio).forEach(([symbol, { config, weight }]) => {
             const metrics = computeMetrics(config);
-            const decision = evaluateTickerDecision(config, metrics, {
-                currentWeight: weight,
-                eventFlags: SNAPSHOT_FLAGS,
-                flagsGeneratedAt: FLAGS_GENERATED_AT,
-                nowMs: SNAPSHOT_NOW_MS,
-            });
+            const decision = evaluateTickerDecision(
+                config,
+                metrics,
+                /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                    currentWeight: weight,
+                    eventFlags: SNAPSHOT_FLAGS,
+                    flagsGeneratedAt: FLAGS_GENERATED_AT,
+                    nowMs: SNAPSHOT_NOW_MS,
+                })
+            );
             decisions[symbol] = { config, metrics, decision };
             rows.push({
                 symbol,
@@ -305,35 +309,56 @@ describe('decision engine (WO3)', () => {
         const bands = computeIsoCagrBands(
             metrics.expectedTerminalTotalValue,
             metrics.horizon,
-            {
+            /** @type {{ riskFreeRate?: number; }} */ ({
                 targetCagr: metrics.targetCagr,
                 benchmark: metrics.benchmark,
                 riskFreeRate: metrics.riskFreeRate,
-            },
+            }),
             0
         );
         expect(38.0).toBeLessThanOrEqual(bands.strongBuy);
         expect(metrics.geometricCagr).toBeLessThan(metrics.targetCagr);
 
-        const decision = evaluateTickerDecision(aehrAtDeepPrice, metrics, {
-            currentWeight: 0,
-            nowMs: SNAPSHOT_NOW_MS,
-        });
+        const decision = evaluateTickerDecision(
+            aehrAtDeepPrice,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
+        );
         expect(decision.zone).toBe('BUY');
         expect(decision.verdictLabel).toBe('BUY · INITIATE');
     });
 
     it('returns expected terminal total value across all four bands when t === T', () => {
-        const bands = computeIsoCagrBands(500, 5, { targetCagr: 0.12, benchmark: 0.065 }, 5);
+        const bands = computeIsoCagrBands(
+            500,
+            5,
+            /** @type {{ riskFreeRate?: number; }} */ ({ targetCagr: 0.12, benchmark: 0.065 }),
+            5
+        );
         expect(bands).toEqual({
             strongBuy: 500,
             buy: 500,
             fair: 500,
             sell: 500,
         });
-        expect(computeIsoCagrBands(500, 5, { targetCagr: 0.12, benchmark: 0.065 }, 5.1)).toBeNull();
         expect(
-            computeIsoCagrBands(500, 5, { targetCagr: 0.12, benchmark: 0.065 }, -0.1)
+            computeIsoCagrBands(
+                500,
+                5,
+                /** @type {{ riskFreeRate?: number; }} */ ({ targetCagr: 0.12, benchmark: 0.065 }),
+                5.1
+            )
+        ).toBeNull();
+        expect(
+            computeIsoCagrBands(
+                500,
+                5,
+                /** @type {{ riskFreeRate?: number; }} */ ({ targetCagr: 0.12, benchmark: 0.065 }),
+                -0.1
+            )
         ).toBeNull();
     });
 
@@ -359,20 +384,28 @@ describe('decision engine (WO3)', () => {
         expect(metrics.fullKelly).toBeNull();
         expect(metrics.scaledKelly).toBeNull();
 
-        const heldDecision = evaluateTickerDecision(missingVolConfig, metrics, {
-            currentWeight: 0.2,
-            nowMs: SNAPSHOT_NOW_MS,
-        });
+        const heldDecision = evaluateTickerDecision(
+            missingVolConfig,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
+        );
         expect(heldDecision.kellyUnavailable).toBe(true);
         expect(heldDecision.targetWeight).toBeNull();
         expect(heldDecision.weightDelta).toBeNull();
         expect(heldDecision.verdictLabel).toBe('HOLD · DATA');
         expect(heldDecision.tickerWarnings).toContain('KELLY UNAVAILABLE');
 
-        const watchDecision = evaluateTickerDecision(missingVolConfig, metrics, {
-            currentWeight: 0,
-            nowMs: SNAPSHOT_NOW_MS,
-        });
+        const watchDecision = evaluateTickerDecision(
+            missingVolConfig,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
+        );
         expect(watchDecision.verdictLabel).toBe('WATCH · DATA');
     });
 
@@ -382,20 +415,28 @@ describe('decision engine (WO3)', () => {
         });
         const metrics = computeMetrics(aehr);
 
-        const day30 = evaluateTickerDecision(aehr, metrics, {
-            currentWeight: 0,
-            eventFlags: SNAPSHOT_FLAGS,
-            flagsGeneratedAt: FLAGS_GENERATED_AT,
-            nowMs: Date.parse('2026-11-19T18:00:00Z'),
-        });
+        const day30 = evaluateTickerDecision(
+            aehr,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0,
+                eventFlags: SNAPSHOT_FLAGS,
+                flagsGeneratedAt: FLAGS_GENERATED_AT,
+                nowMs: Date.parse('2026-11-19T18:00:00Z'),
+            })
+        );
         expect(day30.activeEventFlags.map((f) => f.kind)).toEqual(['filing', 'review-date']);
 
-        const day31 = evaluateTickerDecision(aehr, metrics, {
-            currentWeight: 0,
-            eventFlags: SNAPSHOT_FLAGS,
-            flagsGeneratedAt: FLAGS_GENERATED_AT,
-            nowMs: SNAPSHOT_NOW_MS,
-        });
+        const day31 = evaluateTickerDecision(
+            aehr,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0,
+                eventFlags: SNAPSHOT_FLAGS,
+                flagsGeneratedAt: FLAGS_GENERATED_AT,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
+        );
         expect(day31.activeEventFlags.map((f) => f.kind)).toEqual(['review-date']);
     });
 
@@ -413,10 +454,14 @@ describe('decision engine (WO3)', () => {
             { id: 'no-due', resolved: false, target_date: '2026-11-01' },
             { id: 'overdue', resolved: false, dueDate: '2026-11-10' },
         ];
-        const decision = evaluateTickerDecision(cfg, computeMetrics(cfg), {
-            currentWeight: 0.2,
-            nowMs: SNAPSHOT_NOW_MS,
-        });
+        const decision = evaluateTickerDecision(
+            cfg,
+            computeMetrics(cfg),
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
+        );
         expect(decision.overduePredictions.map((p) => p.id)).toEqual(['overdue']);
         expect(decision.tickerWarnings).toContain('1 PRED OVERDUE');
     });
@@ -450,10 +495,14 @@ describe('decision engine (WO3)', () => {
         delete legacyOnlyCfg.belief_state.thesis_intact_probability;
         const metrics = computeMetrics(legacyOnlyCfg);
 
-        const legacyOnly = evaluateTickerDecision(legacyOnlyCfg, metrics, {
-            currentWeight: 0.2,
-            nowMs: SNAPSHOT_NOW_MS,
-        });
+        const legacyOnly = evaluateTickerDecision(
+            legacyOnlyCfg,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
+        );
         expect(legacyOnly.gate1Broken).toBe(false);
         expect(legacyOnly.hasThesisIntactProbability).toBe(false);
 
@@ -467,7 +516,10 @@ describe('decision engine (WO3)', () => {
                 belief_state: { ...legacyOnlyCfg.belief_state, thesis_intact_probability: 0.14 },
             },
             metrics,
-            { currentWeight: 0.2, nowMs: SNAPSHOT_NOW_MS }
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
         );
         expect(migratedBroken.gate1Broken).toBe(true);
         expect(migratedBroken.gate1Reasons).toContain('thesis-intact-low');
@@ -485,10 +537,14 @@ describe('decision engine (WO3)', () => {
         cfg.derived = { fairValueRange: [45, 50] };
         const metrics = computeMetrics(cfg);
         expect(metrics.expectedMultiple).toBeNull();
-        const decision = evaluateTickerDecision(cfg, metrics, {
-            currentWeight: 0,
-            nowMs: SNAPSHOT_NOW_MS,
-        });
+        const decision = evaluateTickerDecision(
+            cfg,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
+        );
         expect(decision.gate1Broken).toBe(true);
         expect(decision.gate1Reasons).toContain('non-positive-eps');
     });

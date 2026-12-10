@@ -213,7 +213,12 @@ describe('formatCurrencyInlineValue', () => {
     });
 
     test('uses specific currency if provided', () => {
-        expect(formatCurrencyInlineValue(100, { currency: 'CNY' })).toBe('¥100');
+        expect(
+            formatCurrencyInlineValue(
+                100,
+                /** @type {{ digits?: number; }} */ ({ currency: 'CNY' })
+            )
+        ).toBe('¥100');
     });
 });
 
@@ -404,7 +409,12 @@ describe('formatCurrencyInlineValue', () => {
     });
 
     test('uses specific currency if provided', () => {
-        expect(formatCurrencyInlineValue(100, { currency: 'CNY' })).toBe('¥100');
+        expect(
+            formatCurrencyInlineValue(
+                100,
+                /** @type {{ digits?: number; }} */ ({ currency: 'CNY' })
+            )
+        ).toBe('¥100');
     });
 });
 
@@ -595,7 +605,12 @@ describe('formatCurrencyInlineValue', () => {
     });
 
     test('uses specific currency if provided', () => {
-        expect(formatCurrencyInlineValue(100, { currency: 'CNY' })).toBe('¥100');
+        expect(
+            formatCurrencyInlineValue(
+                100,
+                /** @type {{ digits?: number; }} */ ({ currency: 'CNY' })
+            )
+        ).toBe('¥100');
     });
 });
 
@@ -786,7 +801,12 @@ describe('formatCurrencyInlineValue', () => {
     });
 
     test('uses specific currency if provided', () => {
-        expect(formatCurrencyInlineValue(100, { currency: 'CNY' })).toBe('¥100');
+        expect(
+            formatCurrencyInlineValue(
+                100,
+                /** @type {{ digits?: number; }} */ ({ currency: 'CNY' })
+            )
+        ).toBe('¥100');
     });
 });
 
@@ -879,22 +899,34 @@ describe('getSymbolForCurrency fallback', () => {
 describe('formatCurrencyInlineValue edge cases', () => {
     test('handles trillion branch (if applicable based on formatters)', () => {
         formatCurrencyInlineValue(1_234_000_000_000);
-        formatCurrencyInlineValue(1_200_000_000_000, { currency: 'JPY' });
-        formatCurrencyInlineValue(1_200_000_000_000, { currency: 'CNY' });
+        formatCurrencyInlineValue(
+            1_200_000_000_000,
+            /** @type {{ digits?: number; }} */ ({ currency: 'JPY' })
+        );
+        formatCurrencyInlineValue(
+            1_200_000_000_000,
+            /** @type {{ digits?: number; }} */ ({ currency: 'CNY' })
+        );
     });
 
     test('handles millions rounding branches', () => {
         formatCurrencyInlineValue(1_000_000);
         formatCurrencyInlineValue(1_100_000);
-        formatCurrencyInlineValue(1_000_000, { currency: 'JPY' });
-        formatCurrencyInlineValue(1_100_000, { currency: 'CNY' });
+        formatCurrencyInlineValue(
+            1_000_000,
+            /** @type {{ digits?: number; }} */ ({ currency: 'JPY' })
+        );
+        formatCurrencyInlineValue(
+            1_100_000,
+            /** @type {{ digits?: number; }} */ ({ currency: 'CNY' })
+        );
     });
 
     test('handles thousands rounding branches', () => {
         formatCurrencyInlineValue(1_000);
         formatCurrencyInlineValue(1_100);
-        formatCurrencyInlineValue(1_000, { currency: 'JPY' });
-        formatCurrencyInlineValue(1_100, { currency: 'CNY' });
+        formatCurrencyInlineValue(1_000, /** @type {{ digits?: number; }} */ ({ currency: 'JPY' }));
+        formatCurrencyInlineValue(1_100, /** @type {{ digits?: number; }} */ ({ currency: 'CNY' }));
     });
 });
 

@@ -549,7 +549,7 @@ describe('Regression: DrawdownAbs Currency Scaling', () => {
 
         // Mock that filters are now active
         const stateModule = require('../../../js/transactions/state.js');
-        stateModule.hasActiveTransactionFilters.mockReturnValue(true);
+        jest.mocked(stateModule.hasActiveTransactionFilters).mockReturnValue(true);
 
         const chartManager = createChartManager();
         await chartManager.update();

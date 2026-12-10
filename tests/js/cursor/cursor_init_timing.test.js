@@ -111,12 +111,12 @@ describe('Cursor Initialization Timing', () => {
 
         test('should initialize cursor when GSAP is available and DOM is ready', async () => {
             // Mock GSAP
-            window.gsap = {
+            window.gsap = /** @type {GsapGlobal} */ ({
                 registerPlugin: jest.fn(),
                 to: jest.fn(),
                 timeline: jest.fn(),
                 utils: { clamp: jest.fn(), mapRange: jest.fn() },
-            };
+            });
 
             // Mock document.readyState to simulate DOM already loaded
             Object.defineProperty(document, 'readyState', {
@@ -140,12 +140,12 @@ describe('Cursor Initialization Timing', () => {
             jest.resetModules();
 
             // Mock GSAP
-            window.gsap = {
+            window.gsap = /** @type {GsapGlobal} */ ({
                 registerPlugin: jest.fn(),
                 to: jest.fn(),
                 timeline: jest.fn(),
                 utils: { clamp: jest.fn(), mapRange: jest.fn() },
-            };
+            });
 
             // Mock document.readyState to simulate loading state
             Object.defineProperty(document, 'readyState', {

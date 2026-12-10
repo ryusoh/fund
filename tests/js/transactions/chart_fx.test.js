@@ -232,7 +232,7 @@ describe('fx.js renderer start time', () => {
         // 2. The baseline for the percent change should start exactly on the portfolio start date
         // Instead of reading points from the layout series (which are swallowed by interpolator calls),
         // we check the arguments passed to createTimeInterpolator
-        const calls = createTimeInterpolator.mock.calls;
+        const calls = jest.mocked(createTimeInterpolator).mock.calls;
         const pointsArg = calls
             .map((c) => c[0])
             .find(

@@ -330,7 +330,7 @@ describe('TableGlassEffect', () => {
         window.getComputedStyle = originalGetComputedStyle;
 
         // Simulate mouse move over the row
-        document.elementFromPoint.mockReturnValue({
+        jest.mocked(document.elementFromPoint).mockReturnValue({
             closest: jest.fn().mockReturnValue(row1),
         });
         effect.handleMouseMove({ clientX: 400, clientY: 125 });
@@ -343,7 +343,7 @@ describe('TableGlassEffect', () => {
 
         // If row moved up to 50, the mouse at clientY 125 is now below the row!
         // It hits another element (or null)
-        document.elementFromPoint.mockReturnValue(null);
+        jest.mocked(document.elementFromPoint).mockReturnValue(null);
 
         // Dispatch scroll event
         const scrollEvent = new Event('scroll');
@@ -521,11 +521,11 @@ describe('TableGlassEffect', () => {
         const effect = new TableGlassEffect('.table-responsive-container', {
             rowHoverEffect: { enabled: true },
         });
-        document.elementFromPoint.mockReturnValue(null);
+        jest.mocked(document.elementFromPoint).mockReturnValue(null);
         effect.handleMouseMove({ clientX: 0, clientY: 0 });
         expect(effect.state.hoveredRowIndex).toBe(-1);
 
-        document.elementFromPoint.mockReturnValue({ closest: () => null });
+        jest.mocked(document.elementFromPoint).mockReturnValue({ closest: () => null });
         effect.handleMouseMove({ clientX: 0, clientY: 0 });
         expect(effect.state.hoveredRowIndex).toBe(-1);
 
@@ -654,7 +654,7 @@ describe('TableGlassEffect', () => {
         const row1 = container.querySelector('tr');
 
         // Mock elementFromPoint to return this row when queried
-        document.elementFromPoint.mockReturnValue({
+        jest.mocked(document.elementFromPoint).mockReturnValue({
             closest: jest.fn().mockReturnValue(row1),
         });
 
@@ -719,7 +719,7 @@ describe('TableGlassEffect', () => {
 
             // Mock a WebGL context to capture the uniform assignments
             const mockUniform1f = jest.fn();
-            effect.webglLayer.gl = {
+            effect.webglLayer.gl = /** @type {WebGLRenderingContext} */ ({
                 clearColor: jest.fn(),
                 clear: jest.fn(),
                 useProgram: jest.fn(),
@@ -728,7 +728,7 @@ describe('TableGlassEffect', () => {
                 drawArrays: jest.fn(),
                 COLOR_BUFFER_BIT: 16640,
                 TRIANGLES: 4,
-            };
+            });
             effect.webglLayer.program = {};
             effect.webglLayer.uniforms = {
                 resolution: 'u_res',
@@ -786,7 +786,7 @@ describe('TableGlassEffect', () => {
             const mockDrawArrays = jest.fn();
             const mockUseProgram = jest.fn();
 
-            effect.webglLayer.gl = {
+            effect.webglLayer.gl = /** @type {WebGLRenderingContext} */ ({
                 clearColor: jest.fn(),
                 clear: mockClear,
                 useProgram: mockUseProgram,
@@ -795,7 +795,7 @@ describe('TableGlassEffect', () => {
                 drawArrays: mockDrawArrays,
                 COLOR_BUFFER_BIT: 16640,
                 TRIANGLES: 4,
-            };
+            });
             effect.webglLayer.program = {};
             effect.webglLayer.uniforms = {
                 resolution: 'u_res',
@@ -881,7 +881,7 @@ describe('TableGlassEffect', () => {
             const testCases = [headerRow, footerRow, summaryRow, thRow];
 
             testCases.forEach((el) => {
-                document.elementFromPoint.mockReturnValue({
+                jest.mocked(document.elementFromPoint).mockReturnValue({
                     closest: jest.fn().mockReturnValue(el),
                 });
 
@@ -931,7 +931,7 @@ describe('TableGlassEffect', () => {
             });
 
             const mockUniform1f = jest.fn();
-            effect.webglLayer.gl = {
+            effect.webglLayer.gl = /** @type {WebGLRenderingContext} */ ({
                 clearColor: jest.fn(),
                 clear: jest.fn(),
                 useProgram: jest.fn(),
@@ -940,7 +940,7 @@ describe('TableGlassEffect', () => {
                 drawArrays: jest.fn(),
                 COLOR_BUFFER_BIT: 16640,
                 TRIANGLES: 4,
-            };
+            });
             effect.webglLayer.program = {};
             effect.webglLayer.uniforms = {
                 resolution: 'u_res',
@@ -1120,7 +1120,7 @@ describe('TableGlassEffect', () => {
             effect.state.hoveredRowIndex = -1;
 
             const row1 = container.querySelector('tr');
-            document.elementFromPoint.mockReturnValue({
+            jest.mocked(document.elementFromPoint).mockReturnValue({
                 closest: jest.fn().mockReturnValue(row1),
             });
 
@@ -1163,7 +1163,7 @@ describe('TableGlassEffect', () => {
             expect(effect.rows.length).toBe(1);
             expect(effect.rows[0].element).toBe(row);
 
-            document.elementFromPoint.mockReturnValue({
+            jest.mocked(document.elementFromPoint).mockReturnValue({
                 closest: jest.fn().mockReturnValue(row),
             });
 

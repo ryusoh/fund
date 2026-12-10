@@ -299,15 +299,17 @@ describe('plot command date range handling', () => {
     }, 30000);
 
     test('waits for a pending initial data load instead of reporting "(no data)"', async () => {
-        const session = initTerminalSession({
-            setupState: (state) => {
-                // Simulate the page before loadTransactions() has populated anything
-                state.runningAmountSeries = [];
-                state.portfolioSeries = [];
-                state.allTransactions = [];
-                state.filteredTransactions = [];
-            },
-        });
+        const session = initTerminalSession(
+            /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
+                setupState: (state) => {
+                    // Simulate the page before loadTransactions() has populated anything
+                    state.runningAmountSeries = [];
+                    state.portfolioSeries = [];
+                    state.allTransactions = [];
+                    state.filteredTransactions = [];
+                },
+            })
+        );
         const stateModule = require('../../../js/transactions/state.js');
         const localState = stateModule.transactionState;
 

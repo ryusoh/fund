@@ -41,9 +41,9 @@ describe('terminal plot command integration', () => {
         getDynamicStatsText = statsModule.getDynamicStatsText;
 
         // Reset mocks
-        toggleZoom.mockClear();
-        getZoomState.mockReset();
-        getZoomState.mockReturnValue(false);
+        jest.mocked(toggleZoom).mockClear();
+        jest.mocked(getZoomState).mockReset();
+        jest.mocked(getZoomState).mockReturnValue(false);
 
         // Setup DOM
         document.body.innerHTML = `

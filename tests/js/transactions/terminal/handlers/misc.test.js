@@ -388,7 +388,7 @@ describe('handleClearCommand', () => {
         if (terminalOutput) {
             terminalOutput.remove();
         }
-        setChartDateRange.mockClear();
+        jest.mocked(setChartDateRange).mockClear();
     });
 
     it('should call clearOutput if it is a function', () => {
@@ -398,14 +398,17 @@ describe('handleClearCommand', () => {
         const filterAndSortMock = jest.fn();
         const terminalInputMock = { value: 'some text' };
 
-        handleClearCommand([], {
-            clearOutput: clearOutputMock,
-            closeAllFilterDropdowns: closeAllFilterDropdownsMock,
-            resetSortState: resetSortStateMock,
-            filterAndSort: filterAndSortMock,
-            terminalInput: terminalInputMock,
-            appendMessage: appendMessageMock,
-        });
+        handleClearCommand(
+            [],
+            /** @type {{ clearOutput: any; closeAllFilterDropdowns: any; resetSortState: any; filterAndSort: any; terminalInput: any; }} */ ({
+                clearOutput: clearOutputMock,
+                closeAllFilterDropdowns: closeAllFilterDropdownsMock,
+                resetSortState: resetSortStateMock,
+                filterAndSort: filterAndSortMock,
+                terminalInput: terminalInputMock,
+                appendMessage: appendMessageMock,
+            })
+        );
 
         expect(clearOutputMock).toHaveBeenCalled();
         expect(closeAllFilterDropdownsMock).toHaveBeenCalled();
@@ -424,13 +427,16 @@ describe('handleClearCommand', () => {
         terminalOutput.appendChild(document.createElement('div'));
         terminalOutput.replaceChildren = jest.fn(); // Mock replaceChildren
 
-        handleClearCommand([], {
-            closeAllFilterDropdowns: closeAllFilterDropdownsMock,
-            resetSortState: resetSortStateMock,
-            filterAndSort: filterAndSortMock,
-            terminalInput: terminalInputMock,
-            appendMessage: appendMessageMock,
-        });
+        handleClearCommand(
+            [],
+            /** @type {{ clearOutput: any; closeAllFilterDropdowns: any; resetSortState: any; filterAndSort: any; terminalInput: any; }} */ ({
+                closeAllFilterDropdowns: closeAllFilterDropdownsMock,
+                resetSortState: resetSortStateMock,
+                filterAndSort: filterAndSortMock,
+                terminalInput: terminalInputMock,
+                appendMessage: appendMessageMock,
+            })
+        );
 
         expect(terminalOutput.replaceChildren).toHaveBeenCalled();
         expect(closeAllFilterDropdownsMock).toHaveBeenCalled();
@@ -449,13 +455,16 @@ describe('handleClearCommand', () => {
         const originalReplaceChildren = terminalOutput.replaceChildren;
         terminalOutput.replaceChildren = undefined;
 
-        handleClearCommand([], {
-            closeAllFilterDropdowns: closeAllFilterDropdownsMock,
-            resetSortState: resetSortStateMock,
-            filterAndSort: filterAndSortMock,
-            terminalInput: terminalInputMock,
-            appendMessage: appendMessageMock,
-        });
+        handleClearCommand(
+            [],
+            /** @type {{ clearOutput: any; closeAllFilterDropdowns: any; resetSortState: any; filterAndSort: any; terminalInput: any; }} */ ({
+                closeAllFilterDropdowns: closeAllFilterDropdownsMock,
+                resetSortState: resetSortStateMock,
+                filterAndSort: filterAndSortMock,
+                terminalInput: terminalInputMock,
+                appendMessage: appendMessageMock,
+            })
+        );
 
         expect(terminalOutput.textContent).toBe('');
         expect(closeAllFilterDropdownsMock).toHaveBeenCalled();
@@ -658,10 +667,10 @@ describe('misc handlers coverage', () => {
         getMarketcapSnapshotLine = snapshots.getMarketcapSnapshotLine;
 
         if (getGeographySnapshotLine) {
-            getGeographySnapshotLine.mockResolvedValue('Geography data');
+            jest.mocked(getGeographySnapshotLine).mockResolvedValue('Geography data');
         }
         if (getMarketcapSnapshotLine) {
-            getMarketcapSnapshotLine.mockResolvedValue('Marketcap data');
+            jest.mocked(getMarketcapSnapshotLine).mockResolvedValue('Marketcap data');
         }
     });
 

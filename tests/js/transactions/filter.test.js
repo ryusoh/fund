@@ -21,7 +21,7 @@ describe('applyDateRangeFilter', () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
-        dateUtils.normalizeDateOnly.mockImplementation((date) => date);
+        jest.mocked(dateUtils.normalizeDateOnly).mockImplementation((date) => date);
     });
 
     it('returns all transactions when range is null', () => {
@@ -62,7 +62,7 @@ describe('applyDateRangeFilter', () => {
     });
 
     it('handles falsy normalized dates by falling back to transaction tradeDate', () => {
-        dateUtils.normalizeDateOnly.mockReturnValue(null);
+        jest.mocked(dateUtils.normalizeDateOnly).mockReturnValue(null);
         const start = new Date('2023-01-10').getTime();
         expect(applyDateRangeFilter(transactions, start, null)).toEqual([
             { tradeDate: '2023-01-15' },
@@ -76,7 +76,9 @@ describe('applySecurityFilter', () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
-        parser.normalizeTickerToken.mockImplementation((t) => (t ? t.toUpperCase() : null));
+        jest.mocked(parser.normalizeTickerToken).mockImplementation((t) =>
+            t ? t.toUpperCase() : null
+        );
     });
 
     it('returns all transactions when no security or multiTickerSet is provided', () => {
@@ -90,7 +92,7 @@ describe('applySecurityFilter', () => {
     });
 
     it('filters by single security via fallback uppercase', () => {
-        parser.normalizeTickerToken.mockReturnValue(null);
+        jest.mocked(parser.normalizeTickerToken).mockReturnValue(null);
         expect(applySecurityFilter(transactions, { security: 'aapl' }, null)).toEqual([
             { security: 'AAPL' },
         ]);
@@ -105,7 +107,7 @@ describe('applySecurityFilter', () => {
     });
 
     it('filters by multiTickerSet via fallback uppercase', () => {
-        parser.normalizeTickerToken.mockReturnValue(null);
+        jest.mocked(parser.normalizeTickerToken).mockReturnValue(null);
         const set = new Set(['AAPL', 'MSFT']);
         expect(applySecurityFilter(transactions, {}, set)).toEqual([
             { security: 'AAPL' },
@@ -131,8 +133,8 @@ describe('applyValueFilters', () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
-        utils.convertValueToCurrency.mockImplementation((val) => val);
-        parser.matchesAssetClass.mockImplementation((sec, cls) => {
+        jest.mocked(utils.convertValueToCurrency).mockImplementation((val) => val);
+        jest.mocked(parser.matchesAssetClass).mockImplementation((sec, cls) => {
             if (cls === 'etf') {
                 return sec === 'VOO';
             }

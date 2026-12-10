@@ -27,7 +27,7 @@ describe('static stats', () => {
 
     describe('getCagrText', () => {
         it('returns text when fetch is successful', async () => {
-            global.fetch.mockResolvedValueOnce({
+            jest.mocked(global.fetch).mockResolvedValueOnce({
                 ok: true,
                 text: jest.fn().mockResolvedValue('CAGR: 10%'),
             });
@@ -37,13 +37,13 @@ describe('static stats', () => {
         });
 
         it('returns error message when fetch is not ok', async () => {
-            global.fetch.mockResolvedValueOnce({ ok: false });
+            jest.mocked(global.fetch).mockResolvedValueOnce({ ok: false });
             const result = await getCagrText();
             expect(result).toBe('Error loading CAGR data.');
         });
 
         it('returns error message on exception', async () => {
-            global.fetch.mockRejectedValueOnce(new Error('Network error'));
+            jest.mocked(global.fetch).mockRejectedValueOnce(new Error('Network error'));
             const result = await getCagrText();
             expect(logger.warn).toHaveBeenCalled();
             expect(result).toBe('Error loading CAGR data.');
@@ -52,7 +52,7 @@ describe('static stats', () => {
 
     describe('getAnnualReturnText', () => {
         it('returns text when fetch is successful', async () => {
-            global.fetch.mockResolvedValueOnce({
+            jest.mocked(global.fetch).mockResolvedValueOnce({
                 ok: true,
                 text: jest.fn().mockResolvedValue('Annual Return: 15%'),
             });
@@ -62,13 +62,13 @@ describe('static stats', () => {
         });
 
         it('returns error message when fetch is not ok', async () => {
-            global.fetch.mockResolvedValueOnce({ ok: false });
+            jest.mocked(global.fetch).mockResolvedValueOnce({ ok: false });
             const result = await getAnnualReturnText();
             expect(result).toBe('Error loading annual returns.');
         });
 
         it('returns error message on exception', async () => {
-            global.fetch.mockRejectedValueOnce(new Error('Network error'));
+            jest.mocked(global.fetch).mockRejectedValueOnce(new Error('Network error'));
             const result = await getAnnualReturnText();
             expect(logger.warn).toHaveBeenCalled();
             expect(result).toBe('Error loading annual returns.');
@@ -77,7 +77,7 @@ describe('static stats', () => {
 
     describe('getRatioText', () => {
         it('returns text when fetch is successful', async () => {
-            global.fetch.mockResolvedValueOnce({
+            jest.mocked(global.fetch).mockResolvedValueOnce({
                 ok: true,
                 text: jest.fn().mockResolvedValue('Sharpe: 1.5'),
             });
@@ -87,13 +87,13 @@ describe('static stats', () => {
         });
 
         it('returns error message when fetch is not ok', async () => {
-            global.fetch.mockResolvedValueOnce({ ok: false });
+            jest.mocked(global.fetch).mockResolvedValueOnce({ ok: false });
             const result = await getRatioText();
             expect(result).toBe('Error loading Sharpe and Sortino ratios.');
         });
 
         it('returns error message on exception', async () => {
-            global.fetch.mockRejectedValueOnce(new Error('Network error'));
+            jest.mocked(global.fetch).mockRejectedValueOnce(new Error('Network error'));
             const result = await getRatioText();
             expect(logger.warn).toHaveBeenCalled();
             expect(result).toBe('Error loading Sharpe and Sortino ratios.');
