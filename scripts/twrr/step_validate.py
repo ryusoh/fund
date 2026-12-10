@@ -35,6 +35,7 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
 HISTORICAL_PRICES_PATH = DATA_DIR / 'historical_prices.parquet'
+HISTORICAL_PRICES_JSON_PATH = DATA_DIR / 'historical_prices.json'
 HOLDINGS_DAILY_PATH = DATA_DIR / 'checkpoints' / 'holdings_daily.parquet'
 MARKET_VALUE_PATH = DATA_DIR / 'daily_market_value.parquet'
 HOLDINGS_DETAILS_PATH = DATA_DIR / 'holdings_details.json'
@@ -42,6 +43,7 @@ FUND_DATA_PATH = DATA_DIR / 'fund_data.json'
 DELISTED_TICKERS_FILE = DATA_DIR / 'delisted_tickers.csv'
 
 HISTORICAL_PRICES_GIT_PATH = 'data/historical_prices.parquet'
+HISTORICAL_PRICES_JSON_GIT_PATH = 'data/historical_prices.json'
 
 # US index benchmarks: they share the price fetch with everything else, so
 # their tail date proves which sessions the market was open for.
@@ -108,6 +110,69 @@ def check_no_coverage_regression(
         current = int(current_counts.get(ticker, 0))
         if current < previous:
             violations.append(f'{ticker}: non-null price count regressed {previous} -> {current}')
+    return violations
+
+
+def _raw_regression_for_ticker(
+    ticker: str,
+    prev_series: Dict[str, float],
+    curr_series: Dict[str, float],
+    max_date: str,
+) -> Optional[str]:
+    prev_pts = {d: v for d, v in prev_series.items() if d <= max_date and v is not None}
+    prev_count = len(prev_pts)
+    if prev_count == 0:
+        return None
+    prev_unique = len(set(prev_pts.values()))
+    curr_pts = {d: v for d, v in curr_series.items() if d <= max_date and v is not None}
+    curr_count = len(curr_pts)
+    curr_unique = len(set(curr_pts.values()))
+    # Repairing a flatlined (1-unique-value) series with multi-valued history
+    # legitimately drops filled weekend/holiday entries, so allow that repair.
+    if prev_unique <= 1 and curr_unique > 1:
+        return None
+    if curr_count == 0:
+        return f'{ticker}: raw price count regressed {prev_count} -> 0'
+    if prev_count < 10 and curr_count < prev_count:
+        return f'{ticker}: raw price count regressed {prev_count} -> {curr_count}'
+    if prev_count >= 10 and (prev_count - curr_count) >= 5 and curr_count < prev_count * 0.8:
+        return f'{ticker}: raw price count collapsed {prev_count} -> {curr_count}'
+    if prev_unique >= 10 and curr_unique <= 1:
+        return f'{ticker}: raw unique prices collapsed {prev_unique} -> {curr_unique}'
+    return None
+
+
+def check_no_raw_coverage_regression(
+    raw_prices: Dict[str, Dict[str, float]],
+    previous_raw_prices: Optional[Dict[str, Dict[str, float]]],
+) -> List[str]:
+    """Catch vendor history collapses hidden behind forward/backfill in parquet.
+
+    yfinance often decays a delisted ticker to 1-2 final bars before purging it.
+    step03's ffill().bfill() keeps the parquet row count constant at 100%, so
+    the parquet check misses Phase-1 corruption. Checking raw historical_prices.json
+    catches both truncations and unique-price collapses before they overwrite history.
+    """
+    if not previous_raw_prices:
+        return []
+    all_dates = [d for pts in raw_prices.values() if isinstance(pts, dict) for d in pts]
+    if not all_dates:
+        return ['raw historical prices are empty']
+    max_date = max(all_dates)
+    violations: List[str] = []
+    for ticker in sorted(previous_raw_prices):
+        prev_series = previous_raw_prices[ticker]
+        if not isinstance(prev_series, dict):
+            continue
+        curr_series = raw_prices.get(ticker)
+        msg = _raw_regression_for_ticker(
+            ticker,
+            prev_series,
+            curr_series if isinstance(curr_series, dict) else {},
+            max_date,
+        )
+        if msg is not None:
+            violations.append(msg)
     return violations
 
 
@@ -252,6 +317,22 @@ def load_previous_prices() -> Optional[pd.DataFrame]:
         return None
 
 
+def load_previous_raw_prices() -> Optional[Dict[str, Dict[str, float]]]:
+    """Read the committed historical_prices.json from git HEAD, if available."""
+    try:
+        blob = subprocess.run(
+            ['git', 'show', f'HEAD:{HISTORICAL_PRICES_JSON_GIT_PATH}'],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            check=True,
+        ).stdout
+        payload = json.loads(blob.decode('utf-8'))
+        return payload if isinstance(payload, dict) else None
+    except Exception as exc:
+        print(f'NOTE: no committed raw prices at HEAD ({exc}); skipping raw regression check')
+        return None
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -269,6 +350,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     prices = pd.read_parquet(HISTORICAL_PRICES_PATH)
+    raw_prices = (
+        json.loads(HISTORICAL_PRICES_JSON_PATH.read_text(encoding='utf-8'))
+        if HISTORICAL_PRICES_JSON_PATH.exists()
+        else {}
+    )
     holdings_daily = pd.read_parquet(HOLDINGS_DAILY_PATH)
     market_value = pd.read_parquet(MARKET_VALUE_PATH)['market_value']
     holdings_details = json.loads(HOLDINGS_DETAILS_PATH.read_text())
@@ -280,6 +366,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     checks = {
         'held-ticker coverage': check_held_ticker_coverage(prices, held, args.coverage_days),
         'no coverage regression': check_no_coverage_regression(prices, load_previous_prices()),
+        'no raw coverage regression': check_no_raw_coverage_regression(
+            raw_prices, load_previous_raw_prices()
+        ),
         'delisted not held': check_delisted_not_held(held, delisted),
         'tail freshness vs benchmarks': check_tail_freshness(prices, held),
         'historical/real-time seam': check_seam_continuity(

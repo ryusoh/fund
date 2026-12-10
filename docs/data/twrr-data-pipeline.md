@@ -80,12 +80,35 @@ Drift between the two shows up as a jump at the seam.
    validation gate still refuses to commit if every provider stays stale.
 4. **`delisted_tickers.csv` ∩ holdings** — a held ticker wrongly on the list
    is skipped by step03 → $0 forever.
-5. **Fractional-share dust** — checkpoints carry tiny negative residues
+5. **Delisting decay (silent history collapse → purge outage)** — when a
+   previously traded ticker is acquired/delisted, Yahoo Finance often decays it
+   in two phases: first shrinking its history to 1–2 final bars (or a partial
+   trailing slice, e.g. `ROKU` `1601 -> 80 -> 2`), then dropping it completely
+   (`possibly delisted; no price data found`) while `pandas-datareader >= 0.11`
+   no longer implements `stooq`. Phase 1 silently overwrote 6+ years of history
+   with the final acquisition price via `step03`'s `ffill().bfill()` while the
+   parquet row-count check saw `2358 == 2358` (`CTRA` and `GTLS` were also
+   corrupted this way before being frozen in `overrides` with `nunique == 1`),
+   and Phase 2 broke `TWRR Refresh` in Dec 2026 (`CBZ`, `ROKU`, `WBD` regressed
+   `2358 -> 0`). Defenses:
+   - `step03` (`load_existing_raw_prices` + `preserve_existing_history`) loads
+     the committed `data/historical_prices.json` and preserves any ticker whose
+     fresh response is missing or collapsed (`_is_collapsed_history`), so an
+     unannounced delisting never wipes committed history or breaks the pipeline.
+   - `step_validate` (`check_no_raw_coverage_regression`) checks raw
+     `data/historical_prices.json` against `HEAD` for row-count or
+     unique-price collapses hidden behind `ffill().bfill()` (allowing repairs
+     where `nunique <= 1` becomes multi-valued).
+   - `freeze_delisted_prices.py` rejects flatlined (`nunique <= 1`) or
+     post-first-trade-truncated series, searches `historical_prices.json` git
+     history newest-first, and purges stale prior override rows for re-frozen
+     tickers before concatenating.
+6. **Fractional-share dust** — checkpoints carry tiny negative residues
    (e.g. `-0.00074` shares) on sold-out tickers. "Held" means `> 0.01` shares;
    don't use a tighter floor or dust demands live price coverage.
-6. **Bot data commits carry `[skip ci]`** — the generated-data commit bypasses
+7. **Bot data commits carry `[skip ci]`** — the generated-data commit bypasses
    the CI gate entirely; only `twrr-refresh.yaml`'s own steps guard it.
-7. **Generated-but-not-committed artifacts freeze silently** — a data file the
+8. **Generated-but-not-committed artifacts freeze silently** — a data file the
    workflow writes but omits from its `git add` list never updates on the
    deployed site, with no error anywhere. (2026-09-08: `data/prev_close.json`
    froze at its first commit; /position/ day-change diffed live prices against
@@ -183,7 +206,9 @@ run — so nothing is committed — when:
 
 - a held ticker lacks a non-NaN price in the last 7 days (modes 1–4),
 - any ticker's non-null price count drops vs the committed parquet at `HEAD`
-  (full-history wipes, deterministically),
+  (full-history wipes, deterministically) or its raw `historical_prices.json`
+  count / unique-price count collapses vs `HEAD` (mode 5, Phase-1 delisting
+  collapse hidden behind `ffill().bfill()`),
 - a held ticker is on the delisted list (mode 4),
 - the held fleet lags the benchmark indices' (`^GSPC`/`^IXIC`/`^DJI`) last
   price date — one lagger is a halt or a non-US calendar, a majority means

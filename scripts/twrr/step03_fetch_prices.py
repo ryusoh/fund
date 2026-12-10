@@ -233,8 +233,12 @@ def fetch_yfinance_prices(tickers: List[str], date_index: pd.DatetimeIndex):
     return combined, sorted(set(successes)), sorted(set(failures))
 
 
+_STOOQ_UNSUPPORTED = False
+
+
 def fetch_stooq_price(ticker: str, start: pd.Timestamp, end: pd.Timestamp) -> Optional[pd.Series]:
-    if pdr is None:
+    global _STOOQ_UNSUPPORTED
+    if pdr is None or _STOOQ_UNSUPPORTED:
         return None
     try:
         df = pdr.DataReader(ticker, 'stooq', start=start, end=end)
@@ -244,6 +248,13 @@ def fetch_stooq_price(ticker: str, start: pd.Timestamp, end: pd.Timestamp) -> Op
         series.index = pd.DatetimeIndex(series.index.date)
         series.name = ticker
         return pd.Series(series)  # type: ignore
+    except NotImplementedError as exc:
+        _STOOQ_UNSUPPORTED = True
+        logging.warning(
+            'Stooq fallback unsupported by installed pandas-datareader (%s); disabling for this run',
+            exc,
+        )
+        return None
     except Exception as e:
         # security: remediate silent catch block hiding failures
         logging.error(f"Failed to fetch stooq price for {ticker}: {e}")
@@ -772,6 +783,82 @@ def combine_prices(
     return price_df
 
 
+def load_existing_raw_prices(
+    date_index: pd.DatetimeIndex, path: Optional[Path] = None
+) -> pd.DataFrame:
+    """Load previously committed raw prices from historical_prices.json."""
+    target = path or HISTORICAL_PRICES_JSON
+    if not target.exists():
+        return pd.DataFrame(index=date_index)
+    try:
+        payload = json.loads(target.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError) as exc:
+        logging.warning(f'Could not load existing raw prices from {target}: {exc}')
+        return pd.DataFrame(index=date_index)
+    if not isinstance(payload, dict):
+        return pd.DataFrame(index=date_index)
+    series_map: Dict[str, pd.Series] = {}
+    for raw_ticker, points in payload.items():
+        if not isinstance(points, dict) or not points:
+            continue
+        ticker = str(raw_ticker).upper()
+        series = pd.Series(points, dtype='float64')
+        series.index = pd.to_datetime(series.index)
+        series_map[ticker] = series.sort_index()
+    if not series_map:
+        return pd.DataFrame(index=date_index)
+    existing = pd.DataFrame(series_map).reindex(date_index)
+    return existing.loc[:, sorted(existing.columns)]
+
+
+def _is_collapsed_history(fresh: pd.Series, previous: pd.Series) -> bool:
+    """Detect when a fresh vendor response wiped or severely truncated history."""
+    prev_valid = previous.dropna()
+    if prev_valid.empty:
+        return False
+    fresh_valid = fresh.dropna()
+    if fresh_valid.empty:
+        return True
+    prev_count = len(prev_valid)
+    if prev_count < 10:
+        return len(fresh_valid) < prev_count
+    shared_fresh_count = int((fresh_valid.index <= prev_valid.index.max()).sum())
+    lost = prev_count - shared_fresh_count
+    return lost >= 5 and shared_fresh_count < prev_count * 0.8
+
+
+def preserve_existing_history(
+    price_df: pd.DataFrame,
+    existing_raw: pd.DataFrame,
+    tickers: Iterable[str],
+    override_tickers: Iterable[str] = (),
+) -> Tuple[pd.DataFrame, List[str]]:
+    """Preserve committed raw price history when fresh fetches return empty or collapsed data."""
+    if existing_raw.empty:
+        return price_df, []
+    result = price_df.copy()
+    override_set = {t.upper() for t in override_tickers}
+    preserved: List[str] = []
+    for ticker in sorted({t.upper() for t in tickers}):
+        if ticker not in existing_raw.columns or not existing_raw[ticker].notna().any():
+            continue
+        has_fresh = ticker in result.columns and result[ticker].notna().any()
+        if ticker in override_set and has_fresh:
+            continue
+        if ticker not in result.columns or _is_collapsed_history(
+            result[ticker], existing_raw[ticker]
+        ):
+            result[ticker] = existing_raw[ticker].copy()
+            preserved.append(ticker)
+    if preserved:
+        result = result.loc[:, sorted(result.columns)]
+        print(
+            f'Preserved committed raw price history for {len(preserved)} ticker(s) '
+            f'with missing or collapsed fresh data: {preserved}'
+        )
+    return result, preserved
+
+
 def forward_fill_prices(price_df: pd.DataFrame) -> pd.DataFrame:
     return price_df.ffill().bfill()
 
@@ -853,12 +940,20 @@ def main() -> None:
     end = date_index[-1]
     overrides = load_overrides(date_index)
     override_tickers = list(overrides.columns) if not overrides.empty else []
+    existing_raw = load_existing_raw_prices(date_index)
+    preserved_tickers: List[str] = []
 
     for attempt in range(1, ROLLOVER_MAX_ATTEMPTS + 1):
         base_prices, successes, failures = fetch_yfinance_prices(active_tickers, date_index)
         print(f'yfinance success: {len(successes)} tickers, failures: {len(failures)} tickers')
         fallback_data = attempt_fallbacks(failures, date_index, start, end)
         combined_raw = combine_prices(base_prices, fallback_data, overrides, date_index)
+        combined_raw, preserved_tickers = preserve_existing_history(
+            combined_raw,
+            existing_raw,
+            tickers=unique_tickers,
+            override_tickers=override_tickers,
+        )
         combined_raw, stale_tail = refresh_stale_tails(
             combined_raw, active_tickers, date_index, start, end
         )
@@ -879,15 +974,17 @@ def main() -> None:
             time.sleep(ROLLOVER_RETRY_SLEEP_SECONDS)
 
     fallback_tickers = list(fallback_data.keys())
-    unresolved = sorted(set(failures) - set(fallback_tickers))
     if fallback_tickers:
         print(f'Fallback sources retrieved {len(fallback_tickers)} tickers: {fallback_tickers}')
 
-    # Delisted tickers count as failures for the purpose of unresolved reporting, UNLESS they have overrides.
-    unresolved = sorted(set(failures + delisted_in_portfolio) - set(fallback_tickers))
-
-    # Remove tickers that have overrides from the unresolved list
-    unresolved = sorted(set(unresolved) - set(override_tickers))
+    # Delisted tickers count as failures for the purpose of unresolved reporting,
+    # unless they were rescued by fallbacks, overrides, or preserved committed history.
+    unresolved = sorted(
+        set(failures + delisted_in_portfolio)
+        - set(fallback_tickers)
+        - set(override_tickers)
+        - set(preserved_tickers)
+    )
 
     if unresolved:
         print(f'WARNING: Unable to retrieve any prices for tickers: {unresolved}')
@@ -902,11 +999,16 @@ def main() -> None:
 
     artifacts = [f"./{HISTORICAL_PRICES_PATH.relative_to(PROJECT_ROOT)}"]
     update_status(artifacts, 'Fetched historical adjusted prices with fallbacks and overrides.')
-    changelog_note = ''
+    changelog_notes = []
     if override_tickers:
-        changelog_note = f"Overrides applied for: {', '.join(sorted(set(override_tickers)))}"
-    elif unresolved:
-        changelog_note = f"Unresolved tickers: {', '.join(unresolved)}"
+        changelog_notes.append(f"Overrides applied for: {', '.join(sorted(set(override_tickers)))}")
+    if preserved_tickers:
+        changelog_notes.append(
+            f"Preserved history for: {', '.join(sorted(set(preserved_tickers)))}"
+        )
+    if unresolved:
+        changelog_notes.append(f"Unresolved tickers: {', '.join(unresolved)}")
+    changelog_note = '; '.join(changelog_notes)
 
     append_changelog_entry(
         STEP_NAME, artifacts, f"Fetched/merged historical prices. {changelog_note}"

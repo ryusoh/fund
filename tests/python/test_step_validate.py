@@ -280,3 +280,44 @@ class TestTailFlatline:
         )
         held = frozenset({'VT', 'ANET', 'GOOG', 'PDD'})
         assert step_validate.check_tail_freshness(frame, held) == []
+
+
+class TestNoRawCoverageRegression:
+    def _series(self, n_days, start='2020-06-25', flat=False):
+        dates = pd.date_range(start, periods=n_days, freq='D').strftime('%Y-%m-%d')
+        return {d: (55.0 if flat else 50.0 + i * 0.1) for i, d in enumerate(dates)}
+
+    def test_catches_collapse_to_single_bar(self):
+        prev = {'CBZ': self._series(1596), 'VT': self._series(1600)}
+        curr = {'CBZ': {'2026-10-30': 54.98}, 'VT': self._series(1600)}
+        violations = step_validate.check_no_raw_coverage_regression(curr, prev)
+        assert len(violations) == 1
+        assert 'CBZ' in violations[0]
+        assert '1596 -> 1' in violations[0]
+
+    def test_catches_partial_decay_and_purge(self):
+        prev = {'ROKU': self._series(1601), 'WBD': self._series(1578)}
+        curr = {'ROKU': self._series(80, start='2026-07-17'), 'VT': self._series(1600)}
+        violations = step_validate.check_no_raw_coverage_regression(curr, prev)
+        assert len(violations) == 2
+        assert any('ROKU' in v and '1601 -> 80' in v for v in violations)
+        assert any('WBD' in v and '1578 -> 0' in v for v in violations)
+
+    def test_catches_unique_price_flatline(self):
+        prev = {'CBZ': self._series(100)}
+        curr = {'CBZ': self._series(100, flat=True)}
+        violations = step_validate.check_no_raw_coverage_regression(curr, prev)
+        assert len(violations) == 1
+        assert 'unique prices collapsed' in violations[0]
+
+    def test_allows_repair_of_previously_flatlined_series(self):
+        # Repairing CTRA/GTLS from 2205 constant values -> 1474 real trading closes must pass
+        prev = {'CTRA': self._series(2205, flat=True)}
+        curr = {'CTRA': self._series(1474, flat=False)}
+        assert step_validate.check_no_raw_coverage_regression(curr, prev) == []
+
+    def test_allows_mid_session_trim_and_missing_previous(self):
+        prev = {'VT': self._series(20)}
+        curr = {'VT': self._series(19)}
+        assert step_validate.check_no_raw_coverage_regression(curr, prev) == []
+        assert step_validate.check_no_raw_coverage_regression(curr, None) == []

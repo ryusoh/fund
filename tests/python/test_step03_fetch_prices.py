@@ -616,6 +616,7 @@ def _run_main(fetch_results, now_et, alpaca_result=None):
         patch.object(step03, 'fetch_polygon_daily_closes', return_value={}),
         patch.object(step03, 'fetch_alpaca_daily_closes', return_value=alpaca_result or {}),
         patch.object(step03, 'load_overrides', return_value=pd.DataFrame()),
+        patch.object(step03, 'load_existing_raw_prices', return_value=pd.DataFrame()),
         patch.object(step03, 'write_raw_json_prices'),
         patch.object(step03, 'write_prices'),
         patch.object(step03, 'append_changelog_entry'),
@@ -843,3 +844,183 @@ def test_rollover_retries_cover_the_full_window():
 
     assert mock_fetch.call_count == 15
     assert mock_time.sleep.call_count == 14
+
+
+# --- Committed-history preservation & stooq NotImplementedError handling ---
+
+
+def test_load_existing_raw_prices_handles_valid_missing_and_corrupt(tmp_path, caplog):
+    index = pd.date_range('2026-10-05', '2026-10-08', freq='D')
+    missing = tmp_path / 'missing.json'
+    assert step03.load_existing_raw_prices(index, path=missing).empty
+
+    corrupt = tmp_path / 'corrupt.json'
+    corrupt.write_text('{not valid json', encoding='utf-8')
+    with caplog.at_level(logging.WARNING):
+        assert step03.load_existing_raw_prices(index, path=corrupt).empty
+    assert 'Could not load existing raw prices' in caplog.text
+
+    valid = tmp_path / 'historical_prices.json'
+    valid.write_text(
+        '{"cbz": {"2026-10-05": 54.5, "2026-10-06": 55.0}, "BAD": {}}',
+        encoding='utf-8',
+    )
+    loaded = step03.load_existing_raw_prices(index, path=valid)
+    assert list(loaded.columns) == ['CBZ']
+    assert loaded.loc['2026-10-05', 'CBZ'] == 54.5
+    assert loaded.loc['2026-10-06', 'CBZ'] == 55.0
+    assert pd.isna(loaded.loc['2026-10-07', 'CBZ'])
+
+
+def test_is_collapsed_history_distinguishes_wipes_from_normal_updates():
+    idx = pd.date_range('2020-06-25', periods=1600, freq='D')
+    prev_full = pd.Series([50.0 + i * 0.01 for i in range(1600)], index=idx)
+
+    # 1596 -> 1 (CBZ/WBD pattern) and 1601 -> 80 (ROKU partial decay) and 1578 -> 0 (purge)
+    collapsed_1 = pd.Series([float('nan')] * 1599 + [55.0], index=idx)
+    collapsed_80 = pd.Series([float('nan')] * 1520 + [160.0] * 80, index=idx)
+    purged = pd.Series(float('nan'), index=idx)
+    assert step03._is_collapsed_history(collapsed_1, prev_full) is True
+    assert step03._is_collapsed_history(collapsed_80, prev_full) is True
+    assert step03._is_collapsed_history(purged, prev_full) is True
+
+    # Normal growth and minor 2-day gap must not count as collapsed
+    extended_idx = pd.date_range('2020-06-25', periods=1601, freq='D')
+    healthy_next = pd.Series([50.0 + i * 0.01 for i in range(1601)], index=extended_idx)
+    minor_gap = prev_full.copy()
+    minor_gap.iloc[-2:] = float('nan')
+    assert step03._is_collapsed_history(healthy_next, prev_full) is False
+    assert step03._is_collapsed_history(minor_gap, prev_full) is False
+
+    # Small (<10 pt) series protection & recovery from 1-row corruption
+    small_prev = pd.Series([10.0] * 7, index=idx[:7])
+    small_wiped = pd.Series([10.0], index=idx[:1])
+    assert step03._is_collapsed_history(small_wiped, small_prev) is True
+
+    prev_1_row = pd.Series([55.0], index=idx[-1:])
+    assert step03._is_collapsed_history(prev_full, prev_1_row) is False
+
+
+def test_preserve_existing_history_protects_missing_and_collapsed_tickers():
+    idx = pd.date_range('2026-09-01', periods=20, freq='D')
+    existing_raw = pd.DataFrame(
+        {
+            'CBZ': [50.0 + i for i in range(20)],
+            'ROKU': [100.0 + i for i in range(20)],
+            'CTRA': [32.0] * 20,  # stale constant in old raw JSON
+            'VT': [150.0 + i for i in range(19)] + [float('nan')],
+        },
+        index=idx,
+    )
+    # Fresh frame: CBZ purged (missing), ROKU collapsed to 1 row, CTRA has authoritative override,
+    # VT has all 20 fresh rows (or 19 fresh rows if today's bar lagged).
+    fresh_df = pd.DataFrame(
+        {
+            'ROKU': [float('nan')] * 19 + [160.5],
+            'CTRA': [25.0 + i for i in range(15)] + [float('nan')] * 5,
+            'VT': [150.0 + i for i in range(20)],
+        },
+        index=idx,
+    )
+
+    updated, preserved = step03.preserve_existing_history(
+        fresh_df,
+        existing_raw,
+        tickers=['CBZ', 'ROKU', 'CTRA', 'VT'],
+        override_tickers=['CTRA'],
+    )
+
+    assert preserved == ['CBZ', 'ROKU']
+    assert updated['CBZ'].equals(existing_raw['CBZ'])
+    assert updated['ROKU'].equals(existing_raw['ROKU'])
+    # Authoritative override wins over stale existing_raw for CTRA
+    assert updated['CTRA'].equals(fresh_df['CTRA'])
+    # Healthy fresh VT is untouched
+    assert updated['VT'].equals(fresh_df['VT'])
+
+
+def test_preserve_existing_history_then_refresh_stale_tails_rescues_today():
+    # If a held ticker's fresh response collapses up to yesterday, preserve_existing_history
+    # restores history up to yesterday so refresh_stale_tails can still rescue today via Alpaca.
+    idx = pd.date_range('2026-09-01', periods=20, freq='D')
+    existing_raw = pd.DataFrame(
+        {
+            'VT': [150.0 + i for i in range(19)] + [float('nan')],
+            '^GSPC': [5000.0 + i for i in range(20)],
+        },
+        index=idx,
+    )
+    fresh_df = pd.DataFrame({'^GSPC': [5000.0 + i for i in range(20)]}, index=idx)
+
+    preserved_df, preserved = step03.preserve_existing_history(
+        fresh_df, existing_raw, tickers=['VT', '^GSPC']
+    )
+    assert preserved == ['VT']
+
+    alpaca_tail = pd.Series(float('nan'), index=idx)
+    alpaca_tail.iloc[-1] = 169.5
+    with (
+        patch.object(step03, 'attempt_fallbacks', return_value={}),
+        patch.object(step03, 'fetch_polygon_daily_closes', return_value={}),
+        patch.object(step03, 'fetch_alpaca_daily_closes', return_value={'VT': alpaca_tail}),
+    ):
+        rescued_df, stale = step03.refresh_stale_tails(
+            preserved_df, ['VT', '^GSPC'], idx, idx[0], idx[-1]
+        )
+
+    assert stale == []
+    assert rescued_df.loc[idx[-1], 'VT'] == 169.5
+
+
+def test_fetch_stooq_price_disables_after_not_implemented(caplog):
+    mock_pdr = MagicMock()
+    mock_pdr.DataReader.side_effect = NotImplementedError("data_source='stooq' is not implemented")
+    with (
+        patch.object(step03, 'pdr', mock_pdr),
+        patch.object(step03, '_STOOQ_UNSUPPORTED', False),
+        caplog.at_level(logging.WARNING),
+    ):
+        assert step03.fetch_stooq_price('CBZ', DATE_INDEX[0], DATE_INDEX[-1]) is None
+        assert step03.fetch_stooq_price('ROKU', DATE_INDEX[0], DATE_INDEX[-1]) is None
+
+    assert mock_pdr.DataReader.call_count == 1
+    assert 'Stooq fallback unsupported' in caplog.text
+
+
+def test_main_preserves_missing_non_held_ticker_from_existing_raw():
+    transactions = pd.DataFrame(
+        {
+            'trade_date': [pd.Timestamp('2020-06-25'), pd.Timestamp('2023-07-05')],
+            'security': ['VT', 'CBZ'],
+        }
+    )
+    idx = pd.date_range('2020-06-25', '2020-06-28', freq='D')
+    existing_raw = pd.DataFrame(
+        {
+            'VT': [100.0, 101.0, 102.0, float('nan')],
+            'CBZ': [50.0, 51.0, 52.0, float('nan')],
+        },
+        index=idx,
+    )
+    fresh_vt = pd.DataFrame({'VT': [100.0, 101.0, 102.0, 103.0]}, index=idx)
+    written: dict[str, pd.DataFrame] = {}
+
+    with (
+        patch.object(step03, 'read_transactions', return_value=transactions),
+        patch.object(step03, 'determine_date_range', return_value=idx),
+        patch.object(step03, 'fetch_yfinance_prices', return_value=(fresh_vt, ['VT'], ['CBZ'])),
+        patch.object(step03, 'attempt_fallbacks', return_value={}),
+        patch.object(step03, 'load_overrides', return_value=pd.DataFrame()),
+        patch.object(step03, 'load_existing_raw_prices', return_value=existing_raw),
+        patch.object(step03, 'refresh_stale_tails', side_effect=lambda df, *a: (df, [])),
+        patch.object(
+            step03, 'write_raw_json_prices', side_effect=lambda df: written.setdefault('raw', df)
+        ),
+        patch.object(step03, 'write_prices', side_effect=lambda df: written.setdefault('pq', df)),
+        patch.object(step03, 'append_changelog_entry'),
+    ):
+        step03.main()
+
+    assert 'CBZ' in written['raw'].columns
+    assert written['raw']['CBZ'].dropna().tolist() == [50.0, 51.0, 52.0]
+    assert written['pq']['CBZ'].tolist() == [50.0, 51.0, 52.0, 52.0]

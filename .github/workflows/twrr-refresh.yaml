@@ -71,7 +71,7 @@ jobs:
                   python -m pip install --upgrade pip
                   pip install -r requirements.txt
                   pip install -r requirements-dev.txt
-                  pip install plotly kaleido pandas-datareader
+                  pip install plotly kaleido
 
             - name: Update fund price data
               if: steps.precheck.outputs.skip != 'true'
