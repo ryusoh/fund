@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
 jest.setTimeout(15000);
 
@@ -93,7 +94,7 @@ describe('Yield Chart Rendering & Interaction', () => {
         updateLegend = interactionModule.updateLegend;
         transactionState = stateModule.transactionState;
 
-        global.fetch = jest.fn(() =>
+        mockGlobalFetch(() =>
             Promise.resolve({
                 ok: true,
                 json: () => Promise.resolve(mockData),
@@ -233,6 +234,7 @@ describe('Yield Chart Right-Axis Alignment', () => {
     let drawYieldChart;
     let drawAxes;
     let generateConcreteTicks;
+    let fetchMock;
 
     const mockData = [
         { date: '2023-01-01', forward_yield: 1.5, ttm_income: 1000.0 },
@@ -313,7 +315,7 @@ describe('Yield Chart Right-Axis Alignment', () => {
         drawAxes = coreModule.drawAxes;
         generateConcreteTicks = coreModule.generateConcreteTicks;
 
-        global.fetch = jest.fn(() =>
+        fetchMock = mockGlobalFetch(() =>
             Promise.resolve({
                 ok: true,
                 json: () => Promise.resolve(mockData),
@@ -464,7 +466,7 @@ describe('Yield Chart Right-Axis Alignment', () => {
             { date: '2023-06-01', forward_yield: 8.0, ttm_income: 10000.0 },
         ];
 
-        global.fetch.mockImplementation(() =>
+        fetchMock.mockImplementation(() =>
             Promise.resolve({
                 ok: true,
                 json: () => Promise.resolve(disparateData),
@@ -497,7 +499,7 @@ describe('Yield Chart Right-Axis Alignment', () => {
             { date: '2024-01-01', forward_yield: 8.0, ttm_income: 1000.0 },
         ];
 
-        global.fetch.mockImplementation(() =>
+        fetchMock.mockImplementation(() =>
             Promise.resolve({
                 ok: true,
                 json: () => Promise.resolve(flatIncomeData),
@@ -601,7 +603,7 @@ describe('Yield Chart Label Toggle', () => {
         transactionState = stateModule.transactionState;
         getShowChartLabels = stateModule.getShowChartLabels;
 
-        global.fetch = jest.fn(() =>
+        mockGlobalFetch(() =>
             Promise.resolve({
                 ok: true,
                 json: () => Promise.resolve(mockData),

@@ -3,6 +3,7 @@ import {
     getScreenerSummaryText,
 } from '../../../../../js/transactions/terminal/handlers/screenerSummary.js';
 import { logger } from '../../../../../js/utils/logger.js';
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
 jest.mock('../../../../../js/utils/logger.js', () => ({
     logger: {
@@ -91,10 +92,11 @@ const SAMPLE_PAYLOAD = {
 
 describe('screenerSummary handler', () => {
     let originalFetch;
+    let fetchMock;
 
     beforeEach(() => {
         originalFetch = global.fetch;
-        global.fetch = jest.fn();
+        fetchMock = mockGlobalFetch();
         jest.clearAllMocks();
     });
 
@@ -131,7 +133,7 @@ describe('screenerSummary handler', () => {
     });
 
     it('fetches public screener JSON and handles errors gracefully', async () => {
-        global.fetch.mockResolvedValueOnce({
+        fetchMock.mockResolvedValueOnce({
             ok: true,
             json: jest.fn().mockResolvedValue(SAMPLE_PAYLOAD),
         });
@@ -142,12 +144,12 @@ describe('screenerSummary handler', () => {
         expect(text).toContain('NVDA');
         expect(text).not.toContain('AVGO');
 
-        global.fetch.mockResolvedValueOnce({ ok: false, status: 404 });
+        fetchMock.mockResolvedValueOnce({ ok: false, status: 404 });
         const httpErr = await getScreenerSummaryText();
         expect(logger.warn).toHaveBeenCalled();
         expect(httpErr).toContain('Error: Unable to load screener data.');
 
-        global.fetch.mockRejectedValueOnce(new Error('offline'));
+        fetchMock.mockRejectedValueOnce(new Error('offline'));
         const netErr = await getScreenerSummaryText();
         expect(netErr).toContain('Error: Unable to load screener data.');
     });

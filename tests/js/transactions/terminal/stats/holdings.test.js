@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
 // Mock dependencies
 jest.mock('../../../../../js/transactions/utils.js', () => ({
@@ -22,7 +23,7 @@ describe('Holdings Stats Module', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.fetch = jest.fn();
+        mockGlobalFetch();
         globalFetchSpy = global.fetch;
 
         buildLotSnapshotsMock =

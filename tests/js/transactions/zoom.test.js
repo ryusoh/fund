@@ -1,6 +1,7 @@
 /* global document */
 import { jest } from '@jest/globals';
 import { transactionState, setZoomed, isZoomed } from '../../../js/transactions/state.js';
+import { mockGlobalGsap } from '@tests/helpers/mockGlobalGsap.js';
 
 // Mock GSAP
 const timelineMock = {
@@ -8,14 +9,14 @@ const timelineMock = {
     onComplete: null,
 };
 
-global.gsap = {
+const gsapMock = mockGlobalGsap({
     timeline: jest.fn((opts) => {
         timelineMock.onComplete = opts?.onComplete || null;
         return timelineMock;
     }),
     to: jest.fn(),
     set: jest.fn(),
-};
+});
 
 function setupDom() {
     document.body.innerHTML = `
@@ -35,38 +36,50 @@ function setupDom() {
 
     // Mock getBoundingClientRect
     const terminal = document.getElementById('terminal');
-    terminal.getBoundingClientRect = () => ({
-        top: 100,
-        bottom: 300,
-        height: 200,
-    });
+    terminal.getBoundingClientRect = /** @type {() => DOMRect} */ (
+        () => ({
+            top: 100,
+            bottom: 300,
+            height: 200,
+        })
+    );
 
     // Mock getComputedStyle for margin
-    window.getComputedStyle = jest.fn((el) => {
-        if (el === terminal) {
-            return { marginBottom: '20px' };
-        }
-        return {};
-    });
+    window.getComputedStyle = /** @type {typeof getComputedStyle} */ (
+        /** @type {unknown} */ (
+            jest.fn((el) => {
+                if (el === terminal) {
+                    return { marginBottom: '20px' };
+                }
+                return {};
+            })
+        )
+    );
 
     const output = document.getElementById('terminalOutput');
-    output.getBoundingClientRect = () => ({
-        height: 270,
-    });
+    output.getBoundingClientRect = /** @type {() => DOMRect} */ (
+        () => ({
+            height: 270,
+        })
+    );
 
     const chart = document.getElementById('runningAmountSection');
-    chart.getBoundingClientRect = () => ({
-        top: 320,
-        bottom: 600,
-        height: 280,
-    });
+    chart.getBoundingClientRect = /** @type {() => DOMRect} */ (
+        () => ({
+            top: 320,
+            bottom: 600,
+            height: 280,
+        })
+    );
 
     const table = document.querySelector('.table-responsive-container');
-    table.getBoundingClientRect = () => ({
-        top: 320,
-        bottom: 700,
-        height: 380,
-    });
+    table.getBoundingClientRect = /** @type {() => DOMRect} */ (
+        () => ({
+            top: 320,
+            bottom: 700,
+            height: 380,
+        })
+    );
 }
 
 function resetState() {
@@ -115,14 +128,10 @@ describe('toggleZoom function', () => {
         setupDom();
 
         // Re-mock gsap for each test
-        global.gsap = {
-            timeline: jest.fn((opts) => ({
-                to: jest.fn().mockReturnThis(),
-                onComplete: opts?.onComplete,
-            })),
-            to: jest.fn(),
-            set: jest.fn(),
-        };
+        gsapMock.timeline = jest.fn((opts) => ({
+            to: jest.fn().mockReturnThis(),
+            onComplete: opts?.onComplete,
+        }));
 
         // Import state and zoom from the same module cache
         stateModule = await import('../../../js/transactions/state.js');
@@ -147,7 +156,7 @@ describe('toggleZoom function', () => {
             to: jest.fn().mockReturnThis(),
         };
         let completionCallback;
-        global.gsap.timeline = jest.fn((opts) => {
+        gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
             return mockTimeline;
         });
@@ -173,7 +182,7 @@ describe('toggleZoom function', () => {
             to: jest.fn().mockReturnThis(),
         };
         let completionCallback;
-        global.gsap.timeline = jest.fn((opts) => {
+        gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
             return mockTimeline;
         });
@@ -196,7 +205,7 @@ describe('toggleZoom function', () => {
             to: jest.fn().mockReturnThis(),
         };
         let completionCallback;
-        global.gsap.timeline = jest.fn((opts) => {
+        gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
             return mockTimeline;
         });
@@ -226,7 +235,7 @@ describe('toggleZoom function', () => {
             to: jest.fn().mockReturnThis(),
         };
         let completionCallback;
-        global.gsap.timeline = jest.fn((opts) => {
+        gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
             return mockTimeline;
         });
@@ -253,7 +262,7 @@ describe('toggleZoom function', () => {
         const animationTargets = [];
         let completionCallback;
 
-        global.gsap.timeline = jest.fn((opts) => {
+        gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
             return {
                 to: jest.fn((target) => {
@@ -294,17 +303,15 @@ describe('glass effect sync during zoom animation', () => {
             resumeResize: jest.fn(),
             syncResize: jest.fn(),
         };
-        document.getElementById('terminal').glassEffect = glassEffect;
+        /** @type {HTMLElement & { glassEffect?: unknown }} */ (
+            document.getElementById('terminal')
+        ).glassEffect = glassEffect;
 
         capturedOpts = null;
-        global.gsap = {
-            timeline: jest.fn((opts) => {
-                capturedOpts = opts;
-                return { to: jest.fn().mockReturnThis() };
-            }),
-            to: jest.fn(),
-            set: jest.fn(),
-        };
+        gsapMock.timeline = jest.fn((opts) => {
+            capturedOpts = opts;
+            return { to: jest.fn().mockReturnThis() };
+        });
 
         stateModule = await import('../../../js/transactions/state.js');
         stateModule.transactionState.isZoomed = false;
@@ -353,7 +360,9 @@ describe('glass effect sync during zoom animation', () => {
     });
 
     test('zoom still works when no glass effect is attached', async () => {
-        document.getElementById('terminal').glassEffect = null;
+        /** @type {HTMLElement & { glassEffect?: unknown }} */ (
+            document.getElementById('terminal')
+        ).glassEffect = null;
 
         const promise = toggleZoom();
         capturedOpts.onUpdate?.();
@@ -373,18 +382,14 @@ describe('zoom CSS classes', () => {
         setupDom();
 
         let completionCallback;
-        global.gsap = {
-            timeline: jest.fn((opts) => {
-                completionCallback = opts?.onComplete;
-                // Immediately call the completion callback to test class application
-                setTimeout(() => completionCallback?.(), 0);
-                return {
-                    to: jest.fn().mockReturnThis(),
-                };
-            }),
-            to: jest.fn(),
-            set: jest.fn(),
-        };
+        gsapMock.timeline = jest.fn((opts) => {
+            completionCallback = opts?.onComplete;
+            // Immediately call the completion callback to test class application
+            setTimeout(() => completionCallback?.(), 0);
+            return {
+                to: jest.fn().mockReturnThis(),
+            };
+        });
 
         stateModule = await import('../../../js/transactions/state.js');
         stateModule.transactionState.isZoomed = false;

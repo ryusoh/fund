@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
 function mockFetchResponse(payload) {
     return Promise.resolve({
@@ -37,7 +38,7 @@ describe('getFinancialStatsText', () => {
             },
         };
 
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             expect(url).not.toMatch(/[?&]t=\d+/);
             const normalized = url.split('?')[0];
             const payload = fixtures[normalized];
@@ -93,7 +94,7 @@ describe('getFinancialStatsText', () => {
             },
         };
 
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             const payload = fixtures[normalized];
             if (!payload) {
@@ -144,7 +145,7 @@ describe('getFinancialStatsText', () => {
             },
         };
 
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             const payload = fixtures[normalized];
             if (!payload) {
@@ -188,7 +189,7 @@ describe('getFinancialStatsText', () => {
             },
         };
 
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             const payload = fixtures[normalized];
             if (!payload) {
@@ -208,7 +209,7 @@ describe('getFinancialStatsText', () => {
     });
 
     test('handles fetch failures gracefully', async () => {
-        global.fetch = jest.fn(() =>
+        mockGlobalFetch(() =>
             Promise.resolve({
                 ok: false,
                 json: async () => ({}),
@@ -233,7 +234,7 @@ describe('getFinancialStatsText', () => {
             },
         };
 
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return mockFetchResponse(fixtures[normalized] || {});
         });
@@ -252,7 +253,7 @@ describe('getFinancialStatsText', () => {
             },
         };
         // Intentionally throw inside loadAnalysisDetails handling to hit the catch block and return null
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             if (url.includes('ERR.json')) {
                 return Promise.reject(new Error('Network failure'));
             }
@@ -275,9 +276,7 @@ describe('Additional branch coverage and error paths', () => {
     });
 
     test('getTechnicalStatsText empty tickers (line 199)', async () => {
-        global.fetch = jest.fn(() =>
-            Promise.resolve({ ok: true, json: async () => ({ tickers: [] }) })
-        );
+        mockGlobalFetch(() => Promise.resolve({ ok: true, json: async () => ({ tickers: [] }) }));
         const { getTechnicalStatsText } =
             await import('../../../../../js/transactions/terminal/stats/financial.js');
         const res = await getTechnicalStatsText();
@@ -291,7 +290,7 @@ describe('Additional branch coverage and error paths', () => {
             },
             '../data/analysis/ERR.json': { symbol: 'ERR' },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -307,7 +306,7 @@ describe('Additional branch coverage and error paths', () => {
                 tickers: [{ symbol: 'THROW', path: '../data/analysis/THROW.json' }],
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             if (normalized === '../data/analysis/THROW.json') {
                 return Promise.reject(new Error('Row error'));
@@ -321,7 +320,7 @@ describe('Additional branch coverage and error paths', () => {
     });
 
     test('getTechnicalStatsText handles overall index rejection (line 271-272)', async () => {
-        global.fetch = jest.fn(() => Promise.reject(new Error('Global error')));
+        mockGlobalFetch(() => Promise.reject(new Error('Global error')));
         const { getTechnicalStatsText } =
             await import('../../../../../js/transactions/terminal/stats/financial.js');
         const res = await getTechnicalStatsText();
@@ -338,7 +337,7 @@ describe('Additional branch coverage and error paths', () => {
                 forward_pe: { ticker_forward_pe: { TEST: 15.5 } },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -363,7 +362,7 @@ describe('Additional branch coverage and error paths', () => {
                 },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -377,7 +376,7 @@ describe('Additional branch coverage and error paths', () => {
         const fixtures = {
             '../data/analysis/index.json': { tickers: [{ symbol: 'NOPATH', path: '' }] },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -388,9 +387,7 @@ describe('Additional branch coverage and error paths', () => {
     });
 
     test('getFinancialStatsText empty tickers (line 97)', async () => {
-        global.fetch = jest.fn(() =>
-            Promise.resolve({ ok: true, json: async () => ({ tickers: [] }) })
-        );
+        mockGlobalFetch(() => Promise.resolve({ ok: true, json: async () => ({ tickers: [] }) }));
         const { getFinancialStatsText } =
             await import('../../../../../js/transactions/terminal/stats/financial.js');
         const res = await getFinancialStatsText();
@@ -414,7 +411,7 @@ describe('Additional branch coverage and error paths', () => {
                 },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -428,7 +425,7 @@ describe('Additional branch coverage and error paths', () => {
         const fixtures = {
             '../data/analysis/index.json': { tickers: 'not an array' },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -445,7 +442,7 @@ describe('Additional branch coverage and error paths', () => {
             },
             '../data/analysis/TEST.json': { market: { price: 100 } },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -459,7 +456,7 @@ describe('Additional branch coverage and error paths', () => {
         const fixtures = {
             '../data/analysis/index.json': { tickers: 'not an array' },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -476,7 +473,7 @@ describe('Additional branch coverage and error paths', () => {
             },
             '../data/analysis/TEST.json': { market: { price: 100 } },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -490,7 +487,7 @@ describe('Additional branch coverage and error paths', () => {
         const fixtures = {
             '../data/analysis/index.json': { tickers: [null, undefined] },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -513,7 +510,7 @@ describe('Additional branch coverage and error paths', () => {
                 market: { currency: '   ', price: 100 },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -536,7 +533,7 @@ describe('Additional branch coverage and error paths', () => {
                 forward_pe: { ticker_forward_pe: { TEST: ['a', 'b'] } },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -551,7 +548,7 @@ describe('Additional branch coverage and error paths', () => {
             '../data/analysis/index.json': { tickers: [{ path: '../data/analysis/TEST.json' }] },
             '../data/analysis/TEST.json': { market: { price: 100 } },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -577,7 +574,7 @@ describe('Additional branch coverage and error paths', () => {
             },
         };
         let fetchCount = 0;
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             fetchCount++;
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
@@ -605,7 +602,7 @@ describe('Additional branch coverage and error paths', () => {
         };
         // Reset modules so peRatioCache is null initially
         jest.resetModules();
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             if (normalized === '../data/output/figures/pe_ratio.json') {
                 return Promise.reject(new Error('Network error'));
@@ -624,7 +621,7 @@ describe('Additional branch coverage and error paths', () => {
                 tickers: [{ symbol: 'FAIL', path: '../data/analysis/FAIL.json' }],
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             if (normalized === '../data/analysis/FAIL.json') {
                 return Promise.resolve({ ok: false });
@@ -645,9 +642,7 @@ describe('Additional branch coverage and error paths', () => {
     });
 
     test('getTechnicalStatsText empty tickers (line 199)', async () => {
-        global.fetch = jest.fn(() =>
-            Promise.resolve({ ok: true, json: async () => ({ tickers: [] }) })
-        );
+        mockGlobalFetch(() => Promise.resolve({ ok: true, json: async () => ({ tickers: [] }) }));
         const { getTechnicalStatsText } =
             await import('../../../../../js/transactions/terminal/stats/financial.js');
         const res = await getTechnicalStatsText();
@@ -661,7 +656,7 @@ describe('Additional branch coverage and error paths', () => {
             },
             '../data/analysis/ERR.json': { symbol: 'ERR' },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -677,7 +672,7 @@ describe('Additional branch coverage and error paths', () => {
                 tickers: [{ symbol: 'THROW', path: '../data/analysis/THROW.json' }],
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             if (normalized === '../data/analysis/THROW.json') {
                 return Promise.reject(new Error('Row error'));
@@ -691,7 +686,7 @@ describe('Additional branch coverage and error paths', () => {
     });
 
     test('getTechnicalStatsText handles overall index rejection (line 271-272)', async () => {
-        global.fetch = jest.fn(() => Promise.reject(new Error('Global error')));
+        mockGlobalFetch(() => Promise.reject(new Error('Global error')));
         const { getTechnicalStatsText } =
             await import('../../../../../js/transactions/terminal/stats/financial.js');
         const res = await getTechnicalStatsText();
@@ -708,7 +703,7 @@ describe('Additional branch coverage and error paths', () => {
                 forward_pe: { ticker_forward_pe: { TEST: 15.5 } },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -733,7 +728,7 @@ describe('Additional branch coverage and error paths', () => {
                 },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -747,7 +742,7 @@ describe('Additional branch coverage and error paths', () => {
         const fixtures = {
             '../data/analysis/index.json': { tickers: [{ symbol: 'NOPATH', path: '' }] },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -758,9 +753,7 @@ describe('Additional branch coverage and error paths', () => {
     });
 
     test('getFinancialStatsText empty tickers (line 97)', async () => {
-        global.fetch = jest.fn(() =>
-            Promise.resolve({ ok: true, json: async () => ({ tickers: [] }) })
-        );
+        mockGlobalFetch(() => Promise.resolve({ ok: true, json: async () => ({ tickers: [] }) }));
         const { getFinancialStatsText } =
             await import('../../../../../js/transactions/terminal/stats/financial.js');
         const res = await getFinancialStatsText();
@@ -784,7 +777,7 @@ describe('Additional branch coverage and error paths', () => {
                 },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -798,7 +791,7 @@ describe('Additional branch coverage and error paths', () => {
         const fixtures = {
             '../data/analysis/index.json': { tickers: 'not an array' },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -815,7 +808,7 @@ describe('Additional branch coverage and error paths', () => {
             },
             '../data/analysis/TEST.json': { market: { price: 100 } },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -829,7 +822,7 @@ describe('Additional branch coverage and error paths', () => {
         const fixtures = {
             '../data/analysis/index.json': { tickers: 'not an array' },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -846,7 +839,7 @@ describe('Additional branch coverage and error paths', () => {
             },
             '../data/analysis/TEST.json': { market: { price: 100 } },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -860,7 +853,7 @@ describe('Additional branch coverage and error paths', () => {
         const fixtures = {
             '../data/analysis/index.json': { tickers: [null, undefined] },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -883,7 +876,7 @@ describe('Additional branch coverage and error paths', () => {
                 market: { currency: '   ', price: 100 },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -906,7 +899,7 @@ describe('Additional branch coverage and error paths', () => {
                 forward_pe: { ticker_forward_pe: { TEST: ['a', 'b'] } },
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -921,7 +914,7 @@ describe('Additional branch coverage and error paths', () => {
             '../data/analysis/index.json': { tickers: [{ path: '../data/analysis/TEST.json' }] },
             '../data/analysis/TEST.json': { market: { price: 100 } },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
         });
@@ -947,7 +940,7 @@ describe('Additional branch coverage and error paths', () => {
             },
         };
         let fetchCount = 0;
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             fetchCount++;
             const normalized = url.split('?')[0];
             return Promise.resolve({ ok: true, json: async () => fixtures[normalized] || {} });
@@ -975,7 +968,7 @@ describe('Additional branch coverage and error paths', () => {
         };
         // Reset modules so peRatioCache is null initially
         jest.resetModules();
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             if (normalized === '../data/output/figures/pe_ratio.json') {
                 return Promise.reject(new Error('Network error'));
@@ -994,7 +987,7 @@ describe('Additional branch coverage and error paths', () => {
                 tickers: [{ symbol: 'FAIL', path: '../data/analysis/FAIL.json' }],
             },
         };
-        global.fetch = jest.fn((url) => {
+        mockGlobalFetch((url) => {
             const normalized = url.split('?')[0];
             if (normalized === '../data/analysis/FAIL.json') {
                 return Promise.resolve({ ok: false });

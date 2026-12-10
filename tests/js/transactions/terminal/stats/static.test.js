@@ -3,6 +3,7 @@ import {
     getAnnualReturnText,
     getRatioText,
 } from '../../../../../js/transactions/terminal/stats/static.js';
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 import { logger } from '../../../../../js/utils/logger.js';
 
 jest.mock('../../../../../js/utils/logger.js', () => ({
@@ -16,7 +17,7 @@ describe('static stats', () => {
 
     beforeEach(() => {
         originalFetch = global.fetch;
-        global.fetch = jest.fn();
+        mockGlobalFetch();
         jest.clearAllMocks();
     });
 

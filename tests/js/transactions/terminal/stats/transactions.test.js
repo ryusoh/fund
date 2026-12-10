@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
 describe('transactions.js test without mocks', () => {
     let originalFetch;
@@ -66,7 +67,7 @@ describe('transactions.js test without mocks', () => {
 
     describe('getStatsText', () => {
         test('should fallback to txt if json fetch fails', async () => {
-            global.fetch = jest.fn((url) => {
+            mockGlobalFetch((url) => {
                 if (url.endsWith('.txt')) {
                     return Promise.resolve({ ok: true, text: () => Promise.resolve('TXT STATS') });
                 }
@@ -81,7 +82,7 @@ describe('transactions.js test without mocks', () => {
         });
 
         test('should return error string if both fetch fail', async () => {
-            global.fetch = jest.fn(() => Promise.resolve({ ok: false }));
+            mockGlobalFetch(() => Promise.resolve({ ok: false }));
             jest.resetModules();
             const freshModule2 =
                 await import('../../../../../js/transactions/terminal/stats/transactions.js');
@@ -90,7 +91,7 @@ describe('transactions.js test without mocks', () => {
         });
 
         test('should fall through to catch block if fetch throws', async () => {
-            global.fetch = jest.fn((url) => {
+            mockGlobalFetch((url) => {
                 if (url.endsWith('.json')) {
                     return Promise.reject(new Error('Network error'));
                 }
@@ -105,7 +106,7 @@ describe('transactions.js test without mocks', () => {
         });
 
         test('should return error string if fallback txt fetch throws', async () => {
-            global.fetch = jest.fn((url) => {
+            mockGlobalFetch((url) => {
                 if (url.endsWith('.json')) {
                     return Promise.resolve({ ok: false });
                 }
@@ -120,7 +121,7 @@ describe('transactions.js test without mocks', () => {
         });
 
         test('should load stats from json successfully and render table', async () => {
-            global.fetch = jest.fn((url) => {
+            mockGlobalFetch((url) => {
                 if (url.endsWith('.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -152,7 +153,7 @@ describe('transactions.js test without mocks', () => {
         });
 
         test('should use default counts and values if missing in json', async () => {
-            global.fetch = jest.fn((url) => {
+            mockGlobalFetch((url) => {
                 if (url.endsWith('.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -171,7 +172,7 @@ describe('transactions.js test without mocks', () => {
         });
 
         test('should default to USD if requested currency is not in currency_values', async () => {
-            global.fetch = jest.fn((url) => {
+            mockGlobalFetch((url) => {
                 if (url.endsWith('.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -195,7 +196,7 @@ describe('transactions.js test without mocks', () => {
         });
 
         test('should use cache on subsequent calls', async () => {
-            global.fetch = jest.fn((url) => {
+            mockGlobalFetch((url) => {
                 if (url.endsWith('.json')) {
                     return Promise.resolve({
                         ok: true,
@@ -222,7 +223,7 @@ describe('transactions.js test without mocks', () => {
         });
 
         test('empty string passed to currency defaults to USD', async () => {
-            global.fetch = jest.fn((url) => {
+            mockGlobalFetch((url) => {
                 if (url.endsWith('.json')) {
                     return Promise.resolve({
                         ok: true,

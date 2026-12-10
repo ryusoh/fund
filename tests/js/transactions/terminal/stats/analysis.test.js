@@ -1,7 +1,8 @@
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 describe('getConcentrationText', () => {
     beforeEach(() => {
         jest.resetModules();
-        global.fetch = jest.fn().mockResolvedValue({
+        mockGlobalFetch().mockResolvedValue({
             ok: true,
             json: async () => ({
                 VT: 4000,
@@ -84,7 +85,7 @@ describe('getConcentrationText', () => {
     });
 
     it('handles fetch failure for ETF HHI data', async () => {
-        global.fetch = jest.fn().mockResolvedValue({ ok: false });
+        mockGlobalFetch().mockResolvedValue({ ok: false });
         const { getConcentrationText } =
             await import('../../../../../js/transactions/terminal/stats/analysis.js');
         const result = await getConcentrationText();

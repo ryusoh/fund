@@ -3,6 +3,7 @@ import {
     loadYieldData,
     getCachedYieldData,
 } from '../../../../../js/transactions/chart/renderers/yield.js';
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
 jest.mock('../../../../../js/transactions/state.js', () => ({
     transactionState: {
@@ -51,7 +52,7 @@ describe('Yield Chart Renderer', () => {
         };
         const chartManager = { update: jest.fn() };
 
-        global.fetch = jest.fn(() =>
+        mockGlobalFetch(() =>
             Promise.resolve({
                 ok: false,
             })
@@ -71,7 +72,7 @@ describe('Yield Chart Renderer', () => {
 
         it('loadYieldData fetches once and caches the result', async () => {
             const mockData = [{ date: '2020-01-01', daily_dividend: 10 }];
-            global.fetch = jest.fn(() =>
+            mockGlobalFetch(() =>
                 Promise.resolve({
                     ok: true,
                     json: () => Promise.resolve(mockData),

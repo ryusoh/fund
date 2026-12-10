@@ -1,3 +1,4 @@
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 describe('Concentration Chart Renderer', () => {
     let ctx;
     let chartManager;
@@ -83,7 +84,7 @@ describe('Concentration Chart Renderer', () => {
             createTimeInterpolator: jest.fn(() => jest.fn()),
         }));
 
-        global.fetch = jest.fn(() =>
+        mockGlobalFetch(() =>
             Promise.resolve({
                 ok: true,
                 json: () => Promise.resolve({ SPY: 500 }),

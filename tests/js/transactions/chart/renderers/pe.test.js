@@ -1,9 +1,10 @@
 import { buildPESeries } from '../../../../../js/transactions/chart/renderers/pe.js';
+import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
 describe('loadPEData', () => {
     beforeEach(() => {
         jest.resetModules();
-        global.fetch = jest.fn();
+        mockGlobalFetch();
     });
 
     it('merges realtime data into pe_ratio correctly', async () => {
@@ -26,7 +27,7 @@ describe('loadPEData', () => {
             fetchRealTimeData: jest.fn().mockResolvedValue(mockRealtimeData),
         }));
 
-        global.fetch = jest.fn().mockResolvedValue({
+        mockGlobalFetch().mockResolvedValue({
             ok: true,
             json: () => Promise.resolve(mockPEData),
         });
@@ -71,7 +72,7 @@ describe('loadPEData', () => {
             fetchRealTimeData: jest.fn().mockResolvedValue(mockRealtimeData),
         }));
 
-        global.fetch = jest.fn().mockResolvedValue({
+        mockGlobalFetch().mockResolvedValue({
             ok: true,
             json: () => Promise.resolve(mockPEData),
         });
@@ -106,7 +107,7 @@ describe('loadPEData', () => {
             fetchRealTimeData: jest.fn().mockResolvedValue(mockRealtimeData),
         }));
 
-        global.fetch = jest.fn().mockResolvedValue({
+        mockGlobalFetch().mockResolvedValue({
             ok: true,
             json: () => Promise.resolve(mockPEData),
         });

@@ -16,7 +16,8 @@
             "@charts/*": ["./js/charts/*"],
             "@plugins/*": ["./js/plugins/*"],
             "@ui/*": ["./js/ui/*"],
-            "@utils/*": ["./js/utils/*"]
+            "@utils/*": ["./js/utils/*"],
+            "@tests/*": ["./tests/js/*"]
         }
     },
     "include": ["js/types/vendor-globals.d.ts", "js/**/*.js", "tests/js/**/*.js"],
