@@ -44,6 +44,9 @@ FLAGGED_COMMENTS = [
     'for "live" feel, maybe we do?',
     "Let's only append if date is new",
     'not sure this handles DST',
+    'Access the function - it may be exported or we need to test it indirectly',
+    "Since it's not exported, we'll test the behavior through the chart rendering",
+    "For now, let's import and test a mock version",
 ]
 
 CLEAN_COMMENTS = [

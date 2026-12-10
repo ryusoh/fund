@@ -46,9 +46,9 @@ THINKING_RE = re.compile(
     r'|^hold on\b'
     r'|^actually[,!?]'
     r'|^how about\b'
-    r"|^let'?s (?:check|see|try|look)\b"
-    r"|\blet'?s (?:assume|rely)\b"
-    r"|^let'?s only\b"
+    r"|\blet'?s (?:check|see|try|look|assume|rely|only|import|test|mock|just)\b"
+    r'|\bwe(?:\x27ll| need to) test\b'
+    r'|\bit may be\b.*\bor\b'
     r'|^this implies\b'
     r'|\bwe probably\b'
     r'|\bmaybe we\b'

@@ -83,8 +83,6 @@ describe('Volatility Chart Scaling', () => {
             '^LZ': [
                 { date: '2024-01-01', value: 1.0 },
                 { date: '2024-01-02', value: 1.01 },
-                // ... need 91 points for volatility, but let's mock the data processing if needed
-                // or just provide enough dummy data
             ],
         };
         // Fill up to 95 points so volatility can be calculated

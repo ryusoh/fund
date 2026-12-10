@@ -98,8 +98,7 @@ describe('Smoothing Utilities', () => {
 
         it('handles window sizes less than 1 safely (e.g. 0 or negative)', () => {
             const data = createData([1, 2, 3, 4, 5]);
-            // With window <= 0, start and end bounds evaluate to logic that might slice differently
-            // but JS slice handles it. Let's see how it behaves and assert it doesn't crash.
+            // With window <= 0, Array.prototype.slice handles out-of-bounds indices without throwing.
             const resultZero = simpleMovingAverage(data, 0, false);
             expect(resultZero.length).toBe(data.length);
 

@@ -184,9 +184,6 @@ describe('Regression: Chart Date Range Fixes', () => {
 
     beforeEach(async () => {
         jest.resetModules();
-        // Access the function - it may be exported or we need to test it indirectly
-        // Since it's not exported, we'll test the behavior through the chart rendering
-        // For now, let's import and test a mock version
         injectSyntheticStartPoint = injectSyntheticStartPointImpl;
     });
 
