@@ -220,6 +220,7 @@ describe('handleStatsCommand', () => {
     it('waits for a pending initial data load before computing stats', async () => {
         // Simulate the page before loadTransactions() has resolved
         jest.mocked(isTransactionDataReady).mockReturnValue(false);
+        /** @type {any} */
         let finishLoad;
         jest.mocked(whenTransactionDataReady).mockReturnValue(
             new Promise((resolve) => {

@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 /**
  * @jest-environment jsdom
  */
@@ -65,7 +66,7 @@ describe('quantum_shader coverage', () => {
             { virtual: true }
         );
 
-        require('@js/ambient/quantum_shader.js');
+        requireScript('@js/ambient/quantum_shader.js');
         document.dispatchEvent(new Event('DOMContentLoaded'));
 
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -185,7 +186,7 @@ describe('quantum_shader coverage', () => {
         });
 
         // Trigger the script
-        require('@js/ambient/quantum_shader.js');
+        requireScript('@js/ambient/quantum_shader.js');
         document.dispatchEvent(new Event('DOMContentLoaded'));
 
         // Wait for next tick so promises resolve
@@ -317,6 +318,6 @@ describe('quantum_shader coverage', () => {
             },
             { virtual: true }
         );
-        require('@js/ambient/quantum_shader.js');
+        requireScript('@js/ambient/quantum_shader.js');
     });
 });

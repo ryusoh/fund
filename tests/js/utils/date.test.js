@@ -34,6 +34,7 @@ describe('Date Utils', () => {
                 };
             };
 
+            /** @type {any} */
             let dateModule;
             jest.isolateModules(() => {
                 dateModule = require('../../../js/utils/date.js');

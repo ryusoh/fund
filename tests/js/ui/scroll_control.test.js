@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 describe('scroll_control.js', () => {
     let preventDefaultSpy;
     let scrollToSpy;
@@ -22,7 +23,7 @@ describe('scroll_control.js', () => {
 
         // Re-import the module to re-run its IIFE and attach event listeners
         jest.resetModules();
-        require('@ui/scroll_control.js');
+        requireScript('@ui/scroll_control.js');
     });
 
     afterEach(() => {

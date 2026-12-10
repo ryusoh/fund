@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { requireScript } from '@tests/helpers/requireScript.js';
 
 describe('nav_prefetch.js', () => {
     test('queueFetchTask handles cross-origin fetch options', async () => {
@@ -177,7 +178,7 @@ describe('nav_prefetch.js', () => {
 
     function loadScript() {
         jest.isolateModules(() => {
-            require('../../../js/ui/nav_prefetch.js');
+            requireScript('js/ui/nav_prefetch.js');
         });
     }
 
@@ -326,7 +327,7 @@ describe('nav_prefetch.js', () => {
             `;
 
             // Re-require to capture mocked window functions
-            require('../../../js/ui/nav_prefetch.js');
+            requireScript('js/ui/nav_prefetch.js');
 
             // finalizePrefetch uses setTimeout which calls drainQueue
             expect(timeoutMock).toHaveBeenCalled();

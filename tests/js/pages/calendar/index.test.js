@@ -208,7 +208,7 @@ describe('calendar page', () => {
         expect(mockCalHeatmapInstance.paint).toHaveBeenCalledTimes(1);
 
         // Capture paint config to exercise its callbacks
-        const paintArg = mockCalHeatmapInstance.paint.mock.calls[0][0];
+        const paintArg = /** @type {any} */ (mockCalHeatmapInstance.paint.mock.calls[0][0]);
         expect(paintArg).toBeDefined();
         // onMinDomainReached / onMaxDomainReached should toggle disabled state
         const prevEl = document.querySelector('#cal-prev');
@@ -232,7 +232,7 @@ describe('calendar page', () => {
         window.dispatchEvent(new Event('calendar-zoom-end'));
 
         // Exercise tooltip text function branches (lines 161-169)
-        const paintArg2 = mockCalHeatmapInstance.paint.mock.calls[0][0];
+        const paintArg2 = /** @type {any} */ (mockCalHeatmapInstance.paint.mock.calls[0][0]);
         const tooltipText = paintArg2.tooltip.text(new Date(), 0.0123, {
             format: () => '2025-01-01',
         });
@@ -286,7 +286,7 @@ describe('calendar page', () => {
 
         await initCalendar();
 
-        const paintArg = mockCalHeatmapInstance.paint.mock.calls[0][0];
+        const paintArg = /** @type {any} */ (mockCalHeatmapInstance.paint.mock.calls[0][0]);
         expect(paintArg.date.min.getUTCFullYear()).toBe(2025);
         expect(paintArg.date.min.getUTCMonth()).toBe(5); // June (0-based)
         expect(paintArg.date.start.getUTCFullYear()).toBe(2025);
@@ -346,7 +346,7 @@ describe('calendar page', () => {
 
         await initCalendar();
 
-        const paintArg = mockCalHeatmapInstance.paint.mock.calls[0][0];
+        const paintArg = /** @type {any} */ (mockCalHeatmapInstance.paint.mock.calls[0][0]);
         expect(paintArg.date.min.getUTCMonth()).toBe(3); // April
         expect(paintArg.date.start.getUTCMonth()).toBe(4); // May becomes the starting month
         expect(paintArg.range).toBe(3);
@@ -391,7 +391,7 @@ describe('calendar page', () => {
 
         await initCalendar();
 
-        const paintArg = mockCalHeatmapInstance.paint.mock.calls[0][0];
+        const paintArg = /** @type {any} */ (mockCalHeatmapInstance.paint.mock.calls[0][0]);
         const expectedMonth = parseInt(mockData.processedData[0].date.slice(5, 7), 10) - 1;
         expect(paintArg.date.min.getUTCFullYear()).toBe(2025);
         expect(paintArg.date.min.getUTCMonth()).toBe(expectedMonth);
@@ -443,7 +443,7 @@ describe('calendar page', () => {
 
         await initCalendar();
 
-        const paintArg = mockCalHeatmapInstance.paint.mock.calls[0][0];
+        const paintArg = /** @type {any} */ (mockCalHeatmapInstance.paint.mock.calls[0][0]);
         // The calendar should start at June (month index 5), not May
         expect(paintArg.date.start.getUTCMonth()).toBe(5); // June (0-based)
         expect(paintArg.date.start.getUTCFullYear()).toBe(2026);
@@ -499,7 +499,7 @@ describe('calendar page', () => {
 
         await initCalendar();
 
-        const paintArg = mockCalHeatmapInstance.paint.mock.calls[0][0];
+        const paintArg = /** @type {any} */ (mockCalHeatmapInstance.paint.mock.calls[0][0]);
         // range 1 → the start month IS the rightmost month: July, in UTC
         expect(paintArg.range).toBe(1);
         expect(paintArg.date.start.getUTCFullYear()).toBe(2026);
@@ -1154,7 +1154,7 @@ describe('calendar page', () => {
 
         await initCalendar();
 
-        const paintArg = mockCalHeatmapInstance.paint.mock.calls[0][0];
+        const paintArg = /** @type {any} */ (mockCalHeatmapInstance.paint.mock.calls[0][0]);
         const highlightDate = paintArg.date.highlight[0];
 
         // The highlight date must be UTC midnight on April 19, so Cal-Heatmap

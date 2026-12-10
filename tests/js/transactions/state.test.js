@@ -324,6 +324,7 @@ describe('transaction data readiness', () => {
     });
 
     test('reports not ready while a tracked load is pending, ready once it resolves', async () => {
+        /** @type {any} */
         let finishLoad;
         trackTransactionDataLoad(
             new Promise((resolve) => {
@@ -342,6 +343,7 @@ describe('transaction data readiness', () => {
 
     test('becomes ready even when the tracked load rejects', async () => {
         const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        /** @type {any} */
         let failLoad;
         trackTransactionDataLoad(
             new Promise((resolve, reject) => {

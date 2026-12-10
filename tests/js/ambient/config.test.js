@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 describe('Ambient Config', () => {
     let originalConsoleWarn;
 
@@ -13,7 +14,7 @@ describe('Ambient Config', () => {
     });
 
     it('should set default AMBIENT_CONFIG if none exists', () => {
-        require('../../../js/ambient/config.js');
+        requireScript('js/ambient/config.js');
         expect(window.AMBIENT_CONFIG).toEqual({
             enabled: true,
             minWidth: 1024,
@@ -30,7 +31,7 @@ describe('Ambient Config', () => {
 
     it('should merge with existing AMBIENT_CONFIG', () => {
         window.AMBIENT_CONFIG = { enabled: false, maxParticles: 100 };
-        require('../../../js/ambient/config.js');
+        requireScript('js/ambient/config.js');
         expect(window.AMBIENT_CONFIG.enabled).toBe(false);
         expect(window.AMBIENT_CONFIG.maxParticles).toBe(100);
         expect(window.AMBIENT_CONFIG.minWidth).toBe(1024);
@@ -41,7 +42,7 @@ describe('Ambient Config', () => {
             throw new Error('mock error');
         });
 
-        require('../../../js/ambient/config.js');
+        requireScript('js/ambient/config.js');
 
         expect(console.warn).toHaveBeenCalledWith(
             'Caught exception initializing ambient config:',

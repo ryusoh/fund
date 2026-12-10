@@ -234,6 +234,7 @@ describe('toggleZoom function', () => {
         const mockTimeline = {
             to: jest.fn().mockReturnThis(),
         };
+        /** @type {any} */
         let completionCallback;
         gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
@@ -385,7 +386,7 @@ describe('zoom CSS classes', () => {
         gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
             // Immediately call the completion callback to test class application
-            setTimeout(() => completionCallback?.(), 0);
+            setTimeout(() => completionCallback(), 0);
             return {
                 to: jest.fn().mockReturnThis(),
             };

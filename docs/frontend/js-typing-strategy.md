@@ -123,10 +123,26 @@ detour. The wiring itself is minutes.
 - **Ratchet:** pre-commit hook `tsc-js-tests-ratchet` runs
   `scripts/agents/check_js_test_types.js`, which counts
   `tsc -p jsconfig.test.json` errors and fails when the count exceeds
-  `tests/js/.typecheck-baseline` (1,057). Work the backlog down on edit;
+  `tests/js/.typecheck-baseline` (968). Work the backlog down on edit;
   after landing intentional fixes, refresh with
   `node scripts/agents/check_js_test_types.js --update`. `npm run
 typecheck:js:tests` stays the raw, non-gating count.
+
+### Phase 3 iteration 1 (2026-12-10) — rules E + F: 1,057 → 968
+
+- **Rule E** (TS18048/TS2722): `?.` does NOT silence "possibly
+  'undefined'" when the type is EXACTLY `undefined` (verified against tsc
+  5.9) — that is what a param-less `jest.fn` impl's `mock.calls[i][j]`
+  capture types as (empty-tuple index). The rule resolves the identifier's
+  declaration through the checker and annotates it with an any-cast JSDoc
+  tag (initialized captures) or a bare-declaration tag (`let x;`).
+- **Rule F** (TS2306): tests `require()` classic-script app files
+  (js/ambient/*.js and similar IIFEs loaded via `<script>` tags, so they
+  can never be ES modules). Rewrites the callee to `requireScript`
+  (tests/js/helpers/requireScript.js) — runtime-identical, but the
+  specifier becomes opaque to tsc's literal resolution. Root-relative
+  specifiers plus a `@`-alias passthrough keep jest's moduleNameMapper
+  working.
 
 **Still open (optional, incremental):** typing the remaining ~44k LOC of
 first-party app source — expand the `include` whitelist a module at a time,

@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 describe('Ambient Logic', () => {
     let originalConsoleWarn;
 
@@ -78,13 +79,13 @@ describe('Ambient Logic', () => {
     });
 
     it('should initialize Sketch when conditions are met', () => {
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         expect(window.Sketch.create).toHaveBeenCalled();
     });
 
     it('should not initialize if not enabled', () => {
         window.AMBIENT_CONFIG.enabled = false;
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         expect(window.Sketch.create).not.toHaveBeenCalled();
     });
 
@@ -92,7 +93,7 @@ describe('Ambient Logic', () => {
         window.URLSearchParams = jest
             .fn()
             .mockImplementation(() => ({ get: (key) => (key === 'ambient' ? 'debug' : null) }));
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         expect(window.Sketch.create).toHaveBeenCalled();
     });
 
@@ -102,7 +103,7 @@ describe('Ambient Logic', () => {
             configurable: true,
             value: 800,
         });
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         expect(window.Sketch.create).not.toHaveBeenCalled();
     });
 
@@ -111,7 +112,7 @@ describe('Ambient Logic', () => {
         window.matchMedia = jest.fn().mockImplementation(() => ({
             matches: true,
         }));
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         expect(window.Sketch.create).not.toHaveBeenCalled();
     });
 
@@ -120,18 +121,18 @@ describe('Ambient Logic', () => {
         window.matchMedia = jest.fn().mockImplementation(() => ({
             matches: true,
         }));
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         expect(window.Sketch.create).toHaveBeenCalled();
     });
 
     it('should abort if window.Sketch is undefined', () => {
         delete window.Sketch;
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         // If it reaches here without error, the test passes
     });
 
     it('should execute Sketch setup, update and draw methods', () => {
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         // Access the sketch object after ambient.js has augmented it
         const s = jest.mocked(window.Sketch.create).mock.results[0].value;
 
@@ -154,7 +155,7 @@ describe('Ambient Logic', () => {
             throw new Error('mock init error');
         });
 
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
 
         expect(console.warn).toHaveBeenCalledWith(
             'Caught exception in ambient setup:',
@@ -170,7 +171,7 @@ describe('Ambient Logic', () => {
         window.AMBIENT_CONFIG.densityDivisor = 20000;
         window.AMBIENT_CONFIG.speed = 0.1;
 
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
         const s = jest.mocked(window.Sketch.create).mock.results[0].value;
 
         // Verify Math.max logic worked
@@ -183,7 +184,7 @@ describe('Ambient Logic', () => {
             get: (key) => (key === 'ambient' ? 'on' : null),
         }));
         window.AMBIENT_CONFIG.maxParticles = 5;
-        require('../../../js/ambient/ambient.js');
+        requireScript('js/ambient/ambient.js');
 
         const s = jest.mocked(window.Sketch.create).mock.results[0].value;
         s.setup();

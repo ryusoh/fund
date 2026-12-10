@@ -31,6 +31,16 @@
  *      param with a string @type JSDoc tag — SUTs in this repo always fetch
  *      by URL string, so the contextual `string | Request | URL` from
  *      fetch's signature is needlessly wide.
+ *   E. TS18048 (value possibly 'undefined') / TS2722 (invoke possibly
+ *      'undefined') on an identifier captured from `.mock.calls[i][j]`:
+ *      annotate the declaration with an any-cast JSDoc tag — the capture
+ *      types as exactly `undefined` (empty-tuple index of a param-less
+ *      jest.fn impl), and `?.` provably does NOT silence the diagnostic
+ *      for exactly-undefined types (verified against tsc 5.9).
+ *   F. TS2306 `require('<literal>')` of a classic-script app file: rewrite
+ *      the callee to `requireScript` (tests/js/helpers/requireScript.js)
+ *      and inject the `@tests/` import — runtime-identical, but the
+ *      specifier becomes opaque to tsc's module resolution.
  *
  * Uses the typescript@5 API via the `typescript5` npm alias: the codemod
  * needs the classic programmatic API, while the repo's `typescript` v7
@@ -81,7 +91,7 @@ function climbTo(node, kind, maxSteps = 8) {
 class Edits {
     constructor() {
         this.byFile = new Map();
-        this.counts = { A: 0, B: 0, C: 0, D: 0, skip: 0 };
+        this.counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, skip: 0 };
     }
 
     add(rule, file, start, end, text) {
@@ -311,6 +321,112 @@ function ruleFetchParam(diag, sf, edits) {
     return true;
 }
 
+function ruleOptionalChain(diag, sf, checker, edits) {
+    const node = nodeAt(sf, diag.start);
+    if (node.kind !== ts.SyntaxKind.Identifier) {
+        return edits.skipped('E');
+    }
+    // The identifier is usually captured from `mock.calls[i][j]` where the
+    // jest.fn impl declares no params, so the element types as EXACTLY
+    // `undefined` (empty-tuple index) — not a union. Empirically (tsc 5.9)
+    // `?.` does NOT silence TS18048/TS2722 on an exactly-undefined type,
+    // so the fix is annotating the DECLARATION, found via symbol resolution.
+    // The declaration may be initialized from the capture, or bare (`let x;`)
+    // with the capture assigned later.
+    const symbol = checker.getSymbolAtLocation(node);
+    const decl = symbol && symbol.declarations ? symbol.declarations[0] : undefined;
+    if (!decl || decl.kind !== ts.SyntaxKind.VariableDeclaration) {
+        return edits.skipped('E');
+    }
+    if (!decl.initializer) {
+        const hasTypeTag =
+            decl.jsDoc &&
+            decl.jsDoc.some(
+                (j) => j.tags && j.tags.some((t) => t.tagName && t.tagName.getText(sf) === 'type')
+            );
+        const listText = decl.parent ? decl.parent.getText(sf).slice(0, 4) : '';
+        if (hasTypeTag || !/^let\s/.test(listText)) {
+            return edits.skipped('E');
+        }
+        const lineStart = sf.text.lastIndexOf('\n', decl.getStart(sf) - 1) + 1;
+        const indent = /^\s*/.exec(sf.text.slice(lineStart, decl.getEnd(sf)))[0];
+        const key = `${sf.fileName}:${decl.getStart(sf)}`;
+        if (edits.seenE && edits.seenE.has(key)) {
+            return;
+        }
+        edits.seenE = edits.seenE || new Set();
+        edits.seenE.add(key);
+        edits.add('E', sf.fileName, lineStart, lineStart, `${indent}/** @type {any} */\n`);
+        return;
+    }
+    const init = decl.initializer;
+    const isCallsCapture = /\.mock\.calls(\s*\[\s*\d+\s*\])+$/.test(init.getText(sf));
+    const isModuleMember =
+        diag.code === ts.Diagnostics.Cannot_invoke_an_object_which_is_possibly_undefined.code &&
+        init.kind === ts.SyntaxKind.PropertyAccessExpression;
+    if (!isCallsCapture && !isModuleMember) {
+        return edits.skipped('E');
+    }
+    const start = init.getStart(sf);
+    const key = `${sf.fileName}:${start}`;
+    if (edits.seenE && edits.seenE.has(key)) {
+        return;
+    }
+    edits.seenE = edits.seenE || new Set();
+    edits.seenE.add(key);
+    edits.add('E', sf.fileName, start, start, '/** @type {any} */ (');
+    edits.add('E', sf.fileName, init.getEnd(sf), init.getEnd(sf), ')');
+}
+
+function ruleRequireScript(diag, sf, edits) {
+    const node = nodeAt(sf, diag.start);
+    const call = climbTo(node, ts.SyntaxKind.CallExpression, 4);
+    if (!call || call.expression.kind !== ts.SyntaxKind.Identifier) {
+        return edits.skipped('F');
+    }
+    if (call.expression.getText(sf) !== 'require') {
+        return edits.skipped('F');
+    }
+    if (!call.arguments.length || call.arguments[0].kind !== ts.SyntaxKind.StringLiteral) {
+        return edits.skipped('F');
+    }
+    // The helper resolves against the repo root, so rewrite the literal
+    // from test-file-relative to root-relative.
+    const literal = call.arguments[0];
+    const spec = literal.text;
+    if (!spec.startsWith('.')) {
+        return edits.skipped('F');
+    }
+    const target = path.relative(ROOT, path.resolve(path.dirname(sf.fileName), spec));
+    const rootRel = target.split(path.sep).join('/');
+    const calleeStart = call.expression.getStart(sf);
+    const key = `${sf.fileName}:${calleeStart}`;
+    if (!edits.seenF || !edits.seenF.has(key)) {
+        edits.seenF = edits.seenF || new Set();
+        edits.seenF.add(key);
+        edits.add('F', sf.fileName, calleeStart, calleeStart + 'require'.length, 'requireScript');
+        edits.add(
+            'F',
+            sf.fileName,
+            literal.getStart(sf),
+            literal.getEnd(sf),
+            JSON.stringify(rootRel)
+        );
+    }
+    if (!edits.importDone || !edits.importDone.has(sf.fileName)) {
+        edits.importDone = edits.importDone || new Set();
+        edits.importDone.add(sf.fileName);
+        const importLine = "import { requireScript } from '@tests/helpers/requireScript.js';";
+        const imports = sf.statements.filter((s) => s.kind === ts.SyntaxKind.ImportDeclaration);
+        if (imports.length) {
+            const last = imports[imports.length - 1];
+            edits.add('F', sf.fileName, last.getEnd(sf), last.getEnd(sf), `\n${importLine}`);
+        } else {
+            edits.add('F', sf.fileName, 0, 0, `${importLine}\n`);
+        }
+    }
+}
+
 function tryArityEdit(edits, sf, arrow) {
     const names = plainParams(arrow);
     if (names === undefined || arrow.parameters.some((p) => p.dotDotDotToken)) {
@@ -401,6 +517,9 @@ function main() {
         2740: (d, sf) => ruleObjectLiteral(d, sf, checker, edits),
         2322: (d, sf) => ruleObjectLiteral(d, sf, checker, edits),
         2554: (d, sf) => ruleArity(d, sf, checker, edits),
+        18048: (d, sf) => ruleOptionalChain(d, sf, checker, edits),
+        2722: (d, sf) => ruleOptionalChain(d, sf, checker, edits),
+        2306: (d, sf) => ruleRequireScript(d, sf, edits),
     };
     for (const diag of diagnostics) {
         if (!diag.file || !TESTS_ONLY.test(diag.file.fileName)) {
@@ -413,11 +532,18 @@ function main() {
     }
     applyEdits(edits);
     const files = edits.byFile.size;
-    const total = edits.counts.A + edits.counts.B + edits.counts.C + edits.counts.D;
+    const total =
+        edits.counts.A +
+        edits.counts.B +
+        edits.counts.C +
+        edits.counts.D +
+        edits.counts.E +
+        edits.counts.F;
     console.log(
         `${DRY ? 'would apply' : 'applied'} ${total} edits across ${files} files ` +
             `(A: ${edits.counts.A}, B: ${edits.counts.B}, C: ${edits.counts.C}, ` +
-            `D: ${edits.counts.D}, skipped: ${edits.counts.skip})`
+            `D: ${edits.counts.D}, E: ${edits.counts.E}, F: ${edits.counts.F}, ` +
+            `skipped: ${edits.counts.skip})`
     );
 }
 

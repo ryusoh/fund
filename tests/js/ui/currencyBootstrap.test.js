@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 describe('currencyBootstrap', () => {
     let originalConsoleWarn;
 
@@ -24,7 +25,7 @@ describe('currencyBootstrap', () => {
     });
 
     const loadBootstrap = () => {
-        require('../../../js/ui/currencyBootstrap.js');
+        requireScript('js/ui/currencyBootstrap.js');
     };
 
     test('does nothing if localStorage does not have fund.selectedCurrency', () => {

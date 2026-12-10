@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 describe('video_warmup.js', () => {
     let video;
     let originalConnection;
@@ -59,7 +60,7 @@ describe('video_warmup.js', () => {
             configurable: true,
             value: 'complete',
         });
-        require('@ui/video_warmup.js');
+        requireScript('@ui/video_warmup.js');
     };
 
     test('skips warmup if connection is slow (saveData)', () => {
@@ -180,7 +181,7 @@ describe('video_warmup.js', () => {
             value: 'loading',
         });
         const addSpy = jest.spyOn(window, 'addEventListener');
-        require('@ui/video_warmup.js');
+        requireScript('@ui/video_warmup.js');
         expect(addSpy).toHaveBeenCalledWith('load', expect.any(Function), { once: true });
         addSpy.mockRestore();
     });
@@ -330,7 +331,7 @@ describe('video_warmup.js', () => {
             global.window = undefined;
 
             jest.isolateModules(() => {
-                require('@ui/video_warmup.js');
+                requireScript('@ui/video_warmup.js');
             });
             expect(true).toBe(true);
         } catch (err) {

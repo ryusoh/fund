@@ -1,4 +1,5 @@
-require('@testing-library/jest-dom');
+import { requireScript } from '@tests/helpers/requireScript.js';
+requireScript('@testing-library/jest-dom');
 
 describe('twrr.js', () => {
     let mockFetch;
@@ -35,7 +36,7 @@ describe('twrr.js', () => {
         });
 
         // Load the module dynamically
-        require('../../../../js/pages/performance/twrr.js');
+        requireScript('js/pages/performance/twrr.js');
 
         // Allow DOMContentLoaded and async functions to execute
         document.dispatchEvent(new Event('DOMContentLoaded'));
@@ -58,7 +59,7 @@ describe('twrr.js', () => {
             status: 500,
         });
 
-        require('../../../../js/pages/performance/twrr.js');
+        requireScript('js/pages/performance/twrr.js');
         document.dispatchEvent(new Event('DOMContentLoaded'));
         await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -74,7 +75,7 @@ describe('twrr.js', () => {
             json: jest.fn().mockResolvedValueOnce({ data: [] }),
         });
 
-        require('../../../../js/pages/performance/twrr.js');
+        requireScript('js/pages/performance/twrr.js');
         document.dispatchEvent(new Event('DOMContentLoaded'));
         await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -88,7 +89,7 @@ describe('twrr.js', () => {
             json: jest.fn().mockResolvedValueOnce({ data: 'not an array' }), // Invalid shape
         });
 
-        require('../../../../js/pages/performance/twrr.js');
+        requireScript('js/pages/performance/twrr.js');
         document.dispatchEvent(new Event('DOMContentLoaded'));
         await new Promise((resolve) => setTimeout(resolve, 0));
 

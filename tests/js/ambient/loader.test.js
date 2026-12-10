@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 describe('Ambient Loader', () => {
     let originalWindowMatchMedia;
     let originalInnerWidth;
@@ -48,7 +49,7 @@ describe('Ambient Loader', () => {
             matches: query === '(prefers-reduced-motion: reduce)',
         }));
 
-        require('../../../js/ambient/loader.js');
+        requireScript('js/ambient/loader.js');
 
         expect(appendChildSpy).not.toHaveBeenCalled();
     });
@@ -56,13 +57,13 @@ describe('Ambient Loader', () => {
     it('should abort if window innerWidth is less than 1024', () => {
         window.innerWidth = 800;
 
-        require('../../../js/ambient/loader.js');
+        requireScript('js/ambient/loader.js');
 
         expect(appendChildSpy).not.toHaveBeenCalled();
     });
 
     it('should load CSS and scripts if conditions are met', () => {
-        require('../../../js/ambient/loader.js');
+        requireScript('js/ambient/loader.js');
 
         expect(appendChildSpy).toHaveBeenCalled();
 
@@ -84,7 +85,7 @@ describe('Ambient Loader', () => {
             throw new Error('mock DOM error');
         });
 
-        require('../../../js/ambient/loader.js');
+        requireScript('js/ambient/loader.js');
 
         expect(console.warn).toHaveBeenCalledWith(
             'Caught exception initializing ambient loader:',

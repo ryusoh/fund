@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 describe('icon_font_ready', () => {
     let originalFonts;
 
@@ -29,7 +30,7 @@ describe('icon_font_ready', () => {
     });
 
     const loadIconFontReady = () => {
-        require('../../../js/ui/icon_font_ready.js');
+        requireScript('js/ui/icon_font_ready.js');
     };
 
     const mockDocumentFonts = (mockValue) => {

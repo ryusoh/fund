@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 /* global performance, KeyboardEvent */
 /**
  * @jest-environment jsdom
@@ -49,7 +50,7 @@ describe('Sketch coverage', () => {
 
         // Ensure fresh Sketch module evaluation
         jest.resetModules();
-        require('@js/ambient/sketch.js');
+        requireScript('@js/ambient/sketch.js');
         Sketch = window.Sketch;
     });
 

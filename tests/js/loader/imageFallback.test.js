@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 /**
  * @jest-environment jsdom
  */
@@ -20,7 +21,7 @@ describe('Image Fallback Loader', () => {
     });
 
     const loadScript = () => {
-        require('../../../js/loader/imageFallback.js');
+        requireScript('js/loader/imageFallback.js');
     };
 
     it('should ignore elements without data-fallbacks', () => {

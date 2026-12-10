@@ -313,6 +313,7 @@ describe('plot command date range handling', () => {
         const stateModule = require('../../../js/transactions/state.js');
         const localState = stateModule.transactionState;
 
+        /** @type {any} */
         let finishLoad;
         stateModule.trackTransactionDataLoad(
             new Promise((resolve) => {

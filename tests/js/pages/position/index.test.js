@@ -832,6 +832,7 @@ describe('position page entry point', () => {
     it('onHoverRow callback calls hoverSliceByTicker', async () => {
         jest.resetModules();
 
+        /** @type {any} */
         let capturedConfig;
         jest.mock('@ui/tableGlassEffect.js', () => ({
             TableGlassEffect: jest.fn().mockImplementation((sel, conf) => {

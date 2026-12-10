@@ -140,6 +140,7 @@ describe('Chart Helpers', () => {
                     return originalCreateElement(tagName);
                 };
 
+                /** @type {any} */
                 let isolatedParseColorToRgb;
                 await jest.isolateModulesAsync(async () => {
                     const module = await import('../../../../js/transactions/chart/helpers.js');
@@ -216,6 +217,7 @@ describe('Chart Helpers', () => {
                     return originalCreateElement(tagName);
                 };
 
+                /** @type {any} */
                 let isolatedColorWithAlpha;
                 await jest.isolateModulesAsync(async () => {
                     const module = await import('../../../../js/transactions/chart/helpers.js');

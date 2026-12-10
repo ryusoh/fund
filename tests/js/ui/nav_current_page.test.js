@@ -1,3 +1,4 @@
+import { requireScript } from '@tests/helpers/requireScript.js';
 describe('nav_current_page', () => {
     beforeEach(() => {
         // Reset the DOM
@@ -13,7 +14,7 @@ describe('nav_current_page', () => {
     };
 
     const loadNavCurrentPage = () => {
-        require('../../../js/ui/nav_current_page.js');
+        requireScript('js/ui/nav_current_page.js');
     };
 
     const createContainer = (html) => {

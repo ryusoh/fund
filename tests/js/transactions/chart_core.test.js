@@ -125,6 +125,7 @@ describe('createChartManager', () => {
 
         const renderAndCheck = async (type, mockFn, isDrawdownAbs = false) => {
             transactionState.activeChart = type;
+            /** @type {any} */
             let rafCallback;
             jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
                 rafCallback = cb;
@@ -183,6 +184,7 @@ describe('createChartManager', () => {
         };
         jest.spyOn(document, 'getElementById').mockReturnValue(mockCanvas);
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -212,6 +214,7 @@ describe('createChartManager', () => {
         };
         jest.spyOn(document, 'getElementById').mockReturnValue(mockCanvas);
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -230,6 +233,7 @@ describe('createChartManager', () => {
 
         jest.spyOn(document, 'getElementById').mockReturnValue(null);
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -249,6 +253,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -305,6 +310,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -361,6 +367,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -417,6 +424,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -473,6 +481,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -529,6 +538,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -585,6 +595,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -641,6 +652,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -697,6 +709,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -753,6 +766,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -809,6 +823,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
@@ -865,6 +880,7 @@ describe('createChartManager', () => {
 
         delete rendererCache['contribution'];
 
+        /** @type {any} */
         let rafCallback;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;
