@@ -69,14 +69,16 @@ const PANE_MARKUP = `
 
 const PANE_CHART_COLORS = {
     grid: 'rgba(255, 255, 255, 0.08)',
+    divider: 'rgba(255, 255, 255, 0.25)',
     line: '#c9d1d9',
     muted: '#8b949e',
     gold: '#f0b90b',
     green: '#34a853',
-    greenFill: 'rgba(52, 168, 83, 0.08)',
-    greenDeepFill: 'rgba(52, 168, 83, 0.14)',
-    goldFill: 'rgba(240, 185, 11, 0.09)',
-    redFill: 'rgba(234, 67, 53, 0.12)',
+    greenFill: 'rgba(29, 92, 46, 0.20)',
+    greenDeepFill: 'rgba(29, 92, 46, 0.34)',
+    goldFill: 'rgba(132, 102, 6, 0.20)',
+    redFill: 'rgba(129, 37, 29, 0.28)',
+    scenarioFill: 'rgba(13, 59, 102, 0.26)',
     red: '#ea4335',
     blue: '#64b5f6',
 };
@@ -90,6 +92,21 @@ const TOKEN_PROPERTIES = {
     blue: '--blue-color',
 };
 
+function darkenHexToRgba(hex, factor, alpha) {
+    if (typeof hex !== 'string') {
+        return null;
+    }
+    const hexMatch = hex.trim().match(/^#([0-9a-f]{6})$/i);
+    if (!hexMatch) {
+        return null;
+    }
+    const clampByte = (val) => Math.min(255, Math.max(0, Math.round(val)));
+    const r = clampByte(parseInt(hexMatch[1].slice(0, 2), 16) * factor);
+    const g = clampByte(parseInt(hexMatch[1].slice(2, 4), 16) * factor);
+    const b = clampByte(parseInt(hexMatch[1].slice(4, 6), 16) * factor);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function syncPaneChartColors() {
     if (!paneRoot || typeof getComputedStyle !== 'function') {
         return;
@@ -101,13 +118,18 @@ function syncPaneChartColors() {
             PANE_CHART_COLORS[key] = value;
         }
     });
-    const hexMatch = PANE_CHART_COLORS.green.match(/^#([0-9a-f]{6})$/i);
-    if (hexMatch) {
-        const r = parseInt(hexMatch[1].slice(0, 2), 16);
-        const g = parseInt(hexMatch[1].slice(2, 4), 16);
-        const b = parseInt(hexMatch[1].slice(4, 6), 16);
-        PANE_CHART_COLORS.greenFill = `rgba(${r}, ${g}, ${b}, 0.08)`;
-        PANE_CHART_COLORS.greenDeepFill = `rgba(${r}, ${g}, ${b}, 0.14)`;
+    const fillSpecs = [
+        ['greenFill', PANE_CHART_COLORS.green, 0.55, 0.2],
+        ['greenDeepFill', PANE_CHART_COLORS.green, 0.55, 0.34],
+        ['goldFill', PANE_CHART_COLORS.gold, 0.55, 0.2],
+        ['redFill', PANE_CHART_COLORS.red, 0.55, 0.28],
+    ];
+    for (let i = 0; i < fillSpecs.length; i++) {
+        const [key, hex, factor, alpha] = fillSpecs[i];
+        const rgba = darkenHexToRgba(hex, factor, alpha);
+        if (rgba) {
+            PANE_CHART_COLORS[key] = rgba;
+        }
     }
 }
 

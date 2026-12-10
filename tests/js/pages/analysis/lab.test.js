@@ -636,4 +636,19 @@ describe('analysis lab 2-view controller (WO5)', () => {
         Object.defineProperty(stage, 'scrollHeight', { configurable: true, value: 340 });
         expect(checkPaneViewportFit()).toEqual({ section: 'board', overflow: 40 });
     });
+
+    it('derives darkened semantic fill tokens in syncPaneChartColors from CSS custom properties', async () => {
+        const { root } = await setupLab();
+        const { syncPaneChartColors, PANE_CHART_COLORS } = lab.__analysisLabTesting;
+
+        root.style.setProperty('--green-color', '#34a853');
+        root.style.setProperty('--primary-color', '#f0b90b');
+        root.style.setProperty('--red-color', '#ea4335');
+        syncPaneChartColors();
+
+        expect(PANE_CHART_COLORS.greenFill).toBe('rgba(29, 92, 46, 0.2)');
+        expect(PANE_CHART_COLORS.greenDeepFill).toBe('rgba(29, 92, 46, 0.34)');
+        expect(PANE_CHART_COLORS.goldFill).toBe('rgba(132, 102, 6, 0.2)');
+        expect(PANE_CHART_COLORS.redFill).toBe('rgba(129, 37, 29, 0.28)');
+    });
 });

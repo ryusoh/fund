@@ -19,33 +19,82 @@ function loadJson(relPath) {
     return JSON.parse(fs.readFileSync(path.join(ROOT, relPath), 'utf-8'));
 }
 
-function makeStubCanvas(width = 672, height = 192) {
+function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {}) {
     const ops = [];
+    const strokeCalls = [];
+    const fillCalls = [];
+    const gradients = [];
     const attrs = {};
     const listeners = new Map();
+    let currentDash = [];
+    const stateStack = [];
     const ctx = {
+        strokeStyle: '#000',
+        fillStyle: '#000',
+        lineWidth: 1,
         setTransform: jest.fn((...args) => ops.push(['setTransform', ...args])),
         clearRect: jest.fn(),
-        save: jest.fn(),
-        restore: jest.fn(),
+        save: jest.fn(() => {
+            stateStack.push({
+                dash: [...currentDash],
+                strokeStyle: ctx.strokeStyle,
+                fillStyle: ctx.fillStyle,
+                lineWidth: ctx.lineWidth,
+            });
+        }),
+        restore: jest.fn(() => {
+            const prev = stateStack.pop();
+            if (prev) {
+                currentDash = prev.dash;
+                ctx.strokeStyle = prev.strokeStyle;
+                ctx.fillStyle = prev.fillStyle;
+                ctx.lineWidth = prev.lineWidth;
+            }
+        }),
         beginPath: jest.fn(),
         closePath: jest.fn(),
         moveTo: jest.fn(),
         lineTo: jest.fn(),
         arc: jest.fn(),
-        fill: jest.fn(),
-        stroke: jest.fn(),
+        fill: jest.fn(() => {
+            fillCalls.push({ fillStyle: ctx.fillStyle });
+        }),
+        stroke: jest.fn(() => {
+            strokeCalls.push({
+                strokeStyle: ctx.strokeStyle,
+                lineWidth: ctx.lineWidth,
+                dash: [...currentDash],
+            });
+        }),
         fillRect: jest.fn(),
         rect: jest.fn((...args) => ops.push(['rect', ...args])),
         roundRect: jest.fn((...args) => ops.push(['roundRect', ...args])),
-        setLineDash: jest.fn(),
+        setLineDash: jest.fn((dash) => {
+            currentDash = Array.isArray(dash) ? [...dash] : [];
+        }),
         fillText: jest.fn((text, x, y) => ops.push(['fillText', text, x, y])),
         measureText: jest.fn((text) => ({ width: String(text).length * 6 })),
     };
+    if (withGradients) {
+        ctx.createLinearGradient = jest.fn((x0, y0, x1, y1) => {
+            const stops = [];
+            const grad = {
+                type: 'linearGradient',
+                coords: [x0, y0, x1, y1],
+                stops,
+                addColorStop: jest.fn((offset, color) => stops.push([offset, color])),
+            };
+            gradients.push(grad);
+            return grad;
+        });
+    }
     return {
         width: 0,
         height: 0,
         ops,
+        strokeCalls,
+        fillCalls,
+        gradients,
         attrs,
         listeners,
         getContext: jest.fn(() => ctx),
@@ -369,5 +418,65 @@ describe('decisionChart (WO4)', () => {
             setCrosshairExternalUpdate(null);
             global.requestAnimationFrame = origRaf;
         }
+    });
+
+    it('harmonizes past zone seams, attenuated future dashed bands, white-alpha TODAY divider, and gradients', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const history = loadJson('data/analysis/GOOG.history.json');
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(goog, metrics, {
+            currentWeight: 0.2,
+            nowMs: NOW_MS,
+        });
+
+        // 1. Without createLinearGradient (fallback color path)
+        const fallbackCanvas = makeStubCanvas(672, 226, { withGradients: false });
+        renderDecisionChart(fallbackCanvas, { config: goog, history, decision, metrics }, {});
+
+        // Past valuation zone boundaries are stroked as solid 1px semi-transparent seams
+        const pastZoneBorders = fallbackCanvas.strokeCalls.filter(
+            (c) =>
+                c.lineWidth === 1 &&
+                c.dash.length === 0 &&
+                typeof c.strokeStyle === 'string' &&
+                c.strokeStyle.includes('0.38)')
+        );
+        expect(pastZoneBorders.length).toBe(4);
+
+        // Future dashed iso-CAGR curves use attenuated alpha (not opaque #34a853/#f0b90b/#ea4335)
+        const futureDashedBands = fallbackCanvas.strokeCalls.filter(
+            (c) => c.lineWidth === 1 && c.dash.length === 2 && c.dash[0] === 4 && c.dash[1] === 4
+        );
+        expect(futureDashedBands.length).toBe(4);
+        futureDashedBands.forEach((call) => {
+            expect(call.strokeStyle).toContain('0.48)');
+        });
+
+        // TODAY vertical divider uses white-alpha with [3, 3] dash
+        const todayDivider = fallbackCanvas.strokeCalls.find(
+            (c) => c.dash.length === 2 && c.dash[0] === 3 && c.dash[1] === 3
+        );
+        expect(todayDivider).toBeDefined();
+        expect(todayDivider.strokeStyle).toBe('rgba(255, 255, 255, 0.25)');
+        expect(todayDivider.lineWidth).toBe(1);
+
+        // Scenario rays & history fallback strokes
+        const baseRayFallback = fallbackCanvas.strokeCalls.find(
+            (c) => c.lineWidth === 1.5 && c.strokeStyle === '#64b5f6'
+        );
+        expect(baseRayFallback).toBeDefined();
+        const historyFallback = fallbackCanvas.strokeCalls.find(
+            (c) => c.lineWidth === 1.5 && c.strokeStyle === '#c9d1d9'
+        );
+        expect(historyFallback).toBeDefined();
+
+        // 2. With createLinearGradient (Canvas gradient path)
+        const gradCanvas = makeStubCanvas(672, 226, { withGradients: true });
+        renderDecisionChart(gradCanvas, { config: goog, history, decision, metrics }, {});
+        expect(gradCanvas.ctx.createLinearGradient).toHaveBeenCalledTimes(3);
+        const gradStrokes = gradCanvas.strokeCalls.filter(
+            (c) => c.lineWidth === 1.5 && c.strokeStyle?.type === 'linearGradient'
+        );
+        expect(gradStrokes.length).toBe(2);
     });
 });

@@ -18,16 +18,21 @@ import {
     _drawXAxisTickLabel,
     drawEndValue,
 } from '../../transactions/chart/core.js';
-import { formatCrosshairDateLabel, getMonoFontFamily } from '../../transactions/chart/helpers.js';
+import { BENCHMARK_GRADIENTS } from '../../transactions/chart/config.js';
+import {
+    colorWithAlpha,
+    formatCrosshairDateLabel,
+    getMonoFontFamily,
+} from '../../transactions/chart/helpers.js';
 import {
     drawCrosshairLine,
     drawCrosshairPoint,
     updateCrosshairUI,
 } from '../../transactions/chart/interaction.js';
 
-export const CHART_FONT_SIZE = 10;
+export const CHART_FONT_SIZE = 11;
 export const CHART_FONT_FAMILY = `${CHART_FONT_SIZE}px ${getMonoFontFamily()}`;
-export const DEFAULT_CHART_PADDING = { top: 12, right: 16, bottom: 24, left: 54 };
+export const DEFAULT_CHART_PADDING = { top: 16, right: 20, bottom: 28, left: 58 };
 export const UNIT_BREAK_LABEL = 'PRICE → TOTAL-RETURN VALUE';
 
 const LATEST_FX_DATE = '9999-12-31';
@@ -758,6 +763,61 @@ export function resolveCrosshairHit(pointerX, geometry) {
     };
 }
 
+function strokeSeriesPath(
+    ctx,
+    pts,
+    valueFn,
+    yScale,
+    plotTop,
+    plotBottom,
+    strokeStyle,
+    lineWidth,
+    dashed = false
+) {
+    if (pts.length < 2) {
+        return;
+    }
+    ctx.save();
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    if (dashed) {
+        ctx.setLineDash([4, 4]);
+    }
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < pts.length; i++) {
+        const val = valueFn(pts[i]);
+        if (!isFinitePositive(val)) {
+            continue;
+        }
+        const y = clamp(yScale(val), plotTop, plotBottom);
+        if (!started) {
+            ctx.moveTo(pts[i].x, y);
+            started = true;
+        } else {
+            ctx.lineTo(pts[i].x, y);
+        }
+    }
+    if (started) {
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function resolveHorizontalGradient(ctx, x0, x1, startColor, endColor) {
+    if (
+        typeof ctx.createLinearGradient === 'function' &&
+        Number.isFinite(x0) &&
+        Number.isFinite(x1)
+    ) {
+        const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+        grad.addColorStop(0, startColor);
+        grad.addColorStop(1, endColor);
+        return grad;
+    }
+    return null;
+}
+
 function paintZoneBands(ctx, geometry, colors) {
     const { mode, pastPoints, futureCurves, yScale, plotTop, plotBottom, plotRight, xToday } =
         geometry;
@@ -816,16 +876,37 @@ function paintZoneBands(ctx, geometry, colors) {
                 ]
               : [];
 
-    const greenDeep = colors.greenDeepFill || 'rgba(52, 168, 83, 0.14)';
-    const greenBuy = colors.greenFill || 'rgba(52, 168, 83, 0.08)';
-    const goldRich = colors.goldFill || 'rgba(240, 185, 11, 0.09)';
-    const redSell = colors.redFill || 'rgba(234, 67, 53, 0.12)';
+    const greenDeep = colors.greenDeepFill || 'rgba(29, 92, 46, 0.34)';
+    const greenBuy = colors.greenFill || 'rgba(29, 92, 46, 0.20)';
+    const goldRich = colors.goldFill || 'rgba(132, 102, 6, 0.20)';
+    const redSell = colors.redFill || 'rgba(129, 37, 29, 0.28)';
 
     [pastBandSeries, futureCurves].forEach((series) => {
         fillBandPoly(series, 'strongBuy', null, greenDeep);
         fillBandPoly(series, 'buy', 'strongBuy', greenBuy);
         fillBandPoly(series, 'sell', 'fair', goldRich);
         fillBandPoly(series, null, 'sell', redSell);
+    });
+
+    const pastBorderSpecs = [
+        { key: 'strongBuy', color: colors.green || '#34a853' },
+        { key: 'buy', color: colors.green || '#34a853' },
+        { key: 'fair', color: colors.gold || '#f0b90b' },
+        { key: 'sell', color: colors.red || '#ea4335' },
+    ];
+    const pastValidBands = pastBandSeries.filter((p) => p.bands);
+    pastBorderSpecs.forEach(({ key, color }) => {
+        strokeSeriesPath(
+            ctx,
+            pastValidBands,
+            (pt) => pt.bands[key],
+            yScale,
+            plotTop,
+            plotBottom,
+            colorWithAlpha(color, 0.38),
+            1,
+            false
+        );
     });
 
     if (geometry.bandToday) {
@@ -841,7 +922,7 @@ function paintZoneBands(ctx, geometry, colors) {
         ctx.textBaseline = 'middle';
         tags.forEach((tag) => {
             const y = clamp(yScale(tag.val), plotTop + 6, plotBottom - 6);
-            ctx.fillStyle = tag.color;
+            ctx.fillStyle = colorWithAlpha(tag.color, 0.78);
             ctx.fillText(tag.label, xToday - 4, y);
         });
         ctx.restore();
@@ -864,9 +945,11 @@ function paintAxesAndGrid(ctx, geometry, colors) {
     const plotHeight = plotBottom - plotTop;
     const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
     const monoFont = getMonoFontFamily();
+    const axisFontSize = isMobile ? 9 : CHART_FONT_SIZE;
+    const axisFont = `${axisFontSize}px ${monoFont}`;
 
     ctx.save();
-    ctx.font = CHART_FONT_FAMILY;
+    ctx.font = axisFont;
     ctx.strokeStyle = colors.grid || 'rgba(255, 255, 255, 0.08)';
     ctx.fillStyle = colors.muted || '#8b949e';
     ctx.lineWidth = 1;
@@ -890,7 +973,7 @@ function paintAxesAndGrid(ctx, geometry, colors) {
         { label: futureLabel, x: plotRight },
     ];
     _drawXAxisBaseline(ctx, axisPadding, plotWidth, plotHeight, isMobile, monoFont);
-    ctx.font = CHART_FONT_FAMILY;
+    ctx.font = axisFont;
     ctx.fillStyle = colors.muted || '#8b949e';
     xTicks.forEach((tick, idx) => {
         _drawXAxisTickLabel(ctx, tick, idx, tick.x, xTicks, axisPadding, plotHeight, isMobile);
@@ -927,29 +1010,16 @@ function paintCurvesAndRays(ctx, geometry, colors) {
     if (geometry.mode === 'thesis-broken') {
         return;
     }
-    const { futureCurves, scenarioRays, rightLabels, yScale, plotTop, plotBottom } = geometry;
-    const strokeSeries = (pts, valueFn, strokeStyle, lineWidth, dashed = false) => {
-        if (pts.length < 2) {
-            return;
-        }
-        ctx.save();
-        ctx.strokeStyle = strokeStyle;
-        ctx.lineWidth = lineWidth;
-        if (dashed) {
-            ctx.setLineDash([4, 4]);
-        }
-        ctx.beginPath();
-        for (let i = 0; i < pts.length; i++) {
-            const y = clamp(yScale(valueFn(pts[i])), plotTop, plotBottom);
-            if (i === 0) {
-                ctx.moveTo(pts[i].x, y);
-            } else {
-                ctx.lineTo(pts[i].x, y);
-            }
-        }
-        ctx.stroke();
-        ctx.restore();
-    };
+    const {
+        futureCurves,
+        scenarioRays,
+        rightLabels,
+        yScale,
+        plotTop,
+        plotBottom,
+        xToday,
+        plotRight,
+    } = geometry;
 
     const bandKeys = [
         { key: 'strongBuy', color: colors.green || '#34a853' },
@@ -958,14 +1028,37 @@ function paintCurvesAndRays(ctx, geometry, colors) {
         { key: 'sell', color: colors.red || '#ea4335' },
     ];
     bandKeys.forEach(({ key, color }) => {
-        strokeSeries(futureCurves, (pt) => pt.bands[key], color, 1, true);
+        strokeSeriesPath(
+            ctx,
+            futureCurves,
+            (pt) => pt.bands[key],
+            yScale,
+            plotTop,
+            plotBottom,
+            colorWithAlpha(color, 0.48),
+            1,
+            true
+        );
     });
+
+    const baseBlueGradient = BENCHMARK_GRADIENTS['^GSPC'] || ['#0d3b66', '#64b5f6'];
+    const baseDarkBlue = baseBlueGradient[0];
+    const baseLightBlue = colors.blue || baseBlueGradient[1];
 
     const bullRay = findScenarioRay(scenarioRays, 'bull');
     const bearRay = findScenarioRay(scenarioRays, 'bear');
     if (bullRay && bearRay && bullRay.points.length >= 2 && bearRay.points.length >= 2) {
         ctx.save();
-        ctx.fillStyle = colors.scenarioFill || 'rgba(100, 181, 246, 0.07)';
+        ctx.fillStyle =
+            resolveHorizontalGradient(
+                ctx,
+                xToday,
+                plotRight,
+                colorWithAlpha(baseDarkBlue, 0.28),
+                colorWithAlpha(baseLightBlue, 0.14)
+            ) ||
+            colors.scenarioFill ||
+            'rgba(13, 59, 102, 0.26)';
         ctx.beginPath();
         for (let i = 0; i < bullRay.points.length; i++) {
             ctx.lineTo(
@@ -984,21 +1077,29 @@ function paintCurvesAndRays(ctx, geometry, colors) {
         ctx.restore();
     }
 
+    const baseRayStroke =
+        resolveHorizontalGradient(ctx, xToday, plotRight, baseDarkBlue, baseLightBlue) ||
+        baseLightBlue;
+    const secondaryRayStroke = colorWithAlpha(colors.line || '#c9d1d9', 0.72);
     scenarioRays.forEach((ray) => {
         const isBase = String(ray.id || ray.name || '')
             .toLowerCase()
             .startsWith('base');
-        strokeSeries(
+        strokeSeriesPath(
+            ctx,
             ray.points,
             (pt) => pt.value,
-            isBase ? colors.blue || '#64b5f6' : colors.line || '#c9d1d9',
-            isBase ? 2 : 1.25,
+            yScale,
+            plotTop,
+            plotBottom,
+            isBase ? baseRayStroke : secondaryRayStroke,
+            isBase ? 1.5 : 1,
             false
         );
     });
 
     const axisPadding = { left: geometry.plotLeft, top: geometry.plotTop };
-    const plotWidth = geometry.plotRight - geometry.plotLeft;
+    const plotWidth = plotRight - geometry.plotLeft;
     const plotHeight = plotBottom - plotTop;
     const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
     const drawnBounds = [];
@@ -1006,10 +1107,10 @@ function paintCurvesAndRays(ctx, geometry, colors) {
 
     ctx.save();
     orderedLabels.forEach((item) => {
-        const color = item.isBase ? colors.blue || '#64b5f6' : colors.line || '#c9d1d9';
+        const color = item.isBase ? baseLightBlue : colors.line || '#c9d1d9';
         const bounds = drawEndValue(
             ctx,
-            geometry.plotRight,
+            plotRight,
             item.targetY,
             item.label,
             color,
@@ -1029,11 +1130,12 @@ function paintCurvesAndRays(ctx, geometry, colors) {
 }
 
 function paintTodayAndHistory(ctx, geometry, colors) {
-    const { xToday, plotTop, plotBottom, pastPoints, todayPrice, yScale, mode } = geometry;
+    const { xToday, plotLeft, plotTop, plotBottom, pastPoints, todayPrice, yScale, mode } =
+        geometry;
     ctx.save();
-    ctx.strokeStyle = colors.muted || '#8b949e';
+    ctx.strokeStyle = colors.divider || 'rgba(255, 255, 255, 0.25)';
     ctx.lineWidth = 1;
-    ctx.setLineDash([2, 3]);
+    ctx.setLineDash([3, 3]);
     ctx.beginPath();
     ctx.moveTo(xToday, plotTop);
     ctx.lineTo(xToday, plotBottom);
@@ -1041,10 +1143,20 @@ function paintTodayAndHistory(ctx, geometry, colors) {
     ctx.restore();
 
     if (pastPoints.length > 0) {
+        const lineColor = colors.line || '#c9d1d9';
+        const historyStroke =
+            mode === 'thesis-broken'
+                ? colors.red || '#ea4335'
+                : resolveHorizontalGradient(
+                      ctx,
+                      plotLeft,
+                      xToday,
+                      colorWithAlpha(lineColor, 0.65),
+                      lineColor
+                  ) || lineColor;
         ctx.save();
-        ctx.strokeStyle =
-            mode === 'thesis-broken' ? colors.red || '#ea4335' : colors.line || '#c9d1d9';
-        ctx.lineWidth = 1.75;
+        ctx.strokeStyle = historyStroke;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         for (let i = 0; i < pastPoints.length; i++) {
             const y = clamp(yScale(pastPoints[i].close), plotTop, plotBottom);
