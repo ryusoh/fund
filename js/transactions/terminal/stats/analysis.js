@@ -184,6 +184,99 @@ function calculateAdjustedHhiContribution(ticker, normalizedWeight) {
     return normalizedWeight * normalizedWeight;
 }
 
+function parseLotTransaction(transaction, splitHistory) {
+    const rawSymbol = typeof transaction.security === 'string' ? transaction.security : '';
+    const normalizedTicker = normalizeTickerKey(rawSymbol);
+    if (!rawSymbol || !normalizedTicker) {
+        return null;
+    }
+    const tradeDate = parseDateStrict(transaction.tradeDate);
+    if (!tradeDate) {
+        return null;
+    }
+    const quantity = parseFloat(transaction.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+        return null;
+    }
+    const adjustment = getSplitAdjustment(splitHistory, rawSymbol, transaction.tradeDate);
+    const adjustedQty = quantity * (Number.isFinite(adjustment) ? adjustment : 1);
+    if (!Number.isFinite(adjustedQty) || adjustedQty <= 0) {
+        return null;
+    }
+    return { normalizedTicker, tradeDate, adjustedQty };
+}
+
+function applyBuyToLots(normalizedTicker, adjustedQty, tradeDate, lotsState) {
+    const { lotsByTicker, currentPeriodStart, currentPeriodShares } = lotsState;
+    const lots = lotsByTicker.get(normalizedTicker) || [];
+    lots.push({ qty: adjustedQty, date: tradeDate });
+    lotsByTicker.set(normalizedTicker, lots);
+    if (!currentPeriodStart.has(normalizedTicker)) {
+        currentPeriodStart.set(normalizedTicker, tradeDate);
+        currentPeriodShares.set(normalizedTicker, 0);
+    }
+    const periodTotal = currentPeriodShares.get(normalizedTicker) || 0;
+    currentPeriodShares.set(normalizedTicker, periodTotal + adjustedQty);
+}
+
+function applySellToLots(normalizedTicker, adjustedQty, tradeDate, lotsState) {
+    const { lotsByTicker, closedSales, currentPeriodStart, currentPeriodShares, closedPeriods } =
+        lotsState;
+    const lots = lotsByTicker.get(normalizedTicker) || [];
+    let remaining = adjustedQty;
+    while (remaining > 0 && lots.length > 0) {
+        const lot = lots[0];
+        const used = Math.min(remaining, lot.qty);
+        const holdingDays =
+            lot.date && tradeDate ? Math.max(0, (tradeDate - lot.date) / MS_IN_DAY) : null;
+        if (Number.isFinite(holdingDays) && used > 0) {
+            closedSales.push({
+                ticker: normalizedTicker,
+                qty: used,
+                days: holdingDays,
+                opened: lot.date,
+                closed: tradeDate,
+            });
+        }
+        lot.qty -= used;
+        remaining -= used;
+        if (lot.qty <= 1e-8) {
+            lots.shift();
+        }
+    }
+    if (lots.length > 0) {
+        lotsByTicker.set(normalizedTicker, lots);
+    } else {
+        lotsByTicker.delete(normalizedTicker);
+        const periodStart = currentPeriodStart.get(normalizedTicker);
+        if (periodStart instanceof Date) {
+            const totalShares = currentPeriodShares.get(normalizedTicker) || 0;
+            closedPeriods.push({
+                ticker: normalizedTicker,
+                start: periodStart,
+                end: tradeDate,
+                shares: totalShares,
+            });
+        }
+        currentPeriodStart.delete(normalizedTicker);
+        currentPeriodShares.delete(normalizedTicker);
+    }
+}
+
+function processLedgerTransaction(transaction, splitHistory, lotsState) {
+    const parsed = parseLotTransaction(transaction, splitHistory);
+    if (!parsed) {
+        return;
+    }
+    const rawOrderType = typeof transaction.orderType === 'string' ? transaction.orderType : '';
+    const normalizedOrderType = rawOrderType.toLowerCase();
+    if (normalizedOrderType === 'buy') {
+        applyBuyToLots(parsed.normalizedTicker, parsed.adjustedQty, parsed.tradeDate, lotsState);
+    } else if (normalizedOrderType === 'sell') {
+        applySellToLots(parsed.normalizedTicker, parsed.adjustedQty, parsed.tradeDate, lotsState);
+    }
+}
+
 export function buildLotSnapshots() {
     const transactions = Array.isArray(transactionState.allTransactions)
         ? [...transactionState.allTransactions]
@@ -217,78 +310,16 @@ export function buildLotSnapshots() {
     const currentPeriodShares = new Map();
     const closedPeriods = [];
 
-    sorted.forEach((transaction) => {
-        const rawSymbol = typeof transaction.security === 'string' ? transaction.security : '';
-        const orderType = typeof transaction.orderType === 'string' ? transaction.orderType : '';
-        const normalizedTicker = normalizeTickerKey(rawSymbol);
-        if (!rawSymbol || !normalizedTicker) {
-            return;
-        }
-        const tradeDate = parseDateStrict(transaction.tradeDate);
-        if (!tradeDate) {
-            return;
-        }
-        const quantity = parseFloat(transaction.quantity);
-        if (!Number.isFinite(quantity) || quantity <= 0) {
-            return;
-        }
-        const adjustment = getSplitAdjustment(splitHistory, rawSymbol, transaction.tradeDate);
-        const adjustedQty = quantity * (Number.isFinite(adjustment) ? adjustment : 1);
-        if (!Number.isFinite(adjustedQty) || adjustedQty <= 0) {
-            return;
-        }
+    const lotsState = {
+        lotsByTicker,
+        closedSales,
+        currentPeriodStart,
+        currentPeriodShares,
+        closedPeriods,
+    };
 
-        const lots = lotsByTicker.get(normalizedTicker) || [];
-        const normalizedOrderType = orderType.toLowerCase();
-        if (normalizedOrderType === 'buy') {
-            lots.push({ qty: adjustedQty, date: tradeDate });
-            lotsByTicker.set(normalizedTicker, lots);
-            if (!currentPeriodStart.has(normalizedTicker)) {
-                currentPeriodStart.set(normalizedTicker, tradeDate);
-                currentPeriodShares.set(normalizedTicker, 0);
-            }
-            const periodTotal = currentPeriodShares.get(normalizedTicker) || 0;
-            currentPeriodShares.set(normalizedTicker, periodTotal + adjustedQty);
-        } else if (normalizedOrderType === 'sell') {
-            let remaining = adjustedQty;
-            while (remaining > 0 && lots.length > 0) {
-                const lot = lots[0];
-                const used = Math.min(remaining, lot.qty);
-                const holdingDays =
-                    lot.date && tradeDate ? Math.max(0, (tradeDate - lot.date) / MS_IN_DAY) : null;
-                if (Number.isFinite(holdingDays) && used > 0) {
-                    closedSales.push({
-                        ticker: normalizedTicker,
-                        qty: used,
-                        days: holdingDays,
-                        opened: lot.date,
-                        closed: tradeDate,
-                    });
-                }
-                lot.qty -= used;
-                remaining -= used;
-                if (lot.qty <= 1e-8) {
-                    lots.shift();
-                }
-            }
-            if (lots.length > 0) {
-                lotsByTicker.set(normalizedTicker, lots);
-            } else {
-                lotsByTicker.delete(normalizedTicker);
-                const periodStart = currentPeriodStart.get(normalizedTicker);
-                if (periodStart instanceof Date) {
-                    const totalShares = currentPeriodShares.get(normalizedTicker) || 0;
-                    closedPeriods.push({
-                        ticker: normalizedTicker,
-                        start: periodStart,
-                        end: tradeDate,
-                        shares: totalShares,
-                    });
-                }
-                currentPeriodStart.delete(normalizedTicker);
-                currentPeriodShares.delete(normalizedTicker);
-            }
-        }
+    sorted.forEach((transaction) => {
+        processLedgerTransaction(transaction, splitHistory, lotsState);
     });
 
     return {

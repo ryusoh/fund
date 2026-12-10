@@ -126,54 +126,64 @@ function buildCompositionDisplayOrder(
     const order = filteredOthers ? [...selectedOrder, 'Others'] : selectedOrder;
     return { order, filteredOthers, filteredReference };
 }
-function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
-    // 1. Validate Data
-    const valueMode = options.valueMode === 'absolute' ? 'absolute' : 'percent';
-    if (
-        !data ||
-        typeof data !== 'object' ||
-        !Array.isArray(data.dates) ||
-        data.dates.length === 0
-    ) {
-        chartLayouts.composition = null;
-        chartLayouts.compositionAbs = null;
-        updateCrosshairUI(null, null);
-        const emptyState = document.getElementById('runningAmountEmpty');
-        if (emptyState) {
-            emptyState.style.display = 'block';
-        }
-        return;
-    }
+
+function isCompositionDataValid(data) {
+    return Boolean(
+        data && typeof data === 'object' && Array.isArray(data.dates) && data.dates.length > 0
+    );
+}
+
+function setRunningAmountEmptyState(visible) {
     const emptyState = document.getElementById('runningAmountEmpty');
     if (emptyState) {
-        emptyState.style.display = 'none';
+        emptyState.style.display = visible ? 'block' : 'none';
     }
-    // 2. Setup Canvas Geometry and Static-Layer Cache Key
-    const layoutKey = valueMode === 'absolute' ? 'compositionAbs' : 'composition';
-    const selectedCurrency = transactionState.selectedCurrency || 'USD';
-    const { chartDateRange } = transactionState;
-    const explicitTickerFilters = getCompositionFilterTickers();
-    const assetClassFilter = getCompositionAssetClassFilter();
-    const canvas = ctx.canvas;
+}
+
+function clearCurrentCompositionLayout(valueMode) {
+    if (valueMode === 'absolute') {
+        chartLayouts.compositionAbs = null;
+    } else {
+        chartLayouts.composition = null;
+    }
+}
+
+function clearCompositionLayout(valueMode) {
+    if (valueMode === 'absolute') {
+        chartLayouts.composition = null;
+    } else {
+        chartLayouts.compositionAbs = null;
+    }
+}
+
+function resolveChartMetrics(canvas) {
     const canvasWidth = canvas.offsetWidth;
     const canvasHeight = canvas.offsetHeight;
     const isMobile = window.innerWidth <= 768;
     const padding = isMobile
         ? { top: 15, right: 18, bottom: 36, left: 48 }
         : { top: 22, right: 26, bottom: 48, left: 68 };
-    const plotWidth = canvasWidth - padding.left - padding.right;
-    const plotHeight = canvasHeight - padding.top - padding.bottom;
-    if (plotWidth <= 0 || plotHeight <= 0) {
-        if (valueMode === 'absolute') {
-            chartLayouts.compositionAbs = null;
-        } else {
-            chartLayouts.composition = null;
-        }
-        updateCrosshairUI(null, null);
-        return;
-    }
-    const dpr = resolveCanvasDpr(ctx);
-    const staticCacheKey = [
+    return {
+        canvasWidth,
+        canvasHeight,
+        isMobile,
+        padding,
+        plotWidth: canvasWidth - padding.left - padding.right,
+        plotHeight: canvasHeight - padding.top - padding.bottom,
+    };
+}
+
+function buildStaticCacheKey(
+    valueMode,
+    selectedCurrency,
+    chartDateRange,
+    assetClassFilter,
+    explicitTickerFilters,
+    canvasWidth,
+    canvasHeight,
+    dpr
+) {
+    return [
         valueMode,
         selectedCurrency,
         chartDateRange.from || '',
@@ -184,24 +194,76 @@ function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
         canvasHeight,
         dpr,
     ].join('|');
-    const cachedLayer = compositionStaticLayerCache;
-    if (cachedLayer && cachedLayer.key === staticCacheKey && cachedLayer.data === data) {
-        if (valueMode === 'absolute') {
-            chartLayouts.composition = null;
-        } else {
-            chartLayouts.compositionAbs = null;
-        }
-        chartLayouts[layoutKey] = cachedLayer.layout;
-        ctx.drawImage(cachedLayer.canvas, 0, 0, canvasWidth, canvasHeight);
-        drawCrosshairOverlay(ctx, cachedLayer.layout);
-        updateLegend(cachedLayer.legendSeries, chartManager);
-        return;
+}
+
+function blitCachedCompositionLayer(
+    ctx,
+    cachedLayer,
+    layoutKey,
+    valueMode,
+    canvasWidth,
+    canvasHeight,
+    chartManager
+) {
+    clearCompositionLayout(valueMode);
+    chartLayouts[layoutKey] = cachedLayer.layout;
+    ctx.drawImage(cachedLayer.canvas, 0, 0, canvasWidth, canvasHeight);
+    drawCrosshairOverlay(ctx, cachedLayer.layout);
+    updateLegend(cachedLayer.legendSeries, chartManager);
+}
+
+function showCompositionInvalidState() {
+    chartLayouts.composition = null;
+    chartLayouts.compositionAbs = null;
+    updateCrosshairUI(null, null);
+    setRunningAmountEmptyState(true);
+}
+
+function showCompositionEmptyState(valueMode) {
+    clearCurrentCompositionLayout(valueMode);
+    updateCrosshairUI(null, null);
+    setRunningAmountEmptyState(true);
+}
+
+function resolveCompositionGeometry(ctx, valueMode) {
+    const metrics = resolveChartMetrics(ctx.canvas);
+    if (metrics.plotWidth <= 0 || metrics.plotHeight <= 0) {
+        clearCurrentCompositionLayout(valueMode);
+        updateCrosshairUI(null, null);
+        return null;
     }
-    // 3. Prepare Basic Data (Indices, Dates)
-    const rawDates = data.dates.slice();
-    const rawSeries = data.composition || data.series || {};
-    const filterFrom = chartDateRange.from ? parseLocalDate(chartDateRange.from) : null;
-    const filterTo = chartDateRange.to ? parseLocalDate(chartDateRange.to) : null;
+    return metrics;
+}
+
+function findMatchingCompositionLayer(staticCacheKey, data) {
+    const cachedLayer = compositionStaticLayerCache;
+    return cachedLayer && cachedLayer.key === staticCacheKey && cachedLayer.data === data
+        ? cachedLayer
+        : null;
+}
+
+function resolveDateRangeFilters(chartDateRange) {
+    return {
+        filterFrom: chartDateRange.from ? parseLocalDate(chartDateRange.from) : null,
+        filterTo: chartDateRange.to ? parseLocalDate(chartDateRange.to) : null,
+    };
+}
+
+function resolveActiveTickerOrder(
+    filteredOrder,
+    baseTickerOrder,
+    valueMode,
+    filteredOthers,
+    filteredReference
+) {
+    return {
+        percentOthersSeries: valueMode === 'absolute' ? filteredReference : filteredOthers,
+        activeTickerOrder: filteredOrder.length > 0 ? filteredOrder : baseTickerOrder,
+        usingFilteredOthers: Boolean(filteredOthers),
+    };
+}
+
+function computeFilteredIndices(rawDates, filterFrom, filterTo) {
     // Bolt: Replaced O(N) Array .map().filter().map() with a single inline loop
     const filteredIndices = [];
     for (let i = 0; i < rawDates.length; i += 1) {
@@ -217,21 +279,10 @@ function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
         }
         filteredIndices.push(i);
     }
-    const dates =
-        filterFrom || filterTo ? filteredIndices.map((i) => rawDates[i]) : rawDates.slice();
-    if (dates.length === 0) {
-        if (valueMode === 'absolute') {
-            chartLayouts.compositionAbs = null;
-        } else {
-            chartLayouts.composition = null;
-        }
-        updateCrosshairUI(null, null);
-        if (emptyState) {
-            emptyState.style.display = 'block';
-        }
-        return;
-    }
-    // 3. Prepare Values (Total Values, Conversion, Percent Mapping)
+    return filteredIndices;
+}
+
+function resolveTotalValues(data, filteredIndices, dates, selectedCurrency) {
     const rawTotalValues = Array.isArray(data.total_values) ? data.total_values : [];
     const mappedTotalValues =
         filteredIndices.length > 0
@@ -241,10 +292,36 @@ function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
         mappedTotalValues.length === dates.length
             ? mappedTotalValues
             : dates.map((_, idx) => Number(mappedTotalValues[idx] ?? 0));
-    const totalValuesConverted = totalValuesUsd.map((value, idx) => {
+    return totalValuesUsd.map((value, idx) => {
         const converted = convertValueToCurrency(value, dates[idx], selectedCurrency);
         return Number.isFinite(converted) ? converted : 0;
     });
+}
+
+function mapPercentValues(values, filteredIndices, filterActive) {
+    let mappedValues;
+    if (filterActive) {
+        mappedValues = new Array(filteredIndices.length);
+        for (let i = 0; i < filteredIndices.length; i += 1) {
+            mappedValues[i] = values[filteredIndices[i]] ?? 0;
+        }
+    } else {
+        mappedValues = new Array(values.length);
+        for (let i = 0; i < values.length; i += 1) {
+            mappedValues[i] = values[i] ?? 0;
+        }
+    }
+    return mappedValues;
+}
+
+function buildCompositionChartData(
+    rawSeries,
+    filteredIndices,
+    filterActive,
+    dates,
+    valueMode,
+    totalValuesConverted
+) {
     const percentSeriesMap = {};
     const chartData = {};
     for (const ticker in rawSeries) {
@@ -252,18 +329,7 @@ function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
             continue;
         }
         const values = rawSeries[ticker];
-        let mappedValues;
-        if (filterFrom || filterTo) {
-            mappedValues = new Array(filteredIndices.length);
-            for (let i = 0; i < filteredIndices.length; i += 1) {
-                mappedValues[i] = values[filteredIndices[i]] ?? 0;
-            }
-        } else {
-            mappedValues = new Array(values.length);
-            for (let i = 0; i < values.length; i += 1) {
-                mappedValues[i] = values[i] ?? 0;
-            }
-        }
+        const mappedValues = mapPercentValues(values, filteredIndices, filterActive);
         const percentValues =
             mappedValues.length === dates.length
                 ? mappedValues
@@ -277,59 +343,52 @@ function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
             chartData[ticker] = percentValues;
         }
     }
-    // 4. Determine Active Tickers and Sort Order
-    const baseTickerOrder = Object.keys(chartData).sort((a, b) => {
+    return { percentSeriesMap, chartData };
+}
+
+function sortTickersByLatestValue(chartData) {
+    return Object.keys(chartData).sort((a, b) => {
         const arrA = chartData[a] || [];
         const arrB = chartData[b] || [];
         const lastA = arrA[arrA.length - 1] ?? 0;
         const lastB = arrB[arrB.length - 1] ?? 0;
         return lastB - lastA;
     });
-    let derivedTickerFilters = explicitTickerFilters;
-    if (assetClassFilter === 'etf' || assetClassFilter === 'stock') {
-        const shouldMatchEtf = assetClassFilter === 'etf';
-        const classMatchedTickers = baseTickerOrder.filter((ticker) => {
-            if (typeof ticker === 'string' && ticker.toUpperCase() === 'OTHERS') {
-                return false;
-            }
-            const ac = getHoldingAssetClass(ticker);
-            return shouldMatchEtf ? ac === 'etf' : ac !== 'etf';
-        });
-        if (explicitTickerFilters.length) {
-            // OR: explicit tickers + asset-class-matched tickers
-            const merged = new Set([...explicitTickerFilters, ...classMatchedTickers]);
-            derivedTickerFilters = [...merged];
-        } else {
-            derivedTickerFilters = classMatchedTickers;
-        }
+}
+
+function deriveTickerFilters(explicitTickerFilters, assetClassFilter, baseTickerOrder) {
+    if (assetClassFilter !== 'etf' && assetClassFilter !== 'stock') {
+        return explicitTickerFilters;
     }
-    const {
-        order: filteredOrder,
-        filteredOthers,
-        filteredReference,
-    } = buildCompositionDisplayOrder(
-        baseTickerOrder,
-        chartData,
-        derivedTickerFilters,
-        dates.length,
-        valueMode === 'absolute' ? percentSeriesMap : null
-    );
-    const percentOthersSeries = valueMode === 'absolute' ? filteredReference : filteredOthers;
-    const activeTickerOrder = filteredOrder.length > 0 ? filteredOrder : baseTickerOrder;
-    const usingFilteredOthers = Boolean(filteredOthers);
-    // 5. Setup Scales
+    const shouldMatchEtf = assetClassFilter === 'etf';
+    const classMatchedTickers = baseTickerOrder.filter((ticker) => {
+        if (typeof ticker === 'string' && ticker.toUpperCase() === 'OTHERS') {
+            return false;
+        }
+        const ac = getHoldingAssetClass(ticker);
+        return shouldMatchEtf ? ac === 'etf' : ac !== 'etf';
+    });
+    if (explicitTickerFilters.length) {
+        // OR: explicit tickers + asset-class-matched tickers
+        return [...new Set([...explicitTickerFilters, ...classMatchedTickers])];
+    }
+    return classMatchedTickers;
+}
+
+// Local resolveTickerColor logic to match original chart.js exactly
+function resolveTickerColor(ticker, baseTickerOrder) {
     const colors = COLOR_PALETTES.COMPOSITION_CHART_COLORS;
-    // Local resolveTickerColor logic to match original chart.js exactly
-    const resolveTickerColor = (ticker) => {
-        let colorIndex = baseTickerOrder.indexOf(ticker);
-        if (colorIndex === -1 && ticker === 'Others') {
-            colorIndex = baseTickerOrder.indexOf('Others');
-        }
-        if (colorIndex === -1) {
-            colorIndex = baseTickerOrder.length;
-        }
-        return colors[colorIndex % colors.length];
-    };
+    let colorIndex = baseTickerOrder.indexOf(ticker);
+    if (colorIndex === -1 && ticker === 'Others') {
+        colorIndex = baseTickerOrder.indexOf('Others');
+    }
+    if (colorIndex === -1) {
+        colorIndex = baseTickerOrder.length;
+    }
+    return colors[colorIndex % colors.length];
+}
+
+function computeDateTimes(dates, filterFrom) {
     const dateTimes = new Array(dates.length);
     let minTime = Infinity;
     let maxTime = -Infinity;
@@ -348,33 +407,335 @@ function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
     if (Number.isFinite(filterFromTime)) {
         minTime = Math.max(minTime, filterFromTime);
     }
-    const xScale = (time) =>
-        padding.left +
-        (maxTime === minTime
-            ? plotWidth / 2
-            : ((time - minTime) / (maxTime - minTime)) * plotWidth);
-    const yMin = 0;
+    return { dateTimes, minTime, maxTime };
+}
+
+function computeMaxTotalValue(totalValuesConverted) {
     let maxTotalValue = 0;
     for (let i = 0; i < totalValuesConverted.length; i++) {
         if (Number.isFinite(totalValuesConverted[i]) && totalValuesConverted[i] > maxTotalValue) {
             maxTotalValue = totalValuesConverted[i];
         }
     }
-    const yMax = valueMode === 'absolute' ? Math.max(maxTotalValue, 1) : 100;
+    return maxTotalValue;
+}
+
+function createCompositionScales(padding, plotWidth, plotHeight, minTime, maxTime, yMax) {
+    const yMin = 0;
+    const xScale = (time) =>
+        padding.left +
+        (maxTime === minTime
+            ? plotWidth / 2
+            : ((time - minTime) / (maxTime - minTime)) * plotWidth);
     const yScale = (value) =>
         padding.top + plotHeight - ((value - yMin) / (yMax - yMin || 1)) * plotHeight;
+    return { xScale, yScale };
+}
+
+function createAxisFormatter(valueMode, selectedCurrency) {
+    return valueMode === 'absolute'
+        ? (val) => formatCurrencyCompact(val, { currency: selectedCurrency })
+        : (val) => `${val}%`;
+}
+
+function resolveStackValues(ticker, chartData, usingFilteredOthers, filteredOthers) {
+    return ticker === 'Others' && usingFilteredOthers ? filteredOthers : chartData[ticker] || [];
+}
+
+function drawStackedArea(layerCtx, ticker, values, tickerIndex, cumulativeValues, drawCtx) {
+    const color =
+        resolveTickerColor(ticker, drawCtx.baseTickerOrder) ||
+        drawCtx.colors[tickerIndex % drawCtx.colors.length];
+    layerCtx.beginPath();
+    layerCtx.fillStyle = `${color}80`;
+    layerCtx.strokeStyle = 'rgba(128, 128, 128, 0.5)';
+    layerCtx.lineWidth = 1;
+    // Bolt: Use standard for loop instead of .forEach to avoid closure allocation
+    for (let index = 0; index < drawCtx.dates.length; index += 1) {
+        const x = drawCtx.xScale(drawCtx.dateTimes[index]);
+        const y = drawCtx.yScale(cumulativeValues[index] + values[index]);
+        if (index === 0) {
+            layerCtx.moveTo(x, y);
+        } else {
+            layerCtx.lineTo(x, y);
+        }
+    }
+    for (let i = drawCtx.dates.length - 1; i >= 0; i -= 1) {
+        const x = drawCtx.xScale(drawCtx.dateTimes[i]);
+        const y = drawCtx.yScale(cumulativeValues[i]);
+        layerCtx.lineTo(x, y);
+    }
+    layerCtx.closePath();
+    layerCtx.fill();
+    layerCtx.stroke();
+    // Bolt: Optimize array allocation by mutating cumulativeValues in place instead of map
+    for (let i = 0; i < cumulativeValues.length; i += 1) {
+        cumulativeValues[i] += values[i];
+    }
+}
+
+function drawStackedCompositionAreas(layerCtx, activeTickerOrder, drawCtx) {
+    const cumulativeValues = new Array(drawCtx.dates.length).fill(0);
+    // Bolt: Use standard for loop instead of .forEach to avoid closure allocation inside rendering loop
+    for (let tickerIndex = 0; tickerIndex < activeTickerOrder.length; tickerIndex += 1) {
+        const ticker = activeTickerOrder[tickerIndex];
+        const values = resolveStackValues(
+            ticker,
+            drawCtx.chartData,
+            drawCtx.usingFilteredOthers,
+            drawCtx.filteredOthers
+        );
+        if (!Array.isArray(values) || values.length !== drawCtx.dates.length) {
+            continue;
+        }
+        drawStackedArea(layerCtx, ticker, values, tickerIndex, cumulativeValues, drawCtx);
+    }
+}
+
+function percentSeriesForTicker(ticker, holdingCtx) {
+    if (ticker === 'Others' && holdingCtx.percentOthersSeries) {
+        return holdingCtx.percentOthersSeries;
+    }
+    return holdingCtx.percentSeriesMap[ticker] || [];
+}
+
+function buildHoldingInfo(ticker, latestIndex, holdingCtx) {
+    const percentSeries = percentSeriesForTicker(ticker, holdingCtx);
+    const percent = percentSeries[latestIndex] ?? 0;
+    const absoluteSeries =
+        ticker === 'Others' && holdingCtx.usingFilteredOthers
+            ? holdingCtx.filteredOthers
+            : holdingCtx.chartData[ticker] || [];
+    const latestTotal = holdingCtx.totalValuesConverted[latestIndex] ?? 0;
+    const absoluteValue =
+        holdingCtx.valueMode === 'absolute'
+            ? (absoluteSeries[latestIndex] ?? 0)
+            : (latestTotal * percent) / 100;
+    return {
+        ticker,
+        percent,
+        absolute: absoluteValue,
+    };
+}
+
+function buildLatestHoldings(activeTickerOrder, holdingCtx) {
+    const latestIndex = holdingCtx.dates.length - 1;
+    const othersPercentSeries = percentSeriesForTicker('Others', holdingCtx);
+    const othersPercentage =
+        othersPercentSeries.length > 0 ? (othersPercentSeries[latestIndex] ?? 0) : 0;
+    const shouldIncludeOthers = othersPercentage > 50 || holdingCtx.usingFilteredOthers;
+    const visibleTickers = activeTickerOrder.filter(
+        (ticker) => shouldIncludeOthers || ticker !== 'Others'
+    );
+    const latestHoldings = visibleTickers
+        .map((ticker) => buildHoldingInfo(ticker, latestIndex, holdingCtx))
+        .filter((holding) => holding.percent > 0.1)
+        .sort((a, b) => b.percent - a.percent)
+        .slice(0, 6);
+    if (latestHoldings.length > 0) {
+        return latestHoldings;
+    }
+    return visibleTickers
+        .map((ticker) => buildHoldingInfo(ticker, latestIndex, holdingCtx))
+        .sort((a, b) => b.percent - a.percent)
+        .slice(0, 6);
+}
+
+function buildCrosshairSeries(activeTickerOrder, seriesCtx) {
+    const seriesForCrosshair = [];
+    for (let i = 0; i < activeTickerOrder.length; i += 1) {
+        const ticker = activeTickerOrder[i];
+        const values = resolveStackValues(
+            ticker,
+            seriesCtx.chartData,
+            seriesCtx.usingFilteredOthers,
+            seriesCtx.filteredOthers
+        );
+        if (!Array.isArray(values) || values.length !== seriesCtx.dates.length) {
+            continue;
+        }
+        const points = new Array(seriesCtx.dateTimes.length);
+        for (let j = 0; j < seriesCtx.dateTimes.length; j += 1) {
+            points[j] = { time: seriesCtx.dateTimes[j], value: values[j] };
+        }
+        seriesForCrosshair.push({
+            key: ticker,
+            label: ticker === 'BRKB' ? 'BRK-B' : ticker,
+            color: resolveTickerColor(ticker, seriesCtx.baseTickerOrder),
+            getValueAtTime: createTimeInterpolator(points),
+            formatValue: (value) =>
+                seriesCtx.valueMode === 'absolute'
+                    ? formatCurrencyInlineValue(value, seriesCtx.selectedCurrency)
+                    : `${value.toFixed(2)}%`,
+            formatDelta: (delta) =>
+                seriesCtx.valueMode === 'absolute'
+                    ? formatCurrencyInlineValue(delta, seriesCtx.selectedCurrency)
+                    : formatPercentInline(delta),
+            originalIndex: i,
+        });
+    }
+    return seriesForCrosshair.sort((a, b) => {
+        const indexA = activeTickerOrder.indexOf(a.key);
+        const indexB = activeTickerOrder.indexOf(b.key);
+        return indexA - indexB;
+    });
+}
+
+function buildCompositionLayout(layoutKey, layoutCtx) {
+    return {
+        key: layoutKey,
+        minTime: layoutCtx.minTime,
+        maxTime: layoutCtx.maxTime,
+        valueType: layoutCtx.valueMode === 'absolute' ? 'currency' : 'percent',
+        valueMode: layoutCtx.valueMode,
+        currency: layoutCtx.selectedCurrency,
+        stackMaxValue: layoutCtx.yMax,
+        padding: layoutCtx.padding,
+        chartBounds: layoutCtx.chartBounds,
+        xScale: layoutCtx.xScale,
+        yScale: layoutCtx.yScale,
+        invertX: (pixelX) => {
+            if (!Number.isFinite(pixelX)) {
+                return layoutCtx.minTime;
+            }
+            const clampedX = Math.max(
+                layoutCtx.padding.left,
+                Math.min(layoutCtx.padding.left + layoutCtx.plotWidth, pixelX)
+            );
+            if (layoutCtx.plotWidth <= 0 || layoutCtx.maxTime === layoutCtx.minTime) {
+                return layoutCtx.minTime;
+            }
+            const ratio = (clampedX - layoutCtx.padding.left) / layoutCtx.plotWidth;
+            return clampTime(
+                layoutCtx.minTime + ratio * (layoutCtx.maxTime - layoutCtx.minTime),
+                layoutCtx.minTime,
+                layoutCtx.maxTime
+            );
+        },
+        series: layoutCtx.sortedSeriesForCrosshair,
+        dates: layoutCtx.dates,
+        percentSeriesMap: layoutCtx.percentSeriesMap,
+        percentOthersSeries: layoutCtx.percentOthersSeries,
+        getTotalValueAtTime: layoutCtx.getTotalValueAtTime,
+    };
+}
+
+function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
+    // 1. Validate Data
+    const valueMode = options.valueMode === 'absolute' ? 'absolute' : 'percent';
+    if (!isCompositionDataValid(data)) {
+        showCompositionInvalidState();
+        return;
+    }
+    setRunningAmountEmptyState(false);
+
+    // 2. Setup Canvas Geometry and Static-Layer Cache Key
+    const layoutKey = valueMode === 'absolute' ? 'compositionAbs' : 'composition';
+    const selectedCurrency = transactionState.selectedCurrency || 'USD';
+    const { chartDateRange } = transactionState;
+    const explicitTickerFilters = getCompositionFilterTickers();
+    const assetClassFilter = getCompositionAssetClassFilter();
+    const { canvasWidth, canvasHeight, padding, plotWidth, plotHeight } =
+        resolveCompositionGeometry(ctx, valueMode) ?? {};
+    if (padding === undefined) {
+        return;
+    }
+    const dpr = resolveCanvasDpr(ctx);
+    const staticCacheKey = buildStaticCacheKey(
+        valueMode,
+        selectedCurrency,
+        chartDateRange,
+        assetClassFilter,
+        explicitTickerFilters,
+        canvasWidth,
+        canvasHeight,
+        dpr
+    );
+    const cachedLayer = findMatchingCompositionLayer(staticCacheKey, data);
+    if (cachedLayer) {
+        blitCachedCompositionLayer(
+            ctx,
+            cachedLayer,
+            layoutKey,
+            valueMode,
+            canvasWidth,
+            canvasHeight,
+            chartManager
+        );
+        return;
+    }
+
+    // 3. Prepare Basic Data (Indices, Dates)
+    const rawDates = data.dates.slice();
+    const rawSeries = data.composition || data.series || {};
+    const { filterFrom, filterTo } = resolveDateRangeFilters(chartDateRange);
+    const filteredIndices = computeFilteredIndices(rawDates, filterFrom, filterTo);
+    const dates =
+        filterFrom || filterTo ? filteredIndices.map((i) => rawDates[i]) : rawDates.slice();
+    if (dates.length === 0) {
+        showCompositionEmptyState(valueMode);
+        return;
+    }
+
+    // 3. Prepare Values (Total Values, Conversion, Percent Mapping)
+    const totalValuesConverted = resolveTotalValues(data, filteredIndices, dates, selectedCurrency);
+    const { percentSeriesMap, chartData } = buildCompositionChartData(
+        rawSeries,
+        filteredIndices,
+        Boolean(filterFrom || filterTo),
+        dates,
+        valueMode,
+        totalValuesConverted
+    );
+
+    // 4. Determine Active Tickers and Sort Order
+    const baseTickerOrder = sortTickersByLatestValue(chartData);
+    const derivedTickerFilters = deriveTickerFilters(
+        explicitTickerFilters,
+        assetClassFilter,
+        baseTickerOrder
+    );
+    const {
+        order: filteredOrder,
+        filteredOthers,
+        filteredReference,
+    } = buildCompositionDisplayOrder(
+        baseTickerOrder,
+        chartData,
+        derivedTickerFilters,
+        dates.length,
+        valueMode === 'absolute' ? percentSeriesMap : null
+    );
+    const { percentOthersSeries, activeTickerOrder, usingFilteredOthers } =
+        resolveActiveTickerOrder(
+            filteredOrder,
+            baseTickerOrder,
+            valueMode,
+            filteredOthers,
+            filteredReference
+        );
+    // 5. Setup Scales
+    const colors = COLOR_PALETTES.COMPOSITION_CHART_COLORS;
+    const { dateTimes, minTime, maxTime } = computeDateTimes(dates, filterFrom);
+    const yMax =
+        valueMode === 'absolute' ? Math.max(computeMaxTotalValue(totalValuesConverted), 1) : 100;
+    const { xScale, yScale } = createCompositionScales(
+        padding,
+        plotWidth,
+        plotHeight,
+        minTime,
+        maxTime,
+        yMax
+    );
+
     // 6. Draw Axes
-    const axisFormatter =
-        valueMode === 'absolute'
-            ? (val) => formatCurrencyCompact(val, { currency: selectedCurrency })
-            : (val) => `${val}%`;
     const chartBounds = {
         top: padding.top,
         bottom: padding.top + plotHeight,
         left: padding.left,
         right: padding.left + plotWidth,
     };
-    const staticLayer = createStaticLayer(canvasWidth, canvasHeight, dpr, canvas);
+    const staticLayer = createStaticLayer(canvasWidth, canvasHeight, dpr, ctx.canvas);
     const layerCtx = staticLayer ? staticLayer.ctx : ctx;
     drawAxes(
         layerCtx,
@@ -383,177 +744,80 @@ function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
         plotHeight,
         minTime,
         maxTime,
-        yMin,
+        0,
         yMax,
         xScale,
         yScale,
-        axisFormatter,
+        createAxisFormatter(valueMode, selectedCurrency),
         valueMode !== 'absolute'
     );
+
     // 7. Render Stacked Areas
-    const cumulativeValues = new Array(dates.length).fill(0);
-    // Bolt: Use standard for loop instead of .forEach to avoid closure allocation inside rendering loop
-    for (let tickerIndex = 0; tickerIndex < activeTickerOrder.length; tickerIndex += 1) {
-        const ticker = activeTickerOrder[tickerIndex];
-        const values =
-            ticker === 'Others' && usingFilteredOthers ? filteredOthers : chartData[ticker] || [];
-        if (!Array.isArray(values) || values.length !== dates.length) {
-            continue;
-        }
-        const color = resolveTickerColor(ticker) || colors[tickerIndex % colors.length];
-        layerCtx.beginPath();
-        layerCtx.fillStyle = `${color}80`;
-        layerCtx.strokeStyle = 'rgba(128, 128, 128, 0.5)';
-        layerCtx.lineWidth = 1;
-        // Bolt: Use standard for loop instead of .forEach to avoid closure allocation
-        for (let index = 0; index < dates.length; index += 1) {
-            const x = xScale(dateTimes[index]);
-            const y = yScale(cumulativeValues[index] + values[index]);
-            if (index === 0) {
-                layerCtx.moveTo(x, y);
-            } else {
-                layerCtx.lineTo(x, y);
-            }
-        }
-        for (let i = dates.length - 1; i >= 0; i -= 1) {
-            const x = xScale(dateTimes[i]);
-            const y = yScale(cumulativeValues[i]);
-            layerCtx.lineTo(x, y);
-        }
-        layerCtx.closePath();
-        layerCtx.fill();
-        layerCtx.stroke();
-        // Bolt: Optimize array allocation by mutating cumulativeValues in place instead of map
-        for (let i = 0; i < cumulativeValues.length; i += 1) {
-            cumulativeValues[i] += values[i];
-        }
-    }
+    drawStackedCompositionAreas(layerCtx, activeTickerOrder, {
+        dates,
+        chartData,
+        usingFilteredOthers,
+        filteredOthers,
+        baseTickerOrder,
+        colors,
+        dateTimes,
+        xScale,
+        yScale,
+    });
     if (staticLayer) {
         ctx.drawImage(staticLayer.canvas, 0, 0, canvasWidth, canvasHeight);
     }
+
     // 8. Prepare Legend and Crosshair Data
-    const latestIndex = dates.length - 1;
-    const percentSeriesForTicker = (ticker) => {
-        if (ticker === 'Others' && percentOthersSeries) {
-            return percentOthersSeries;
-        }
-        return percentSeriesMap[ticker] || [];
+    const holdingCtx = {
+        percentSeriesMap,
+        percentOthersSeries,
+        chartData,
+        usingFilteredOthers,
+        filteredOthers,
+        totalValuesConverted,
+        valueMode,
+        dates,
     };
-    const othersPercentSeries = percentSeriesForTicker('Others');
-    const othersPercentage =
-        othersPercentSeries.length > 0 ? (othersPercentSeries[latestIndex] ?? 0) : 0;
-    const shouldIncludeOthers = othersPercentage > 50 || usingFilteredOthers;
-    const buildHoldingInfo = (ticker) => {
-        const percentSeries = percentSeriesForTicker(ticker);
-        const percent = percentSeries[latestIndex] ?? 0;
-        const absoluteSeries =
-            ticker === 'Others' && usingFilteredOthers ? filteredOthers : chartData[ticker] || [];
-        const latestTotal = totalValuesConverted[latestIndex] ?? 0;
-        const absoluteValue =
-            valueMode === 'absolute'
-                ? (absoluteSeries[latestIndex] ?? 0)
-                : (latestTotal * percent) / 100;
-        return {
-            ticker,
-            percent,
-            absolute: absoluteValue,
-        };
+    const holdingsForLegend = buildLatestHoldings(activeTickerOrder, holdingCtx);
+    const legendSeries = holdingsForLegend.map((holding) => ({
+        key: holding.ticker,
+        name: holding.ticker === 'BRKB' ? 'BRK-B' : holding.ticker,
+        color: resolveTickerColor(holding.ticker, baseTickerOrder),
+    }));
+    const seriesCtx = {
+        chartData,
+        usingFilteredOthers,
+        filteredOthers,
+        dates,
+        dateTimes,
+        baseTickerOrder,
+        valueMode,
+        selectedCurrency,
     };
-    const latestHoldings = activeTickerOrder
-        .filter((ticker) => shouldIncludeOthers || ticker !== 'Others')
-        .map(buildHoldingInfo)
-        .filter((holding) => holding.percent > 0.1)
-        .sort((a, b) => b.percent - a.percent)
-        .slice(0, 6);
-    const holdingsForLegend =
-        latestHoldings.length > 0
-            ? latestHoldings
-            : activeTickerOrder
-                  .filter((ticker) => shouldIncludeOthers || ticker !== 'Others')
-                  .map(buildHoldingInfo)
-                  .sort((a, b) => b.percent - a.percent)
-                  .slice(0, 6);
-    const legendSeries = holdingsForLegend.map((holding) => {
-        const displayName = holding.ticker === 'BRKB' ? 'BRK-B' : holding.ticker;
-        return {
-            key: holding.ticker,
-            name: displayName,
-            color: resolveTickerColor(holding.ticker),
-        };
-    });
-    const seriesForCrosshair = [];
-    for (let i = 0; i < activeTickerOrder.length; i += 1) {
-        const ticker = activeTickerOrder[i];
-        const values =
-            ticker === 'Others' && usingFilteredOthers ? filteredOthers : chartData[ticker];
-        if (!Array.isArray(values) || values.length !== dates.length) {
-            continue;
-        }
-        const points = new Array(dateTimes.length);
-        for (let j = 0; j < dateTimes.length; j += 1) {
-            points[j] = { time: dateTimes[j], value: values[j] };
-        }
-        const label = ticker === 'BRKB' ? 'BRK-B' : ticker;
-        const color = resolveTickerColor(ticker);
-        seriesForCrosshair.push({
-            key: ticker,
-            label,
-            color,
-            getValueAtTime: createTimeInterpolator(points),
-            formatValue: (value) =>
-                valueMode === 'absolute'
-                    ? formatCurrencyInlineValue(value, selectedCurrency)
-                    : `${value.toFixed(2)}%`,
-            formatDelta: (delta) =>
-                valueMode === 'absolute'
-                    ? formatCurrencyInlineValue(delta, selectedCurrency)
-                    : formatPercentInline(delta),
-            originalIndex: i,
-        });
-    }
-    const sortedSeriesForCrosshair = seriesForCrosshair.sort((a, b) => {
-        const indexA = activeTickerOrder.indexOf(a.key);
-        const indexB = activeTickerOrder.indexOf(b.key);
-        return indexA - indexB;
-    });
+    const sortedSeriesForCrosshair = buildCrosshairSeries(activeTickerOrder, seriesCtx);
     const totalValuePoints = dateTimes.map((time, idx) => ({
         time,
         value: Number(totalValuesConverted[idx] ?? 0),
     }));
-    if (valueMode === 'absolute') {
-        chartLayouts.composition = null;
-    } else {
-        chartLayouts.compositionAbs = null;
-    }
-    chartLayouts[layoutKey] = {
-        key: layoutKey,
+    clearCompositionLayout(valueMode);
+    chartLayouts[layoutKey] = buildCompositionLayout(layoutKey, {
         minTime,
         maxTime,
-        valueType: valueMode === 'absolute' ? 'currency' : 'percent',
         valueMode,
-        currency: selectedCurrency,
-        stackMaxValue: yMax,
+        selectedCurrency,
+        yMax,
         padding,
         chartBounds,
         xScale,
         yScale,
-        invertX: (pixelX) => {
-            if (!Number.isFinite(pixelX)) {
-                return minTime;
-            }
-            const clampedX = Math.max(padding.left, Math.min(padding.left + plotWidth, pixelX));
-            if (plotWidth <= 0 || maxTime === minTime) {
-                return minTime;
-            }
-            const ratio = (clampedX - padding.left) / plotWidth;
-            return clampTime(minTime + ratio * (maxTime - minTime), minTime, maxTime);
-        },
-        series: sortedSeriesForCrosshair,
+        plotWidth,
+        sortedSeriesForCrosshair,
         dates,
         percentSeriesMap,
         percentOthersSeries,
         getTotalValueAtTime: createTimeInterpolator(totalValuePoints),
-    };
+    });
     if (staticLayer) {
         compositionStaticLayerCache = {
             key: staticCacheKey,

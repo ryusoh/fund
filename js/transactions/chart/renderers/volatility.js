@@ -29,24 +29,14 @@ import { smoothFinancialData } from '../../../utils/smoothing.js';
 import { chartLayouts } from '../state.js';
 import { drawSeriesGlow } from '../animation.js';
 
-export async function drawVolatilityChart(ctx, chartManager, timestamp) {
-    const performanceSeries =
-        transactionState.performanceSeries && typeof transactionState.performanceSeries === 'object'
-            ? transactionState.performanceSeries
-            : {};
-    const selectedCurrency = transactionState.selectedCurrency || 'USD';
+function clearVolatilityChart() {
+    stopPerformanceAnimation();
+    chartLayouts.volatility = null;
+    updateCrosshairUI(null, null);
+}
 
-    const { chartVisibility } = transactionState;
-    stopContributionAnimation();
-    stopFxAnimation();
-    if (Object.keys(performanceSeries).length === 0) {
-        stopPerformanceAnimation();
-        chartLayouts.volatility = null;
-        updateCrosshairUI(null, null);
-        return;
-    }
-
-    const orderedKeys = Object.keys(performanceSeries).sort((a, b) => {
+function getOrderedVolatilityKeys(performanceSeries) {
+    return Object.keys(performanceSeries).sort((a, b) => {
         if (a === '^LZ') {
             return -1;
         }
@@ -55,104 +45,100 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
         }
         return a.localeCompare(b);
     });
+}
 
+function ensureVolatilityVisibilityDefaults(orderedKeys) {
     for (let i = 0; i < orderedKeys.length; i++) {
         const key = orderedKeys[i];
         if (transactionState.chartVisibility[key] === undefined) {
             transactionState.chartVisibility[key] = key === '^LZ' || key === '^GSPC';
         }
     }
+}
 
-    // Transform cumulative TWRR into 90-day annualized rolling volatility
-    const allPossibleSeries = orderedKeys.map((key) => {
-        const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
-        const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
+function computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency) {
+    const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+    const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
 
-        // 1. Convert cumulative values and calculate daily returns
-        const dailyReturns = [];
-        for (let i = 1; i < points.length; i++) {
-            const startVal = convertBetweenCurrencies(
-                Number(points[i - 1].value),
-                sourceCurrency,
-                points[i - 1].date,
-                selectedCurrency
-            );
-            const endVal = convertBetweenCurrencies(
-                Number(points[i].value),
-                sourceCurrency,
-                points[i].date,
-                selectedCurrency
-            );
+    // 1. Convert cumulative values and calculate daily returns
+    const dailyReturns = [];
+    for (let i = 1; i < points.length; i++) {
+        const startVal = convertBetweenCurrencies(
+            Number(points[i - 1].value),
+            sourceCurrency,
+            points[i - 1].date,
+            selectedCurrency
+        );
+        const endVal = convertBetweenCurrencies(
+            Number(points[i].value),
+            sourceCurrency,
+            points[i].date,
+            selectedCurrency
+        );
 
-            if (startVal !== 0) {
-                const ret = endVal / startVal - 1;
-                dailyReturns.push({
-                    date: points[i].date,
-                    value: ret,
-                });
-            }
-        }
-
-        // 2. Calculate rolling standard deviation of daily returns (90-day window)
-        const volatilityData = [];
-        const windowSize = 90;
-
-        // Bolt: Optimize O(N * W) slice allocations by iterating indices directly over dailyReturns array
-        for (let i = windowSize - 1; i < dailyReturns.length; i++) {
-            let sum = 0;
-            const startIdx = i - windowSize + 1;
-
-            for (let j = startIdx; j <= i; j++) {
-                sum += dailyReturns[j].value;
-            }
-            const mean = sum / windowSize;
-
-            let varianceSum = 0;
-            for (let j = startIdx; j <= i; j++) {
-                varianceSum += Math.pow(dailyReturns[j].value - mean, 2);
-            }
-            const variance = varianceSum / (windowSize - 1);
-
-            const dailyStdDev = Math.sqrt(variance);
-
-            // Annualize (multiply by sqrt(252))
-            const annualizedVolatility = dailyStdDev * Math.sqrt(252) * 100; // in percentage
-
-            volatilityData.push({
-                date: dailyReturns[i].date,
-                value: annualizedVolatility,
+        if (startVal !== 0) {
+            const ret = endVal / startVal - 1;
+            dailyReturns.push({
+                date: points[i].date,
+                value: ret,
             });
         }
-
-        return {
-            key,
-            name: key,
-            data: volatilityData,
-        };
-    });
-
-    const visibility = chartVisibility || {};
-    const seriesToDraw = allPossibleSeries.filter((s) => visibility[s.key] !== false);
-
-    if (seriesToDraw.length === 0) {
-        stopPerformanceAnimation();
-        chartLayouts.volatility = null;
-        updateCrosshairUI(null, null);
-        return;
     }
 
-    const canvas = ctx.canvas;
+    // 2. Calculate rolling standard deviation of daily returns (90-day window)
+    const volatilityData = [];
+    const windowSize = 90;
+
+    // Bolt: Optimize O(N * W) slice allocations by iterating indices directly over dailyReturns array
+    for (let i = windowSize - 1; i < dailyReturns.length; i++) {
+        let sum = 0;
+        const startIdx = i - windowSize + 1;
+
+        for (let j = startIdx; j <= i; j++) {
+            sum += dailyReturns[j].value;
+        }
+        const mean = sum / windowSize;
+
+        let varianceSum = 0;
+        for (let j = startIdx; j <= i; j++) {
+            varianceSum += Math.pow(dailyReturns[j].value - mean, 2);
+        }
+        const variance = varianceSum / (windowSize - 1);
+
+        const dailyStdDev = Math.sqrt(variance);
+
+        // Annualize (multiply by sqrt(252))
+        const annualizedVolatility = dailyStdDev * Math.sqrt(252) * 100; // in percentage
+
+        volatilityData.push({
+            date: dailyReturns[i].date,
+            value: annualizedVolatility,
+        });
+    }
+
+    return volatilityData;
+}
+
+function buildAllPossibleVolatilitySeries(performanceSeries, orderedKeys, selectedCurrency) {
+    // Transform cumulative TWRR into 90-day annualized rolling volatility
+    return orderedKeys.map((key) => ({
+        key,
+        name: key,
+        data: computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency),
+    }));
+}
+
+function prepareVolatilityPlot(canvas) {
     const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
     const padding = isMobile
         ? { top: 15, right: 20, bottom: 35, left: 50 }
         : { top: 20, right: 30, bottom: 48, left: 70 };
     const plotWidth = canvas.offsetWidth - padding.left - padding.right;
     const plotHeight = canvas.offsetHeight - padding.top - padding.bottom;
+    return { isMobile, padding, plotWidth, plotHeight };
+}
 
-    const { chartDateRange } = transactionState;
-    const filterFrom = chartDateRange.from ? parseLocalDate(chartDateRange.from) : null;
-    const filterTo = chartDateRange.to ? parseLocalDate(chartDateRange.to) : null;
-
+function filterVolatilitySeries(seriesToDraw, filterFrom, filterTo) {
     const filteredSeries = [];
     const allPoints = [];
     for (let i = 0; i < seriesToDraw.length; i++) {
@@ -168,11 +154,10 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
         }
         filteredSeries.push({ ...s, data: validData });
     }
-    if (allPoints.length === 0) {
-        stopPerformanceAnimation();
-        return;
-    }
+    return { filteredSeries, allPoints };
+}
 
+function computeVolatilityTimeExtents(allPoints, filterFrom) {
     // Bolt: Use explicit O(N) loop instead of chained .map() and Math.max(...spread) to eliminate GC overhead and avoid call stack limits
     let minTime = Infinity;
     let maxTime = -Infinity;
@@ -200,12 +185,19 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
     if (Number.isFinite(filterFromTime)) {
         minTime = Math.max(minTime, filterFromTime);
     }
+    return { minTime, maxTime, dataMin, dataMax };
+}
+
+function computeVolatilityYRange(dataMin, dataMax) {
     const valueRange = dataMax - dataMin;
     const yPaddingTop = Math.max(valueRange * 0.1, 5);
     // Add small buffer to bottom so 0 is not on the axis
     const yMin = -0.5;
     const yMax = dataMax + yPaddingTop;
+    return { yMin, yMax };
+}
 
+function createVolatilityScales(padding, plotWidth, plotHeight, minTime, maxTime, yMin, yMax) {
     const xScale = (t) =>
         padding.left +
         (maxTime === minTime ? plotWidth / 2 : ((t - minTime) / (maxTime - minTime)) * plotWidth);
@@ -213,27 +205,11 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
         padding.top +
         plotHeight -
         (yMax === yMin ? plotHeight / 2 : ((v - yMin) / (yMax - yMin)) * plotHeight);
+    return { xScale, yScale };
+}
 
-    drawAxes(
-        ctx,
-        padding,
-        plotWidth,
-        plotHeight,
-        minTime,
-        maxTime,
-        yMin,
-        yMax,
-        xScale,
-        yScale,
-        (v) => `${v.toFixed(0)}%`,
-        true
-    );
-
-    const animationPhase = advancePerformanceAnimation(timestamp);
-    const rootStyles =
-        typeof window !== 'undefined' ? window.getComputedStyle(document.documentElement) : null;
-    const colors = getChartColors(rootStyles);
-    const colorMap = {
+function buildVolatilityColorMap() {
+    return {
         '^LZ': BENCHMARK_GRADIENTS['^LZ'][1],
         '^GSPC': BENCHMARK_GRADIENTS['^GSPC'][1],
         '^IXIC': BENCHMARK_GRADIENTS['^IXIC'][1],
@@ -242,19 +218,10 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
         '^HSI': BENCHMARK_GRADIENTS['^HSI'][1],
         '^N225': BENCHMARK_GRADIENTS['^N225'][1],
     };
+}
 
-    const lineThickness = CHART_LINE_WIDTHS.performance ?? 2;
-    const renderedSeries = [];
-    let glowIndex = 0;
-
-    const chartBounds = {
-        top: padding.top,
-        bottom: padding.top + plotHeight,
-        left: padding.left,
-        right: padding.left + plotWidth,
-    };
-
-    const seriesForDrawing = filteredSeries.slice().sort((a, b) => {
+function sortVolatilitySeriesForDrawing(filteredSeries) {
+    return filteredSeries.slice().sort((a, b) => {
         const aIsPortfolio = a.key === '^LZ';
         const bIsPortfolio = b.key === '^LZ';
         if (aIsPortfolio && !bIsPortfolio) {
@@ -265,131 +232,166 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
         }
         return 0;
     });
+}
 
-    for (let i = 0; i < seriesForDrawing.length; i++) {
-        const series = seriesForDrawing[i];
-        if (series.data.length === 0) {
-            continue;
-        }
+function buildVolatilitySmoothedPoints(rawPoints) {
+    const smoothingConfig = getSmoothingConfig('performance');
+    // Optimize array allocation and eliminate chained .map() for GC reduction
+    const mapRawPoints = new Array(rawPoints.length);
+    for (let j = 0; j < rawPoints.length; j++) {
+        mapRawPoints[j] = {
+            x: parseLocalDate(rawPoints[j].date).getTime(),
+            y: rawPoints[j].value,
+        };
+    }
+    const smoothedPoints = smoothingConfig
+        ? smoothFinancialData(mapRawPoints, smoothingConfig, true)
+        : rawPoints.map((p) => ({ x: parseLocalDate(p.date).getTime(), y: p.value }));
 
-        const rawPoints = series.data;
-        const smoothingConfig = getSmoothingConfig('performance');
-        // Optimize array allocation and eliminate chained .map() for GC reduction
-        const mapRawPoints = new Array(rawPoints.length);
-        for (let j = 0; j < rawPoints.length; j++) {
-            mapRawPoints[j] = {
-                x: parseLocalDate(rawPoints[j].date).getTime(),
-                y: rawPoints[j].value,
-            };
-        }
-        const smoothedPoints = smoothingConfig
-            ? smoothFinancialData(mapRawPoints, smoothingConfig, true)
-            : rawPoints.map((p) => ({ x: parseLocalDate(p.date).getTime(), y: p.value }));
+    const points = new Array(smoothedPoints.length);
+    for (let j = 0; j < smoothedPoints.length; j++) {
+        points[j] = { date: parseLocalDate(smoothedPoints[j].x), value: smoothedPoints[j].y };
+    }
+    return points;
+}
 
-        const points = new Array(smoothedPoints.length);
-        for (let j = 0; j < smoothedPoints.length; j++) {
-            points[j] = { date: parseLocalDate(smoothedPoints[j].x), value: smoothedPoints[j].y };
-        }
-
-        const gradientStops = BENCHMARK_GRADIENTS[series.key];
-        const resolvedColor = gradientStops
-            ? gradientStops[1]
-            : colorMap[series.key] || colors.contribution;
-
-        const coords = points.map((p) => ({
-            x: xScale(p.date.getTime()),
-            y: yScale(p.value),
-            time: p.date.getTime(),
-            value: p.value,
-        }));
-
-        if (mountainFill.enabled) {
-            drawMountainFill(ctx, coords, yScale(yMin), {
-                color: resolvedColor,
-                colorStops: gradientStops || [resolvedColor, resolvedColor],
-                opacityTop: 0.35,
-                opacityBottom: 0,
-                bounds: chartBounds,
-            });
-        }
-
-        ctx.beginPath();
-        for (let idx = 0; idx < coords.length; idx++) {
-            const c = coords[idx];
-            if (idx === 0) {
-                ctx.moveTo(c.x, c.y);
-            } else {
-                ctx.lineTo(c.x, c.y);
-            }
-        }
-        ctx.strokeStyle = resolvedColor;
-        if (gradientStops) {
-            const grad = ctx.createLinearGradient(padding.left, 0, padding.left + plotWidth, 0);
-            grad.addColorStop(0, gradientStops[0]);
-            grad.addColorStop(1, gradientStops[1]);
-            ctx.strokeStyle = grad;
-        }
-        ctx.lineWidth = lineThickness;
-        ctx.stroke();
-
-        renderedSeries.push({
-            key: series.key,
-            name: series.name,
-            color: resolvedColor,
-            x: coords[coords.length - 1].x,
-            y: coords[coords.length - 1].y,
-            value: points[points.length - 1].value,
-            coords,
-            points: coords.map((c) => ({ time: c.time, value: c.value })),
-        });
-
-        if (isAnimationEnabled('performance')) {
-            drawSeriesGlow(
-                ctx,
-                { coords, color: resolvedColor, lineWidth: lineThickness },
-                {
-                    basePhase: animationPhase,
-                    seriesIndex: glowIndex,
-                    isMobile,
-                    chartKey: 'performance',
-                }
-            );
-            glowIndex += 1;
-        }
+function drawVolatilitySeriesLine(
+    ctx,
+    series,
+    {
+        xScale,
+        yScale,
+        padding,
+        plotWidth,
+        lineThickness,
+        chartBounds,
+        yMin,
+        colorMap,
+        colors,
+        animationEnabled,
+        animationPhase,
+        glowIndex,
+        isMobile,
+    }
+) {
+    if (series.data.length === 0) {
+        return null;
     }
 
-    if (isAnimationEnabled('performance') && glowIndex > 0) {
+    const points = buildVolatilitySmoothedPoints(series.data);
+
+    const gradientStops = BENCHMARK_GRADIENTS[series.key];
+    const resolvedColor = gradientStops
+        ? gradientStops[1]
+        : colorMap[series.key] || colors.contribution;
+
+    const coords = points.map((p) => ({
+        x: xScale(p.date.getTime()),
+        y: yScale(p.value),
+        time: p.date.getTime(),
+        value: p.value,
+    }));
+
+    if (mountainFill.enabled) {
+        drawMountainFill(ctx, coords, yScale(yMin), {
+            color: resolvedColor,
+            colorStops: gradientStops || [resolvedColor, resolvedColor],
+            opacityTop: 0.35,
+            opacityBottom: 0,
+            bounds: chartBounds,
+        });
+    }
+
+    ctx.beginPath();
+    for (let idx = 0; idx < coords.length; idx++) {
+        const c = coords[idx];
+        if (idx === 0) {
+            ctx.moveTo(c.x, c.y);
+        } else {
+            ctx.lineTo(c.x, c.y);
+        }
+    }
+    ctx.strokeStyle = resolvedColor;
+    if (gradientStops) {
+        const grad = ctx.createLinearGradient(padding.left, 0, padding.left + plotWidth, 0);
+        grad.addColorStop(0, gradientStops[0]);
+        grad.addColorStop(1, gradientStops[1]);
+        ctx.strokeStyle = grad;
+    }
+    ctx.lineWidth = lineThickness;
+    ctx.stroke();
+
+    const rendered = {
+        key: series.key,
+        name: series.name,
+        color: resolvedColor,
+        x: coords[coords.length - 1].x,
+        y: coords[coords.length - 1].y,
+        value: points[points.length - 1].value,
+        coords,
+        points: coords.map((c) => ({ time: c.time, value: c.value })),
+    };
+
+    let glowed = false;
+    if (animationEnabled) {
+        drawSeriesGlow(
+            ctx,
+            { coords, color: resolvedColor, lineWidth: lineThickness },
+            {
+                basePhase: animationPhase,
+                seriesIndex: glowIndex,
+                isMobile,
+                chartKey: 'performance',
+            }
+        );
+        glowed = true;
+    }
+    return { rendered, glowed };
+}
+
+function scheduleVolatilityAnimationIfNeeded(animationEnabled, glowIndex, chartManager) {
+    if (animationEnabled && glowIndex > 0) {
         schedulePerformanceAnimation(chartManager);
     } else {
         stopPerformanceAnimation();
     }
+}
 
-    const showChartLabels = getShowChartLabels();
+function drawVolatilityEndLabels(ctx, renderedSeries, isMobile, padding, plotWidth, plotHeight) {
     const labelBounds = [];
-    if (showChartLabels) {
-        for (let i = 0; i < renderedSeries.length; i++) {
-            const s = renderedSeries[i];
-            const bounds = drawEndValue(
-                ctx,
-                s.x,
-                s.y,
-                s.value,
-                s.color,
-                isMobile,
-                padding,
-                plotWidth,
-                plotHeight,
-                (v) => `${v.toFixed(1)}%`,
-                true,
-                labelBounds
-            );
-            if (bounds) {
-                labelBounds.push(bounds);
-            }
+    for (let i = 0; i < renderedSeries.length; i++) {
+        const s = renderedSeries[i];
+        const bounds = drawEndValue(
+            ctx,
+            s.x,
+            s.y,
+            s.value,
+            s.color,
+            isMobile,
+            padding,
+            plotWidth,
+            plotHeight,
+            (v) => `${v.toFixed(1)}%`,
+            true,
+            labelBounds
+        );
+        if (bounds) {
+            labelBounds.push(bounds);
         }
     }
+}
 
-    chartLayouts.volatility = {
+function buildVolatilityLayout({
+    minTime,
+    maxTime,
+    padding,
+    chartBounds,
+    xScale,
+    yScale,
+    plotWidth,
+    renderedSeries,
+}) {
+    return {
         key: 'volatility',
         minTime,
         maxTime,
@@ -415,16 +417,170 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
             formatDelta: (delta, percent) => formatPercentInline(percent ?? delta),
         })),
     };
+}
+
+function updateVolatilityLegendIfDirty(allPossibleSeries, colorMap, colors, chartManager) {
+    if (!legendState.performanceDirty) {
+        return;
+    }
+    const legendSeries = allPossibleSeries.map((s) => ({
+        key: s.key,
+        name: s.name,
+        color: colorMap[s.key] || colors.contribution,
+    }));
+    updateLegend(legendSeries, chartManager);
+    legendState.performanceDirty = false;
+}
+
+export async function drawVolatilityChart(ctx, chartManager, timestamp) {
+    const performanceSeries =
+        transactionState.performanceSeries && typeof transactionState.performanceSeries === 'object'
+            ? transactionState.performanceSeries
+            : {};
+    const selectedCurrency = transactionState.selectedCurrency || 'USD';
+
+    const { chartVisibility } = transactionState;
+    stopContributionAnimation();
+    stopFxAnimation();
+    if (Object.keys(performanceSeries).length === 0) {
+        clearVolatilityChart();
+        return;
+    }
+
+    const orderedKeys = getOrderedVolatilityKeys(performanceSeries);
+    ensureVolatilityVisibilityDefaults(orderedKeys);
+
+    const allPossibleSeries = buildAllPossibleVolatilitySeries(
+        performanceSeries,
+        orderedKeys,
+        selectedCurrency
+    );
+
+    const visibility = chartVisibility || {};
+    const seriesToDraw = allPossibleSeries.filter((s) => visibility[s.key] !== false);
+
+    if (seriesToDraw.length === 0) {
+        clearVolatilityChart();
+        return;
+    }
+
+    const canvas = ctx.canvas;
+    const { isMobile, padding, plotWidth, plotHeight } = prepareVolatilityPlot(canvas);
+
+    const { chartDateRange } = transactionState;
+    const filterFrom = chartDateRange.from ? parseLocalDate(chartDateRange.from) : null;
+    const filterTo = chartDateRange.to ? parseLocalDate(chartDateRange.to) : null;
+
+    const { filteredSeries, allPoints } = filterVolatilitySeries(
+        seriesToDraw,
+        filterFrom,
+        filterTo
+    );
+    if (allPoints.length === 0) {
+        stopPerformanceAnimation();
+        return;
+    }
+
+    const { minTime, maxTime, dataMin, dataMax } = computeVolatilityTimeExtents(
+        allPoints,
+        filterFrom
+    );
+    const { yMin, yMax } = computeVolatilityYRange(dataMin, dataMax);
+
+    const { xScale, yScale } = createVolatilityScales(
+        padding,
+        plotWidth,
+        plotHeight,
+        minTime,
+        maxTime,
+        yMin,
+        yMax
+    );
+
+    drawAxes(
+        ctx,
+        padding,
+        plotWidth,
+        plotHeight,
+        minTime,
+        maxTime,
+        yMin,
+        yMax,
+        xScale,
+        yScale,
+        (v) => `${v.toFixed(0)}%`,
+        true
+    );
+
+    const animationPhase = advancePerformanceAnimation(timestamp);
+    const rootStyles =
+        typeof window !== 'undefined' ? window.getComputedStyle(document.documentElement) : null;
+    const colors = getChartColors(rootStyles);
+    const colorMap = buildVolatilityColorMap();
+
+    const lineThickness = CHART_LINE_WIDTHS.performance ?? 2;
+    const renderedSeries = [];
+    let glowIndex = 0;
+
+    const chartBounds = {
+        top: padding.top,
+        bottom: padding.top + plotHeight,
+        left: padding.left,
+        right: padding.left + plotWidth,
+    };
+
+    const seriesForDrawing = sortVolatilitySeriesForDrawing(filteredSeries);
+
+    const animationEnabled = isAnimationEnabled('performance');
+    for (let i = 0; i < seriesForDrawing.length; i++) {
+        const result = drawVolatilitySeriesLine(ctx, seriesForDrawing[i], {
+            xScale,
+            yScale,
+            padding,
+            plotWidth,
+            lineThickness,
+            chartBounds,
+            yMin,
+            colorMap,
+            colors,
+            animationEnabled,
+            animationPhase,
+            glowIndex,
+            isMobile,
+        });
+        if (!result) {
+            continue;
+        }
+        renderedSeries.push(result.rendered);
+        if (result.glowed) {
+            glowIndex += 1;
+        }
+    }
+
+    if (renderedSeries.length === 0) {
+        stopPerformanceAnimation();
+        return;
+    }
+
+    scheduleVolatilityAnimationIfNeeded(animationEnabled, glowIndex, chartManager);
+
+    const showChartLabels = getShowChartLabels();
+    if (showChartLabels) {
+        drawVolatilityEndLabels(ctx, renderedSeries, isMobile, padding, plotWidth, plotHeight);
+    }
+
+    chartLayouts.volatility = buildVolatilityLayout({
+        minTime,
+        maxTime,
+        padding,
+        chartBounds,
+        xScale,
+        yScale,
+        plotWidth,
+        renderedSeries,
+    });
 
     drawCrosshairOverlay(ctx, chartLayouts.volatility);
 
-    if (legendState.performanceDirty) {
-        const legendSeries = allPossibleSeries.map((s) => ({
-            key: s.key,
-            name: s.name,
-            color: colorMap[s.key] || colors.contribution,
-        }));
-        updateLegend(legendSeries, chartManager);
-        legendState.performanceDirty = false;
-    }
+    updateVolatilityLegendIfDirty(allPossibleSeries, colorMap, colors, chartManager);
 }

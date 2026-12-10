@@ -194,119 +194,79 @@ export function buildConcentrationSeries(dates, compositionSeries, filterFrom, f
     return result;
 }
 
-/**
- * Draw the concentration chart – a single line showing HHI over time.
- */
-export async function drawConcentrationChart(ctx, chartManager, timestamp) {
-    // Ensure ETF HHI data is loaded
-    await loadETFHHIData();
-
-    stopPerformanceAnimation();
-    stopContributionAnimation();
-    stopFxAnimation();
-    stopPeAnimation();
-
-    const emptyState = document.getElementById('runningAmountEmpty');
-
-    // --- Data loading (use expanded composition for look-through) ---
-    if (!concentrationDataCache && concentrationDataLoading) {
-        if (emptyState) {
-            emptyState.style.display = 'block';
-        }
-        return;
-    }
-
-    if (!concentrationDataCache) {
-        concentrationDataLoading = true;
-        loadCompositionSnapshotData()
-            .then((data) => {
-                if (!data) {
-                    throw new Error('Failed to load composition data');
-                }
-                concentrationDataCache = data;
-                chartManager.redraw();
-            })
-            .catch((error) => {
-                logger.warn('Concentration chart rendering failed:', error);
-                chartLayouts.concentration = null;
-                updateCrosshairUI(null, null);
-                if (emptyState) {
-                    emptyState.style.display = 'block';
-                }
-            })
-            .finally(() => {
-                concentrationDataLoading = false;
-            });
-        if (emptyState) {
-            emptyState.style.display = 'block';
-        }
-        return;
-    }
-
-    const data = concentrationDataCache;
-
-    if (
-        !data ||
-        typeof data !== 'object' ||
-        !Array.isArray(data.dates) ||
-        data.dates.length === 0
-    ) {
-        chartLayouts.concentration = null;
-        updateCrosshairUI(null, null);
-        if (emptyState) {
-            emptyState.style.display = 'block';
-        }
-        return;
-    }
-
+function setConcentrationEmptyStateVisible(emptyState, visible) {
     if (emptyState) {
-        emptyState.style.display = 'none';
+        emptyState.style.display = visible ? 'block' : 'none';
+    }
+}
+
+function showConcentrationEmptyState(emptyState) {
+    chartLayouts.concentration = null;
+    updateCrosshairUI(null, null);
+    setConcentrationEmptyStateVisible(emptyState, true);
+}
+
+function ensureConcentrationData(chartManager, emptyState) {
+    if (!concentrationDataCache && concentrationDataLoading) {
+        setConcentrationEmptyStateVisible(emptyState, true);
+        return null;
     }
 
-    // --- Build HHI series ---
-    const rawDates = data.dates;
-    const compositionSeries = data.composition || data.series || {};
-
-    const { chartDateRange } = transactionState;
-    const filterFrom = chartDateRange.from ? parseLocalDate(chartDateRange.from) : null;
-    const filterTo = chartDateRange.to ? parseLocalDate(chartDateRange.to) : null;
-
-    const series = buildConcentrationSeries(rawDates, compositionSeries, filterFrom, filterTo);
-
-    if (series.length === 0) {
-        chartLayouts.concentration = null;
-        updateCrosshairUI(null, null);
-        if (emptyState) {
-            emptyState.style.display = 'block';
-        }
-        return;
+    if (concentrationDataCache) {
+        return concentrationDataCache;
     }
 
-    // --- Canvas setup ---
+    concentrationDataLoading = true;
+    loadCompositionSnapshotData()
+        .then((data) => {
+            if (!data) {
+                throw new Error('Failed to load composition data');
+            }
+            concentrationDataCache = data;
+            chartManager.redraw();
+        })
+        .catch((error) => {
+            logger.warn('Concentration chart rendering failed:', error);
+            chartLayouts.concentration = null;
+            updateCrosshairUI(null, null);
+            setConcentrationEmptyStateVisible(emptyState, true);
+        })
+        .finally(() => {
+            concentrationDataLoading = false;
+        });
+    setConcentrationEmptyStateVisible(emptyState, true);
+    return null;
+}
+
+function isConcentrationSnapshotValid(data) {
+    return Boolean(
+        data && typeof data === 'object' && Array.isArray(data.dates) && data.dates.length > 0
+    );
+}
+
+function resolveConcentrationGeometry(ctx) {
     const canvas = ctx.canvas;
-    const canvasWidth = canvas.offsetWidth;
-    const canvasHeight = canvas.offsetHeight;
     const isMobile = window.innerWidth <= 768;
     const padding = isMobile
         ? { top: 15, right: 20, bottom: 35, left: 50 }
         : { top: 20, right: 30, bottom: 48, left: 70 };
-    const plotWidth = canvasWidth - padding.left - padding.right;
-    const plotHeight = canvasHeight - padding.top - padding.bottom;
+    const plotWidth = canvas.offsetWidth - padding.left - padding.right;
+    const plotHeight = canvas.offsetHeight - padding.top - padding.bottom;
 
     if (plotWidth <= 0 || plotHeight <= 0) {
         chartLayouts.concentration = null;
         updateCrosshairUI(null, null);
-        return;
+        return null;
     }
+    return { isMobile, padding, plotWidth, plotHeight };
+}
 
-    // --- Scales ---
-    const dateTimes = new Array(series.length);
+function computeConcentrationExtents(series, filterFrom) {
     let minTime = Infinity;
     let maxTime = -Infinity;
     let dataMax = -Infinity;
     for (let i = 0; i < series.length; i++) {
         const time = series[i].date.getTime();
-        dateTimes[i] = time;
         if (time < minTime) {
             minTime = time;
         }
@@ -324,71 +284,59 @@ export async function drawConcentrationChart(ctx, chartManager, timestamp) {
     if (Number.isFinite(filterFromTime)) {
         minTime = Math.max(minTime, filterFromTime);
     }
+    return { minTime, maxTime, dataMax };
+}
 
+function createConcentrationScales(padding, plotWidth, plotHeight, minTime, maxTime, yMax) {
     // Y range: start from 0 (most concentrated), extend to max effective holdings
     const yMin = 0;
-    const range = dataMax - yMin;
-    const yMax = dataMax + Math.max(range * 0.1, 0.5);
-
     const xScale = (t) =>
         padding.left +
         (maxTime === minTime ? plotWidth / 2 : ((t - minTime) / (maxTime - minTime)) * plotWidth);
     const yScale = (v) => padding.top + plotHeight - ((v - yMin) / (yMax - yMin || 1)) * plotHeight;
+    return { xScale, yScale, yMin };
+}
 
-    // --- Draw axes ---
-    const yLabelFormatter = (v) => (Number.isInteger(v) ? `${v}` : v.toFixed(1));
-
-    const chartBounds = {
-        top: padding.top,
-        bottom: padding.top + plotHeight,
-        left: padding.left,
-        right: padding.left + plotWidth,
-    };
-
-    drawAxes(
-        ctx,
-        padding,
-        plotWidth,
-        plotHeight,
-        minTime,
-        maxTime,
-        yMin,
-        yMax,
-        xScale,
-        yScale,
-        yLabelFormatter,
-        false
-    );
-
-    // --- Draw line ---
-    const rootStyles = window.getComputedStyle(document.documentElement);
-    const colors = getChartColors(rootStyles);
+function resolveConcentrationLineStyle(colors) {
     const contributionGradientStops = BENCHMARK_GRADIENTS['^LZ'] || [
         colors.portfolio,
         colors.portfolio,
     ];
     const lineColor = contributionGradientStops[1] || colors.portfolio || '#ffef2f';
     const lineThickness = CHART_LINE_WIDTHS.contribution ?? 2;
+    return { contributionGradientStops, lineColor, lineThickness };
+}
 
-    const coords = series.map((point) => ({
-        x: xScale(point.date.getTime()),
-        y: yScale(point.effectiveHoldings),
-        time: point.date.getTime(),
-        value: point.effectiveHoldings,
-    }));
-
-    // Mountain fill
-    const baselineY = yScale(yMin);
-    if (mountainFill.enabled) {
-        drawMountainFill(ctx, coords, baselineY, {
-            color: lineColor,
-            colorStops: contributionGradientStops,
-            opacityTop: 0.3,
-            opacityBottom: 0.05,
-            bounds: chartBounds,
-        });
+function drawConcentrationMountainFill(
+    ctx,
+    coords,
+    yMin,
+    yScale,
+    lineColor,
+    contributionGradientStops,
+    chartBounds
+) {
+    if (!mountainFill.enabled) {
+        return;
     }
+    drawMountainFill(ctx, coords, yScale(yMin), {
+        color: lineColor,
+        colorStops: contributionGradientStops,
+        opacityTop: 0.3,
+        opacityBottom: 0.05,
+        bounds: chartBounds,
+    });
+}
 
+function strokeConcentrationLine(
+    ctx,
+    coords,
+    contributionGradientStops,
+    lineColor,
+    padding,
+    plotWidth,
+    lineThickness
+) {
     // Draw line path with gradient
     if (contributionGradientStops.length === 2) {
         const gradient = ctx.createLinearGradient(padding.left, 0, padding.left + plotWidth, 0);
@@ -410,51 +358,80 @@ export async function drawConcentrationChart(ctx, chartManager, timestamp) {
         }
     }
     ctx.stroke();
+}
 
-    // End value label
+function drawConcentrationEndLabel(
+    ctx,
+    series,
+    lineColor,
+    isMobile,
+    padding,
+    plotWidth,
+    plotHeight,
+    xScale,
+    yScale
+) {
     const lastPoint = series[series.length - 1];
     const showLabels = transactionState.showChartLabels !== false;
-    if (showLabels && lastPoint) {
-        const lastX = xScale(lastPoint.date.getTime());
-        const lastY = yScale(lastPoint.effectiveHoldings);
-        drawEndValue(
-            ctx,
-            lastX,
-            lastY,
-            lastPoint.effectiveHoldings,
-            lineColor,
+    if (!showLabels || !lastPoint) {
+        return;
+    }
+    drawEndValue(
+        ctx,
+        xScale(lastPoint.date.getTime()),
+        yScale(lastPoint.effectiveHoldings),
+        lastPoint.effectiveHoldings,
+        lineColor,
+        isMobile,
+        padding,
+        plotWidth,
+        plotHeight,
+        (v) => v.toFixed(1),
+        true,
+        null
+    );
+}
+
+function drawConcentrationGlow(
+    ctx,
+    chartManager,
+    timestamp,
+    coords,
+    lineColor,
+    lineThickness,
+    isMobile
+) {
+    if (!isAnimationEnabled('concentration')) {
+        return;
+    }
+    drawSeriesGlow(
+        ctx,
+        { coords, color: lineColor, lineWidth: lineThickness },
+        {
+            basePhase: advanceConcentrationAnimation(timestamp),
+            seriesIndex: 0,
             isMobile,
-            padding,
-            plotWidth,
-            plotHeight,
-            (v) => v.toFixed(1),
-            true,
-            null
-        );
-    }
+            chartKey: 'concentration',
+        }
+    );
+    scheduleConcentrationAnimation(chartManager);
+}
 
-    // --- Glow animation at endpoint ---
-    const concentrationAnimEnabled = isAnimationEnabled('concentration');
-    const animPhase = advanceConcentrationAnimation(timestamp);
-    if (concentrationAnimEnabled) {
-        drawSeriesGlow(
-            ctx,
-            { coords, color: lineColor, lineWidth: lineThickness },
-            {
-                basePhase: animPhase,
-                seriesIndex: 0,
-                isMobile,
-                chartKey: 'concentration',
-            }
-        );
-        scheduleConcentrationAnimation(chartManager);
-    }
-
-    // --- Layout for crosshair ---
+function buildConcentrationLayout(
+    series,
+    minTime,
+    maxTime,
+    padding,
+    chartBounds,
+    xScale,
+    yScale,
+    plotWidth,
+    lineColor
+) {
     const ehPoints = series.map((p) => ({ time: p.date.getTime(), value: p.effectiveHoldings }));
     const hhiPoints = series.map((p) => ({ time: p.date.getTime(), value: p.hhi }));
 
-    chartLayouts.concentration = {
+    return {
         key: 'concentration',
         minTime,
         maxTime,
@@ -495,10 +472,10 @@ export async function drawConcentrationChart(ctx, chartManager, timestamp) {
             },
         ],
     };
+}
 
-    drawCrosshairOverlay(ctx, chartLayouts.concentration);
-
-    // --- Legend ---
+function updateConcentrationLegend(series, lineColor, chartManager) {
+    const lastPoint = series[series.length - 1];
     const latestEh = lastPoint ? lastPoint.effectiveHoldings : 0;
     const latestHhi = lastPoint ? lastPoint.hhi : 0;
     updateLegend(
@@ -511,4 +488,156 @@ export async function drawConcentrationChart(ctx, chartManager, timestamp) {
         ],
         chartManager
     );
+}
+
+/**
+ * Draw the concentration chart – a single line showing HHI over time.
+ */
+export async function drawConcentrationChart(ctx, chartManager, timestamp) {
+    // Ensure ETF HHI data is loaded
+    await loadETFHHIData();
+
+    stopPerformanceAnimation();
+    stopContributionAnimation();
+    stopFxAnimation();
+    stopPeAnimation();
+
+    const emptyState = document.getElementById('runningAmountEmpty');
+
+    // --- Data loading (use expanded composition for look-through) ---
+    const data = await ensureConcentrationData(chartManager, emptyState);
+    if (!data) {
+        return;
+    }
+
+    if (!isConcentrationSnapshotValid(data)) {
+        showConcentrationEmptyState(emptyState);
+        return;
+    }
+    setConcentrationEmptyStateVisible(emptyState, false);
+
+    // --- Build HHI series ---
+    const { chartDateRange } = transactionState;
+    const filterFrom = chartDateRange.from ? parseLocalDate(chartDateRange.from) : null;
+    const filterTo = chartDateRange.to ? parseLocalDate(chartDateRange.to) : null;
+
+    const series = buildConcentrationSeries(
+        data.dates,
+        data.composition || data.series || {},
+        filterFrom,
+        filterTo
+    );
+
+    if (series.length === 0) {
+        showConcentrationEmptyState(emptyState);
+        return;
+    }
+
+    // --- Canvas setup ---
+    const geometry = resolveConcentrationGeometry(ctx);
+    if (!geometry) {
+        return;
+    }
+    const { isMobile, padding, plotWidth, plotHeight } = geometry;
+
+    // --- Scales ---
+    const { minTime, maxTime, dataMax } = computeConcentrationExtents(series, filterFrom);
+    const yMax = dataMax + Math.max(dataMax * 0.1, 0.5);
+    const { xScale, yScale, yMin } = createConcentrationScales(
+        padding,
+        plotWidth,
+        plotHeight,
+        minTime,
+        maxTime,
+        yMax
+    );
+
+    // --- Draw axes ---
+    const chartBounds = {
+        top: padding.top,
+        bottom: padding.top + plotHeight,
+        left: padding.left,
+        right: padding.left + plotWidth,
+    };
+
+    drawAxes(
+        ctx,
+        padding,
+        plotWidth,
+        plotHeight,
+        minTime,
+        maxTime,
+        yMin,
+        yMax,
+        xScale,
+        yScale,
+        (v) => (Number.isInteger(v) ? `${v}` : v.toFixed(1)),
+        false
+    );
+
+    // --- Draw line ---
+    const rootStyles = window.getComputedStyle(document.documentElement);
+    const colors = getChartColors(rootStyles);
+    const { contributionGradientStops, lineColor, lineThickness } =
+        resolveConcentrationLineStyle(colors);
+
+    const coords = series.map((point) => ({
+        x: xScale(point.date.getTime()),
+        y: yScale(point.effectiveHoldings),
+        time: point.date.getTime(),
+        value: point.effectiveHoldings,
+    }));
+
+    drawConcentrationMountainFill(
+        ctx,
+        coords,
+        yMin,
+        yScale,
+        lineColor,
+        contributionGradientStops,
+        chartBounds
+    );
+    strokeConcentrationLine(
+        ctx,
+        coords,
+        contributionGradientStops,
+        lineColor,
+        padding,
+        plotWidth,
+        lineThickness
+    );
+
+    // End value label
+    drawConcentrationEndLabel(
+        ctx,
+        series,
+        lineColor,
+        isMobile,
+        padding,
+        plotWidth,
+        plotHeight,
+        xScale,
+        yScale
+    );
+
+    // --- Glow animation at endpoint ---
+    drawConcentrationGlow(ctx, chartManager, timestamp, coords, lineColor, lineThickness, isMobile);
+
+    // --- Layout for crosshair ---
+    chartLayouts.concentration = buildConcentrationLayout(
+        series,
+        minTime,
+        maxTime,
+        padding,
+        chartBounds,
+        xScale,
+        yScale,
+        plotWidth,
+        lineColor
+    );
+
+    drawCrosshairOverlay(ctx, chartLayouts.concentration);
+
+    // --- Legend ---
+    updateConcentrationLegend(series, lineColor, chartManager);
 }

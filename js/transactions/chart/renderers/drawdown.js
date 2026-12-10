@@ -62,45 +62,35 @@ export function buildDrawdownSeries(series) {
     return drawdownSeries;
 }
 
-export async function drawDrawdownChart(ctx, chartManager, timestamp) {
-    const selectedCurrency = transactionState.selectedCurrency || 'USD';
-    // Percentage Drawdown Chart (Benchmarks)
-    // Absolute drawdown is now handled by drawContributionChart with drawdownMode=true
+function clearDrawdownChart() {
+    stopPerformanceAnimation();
+    chartLayouts.drawdown = null;
+    updateCrosshairUI(null, null);
+}
 
-    stopContributionAnimation();
-    stopFxAnimation();
-
-    const canvas = ctx.canvas;
+function resolveDrawdownGeometry(canvas) {
     const isMobile = window.innerWidth <= 768;
     const padding = isMobile
         ? { top: 15, right: 20, bottom: 35, left: 50 }
         : { top: 20, right: 30, bottom: 48, left: 70 };
-    const plotWidth = canvas.offsetWidth - padding.left - padding.right;
-    const plotHeight = canvas.offsetHeight - padding.top - padding.bottom;
+    return {
+        isMobile,
+        padding,
+        plotWidth: canvas.offsetWidth - padding.left - padding.right,
+        plotHeight: canvas.offsetHeight - padding.top - padding.bottom,
+    };
+}
 
+function resolveDrawdownDateFilters() {
     const { chartDateRange } = transactionState;
-    const filterFrom = chartDateRange.from ? parseLocalDate(chartDateRange.from) : null;
-    const filterTo = chartDateRange.to ? parseLocalDate(chartDateRange.to) : null;
+    return {
+        filterFrom: chartDateRange.from ? parseLocalDate(chartDateRange.from) : null,
+        filterTo: chartDateRange.to ? parseLocalDate(chartDateRange.to) : null,
+    };
+}
 
-    let seriesToDraw = [];
-    let orderedKeys = [];
-
-    // ========== PERCENTAGE MODE ==========
-    // Use performanceSeries (benchmark data) and calculate percentage drawdown
-    const performanceSeries =
-        transactionState.performanceSeries && typeof transactionState.performanceSeries === 'object'
-            ? transactionState.performanceSeries
-            : {};
-
-    if (Object.keys(performanceSeries).length === 0) {
-        stopPerformanceAnimation();
-        chartLayouts.drawdown = null;
-        updateCrosshairUI(null, null);
-        return;
-    }
-
-    const { chartVisibility } = transactionState;
-    orderedKeys = Object.keys(performanceSeries).sort((a, b) => {
+function getOrderedPerformanceKeys(performanceSeries) {
+    return Object.keys(performanceSeries).sort((a, b) => {
         if (a === '^LZ') {
             return -1;
         }
@@ -109,53 +99,50 @@ export async function drawDrawdownChart(ctx, chartManager, timestamp) {
         }
         return a.localeCompare(b);
     });
+}
 
+function ensureDrawdownVisibilityDefaults(orderedKeys) {
     for (let i = 0; i < orderedKeys.length; i++) {
         const key = orderedKeys[i];
         if (transactionState.chartVisibility[key] === undefined) {
             transactionState.chartVisibility[key] = key === '^LZ' || key === '^GSPC';
         }
     }
+}
 
+function convertAndBuildDrawdownSeries(key, points, selectedCurrency) {
+    const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
+    const convertedPoints = new Array(points.length);
+    for (let j = 0; j < points.length; j++) {
+        const point = points[j];
+        convertedPoints[j] = {
+            date: point.date,
+            value: convertBetweenCurrencies(
+                Number(point.value),
+                sourceCurrency,
+                point.date,
+                selectedCurrency
+            ),
+        };
+    }
+    return buildDrawdownSeries(convertedPoints);
+}
+
+function buildAllExpectedDrawdownSeries(performanceSeries, orderedKeys, selectedCurrency) {
     const allExpectedSeries = new Array(orderedKeys.length);
     for (let i = 0; i < orderedKeys.length; i++) {
         const key = orderedKeys[i];
         const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
-        const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-
-        const convertedPoints = new Array(points.length);
-        for (let j = 0; j < points.length; j++) {
-            const point = points[j];
-            convertedPoints[j] = {
-                date: point.date,
-                value: convertBetweenCurrencies(
-                    Number(point.value),
-                    sourceCurrency,
-                    point.date,
-                    selectedCurrency
-                ),
-            };
-        }
-
-        const drawdownPoints = buildDrawdownSeries(convertedPoints);
-
         allExpectedSeries[i] = {
             key,
             name: key,
-            data: drawdownPoints,
+            data: convertAndBuildDrawdownSeries(key, points, selectedCurrency),
         };
     }
+    return allExpectedSeries;
+}
 
-    seriesToDraw = allExpectedSeries.filter((s) => chartVisibility[s.key] !== false);
-
-    if (seriesToDraw.length === 0) {
-        stopPerformanceAnimation();
-        chartLayouts.drawdown = null;
-        updateCrosshairUI(null, null);
-        return;
-    }
-
-    // Filter by date range
+function filterDrawdownSeriesByDateRange(seriesToDraw, filterFrom, filterTo) {
     const filteredSeries = [];
     const allPoints = [];
     for (let i = 0; i < seriesToDraw.length; i++) {
@@ -173,16 +160,11 @@ export async function drawDrawdownChart(ctx, chartManager, timestamp) {
             filteredSeries.push({ ...s, data: validData });
         }
     }
-    seriesToDraw = filteredSeries;
+    return { filteredSeries, allPoints };
+}
 
-    if (seriesToDraw.length === 0) {
-        stopPerformanceAnimation();
-        return;
-    }
-
-    // ========== COMMON RENDERING LOGIC ==========
-
-    // Bolt: Use explicit O(N) loop instead of chained .map() and Math.max(...spread) to eliminate GC overhead and avoid call stack limits
+// Bolt: Use explicit O(N) loop instead of chained .map() and Math.max(...spread) to eliminate GC overhead and avoid call stack limits
+function computeDrawdownTimeExtents(allPoints, filterFrom) {
     let minTime = Infinity;
     let maxTime = -Infinity;
     let dataMin = Infinity;
@@ -206,21 +188,291 @@ export async function drawDrawdownChart(ctx, chartManager, timestamp) {
     if (Number.isFinite(filterFromTime)) {
         minTime = Math.max(minTime, filterFromTime);
     }
-    // dataMax not needed since yMax is fixed at 0
+    return { minTime, maxTime, dataMin };
+}
 
-    // Y-axis: 0 at top, most negative at bottom
-    const yMax = 0; // Hard ceiling at 0
+function resolveDrawdownYRange(dataMin) {
+    // Y-axis: 0 at top, most negative at bottom; yMax is fixed at 0
+    const yMax = 0;
     let yMin = dataMin;
 
     // Add padding to bottom
     const range = Math.abs(yMax - yMin);
     const paddingVal = Math.max(range * 0.05, 1);
     yMin -= paddingVal;
+    return { yMin, yMax };
+}
 
+function createDrawdownScales(padding, plotWidth, plotHeight, minTime, maxTime, yMin, yMax) {
     const xScale = (t) =>
         padding.left +
         (maxTime === minTime ? plotWidth / 2 : ((t - minTime) / (maxTime - minTime)) * plotWidth);
     const yScale = (v) => padding.top + plotHeight - ((v - yMin) / (yMax - yMin)) * plotHeight;
+    return { xScale, yScale };
+}
+
+function buildDrawdownColorMap(colors) {
+    return {
+        // Benchmark colors for percentage mode
+        '^LZ': BENCHMARK_GRADIENTS['^LZ']?.[1] || colors.portfolio,
+        '^GSPC': BENCHMARK_GRADIENTS['^GSPC']?.[1] || '#4caf50',
+        '^IXIC': BENCHMARK_GRADIENTS['^IXIC']?.[1] || '#ff9800',
+        '^DJI': BENCHMARK_GRADIENTS['^DJI']?.[1] || '#2196f3',
+        '^SSEC': BENCHMARK_GRADIENTS['^SSEC']?.[1] || '#e91e63',
+        '^HSI': BENCHMARK_GRADIENTS['^HSI']?.[1] || '#9c27b0',
+        '^N225': BENCHMARK_GRADIENTS['^N225']?.[1] || '#00bcd4',
+    };
+}
+
+function drawDrawdownSeriesLine(series, xScale, yScale, glowIndex, drawCtx) {
+    const { ctx, padding, plotWidth, chartBounds, zeroLineY, lineThickness, colors, colorMap } =
+        drawCtx;
+    const resolvedColor = colorMap[series.key] || colors.contribution;
+    const gradientStops = BENCHMARK_GRADIENTS[series.key];
+
+    if (gradientStops) {
+        const gradient = ctx.createLinearGradient(padding.left, 0, padding.left + plotWidth, 0);
+        gradient.addColorStop(0, gradientStops[0]);
+        gradient.addColorStop(1, gradientStops[1]);
+        ctx.strokeStyle = gradient;
+    } else {
+        ctx.strokeStyle = resolvedColor;
+    }
+
+    const coords = new Array(series.data.length);
+    for (let i = 0; i < series.data.length; i++) {
+        const point = series.data[i];
+        const time = parseLocalDate(point.date).getTime();
+        coords[i] = {
+            x: xScale(time),
+            y: yScale(point.value),
+            time,
+            value: point.value,
+        };
+    }
+
+    // "Underwater" fill: fill area between line and 0
+    if (mountainFill.enabled) {
+        drawMountainFill(ctx, coords, zeroLineY, {
+            color: resolvedColor,
+            colorStops: gradientStops || [resolvedColor, resolvedColor],
+            opacityTop: 0.05,
+            opacityBottom: 0.35,
+            bounds: chartBounds,
+        });
+    }
+
+    ctx.beginPath();
+    for (let idx = 0; idx < coords.length; idx++) {
+        const coord = coords[idx];
+        if (idx === 0) {
+            ctx.moveTo(coord.x, coord.y);
+        } else {
+            ctx.lineTo(coord.x, coord.y);
+        }
+    }
+    ctx.lineWidth = lineThickness;
+    ctx.stroke();
+
+    const renderedPoints = new Array(coords.length);
+    for (let j = 0; j < coords.length; j++) {
+        renderedPoints[j] = { time: coords[j].time, value: coords[j].value };
+    }
+
+    let glowed = false;
+    if (drawCtx.performanceAnimationEnabled) {
+        drawSeriesGlow(
+            ctx,
+            { coords, color: resolvedColor, lineWidth: lineThickness },
+            {
+                basePhase: drawCtx.animationPhase,
+                seriesIndex: glowIndex,
+                isMobile: drawCtx.isMobile,
+                chartKey: 'performance',
+            }
+        );
+        glowed = true;
+    }
+
+    return {
+        rendered: {
+            key: series.key,
+            name: series.name,
+            color: resolvedColor,
+            points: renderedPoints,
+        },
+        glowed,
+    };
+}
+
+function scheduleDrawdownAnimation(chartManager, performanceAnimationEnabled, glowIndex) {
+    if (performanceAnimationEnabled && glowIndex > 0) {
+        schedulePerformanceAnimation(chartManager);
+    } else if (!performanceAnimationEnabled) {
+        stopPerformanceAnimation();
+    }
+}
+
+function drawDrawdownEndLabels(ctx, seriesToDraw, colorMap, colors, labelCtx) {
+    const showChartLabels = getShowChartLabels();
+    if (!showChartLabels) {
+        return;
+    }
+    const { xScale, yScale, isMobile, padding, plotWidth, plotHeight } = labelCtx;
+    const labelBounds = [];
+    for (let i = 0; i < seriesToDraw.length; i++) {
+        const series = seriesToDraw[i];
+        const lastData = series.data[series.data.length - 1];
+        if (!lastData) {
+            continue;
+        }
+        const x = xScale(parseLocalDate(lastData.date).getTime());
+        const y = yScale(lastData.value);
+        const resolvedColor = colorMap[series.key] || colors.contribution;
+
+        const formatter = (v) => `${v.toFixed(2)}%`;
+
+        const bounds = drawEndValue(
+            ctx,
+            x,
+            y,
+            lastData.value,
+            resolvedColor,
+            isMobile,
+            padding,
+            plotWidth,
+            plotHeight,
+            formatter,
+            true,
+            labelBounds
+        );
+        if (bounds) {
+            labelBounds.push(bounds);
+        }
+    }
+}
+
+function buildDrawdownLayout(layoutCtx) {
+    const { minTime, maxTime, padding, chartBounds, xScale, yScale, plotWidth, renderedSeries } =
+        layoutCtx;
+    const valueFormatter = (value) => `${value.toFixed(2)}%`;
+
+    const layoutSeries = new Array(renderedSeries.length);
+    for (let i = 0; i < renderedSeries.length; i++) {
+        const s = renderedSeries[i];
+        layoutSeries[i] = {
+            key: s.key,
+            name: s.name,
+            color: s.color,
+            getValueAtTime: createTimeInterpolator(s.points || []),
+            formatValue: valueFormatter,
+            formatDelta: (d) => `${d > 0 ? '+' : ''}${d.toFixed(2)}%`,
+        };
+    }
+
+    return {
+        key: 'drawdown',
+        minTime,
+        maxTime,
+        valueType: 'percent',
+        padding,
+        chartBounds,
+        xScale,
+        yScale,
+        invertX: (pixelX) => {
+            if (!Number.isFinite(pixelX)) {
+                return minTime;
+            }
+            const clampedX = Math.max(padding.left, Math.min(padding.left + plotWidth, pixelX));
+            if (plotWidth <= 0 || maxTime === minTime) {
+                return minTime;
+            }
+            const ratio = (clampedX - padding.left) / plotWidth;
+            return clampTime(minTime + ratio * (maxTime - minTime), minTime, maxTime);
+        },
+        series: layoutSeries,
+    };
+}
+
+function updateDrawdownLegend(orderedKeys, colorMap, colors, chartManager) {
+    const legendEntries = new Array(orderedKeys.length);
+    for (let i = 0; i < orderedKeys.length; i++) {
+        const key = orderedKeys[i];
+        legendEntries[i] = {
+            key,
+            name: key,
+            color: colorMap[key] || colors.contribution,
+        };
+    }
+    updateLegend(legendEntries, chartManager);
+}
+
+export async function drawDrawdownChart(ctx, chartManager, timestamp) {
+    const selectedCurrency = transactionState.selectedCurrency || 'USD';
+    // Percentage Drawdown Chart (Benchmarks)
+    // Absolute drawdown is now handled by drawContributionChart with drawdownMode=true
+
+    stopContributionAnimation();
+    stopFxAnimation();
+
+    const { isMobile, padding, plotWidth, plotHeight } = resolveDrawdownGeometry(ctx.canvas);
+    const { filterFrom, filterTo } = resolveDrawdownDateFilters();
+
+    // ========== PERCENTAGE MODE ==========
+    // Use performanceSeries (benchmark data) and calculate percentage drawdown
+    const performanceSeries =
+        transactionState.performanceSeries && typeof transactionState.performanceSeries === 'object'
+            ? transactionState.performanceSeries
+            : {};
+
+    if (Object.keys(performanceSeries).length === 0) {
+        clearDrawdownChart();
+        return;
+    }
+
+    const orderedKeys = getOrderedPerformanceKeys(performanceSeries);
+    ensureDrawdownVisibilityDefaults(orderedKeys);
+
+    const allExpectedSeries = buildAllExpectedDrawdownSeries(
+        performanceSeries,
+        orderedKeys,
+        selectedCurrency
+    );
+
+    const { chartVisibility } = transactionState;
+    let seriesToDraw = allExpectedSeries.filter((s) => chartVisibility[s.key] !== false);
+
+    if (seriesToDraw.length === 0) {
+        clearDrawdownChart();
+        return;
+    }
+
+    // Filter by date range
+    const { filteredSeries, allPoints } = filterDrawdownSeriesByDateRange(
+        seriesToDraw,
+        filterFrom,
+        filterTo
+    );
+    seriesToDraw = filteredSeries;
+
+    if (seriesToDraw.length === 0) {
+        stopPerformanceAnimation();
+        return;
+    }
+
+    // ========== COMMON RENDERING LOGIC ==========
+
+    const { minTime, maxTime, dataMin } = computeDrawdownTimeExtents(allPoints, filterFrom);
+    const { yMin, yMax } = resolveDrawdownYRange(dataMin);
+    const { xScale, yScale } = createDrawdownScales(
+        padding,
+        plotWidth,
+        plotHeight,
+        minTime,
+        maxTime,
+        yMin,
+        yMax
+    );
 
     // Format Y-axis labels
     const yLabelFormatter = (v) => `${v.toFixed(0)}%`;
@@ -245,16 +497,7 @@ export async function drawDrawdownChart(ctx, chartManager, timestamp) {
 
     const rootStyles = window.getComputedStyle(document.documentElement);
     const colors = getChartColors(rootStyles);
-    const colorMap = {
-        // Benchmark colors for percentage mode
-        '^LZ': BENCHMARK_GRADIENTS['^LZ']?.[1] || colors.portfolio,
-        '^GSPC': BENCHMARK_GRADIENTS['^GSPC']?.[1] || '#4caf50',
-        '^IXIC': BENCHMARK_GRADIENTS['^IXIC']?.[1] || '#ff9800',
-        '^DJI': BENCHMARK_GRADIENTS['^DJI']?.[1] || '#2196f3',
-        '^SSEC': BENCHMARK_GRADIENTS['^SSEC']?.[1] || '#e91e63',
-        '^HSI': BENCHMARK_GRADIENTS['^HSI']?.[1] || '#9c27b0',
-        '^N225': BENCHMARK_GRADIENTS['^N225']?.[1] || '#00bcd4',
-    };
+    const colorMap = buildDrawdownColorMap(colors);
 
     const lineThickness = CHART_LINE_WIDTHS.performance ?? 2;
     const renderedSeries = [];
@@ -269,78 +512,30 @@ export async function drawDrawdownChart(ctx, chartManager, timestamp) {
 
     const zeroLineY = yScale(0);
 
+    const drawCtx = {
+        ctx,
+        padding,
+        plotWidth,
+        chartBounds,
+        zeroLineY,
+        lineThickness,
+        performanceAnimationEnabled,
+        animationPhase,
+        isMobile,
+        colors,
+        colorMap,
+    };
+
     for (let sIdx = 0; sIdx < seriesToDraw.length; sIdx++) {
-        const series = seriesToDraw[sIdx];
-        const resolvedColor = colorMap[series.key] || colors.contribution;
-        const gradientStops = BENCHMARK_GRADIENTS[series.key];
-
-        if (gradientStops) {
-            const gradient = ctx.createLinearGradient(padding.left, 0, padding.left + plotWidth, 0);
-            gradient.addColorStop(0, gradientStops[0]);
-            gradient.addColorStop(1, gradientStops[1]);
-            ctx.strokeStyle = gradient;
-        } else {
-            ctx.strokeStyle = resolvedColor;
-        }
-
-        const coords = new Array(series.data.length);
-        for (let i = 0; i < series.data.length; i++) {
-            const point = series.data[i];
-            const time = parseLocalDate(point.date).getTime();
-            coords[i] = {
-                x: xScale(time),
-                y: yScale(point.value),
-                time,
-                value: point.value,
-            };
-        }
-
-        // "Underwater" fill: fill area between line and 0
-        if (mountainFill.enabled) {
-            drawMountainFill(ctx, coords, zeroLineY, {
-                color: resolvedColor,
-                colorStops: gradientStops || [resolvedColor, resolvedColor],
-                opacityTop: 0.05,
-                opacityBottom: 0.35,
-                bounds: chartBounds,
-            });
-        }
-
-        ctx.beginPath();
-        for (let idx = 0; idx < coords.length; idx++) {
-            const coord = coords[idx];
-            if (idx === 0) {
-                ctx.moveTo(coord.x, coord.y);
-            } else {
-                ctx.lineTo(coord.x, coord.y);
-            }
-        }
-        ctx.lineWidth = lineThickness;
-        ctx.stroke();
-
-        const renderedPoints = new Array(coords.length);
-        for (let j = 0; j < coords.length; j++) {
-            renderedPoints[j] = { time: coords[j].time, value: coords[j].value };
-        }
-
-        renderedSeries.push({
-            key: series.key,
-            name: series.name,
-            color: resolvedColor,
-            points: renderedPoints,
-        });
-
-        if (performanceAnimationEnabled) {
-            drawSeriesGlow(
-                ctx,
-                { coords, color: resolvedColor, lineWidth: lineThickness },
-                {
-                    basePhase: animationPhase,
-                    seriesIndex: glowIndex,
-                    isMobile,
-                    chartKey: 'performance',
-                }
-            );
+        const result = drawDrawdownSeriesLine(
+            seriesToDraw[sIdx],
+            xScale,
+            yScale,
+            glowIndex,
+            drawCtx
+        );
+        renderedSeries.push(result.rendered);
+        if (result.glowed) {
             glowIndex++;
         }
     }
@@ -350,98 +545,30 @@ export async function drawDrawdownChart(ctx, chartManager, timestamp) {
         return;
     }
 
-    if (performanceAnimationEnabled && glowIndex > 0) {
-        schedulePerformanceAnimation(chartManager);
-    } else if (!performanceAnimationEnabled) {
-        stopPerformanceAnimation();
-    }
+    scheduleDrawdownAnimation(chartManager, performanceAnimationEnabled, glowIndex);
 
-    const showChartLabels = getShowChartLabels();
-    const labelBounds = [];
-    if (showChartLabels) {
-        for (let i = 0; i < seriesToDraw.length; i++) {
-            const series = seriesToDraw[i];
-            const lastData = series.data[series.data.length - 1];
-            if (!lastData) {
-                continue;
-            }
-            const x = xScale(parseLocalDate(lastData.date).getTime());
-            const y = yScale(lastData.value);
-            const resolvedColor = colorMap[series.key] || colors.contribution;
-
-            const formatter = (v) => `${v.toFixed(2)}%`;
-
-            const bounds = drawEndValue(
-                ctx,
-                x,
-                y,
-                lastData.value,
-                resolvedColor,
-                isMobile,
-                padding,
-                plotWidth,
-                plotHeight,
-                formatter,
-                true,
-                labelBounds
-            );
-            if (bounds) {
-                labelBounds.push(bounds);
-            }
-        }
-    }
+    drawDrawdownEndLabels(ctx, seriesToDraw, colorMap, colors, {
+        xScale,
+        yScale,
+        isMobile,
+        padding,
+        plotWidth,
+        plotHeight,
+    });
 
     // Store layout for crosshair
-    const layoutKey = 'drawdown';
-    const valueFormatter = (value) => `${value.toFixed(2)}%`;
-
-    chartLayouts[layoutKey] = {
-        key: layoutKey,
+    chartLayouts.drawdown = buildDrawdownLayout({
         minTime,
         maxTime,
-        valueType: 'percent',
         padding,
         chartBounds,
         xScale,
         yScale,
-        invertX: (pixelX) => {
-            if (!Number.isFinite(pixelX)) {
-                return minTime;
-            }
-            const clampedX = Math.max(padding.left, Math.min(padding.left + plotWidth, pixelX));
-            if (plotWidth <= 0 || maxTime === minTime) {
-                return minTime;
-            }
-            const ratio = (clampedX - padding.left) / plotWidth;
-            return clampTime(minTime + ratio * (maxTime - minTime), minTime, maxTime);
-        },
-        series: (() => {
-            const layoutSeries = new Array(renderedSeries.length);
-            for (let i = 0; i < renderedSeries.length; i++) {
-                const s = renderedSeries[i];
-                layoutSeries[i] = {
-                    key: s.key,
-                    name: s.name,
-                    color: s.color,
-                    getValueAtTime: createTimeInterpolator(s.points || []),
-                    formatValue: valueFormatter,
-                    formatDelta: (d) => `${d > 0 ? '+' : ''}${d.toFixed(2)}%`,
-                };
-            }
-            return layoutSeries;
-        })(),
-    };
+        plotWidth,
+        renderedSeries,
+    });
 
-    drawCrosshairOverlay(ctx, chartLayouts[layoutKey]);
+    drawCrosshairOverlay(ctx, chartLayouts.drawdown);
 
-    const legendEntries = new Array(orderedKeys.length);
-    for (let i = 0; i < orderedKeys.length; i++) {
-        const key = orderedKeys[i];
-        legendEntries[i] = {
-            key,
-            name: key,
-            color: colorMap[key] || colors.contribution,
-        };
-    }
-    updateLegend(legendEntries, chartManager);
+    updateDrawdownLegend(orderedKeys, colorMap, colors, chartManager);
 }

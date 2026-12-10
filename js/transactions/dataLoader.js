@@ -559,6 +559,78 @@ export async function loadFxDailyRates() {
     }
 }
 
+function mergeRealtimeCompositionValues(composition, realtime, targetIndex) {
+    // Pre-compute real-time map for O(1) lookups
+    const rtMap = new Map();
+    const rtLen = realtime.composition.length;
+    for (let i = 0; i < rtLen; i++) {
+        const rtItem = realtime.composition[i];
+        rtMap.set(normalizeTicker(rtItem.ticker), rtItem.percent);
+    }
+
+    // For each ticker in historical composition, update/add point
+    const compKeys = Object.keys(composition);
+    const compLen = compKeys.length;
+    for (let i = 0; i < compLen; i++) {
+        const ticker = compKeys[i];
+        if (!Array.isArray(composition[ticker])) {
+            continue;
+        }
+        // Find real-time percent for this ticker
+        const rtPercent = rtMap.has(ticker) ? rtMap.get(ticker) : 0;
+        composition[ticker][targetIndex] = rtPercent;
+    }
+
+    // Add new tickers found in real-time but not history
+    for (let i = 0; i < rtLen; i++) {
+        const rtItem = realtime.composition[i];
+        const normalizedTicker = normalizeTicker(rtItem.ticker);
+        if (Math.abs(rtItem.percent) > 0.001) {
+            // Only if significant
+            if (!composition[normalizedTicker]) {
+                // Backfill with 0s up to targetIndex
+                composition[normalizedTicker] = new Array(targetIndex).fill(0);
+                composition[normalizedTicker][targetIndex] = rtItem.percent;
+            } else {
+                // Ensure it has value at targetIndex (handled in loop above if key existed)
+                // If key didn't exist in composition before loop, it enters this block.
+                // If it partially existed but loop missed it? No, Object.keys covers existing.
+                // So this block is strictly for NEW keys.
+                composition[normalizedTicker][targetIndex] = rtItem.percent;
+            }
+        }
+    }
+}
+
+function mergeRealtimeComposition(data, realtime) {
+    // Append date
+    if (!data.dates) {
+        return;
+    }
+    const lastDate = data.dates[data.dates.length - 1];
+    // Update if dates match (intraday) or append if new date
+    if (!(lastDate === realtime.date || lastDate < realtime.date)) {
+        return;
+    }
+    let targetIndex = data.dates.length;
+    if (lastDate === realtime.date) {
+        targetIndex = data.dates.length - 1;
+    } else {
+        data.dates.push(realtime.date);
+    }
+
+    // Update/Append total balance
+    if (Array.isArray(data.total_values) && Number.isFinite(realtime.balance)) {
+        data.total_values[targetIndex] = realtime.balance;
+    }
+
+    // Merge composition values
+    const composition = data.composition || data.series; // Support flexibility
+    if (composition) {
+        mergeRealtimeCompositionValues(composition, realtime, targetIndex);
+    }
+}
+
 export async function loadCompositionSnapshotData() {
     if (!compositionSnapshotPromise) {
         compositionSnapshotPromise = (async () => {
@@ -580,80 +652,7 @@ export async function loadCompositionSnapshotData() {
 
                 // Merge real-time composition
                 if (realtime && realtime.composition && realtime.date) {
-                    // Append date
-                    if (data.dates) {
-                        const lastDate = data.dates[data.dates.length - 1];
-                        // Update if dates match (intraday) or append if new date
-                        if (lastDate === realtime.date || lastDate < realtime.date) {
-                            // If dates match, remove the stale point first so we can append the fresh one
-                            // OR overwrite. Appending logic is simpler if we just pop the key arrays.
-                            // But data.composition is object of arrays.
-                            // Let's use an overwrite index strategy.
-                            let targetIndex = data.dates.length;
-                            if (lastDate === realtime.date) {
-                                targetIndex = data.dates.length - 1;
-                            } else {
-                                data.dates.push(realtime.date);
-                            }
-
-                            // Update/Append total balance
-                            if (
-                                Array.isArray(data.total_values) &&
-                                Number.isFinite(realtime.balance)
-                            ) {
-                                data.total_values[targetIndex] = realtime.balance;
-                            }
-
-                            // Merge composition values
-                            const composition = data.composition || data.series; // Support flexibility
-                            if (composition) {
-                                // Pre-compute real-time map for O(1) lookups
-                                const rtMap = new Map();
-                                const rtLen = realtime.composition.length;
-                                for (let i = 0; i < rtLen; i++) {
-                                    const rtItem = realtime.composition[i];
-                                    rtMap.set(normalizeTicker(rtItem.ticker), rtItem.percent);
-                                }
-
-                                // For each ticker in historical composition, update/add point
-                                const compKeys = Object.keys(composition);
-                                const compLen = compKeys.length;
-                                for (let i = 0; i < compLen; i++) {
-                                    const ticker = compKeys[i];
-                                    if (!Array.isArray(composition[ticker])) {
-                                        continue;
-                                    }
-                                    // Find real-time percent for this ticker
-                                    const rtPercent = rtMap.has(ticker) ? rtMap.get(ticker) : 0;
-                                    composition[ticker][targetIndex] = rtPercent;
-                                }
-
-                                // Add new tickers found in real-time but not history
-                                for (let i = 0; i < rtLen; i++) {
-                                    const rtItem = realtime.composition[i];
-                                    const normalizedTicker = normalizeTicker(rtItem.ticker);
-                                    if (Math.abs(rtItem.percent) > 0.001) {
-                                        // Only if significant
-                                        if (!composition[normalizedTicker]) {
-                                            // Backfill with 0s up to targetIndex
-                                            composition[normalizedTicker] = new Array(
-                                                targetIndex
-                                            ).fill(0);
-                                            composition[normalizedTicker][targetIndex] =
-                                                rtItem.percent;
-                                        } else {
-                                            // Ensure it has value at targetIndex (handled in loop above if key existed)
-                                            // If key didn't exist in composition before loop, it enters this block.
-                                            // If it partially existed but loop missed it? No, Object.keys covers existing.
-                                            // So this block is strictly for NEW keys.
-                                            composition[normalizedTicker][targetIndex] =
-                                                rtItem.percent;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    mergeRealtimeComposition(data, realtime);
                 }
 
                 return data;
