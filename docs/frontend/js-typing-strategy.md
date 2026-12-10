@@ -44,10 +44,35 @@ Implemented the loose whitelist tier on `js/config.js`, `js/config/**`,
 **Cost:** well under an hour of agent time, most of it spent on the `@types/node`
 detour. The wiring itself is minutes.
 
-**Still open (optional, incremental):** `strict:true` is **105 errors**, 59 of
-which are just "annotate this param" (TS7006). That's the do-it-properly tier —
-tackle a file's annotations only when you're already editing it. Expand the
-`include` whitelist the same way.
+## Phase 2 (2026-12-10)
+
+- **`strict:true` is landed and green for the whitelist: 0 errors.** The
+  do-it-properly tier (annotate-on-edit, TS7006) was finished; `jsconfig.json`
+  now sets `"strict": true`.
+- The whitelist gained `js/pages/performance/twrr.js` alongside `js/config.js`,
+  `js/config/**`, `js/utils/**`.
+- New ambient `js/types/vendor-globals.d.ts` declares the `<script>`-tag
+  library globals first-party code uses (Chart.js v4, chartjs-plugin-datalabels,
+  GSAP, d3 v7, Cal-Heatmap — all vendored UMD bundles under `js/vendor/`), each
+  covering exactly the observed call surface, declared with `var` so jest tests
+  reaching them via `global.*` see them as `globalThis.*` properties. This
+  removed all 30 missing-name (TS2304) errors in app source.
+- Whole-repo snapshot (2026-12-10, temporary whole-repo `jsconfig` with
+  `checkJs`, `strict:false`, app + tests): ~14.4k errors, of which ~13.6k are
+  tests blocked almost entirely on missing jest globals (`@types/jest` is not
+  installed), 551 are vendored `js/vendor` bundles, and **279 → 238** are
+  first-party app source — the remainder concentrated in `js/ui`,
+  `js/transactions`, `js/pages/calendar`, `js/pages/position`.
+- Caveat measured that day: a combined program containing both
+  `js/types/globals.d.ts` and `@types/node` (dragged in by tests importing
+  `fs`/`path`) reports duplicate-identifier conflicts on `process`. The
+  committed `jsconfig.json` never mixes them; keep it that way unless the
+  ambient `process` is dropped in favour of `@types/node`.
+
+**Still open (optional, incremental):** typing the remaining ~44k LOC of
+first-party app source — expand the `include` whitelist a module at a time,
+tackling a file's annotations only when you're already editing it. Tests
+become worth typing only after `@types/jest` is installed.
 
 ## The real numbers (re-derive any time)
 
