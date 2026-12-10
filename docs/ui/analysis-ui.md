@@ -115,7 +115,7 @@ Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
     - Plots dashed iso-CAGR entry-value curves $V(r, t) = E[TV_T]/(1 + r)^{T - t}$
       and three scenario total-return account-value rays $V_i(t) = P_0(1 + r_i)^t$
       over a shaded Bear–Bull envelope (`Scenario range (3 states)`), with
-      greedily packed right-edge `→TV` labels.
+      greedily packed right-edge end-value labels.
 - **Hover crosshair (`attachDecisionChartInteractions`):** rAF-throttled pointer
   tracking renders past (`Date · Raw/Legacy Close · Historical Implied Zone ·
 EPS caveat`) or future (`Date (+X.Xy) · Bear/Base/Bull Total Value · Buy/Fair

@@ -28,6 +28,7 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
     const attrs = {};
     const listeners = new Map();
     let currentDash = [];
+    let currentPathXs = [];
     const stateStack = [];
     const ctx = {
         strokeStyle: '#000',
@@ -52,13 +53,27 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
                 ctx.lineWidth = prev.lineWidth;
             }
         }),
-        beginPath: jest.fn(),
+        beginPath: jest.fn(() => {
+            currentPathXs = [];
+        }),
         closePath: jest.fn(),
-        moveTo: jest.fn(),
-        lineTo: jest.fn(),
+        moveTo: jest.fn((x) => {
+            if (Number.isFinite(x)) {
+                currentPathXs.push(x);
+            }
+        }),
+        lineTo: jest.fn((x) => {
+            if (Number.isFinite(x)) {
+                currentPathXs.push(x);
+            }
+        }),
         arc: jest.fn(),
         fill: jest.fn(() => {
-            fillCalls.push({ fillStyle: ctx.fillStyle });
+            fillCalls.push({
+                fillStyle: ctx.fillStyle,
+                minX: currentPathXs.length > 0 ? Math.min(...currentPathXs) : null,
+                maxX: currentPathXs.length > 0 ? Math.max(...currentPathXs) : null,
+            });
         }),
         stroke: jest.fn(() => {
             strokeCalls.push({
@@ -230,7 +245,7 @@ describe('decisionChart (WO4)', () => {
         const bullRay = geoFull.scenarioRays.find((r) => r.id.startsWith('bull'));
         expect(geoFull.yMax).toBeGreaterThanOrEqual(bullRay.terminalTotalValue);
         expect(geoFull.rightLabels.every((item) => item.label.startsWith('$'))).toBe(true);
-        expect(geoFull.rightLabels.every((item) => !item.label.includes('→TV'))).toBe(true);
+        expect(geoFull.rightLabels.every((item) => !item.label.includes('→'))).toBe(true);
 
         // Log-ratio symmetry: equal multiplicative factors produce equal pixel intervals
         const p = geoFull.todayPrice;
@@ -321,8 +336,9 @@ describe('decisionChart (WO4)', () => {
         const drawnTexts = canvas.ops.filter((op) => op[0] === 'fillText').map((op) => op[1]);
         expect(drawnTexts.some((t) => t.includes('PRICE BASIS UNVERIFIED'))).toBe(true);
         expect(drawnTexts.some((t) => t.includes('PRICE → TOTAL-RETURN VALUE'))).toBe(false);
-        expect(drawnTexts.some((t) => t.startsWith('$') && t.includes('→'))).toBe(true);
-        expect(drawnTexts.some((t) => t.includes('→TV'))).toBe(false);
+        expect(rendered.rightLabels.every((item) => item.label.startsWith('$'))).toBe(true);
+        expect(rendered.rightLabels.every((item) => !item.label.includes('→'))).toBe(true);
+        expect(drawnTexts.some((t) => t.includes('→'))).toBe(false);
         expect(canvas.ops.some((op) => op[0] === 'rect' || op[0] === 'roundRect')).toBe(true);
         expect(canvas.attrs['aria-label']).toContain('Mean-wealth CAGR');
     });
@@ -496,5 +512,41 @@ describe('decisionChart (WO4)', () => {
             (c) => c.lineWidth === 1.5 && c.strokeStyle?.type === 'linearGradient'
         );
         expect(gradStrokes.length).toBe(2);
+    });
+
+    it('clamps past valuation band fills flush to plotLeft and xToday when weekly prices start after minPastMs', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const history = {
+            symbol: 'GOOG',
+            priceBasis: 'rawClose',
+            priceBasisVerified: true,
+            epsPointInTimeCertified: false,
+            prices: [
+                { d: '2025-06-02', c: 190 },
+                { d: '2026-01-05', c: 250 },
+                { d: '2026-11-16', c: 264 },
+            ],
+            eps: [
+                { d: '2025-06-30', v: 15 },
+                { d: '2026-06-30', v: 19.39 },
+            ],
+        };
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(goog, metrics, {
+            currentWeight: 0.2,
+            nowMs: NOW_MS,
+        });
+        const canvas = makeStubCanvas(672, 226);
+        const rendered = renderDecisionChart(
+            canvas,
+            { config: goog, history, decision, metrics, horizonMode: '2y' },
+            {}
+        );
+
+        expect(rendered.pastPoints[0].x).toBeGreaterThan(rendered.plotLeft);
+        const pastBandFills = canvas.fillCalls.filter(
+            (f) => f.minX === rendered.plotLeft && f.maxX === rendered.xToday
+        );
+        expect(pastBandFills.length).toBe(5);
     });
 });

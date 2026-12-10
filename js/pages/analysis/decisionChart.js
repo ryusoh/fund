@@ -416,12 +416,7 @@ function formatEdgePrice(usdValue) {
 }
 
 function formatEdgeLabel(ray) {
-    const endStr = formatEdgePrice(ray.endValue);
-    const tvStr = formatEdgePrice(ray.terminalTotalValue);
-    if (!Number.isFinite(ray.terminalTotalValue) || endStr === tvStr) {
-        return endStr;
-    }
-    return `${endStr}→${tvStr}`;
+    return formatEdgePrice(ray.endValue);
 }
 
 function packRightEdgeLabels(scenarioRays, yScale, plotTop, plotBottom) {
@@ -818,6 +813,26 @@ function resolveHorizontalGradient(ctx, x0, x1, startColor, endColor) {
     return null;
 }
 
+function buildPastBandSeries(pastPoints, bandToday, plotLeft, xToday) {
+    const valid = pastPoints.filter((p) => p.bands);
+    if (valid.length === 0) {
+        return bandToday
+            ? [
+                  { x: plotLeft, bands: bandToday },
+                  { x: xToday, bands: bandToday },
+              ]
+            : [];
+    }
+    const series = [...valid];
+    if (series[0].x > plotLeft) {
+        series.unshift({ x: plotLeft, bands: series[0].bands });
+    }
+    if (series[series.length - 1].x < xToday) {
+        series.push({ x: xToday, bands: bandToday || series[series.length - 1].bands });
+    }
+    return series;
+}
+
 function paintZoneBands(ctx, geometry, colors) {
     const { mode, pastPoints, futureCurves, yScale, plotTop, plotBottom, plotRight, xToday } =
         geometry;
@@ -866,15 +881,12 @@ function paintZoneBands(ctx, geometry, colors) {
         ctx.restore();
     };
 
-    const pastBandSeries =
-        pastPoints.length >= 2
-            ? pastPoints
-            : geometry.bandToday
-              ? [
-                    { x: geometry.plotLeft, bands: geometry.bandToday },
-                    { x: xToday, bands: geometry.bandToday },
-                ]
-              : [];
+    const pastBandSeries = buildPastBandSeries(
+        pastPoints,
+        geometry.bandToday,
+        geometry.plotLeft,
+        xToday
+    );
 
     const greenDeep = colors.greenDeepFill || 'rgba(29, 92, 46, 0.50)';
     const greenBuy = colors.greenFill || 'rgba(29, 92, 46, 0.36)';
