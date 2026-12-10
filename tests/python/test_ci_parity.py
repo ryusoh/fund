@@ -253,6 +253,34 @@ class TestCIParity:
                 r"\bnpm test\b", text
             ), f"{wf.name} duplicates `npm test` outside CI/diff-coverage"
 
+    def test_workflows_no_env_context_in_job_level_if(self) -> None:
+        """GitHub Actions rejects env.* inside jobs.<id>.if (only valid in steps)."""
+        workflows_dir = Path(".github/workflows")
+        if not workflows_dir.is_dir():
+            pytest.skip("workflows directory not found")
+
+        for wf in sorted(workflows_dir.glob("*.yml")):
+            bad = _find_job_level_env_ifs(wf.read_text(encoding="utf-8"))
+            assert (
+                not bad
+            ), f"{wf.name} uses disallowed `env.` context in job-level `if:`: " + ", ".join(
+                f"L{ln}: {line}" for ln, line in bad
+            )
+
+    def test_job_level_env_if_scanner_catches_invalid_expression(self) -> None:
+        """Verify job-level env if scanner rejects job-level env.* and allows step-level."""
+        sample = (
+            "name: Test\n"
+            "jobs:\n"
+            "    build:\n"
+            "        if: ${{ env.FOO == 'true' }}\n"
+            "        runs-on: ubuntu-latest\n"
+            "        steps:\n"
+            "            - if: ${{ env.FOO == 'true' }}\n"
+            "              run: echo ok\n"
+        )
+        assert _find_job_level_env_ifs(sample) == [(4, "if: ${{ env.FOO == 'true' }}")]
+
 
 _DIST_IMPORT_MAP: dict[str, set[str]] = {
     "pillow": {"PIL"},
@@ -318,3 +346,36 @@ def _find_undeclared_imports(
             if mod not in allowed:
                 undeclared.setdefault(mod, []).append(str(py_path))
     return undeclared
+
+
+def _find_job_level_env_ifs(text: str) -> list[tuple[int, str]]:
+    bad: list[tuple[int, str]] = []
+    in_jobs = False
+    job_indent: int | None = None
+    steps_indent: int | None = None
+
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip(" "))
+        if indent == 0:
+            in_jobs = stripped == "jobs:"
+            job_indent = None
+            steps_indent = None
+            continue
+        if not in_jobs:
+            continue
+        if job_indent is None or indent <= job_indent:
+            job_indent = indent
+            steps_indent = None
+            continue
+        if steps_indent is not None and indent <= steps_indent:
+            steps_indent = None
+        if steps_indent is None and stripped.startswith("steps:"):
+            steps_indent = indent
+            continue
+        if steps_indent is None and re.match(r"if:\s*.*\benv\.", stripped):
+            bad.append((lineno, stripped))
+
+    return bad

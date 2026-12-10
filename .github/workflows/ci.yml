@@ -118,11 +118,9 @@ jobs:
     # Browser smoke runs in parallel with web-ci so Chromium install + smoke
     # overlap rather than adding ~26s sequentially after make precommit-fix.
     page-smoke:
-        if: ${{ env.RUN_PRECOMMIT == 'true' }}
         runs-on: ubuntu-latest
         env:
             NODE_VERSION: '24'
-            RUN_PRECOMMIT: 'true'
             FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         steps:
             - name: Checkout repository
