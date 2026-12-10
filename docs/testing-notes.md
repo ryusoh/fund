@@ -278,3 +278,16 @@ runs split 3 pass / 2 fail). Root cause is a `requestAnimationFrame` vs
 scaffold mitigates with a documented single retry in `make mutate-js` and the
 weekly workflow. Fixing the test properly is a separate test-only cleanup — if
 you see this test fail intermittently anywhere else, this note is why.
+
+## Python unit tests block outbound network
+
+`tests/python/conftest.py` installs an autouse fixture blocking non-localhost
+outbound sockets (`socket.socket.connect`, `connect_ex`,
+`socket.create_connection`) so unmocked `yfinance`/`requests` calls fail
+immediately instead of stalling the suite. Localhost (`127.0.0.1`, `::1`,
+`localhost`) and Unix sockets stay allowed; explicit live integration tests can
+opt out with `@pytest.mark.network` (registered in `pytest.ini`).
+
+When testing scripts via `runpy.run_path`, patching a previously imported
+function does not intercept the freshly executed module — patch the underlying
+client boundary (`requests.get`, `yfinance.Ticker`) instead.

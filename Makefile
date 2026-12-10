@@ -290,6 +290,7 @@ test-tz:
 	TZ=America/New_York $(call NODE_BIN,jest) --maxWorkers=$(JEST_WORKERS)
 	TZ=Asia/Shanghai $(call NODE_BIN,jest) --maxWorkers=$(JEST_WORKERS)
 
+# Run sequentially in the recipe (not prerequisites) so `$(MAKE) -j2` never runs both Jest passes concurrently alongside `_pytest`.
 _js-all-tests:
 	@$(MAKE) js-test && $(MAKE) test-tz
 

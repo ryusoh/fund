@@ -207,6 +207,52 @@ class TestCIParity:
             missing = expected - loaded
             assert not missing, f"{name} is missing delisted tickers from CSV: {sorted(missing)}"
 
+    def test_js_all_tests_runs_sequentially_under_parallel_make(self) -> None:
+        """Keep _js-all-tests sequential in its recipe so make -j2 runs one Jest at a time."""
+        content = get_makefile_content()
+        match = re.search(
+            r"^_js-all-tests:\s*\n((?:\t.*\n)+)",
+            content,
+            re.MULTILINE,
+        )
+        assert match is not None, "Makefile missing _js-all-tests target with empty prerequisites"
+        recipe = match.group(1)
+        assert (
+            "js-test" in recipe and "&&" in recipe and "test-tz" in recipe
+        ), "_js-all-tests must run js-test && test-tz sequentially inside the recipe"
+
+    def test_workflows_cache_dependency_installs(self) -> None:
+        """Every workflow running pip/npm install must enable setup-python/setup-node caching."""
+        workflows_dir = Path(".github/workflows")
+        if not workflows_dir.is_dir():
+            pytest.skip("workflows directory not found")
+
+        for wf in sorted(workflows_dir.glob("*.yml")):
+            text = wf.read_text(encoding="utf-8")
+            if re.search(r"pip install[^\n]*-r\s+requirements", text):
+                assert re.search(
+                    r"cache:\s*['\"]?pip['\"]?", text
+                ), f"{wf.name} installs requirements* without setup-python cache: 'pip'"
+            if "npm ci" in text:
+                assert re.search(
+                    r"cache:\s*['\"]?npm['\"]?", text
+                ), f"{wf.name} runs npm ci without setup-node cache: 'npm'"
+
+    def test_non_ci_workflows_do_not_duplicate_npm_test(self) -> None:
+        """Auxiliary workflows must not duplicate the full Jest suite already run in CI."""
+        workflows_dir = Path(".github/workflows")
+        if not workflows_dir.is_dir():
+            pytest.skip("workflows directory not found")
+
+        allowed = {"ci.yml", "diff-coverage.yml", "mutation-testing.yml"}
+        for wf in sorted(workflows_dir.glob("*.yml")):
+            if wf.name in allowed:
+                continue
+            text = wf.read_text(encoding="utf-8")
+            assert not re.search(
+                r"\bnpm test\b", text
+            ), f"{wf.name} duplicates `npm test` outside CI/diff-coverage"
+
 
 _DIST_IMPORT_MAP: dict[str, set[str]] = {
     "pillow": {"PIL"},
