@@ -32,6 +32,17 @@ function currentCount() {
     const args = fs.existsSync(TSC)
         ? ['-p', 'jsconfig.test.json', '--noEmit']
         : ['--yes', 'typescript@5.9', '-p', 'jsconfig.test.json', '--noEmit'];
+    const versionArgs = fs.existsSync(TSC)
+        ? ['--version']
+        : ['--yes', 'typescript@5.9', '--version'];
+    const version = execFileSync(bin, versionArgs, { cwd: ROOT, encoding: 'utf8' });
+    if (!/Version 5\.9/.test(version)) {
+        throw new Error(
+            `tsc toolchain drift: expected typescript 5.9.x (the typescript5 alias), got "${version.trim()}". ` +
+                'The .bin/tsc symlink is contested between `typescript` 7.x and `typescript5`; ' +
+                'gates must call node_modules/typescript5/bin/tsc explicitly.'
+        );
+    }
     let output;
     try {
         output = execFileSync(bin, args, {

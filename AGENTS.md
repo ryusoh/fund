@@ -222,6 +222,12 @@ doc before touching the area.
 - **Y-axis ticks** → `docs/ui/y-axis-tick-algorithm.md`: a generate→collide
   pipeline with a strict no-overlap invariant (`generateConcreteTicks`, the
   `drawAxes` collision filter in `core.js`).
+- **tsc toolchain** → all type gates (`tsc-js` hook, `tsc-js-tests-ratchet`,
+  `typecheck:js*` scripts, `make type`) call `node_modules/typescript5/bin/tsc`
+  explicitly: the `typescript` 7.x preview and the `typescript5` 5.9 alias
+  both claim `node_modules/.bin/tsc`, and fresh installs resolve the contest
+  differently (same tree: 822 errors under 5.9, 841 under 7.0.2). Bare
+  `tsc`/`.bin/tsc` in a gate is a CI-only failure waiting to happen.
 - **PE pipeline** → `docs/data/pe-forward-pe-pipeline.md`. VT's forward P/E derives
   from `forward_pe.msci_pe_ratio` in `pe_ratio.json`; a null ratio renders the
   cell trailing-only. Historical PE is point-in-time by design — past dates
