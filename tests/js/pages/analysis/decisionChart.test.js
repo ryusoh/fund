@@ -252,6 +252,17 @@ describe('decisionChart (WO4)', () => {
         const dyUp = geoFull.yScale(p) - geoFull.yScale(p * 2);
         const dyDown = geoFull.yScale(p * 0.5) - geoFull.yScale(p);
         expect(dyUp).toBeCloseTo(dyDown, 6);
+
+        const fullCanvas = makeStubCanvas(672, 240);
+        renderDecisionChart(
+            fullCanvas,
+            { config: goog, history: googHistory, decision, metrics, horizonMode: 'full' },
+            {}
+        );
+        const drawnTexts = fullCanvas.ops
+            .filter((op) => op[0] === 'fillText')
+            .map((op) => String(op[1]));
+        expect(drawnTexts.some((t) => t.includes('compressed'))).toBe(false);
     });
 
     it('enforces tick collision spacing >= floor(fontSize)', () => {

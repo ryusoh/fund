@@ -944,17 +944,8 @@ function paintZoneBands(ctx, geometry, colors) {
 }
 
 function paintAxesAndGrid(ctx, geometry, colors) {
-    const {
-        plotLeft,
-        plotRight,
-        plotTop,
-        plotBottom,
-        yTicks,
-        xToday,
-        pastYears,
-        futureYears,
-        hasScaleBreak,
-    } = geometry;
+    const { plotLeft, plotRight, plotTop, plotBottom, yTicks, xToday, pastYears, futureYears } =
+        geometry;
     const plotWidth = plotRight - plotLeft;
     const plotHeight = plotBottom - plotTop;
     const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
@@ -992,10 +983,6 @@ function paintAxesAndGrid(ctx, geometry, colors) {
     xTicks.forEach((tick, idx) => {
         _drawXAxisTickLabel(ctx, tick, idx, tick.x, xTicks, axisPadding, plotHeight, isMobile);
     });
-    if (hasScaleBreak) {
-        ctx.textAlign = 'center';
-        ctx.fillText('// compressed', (plotLeft + xToday) / 2, plotBottom + (isMobile ? 8 : 10));
-    }
     ctx.strokeStyle = colors.frameBorder || 'rgba(128, 128, 128, 0.5)';
     ctx.lineWidth = 1;
     ctx.beginPath();

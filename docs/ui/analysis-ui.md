@@ -99,7 +99,7 @@ Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
     - `splitRatio = clamp(pastYears / (pastYears + futureYears), 0.30, 0.60)`,
       yielding `50% / 50%` in default `2y` EPS-corridor/broken modes,
       `33.3% / 66.7%` in `2y` horizontal-band mode (`1y` past / `2y` future), and
-      a `//` scale-break marker when compressed in `all` mode (`hasScaleBreak`).
+      clamping to `30%` when compressed in `all` mode (`hasScaleBreak`).
 - **Left side (Past — `data/analysis/<SYM>.history.json`, weekly closes
   `auto_adjust=False`):**
     - _Mode 1 (`eps-corridor`, `Thesis×EPS · cached`):_ When `history.eps` has at
