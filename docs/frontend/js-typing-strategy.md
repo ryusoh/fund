@@ -116,6 +116,10 @@ detour. The wiring itself is minutes.
 - Result: **14,419 → 1,057** measured the same way (tests-only program:
   2,233 → 1,057). Remaining backlog: TS2339 on `Element`/`Event` partial
   mocks, TS2345/TS2322 argument mismatches — absorbed below.
+- Gotcha: a syntax error in ANY program file suppresses tsc's entire
+  semantic pass — the error count then collapses to a handful of
+  `error TS1xxx` parse errors. If the count ever drops implausibly, grep
+  for `error TS1` before believing it.
 - **Ratchet:** pre-commit hook `tsc-js-tests-ratchet` runs
   `scripts/agents/check_js_test_types.js`, which counts
   `tsc -p jsconfig.test.json` errors and fails when the count exceeds

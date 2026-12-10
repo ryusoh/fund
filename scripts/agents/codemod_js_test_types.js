@@ -8,6 +8,14 @@
  *
  *   node scripts/agents/codemod_js_test_types.js          # apply fixes
  *   node scripts/agents/codemod_js_test_types.js --dry    # count only
+ *   node scripts/agents/codemod_js_test_types.js --debug=<path substring>
+ *                                                         # dump diagnostic node chains
+ *
+ * Tsc diagnostic positions used by the rules (verified empirically):
+ * TS2339 reports at the property-NAME identifier, not the receiver — use
+ * `node.parent.expression` to reach the receiver. A call parameter is a
+ * CHILD of the arrow, never an ancestor of the error node — climb to the
+ * arrow, then match `arrow.parameters` by name.
  *
  * Rules (docs/frontend/js-typing-strategy.md, Phase 3):
  *   A. TS2339 `recv.mockX(...)` (prop matches /^mock/):
@@ -352,9 +360,35 @@ function applyEdits(edits) {
     }
 }
 
+function debugChain(diag) {
+    const sf = diag.file;
+    const node = nodeAt(sf, diag.start);
+    console.log(
+        `${sf.fileName} (${sf.getLineAndCharacterOfPosition(diag.start).line + 1}): ` +
+            ts.flattenDiagnosticMessageText(diag.messageText, ' ')
+    );
+    let cur = node;
+    for (let i = 0; cur && i < 12; i += 1) {
+        console.log(
+            `  ${i} ${ts.SyntaxKind[cur.kind]} ${JSON.stringify(cur.getText(sf).slice(0, 50))}`
+        );
+        cur = cur.parent;
+    }
+}
+
 function main() {
     const { program, checker } = loadProgram();
     const diagnostics = ts.getPreEmitDiagnostics(program);
+    const debugTarget = process.argv.find((a) => a.startsWith('--debug='));
+    if (debugTarget) {
+        const needle = debugTarget.slice('--debug='.length);
+        for (const diag of diagnostics) {
+            if (diag.file && diag.file.fileName.includes(needle) && diag.start !== undefined) {
+                debugChain(diag);
+            }
+        }
+        return;
+    }
     const edits = new Edits();
     const handlers = {
         2339: (d, sf) => {
@@ -387,4 +421,6 @@ function main() {
     );
 }
 
-main();
+if (require.main === module) {
+    main();
+}
