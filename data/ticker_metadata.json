@@ -1,1384 +1,1384 @@
 {
-  "VT": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Total World Stock Index Fund ETF Shares",
-    "symbol": "VT"
-  },
-  "ANET": {
-    "sector": "Technology",
-    "industry": "Computer Hardware",
-    "quoteType": "EQUITY",
-    "longName": "Arista Networks, Inc.",
-    "symbol": "ANET",
-    "country": "United States"
-  },
-  "GOOG": {
-    "sector": "Communication Services",
-    "industry": "Internet Content & Information",
-    "quoteType": "EQUITY",
-    "longName": "Alphabet Inc.",
-    "symbol": "GOOG",
-    "country": "United States"
-  },
-  "PDD": {
-    "sector": "Consumer Cyclical",
-    "industry": "Internet Retail",
-    "quoteType": "EQUITY",
-    "longName": "PDD Holdings Inc.",
-    "symbol": "PDD"
-  },
-  "AAPL": {
-    "sector": "Technology",
-    "industry": "Consumer Electronics",
-    "quoteType": "EQUITY",
-    "longName": "Apple Inc.",
-    "symbol": "AAPL",
-    "country": "United States"
-  },
-  "ABT": {
-    "sector": "Healthcare",
-    "industry": "Medical Devices",
-    "quoteType": "EQUITY",
-    "longName": "Abbott Laboratories",
-    "symbol": "ABT",
-    "country": "United States"
-  },
-  "ACLS": {
-    "sector": "Technology",
-    "industry": "Semiconductor Equipment & Materials",
-    "quoteType": "EQUITY",
-    "longName": "Axcelis Technologies, Inc.",
-    "symbol": "ACLS",
-    "country": "United States"
-  },
-  "ADBE": {
-    "sector": "Technology",
-    "industry": "Software - Application",
-    "quoteType": "EQUITY",
-    "longName": "Adobe Inc.",
-    "symbol": "ADBE",
-    "country": "United States"
-  },
-  "AIG": {
-    "sector": "Financial Services",
-    "industry": "Insurance - Diversified",
-    "quoteType": "EQUITY",
-    "longName": "American International Group, Inc.",
-    "symbol": "AIG",
-    "country": "United States"
-  },
-  "ALB": {
-    "sector": "Basic Materials",
-    "industry": "Specialty Chemicals",
-    "quoteType": "EQUITY",
-    "longName": "Albemarle Corporation",
-    "symbol": "ALB",
-    "country": "United States"
-  },
-  "AMC": {
-    "sector": "Communication Services",
-    "industry": "Entertainment",
-    "quoteType": "EQUITY",
-    "longName": "AMC Entertainment Holdings, Inc.",
-    "symbol": "AMC",
-    "country": "United States"
-  },
-  "AMZN": {
-    "sector": "Consumer Cyclical",
-    "industry": "Internet Retail",
-    "quoteType": "EQUITY",
-    "longName": "Amazon.com, Inc.",
-    "symbol": "AMZN",
-    "country": "United States"
-  },
-  "ARKG": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "ARK Genomic Revolution ETF",
-    "symbol": "ARKG"
-  },
-  "ARKW": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "ARK Next Generation Internet ETF",
-    "symbol": "ARKW"
-  },
-  "ASHR": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Xtrackers Harvest CSI 300 China A-Shares ETF",
-    "symbol": "ASHR"
-  },
-  "BA": {
-    "sector": "Industrials",
-    "industry": "Aerospace & Defense",
-    "quoteType": "EQUITY",
-    "longName": "The Boeing Company",
-    "symbol": "BA",
-    "country": "United States"
-  },
-  "BABA": {
-    "sector": "Consumer Cyclical",
-    "industry": "Internet Retail",
-    "quoteType": "EQUITY",
-    "longName": "Alibaba Group Holding Limited",
-    "symbol": "BABA"
-  },
-  "BKI": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "NONE",
-    "longName": null,
-    "symbol": "BKI",
-    "yf_symbol": "BKI"
-  },
-  "BNDW": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Total World Bond ETF",
-    "symbol": "BNDW"
-  },
-  "BOXX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Alpha Architect 1-3 Month Box ETF",
-    "symbol": "BOXX"
-  },
-  "BRKB": {
-    "sector": "Financial Services",
-    "industry": "Insurance - Diversified",
-    "quoteType": "EQUITY",
-    "longName": "Berkshire Hathaway Inc.",
-    "symbol": "BRKB",
-    "yf_symbol": "BRK-B"
-  },
-  "BSX": {
-    "sector": "Healthcare",
-    "industry": "Medical Devices",
-    "quoteType": "EQUITY",
-    "longName": "Boston Scientific Corporation",
-    "symbol": "BSX",
-    "country": "United States"
-  },
-  "BUG": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Global X Cybersecurity ETF",
-    "symbol": "BUG"
-  },
-  "CAT": {
-    "sector": "Industrials",
-    "industry": "Farm & Heavy Construction Machinery",
-    "quoteType": "EQUITY",
-    "longName": "Caterpillar Inc.",
-    "symbol": "CAT",
-    "country": "United States"
-  },
-  "CB": {
-    "sector": "Financial Services",
-    "industry": "Insurance - Property & Casualty",
-    "quoteType": "EQUITY",
-    "longName": "Chubb Limited",
-    "symbol": "CB",
-    "country": "Switzerland"
-  },
-  "CBZ": {
-    "sector": "Industrials",
-    "industry": "Specialty Business Services",
-    "quoteType": "EQUITY",
-    "longName": "CBIZ, Inc.",
-    "symbol": "CBZ"
-  },
-  "CELU": {
-    "sector": "Healthcare",
-    "industry": "Biotechnology",
-    "quoteType": "EQUITY",
-    "longName": "Celularity Inc.",
-    "symbol": "CELU",
-    "country": "United States"
-  },
-  "CFLT": {
-    "sector": "Technology",
-    "industry": "Software - Infrastructure",
-    "quoteType": "EQUITY",
-    "longName": "Confluent, Inc.",
-    "symbol": "CFLT"
-  },
-  "CHTR": {
-    "sector": "Communication Services",
-    "industry": "Telecom Services",
-    "quoteType": "EQUITY",
-    "longName": "Charter Communications, Inc.",
-    "symbol": "CHTR",
-    "country": "United States"
-  },
-  "CHX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": null,
-    "longName": null,
-    "symbol": "CHX",
-    "yf_symbol": "CHX"
-  },
-  "CI": {
-    "sector": "Healthcare",
-    "industry": "Healthcare Plans",
-    "quoteType": "EQUITY",
-    "longName": "The Cigna Group",
-    "symbol": "CI",
-    "country": "United States"
-  },
-  "CME": {
-    "sector": "Financial Services",
-    "industry": "Financial Data & Stock Exchanges",
-    "quoteType": "EQUITY",
-    "longName": "CME Group Inc.",
-    "symbol": "CME",
-    "country": "United States"
-  },
-  "CNC": {
-    "sector": "Healthcare",
-    "industry": "Healthcare Plans",
-    "quoteType": "EQUITY",
-    "longName": "Centene Corporation",
-    "symbol": "CNC",
-    "country": "United States"
-  },
-  "COF": {
-    "sector": "Financial Services",
-    "industry": "Credit Services",
-    "quoteType": "EQUITY",
-    "longName": "Capital One Financial Corporation",
-    "symbol": "COF",
-    "country": "United States"
-  },
-  "COHR": {
-    "sector": "Technology",
-    "industry": "Scientific & Technical Instruments",
-    "quoteType": "EQUITY",
-    "longName": "Coherent Corp.",
-    "symbol": "COHR",
-    "country": "United States"
-  },
-  "COST": {
-    "sector": "Consumer Defensive",
-    "industry": "Discount Stores",
-    "quoteType": "EQUITY",
-    "longName": "Costco Wholesale Corporation",
-    "symbol": "COST",
-    "country": "United States"
-  },
-  "CP": {
-    "sector": "Industrials",
-    "industry": "Railroads",
-    "quoteType": "EQUITY",
-    "longName": "Canadian Pacific Kansas City Limited",
-    "symbol": "CP",
-    "country": "Canada"
-  },
-  "CRM": {
-    "sector": "Technology",
-    "industry": "Software - Application",
-    "quoteType": "EQUITY",
-    "longName": "Salesforce, Inc.",
-    "symbol": "CRM",
-    "country": "United States"
-  },
-  "CTRA": {
-    "sector": "Energy",
-    "industry": "Oil & Gas E&P",
-    "quoteType": "EQUITY",
-    "longName": "Coterra Energy Inc.",
-    "symbol": "CTRA"
-  },
-  "CVLG": {
-    "sector": "Industrials",
-    "industry": "Trucking",
-    "quoteType": "EQUITY",
-    "longName": "Covenant Logistics Group, Inc.",
-    "symbol": "CVLG",
-    "country": "United States"
-  },
-  "CVS": {
-    "sector": "Healthcare",
-    "industry": "Healthcare Plans",
-    "quoteType": "EQUITY",
-    "longName": "CVS Health Corporation",
-    "symbol": "CVS",
-    "country": "United States"
-  },
-  "CWH": {
-    "sector": "Consumer Cyclical",
-    "industry": "Auto & Truck Dealerships",
-    "quoteType": "EQUITY",
-    "longName": "Camping World Holdings, Inc.",
-    "symbol": "CWH",
-    "country": "United States"
-  },
-  "DHR": {
-    "sector": "Healthcare",
-    "industry": "Diagnostics & Research",
-    "quoteType": "EQUITY",
-    "longName": "Danaher Corporation",
-    "symbol": "DHR",
-    "country": "United States"
-  },
-  "DIA": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "SPDR Dow Jones Industrial Average ETF Trust",
-    "symbol": "DIA"
-  },
-  "DICE": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "NONE",
-    "longName": null,
-    "symbol": "DICE",
-    "yf_symbol": "DICE"
-  },
-  "DIS": {
-    "sector": "Communication Services",
-    "industry": "Entertainment",
-    "quoteType": "EQUITY",
-    "longName": "The Walt Disney Company",
-    "symbol": "DIS",
-    "country": "United States"
-  },
-  "DVN": {
-    "sector": "Energy",
-    "industry": "Oil & Gas E&P",
-    "quoteType": "EQUITY",
-    "longName": "Devon Energy Corporation",
-    "symbol": "DVN",
-    "country": "United States"
-  },
-  "EXPE": {
-    "sector": "Consumer Cyclical",
-    "industry": "Travel Services",
-    "quoteType": "EQUITY",
-    "longName": "Expedia Group, Inc.",
-    "symbol": "EXPE",
-    "country": "United States"
-  },
-  "EXR": {
-    "sector": "Real Estate",
-    "industry": "REIT - Industrial",
-    "quoteType": "EQUITY",
-    "longName": "Extra Space Storage Inc.",
-    "symbol": "EXR",
-    "country": "United States"
-  },
-  "FBCGX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Fidelity Blue Chip Growth K6",
-    "symbol": "FBCGX"
-  },
-  "FE": {
-    "sector": "Utilities",
-    "industry": "Utilities - Regulated Electric",
-    "quoteType": "EQUITY",
-    "longName": "FirstEnergy Corp.",
-    "symbol": "FE",
-    "country": "United States"
-  },
-  "FNSFX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Fidelity Freedom 2060 K",
-    "symbol": "FNSFX"
-  },
-  "FSGGX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Fidelity Global ex US Index",
-    "symbol": "FSGGX"
-  },
-  "FSKAX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Fidelity Total Market Index",
-    "symbol": "FSKAX"
-  },
-  "FTRE": {
-    "sector": "Healthcare",
-    "industry": "Biotechnology",
-    "quoteType": "EQUITY",
-    "longName": "Fortrea Holdings Inc.",
-    "symbol": "FTRE",
-    "country": "United States"
-  },
-  "FXAIX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Fidelity 500 Index",
-    "symbol": "FXAIX"
-  },
-  "GD": {
-    "sector": "Industrials",
-    "industry": "Aerospace & Defense",
-    "quoteType": "EQUITY",
-    "longName": "General Dynamics Corporation",
-    "symbol": "GD"
-  },
-  "GEO": {
-    "sector": "Industrials",
-    "industry": "Security & Protection Services",
-    "quoteType": "EQUITY",
-    "longName": "The GEO Group, Inc.",
-    "symbol": "GEO",
-    "country": "United States"
-  },
-  "GLD": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "SPDR Gold Shares",
-    "symbol": "GLD"
-  },
-  "GNRC": {
-    "sector": "Industrials",
-    "industry": "Specialty Industrial Machinery",
-    "quoteType": "EQUITY",
-    "longName": "Generac Holdings Inc.",
-    "symbol": "GNRC",
-    "country": "United States"
-  },
-  "GOOGL": {
-    "sector": "Communication Services",
-    "industry": "Internet Content & Information",
-    "quoteType": "EQUITY",
-    "longName": "Alphabet Inc.",
-    "symbol": "GOOGL",
-    "country": "United States"
-  },
-  "GRMN": {
-    "sector": "Technology",
-    "industry": "Scientific & Technical Instruments",
-    "quoteType": "EQUITY",
-    "longName": "Garmin Ltd.",
-    "symbol": "GRMN",
-    "country": "Switzerland"
-  },
-  "GTLS": {
-    "sector": "Industrials",
-    "industry": "Specialty Industrial Machinery",
-    "quoteType": "EQUITY",
-    "longName": "Chart Industries, Inc.",
-    "symbol": "GTLS"
-  },
-  "HBAN": {
-    "sector": "Financial Services",
-    "industry": "Banks - Regional",
-    "quoteType": "EQUITY",
-    "longName": "Huntington Bancshares Incorporated",
-    "symbol": "HBAN"
-  },
-  "HE": {
-    "sector": "Utilities",
-    "industry": "Utilities - Regulated Electric",
-    "quoteType": "EQUITY",
-    "longName": "Hawaiian Electric Industries, Inc.",
-    "symbol": "HE",
-    "country": "United States"
-  },
-  "HHH": {
-    "sector": "Real Estate",
-    "industry": "Real Estate - Development",
-    "quoteType": "EQUITY",
-    "longName": "Howard Hughes Holdings Inc.",
-    "symbol": "HHH",
-    "country": "United States"
-  },
-  "HLT": {
-    "sector": "Consumer Cyclical",
-    "industry": "Lodging",
-    "quoteType": "EQUITY",
-    "longName": "Hilton Worldwide Holdings Inc.",
-    "symbol": "HLT",
-    "country": "United States"
-  },
-  "HOLX": {
-    "sector": "Healthcare",
-    "industry": "Medical Instruments & Supplies",
-    "quoteType": "EQUITY",
-    "longName": "Hologic, Inc.",
-    "symbol": "HOLX"
-  },
-  "ICLN": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "iShares Global Clean Energy ETF",
-    "symbol": "ICLN"
-  },
-  "IEMG": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "iShares Core MSCI Emerging Markets ETF",
-    "symbol": "IEMG"
-  },
-  "IGV": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "iShares Expanded Tech-Software Sector ETF",
-    "symbol": "IGV"
-  },
-  "IHF": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "iShares U.S. Healthcare Providers ETF",
-    "symbol": "IHF"
-  },
-  "ISRG": {
-    "sector": "Healthcare",
-    "industry": "Medical Instruments & Supplies",
-    "quoteType": "EQUITY",
-    "longName": "Intuitive Surgical, Inc.",
-    "symbol": "ISRG",
-    "country": "United States"
-  },
-  "IVV": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "iShares Core S&P 500 ETF",
-    "symbol": "IVV"
-  },
-  "JD": {
-    "sector": "Consumer Cyclical",
-    "industry": "Internet Retail",
-    "quoteType": "EQUITY",
-    "longName": "JD.com, Inc.",
-    "symbol": "JD"
-  },
-  "JEPI": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "JPMorgan Equity Premium Income ETF",
-    "symbol": "JEPI"
-  },
-  "JNJ": {
-    "sector": "Healthcare",
-    "industry": "Drug Manufacturers - General",
-    "quoteType": "EQUITY",
-    "longName": "Johnson & Johnson",
-    "symbol": "JNJ",
-    "country": "United States"
-  },
-  "JPM": {
-    "sector": "Financial Services",
-    "industry": "Banks - Diversified",
-    "quoteType": "EQUITY",
-    "longName": "JPMorgan Chase & Co.",
-    "symbol": "JPM",
-    "country": "United States"
-  },
-  "KKR": {
-    "sector": "Financial Services",
-    "industry": "Asset Management",
-    "quoteType": "EQUITY",
-    "longName": "KKR & Co. Inc.",
-    "symbol": "KKR",
-    "country": "United States"
-  },
-  "KO": {
-    "sector": "Consumer Defensive",
-    "industry": "Beverages - Non-Alcoholic",
-    "quoteType": "EQUITY",
-    "longName": "The Coca-Cola Company",
-    "symbol": "KO",
-    "country": "United States"
-  },
-  "LEN": {
-    "sector": "Consumer Cyclical",
-    "industry": "Residential Construction",
-    "quoteType": "EQUITY",
-    "longName": "Lennar Corporation",
-    "symbol": "LEN",
-    "country": "United States"
-  },
-  "LH": {
-    "sector": "Healthcare",
-    "industry": "Diagnostics & Research",
-    "quoteType": "EQUITY",
-    "longName": "Labcorp Holdings Inc.",
-    "symbol": "LH",
-    "country": "United States"
-  },
-  "LILAK": {
-    "sector": "Communication Services",
-    "industry": "Telecom Services",
-    "quoteType": "EQUITY",
-    "longName": "Liberty Latin America Ltd.",
-    "symbol": "LILAK",
-    "country": "Bermuda"
-  },
-  "LLAP": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "NONE",
-    "longName": null,
-    "symbol": "LLAP",
-    "yf_symbol": "LLAP"
-  },
-  "LLY": {
-    "sector": "Healthcare",
-    "industry": "Drug Manufacturers - General",
-    "quoteType": "EQUITY",
-    "longName": "Eli Lilly and Company",
-    "symbol": "LLY",
-    "country": "United States"
-  },
-  "LMT": {
-    "sector": "Industrials",
-    "industry": "Aerospace & Defense",
-    "quoteType": "EQUITY",
-    "longName": "Lockheed Martin Corporation",
-    "symbol": "LMT",
-    "country": "United States"
-  },
-  "LOW": {
-    "sector": "Consumer Cyclical",
-    "industry": "Home Improvement Retail",
-    "quoteType": "EQUITY",
-    "longName": "Lowe's Companies, Inc.",
-    "symbol": "LOW",
-    "country": "United States"
-  },
-  "MA": {
-    "sector": "Financial Services",
-    "industry": "Credit Services",
-    "quoteType": "EQUITY",
-    "longName": "Mastercard Incorporated",
-    "symbol": "MA",
-    "country": "United States"
-  },
-  "MCD": {
-    "sector": "Consumer Cyclical",
-    "industry": "Restaurants",
-    "quoteType": "EQUITY",
-    "longName": "McDonald's Corporation",
-    "symbol": "MCD",
-    "country": "United States"
-  },
-  "META": {
-    "sector": "Communication Services",
-    "industry": "Internet Content & Information",
-    "quoteType": "EQUITY",
-    "longName": "Meta Platforms, Inc.",
-    "symbol": "META",
-    "country": "United States"
-  },
-  "MGM": {
-    "sector": "Consumer Cyclical",
-    "industry": "Resorts & Casinos",
-    "quoteType": "EQUITY",
-    "longName": "MGM Resorts International",
-    "symbol": "MGM",
-    "country": "United States"
-  },
-  "MNST": {
-    "sector": "Consumer Defensive",
-    "industry": "Beverages - Non-Alcoholic",
-    "quoteType": "EQUITY",
-    "longName": "Monster Beverage Corporation",
-    "symbol": "MNST",
-    "country": "United States"
-  },
-  "MRNA": {
-    "sector": "Healthcare",
-    "industry": "Biotechnology",
-    "quoteType": "EQUITY",
-    "longName": "Moderna, Inc.",
-    "symbol": "MRNA",
-    "country": "United States"
-  },
-  "MSFT": {
-    "sector": "Technology",
-    "industry": "Software - Infrastructure",
-    "quoteType": "EQUITY",
-    "longName": "Microsoft Corporation",
-    "symbol": "MSFT",
-    "country": "United States"
-  },
-  "MSI": {
-    "sector": "Technology",
-    "industry": "Communication Equipment",
-    "quoteType": "EQUITY",
-    "longName": "Motorola Solutions, Inc.",
-    "symbol": "MSI",
-    "country": "United States"
-  },
-  "MU": {
-    "sector": "Technology",
-    "industry": "Semiconductors",
-    "quoteType": "EQUITY",
-    "longName": "Micron Technology, Inc.",
-    "symbol": "MU",
-    "country": "United States"
-  },
-  "NATI": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "NONE",
-    "longName": null,
-    "symbol": "NATI",
-    "yf_symbol": "NATI"
-  },
-  "NFLX": {
-    "sector": "Communication Services",
-    "industry": "Entertainment",
-    "quoteType": "EQUITY",
-    "longName": "Netflix, Inc.",
-    "symbol": "NFLX",
-    "country": "United States"
-  },
-  "NLY": {
-    "sector": "Real Estate",
-    "industry": "REIT - Mortgage",
-    "quoteType": "EQUITY",
-    "longName": "Annaly Capital Management, Inc.",
-    "symbol": "NLY",
-    "country": "United States"
-  },
-  "NOV": {
-    "sector": "Energy",
-    "industry": "Oil & Gas Equipment & Services",
-    "quoteType": "EQUITY",
-    "longName": "NOV Inc.",
-    "symbol": "NOV",
-    "country": "United States"
-  },
-  "NVDA": {
-    "sector": "Technology",
-    "industry": "Semiconductors",
-    "quoteType": "EQUITY",
-    "longName": "NVIDIA Corporation",
-    "symbol": "NVDA",
-    "country": "United States"
-  },
-  "NYCB": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "NONE",
-    "longName": null,
-    "symbol": "NYCB",
-    "yf_symbol": "NYCB"
-  },
-  "O": {
-    "sector": "Real Estate",
-    "industry": "REIT - Retail",
-    "quoteType": "EQUITY",
-    "longName": "Realty Income Corporation",
-    "symbol": "O",
-    "country": "United States"
-  },
-  "OKE": {
-    "sector": "Energy",
-    "industry": "Oil & Gas Midstream",
-    "quoteType": "EQUITY",
-    "longName": "ONEOK, Inc.",
-    "symbol": "OKE",
-    "country": "United States"
-  },
-  "ORCL": {
-    "sector": "Technology",
-    "industry": "Software - Infrastructure",
-    "quoteType": "EQUITY",
-    "longName": "Oracle Corporation",
-    "symbol": "ORCL",
-    "country": "United States"
-  },
-  "OSW": {
-    "sector": "Consumer Cyclical",
-    "industry": "Leisure",
-    "quoteType": "EQUITY",
-    "longName": "OneSpaWorld Holdings Limited",
-    "symbol": "OSW",
-    "country": "Bahamas"
-  },
-  "OXY": {
-    "sector": "Energy",
-    "industry": "Oil & Gas E&P",
-    "quoteType": "EQUITY",
-    "longName": "Occidental Petroleum Corporation",
-    "symbol": "OXY",
-    "country": "United States"
-  },
-  "PACW": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "NONE",
-    "longName": null,
-    "symbol": "PACW",
-    "yf_symbol": "PACW"
-  },
-  "PANW": {
-    "sector": "Technology",
-    "industry": "Software - Infrastructure",
-    "quoteType": "EQUITY",
-    "longName": "Palo Alto Networks, Inc.",
-    "symbol": "PANW",
-    "country": "United States"
-  },
-  "PEP": {
-    "sector": "Consumer Defensive",
-    "industry": "Beverages - Non-Alcoholic",
-    "quoteType": "EQUITY",
-    "longName": "PepsiCo, Inc.",
-    "symbol": "PEP",
-    "country": "United States"
-  },
-  "PFE": {
-    "sector": "Healthcare",
-    "industry": "Drug Manufacturers - General",
-    "quoteType": "EQUITY",
-    "longName": "Pfizer Inc.",
-    "symbol": "PFE",
-    "country": "United States"
-  },
-  "PG": {
-    "sector": "Consumer Defensive",
-    "industry": "Household & Personal Products",
-    "quoteType": "EQUITY",
-    "longName": "The Procter & Gamble Company",
-    "symbol": "PG",
-    "country": "United States"
-  },
-  "PSN": {
-    "sector": "Technology",
-    "industry": "Information Technology Services",
-    "quoteType": "EQUITY",
-    "longName": "Parsons Corporation",
-    "symbol": "PSN",
-    "country": "United States"
-  },
-  "PSQ": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "ProShares Short QQQ",
-    "symbol": "PSQ"
-  },
-  "PTEN": {
-    "sector": "Energy",
-    "industry": "Oil & Gas Drilling",
-    "quoteType": "EQUITY",
-    "longName": "Patterson-UTI Energy, Inc.",
-    "symbol": "PTEN",
-    "country": "United States"
-  },
-  "PTLC": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Pacer Trendpilot US Large Cap ETF",
-    "symbol": "PTLC"
-  },
-  "QCOM": {
-    "sector": "Technology",
-    "industry": "Semiconductors",
-    "quoteType": "EQUITY",
-    "longName": "QUALCOMM Incorporated",
-    "symbol": "QCOM",
-    "country": "United States"
-  },
-  "QQQ": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Invesco QQQ Trust",
-    "symbol": "QQQ"
-  },
-  "QSR": {
-    "sector": "Consumer Cyclical",
-    "industry": "Restaurants",
-    "quoteType": "EQUITY",
-    "longName": "Restaurant Brands International Inc.",
-    "symbol": "QSR",
-    "country": "United States"
-  },
-  "RBLX": {
-    "sector": "Communication Services",
-    "industry": "Electronic Gaming & Multimedia",
-    "quoteType": "EQUITY",
-    "longName": "Roblox Corporation",
-    "symbol": "RBLX",
-    "country": "United States"
-  },
-  "RDN": {
-    "sector": "Financial Services",
-    "industry": "Insurance - Specialty",
-    "quoteType": "EQUITY",
-    "longName": "Radian Group Inc.",
-    "symbol": "RDN",
-    "country": "United States"
-  },
-  "REAL": {
-    "sector": "Consumer Cyclical",
-    "industry": "Luxury Goods",
-    "quoteType": "EQUITY",
-    "longName": "The RealReal, Inc.",
-    "symbol": "REAL",
-    "country": "United States"
-  },
-  "REGN": {
-    "sector": "Healthcare",
-    "industry": "Biotechnology",
-    "quoteType": "EQUITY",
-    "longName": "Regeneron Pharmaceuticals, Inc.",
-    "symbol": "REGN",
-    "country": "United States"
-  },
-  "REK": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "ProShares Short Real Estate",
-    "symbol": "REK"
-  },
-  "RMBS": {
-    "sector": "Technology",
-    "industry": "Semiconductors",
-    "quoteType": "EQUITY",
-    "longName": "Rambus Inc.",
-    "symbol": "RMBS",
-    "country": "United States"
-  },
-  "ROKU": {
-    "sector": "Communication Services",
-    "industry": "Entertainment",
-    "quoteType": "EQUITY",
-    "longName": "Roku, Inc.",
-    "symbol": "ROKU"
-  },
-  "RWM": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "ProShares Short Russell2000",
-    "symbol": "RWM"
-  },
-  "RYI": {
-    "sector": "Industrials",
-    "industry": "Metal Fabrication",
-    "quoteType": "EQUITY",
-    "longName": "Ryerson Holding Corporation",
-    "symbol": "RYI"
-  },
-  "SBSW": {
-    "sector": "Basic Materials",
-    "industry": "Other Precious Metals & Mining",
-    "quoteType": "EQUITY",
-    "longName": "Sibanye Stillwater Limited",
-    "symbol": "SBSW"
-  },
-  "SBUX": {
-    "sector": "Consumer Cyclical",
-    "industry": "Restaurants",
-    "quoteType": "EQUITY",
-    "longName": "Starbucks Corporation",
-    "symbol": "SBUX",
-    "country": "United States"
-  },
-  "SCHD": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Schwab U.S. Dividend Equity ETF",
-    "symbol": "SCHD"
-  },
-  "SCI": {
-    "sector": "Consumer Cyclical",
-    "industry": "Personal Services",
-    "quoteType": "EQUITY",
-    "longName": "Service Corporation International",
-    "symbol": "SCI",
-    "country": "United States"
-  },
-  "SH": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "ProShares Short S&P500",
-    "symbol": "SH"
-  },
-  "SHW": {
-    "sector": "Basic Materials",
-    "industry": "Specialty Chemicals",
-    "quoteType": "EQUITY",
-    "longName": "The Sherwin-Williams Company",
-    "symbol": "SHW",
-    "country": "United States"
-  },
-  "SIG": {
-    "sector": "Consumer Cyclical",
-    "industry": "Luxury Goods",
-    "quoteType": "EQUITY",
-    "longName": "Signet Jewelers Limited",
-    "symbol": "SIG",
-    "country": "Bermuda"
-  },
-  "SJB": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "ProShares Short High Yield",
-    "symbol": "SJB"
-  },
-  "SLV": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "iShares Silver Trust",
-    "symbol": "SLV"
-  },
-  "SOXL": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Direxion Daily Semiconductor Bull 3X Shares",
-    "symbol": "SOXL"
-  },
-  "SOXX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "iShares Semiconductor ETF",
-    "symbol": "SOXX"
-  },
-  "SPY": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "State Street SPDR S&P 500 ETF Trust",
-    "symbol": "SPY"
-  },
-  "THO": {
-    "sector": "Consumer Cyclical",
-    "industry": "Recreational Vehicles",
-    "quoteType": "EQUITY",
-    "longName": "THOR Industries, Inc.",
-    "symbol": "THO",
-    "country": "United States"
-  },
-  "TLT": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "iShares 20+ Year Treasury Bond ETF",
-    "symbol": "TLT"
-  },
-  "TMUS": {
-    "sector": "Communication Services",
-    "industry": "Telecom Services",
-    "quoteType": "EQUITY",
-    "longName": "T-Mobile US, Inc.",
-    "symbol": "TMUS",
-    "country": "United States"
-  },
-  "TREX": {
-    "sector": "Industrials",
-    "industry": "Building Products & Equipment",
-    "quoteType": "EQUITY",
-    "longName": "Trex Company, Inc.",
-    "symbol": "TREX",
-    "country": "United States"
-  },
-  "TRMB": {
-    "sector": "Technology",
-    "industry": "Scientific & Technical Instruments",
-    "quoteType": "EQUITY",
-    "longName": "Trimble Inc.",
-    "symbol": "TRMB",
-    "country": "United States"
-  },
-  "TROW": {
-    "sector": "Financial Services",
-    "industry": "Asset Management",
-    "quoteType": "EQUITY",
-    "longName": "T. Rowe Price Group, Inc.",
-    "symbol": "TROW",
-    "country": "United States"
-  },
-  "TSLA": {
-    "sector": "Consumer Cyclical",
-    "industry": "Auto Manufacturers",
-    "quoteType": "EQUITY",
-    "longName": "Tesla, Inc.",
-    "symbol": "TSLA",
-    "country": "United States"
-  },
-  "TTD": {
-    "sector": "Communication Services",
-    "industry": "Advertising Agencies",
-    "quoteType": "EQUITY",
-    "longName": "The Trade Desk, Inc.",
-    "symbol": "TTD",
-    "country": "United States"
-  },
-  "UNH": {
-    "sector": "Healthcare",
-    "industry": "Healthcare Plans",
-    "quoteType": "EQUITY",
-    "longName": "UnitedHealth Group Incorporated",
-    "symbol": "UNH",
-    "country": "United States"
-  },
-  "UNP": {
-    "sector": "Industrials",
-    "industry": "Railroads",
-    "quoteType": "EQUITY",
-    "longName": "Union Pacific Corporation",
-    "symbol": "UNP",
-    "country": "United States"
-  },
-  "URI": {
-    "sector": "Industrials",
-    "industry": "Rental & Leasing Services",
-    "quoteType": "EQUITY",
-    "longName": "United Rentals, Inc.",
-    "symbol": "URI",
-    "country": "United States"
-  },
-  "V": {
-    "sector": "Financial Services",
-    "industry": "Credit Services",
-    "quoteType": "EQUITY",
-    "longName": "Visa Inc.",
-    "symbol": "V",
-    "country": "United States"
-  },
-  "VDC": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Consumer Staples Index Fund ETF Shares",
-    "symbol": "VDC"
-  },
-  "VEMRX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard Emerging Markets Stock Index Fund",
-    "symbol": "VEMRX"
-  },
-  "VERA": {
-    "sector": "Healthcare",
-    "industry": "Biotechnology",
-    "quoteType": "EQUITY",
-    "longName": "Vera Therapeutics, Inc.",
-    "symbol": "VERA",
-    "country": "United States"
-  },
-  "VFFSX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard 500 Index Fund",
-    "symbol": "VFFSX"
-  },
-  "VGSNX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard Real Estate Index Institutional",
-    "symbol": "VGSNX"
-  },
-  "VGT": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Information Technology Index Fund ETF Shares",
-    "symbol": "VGT"
-  },
-  "VHT": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Health Care Index Fund ETF Shares",
-    "symbol": "VHT"
-  },
-  "VIEIX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard Extended Market Index Instl",
-    "symbol": "VIEIX"
-  },
-  "VMVAX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard Mid-Cap Value Index Admiral",
-    "symbol": "VMVAX"
-  },
-  "VNQ": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Real Estate Index Fund ETF Shares",
-    "symbol": "VNQ"
-  },
-  "VOO": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard S&P 500 ETF",
-    "symbol": "VOO"
-  },
-  "VOX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Communication Services Index Fund ETF Shares",
-    "symbol": "VOX"
-  },
-  "VRTX": {
-    "sector": "Healthcare",
-    "industry": "Biotechnology",
-    "quoteType": "EQUITY",
-    "longName": "Vertex Pharmaceuticals Incorporated",
-    "symbol": "VRTX",
-    "country": "United States"
-  },
-  "VSIAX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard Small Cap Value Index Admiral",
-    "symbol": "VSIAX"
-  },
-  "VTI": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Total Stock Market Index Fund ETF Shares",
-    "symbol": "VTI"
-  },
-  "VTLE": {
-    "sector": "Energy",
-    "industry": "Oil & Gas E&P",
-    "quoteType": "EQUITY",
-    "longName": "Vital Energy, Inc.",
-    "symbol": "VTLE"
-  },
-  "VTMGX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard Developed Markets Index Admiral",
-    "symbol": "VTMGX"
-  },
-  "VTPSX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard Total Intl Stock Idx InstlPls",
-    "symbol": "VTPSX"
-  },
-  "VTSAX": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "MUTUALFUND",
-    "longName": "Vanguard Total Stock Mkt Idx Adm",
-    "symbol": "VTSAX"
-  },
-  "VWO": {
-    "sector": null,
-    "industry": null,
-    "quoteType": "ETF",
-    "longName": "Vanguard Emerging Markets Stock Index Fund",
-    "symbol": "VWO"
-  },
-  "WAL": {
-    "sector": "Financial Services",
-    "industry": "Banks - Regional",
-    "quoteType": "EQUITY",
-    "longName": "Western Alliance Bancorporation",
-    "symbol": "WAL"
-  },
-  "WBD": {
-    "sector": "Communication Services",
-    "industry": "Entertainment",
-    "quoteType": "EQUITY",
-    "longName": "Warner Bros. Discovery, Inc.",
-    "symbol": "WBD"
-  },
-  "WELL": {
-    "sector": "Real Estate",
-    "industry": "REIT - Healthcare Facilities",
-    "quoteType": "EQUITY",
-    "longName": "Welltower Inc.",
-    "symbol": "WELL",
-    "country": "United States"
-  },
-  "WFC": {
-    "sector": "Financial Services",
-    "industry": "Banks - Diversified",
-    "quoteType": "EQUITY",
-    "longName": "Wells Fargo & Company",
-    "symbol": "WFC",
-    "country": "United States"
-  },
-  "WM": {
-    "sector": "Industrials",
-    "industry": "Waste Management",
-    "quoteType": "EQUITY",
-    "longName": "Waste Management, Inc.",
-    "symbol": "WM",
-    "country": "United States"
-  },
-  "WMT": {
-    "sector": "Consumer Defensive",
-    "industry": "Discount Stores",
-    "quoteType": "EQUITY",
-    "longName": "Walmart Inc.",
-    "symbol": "WMT",
-    "country": "United States"
-  },
-  "WRB": {
-    "sector": "Financial Services",
-    "industry": "Insurance - Property & Casualty",
-    "quoteType": "EQUITY",
-    "longName": "W. R. Berkley Corporation",
-    "symbol": "WRB",
-    "country": "United States"
-  },
-  "XOM": {
-    "sector": "Energy",
-    "industry": "Oil & Gas Integrated",
-    "quoteType": "EQUITY",
-    "longName": "Exxon Mobil Corporation",
-    "symbol": "XOM",
-    "country": "United States"
-  },
-  "ZM": {
-    "sector": "Technology",
-    "industry": "Software - Application",
-    "quoteType": "EQUITY",
-    "longName": "Zoom Communications, Inc.",
-    "symbol": "ZM",
-    "country": "United States"
-  }
+    "VT": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Total World Stock Index Fund ETF Shares",
+        "symbol": "VT"
+    },
+    "ANET": {
+        "sector": "Technology",
+        "industry": "Computer Hardware",
+        "quoteType": "EQUITY",
+        "longName": "Arista Networks, Inc.",
+        "symbol": "ANET",
+        "country": "United States"
+    },
+    "GOOG": {
+        "sector": "Communication Services",
+        "industry": "Internet Content & Information",
+        "quoteType": "EQUITY",
+        "longName": "Alphabet Inc.",
+        "symbol": "GOOG",
+        "country": "United States"
+    },
+    "PDD": {
+        "sector": "Consumer Cyclical",
+        "industry": "Internet Retail",
+        "quoteType": "EQUITY",
+        "longName": "PDD Holdings Inc.",
+        "symbol": "PDD"
+    },
+    "AAPL": {
+        "sector": "Technology",
+        "industry": "Consumer Electronics",
+        "quoteType": "EQUITY",
+        "longName": "Apple Inc.",
+        "symbol": "AAPL",
+        "country": "United States"
+    },
+    "ABT": {
+        "sector": "Healthcare",
+        "industry": "Medical Devices",
+        "quoteType": "EQUITY",
+        "longName": "Abbott Laboratories",
+        "symbol": "ABT",
+        "country": "United States"
+    },
+    "ACLS": {
+        "sector": "Technology",
+        "industry": "Semiconductor Equipment & Materials",
+        "quoteType": "EQUITY",
+        "longName": "Axcelis Technologies, Inc.",
+        "symbol": "ACLS",
+        "country": "United States"
+    },
+    "ADBE": {
+        "sector": "Technology",
+        "industry": "Software - Application",
+        "quoteType": "EQUITY",
+        "longName": "Adobe Inc.",
+        "symbol": "ADBE",
+        "country": "United States"
+    },
+    "AIG": {
+        "sector": "Financial Services",
+        "industry": "Insurance - Diversified",
+        "quoteType": "EQUITY",
+        "longName": "American International Group, Inc.",
+        "symbol": "AIG",
+        "country": "United States"
+    },
+    "ALB": {
+        "sector": "Basic Materials",
+        "industry": "Specialty Chemicals",
+        "quoteType": "EQUITY",
+        "longName": "Albemarle Corporation",
+        "symbol": "ALB",
+        "country": "United States"
+    },
+    "AMC": {
+        "sector": "Communication Services",
+        "industry": "Entertainment",
+        "quoteType": "EQUITY",
+        "longName": "AMC Entertainment Holdings, Inc.",
+        "symbol": "AMC",
+        "country": "United States"
+    },
+    "AMZN": {
+        "sector": "Consumer Cyclical",
+        "industry": "Internet Retail",
+        "quoteType": "EQUITY",
+        "longName": "Amazon.com, Inc.",
+        "symbol": "AMZN",
+        "country": "United States"
+    },
+    "ARKG": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "ARK Genomic Revolution ETF",
+        "symbol": "ARKG"
+    },
+    "ARKW": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "ARK Next Generation Internet ETF",
+        "symbol": "ARKW"
+    },
+    "ASHR": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Xtrackers Harvest CSI 300 China A-Shares ETF",
+        "symbol": "ASHR"
+    },
+    "BA": {
+        "sector": "Industrials",
+        "industry": "Aerospace & Defense",
+        "quoteType": "EQUITY",
+        "longName": "The Boeing Company",
+        "symbol": "BA",
+        "country": "United States"
+    },
+    "BABA": {
+        "sector": "Consumer Cyclical",
+        "industry": "Internet Retail",
+        "quoteType": "EQUITY",
+        "longName": "Alibaba Group Holding Limited",
+        "symbol": "BABA"
+    },
+    "BKI": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "NONE",
+        "longName": null,
+        "symbol": "BKI",
+        "yf_symbol": "BKI"
+    },
+    "BNDW": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Total World Bond ETF",
+        "symbol": "BNDW"
+    },
+    "BOXX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Alpha Architect 1-3 Month Box ETF",
+        "symbol": "BOXX"
+    },
+    "BRKB": {
+        "sector": "Financial Services",
+        "industry": "Insurance - Diversified",
+        "quoteType": "EQUITY",
+        "longName": "Berkshire Hathaway Inc.",
+        "symbol": "BRKB",
+        "yf_symbol": "BRK-B"
+    },
+    "BSX": {
+        "sector": "Healthcare",
+        "industry": "Medical Devices",
+        "quoteType": "EQUITY",
+        "longName": "Boston Scientific Corporation",
+        "symbol": "BSX",
+        "country": "United States"
+    },
+    "BUG": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Global X Cybersecurity ETF",
+        "symbol": "BUG"
+    },
+    "CAT": {
+        "sector": "Industrials",
+        "industry": "Farm & Heavy Construction Machinery",
+        "quoteType": "EQUITY",
+        "longName": "Caterpillar Inc.",
+        "symbol": "CAT",
+        "country": "United States"
+    },
+    "CB": {
+        "sector": "Financial Services",
+        "industry": "Insurance - Property & Casualty",
+        "quoteType": "EQUITY",
+        "longName": "Chubb Limited",
+        "symbol": "CB",
+        "country": "Switzerland"
+    },
+    "CBZ": {
+        "sector": "Industrials",
+        "industry": "Specialty Business Services",
+        "quoteType": "EQUITY",
+        "longName": "CBIZ, Inc.",
+        "symbol": "CBZ"
+    },
+    "CELU": {
+        "sector": "Healthcare",
+        "industry": "Biotechnology",
+        "quoteType": "EQUITY",
+        "longName": "Celularity Inc.",
+        "symbol": "CELU",
+        "country": "United States"
+    },
+    "CFLT": {
+        "sector": "Technology",
+        "industry": "Software - Infrastructure",
+        "quoteType": "EQUITY",
+        "longName": "Confluent, Inc.",
+        "symbol": "CFLT"
+    },
+    "CHTR": {
+        "sector": "Communication Services",
+        "industry": "Telecom Services",
+        "quoteType": "EQUITY",
+        "longName": "Charter Communications, Inc.",
+        "symbol": "CHTR",
+        "country": "United States"
+    },
+    "CHX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": null,
+        "longName": null,
+        "symbol": "CHX",
+        "yf_symbol": "CHX"
+    },
+    "CI": {
+        "sector": "Healthcare",
+        "industry": "Healthcare Plans",
+        "quoteType": "EQUITY",
+        "longName": "The Cigna Group",
+        "symbol": "CI",
+        "country": "United States"
+    },
+    "CME": {
+        "sector": "Financial Services",
+        "industry": "Financial Data & Stock Exchanges",
+        "quoteType": "EQUITY",
+        "longName": "CME Group Inc.",
+        "symbol": "CME",
+        "country": "United States"
+    },
+    "CNC": {
+        "sector": "Healthcare",
+        "industry": "Healthcare Plans",
+        "quoteType": "EQUITY",
+        "longName": "Centene Corporation",
+        "symbol": "CNC",
+        "country": "United States"
+    },
+    "COF": {
+        "sector": "Financial Services",
+        "industry": "Credit Services",
+        "quoteType": "EQUITY",
+        "longName": "Capital One Financial Corporation",
+        "symbol": "COF",
+        "country": "United States"
+    },
+    "COHR": {
+        "sector": "Technology",
+        "industry": "Scientific & Technical Instruments",
+        "quoteType": "EQUITY",
+        "longName": "Coherent Corp.",
+        "symbol": "COHR",
+        "country": "United States"
+    },
+    "COST": {
+        "sector": "Consumer Defensive",
+        "industry": "Discount Stores",
+        "quoteType": "EQUITY",
+        "longName": "Costco Wholesale Corporation",
+        "symbol": "COST",
+        "country": "United States"
+    },
+    "CP": {
+        "sector": "Industrials",
+        "industry": "Railroads",
+        "quoteType": "EQUITY",
+        "longName": "Canadian Pacific Kansas City Limited",
+        "symbol": "CP",
+        "country": "Canada"
+    },
+    "CRM": {
+        "sector": "Technology",
+        "industry": "Software - Application",
+        "quoteType": "EQUITY",
+        "longName": "Salesforce, Inc.",
+        "symbol": "CRM",
+        "country": "United States"
+    },
+    "CTRA": {
+        "sector": "Energy",
+        "industry": "Oil & Gas E&P",
+        "quoteType": "EQUITY",
+        "longName": "Coterra Energy Inc.",
+        "symbol": "CTRA"
+    },
+    "CVLG": {
+        "sector": "Industrials",
+        "industry": "Trucking",
+        "quoteType": "EQUITY",
+        "longName": "Covenant Logistics Group, Inc.",
+        "symbol": "CVLG",
+        "country": "United States"
+    },
+    "CVS": {
+        "sector": "Healthcare",
+        "industry": "Healthcare Plans",
+        "quoteType": "EQUITY",
+        "longName": "CVS Health Corporation",
+        "symbol": "CVS",
+        "country": "United States"
+    },
+    "CWH": {
+        "sector": "Consumer Cyclical",
+        "industry": "Auto & Truck Dealerships",
+        "quoteType": "EQUITY",
+        "longName": "Camping World Holdings, Inc.",
+        "symbol": "CWH",
+        "country": "United States"
+    },
+    "DHR": {
+        "sector": "Healthcare",
+        "industry": "Diagnostics & Research",
+        "quoteType": "EQUITY",
+        "longName": "Danaher Corporation",
+        "symbol": "DHR",
+        "country": "United States"
+    },
+    "DIA": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "SPDR Dow Jones Industrial Average ETF Trust",
+        "symbol": "DIA"
+    },
+    "DICE": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "NONE",
+        "longName": null,
+        "symbol": "DICE",
+        "yf_symbol": "DICE"
+    },
+    "DIS": {
+        "sector": "Communication Services",
+        "industry": "Entertainment",
+        "quoteType": "EQUITY",
+        "longName": "The Walt Disney Company",
+        "symbol": "DIS",
+        "country": "United States"
+    },
+    "DVN": {
+        "sector": "Energy",
+        "industry": "Oil & Gas E&P",
+        "quoteType": "EQUITY",
+        "longName": "Devon Energy Corporation",
+        "symbol": "DVN",
+        "country": "United States"
+    },
+    "EXPE": {
+        "sector": "Consumer Cyclical",
+        "industry": "Travel Services",
+        "quoteType": "EQUITY",
+        "longName": "Expedia Group, Inc.",
+        "symbol": "EXPE",
+        "country": "United States"
+    },
+    "EXR": {
+        "sector": "Real Estate",
+        "industry": "REIT - Industrial",
+        "quoteType": "EQUITY",
+        "longName": "Extra Space Storage Inc.",
+        "symbol": "EXR",
+        "country": "United States"
+    },
+    "FBCGX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Fidelity Blue Chip Growth K6",
+        "symbol": "FBCGX"
+    },
+    "FE": {
+        "sector": "Utilities",
+        "industry": "Utilities - Regulated Electric",
+        "quoteType": "EQUITY",
+        "longName": "FirstEnergy Corp.",
+        "symbol": "FE",
+        "country": "United States"
+    },
+    "FNSFX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Fidelity Freedom 2060 K",
+        "symbol": "FNSFX"
+    },
+    "FSGGX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Fidelity Global ex US Index",
+        "symbol": "FSGGX"
+    },
+    "FSKAX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Fidelity Total Market Index",
+        "symbol": "FSKAX"
+    },
+    "FTRE": {
+        "sector": "Healthcare",
+        "industry": "Biotechnology",
+        "quoteType": "EQUITY",
+        "longName": "Fortrea Holdings Inc.",
+        "symbol": "FTRE",
+        "country": "United States"
+    },
+    "FXAIX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Fidelity 500 Index",
+        "symbol": "FXAIX"
+    },
+    "GD": {
+        "sector": "Industrials",
+        "industry": "Aerospace & Defense",
+        "quoteType": "EQUITY",
+        "longName": "General Dynamics Corporation",
+        "symbol": "GD"
+    },
+    "GEO": {
+        "sector": "Industrials",
+        "industry": "Security & Protection Services",
+        "quoteType": "EQUITY",
+        "longName": "The GEO Group, Inc.",
+        "symbol": "GEO",
+        "country": "United States"
+    },
+    "GLD": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "SPDR Gold Shares",
+        "symbol": "GLD"
+    },
+    "GNRC": {
+        "sector": "Industrials",
+        "industry": "Specialty Industrial Machinery",
+        "quoteType": "EQUITY",
+        "longName": "Generac Holdings Inc.",
+        "symbol": "GNRC",
+        "country": "United States"
+    },
+    "GOOGL": {
+        "sector": "Communication Services",
+        "industry": "Internet Content & Information",
+        "quoteType": "EQUITY",
+        "longName": "Alphabet Inc.",
+        "symbol": "GOOGL",
+        "country": "United States"
+    },
+    "GRMN": {
+        "sector": "Technology",
+        "industry": "Scientific & Technical Instruments",
+        "quoteType": "EQUITY",
+        "longName": "Garmin Ltd.",
+        "symbol": "GRMN",
+        "country": "Switzerland"
+    },
+    "GTLS": {
+        "sector": "Industrials",
+        "industry": "Specialty Industrial Machinery",
+        "quoteType": "EQUITY",
+        "longName": "Chart Industries, Inc.",
+        "symbol": "GTLS"
+    },
+    "HBAN": {
+        "sector": "Financial Services",
+        "industry": "Banks - Regional",
+        "quoteType": "EQUITY",
+        "longName": "Huntington Bancshares Incorporated",
+        "symbol": "HBAN"
+    },
+    "HE": {
+        "sector": "Utilities",
+        "industry": "Utilities - Regulated Electric",
+        "quoteType": "EQUITY",
+        "longName": "Hawaiian Electric Industries, Inc.",
+        "symbol": "HE",
+        "country": "United States"
+    },
+    "HHH": {
+        "sector": "Real Estate",
+        "industry": "Real Estate - Development",
+        "quoteType": "EQUITY",
+        "longName": "Howard Hughes Holdings Inc.",
+        "symbol": "HHH",
+        "country": "United States"
+    },
+    "HLT": {
+        "sector": "Consumer Cyclical",
+        "industry": "Lodging",
+        "quoteType": "EQUITY",
+        "longName": "Hilton Worldwide Holdings Inc.",
+        "symbol": "HLT",
+        "country": "United States"
+    },
+    "HOLX": {
+        "sector": "Healthcare",
+        "industry": "Medical Instruments & Supplies",
+        "quoteType": "EQUITY",
+        "longName": "Hologic, Inc.",
+        "symbol": "HOLX"
+    },
+    "ICLN": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "iShares Global Clean Energy ETF",
+        "symbol": "ICLN"
+    },
+    "IEMG": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "iShares Core MSCI Emerging Markets ETF",
+        "symbol": "IEMG"
+    },
+    "IGV": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "iShares Expanded Tech-Software Sector ETF",
+        "symbol": "IGV"
+    },
+    "IHF": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "iShares U.S. Healthcare Providers ETF",
+        "symbol": "IHF"
+    },
+    "ISRG": {
+        "sector": "Healthcare",
+        "industry": "Medical Instruments & Supplies",
+        "quoteType": "EQUITY",
+        "longName": "Intuitive Surgical, Inc.",
+        "symbol": "ISRG",
+        "country": "United States"
+    },
+    "IVV": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "iShares Core S&P 500 ETF",
+        "symbol": "IVV"
+    },
+    "JD": {
+        "sector": "Consumer Cyclical",
+        "industry": "Internet Retail",
+        "quoteType": "EQUITY",
+        "longName": "JD.com, Inc.",
+        "symbol": "JD"
+    },
+    "JEPI": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "JPMorgan Equity Premium Income ETF",
+        "symbol": "JEPI"
+    },
+    "JNJ": {
+        "sector": "Healthcare",
+        "industry": "Drug Manufacturers - General",
+        "quoteType": "EQUITY",
+        "longName": "Johnson & Johnson",
+        "symbol": "JNJ",
+        "country": "United States"
+    },
+    "JPM": {
+        "sector": "Financial Services",
+        "industry": "Banks - Diversified",
+        "quoteType": "EQUITY",
+        "longName": "JPMorgan Chase & Co.",
+        "symbol": "JPM",
+        "country": "United States"
+    },
+    "KKR": {
+        "sector": "Financial Services",
+        "industry": "Asset Management",
+        "quoteType": "EQUITY",
+        "longName": "KKR & Co. Inc.",
+        "symbol": "KKR",
+        "country": "United States"
+    },
+    "KO": {
+        "sector": "Consumer Defensive",
+        "industry": "Beverages - Non-Alcoholic",
+        "quoteType": "EQUITY",
+        "longName": "The Coca-Cola Company",
+        "symbol": "KO",
+        "country": "United States"
+    },
+    "LEN": {
+        "sector": "Consumer Cyclical",
+        "industry": "Residential Construction",
+        "quoteType": "EQUITY",
+        "longName": "Lennar Corporation",
+        "symbol": "LEN",
+        "country": "United States"
+    },
+    "LH": {
+        "sector": "Healthcare",
+        "industry": "Diagnostics & Research",
+        "quoteType": "EQUITY",
+        "longName": "Labcorp Holdings Inc.",
+        "symbol": "LH",
+        "country": "United States"
+    },
+    "LILAK": {
+        "sector": "Communication Services",
+        "industry": "Telecom Services",
+        "quoteType": "EQUITY",
+        "longName": "Liberty Latin America Ltd.",
+        "symbol": "LILAK",
+        "country": "Bermuda"
+    },
+    "LLAP": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "NONE",
+        "longName": null,
+        "symbol": "LLAP",
+        "yf_symbol": "LLAP"
+    },
+    "LLY": {
+        "sector": "Healthcare",
+        "industry": "Drug Manufacturers - General",
+        "quoteType": "EQUITY",
+        "longName": "Eli Lilly and Company",
+        "symbol": "LLY",
+        "country": "United States"
+    },
+    "LMT": {
+        "sector": "Industrials",
+        "industry": "Aerospace & Defense",
+        "quoteType": "EQUITY",
+        "longName": "Lockheed Martin Corporation",
+        "symbol": "LMT",
+        "country": "United States"
+    },
+    "LOW": {
+        "sector": "Consumer Cyclical",
+        "industry": "Home Improvement Retail",
+        "quoteType": "EQUITY",
+        "longName": "Lowe's Companies, Inc.",
+        "symbol": "LOW",
+        "country": "United States"
+    },
+    "MA": {
+        "sector": "Financial Services",
+        "industry": "Credit Services",
+        "quoteType": "EQUITY",
+        "longName": "Mastercard Incorporated",
+        "symbol": "MA",
+        "country": "United States"
+    },
+    "MCD": {
+        "sector": "Consumer Cyclical",
+        "industry": "Restaurants",
+        "quoteType": "EQUITY",
+        "longName": "McDonald's Corporation",
+        "symbol": "MCD",
+        "country": "United States"
+    },
+    "META": {
+        "sector": "Communication Services",
+        "industry": "Internet Content & Information",
+        "quoteType": "EQUITY",
+        "longName": "Meta Platforms, Inc.",
+        "symbol": "META",
+        "country": "United States"
+    },
+    "MGM": {
+        "sector": "Consumer Cyclical",
+        "industry": "Resorts & Casinos",
+        "quoteType": "EQUITY",
+        "longName": "MGM Resorts International",
+        "symbol": "MGM",
+        "country": "United States"
+    },
+    "MNST": {
+        "sector": "Consumer Defensive",
+        "industry": "Beverages - Non-Alcoholic",
+        "quoteType": "EQUITY",
+        "longName": "Monster Beverage Corporation",
+        "symbol": "MNST",
+        "country": "United States"
+    },
+    "MRNA": {
+        "sector": "Healthcare",
+        "industry": "Biotechnology",
+        "quoteType": "EQUITY",
+        "longName": "Moderna, Inc.",
+        "symbol": "MRNA",
+        "country": "United States"
+    },
+    "MSFT": {
+        "sector": "Technology",
+        "industry": "Software - Infrastructure",
+        "quoteType": "EQUITY",
+        "longName": "Microsoft Corporation",
+        "symbol": "MSFT",
+        "country": "United States"
+    },
+    "MSI": {
+        "sector": "Technology",
+        "industry": "Communication Equipment",
+        "quoteType": "EQUITY",
+        "longName": "Motorola Solutions, Inc.",
+        "symbol": "MSI",
+        "country": "United States"
+    },
+    "MU": {
+        "sector": "Technology",
+        "industry": "Semiconductors",
+        "quoteType": "EQUITY",
+        "longName": "Micron Technology, Inc.",
+        "symbol": "MU",
+        "country": "United States"
+    },
+    "NATI": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "NONE",
+        "longName": null,
+        "symbol": "NATI",
+        "yf_symbol": "NATI"
+    },
+    "NFLX": {
+        "sector": "Communication Services",
+        "industry": "Entertainment",
+        "quoteType": "EQUITY",
+        "longName": "Netflix, Inc.",
+        "symbol": "NFLX",
+        "country": "United States"
+    },
+    "NLY": {
+        "sector": "Real Estate",
+        "industry": "REIT - Mortgage",
+        "quoteType": "EQUITY",
+        "longName": "Annaly Capital Management, Inc.",
+        "symbol": "NLY",
+        "country": "United States"
+    },
+    "NOV": {
+        "sector": "Energy",
+        "industry": "Oil & Gas Equipment & Services",
+        "quoteType": "EQUITY",
+        "longName": "NOV Inc.",
+        "symbol": "NOV",
+        "country": "United States"
+    },
+    "NVDA": {
+        "sector": "Technology",
+        "industry": "Semiconductors",
+        "quoteType": "EQUITY",
+        "longName": "NVIDIA Corporation",
+        "symbol": "NVDA",
+        "country": "United States"
+    },
+    "NYCB": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "NONE",
+        "longName": null,
+        "symbol": "NYCB",
+        "yf_symbol": "NYCB"
+    },
+    "O": {
+        "sector": "Real Estate",
+        "industry": "REIT - Retail",
+        "quoteType": "EQUITY",
+        "longName": "Realty Income Corporation",
+        "symbol": "O",
+        "country": "United States"
+    },
+    "OKE": {
+        "sector": "Energy",
+        "industry": "Oil & Gas Midstream",
+        "quoteType": "EQUITY",
+        "longName": "ONEOK, Inc.",
+        "symbol": "OKE",
+        "country": "United States"
+    },
+    "ORCL": {
+        "sector": "Technology",
+        "industry": "Software - Infrastructure",
+        "quoteType": "EQUITY",
+        "longName": "Oracle Corporation",
+        "symbol": "ORCL",
+        "country": "United States"
+    },
+    "OSW": {
+        "sector": "Consumer Cyclical",
+        "industry": "Leisure",
+        "quoteType": "EQUITY",
+        "longName": "OneSpaWorld Holdings Limited",
+        "symbol": "OSW",
+        "country": "Bahamas"
+    },
+    "OXY": {
+        "sector": "Energy",
+        "industry": "Oil & Gas E&P",
+        "quoteType": "EQUITY",
+        "longName": "Occidental Petroleum Corporation",
+        "symbol": "OXY",
+        "country": "United States"
+    },
+    "PACW": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "NONE",
+        "longName": null,
+        "symbol": "PACW",
+        "yf_symbol": "PACW"
+    },
+    "PANW": {
+        "sector": "Technology",
+        "industry": "Software - Infrastructure",
+        "quoteType": "EQUITY",
+        "longName": "Palo Alto Networks, Inc.",
+        "symbol": "PANW",
+        "country": "United States"
+    },
+    "PEP": {
+        "sector": "Consumer Defensive",
+        "industry": "Beverages - Non-Alcoholic",
+        "quoteType": "EQUITY",
+        "longName": "PepsiCo, Inc.",
+        "symbol": "PEP",
+        "country": "United States"
+    },
+    "PFE": {
+        "sector": "Healthcare",
+        "industry": "Drug Manufacturers - General",
+        "quoteType": "EQUITY",
+        "longName": "Pfizer Inc.",
+        "symbol": "PFE",
+        "country": "United States"
+    },
+    "PG": {
+        "sector": "Consumer Defensive",
+        "industry": "Household & Personal Products",
+        "quoteType": "EQUITY",
+        "longName": "The Procter & Gamble Company",
+        "symbol": "PG",
+        "country": "United States"
+    },
+    "PSN": {
+        "sector": "Technology",
+        "industry": "Information Technology Services",
+        "quoteType": "EQUITY",
+        "longName": "Parsons Corporation",
+        "symbol": "PSN",
+        "country": "United States"
+    },
+    "PSQ": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "ProShares Short QQQ",
+        "symbol": "PSQ"
+    },
+    "PTEN": {
+        "sector": "Energy",
+        "industry": "Oil & Gas Drilling",
+        "quoteType": "EQUITY",
+        "longName": "Patterson-UTI Energy, Inc.",
+        "symbol": "PTEN",
+        "country": "United States"
+    },
+    "PTLC": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Pacer Trendpilot US Large Cap ETF",
+        "symbol": "PTLC"
+    },
+    "QCOM": {
+        "sector": "Technology",
+        "industry": "Semiconductors",
+        "quoteType": "EQUITY",
+        "longName": "QUALCOMM Incorporated",
+        "symbol": "QCOM",
+        "country": "United States"
+    },
+    "QQQ": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Invesco QQQ Trust",
+        "symbol": "QQQ"
+    },
+    "QSR": {
+        "sector": "Consumer Cyclical",
+        "industry": "Restaurants",
+        "quoteType": "EQUITY",
+        "longName": "Restaurant Brands International Inc.",
+        "symbol": "QSR",
+        "country": "United States"
+    },
+    "RBLX": {
+        "sector": "Communication Services",
+        "industry": "Electronic Gaming & Multimedia",
+        "quoteType": "EQUITY",
+        "longName": "Roblox Corporation",
+        "symbol": "RBLX",
+        "country": "United States"
+    },
+    "RDN": {
+        "sector": "Financial Services",
+        "industry": "Insurance - Specialty",
+        "quoteType": "EQUITY",
+        "longName": "Radian Group Inc.",
+        "symbol": "RDN",
+        "country": "United States"
+    },
+    "REAL": {
+        "sector": "Consumer Cyclical",
+        "industry": "Luxury Goods",
+        "quoteType": "EQUITY",
+        "longName": "The RealReal, Inc.",
+        "symbol": "REAL",
+        "country": "United States"
+    },
+    "REGN": {
+        "sector": "Healthcare",
+        "industry": "Biotechnology",
+        "quoteType": "EQUITY",
+        "longName": "Regeneron Pharmaceuticals, Inc.",
+        "symbol": "REGN",
+        "country": "United States"
+    },
+    "REK": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "ProShares Short Real Estate",
+        "symbol": "REK"
+    },
+    "RMBS": {
+        "sector": "Technology",
+        "industry": "Semiconductors",
+        "quoteType": "EQUITY",
+        "longName": "Rambus Inc.",
+        "symbol": "RMBS",
+        "country": "United States"
+    },
+    "ROKU": {
+        "sector": "Communication Services",
+        "industry": "Entertainment",
+        "quoteType": "EQUITY",
+        "longName": "Roku, Inc.",
+        "symbol": "ROKU"
+    },
+    "RWM": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "ProShares Short Russell2000",
+        "symbol": "RWM"
+    },
+    "RYI": {
+        "sector": "Industrials",
+        "industry": "Metal Fabrication",
+        "quoteType": "EQUITY",
+        "longName": "Ryerson Holding Corporation",
+        "symbol": "RYI"
+    },
+    "SBSW": {
+        "sector": "Basic Materials",
+        "industry": "Other Precious Metals & Mining",
+        "quoteType": "EQUITY",
+        "longName": "Sibanye Stillwater Limited",
+        "symbol": "SBSW"
+    },
+    "SBUX": {
+        "sector": "Consumer Cyclical",
+        "industry": "Restaurants",
+        "quoteType": "EQUITY",
+        "longName": "Starbucks Corporation",
+        "symbol": "SBUX",
+        "country": "United States"
+    },
+    "SCHD": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Schwab U.S. Dividend Equity ETF",
+        "symbol": "SCHD"
+    },
+    "SCI": {
+        "sector": "Consumer Cyclical",
+        "industry": "Personal Services",
+        "quoteType": "EQUITY",
+        "longName": "Service Corporation International",
+        "symbol": "SCI",
+        "country": "United States"
+    },
+    "SH": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "ProShares Short S&P500",
+        "symbol": "SH"
+    },
+    "SHW": {
+        "sector": "Basic Materials",
+        "industry": "Specialty Chemicals",
+        "quoteType": "EQUITY",
+        "longName": "The Sherwin-Williams Company",
+        "symbol": "SHW",
+        "country": "United States"
+    },
+    "SIG": {
+        "sector": "Consumer Cyclical",
+        "industry": "Luxury Goods",
+        "quoteType": "EQUITY",
+        "longName": "Signet Jewelers Limited",
+        "symbol": "SIG",
+        "country": "Bermuda"
+    },
+    "SJB": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "ProShares Short High Yield",
+        "symbol": "SJB"
+    },
+    "SLV": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "iShares Silver Trust",
+        "symbol": "SLV"
+    },
+    "SOXL": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Direxion Daily Semiconductor Bull 3X Shares",
+        "symbol": "SOXL"
+    },
+    "SOXX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "iShares Semiconductor ETF",
+        "symbol": "SOXX"
+    },
+    "SPY": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "State Street SPDR S&P 500 ETF Trust",
+        "symbol": "SPY"
+    },
+    "THO": {
+        "sector": "Consumer Cyclical",
+        "industry": "Recreational Vehicles",
+        "quoteType": "EQUITY",
+        "longName": "THOR Industries, Inc.",
+        "symbol": "THO",
+        "country": "United States"
+    },
+    "TLT": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "iShares 20+ Year Treasury Bond ETF",
+        "symbol": "TLT"
+    },
+    "TMUS": {
+        "sector": "Communication Services",
+        "industry": "Telecom Services",
+        "quoteType": "EQUITY",
+        "longName": "T-Mobile US, Inc.",
+        "symbol": "TMUS",
+        "country": "United States"
+    },
+    "TREX": {
+        "sector": "Industrials",
+        "industry": "Building Products & Equipment",
+        "quoteType": "EQUITY",
+        "longName": "Trex Company, Inc.",
+        "symbol": "TREX",
+        "country": "United States"
+    },
+    "TRMB": {
+        "sector": "Technology",
+        "industry": "Scientific & Technical Instruments",
+        "quoteType": "EQUITY",
+        "longName": "Trimble Inc.",
+        "symbol": "TRMB",
+        "country": "United States"
+    },
+    "TROW": {
+        "sector": "Financial Services",
+        "industry": "Asset Management",
+        "quoteType": "EQUITY",
+        "longName": "T. Rowe Price Group, Inc.",
+        "symbol": "TROW",
+        "country": "United States"
+    },
+    "TSLA": {
+        "sector": "Consumer Cyclical",
+        "industry": "Auto Manufacturers",
+        "quoteType": "EQUITY",
+        "longName": "Tesla, Inc.",
+        "symbol": "TSLA",
+        "country": "United States"
+    },
+    "TTD": {
+        "sector": "Communication Services",
+        "industry": "Advertising Agencies",
+        "quoteType": "EQUITY",
+        "longName": "The Trade Desk, Inc.",
+        "symbol": "TTD",
+        "country": "United States"
+    },
+    "UNH": {
+        "sector": "Healthcare",
+        "industry": "Healthcare Plans",
+        "quoteType": "EQUITY",
+        "longName": "UnitedHealth Group Incorporated",
+        "symbol": "UNH",
+        "country": "United States"
+    },
+    "UNP": {
+        "sector": "Industrials",
+        "industry": "Railroads",
+        "quoteType": "EQUITY",
+        "longName": "Union Pacific Corporation",
+        "symbol": "UNP",
+        "country": "United States"
+    },
+    "URI": {
+        "sector": "Industrials",
+        "industry": "Rental & Leasing Services",
+        "quoteType": "EQUITY",
+        "longName": "United Rentals, Inc.",
+        "symbol": "URI",
+        "country": "United States"
+    },
+    "V": {
+        "sector": "Financial Services",
+        "industry": "Credit Services",
+        "quoteType": "EQUITY",
+        "longName": "Visa Inc.",
+        "symbol": "V",
+        "country": "United States"
+    },
+    "VDC": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Consumer Staples Index Fund ETF Shares",
+        "symbol": "VDC"
+    },
+    "VEMRX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard Emerging Markets Stock Index Fund",
+        "symbol": "VEMRX"
+    },
+    "VERA": {
+        "sector": "Healthcare",
+        "industry": "Biotechnology",
+        "quoteType": "EQUITY",
+        "longName": "Vera Therapeutics, Inc.",
+        "symbol": "VERA",
+        "country": "United States"
+    },
+    "VFFSX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard 500 Index Fund",
+        "symbol": "VFFSX"
+    },
+    "VGSNX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard Real Estate Index Institutional",
+        "symbol": "VGSNX"
+    },
+    "VGT": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Information Technology Index Fund ETF Shares",
+        "symbol": "VGT"
+    },
+    "VHT": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Health Care Index Fund ETF Shares",
+        "symbol": "VHT"
+    },
+    "VIEIX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard Extended Market Index Instl",
+        "symbol": "VIEIX"
+    },
+    "VMVAX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard Mid-Cap Value Index Admiral",
+        "symbol": "VMVAX"
+    },
+    "VNQ": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Real Estate Index Fund ETF Shares",
+        "symbol": "VNQ"
+    },
+    "VOO": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard S&P 500 ETF",
+        "symbol": "VOO"
+    },
+    "VOX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Communication Services Index Fund ETF Shares",
+        "symbol": "VOX"
+    },
+    "VRTX": {
+        "sector": "Healthcare",
+        "industry": "Biotechnology",
+        "quoteType": "EQUITY",
+        "longName": "Vertex Pharmaceuticals Incorporated",
+        "symbol": "VRTX",
+        "country": "United States"
+    },
+    "VSIAX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard Small Cap Value Index Admiral",
+        "symbol": "VSIAX"
+    },
+    "VTI": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Total Stock Market Index Fund ETF Shares",
+        "symbol": "VTI"
+    },
+    "VTLE": {
+        "sector": "Energy",
+        "industry": "Oil & Gas E&P",
+        "quoteType": "EQUITY",
+        "longName": "Vital Energy, Inc.",
+        "symbol": "VTLE"
+    },
+    "VTMGX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard Developed Markets Index Admiral",
+        "symbol": "VTMGX"
+    },
+    "VTPSX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard Total Intl Stock Idx InstlPls",
+        "symbol": "VTPSX"
+    },
+    "VTSAX": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "MUTUALFUND",
+        "longName": "Vanguard Total Stock Mkt Idx Adm",
+        "symbol": "VTSAX"
+    },
+    "VWO": {
+        "sector": null,
+        "industry": null,
+        "quoteType": "ETF",
+        "longName": "Vanguard Emerging Markets Stock Index Fund",
+        "symbol": "VWO"
+    },
+    "WAL": {
+        "sector": "Financial Services",
+        "industry": "Banks - Regional",
+        "quoteType": "EQUITY",
+        "longName": "Western Alliance Bancorporation",
+        "symbol": "WAL"
+    },
+    "WBD": {
+        "sector": "Communication Services",
+        "industry": "Entertainment",
+        "quoteType": "EQUITY",
+        "longName": "Warner Bros. Discovery, Inc.",
+        "symbol": "WBD"
+    },
+    "WELL": {
+        "sector": "Real Estate",
+        "industry": "REIT - Healthcare Facilities",
+        "quoteType": "EQUITY",
+        "longName": "Welltower Inc.",
+        "symbol": "WELL",
+        "country": "United States"
+    },
+    "WFC": {
+        "sector": "Financial Services",
+        "industry": "Banks - Diversified",
+        "quoteType": "EQUITY",
+        "longName": "Wells Fargo & Company",
+        "symbol": "WFC",
+        "country": "United States"
+    },
+    "WM": {
+        "sector": "Industrials",
+        "industry": "Waste Management",
+        "quoteType": "EQUITY",
+        "longName": "Waste Management, Inc.",
+        "symbol": "WM",
+        "country": "United States"
+    },
+    "WMT": {
+        "sector": "Consumer Defensive",
+        "industry": "Discount Stores",
+        "quoteType": "EQUITY",
+        "longName": "Walmart Inc.",
+        "symbol": "WMT",
+        "country": "United States"
+    },
+    "WRB": {
+        "sector": "Financial Services",
+        "industry": "Insurance - Property & Casualty",
+        "quoteType": "EQUITY",
+        "longName": "W. R. Berkley Corporation",
+        "symbol": "WRB",
+        "country": "United States"
+    },
+    "XOM": {
+        "sector": "Energy",
+        "industry": "Oil & Gas Integrated",
+        "quoteType": "EQUITY",
+        "longName": "Exxon Mobil Corporation",
+        "symbol": "XOM",
+        "country": "United States"
+    },
+    "ZM": {
+        "sector": "Technology",
+        "industry": "Software - Application",
+        "quoteType": "EQUITY",
+        "longName": "Zoom Communications, Inc.",
+        "symbol": "ZM",
+        "country": "United States"
+    }
 }
