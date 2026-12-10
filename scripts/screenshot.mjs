@@ -12,6 +12,7 @@
  *                               [--keys "TEXT"]... [--settle MS]
  *                               [--el SELECTOR] [--probe SELECTOR]...
  *                               [--into SELECTOR] [--gl swiftshader|plain]
+ *                               [--shot "KEYS|SELECTOR|OUT"]...
  *   make screenshot URL=/terminal/
  *   # Reveal panes hidden until a terminal command runs (table -> `transaction`,
  *   # chart -> `plot balance`, both -> `reset`), then shoot:
@@ -20,13 +21,21 @@
  *   # (the workflow used for analysis-pane development):
  *   make screenshot URL=/terminal/ ARGS='--keys analysis --keys "analysis ANET"
  *       --settle 1500 --el "#analysisSection" --probe "#analysisSection" --wait 1800'
+ *   # Capture multiple states in a single Chromium + dev-server session
+ *   # (ideal for side-by-side comparisons like `plot composition` vs `plot valuation`):
+ *   node scripts/screenshot.mjs /terminal/ --settle 1200 --wait 1000 \
+ *       --shot "plot composition|#runningAmountSection|screenshots/ref-composition.png" \
+ *       --shot "plot valuation goog|#analysisSection|screenshots/valuation-goog-after.png"
  *
  * --keys is repeatable: each command is typed into the terminal and executed in
- * order, with --settle MS (default 1000) between them. --el crops the shot to a
- * single element (e.g. '#analysisSection'). --probe is repeatable and prints one
- * JSON line per selector to stderr with objective state for verification:
- * found/visible dimensions, whether the element scrolls internally, and how many
- * buttons it holds — so a render can be checked without eyeballing the PNG.
+ * order, with --settle MS (default 1000) between them. --shot is repeatable: each
+ * "KEYS|SELECTOR|OUT" spec optionally executes KEYS (if non-empty) and captures
+ * SELECTOR (or --el / full viewport if empty) to OUT inside one session.
+ * --el crops the shot to a single element (e.g. '#analysisSection'). --probe is
+ * repeatable and prints one JSON line per selector to stderr with objective state
+ * for verification: found/visible dimensions, whether the element scrolls
+ * internally, and how many buttons it holds — so a render can be checked without
+ * eyeballing the PNG.
  *
  * Pages with an entrance fade-in (e.g. /calendar/) can out-race the default
  * 1200ms wait and shoot blank — pass a longer wait such as `--wait 2500`. Any page
@@ -50,7 +59,79 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-function parseArgs(argv) {
+export function parseShotSpec(spec) {
+    if (typeof spec !== 'string') {
+        throw new Error(`--shot must be "KEYS|SELECTOR|OUT" (with non-empty OUT), got: ${spec}`);
+    }
+    const parts = spec.split('|');
+    if (parts.length !== 3) {
+        throw new Error(`--shot must be "KEYS|SELECTOR|OUT" (with non-empty OUT), got: ${spec}`);
+    }
+    const keys = parts[0].trim();
+    const el = parts[1].trim() || null;
+    const out = parts[2].trim();
+    if (!out) {
+        throw new Error(`--shot must be "KEYS|SELECTOR|OUT" (with non-empty OUT), got: ${spec}`);
+    }
+    return { keys, el, out };
+}
+
+const VALUE_FLAG_HANDLERS = {
+    '--out': (opts, value) => {
+        opts.out = value;
+    },
+    '--port': (opts, value) => {
+        opts.port = Number(value);
+    },
+    '--width': (opts, value) => {
+        opts.width = Number(value);
+    },
+    '--height': (opts, value) => {
+        opts.height = Number(value);
+    },
+    '--wait': (opts, value) => {
+        opts.wait = Number(value);
+    },
+    '--keys': (opts, value) => {
+        opts.cmd.push(value);
+    },
+    '--settle': (opts, value) => {
+        opts.settle = Number(value);
+    },
+    '--el': (opts, value) => {
+        opts.el = value;
+    },
+    '--probe': (opts, value) => {
+        opts.probe.push(value);
+    },
+    '--into': (opts, value) => {
+        opts.into = value;
+    },
+    '--click': (opts, value) => {
+        opts.click = value;
+    },
+    '--eval': (opts, value) => {
+        opts.eval = value;
+    },
+    '--gl': (opts, value) => {
+        opts.gl = value;
+    },
+    '--shot': (opts, value) => {
+        opts.shots.push(parseShotSpec(value));
+    },
+};
+
+function takeFlagValue(argv, index, inline, name) {
+    if (inline !== undefined && inline !== '') {
+        return [inline, index];
+    }
+    if (index + 1 >= argv.length) {
+        throw new Error(`missing value for ${name}`);
+    }
+    return [argv[index + 1], index + 1];
+}
+
+export function parseArgs(argv) {
     const opts = {
         url: '/',
         port: 8123,
@@ -66,64 +147,21 @@ function parseArgs(argv) {
         click: null,
         eval: null,
         gl: 'swiftshader',
+        shots: [],
     };
     const positional = [];
-    const takeValue = (argv, i, inline, name) => {
-        if (inline !== undefined && inline !== '') {
-            return [inline, i];
-        }
-        if (i + 1 >= argv.length) {
-            throw new Error(`missing value for ${name}`);
-        }
-        return [argv[i + 1], i + 1];
-    };
     for (let i = 0; i < argv.length; i++) {
         // Support both "--flag value" and "--flag=value".
-        const [a, inline] = argv[i].split(/=(.*)/s);
-        let value;
-        let next;
-        if (a === '--full') {
+        const [flag, inline] = argv[i].split(/=(.*)/s);
+        if (flag === '--full') {
             opts.full = true;
-        } else if (a === '--out') {
-            [opts.out, i] = takeValue(argv, i, inline, a);
-        } else if (a === '--port') {
-            [value, next] = takeValue(argv, i, inline, a);
-            opts.port = Number(value);
-            i = next;
-        } else if (a === '--width') {
-            [value, next] = takeValue(argv, i, inline, a);
-            opts.width = Number(value);
-            i = next;
-        } else if (a === '--height') {
-            [value, next] = takeValue(argv, i, inline, a);
-            opts.height = Number(value);
-            i = next;
-        } else if (a === '--wait') {
-            [value, next] = takeValue(argv, i, inline, a);
-            opts.wait = Number(value);
-            i = next;
-        } else if (a === '--keys') {
-            [value, next] = takeValue(argv, i, inline, a);
-            opts.cmd.push(value);
-            i = next;
-        } else if (a === '--settle') {
-            [value, next] = takeValue(argv, i, inline, a);
-            opts.settle = Number(value);
-            i = next;
-        } else if (a === '--el') {
-            [opts.el, i] = takeValue(argv, i, inline, a);
-        } else if (a === '--probe') {
-            [value, next] = takeValue(argv, i, inline, a);
-            opts.probe.push(value);
-            i = next;
-        } else if (a === '--into') {
-            [opts.into, i] = takeValue(argv, i, inline, a);
-        } else if (a === '--click') {
-            [opts.click, i] = takeValue(argv, i, inline, a);
-        } else if (a === '--eval') {
-            [opts.eval, i] = takeValue(argv, i, inline, a);
-        } else if (a === '--gl') {
-            [opts.gl, i] = takeValue(argv, i, inline, a);
+            continue;
+        }
+        const handler = VALUE_FLAG_HANDLERS[flag];
+        if (handler) {
+            const [value, nextIndex] = takeFlagValue(argv, i, inline, flag);
+            handler(opts, value);
+            i = nextIndex;
         } else {
             positional.push(argv[i]);
         }
@@ -158,23 +196,66 @@ async function waitForServer(base, diedFn, timeoutMs = 15000) {
     throw new Error(`dev server did not come up at ${base}`);
 }
 
-async function main() {
-    const opts = parseArgs(process.argv.slice(2));
-    const path = opts.url.startsWith('/') ? opts.url : `/${opts.url}`;
-    const base = `http://localhost:${opts.port}`;
-    const slug = path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'root';
-    const out = resolve(
-        repoRoot,
-        opts.out || `screenshots/${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
+async function runTerminalCommand(page, cmdText, intoSelector, settleMs) {
+    await page.evaluate(
+        ({ cmd, selector }) => {
+            const input = document.querySelector(selector);
+            if (input) {
+                input.value = cmd;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            }
+        },
+        { cmd: cmdText, selector: intoSelector }
     );
-    mkdirSync(dirname(out), { recursive: true });
+    await sleep(settleMs);
+}
 
+async function runProbes(page, probes) {
+    // Objective probes: print element state as JSON to stderr so a render can
+    // be verified without eyeballing the PNG (stdout stays PNG-path only).
+    for (const selector of probes) {
+        const probe = await page.evaluate((sel) => {
+            const el = document.querySelector(sel);
+            if (!el) {
+                return { selector: sel, found: false };
+            }
+            const box = el.getBoundingClientRect();
+            return {
+                selector: sel,
+                found: true,
+                visible: box.width > 0 && box.height > 0,
+                width: Math.round(box.width),
+                height: Math.round(box.height),
+                scrollable: el.scrollHeight > el.clientHeight + 1,
+                buttons: el.querySelectorAll('button').length,
+            };
+        }, selector);
+        console.error(`[probe] ${JSON.stringify(probe)}`);
+    }
+}
+
+async function captureTarget(page, selector, outPath, fullPage) {
+    mkdirSync(dirname(outPath), { recursive: true });
+    if (selector) {
+        const element = await page.$(selector);
+        if (!element) {
+            throw new Error(`element not found for --el: ${selector}`);
+        }
+        await element.screenshot({ path: outPath });
+    } else {
+        await page.screenshot({ path: outPath, fullPage });
+    }
+    console.log(outPath);
+}
+
+function startDevServer(port) {
     // Capture server stderr so a spawn failure (e.g. the port already taken by
     // a leftover dev server from a crashed run) fails fast with the real
     // reason instead of muting into a goto timeout against the wrong server.
     let serverErr = '';
     let serverExited = false;
-    const server = spawn('python3', ['scripts/dev_server.py', String(opts.port)], {
+    const server = spawn('python3', ['scripts/dev_server.py', String(port)], {
         cwd: repoRoot,
         stdio: ['ignore', 'ignore', 'pipe'],
     });
@@ -190,10 +271,63 @@ async function main() {
             );
         }
     });
+    return { server, isExited: () => serverExited };
+}
+
+async function runSetupSteps(page, opts) {
+    const hasTerminalCommands =
+        opts.cmd.length > 0 || opts.shots.some((shot) => shot.keys.length > 0);
+    if (hasTerminalCommands) {
+        await page.waitForSelector(opts.into, { timeout: 15000 });
+    }
+    // Each --keys command is executed in order with a settle delay between them.
+    for (const cmd of opts.cmd) {
+        await runTerminalCommand(page, cmd, opts.into, opts.settle);
+    }
+    if (opts.eval) {
+        await page.evaluate(opts.eval);
+    }
+    if (opts.click) {
+        await page.locator(opts.click).click({ force: true, timeout: 5000 });
+    }
+}
+
+async function runShotSequence(page, opts, path) {
+    if (opts.shots.length === 0) {
+        const slug = path.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'root';
+        const out = resolve(
+            repoRoot,
+            opts.out || `screenshots/${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
+        );
+        await runProbes(page, opts.probe);
+        // Let fonts, canvas/WebGL, and the glass animation settle before shooting.
+        await sleep(opts.wait);
+        await captureTarget(page, opts.el, out, opts.full);
+        return;
+    }
+
+    for (let idx = 0; idx < opts.shots.length; idx++) {
+        const shot = opts.shots[idx];
+        if (shot.keys) {
+            await runTerminalCommand(page, shot.keys, opts.into, opts.settle);
+        }
+        if (idx === 0 || !shot.keys) {
+            await sleep(opts.wait);
+        }
+        await runProbes(page, opts.probe);
+        await captureTarget(page, shot.el || opts.el, resolve(repoRoot, shot.out), opts.full);
+    }
+}
+
+async function main() {
+    const opts = parseArgs(process.argv.slice(2));
+    const path = opts.url.startsWith('/') ? opts.url : `/${opts.url}`;
+    const base = `http://localhost:${opts.port}`;
+    const { server, isExited } = startDevServer(opts.port);
 
     let browser;
     try {
-        await waitForServer(base, () => serverExited);
+        await waitForServer(base, isExited);
         browser = await chromium.launch({
             // Software GL so WebGL overlays still render in headless. `--gl plain`
             // skips these on machines where SwiftShader wedges page loads.
@@ -225,65 +359,8 @@ async function main() {
         if (response && response.status() >= 400) {
             throw new Error(`HTTP ${response.status()} for ${path}`);
         }
-        // Optionally drive the page first (e.g. type terminal commands or click a chart
-        // to reveal panes that are hidden until then), so the resulting state is captured.
-        // Each --keys command is executed in order with a settle delay between them.
-        for (const cmd of opts.cmd) {
-            await page.evaluate(
-                ({ cmdText, intoSelector }) => {
-                    const input = document.querySelector(intoSelector);
-                    if (input) {
-                        input.value = cmdText;
-                        input.dispatchEvent(new Event('input', { bubbles: true }));
-                        input.dispatchEvent(
-                            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
-                        );
-                    }
-                },
-                { cmdText: cmd, intoSelector: opts.into }
-            );
-            await sleep(opts.settle);
-        }
-        if (opts.eval) {
-            await page.evaluate(opts.eval);
-        }
-        if (opts.click) {
-            await page.locator(opts.click).click({ force: true, timeout: 5000 });
-        }
-        // Objective probes: print element state as JSON to stderr so a render can
-        // be verified without eyeballing the PNG (stdout stays PNG-path only).
-        for (const selector of opts.probe) {
-            const probe = await page.evaluate((sel) => {
-                const el = document.querySelector(sel);
-                if (!el) {
-                    return { selector: sel, found: false };
-                }
-                const box = el.getBoundingClientRect();
-                return {
-                    selector: sel,
-                    found: true,
-                    visible: box.width > 0 && box.height > 0,
-                    width: Math.round(box.width),
-                    height: Math.round(box.height),
-                    scrollable: el.scrollHeight > el.clientHeight + 1,
-                    buttons: el.querySelectorAll('button').length,
-                };
-            }, selector);
-            console.error(`[probe] ${JSON.stringify(probe)}`);
-        }
-        // Let fonts, canvas/WebGL, and the glass animation settle before shooting.
-        await sleep(opts.wait);
-        if (opts.el) {
-            const element = await page.$(opts.el);
-            if (!element) {
-                throw new Error(`element not found for --el: ${opts.el}`);
-            }
-            await element.screenshot({ path: out });
-        } else {
-            await page.screenshot({ path: out, fullPage: opts.full });
-        }
-
-        console.log(out);
+        await runSetupSteps(page, opts);
+        await runShotSequence(page, opts, path);
     } finally {
         if (browser) {
             await browser.close();
@@ -292,7 +369,9 @@ async function main() {
     }
 }
 
-main().catch((err) => {
-    console.error(err.message || err);
-    process.exit(1);
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+    main().catch((err) => {
+        console.error(err.message || err);
+        process.exit(1);
+    });
+}
