@@ -172,6 +172,11 @@ Depth is conveyed through **translucent glass layering and optical refraction**,
 - **Navigation & Currency Docks (`.nav-container`, `#currencyToggleContainer`):** Fixed `top: 16px` horizontal pill bars (`right: 20px` nav, `left: 20px` currency, `3px` padding, `6px` radius, `30px × 30px` icon buttons with `4px` active radius) matching the shared cross-site dock layout.
 - **Terminal Pane (`.terminal`):** `16px` radius, `16px` padding, `270px` scrollable output history (`170px` mobile), green bold prompt prefix (`.prompt-user`), transparent borderless mono input (`.terminal-input`).
 - **Chart Card & Analysis Pane (`.chart-card`, `.analysis-pane`):** `18px` radius, `22px 24px 26px` padding, flex column layout (`min-height: 0` on children so canvases never overflow the `320px` desktop floor). Houses two analysis views only: 6-row Portfolio Decision Board and single-ticker Decision Chart (`docs/ui/analysis-ui.md`).
+- **Terminal Canvas Charts (`#runningAmountCanvas`, `#decisionChartCanvas`):**
+    - **Fills & depth:** Derive area/band fills from deep low-luminance bases (`COMPOSITION_CHART_COLORS` or `~0.55×`-darkened `css/terminal/base.css` semantic tokens) at `0.26–0.50` alpha — never faint `< 0.15` washes of bright badge hexes.
+    - **Frame & edge clamping:** Stroke a `1px` `rgba(128, 128, 128, 0.5)` 4-sided outer plot rectangle around `(plotLeft, plotTop, plotWidth, plotHeight)` and clamp band/area polygons edge-to-edge (`plotLeft` → `plotRight`) so sparse weekly dates never leave an unfilled sliver against the border.
+    - **Lines, grid & typography:** Use `1px–1.5px` strokes with left-to-right luminance gradients (`BENCHMARK_GRADIENTS` or alpha ramps), white-alpha grid/dividers (`0.08` horizontal, `0.15–0.25` vertical), and `11px` desktop / `9px` mobile `JetBrains Mono` axis labels (`core.js` parity).
+    - **Minimalist chrome:** Label only the active view's axes and end values; keep explanatory prose, scale-break notices, and out-of-window projections off the canvas (surface caveats in hover crosshairs or terminal output).
 - **Holdings & Transaction Tables:** Borderless cells separated only by subtle bottom hairlines (`rgba(109, 121, 155, 0.16)`–`0.35`), sticky headers on scrollable terminal tables, tabular numerals, and right-aligned numeric columns.
 - **Verdict Badges & Spark Bars (`.analysis-pane`):** Semantic tone classes (`.tone-green`, `.tone-gold`, `.tone-red`, `.tone-muted`) mapped strictly to `css/terminal/base.css` variables, paired with compact `6px`-tall horizontal tracks.
 
@@ -185,4 +190,5 @@ Depth is conveyed through **translucent glass layering and optical refraction**,
 - **Don't** try to fake specular glass lighting with stacked pure-CSS gradients; use or leave intact the SVG/WebGL/Canvas stack documented in `docs/ui/liquid-glass.md`.
 - **Don't** add physical CSS `border` rules on `backdrop-filter` glass panes (use inset `box-shadow` rims to avoid Safari bleed artifacts).
 - **Don't** introduce light mode, extra font families, or build-step CSS frameworks (e.g., Tailwind).
-- **Don't** change visual defaults (glass parameters, lighting, layout spacing) without verifying via `make screenshot URL=/<page>/` and getting human visual review.
+- **Don't** print redundant on-canvas prose, scale-break notices, or dual-horizon end-value labels — keep canvases minimal and surface caveats in hover crosshairs or terminal text.
+- **Don't** change visual defaults (glass parameters, lighting, layout spacing) without verifying via `make screenshot URL=/<page>/` (comparing a reference chart screenshot like `plot composition` side-by-side when tuning `/terminal/` charts) and getting human visual review.

@@ -279,6 +279,16 @@ scaffold mitigates with a documented single retry in `make mutate-js` and the
 weekly workflow. Fixing the test properly is a separate test-only cleanup — if
 you see this test fail intermittently anywhere else, this note is why.
 
+## Partial Canvas 2D stubs in analysis tests
+
+`mockCtx` in `tests/js/pages/analysis/lab.test.js` and `makeStubCanvas` in
+`tests/js/pages/analysis/decisionChart.test.js` implement only a minimal subset of
+`CanvasRenderingContext2D` (`beginPath`, `rect`, `stroke`, `fill` exist;
+`strokeRect` is missing and `createLinearGradient` is omitted unless opted into).
+Draw plot frames with `ctx.beginPath(); ctx.rect(...); ctx.stroke();` and guard
+optional methods like `typeof ctx.createLinearGradient === 'function'` (or update
+every affected test stub together).
+
 ## Python unit tests block outbound network
 
 `tests/python/conftest.py` installs an autouse fixture blocking non-localhost

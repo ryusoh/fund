@@ -92,7 +92,7 @@ The user, other agents, and background sessions edit this tree concurrently.
 ## Visual changes
 
 Read `DESIGN.md` before changing UI, CSS, or Canvas styling — it defines the
-repo's dark-only palette, typography, page-scoping boundaries, and glass
+repo's dark-only palette, typography, Canvas chart grammar, page-scoping boundaries, and glass
 conventions. You can't judge rendering, and unit tests can't see colour, layout,
 or the Chromium-only liquid-glass lens. For a visual change: green tests, then one
 `make screenshot URL=/<page>/` (read the PNG) to confirm it rendered and is
