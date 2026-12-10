@@ -599,7 +599,10 @@ class TestGeneratePEData(unittest.TestCase):
                 read_data='{"AAPL": {"shares": 10}, "INVALID": {"shares": -1}}'
             ),
         ):
-            with patch("scripts.generate_pe_data.yf.Ticker") as mock_ticker:
+            with (
+                patch("scripts.generate_pe_data.yf.Ticker") as mock_ticker,
+                patch("scripts.generate_pe_data.scrape_msci_pe_data", return_value=None),
+            ):
                 mock_stock = unittest.mock.MagicMock()
                 mock_stock.info = {"currentPrice": 150.0, "forwardPE": 20.0}
                 mock_ticker.return_value = mock_stock
@@ -866,7 +869,10 @@ class TestGeneratePEData(unittest.TestCase):
 
         mock_path.exists.return_value = True
         with patch("builtins.open", unittest.mock.mock_open(read_data='{"AAPL": {"shares": 10}}')):
-            with patch("scripts.generate_pe_data.yf.Ticker", side_effect=Exception("Failed")):
+            with (
+                patch("scripts.generate_pe_data.yf.Ticker", side_effect=Exception("Failed")),
+                patch("scripts.generate_pe_data.scrape_msci_pe_data", return_value=None),
+            ):
                 res = fetch_forward_pe()
                 self.assertIsNone(res)
 

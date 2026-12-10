@@ -37,6 +37,8 @@ jobs:
                   # Match CI/TWRR: floating 3.x selected Python 3.15 and its
                   # free-threaded native curl_cffi build, which segfaulted on import.
                   python-version: '3.12'
+                  cache: 'pip'
+                  cache-dependency-path: requirements.txt
 
             - name: Install dependencies
               run: pip install -r requirements.txt

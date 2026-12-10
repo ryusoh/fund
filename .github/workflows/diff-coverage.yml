@@ -4,6 +4,10 @@ on:
     pull_request:
         branches: [main]
 
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
 # Changed executable lines must be covered by tests. This naturally exempts
 # changes that add no executable lines (type-only annotations, CSS, deletions)
 # and bites where it should (new untested behaviour). Add the "coverage-exempt"
@@ -28,11 +32,16 @@ jobs:
               uses: actions/setup-node@v7
               with:
                   node-version: ${{ env.NODE_VERSION }}
+                  cache: 'npm'
 
             - name: Setup Python
               uses: actions/setup-python@v7
               with:
                   python-version: ${{ env.PYTHON_VERSION }}
+                  cache: 'pip'
+                  cache-dependency-path: |
+                      requirements.txt
+                      requirements-dev.txt
 
             - name: Install dependencies
               run: |
@@ -43,11 +52,17 @@ jobs:
             - name: Ensure base branch ref
               run: git fetch --no-tags origin ${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}
 
-            - name: Generate JS coverage (lcov)
-              run: npm test
-
-            - name: Generate Python coverage (xml)
-              run: python -m pytest --cov=scripts --cov-report=xml
+            - name: Generate JS and Python coverage in parallel
+              run: |
+                  npm test -- --maxWorkers=50% &
+                  pid_js=$!
+                  OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python -m pytest --cov=scripts --cov-report=xml &
+                  pid_py=$!
+                  wait "$pid_js"
+                  status_js=$?
+                  wait "$pid_py"
+                  status_py=$?
+                  [ "$status_js" -eq 0 ] && [ "$status_py" -eq 0 ]
 
             - name: Enforce diff coverage (JS)
               run: |

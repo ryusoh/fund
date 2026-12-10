@@ -17,12 +17,14 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test _js-all-tests vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
 PRETTIER_CACHE := --cache --cache-location node_modules/.cache/prettiercache
 STYLELINT_CACHE := --cache --cache-location node_modules/.cache/stylelintcache
+ESLINT_CACHE := --cache --cache-location node_modules/.cache/eslintcache
+JEST_WORKERS ?= 50%
 TWRR_STEPS := scripts/twrr/step01_load_transactions.py \
 		 scripts/twrr/step02_apply_splits.py \
 		 scripts/twrr/step03_fetch_prices.py \
@@ -127,13 +129,11 @@ precommit-fix:
 	@# verify-calendar-build first: confirm cal-heatmap-src/*.ts still compiles
 	@# (autonomous agents edit it; the shipped bundle is otherwise only mocked).
 	@$(MAKE) verify-calendar-build
-	@$(MAKE) -j2 js-test _pytest
-	@# Timezone pass: UTC-only jest can't fire the TZ regression tests
-	@$(MAKE) test-tz
-	@# Phase 4: Final verification (jest-related skipped — full UTC + TZ suites ran above)
+	@$(MAKE) -j2 _js-all-tests _pytest
+	@# Phase 4: Final verification (skip hooks already executed in Phases 1-3)
 	@$(MAKE) bot-pr-check
 	@$(MAKE) thinking-check
-	@SKIP="$${SKIP:+$${SKIP},}jest-related" $(MAKE) precommit; \
+	@SKIP="$${SKIP:+$${SKIP},}jest-related,prettier,md-box-align,md-latex-fix,markdownlint-cli2" $(MAKE) precommit; \
 	STATUS=$$?; \
 	git checkout data/transactions.csv 2>/dev/null || true; \
 	exit $$STATUS
@@ -150,7 +150,7 @@ _fmt-prettier:
 	fi
 
 _lintfix-eslint:
-	$(call NODE_BIN,eslint) . --ext .js --fix || true
+	$(call NODE_BIN,eslint) . --ext .js $(ESLINT_CACHE) --fix || true
 
 _lintfix-stylelint:
 	$(call NODE_BIN,stylelint) "**/*.css" $(STYLELINT_CACHE) --fix || true
@@ -225,10 +225,10 @@ sec:
 js-lint:
 	@# eslint-suppressions.json baselines the legacy complexity violations
 	@# (see eslint.config.cjs); any new one is an error and fails here.
-	$(call NODE_BIN,eslint) . --ext .js
+	$(call NODE_BIN,eslint) . --ext .js $(ESLINT_CACHE)
 
 lint-fix:
-	$(call NODE_BIN,eslint) . --ext .js --fix || true
+	$(call NODE_BIN,eslint) . --ext .js $(ESLINT_CACHE) --fix || true
 	@# Ensure stylistic plugin availability if needed
 	$(call NODE_BIN,stylelint) "**/*.css" $(STYLELINT_CACHE) --fix || true
 
@@ -238,7 +238,7 @@ markdownlint-fix:
 	$(call NODE_BIN,markdownlint-cli2) --fix "**/*.md" "#**/node_modules/**" "#venv/**" "#.qwen/**" "#.claude/**"
 
 js-test:
-	npm test
+	npm test -- --maxWorkers=$(JEST_WORKERS)
 
 # Scoped, fast JS test for the tight edit→verify loop (skips coverage):
 #   make test-js FILE=tests/js/ui/liquidGlassRefraction.test.js
@@ -287,8 +287,11 @@ check-md:
 # TZ=UTC, where timezone regression tests pass trivially; these two runs are
 # what actually fire them (docs/testing-notes.md § Timezone).
 test-tz:
-	TZ=America/New_York $(call NODE_BIN,jest)
-	TZ=Asia/Shanghai $(call NODE_BIN,jest)
+	TZ=America/New_York $(call NODE_BIN,jest) --maxWorkers=$(JEST_WORKERS)
+	TZ=Asia/Shanghai $(call NODE_BIN,jest) --maxWorkers=$(JEST_WORKERS)
+
+_js-all-tests:
+	@$(MAKE) js-test && $(MAKE) test-tz
 
 test: js-test
 	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m pytest --cov=scripts --cov-report=term-missing

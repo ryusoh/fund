@@ -30,14 +30,18 @@ def test_calculate_daily_geography_fail_open_allocations():
     }
 
     # We patch load_country_allocations to return empty dictionary to simulate missing or empty file
+    from unittest.mock import patch
+
     import scripts.generate_geography_data as ggd
 
     original_load = ggd.load_country_allocations
     ggd.load_country_allocations = lambda: {}
 
     try:
-        # Run it with our mocked missing allocations
-        result = calculate_daily_geography(holdings_df, prices_data, metadata)
+        with patch.object(ggd.yf, 'Ticker') as mock_ticker:
+            mock_ticker.return_value.info = {'country': 'United States'}
+            # Run it with our mocked missing allocations
+            result = calculate_daily_geography(holdings_df, prices_data, metadata)
 
         assert len(result) == 2
         assert 'total_value' in result[0]

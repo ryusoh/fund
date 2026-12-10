@@ -23,10 +23,9 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@v7
               with:
-                  # Full history: the bot-PR-hygiene step inspects individual
-                  # commits in origin/<base>..HEAD; a shallow checkout hides the
-                  # branch commits behind the merge commit.
-                  fetch-depth: 0
+                  # Full history only on PRs (bot PR hygiene checks origin/<base>..HEAD);
+                  # push runs only inspect the checked-out commit.
+                  fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
                   submodules: 'false'
 
             # Hard guard: unattended Jules routines historically opened empty PRs
@@ -56,11 +55,16 @@ jobs:
               uses: actions/setup-node@v7
               with:
                   node-version: ${{ env.NODE_VERSION }}
+                  cache: 'npm'
 
             - name: Setup Python
               uses: actions/setup-python@v7
               with:
                   python-version: ${{ env.PYTHON_VERSION }}
+                  cache: 'pip'
+                  cache-dependency-path: |
+                      requirements.txt
+                      requirements-dev.txt
 
             - name: Install Python dependencies
               run: |
@@ -79,6 +83,13 @@ jobs:
             - name: Install Node dependencies
               if: ${{ hashFiles('package.json') != '' }}
               run: npm ci
+
+            - name: Cache pre-commit environments
+              if: ${{ env.RUN_PRECOMMIT == 'true' }}
+              uses: actions/cache@v6
+              with:
+                  path: ~/.cache/pre-commit
+                  key: pre-commit-${{ runner.os }}-${{ env.PYTHON_VERSION }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
             # Single source of truth: Makefile precommit-fix target
             # Any new checks added locally must be added to 'make precommit-fix'
@@ -100,16 +111,38 @@ jobs:
                       exit 1
                   fi
 
-            # Browser smoke stays out of precommit-fix because it needs the
-            # Playwright Chromium binary, which local runs may not have.
-            - name: Install Chromium for page smoke test
-              if: ${{ env.RUN_PRECOMMIT == 'true' }}
-              run: npx playwright install chromium
-
-            - name: Page smoke test
-              if: ${{ env.RUN_PRECOMMIT == 'true' }}
-              run: make smoke
-
             - name: Deploy (placeholder)
               if: ${{ env.RUN_DEPLOY == 'true' }}
               run: echo "Deploy step controlled by caller workflow"
+
+    # Browser smoke runs in parallel with web-ci so Chromium install + smoke
+    # overlap rather than adding ~26s sequentially after make precommit-fix.
+    page-smoke:
+        if: ${{ env.RUN_PRECOMMIT == 'true' }}
+        runs-on: ubuntu-latest
+        env:
+            NODE_VERSION: '24'
+            RUN_PRECOMMIT: 'true'
+            FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 1
+                  submodules: 'false'
+
+            - name: Setup Node.js
+              uses: actions/setup-node@v7
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: 'npm'
+
+            - name: Install Node dependencies
+              if: ${{ hashFiles('package.json') != '' }}
+              run: npm ci
+
+            - name: Install Chromium for page smoke test
+              run: npx playwright install chromium
+
+            - name: Page smoke test
+              run: make smoke

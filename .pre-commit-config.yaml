@@ -83,7 +83,7 @@ repos:
       hooks:
           - id: eslint
             name: eslint (staged JS)
-            entry: bash -lc 'BIN=./node_modules/.bin/eslint; if [ -x "$BIN" ]; then "$BIN" --max-warnings=0 --no-warn-ignored -- "$@"; elif command -v npx >/dev/null 2>&1; then npx --yes eslint --max-warnings=0 --no-warn-ignored -- "$@"; else echo "eslint/npx missing; skipping ESLint"; fi' --
+            entry: bash -lc 'BIN=./node_modules/.bin/eslint; if [ -x "$BIN" ]; then "$BIN" --cache --cache-location node_modules/.cache/eslintcache --max-warnings=0 --no-warn-ignored -- "$@"; elif command -v npx >/dev/null 2>&1; then npx --yes eslint --max-warnings=0 --no-warn-ignored -- "$@"; else echo "eslint/npx missing; skipping ESLint"; fi' --
             language: system
             types_or: [javascript]
             pass_filenames: true

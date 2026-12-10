@@ -48,15 +48,21 @@ def test_scrape_wsj_forward_pe_long_match(mock_get):
     assert result == 18.5
 
 
-@patch('scripts.test_wsj_scrape.scrape_wsj_forward_pe')
+@patch('requests.get')
 @patch('builtins.print')
-def test_main_block_success(mock_print, mock_scrape):
-    mock_scrape.return_value = 18.5
+def test_main_block_success(mock_print, mock_get):
+    mock_response = MagicMock()
+    mock_response.text = 'P 500 Index "priceEarningsRatioEstimate": "18.5"'
+    mock_get.return_value = mock_response
     runpy.run_path('scripts/test_wsj_scrape.py', run_name='__main__')
+    mock_print.assert_any_call('S&P 500 Forward PE: 18.5')
 
 
-@patch('scripts.test_wsj_scrape.scrape_wsj_forward_pe')
+@patch('requests.get')
 @patch('builtins.print')
-def test_main_block_failure(mock_print, mock_scrape):
-    mock_scrape.return_value = None
+def test_main_block_failure(mock_print, mock_get):
+    mock_response = MagicMock()
+    mock_response.text = 'P 500 Index no data'
+    mock_get.return_value = mock_response
     runpy.run_path('scripts/test_wsj_scrape.py', run_name='__main__')
+    mock_print.assert_any_call('S&P 500 Forward PE: None')
