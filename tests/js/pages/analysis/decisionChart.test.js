@@ -320,7 +320,7 @@ describe('decisionChart (WO4)', () => {
         expect(rendered).not.toBeNull();
         const drawnTexts = canvas.ops.filter((op) => op[0] === 'fillText').map((op) => op[1]);
         expect(drawnTexts.some((t) => t.includes('PRICE BASIS UNVERIFIED'))).toBe(true);
-        expect(drawnTexts.some((t) => t.includes('PRICE → TOTAL-RETURN VALUE'))).toBe(true);
+        expect(drawnTexts.some((t) => t.includes('PRICE → TOTAL-RETURN VALUE'))).toBe(false);
         expect(drawnTexts.some((t) => t.startsWith('$') && t.includes('→'))).toBe(true);
         expect(drawnTexts.some((t) => t.includes('→TV'))).toBe(false);
         expect(canvas.ops.some((op) => op[0] === 'rect' || op[0] === 'roundRect')).toBe(true);

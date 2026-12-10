@@ -95,7 +95,7 @@ Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
 - **Logarithmic USD Y-axis:** Reuses the strict no-overlap tick collision
   pipeline (`docs/ui/y-axis-tick-algorithm.md`, `CHART_FONT_SIZE = 10`, FX
   conversion via `LATEST_FX_DATE = '9999-12-31'`).
-- **X-axis split at `TODAY` (`PRICE → TOTAL-RETURN VALUE`):**
+- **X-axis split at `TODAY`:**
     - `splitRatio = clamp(pastYears / (pastYears + futureYears), 0.30, 0.60)`,
       yielding `50% / 50%` in default `2y` EPS-corridor/broken modes,
       `33.3% / 66.7%` in `2y` horizontal-band mode (`1y` past / `2y` future), and

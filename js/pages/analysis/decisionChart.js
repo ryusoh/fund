@@ -1188,14 +1188,6 @@ function paintTodayAndHistory(ctx, geometry, colors) {
         ctx.fill();
         ctx.restore();
     }
-
-    ctx.save();
-    ctx.font = `9px ${getMonoFontFamily()}`;
-    ctx.fillStyle = colors.muted || '#8b949e';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(geometry.unitBreak, xToday, plotBottom - 2);
-    ctx.restore();
 }
 
 const ZONE_COLOR_KEYS = {
