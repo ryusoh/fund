@@ -987,7 +987,7 @@ def test_fetch_stooq_price_disables_after_not_implemented(caplog):
     assert 'Stooq fallback unsupported' in caplog.text
 
 
-def test_main_preserves_missing_non_held_ticker_from_existing_raw():
+def test_main_preserves_missing_non_held_ticker_from_existing_raw() -> None:
     transactions = pd.DataFrame(
         {
             'trade_date': [pd.Timestamp('2020-06-25'), pd.Timestamp('2023-07-05')],
@@ -1024,3 +1024,162 @@ def test_main_preserves_missing_non_held_ticker_from_existing_raw():
     assert 'CBZ' in written['raw'].columns
     assert written['raw']['CBZ'].dropna().tolist() == [50.0, 51.0, 52.0]
     assert written['pq']['CBZ'].tolist() == [50.0, 51.0, 52.0, 52.0]
+
+
+# --- Automatic closed-position freezing ---
+
+
+def test_fleet_stale_excludes_benchmarks_from_denominator() -> None:
+    live = ['ANET', 'GOOG', 'PDD', 'VT', '^GSPC', '^IXIC', '^DJI', '^N225', '^HSI', '^SSEC']
+    assert step03._fleet_stale(['ANET', 'GOOG', 'PDD'], live) is True
+    assert step03._fleet_stale(['ANET', 'GOOG'], live) is False
+
+
+def test_compute_closed_position_windows_handles_dust_and_held() -> None:
+    tx = pd.DataFrame(
+        {
+            'security': ['VT', 'AAPL', 'AAPL', 'DUST', 'DUST'],
+            'trade_date': pd.to_datetime(
+                ['2020-06-25', '2021-01-04', '2023-05-10', '2022-01-03', '2022-02-01']
+            ),
+            'order_type': ['Buy', 'Buy', 'Sell', 'Buy', 'Sell'],
+            'adjusted_quantity': [100.0, 10.0, 10.0, 5.0, 5.00074],
+        }
+    )
+    windows = step03.compute_closed_position_windows(tx)
+    assert 'VT' not in windows
+    assert windows['AAPL'] == (pd.Timestamp('2021-01-04'), pd.Timestamp('2023-05-10'))
+    assert windows['DUST'] == (pd.Timestamp('2022-01-03'), pd.Timestamp('2022-02-01'))
+
+    # Minimal fixtures without order_type/adjusted_quantity return empty mapping
+    minimal = pd.DataFrame({'security': ['VT'], 'trade_date': [pd.Timestamp('2020-06-25')]})
+    assert step03.compute_closed_position_windows(minimal) == {}
+
+
+def test_select_live_and_frozen_tickers_partitions_correctly() -> None:
+    idx = pd.date_range('2020-06-25', '2026-12-09', freq='D')
+    tx = pd.DataFrame(
+        {
+            'security': [
+                'VT',
+                'AAPL',
+                'AAPL',
+                'RECENT',
+                'RECENT',
+                'FLAT',
+                'FLAT',
+                'MISS',
+                'MISS',
+                'DELISTED',
+                'DELISTED',
+            ],
+            'trade_date': pd.to_datetime(
+                [
+                    '2020-06-25',
+                    '2021-01-04',
+                    '2023-05-10',
+                    '2026-12-01',
+                    '2026-12-08',
+                    '2021-01-04',
+                    '2023-05-10',
+                    '2021-01-04',
+                    '2023-05-10',
+                    '2021-01-04',
+                    '2023-05-10',
+                ]
+            ),
+            'order_type': [
+                'Buy',
+                'Buy',
+                'Sell',
+                'Buy',
+                'Sell',
+                'Buy',
+                'Sell',
+                'Buy',
+                'Sell',
+                'Buy',
+                'Sell',
+            ],
+            'adjusted_quantity': [10.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0],
+        }
+    )
+
+    existing_raw = pd.DataFrame(index=idx)
+    existing_raw['VT'] = [100.0 + i * 0.01 for i in range(len(idx))]
+    existing_raw['AAPL'] = [
+        120.0 + i * 0.01 if d <= pd.Timestamp('2023-05-15') else float('nan')
+        for i, d in enumerate(idx)
+    ]
+    # RECENT exited 2026-12-08 (<= 7 days before 2026-12-09) and only has data through 2026-12-07
+    existing_raw['RECENT'] = [
+        50.0 + i * 0.01 if d <= pd.Timestamp('2026-12-07') else float('nan')
+        for i, d in enumerate(idx)
+    ]
+    # FLAT is flatlined (nunique == 1), so it must NOT be frozen
+    existing_raw['FLAT'] = 32.0
+
+    unique_tickers = sorted(['AAPL', 'DELISTED', 'FLAT', 'MISS', 'RECENT', 'VT', '^GSPC'])
+    live, frozen = step03.select_live_and_frozen_tickers(
+        unique_tickers,
+        tx,
+        existing_raw,
+        overrides=pd.DataFrame(index=idx),
+        delisted_tickers=frozenset({'DELISTED'}),
+        end_date=pd.Timestamp('2026-12-09'),
+    )
+
+    assert frozen == ['AAPL']
+    assert live == ['FLAT', 'MISS', 'RECENT', 'VT', '^GSPC']
+
+
+def test_main_skips_yahoo_fetch_for_frozen_closed_positions() -> None:
+    idx = pd.date_range('2023-01-01', '2023-01-10', freq='D')
+    transactions = pd.DataFrame(
+        {
+            'trade_date': pd.to_datetime(['2023-01-02', '2023-01-03', '2023-01-04']),
+            'security': ['VT', 'AAPL', 'AAPL'],
+            'order_type': ['Buy', 'Buy', 'Sell'],
+            'adjusted_quantity': [10.0, 5.0, 5.0],
+        }
+    )
+    # Ensure exit-day close (2023-01-04) is covered within the 7-day buffer.
+    existing_raw = pd.DataFrame(
+        {
+            'VT': [100.0 + i for i in range(9)] + [float('nan')],
+            'AAPL': [150.0 + i if i <= 4 else float('nan') for i in range(10)],
+        },
+        index=idx,
+    )
+    fresh_live = pd.DataFrame(
+        {
+            'VT': [100.0 + i for i in range(10)],
+            '^GSPC': [4000.0 + i for i in range(10)],
+        },
+        index=idx,
+    )
+    written: dict[str, pd.DataFrame] = {}
+
+    with (
+        patch.object(step03, 'read_transactions', return_value=transactions),
+        patch.object(step03, 'determine_date_range', return_value=idx),
+        patch.object(
+            step03, 'fetch_yfinance_prices', return_value=(fresh_live, ['VT', '^GSPC'], [])
+        ) as mock_fetch,
+        patch.object(step03, 'attempt_fallbacks', return_value={}),
+        patch.object(step03, 'load_overrides', return_value=pd.DataFrame()),
+        patch.object(step03, 'load_existing_raw_prices', return_value=existing_raw),
+        patch.object(step03, 'refresh_stale_tails', side_effect=lambda df, *a: (df, [])),
+        patch.object(
+            step03, 'write_raw_json_prices', side_effect=lambda df: written.setdefault('raw', df)
+        ),
+        patch.object(step03, 'write_prices', side_effect=lambda df: written.setdefault('pq', df)),
+        patch.object(step03, 'append_changelog_entry'),
+    ):
+        step03.main()
+
+    fetched_tickers = mock_fetch.call_args[0][0]
+    assert 'AAPL' not in fetched_tickers
+    assert 'VT' in fetched_tickers and '^GSPC' in fetched_tickers
+    assert written['raw']['AAPL'].dropna().tolist() == [150.0, 151.0, 152.0, 153.0, 154.0]
+    assert written['pq']['AAPL'].iloc[-1] == 154.0

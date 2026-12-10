@@ -11,7 +11,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from datetime import time as dtime
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, FrozenSet, Iterable, List, Optional, Sequence, Tuple
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -67,6 +67,8 @@ MARKET_CLOSE_ET = dtime(16, 0)
 # A price tail this recent that still lags the benchmark tail is a fetch lag
 # worth refetching; a series stopped for longer is a halted/acquired ticker.
 STALE_TAIL_WINDOW_DAYS = 14
+HELD_SHARE_FLOOR = 0.01
+CLOSED_COVERAGE_BUFFER_DAYS = 7
 
 # Yahoo's equity daily bars go through a rollover at the 20:00 ET overnight
 # open: the just-completed session's bar goes missing until roughly 22:00 ET
@@ -89,7 +91,8 @@ def _in_rollover_window(now_et: datetime) -> bool:
 def _fleet_stale(stale: List[str], tickers: List[str]) -> bool:
     """Fleet-majority staleness is the rollover signature; a few laggards are
     ordinary per-ticker gaps that the fallbacks handle."""
-    return len(stale) >= 2 and len(stale) * 2 > len(tickers)
+    equity_tickers = [t for t in tickers if t not in BENCHMARK_TICKERS]
+    return len(stale) >= 2 and len(stale) * 2 > len(equity_tickers)
 
 
 # Map normalized tickers (post-cleaning) to vendor-specific symbols
@@ -827,18 +830,119 @@ def _is_collapsed_history(fresh: pd.Series, previous: pd.Series) -> bool:
     return lost >= 5 and shared_fresh_count < prev_count * 0.8
 
 
+def compute_closed_position_windows(
+    transactions: pd.DataFrame,
+) -> Dict[str, Tuple[pd.Timestamp, pd.Timestamp]]:
+    """Return {ticker: (first_trade_date, last_trade_date)} for sold-out positions."""
+    if transactions.empty or not {
+        'security',
+        'trade_date',
+        'order_type',
+        'adjusted_quantity',
+    } <= set(transactions.columns):
+        return {}
+    df = transactions[['security', 'trade_date', 'order_type', 'adjusted_quantity']].copy()
+    df['security'] = df['security'].dropna().astype(str).str.strip().str.upper()
+    df = df[df['security'] != '']
+    df['trade_date'] = pd.to_datetime(df['trade_date'], errors='coerce').dt.tz_localize(None)
+    df = df.dropna(subset=['trade_date', 'adjusted_quantity'])
+    if df.empty:
+        return {}
+    signed = df['adjusted_quantity'].where(
+        df['order_type'].astype(str).str.upper() == 'BUY', -df['adjusted_quantity']
+    )
+    df['signed_quantity'] = signed
+    grouped = df.groupby('security').agg(
+        net_shares=('signed_quantity', 'sum'),
+        first_date=('trade_date', 'min'),
+        last_date=('trade_date', 'max'),
+    )
+    closed = grouped[grouped['net_shares'].abs() <= HELD_SHARE_FLOOR]
+    return {
+        str(ticker): (pd.Timestamp(row['first_date']), pd.Timestamp(row['last_date']))
+        for ticker, row in closed.iterrows()
+    }
+
+
+def _has_holding_window_coverage(
+    series: Optional[pd.Series],
+    first_date: pd.Timestamp,
+    last_date: pd.Timestamp,
+    end_date: pd.Timestamp,
+) -> bool:
+    """True when committed prices span a closed ticker's full holding window."""
+    if series is None:
+        return False
+    valid = series.dropna()
+    if valid.empty or int(valid.nunique()) <= 1:
+        return False
+    first_valid = pd.Timestamp(valid.index.min())
+    last_valid = pd.Timestamp(valid.index.max())
+    buffer = pd.Timedelta(days=CLOSED_COVERAGE_BUFFER_DAYS)
+    if first_valid > first_date + buffer:
+        return False
+    if (end_date - last_date).days <= CLOSED_COVERAGE_BUFFER_DAYS:
+        return bool(last_valid >= last_date)
+    return bool(last_valid >= last_date - buffer)
+
+
+def _is_closed_ticker_covered(
+    ticker: str,
+    window: Tuple[pd.Timestamp, pd.Timestamp],
+    existing_raw: pd.DataFrame,
+    overrides: pd.DataFrame,
+    end_date: pd.Timestamp,
+) -> bool:
+    first_d, last_d = window
+    for source in (existing_raw, overrides):
+        if ticker in source.columns and _has_holding_window_coverage(
+            source[ticker], first_d, last_d, end_date
+        ):
+            return True
+    return False
+
+
+def select_live_and_frozen_tickers(
+    unique_tickers: List[str],
+    transactions: pd.DataFrame,
+    existing_raw: pd.DataFrame,
+    overrides: pd.DataFrame,
+    delisted_tickers: FrozenSet[str],
+    end_date: pd.Timestamp,
+) -> Tuple[List[str], List[str]]:
+    """Partition tickers into live-fetch targets vs. frozen closed positions."""
+    closed_windows = compute_closed_position_windows(transactions)
+    live_fetch: List[str] = []
+    frozen_closed: List[str] = []
+    for ticker in unique_tickers:
+        if ticker in BENCHMARK_TICKERS:
+            live_fetch.append(ticker)
+        elif ticker in delisted_tickers:
+            continue
+        elif ticker in closed_windows and _is_closed_ticker_covered(
+            ticker, closed_windows[ticker], existing_raw, overrides, end_date
+        ):
+            frozen_closed.append(ticker)
+        else:
+            live_fetch.append(ticker)
+    return live_fetch, frozen_closed
+
+
 def preserve_existing_history(
     price_df: pd.DataFrame,
     existing_raw: pd.DataFrame,
     tickers: Iterable[str],
     override_tickers: Iterable[str] = (),
+    frozen_tickers: Iterable[str] = (),
 ) -> Tuple[pd.DataFrame, List[str]]:
-    """Preserve committed raw price history when fresh fetches return empty or collapsed data."""
+    """Preserve committed raw price history for frozen closed positions or collapsed fetches."""
     if existing_raw.empty:
         return price_df, []
     result = price_df.copy()
     override_set = {t.upper() for t in override_tickers}
-    preserved: List[str] = []
+    frozen_set = {t.upper() for t in frozen_tickers}
+    carried_frozen: List[str] = []
+    preserved_unexpected: List[str] = []
     for ticker in sorted({t.upper() for t in tickers}):
         if ticker not in existing_raw.columns or not existing_raw[ticker].notna().any():
             continue
@@ -849,14 +953,24 @@ def preserve_existing_history(
             result[ticker], existing_raw[ticker]
         ):
             result[ticker] = existing_raw[ticker].copy()
-            preserved.append(ticker)
-    if preserved:
-        result = result.loc[:, sorted(result.columns)]
+            if ticker in frozen_set:
+                carried_frozen.append(ticker)
+            else:
+                preserved_unexpected.append(ticker)
+    if carried_frozen:
         print(
-            f'Preserved committed raw price history for {len(preserved)} ticker(s) '
-            f'with missing or collapsed fresh data: {preserved}'
+            f'Carried forward committed raw price history for {len(carried_frozen)} '
+            'frozen closed position(s).'
         )
-    return result, preserved
+    if preserved_unexpected:
+        print(
+            f'Preserved committed raw price history for {len(preserved_unexpected)} ticker(s) '
+            f'with missing or collapsed fresh data: {preserved_unexpected}'
+        )
+    all_preserved = sorted(carried_frozen + preserved_unexpected)
+    if all_preserved:
+        result = result.loc[:, sorted(result.columns)]
+    return result, all_preserved
 
 
 def forward_fill_prices(price_df: pd.DataFrame) -> pd.DataFrame:
@@ -924,14 +1038,7 @@ def main() -> None:
         transactions['security'].dropna().astype(str).str.upper().unique().tolist()
     )
     unique_tickers = sorted(set(transaction_tickers + BENCHMARK_TICKERS))
-    active_tickers = [t for t in unique_tickers if t not in DELISTED_TICKERS]
     delisted_in_portfolio = [t for t in unique_tickers if t in DELISTED_TICKERS]
-
-    print(
-        f'Fetching prices for {len(active_tickers)} active tickers from {date_index[0].date()} to {date_index[-1].date()}'
-    )
-    if delisted_in_portfolio:
-        print(f'Skipping network fetch for {len(delisted_in_portfolio)} known delisted tickers.')
 
     base_prices = pd.DataFrame(index=date_index)
     failures: List[str] = []
@@ -941,10 +1048,23 @@ def main() -> None:
     overrides = load_overrides(date_index)
     override_tickers = list(overrides.columns) if not overrides.empty else []
     existing_raw = load_existing_raw_prices(date_index)
+    live_tickers, frozen_closed = select_live_and_frozen_tickers(
+        unique_tickers,
+        transactions,
+        existing_raw,
+        overrides,
+        DELISTED_TICKERS,
+        end,
+    )
+    print(
+        f'Fetching prices for {len(live_tickers)} live tickers from {start.date()} to {end.date()} '
+        f'(skipping {len(frozen_closed)} frozen closed positions, '
+        f'{len(delisted_in_portfolio)} known delisted tickers)'
+    )
     preserved_tickers: List[str] = []
 
     for attempt in range(1, ROLLOVER_MAX_ATTEMPTS + 1):
-        base_prices, successes, failures = fetch_yfinance_prices(active_tickers, date_index)
+        base_prices, successes, failures = fetch_yfinance_prices(live_tickers, date_index)
         print(f'yfinance success: {len(successes)} tickers, failures: {len(failures)} tickers')
         fallback_data = attempt_fallbacks(failures, date_index, start, end)
         combined_raw = combine_prices(base_prices, fallback_data, overrides, date_index)
@@ -953,20 +1073,21 @@ def main() -> None:
             existing_raw,
             tickers=unique_tickers,
             override_tickers=override_tickers,
+            frozen_tickers=frozen_closed,
         )
         combined_raw, stale_tail = refresh_stale_tails(
-            combined_raw, active_tickers, date_index, start, end
+            combined_raw, live_tickers, date_index, start, end
         )
         # A fleet-wide stale tail inside Yahoo's evening rollover window means
         # the just-completed session's equity bars are temporarily missing;
         # they settle by ~22:00 ET, so wait and refetch rather than failing.
         if not (
-            _fleet_stale(stale_tail, active_tickers) and _in_rollover_window(datetime.now(ET_TZ))
+            _fleet_stale(stale_tail, live_tickers) and _in_rollover_window(datetime.now(ET_TZ))
         ):
             break
         if attempt < ROLLOVER_MAX_ATTEMPTS:
             print(
-                f'Fleet-wide staleness ({len(stale_tail)} of {len(active_tickers)} tickers) '
+                f'Fleet-wide staleness ({len(stale_tail)} of {len(live_tickers)} tickers) '
                 f"during Yahoo's daily-bar rollover window; retrying in "
                 f'{ROLLOVER_RETRY_SLEEP_SECONDS // 60} min '
                 f'(attempt {attempt + 1}/{ROLLOVER_MAX_ATTEMPTS})'

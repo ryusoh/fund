@@ -95,6 +95,15 @@ Drift between the two shows up as a jump at the seam.
      the committed `data/historical_prices.json` and preserves any ticker whose
      fresh response is missing or collapsed (`_is_collapsed_history`), so an
      unannounced delisting never wipes committed history or breaks the pipeline.
+   - `step03` (`select_live_and_frozen_tickers`) also automatically freezes
+     closed positions (`abs(net_shares) <= 0.01`) once committed raw prices or
+     overrides cover their `[first_trade_date, last_trade_date]` window
+     (with a 7-day buffer on exit, and `nunique > 1`). Only currently held
+     tickers, benchmarks, and uncovered/recently closed positions are fetched
+     live from Yahoo — preventing future delisting failures on closed
+     micro-positions and protecting historical TWRR from retroactive post-exit
+     stock splits. Re-buying a closed ticker raises net shares above `0.01` and
+     automatically resumes live fetching.
    - `step_validate` (`check_no_raw_coverage_regression`) checks raw
      `data/historical_prices.json` against `HEAD` for row-count or
      unique-price collapses hidden behind `ffill().bfill()` (allowing repairs
