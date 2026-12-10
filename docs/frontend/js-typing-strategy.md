@@ -66,9 +66,30 @@ detour. The wiring itself is minutes.
   `js/transactions`, `js/pages/calendar`, `js/pages/position`.
 - Caveat measured that day: a combined program containing both
   `js/types/globals.d.ts` and `@types/node` (dragged in by tests importing
-  `fs`/`path`) reports duplicate-identifier conflicts on `process`. The
+  `fs`/`path`) narrows `process` to the ambient's shape (the block-scoped
+  `const` shadows `@types/node`'s `var`; TypeScript 7 emits no
+  duplicate-identifier error, only TS2339 on the missing members). The
   committed `jsconfig.json` never mixes them; keep it that way unless the
   ambient `process` is dropped in favour of `@types/node`.
+
+## Phase 3 (2026-12-10) — test-suite typing starts
+
+- `@types/jest@30.0.0` installed (matches jest 30.5.2; compile-time only,
+  the committed gate is unaffected). Tests also need `types: ["node"]`:
+  they use `global` (524 sites), `fs`/`path`, `Buffer`, `vm`, and
+  `process.nextTick`, and app code uses `process.env`.
+- New `jsconfig.test.json` (`npm run typecheck:js:tests`): whole-repo
+  `checkJs` with `types: ["jest", "node"]`, including
+  `js/types/vendor-globals.d.ts` but **not** `js/types/globals.d.ts`
+  (shadowing caveat above). Measured 2026-12-10: **2,233 errors**
+  (app 238, vendored 550, tests 1,445) vs 14,419 before jest types — a
+  −81% drop. The script exits non-zero by design; it is a measurement
+  config until the remaining errors are worked down, after which it can
+  be promoted to a gate.
+- Remaining test errors are real type debt, dominated by partial-mock
+  shapes (canvas 2d contexts, `DOMRect`, `NodeListOf`, three.js mocks),
+  `jest.fn()` reassigned onto the vendor-global signatures, and wrong
+  arg counts.
 
 **Still open (optional, incremental):** typing the remaining ~44k LOC of
 first-party app source — expand the `include` whitelist a module at a time,
