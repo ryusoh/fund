@@ -44,3 +44,12 @@ class TestTwrrRefreshWorkflow:
         assert (
             "data/fund_data.json" in content
         ), "twrr-refresh.yaml should commit data/fund_data.json"
+
+    def test_workflow_concurrency_pip_cache_and_runtime_only_deps(self):
+        """Workflow serializes runs, caches pip, and omits dev-only dependencies."""
+        content = get_workflow_content()
+        assert "group: twrr-refresh" in content
+        assert "cancel-in-progress: false" in content
+        assert "cache: 'pip'" in content
+        assert "requirements-dev.txt" not in content
+        assert "pandas-datareader" not in content

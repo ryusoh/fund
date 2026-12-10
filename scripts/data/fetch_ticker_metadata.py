@@ -101,6 +101,8 @@ def fetch_metadata(tickers: List[str]) -> Dict[str, Any]:
             metadata[ticker_symbol] = {
                 "sector": sector,
                 "industry": info.get("industry"),
+                "country": info.get("country"),
+                "state": info.get("state"),
                 "quoteType": quote_type,
                 "longName": info.get("longName"),
                 "symbol": ticker_symbol,

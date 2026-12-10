@@ -1389,3 +1389,59 @@ class TestFetchEtfPeExtract(unittest.TestCase):
                 s = fetch_etf_pe("TEST_TICKER", dates)
 
         self.assertIsNotNone(s)
+
+    def test_fetch_stock_eps_data_uses_cache_for_closed_tickers(self) -> None:
+        from scripts.generate_pe_data import fetch_stock_eps_data
+
+        cached = {
+            "CLOSED": {
+                "points": {"2023-01-01": 5.0},
+                "current_ttm": 5.0,
+                "currency": "USD",
+            },
+            "HELD": {
+                "points": {"2025-01-01": 10.0},
+                "current_ttm": 10.0,
+                "currency": "USD",
+            },
+        }
+        with (
+            patch("scripts.generate_pe_data.yf.Ticker") as mock_ticker,
+            patch("scripts.generate_pe_data.load_eps_cache", return_value=cached),
+            patch("scripts.generate_pe_data.load_manual_patch", return_value={}),
+            patch("scripts.generate_pe_data.save_eps_cache"),
+        ):
+            mock_ticker.side_effect = RuntimeError("transient error")
+            res = fetch_stock_eps_data(
+                ["CLOSED", "HELD", "UNCACHED"], held_tickers=frozenset({"HELD"})
+            )
+
+        fetched_symbols = {call.args[0] for call in mock_ticker.call_args_list}
+        assert "CLOSED" not in fetched_symbols
+        assert fetched_symbols == {"HELD", "UNCACHED"}
+        assert res["CLOSED"]["points"][0]["eps"] == 5.0
+        assert res["HELD"]["points"][0]["eps"] == 10.0
+
+    def test_series_from_existing_pe_and_load_delisted(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        from scripts.generate_pe_data import _series_from_existing_pe, load_delisted_tickers
+
+        existing = {
+            "dates": ["2023-01-01", "2023-01-02"],
+            "ticker_pe": {"SCHD": [14.5, 14.8]},
+        }
+        dates = pd.date_range("2023-01-01", "2023-01-03", freq="D")
+        series = _series_from_existing_pe(existing, "SCHD", dates)
+        assert series is not None
+        assert series.tolist() == [14.5, 14.8, 14.8]
+        assert _series_from_existing_pe(existing, "MISSING", dates) is None
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = Path(tmpdir) / "delisted_tickers.csv"
+            csv_path.write_text(
+                "ticker,reason,delisted_date\nCBZ,Delisted,2026-11-02\n", encoding="utf-8"
+            )
+            delisted = load_delisted_tickers(csv_path)
+            assert {"CBZ", "BKI"}.issubset(delisted)

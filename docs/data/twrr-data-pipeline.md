@@ -104,6 +104,16 @@ Drift between the two shows up as a jump at the seam.
      micro-positions and protecting historical TWRR from retroactive post-exit
      stock splits. Re-buying a closed ticker raises net shares above `0.01` and
      automatically resumes live fetching.
+   - Downstream generators extend the same closed-position / cache protection:
+     `generate_yield_data.py` skips delisted and already-cached closed tickers
+     without overwriting non-empty cached dividends on transient errors;
+     `generate_geography_data.py` caches resolved stock countries in
+     `data/ticker_metadata.json` and skips delisted tickers; `generate_pe_data.py`
+     loads `data/delisted_tickers.csv`, serves closed stocks from
+     `fetched_eps_cache.json`, and reuses committed ETF P/E series for closed
+     ETFs; `step07_plot_twrr.py` reuses local benchmarks from
+     `data/historical_prices.parquet`; and `twrr-refresh.yaml` enables pip
+     caching with `concurrency` serialization.
    - `step_validate` (`check_no_raw_coverage_regression`) checks raw
      `data/historical_prices.json` against `HEAD` for row-count or
      unique-price collapses hidden behind `ffill().bfill()` (allowing repairs

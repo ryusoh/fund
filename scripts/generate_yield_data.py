@@ -8,13 +8,14 @@ Calculates:
 """
 
 import atexit
+import csv
 import json
 import logging
 import shutil
 import tempfile
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, FrozenSet, List, Optional
 
 import pandas as pd
 import yfinance as yf
@@ -35,7 +36,9 @@ CHECKPOINT_DIR = DATA_DIR / "checkpoints"
 HOLDINGS_PATH = CHECKPOINT_DIR / "holdings_daily.parquet"
 PRICES_PATH = DATA_DIR / "historical_prices.parquet"
 DIVIDEND_CACHE_PATH = CHECKPOINT_DIR / "dividend_cache.json"
+DELISTED_TICKERS_FILE = DATA_DIR / "delisted_tickers.csv"
 OUTPUT_FILE = DATA_DIR / "yield_data.json"
+HELD_SHARE_FLOOR = 0.01
 
 TICKER_MAP = {
     'BRKB': 'BRK-B',
@@ -66,25 +69,67 @@ def save_dividend_cache(cache: Dict[str, Any]):
         logging.error(f"Error saving dividend cache: {e}")
 
 
-def fetch_dividends(tickers: List[str], cache: Dict[str, Any]) -> Dict[str, Any]:
-    """Fetch historical dividends for all tickers."""
+def load_delisted_tickers() -> FrozenSet[str]:
+    """Load known delisted tickers from CSV so yield fetches skip dead symbols."""
+    if not DELISTED_TICKERS_FILE.exists():
+        return frozenset()
+    tickers = set()
+    try:
+        with DELISTED_TICKERS_FILE.open("r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                ticker = (row.get("ticker") or "").strip().upper()
+                if ticker:
+                    tickers.add(ticker)
+    except Exception as e:
+        logging.warning(f"Error loading delisted tickers: {e}")
+    return frozenset(tickers)
+
+
+def _held_tickers_from_holdings(holdings_df: pd.DataFrame) -> FrozenSet[str]:
+    """Return tickers with net shares above HELD_SHARE_FLOOR on the latest row."""
+    if holdings_df.empty:
+        return frozenset()
+    last_row = holdings_df.iloc[-1]
+    return frozenset(
+        str(col).upper()
+        for col, val in last_row.items()
+        if col != "date" and pd.notna(val) and abs(float(val)) > HELD_SHARE_FLOOR
+    )
+
+
+def fetch_dividends(
+    tickers: List[str],
+    cache: Dict[str, Any],
+    held_tickers: Optional[FrozenSet[str]] = None,
+    delisted_tickers: Optional[FrozenSet[str]] = None,
+) -> Dict[str, Any]:
+    """Fetch historical dividends for held/uncached tickers, preserving cached history."""
     updated = False
     for ticker_symbol in tickers:
-        yf_sym = TICKER_MAP.get(ticker_symbol, ticker_symbol)
+        ticker_upper = ticker_symbol.upper()
+        if delisted_tickers and ticker_upper in delisted_tickers:
+            continue
+        if held_tickers is not None and ticker_upper not in held_tickers and ticker_symbol in cache:
+            continue
 
+        yf_sym = TICKER_MAP.get(ticker_symbol, ticker_symbol)
         logging.info(f"Fetching dividends for {ticker_symbol}...")
         try:
             t = yf.Ticker(yf_sym)
             divs = t.dividends
-            if divs.empty:
-                cache[ticker_symbol] = []
+            if divs is None or divs.empty:
+                if not cache.get(ticker_symbol):
+                    cache[ticker_symbol] = []
+                    updated = True
             else:
                 # Store as list of [date_str, amount]
                 cache[ticker_symbol] = [[d.strftime("%Y-%m-%d"), float(v)] for d, v in divs.items()]
-            updated = True
+                updated = True
         except Exception as e:
             logging.error(f"Error fetching {ticker_symbol}: {e}")
-            cache[ticker_symbol] = []
+            if ticker_symbol not in cache:
+                cache[ticker_symbol] = []
+                updated = True
 
     if updated:
         save_dividend_cache(cache)
@@ -176,8 +221,15 @@ def calculate_yield_data():
     prices_df = prices_df.reindex(dates).ffill()
 
     tickers = [c for c in holdings_df.columns if c != 'date']
+    held_tickers = _held_tickers_from_holdings(holdings_df)
+    delisted_tickers = load_delisted_tickers()
     dividend_cache = load_dividend_cache()
-    dividend_cache = fetch_dividends(tickers, dividend_cache)
+    dividend_cache = fetch_dividends(
+        tickers,
+        dividend_cache,
+        held_tickers=held_tickers,
+        delisted_tickers=delisted_tickers,
+    )
 
     # Pre-process dividends into Series for faster access and pre-calculate TTM
     ticker_divs = {}

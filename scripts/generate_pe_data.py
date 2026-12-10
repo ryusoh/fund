@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import atexit
 import concurrent.futures
+import csv
 import json
 import math
 import os
@@ -56,6 +57,8 @@ EPS_CACHE_PATH = DATA_DIR / "checkpoints" / "fetched_eps_cache.json"
 MANUAL_PATCH_PATH = DATA_DIR / "manual_eps_patch.json"
 SPLIT_HISTORY_PATH = DATA_DIR / "split_history.csv"
 BENCHMARK_HISTORY_PATH = DATA_DIR / "benchmark_history.json"
+DELISTED_TICKERS_PATH = DATA_DIR / "delisted_tickers.csv"
+HELD_SHARE_FLOOR = 0.01
 
 # Tickers classified as ETFs
 ETF_TICKERS = frozenset(
@@ -178,8 +181,7 @@ EXEMPT_TICKERS = frozenset(
     }
 )
 
-# Delisted or acquired stocks that cause yfinance lookups to fail and waste time
-DELISTED_TICKERS = frozenset(
+_FALLBACK_DELISTED_TICKERS = frozenset(
     {
         "BKI",
         "CHX",
@@ -193,6 +195,25 @@ DELISTED_TICKERS = frozenset(
         "VTLE",
     }
 )
+
+
+def load_delisted_tickers(path: Path = DELISTED_TICKERS_PATH) -> frozenset[str]:
+    """Load delisted tickers from CSV unioned with legacy delisted fallback symbols."""
+    tickers = set(_FALLBACK_DELISTED_TICKERS)
+    if path.exists():
+        try:
+            with path.open("r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    ticker = (row.get("ticker") or "").strip().upper()
+                    if ticker:
+                        tickers.add(ticker)
+        except Exception as exc:
+            print(f"Warning: failed to read {path}: {exc}", file=sys.stderr)
+    return frozenset(tickers)
+
+
+# Delisted or acquired stocks that cause yfinance lookups to fail and waste time
+DELISTED_TICKERS = load_delisted_tickers()
 
 # Manual overrides for P/E ratios
 MANUAL_TICKER_PE_CURVES = {
@@ -513,7 +534,75 @@ def load_split_history() -> pd.DataFrame:
     return pd.DataFrame()
 
 
-def fetch_stock_eps_data(tickers: List[str]) -> Dict[str, Any]:
+def _held_tickers_from_holdings(holdings_df: pd.DataFrame) -> frozenset[str]:
+    """Return tickers with net shares above HELD_SHARE_FLOOR on the latest row."""
+    if holdings_df.empty:
+        return frozenset()
+    last_row = holdings_df.iloc[-1]
+    return frozenset(
+        str(col).upper()
+        for col, val in last_row.items()
+        if col not in ("date", "total_value", "Others")
+        and pd.notna(val)
+        and abs(float(val)) > HELD_SHARE_FLOOR
+    )
+
+
+def _series_from_existing_pe(
+    existing_pe_data: Dict[str, Any], ticker: str, dates: pd.DatetimeIndex
+) -> Optional[pd.Series[Any]]:
+    """Reconstruct a closed ETF's P/E series from previously committed pe_ratio.json."""
+    prev_dates = existing_pe_data.get("dates")
+    prev_series = existing_pe_data.get("ticker_pe", {}).get(ticker)
+    if not isinstance(prev_dates, list) or not isinstance(prev_series, list):
+        return None
+    if not prev_dates or len(prev_dates) != len(prev_series):
+        return None
+    series = pd.Series(prev_series, index=pd.to_datetime(prev_dates), dtype=float).dropna()
+    if series.empty:
+        return None
+    return series.reindex(dates).ffill()  # type: ignore[no-any-return]
+
+
+def _resolve_etf_pe_series(
+    etf_tickers: List[str],
+    dates: pd.DatetimeIndex,
+    held_tickers: frozenset[str],
+    existing_pe_data: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Fetch live P/E for held/manual/uncached ETFs; reuse committed curves for closed ETFs."""
+    etf_pe_series: Dict[str, Any] = {}
+    to_fetch: List[str] = []
+    for t in etf_tickers:
+        if t.upper() not in held_tickers and t not in MANUAL_TICKER_PE_CURVES:
+            cached = _series_from_existing_pe(existing_pe_data, t, dates)
+            if cached is not None:
+                etf_pe_series[t] = cached
+                continue
+        to_fetch.append(t)
+
+    if len(etf_tickers) != len(to_fetch):
+        print(
+            f"  Reused committed P/E for {len(etf_tickers) - len(to_fetch)} closed ETF(s); "
+            f"fetching {len(to_fetch)} ETF(s) live."
+        )
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+        future_to_ticker = {executor.submit(fetch_etf_pe, t, dates): t for t in to_fetch}
+        for future in concurrent.futures.as_completed(future_to_ticker):
+            t = future_to_ticker[future]
+            try:
+                pe_series = future.result()
+                if pe_series is not None:
+                    etf_pe_series[t] = pe_series
+            except Exception as exc:
+                print(f"  Warning: fetching ETF PE for {t} generated an exception: {exc}")
+    return etf_pe_series
+
+
+def fetch_stock_eps_data(
+    tickers: List[str], held_tickers: Optional[frozenset[str]] = None
+) -> Dict[str, Any]:
     """Fetch EPS data for stocks with caching and manual patches.
 
     Strategy:
@@ -525,6 +614,22 @@ def fetch_stock_eps_data(tickers: List[str]) -> Dict[str, Any]:
     """
     cache = load_eps_cache()
     manual_patch = load_manual_patch()
+
+    if held_tickers is not None:
+        tickers_to_fetch = [
+            t
+            for t in tickers
+            if t.upper() in held_tickers
+            or not (isinstance(cache.get(t), dict) and cache[t].get("points"))
+        ]
+        skipped = len(tickers) - len(tickers_to_fetch)
+        if skipped:
+            print(
+                f"  Using EPS cache for {skipped} closed stock(s); "
+                f"fetching {len(tickers_to_fetch)} stock(s) live."
+            )
+    else:
+        tickers_to_fetch = list(tickers)
 
     from typing import Tuple
 
@@ -724,17 +829,20 @@ def fetch_stock_eps_data(tickers: List[str]) -> Dict[str, Any]:
             return (t, None)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-        future_to_ticker = {executor.submit(fetch_single_stock_eps, t): t for t in tickers}
+        future_to_ticker = {executor.submit(fetch_single_stock_eps, t): t for t in tickers_to_fetch}
         for future in concurrent.futures.as_completed(future_to_ticker):
             result = future.result()
             if result:
                 t, entry = result
                 if entry is not None:
-                    # Update cache with the new entry
+                    # Update cache with the new entry while never wiping non-empty cached points
                     if t not in cache:
                         cache[t] = {}
-                    cache[t]["points"] = entry["points"]
-                    cache[t]["current_ttm"] = entry["current_ttm"]
+                    existing_points = cache[t].get("points")
+                    if entry["points"] or not existing_points:
+                        cache[t]["points"] = entry["points"]
+                    if entry["current_ttm"] is not None or "current_ttm" not in cache[t]:
+                        cache[t]["current_ttm"] = entry["current_ttm"]
                     cache[t]["currency"] = entry["currency"]
 
     save_eps_cache(cache)
@@ -1536,6 +1644,7 @@ def main() -> None:
     prices_df.index = pd.to_datetime(prices_df.index)
     prices_df = prices_df.reindex(dates).ffill()
     all_tickers = [t for t in holdings_df.columns if t not in ("date", "total_value", "Others")]
+    held_tickers = _held_tickers_from_holdings(holdings_df)
     filtered_tickers = [
         t for t in all_tickers if t not in EXEMPT_TICKERS and t not in DELISTED_TICKERS
     ]
@@ -1543,25 +1652,11 @@ def main() -> None:
     etf_tickers = [t for t in filtered_tickers if is_etf(t)]
     print(f"Processing {len(stock_tickers)} stocks and {len(etf_tickers)} ETFs...")
     print("Fetching ETF PEs...")
-    etf_pe_series = {}
-
-    # Use ThreadPoolExecutor to fetch ETF PEs concurrently
-    # max_workers=10 is a reasonable default to speed up requests without getting aggressively rate-limited
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
-        # Submit all tasks and keep track of futures
-        future_to_ticker = {executor.submit(fetch_etf_pe, t, dates): t for t in etf_tickers}
-        for future in concurrent.futures.as_completed(future_to_ticker):
-            t = future_to_ticker[future]
-            try:
-                pe_series = future.result()
-                if pe_series is not None:
-                    etf_pe_series[t] = pe_series
-            except Exception as exc:
-                print(f"  Warning: fetching ETF PE for {t} generated an exception: {exc}")
+    etf_pe_series = _resolve_etf_pe_series(etf_tickers, dates, held_tickers, existing_pe_data)
 
     etf_pe_daily = pd.concat(etf_pe_series, axis=1) if etf_pe_series else pd.DataFrame(index=dates)
     print("Fetching Stock EPS...")
-    all_stock_data = fetch_stock_eps_data(stock_tickers)
+    all_stock_data = fetch_stock_eps_data(stock_tickers, held_tickers=held_tickers)
     stock_eps_series = {}
     for t, data in all_stock_data.items():
         if not data["points"] and data["current_ttm"] is None:

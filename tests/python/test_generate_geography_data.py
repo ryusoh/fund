@@ -59,3 +59,29 @@ def test_save_chart_json_writes_compact_json(tmp_path):
     text = out.read_text()
     assert "\n" not in text  # compact: single line
     assert json.loads(text) == payload
+
+
+def test_get_country_for_ticker_uses_cached_country_and_skips_delisted(tmp_path) -> None:
+    from unittest.mock import patch
+
+    import scripts.generate_geography_data as ggd
+
+    metadata = {'ASML': {'quoteType': 'EQUITY', 'country': 'Netherlands'}}
+    with patch.object(ggd.yf, 'Ticker') as mock_ticker:
+        assert ggd.get_country_for_ticker('ASML', metadata) == 'Netherlands'
+        assert ggd.get_country_for_ticker('CBZ', {}, delisted=frozenset({'CBZ'})) == 'United States'
+        mock_ticker.assert_not_called()
+
+    updates: dict[str, str] = {}
+    with patch.object(ggd.yf, 'Ticker') as mock_ticker:
+        mock_ticker.return_value.info = {'country': 'United States'}
+        assert (
+            ggd.get_country_for_ticker('AAPL', metadata, metadata_updates=updates)
+            == 'United States'
+        )
+    assert updates == {'AAPL': 'United States'}
+
+    meta_file = tmp_path / 'ticker_metadata.json'
+    ggd._persist_country_metadata(metadata, updates, path=meta_file)
+    persisted = json.loads(meta_file.read_text(encoding='utf-8'))
+    assert persisted['AAPL']['country'] == 'United States'

@@ -17,6 +17,10 @@ permissions:
     contents: write # Required to commit changes back to the repository
     actions: write # Required to dispatch the Pages deploy workflow
 
+concurrency:
+    group: twrr-refresh
+    cancel-in-progress: false
+
 jobs:
     refresh:
         runs-on: ubuntu-latest
@@ -64,14 +68,14 @@ jobs:
               uses: actions/setup-python@v7
               with:
                   python-version: ${{ env.PYTHON_VERSION }}
+                  cache: 'pip'
+                  cache-dependency-path: requirements.txt
 
             - name: Install dependencies
               if: steps.precheck.outputs.skip != 'true'
               run: |
                   python -m pip install --upgrade pip
                   pip install -r requirements.txt
-                  pip install -r requirements-dev.txt
-                  pip install plotly kaleido
 
             - name: Update fund price data
               if: steps.precheck.outputs.skip != 'true'

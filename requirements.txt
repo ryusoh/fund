@@ -14,3 +14,6 @@ Pillow>=12.3.0
 httpx
 beautifulsoup4
 edgartools>=5.62.1
+# TWRR chart generation (scripts/twrr/step07_plot_twrr.py)
+plotly>=6.3.1,<8
+kaleido>=1.1.0,<2

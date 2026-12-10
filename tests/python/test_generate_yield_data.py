@@ -294,3 +294,50 @@ def test_fetch_dividends_updates_stale():
             mock_ticker.assert_called_once_with('VT')
             assert updated_cache['VT'] == [['2020-01-01', 1.5], ['2026-03-20', 2.0]]
             mock_save.assert_called_once()
+
+
+def test_fetch_dividends_skips_delisted_and_cached_closed_tickers() -> None:
+    cache = {
+        'AAPL': [['2021-01-01', 0.25]],
+        'CBZ': [],
+    }
+    mock_div_series = pd.Series([2.0], index=pd.to_datetime(['2026-03-20']))
+
+    with (
+        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.generate_yield_data.save_dividend_cache') as mock_save,
+    ):
+        mock_ticker.return_value.dividends = mock_div_series
+        updated = generate_yield_data.fetch_dividends(
+            ['VT', 'AAPL', 'CBZ', 'NEWCLOSED'],
+            cache,
+            held_tickers=frozenset({'VT'}),
+            delisted_tickers=frozenset({'CBZ'}),
+        )
+
+    fetched_symbols = [call.args[0] for call in mock_ticker.call_args_list]
+    assert fetched_symbols == ['VT', 'NEWCLOSED']
+    assert updated['AAPL'] == [['2021-01-01', 0.25]]
+    assert mock_save.call_count == 1
+
+
+def test_fetch_dividends_preserves_nonempty_cache_on_empty_or_error() -> None:
+    cache = {
+        'VT': [['2026-01-01', 1.25]],
+        'GOOG': [['2026-01-01', 0.2]],
+    }
+    with (
+        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.generate_yield_data.save_dividend_cache') as mock_save,
+    ):
+        empty_ticker = MagicMock()
+        empty_ticker.dividends = pd.Series(dtype=float)
+        mock_ticker.side_effect = [empty_ticker, RuntimeError('boom')]
+
+        updated = generate_yield_data.fetch_dividends(
+            ['VT', 'GOOG'], cache, held_tickers=frozenset({'VT', 'GOOG'})
+        )
+
+    assert updated['VT'] == [['2026-01-01', 1.25]]
+    assert updated['GOOG'] == [['2026-01-01', 0.2]]
+    mock_save.assert_not_called()

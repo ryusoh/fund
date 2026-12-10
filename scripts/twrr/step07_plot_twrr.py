@@ -10,7 +10,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -28,6 +28,7 @@ atexit.register(shutil.rmtree, _yf_cache_dir, ignore_errors=True)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
 TWRR_PATH = DATA_DIR / 'twrr_series.parquet'
+PRICES_PATH = DATA_DIR / 'historical_prices.parquet'
 OUTPUT_DIR = DATA_DIR / 'output/figures'
 OUTPUT_JSON = OUTPUT_DIR / 'twrr.json'
 OUTPUT_PNG = OUTPUT_DIR / 'twrr.png'
@@ -107,37 +108,74 @@ def build_figure(twrr: pd.Series) -> go.Figure:
     return fig
 
 
-def build_benchmark_traces(date_index: pd.DatetimeIndex) -> list[go.Scatter]:
+def _load_local_benchmark_prices(path: Optional[Path] = None) -> pd.DataFrame:
+    """Load pre-fetched benchmark closes from historical_prices.parquet."""
+    target = path or PRICES_PATH
+    if not target.exists():
+        return pd.DataFrame()
+    try:
+        df = pd.read_parquet(target)
+    except Exception as exc:
+        print(f'WARNING: Failed to read local benchmark prices ({target}): {exc}')
+        return pd.DataFrame()
+    if not isinstance(df.index, pd.DatetimeIndex):
+        return pd.DataFrame()
+    df.index = df.index.tz_localize(None)
+    return df
+
+
+def _fetch_benchmark_close(
+    name: str,
+    symbol: str,
+    start: pd.Timestamp,
+    end: pd.Timestamp,
+    local_prices: pd.DataFrame,
+) -> Optional[pd.Series]:
+    if name in local_prices.columns:
+        local_series = local_prices[name].dropna()
+        if not local_series.empty:
+            return local_series.copy()
+
+    try:
+        data = yf.Ticker(symbol).history(
+            start=start.strftime('%Y-%m-%d'),
+            end=end.strftime('%Y-%m-%d'),
+            interval='1d',
+            actions=False,
+        )
+    except Exception as exc:  # pragma: no cover - network call
+        print(f'WARNING: Failed to download benchmark {symbol}: {exc}')
+        return None
+
+    if data.empty:
+        print(f'WARNING: Benchmark {symbol} returned no data; skipping.')
+        return None
+
+    close = data.get('Adj Close', data.get('Close'))
+    if close is None or close.empty:
+        print(f'WARNING: Benchmark {symbol} missing close prices; skipping.')
+        return None
+    series = close.copy()
+    series.index = pd.to_datetime(series.index).tz_localize(None)
+    return series  # type: ignore[no-any-return]
+
+
+def build_benchmark_traces(
+    date_index: pd.DatetimeIndex, prices_df: Optional[pd.DataFrame] = None
+) -> list[go.Scatter]:
     traces: list[go.Scatter] = []
     if date_index.empty:
         return traces
 
+    local_prices = _load_local_benchmark_prices() if prices_df is None else prices_df
     start = date_index.min().normalize()
     end = date_index.max().normalize() + pd.Timedelta(days=1)
 
     for name, symbol in BENCHMARKS.items():
-        try:
-            data = yf.Ticker(symbol).history(
-                start=start.strftime('%Y-%m-%d'),
-                end=end.strftime('%Y-%m-%d'),
-                interval='1d',
-                actions=False,
-            )
-        except Exception as exc:  # pragma: no cover - network call
-            print(f'WARNING: Failed to download benchmark {symbol}: {exc}')
+        series = _fetch_benchmark_close(name, symbol, start, end, local_prices)
+        if series is None:
             continue
 
-        if data.empty:
-            print(f'WARNING: Benchmark {symbol} returned no data; skipping.')
-            continue
-
-        close = data.get('Adj Close', data.get('Close'))
-        if close is None or close.empty:
-            print(f'WARNING: Benchmark {symbol} missing close prices; skipping.')
-            continue
-
-        series = close.copy()
-        series.index = pd.to_datetime(series.index).tz_localize(None)
         aligned = series.reindex(date_index).ffill().bfill()
         if aligned.isna().all():
             print(f'WARNING: Benchmark {symbol} could not align with portfolio dates; skipping.')

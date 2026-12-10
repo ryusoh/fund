@@ -2,15 +2,20 @@
 """Generate portfolio geography/country distribution data for stacked area chart."""
 
 import atexit
+import csv
 import functools
 import json
 import shutil
 import tempfile
 from collections import defaultdict
 from pathlib import Path
+from typing import Dict, FrozenSet, Optional
 
 import pandas as pd
 import yfinance as yf
+
+METADATA_PATH = Path('data/ticker_metadata.json')
+DELISTED_TICKERS_FILE = Path('data/delisted_tickers.csv')
 
 # Configure yfinance to use a temporary directory for timezone cache to avoid [Errno 17] in CI
 _yf_cache_dir = tempfile.mkdtemp(prefix="yf-cache-")
@@ -38,7 +43,42 @@ def load_data():
     return holdings_df, prices_data, metadata
 
 
-def get_country_for_ticker(ticker: str, metadata: dict) -> str:
+def load_delisted_tickers() -> FrozenSet[str]:
+    """Load known delisted tickers so geography lookups skip dead symbols."""
+    if not DELISTED_TICKERS_FILE.exists():
+        return frozenset()
+    tickers = set()
+    try:
+        with DELISTED_TICKERS_FILE.open('r', encoding='utf-8') as f:
+            for row in csv.DictReader(f):
+                ticker = (row.get('ticker') or '').strip().upper()
+                if ticker:
+                    tickers.add(ticker)
+    except Exception:
+        return frozenset()
+    return frozenset(tickers)
+
+
+def _persist_country_metadata(
+    metadata: dict, updates: Dict[str, str], path: Path = METADATA_PATH
+) -> None:
+    """Persist newly resolved ticker countries to ticker_metadata.json."""
+    if not updates or not path.parent.exists():
+        return
+    for ticker, country in updates.items():
+        entry = metadata.setdefault(ticker, {'symbol': ticker})
+        if isinstance(entry, dict) and not entry.get('country'):
+            entry['country'] = country
+    with path.open('w', encoding='utf-8') as f:
+        json.dump(metadata, f, indent=2)
+
+
+def get_country_for_ticker(
+    ticker: str,
+    metadata: dict,
+    delisted: Optional[FrozenSet[str]] = None,
+    metadata_updates: Optional[Dict[str, str]] = None,
+) -> str:
     """
     Get country for a ticker.
 
@@ -85,13 +125,22 @@ def get_country_for_ticker(ticker: str, metadata: dict) -> str:
     if ticker_upper in KNOWN_US_STOCKS:
         return 'United States'
 
-    # Check metadata first for quote type
+    # Check metadata first for quote type or cached country
     ticker_meta = metadata.get(ticker_upper, {})
     quote_type = (ticker_meta.get('quoteType') or '').upper()
 
     # ETFs and mutual funds need special handling
     if quote_type in ('ETF', 'MUTUALFUND'):
         return 'Fund'
+
+    cached_country = ticker_meta.get('country')
+    if isinstance(cached_country, str) and cached_country.strip():
+        return normalize_country_name(cached_country)
+
+    if delisted and ticker_upper in delisted:
+        if ticker_upper.endswith('.US') or '.' not in ticker_upper:
+            return 'United States'
+        return 'Other'
 
     # For individual stocks, try to get country from yfinance
     try:
@@ -101,16 +150,23 @@ def get_country_for_ticker(ticker: str, metadata: dict) -> str:
         # Try different country fields
         country = info.get('country')
         if country:
-            return normalize_country_name(country)
+            resolved = normalize_country_name(country)
+            if metadata_updates is not None and resolved != 'Other':
+                metadata_updates[ticker_upper] = resolved
+            return resolved
 
         # Fallback to city/state for US companies
         state = info.get('state', '')
 
         if state and state.upper() in ('CA', 'NY', 'TX', 'WA', 'DE', 'MA', 'NJ', 'PA', 'IL', 'FL'):
+            if metadata_updates is not None:
+                metadata_updates[ticker_upper] = 'United States'
             return 'United States'
 
         # Default to United States for most US-listed stocks
         if ticker_upper.endswith('.US') or '.' not in ticker_upper:
+            if metadata_updates is not None:
+                metadata_updates[ticker_upper] = 'United States'
             return 'United States'
 
     except Exception as e:  # pylint: disable=broad-except
@@ -475,7 +531,13 @@ def get_etf_country_allocation(ticker: str) -> dict[str, float]:
         return {}
 
 
-def calculate_daily_geography(holdings_df, prices_data, metadata):
+def calculate_daily_geography(
+    holdings_df,
+    prices_data,
+    metadata,
+    delisted: Optional[FrozenSet[str]] = None,
+    metadata_updates: Optional[Dict[str, str]] = None,
+):
     """Calculate daily portfolio geography/country distribution."""
     geography_data = []
 
@@ -501,7 +563,9 @@ def calculate_daily_geography(holdings_df, prices_data, metadata):
     # Pre-populate country cache for all tickers
     print("Looking up countries for tickers...")
     for ticker in all_tickers:
-        country_cache[ticker] = get_country_for_ticker(ticker, metadata)
+        country_cache[ticker] = get_country_for_ticker(
+            ticker, metadata, delisted=delisted, metadata_updates=metadata_updates
+        )
         print(f"  {ticker}: {country_cache[ticker]}")
 
         # If it's a fund, get its country allocation
@@ -546,7 +610,7 @@ def calculate_daily_geography(holdings_df, prices_data, metadata):
                         daily_geography['total_value'] += market_value
 
         # Calculate country distribution
-        country_values = defaultdict(float)
+        country_values: Dict[str, float] = defaultdict(float)
 
         for ticker, value in ticker_values.items():
             country = country_cache.get(ticker, 'Other')
@@ -736,9 +800,20 @@ def main():
     """Main function to generate geography data."""
     print("Loading data...")
     holdings_df, prices_data, metadata = load_data()
+    delisted = load_delisted_tickers()
+    metadata_updates: Dict[str, str] = {}
 
     print("Calculating daily geography distribution...")
-    geography_data = calculate_daily_geography(holdings_df, prices_data, metadata)
+    geography_data = calculate_daily_geography(
+        holdings_df,
+        prices_data,
+        metadata,
+        delisted=delisted,
+        metadata_updates=metadata_updates,
+    )
+    if metadata_updates and METADATA_PATH.exists():
+        _persist_country_metadata(metadata, metadata_updates)
+        print(f"Cached country metadata for {len(metadata_updates)} ticker(s) to {METADATA_PATH}")
 
     print("Converting to chart format...")
     chart_format = convert_to_chart_format(geography_data)
