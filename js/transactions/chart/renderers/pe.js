@@ -24,15 +24,6 @@ import { fetchRealTimeData } from '../../realtimeData.js';
 let peDataCache = null;
 let peDataLoading = false;
 
-/**
- * Recompute realtime PE values using the same EPS basis as the historical
- * pipeline: last historical PE scaled by the price change since the last
- * pipeline run. This prevents a jump caused by mixing the pipeline's
- * point-in-time EPS with a different EPS source from analysis JSON.
- * @param {Object} data - Historical pe_ratio.json payload.
- * @param {Object} realtime - Realtime payload from fetchRealTimeData.
- * @returns {Object} Realtime payload with scaled PE values.
- */
 function _computeScaledTickerPe(ticker, lastIdx, lastHistoricalPe, lastHistoricalPrices, realtime) {
     const historicalPe = lastHistoricalPe[ticker]?.[lastIdx];
     const historicalPrice = lastHistoricalPrices[ticker];
@@ -51,6 +42,15 @@ function _computeScaledTickerPe(ticker, lastIdx, lastHistoricalPe, lastHistorica
     return realtime.tickerPEs?.[ticker] || null;
 }
 
+/**
+ * Recompute realtime PE values using the same EPS basis as the historical
+ * pipeline: last historical PE scaled by the price change since the last
+ * pipeline run. This prevents a jump caused by mixing the pipeline's
+ * point-in-time EPS with a different EPS source from analysis JSON.
+ * @param {Object} data - Historical pe_ratio.json payload.
+ * @param {Object} realtime - Realtime payload from fetchRealTimeData.
+ * @returns {Object} Realtime payload with scaled PE values.
+ */
 function _scaleRealtimePeToHistoricalBasis(data, realtime) {
     if (!data || !realtime || !Array.isArray(data.dates) || data.dates.length === 0) {
         return realtime;
@@ -215,18 +215,6 @@ export async function loadPEData() {
     }
 }
 
-/**
- * Build a PE ratio time-series from pre-computed PE data.
- *
- * @param {string[]} dates - Array of date strings.
- * @param {(number|null)[]} portfolioPE - Portfolio-weighted PE values.
- * @param {Object} tickerPE - Map of ticker → array of PE values.
- * @param {Object} tickerWeights - Map of ticker → array of weights.
- * @param {Date|null} filterFrom - Optional start date filter.
- * @param {Date|null} filterTo - Optional end date filter.
- * @returns {{ date: Date, pe: number, tickerPEs: Object, tickerWeights: Object }[]}
- */
-
 function _isValidPEDate(date, filterFrom, filterTo) {
     if (!date || Number.isNaN(date.getTime())) {
         return false;
@@ -256,6 +244,17 @@ function _getDayTickerMetrics(metricsData, index) {
     return dayMetrics;
 }
 
+/**
+ * Build a PE ratio time-series from pre-computed PE data.
+ *
+ * @param {string[]} dates - Array of date strings.
+ * @param {(number|null)[]} portfolioPE - Portfolio-weighted PE values.
+ * @param {Object} tickerPE - Map of ticker → array of PE values.
+ * @param {Object} tickerWeights - Map of ticker → array of weights.
+ * @param {Date|null} filterFrom - Optional start date filter.
+ * @param {Date|null} filterTo - Optional end date filter.
+ * @returns {{ date: Date, pe: number, tickerPEs: Object, tickerWeights: Object }[]}
+ */
 export function buildPESeries(dates, portfolioPE, tickerPE, tickerWeights, filterFrom, filterTo) {
     if (!Array.isArray(dates) || dates.length === 0) {
         return [];

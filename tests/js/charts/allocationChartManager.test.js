@@ -33,15 +33,17 @@ function setupMocks() {
         }),
     };
 
-    global.Chart = jest.fn((ctx, config) => {
-        chartOptions = config.options;
-        // Store the plugins array separately for imagePlugin tests
-        chartOptions.pluginInstances = config.plugins || [];
-        mockChartInstance.data = config.data;
-        mockChartInstance.canvas =
-            document.getElementById('fundPieChart') || document.createElement('canvas');
-        return mockChartInstance;
-    });
+    global.Chart = /** @type {any} */ (
+        jest.fn((ctx, config) => {
+            chartOptions = config.options;
+            // Store the plugins array separately for imagePlugin tests
+            chartOptions.pluginInstances = config.plugins || [];
+            mockChartInstance.data = config.data;
+            mockChartInstance.canvas =
+                document.getElementById('fundPieChart') || document.createElement('canvas');
+            return mockChartInstance;
+        })
+    );
 
     global.Image = jest.fn(() => ({
         set src(url) {

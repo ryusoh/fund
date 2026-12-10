@@ -12,7 +12,7 @@ describe('cursor-init', () => {
         }));
 
         mockConsoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-        window.gsap = {}; // Provide mock gsap
+        window.gsap = /** @type {any} */ ({}); // Provide mock gsap
     });
 
     afterEach(() => {

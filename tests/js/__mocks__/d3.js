@@ -294,7 +294,7 @@ const d3Mock = {
     }),
 };
 
-global.d3 = d3Mock;
+global.d3 = /** @type {any} */ (d3Mock);
 
 module.exports = d3Mock;
 module.exports.default = d3Mock;

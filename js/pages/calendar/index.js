@@ -302,14 +302,6 @@ function attachDateChangeHandler(cal) {
 
 // --- EVENT HANDLING ---
 
-/**
- * Sets up event listeners for the calendar and other UI elements.
- * @param {CalHeatmap} cal The CalHeatmap instance.
- * @param {Map<string, object>} byDate A map of data by date string.
- * @param {object} state The application state.
- * @param {object} currencySymbols The currency symbols object.
- */
-
 /* istanbul ignore next: keyboard navigation modifier helper */
 function shouldIgnoreCalendarKeydown(e, active) {
     if (e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) {
@@ -385,6 +377,13 @@ function handleCalendarArrowKeys(
     }
 }
 
+/**
+ * Sets up event listeners for the calendar and other UI elements.
+ * @param {CalHeatmap} cal The CalHeatmap instance.
+ * @param {Map<string, object>} byDate A map of data by date string.
+ * @param {object} state The application state.
+ * @param {object} currencySymbols The currency symbols object.
+ */
 function setupEventListeners(cal, byDate, state, currencySymbols) {
     attachDateChangeHandler(cal);
     cal.on('fill', () => {

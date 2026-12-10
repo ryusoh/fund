@@ -155,6 +155,7 @@ describe('toggleZoom function', () => {
         const mockTimeline = {
             to: jest.fn().mockReturnThis(),
         };
+        /** @type {any} */
         let completionCallback;
         gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
@@ -181,6 +182,7 @@ describe('toggleZoom function', () => {
         const mockTimeline = {
             to: jest.fn().mockReturnThis(),
         };
+        /** @type {any} */
         let completionCallback;
         gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
@@ -204,6 +206,7 @@ describe('toggleZoom function', () => {
         const mockTimeline = {
             to: jest.fn().mockReturnThis(),
         };
+        /** @type {any} */
         let completionCallback;
         gsapMock.timeline = jest.fn((opts) => {
             completionCallback = opts?.onComplete;
@@ -261,6 +264,7 @@ describe('toggleZoom function', () => {
         document.getElementById('runningAmountSection').classList.add('is-hidden');
 
         const animationTargets = [];
+        /** @type {any} */
         let completionCallback;
 
         gsapMock.timeline = jest.fn((opts) => {

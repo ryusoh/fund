@@ -31,12 +31,12 @@ describe('video_warmup.js', () => {
 
         global.fetch = jest.fn().mockResolvedValue({ ok: true });
 
-        global.caches = {
+        global.caches = /** @type {any} */ ({
             match: jest.fn().mockResolvedValue(undefined),
             open: jest.fn().mockResolvedValue({
                 add: jest.fn().mockResolvedValue(undefined),
             }),
-        };
+        });
 
         jest.useFakeTimers();
     });

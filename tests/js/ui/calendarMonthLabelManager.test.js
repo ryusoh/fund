@@ -161,7 +161,7 @@ function createDomainLabel(textContent) {
     const text = document.createElementNS(SVG_NS, 'text');
     text.setAttribute('class', 'ch-domain-text');
     text.textContent = textContent;
-    text.getBBox = () => ({ x: 10, y: 5, width: 120, height: 22 });
+    text.getBBox = () => /** @type {any} */ ({ x: 10, y: 5, width: 120, height: 22 });
     group.appendChild(text);
     svg.appendChild(group);
     return { svg, group, text };
@@ -656,7 +656,7 @@ describe('calendarMonthLabelManager', () => {
             const text = document.createElementNS(SVG_NS, 'text');
             text.classList.add('ch-domain-text');
             text.textContent = `${abbr} 2026`; // e.g., "Feb 2026"
-            text.getBBox = () => ({ x: 10, y: 5, width: 100, height: 20 });
+            text.getBBox = () => /** @type {any} */ ({ x: 10, y: 5, width: 100, height: 20 });
 
             g.appendChild(text);
             svg.appendChild(g);

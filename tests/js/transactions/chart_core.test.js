@@ -942,6 +942,7 @@ describe('createChartManager', () => {
 
     it('handles redraw requests and skips when pending', () => {
         const manager = createChartManager();
+        /** @type {any} */
         let rafCallback = null;
         jest.spyOn(global, 'requestAnimationFrame').mockImplementation((cb) => {
             rafCallback = cb;

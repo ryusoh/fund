@@ -31,8 +31,8 @@ describe('adjustMobilePanels', () => {
 
         // Mock getBoundingClientRect
         const rect = { top: 100, bottom: 200, left: 0, right: 100, width: 100, height: 100 };
-        tableContainer.getBoundingClientRect = () => rect;
-        plotSection.getBoundingClientRect = () => rect;
+        tableContainer.getBoundingClientRect = () => /** @type {any} */ (rect);
+        plotSection.getBoundingClientRect = () => /** @type {any} */ (rect);
 
         // Mock getComputedStyle
         window.getComputedStyle = jest.fn().mockReturnValue({

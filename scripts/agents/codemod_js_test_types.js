@@ -41,6 +41,15 @@
  *      the callee to `requireScript` (tests/js/helpers/requireScript.js)
  *      and inject the `@tests/` import — runtime-identical, but the
  *      specifier becomes opaque to tsc's module resolution.
+ *   G. TS2739 missing properties on assignment RHS (`lhs = rhs`) or arrow
+ *      expression return (`() => expr` / `() => ({ ... })`) skipped by
+ *      Rule B: wrap the assigned/returned mock expression with an any-cast
+ *      JSDoc tag so the LHS keeps its real DOM/global type while partial
+ *      test doubles stay concise.
+ *   H. TS2349 expression not callable on an identifier inside a call:
+ *      resolve its declaration via the type checker and annotate bare
+ *      `let x;`, `.mock.calls[i][j]` captures, or untyped callback params
+ *      with an any-cast JSDoc tag.
  *
  * Uses the typescript@5 API via the `typescript5` npm alias: the codemod
  * needs the classic programmatic API, while the repo's `typescript` v7
@@ -91,7 +100,7 @@ function climbTo(node, kind, maxSteps = 8) {
 class Edits {
     constructor() {
         this.byFile = new Map();
-        this.counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, skip: 0 };
+        this.counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, G: 0, H: 0, skip: 0 };
     }
 
     add(rule, file, start, end, text) {
@@ -180,24 +189,28 @@ function ruleObjectLiteral(diag, sf, checker, edits) {
         literal = literalForObjectDiag(diag, sf);
     }
     if (!literal) {
-        return edits.skipped('B');
+        edits.skipped('B');
+        return false;
     }
     const start = literal.getStart(sf);
     if (alreadyCasted(sf, start)) {
-        return edits.skipped('B');
+        edits.skipped('B');
+        return false;
     }
     const typeText = castableContextType(checker, literal);
     if (!typeText) {
-        return edits.skipped('B');
+        edits.skipped('B');
+        return false;
     }
     const src = sf.text.slice(start, literal.getEnd());
     const key = `${sf.fileName}:${start}`;
     if (edits.seenB && edits.seenB.has(key)) {
-        return;
+        return true;
     }
     edits.seenB = edits.seenB || new Set();
     edits.seenB.add(key);
     edits.add('B', sf.fileName, start, literal.getEnd(), `/** @type {${typeText}} */ (${src})`);
+    return true;
 }
 
 function plainParams(arrow) {
@@ -427,6 +440,142 @@ function ruleRequireScript(diag, sf, edits) {
     }
 }
 
+function hasInlineTypeTag(sf, pos, lookback = 40) {
+    return sf.text.slice(Math.max(0, pos - lookback), pos).includes('@type {');
+}
+
+function wrapExprAny(rule, expr, sf, edits, seenProp) {
+    const start = expr.getStart(sf);
+    if (hasInlineTypeTag(sf, start)) {
+        return false;
+    }
+    const key = `${sf.fileName}:${start}`;
+    if (edits[seenProp] && edits[seenProp].has(key)) {
+        return true;
+    }
+    edits[seenProp] = edits[seenProp] || new Set();
+    edits[seenProp].add(key);
+    if (expr.kind === ts.SyntaxKind.ParenthesizedExpression) {
+        edits.add(rule, sf.fileName, start, start, '/** @type {any} */ ');
+    } else {
+        edits.add(rule, sf.fileName, start, start, '/** @type {any} */ (');
+        edits.add(rule, sf.fileName, expr.getEnd(), expr.getEnd(), ')');
+    }
+    return true;
+}
+
+function targetExprForPartialAssign(node) {
+    if (node.parent && node.parent.kind === ts.SyntaxKind.ArrowFunction) {
+        if (node.parent.body === node) {
+            return node;
+        }
+    }
+    const bin = climbTo(node, ts.SyntaxKind.BinaryExpression, 6);
+    if (bin && bin.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        return bin.right;
+    }
+    return undefined;
+}
+
+function rulePartialAssign(diag, sf, edits) {
+    const node = nodeAt(sf, diag.start);
+    const expr = targetExprForPartialAssign(node);
+    if (!expr || !wrapExprAny('G', expr, sf, edits, 'seenG')) {
+        return edits.skipped('G');
+    }
+}
+
+function annotateBareLetAny(rule, decl, sf, edits, seenProp) {
+    const hasTypeTag =
+        decl.jsDoc &&
+        decl.jsDoc.some(
+            (j) => j.tags && j.tags.some((t) => t.tagName && t.tagName.getText(sf) === 'type')
+        );
+    const listText = decl.parent ? decl.parent.getText(sf).slice(0, 4) : '';
+    if (hasTypeTag || !/^let\s/.test(listText)) {
+        return false;
+    }
+    const lineStart = sf.text.lastIndexOf('\n', decl.getStart(sf) - 1) + 1;
+    const indent = /^\s*/.exec(sf.text.slice(lineStart, decl.getEnd(sf)))[0];
+    const key = `${sf.fileName}:${decl.getStart(sf)}`;
+    if (edits[seenProp] && edits[seenProp].has(key)) {
+        return true;
+    }
+    edits[seenProp] = edits[seenProp] || new Set();
+    edits[seenProp].add(key);
+    edits.add(rule, sf.fileName, lineStart, lineStart, `${indent}/** @type {any} */\n`);
+    return true;
+}
+
+function annotateParamAny(rule, param, sf, edits, seenProp) {
+    if (param.type || param.initializer || param.dotDotDotToken) {
+        return false;
+    }
+    const start = param.getStart(sf);
+    if (hasInlineTypeTag(sf, start)) {
+        return false;
+    }
+    const key = `${sf.fileName}:${start}`;
+    if (edits[seenProp] && edits[seenProp].has(key)) {
+        return true;
+    }
+    edits[seenProp] = edits[seenProp] || new Set();
+    edits[seenProp].add(key);
+    const parent = param.parent;
+    const isUnparenthesizedArrow =
+        parent &&
+        parent.kind === ts.SyntaxKind.ArrowFunction &&
+        parent.parameters.length === 1 &&
+        !sf.text.slice(parent.getStart(sf), start).includes('(');
+    if (isUnparenthesizedArrow) {
+        edits.add(
+            rule,
+            sf.fileName,
+            start,
+            param.getEnd(),
+            `(/** @type {any} */ ${param.getText(sf)})`
+        );
+    } else {
+        edits.add(rule, sf.fileName, start, start, '/** @type {any} */ ');
+    }
+    return true;
+}
+
+function ruleNotCallable(diag, sf, checker, edits) {
+    const node = nodeAt(sf, diag.start);
+    if (node.kind !== ts.SyntaxKind.Identifier) {
+        return edits.skipped('H');
+    }
+    const symbol = checker.getSymbolAtLocation(node);
+    const decl = symbol && symbol.declarations ? symbol.declarations[0] : undefined;
+    if (!decl) {
+        return edits.skipped('H');
+    }
+    if (decl.kind === ts.SyntaxKind.Parameter) {
+        if (!annotateParamAny('H', decl, sf, edits, 'seenH')) {
+            edits.skipped('H');
+        }
+        return;
+    }
+    if (decl.kind !== ts.SyntaxKind.VariableDeclaration) {
+        return edits.skipped('H');
+    }
+    if (
+        !decl.initializer ||
+        decl.initializer.kind === ts.SyntaxKind.NullKeyword ||
+        decl.initializer.getText(sf) === 'undefined'
+    ) {
+        if (!annotateBareLetAny('H', decl, sf, edits, 'seenH')) {
+            edits.skipped('H');
+        }
+        return;
+    }
+    const isCallsCapture = /\.mock\.calls(\s*\[\s*\d+\s*\])+$/.test(decl.initializer.getText(sf));
+    if (!isCallsCapture || !wrapExprAny('H', decl.initializer, sf, edits, 'seenH')) {
+        edits.skipped('H');
+    }
+}
+
 function tryArityEdit(edits, sf, arrow) {
     const names = plainParams(arrow);
     if (names === undefined || arrow.parameters.some((p) => p.dotDotDotToken)) {
@@ -513,13 +662,18 @@ function main() {
             }
         },
         2353: (d, sf) => ruleObjectLiteral(d, sf, checker, edits),
-        2739: (d, sf) => ruleObjectLiteral(d, sf, checker, edits),
+        2739: (d, sf) => {
+            if (!ruleObjectLiteral(d, sf, checker, edits)) {
+                rulePartialAssign(d, sf, edits);
+            }
+        },
         2740: (d, sf) => ruleObjectLiteral(d, sf, checker, edits),
         2322: (d, sf) => ruleObjectLiteral(d, sf, checker, edits),
         2554: (d, sf) => ruleArity(d, sf, checker, edits),
         18048: (d, sf) => ruleOptionalChain(d, sf, checker, edits),
         2722: (d, sf) => ruleOptionalChain(d, sf, checker, edits),
         2306: (d, sf) => ruleRequireScript(d, sf, edits),
+        2349: (d, sf) => ruleNotCallable(d, sf, checker, edits),
     };
     for (const diag of diagnostics) {
         if (!diag.file || !TESTS_ONLY.test(diag.file.fileName)) {
@@ -538,12 +692,14 @@ function main() {
         edits.counts.C +
         edits.counts.D +
         edits.counts.E +
-        edits.counts.F;
+        edits.counts.F +
+        edits.counts.G +
+        edits.counts.H;
     console.log(
         `${DRY ? 'would apply' : 'applied'} ${total} edits across ${files} files ` +
             `(A: ${edits.counts.A}, B: ${edits.counts.B}, C: ${edits.counts.C}, ` +
             `D: ${edits.counts.D}, E: ${edits.counts.E}, F: ${edits.counts.F}, ` +
-            `skipped: ${edits.counts.skip})`
+            `G: ${edits.counts.G}, H: ${edits.counts.H}, skipped: ${edits.counts.skip})`
     );
 }
 

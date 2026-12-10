@@ -48,11 +48,13 @@ describe('service_worker_register.js', () => {
     }
 
     function triggerLoadImmediately() {
-        window.addEventListener = jest.fn().mockImplementation((event, handler) => {
-            if (event === 'load') {
-                handler();
-            }
-        });
+        window.addEventListener = jest
+            .fn()
+            .mockImplementation((event, /** @type {any} */ handler) => {
+                if (event === 'load') {
+                    handler();
+                }
+            });
     }
 
     test('registers service worker with provided attributes', () => {

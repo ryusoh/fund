@@ -92,15 +92,6 @@ function calculateAdjustedHhiContribution(ticker, normalizedWeight) {
     return normalizedWeight * normalizedWeight;
 }
 
-/**
- * Build a concentration (HHI) time-series from composition data.
- *
- * @param {string[]} dates - Array of date strings from composition data.
- * @param {Object} compositionSeries - Map of ticker → array of percentage values.
- * @param {Date|null} filterFrom - Optional start date filter.
- * @param {Date|null} filterTo - Optional end date filter.
- * @returns {{ date: Date, hhi: number, effectiveHoldings: number }[]}
- */
 export function _getValidDate(dateStr, filterFrom, filterTo) {
     const date = new Date(dateStr);
     if (Number.isNaN(date.getTime())) {
@@ -147,6 +138,15 @@ export function _computeConcentrationMetrics(activeWeights, activeTickers, total
     return { hhi, effectiveHoldings };
 }
 
+/**
+ * Build a concentration (HHI) time-series from composition data.
+ *
+ * @param {string[]} dates - Array of date strings from composition data.
+ * @param {Object} compositionSeries - Map of ticker → array of percentage values.
+ * @param {Date|null} filterFrom - Optional start date filter.
+ * @param {Date|null} filterTo - Optional end date filter.
+ * @returns {{ date: Date, hhi: number, effectiveHoldings: number }[]}
+ */
 export function buildConcentrationSeries(dates, compositionSeries, filterFrom, filterTo) {
     if (!Array.isArray(dates) || dates.length === 0) {
         return [];

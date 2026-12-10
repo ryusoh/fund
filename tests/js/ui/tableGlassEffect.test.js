@@ -797,7 +797,7 @@ describe('TableGlassEffect', () => {
                 TRIANGLES: 4,
             });
             effect.webglLayer.program = {};
-            effect.webglLayer.uniforms = {
+            effect.webglLayer.uniforms = /** @type {any} */ ({
                 resolution: 'u_res',
                 pointer: 'u_ptr',
                 time: 'u_time',
@@ -806,7 +806,7 @@ describe('TableGlassEffect', () => {
                 tbodyBottom: 'u_bottom',
                 tbodyLeft: 'u_left',
                 tbodyWidth: 'u_width',
-            };
+            });
 
             const drawSpy = jest.spyOn(effect.webglLayer, 'draw');
 

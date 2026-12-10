@@ -8,10 +8,10 @@ import {
 } from '@services/dataService.js';
 import * as chartManager from '@charts/allocationChartManager.js';
 import { isLocalhost } from '@utils/host.js';
-global.d3 = {
+global.d3 = /** @type {any} */ ({
     csv: jest.fn(),
     json: jest.fn(),
-};
+});
 import { getEffectiveTradingDate, getNyDate, isTradingDay } from '@utils/date.js';
 
 // Mock dependencies

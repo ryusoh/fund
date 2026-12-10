@@ -130,11 +130,11 @@ describe('nav_prefetch.js', () => {
             return makeSyncPromise({ ok: true, text: () => makeSyncPromise('') });
         });
 
-        window.setTimeout = jest.fn((cb) => {
+        window.setTimeout = jest.fn((/** @type {any} */ cb) => {
             cb();
             return 1;
         });
-        window.requestIdleCallback = jest.fn((cb) => {
+        window.requestIdleCallback = jest.fn((/** @type {any} */ cb) => {
             cb();
             return 1;
         });
@@ -304,13 +304,13 @@ describe('nav_prefetch.js', () => {
             const originalRIC = window.requestIdleCallback;
             const originalTimeout = window.setTimeout;
 
-            const ricMock = jest.fn((cb) => {
+            const ricMock = jest.fn((/** @type {any} */ cb) => {
                 cb(); // immediately execute
                 return 1;
             });
             window.requestIdleCallback = ricMock;
 
-            const timeoutMock = jest.fn((cb) => {
+            const timeoutMock = jest.fn((/** @type {any} */ cb) => {
                 cb();
                 return 1;
             });
@@ -387,12 +387,14 @@ describe('nav_prefetch.js', () => {
 
     test('should handle manifest URL parsing error gracefully', () => {
         const OriginalURL = window.URL;
-        window.URL = jest.fn((url, base) => {
-            if (url && url.includes('manifest.webmanifest')) {
-                throw new Error('Test parsing error');
-            }
-            return new OriginalURL(url, base);
-        });
+        window.URL = /** @type {any} */ (
+            jest.fn((url, base) => {
+                if (url && url.includes('manifest.webmanifest')) {
+                    throw new Error('Test parsing error');
+                }
+                return new OriginalURL(url, base);
+            })
+        );
 
         document.body.innerHTML = `
             <link rel="manifest" href="/assets/manifest.webmanifest" />
@@ -520,7 +522,7 @@ describe('nav_prefetch.js', () => {
         loadScript();
         expect(addSpy).toHaveBeenCalledWith('load', expect.any(Function), { once: true });
         // simulate load event
-        const handler = addSpy.mock.calls[0][1];
+        const handler = /** @type {any} */ (addSpy.mock.calls[0][1]);
         handler();
     });
 

@@ -123,8 +123,10 @@ detour. The wiring itself is minutes.
 - **Ratchet:** pre-commit hook `tsc-js-tests-ratchet` runs
   `scripts/agents/check_js_test_types.js`, which counts
   `tsc -p jsconfig.test.json` errors and fails when the count exceeds
-  `tests/js/.typecheck-baseline` (968). Work the backlog down on edit;
-  after landing intentional fixes, refresh with
+  `tests/js/.typecheck-baseline` (874 under tsc 5.9.3, the ratchet's
+  toolchain; the same tree measures 893 under the repo's `typescript` 7.0.2
+  preview, whose native checker is slightly stricter). Work the backlog down
+  on edit; after landing intentional fixes, refresh with
   `node scripts/agents/check_js_test_types.js --update`. `npm run
 typecheck:js:tests` stays the raw, non-gating count.
 
@@ -143,6 +145,27 @@ typecheck:js:tests` stays the raw, non-gating count.
   specifier becomes opaque to tsc's literal resolution. Root-relative
   specifiers plus a `@`-alias passthrough keep jest's moduleNameMapper
   working.
+
+### Phase 3 iteration 2 (2026-12-10) — TS8024 + chartVisibility + rules G & H: 968 → 874 (tsc 5.9) / 893 (tsc 7.0.2)
+
+- **TS8024 (13 → 0)**: all 13 mismatched `@param` errors were stranded
+  JSDoc blocks in app source left above extracted private helpers
+  (`calendar/index.js`, `data/contribution.js`, `renderers/concentration.js`,
+  `renderers/pe.js`). Relocated each block back onto its parent function.
+- **Root-cause `chartVisibility` type**: annotated `transactionState.chartVisibility`
+  in `js/transactions/state.js` as `Record<string, boolean>` (reflecting
+  runtime dynamic ticker keys), eliminating 32 of 47 `TS2739` errors plus
+  collateral `TS2339`/`TS2322` diagnostics with zero casts.
+- **Rule G** (remaining TS2739, 15 → 0 under tsc 5.9): fallback when Rule B
+  skips LHS-anchored assignment diagnostics (`window.gsap = {}`, `global.d3 = ...`,
+  `global.Date = class ...`, `effect.webglLayer.uniforms = ...`) or arrow
+  expression returns (`() => rect`, `() => ({ ... })`). Wraps the assigned or
+  returned test double with `/** @type {any} */` while keeping the LHS type.
+- **Rule H** (TS2349, 15 → 0): resolves non-callable call identifiers via the
+  type checker and annotates bare/null-initialized `let` captures (which narrow
+  to `never` inside `if (cb)`), `.mock.calls[i][j]` captures (e.g.
+  `EventListenerOrEventListenerObject`), and untyped `jest.fn` callback params
+  with `/** @type {any} */`.
 
 **Still open (optional, incremental):** typing the remaining ~44k LOC of
 first-party app source — expand the `include` whitelist a module at a time,

@@ -298,6 +298,7 @@ describe('waveAnimationPlugin', () => {
 
     it('should cover forceStartAnimation positive path and animate (lines 112 and 30)', () => {
         let rafCalled = false;
+        /** @type {any} */
         let cb112;
         global.requestAnimationFrame = jest.fn((cb) => {
             rafCalled = true;
@@ -336,6 +337,7 @@ describe('waveAnimationPlugin', () => {
     });
 
     it('should exercise line 30 false branch: start with outerRadius>0 then run with 0 and waves present', () => {
+        /** @type {any} */
         let cb;
         global.requestAnimationFrame = jest.fn((callback) => {
             cb = callback;
@@ -400,6 +402,7 @@ describe('waveAnimationPlugin', () => {
     });
 
     it('should cover updateWaveState path (line 30) by running animate with outerRadius>0', () => {
+        /** @type {any} */
         let cb;
         global.requestAnimationFrame = jest.fn((callback) => {
             cb = callback;
@@ -434,6 +437,7 @@ describe('waveAnimationPlugin', () => {
     });
 
     it('should cover updateWaveState early return with null animState (line 53)', () => {
+        /** @type {any} */
         let cb;
         global.requestAnimationFrame = jest.fn((callback) => {
             cb = callback;

@@ -41,7 +41,7 @@ describe('CustomCursor frame-rate independent easing', () => {
             addListener: jest.fn(),
             removeListener: jest.fn(),
         }));
-        window.gsap = { set: jest.fn() };
+        window.gsap = /** @type {any} */ ({ set: jest.fn() });
         ({ CustomCursor } = await import('../../../js/vendor/cursor.js'));
     });
 

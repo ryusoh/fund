@@ -29,7 +29,7 @@ describe('Magnetic Nav', () => {
         mockGsap = {
             to: jest.fn(),
         };
-        window.gsap = mockGsap;
+        window.gsap = /** @type {any} */ (mockGsap);
 
         // Reset touch mock
         delete window.ontouchstart;

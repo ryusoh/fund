@@ -479,16 +479,6 @@ export function computeAppreciationSeries(balanceData, contributionData) {
     return result;
 }
 
-/**
- * Merge daily dividend data into a contribution series.
- * Dividends reduce the cumulative contribution (cash returned to investor).
- *
- * @param {Array} contributionSeries - from buildContributionSeriesFromTransactions
- * @param {Array|null} yieldData - from yield_data.json [{date, daily_dividend, ...}]
- * @param {string} currency - target currency
- * @param {Array|null} filterTickers - optional array of ticker symbols to filter by
- * @returns {Array} merged series with dividends subtracted
- */
 export function _buildDividendMap(yieldData, filterTickers) {
     const dividendMap = new Map();
     for (let i = 0; i < yieldData.length; i++) {
@@ -560,6 +550,16 @@ export function _mergeDividendMapIntoSeries(contributionSeries, dividendMap, cur
     return merged;
 }
 
+/**
+ * Merge daily dividend data into a contribution series.
+ * Dividends reduce the cumulative contribution (cash returned to investor).
+ *
+ * @param {Array} contributionSeries - from buildContributionSeriesFromTransactions
+ * @param {Array|null} yieldData - from yield_data.json [{date, daily_dividend, ...}]
+ * @param {string} currency - target currency
+ * @param {Array|null} filterTickers - optional array of ticker symbols to filter by
+ * @returns {Array} merged series with dividends subtracted
+ */
 export function mergeDividendsIntoContribution(
     contributionSeries,
     yieldData,

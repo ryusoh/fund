@@ -15,6 +15,7 @@ export const transactionState = {
     historicalPrices: {},
     activeChart: 'contribution', // 'contribution' or 'performance'
     chartDateRange: { from: null, to: null },
+    /** @type {Record<string, boolean>} */
     chartVisibility: {
         contribution: true,
         balance: true,

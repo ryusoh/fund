@@ -239,14 +239,14 @@ describe('Contribution Data Helpers', () => {
             expect(result[1].tradeDate).toBe('2024-01-03');
 
             const mockDateObj = new originalDateNow('2024-01-01T12:00:00Z');
-            global.Date = class extends originalDateNow {
+            global.Date = /** @type {any} */ (class extends originalDateNow {
                 constructor(...args) {
                     if (args.length === 0) {
                         return new originalDateNow(mockDateObj);
                     }
                     return new originalDateNow(...args);
                 }
-            };
+            });
             global.Date.now = () => mockDateObj.getTime();
         });
 
@@ -340,14 +340,14 @@ describe('Contribution Data Helpers', () => {
             expect(result[1].orderType).toBe('padding');
 
             const mockDateObj = new originalDateNow('2024-01-01T12:00:00Z');
-            global.Date = class extends originalDateNow {
+            global.Date = /** @type {any} */ (class extends originalDateNow {
                 constructor(...args) {
                     if (args.length === 0) {
                         return new originalDateNow(mockDateObj);
                     }
                     return new originalDateNow(...args);
                 }
-            };
+            });
             global.Date.now = () => mockDateObj.getTime();
         });
 
