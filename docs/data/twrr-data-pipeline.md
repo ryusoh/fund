@@ -22,6 +22,12 @@ The real-time point comes from a **different share-count source**
 (`holdings_details.json`) than the historical series (transactions checkpoint).
 Drift between the two shows up as a jump at the seam.
 
+`data/transactions.csv` columns are Title Case (`Trade Date`, `Order Type`,
+`Security`, `Quantity`, `Executed Price`), while `step01`/`step02` checkpoints
+(`data/checkpoints/transactions_with_splits.parquet`) use snake_case
+(`trade_date`, `order_type`, `security`, `quantity`, `adjusted_quantity`,
+`executed_price`).
+
 ## Silent-failure modes (all produce wrong data with no error)
 
 1. **All-NaN batch column counted as fetch success.** yfinance sometimes

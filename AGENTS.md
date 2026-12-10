@@ -130,7 +130,7 @@ visual is a draft marked "visual review required".
 | Full test suite (JS + Python, coverage)        | `make test`                                                                                          |
 | Scoped JS test (fast, no coverage)             | `make test-js FILE=<path/to/test>` or `npx jest <path/to/test>`                                      |
 | Scoped Python test (fast, macOS-safe)          | `make test-py FILE=<path> [COV=scripts/<path>.py]`                                                   |
-| Scoped Python check (fast)                     | `make check-py FILES="<paths>"` (black + ruff + mypy + bandit)                                       |
+| Scoped Python check (fast)                     | `make check-py FILES="<paths>"` (black + ruff + mypy + pre-commit mypy + xenon + bandit)             |
 | JS strict type check                           | `npx tsc -p jsconfig.json`                                                                           |
 | Scoped JS / CSS / Markdown check               | `npx eslint <path.js> --max-warnings=0`, `npx stylelint <path.css>`, `make check-md FILES="<paths>"` |
 | Generated-commands freshness check             | `make sync-check`                                                                                    |
@@ -159,8 +159,10 @@ visual is a draft marked "visual review required".
   `docs/agents/agentic-quality-gates.md`.
 - The pre-commit hook's whole-tree mypy run is authoritative: a scoped mypy
   pass does not clear test annotations or `Optional` handling for the full gate.
-  Pre-commit's `mirrors-mypy` runs without `numpy` stubs, so annotate arrays as
-  `np.ndarray` rather than `NDArray[...]`.
+  Pre-commit's `mirrors-mypy` runs without `numpy`/`pandas` stubs, so annotate
+  arrays as `np.ndarray` rather than `NDArray[...]` and wrap pandas
+  boolean/Series returns (e.g. `bool(...)`) so `no-any-return` stays green;
+  `make check-py` runs pre-commit mypy and `xenon` directly.
 - Jest runs silent (`console.log` prints nothing) and under `TZ=UTC`, while
   the user's browser is UTC+8 — a date off-by-one can be green in tests and
   wrong in the browser. Read `docs/testing-notes.md` before debugging an odd

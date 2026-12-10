@@ -269,6 +269,8 @@ check-py:
 	$(PY) -m black $(FILES)
 	$(PY) -m ruff check --fix $(FILES)
 	$(PY) -m mypy --python-version 3.12 $(FILES)
+	@if $(PY) -c "import pre_commit" >/dev/null 2>&1; then $(PY) -m pre_commit run mypy --files $(FILES); fi
+	$(PY) -m xenon --max-average C --max-modules F --max-absolute F $(FILES)
 	$(PY) -m bandit -q -lll $(FILES)
 
 # Scoped fast Markdown gate (prettier + box/LaTeX fix + markdownlint + docs-check):

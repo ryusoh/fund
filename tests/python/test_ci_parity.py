@@ -7,8 +7,10 @@ This ensures CI parity with local development - any checks added to
 """
 
 import ast
+import csv
 import re
 import sys
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pytest
@@ -170,6 +172,41 @@ class TestCIParity:
         undeclared = _find_undeclared_imports([probe], {"pandas", "numpy"}, {"scripts"})
         assert undeclared == {"defusedxml": [str(probe)]}
 
+    def test_all_pipeline_delisted_loaders_match_csv(self) -> None:
+        """Every TWRR pipeline delisted-ticker loader must cover data/delisted_tickers.csv."""
+        csv_path = Path("data/delisted_tickers.csv")
+        if not csv_path.exists():
+            pytest.skip("delisted_tickers.csv not found")
+        with csv_path.open("r", encoding="utf-8") as f:
+            expected = {
+                (row.get("ticker") or "").strip().upper()
+                for row in csv.DictReader(f)
+                if (row.get("ticker") or "").strip()
+            }
+        assert expected
+
+        from scripts.data.fetch_market_caps import load_delisted_tickers as load_mcaps_delisted
+        from scripts.data.fetch_ticker_metadata import load_delisted_tickers as load_meta_delisted
+        from scripts.generate_geography_data import load_delisted_tickers as load_geo_delisted
+        from scripts.generate_pe_data import load_delisted_tickers as load_pe_delisted
+        from scripts.generate_yield_data import load_delisted_tickers as load_yield_delisted
+        from scripts.twrr.step_validate import load_delisted_tickers as load_validate_delisted
+        from scripts.twrr.utils import load_delisted_tickers as load_twrr_delisted
+
+        loaders: dict[str, Callable[[], Iterable[str]]] = {
+            "twrr.utils": load_twrr_delisted,
+            "twrr.step_validate": load_validate_delisted,
+            "fetch_ticker_metadata": load_meta_delisted,
+            "fetch_market_caps": load_mcaps_delisted,
+            "generate_yield_data": load_yield_delisted,
+            "generate_geography_data": load_geo_delisted,
+            "generate_pe_data": load_pe_delisted,
+        }
+        for name, loader in loaders.items():
+            loaded = {str(t).upper() for t in loader()}
+            missing = expected - loaded
+            assert not missing, f"{name} is missing delisted tickers from CSV: {sorted(missing)}"
+
 
 _DIST_IMPORT_MAP: dict[str, set[str]] = {
     "pillow": {"PIL"},
@@ -180,8 +217,7 @@ _DIST_IMPORT_MAP: dict[str, set[str]] = {
     "pytest-cov": {"pytest_cov"},
 }
 
-# Optional local-only visualization script not collected by pytest or CI
-_OPTIONAL_LOCAL_IMPORTS = {"plotly"}
+_OPTIONAL_LOCAL_IMPORTS: set[str] = set()
 
 
 def _load_declared_python_imports(req_files: list[Path]) -> set[str]:
