@@ -36,8 +36,9 @@ Implemented the loose whitelist tier on `js/config.js`, `js/config/**`,
   drags Node's builtin-shadow packages (`punycode`, `string_decoder`) into the
   program and re-introduces ~29 errors.
 - Wiring: `npm run typecheck:js` (= `tsc -p jsconfig.json`) and `make verify` →
-  `type` runs it after `mypy`, non-blocking (`|| echo …`). Promote to blocking
-  once it's been green for a while.
+  `type` runs it after `mypy`, **blocking**. CI (`.github/workflows/ci.yml`) runs
+  `make precommit-fix`, whose final phase runs the `tsc-js` pre-commit hook
+  (`.pre-commit-config.yaml`), so the whitelist is type-gated in CI too.
 - Verified: `tsc` 0 errors; touched-module jest suites green (formatting/
   assetClasses/logger/config, 197 tests); `eslint .` + `prettier --check` clean.
 

@@ -54,7 +54,8 @@ The user, other agents, and background sessions edit this tree concurrently.
 ## Quality bar for every change
 
 1. **The CI gate is `make precommit-fix`** (format + lint + JS/Python tests +
-   `.pre-commit-config.yaml` hooks: `eslint --max-warnings=0`, `mypy` on
+   `.pre-commit-config.yaml` hooks: `eslint --max-warnings=0`, `tsc-js` on the
+   typed whitelist, `mypy` on
    `scripts/` and `tests/python/`, `xenon`, `dependency-cruiser`).
    `make verify` adds `venv` `mypy` + `tsc`, `bandit`, and `sync-check` without
    running the hooks, so it is no substitute. Open a PR only on a green gate, with
@@ -169,8 +170,9 @@ visual is a draft marked "visual review required".
   the user's browser is UTC+8 — a date off-by-one can be green in tests and
   wrong in the browser. Read `docs/testing-notes.md` before debugging an odd
   JS test.
-- `make type` runs mypy (blocking) and JS `tsc` (non-blocking in CI — keep the
-  strict-error count from rising; `docs/frontend/js-typing-strategy.md`).
+- `make type` runs mypy (blocking) and JS `tsc` (blocking — CI-enforced via the
+  `tsc-js` pre-commit hook; keep the strict-error count from rising;
+  `docs/frontend/js-typing-strategy.md`).
 - Python tools (`ruff`, `black`, `mypy`, `pytest`, `diff-cover`) live in
   `venv/bin/`. A linked worktree has no local `venv/`: `make` resolves the
   main checkout's, and direct calls use

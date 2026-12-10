@@ -108,6 +108,15 @@ repos:
 
     - repo: local
       hooks:
+          - id: tsc-js
+            name: tsc (JS type check on whitelist)
+            entry: bash -lc 'BIN=./node_modules/.bin/tsc; if [ -x "$BIN" ]; then "$BIN" -p jsconfig.json; elif command -v npx >/dev/null 2>&1; then npx --yes typescript -p jsconfig.json; else echo "tsc missing; skipping"; fi'
+            language: system
+            pass_filenames: false
+            always_run: true
+
+    - repo: local
+      hooks:
           - id: dependency-cruiser
             name: dependency-cruiser (JS dependency structure)
             entry: bash -lc 'BIN=./node_modules/.bin/dependency-cruiser; if [ -x "$BIN" ]; then "$BIN" js sw.js worker/src --config .dependency-cruiser.cjs; elif command -v npx >/dev/null 2>&1; then npx --yes dependency-cruiser js sw.js worker/src --config .dependency-cruiser.cjs; else echo "dependency-cruiser/npx missing; skipping"; fi'
