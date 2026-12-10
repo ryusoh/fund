@@ -110,7 +110,7 @@ repos:
       hooks:
           - id: tsc-js
             name: tsc (JS type check on whitelist)
-            entry: bash -lc 'BIN=./node_modules/.bin/tsc; if [ -x "$BIN" ]; then "$BIN" -p jsconfig.json; elif command -v npx >/dev/null 2>&1; then npx --yes typescript -p jsconfig.json; else echo "tsc missing; skipping"; fi'
+            entry: bash -lc 'BIN=./node_modules/typescript5/bin/tsc; if [ -x "$BIN" ]; then "$BIN" -p jsconfig.json; elif command -v npx >/dev/null 2>&1; then npx --yes typescript@5.9 -p jsconfig.json; else echo "tsc missing; skipping"; fi'
             language: system
             pass_filenames: false
             always_run: true

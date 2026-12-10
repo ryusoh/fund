@@ -216,7 +216,7 @@ fmt-check:
 type:
 	$(PY) -m mypy --python-version 3.12
 	@echo "JS type check (tsc --checkJs on whitelist; blocking — see docs/frontend/js-typing-strategy.md):"
-	@$(call NODE_BIN,tsc) -p jsconfig.json
+	@if [ -x ./node_modules/typescript5/bin/tsc ]; then ./node_modules/typescript5/bin/tsc -p jsconfig.json; else npx --yes typescript@5.9 -p jsconfig.json; fi
 
 sec:
 	$(PY) -m bandit -r scripts -lll

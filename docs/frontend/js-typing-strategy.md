@@ -123,12 +123,18 @@ detour. The wiring itself is minutes.
 - **Ratchet:** pre-commit hook `tsc-js-tests-ratchet` runs
   `scripts/agents/check_js_test_types.js`, which counts
   `tsc -p jsconfig.test.json` errors and fails when the count exceeds
-  `tests/js/.typecheck-baseline` (874 under tsc 5.9.3, the ratchet's
-  toolchain; the same tree measures 893 under the repo's `typescript` 7.0.2
-  preview, whose native checker is slightly stricter). Work the backlog down
+  `tests/js/.typecheck-baseline` (822). Work the backlog down
   on edit; after landing intentional fixes, refresh with
   `node scripts/agents/check_js_test_types.js --update`. `npm run
 typecheck:js:tests` stays the raw, non-gating count.
+- **Toolchain pin:** every tsc invocation (ratchet script, `tsc-js`
+  pre-commit hook, npm scripts, `make type`) calls
+  `node_modules/typescript5/bin/tsc` (5.9.x) explicitly. The repo also
+  ships the `typescript` 7.x preview, and BOTH packages claim the
+  `node_modules/.bin/tsc` symlink — fresh `npm ci` installs resolve the
+  contest differently (measured: the same tree scores 822 under 5.9 but
+  841 under 7.0.2, which fails the baseline). Never invoke bare
+  `tsc` or `.bin/tsc` in gates.
 
 ### Phase 3 iteration 1 (2026-12-10) — rules E + F: 1,057 → 968
 

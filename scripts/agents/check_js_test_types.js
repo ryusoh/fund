@@ -21,13 +21,17 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const BASELINE_PATH = path.join(ROOT, 'tests', 'js', '.typecheck-baseline');
-const TSC = path.join(ROOT, 'node_modules', '.bin', 'tsc');
+// Pinned to the typescript5 alias (5.9.x): the repo also ships the
+// `typescript` 7.x preview, and BOTH claim the node_modules/.bin/tsc
+// symlink — fresh installs may resolve it to either. The baseline and all
+// gates are calibrated on 5.9, so the explicit binary is used everywhere.
+const TSC = path.join(ROOT, 'node_modules', 'typescript5', 'bin', 'tsc');
 
 function currentCount() {
     const bin = fs.existsSync(TSC) ? TSC : 'npx';
     const args = fs.existsSync(TSC)
         ? ['-p', 'jsconfig.test.json', '--noEmit']
-        : ['--yes', 'typescript', '-p', 'jsconfig.test.json', '--noEmit'];
+        : ['--yes', 'typescript@5.9', '-p', 'jsconfig.test.json', '--noEmit'];
     let output;
     try {
         output = execFileSync(bin, args, {
