@@ -5,7 +5,9 @@ jest.setTimeout(15000);
 
 // Mock essential modules
 jest.mock('../../../js/transactions/zoom.js', () => ({
-    toggleZoom: jest.fn().mockResolvedValue({ zoomed: false, message: 'Mock Zoomed Out' }),
+    toggleZoom: jest
+        .fn()
+        .mockResolvedValue(/** @type {never} */ ({ zoomed: false, message: 'Mock Zoomed Out' })),
     getZoomState: jest.fn().mockReturnValue(false),
 }));
 
@@ -67,13 +69,15 @@ async function initTerminalSession() {
         onFilterChange: () => {},
     });
 
-    initTerminal({
-        filterAndSort,
-        toggleTable: jest.fn(),
-        closeAllFilterDropdowns: jest.fn(),
-        resetSortState: jest.fn(),
-        chartManager,
-    });
+    initTerminal(
+        /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({
+            filterAndSort,
+            toggleTable: jest.fn(),
+            closeAllFilterDropdowns: jest.fn(),
+            resetSortState: jest.fn(),
+            chartManager,
+        })
+    );
 
     const submitCommand = async (command) => {
         const input = document.getElementById('terminalInput');

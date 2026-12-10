@@ -431,11 +431,13 @@ describe('dataService', () => {
 
         it('should handle fetch response not ok', async () => {
             // Arrange
-            jest.mocked(fetch).mockResolvedValue({
-                ok: false,
-                status: 404,
-                statusText: 'Not Found',
-            });
+            jest.mocked(fetch).mockResolvedValue(
+                /** @type {Response | Promise<Response>} */ ({
+                    ok: false,
+                    status: 404,
+                    statusText: 'Not Found',
+                })
+            );
 
             // Act
             await loadAndDisplayPortfolioData('USD', { USD: 1.0 }, { USD: '$' });
@@ -1060,20 +1062,24 @@ describe('dataService', () => {
 
     describe('fetchJSON', () => {
         it('uses cache: no-cache and no timestamp by default', async () => {
-            jest.mocked(fetch).mockResolvedValueOnce({
-                ok: true,
-                json: () => Promise.resolve({ ok: true }),
-            });
+            jest.mocked(fetch).mockResolvedValueOnce(
+                /** @type {Response | Promise<Response>} */ ({
+                    ok: true,
+                    json: () => Promise.resolve({ ok: true }),
+                })
+            );
             await __testables.fetchJSON('../data/foo.json');
             expect(fetch).toHaveBeenCalledWith('../data/foo.json', { cache: 'no-cache' });
             expect(String(jest.mocked(fetch).mock.calls[0][0])).not.toMatch(/[?&]t=\d+/);
         });
 
         it('cache-busts only when explicitly requested', async () => {
-            jest.mocked(fetch).mockResolvedValueOnce({
-                ok: true,
-                json: () => Promise.resolve({ ok: true }),
-            });
+            jest.mocked(fetch).mockResolvedValueOnce(
+                /** @type {Response | Promise<Response>} */ ({
+                    ok: true,
+                    json: () => Promise.resolve({ ok: true }),
+                })
+            );
             await __testables.fetchJSON('../data/foo.json?bar=1', { cacheBust: true });
             const url = String(jest.mocked(fetch).mock.calls[0][0]);
             expect(url).toContain('bar=1');
@@ -1085,29 +1091,37 @@ describe('dataService', () => {
     describe('fetchMarketRatiosForTickers', () => {
         it('caches the forward PE sidecar across calls', async () => {
             jest.mocked(fetch)
-                .mockResolvedValueOnce({
-                    ok: true,
-                    json: () =>
-                        Promise.resolve({
-                            tickers: [{ symbol: 'AAPL', path: '../data/analysis/AAPL.json' }],
-                        }),
-                })
-                .mockResolvedValueOnce({
-                    ok: true,
-                    json: () => Promise.resolve({}),
-                })
-                .mockResolvedValueOnce({
-                    ok: true,
-                    json: () =>
-                        Promise.resolve({
-                            ticker_forward_pe: { AAPL: 25.0 },
-                            msci_pe_ratio: 0.95,
-                        }),
-                })
-                .mockResolvedValueOnce({
-                    ok: true,
-                    json: () => Promise.resolve({ market: { pe: 22.0 } }),
-                });
+                .mockResolvedValueOnce(
+                    /** @type {Response | Promise<Response>} */ ({
+                        ok: true,
+                        json: () =>
+                            Promise.resolve({
+                                tickers: [{ symbol: 'AAPL', path: '../data/analysis/AAPL.json' }],
+                            }),
+                    })
+                )
+                .mockResolvedValueOnce(
+                    /** @type {Response | Promise<Response>} */ ({
+                        ok: true,
+                        json: () => Promise.resolve({}),
+                    })
+                )
+                .mockResolvedValueOnce(
+                    /** @type {Response | Promise<Response>} */ ({
+                        ok: true,
+                        json: () =>
+                            Promise.resolve({
+                                ticker_forward_pe: { AAPL: 25.0 },
+                                msci_pe_ratio: 0.95,
+                            }),
+                    })
+                )
+                .mockResolvedValueOnce(
+                    /** @type {Response | Promise<Response>} */ ({
+                        ok: true,
+                        json: () => Promise.resolve({ market: { pe: 22.0 } }),
+                    })
+                );
 
             await fetchMarketRatiosForTickers(['AAPL']);
             await fetchMarketRatiosForTickers(['AAPL']);

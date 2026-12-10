@@ -70,7 +70,9 @@ describe('thinFilmPlugin', () => {
         // Mock document.createElement to return our mock overlay
         jest.spyOn(document, 'createElement').mockReturnValue(mockOverlay);
         // getComputedStyle for parent positioning check
-        jest.spyOn(window, 'getComputedStyle').mockReturnValue({ position: 'relative' });
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue(
+            /** @type {CSSStyleDeclaration} */ ({ position: 'relative' })
+        );
 
         chart = {
             canvas: mockCanvas,

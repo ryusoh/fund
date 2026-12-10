@@ -70,13 +70,15 @@ async function submitCommand(command, { activeChart = null, currency = 'USD' } =
         global.requestAnimationFrame = (cb) => setTimeout(cb, 0);
     }
 
-    initTerminal({
-        filterAndSort,
-        toggleTable,
-        closeAllFilterDropdowns,
-        resetSortState,
-        chartManager,
-    });
+    initTerminal(
+        /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({
+            filterAndSort,
+            toggleTable,
+            closeAllFilterDropdowns,
+            resetSortState,
+            chartManager,
+        })
+    );
 
     const input = document.getElementById('terminalInput');
     input.value = command;

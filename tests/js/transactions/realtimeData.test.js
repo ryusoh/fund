@@ -205,7 +205,7 @@ describe('realtimeData', () => {
                 holdingsDetails: null,
                 prices: { VT: 100 },
             });
-            mockFx({});
+            mockFx(/** @type {{ USD: number; }} */ ({}));
 
             await loadModule();
             const result = await fetchRealTimeData();

@@ -226,7 +226,9 @@ describe('video_warmup.js', () => {
     });
 
     test('does not cache if video is already cached', async () => {
-        jest.mocked(global.caches.match).mockResolvedValueOnce({}); // simulate cached
+        jest.mocked(global.caches.match).mockResolvedValueOnce(
+            /** @type {Response | Promise<Response>} */ ({})
+        ); // simulate cached
         loadScript();
         jest.runAllTimers();
         await Promise.resolve();

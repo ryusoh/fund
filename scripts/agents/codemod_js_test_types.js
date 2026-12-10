@@ -50,6 +50,9 @@
  *      resolve its declaration via the type checker and annotate bare
  *      `let x;`, `.mock.calls[i][j]` captures, or untyped callback params
  *      with an any-cast JSDoc tag.
+ *   I. TS2345 object-literal argument (missing properties / wrong shape)
+ *      passed directly to a call or construct: cast to the contextual
+ *      parameter type (same 160-char sanity cap as rule B).
  *
  * Uses the typescript@5 API via the `typescript5` npm alias: the codemod
  * needs the classic programmatic API, while the repo's `typescript` v7
@@ -100,7 +103,7 @@ function climbTo(node, kind, maxSteps = 8) {
 class Edits {
     constructor() {
         this.byFile = new Map();
-        this.counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, G: 0, H: 0, skip: 0 };
+        this.counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, G: 0, H: 0, I: 0, skip: 0 };
     }
 
     add(rule, file, start, end, text) {
@@ -576,6 +579,52 @@ function ruleNotCallable(diag, sf, checker, edits) {
     }
 }
 
+function ruleArgLiteral(diag, sf, checker, edits) {
+    const node = nodeAt(sf, diag.start);
+    const arg =
+        node.kind === ts.SyntaxKind.ObjectLiteralExpression
+            ? node
+            : climbTo(node, ts.SyntaxKind.ObjectLiteralExpression, 3);
+    if (!arg) {
+        return edits.skipped('I');
+    }
+    // The literal must be a direct argument (call or construct), not nested
+    // inside a larger expression — contextual type would be the inner one.
+    let cur = arg.parent;
+    let host = null;
+    let steps = 0;
+    while (cur && steps < 3 && !host) {
+        if (
+            (cur.kind === ts.SyntaxKind.CallExpression ||
+                cur.kind === ts.SyntaxKind.NewExpression) &&
+            cur.arguments.includes(arg)
+        ) {
+            host = cur;
+        }
+        cur = cur.parent;
+        steps += 1;
+    }
+    if (!host) {
+        return edits.skipped('I');
+    }
+    const start = arg.getStart(sf);
+    if (alreadyCasted(sf, start)) {
+        return edits.skipped('I');
+    }
+    const typeText = castableContextType(checker, arg);
+    if (!typeText) {
+        return edits.skipped('I');
+    }
+    const key = `${sf.fileName}:${start}`;
+    if (edits.seenI && edits.seenI.has(key)) {
+        return;
+    }
+    edits.seenI = edits.seenI || new Set();
+    edits.seenI.add(key);
+    edits.add('I', sf.fileName, start, start, `/** @type {${typeText}} */ (`);
+    edits.add('I', sf.fileName, arg.getEnd(sf), arg.getEnd(sf), ')');
+}
+
 function tryArityEdit(edits, sf, arrow) {
     const names = plainParams(arrow);
     if (names === undefined || arrow.parameters.some((p) => p.dotDotDotToken)) {
@@ -674,6 +723,7 @@ function main() {
         2722: (d, sf) => ruleOptionalChain(d, sf, checker, edits),
         2306: (d, sf) => ruleRequireScript(d, sf, edits),
         2349: (d, sf) => ruleNotCallable(d, sf, checker, edits),
+        2345: (d, sf) => ruleArgLiteral(d, sf, checker, edits),
     };
     for (const diag of diagnostics) {
         if (!diag.file || !TESTS_ONLY.test(diag.file.fileName)) {
@@ -694,12 +744,14 @@ function main() {
         edits.counts.E +
         edits.counts.F +
         edits.counts.G +
-        edits.counts.H;
+        edits.counts.H +
+        edits.counts.I;
     console.log(
         `${DRY ? 'would apply' : 'applied'} ${total} edits across ${files} files ` +
             `(A: ${edits.counts.A}, B: ${edits.counts.B}, C: ${edits.counts.C}, ` +
             `D: ${edits.counts.D}, E: ${edits.counts.E}, F: ${edits.counts.F}, ` +
-            `G: ${edits.counts.G}, H: ${edits.counts.H}, skipped: ${edits.counts.skip})`
+            `G: ${edits.counts.G}, H: ${edits.counts.H}, I: ${edits.counts.I}, ` +
+            `skipped: ${edits.counts.skip})`
     );
 }
 

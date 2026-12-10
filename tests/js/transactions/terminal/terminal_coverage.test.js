@@ -343,14 +343,18 @@ describe('initTerminal command processing and events', () => {
 describe('initTerminal edge cases', () => {
     it('returns early when outputContainer is missing in processCommand', async () => {
         document.body.innerHTML = '';
-        const terminal = initTerminal({});
+        const terminal = initTerminal(
+            /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({})
+        );
         await terminal.processCommand('test');
         expect(document.querySelector('.prompt-user')).toBeNull();
     });
 
     it('returns early when outputContainer is missing in appendMessage', async () => {
         document.body.innerHTML = '<input type="text" id="terminalInput" />';
-        initTerminal({});
+        initTerminal(
+            /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({})
+        );
 
         const event = new CustomEvent('transactionFilterResult', {
             detail: { count: 0, searchTerm: 'foo' },

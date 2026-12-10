@@ -3,7 +3,9 @@ import { jest } from '@jest/globals';
 
 // Mock modules
 jest.mock('../../../js/transactions/zoom.js', () => ({
-    toggleZoom: jest.fn().mockResolvedValue({ zoomed: false, message: 'Mock Zoomed Out' }),
+    toggleZoom: jest
+        .fn()
+        .mockResolvedValue(/** @type {never} */ ({ zoomed: false, message: 'Mock Zoomed Out' })),
     getZoomState: jest.fn(),
 }));
 

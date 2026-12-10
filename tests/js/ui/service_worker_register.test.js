@@ -16,7 +16,9 @@ describe('service_worker_register.js', () => {
             value: {
                 register: jest
                     .fn()
-                    .mockResolvedValue({ update: jest.fn().mockResolvedValue(undefined) }),
+                    .mockResolvedValue(
+                        /** @type {never} */ ({ update: jest.fn().mockResolvedValue(undefined) })
+                    ),
             },
         });
     });
@@ -174,7 +176,9 @@ describe('service_worker_register.js', () => {
     test('covers branch where update check fails', async () => {
         window.__SW_FORCE_SW_HOSTNAME__ = 'example.com';
         const mockUpdate = jest.fn().mockRejectedValue(new Error('Update failed'));
-        const mockRegister = jest.fn().mockResolvedValue({ update: mockUpdate });
+        const mockRegister = jest
+            .fn()
+            .mockResolvedValue(/** @type {never} */ ({ update: mockUpdate }));
         const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
         Object.defineProperty(navigator, 'serviceWorker', {

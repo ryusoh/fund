@@ -171,7 +171,11 @@ describe('dataLoader basic history loaders', () => {
         });
 
         it('ensureFilteredPricesLoaded is a no-op without active filters', async () => {
-            const calls = setupPriceFetch({ manifest: null });
+            const calls = setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest: null,
+                })
+            );
             await loadModule();
             transactionState.allTransactions = [{ security: 'AAPL' }, { security: 'VTI' }];
             transactionState.filteredTransactions = [{ security: 'AAPL' }, { security: 'VTI' }];
@@ -181,7 +185,11 @@ describe('dataLoader basic history loaders', () => {
         });
 
         it('ensureFilteredPricesLoaded is a no-op when the filter text is empty', async () => {
-            const calls = setupPriceFetch({ manifest: null });
+            const calls = setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest: null,
+                })
+            );
             await loadModule();
             transactionState.allTransactions = [{ security: 'AAPL' }, { security: 'VTI' }];
             transactionState.filteredTransactions = [{ security: 'AAPL' }];
@@ -195,10 +203,12 @@ describe('dataLoader basic history loaders', () => {
             const manifest = makeManifest({
                 AAPL: { file: `${file}.json`, sha256: file },
             });
-            const calls = setupPriceFetch({
-                manifest,
-                shardsByFile: { [`${file}.json`]: { '2024-01-01': 150 } },
-            });
+            const calls = setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest,
+                    shardsByFile: { [`${file}.json`]: { '2024-01-01': 150 } },
+                })
+            );
             await loadModule();
             transactionState.allTransactions = [{ security: 'AAPL' }, { security: 'VTI' }];
             transactionState.filteredTransactions = [{ security: 'AAPL' }];
@@ -209,7 +219,11 @@ describe('dataLoader basic history loaders', () => {
         });
 
         it('returns the current price object immediately for an empty request', async () => {
-            const calls = setupPriceFetch({ manifest: null });
+            const calls = setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest: null,
+                })
+            );
             await loadModule();
             const result = await loadHistoricalPrices([]);
             expect(result).toBe(transactionState.historicalPrices);
@@ -221,10 +235,12 @@ describe('dataLoader basic history loaders', () => {
             const manifest = makeManifest({
                 AAPL: { file: `${file}.json`, sha256: file },
             });
-            const calls = setupPriceFetch({
-                manifest,
-                shardsByFile: { [`${file}.json`]: { '2024-01-01': 150 } },
-            });
+            const calls = setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest,
+                    shardsByFile: { [`${file}.json`]: { '2024-01-01': 150 } },
+                })
+            );
             await loadModule();
             const txns = [{ security: 'AAPL' }];
             const [first, second] = await Promise.all([
@@ -244,13 +260,15 @@ describe('dataLoader basic history loaders', () => {
                 AAPL: { file: `${fileA}.json`, sha256: fileA },
                 VTI: { file: `${fileB}.json`, sha256: fileB },
             });
-            setupPriceFetch({
-                manifest,
-                shardsByFile: {
-                    [`${fileA}.json`]: { '2024-01-01': 150 },
-                    [`${fileB}.json`]: { '2024-01-01': 200 },
-                },
-            });
+            setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest,
+                    shardsByFile: {
+                        [`${fileA}.json`]: { '2024-01-01': 150 },
+                        [`${fileB}.json`]: { '2024-01-01': 200 },
+                    },
+                })
+            );
             await loadModule();
             await Promise.all([
                 loadHistoricalPrices([{ security: 'AAPL' }]),
@@ -310,10 +328,12 @@ describe('dataLoader basic history loaders', () => {
                 'BRK-B': entry,
                 BRKB: entry,
             });
-            const calls = setupPriceFetch({
-                manifest,
-                shardsByFile: { [`${file}.json`]: { '2024-01-01': 300 } },
-            });
+            const calls = setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest,
+                    shardsByFile: { [`${file}.json`]: { '2024-01-01': 300 } },
+                })
+            );
             await loadModule();
             await loadHistoricalPrices([
                 { security: 'BRK-B' },
@@ -390,10 +410,12 @@ describe('dataLoader basic history loaders', () => {
             const manifest = makeManifest({
                 AAPL: { file: `${file}.json`, sha256: file },
             });
-            const calls = setupPriceFetch({
-                manifest,
-                shardsByFile: { [`${file}.json`]: null }, // shard resolves ok but body is invalid
-            });
+            const calls = setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest,
+                    shardsByFile: { [`${file}.json`]: null }, // shard resolves ok but body is invalid
+                })
+            );
             await loadModule();
             await loadHistoricalPrices([{ security: 'AAPL' }]);
             await loadHistoricalPrices([{ security: 'AAPL' }]);
@@ -408,10 +430,12 @@ describe('dataLoader basic history loaders', () => {
             const manifest = makeManifest({
                 AAPL: { file: `${file}.json`, sha256: file },
             });
-            setupPriceFetch({
-                manifest,
-                shardsByFile: { [`${file}.json`]: { '2024-01-01': 150 } },
-            });
+            setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest,
+                    shardsByFile: { [`${file}.json`]: { '2024-01-01': 150 } },
+                })
+            );
             await loadModule();
             const first = await loadHistoricalPrices([{ security: 'AAPL' }]);
             const second = await loadHistoricalPrices([{ security: 'AAPL' }]);
@@ -426,13 +450,15 @@ describe('dataLoader basic history loaders', () => {
                 AAPL: { file: `${fileA}.json`, sha256: fileA },
                 VTI: { file: `${fileB}.json`, sha256: fileB },
             });
-            setupPriceFetch({
-                manifest,
-                shardsByFile: {
-                    [`${fileA}.json`]: { '2024-01-01': 150 },
-                    [`${fileB}.json`]: { '2024-01-01': 200 },
-                },
-            });
+            setupPriceFetch(
+                /** @type {{ manifest: any; monolith: any; shardsByFile?: {}; failUrls?: any[]; }} */ ({
+                    manifest,
+                    shardsByFile: {
+                        [`${fileA}.json`]: { '2024-01-01': 150 },
+                        [`${fileB}.json`]: { '2024-01-01': 200 },
+                    },
+                })
+            );
             await loadModule();
             const first = await loadHistoricalPrices([{ security: 'AAPL' }]);
             expect(first).toEqual({ AAPL: { '2024-01-01': 150 } });

@@ -62,13 +62,15 @@ function initTerminalSession({ beforeInit } = {}) {
         beforeInit(input);
     }
     const { initTerminal } = require('../../../../js/transactions/terminal.js');
-    initTerminal({
-        filterAndSort: jest.fn(),
-        toggleTable: jest.fn(),
-        closeAllFilterDropdowns: jest.fn(),
-        resetSortState: jest.fn(),
-        chartManager: { update: jest.fn(), redraw: jest.fn() },
-    });
+    initTerminal(
+        /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({
+            filterAndSort: jest.fn(),
+            toggleTable: jest.fn(),
+            closeAllFilterDropdowns: jest.fn(),
+            resetSortState: jest.fn(),
+            chartManager: { update: jest.fn(), redraw: jest.fn() },
+        })
+    );
     return { input };
 }
 

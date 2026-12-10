@@ -330,9 +330,11 @@ describe('TableGlassEffect', () => {
         window.getComputedStyle = originalGetComputedStyle;
 
         // Simulate mouse move over the row
-        jest.mocked(document.elementFromPoint).mockReturnValue({
-            closest: jest.fn().mockReturnValue(row1),
-        });
+        jest.mocked(document.elementFromPoint).mockReturnValue(
+            /** @type {Element} */ ({
+                closest: jest.fn().mockReturnValue(row1),
+            })
+        );
         effect.handleMouseMove({ clientX: 400, clientY: 125 });
 
         expect(effect.state.hoveredRowIndex).toBe(0);
@@ -525,7 +527,9 @@ describe('TableGlassEffect', () => {
         effect.handleMouseMove({ clientX: 0, clientY: 0 });
         expect(effect.state.hoveredRowIndex).toBe(-1);
 
-        jest.mocked(document.elementFromPoint).mockReturnValue({ closest: () => null });
+        jest.mocked(document.elementFromPoint).mockReturnValue(
+            /** @type {Element} */ ({ closest: () => null })
+        );
         effect.handleMouseMove({ clientX: 0, clientY: 0 });
         expect(effect.state.hoveredRowIndex).toBe(-1);
 
@@ -654,9 +658,11 @@ describe('TableGlassEffect', () => {
         const row1 = container.querySelector('tr');
 
         // Mock elementFromPoint to return this row when queried
-        jest.mocked(document.elementFromPoint).mockReturnValue({
-            closest: jest.fn().mockReturnValue(row1),
-        });
+        jest.mocked(document.elementFromPoint).mockReturnValue(
+            /** @type {Element} */ ({
+                closest: jest.fn().mockReturnValue(row1),
+            })
+        );
 
         // Simulate hover over the first row (top: 100, height: 50)
         // Canvas top is at the default (0).
@@ -881,9 +887,11 @@ describe('TableGlassEffect', () => {
             const testCases = [headerRow, footerRow, summaryRow, thRow];
 
             testCases.forEach((el) => {
-                jest.mocked(document.elementFromPoint).mockReturnValue({
-                    closest: jest.fn().mockReturnValue(el),
-                });
+                jest.mocked(document.elementFromPoint).mockReturnValue(
+                    /** @type {Element} */ ({
+                        closest: jest.fn().mockReturnValue(el),
+                    })
+                );
 
                 effect.handleMouseMove({ clientX: 400, clientY: 100 });
                 expect(effect.state.hoveredRowIndex).toBe(-1);
@@ -1120,9 +1128,11 @@ describe('TableGlassEffect', () => {
             effect.state.hoveredRowIndex = -1;
 
             const row1 = container.querySelector('tr');
-            jest.mocked(document.elementFromPoint).mockReturnValue({
-                closest: jest.fn().mockReturnValue(row1),
-            });
+            jest.mocked(document.elementFromPoint).mockReturnValue(
+                /** @type {Element} */ ({
+                    closest: jest.fn().mockReturnValue(row1),
+                })
+            );
 
             // Move mouse onto row 1 (X=0.5, Y=0.5)
             effect.handleMouseMove({ clientX: 600, clientY: 125 });
@@ -1163,9 +1173,11 @@ describe('TableGlassEffect', () => {
             expect(effect.rows.length).toBe(1);
             expect(effect.rows[0].element).toBe(row);
 
-            jest.mocked(document.elementFromPoint).mockReturnValue({
-                closest: jest.fn().mockReturnValue(row),
-            });
+            jest.mocked(document.elementFromPoint).mockReturnValue(
+                /** @type {Element} */ ({
+                    closest: jest.fn().mockReturnValue(row),
+                })
+            );
 
             // Simulate mouse entering the row
             effect.handleMouseMove({ clientX: 400, clientY: 125 });

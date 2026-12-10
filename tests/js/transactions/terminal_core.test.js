@@ -3,7 +3,9 @@ import { jest } from '@jest/globals';
 
 // Mock zoom module functions since they are imported by terminal.js
 jest.mock('../../../js/transactions/zoom.js', () => ({
-    toggleZoom: jest.fn().mockResolvedValue({ zoomed: false, message: 'Mock Zoomed Out' }),
+    toggleZoom: jest
+        .fn()
+        .mockResolvedValue(/** @type {never} */ ({ zoomed: false, message: 'Mock Zoomed Out' })),
     getZoomState: jest.fn(),
 }));
 
@@ -109,13 +111,15 @@ function initTerminalSession({
     }
 
     const { initTerminal } = require('../../../js/transactions/terminal.js');
-    initTerminal({
-        filterAndSort,
-        toggleTable,
-        closeAllFilterDropdowns,
-        resetSortState,
-        chartManager,
-    });
+    initTerminal(
+        /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({
+            filterAndSort,
+            toggleTable,
+            closeAllFilterDropdowns,
+            resetSortState,
+            chartManager,
+        })
+    );
 
     const submitCommand = async (command) => {
         const input = document.getElementById('terminalInput');

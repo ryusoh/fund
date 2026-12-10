@@ -45,7 +45,12 @@ describe('SvgRenderer.renderState staggering', () => {
 
     it('staggers updates across frames on initial load', () => {
         const renderer = new SvgRenderer();
-        renderer.renderState({ ...ctx, isInitialLoad: true });
+        renderer.renderState(
+            /** @type {{ byDate: any; state: any; currencySymbols: any; isInitialLoad: any; onComplete: any; }} */ ({
+                ...ctx,
+                isInitialLoad: true,
+            })
+        );
 
         // Frame 1: colours run synchronously; bevel/labels deferred
         expect(colorUtils.applyCurrencyColors).toHaveBeenCalledTimes(1);
@@ -67,7 +72,12 @@ describe('SvgRenderer.renderState staggering', () => {
 
     it('runs all passes in one frame on subsequent loads to prevent flicker', () => {
         const renderer = new SvgRenderer();
-        renderer.renderState({ ...ctx, isInitialLoad: false });
+        renderer.renderState(
+            /** @type {{ byDate: any; state: any; currencySymbols: any; isInitialLoad: any; onComplete: any; }} */ ({
+                ...ctx,
+                isInitialLoad: false,
+            })
+        );
 
         expect(colorUtils.applyCurrencyColors).toHaveBeenCalledTimes(1);
         expect(bevelGlassPlugin.applyBevelGlass).toHaveBeenCalledTimes(1);

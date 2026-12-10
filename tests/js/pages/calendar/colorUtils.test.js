@@ -150,14 +150,26 @@ describe('colorUtils', () => {
         expect(cells[0].attrCalls).toContain('POS');
 
         cells[0].attrCalls.length = 0;
-        applyCurrencyColors(d3Stub, { selectedCurrency: 'USD' }, byDate, undefined, {});
+        applyCurrencyColors(
+            d3Stub,
+            { selectedCurrency: 'USD' },
+            byDate,
+            undefined,
+            /** @type {{ type: string; range: string[]; domain: number[]; }} */ ({})
+        );
         expect(cells[0].attrCalls).toContain('POS');
 
         cells[0].attrCalls.length = 0;
-        applyCurrencyColors(d3Stub, { selectedCurrency: 'USD' }, byDate, undefined, {
-            domain: [1],
-            range: ['red'],
-        });
+        applyCurrencyColors(
+            d3Stub,
+            { selectedCurrency: 'USD' },
+            byDate,
+            undefined,
+            /** @type {{ type: string; range: string[]; domain: number[]; }} */ ({
+                domain: [1],
+                range: ['red'],
+            })
+        );
         expect(cells[0].attrCalls).toContain('POS');
 
         cells[0].attrCalls.length = 0;

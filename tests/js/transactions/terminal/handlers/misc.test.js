@@ -534,9 +534,12 @@ describe('handleLabelCommand', () => {
         transactionState.showChartLabels = true;
 
         expect(() => {
-            handleLabelCommand([], {
-                appendMessage: appendMessageMock,
-            });
+            handleLabelCommand(
+                [],
+                /** @type {{ appendMessage: any; chartManager: any; }} */ ({
+                    appendMessage: appendMessageMock,
+                })
+            );
         }).not.toThrow();
 
         expect(transactionState.showChartLabels).toBe(false);

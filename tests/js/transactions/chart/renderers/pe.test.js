@@ -236,9 +236,11 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         // Mock document/window for DOM access
         if (typeof document !== 'undefined') {
             jest.spyOn(document, 'getElementById').mockReturnValue(null);
-            jest.spyOn(window, 'getComputedStyle').mockReturnValue({
-                getPropertyValue: () => '#fff',
-            });
+            jest.spyOn(window, 'getComputedStyle').mockReturnValue(
+                /** @type {CSSStyleDeclaration} */ ({
+                    getPropertyValue: () => '#fff',
+                })
+            );
         }
     });
 

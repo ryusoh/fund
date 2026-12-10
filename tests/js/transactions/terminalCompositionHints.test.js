@@ -3,19 +3,23 @@ import { jest } from '@jest/globals';
 
 // Mock dependencies
 jest.mock('../../../js/transactions/zoom.js', () => ({
-    toggleZoom: jest.fn().mockResolvedValue({ zoomed: false, message: 'Mock Zoomed Out' }),
+    toggleZoom: jest
+        .fn()
+        .mockResolvedValue(/** @type {never} */ ({ zoomed: false, message: 'Mock Zoomed Out' })),
     getZoomState: jest.fn(),
 }));
 
 jest.mock('../../../js/transactions/dataLoader.js', () => ({
-    loadCompositionSnapshotData: jest.fn().mockResolvedValue({
-        dates: ['2023-01-01'],
-        total_values: [10000],
-        composition: {
-            AAPL: [60],
-            GOOG: [40],
-        },
-    }),
+    loadCompositionSnapshotData: jest.fn().mockResolvedValue(
+        /** @type {never} */ ({
+            dates: ['2023-01-01'],
+            total_values: [10000],
+            composition: {
+                AAPL: [60],
+                GOOG: [40],
+            },
+        })
+    ),
 }));
 
 import { initTerminal } from '../../../js/transactions/terminal.js';
@@ -52,13 +56,15 @@ function initTerminalSession() {
     transactionState.chartDateRange = { from: null, to: null };
     transactionState.selectedCurrency = 'USD';
 
-    initTerminal({
-        filterAndSort,
-        toggleTable: jest.fn(),
-        closeAllFilterDropdowns: jest.fn(),
-        resetSortState: jest.fn(),
-        chartManager,
-    });
+    initTerminal(
+        /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({
+            filterAndSort,
+            toggleTable: jest.fn(),
+            closeAllFilterDropdowns: jest.fn(),
+            resetSortState: jest.fn(),
+            chartManager,
+        })
+    );
 
     const submitCommand = async (command) => {
         const input = document.getElementById('terminalInput');

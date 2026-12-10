@@ -146,6 +146,14 @@ typecheck:js:tests` stays the raw, non-gating count.
   specifiers plus a `@`-alias passthrough keep jest's moduleNameMapper
   working.
 
+### Phase 3 iteration 3 (2026-12-10) — rule I: 874 → 822
+
+- **Rule I** (TS2345): object-literal argument (missing properties / wrong
+  shape) passed directly to a call or construct → cast to the contextual
+  parameter type via `checker.getContextualType`, same 160-char sanity cap
+  as rule B. 124 edits across 24 files; TS2345 188 → 126. The remainder
+  are non-literal arguments (arrow-shape mismatches) left for on-edit.
+
 ### Phase 3 iteration 2 (2026-12-10) — TS8024 + chartVisibility + rules G & H: 968 → 874 (tsc 5.9) / 893 (tsc 7.0.2)
 
 - **TS8024 (13 → 0)**: all 13 mismatched `@param` errors were stranded

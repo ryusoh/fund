@@ -117,7 +117,13 @@ describe('DomRenderer', () => {
         const byDate = new Map([
             ['2025-01-15', { date: '2025-01-15', valueUSD: 0.02, valueCNY: -0.02 }],
         ]);
-        r.renderState({ byDate, state: { selectedCurrency: 'CNY' }, currencySymbols: {} });
+        r.renderState(
+            /** @type {{ byDate: any; state: any; currencySymbols: any; onComplete: any; }} */ ({
+                byDate,
+                state: { selectedCurrency: 'CNY' },
+                currencySymbols: {},
+            })
+        );
         expect(cell.style.backgroundImage).toContain(RED); // CNY negative
     });
 
@@ -161,14 +167,26 @@ describe('DomRenderer', () => {
             ],
         ]);
         const state = { selectedCurrency: 'USD', labelsVisible: true, rates: { USD: 1 } };
-        r.renderState({ byDate, state, currencySymbols: { USD: '$' } });
+        r.renderState(
+            /** @type {{ byDate: any; state: any; currencySymbols: any; onComplete: any; }} */ ({
+                byDate,
+                state,
+                currencySymbols: { USD: '$' },
+            })
+        );
 
         const cell = document.querySelector('[data-date="2025-01-15"]');
         expect(cell.classList.contains('domcal-cell--labeled')).toBe(true);
         expect(cell.querySelector('.domcal-line0').textContent).toBe('15');
 
         // Toggling labels off clears the cell content
-        r.renderState({ byDate, state: { ...state, labelsVisible: false }, currencySymbols: {} });
+        r.renderState(
+            /** @type {{ byDate: any; state: any; currencySymbols: any; onComplete: any; }} */ ({
+                byDate,
+                state: { ...state, labelsVisible: false },
+                currencySymbols: {},
+            })
+        );
         expect(cell.classList.contains('domcal-cell--labeled')).toBe(false);
         expect(cell.childElementCount).toBe(0);
     });
