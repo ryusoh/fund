@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import {
     CHART_FONT_SIZE,
+    DEFAULT_CHART_PADDING,
     attachDecisionChartInteractions,
     buildDecisionChartGeometry,
     buildValuationCrosshairSnapshot,
@@ -439,7 +440,7 @@ describe('decisionChart (WO4)', () => {
                 c.lineWidth === 1 &&
                 c.dash.length === 0 &&
                 typeof c.strokeStyle === 'string' &&
-                c.strokeStyle.includes('0.38)')
+                c.strokeStyle.includes('0.48)')
         );
         expect(pastZoneBorders.length).toBe(4);
 
@@ -449,8 +450,25 @@ describe('decisionChart (WO4)', () => {
         );
         expect(futureDashedBands.length).toBe(4);
         futureDashedBands.forEach((call) => {
-            expect(call.strokeStyle).toContain('0.48)');
+            expect(call.strokeStyle).toContain('0.58)');
         });
+
+        // 4-sided outer plot rectangle border matches composition chart
+        const plotWidth = 672 - DEFAULT_CHART_PADDING.left - DEFAULT_CHART_PADDING.right;
+        const plotHeight = 226 - DEFAULT_CHART_PADDING.top - DEFAULT_CHART_PADDING.bottom;
+        const frameRectOp = fallbackCanvas.ops.find(
+            (op) =>
+                op[0] === 'rect' &&
+                op[1] === DEFAULT_CHART_PADDING.left &&
+                op[2] === DEFAULT_CHART_PADDING.top &&
+                op[3] === plotWidth &&
+                op[4] === plotHeight
+        );
+        expect(frameRectOp).toBeDefined();
+        const frameBorderStroke = fallbackCanvas.strokeCalls.find(
+            (c) => c.lineWidth === 1 && c.strokeStyle === 'rgba(128, 128, 128, 0.5)'
+        );
+        expect(frameBorderStroke).toBeDefined();
 
         // TODAY vertical divider uses white-alpha with [3, 3] dash
         const todayDivider = fallbackCanvas.strokeCalls.find(

@@ -876,14 +876,16 @@ function paintZoneBands(ctx, geometry, colors) {
                 ]
               : [];
 
-    const greenDeep = colors.greenDeepFill || 'rgba(29, 92, 46, 0.34)';
-    const greenBuy = colors.greenFill || 'rgba(29, 92, 46, 0.20)';
-    const goldRich = colors.goldFill || 'rgba(132, 102, 6, 0.20)';
-    const redSell = colors.redFill || 'rgba(129, 37, 29, 0.28)';
+    const greenDeep = colors.greenDeepFill || 'rgba(29, 92, 46, 0.50)';
+    const greenBuy = colors.greenFill || 'rgba(29, 92, 46, 0.36)';
+    const fairNeutral = colors.fairFill || 'rgba(13, 18, 30, 0.26)';
+    const goldRich = colors.goldFill || 'rgba(132, 102, 6, 0.34)';
+    const redSell = colors.redFill || 'rgba(129, 37, 29, 0.46)';
 
     [pastBandSeries, futureCurves].forEach((series) => {
         fillBandPoly(series, 'strongBuy', null, greenDeep);
         fillBandPoly(series, 'buy', 'strongBuy', greenBuy);
+        fillBandPoly(series, 'fair', 'buy', fairNeutral);
         fillBandPoly(series, 'sell', 'fair', goldRich);
         fillBandPoly(series, null, 'sell', redSell);
     });
@@ -903,7 +905,7 @@ function paintZoneBands(ctx, geometry, colors) {
             yScale,
             plotTop,
             plotBottom,
-            colorWithAlpha(color, 0.38),
+            colorWithAlpha(color, 0.48),
             1,
             false
         );
@@ -982,6 +984,11 @@ function paintAxesAndGrid(ctx, geometry, colors) {
         ctx.textAlign = 'center';
         ctx.fillText('// compressed', (plotLeft + xToday) / 2, plotBottom + (isMobile ? 8 : 10));
     }
+    ctx.strokeStyle = colors.frameBorder || 'rgba(128, 128, 128, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.rect(plotLeft, plotTop, plotWidth, plotHeight);
+    ctx.stroke();
     ctx.restore();
 }
 
@@ -1035,7 +1042,7 @@ function paintCurvesAndRays(ctx, geometry, colors) {
             yScale,
             plotTop,
             plotBottom,
-            colorWithAlpha(color, 0.48),
+            colorWithAlpha(color, 0.58),
             1,
             true
         );
@@ -1054,11 +1061,11 @@ function paintCurvesAndRays(ctx, geometry, colors) {
                 ctx,
                 xToday,
                 plotRight,
-                colorWithAlpha(baseDarkBlue, 0.28),
-                colorWithAlpha(baseLightBlue, 0.14)
+                colorWithAlpha(baseDarkBlue, 0.44),
+                colorWithAlpha(baseLightBlue, 0.26)
             ) ||
             colors.scenarioFill ||
-            'rgba(13, 59, 102, 0.26)';
+            'rgba(13, 59, 102, 0.40)';
         ctx.beginPath();
         for (let i = 0; i < bullRay.points.length; i++) {
             ctx.lineTo(

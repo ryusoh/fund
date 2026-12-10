@@ -70,15 +70,17 @@ const PANE_MARKUP = `
 const PANE_CHART_COLORS = {
     grid: 'rgba(255, 255, 255, 0.08)',
     divider: 'rgba(255, 255, 255, 0.25)',
+    frameBorder: 'rgba(128, 128, 128, 0.5)',
     line: '#c9d1d9',
     muted: '#8b949e',
     gold: '#f0b90b',
     green: '#34a853',
-    greenFill: 'rgba(29, 92, 46, 0.20)',
-    greenDeepFill: 'rgba(29, 92, 46, 0.34)',
-    goldFill: 'rgba(132, 102, 6, 0.20)',
-    redFill: 'rgba(129, 37, 29, 0.28)',
-    scenarioFill: 'rgba(13, 59, 102, 0.26)',
+    greenFill: 'rgba(29, 92, 46, 0.36)',
+    greenDeepFill: 'rgba(29, 92, 46, 0.50)',
+    fairFill: 'rgba(13, 18, 30, 0.26)',
+    goldFill: 'rgba(132, 102, 6, 0.34)',
+    redFill: 'rgba(129, 37, 29, 0.46)',
+    scenarioFill: 'rgba(13, 59, 102, 0.40)',
     red: '#ea4335',
     blue: '#64b5f6',
 };
@@ -119,10 +121,10 @@ function syncPaneChartColors() {
         }
     });
     const fillSpecs = [
-        ['greenFill', PANE_CHART_COLORS.green, 0.55, 0.2],
-        ['greenDeepFill', PANE_CHART_COLORS.green, 0.55, 0.34],
-        ['goldFill', PANE_CHART_COLORS.gold, 0.55, 0.2],
-        ['redFill', PANE_CHART_COLORS.red, 0.55, 0.28],
+        ['greenFill', PANE_CHART_COLORS.green, 0.55, 0.36],
+        ['greenDeepFill', PANE_CHART_COLORS.green, 0.55, 0.5],
+        ['goldFill', PANE_CHART_COLORS.gold, 0.55, 0.34],
+        ['redFill', PANE_CHART_COLORS.red, 0.55, 0.46],
     ];
     for (let i = 0; i < fillSpecs.length; i++) {
         const [key, hex, factor, alpha] = fillSpecs[i];

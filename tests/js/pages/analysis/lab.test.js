@@ -646,9 +646,9 @@ describe('analysis lab 2-view controller (WO5)', () => {
         root.style.setProperty('--red-color', '#ea4335');
         syncPaneChartColors();
 
-        expect(PANE_CHART_COLORS.greenFill).toBe('rgba(29, 92, 46, 0.2)');
-        expect(PANE_CHART_COLORS.greenDeepFill).toBe('rgba(29, 92, 46, 0.34)');
-        expect(PANE_CHART_COLORS.goldFill).toBe('rgba(132, 102, 6, 0.2)');
-        expect(PANE_CHART_COLORS.redFill).toBe('rgba(129, 37, 29, 0.28)');
+        expect(PANE_CHART_COLORS.greenFill).toBe('rgba(29, 92, 46, 0.36)');
+        expect(PANE_CHART_COLORS.greenDeepFill).toBe('rgba(29, 92, 46, 0.5)');
+        expect(PANE_CHART_COLORS.goldFill).toBe('rgba(132, 102, 6, 0.34)');
+        expect(PANE_CHART_COLORS.redFill).toBe('rgba(129, 37, 29, 0.46)');
     });
 });
