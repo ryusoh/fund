@@ -2,6 +2,7 @@
 """Pre-calculate statistics and ratios for the frontend terminal."""
 
 import json
+import sys
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, getcontext
 from pathlib import Path
@@ -9,6 +10,12 @@ from typing import Any, Dict, List, Optional, Tuple, cast
 
 import numpy as np
 import pandas as pd
+
+_REPO_ROOT = str(Path(__file__).resolve().parents[2])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
 getcontext().prec = 12
 
@@ -669,9 +676,18 @@ def _compute_series_ratios(
     )
 
     beta, alpha, info_ratio = _compute_relative_metrics(returns, bench_returns, risk_free_rate)
+    excess_vals = [float(v) - rf_daily for v in returns]
+    psr_stats = compute_probabilistic_sharpe(
+        excess_vals,
+        benchmark_sr_annual=0.0,
+        periods_per_year=float(TRADING_DAYS_PER_YEAR),
+    )
+    psr_raw = psr_stats['psr']
+    psr = float(psr_raw) if isinstance(psr_raw, (int, float)) else None
     return {
         'sharpe': sharpe,
         'sortino': sortino,
+        'psr': psr,
         'beta': beta,
         'alpha': alpha,
         'info_ratio': info_ratio,
@@ -705,6 +721,7 @@ def calculate_ratios(
             item['name'],
             _format_ratio_value(item['sharpe'], '.3f'),
             _format_ratio_value(item['sortino'], '.3f'),
+            _format_ratio_value(item.get('psr'), '.1%'),
             _format_ratio_value(item['beta'], '.2f'),
             _format_ratio_value(item['alpha'], '+.2%'),
             _format_ratio_value(item['info_ratio'], '.3f'),
@@ -714,9 +731,9 @@ def calculate_ratios(
 
     table, _ = render_box_table(
         title='RISK RATIOS',
-        headers=['Series', 'Sharpe', 'Sortino', 'Beta', 'Alpha', 'Info Ratio'],
+        headers=['Series', 'Sharpe', 'Sortino', 'PSR(>0)', 'Beta', 'Alpha', 'Info Ratio'],
         rows=rows,
-        alignments=['left', 'right', 'right', 'right', 'right', 'right'],
+        alignments=['left', 'right', 'right', 'right', 'right', 'right', 'right'],
     )
 
     indent = '  '
@@ -726,6 +743,7 @@ def calculate_ratios(
         '',
         f"{indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday returns)",
         f"{indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f/252",
+        f"{indent}- PSR(>0): Probabilistic Sharpe Ratio P(true Sharpe > 0) adjusted for skew, kurtosis & N",
         f"{indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. {benchmark_key}",
         f"{indent}- Info Ratio: Annualized active return vs. {benchmark_key} / Tracking Error",
     ]

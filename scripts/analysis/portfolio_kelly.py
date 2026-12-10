@@ -309,11 +309,59 @@ def compute_portfolio_brb_bound(
     return min(1.0, max(0.0, math.exp(lam_star * math.log(1.0 - float(max_drawdown)))))
 
 
+def _pca_metrics_from_matrix(matrix: np.ndarray) -> dict[str, float]:
+    if matrix.ndim != 2 or not bool(np.all(np.isfinite(matrix))):
+        return {"pc1Share": 1.0, "effectiveBets": 1.0}
+    evals = np.maximum(np.linalg.eigvalsh(matrix), 0.0)
+    total = float(np.sum(evals))
+    if total <= 1e-18:
+        return {"pc1Share": 1.0, "effectiveBets": 1.0}
+    probs = evals[evals > 1e-12] / total
+    if probs.size == 0:
+        return {"pc1Share": 1.0, "effectiveBets": 1.0}
+    pc1 = float(np.max(probs))
+    eff_bets = float(math.exp(-float(np.sum(probs * np.log(probs)))))
+    return {"pc1Share": round(pc1, 4), "effectiveBets": round(eff_bets, 2)}
+
+
+def compute_pca_concentration(
+    daily_returns: np.ndarray,
+    weights: np.ndarray | None = None,
+) -> dict[str, float]:
+    """Compute PC1 variance share and entropy effective number of independent bets."""
+    if daily_returns.ndim != 2 or daily_returns.shape[0] < 2 or daily_returns.shape[1] < 2:
+        return {"pc1Share": 1.0, "effectiveBets": 1.0}
+    if weights is None:
+        return _pca_metrics_from_matrix(np.corrcoef(daily_returns, rowvar=False))
+
+    n_assets = daily_returns.shape[1]
+    risky_w = np.asarray(weights[:n_assets], dtype=np.float64)
+    total_w = float(np.sum(risky_w))
+    if total_w <= 0.0:
+        return {"pc1Share": 1.0, "effectiveBets": 1.0}
+    w_norm = risky_w / total_w
+    active = w_norm > 1e-9
+    if int(np.sum(active)) <= 1:
+        return {"pc1Share": 1.0, "effectiveBets": 1.0}
+    weighted_rets = daily_returns[:, active] * w_norm[active]
+    return _pca_metrics_from_matrix(np.cov(weighted_rets, rowvar=False, ddof=1))
+
+
+def compute_daily_cvar(simple_returns: np.ndarray, alpha: float = 0.05) -> float:
+    """Compute empirical daily Expected Shortfall (mean of worst alpha tail)."""
+    if simple_returns.size == 0:
+        return 0.0
+    cutoff = float(np.quantile(simple_returns, alpha))
+    tail = simple_returns[simple_returns <= cutoff]
+    return float(np.mean(tail)) if tail.size > 0 else cutoff
+
+
 def _portfolio_stats(
     gross_returns: np.ndarray,
     weights: np.ndarray,
     symbols: list[str],
     max_drawdown: float,
+    daily_returns: np.ndarray | None = None,
 ) -> dict[str, Any]:
     wealth = gross_returns @ weights
     log_rets = np.log(wealth)
@@ -321,12 +369,21 @@ def _portfolio_stats(
     ann_geo = math.exp(float(np.mean(log_rets)) * TRADING_DAYS_PER_YEAR) - 1.0
     ann_vol = float(np.std(simple_rets, ddof=1) * math.sqrt(TRADING_DAYS_PER_YEAR))
     dd_bound = compute_portfolio_brb_bound(gross_returns, weights, max_drawdown=max_drawdown)
+    cvar95 = compute_daily_cvar(simple_rets, alpha=0.05)
+    pca = (
+        compute_pca_concentration(daily_returns, weights)
+        if daily_returns is not None
+        else {"pc1Share": 1.0, "effectiveBets": 1.0}
+    )
     return {
         "weights": {sym: round(float(weights[i]), 6) for i, sym in enumerate(symbols)},
         "cashWeight": round(float(weights[-1]), 6),
         "expectedGeoCagr": round(ann_geo, 6),
         "annualizedVol": round(ann_vol, 6),
+        "dailyCvar95": round(cvar95, 6),
         "brbDrawdownBound": round(dd_bound, 6),
+        "pc1RiskShare": pca["pc1Share"],
+        "effectiveBets": pca["effectiveBets"],
     }
 
 
@@ -561,19 +618,24 @@ def analyze_portfolio_kelly(
     )
 
     allocations = {
-        "current": _portfolio_stats(gross, w_current, selected, max_drawdown),
-        "perTickerHalfKelly": _portfolio_stats(gross, w_half_k, selected, max_drawdown),
-        "jointFullKellyCapped": _portfolio_stats(gross, w_joint_full_cap, selected, max_drawdown),
+        "current": _portfolio_stats(gross, w_current, selected, max_drawdown, daily_returns),
+        "perTickerHalfKelly": _portfolio_stats(
+            gross, w_half_k, selected, max_drawdown, daily_returns
+        ),
+        "jointFullKellyCapped": _portfolio_stats(
+            gross, w_joint_full_cap, selected, max_drawdown, daily_returns
+        ),
         "jointBrbCapped": {
-            **_portfolio_stats(gross, w_joint_brb_cap, selected, max_drawdown),
+            **_portfolio_stats(gross, w_joint_brb_cap, selected, max_drawdown, daily_returns),
             "nu": round(nu_cap, 8),
         },
         "jointBrbUncapped": {
-            **_portfolio_stats(gross, w_joint_brb_uncap, selected, max_drawdown),
+            **_portfolio_stats(gross, w_joint_brb_uncap, selected, max_drawdown, daily_returns),
             "nu": round(nu_uncap, 8),
         },
     }
     avg_rho = _weighted_avg_corr(daily_returns, w_current)
+    universe_pca = compute_pca_concentration(daily_returns)
     macro_stress = compute_macro_state_stress(
         configs, selected, allocations, risk_free_rate=risk_free_rate
     )
@@ -589,6 +651,7 @@ def analyze_portfolio_kelly(
         "targetCagrs": {sym: round(c, 6) for sym, c in zip(selected, cagrs, strict=True)},
         "maxWeights": {sym: round(w, 6) for sym, w in zip(selected, max_weights, strict=True)},
         "currentWeightedAvgCorr": round(avg_rho, 4) if avg_rho is not None else None,
+        "universePca": universe_pca,
         "allocations": allocations,
         "macroStateStress": macro_stress,
     }
@@ -604,8 +667,8 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
             f"n={result['tradingDays']}d, DD<={result['maxDrawdown']:.0%}, "
             f"tol={result['drawdownTolerance']:.0%}, lam={result['lambda']:.2f})"
         ),
-        f"{'Allocation':<22} {header_cols} | {'GeoCAGR':>8} {'Vol':>7} {'P(DD)ub':>8}",
-        "-" * (48 + 8 * (len(tickers) + 1)),
+        f"{'Allocation':<22} {header_cols} | {'GeoCAGR':>8} {'Vol':>7} {'CVaR95':>8} {'P(DD)ub':>8} {'EffBets':>7}",
+        "-" * (65 + 8 * (len(tickers) + 1)),
     ]
     labels = [
         ("current", "Current"),
@@ -621,11 +684,21 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
         lines.append(
             f"{label:<22} {w_cells} {c_cell} | "
             f"{entry['expectedGeoCagr']:>7.2%} {entry['annualizedVol']:>6.1%} "
-            f"{entry['brbDrawdownBound']:>7.2%}"
+            f"{entry['dailyCvar95']:>+7.2%} {entry['brbDrawdownBound']:>7.2%} "
+            f"{entry['effectiveBets']:>7.2f}"
         )
     avg_rho = result.get("currentWeightedAvgCorr")
+    universe_pca = result.get("universePca")
+    summary_bits: list[str] = []
     if avg_rho is not None:
-        lines.append(f"Current weighted-avg pairwise correlation: {avg_rho:+.3f}")
+        summary_bits.append(f"Current weighted-avg pairwise corr: {avg_rho:+.3f}")
+    if isinstance(universe_pca, dict):
+        summary_bits.append(
+            f"Universe corr PCA: PC1 {universe_pca['pc1Share']:.1%}, "
+            f"EffBets {universe_pca['effectiveBets']:.2f}"
+        )
+    if summary_bits:
+        lines.append(" | ".join(summary_bits))
     macro_stress = result.get("macroStateStress") or []
     if macro_stress:
         lines.extend(

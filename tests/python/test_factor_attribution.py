@@ -215,6 +215,9 @@ def test_end_to_end_cli_with_factors_csv_and_offline_guard(
     assert set(captured["models"].keys()) == {"CAPM", "Carhart-4", "FF5+Mom", "Buffett-6 (FKP)"}
     assert captured["n_months"] == n
     assert np.isfinite(captured["sharpe_monthly"])
+    assert captured["psr_zero"] is not None and 0.0 <= captured["psr_zero"] <= 1.0
+    assert captured["sharpe_t_stat"] is not None and np.isfinite(captured["sharpe_t_stat"])
+    assert captured["kurtosis"] is not None and captured["kurtosis"] > 0.0
 
     # Also test plain text table output
     exit_code_txt = main(
@@ -230,6 +233,7 @@ def test_end_to_end_cli_with_factors_csv_and_offline_guard(
     assert exit_code_txt == 0
     out_txt = capsys.readouterr().out
     assert "Buffett's Alpha Factor Attribution" in out_txt
+    assert "PSR(>0)=" in out_txt
     assert "Buffett-6 (FKP)" in out_txt
 
     # Offline guard fails cleanly when cache is absent

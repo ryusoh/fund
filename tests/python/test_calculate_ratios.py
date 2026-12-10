@@ -479,13 +479,17 @@ class TestCalculateRatios(unittest.TestCase):
         self.assertAlmostEqual(m_p['beta'], 1.50, places=2)
         self.assertAlmostEqual(m_p['alpha'], 0.0002 * 252, places=3)
         self.assertIsNotNone(m_p['info_ratio'])
+        self.assertIsNotNone(m_p['psr'])
+        self.assertGreater(m_p['psr'], 0.5)
 
         m_m = self.cr._compute_series_ratios(wk_m, wk_m, 0.04)
         self.assertAlmostEqual(m_m['beta'], 1.0, places=6)
         self.assertAlmostEqual(m_m['alpha'], 0.0, places=6)
         self.assertIsNone(m_m['info_ratio'])
+        self.assertIsNotNone(m_m['psr'])
 
         table = self.cr.calculate_ratios(series_map, risk_free_rate=0.04)
+        self.assertIn("PSR(>0)", table)
         self.assertIn("1.50", table)
         self.assertIn("+5.04%", table)
 

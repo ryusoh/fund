@@ -20,6 +20,11 @@ import pandas as pd
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
+
 DEFAULT_PERF_PATH = ROOT / "data" / "output" / "performance_series.json"
 DEFAULT_CACHE_DIR = ROOT / ".agents" / "state" / "factors"
 
@@ -404,6 +409,9 @@ def analyze_portfolio_factors(
     mean_excess_ann = float(port_excess.mean()) * 12.0
     vol_excess_ann = float(port_excess.std(ddof=1)) * math.sqrt(12.0)
     sharpe_monthly = mean_excess_ann / vol_excess_ann if vol_excess_ann > 1e-12 else 0.0
+    psr_stats = compute_probabilistic_sharpe(
+        port_excess.tolist(), benchmark_sr_annual=0.0, periods_per_year=12.0
+    )
 
     models_out: dict[str, dict[str, Any]] = {}
     for model_name, cols in FACTOR_MODELS.items():
@@ -432,12 +440,23 @@ def analyze_portfolio_factors(
         "excess_return_annual": mean_excess_ann,
         "excess_vol_annual": vol_excess_ann,
         "sharpe_monthly": sharpe_monthly,
+        "sharpe_t_stat": psr_stats["sharpe_t_stat"],
+        "psr_zero": psr_stats["psr"],
+        "skewness": psr_stats["skewness"],
+        "kurtosis": psr_stats["kurtosis"],
         "models": models_out,
     }
 
 
 def format_attribution_report(report: dict[str, Any]) -> str:
     """Format a compact plain-text terminal report for factor attribution results."""
+    psr_val = report.get("psr_zero")
+    t_val = report.get("sharpe_t_stat")
+    psr_bit = (
+        f" | PSR(>0)={float(psr_val):.1%} (t={float(t_val):.2f})"
+        if isinstance(psr_val, (int, float)) and isinstance(t_val, (int, float))
+        else ""
+    )
     lines = [
         f"Buffett's Alpha Factor Attribution — {report['series']} ({report['region']} factors)",
         (
@@ -445,7 +464,7 @@ def format_attribution_report(report: dict[str, Any]) -> str:
             f"(N={report['n_months']} months) | "
             f"Monthly Excess Return={report['excess_return_annual']:+.2%}/yr, "
             f"Vol={report['excess_vol_annual']:.2%}/yr, "
-            f"Sharpe={report['sharpe_monthly']:.3f}"
+            f"Sharpe={report['sharpe_monthly']:.3f}{psr_bit}"
         ),
         "",
         "Model             N  Alpha/yr (t_HAC)   MKT(t)    SMB(t)    HML(t)    UMD(t)    BAB(t)    QMJ(t)    R2   AdjR2    IR",

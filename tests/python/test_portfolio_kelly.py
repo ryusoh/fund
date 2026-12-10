@@ -276,7 +276,43 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
     text = portfolio_kelly.format_portfolio_kelly_report(payload)
     assert "Shared Macro-State Stress Test" in text
     assert "ai_capex_bust" in text
+    assert "CVaR95" in text
+    assert "EffBets" in text
+    assert "Universe corr PCA:" in text
     assert "$" not in text
+
+
+def test_pca_concentration_and_daily_cvar_edge_and_orthogonal_cases() -> None:
+    rng = np.random.default_rng(9)
+    x = rng.normal(0.0, 0.01, size=120)
+    # Orthogonal equal-vol returns -> ~2.0 effective bets, ~0.5 PC1 share
+    y = rng.normal(0.0, 0.01, size=120)
+    y = y - (np.dot(x, y) / np.dot(x, x)) * x
+    y = y * (np.std(x, ddof=1) / np.std(y, ddof=1))
+    ortho = np.column_stack([x, y])
+
+    unweighted = portfolio_kelly.compute_pca_concentration(ortho)
+    assert unweighted["pc1Share"] == pytest.approx(0.5, abs=0.02)
+    assert unweighted["effectiveBets"] == pytest.approx(2.0, abs=0.05)
+
+    equal_w = np.array([0.5, 0.5, 0.0], dtype=np.float64)
+    weighted_eq = portfolio_kelly.compute_pca_concentration(ortho, equal_w)
+    assert weighted_eq["effectiveBets"] == pytest.approx(2.0, abs=0.05)
+
+    single_w = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+    weighted_one = portfolio_kelly.compute_pca_concentration(ortho, single_w)
+    assert weighted_one == {"pc1Share": 1.0, "effectiveBets": 1.0}
+
+    # Perfectly correlated pair -> ~1.0 effective bet
+    collinear = np.column_stack([x, 2.0 * x])
+    coll_pca = portfolio_kelly.compute_pca_concentration(collinear)
+    assert coll_pca["pc1Share"] == pytest.approx(1.0, abs=1e-4)
+    assert coll_pca["effectiveBets"] == pytest.approx(1.0, abs=1e-2)
+
+    # Empirical daily CVaR(95%) equals mean of worst 5%
+    sample = np.array([-0.10, -0.06, -0.02, 0.01, 0.02, 0.03] * 4, dtype=np.float64)
+    assert portfolio_kelly.compute_daily_cvar(sample, alpha=0.05) == pytest.approx(-0.10, abs=1e-9)
+    assert portfolio_kelly.compute_daily_cvar(np.array([], dtype=np.float64)) == 0.0
 
 
 def test_portfolio_brb_bound_flat_return_is_zero() -> None:

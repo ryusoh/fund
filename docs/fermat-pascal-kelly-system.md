@@ -372,12 +372,14 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    (`solve_joint_brb_kelly`) until $\mathbb{E}[(r_t^\top b)^{-\lambda}] \le 1$.
 3. **Diagnostic output:** Compares `Current`, `Per-Ticker 1/2K`, `Joint FullK
 (capped)`, `Joint BRB (capped)`, and `Joint BRB (uncapped)` with annualized
-   geometric CAGR, volatility, `compute_portfolio_brb_bound`, weighted
-   average pairwise correlation $\bar{\rho}$, and shared discrete `macroState`
-   stress tests (`compute_macro_state_stress`, stressing correlated clusters
-   such as `ai_capex` across `Current` vs. `Joint BRB (capped)` while falling
-   back to expected wealth for orthogonal assets). Privacy-safe (weights and
-   ratios only; zero dollar balances or share counts).
+   geometric CAGR, volatility, empirical daily `CVaR(95%)`,
+   `compute_portfolio_brb_bound`, PCA risk concentration (`EffBets` /
+   `pc1RiskShare` and `universePca`), weighted average pairwise correlation
+   $\bar{\rho}$, and shared discrete `macroState` stress tests
+   (`compute_macro_state_stress`, stressing correlated clusters such as
+   `ai_capex` across `Current` vs. `Joint BRB (capped)` while falling back to
+   expected wealth for orthogonal assets). Privacy-safe (weights and ratios
+   only; zero dollar balances or share counts).
 
 ---
 
@@ -702,8 +704,10 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
   (eliminating calendar-day weekend forward-fill distortion) using
   `DEFAULT_RISK_FREE_RATE = 0.04` (matching the Kelly numeraire), full-sample
   downside semi-deviation below the daily risk-free minimum acceptable return
-  (`r_f / 252`), and `^GSPC`-benchmarked CAPM `Beta`, annualized Jensen's
-  `Alpha`, and `Info Ratio` (active return ÷ tracking error).
+  (`r_f / 252`), skew/kurtosis-adjusted Probabilistic Sharpe Ratio (`PSR(>0)` via
+  `scripts/utils/sharpe_stats.py`), and `^GSPC`-benchmarked CAPM `Beta`,
+  annualized Jensen's `Alpha`, and `Info Ratio` (active return ÷ tracking
+  error).
 - **Offline Multi-Factor Attribution (`scripts/analysis/factor_attribution.py`,
   `make factor-attribution`):** Regresses monthly TWRR excess returns
   (`data/output/performance_series.json` minus real Ken French 1-month T-bill
@@ -711,8 +715,8 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
   factor series cached under gitignored `.agents/state/factors/` (never fetched
   during nightly CI). Reports CAPM, Carhart 4-Factor, FF5+MOM, and
   Frazzini–Kabiller–Pedersen 6-Factor (`MKT + SMB + HML + UMD + BAB + QMJ`) with
-  classical OLS and Newey–West HAC t-statistics, `R²`, residual volatility, and
-  appraisal ratio.
+  classical OLS and Newey–West HAC t-statistics, `R²`, residual volatility,
+  appraisal ratio, and monthly `PSR(>0)` / Sharpe t-stat.
 
 ---
 
