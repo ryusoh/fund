@@ -224,6 +224,33 @@ def test_a_withdrawal_takes_money_out_without_distorting_the_return():
     assert twrr_index.iloc[-1] == pytest.approx(1.10)
 
 
+def test_full_liquidation_and_reinvestment_preserve_the_linked_return():
+    # Given an investor who sells every share at cost, then later contributes
+    # $50 to buy back in before the price rises from $10 to $11.
+    transactions = _transactions(
+        [
+            ('2024-01-01', 'BUY', 'ACME', 10, 10.0),
+            ('2024-01-02', 'SELL', 'ACME', 10, 10.0),
+            ('2024-01-03', 'BUY', 'ACME', 5, 10.0),
+        ]
+    )
+    prices = {
+        '2024-01-01': {'ACME': 10.0},
+        '2024-01-02': {'ACME': 10.0},
+        '2024-01-03': {'ACME': 10.0},
+        '2024-01-04': {'ACME': 11.0},
+    }
+
+    # When the pipeline links the returns through the zero-balance day.
+    _, holdings, market_value, twrr_index = _run_pipeline(transactions, prices)
+
+    # Then the complete withdrawal and new deposit are neutral flows, while
+    # only the later $10 -> $11 price move contributes +10% to total TWRR.
+    assert holdings['ACME'].tolist() == [10.0, 0.0, 5.0, 5.0]
+    assert market_value.tolist() == [100.0, 0.0, 50.0, 55.0]
+    assert twrr_index.tolist() == pytest.approx([1.0, 1.0, 1.0, 1.1])
+
+
 def test_a_zero_price_transaction_creates_no_external_cashflow():
     # Given an investor who buys 10 shares of ACME for $100 on day 1 and also
     # receives 3 free shares of SPINOFF recorded at a zero price (a spin-off
