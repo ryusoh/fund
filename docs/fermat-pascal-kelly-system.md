@@ -85,6 +85,7 @@ flowchart TD
 | Math, data contract & decision engine | [docs/fermat-pascal-kelly-system.md](fermat-pascal-kelly-system.md)                           | This document                                           |
 | Terminal valuation UI & charts        | [docs/ui/analysis-ui.md](ui/analysis-ui.md)                                                   | `plot valuation` (`p val`), Decision Board & Chart      |
 | Thesis authoring & gap-audit workflow | [thesis-update SKILL](../.agents/skills/thesis-update/SKILL.md)                               | `/thesis-update`, `/deep-research`, `/anki-capture`     |
+| Watchlist ticker onboarding           | [watchlist-add SKILL](../.agents/skills/watchlist-add/SKILL.md)                               | `/watchlist-add <TICKER>`; full initial analysis parity |
 | Investment thesis markdown template   | [docs/thesis-template.md](thesis-template.md)                                                 | Template for `docs/thesis/<TICKER>.md`                  |
 | SEC EDGAR filings adapter             | [docs/data/filings-adapter.md](data/filings-adapter.md)                                       | `scripts.analysis.filings_adapter` CLI & confirm pass   |
 | Portfolio risk & factor attribution   | [scripts/ratios/calculate_ratios.py](../scripts/ratios/calculate_ratios.py)                   | Plus `scripts/analysis/factor_attribution.py`           |
