@@ -439,6 +439,7 @@ def buy_shares(
             f"\nNew ticker {ticker} added. Run these before committing:\n"
             f"  venv/bin/python -m scripts.data.update_fund_data\n"
             f"  venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker {ticker} --apply\n"
+            f"  venv/bin/python scripts/portfolio/reconcile_holdings.py --create-baseline\n"
             f"  # Add assets/logos/{ticker.lower()}.png and a TICKER_TO_LOGO_MAP entry in js/config.js"
         )
     return (ticker, shares_bought, purchase_price)

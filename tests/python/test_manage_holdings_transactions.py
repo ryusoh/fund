@@ -355,6 +355,7 @@ class TestMainIntegration:
         assert "update_fund_data" in out
         assert "scenario_checkpoints" in out
         assert "TICKER_TO_LOGO_MAP" in out
+        assert "create-baseline" in out
 
     def test_buy_existing_ticker_no_reminder(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]

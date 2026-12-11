@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "as_of": "2026-12-08",
+  "as_of": "2026-12-12",
   "transactions": {
     "path": "/Users/lz/dev/fund/data/transactions.csv",
-    "row_count": 2713,
-    "sha256": "ea169fd154058d9873f517f2d4dcfa3fc0765253c64b7a4e8afb61e0f80a2406"
+    "row_count": 2722,
+    "sha256": "faa801c4bad58ed900928aa7dba892c01bbb62cc364de6da4536b119f939b841"
   },
   "splits": {
     "path": "/Users/lz/dev/fund/data/split_history.csv",
@@ -14,18 +14,23 @@
   "lots": {
     "ANET": {
       "lot_id": "LEGACY_AGGREGATE",
-      "quantity": "2418.3604",
-      "total_cost": "151147.525"
+      "quantity": "2000.3604",
+      "total_cost": "114480.625692"
     },
     "GOOG": {
       "lot_id": "LEGACY_AGGREGATE",
       "quantity": "943.303",
       "total_cost": "186632.49855"
     },
+    "NVDA": {
+      "lot_id": "LEGACY_AGGREGATE",
+      "quantity": "720.7313",
+      "total_cost": "90137.0506473786"
+    },
     "PDD": {
       "lot_id": "LEGACY_AGGREGATE",
-      "quantity": "3138.4802",
-      "total_cost": "334178.8938728672"
+      "quantity": "3000.4802",
+      "total_cost": "317660.838774"
     },
     "VT": {
       "lot_id": "LEGACY_AGGREGATE",
