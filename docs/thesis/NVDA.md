@@ -278,6 +278,7 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
 - What happened:
     - Completed `/watchlist-add NVDA` onboarding backed by 4-stream `/deep-research NVDA` and independent confirm pass (11/11 SEC claim groups PASS at 80% confidence via `filings_adapter verify`, plus direct SEC EDGAR Ex. 99.1/99.2/99.3 cross-checks). Findings persisted in `docs/research/tickers/nvda-initial-thesis.md`.
     - Pinned `model.preferences.overrides.eps = $8.36` (4-quarter Operating Non-GAAP EPS including SBC, stripping `+$30,965M` TTM pre-tax equity-securities marks).
+    - Verified official Q3 FY27 IR transcript PDF ([NVDA-3Q27-Earnings-Transcript.pdf](https://s201.q4cdn.com/141608511/files/content_files/NVDA-3Q27-Earnings-Transcript.pdf)): confirmed `>$21B` Q3 total networking (validating `ANET`'s citation), `~$20B` Vera Rubin debut quarter, and pre-leasing FY28 `~75% YoY` growth / `72%–73%` GM recovery outlook (caveat: `2026-11-17` call predated the Dec 9 ICFR 10-Q and Dec 10 overseas leasing shift).
 - Impact on scenarios:
     - Initial 5-year Fermat–Pascal grid set: **Bull `0.20` (`+20%` CAGR / `24x`), Base `0.50` (`+8%` CAGR / `18x`, driver-backed `$631.64B` FY32 revenue / `45%` net margin / `23,150M` shares = `$12.28` EPS), Bear `0.30` (`-10%` CAGR / `12x`)**, shared `ai_capex_*` macroState.
 - Impact on assumptions:
@@ -298,9 +299,8 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
     - Remediation timeline for ICFR material weaknesses and whether PwC issues an unqualified FY2027 ICFR opinion with zero restatement.
     - Standalone counterparty credit quality of OpenAI (`$105B` SB Energy Ohio guarantee + indirect revenue concentration) and neocloud partners (`$32B` agreements, `$109.75B` equity book), plus cancelability of `$390B` supply commitments.
     - HSR/EU/DOJ antitrust disposition of the pending `$11.9B` Hugging Face acquisition and DOJ scrutiny of the `$17B` Groq license/acqui-hire.
-    - `UNVERIFIED` transcript-only Q3 call claims (`FY28 ~75% YoY revenue growth`, `Vera Rubin ~$20B debut quarter`, `Q3 Networking >$21B`) pending official IR webcast audio/captions.
+    - Whether the `2026-12-10` overseas regional-cloud retained-ownership leasing overhaul forces management to revise its pre-leasing `2026-11-17` FY28 outlook (`~75% YoY` revenue growth, `72%–73%` GM).
 - Planned research:
-    - Audit FY27 10-K ICFR remediation and leasing disclosures on filing (`2027-03-05` review window).
-    - Cross-ticker follow-up (requires user approval): evaluate adding `NVDA` to `data/analysis/risk_policy.json` `ai_capex` thematic cluster and auditing `ANET`'s Q3 NVDA networking citation.
+    - Audit FY27 10-K ICFR remediation and leasing disclosures on filing (`2027-03-05` review window); cross-ticker `ai_capex` cluster (`5f35abceb`) and `ANET` `>$21B` citation audit completed `2026-12-11`.
 
 {% endraw %}

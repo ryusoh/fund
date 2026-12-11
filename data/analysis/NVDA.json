@@ -187,7 +187,8 @@
             "Profitability and operating EPS scale: Q3 GAAP GM 74.8%, operating income $77,520M (66.9% OPM), Operating Non-GAAP EPS (incl. SBC) $2.68; 4-quarter Operating Non-GAAP EPS totals $8.36 ($203,341M net income) [Ex. 99.2].",
             "Q4 FY27 outlook (14-week quarter) guides revenue to $130.0B +/- 3% with zero China Data Center compute revenue assumed [Q3 FY27 Ex. 99.1/99.2].",
             "Full-stack ecosystem breadth: Vera Rubin NVL72 ramping into hyperscalers and neoclouds alongside Spectrum-X Ethernet, BlueField-4, and Vera CPUs; FY26 Data Center Networking reached $31,376M (+142% YoY) and Q1 FY27 hit $14.8B (+199% YoY) [FY26 10-K; Q1/Q3 Ex. 99.1].",
-            "Strong shareholder capital returns: 9M FY27 repurchased 303M shares for $62.1B ($227.3B authorization remaining) and raised quarterly dividend 25x to $0.25/share ($12.3B paid in 9M) [Q3 FY27 10-Q]."
+            "Strong shareholder capital returns: 9M FY27 repurchased 303M shares for $62.1B ($227.3B authorization remaining) and raised quarterly dividend 25x to $0.25/share ($12.3B paid in 9M) [Q3 FY27 10-Q].",
+            "Official Q3 FY27 IR transcript PDF confirms total networking >$21B, Vera Rubin ~$20B debut quarter, Lambda >10k GB300 CPO deployment, and pre-leasing FY28 outlook of ~75% YoY revenue growth with 72%-73% GM recovery (2026-11-17 call, prior to Dec 9/10 disclosures) [NVDA-3Q27-Earnings-Transcript.pdf]."
         ],
         "evidence_against": [
             "Governance and ICFR crisis: CEO Huang resigned Nov 11 ('lack of candor') and was reinstated Nov 22 ($1 salary); Dec 9 Q3 10-Q disclosed 'tone at the top' ICFR material weaknesses, Speak Up Hotline escalation failures, and non-reliance on FY26 ICFR and PwC's FY26 ICFR opinion [Q3 FY27 10-Q Item 4; Dec 9 8-K].",
@@ -205,7 +206,7 @@
             "Remediation timeline for ICFR material weaknesses and whether PwC issues an unqualified FY2027 ICFR opinion with zero financial restatement.",
             "Standalone counterparty credit quality of OpenAI ($105B SB Energy Ohio guarantee + indirect customer concentration) and neocloud partners ($32B agreements, $109.75B equity book), plus cancelability of $390B supply commitments.",
             "HSR/EU/DOJ antitrust disposition of the pending $11.9B Hugging Face acquisition and DOJ scrutiny of the $17B Groq license/acqui-hire.",
-            "UNVERIFIED transcript-only Q3 call claims (FY28 ~75% YoY revenue growth target, Vera Rubin ~$20B debut quarter, Q3 Networking >$21B) pending official IR webcast audio/captions."
+            "Whether the Dec 10 overseas regional-cloud retained-ownership leasing overhaul forces management to revise its pre-leasing Nov 17 FY28 outlook (~75% YoY revenue growth, 72%-73% GM)."
         ],
         "as_of": "2026-12-11T00:00:00Z",
         "thesis_intact_probability": 0.65
