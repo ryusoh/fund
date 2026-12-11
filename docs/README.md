@@ -44,14 +44,14 @@ and archived design history live in [research/](research/).
 
 ## CLI Quick Reference
 
-| Entry Point                             | Purpose                                                                       |
-| --------------------------------------- | ----------------------------------------------------------------------------- |
-| `./bin/fund` (`python3 -m scripts.cli`) | Main CLI (`./bin/fund --help`, `./bin/fund holdings`)                         |
-| `./bin/portfolio`                       | Display current holdings                                                      |
-| `./bin/holdings`                        | Holdings manager (`./bin/holdings buy <SYM> <SHARES> <PRICE>`)                |
-| `./bin/update-all`                      | Batch data update (`fund forex`, `fund-data`, `daily-pnl`, `extract-history`) |
-| `npm run fund:<task>`                   | NPM wrappers (`holdings`, `forex`, `data`, `pnl`, `history`, `update-all`)    |
-| `./scripts/setup-aliases.sh`            | Optional shell aliases (`portfolio`, `p`, `buy`, `sell`, `fundby`)            |
+| Entry Point                             | Purpose                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| `./bin/fund` (`python3 -m scripts.cli`) | Main CLI (`./bin/fund --help`, `./bin/fund holdings`)                      |
+| `./bin/portfolio`                       | Display current holdings                                                   |
+| `./bin/holdings`                        | Holdings manager (`./bin/holdings buy <SYM> <SHARES> <PRICE>`)             |
+| `./bin/update-all`                      | Batch data update (`fund forex`, `fund fund-data`, `fund daily-pnl`)       |
+| `npm run fund:<task>`                   | NPM wrappers (`holdings`, `forex`, `data`, `pnl`, `history`, `update-all`) |
+| `./scripts/setup-aliases.sh`            | Optional shell aliases (`portfolio`, `p`, `buy`, `sell`, `fundby`)         |
 
 Holdings (`scripts/portfolio/manage_holdings.py`, `--file` / `--transactions`
 optional) persist `shares` and `average_price` as `Decimal`-encoded strings in
