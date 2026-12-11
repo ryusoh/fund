@@ -943,6 +943,7 @@ def preserve_existing_history(
     frozen_set = {t.upper() for t in frozen_tickers}
     carried_frozen: List[str] = []
     preserved_unexpected: List[str] = []
+    preserved_columns: Dict[str, pd.Series] = {}
     for ticker in sorted({t.upper() for t in tickers}):
         if ticker not in existing_raw.columns or not existing_raw[ticker].notna().any():
             continue
@@ -952,7 +953,7 @@ def preserve_existing_history(
         if ticker not in result.columns or _is_collapsed_history(
             result[ticker], existing_raw[ticker]
         ):
-            result[ticker] = existing_raw[ticker].copy()
+            preserved_columns[ticker] = existing_raw[ticker].copy()
             if ticker in frozen_set:
                 carried_frozen.append(ticker)
             else:
@@ -969,6 +970,13 @@ def preserve_existing_history(
         )
     all_preserved = sorted(carried_frozen + preserved_unexpected)
     if all_preserved:
+        result = pd.concat(
+            [
+                result.drop(columns=list(preserved_columns), errors='ignore'),
+                pd.DataFrame(preserved_columns, index=result.index),
+            ],
+            axis=1,
+        )
         result = result.loc[:, sorted(result.columns)]
     return result, all_preserved
 
