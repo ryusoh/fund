@@ -8,7 +8,7 @@
         {
             "id": "ai_capex",
             "label": "AI Hyperscaler Capex",
-            "tickers": ["ANET", "GOOG", "AEHR", "CBRS"],
+            "tickers": ["ANET", "GOOG", "AEHR", "CBRS", "NVDA"],
             "warn": 0.6,
             "critical": 0.75
         }
