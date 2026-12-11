@@ -48,6 +48,15 @@ class TestCIParity:
             "make precommit-fix" in content
         ), "CI workflow should call 'make precommit-fix' to ensure parity"
 
+    def test_pr_checkout_fetches_full_history_for_bot_hygiene(self):
+        """String '0' stays truthy so PR checkout receives full history."""
+        content = get_ci_workflow_content()
+        match = re.search(r"^\s*fetch-depth:\s*(.+)$", content, re.MULTILINE)
+        assert match is not None, "CI workflow must set actions/checkout fetch-depth"
+        assert match.group(1).strip() == (
+            "${{ github.event_name == 'pull_request' && '0' || '1' }}"
+        ), "PR bot-hygiene checks need full history; numeric 0 falls through to 1"
+
     def test_ci_no_duplicate_ruff(self):
         """Verify CI doesn't duplicate ruff check."""
         content = get_ci_workflow_content()
