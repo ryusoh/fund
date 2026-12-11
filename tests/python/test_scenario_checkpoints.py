@@ -69,6 +69,60 @@ class TestBuildCheckpoints:
         config["scenarios"] = [{"id": "weird", "prob": 1.0}]
         assert build_checkpoints(config, date(2026, 1, 1)) == []
 
+    @pytest.mark.parametrize("bad_growth", [True, float("nan"), float("inf"), -1.0, -1.1])
+    def test_invalid_growth_is_skipped_before_checkpoint_generation(
+        self, bad_growth: float
+    ) -> None:
+        config = _config()
+        config["scenarios"] = [
+            {"id": "bear", "prob": 0.2, "growth": {"epsCagr": -0.05}},
+            {"id": "bad", "prob": 0.3, "growth": {"epsCagr": bad_growth}},
+            {"id": "base", "prob": 0.5, "growth": {"epsCagr": 0.10}},
+        ]
+
+        proposals = build_checkpoints(config, date(2026, 1, 1))
+
+        assert proposals
+        assert all(proposal["id"].endswith(":base") for proposal in proposals)
+        assert all(proposal["modeled_value"] > 0 for proposal in proposals)
+
+    def test_non_mapping_scenarios_are_ignored(self) -> None:
+        config = _config()
+        config["scenarios"] = [
+            None,
+            "invalid",
+            {"id": "bear", "prob": 0.2, "growth": {"epsCagr": -0.05}},
+            {"id": "base", "prob": 0.8, "growth": {"epsCagr": 0.10}},
+        ]
+
+        proposals = build_checkpoints(config, date(2026, 1, 1))
+
+        assert proposals
+        assert all(proposal["id"].endswith(":base") for proposal in proposals)
+
+    @pytest.mark.parametrize("bad_probability", [-0.1, 1.1, float("nan"), float("inf"), True])
+    def test_invalid_scenario_probability_fails_closed(self, bad_probability: float) -> None:
+        config = _config()
+        config["scenarios"][1]["prob"] = bad_probability
+
+        with pytest.raises(ValueError, match="probability"):
+            build_checkpoints(config, date(2026, 1, 1))
+
+    def test_duplicate_scenario_ids_are_rejected(self) -> None:
+        config = _config()
+        config["scenarios"][2]["id"] = "base"
+
+        with pytest.raises(ValueError, match="unique"):
+            build_checkpoints(config, date(2026, 1, 1))
+
+    @pytest.mark.parametrize("horizon", [0, -1, True, 1.5, "invalid"])
+    def test_invalid_annual_horizon_is_rejected(self, horizon: Any) -> None:
+        config = _config()
+        config["model"]["preferences"]["horizon"] = horizon
+
+        with pytest.raises(ValueError, match="horizon"):
+            build_checkpoints(config, date(2026, 1, 1))
+
 
 def test_build_quarterly_checkpoints_and_apply_idempotency(tmp_path: Path) -> None:
     cfg = _config()
@@ -92,6 +146,22 @@ def test_build_quarterly_checkpoints_and_apply_idempotency(tmp_path: Path) -> No
 
     stored = json.loads((analysis_dir / "X.json").read_text(encoding="utf-8"))
     assert len(stored["predictions"]) == 8
+
+
+def test_quarter_end_as_of_advances_to_the_next_quarter() -> None:
+    proposals = build_quarterly_checkpoints(_config(), date(2026, 3, 31), quarters=1)
+
+    assert proposals
+    assert {proposal["target_date"] for proposal in proposals} == {"2026-06-30"}
+
+
+def test_quarterly_checkpoint_generation_skips_existing_id() -> None:
+    config = _config()
+    config["predictions"] = [{"id": "checkpoint:X:q4fy2026:base"}]
+
+    proposals = build_quarterly_checkpoints(config, date(2026, 12, 9), quarters=1)
+
+    assert all(proposal["id"] != "checkpoint:X:q4fy2026:base" for proposal in proposals)
 
 
 def test_main_prints_json_and_apply_flag(

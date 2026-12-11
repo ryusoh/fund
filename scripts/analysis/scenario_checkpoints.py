@@ -41,15 +41,50 @@ def _positive_float(value: Any) -> float | None:
 
 
 def _extract_valid_scenarios(config: dict[str, Any]) -> list[dict[str, Any]]:
-    scenarios = [
-        s
-        for s in (config.get("scenarios") or [])
-        if isinstance(s.get("growth"), dict)
-        and isinstance(s["growth"].get("epsCagr"), (int, float))
-        and not str(s.get("name") or "").upper().startswith("RETIRED")
-    ]
+    raw_scenarios = config.get("scenarios")
+    if not isinstance(raw_scenarios, list):
+        return []
+
+    scenarios = []
+    for scenario in raw_scenarios:
+        if not isinstance(scenario, dict):
+            continue
+        if str(scenario.get("name") or "").upper().startswith("RETIRED"):
+            continue
+        growth = scenario.get("growth")
+        if not isinstance(growth, dict):
+            continue
+        cagr = growth.get("epsCagr")
+        if (
+            isinstance(cagr, bool)
+            or not isinstance(cagr, (int, float))
+            or not math.isfinite(float(cagr))
+            or float(cagr) <= -1.0
+        ):
+            continue
+        scenarios.append(scenario)
+
     scenarios.sort(key=lambda s: float(s["growth"]["epsCagr"]))
     return scenarios
+
+
+def _validate_scenarios(scenarios: list[dict[str, Any]]) -> None:
+    seen_ids: set[str] = set()
+    for idx, scenario in enumerate(scenarios):
+        raw_probability = scenario.get("prob")
+        probability = 0.0 if raw_probability is None else raw_probability
+        if (
+            isinstance(probability, bool)
+            or not isinstance(probability, (int, float))
+            or not math.isfinite(float(probability))
+            or not 0.0 <= float(probability) <= 1.0
+        ):
+            raise ValueError("Scenario probability must be a finite number in [0, 1]")
+
+        scenario_id = str(scenario.get("id") or scenario.get("name") or f"s{idx}")
+        if scenario_id in seen_ids:
+            raise ValueError(f"Scenario identifiers must be unique: {scenario_id}")
+        seen_ids.add(scenario_id)
 
 
 def _get_existing_prediction_ids(config: dict[str, Any]) -> set[str]:
@@ -171,7 +206,12 @@ def _extract_config_params(config: dict[str, Any]) -> tuple[str, float, int]:
     overrides = preferences.get("overrides") or {}
     market = config.get("market") or {}
     eps = _positive_float(overrides.get("eps")) or _positive_float(market.get("eps")) or 0.0
-    horizon = int(preferences.get("horizon") or 5)
+    raw_horizon = preferences.get("horizon", 5)
+    if raw_horizon is None:
+        raw_horizon = 5
+    if isinstance(raw_horizon, bool) or not isinstance(raw_horizon, int) or raw_horizon <= 0:
+        raise ValueError("Scenario horizon must be a positive integer")
+    horizon = raw_horizon
     return symbol, eps, horizon
 
 
@@ -183,6 +223,7 @@ def build_checkpoints(config: dict[str, Any], as_of: date) -> list[dict[str, Any
     if eps <= 0 or not scenarios:
         return []
 
+    _validate_scenarios(scenarios)
     total_prob = sum(float(s.get("prob") or 0) for s in scenarios)
     if total_prob <= 0:
         return []
@@ -211,6 +252,7 @@ def build_quarterly_checkpoints(
     if eps <= 0 or not scenarios or quarters <= 0:
         return []
 
+    _validate_scenarios(scenarios)
     total_prob = sum(float(s.get("prob") or 0) for s in scenarios)
     if total_prob <= 0:
         return []

@@ -93,6 +93,73 @@ def test_scan_predictions_malformed_target_date(
     assert "Warning: malformed target_date in TEST prediction bad-date-pred" in captured.err
 
 
+def test_scan_predictions_warns_and_continues_after_malformed_json(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "A_BAD.json").write_text("{invalid", encoding="utf-8")
+    (tmp_path / "B_GOOD.json").write_text(
+        json.dumps(
+            {"predictions": [{"id": "overdue", "target_date": "2025-01-01", "resolved": False}]}
+        ),
+        encoding="utf-8",
+    )
+
+    stale, _ = scan_predictions(
+        data_dir=tmp_path, as_of=pytest.importorskip("datetime").date(2025, 1, 2)
+    )
+
+    assert [prediction["id"] for prediction in stale] == ["overdue"]
+    assert "Warning: could not read" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("root_value", [["not", "an", "object"], "not-an-object"])
+def test_scan_predictions_warns_and_skips_non_object_json(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], root_value
+) -> None:
+    (tmp_path / "BAD.json").write_text(json.dumps(root_value), encoding="utf-8")
+
+    stale, upcoming = scan_predictions(data_dir=tmp_path)
+
+    assert stale == []
+    assert upcoming == []
+    assert "expected a JSON object" in capsys.readouterr().err
+
+
+def test_prediction_due_today_is_upcoming_not_stale(tmp_path: Path) -> None:
+    (tmp_path / "TODAY.json").write_text(
+        json.dumps(
+            {"predictions": [{"id": "due-today", "target_date": "2026-12-11", "resolved": False}]}
+        ),
+        encoding="utf-8",
+    )
+
+    stale, upcoming = scan_predictions(
+        data_dir=tmp_path,
+        as_of=pytest.importorskip("datetime").date(2026, 12, 11),
+        warn_days=0,
+    )
+
+    assert stale == []
+    assert upcoming[0]["id"] == "due-today"
+    assert upcoming[0]["days_due"] == 0
+
+
+@pytest.mark.parametrize("bad_date", [123, [], {}])
+def test_non_string_target_date_is_warned_and_skipped(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], bad_date
+) -> None:
+    (tmp_path / "BAD.json").write_text(
+        json.dumps({"predictions": [{"id": "bad-date", "target_date": bad_date}]}),
+        encoding="utf-8",
+    )
+
+    stale, upcoming = scan_predictions(data_dir=tmp_path)
+
+    assert stale == []
+    assert upcoming == []
+    assert "Warning: malformed target_date in BAD prediction bad-date" in capsys.readouterr().err
+
+
 def test_main_cli_exit_codes(
     sample_analysis_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
