@@ -326,3 +326,59 @@ class TestMainIntegration:
 
         assert len(_read_rows(ledger)) == 2
         assert json.loads(holdings.read_text(encoding="utf-8"))["XYZ"]["shares"] == "10"
+
+    def test_buy_new_ticker_prints_next_steps_reminder(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        holdings = tmp_path / "holdings.json"
+        ledger = tmp_path / "transactions.csv"
+        splits = tmp_path / "splits.csv"
+        _splits(splits)
+        _holdings(holdings, {})
+
+        mh.main(
+            [
+                "--file",
+                str(holdings),
+                "--transactions",
+                str(ledger),
+                "--splits",
+                str(splits),
+                "buy",
+                "NEWCO",
+                "10",
+                "50",
+            ]
+        )
+
+        out = capsys.readouterr().out
+        assert "update_fund_data" in out
+        assert "scenario_checkpoints" in out
+        assert "TICKER_TO_LOGO_MAP" in out
+
+    def test_buy_existing_ticker_no_reminder(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        holdings = tmp_path / "holdings.json"
+        ledger = tmp_path / "transactions.csv"
+        splits = tmp_path / "splits.csv"
+        _splits(splits)
+        _holdings(holdings, {"XYZ": {"shares": "5", "average_price": "100"}})
+
+        mh.main(
+            [
+                "--file",
+                str(holdings),
+                "--transactions",
+                str(ledger),
+                "--splits",
+                str(splits),
+                "buy",
+                "XYZ",
+                "5",
+                "110",
+            ]
+        )
+
+        out = capsys.readouterr().out
+        assert "update_fund_data" not in out

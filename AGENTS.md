@@ -265,6 +265,13 @@ doc before touching the area.
   manually via `make deploy-worker` — not `pages.yml`), and frontend
   intraday/realtime dates roll forward at 21:00 ET Sun–Thu via
   `getEffectiveTradingDate()` in `js/utils/date.js`.
+- **Adding a new holding** — use `bin/holdings buy <TICKER> <shares> <price>` (or
+  `fund holdings buy …`). When the ticker is brand-new the CLI prints the three
+  follow-up commands to run before committing: regenerate `fund_data.json`,
+  generate scenario checkpoints (required by the `test_live_repo_gate_audit_smoke`
+  CI gate), and add a logo entry to `TICKER_TO_LOGO_MAP` in `js/config.js`
+  (`assets/logos/<ticker>.png`; omitting the map entry leaves the donut slice
+  with no icon, which is intentional — the fallback is `null`, not VT's logo).
 - **SEC filings adapter** → `docs/data/filings-adapter.md`. Run it as
   `venv/bin/python -m scripts.analysis.filings_adapter`; `ingest` a new ticker
   before `list`/`verify`; `verify` confidence is numeric-anchored, so confirm

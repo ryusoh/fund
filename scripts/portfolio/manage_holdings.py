@@ -435,6 +435,12 @@ def buy_shares(
         logging.info(
             f"Added new ticker {ticker}: Bought {shares_bought} shares at ${purchase_price:.2f}."
         )
+        print(
+            f"\nNew ticker {ticker} added. Run these before committing:\n"
+            f"  venv/bin/python -m scripts.data.update_fund_data\n"
+            f"  venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker {ticker} --apply\n"
+            f"  # Add assets/logos/{ticker.lower()}.png and a TICKER_TO_LOGO_MAP entry in js/config.js"
+        )
     return (ticker, shares_bought, purchase_price)
 
 
