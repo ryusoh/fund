@@ -670,15 +670,17 @@ function updateTableAndPrepareChartData(
                 : (PIE_CHART_GLASS_EFFECT.opacity ?? CHART_DEFAULTS.BACKGROUND_ALPHA);
         chartData.datasets[0].backgroundColor.push(hexToRgba(baseColor, sliceAlpha));
 
-        const originalLogoInfo = TICKER_TO_LOGO_MAP[holding.ticker] || {
-            src: '/assets/logos/vt.png',
-            scale: 1.0,
-        };
-        const resolvedSrc =
-            typeof originalLogoInfo.src === 'string' && originalLogoInfo.src.startsWith('http')
-                ? originalLogoInfo.src
-                : BASE_URL + originalLogoInfo.src;
-        const logoInfo = { ...originalLogoInfo, src: resolvedSrc };
+        const originalLogoInfo = TICKER_TO_LOGO_MAP[holding.ticker] ?? null;
+        const logoInfo = originalLogoInfo
+            ? {
+                  ...originalLogoInfo,
+                  src:
+                      typeof originalLogoInfo.src === 'string' &&
+                      originalLogoInfo.src.startsWith('http')
+                          ? originalLogoInfo.src
+                          : BASE_URL + originalLogoInfo.src,
+              }
+            : null;
         chartData.datasets[0].images.push(logoInfo);
     }
 

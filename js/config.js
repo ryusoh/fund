@@ -369,6 +369,13 @@ export const TICKER_TO_LOGO_MAP = {
         renderAsWhite: renderAsWhite,
         opacity: opacity,
     },
+    NVDA: {
+        src: '/assets/logos/nvda.png',
+        scale: 1,
+        rotation: false,
+        renderAsWhite: renderAsWhite,
+        opacity: opacity,
+    },
     VT: {
         src: '/assets/logos/vt.png',
         scale: 2,
