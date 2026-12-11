@@ -117,3 +117,17 @@ def test_same_day_cashflows_are_summed() -> None:
 
     assert len(daily) == 1
     assert daily.loc[pd.Timestamp("2024-01-02")] == -505.0
+
+
+def test_timezone_aware_trades_group_by_local_trade_date() -> None:
+    transactions = _transactions(
+        [
+            _row("2024-03-10 23:30:00-04:00", "Buy", 100.0),
+            _row("2024-03-10 23:45:00-04:00", "Sell", 120.0),
+        ]
+    )
+
+    daily = step05.compute_cashflows(transactions)
+
+    assert daily.index.tolist() == [pd.Timestamp("2024-03-10")]
+    assert daily.iloc[0] == 20.0

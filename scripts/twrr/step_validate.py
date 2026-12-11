@@ -73,7 +73,7 @@ def held_tickers(holdings_daily: pd.DataFrame) -> FrozenSet[str]:
 def check_held_ticker_coverage(
     prices: pd.DataFrame, held: FrozenSet[str], coverage_days: int = 7
 ) -> List[str]:
-    """Every held ticker must have a non-NaN price within the trailing window."""
+    """Every held ticker must have a positive price within the trailing window."""
     violations = []
     if prices.empty:
         return ['historical prices are empty']
@@ -81,6 +81,10 @@ def check_held_ticker_coverage(
     for ticker in sorted(held):
         if ticker not in prices.columns:
             violations.append(f'{ticker}: held but has no price column at all')
+        elif (window[ticker].dropna() <= 0).any():
+            violations.append(
+                f'{ticker}: held but has a non-positive price in the last {coverage_days} days'
+            )
         elif window[ticker].notna().sum() == 0:
             violations.append(
                 f'{ticker}: held but no non-NaN price in the last {coverage_days} days'
