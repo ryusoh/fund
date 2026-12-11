@@ -4,7 +4,7 @@
         "average_price": "95.650000"
     },
     "ANET": {
-        "shares": "2418.3604",
+        "shares": "2000.3604",
         "average_price": "62.500000"
     },
     "GOOG": {
@@ -12,7 +12,11 @@
         "average_price": "197.850000"
     },
     "PDD": {
-        "shares": "3138.4802",
+        "shares": "3000.4802",
         "average_price": "106.477936"
+    },
+    "NVDA": {
+        "shares": "720.7313",
+        "average_price": "125.063322"
     }
 }
