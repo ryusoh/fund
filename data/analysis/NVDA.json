@@ -1,0 +1,317 @@
+{
+    "symbol": "NVDA",
+    "name": "NVIDIA Corporation",
+    "meta": {
+        "schemaVersion": "1.1.0",
+        "asOf": "2026-12-11T03:01:19.301019+00:00",
+        "timezone": "UTC",
+        "source": "watchlist-add"
+    },
+    "model": {
+        "version": "1.0.0",
+        "engine": {
+            "type": "fermat-pascal-kelly",
+            "useMonteCarlo": false,
+            "paths": 10000,
+            "useBayesianUpdate": false
+        },
+        "preferences": {
+            "horizon": 5,
+            "benchmark": {
+                "type": "annualReturn",
+                "value": 0.065,
+                "name": "SP500"
+            },
+            "kellyScale": 0.5,
+            "targetCagr": 0.12,
+            "overrides": {
+                "eps": 8.36
+            }
+        }
+    },
+    "market": {
+        "price": 125.57,
+        "eps": 9.52,
+        "forwardEps": 16.6531,
+        "pe": 13.1901,
+        "forwardPe": 7.5404,
+        "pegRatio": 0.15,
+        "beta": 2.318,
+        "marketCap": 3032138645504.0,
+        "enterpriseValue": 2967407427584.0,
+        "ebitda": 243280003072.0,
+        "dividendYield": 0.77,
+        "currency": "USD",
+        "fiftyDayAverage": 188.9598,
+        "twoHundredDayAverage": 200.8716,
+        "averageVolume": 204816547.0,
+        "averageDailyVolume10Day": 272271330.0,
+        "fiftyTwoWeekHigh": 243.37,
+        "fiftyTwoWeekLow": 124.5,
+        "marketDataUpdatedAt": "2026-12-11T03:01:18.593446+00:00",
+        "evToEbitda": 12.1975
+    },
+    "risk": {
+        "volatility": 0.536,
+        "estimateSource": "historical",
+        "correlations": null
+    },
+    "position": {
+        "shares": 0,
+        "currentWeight": 0.0,
+        "targetWeight": 0.0,
+        "maxKellyWeight": 0.0,
+        "portfolioId": null,
+        "constraints": {
+            "minWeight": 0.0,
+            "maxWeight": 0.05
+        }
+    },
+    "scenarios": [
+        {
+            "id": "bull",
+            "name": "Bull – Governance Cleared & Full-Stack AI Dominance",
+            "prob": 0.2,
+            "macroState": "ai_capex_boom",
+            "growth": {
+                "epsCagr": 0.2,
+                "epsCagrSigma": null
+            },
+            "valuation": {
+                "exitPe": 24.0,
+                "exitPeSigma": null
+            },
+            "notes": "DOJ/SEC/Commerce/Taiwan export-control reviews resolve without crippling product bans or leadership removal; ICFR material weaknesses remediated cleanly; Vera Rubin and Rubin Ultra sustain 70%+ gross margins while CUDA + NVLink + Spectrum-X + Groq/Hugging Face defend hyperscale, sovereign, and enterprise AI share. Operating EPS compounds toward ~$20.80 by FY2032."
+        },
+        {
+            "id": "base",
+            "name": "Base – Rubin Ramp, Then ASIC Competition & Governance Discount",
+            "prob": 0.5,
+            "macroState": "ai_capex_normal",
+            "growth": {
+                "epsCagr": 0.08,
+                "epsCagrSigma": null
+            },
+            "valuation": {
+                "exitPe": 18.0,
+                "exitPeSigma": null
+            },
+            "notes": "Near-term Vera Rubin ramp meets Q4 FY27 outlook, then multi-year growth decelerates as custom ASICs (Broadcom XPUs, Google external TPUs, AWS Trainium) and AMD MI400 capture inference workloads and rack-scale BOM + overseas retained-ownership leasing compress gross margins toward ~64-66% (45% net margin). Persistent regulatory/ICFR governance overhang caps exit multiple at 18x.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "dc-hyperscale",
+                        "label": "Data Center – Hyperscale (CSPs & major consumer internet)",
+                        "formula": "fy27EstB * (1 + cagr)^5",
+                        "inputs": {
+                            "fy27EstB": 220.0,
+                            "cagr": 0.06
+                        },
+                        "valueB": 294.41,
+                        "sources": [
+                            "Q3 FY27 Ex. 99.2 Hyperscale $60.1B (+71% YoY) scaled for Q4 FY27 guide ($130B total); +6% 5Y CAGR reflects custom-ASIC inference sharing"
+                        ]
+                    },
+                    {
+                        "id": "dc-acie-sovereign",
+                        "label": "Data Center – ACIE (AI clouds, industrial, enterprise & sovereign)",
+                        "formula": "fy27EstB * (1 + cagr)^5",
+                        "inputs": {
+                            "fy27EstB": 170.0,
+                            "cagr": 0.11
+                        },
+                        "valueB": 286.46,
+                        "sources": [
+                            "Q3 FY27 Ex. 99.2 ACIE $47.5B (+195% YoY) scaled for Q4 FY27 guide; +11% 5Y CAGR reflects overseas retained-ownership leasing friction and neocloud credit tightening"
+                        ]
+                    },
+                    {
+                        "id": "edge-graphics",
+                        "label": "Edge Computing & Graphics (PC, workstations, robotics, auto)",
+                        "formula": "fy27EstB * (1 + cagr)^5",
+                        "inputs": {
+                            "fy27EstB": 33.0,
+                            "cagr": 0.09
+                        },
+                        "valueB": 50.77,
+                        "sources": [
+                            "Q3 FY27 Ex. 99.2 Edge Computing $8.2B (+42% YoY) and Note 13 Graphics $9.87B; +9% 5Y CAGR across physical AI and workstation cycles"
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 631.64,
+                "netMargin": 0.45,
+                "sharesM": 23150.0,
+                "derivedEps": 12.28,
+                "horizonYears": 5.0,
+                "falsifiers": [
+                    "nvda-fy28-gm-floor",
+                    "nvda-fcf-conversion-fy28",
+                    "nvda-dc-growth-fy28",
+                    "nvda-no-material-doj-monitor-2027"
+                ],
+                "asOf": "2026-12-11"
+            }
+        },
+        {
+            "id": "bear",
+            "name": "Bear – Capex Digestion, $668B Commitment Leverage & Enforcement Shock",
+            "prob": 0.3,
+            "macroState": "ai_capex_bust",
+            "growth": {
+                "epsCagr": -0.1,
+                "epsCagrSigma": null
+            },
+            "valuation": {
+                "exitPe": 12.0,
+                "exitPeSigma": null
+            },
+            "notes": "AI capex digestion hits against $390B supply commitments ($203B due FY28), $74B uncommenced 20-year leases, and $118B guarantees (incl. $105B OpenAI/SB Energy credit backstop); gross margin cracks below 62% under custom-ASIC pricing pressure and overseas retained-ownership leasing; DOJ/BIS/SEC enforcement, material export-control fines/monitorship, or ICFR/restatement shock triggers cyclical de-rating to 12x depressed EPS (~$4.94)."
+        }
+    ],
+    "derived": {
+        "expectedCagr": 0.1356,
+        "expectedMultiple": 1.8882,
+        "fairValueRange": null,
+        "kelly": {
+            "fullKelly": 0.1386,
+            "scaledKelly": 0.0693
+        }
+    },
+    "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
+    "belief_state": {
+        "probability": 0.5,
+        "confidence": 0.55,
+        "evidence_for": [
+            "Q3 FY27 revenue $115,844M (+103% YoY, +20% QoQ); Compute & Networking $105,970M (+108% YoY), Data Center $107.6B (Hyperscale $60.1B +71% YoY, ACIE $47.5B +195% YoY) [Q3 FY27 10-Q; Ex. 99.2].",
+            "Profitability and operating EPS scale: Q3 GAAP GM 74.8%, operating income $77,520M (66.9% OPM), Operating Non-GAAP EPS (incl. SBC) $2.68; 4-quarter Operating Non-GAAP EPS totals $8.36 ($203,341M net income) [Ex. 99.2].",
+            "Q4 FY27 outlook (14-week quarter) guides revenue to $130.0B +/- 3% with zero China Data Center compute revenue assumed [Q3 FY27 Ex. 99.1/99.2].",
+            "Full-stack ecosystem breadth: Vera Rubin NVL72 ramping into hyperscalers and neoclouds alongside Spectrum-X Ethernet, BlueField-4, and Vera CPUs; FY26 Data Center Networking reached $31,376M (+142% YoY) and Q1 FY27 hit $14.8B (+199% YoY) [FY26 10-K; Q1/Q3 Ex. 99.1].",
+            "Strong shareholder capital returns: 9M FY27 repurchased 303M shares for $62.1B ($227.3B authorization remaining) and raised quarterly dividend 25x to $0.25/share ($12.3B paid in 9M) [Q3 FY27 10-Q]."
+        ],
+        "evidence_against": [
+            "Governance and ICFR crisis: CEO Huang resigned Nov 11 ('lack of candor') and was reinstated Nov 22 ($1 salary); Dec 9 Q3 10-Q disclosed 'tone at the top' ICFR material weaknesses, Speak Up Hotline escalation failures, and non-reliance on FY26 ICFR and PwC's FY26 ICFR opinion [Q3 FY27 10-Q Item 4; Dec 9 8-K].",
+            "Active criminal/regulatory investigations: Dec 2025 NDCA grand jury subpoena (Megaspeed), concurrent DOJ, SEC, Commerce, and state probes, and a separate Taiwan deliveries export-control review where material fines/penalties are deemed reasonably possible [Q3 FY27 10-Q].",
+            "Forced business-model overhaul: Dec 10 House Intelligence testimony announced transition for overseas regional cloud providers from outright sales to retained-ownership leasing with Fleet Intelligence tracking, tying up capital and deferring revenue [House Intelligence hearing coverage, 2026-12-10].",
+            "Massive $668.0B off-balance-sheet obligations: $518B future commitments ($390B supply/capacity incl. $203B FY28 and $92B FY29, $74B uncommenced 20y DC leases), $32B neocloud agreements, and $118.0B maximum gross guarantees ($105.0B SB Energy/OpenAI 4.25 GW Ohio lease credit support) [Q3 FY27 10-Q Note 10].",
+            "Earnings quality and cash conversion drag: TTM GAAP net income includes +$30,965M pre-tax equity-securities marks (+$25,474M in 9M FY27); 9M FCF conversion fell to 69.2% ($113.67B vs $164.37B Non-GAAP net income) as AR jumped to $81,033M (64 DSO, 35% in two customers) and inventory hit $39,724M [Q3 FY27 10-Q; Ex. 99.2].",
+            "Thin net liquid cash ex-equities: $53,512M cash & marketable debt minus $32,371M long-term debt ($25B Jun 2026 notes) leaves +$21,141M net liquid cash after $58.1B 9M equity purchases ($109.75B equity/VC portfolio) and $35.5B M&A/licenses (Groq, Poolside, pending Hugging Face) [Q3 FY27 10-Q].",
+            "Gross margin step-down and custom-ASIC competition: Q4 FY27 GM guidance drops ~330 bps to 71.0%-72.0% on Rubin ramp; Broadcom raised FY27 AI revenue guidance to $125B (Dec 9) across 4 XPU customers while Google scales external TPU sales and AMD pushes MI400 [Q3 Ex. 99.1; Broadcom Q4 FY26 release].",
+            "Portfolio ai_capex overlap: Existing holdings ANET and GOOG already represent >50% direct portfolio exposure to AI hyperscaler capex, creating high downside correlation in ai_capex_bust."
+        ],
+        "open_questions": [
+            "Outcomes and financial penalties/monitorships from the Board independent investigation, NDCA grand jury subpoena, SEC/DOJ/Commerce probes, and Taiwan deliveries export-control compliance review.",
+            "Accounting, margin, PP&E/capex, and revenue-deferral mechanics of the Dec 10 overseas regional-cloud retained-ownership leasing overhaul.",
+            "Remediation timeline for ICFR material weaknesses and whether PwC issues an unqualified FY2027 ICFR opinion with zero financial restatement.",
+            "Standalone counterparty credit quality of OpenAI ($105B SB Energy Ohio guarantee + indirect customer concentration) and neocloud partners ($32B agreements, $109.75B equity book), plus cancelability of $390B supply commitments.",
+            "HSR/EU/DOJ antitrust disposition of the pending $11.9B Hugging Face acquisition and DOJ scrutiny of the $17B Groq license/acqui-hire.",
+            "UNVERIFIED transcript-only Q3 call claims (FY28 ~75% YoY revenue growth target, Vera Rubin ~$20B debut quarter, Q3 Networking >$21B) pending official IR webcast audio/captions."
+        ],
+        "as_of": "2026-12-11T00:00:00Z",
+        "thesis_intact_probability": 0.65
+    },
+    "reviewed_filings": [
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+            "reviewed_date": "2026-12-11",
+            "note": "Initial Q3 FY27 10-Q review: $115.84B rev, $25.47B 9M equity marks, $81.03B AR, $39.72B inv, $518B commitments + $118B guarantees (incl. $105B SB Energy/OpenAI), ICFR material weaknesses, NDCA grand jury & Taiwan export review."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000100/nvda-20261207.htm",
+            "reviewed_date": "2026-12-11",
+            "note": "Reviewed Dec 9 8-K: Huang ~$189M equity forfeiture, $1 base salary through FY28, $15M retention RSUs for Kress/Parker/Shoquist/Teter."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/nvda-20261117.htm",
+            "reviewed_date": "2026-12-11",
+            "note": "Reviewed Q3 FY27 earnings 8-K Ex. 99.1/99.2/99.3: $2.68 Operating Non-GAAP EPS, Hyperscale $60.1B / ACIE $47.5B, Q4 guide $130B +/- 3% and 71-72% GM."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm",
+            "reviewed_date": "2026-12-11",
+            "note": "Reviewed FY26 10-K baseline: $215.94B rev ($193.74B Data Center: $162.36B Compute, $31.38B Networking), $17.0B Groq license."
+        }
+    ],
+    "predictions": [
+        {
+            "id": "nvda-q4fy27-revenue-guide",
+            "claim": "Q4 FY2027 reported revenue lands >= $126.1B (low end of $130.0B +/- 3% 14-week guide)",
+            "target_date": "2027-03-05",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Resolves TRUE if Q4 FY2027 earnings release / FY27 10-K reports total revenue >= $126,100M; FALSE if below, including from leasing deferral or supply/demand shortfall."
+        },
+        {
+            "id": "nvda-icfr-no-restatement-2027",
+            "claim": "FY2027 Form 10-K is filed without any restatement of prior-period financial statements",
+            "target_date": "2027-04-15",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Resolves TRUE if FY2027 Form 10-K contains no restatement of FY26 or 1H FY27 GAAP revenue/net income; FALSE if a restatement or Item 4.02 non-reliance on financial statements occurs."
+        },
+        {
+            "id": "nvda-no-material-doj-monitor-2027",
+            "claim": "Through CY2027, neither DOJ/BIS/SEC imposes >= $5B in fines/forfeitures nor forces CEO removal or criminal guilty plea",
+            "target_date": "2027-12-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Resolves FALSE if any SEC/DOJ/BIS/state action imposes >= $5B cumulative monetary penalties/forfeitures, a criminal guilty plea, or forces Jensen Huang's removal/suspension."
+        },
+        {
+            "id": "nvda-fy28-gm-floor",
+            "claim": "Full-year FY2028 GAAP gross margin remains >= 67.0%",
+            "target_date": "2028-03-15",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Linked to Base scenario drivers. Resolves TRUE if FY2028 10-K GAAP gross margin is >= 67.0%; FALSE if rack BOM, custom-ASIC pricing, or leasing depreciation pushes GM below 67.0%."
+        },
+        {
+            "id": "nvda-fcf-conversion-fy28",
+            "claim": "Full-year FY2028 Free Cash Flow is >= 65% of FY2028 Non-GAAP net income",
+            "target_date": "2028-03-15",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Linked to Base scenario drivers. Resolves TRUE if FY28 FCF / FY28 Non-GAAP net income (incl. SBC) >= 0.65; FALSE if AR, inventory, or retained-ownership leasing CapEx pulls conversion < 65%."
+        },
+        {
+            "id": "nvda-dc-growth-fy28",
+            "claim": "Full-year FY2028 Data Center revenue grows >= +15% YoY",
+            "target_date": "2028-03-15",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Linked to Base scenario drivers. Resolves TRUE if FY28 Data Center revenue grows >= 15.0% vs FY27; FALSE if capex digestion or custom-ASIC share loss stalls DC growth while carrying $203B FY28 supply commitments."
+        }
+    ],
+    "decision_journal": [
+        {
+            "date": "2026-12-11",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Initial watchlist onboarding from deep-research dossier (docs/research/tickers/nvda-initial-thesis.md) at the 2026-12-11 pipeline price of $125.57 (sigma=53.6%, dividendYield=0.77%). Pinned overrides.eps = $8.36 (4-quarter Operating Non-GAAP EPS incl. SBC, stripping +$30.965B TTM pre-tax equity-securities marks). Set belief_state.thesis_intact_probability = 0.65 from explicit primary-source review (independent of legacy probability 0.50 and confidence 0.55): core CUDA/NVLink/Vera Rubin compute-and-networking moat remains intact ($115.84B Q3 revenue, 74.8% GM, $130.0B Q4 guide), while the ~35% structural break hazard reflects unresolved NDCA grand jury / DOJ / SEC / Commerce / Taiwan export-control investigations, Item 4 ICFR material weaknesses with FY26 PwC non-reliance, Dec 10 forced overseas retained-ownership leasing, and $668.0B off-balance-sheet commitment/guarantee leverage against custom-ASIC competition. Engine outputs: expectedMultiple 1.8882x, expectedCagr 13.56% (Geo 7.72%), V_buy $134.53, V_fair $173.05, fullKelly 13.86%, scaledKelly 6.93% (capped at 5.0% constraint). Despite Gate 2 BUY zone, action remains WATCH (0 shares) due to these governance/regulatory/leasing hazards and >52% existing portfolio ai_capex cluster exposure across ANET + GOOG.",
+            "alternatives_rejected": [
+                "Initiate a position immediately on the ~48% drawdown (rejected: active NDCA grand jury / DOJ / SEC / Commerce / Taiwan export-control investigations, Nov-Dec ICFR material weaknesses, Dec 10 forced shift to overseas retained-ownership leasing, and >52% existing portfolio ai_capex exposure across ANET + GOOG warrant watchlist discipline until governance and leasing mechanics clarify).",
+                "Use unadjusted trailing GAAP EPS ($9.52/$9.31) or vendor forward EPS ($16.65) as starting EPS (rejected: GAAP is inflated by +$30.965B equity marks, and vendor forward EPS embeds ~2x cycle expansion ahead of Q4 GM step-down and leasing transition).",
+                "Skip onboarding due to existing ANET/GOOG overlap (rejected: NVDA is the central industry bellwether and #4 FAT_PITCH in screener_public.json; maintaining a calibrated belief state and falsifiers improves portfolio decisions)."
+            ],
+            "expected_outcomes": {
+                "Rubin ramp executes while ASIC competition, leasing friction, and governance discount cap 5Y CAGR near ~8% (Base)": 0.5,
+                "Regulatory/ICFR probes escalate, margin cracks <67%, or $668B commitments meet capex digestion (Bear)": 0.3,
+                "Governance clears cleanly and full-stack AI dominance drives ~20% EPS CAGR (Bull)": 0.2
+            },
+            "review_date": "2027-03-05",
+            "artifact_path": "docs/research/tickers/nvda-initial-thesis.md"
+        }
+    ]
+}

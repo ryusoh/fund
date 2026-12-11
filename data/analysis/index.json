@@ -25,6 +25,12 @@
             "historyPath": "../data/analysis/GOOG.history.json"
         },
         {
+            "symbol": "NVDA",
+            "name": "NVIDIA Corporation",
+            "path": "../data/analysis/NVDA.json",
+            "historyPath": "../data/analysis/NVDA.history.json"
+        },
+        {
             "symbol": "PDD",
             "name": "Pinduoduo",
             "path": "../data/analysis/PDD.json",
