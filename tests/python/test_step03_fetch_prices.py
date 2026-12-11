@@ -11,6 +11,7 @@ step 04 then silently valued at $0 via fillna(0.0).
 import importlib.util
 import logging
 import sys
+import warnings
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -937,6 +938,26 @@ def test_preserve_existing_history_protects_missing_and_collapsed_tickers():
     assert updated['CTRA'].equals(fresh_df['CTRA'])
     # Healthy fresh VT is untouched
     assert updated['VT'].equals(fresh_df['VT'])
+
+
+def test_preserve_existing_history_batches_missing_columns_without_fragmentation_warning():
+    idx = pd.date_range('2026-09-01', periods=3, freq='D')
+    tickers = [f'T{i:03}' for i in range(120)]
+    existing_raw = pd.DataFrame(
+        {ticker: [float(i)] * len(idx) for i, ticker in enumerate(tickers)},
+        index=idx,
+    )
+    fresh_df = pd.DataFrame(index=idx)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always', pd.errors.PerformanceWarning)
+        updated, preserved = step03.preserve_existing_history(
+            fresh_df, existing_raw, tickers=tickers
+        )
+
+    assert not any(issubclass(warning.category, pd.errors.PerformanceWarning) for warning in caught)
+    assert preserved == tickers
+    pd.testing.assert_frame_equal(updated, existing_raw)
 
 
 def test_preserve_existing_history_then_refresh_stale_tails_rescues_today():
