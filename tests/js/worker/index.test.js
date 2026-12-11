@@ -501,6 +501,43 @@ describe('23/5 trading schedule & session TTLs', () => {
         expect(cachePutTtl(env)).toBe(300);
     });
 
+    it('switches to the regular-session Alpaca feed at exactly 09:30 ET', async () => {
+        jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('12/8/2026, 9:30:00 AM');
+        mockFetch.mockResolvedValueOnce(alpacaOk({ VT: 151.75 }));
+        const env = makeEnv();
+
+        const res = await worker.fetch(makeReq('VT'), env, makeCtx());
+
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        expect(mockFetch.mock.calls[0][0]).toContain('alpaca.markets');
+        expect(mockFetch.mock.calls[0][0]).not.toContain('feed=');
+        expect((await res.json()).VT).toBe(151.75);
+        expect(cachePutTtl(env)).toBe(60);
+    });
+
+    it('switches to Yahoo post-market pricing at exactly 16:00 ET', async () => {
+        jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('12/8/2026, 4:00:00 PM');
+        mockFetch.mockResolvedValueOnce(
+            yahooOk([
+                {
+                    symbol: 'VT',
+                    regularMarketPrice: 151.75,
+                    regularMarketTime: 1000,
+                    postMarketPrice: 152.25,
+                    postMarketTime: 2000,
+                },
+            ])
+        );
+        const env = makeEnv();
+
+        const res = await worker.fetch(makeReq('VT'), env, makeCtx());
+
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        expect(mockFetch.mock.calls[0][0]).toContain('yahoo.com');
+        expect((await res.json()).VT).toBe(152.25);
+        expect(cachePutTtl(env)).toBe(300);
+    });
+
     it('treats Friday 20:30 ET and Saturday 02:00 ET as closed (TTL 3600, no feed=overnight)', async () => {
         for (const etTime of ['12/11/2026, 8:30:00 PM', '12/12/2026, 2:00:00 AM']) {
             jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue(etTime);
