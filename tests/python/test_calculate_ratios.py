@@ -493,6 +493,40 @@ class TestCalculateRatios(unittest.TestCase):
         self.assertIn("1.50", table)
         self.assertIn("+5.04%", table)
 
+    def test_weekend_only_series_falls_back_to_calendar_returns(self):
+        if not self.has_pandas:
+            self.skipTest("pandas is not available")
+        points = [
+            {'date': '2025-01-04', 'value': 100.0},
+            {'date': '2025-01-05', 'value': 110.0},
+        ]
+
+        returns = self.cr._compute_weekday_daily_returns(points)
+
+        self.assertEqual(len(returns), 1)
+        self.assertAlmostEqual(float(returns.iloc[0]), 0.1)
+
+    def test_constant_benchmark_and_disjoint_dates_return_no_relative_metrics(self):
+        if not self.has_pandas:
+            self.skipTest("pandas is not available")
+        import pandas as pd
+
+        portfolio = pd.Series(
+            [0.01, -0.01, 0.02], index=pd.date_range('2025-01-01', periods=3), name='portfolio'
+        )
+        constant_benchmark = pd.Series([0.0, 0.0, 0.0], index=portfolio.index, name='benchmark')
+        disjoint_benchmark = pd.Series(
+            [0.01, 0.02], index=pd.date_range('2025-02-01', periods=2), name='benchmark'
+        )
+
+        constant_metrics = self.cr._compute_relative_metrics(portfolio, constant_benchmark, 0.04)
+        disjoint_metrics = self.cr._compute_relative_metrics(portfolio, disjoint_benchmark, 0.04)
+
+        self.assertIsNone(constant_metrics[0])
+        self.assertIsNone(constant_metrics[1])
+        self.assertIsNotNone(constant_metrics[2])
+        self.assertEqual(disjoint_metrics, (None, None, None))
+
     def test_calculate_stats(self):
         if not self.has_pandas:
             self.skipTest("pandas is not available")

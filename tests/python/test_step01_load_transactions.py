@@ -113,6 +113,16 @@ def test_invalid_cashflow_type_is_rejected() -> None:
         )
 
 
+def test_invalid_trade_date_is_rejected() -> None:
+    with pytest.raises(ValueError, match='trade_date parsing failed'):
+        step01.clean_transactions(_frame([['not-a-date', 'Buy', 'AAPL', 1.0, 100.0]]))
+
+
+def test_unsupported_order_type_is_rejected() -> None:
+    with pytest.raises(ValueError, match='order_type must be either'):
+        step01.clean_transactions(_frame([['01/02/2024', 'Transfer', 'AAPL', 1.0, 100.0]]))
+
+
 def test_lot_columns_are_stripped_and_preserved() -> None:
     df = step01.clean_transactions(
         _frame(

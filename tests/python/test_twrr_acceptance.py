@@ -268,3 +268,34 @@ def test_a_zero_price_transaction_creates_no_external_cashflow():
     # Then day 1's cashflow is exactly the $100 paid for ACME (contributions
     # are negative); the zero-price shares contribute nothing.
     assert daily_cashflow.tolist() == [-100.0]
+
+
+def test_split_effective_date_adjusts_only_pre_split_transactions():
+    transactions = _transactions(
+        [
+            ('2024-01-02', 'BUY', 'ACME', 10, 10.0),
+            ('2024-01-02', 'SELL', 'ACME', 3, 10.0),
+            ('2024-01-03', 'BUY', 'ACME', 2, 5.0),
+        ]
+    )
+
+    adjusted = step02.apply_split_adjustments(transactions, _splits([('ACME', '2024-01-03', 2.0)]))
+
+    assert adjusted['split_adjustment_factor'].tolist() == [2.0, 2.0, 1.0]
+    assert adjusted['adjusted_quantity'].tolist() == [20.0, 6.0, 2.0]
+
+
+def test_multiple_splits_compound_only_for_trades_before_each_split():
+    transactions = _transactions(
+        [
+            ('2024-01-02', 'BUY', 'ACME', 1, 10.0),
+            ('2024-01-03', 'BUY', 'ACME', 2, 10.0),
+            ('2024-01-05', 'BUY', 'ACME', 4, 10.0),
+        ]
+    )
+    splits = _splits([('ACME', '2024-01-03', 2.0), ('ACME', '2024-01-05', 3.0)])
+
+    adjusted = step02.apply_split_adjustments(transactions, splits)
+
+    assert adjusted['split_adjustment_factor'].tolist() == [6.0, 3.0, 1.0]
+    assert adjusted['adjusted_quantity'].tolist() == [6.0, 6.0, 4.0]

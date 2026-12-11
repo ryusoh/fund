@@ -64,6 +64,9 @@ def load_series() -> tuple[pd.Series, pd.Series]:
 
 
 def compute_twrr(market_value: pd.Series, cashflow: pd.Series) -> pd.Series:
+    if market_value.empty:
+        raise ValueError('market_value series must not be empty.')
+
     previous_mv = market_value.shift(1).fillna(0.0)
     net_flow = -cashflow  # contributions positive, withdrawals negative
     denominator = previous_mv + net_flow

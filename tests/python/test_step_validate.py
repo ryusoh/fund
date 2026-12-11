@@ -59,6 +59,17 @@ class TestHeldTickerCoverage:
         assert len(violations) == 1
         assert 'no price column' in violations[0]
 
+    @pytest.mark.parametrize('bad_price', [0.0, -0.01])
+    def test_held_ticker_with_non_positive_recent_price_fails(self, bad_price):
+        values = [100.0] * 10
+        values[-1] = bad_price
+        prices = _prices({'ANET': values})
+        held = step_validate.held_tickers(_holdings_daily({'ANET': [10.0] * 3}))
+
+        violations = step_validate.check_held_ticker_coverage(prices, held)
+
+        assert violations == ['ANET: held but has a non-positive price in the last 7 days']
+
     def test_sold_ticker_is_not_required_to_have_prices(self):
         prices = _prices({'VT': [100.0] * 10})
         holdings = _holdings_daily({'VT': [10.0, 10.0, 10.0], 'ANET': [5.0, 5.0, 0.0]})
