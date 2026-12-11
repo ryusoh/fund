@@ -293,6 +293,116 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Linked to Base scenario drivers. Resolves TRUE if FY28 Data Center revenue grows >= 15.0% vs FY27; FALSE if capex digestion or custom-ASIC share loss stalls DC growth while carrying $203B FY28 supply commitments."
+        },
+        {
+            "id": "checkpoint:NVDA:fy2027:base",
+            "claim": "FY2027 EPS >= 9.03 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 9.03,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2028:base",
+            "claim": "FY2028 EPS >= 9.75 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 9.75,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2029:base",
+            "claim": "FY2029 EPS >= 10.53 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.53,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2030:base",
+            "claim": "FY2030 EPS >= 11.37 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 11.37,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2031:base",
+            "claim": "FY2031 EPS >= 12.28 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.28,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2027:bull",
+            "claim": "FY2027 EPS >= 10.03 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.03,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2028:bull",
+            "claim": "FY2028 EPS >= 12.04 (bull-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.04,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2029:bull",
+            "claim": "FY2029 EPS >= 14.45 (bull-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 14.45,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2030:bull",
+            "claim": "FY2030 EPS >= 17.34 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 17.34,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:NVDA:fy2031:bull",
+            "claim": "FY2031 EPS >= 20.8 (bull-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 20.8,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-12 from scenario 'bull'"
         }
     ],
     "decision_journal": [
