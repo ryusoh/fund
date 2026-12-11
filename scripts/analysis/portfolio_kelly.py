@@ -70,10 +70,12 @@ def _weekday_simple_returns(price_map: Any) -> dict[str, float]:
         if parsed.weekday() < 5:
             points.append((parsed.isoformat(), price))
     points.sort(key=lambda item: item[0])
-    return {
-        day_cur: (price_cur / price_prev) - 1.0
-        for (_, price_prev), (day_cur, price_cur) in zip(points, points[1:], strict=False)
-    }
+    returns = {}
+    for (day_prev, price_prev), (day_cur, price_cur) in zip(points, points[1:], strict=False):
+        if np.busday_count(date.fromisoformat(day_prev), date.fromisoformat(day_cur)) != 1:
+            continue
+        returns[day_cur] = (price_cur / price_prev) - 1.0
+    return returns
 
 
 def extract_aligned_daily_returns(
@@ -349,6 +351,8 @@ def compute_pca_concentration(
 
 def compute_daily_cvar(simple_returns: np.ndarray, alpha: float = 0.05) -> float:
     """Compute empirical daily Expected Shortfall (mean of worst alpha tail)."""
+    if not is_finite_number(alpha) or not 0.0 < float(alpha) <= 1.0:
+        raise ValueError(f"alpha must be in (0, 1]; got {alpha}")
     if simple_returns.size == 0:
         return 0.0
     cutoff = float(np.quantile(simple_returns, alpha))

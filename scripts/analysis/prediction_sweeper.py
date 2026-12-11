@@ -48,6 +48,10 @@ def scan_predictions(
             sys.stderr.write(f"Warning: could not read {file_path}: {e}\n")
             continue
 
+        if not isinstance(data, dict):
+            sys.stderr.write(f"Warning: expected a JSON object in {file_path}\n")
+            continue
+
         predictions = data.get("predictions")
         if not isinstance(predictions, list):
             continue
@@ -59,7 +63,7 @@ def scan_predictions(
                 continue
 
             target_date_str = p.get("target_date")
-            if not target_date_str:
+            if target_date_str is None or target_date_str == "":
                 continue
 
             try:

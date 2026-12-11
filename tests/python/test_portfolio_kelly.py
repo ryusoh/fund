@@ -324,3 +324,174 @@ def test_portfolio_brb_bound_flat_return_is_zero() -> None:
         )
         == 0.0
     )
+
+
+def _weekday_prices(start: str, values: list[float]) -> dict[str, float]:
+    import pandas as pd
+
+    dates = pd.bdate_range(start, periods=len(values))
+    return {day.strftime("%Y-%m-%d"): value for day, value in zip(dates, values, strict=True)}
+
+
+def test_aligned_returns_use_shared_dates_before_applying_lookback() -> None:
+    prices = {
+        "A": _weekday_prices("2026-01-05", [100, 101, 102, 103, 104]),
+        "B": _weekday_prices("2026-01-06", [200, 202, 206, 210]),
+    }
+
+    dates, returns = portfolio_kelly.extract_aligned_daily_returns(
+        prices, ["A", "B"], lookback_days=1, min_overlap_days=1
+    )
+
+    assert dates == ["2026-01-09"]
+    assert returns.shape == (1, 2)
+    assert returns[0].tolist() == pytest.approx([104 / 103 - 1, 210 / 206 - 1])
+
+
+def test_zero_lookback_keeps_all_common_return_dates() -> None:
+    prices = {
+        "A": _weekday_prices("2026-01-05", [100, 101, 102, 103]),
+        "B": _weekday_prices("2026-01-05", [200, 201, 202, 203]),
+    }
+
+    dates, returns = portfolio_kelly.extract_aligned_daily_returns(
+        prices, ["A", "B"], lookback_days=0, min_overlap_days=1
+    )
+
+    assert dates == ["2026-01-06", "2026-01-07", "2026-01-08"]
+    assert returns.shape == (3, 2)
+
+
+def test_weekday_returns_skip_missing_sessions_but_bridge_weekends() -> None:
+    prices = {
+        "2026-01-09": 100.0,
+        "2026-01-12": 101.0,
+        "2026-01-13": 102.0,
+        "2026-01-15": 104.0,
+        "2026-01-16": 105.0,
+    }
+
+    returns = portfolio_kelly._weekday_simple_returns(prices)
+
+    assert returns == pytest.approx(
+        {
+            "2026-01-12": 0.01,
+            "2026-01-13": 102 / 101 - 1,
+            "2026-01-16": 105 / 104 - 1,
+        }
+    )
+
+
+def test_weekday_returns_ignore_invalid_and_non_positive_prices() -> None:
+    prices = {
+        "2026-01-05": 100.0,
+        "2026-01-06": float("nan"),
+        "2026-01-07": 0.0,
+        "2026-01-08": 104.0,
+        "invalid-date": 105.0,
+        "2026-01-09": 105.0,
+    }
+
+    returns = portfolio_kelly._weekday_simple_returns(prices)
+
+    assert returns == pytest.approx({"2026-01-09": 105 / 104 - 1})
+
+
+def test_aligned_returns_reject_symbols_without_common_dates() -> None:
+    prices = {
+        "A": _weekday_prices("2026-01-05", [100, 101]),
+        "B": _weekday_prices("2026-01-08", [200, 202]),
+    }
+
+    with pytest.raises(ValueError, match="overlapping trading days"):
+        portfolio_kelly.extract_aligned_daily_returns(prices, ["A", "B"], min_overlap_days=1)
+
+
+def test_capped_simplex_rejects_infeasible_upper_bounds() -> None:
+    with pytest.raises(ValueError, match="at least 1.0"):
+        portfolio_kelly.project_capped_simplex(np.array([0.5, 0.5]), np.array([0.4, 0.5]))
+
+
+def test_capped_simplex_with_caps_summing_to_one_returns_caps() -> None:
+    upper = np.array([0.25, 0.75], dtype=np.float64)
+
+    projected = portfolio_kelly.project_capped_simplex(np.array([0.5, 0.5]), upper)
+
+    assert projected == pytest.approx(upper)
+    assert float(np.sum(projected)) == pytest.approx(1.0)
+
+
+def test_joint_brb_returns_full_kelly_when_constraint_does_not_bind() -> None:
+    gross = np.full((30, 2), 1.01, dtype=np.float64)
+    upper = np.ones(2, dtype=np.float64)
+
+    full = portfolio_kelly.solve_penalized_kelly(gross, upper, lam=2.0, nu=0.0)
+    constrained, nu = portfolio_kelly.solve_joint_brb_kelly(
+        gross, upper, max_drawdown=0.2, drawdown_tolerance=0.03
+    )
+
+    assert nu == 0.0
+    assert constrained == pytest.approx(full)
+
+
+def test_brb_moment_returns_infinity_for_ruin_and_overflow() -> None:
+    ruined = portfolio_kelly.brb_moment_portfolio(
+        np.array([[0.0, 1.0], [0.5, 1.0]]), np.array([1.0, 0.0]), lam=2.0
+    )
+    overflow = portfolio_kelly.brb_moment_portfolio(
+        np.array([[1e-100, 1.0], [1e-100, 1.0]]),
+        np.array([1.0, 0.0]),
+        lam=100.0,
+    )
+
+    assert np.isinf(ruined)
+    assert np.isinf(overflow)
+
+
+@pytest.mark.parametrize(
+    ("daily_returns", "target_cagr"),
+    [
+        (np.array([[float("nan")], [0.01]]), 0.1),
+        (np.array([[-1.1], [0.1]]), 0.1),
+        (np.array([[0.01], [0.02]]), float("inf")),
+    ],
+)
+def test_recentered_gross_returns_reject_invalid_inputs(
+    daily_returns: np.ndarray, target_cagr: float
+) -> None:
+    with pytest.raises(ValueError):
+        portfolio_kelly.build_recentered_gross_returns(daily_returns, [target_cagr])
+
+
+def test_pca_constant_returns_use_conservative_fallback() -> None:
+    result = portfolio_kelly.compute_pca_concentration(np.ones((20, 2), dtype=np.float64))
+
+    assert result == {"pc1Share": 1.0, "effectiveBets": 1.0}
+
+
+@pytest.mark.parametrize("alpha", [-0.1, 0.0, 1.01, float("nan")])
+def test_daily_cvar_rejects_alpha_outside_unit_interval(alpha: float) -> None:
+    with pytest.raises(ValueError, match="alpha"):
+        portfolio_kelly.compute_daily_cvar(np.array([-0.1, 0.1]), alpha=alpha)
+
+
+def test_daily_cvar_alpha_one_returns_the_full_sample_mean() -> None:
+    result = portfolio_kelly.compute_daily_cvar(np.array([-0.1, 0.0, 0.2]), alpha=1.0)
+
+    assert result == pytest.approx(0.1 / 3)
+
+
+def test_analysis_with_no_selected_history_fails_with_clear_message(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(
+        portfolio_kelly,
+        "load_analysis_universe",
+        lambda *_args, **_kwargs: ({}, {}, {}),
+    )
+    monkeypatch.setattr(portfolio_kelly, "_load_json_dict", lambda _path: {})
+
+    with pytest.raises(ValueError, match="At least one symbol"):
+        portfolio_kelly.analyze_portfolio_kelly(
+            analysis_dir=tmp_path, root_data_dir=tmp_path, tickers=["MISSING"]
+        )
