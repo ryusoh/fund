@@ -477,6 +477,30 @@ describe('23/5 trading schedule & session TTLs', () => {
         expect(cachePutTtl(env)).toBe(300);
     });
 
+    it('switches from overnight to extended hours at exactly 04:00 ET', async () => {
+        jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue('12/8/2026, 4:00:00 AM');
+        mockFetch.mockResolvedValueOnce(
+            yahooOk([
+                {
+                    symbol: 'VT',
+                    regularMarketPrice: 150.83,
+                    regularMarketTime: 1000,
+                    preMarketPrice: 151.25,
+                    preMarketTime: 2000,
+                },
+            ])
+        );
+        const env = makeEnv();
+
+        const res = await worker.fetch(makeReq('VT'), env, makeCtx());
+
+        expect(mockFetch).toHaveBeenCalledTimes(1);
+        expect(mockFetch.mock.calls[0][0]).toContain('yahoo.com');
+        expect(mockFetch.mock.calls[0][0]).not.toContain('feed=overnight');
+        expect((await res.json()).VT).toBe(151.25);
+        expect(cachePutTtl(env)).toBe(300);
+    });
+
     it('treats Friday 20:30 ET and Saturday 02:00 ET as closed (TTL 3600, no feed=overnight)', async () => {
         for (const etTime of ['12/11/2026, 8:30:00 PM', '12/12/2026, 2:00:00 AM']) {
             jest.spyOn(Date.prototype, 'toLocaleString').mockReturnValue(etTime);
