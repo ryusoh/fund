@@ -16,7 +16,7 @@
         "format:check": "prettier --check .",
         "verify:all": "npm run lint && npm test && ruff check scripts tests/python && black --check . && mypy && bandit -r scripts -lll && pytest",
         "verify:fix": "ruff check --fix scripts tests/python && black . && npm run verify:all",
-        "prepare": "husky install",
+        "prepare": "husky",
         "vendor:fetch": "node scripts/vendor/fetch_vendor.js",
         "vendor:verify": "node scripts/vendor/check_vendor.js",
         "vendor:clean": "node scripts/vendor/clean_vendor.js",
@@ -32,14 +32,14 @@
     },
     "devDependencies": {
         "@babel/preset-env": "^7.29.7",
-        "@google/design.md": "^0.4.0",
+        "@google/design.md": "^0.5.0",
         "@popperjs/core": "^2.11.8",
         "@stryker-mutator/core": "^10.1.1",
         "@stryker-mutator/jest-runner": "^10.1.1",
         "@stylistic/stylelint-plugin": "^6.0.1",
         "@testing-library/jest-dom": "^8.0.0",
         "@types/jest": "^30.0.0",
-        "babel-jest": "^30.5.2",
+        "babel-jest": "~30.4.1",
         "d3-color": "^3.1.1",
         "d3-fetch": "^3.0.2",
         "d3-selection": "^3.0.1",
@@ -49,8 +49,8 @@
         "eslint": "^10.16.0",
         "eventemitter3": "^5.0.4",
         "husky": "^9.1.6",
-        "jest": "^30.5.2",
-        "jest-environment-jsdom": "^30.5.2",
+        "jest": "~30.4.2",
+        "jest-environment-jsdom": "~30.4.1",
         "lint-staged": "^17.6.3",
         "lodash-es": "^4.18.1",
         "markdownlint-cli2": "^0.24.2",
@@ -61,6 +61,12 @@
         "typescript": "^7.0.2",
         "typescript5": "npm:typescript@~5.9",
         "wrangler": "^4.171.0"
+    },
+    "overrides": {
+        "glob": "14.0.6",
+        "katex": "0.18.10",
+        "minimatch": "11.0.12",
+        "test-exclude": "8.0.0"
     },
     "lint-staged": {
         "*.js": [
@@ -133,5 +139,11 @@
             "^@vendor/(.*)$": "<rootDir>/tests/js/__mocks__/vendor/$1",
             "^@tests/(.*)$": "<rootDir>/tests/js/$1"
         }
+    },
+    "allowScripts": {
+        "@parcel/watcher@2.6.0": true,
+        "esbuild@0.28.2": true,
+        "unrs-resolver@1.12.2": true,
+        "workerd@1.20261201.1": true
     }
 }
