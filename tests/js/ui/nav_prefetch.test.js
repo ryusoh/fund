@@ -206,16 +206,35 @@ describe('nav_prefetch.js', () => {
         });
     });
 
-    test('should extract css backgrounds correctly', () => {
+    test('prefetches the current route media and no CSS background fallbacks', () => {
+        window.history.pushState({}, '', '/position/');
+        document.body.innerHTML = `
+            <link rel="manifest" href="/assets/manifest.webmanifest" />
+            <div class="container">
+                <a href="/">Home</a>
+                <a href="/calendar/">Calendar</a>
+            </div>
+        `;
         loadScript();
 
         const calls = jest.mocked(window.fetch).mock.calls.map((c) => c[0]);
-        expect(calls.some((url) => url && url.endsWith && url.endsWith('bg1.png'))).toBe(true);
-        expect(calls.some((url) => url && url.endsWith && url.endsWith('bg2.jpg'))).toBe(true);
-        expect(calls.some((url) => url && url.endsWith && url.endsWith('bg3.webp'))).toBe(true);
-        expect(calls.some((url) => url && url.startsWith && url.startsWith('data:'))).toBe(false);
+        expect(calls.some((url) => url && url.endsWith && url.endsWith('anet.png'))).toBe(true);
+        expect(calls.some((url) => url && url.endsWith && url.endsWith('.css'))).toBe(false);
+        expect(calls.some((url) => url && url.endsWith && url.endsWith('.jpg'))).toBe(false);
+        expect(calls.some((url) => url && url.endsWith && url.endsWith('mobile_bg.mp4'))).toBe(
+            false
+        );
+        expect(calls.some((url) => url && url.endsWith && url.endsWith('/position/'))).toBe(false);
     });
 
+    test('does not prefetch another route media', () => {
+        window.history.pushState({}, '', '/calendar/');
+        loadScript();
+
+        const calls = jest.mocked(window.fetch).mock.calls.map((c) => c[0]);
+        expect(calls.some((url) => url && url.endsWith && url.endsWith('.png'))).toBe(false);
+        expect(calls.some((url) => url && url.endsWith && url.endsWith('.mp4'))).toBe(false);
+    });
     test('should handle missing manifest link gracefully and fall back to app base', () => {
         document.body.innerHTML = '';
         loadScript();
@@ -225,57 +244,6 @@ describe('nav_prefetch.js', () => {
         document.body.innerHTML = `
             <link rel="manifest" href="http://invalid url" />
         `;
-        loadScript();
-    });
-
-    test('should handle broken URL inside css extract correctly', () => {
-        const makeSyncPromise = (val, isReject = false) => ({
-            then: (cb) => {
-                if (isReject) {
-                    return makeSyncPromise(val, true);
-                }
-                if (cb) {
-                    try {
-                        const res = cb(val);
-                        if (res && res.then) {
-                            return res;
-                        }
-                        return makeSyncPromise(res);
-                    } catch (e) {
-                        return makeSyncPromise(e, true);
-                    }
-                }
-                return makeSyncPromise(val);
-            },
-            catch: (cb) => {
-                if (!isReject) {
-                    return makeSyncPromise(val);
-                }
-                if (cb) {
-                    const res = cb(val);
-                    if (res && res.then) {
-                        return res;
-                    }
-                    return makeSyncPromise(res);
-                }
-                return makeSyncPromise(val, true);
-            },
-            finally: (cb) => {
-                if (cb) {
-                    cb();
-                }
-                return makeSyncPromise(val, isReject);
-            },
-        });
-        window.fetch = jest.fn((url) => {
-            if (url && url.endsWith && url.endsWith('.css')) {
-                return makeSyncPromise({
-                    ok: true,
-                    text: () => makeSyncPromise("background: url('http://invalid url');"),
-                });
-            }
-            return makeSyncPromise({ ok: true });
-        });
         loadScript();
     });
 
@@ -341,46 +309,10 @@ describe('nav_prefetch.js', () => {
 
     test('should fallback to setTimeout if requestIdleCallback missing', () => {
         delete window.requestIdleCallback;
-        loadScript();
-        expect(window.fetch).toHaveBeenCalled();
-    });
-
-    test('should handle empty or missing URL regex matches', () => {
-        const makeSyncPromise = (val) => ({
-            then: (cb) => {
-                if (cb) {
-                    try {
-                        const res = cb(val);
-                        if (res && res.then) {
-                            return res;
-                        }
-                        return makeSyncPromise(res);
-                    } catch (e) {
-                        return makeSyncPromise(e, true);
-                    }
-                }
-                return makeSyncPromise(val);
-            },
-            catch: () => makeSyncPromise(val),
-            finally: (cb) => {
-                if (cb) {
-                    cb();
-                }
-                return makeSyncPromise(val);
-            },
-        });
-        window.fetch = jest.fn((url) => {
-            if (url && url.endsWith('.css')) {
-                return makeSyncPromise({
-                    ok: true,
-                    text: () =>
-                        makeSyncPromise(
-                            'background: url(data:image/png;base64,123); background: url(); background:;'
-                        ),
-                });
-            }
-            return makeSyncPromise({ ok: true });
-        });
+        document.body.innerHTML = `
+            <link rel="manifest" href="/assets/manifest.webmanifest" />
+            <div class="container"><a href="/calendar/">Calendar</a></div>
+        `;
         loadScript();
         expect(window.fetch).toHaveBeenCalled();
     });
@@ -454,54 +386,6 @@ describe('nav_prefetch.js', () => {
         loadScript();
     });
 
-    test('should handle css network failure gracefully', () => {
-        const makeSyncPromise = (val, isReject = false) => ({
-            then: (cb) => {
-                if (isReject) {
-                    return makeSyncPromise(val, true);
-                }
-                if (cb) {
-                    try {
-                        const res = cb(val);
-                        if (res && res.then) {
-                            return res;
-                        }
-                        return makeSyncPromise(res);
-                    } catch (e) {
-                        return makeSyncPromise(e, true);
-                    }
-                }
-                return makeSyncPromise(val);
-            },
-            catch: (cb) => {
-                if (!isReject) {
-                    return makeSyncPromise(val);
-                }
-                if (cb) {
-                    const res = cb(val);
-                    if (res && res.then) {
-                        return res;
-                    }
-                    return makeSyncPromise(res);
-                }
-                return makeSyncPromise(val, true);
-            },
-            finally: (cb) => {
-                if (cb) {
-                    cb();
-                }
-                return makeSyncPromise(val, isReject);
-            },
-        });
-        window.fetch = jest.fn((url) => {
-            if (url && url.endsWith && url.endsWith('.css')) {
-                return makeSyncPromise({ ok: false });
-            }
-            return makeSyncPromise({ ok: true });
-        });
-        loadScript();
-    });
-
     test('should skip prefetch if saveData is true', () => {
         Object.defineProperty(navigator, 'connection', {
             value: { saveData: true },
@@ -531,60 +415,6 @@ describe('nav_prefetch.js', () => {
         delete navigator.connection;
         loadScript();
         expect(window.fetch).not.toHaveBeenCalled();
-    });
-
-    test('css URL resolution returns undefined if bad', () => {
-        const makeSyncPromise = (val, isReject = false) => ({
-            then: (cb) => {
-                if (isReject) {
-                    return makeSyncPromise(val, true);
-                }
-                if (cb) {
-                    try {
-                        const res = cb(val);
-                        if (res && res.then) {
-                            return res;
-                        }
-                        return makeSyncPromise(res);
-                    } catch (e) {
-                        return makeSyncPromise(e, true);
-                    }
-                }
-                return makeSyncPromise(val);
-            },
-            catch: (cb) => {
-                if (!isReject) {
-                    return makeSyncPromise(val);
-                }
-                if (cb) {
-                    const res = cb(val);
-                    if (res && res.then) {
-                        return res;
-                    }
-                    return makeSyncPromise(res);
-                }
-                return makeSyncPromise(val, true);
-            },
-            finally: (cb) => {
-                if (cb) {
-                    cb();
-                }
-                return makeSyncPromise(val, isReject);
-            },
-        });
-        window.fetch = jest.fn((url) => {
-            if (url && url.endsWith && url.endsWith('.css')) {
-                return makeSyncPromise({
-                    ok: true,
-                    text: () =>
-                        makeSyncPromise(`
-                        background: url('');
-                    `),
-                });
-            }
-            return makeSyncPromise({ ok: true });
-        });
-        loadScript();
     });
 
     test('should return early if document visibility is hidden', () => {

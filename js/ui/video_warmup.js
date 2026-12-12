@@ -103,8 +103,18 @@
         });
     }
 
+    function isVideoRendered() {
+        // css/main_index.css hides .video-background above 768px, so warming the
+        // 5.3 MB source there spends data on a video the page never shows.
+        if (typeof window.matchMedia !== 'function') {
+            return true;
+        }
+
+        return window.matchMedia('(max-width: 768px)').matches;
+    }
+
     function init() {
-        if (isConnectionSlow()) {
+        if (isConnectionSlow() || !isVideoRendered()) {
             return;
         }
 

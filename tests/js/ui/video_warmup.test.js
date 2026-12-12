@@ -69,6 +69,14 @@ describe('video_warmup.js', () => {
         expect(video.dataset.videoWarmupScheduled).toBeUndefined();
     });
 
+    test('skips warmup on viewports wide enough to hide the video', () => {
+        window.matchMedia = jest.fn(() => ({ matches: false }));
+        loadScript();
+        expect(video.dataset.videoWarmupScheduled).toBeUndefined();
+        expect(global.caches.open).not.toHaveBeenCalled();
+        delete (/** @type {any} */ (window).matchMedia);
+    });
+
     test('ignores connection check if video is present but connection is fast', () => {
         navigator.connection.effectiveType = '4g';
         navigator.connection.saveData = false;

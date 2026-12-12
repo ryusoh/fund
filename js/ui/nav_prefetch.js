@@ -3,11 +3,12 @@
 
     const PREFETCH_DELAY = 1800;
     const IDLE_TIMEOUT = 2000;
+    // Media the CURRENT page still needs after load. Only list assets that the
+    // page's own render will consume; assets of other routes are never
+    // prefetched (see schedulePrefetch) and the home page's video is driven by
+    // js/ui/video_warmup.js instead of a 5 MB speculative fetch.
     const MEDIA_MANIFEST = {
-        home: [
-            { url: 'assets/mobile_bg.jpg', type: 'image' },
-            { url: 'assets/mobile_bg.mp4', type: 'video' },
-        ],
+        home: [],
         position: [
             { url: 'assets/logos/anet.png', type: 'image' },
             { url: 'assets/logos/brk.png', type: 'image' },
@@ -20,13 +21,6 @@
         calendar: [],
         terminal: [],
     };
-    const CSS_BACKGROUND_SOURCES = {
-        shared: ['css/base.css'],
-        home: ['css/main_index.css'],
-        calendar: ['css/calendar.css'],
-        terminal: ['css/terminal/base.css'],
-    };
-    const BACKGROUND_URL_REGEX = /background(?:-image)?\s*:[^;{}]*url\(([^)]+)\)/gi;
     const ROUTE_SLUGS = {
         home: '',
         position: 'position/',
@@ -201,95 +195,6 @@
         return false;
     }
 
-    function queueCssBackgrounds(routeKey, appBase, connection, queue, seen, tasks) {
-        const files = CSS_BACKGROUND_SOURCES[routeKey];
-        if (!files || !files.length) {
-            return;
-        }
-
-        files.forEach((path) => {
-            const cssUrl = resolveAssetUrl(appBase, { url: path });
-            if (!cssUrl) {
-                return;
-            }
-
-            const discoveryTask = fetchCssBackgrounds(cssUrl).then((urls) => {
-                urls.forEach((assetUrl) => {
-                    const asset = { url: assetUrl, type: 'image', skipOnSlow: true };
-                    if (shouldSkipAsset(asset, connection)) {
-                        return;
-                    }
-                    queueFetchTask(assetUrl, queue, seen);
-                });
-            });
-
-            tasks.push(
-                discoveryTask.catch((error) => {
-                    // eslint-disable-next-line no-console
-                    console.warn('Discovery task failed:', error);
-                    return undefined;
-                })
-            );
-        });
-    }
-
-    function fetchCssBackgrounds(cssUrl) {
-        return fetch(cssUrl, {
-            credentials: 'same-origin',
-            cache: 'force-cache',
-            redirect: 'follow',
-        })
-            .then((res) => {
-                if (!res || !res.ok) {
-                    return [];
-                }
-                return res.text().then((text) => extractBackgroundUrls(text, cssUrl));
-            })
-            .catch((error) => {
-                // eslint-disable-next-line no-console
-                console.warn('CSS background fetch failed:', error);
-                return [];
-            });
-    }
-
-    function extractBackgroundUrls(cssText, cssUrl) {
-        if (!cssText) {
-            return [];
-        }
-
-        const urls = new Set();
-        BACKGROUND_URL_REGEX.lastIndex = 0;
-
-        let match;
-        while ((match = BACKGROUND_URL_REGEX.exec(cssText))) {
-            if (!match || match.length < 2) {
-                continue;
-            }
-
-            let rawUrl = match[1].trim();
-            if (!rawUrl) {
-                continue;
-            }
-
-            rawUrl = rawUrl.replace(/^['"]|['"]$/g, '');
-
-            if (!rawUrl || rawUrl.startsWith('data:')) {
-                continue;
-            }
-
-            try {
-                const resolved = new window.URL(rawUrl, cssUrl).href;
-                urls.add(resolved);
-            } catch (error) {
-                // eslint-disable-next-line no-console
-                console.warn('Navigation prefetch failed:', error);
-                // Ignore invalid URLs
-            }
-        }
-
-        return Array.from(urls);
-    }
-
     function schedulePrefetch() {
         if (document.visibilityState === 'hidden') {
             return;
@@ -310,7 +215,6 @@
 
         const queue = [];
         const seen = new Set();
-        const cssDiscoveryTasks = [];
         const normalizedCurrentPath =
             routePaths[currentRoute] || normalizePath(window.location.pathname);
 
@@ -337,48 +241,27 @@
             queueFetchTask(resolved.href, queue, seen);
         });
 
-        queueCssBackgrounds('shared', appBase, connection, queue, seen, cssDiscoveryTasks);
-
-        Object.keys(routePaths)
-            .filter((key) => key !== currentRoute)
-            .forEach((key) => {
-                const assets = MEDIA_MANIFEST[key];
-                if (!assets || !assets.length) {
-                    return;
-                }
-                assets.forEach((asset) => {
-                    if (!asset || !asset.url) {
-                        return;
-                    }
-                    if (shouldSkipAsset(asset, connection)) {
-                        return;
-                    }
-                    const assetUrl = resolveAssetUrl(appBase, asset);
-                    if (assetUrl) {
-                        queueFetchTask(assetUrl, queue, seen);
-                    }
-                });
-
-                queueCssBackgrounds(key, appBase, connection, queue, seen, cssDiscoveryTasks);
-            });
-
-        const finalizePrefetch = () => {
-            if (!queue.length) {
+        const assets = MEDIA_MANIFEST[currentRoute] || [];
+        assets.forEach((asset) => {
+            if (!asset || !asset.url) {
                 return;
             }
-            window.setTimeout(() => {
-                drainQueue(queue);
-            }, PREFETCH_DELAY);
-        };
+            if (shouldSkipAsset(asset, connection)) {
+                return;
+            }
+            const assetUrl = resolveAssetUrl(appBase, asset);
+            if (assetUrl) {
+                queueFetchTask(assetUrl, queue, seen);
+            }
+        });
 
-        if (cssDiscoveryTasks.length) {
-            const settleAll = Promise.allSettled
-                ? Promise.allSettled(cssDiscoveryTasks)
-                : Promise.all(cssDiscoveryTasks);
-            settleAll.finally(finalizePrefetch);
-        } else {
-            finalizePrefetch();
+        if (!queue.length) {
+            return;
         }
+
+        window.setTimeout(() => {
+            drainQueue(queue);
+        }, PREFETCH_DELAY);
     }
 
     if (document.readyState === 'complete') {
