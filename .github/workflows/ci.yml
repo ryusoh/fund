@@ -123,6 +123,7 @@ jobs:
         runs-on: ubuntu-latest
         env:
             NODE_VERSION: '24'
+            PYTHON_VERSION: '3.12'
             FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         steps:
             - name: Checkout repository
@@ -141,6 +142,23 @@ jobs:
               if: ${{ hashFiles('package.json') != '' }}
               run: npm ci
 
+            # The chart gates read data/output/figures/*.json, which is gitignored
+            # pipeline output. Its inputs are all tracked, so the fixtures can be
+            # regenerated offline in ~2s instead of the gates skipping those charts.
+            - name: Setup Python
+              uses: actions/setup-python@v7
+              with:
+                  python-version: ${{ env.PYTHON_VERSION }}
+                  cache: 'pip'
+
+            - name: Install chart fixture dependencies
+              run: |
+                  python -m pip install --upgrade pip
+                  pip install 'pandas~=2.3' 'pyarrow>=25.0.1'
+
+            - name: Generate chart fixtures
+              run: make chart-data-fixtures
+
             - name: Install Chromium for page smoke test
               run: npx playwright install chromium
 
@@ -149,10 +167,8 @@ jobs:
 
             # Crosshair layer gate: every `plot <chart>` must paint its crosshair
             # on #runningAmountOverlay, and hovering a render-free chart must not
-            # re-render the chart canvas. Shares the Chromium install above.
-            # Charts whose data comes from gitignored pipeline output
-            # (composition/sectors/marketcap/concentration) report SKIP here, not a
-            # failure; `make chart-crosshair-check ARGS="--require-data"` needs a
-            # checkout with those fixtures.
+            # re-render the chart canvas. Shares the Chromium install above and the
+            # fixtures generated earlier, so all 19 charts are checked
+            # (`--require-data` makes a missing fixture a failure, not a SKIP).
             - name: Chart crosshair layer gate
-              run: make chart-crosshair-check
+              run: make chart-crosshair-check ARGS="--require-data"

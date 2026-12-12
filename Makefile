@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test _js-all-tests vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check chart-crosshair-check ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test _js-all-tests vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check chart-crosshair-check chart-data-fixtures ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -82,6 +82,7 @@ help:
 	@echo "  smoke         Headless load of all pages; fails on pageerrors/console errors"
 	@echo "  analysis-layout-check Headless 1280x580 viewport-fit gate for analysis pane"
 	@echo "  chart-crosshair-check Headless per-chart crosshair-layer gate (hover repaints only the overlay)"
+	@echo "  chart-data-fixtures Regenerate the offline chart fixtures the browser gates read"
 	@echo "  ensure-playwright Install Playwright Chromium binary for headless gates"
 	@echo "  images        Regenerate AVIF/WebP tiers for CSS background JPEGs"
 	@echo "  screen        Run market + Anki circle-of-competence screener (local .agents/state/)"
@@ -421,6 +422,19 @@ analysis-layout-check:
 #   make chart-crosshair-check ARGS="--only balance,pe --measure"
 chart-crosshair-check:
 	node scripts/check_chart_crosshair.mjs $(ARGS)
+
+# Generate the offline chart fixtures the browser gates need: the composition,
+# sectors and marketcap JSON under data/output/figures/ are gitignored pipeline
+# artifacts, so a fresh checkout has no data for those charts. Every input here is
+# tracked (holdings_daily.parquet, historical_prices.json, ticker_metadata.json,
+# fund_sector_allocations.json, fund_marketcap_breakdown.json, market_caps.json),
+# so this runs offline in seconds; `make chart-crosshair-check` then covers all 19
+# charts instead of skipping the ones without a fixture. Usage:
+#   make chart-data-fixtures
+chart-data-fixtures:
+	@mkdir -p data/output/figures
+	$(PYTHON_BIN) scripts/generate_composition_data.py
+	$(PYTHON_BIN) scripts/generate_marketcap_from_composition.py
 
 # Install the Playwright Chromium binary required by `make screenshot` and by
 # any headless browser measurement (e.g. counting DOM nodes for perf work).

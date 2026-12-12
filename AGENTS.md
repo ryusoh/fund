@@ -154,6 +154,7 @@ visual is a draft marked "visual review required".
 | Headless screenshot (visual verify)            | `make screenshot URL=/terminal/`                                                                     |
 | Page smoke (console/CSP errors)                | `make smoke`                                                                                         |
 | Analysis pane layout gate (headless)           | `make analysis-layout-check`                                                                         |
+| Chart crosshair gate (headless)                | `make chart-crosshair-check` (all 19 charts need `make chart-data-fixtures` first)                   |
 | Install Chromium for headless gates            | `make ensure-playwright`                                                                             |
 | Run TWRR data pipeline locally                 | `make twrr-refresh`                                                                                  |
 | Validate regenerated TWRR data (gate)          | `make twrr-validate`                                                                                 |
