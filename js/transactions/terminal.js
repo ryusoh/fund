@@ -29,6 +29,7 @@ import { cycleCurrency } from '@ui/currencyToggleManager.js';
 let crosshairOverlay = null;
 let crosshairDetails = null;
 let crosshairTimeout = null;
+let crosshairShowToken = 0;
 
 let lastEmptyFilterTerm = null;
 
@@ -116,65 +117,137 @@ function ensureCrosshairOverlay() {
     return { overlay, details };
 }
 
-function updateCrosshairDetailsList(detailsList, snapshot) {
+// Crosshair snapshots are rebuilt on every hover frame, so the tooltip rows are
+// kept and rewritten in place: replacing the DOM subtree each frame forces the
+// glass panel to re-layout and re-blur behind it at pointer-move frequency.
+const crosshairRowCache = new WeakMap();
+
+function createCrosshairRow() {
+    const rowDiv = document.createElement('div');
+    rowDiv.className = 'terminal-crosshair-row';
+
+    const keySpan = document.createElement('span');
+    keySpan.className = 'terminal-crosshair-key';
+
+    const dotSpan = document.createElement('span');
+    dotSpan.className = 'terminal-crosshair-dot';
+
+    const labelNode = document.createTextNode('');
+
+    keySpan.appendChild(dotSpan);
+    keySpan.appendChild(labelNode);
+
+    const valSpan = document.createElement('span');
+    valSpan.className = 'terminal-crosshair-value';
+
+    const breakdownDiv = document.createElement('div');
+    breakdownDiv.className = 'terminal-crosshair-breakdown';
+
+    rowDiv.appendChild(keySpan);
+    rowDiv.appendChild(valSpan);
+
+    return { rowDiv, dotSpan, labelNode, valSpan, breakdownDiv, breakdownAttached: false };
+}
+
+function setTextIfChanged(node, text) {
+    if (node.textContent !== text) {
+        node.textContent = text;
+    }
+}
+
+// A snapshot's row structure only depends on which series are listed and
+// whether each one carries a breakdown line; values change every frame and are
+// written in place.
+function buildCrosshairListStructure(snapshot) {
+    const series = Array.isArray(snapshot.series) ? snapshot.series : [];
+    let key = snapshot.header ? 'h|' : '|';
+    for (let i = 0; i < series.length; i++) {
+        const entry = series[i];
+        const hasBreakdown = typeof entry.formatted === 'string' && entry.formatted.includes('\n');
+        key += `${entry.key}\u0001${entry.label || ''}\u0001${hasBreakdown ? 1 : 0}\u0002`;
+    }
+    return key;
+}
+
+function buildCrosshairRows(detailsList, snapshot, structureKey) {
     if (typeof detailsList.replaceChildren === 'function') {
         detailsList.replaceChildren();
     } else {
         detailsList.textContent = '';
     }
 
+    const series = Array.isArray(snapshot.series) ? snapshot.series : [];
+    const rows = new Array(series.length);
+    let headerDiv = null;
+
     if (snapshot.header) {
-        const headerDiv = document.createElement('div');
+        headerDiv = document.createElement('div');
         headerDiv.className = 'terminal-crosshair-header';
         headerDiv.textContent = snapshot.header;
         detailsList.appendChild(headerDiv);
     }
 
-    if (Array.isArray(snapshot.series)) {
-        for (let i = 0; i < snapshot.series.length; i++) {
-            const series = snapshot.series[i];
-            const formattedLines = series.formatted.split('\n');
-            const mainVal = formattedLines[0];
+    for (let i = 0; i < series.length; i++) {
+        const entry = series[i];
+        const formattedLines = entry.formatted.split('\n');
+        const row = createCrosshairRow();
+        row.dotSpan.style.background = entry.color || '';
+        row.labelNode.nodeValue = ' ' + (entry.label || entry.key);
+        row.valSpan.textContent = formattedLines[0];
+        if (formattedLines[1]) {
+            row.breakdownDiv.textContent = formattedLines[1];
+            row.rowDiv.appendChild(row.breakdownDiv);
+            row.breakdownAttached = true;
+        }
+        detailsList.appendChild(row.rowDiv);
+        rows[i] = row;
+    }
 
-            const rowDiv = document.createElement('div');
-            rowDiv.className = 'terminal-crosshair-row';
+    crosshairRowCache.set(detailsList, { structureKey, headerDiv, rows });
+}
 
-            const keySpan = document.createElement('span');
-            keySpan.className = 'terminal-crosshair-key';
+function updateCrosshairDetailsList(detailsList, snapshot) {
+    const structureKey = buildCrosshairListStructure(snapshot);
+    const cache = crosshairRowCache.get(detailsList);
+    if (!cache || cache.structureKey !== structureKey) {
+        buildCrosshairRows(detailsList, snapshot, structureKey);
+        return;
+    }
 
-            const dotSpan = document.createElement('span');
-            dotSpan.className = 'terminal-crosshair-dot';
-            dotSpan.style.background = series.color;
+    if (cache.headerDiv && snapshot.header) {
+        setTextIfChanged(cache.headerDiv, snapshot.header);
+    }
 
-            keySpan.appendChild(dotSpan);
-            keySpan.appendChild(document.createTextNode(' ' + (series.label || series.key)));
-
-            const valSpan = document.createElement('span');
-            valSpan.className = 'terminal-crosshair-value';
-            valSpan.textContent = mainVal;
-
-            rowDiv.appendChild(keySpan);
-            rowDiv.appendChild(valSpan);
-
-            if (formattedLines[1]) {
-                const breakdownDiv = document.createElement('div');
-                breakdownDiv.className = 'terminal-crosshair-breakdown';
-                breakdownDiv.textContent = formattedLines[1];
-                rowDiv.appendChild(breakdownDiv);
-            }
-
-            detailsList.appendChild(rowDiv);
+    const series = Array.isArray(snapshot.series) ? snapshot.series : [];
+    for (let i = 0; i < series.length; i++) {
+        const entry = series[i];
+        const row = cache.rows[i];
+        const formattedLines = entry.formatted.split('\n');
+        if (row.dotSpan.style.background !== (entry.color || '')) {
+            row.dotSpan.style.background = entry.color || '';
+        }
+        const label = ' ' + (entry.label || entry.key);
+        if (row.labelNode.nodeValue !== label) {
+            row.labelNode.nodeValue = label;
+        }
+        setTextIfChanged(row.valSpan, formattedLines[0]);
+        if (row.breakdownAttached) {
+            setTextIfChanged(row.breakdownDiv, formattedLines[1] || '');
         }
     }
 }
 
 function updateCrosshairRangeDetails(rangeContainer, rangeSummary) {
     if (!rangeSummary) {
-        rangeContainer.hidden = true;
-        if (typeof rangeContainer.replaceChildren === 'function') {
-            rangeContainer.replaceChildren();
-        } else {
-            rangeContainer.textContent = '';
+        if (!rangeContainer.hidden) {
+            rangeContainer.hidden = true;
+        }
+        if (rangeContainer.childElementCount > 0) {
+            if (typeof rangeContainer.replaceChildren === 'function') {
+                rangeContainer.replaceChildren();
+            } else {
+                rangeContainer.textContent = '';
+            }
         }
         return;
     }
@@ -237,11 +310,18 @@ function updateCrosshairRangeDetails(rangeContainer, rangeSummary) {
 }
 
 function hideCrosshairOverlay(overlay) {
+    if (!overlay.classList.contains('terminal-crosshair-active') && crosshairTimeout) {
+        // Already fading out; keep the pending timeout instead of restarting it
+        // on every hover-frame repaint.
+        return;
+    }
+    crosshairShowToken += 1;
     overlay.classList.remove('terminal-crosshair-active');
     if (crosshairTimeout) {
         clearTimeout(crosshairTimeout);
     }
     crosshairTimeout = setTimeout(() => {
+        crosshairTimeout = null;
         overlay.style.visibility = 'hidden';
     }, 160);
 }
@@ -252,13 +332,30 @@ function showCrosshairOverlay(overlay) {
         crosshairTimeout = null;
     }
 
-    overlay.style.visibility = 'visible';
-    requestAnimationFrame(() => overlay.classList.add('terminal-crosshair-active'));
+    const wasActive = overlay.classList.contains('terminal-crosshair-active');
+    if (overlay.style.visibility !== 'visible') {
+        overlay.style.visibility = 'visible';
+    }
+    if (wasActive) {
+        return;
+    }
+    // Only the appear transition needs a second frame; hover-frame repaints
+    // return above so they cost no extra animation frame.
+    crosshairShowToken += 1;
+    const token = crosshairShowToken;
+    requestAnimationFrame(() => {
+        if (token === crosshairShowToken) {
+            overlay.classList.add('terminal-crosshair-active');
+        }
+    });
 }
 
 function updateCrosshairDetails(details, snapshot, rangeSummary) {
     if (details.date) {
-        details.date.textContent = snapshot.dateLabel || '';
+        const dateLabel = snapshot.dateLabel || '';
+        if (details.date.textContent !== dateLabel) {
+            details.date.textContent = dateLabel;
+        }
     }
 
     if (details.list && snapshot) {

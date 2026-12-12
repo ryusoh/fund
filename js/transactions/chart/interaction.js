@@ -61,6 +61,70 @@ export function setCrosshairExternalUpdate(fn) {
     crosshairExternalUpdate = fn;
 }
 
+// --- Crosshair overlay layer ---------------------------------------------
+//
+// The crosshair used to be painted onto the chart canvas at the end of every
+// renderer, which forced a full chart re-render (and full-canvas repaint) for
+// each pointer move. When the page provides a dedicated overlay canvas, the
+// crosshair is painted there instead: pointer moves repaint a few strokes and
+// leave the chart bitmap untouched, so hovering no longer redraws the chart.
+
+let crosshairOverlayCanvas = null;
+let crosshairOverlayCtx = null;
+let crosshairOverlayPaintCount = 0;
+
+export function setCrosshairOverlayCanvas(canvas) {
+    if (!canvas || typeof canvas.getContext !== 'function') {
+        crosshairOverlayCanvas = null;
+        crosshairOverlayCtx = null;
+        return null;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+        crosshairOverlayCanvas = null;
+        crosshairOverlayCtx = null;
+        return null;
+    }
+    crosshairOverlayCanvas = canvas;
+    crosshairOverlayCtx = ctx;
+    return ctx;
+}
+
+export function getCrosshairOverlayCanvas() {
+    return crosshairOverlayCanvas;
+}
+
+export function getCrosshairOverlayPaintCount() {
+    return crosshairOverlayPaintCount;
+}
+
+export function clearCrosshairOverlay() {
+    if (!crosshairOverlayCtx || !crosshairOverlayCanvas) {
+        return;
+    }
+    crosshairOverlayCtx.save();
+    crosshairOverlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+    crosshairOverlayCtx.clearRect(
+        0,
+        0,
+        crosshairOverlayCanvas.width,
+        crosshairOverlayCanvas.height
+    );
+    crosshairOverlayCtx.restore();
+}
+
+/**
+ * Repaint the crosshair layer for the active chart using the current
+ * `crosshairState`. No-op when the page has no overlay canvas (the chart
+ * renderers then paint the crosshair onto the chart canvas as before).
+ */
+export function paintCrosshairOverlay() {
+    if (!crosshairOverlayCtx) {
+        return;
+    }
+    drawCrosshairOverlay(crosshairOverlayCtx, getActiveLayout());
+}
+
 function getCrosshairElements() {
     if (crosshairElementsCache) {
         return crosshairElementsCache;
@@ -475,6 +539,15 @@ function validateAndGetCrosshairReference(layout) {
 }
 
 export function drawCrosshairOverlay(ctx, layout) {
+    const target = crosshairOverlayCtx || ctx;
+    if (!target) {
+        return;
+    }
+    if (crosshairOverlayCtx) {
+        crosshairOverlayPaintCount += 1;
+        clearCrosshairOverlay();
+    }
+
     const refs = validateAndGetCrosshairReference(layout);
     if (!refs) {
         updateCrosshairUI(null, null);
@@ -484,16 +557,16 @@ export function drawCrosshairOverlay(ctx, layout) {
 
     let rangeSummary = null;
     if (hasRange) {
-        rangeSummary = handleCrosshairRange(ctx, layout);
+        rangeSummary = handleCrosshairRange(target, layout);
     }
 
-    drawCrosshairLine(ctx, layout, x);
+    drawCrosshairLine(target, layout, x);
 
     const seriesSnapshot = [];
     if (isCompositionLayoutType(layout.key)) {
-        processCompositionCrosshair(ctx, layout, time, x, hasHover, seriesSnapshot);
+        processCompositionCrosshair(target, layout, time, x, hasHover, seriesSnapshot);
     } else {
-        processStandardCrosshair(ctx, layout, time, x, hasHover, seriesSnapshot);
+        processStandardCrosshair(target, layout, time, x, hasHover, seriesSnapshot);
     }
 
     sortCrosshairSnapshot(seriesSnapshot);
@@ -967,6 +1040,7 @@ export function updateLegend(series, chartManager) {
 let pointerCanvas = null;
 let pointerEventsAttached = false;
 let containerPointerBound = false;
+let viewportListenersBound = false;
 let crosshairChartManager = null;
 
 const VALID_CHART_KEYS = new Set([
@@ -1016,6 +1090,46 @@ function requestChartRedraw() {
     }
 }
 
+/**
+ * Repaint the crosshair layer for the current pointer position.
+ *
+ * When the chart manager owns an overlay canvas this paints immediately (the
+ * crosshair cost is a handful of strokes, so it needs no next-frame deferral
+ * and the cursor tracks the pointer within the same frame). Without an overlay
+ * it falls back to queueing a full chart redraw.
+ */
+function requestCrosshairRepaint() {
+    if (typeof crosshairChartManager?.paintCrosshair === 'function') {
+        crosshairChartManager.paintCrosshair();
+        return;
+    }
+    requestChartRedraw();
+}
+
+// Pointer coordinates come from the canvas rect, cached until the layout can
+// have moved (resize/scroll/re-attach) so a hover frame does not force a style
+// flush on every move.
+let cachedPointerRect = null;
+
+export function invalidatePointerRect() {
+    cachedPointerRect = null;
+}
+
+function getPointerRect() {
+    if (!cachedPointerRect && pointerCanvas) {
+        cachedPointerRect = pointerCanvas.getBoundingClientRect();
+    }
+    return cachedPointerRect;
+}
+
+function resolvePointerPosition(event) {
+    const rect = getPointerRect();
+    if (!rect) {
+        return null;
+    }
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
 function handleContainerLeave() {
     if (crosshairState.dragging) {
         return;
@@ -1025,11 +1139,8 @@ function handleContainerLeave() {
     crosshairState.hoverY = null;
     crosshairState.rangeStart = null;
     crosshairState.rangeEnd = null;
-    requestChartRedraw();
+    requestCrosshairRepaint();
 }
-
-let pendingPointerMoveEvent = null;
-let pointerMoveRafId = null;
 
 function handlePointerMove(event) {
     if (!pointerCanvas) {
@@ -1038,61 +1149,52 @@ function handlePointerMove(event) {
     if (event.pointerType === 'touch') {
         event.preventDefault();
     }
-    pendingPointerMoveEvent = event;
 
-    if (!pointerMoveRafId) {
-        pointerMoveRafId = requestAnimationFrame(() => {
-            pointerMoveRafId = null;
-            const currentEvent = pendingPointerMoveEvent;
-            if (!currentEvent || !pointerCanvas) {
-                return;
-            }
-
-            const layout = getActiveLayout();
-            if (!layout) {
-                updateCrosshairUI(null, null);
-                return;
-            }
-
-            const rect = pointerCanvas.getBoundingClientRect();
-            const x = currentEvent.clientX - rect.left;
-            const y = currentEvent.clientY - rect.top;
-            const insideX = x >= layout.chartBounds.left && x <= layout.chartBounds.right;
-            const insideY = y >= layout.chartBounds.top && y <= layout.chartBounds.bottom;
-
-            if (!insideX || !insideY) {
-                if (!crosshairState.dragging) {
-                    crosshairState.active = false;
-                    crosshairState.hoverTime = null;
-                }
-                requestChartRedraw();
-                return;
-            }
-
-            const time = layout.invertX ? layout.invertX(x) : null;
-            if (!Number.isFinite(time)) {
-                return;
-            }
-
-            crosshairState.active = true;
-            crosshairState.hoverTime = time;
-            crosshairState.hoverY = Math.max(
-                layout.chartBounds.top,
-                Math.min(y, layout.chartBounds.bottom)
-            );
-
-            // Skip range functionality for composition/sector/beta/yield/marketcap charts
-            if (isRangeSelectionDisabled(layout.key)) {
-                crosshairState.dragging = false;
-                crosshairState.rangeStart = null;
-                crosshairState.rangeEnd = null;
-            } else if (crosshairState.dragging) {
-                crosshairState.rangeEnd = time;
-            }
-
-            requestChartRedraw();
-        });
+    const layout = getActiveLayout();
+    const position = resolvePointerPosition(event);
+    if (!layout || !position) {
+        crosshairState.active = false;
+        crosshairState.hoverTime = null;
+        crosshairState.hoverY = null;
+        requestCrosshairRepaint();
+        return;
     }
+
+    const { x, y } = position;
+    const insideX = x >= layout.chartBounds.left && x <= layout.chartBounds.right;
+    const insideY = y >= layout.chartBounds.top && y <= layout.chartBounds.bottom;
+
+    if (!insideX || !insideY) {
+        if (!crosshairState.dragging) {
+            crosshairState.active = false;
+            crosshairState.hoverTime = null;
+        }
+        requestCrosshairRepaint();
+        return;
+    }
+
+    const time = layout.invertX ? layout.invertX(x) : null;
+    if (!Number.isFinite(time)) {
+        return;
+    }
+
+    crosshairState.active = true;
+    crosshairState.hoverTime = time;
+    crosshairState.hoverY = Math.max(
+        layout.chartBounds.top,
+        Math.min(y, layout.chartBounds.bottom)
+    );
+
+    // Skip range functionality for composition/sector/beta/yield/marketcap charts
+    if (isRangeSelectionDisabled(layout.key)) {
+        crosshairState.dragging = false;
+        crosshairState.rangeStart = null;
+        crosshairState.rangeEnd = null;
+    } else if (crosshairState.dragging) {
+        crosshairState.rangeEnd = time;
+    }
+
+    requestCrosshairRepaint();
 }
 
 function handlePointerLeave() {
@@ -1102,7 +1204,7 @@ function handlePointerLeave() {
     crosshairState.active = false;
     crosshairState.hoverTime = null;
     crosshairState.hoverY = null;
-    requestChartRedraw();
+    requestCrosshairRepaint();
 }
 
 function handlePointerDown(event) {
@@ -1116,9 +1218,12 @@ function handlePointerDown(event) {
     if (pointerCanvas && pointerCanvas.setPointerCapture) {
         pointerCanvas.setPointerCapture(event.pointerId);
     }
-    const rect = pointerCanvas.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
+    invalidatePointerRect();
+    const position = resolvePointerPosition(event);
+    if (!position) {
+        return;
+    }
+    const { x, y } = position;
     if (!isPointerInsideChart(x, y, layout)) {
         return;
     }
@@ -1138,7 +1243,7 @@ function handlePointerDown(event) {
         );
         crosshairState.rangeStart = null;
         crosshairState.rangeEnd = null;
-        requestChartRedraw();
+        requestCrosshairRepaint();
         return;
     }
 
@@ -1152,7 +1257,7 @@ function handlePointerDown(event) {
     );
     crosshairState.rangeStart = time;
     crosshairState.rangeEnd = time;
-    requestChartRedraw();
+    requestCrosshairRepaint();
 }
 
 function handlePointerUp(event) {
@@ -1165,10 +1270,9 @@ function handlePointerUp(event) {
         }
     }
     const layout = getActiveLayout();
-    if (layout) {
-        const rect = pointerCanvas.getBoundingClientRect();
-        const x = event.clientX - rect.left;
-        const y = event.clientY - rect.top;
+    const position = resolvePointerPosition(event);
+    if (layout && position) {
+        const { x, y } = position;
         const time = layout.invertX ? layout.invertX(x) : null;
         if (Number.isFinite(time)) {
             crosshairState.hoverTime = time;
@@ -1197,7 +1301,7 @@ function handlePointerUp(event) {
     }
 
     crosshairState.pointerId = null;
-    requestChartRedraw();
+    requestCrosshairRepaint();
 }
 
 function handleDoubleClick() {
@@ -1208,7 +1312,7 @@ function handleDoubleClick() {
     crosshairState.active = false;
     crosshairState.dragging = false;
     updateCrosshairUI(null, null);
-    requestChartRedraw();
+    requestCrosshairRepaint();
 }
 
 export function attachCrosshairEvents(canvas, chartManager) {
@@ -1220,6 +1324,8 @@ export function attachCrosshairEvents(canvas, chartManager) {
     if (pointerEventsAttached) {
         return;
     }
+    invalidatePointerRect();
+    canvas.addEventListener('pointerenter', invalidatePointerRect, { passive: true });
     canvas.addEventListener('pointermove', handlePointerMove, { passive: false });
     canvas.addEventListener('pointerleave', handlePointerLeave);
     canvas.addEventListener('pointerdown', handlePointerDown, { passive: false });
@@ -1230,6 +1336,11 @@ export function attachCrosshairEvents(canvas, chartManager) {
     if (container && !containerPointerBound) {
         container.addEventListener('pointerleave', handleContainerLeave);
         containerPointerBound = true;
+    }
+    if (!viewportListenersBound && typeof window !== 'undefined') {
+        viewportListenersBound = true;
+        window.addEventListener('resize', invalidatePointerRect, { passive: true });
+        window.addEventListener('scroll', invalidatePointerRect, { passive: true, capture: true });
     }
     const card = canvas.closest('.chart-card');
     if (card) {

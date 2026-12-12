@@ -7,6 +7,30 @@ builds a `chartLayouts[key]` object and hands it to the consumer. The consumer r
 fields **by name**. A renderer that omits a field doesn't crash — the value silently
 degrades. That is the trap this doc exists to prevent.
 
+## Where the crosshair paints: `#runningAmountOverlay`
+
+`drawCrosshairOverlay(ctx, layout)` paints into `#runningAmountOverlay` whenever that
+canvas is registered: `syncCrosshairOverlay()` in `js/transactions/chart.js` sizes it
+to the chart canvas on every render and `setCrosshairOverlayCanvas()` stores it. The
+overlay is a transparent canvas stacked over `#runningAmountCanvas` (same CSS box,
+`pointer-events: none`), so the pointer handlers keep binding to the chart canvas.
+
+Renderers still call `drawCrosshairOverlay(ctx, layout)` with their chart `ctx`; when
+the overlay exists that argument is ignored and the chart canvas is left untouched.
+That is what makes a pointer move cost a handful of strokes instead of a full chart
+re-render and re-raster (`paintCrosshair()` on the chart manager paints only the
+overlay, and only falls back to `redraw()` when the page has no overlay canvas).
+
+Rules that follow from this:
+
+- Anything that depends on `crosshairState` belongs inside `drawCrosshairOverlay()`
+  (hover dots, tip pane, range band). Drawing it straight onto the chart `ctx` would
+  bake a stale crosshair into the chart bitmap, which is no longer repainted on hover.
+- Every renderer must keep calling `drawCrosshairOverlay()` at the end of its draw —
+  it is also the hook that refreshes the overlay when the chart re-renders.
+- The overlay is cleared when the layout is missing or the crosshair is inactive, so a
+  stale crosshair cannot outlive the chart it was drawn for.
+
 ## The stacked-area family (composition / sectors / geography / marketcap)
 
 These four share the absolute-vs-percent code path in the consumer. Their layout
@@ -75,3 +99,9 @@ expect(aapl.percent).toBeCloseTo(55);
 Worked example: `tests/js/transactions/chart/composition_crosshair_percent.test.js`.
 Reset `crosshairState` and call `setCrosshairExternalUpdate(null)` in `afterEach` — the
 state and the external-update hook are module-level singletons shared across tests.
+
+With no overlay canvas registered (the jsdom default) `drawCrosshairOverlay` paints
+onto the `ctxStub` you pass in, so these tests keep working. To check the overlay
+routing itself, register a second stub with `setCrosshairOverlayCanvas(canvas)` and
+assert the chart-context stub received no drawing calls — `tests/js/transactions/chart/chart_overlay_layer.test.js`
+does exactly that.

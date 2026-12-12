@@ -52,6 +52,11 @@ describe('createChartManager', () => {
                 setCrosshairExternalUpdate: jest.fn(),
                 attachCrosshairEvents: jest.fn(),
                 legendState: {},
+                setCrosshairOverlayCanvas: jest.fn(() => null),
+                paintCrosshairOverlay: jest.fn(),
+                clearCrosshairOverlay: jest.fn(),
+                getCrosshairOverlayPaintCount: jest.fn(() => 0),
+                invalidatePointerRect: jest.fn(),
             };
             jest.doMock('../../../js/transactions/chart/animation.js', () => animationMocks);
             jest.doMock('../../../js/transactions/chart/interaction.js', () => interactionMocks);

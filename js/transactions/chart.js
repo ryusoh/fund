@@ -30,6 +30,12 @@ import {
     legendState,
     setCrosshairExternalUpdate,
     attachCrosshairEvents,
+    setCrosshairOverlayCanvas,
+    paintCrosshairOverlay,
+    clearCrosshairOverlay,
+    getCrosshairOverlayPaintCount,
+    getCrosshairOverlayCanvas,
+    invalidatePointerRect,
 } from './chart/interaction.js';
 
 // ---------------------------------------------------------------------------
@@ -45,6 +51,56 @@ async function loadRenderer(name) {
     const mod = await import(`./chart/renderers/${name}.js`);
     rendererCache[name] = mod;
     return mod;
+}
+
+// ---------------------------------------------------------------------------
+// Crosshair overlay layer
+//
+// `#runningAmountOverlay` is a transparent canvas stacked over the chart canvas.
+// The crosshair is painted there, so a pointer move repaints a handful of
+// strokes instead of re-rendering (and re-rasterizing) the whole chart.
+// ---------------------------------------------------------------------------
+
+const CROSSHAIR_OVERLAY_ID = 'runningAmountOverlay';
+let cachedOverlayCanvas = null;
+
+function resolveCrosshairOverlay(baseCanvas) {
+    if (typeof document === 'undefined' || !baseCanvas) {
+        return null;
+    }
+    if (cachedOverlayCanvas && cachedOverlayCanvas.isConnected) {
+        return cachedOverlayCanvas === baseCanvas ? null : cachedOverlayCanvas;
+    }
+    const parent = baseCanvas.parentElement;
+    const overlay = parent
+        ? parent.querySelector(`#${CROSSHAIR_OVERLAY_ID}`)
+        : document.getElementById(CROSSHAIR_OVERLAY_ID);
+    if (!overlay || overlay === baseCanvas) {
+        cachedOverlayCanvas = null;
+        return null;
+    }
+    cachedOverlayCanvas = overlay;
+    return overlay;
+}
+
+function syncCrosshairOverlay(baseCanvas, dpr) {
+    const overlay = resolveCrosshairOverlay(baseCanvas);
+    if (!overlay) {
+        setCrosshairOverlayCanvas(null);
+        return;
+    }
+    if (overlay.width !== baseCanvas.width || overlay.height !== baseCanvas.height) {
+        overlay.width = baseCanvas.width;
+        overlay.height = baseCanvas.height;
+    }
+    const overlayCtx = setCrosshairOverlayCanvas(overlay);
+    if (!overlayCtx) {
+        return;
+    }
+    // Resizing the canvas resets its transform; keep CSS-pixel drawing for the
+    // crosshair so it uses the same coordinates as the chart layout.
+    overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+    overlayCtx.scale(dpr, dpr);
 }
 
 // --- Main Chart Manager ---
@@ -88,11 +144,21 @@ export function createChartManager(options = {}) {
             canvas.height = targetHeight;
         }
 
+        syncCrosshairOverlay(canvas, dpr);
+
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.scale(dpr, dpr);
         ctx.clearRect(0, 0, displayWidth, displayHeight);
 
+        const overlayPaintsBefore = getCrosshairOverlayPaintCount();
         await dispatchChartRender(ctx, chartManager, timestamp);
+        // Every renderer paints the crosshair itself, but paths that bail out
+        // early (empty data, hidden pane) still need the overlay refreshed so a
+        // stale crosshair never outlives the layout it belonged to.
+        if (getCrosshairOverlayPaintCount() === overlayPaintsBefore) {
+            paintCrosshairOverlay();
+        }
+        invalidatePointerRect();
     };
 
     const chartManager = {
@@ -108,6 +174,24 @@ export function createChartManager(options = {}) {
             }
             pendingFrame = requestAnimationFrame(renderFrame);
         },
+
+        // Repaint only the crosshair layer (pointer move / drag). Returns true
+        // when the paint was handled without touching the chart canvas.
+        paintCrosshair() {
+            if (pendingFrame !== null) {
+                // A chart render is already queued for this frame; it repaints
+                // the overlay with the latest crosshair state when it runs.
+                return false;
+            }
+            if (!getCrosshairOverlayCanvas()) {
+                // No overlay layer on this page: fall back to a full redraw so
+                // the crosshair still paints onto the chart canvas.
+                this.redraw();
+                return false;
+            }
+            paintCrosshairOverlay();
+            return true;
+        },
     };
 
     return chartManager;
@@ -118,6 +202,7 @@ function stopAnimationsAndCrosshair() {
     stopContributionAnimation();
     stopFxAnimation();
     updateCrosshairUI(null, null);
+    clearCrosshairOverlay();
 }
 
 async function renderCoreCharts(activeChart, ctx, chartManager, timestamp) {
