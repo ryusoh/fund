@@ -4,11 +4,11 @@
 +--------------------+---------------+
 | Metric             |         Value |
 +====================+===============+
-| Total Transactions |         2,713 |
-| Buy Orders         |         2,046 |
-| Sell Orders        |           667 |
-| Total Buy Amount   | $1,954,254.68 |
-| Total Sell Amount  | $1,094,048.78 |
-| Net Contributions  |   $860,205.90 |
-| Realized Gain      |   $104,580.40 |
+| Total Transactions |         2,722 |
+| Buy Orders         |         2,052 |
+| Sell Orders        |           670 |
+| Total Buy Amount   | $2,044,391.73 |
+| Total Sell Amount  | $1,184,207.90 |
+| Net Contributions  |   $860,183.83 |
+| Realized Gain      |   $164,092.23 |
 +--------------------+---------------+
