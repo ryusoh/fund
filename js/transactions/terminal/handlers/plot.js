@@ -4,6 +4,8 @@ import {
     setChartDateRange,
     isTransactionDataReady,
     whenTransactionDataReady,
+    isPerformanceDataReady,
+    whenPerformanceDataReady,
 } from '../../state.js';
 import {
     updateContextYearFromRange,
@@ -27,7 +29,7 @@ import {
     getBetaSnapshotLine,
     getYieldSnapshotLine,
 } from '../snapshots.js';
-import { ensureFilteredPricesLoaded } from '../../dataLoader.js';
+import { ensureFilteredPricesLoaded, ensurePerformanceSeries } from '../../dataLoader.js';
 import { toggleZoom, getZoomState } from '../../zoom.js';
 import { PLOT_SUBCOMMANDS } from '../constants.js';
 import { handleAnalysisCommand } from './analysis.js';
@@ -48,6 +50,16 @@ const BETA_EXPLANATION =
 
 const YIELD_EXPLANATION =
     "This chart maps your portfolio's Forward Dividend Yield (%) against actual Trailing 12-Month (TTM) Dividend Income ($). The line represents the aggregate yield if current holdings were held for a year, while the bars show the actual cash dividends collected in the preceding 12 months.\n\nNote: Early period yields may appear inflated due to the smaller portfolio base and the TTM dividend proxy used in the calculation.";
+
+function getBaseSubcommand(subcmd) {
+    const prefixes = ['composition', 'sectors', 'geography', 'marketcap', 'drawdown'];
+    for (const prefix of prefixes) {
+        if (subcmd.startsWith(prefix)) {
+            return prefix;
+        }
+    }
+    return subcmd;
+}
 
 export async function handlePlotCommand(args, { appendMessage, chartManager }) {
     if (args.length === 0) {
@@ -114,18 +126,19 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
         await toggleZoom();
     }
 
+    // Performance-family charts read transactionState.performanceSeries, which
+    // is loaded lazily (ensurePerformanceSeries) to keep it off the boot path.
+    const performanceDependent = ['performance', 'beta', 'drawdown', 'rolling', 'volatility'];
+    if (performanceDependent.includes(getBaseSubcommand(subcommand))) {
+        ensurePerformanceSeries();
+        if (!isPerformanceDataReady()) {
+            appendMessage('Loading performance data...');
+            await whenPerformanceDataReady();
+        }
+    }
+
     const isAbsoluteSubcommand = (subcmd) => {
         return subcmd.endsWith('-abs') || subcmd.endsWith('abs') || subcmd.endsWith('absolute');
-    };
-
-    const getBaseSubcommand = (subcmd) => {
-        const prefixes = ['composition', 'sectors', 'geography', 'marketcap', 'drawdown'];
-        for (const prefix of prefixes) {
-            if (subcmd.startsWith(prefix)) {
-                return prefix;
-            }
-        }
-        return subcmd;
     };
 
     const getExistingChartRange = () => {

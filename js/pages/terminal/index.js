@@ -9,7 +9,6 @@ import {
     setPortfolioSeriesMap,
     setRunningAmountSeries,
     setRunningAmountSeriesMap,
-    setPerformanceSeries,
     setSelectedCurrency,
     setFxRatesByCurrency,
     getActiveFilterTerm,
@@ -87,7 +86,6 @@ import {
     loadTransactionData,
     loadPortfolioSeries,
     loadContributionSeries,
-    loadPerformanceSeries,
     loadFxDailyRates,
 } from '@js/transactions/dataLoader.js';
 import { initTable } from '@js/transactions/table.js';
@@ -239,21 +237,14 @@ async function loadTransactions() {
                 ? storedCurrency
                 : 'USD';
 
-        const [
-            transactions,
-            splits,
-            portfolioSeriesMap,
-            runningSeriesMap,
-            performanceSeries,
-            fxRatesPayload,
-        ] = await Promise.all([
-            loadTransactionData(),
-            loadSplitHistory(),
-            loadPortfolioSeries(requestedCurrency),
-            loadContributionSeries(requestedCurrency),
-            loadPerformanceSeries(),
-            loadFxDailyRates(),
-        ]);
+        const [transactions, splits, portfolioSeriesMap, runningSeriesMap, fxRatesPayload] =
+            await Promise.all([
+                loadTransactionData(),
+                loadSplitHistory(),
+                loadPortfolioSeries(requestedCurrency),
+                loadContributionSeries(requestedCurrency),
+                loadFxDailyRates(),
+            ]);
 
         setAllTransactions(transactions);
         setFilteredTransactions(transactions);
@@ -280,7 +271,6 @@ async function loadTransactions() {
         setSelectedCurrency(initialCurrency);
         setPortfolioSeries(normalizedPortfolioSeriesMap[initialCurrency] || []);
         setRunningAmountSeries(normalizedRunningSeriesMap[initialCurrency] || []);
-        setPerformanceSeries(performanceSeries);
 
         const transactionTable = document.getElementById('transactionTable');
         if (transactionTable) {

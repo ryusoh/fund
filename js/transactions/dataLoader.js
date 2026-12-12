@@ -131,7 +131,13 @@ export async function loadTransactionData() {
 }
 
 import { fetchRealTimeData } from './realtimeData.js';
-import { transactionState, setHistoricalPrices, hasActiveTransactionFilters } from './state.js';
+import {
+    transactionState,
+    setHistoricalPrices,
+    hasActiveTransactionFilters,
+    setPerformanceSeries,
+    trackPerformanceDataLoad,
+} from './state.js';
 
 let balanceSeriesPayloadPromise = null;
 const balanceSlicePromises = new Map();
@@ -594,6 +600,24 @@ export async function loadPerformanceSeries() {
         logger.warn('Failed to load performance series:', error);
         return {};
     }
+}
+
+let performanceSeriesPromise = null;
+
+/**
+ * Lazily fetch the performance series and store it. The performance chart and
+ * the beta/drawdown/rolling/volatility charts all need it, so it is only pulled
+ * on first use instead of competing with the chart-critical series at boot.
+ */
+export function ensurePerformanceSeries() {
+    if (!performanceSeriesPromise) {
+        performanceSeriesPromise = loadPerformanceSeries().then((seriesMap) => {
+            setPerformanceSeries(seriesMap);
+            return seriesMap;
+        });
+        trackPerformanceDataLoad(performanceSeriesPromise);
+    }
+    return performanceSeriesPromise;
 }
 
 export async function loadFxDailyRates() {

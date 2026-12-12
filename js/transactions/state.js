@@ -220,6 +220,36 @@ export function whenTransactionDataReady() {
     return transactionDataLoadPromise || Promise.resolve();
 }
 
+let performanceDataLoadPromise = null;
+let performanceDataReady = true;
+
+export function trackPerformanceDataLoad(loadPromise) {
+    if (!loadPromise || typeof loadPromise.then !== 'function') {
+        performanceDataLoadPromise = null;
+        performanceDataReady = true;
+        return;
+    }
+    performanceDataReady = false;
+    performanceDataLoadPromise = Promise.resolve(loadPromise)
+        .catch((err) => {
+            // Sentinel: mirror trackTransactionDataLoad so a failed load can
+            // never leave a command hanging.
+            // eslint-disable-next-line no-console
+            console.error('Failed to load performance data:', err);
+        })
+        .then(() => {
+            performanceDataReady = true;
+        });
+}
+
+export function isPerformanceDataReady() {
+    return performanceDataReady;
+}
+
+export function whenPerformanceDataReady() {
+    return performanceDataLoadPromise || Promise.resolve();
+}
+
 export function hasActiveTransactionFilters() {
     const allTransactions = transactionState.allTransactions || [];
     const filteredTransactions = transactionState.filteredTransactions || [];

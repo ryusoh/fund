@@ -1,6 +1,11 @@
 /* global KeyboardEvent */
 import { jest } from '@jest/globals';
 
+jest.mock('../../../js/transactions/dataLoader.js', () => {
+    const actual = jest.requireActual('../../../js/transactions/dataLoader.js');
+    return { ...actual, ensurePerformanceSeries: jest.fn() };
+});
+
 // Mock zoom
 jest.mock('../../../js/transactions/zoom.js', () => ({
     toggleZoom: jest
@@ -351,6 +356,33 @@ describe('plot command date range handling', () => {
         expect(finalMessage).not.toContain('(no data for selected range)');
 
         stateModule.trackTransactionDataLoad(null);
+    });
+
+    test('waits for lazily-loaded performance data before rendering a performance chart', async () => {
+        const session = initTerminalSession();
+        const stateModule = require('../../../js/transactions/state.js');
+        const dataLoader = require('../../../js/transactions/dataLoader.js');
+
+        /** @type {any} */
+        let finishPerf;
+        stateModule.trackPerformanceDataLoad(
+            new Promise((resolve) => {
+                finishPerf = resolve;
+            })
+        );
+        dataLoader.ensurePerformanceSeries.mockReturnValue(Promise.resolve());
+
+        await session.submitCommand('plot performance');
+
+        const pending = document.getElementById('terminalOutput').textContent;
+        expect(pending).toContain('Loading performance data');
+        expect(pending).not.toContain('Showing performance chart');
+
+        finishPerf();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(getLastTerminalMessage()).toContain('Showing performance chart');
+        stateModule.trackPerformanceDataLoad(null);
     });
 
     test('prints no loading notice when data is already loaded', async () => {

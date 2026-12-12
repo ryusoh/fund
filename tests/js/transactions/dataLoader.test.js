@@ -17,6 +17,7 @@ describe('dataLoader basic history loaders', () => {
     let loadMarketcapSnapshotData;
     let loadFxDailyRates;
     let loadPerformanceSeries;
+    let ensurePerformanceSeries;
     let loadHistoricalPrices;
     let ensureFilteredPricesLoaded;
     let mockFetch;
@@ -44,6 +45,7 @@ describe('dataLoader basic history loaders', () => {
         loadPerformanceSeries = mod.loadPerformanceSeries;
         loadHistoricalPrices = mod.loadHistoricalPrices;
         ensureFilteredPricesLoaded = mod.ensureFilteredPricesLoaded;
+        ensurePerformanceSeries = mod.ensurePerformanceSeries;
     }
 
     function createMockResponse(data, ok = true, isText = false) {
@@ -522,6 +524,26 @@ describe('dataLoader basic history loaders', () => {
             const result = await loadPerformanceSeries();
 
             expect(result).toEqual({});
+        });
+
+        it('ensurePerformanceSeries memoizes and stores the series', async () => {
+            mockFetch
+                .mockResolvedValueOnce(
+                    createMockResponse({
+                        '^LZ': [{ date: '2024-12-03', value: 1.05 }],
+                    })
+                )
+                .mockRejectedValueOnce(new Error('Network error')); // For fetchRealTimeData
+
+            await loadModule();
+            const first = ensurePerformanceSeries();
+            const second = ensurePerformanceSeries();
+
+            expect(first).toBe(second);
+            const seriesMap = await first;
+            expect(seriesMap['^LZ']).toHaveLength(1);
+            const { transactionState } = await import('../../../js/transactions/state.js');
+            expect(transactionState.performanceSeries['^LZ']).toHaveLength(1);
         });
 
         it('handles success without realtime match', async () => {
