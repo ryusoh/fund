@@ -539,11 +539,13 @@ function validateAndGetCrosshairReference(layout) {
 }
 
 export function drawCrosshairOverlay(ctx, layout) {
-    const target = crosshairOverlayCtx || ctx;
+    const overlayActive =
+        Boolean(crosshairOverlayCtx) && crosshairOverlayCanvas?.isConnected !== false;
+    const target = overlayActive ? crosshairOverlayCtx : ctx;
     if (!target) {
         return;
     }
-    if (crosshairOverlayCtx) {
+    if (overlayActive) {
         crosshairOverlayPaintCount += 1;
         clearCrosshairOverlay();
     }

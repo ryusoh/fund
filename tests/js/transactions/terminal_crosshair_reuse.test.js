@@ -6,7 +6,9 @@ import { jest } from '@jest/globals';
  * each pointer move re-lays-out and re-blurs the glass panel behind it.
  */
 describe('terminal crosshair tooltip reuse', () => {
+    /** @type {typeof import('../../../js/transactions/terminal.js').updateTerminalCrosshair} */
     let updateTerminalCrosshair;
+    /** @type {number} */
     let rafCalls;
 
     function snapshot(values) {
@@ -27,7 +29,7 @@ describe('terminal crosshair tooltip reuse', () => {
         rafCalls = 0;
         global.requestAnimationFrame = (callback) => {
             rafCalls += 1;
-            callback();
+            callback(0);
             return 1;
         };
         ({ updateTerminalCrosshair } = await import('../../../js/transactions/terminal.js'));

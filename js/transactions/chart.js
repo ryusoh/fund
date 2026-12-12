@@ -83,6 +83,16 @@ function resolveCrosshairOverlay(baseCanvas) {
     return overlay;
 }
 
+function hasLiveCrosshairOverlay() {
+    const overlay = getCrosshairOverlayCanvas();
+    if (!overlay) {
+        return false;
+    }
+    // A detached canvas still accepts drawing, which would silently swallow the
+    // crosshair; treat it as absent so the caller falls back to a chart redraw.
+    return overlay.isConnected !== false;
+}
+
 function syncCrosshairOverlay(baseCanvas, dpr) {
     const overlay = resolveCrosshairOverlay(baseCanvas);
     if (!overlay) {
@@ -183,7 +193,7 @@ export function createChartManager(options = {}) {
                 // the overlay with the latest crosshair state when it runs.
                 return false;
             }
-            if (!getCrosshairOverlayCanvas()) {
+            if (!hasLiveCrosshairOverlay()) {
                 // No overlay layer on this page: fall back to a full redraw so
                 // the crosshair still paints onto the chart canvas.
                 this.redraw();

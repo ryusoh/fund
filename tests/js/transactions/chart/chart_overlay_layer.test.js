@@ -35,27 +35,31 @@ describe('crosshair overlay layer', () => {
             <canvas id="runningAmountCanvas"></canvas>
             ${withOverlay ? `<canvas id="${OVERLAY_ID}"></canvas>` : ''}
         </div>`;
-        const base = document.getElementById('runningAmountCanvas');
-        const overlay = document.getElementById(OVERLAY_ID);
+        const base = /** @type {HTMLCanvasElement} */ (
+            document.getElementById('runningAmountCanvas')
+        );
+        const overlay = /** @type {HTMLCanvasElement} */ (document.getElementById(OVERLAY_ID));
         const baseCtx = createCtx();
         const overlayCtx = createCtx();
         Object.defineProperty(base, 'offsetWidth', { value: 100, configurable: true });
         Object.defineProperty(base, 'offsetHeight', { value: 80, configurable: true });
-        base.getContext = jest.fn(() => baseCtx);
+        base.getContext = /** @type {any} */ (jest.fn(() => baseCtx));
         base.addEventListener = jest.fn();
         base.closest = jest.fn(() => null);
         base.setPointerCapture = jest.fn();
         base.releasePointerCapture = jest.fn();
-        base.getBoundingClientRect = jest.fn(() => ({
-            left: 0,
-            top: 0,
-            width: 100,
-            height: 80,
-            right: 100,
-            bottom: 80,
-        }));
+        base.getBoundingClientRect = /** @type {any} */ (
+            jest.fn(() => ({
+                left: 0,
+                top: 0,
+                width: 100,
+                height: 80,
+                right: 100,
+                bottom: 80,
+            }))
+        );
         if (overlay) {
-            overlay.getContext = jest.fn(() => overlayCtx);
+            overlay.getContext = /** @type {any} */ (jest.fn(() => overlayCtx));
         }
         return { base, overlay, baseCtx, overlayCtx };
     }
@@ -125,9 +129,11 @@ describe('crosshair overlay layer', () => {
         const layout = buildLayout();
         chartState.chartLayouts.contribution = layout;
 
-        expect(interaction.setCrosshairOverlayCanvas(document.getElementById(OVERLAY_ID))).toBe(
-            overlayCtx
-        );
+        expect(
+            interaction.setCrosshairOverlayCanvas(
+                /** @type {HTMLCanvasElement} */ (document.getElementById(OVERLAY_ID))
+            )
+        ).toBe(overlayCtx);
 
         interaction.crosshairState.active = true;
         interaction.crosshairState.hoverTime = 500;
@@ -153,7 +159,9 @@ describe('crosshair overlay layer', () => {
         const { chartState, interaction } = await hydrate();
         const layout = buildLayout();
         chartState.chartLayouts.contribution = layout;
-        interaction.setCrosshairOverlayCanvas(document.getElementById(OVERLAY_ID));
+        interaction.setCrosshairOverlayCanvas(
+            /** @type {HTMLCanvasElement} */ (document.getElementById(OVERLAY_ID))
+        );
 
         const onUpdate = jest.fn();
         interaction.setCrosshairExternalUpdate(onUpdate);
@@ -238,6 +246,27 @@ describe('crosshair overlay layer', () => {
         expect(overlayCtx.clearRect).not.toHaveBeenCalled();
 
         await animation.frame(1000);
+    });
+
+    it('falls back to the chart canvas when the overlay element is detached', async () => {
+        const { baseCtx, overlay } = mountDom();
+        const { chartState, interaction } = await hydrate();
+        const layout = buildLayout();
+        chartState.chartLayouts.contribution = layout;
+        interaction.setCrosshairOverlayCanvas(
+            /** @type {HTMLCanvasElement} */ (document.getElementById(OVERLAY_ID))
+        );
+        overlay.remove();
+
+        interaction.crosshairState.active = true;
+        interaction.crosshairState.hoverTime = 500;
+        interaction.crosshairState.hoverY = 40;
+
+        interaction.drawCrosshairOverlay(baseCtx, layout);
+
+        // A detached canvas still accepts drawing; the crosshair must not vanish
+        // into it, so it falls back to the visible chart canvas.
+        expect(baseCtx.lineTo).toHaveBeenCalled();
     });
 
     it('falls back to a chart redraw when the overlay element is missing', async () => {
