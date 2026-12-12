@@ -99,7 +99,6 @@ export function formatPublicScreenerText(payload, filterArg = '') {
     }
 
     const lines = [
-        `=== Public Munger Screener [${dateStr}] (${filtered.length}/${candidates.length} shown) ===`,
         'SYM     BUCKET         STAT       QUAL   VAL  COMP  FWD_PE  FCF_Y  DD_52W FLAGS',
         ...filtered.map(formatTableRow),
     ];

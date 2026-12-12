@@ -106,7 +106,6 @@ describe('screenerSummary handler', () => {
 
     it('defaults to FAT_PITCH and QUALITY_WATCH with hidden PASS/REJECT counts', () => {
         const text = formatPublicScreenerText(SAMPLE_PAYLOAD);
-        expect(text).toContain('2/4 shown');
         expect(text).toContain('NVDA');
         expect(text).toContain('AVGO');
         expect(text).not.toContain('\nKO ');
@@ -115,8 +114,8 @@ describe('screenerSummary handler', () => {
     });
 
     it('supports all, bucket filters, ticker lookup, and empty states', () => {
-        expect(formatPublicScreenerText(SAMPLE_PAYLOAD, 'all')).toContain('4/4 shown');
-        expect(formatPublicScreenerText(SAMPLE_PAYLOAD, 'fat')).toContain('1/4 shown');
+        expect(formatPublicScreenerText(SAMPLE_PAYLOAD, 'all')).toContain('KO');
+        expect(formatPublicScreenerText(SAMPLE_PAYLOAD, 'fat')).toContain('FAT_PITCH');
         expect(formatPublicScreenerText(SAMPLE_PAYLOAD, 'watch')).toContain('AVGO');
         expect(formatPublicScreenerText(SAMPLE_PAYLOAD, 'pass')).toContain('KO');
         expect(formatPublicScreenerText(SAMPLE_PAYLOAD, 'reject')).toContain('NEG_OCF');
