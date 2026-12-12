@@ -60,6 +60,7 @@ describe('Terminal index page', () => {
             loadContributionSeries: jest.fn().mockResolvedValue({}),
             loadPerformanceSeries: jest.fn().mockResolvedValue([]),
             loadFxDailyRates: jest.fn().mockResolvedValue(null),
+            mergeRealtimeIntoPortfolioSeries: jest.fn((seriesMap) => seriesMap),
         }));
 
         const module = await import('@pages/terminal/index.js');

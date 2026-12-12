@@ -374,17 +374,58 @@ export async function loadHistoricalPrices(transactions) {
 }
 
 /**
+ * Append the realtime balance point into a per-currency series map. Pure: the
+ * caller owns the stored map. Only currencies already present are touched, so a
+ * single-currency slice never gets fabricated neighbours.
+ */
+export function mergeRealtimeIntoPortfolioSeries(seriesMap, realtime) {
+    if (!seriesMap || !realtime || !realtime.balance || realtime.balance <= 0) {
+        return seriesMap;
+    }
+    const result = { ...seriesMap };
+    const date = realtime.date;
+    const usdBalance = realtime.balance;
+
+    const mergePoint = (series, val) => {
+        const last = series[series.length - 1];
+        if (last && last.date === date) {
+            last.value = val;
+        } else {
+            series.push({ date, value: val });
+        }
+    };
+
+    if (result.USD) {
+        mergePoint(result.USD, usdBalance);
+    }
+    if (realtime.fxRates) {
+        // Bolt: Replaced Object.entries().forEach with standard for...of loop
+        for (const [code, rate] of Object.entries(realtime.fxRates)) {
+            if (code === 'USD' || !result[code]) {
+                continue;
+            }
+            mergePoint(result[code], usdBalance * rate);
+        }
+    }
+    return result;
+}
+
+/**
  * @param {string} [currency] Fetch only this currency's pre-computed slice.
  *   Omit to load the full per-currency map (historical behaviour).
+ * @param {{ realtime?: boolean }} [options] Set realtime:false to skip the
+ *   cross-origin realtime fetch (the terminal boot path merges it separately).
  */
-export async function loadPortfolioSeries(currency) {
+export async function loadPortfolioSeries(currency, options = {}) {
     try {
         const [payload, realtime] = await Promise.all([
             currency ? loadBalanceSeriesPayload(currency) : loadBalanceSeriesMonolith(),
-            fetchRealTimeData().catch((err) => {
-                logger.warn('Real-time data fetch failed:', err);
-                return null;
-            }),
+            options.realtime === false
+                ? Promise.resolve(null)
+                : fetchRealTimeData().catch((err) => {
+                      logger.warn('Real-time data fetch failed:', err);
+                      return null;
+                  }),
         ]);
 
         if (!payload) {
@@ -411,38 +452,7 @@ export async function loadPortfolioSeries(currency) {
             }
         }
 
-        // Merge real-time data, but only into currencies already present in the
-        // payload. Per-currency slices load a single currency, so fabricating
-        // the others here would fill the map with one-point series that later
-        // overwrite real history on a currency switch.
-        if (realtime && realtime.balance > 0) {
-            const date = realtime.date;
-            const usdBalance = realtime.balance;
-
-            const mergePoint = (series, val) => {
-                const last = series[series.length - 1];
-                if (last && last.date === date) {
-                    last.value = val;
-                } else {
-                    series.push({ date, value: val });
-                }
-            };
-
-            if (result.USD) {
-                mergePoint(result.USD, usdBalance);
-            }
-            if (realtime.fxRates) {
-                // Bolt: Replaced Object.entries().forEach with standard for...of loop
-                for (const [code, rate] of Object.entries(realtime.fxRates)) {
-                    if (code === 'USD' || !result[code]) {
-                        continue;
-                    }
-                    mergePoint(result[code], usdBalance * rate);
-                }
-            }
-        }
-
-        return result;
+        return mergeRealtimeIntoPortfolioSeries(result, realtime);
     } catch (error) {
         logger.warn('Failed to load balance series:', error);
         return { USD: [] };

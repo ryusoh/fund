@@ -886,6 +886,35 @@ describe('dataLoader real-time integration', () => {
             expect(result.JPY).toHaveLength(1);
         });
 
+        it('loadPortfolioSeries with realtime:false skips the realtime fetch', async () => {
+            await loadModule();
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse([
+                    { date: '2024-12-03', value: 100 },
+                    { date: '2024-12-04', value: 105 },
+                ])
+            );
+
+            const result = await loadPortfolioSeries('USD', { realtime: false });
+
+            expect(mockFetch).toHaveBeenCalledTimes(1);
+            expect(result.USD).toHaveLength(2);
+            expect(result.USD[1].value).toBe(105);
+        });
+
+        it('mergeRealtimeIntoPortfolioSeries only touches present currencies', async () => {
+            const mod = await import('../../../js/transactions/dataLoader.js');
+            const series = { CNY: [{ date: '2024-12-04', value: 100 }] };
+            const out = mod.mergeRealtimeIntoPortfolioSeries(series, {
+                balance: 1100,
+                date: '2024-12-05',
+                fxRates: { USD: 1, CNY: 7.2, JPY: 0.0067 },
+            });
+            expect(Object.keys(out)).toEqual(['CNY']);
+            expect(out.CNY).toHaveLength(2);
+            expect(out.CNY[1].value).toBe(1100 * 7.2);
+        });
+
         it('does not fabricate other currencies during the realtime merge', async () => {
             await loadModule();
             mockFetch

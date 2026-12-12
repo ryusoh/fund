@@ -87,7 +87,9 @@ import {
     loadPortfolioSeries,
     loadContributionSeries,
     loadFxDailyRates,
+    mergeRealtimeIntoPortfolioSeries,
 } from '@js/transactions/dataLoader.js';
+import { fetchRealTimeData } from '@js/transactions/realtimeData.js';
 import { initTable } from '@js/transactions/table.js';
 import { createChartManager } from '@js/transactions/chart.js';
 import { createUiController } from '@js/transactions/ui.js';
@@ -241,7 +243,7 @@ async function loadTransactions() {
             await Promise.all([
                 loadTransactionData(),
                 loadSplitHistory(),
-                loadPortfolioSeries(requestedCurrency),
+                loadPortfolioSeries(requestedCurrency, { realtime: false }),
                 loadContributionSeries(requestedCurrency),
                 loadFxDailyRates(),
             ]);
@@ -282,6 +284,29 @@ async function loadTransactions() {
             tableController.filterAndSort('');
         }
         adjustMobilePanels();
+
+        // "Today"'s balance point arrives on the cross-origin Worker path
+        // (holdings → prices → market ratios); awaiting it here would stall the
+        // first chart. Merge it in once it lands and repaint the active chart.
+        fetchRealTimeData()
+            .catch(() => null)
+            .then((realtime) => {
+                if (!realtime || !(realtime.balance > 0)) {
+                    return;
+                }
+                const merged = mergeRealtimeIntoPortfolioSeries(
+                    transactionState.portfolioSeriesByCurrency || {},
+                    realtime
+                );
+                setPortfolioSeriesMap(merged);
+                const active = transactionState.selectedCurrency;
+                if (active && merged[active]) {
+                    setPortfolioSeries(merged[active]);
+                }
+                if (chartManager && transactionState.activeChart) {
+                    chartManager.update();
+                }
+            });
     } catch (error) {
         const errorDiv = document.getElementById('error');
         if (errorDiv) {
