@@ -949,7 +949,7 @@ export async function getCompositionSnapshotLine({ labelPrefix = 'Composition' }
     if (!_isActiveCompositionChart(transactionState.activeChart)) {
         return null;
     }
-    const data = await loadCompositionSnapshotData();
+    const data = await loadCompositionSnapshotData({ realtime: false });
     if (!_isCompositionDataValid(data)) {
         return null;
     }

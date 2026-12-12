@@ -722,16 +722,22 @@ function mergeRealtimeComposition(data, realtime) {
     }
 }
 
-export async function loadCompositionSnapshotData() {
+/**
+ * @param {{ realtime?: boolean }} [options] Set realtime:false for chart paths
+ *   that must not wait on the cross-origin Worker chain.
+ */
+export async function loadCompositionSnapshotData(options = {}) {
     if (!compositionSnapshotPromise) {
         compositionSnapshotPromise = (async () => {
             try {
                 const [response, realtime] = await Promise.all([
                     fetch('../data/output/figures/composition.json'),
-                    fetchRealTimeData().catch((error) => {
-                        logger.warn('Data loading failed:', error);
-                        return null;
-                    }),
+                    options.realtime === false
+                        ? Promise.resolve(null)
+                        : fetchRealTimeData().catch((error) => {
+                              logger.warn('Data loading failed:', error);
+                              return null;
+                          }),
                 ]);
 
                 if (!response.ok) {

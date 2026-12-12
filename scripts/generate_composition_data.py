@@ -197,10 +197,12 @@ def save_json_data(df, output_path, label='composition'):
     """Save data to JSON file in stacked area chart format."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Convert to format suitable for frontend
+    # Convert to format suitable for frontend. Values are rounded to cents:
+    # full float precision is uncompressible entropy in the JSON (2.3 MB raw /
+    # 285 KB gzip becomes ~1 MB / 50 KB gzip) and the chart never shows more.
     data = {
         'dates': df['date'].tolist(),
-        'total_values': df['total_value'].tolist(),
+        'total_values': df['total_value'].round(2).tolist(),
         'series': {},
     }
 
@@ -208,7 +210,7 @@ def save_json_data(df, output_path, label='composition'):
     keys = [col for col in df.columns if col not in ['date', 'total_value']]
 
     for key in keys:
-        data['series'][key] = df[key].fillna(0).tolist()
+        data['series'][key] = df[key].fillna(0).round(2).tolist()
 
     with open(output_path, 'w') as f:
         json.dump(data, f, separators=(",", ":"))
