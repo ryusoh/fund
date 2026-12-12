@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-11T00:42:44.026902+00:00",
+        "asOf": "2026-12-12T00:49:58.068057+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -28,21 +28,21 @@
         }
     },
     "market": {
-        "pe": 18.2052,
+        "pe": 18.2189,
         "dividendYield": 1.6,
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-11T00:42:43.883237+00:00",
-        "price": 146.0,
+        "marketDataUpdatedAt": "2026-12-12T00:49:57.891127+00:00",
+        "price": 146.11,
         "eps": 8.0197,
-        "fiftyDayAverage": 154.6468,
-        "twoHundredDayAverage": 153.5969,
-        "averageVolume": 3064768.0,
-        "averageDailyVolume10Day": 3063980.0
+        "fiftyDayAverage": 154.4098,
+        "twoHundredDayAverage": 153.5824,
+        "averageVolume": 3103680.0,
+        "averageDailyVolume10Day": 3190640.0
     },
     "risk": {
-        "volatility": 0.1631,
+        "volatility": 0.1628,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -105,8 +105,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0908,
-        "expectedMultiple": 1.5446,
+        "expectedCagr": 0.0907,
+        "expectedMultiple": 1.5434,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 1.0,

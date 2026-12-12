@@ -1,6 +1,6 @@
 {
     "symbol": "NVDA",
-    "asOf": "2026-12-11T03:01:19.597323+00:00",
+    "asOf": "2026-12-12T00:49:57.414047+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": false,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-07",
-            "c": 125.57
+            "c": 127.53
         }
     ],
     "eps": [

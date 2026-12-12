@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-11T00:42:42.483987+00:00",
+        "asOf": "2026-12-12T00:49:56.122673+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,33 +29,33 @@
     },
     "market": {
         "forwardEps": 6.037,
-        "pe": 50.4209,
-        "forwardPe": 31.1529,
+        "pe": 50.8204,
+        "forwardPe": 31.3997,
         "beta": 1.601,
-        "marketCap": 237608091648.0,
+        "marketCap": 239490547712.0,
         "enterpriseValue": 223249072128.0,
         "ebitda": 5304200192.0,
         "currency": "USD",
         "fiftyTwoWeekHigh": 217.41,
         "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2026-12-11T00:42:42.359872+00:00",
+        "marketDataUpdatedAt": "2026-12-12T00:49:55.988371+00:00",
         "evToEbitda": 42.0891,
         "eps": 3.73,
-        "price": 188.07,
-        "fiftyDayAverage": 188.5752,
-        "twoHundredDayAverage": 171.5319,
-        "averageVolume": 7097979.0,
-        "averageDailyVolume10Day": 7560820.0,
-        "pegRatio": 1.18,
+        "price": 189.56,
+        "fiftyDayAverage": 188.2648,
+        "twoHundredDayAverage": 171.8078,
+        "averageVolume": 7126668.0,
+        "averageDailyVolume10Day": 7378930.0,
+        "pegRatio": 1.2,
         "dividendYield": 0.0
     },
     "risk": {
-        "volatility": 0.6006,
+        "volatility": 0.596,
         "estimateSource": "historical",
         "correlations": null
     },
     "position": {
-        "shares": 2418.3604,
+        "shares": 2000.3604,
         "currentWeight": null,
         "targetWeight": null,
         "maxKellyWeight": 0.03,
@@ -183,15 +183,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1025,
-        "expectedMultiple": 1.629,
+        "expectedCagr": 0.1008,
+        "expectedMultiple": 1.6162,
         "fairValueRange": [
             100.0,
             130.0
         ],
         "kelly": {
-            "fullKelly": 0.0955,
-            "scaledKelly": 0.0477
+            "fullKelly": 0.0931,
+            "scaledKelly": 0.0466
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",

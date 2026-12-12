@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-11T00:42:42.154502+00:00",
+        "asOf": "2026-12-12T00:49:55.759829+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -30,29 +30,29 @@
         }
     },
     "market": {
-        "price": 44.29,
-        "eps": -0.25,
+        "price": 44.78,
+        "eps": -0.23,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 26.3239,
+        "forwardPe": 26.6152,
         "beta": 3.361,
-        "marketCap": 1452481408.0,
+        "marketCap": 1468550784.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-11T00:42:41.994702+00:00",
+        "marketDataUpdatedAt": "2026-12-12T00:49:55.627794+00:00",
         "pegRatio": 0.38,
         "enterpriseValue": 1357383296.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 62.398,
-        "twoHundredDayAverage": 77.5129,
-        "averageVolume": 2631819.0,
-        "averageDailyVolume10Day": 2176340.0,
+        "fiftyDayAverage": 61.2914,
+        "twoHundredDayAverage": 77.5269,
+        "averageVolume": 2610001.0,
+        "averageDailyVolume10Day": 2040840.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
         "evToEbitda": -119.6565
     },
     "risk": {
-        "volatility": 1.3569,
+        "volatility": 1.3546,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -115,15 +115,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1373,
-        "expectedMultiple": 1.9026,
+        "expectedCagr": 0.1348,
+        "expectedMultiple": 1.8818,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0111,
-            "scaledKelly": 0.0056
+            "fullKelly": 0.0107,
+            "scaledKelly": 0.0053
         }
     },
     "industry_thesis": null,
