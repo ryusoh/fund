@@ -118,4 +118,66 @@ describe('Beta Chart Renderer Tests', () => {
         // Intersection starts 2023-01-01. Rolling 126 days later should be the minTime.
         expect(betaLayout.minTime).toBeGreaterThanOrEqual(new Date('2023-01-01').getTime());
     });
+
+    it('renders with a chart date-range filter active', async () => {
+        const { transactionState } = require('../../../js/transactions/state.js');
+        const { drawBetaChart } = require('../../../js/transactions/chart/renderers/beta.js');
+
+        const dates = [];
+        const lzValues = [];
+        const gspcValues = [];
+        let lzVal = 100;
+        let gspcVal = 100;
+        for (let i = 0; i < 260; i++) {
+            const date = new Date(2023, 0, i + 1).toISOString().split('T')[0];
+            dates.push(date);
+            const dailyRet = (Math.random() - 0.5) * 0.01;
+            gspcVal *= 1 + dailyRet;
+            lzVal *= 1 + dailyRet * 1.2;
+            lzValues.push({ date, value: lzVal });
+            gspcValues.push({ date, value: gspcVal });
+        }
+        transactionState.performanceSeries = { '^LZ': lzValues, '^GSPC': gspcValues };
+        transactionState.chartVisibility = { '^LZ': true, '^GSPC': true };
+        transactionState.selectedCurrency = 'USD';
+        // The terminal sets an initial range from config, so every real render
+        // reaches the filtered path.
+        transactionState.chartDateRange = { from: '2023-03-01', to: null };
+
+        const mockCtx = {
+            canvas: { offsetWidth: 1000, offsetHeight: 500, width: 1000, height: 500 },
+            beginPath: jest.fn(),
+            moveTo: jest.fn(),
+            lineTo: jest.fn(),
+            stroke: jest.fn(),
+            fill: jest.fn(),
+            closePath: jest.fn(),
+            save: jest.fn(),
+            restore: jest.fn(),
+            setLineDash: jest.fn(),
+            createLinearGradient: jest.fn(() => ({ addColorStop: jest.fn() })),
+            createRadialGradient: jest.fn(() => ({ addColorStop: jest.fn() })),
+            fillText: jest.fn(),
+            measureText: jest.fn(() => ({ width: 10 })),
+            arc: jest.fn(),
+            rect: jest.fn(),
+            roundRect: jest.fn(),
+            drawImage: jest.fn(),
+            clearRect: jest.fn(),
+            scale: jest.fn(),
+            setTransform: jest.fn(),
+        };
+
+        try {
+            await drawBetaChart(mockCtx, { redraw: jest.fn(), update: jest.fn() }, 0);
+
+            const { chartLayouts } = require('../../../js/transactions/chart/state.js');
+            const betaLayout = chartLayouts.beta;
+            expect(betaLayout).not.toBeNull();
+            expect(betaLayout.minTime).toBeGreaterThanOrEqual(new Date('2023-03-01').getTime());
+            expect(mockCtx.stroke).toHaveBeenCalled();
+        } finally {
+            transactionState.chartDateRange = { from: null, to: null };
+        }
+    });
 });

@@ -553,11 +553,14 @@ export async function drawBetaChart(ctx, chartManager, timestamp) {
         return;
     }
 
-    const { minTime, maxTime, dataMin, dataMax } = computePointExtents(allPoints);
+    const extents = computePointExtents(allPoints);
+    const { maxTime, dataMin, dataMax } = extents;
     const filterFromTime = filterFrom ? filterFrom.getTime() : null;
-    if (Number.isFinite(filterFromTime)) {
-        minTime = Math.max(minTime, filterFromTime);
-    }
+    // A filtered view starts at the range's lower bound when it falls after the
+    // first rolling-beta point.
+    const minTime = Number.isFinite(filterFromTime)
+        ? Math.max(extents.minTime, filterFromTime)
+        : extents.minTime;
     const { yMin, yMax } = computeYBounds(dataMin, dataMax);
     const { xScale, yScale } = createScales(
         padding,

@@ -30,10 +30,6 @@
  * hovering compared with idle. Those numbers are informational (not asserted),
  * because a headless, software-rasterized browser is not the user's GPU path.
  *
- * `plot beta` is intentionally absent: `drawBetaChart()` currently throws
- * `TypeError: Assignment to constant variable.` (beta.js reassigns a value it
- * destructured into a `const`) before it draws, so there is no crosshair to
- * check until that chart is fixed.
  */
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -62,6 +58,7 @@ const CHARTS = [
     'rolling',
     'volatility',
     'yield',
+    'beta',
 ];
 
 function parseArgs(argv) {
@@ -200,6 +197,19 @@ async function hover(page) {
     });
 }
 
+/** Wait until the chart canvas has a layout box, then let the first paint settle. */
+async function waitForChartReady(page, timeoutMs = 8000) {
+    await page.waitForFunction(
+        () => {
+            const canvas = document.querySelector('#runningAmountCanvas');
+            return Boolean(canvas && canvas.offsetWidth > 0 && canvas.offsetHeight > 0);
+        },
+        undefined,
+        { timeout: timeoutMs }
+    );
+    await sleep(1200);
+}
+
 async function sample(page, hovered) {
     await page.evaluate(() => {
         window.__crosshairCheck.frames = 0;
@@ -296,7 +306,7 @@ async function checkChart(page, command, cdp, { measure }) {
     page.on('console', onConsoleError);
 
     await runTerminalCommand(page, `plot ${command}`);
-    await sleep(1800);
+    await waitForChartReady(page);
 
     // 1. A chart that keeps re-rendering while idle is running its glow-trail
     //    animation and repaints by design; a chart that is render-free at rest
@@ -312,7 +322,16 @@ async function checkChart(page, command, cdp, { measure }) {
     await hover(page);
     await sleep(350);
     const hoverRenders = await page.evaluate(() => window.__crosshairCheck.chartRenders);
-    const after = await readState(page);
+    let after = await readState(page);
+
+    // A slow runner can miss the tooltip transition on the first paint; retry
+    // once before reporting it rather than failing on a settle race.
+    if (!after.error && (after.rows === 0 || !after.tooltipActive)) {
+        await sleep(800);
+        await hover(page);
+        await sleep(350);
+        after = await readState(page);
+    }
 
     if (after.error) {
         failures.push(after.error);
