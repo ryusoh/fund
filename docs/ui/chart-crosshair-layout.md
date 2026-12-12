@@ -73,6 +73,8 @@ make chart-crosshair-check ARGS="--only balance,pe --measure"
 `TaskDuration` share at idle vs hovering — the numbers to quote in a perf change. Use
 the `TaskDuration` share, not the frame rate: headless software raster makes fps noisy.
 
+The gate runs in the `page-smoke` CI job, which already installs Chromium.
+
 ## The stacked-area family (composition / sectors / geography / marketcap)
 
 These four share the absolute-vs-percent code path in the consumer. Their layout

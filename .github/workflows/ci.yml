@@ -116,8 +116,9 @@ jobs:
               if: ${{ env.RUN_DEPLOY == 'true' }}
               run: echo "Deploy step controlled by caller workflow"
 
-    # Browser smoke runs in parallel with web-ci so Chromium install + smoke
-    # overlap rather than adding ~26s sequentially after make precommit-fix.
+    # Browser gates (page smoke + chart crosshair layer) run in parallel with
+    # web-ci so the Chromium install overlaps rather than adding time
+    # sequentially after make precommit-fix.
     page-smoke:
         runs-on: ubuntu-latest
         env:
@@ -145,3 +146,9 @@ jobs:
 
             - name: Page smoke test
               run: make smoke
+
+            # Crosshair layer gate: every `plot <chart>` must paint its crosshair
+            # on #runningAmountOverlay, and hovering a render-free chart must not
+            # re-render the chart canvas. Shares the Chromium install above.
+            - name: Chart crosshair layer gate
+              run: make chart-crosshair-check
