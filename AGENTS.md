@@ -50,6 +50,10 @@ The user, other agents, and background sessions edit this tree concurrently.
 - When `git pull --rebase` cascades into per-commit conflicts after a
   squash-merged PR, the fix is resetting to `origin/main` (with the user's OK) —
   see `docs/operations/git-sync-notes.md`.
+- **Keep temporary probes, throwaway harnesses, and A/B edits under `scratch/`
+  (gitignored), never in tracked files.** The user and other sessions commit the
+  whole tree while you're still measuring, so a tracked stub or `console.log`
+  lands in a commit and becomes a regression to unpick.
 
 ## Quality bar for every change
 
@@ -144,6 +148,7 @@ visual is a draft marked "visual review required".
 | JS mutation test (scoped, manual only)         | `make mutate-js MUTATE=js/utils/host.js`                                                             |
 | Py mutation test (scoped, manual only)         | `make mutate-py SCOPE='scripts.utils.security_utils.*'`                                              |
 | Dev server (serves repo root at :8000)         | `make serve`                                                                                         |
+| Measure deployed-origin latency/throughput     | `make latency [ARGS="--globalping --limit 5"]` (TLS/TTFB/bytes — not localhost)                      |
 | Headless screenshot (visual verify)            | `make screenshot URL=/terminal/`                                                                     |
 | Page smoke (console/CSP errors)                | `make smoke`                                                                                         |
 | Analysis pane layout gate (headless)           | `make analysis-layout-check`                                                                         |
@@ -240,6 +245,12 @@ doc before touching the area.
   Commands run before `loadTransactions()` settles; output that reads
   `transactionState` must await `whenTransactionDataReady()` or it prints
   "(no data)".
+- **Perf measurement** → `make latency` (`scripts/probe_latency.mjs`). The local
+  dev server (`scripts/dev_server.py`, `SimpleHTTPRequestHandler`) serves no
+  gzip and no `Range`, while GitHub Pages gzips JSON/CSV 5–13× and supports
+  `Range` — so localhost byte counts and timings are not the deployed numbers.
+  Port 8765 is AnkiConnect's local HTTP API; pick another port for probes/dev
+  servers.
 - **Position table starts hidden** (`display:none` until the donut-center
   toggle, `setTableVisibilityState` in `js/charts/allocationChartManager.js`).
   Layout measurements during the initial render return 0 — measure on reveal

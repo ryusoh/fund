@@ -379,6 +379,15 @@ vendor-clean:
 serve:
 	npm run dev
 
+# Measure deployed-origin latency (DNS/TCP/TLS/TTFB + warm throughput), because
+# the local dev server does not gzip or honour Range, so localhost byte/timing
+# numbers are wrong for the live site (GitHub Pages gzips JSON/CSV 5-13x).
+#   make latency
+#   make latency ARGS="--globalping --limit 5"
+#   make latency ARGS="--host some-cdn.example.com --path /terminal/"
+latency:
+	node scripts/probe_latency.mjs $(ARGS)
+
 # Headless screenshot for visual verification (Chromium-only effects render).
 # Writes a PNG under screenshots/ and prints its path. Run `make ensure-playwright`
 # once after `npm install` to install the Chromium binary.
