@@ -233,6 +233,12 @@ function buildFxRateMaps(fxPayload) {
 
 async function loadTransactions() {
     try {
+        const storedCurrency = getStoredCurrency();
+        const requestedCurrency =
+            storedCurrency && SUPPORTED_CURRENCIES.includes(storedCurrency)
+                ? storedCurrency
+                : 'USD';
+
         const [
             transactions,
             splits,
@@ -243,8 +249,8 @@ async function loadTransactions() {
         ] = await Promise.all([
             loadTransactionData(),
             loadSplitHistory(),
-            loadPortfolioSeries(),
-            loadContributionSeries(),
+            loadPortfolioSeries(requestedCurrency),
+            loadContributionSeries(requestedCurrency),
             loadPerformanceSeries(),
             loadFxDailyRates(),
         ]);
@@ -270,10 +276,7 @@ async function loadTransactions() {
         const defaultCurrency = SUPPORTED_CURRENCIES.find(
             (currency) => normalizedPortfolioSeriesMap?.[currency]?.length
         );
-        const storedCurrency = getStoredCurrency();
-        const normalizedStoredCurrency =
-            storedCurrency && SUPPORTED_CURRENCIES.includes(storedCurrency) ? storedCurrency : null;
-        const initialCurrency = normalizedStoredCurrency || defaultCurrency || 'USD';
+        const initialCurrency = requestedCurrency || defaultCurrency || 'USD';
         setSelectedCurrency(initialCurrency);
         setPortfolioSeries(normalizedPortfolioSeriesMap[initialCurrency] || []);
         setRunningAmountSeries(normalizedRunningSeriesMap[initialCurrency] || []);
@@ -440,7 +443,30 @@ window.addEventListener('resize', () => {
     adjustMobilePanels();
 });
 
-document.addEventListener('currencyChangedGlobal', (event) => {
+/**
+ * Initial load fetches only one currency's slices; pull a currency's series on
+ * first switch so the chart keeps the pipeline-computed values instead of a
+ * client-side conversion.
+ */
+async function ensureCurrencySlices(currency) {
+    if (transactionState.runningAmountSeriesByCurrency?.[currency]) {
+        return;
+    }
+    const [contribution, balance] = await Promise.all([
+        loadContributionSeries(currency),
+        loadPortfolioSeries(currency),
+    ]);
+    setRunningAmountSeriesMap({
+        ...(transactionState.runningAmountSeriesByCurrency || {}),
+        ...contribution,
+    });
+    setPortfolioSeriesMap({
+        ...(transactionState.portfolioSeriesByCurrency || {}),
+        ...balance,
+    });
+}
+
+document.addEventListener('currencyChangedGlobal', async (event) => {
     const newCurrency = event?.detail?.currency;
     if (!newCurrency) {
         return;
@@ -452,6 +478,8 @@ document.addEventListener('currencyChangedGlobal', (event) => {
 
     // Always switch to the requested currency, even if pre-computed series doesn't exist
     setSelectedCurrency(normalized);
+
+    await ensureCurrencySlices(normalized);
 
     // Get the USD source data first
     const usdRunningSeries = transactionState.runningAmountSeriesByCurrency?.['USD'] || [];

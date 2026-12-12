@@ -134,14 +134,52 @@ import { fetchRealTimeData } from './realtimeData.js';
 import { transactionState, setHistoricalPrices, hasActiveTransactionFilters } from './state.js';
 
 let balanceSeriesPayloadPromise = null;
+const balanceSlicePromises = new Map();
 
-function loadBalanceSeriesPayload() {
+function loadBalanceSeriesMonolith() {
     if (!balanceSeriesPayloadPromise) {
         balanceSeriesPayloadPromise = fetch('../data/output/balance_series.json')
             .then((response) => (response.ok ? response.json() : null))
             .catch(() => null);
     }
     return balanceSeriesPayloadPromise;
+}
+
+/**
+ * Load one currency's balance series, preferring the per-currency slice written
+ * by scripts/ratios/series_slices.py. The monolith stays as the fallback for
+ * deployments that predate the slices.
+ */
+function loadBalanceSeriesPayload(currency = 'USD') {
+    const cached = balanceSlicePromises.get(currency);
+    if (cached) {
+        return cached;
+    }
+    const promise = (async () => {
+        try {
+            const response = await fetch(`../data/output/series/balance_series-${currency}.json`);
+            if (response.ok) {
+                const body = await response.json();
+                // Tolerate a deployment serving the full map at the slice URL.
+                if (Array.isArray(body)) {
+                    return { [currency]: body };
+                }
+                if (body && typeof body === 'object' && body[currency]) {
+                    return { [currency]: body[currency] };
+                }
+                return body;
+            }
+        } catch (error) {
+            logger.warn('balance series slice unavailable, falling back to monolith:', error);
+        }
+        const monolith = await loadBalanceSeriesMonolith();
+        if (monolith && !Array.isArray(monolith) && monolith[currency]) {
+            return { [currency]: monolith[currency] };
+        }
+        return monolith;
+    })();
+    balanceSlicePromises.set(currency, promise);
+    return promise;
 }
 
 const PRICE_MANIFEST_URL = '../data/historical_prices/index.json';
@@ -329,10 +367,14 @@ export async function loadHistoricalPrices(transactions) {
     return transactionState.historicalPrices;
 }
 
-export async function loadPortfolioSeries() {
+/**
+ * @param {string} [currency] Fetch only this currency's pre-computed slice.
+ *   Omit to load the full per-currency map (historical behaviour).
+ */
+export async function loadPortfolioSeries(currency) {
     try {
         const [payload, realtime] = await Promise.all([
-            loadBalanceSeriesPayload(),
+            currency ? loadBalanceSeriesPayload(currency) : loadBalanceSeriesMonolith(),
             fetchRealTimeData().catch((err) => {
                 logger.warn('Real-time data fetch failed:', err);
                 return null;
@@ -363,17 +405,14 @@ export async function loadPortfolioSeries() {
             }
         }
 
-        // Merge real-time data
+        // Merge real-time data, but only into currencies already present in the
+        // payload. Per-currency slices load a single currency, so fabricating
+        // the others here would fill the map with one-point series that later
+        // overwrite real history on a currency switch.
         if (realtime && realtime.balance > 0) {
             const date = realtime.date;
             const usdBalance = realtime.balance;
 
-            // Ensure USD exists
-            if (!result.USD) {
-                result.USD = [];
-            }
-
-            // Helper to append or update
             const mergePoint = (series, val) => {
                 const last = series[series.length - 1];
                 if (last && last.date === date) {
@@ -383,17 +422,14 @@ export async function loadPortfolioSeries() {
                 }
             };
 
-            mergePoint(result.USD, usdBalance);
-
-            // Update other currencies
+            if (result.USD) {
+                mergePoint(result.USD, usdBalance);
+            }
             if (realtime.fxRates) {
                 // Bolt: Replaced Object.entries().forEach with standard for...of loop
                 for (const [code, rate] of Object.entries(realtime.fxRates)) {
-                    if (code === 'USD') {
+                    if (code === 'USD' || !result[code]) {
                         continue;
-                    }
-                    if (!result[code]) {
-                        result[code] = [];
                     }
                     mergePoint(result[code], usdBalance * rate);
                 }
@@ -407,15 +443,36 @@ export async function loadPortfolioSeries() {
     }
 }
 
-export async function loadContributionSeries() {
+/**
+ * @param {string} [currency] Fetch only this currency's pre-computed slice.
+ *   Omit to load the full per-currency map (historical behaviour).
+ */
+export async function loadContributionSeries(currency) {
     try {
-        const response = await fetch('../data/output/contribution_series.json');
-        if (!response.ok) {
-            logger.warn('contribution_series.json not found; contribution chart disabled');
-            return { USD: [] };
+        let payload = null;
+        if (currency) {
+            try {
+                const slice = await fetch(
+                    `../data/output/series/contribution_series-${currency}.json`
+                );
+                if (slice.ok) {
+                    payload = { [currency]: await slice.json() };
+                }
+            } catch (error) {
+                logger.warn(
+                    'contribution series slice unavailable, falling back to monolith:',
+                    error
+                );
+            }
         }
-
-        const payload = await response.json();
+        if (!payload) {
+            const response = await fetch('../data/output/contribution_series.json');
+            if (!response.ok) {
+                logger.warn('contribution_series.json not found; contribution chart disabled');
+                return { USD: [] };
+            }
+            payload = await response.json();
+        }
         const normalizeSeries = (entries) =>
             (Array.isArray(entries) ? entries : [])
                 .map((entry) => ({

@@ -817,6 +817,7 @@ INVALID_ROW`;
 describe('dataLoader real-time integration', () => {
     let loadPortfolioSeries;
     let loadPerformanceSeries;
+    let loadContributionSeries;
     let loadCompositionSnapshotData;
     let mockFetch;
 
@@ -835,6 +836,7 @@ describe('dataLoader real-time integration', () => {
         const mod = await import('../../../js/transactions/dataLoader.js');
         loadPortfolioSeries = mod.loadPortfolioSeries;
         loadPerformanceSeries = mod.loadPerformanceSeries;
+        loadContributionSeries = mod.loadContributionSeries;
         loadCompositionSnapshotData = mod.loadCompositionSnapshotData;
     }
 
@@ -844,6 +846,71 @@ describe('dataLoader real-time integration', () => {
             [isText ? 'text' : 'json']: () => Promise.resolve(data),
         };
     }
+
+    describe('per-currency slices', () => {
+        it('requests the slice for an explicit currency and returns just that currency', async () => {
+            await loadModule();
+            mockFetch.mockResolvedValueOnce(
+                createMockResponse([
+                    { tradeDate: '2024-12-04', amount: 42, orderType: 'buy', netAmount: 42 },
+                ])
+            );
+
+            const result = await loadContributionSeries('JPY');
+
+            const url = String(mockFetch.mock.calls[0][0]);
+            expect(url).toContain('series/contribution_series-JPY.json');
+            expect(Object.keys(result)).toEqual(['JPY']);
+            expect(result.JPY).toHaveLength(1);
+        });
+
+        it('does not fabricate other currencies during the realtime merge', async () => {
+            await loadModule();
+            mockFetch
+                .mockResolvedValueOnce(
+                    createMockResponse([
+                        { date: '2024-12-03', value: 10000 },
+                        { date: '2024-12-04', value: 10500 },
+                    ])
+                )
+                .mockResolvedValueOnce(
+                    createMockResponse({ VT: { shares: '100', average_price: '100' } })
+                )
+                .mockResolvedValueOnce(
+                    createMockResponse({ rates: { USD: 1.0, CNY: 7.2, JPY: 0.0067 } })
+                )
+                .mockResolvedValueOnce(createMockResponse({ VT: 110 }));
+
+            const result = await loadPortfolioSeries('CNY');
+
+            expect(Object.keys(result)).toEqual(['CNY']);
+            expect(result.CNY).toHaveLength(3);
+            expect(result.CNY[2].value).toBe(11000 * 7.2);
+        });
+
+        it('falls back to the monolith when the slice is missing', async () => {
+            await loadModule();
+            mockFetch.mockImplementation((url) => {
+                const target = String(url);
+                if (target.includes('series/balance_series-USD.json')) {
+                    return Promise.resolve(createMockResponse({}, false));
+                }
+                if (target.includes('balance_series.json')) {
+                    return Promise.resolve(
+                        createMockResponse({ USD: [{ date: '2024-12-04', value: 7 }] })
+                    );
+                }
+                return Promise.resolve(createMockResponse({}));
+            });
+
+            const result = await loadPortfolioSeries('USD');
+
+            const urls = mockFetch.mock.calls.map((call) => String(call[0]));
+            expect(urls.some((url) => url.includes('balance_series.json'))).toBe(true);
+            expect(result.USD).toHaveLength(1);
+            expect(result.USD[0].value).toBe(7);
+        });
+    });
 
     describe('loadPortfolioSeries with real-time data', () => {
         it('should append real-time balance to historical series', async () => {

@@ -15,6 +15,7 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from scripts.ratios.series_slices import write_series_slices  # noqa: E402
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
 getcontext().prec = 12
@@ -784,6 +785,7 @@ def main() -> None:
     with open(OUTPUT_DIR / 'balance_series.json', 'w') as f:
         json.dump(balance_series_by_currency, f)
     print("Successfully created balance_series.json")
+    write_series_slices('balance_series', balance_series_by_currency)
 
     transactions_df = pd.read_parquet(DATA_DIR / 'checkpoints' / 'transactions_with_splits.parquet')
     transactions_df = transactions_df.sort_values(
@@ -893,6 +895,7 @@ def main() -> None:
     with open(OUTPUT_DIR / 'contribution_series.json', 'w') as f:
         json.dump(contribution_series_by_currency, f)
     print("Successfully created contribution_series.json")
+    write_series_slices('contribution_series', contribution_series_by_currency)
 
     with open(OUTPUT_DIR / 'fx_daily_rates.json', 'w') as f:
         json.dump(fx_payload, f)
