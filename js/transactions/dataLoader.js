@@ -333,10 +333,7 @@ export async function loadPortfolioSeries() {
     try {
         const [payload, realtime] = await Promise.all([
             loadBalanceSeriesPayload(),
-            fetchRealTimeData().catch((err) => {
-                logger.warn('Real-time data fetch failed:', err);
-                return null;
-            }),
+            Promise.resolve(null),
         ]);
 
         if (!payload) {
