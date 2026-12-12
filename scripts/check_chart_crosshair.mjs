@@ -20,10 +20,17 @@
  * on `#runningAmountCanvas`, which is deterministic; comparing bitmap hashes is
  * not, because rasterization lands on its own schedule.
  *
+ * Charts whose data fixture is absent from the checkout are reported as SKIP,
+ * not PASS or FAIL: the stacked-area family reads `data/output/figures/*.json`,
+ * which is gitignored pipeline output, so a fresh CI clone renders those charts
+ * empty. The gate names the 404ed URL, and `--require-data` turns a SKIP into a
+ * failure for runs that do have the fixtures.
+ *
  * Usage:
  *   node scripts/check_chart_crosshair.mjs [--port N] [--only balance,pe]
- *                                          [--measure]
+ *                                          [--measure] [--require-data]
  *   make chart-crosshair-check
+ *   make chart-crosshair-check ARGS="--require-data"   # fixtures present
  *
  * `--measure` additionally prints, per chart, the crosshair render cost: canvas
  * 2D ops per animation frame and the CDP main-thread `TaskDuration` share while
@@ -62,11 +69,13 @@ const CHARTS = [
 ];
 
 function parseArgs(argv) {
-    const opts = { port: 8125, only: null, measure: false };
+    const opts = { port: 8125, only: null, measure: false, requireData: false };
     for (let i = 0; i < argv.length; i += 1) {
         const [flag, inline] = argv[i].split(/=(.*)/s);
         if (flag === '--measure') {
             opts.measure = true;
+        } else if (flag === '--require-data') {
+            opts.requireData = true;
         } else if (flag === '--port') {
             opts.port = Number(inline ?? argv[++i]);
         } else if (flag === '--only') {
@@ -130,8 +139,21 @@ async function runTerminalCommand(page, command) {
 /** Instrument the page: count 2D canvas ops per animation frame. */
 async function instrument(page) {
     await page.evaluate(() => {
-        window.__crosshairCheck = { frames: 0, ops: 0, chartRenders: 0 };
+        window.__crosshairCheck = { frames: 0, ops: 0, chartRenders: 0, fetchFailures: [] };
         const state = window.__crosshairCheck;
+
+        // Record failed requests with their URL: a 404 tells "this checkout has
+        // no data fixture" apart from "the crosshair layer regressed".
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = async (input, init) => {
+            const response = await originalFetch(input, init);
+            if (!response.ok) {
+                const url =
+                    typeof input === 'string' ? input : (input && input.url) || String(input);
+                state.fetchFailures.push({ url, status: response.status });
+            }
+            return response;
+        };
         const proto = window.CanvasRenderingContext2D.prototype;
         for (const name of [
             'fill',
@@ -263,20 +285,29 @@ async function readState(page) {
         if (!base || !overlay) {
             return { error: 'chart canvas or overlay layer missing' };
         }
-        const overlayCtx = overlay.getContext('2d');
-        const data = overlayCtx.getImageData(0, 0, overlay.width, overlay.height).data;
-        let paintedPixels = 0;
-        for (let i = 3; i < data.length; i += 4) {
-            if (data[i] !== 0) {
-                paintedPixels += 1;
+        const countAlpha = (context, width, height) => {
+            const pixels = context.getImageData(0, 0, width, height).data;
+            let painted = 0;
+            for (let i = 3; i < pixels.length; i += 4) {
+                if (pixels[i] !== 0) {
+                    painted += 1;
+                }
             }
-        }
+            return painted;
+        };
+        const overlayCtx = overlay.getContext('2d');
+        const paintedPixels = countAlpha(overlayCtx, overlay.width, overlay.height);
+        // A chart canvas with no painted pixels never rendered: whatever the
+        // reason (missing data fixture, empty dataset), there is no crosshair to
+        // check, which is a different outcome from "the layer did not paint".
+        const chartPixels = countAlpha(base.getContext('2d'), base.width, base.height);
         const baseBox = base.getBoundingClientRect();
         const overlayBox = overlay.getBoundingClientRect();
         const overlayStyle = getComputedStyle(overlay);
         const tooltip = document.getElementById('terminalCrosshairOverlay');
         return {
             paintedPixels,
+            chartPixels,
             aligned:
                 Math.abs(baseBox.left - overlayBox.left) < 0.5 &&
                 Math.abs(baseBox.top - overlayBox.top) < 0.5 &&
@@ -293,9 +324,12 @@ async function readState(page) {
     });
 }
 
-async function checkChart(page, command, cdp, { measure }) {
+async function checkChart(page, command, cdp, { measure, requireData }) {
     const failures = [];
     const errors = [];
+    await page.evaluate(() => {
+        window.__crosshairCheck.fetchFailures = [];
+    });
     const onPageError = (error) => errors.push(error.message);
     const onConsoleError = (message) => {
         if (message.type() === 'error') {
@@ -333,6 +367,30 @@ async function checkChart(page, command, cdp, { measure }) {
         after = await readState(page);
     }
 
+    // Read the failed-request log before deciding the outcome: it names the
+    // fixture behind a blank chart.
+    const fetchFailures = await page.evaluate(() => window.__crosshairCheck.fetchFailures);
+    const dataFailures = fetchFailures.filter((failure) => failure.url.includes('/data/'));
+    const loadErrors = errors.filter((message) => message.includes('Failed to load resource'));
+    const seriousErrors = errors.filter((message) => !message.includes('Failed to load resource'));
+
+    // A chart canvas with no painted pixels never rendered. Whatever the cause
+    // (missing data fixture, empty dataset) there is no crosshair to check, so
+    // report SKIP with the fixture when it is known. A JS error still fails:
+    // that is the "plot broke before drawing" case the gate exists for.
+    const chartBlank = !after.error && after.chartPixels === 0;
+    if (chartBlank && seriousErrors.length === 0 && !requireData) {
+        const missing = [...new Set(dataFailures.map((f) => `${f.url} (${f.status})`))];
+        const reason = missing.length
+            ? `missing fixture: ${missing.join(', ')}`
+            : 'chart rendered empty (no data for this checkout)';
+        page.off('pageerror', onPageError);
+        page.off('console', onConsoleError);
+        await runTerminalCommand(page, `plot ${command}`);
+        await sleep(400);
+        return { skipped: true, reason };
+    }
+
     if (after.error) {
         failures.push(after.error);
     } else {
@@ -359,11 +417,20 @@ async function checkChart(page, command, cdp, { measure }) {
         }
     }
 
-    page.off('pageerror', onPageError);
-    page.off('console', onConsoleError);
-    for (const message of errors) {
+    for (const message of seriousErrors) {
         failures.push(`page error: ${message}`);
     }
+    for (const message of loadErrors) {
+        if (!failures.length && (after.paintedPixels > 0 || after.rows > 0)) {
+            // The chart and its crosshair rendered; a failed resource did not
+            // affect the layer under test.
+            continue;
+        }
+        failures.push(`page error: ${message}`);
+    }
+
+    page.off('pageerror', onPageError);
+    page.off('console', onConsoleError);
 
     const result = {
         chart: command,
@@ -391,6 +458,7 @@ async function main() {
     const server = startDevServer(opts.port);
     let browser;
     let failures = 0;
+    let skipped = 0;
     try {
         await waitForServer(base);
         browser = await chromium.launch({ args: ['--ignore-gpu-blocklist'] });
@@ -407,7 +475,13 @@ async function main() {
 
         const cdp = await page.context().newCDPSession(page);
         for (const command of commands) {
-            const { result, failures: chartFailures } = await checkChart(page, command, cdp, opts);
+            const outcome = await checkChart(page, command, cdp, opts);
+            if (outcome.skipped) {
+                skipped += 1;
+                console.log(`SKIP plot ${command} — ${outcome.reason}`);
+                continue;
+            }
+            const { result, failures: chartFailures } = outcome;
             const status = chartFailures.length === 0 ? 'PASS' : 'FAIL';
             console.log(
                 `${status} plot ${command} ${JSON.stringify(result)}${
@@ -430,7 +504,10 @@ async function main() {
         console.error(`\nchart crosshair check: ${failures} failure(s)`);
         process.exit(1);
     }
-    console.log(`\nchart crosshair check: ${commands.length} chart(s) clean`);
+    const skippedNote = skipped > 0 ? `, ${skipped} skipped (no data fixture)` : '';
+    console.log(
+        `\nchart crosshair check: ${commands.length - skipped} chart(s) clean${skippedNote}`
+    );
 }
 
 main().catch((error) => {

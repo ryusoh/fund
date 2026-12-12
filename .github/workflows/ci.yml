@@ -150,5 +150,9 @@ jobs:
             # Crosshair layer gate: every `plot <chart>` must paint its crosshair
             # on #runningAmountOverlay, and hovering a render-free chart must not
             # re-render the chart canvas. Shares the Chromium install above.
+            # Charts whose data comes from gitignored pipeline output
+            # (composition/sectors/marketcap/concentration) report SKIP here, not a
+            # failure; `make chart-crosshair-check ARGS="--require-data"` needs a
+            # checkout with those fixtures.
             - name: Chart crosshair layer gate
               run: make chart-crosshair-check

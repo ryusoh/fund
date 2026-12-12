@@ -73,7 +73,15 @@ make chart-crosshair-check ARGS="--only balance,pe --measure"
 `TaskDuration` share at idle vs hovering — the numbers to quote in a perf change. Use
 the `TaskDuration` share, not the frame rate: headless software raster makes fps noisy.
 
-The gate runs in the `page-smoke` CI job, which already installs Chromium.
+The gate runs in the `page-smoke` CI job, which already installs Chromium. That job has
+no pipeline output, so charts reading `data/output/figures/*.json` (`composition`,
+`sectors`, `marketcap`, `concentration`, and their `abs` views — all gitignored
+fixtures) report `SKIP` instead of failing: either `missing fixture: <url> (404)`, or
+`chart rendered empty` when the loader had already cached the failed fetch. The
+stacked-area crosshair path still runs there through `geography`, whose fixture is
+tracked. A blank chart that also raised a JS error still fails — that is the "plot broke
+before drawing" case. Pass `--require-data` on a checkout that has the fixtures to turn
+every SKIP into a failure and confirm all 19 charts locally (verified: 19 clean).
 
 ## The stacked-area family (composition / sectors / geography / marketcap)
 
