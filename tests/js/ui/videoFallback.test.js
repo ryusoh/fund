@@ -33,6 +33,38 @@ describe('videoFallback.js', () => {
         expect(() => initVideoFallback()).not.toThrow();
     });
 
+    test('skips playback and the fallback background on wide viewports', () => {
+        window.matchMedia = jest.fn(() => ({ matches: false }));
+        video.play = jest.fn(() => Promise.resolve());
+
+        initVideoFallback();
+
+        expect(video.play).not.toHaveBeenCalled();
+        expect(video.getAttribute('src')).toBeNull();
+        expect(container.style.backgroundImage).toBe('');
+        delete window.matchMedia;
+    });
+
+    test('hydrates the source from data-src on compact viewports', () => {
+        window.matchMedia = jest.fn(() => ({ matches: true }));
+        document.body.innerHTML = `
+            <div class="video-background">
+                <video data-src="./assets/mobile_bg.mp4"></video>
+            </div>
+        `;
+        container = document.querySelector('.video-background');
+        video = container.querySelector('video');
+        video.play = jest.fn(() => Promise.resolve());
+        video.load = jest.fn();
+
+        initVideoFallback();
+
+        expect(video.getAttribute('src')).toBe('./assets/mobile_bg.mp4');
+        expect(video.load).toHaveBeenCalled();
+        expect(video.play).toHaveBeenCalled();
+        delete window.matchMedia;
+    });
+
     test('uses fallback image from poster when play promise rejects', async () => {
         const playPromise = Promise.reject(new Error('Autoplay prevented'));
 

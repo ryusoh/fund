@@ -3,6 +3,30 @@
  * Gracefully falls back to static poster image when autoplay fails
  */
 
+const COMPACT_VIEWPORT = '(max-width: 768px)';
+
+function isCompactViewport() {
+    if (typeof window.matchMedia !== 'function') {
+        return true;
+    }
+
+    return window.matchMedia(COMPACT_VIEWPORT).matches;
+}
+
+function hydrateSource(video) {
+    if (video.getAttribute('src') || video.currentSrc) {
+        return;
+    }
+
+    const dataSrc = video.dataset.src;
+    if (!dataSrc) {
+        return;
+    }
+
+    video.setAttribute('src', dataSrc);
+    video.load();
+}
+
 export function initVideoFallback() {
     const videoContainer = document.querySelector('.video-background');
     const video = videoContainer?.querySelector('video');
@@ -10,6 +34,14 @@ export function initVideoFallback() {
     if (!video || !videoContainer) {
         return;
     }
+
+    // css/main_index.css hides .video-background above 768px. Leaving the
+    // element without a src there means no poster and no video request.
+    if (!isCompactViewport()) {
+        return;
+    }
+
+    hydrateSource(video);
 
     // Get fallback image from poster attribute
     const fallbackImage = video.poster || './assets/mobile_bg.jpg';
