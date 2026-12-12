@@ -46,7 +46,9 @@ The user, other agents, and background sessions edit this tree concurrently.
 - Run `git branch --show-current` right before every commit — another session
   can switch the branch under you.
 - Keep concurrent agents on disjoint file sets; in a conflict, resolve only
-  your own files.
+  your own files. Commits can land mid-task (the user, or an auto-committer
+  sweeping the tree): when a file you did not touch changes, `git log -S <symbol>`
+  names the commit that moved it — check that before blaming a hook.
 - When `git pull --rebase` cascades into per-commit conflicts after a
   squash-merged PR, the fix is resetting to `origin/main` (with the user's OK) —
   see `docs/operations/git-sync-notes.md`.
@@ -195,7 +197,9 @@ visual is a draft marked "visual review required".
 
 - `js/` — frontend ES modules: `js/pages/<page>/` per-page entries, `js/ui/`
   shared UI/effects, `js/config.js` central tunables; `@js/`-style aliases come
-  from each `*/index.html` import map and jest `moduleNameMapper`.
+  from each `*/index.html` import map and jest `moduleNameMapper`. `js/vendor/`
+  holds minified third-party bundles (d3, GSAP, Cal-Heatmap) — exclude it from
+  content searches; a hit there is an unreadable one-line blob.
 - `css/<page>/` — stylesheets by page. `<page>/index.html` — page entries
   (`terminal/`, `position/`, `calendar/`).
 - `scripts/` — Python pipeline and tooling (`pyproject.toml`), agent helpers in
@@ -220,7 +224,8 @@ doc before touching the area.
   `/terminal/`). The doc's gotcha checklist saves a debugging round-trip.
 - **Transaction chart crosshair** → `docs/ui/chart-crosshair-layout.md`.
   `interaction.js` reads layout fields by name; a stacked renderer that omits
-  one (e.g. `dates`) renders 0%.
+  one (e.g. `dates`) renders 0%. Hover paints only `#runningAmountOverlay`;
+  `make chart-crosshair-check` is the headless gate for that layer.
 - **Calendar renderer migration** (Cal-Heatmap → DOM/CSS behind a flag) →
   `docs/ui/calendar-renderer-migration.md`, before touching `js/pages/calendar/`
   or `js/ui/cal-heatmap-src/`.
@@ -250,7 +255,10 @@ doc before touching the area.
   gzip and no `Range`, while GitHub Pages gzips JSON/CSV 5–13× and supports
   `Range` — so localhost byte counts and timings are not the deployed numbers.
   Port 8765 is AnkiConnect's local HTTP API; pick another port for probes/dev
-  servers.
+  servers. In-browser paint work is a CDP `Performance.getMetrics`
+  `TaskDuration` share, not headless fps (noisy), with hover driven by a
+  synthetic `PointerEvent` (`page.mouse.move` round-trips ~170ms here);
+  `scripts/check_chart_crosshair.mjs --measure` is the worked example.
 - **Position table starts hidden** (`display:none` until the donut-center
   toggle, `setTableVisibilityState` in `js/charts/allocationChartManager.js`).
   Layout measurements during the initial render return 0 — measure on reveal

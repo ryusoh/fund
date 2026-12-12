@@ -31,6 +31,48 @@ Rules that follow from this:
 - The overlay is cleared when the layout is missing or the crosshair is inactive, so a
   stale crosshair cannot outlive the chart it was drawn for.
 
+## What repaints, when — the cost model
+
+Two independent things paint on the terminal chart, and only one of them is the cursor:
+
+| Trigger                                                       | Repaints                                          |
+| ------------------------------------------------------------- | ------------------------------------------------- |
+| pointer move / drag / leave                                   | overlay canvas only (~10 canvas ops)              |
+| content change (`update()`, data load, resize, legend toggle) | full chart, then the overlay                      |
+| glow-trail animation frame                                    | full chart **and** overlay (animated charts only) |
+
+The glow-trail animation (`ANIMATED_LINE_SETTINGS` + `advance*Animation()` in
+`js/transactions/chart/animation.js`) schedules a `chartManager.redraw()` every frame
+for the charts whose renderer calls `drawSeriesGlow()`, so those charts repaint the
+whole chart continuously even when the pointer is idle — measured ~500 2D canvas ops
+per frame, and it is the dominant chart cost while hovering. Only the glow renderers do
+this: `composition`, `sectors`, `geography`, `marketcap`, `drawdown`, `rolling`,
+`volatility` are static between content changes, which is why hovering them no longer
+repaints anything but the overlay.
+
+Hovering must never be added to the list of full-repaint triggers. If a hover-driven
+visual needs more than the overlay can hold, extend `drawCrosshairOverlay()`; do not
+call `chartManager.redraw()` from a pointer handler.
+
+## Verify the layer with `make chart-crosshair-check`
+
+`scripts/check_chart_crosshair.mjs` opens every `plot <chart>` in headless Chromium,
+hovers it, and fails unless the overlay exists, is box-aligned over the chart canvas,
+`position: absolute`, `pointer-events: none`, has painted pixels, the DOM tooltip listed
+series rows, and a chart that is render-free at rest started zero chart renders while
+hovering. A glow-animated chart re-renders by design, so the gate measures that from its
+own idle render count instead of hardcoding a list — and it counts full-canvas clears,
+not bitmap hashes, because rasterization lands on its own schedule.
+
+```bash
+make chart-crosshair-check                      # every plot subcommand (~60s)
+make chart-crosshair-check ARGS="--only balance,pe --measure"
+```
+
+`--measure` also prints the per-frame canvas op count and the CDP main-thread
+`TaskDuration` share at idle vs hovering — the numbers to quote in a perf change. Use
+the `TaskDuration` share, not the frame rate: headless software raster makes fps noisy.
+
 ## The stacked-area family (composition / sectors / geography / marketcap)
 
 These four share the absolute-vs-percent code path in the consumer. Their layout
