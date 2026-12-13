@@ -4,6 +4,11 @@ jest.mock('../../../../js/transactions/state.js', () => ({
     setActiveChart: jest.fn(),
     setChartDateRange: jest.fn(),
     whenTransactionDataReady: jest.fn(() => Promise.resolve()),
+    whenPerformanceDataReady: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('../../../../js/transactions/dataLoader.js', () => ({
+    ensurePerformanceSeries: jest.fn(),
 }));
 
 jest.mock('../../../../js/transactions/layout.js', () => ({
@@ -13,6 +18,24 @@ jest.mock('../../../../js/transactions/layout.js', () => ({
 jest.mock('../../../../js/transactions/terminal/dateUtils.js', () => ({
     updateContextYearFromRange: jest.fn(),
 }));
+
+// Chart activation awaits the lazy data gate, so a switch settles a few
+// microtasks later than the touch handler returns.
+async function flushMicrotasks() {
+    for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+    }
+}
+
+function swipe(section, { fromX, toX, fromY = 100, toY = 100 }) {
+    const touchStart = new Event('touchstart', { bubbles: true });
+    touchStart.touches = [{ clientX: fromX, clientY: fromY }];
+    section.dispatchEvent(touchStart);
+
+    const touchEnd = new Event('touchend', { bubbles: true });
+    touchEnd.changedTouches = [{ clientX: toX, clientY: toY }];
+    section.dispatchEvent(touchEnd);
+}
 
 function setupDom() {
     document.body.innerHTML = `
@@ -57,46 +80,22 @@ describe('mobileControls', () => {
         const section = document.getElementById('runningAmountSection');
 
         // Swipe left (deltaX = -60px) -> switches from Balance (0) to Performance (1)
-        const touchStart = new Event('touchstart', { bubbles: true });
-        touchStart.touches = [{ clientX: 150, clientY: 100 }];
-        section.dispatchEvent(touchStart);
-
-        const touchEnd = new Event('touchend', { bubbles: true });
-        touchEnd.changedTouches = [{ clientX: 90, clientY: 102 }];
-        section.dispatchEvent(touchEnd);
-
-        await Promise.resolve();
-        await Promise.resolve();
+        swipe(section, { fromX: 150, toX: 90, toY: 102 });
+        await flushMicrotasks();
 
         expect(setActiveChart).toHaveBeenCalledWith('performance');
         expect(chartManager.update).toHaveBeenCalledTimes(1);
         expect(adjustMobilePanels).toHaveBeenCalled();
 
         // Swipe right (deltaX = +60px) -> switches back to Balance (0)
-        const touchStart2 = new Event('touchstart', { bubbles: true });
-        touchStart2.touches = [{ clientX: 90, clientY: 100 }];
-        section.dispatchEvent(touchStart2);
-
-        const touchEnd2 = new Event('touchend', { bubbles: true });
-        touchEnd2.changedTouches = [{ clientX: 160, clientY: 98 }];
-        section.dispatchEvent(touchEnd2);
-
-        await Promise.resolve();
-        await Promise.resolve();
+        swipe(section, { fromX: 90, toX: 160, toY: 98 });
+        await flushMicrotasks();
 
         expect(setActiveChart).toHaveBeenCalledWith('contribution');
 
         // Swipe right again -> wraps to last chart (Beta)
-        const touchStart3 = new Event('touchstart', { bubbles: true });
-        touchStart3.touches = [{ clientX: 90, clientY: 100 }];
-        section.dispatchEvent(touchStart3);
-
-        const touchEnd3 = new Event('touchend', { bubbles: true });
-        touchEnd3.changedTouches = [{ clientX: 160, clientY: 98 }];
-        section.dispatchEvent(touchEnd3);
-
-        await Promise.resolve();
-        await Promise.resolve();
+        swipe(section, { fromX: 90, toX: 160, toY: 98 });
+        await flushMicrotasks();
 
         expect(setActiveChart).toHaveBeenCalledWith('beta');
     });
@@ -108,18 +107,80 @@ describe('mobileControls', () => {
         const section = document.getElementById('runningAmountSection');
 
         // Vertical scroll (deltaY = 80, deltaX = 10)
-        const touchStart = new Event('touchstart', { bubbles: true });
-        touchStart.touches = [{ clientX: 100, clientY: 100 }];
-        section.dispatchEvent(touchStart);
-
-        const touchEnd = new Event('touchend', { bubbles: true });
-        touchEnd.changedTouches = [{ clientX: 110, clientY: 180 }];
-        section.dispatchEvent(touchEnd);
-
-        await Promise.resolve();
-        await Promise.resolve();
+        swipe(section, { fromX: 100, toX: 110, fromY: 100, toY: 180 });
+        await flushMicrotasks();
 
         expect(setActiveChart).not.toHaveBeenCalled();
+    });
+
+    describe('lazy chart data', () => {
+        function deferPerformanceData() {
+            const resolvers = [];
+            const stateModule = require('../../../../js/transactions/state.js');
+            stateModule.whenPerformanceDataReady.mockImplementation(
+                () =>
+                    new Promise((resolve) => {
+                        resolvers.push(resolve);
+                    })
+            );
+            return () => resolvers.forEach((resolve) => resolve());
+        }
+
+        test('loads the performance series and waits for it before painting a performance-family chart', async () => {
+            const resolveData = deferPerformanceData();
+            const ensurePerformanceSeries =
+                require('../../../../js/transactions/dataLoader.js').ensurePerformanceSeries;
+            const chartManager = { update: jest.fn() };
+            initMobileControls({ chartManager });
+            const section = document.getElementById('runningAmountSection');
+
+            swipe(section, { fromX: 150, toX: 90 }); // -> performance
+            await flushMicrotasks();
+
+            expect(ensurePerformanceSeries).toHaveBeenCalledTimes(1);
+            expect(setActiveChart).toHaveBeenCalledWith('performance');
+            expect(chartManager.update).not.toHaveBeenCalled();
+
+            resolveData();
+            await flushMicrotasks();
+
+            expect(chartManager.update).toHaveBeenCalledTimes(1);
+            expect(adjustMobilePanels).toHaveBeenCalled();
+        });
+
+        test('does not load the performance series for a chart that renders from boot data', async () => {
+            const ensurePerformanceSeries =
+                require('../../../../js/transactions/dataLoader.js').ensurePerformanceSeries;
+            const chartManager = { update: jest.fn() };
+            const controller = initMobileControls({ chartManager });
+
+            controller.switchToChart(3); // drawdown abs — contribution data, no lazy series
+            await flushMicrotasks();
+
+            expect(ensurePerformanceSeries).not.toHaveBeenCalled();
+            expect(chartManager.update).toHaveBeenCalledTimes(1);
+        });
+
+        test('a swipe overtaken while its data loaded never repaints', async () => {
+            const resolveData = deferPerformanceData();
+            const chartManager = { update: jest.fn() };
+            initMobileControls({ chartManager });
+            const section = document.getElementById('runningAmountSection');
+
+            swipe(section, { fromX: 150, toX: 90 }); // -> performance (awaits data)
+            await flushMicrotasks();
+            expect(chartManager.update).not.toHaveBeenCalled();
+
+            swipe(section, { fromX: 150, toX: 90 }); // -> drawdown (awaits the same data)
+            await flushMicrotasks();
+
+            resolveData();
+            await flushMicrotasks();
+
+            // Only the latest swipe paints.
+            expect(setActiveChart).toHaveBeenLastCalledWith('drawdown');
+            expect(chartManager.update).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('pinch timeline controls', () => {
@@ -132,8 +193,7 @@ describe('mobileControls', () => {
         }
 
         async function flushChartUpdate() {
-            await Promise.resolve();
-            await Promise.resolve();
+            await flushMicrotasks();
         }
 
         test('pinching fingers together shows the all-time timeline', async () => {

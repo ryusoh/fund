@@ -6,6 +6,7 @@ import {
 import { adjustMobilePanels } from '@js/transactions/layout.js';
 import { updateContextYearFromRange } from '@js/transactions/terminal/dateUtils.js';
 import { showOnlyTerminalPane } from '@js/transactions/paneVisibility.js';
+import { ensureChartData } from '@js/transactions/chart/dataRequirements.js';
 import { INITIAL_CHART_DATE_RANGE } from '../../config.js';
 
 // Full set of 19 available charts for mobile swipe navigation (js/transactions/chart.js).
@@ -39,13 +40,25 @@ export function initMobileControls({ chartManager } = {}) {
     }
 
     let currentChartIndex = 0;
+    // Each swipe paints only if it is still the latest one: the performance
+    // family awaits a lazy fetch, and a fast second swipe must not be
+    // overwritten by the request it interrupted.
+    let switchSequence = 0;
 
     function switchToChart(index) {
         currentChartIndex = (index + ALL_CHARTS.length) % ALL_CHARTS.length;
         const chart = ALL_CHARTS[currentChartIndex];
-        whenTransactionDataReady().then(() => {
+        const sequence = ++switchSequence;
+        whenTransactionDataReady().then(async () => {
+            if (sequence !== switchSequence) {
+                return;
+            }
             setActiveChart(chart.key);
             showOnlyTerminalPane('plot');
+            await ensureChartData(chart.key);
+            if (sequence !== switchSequence) {
+                return;
+            }
             chartManager.update();
             adjustMobilePanels();
         });

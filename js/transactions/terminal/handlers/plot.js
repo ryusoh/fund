@@ -5,7 +5,6 @@ import {
     isTransactionDataReady,
     whenTransactionDataReady,
     isPerformanceDataReady,
-    whenPerformanceDataReady,
 } from '../../state.js';
 import {
     updateContextYearFromRange,
@@ -29,7 +28,8 @@ import {
     getBetaSnapshotLine,
     getYieldSnapshotLine,
 } from '../snapshots.js';
-import { ensureFilteredPricesLoaded, ensurePerformanceSeries } from '../../dataLoader.js';
+import { ensureFilteredPricesLoaded } from '../../dataLoader.js';
+import { chartNeedsPerformanceSeries, ensureChartData } from '../../chart/dataRequirements.js';
 import { toggleZoom, getZoomState } from '../../zoom.js';
 import { PLOT_SUBCOMMANDS } from '../constants.js';
 import { handleAnalysisCommand } from './analysis.js';
@@ -128,13 +128,13 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
 
     // Performance-family charts read transactionState.performanceSeries, which
     // is loaded lazily (ensurePerformanceSeries) to keep it off the boot path.
-    const performanceDependent = ['performance', 'beta', 'drawdown', 'rolling', 'volatility'];
-    if (performanceDependent.includes(getBaseSubcommand(subcommand))) {
-        ensurePerformanceSeries();
+    const baseSubcommand = getBaseSubcommand(subcommand);
+    if (chartNeedsPerformanceSeries(baseSubcommand)) {
+        const dataReady = ensureChartData(baseSubcommand);
         if (!isPerformanceDataReady()) {
             appendMessage('Loading performance data...');
-            await whenPerformanceDataReady();
         }
+        await dataReady;
     }
 
     const isAbsoluteSubcommand = (subcmd) => {
@@ -259,8 +259,6 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
 
         appendMessage(result);
     };
-
-    const baseSubcommand = getBaseSubcommand(subcommand);
 
     const handleNonCompositionStyleChart = async (subcmd, dateRange) => {
         const chartHandlers = {
