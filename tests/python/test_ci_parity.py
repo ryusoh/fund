@@ -296,6 +296,7 @@ _DIST_IMPORT_MAP: dict[str, set[str]] = {
     "beautifulsoup4": {"bs4"},
     "edgartools": {"edgar"},
     "pandas": {"pandas", "numpy"},
+    "pyyaml": {"yaml"},
     "pytest-mock": {"pytest_mock"},
     "pytest-cov": {"pytest_cov"},
 }
