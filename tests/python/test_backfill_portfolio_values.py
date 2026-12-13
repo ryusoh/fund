@@ -205,6 +205,19 @@ def test_compute_portfolio_values_rejects_currency_with_no_rates():
         backfill.compute_portfolio_values(pd.Series([100.0] * 3, index=dates), fx)
 
 
+@pytest.mark.parametrize("bad_rate", [0.0, -1.0, float("inf")])
+def test_compute_portfolio_values_rejects_invalid_aligned_rates(bad_rate: float):
+    date = pd.Timestamp("2025-01-01")
+    market_value = pd.Series([100.0], index=[date])
+    fx = pd.DataFrame(
+        {"CNY": [bad_rate], "JPY": [150.0], "KRW": [1300.0]},
+        index=[date],
+    )
+
+    with pytest.raises(ValueError, match="non-positive or non-finite FX rates"):
+        backfill.compute_portfolio_values(market_value, fx)
+
+
 def test_main_dry_run_writes_preview_without_replacing_final_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ):

@@ -122,6 +122,39 @@ def test_fetch_rates_rejects_empty_response(monkeypatch: pytest.MonkeyPatch):
         fetcher.fetch_rates("2025-01-01", "2025-02-01")
 
 
+@pytest.mark.parametrize("rates", [[], [float("nan"), float("nan")]])
+def test_fetch_rates_rejects_empty_or_all_missing_quotes(
+    monkeypatch: pytest.MonkeyPatch, rates: list[float]
+):
+    class FakeTicker:
+        def __init__(self, _symbol: str):
+            pass
+
+        def history(self, **_kwargs: Any) -> pd.DataFrame:
+            return pd.DataFrame(
+                {"Close": rates}, index=pd.date_range("2025-01-02", periods=len(rates))
+            )
+
+    monkeypatch.setattr(fetcher.yf, "Ticker", FakeTicker)
+
+    with pytest.raises(ValueError, match="Missing FX rates for CNY=X"):
+        fetcher.fetch_rates("2025-01-01", "2025-02-01")
+
+
+def test_fetch_rates_rejects_nonnumeric_provider_values(monkeypatch: pytest.MonkeyPatch):
+    class FakeTicker:
+        def __init__(self, _symbol: str):
+            pass
+
+        def history(self, **_kwargs: Any) -> pd.DataFrame:
+            return pd.DataFrame({"Close": ["not-a-rate"]}, index=pd.to_datetime(["2025-01-02"]))
+
+    monkeypatch.setattr(fetcher.yf, "Ticker", FakeTicker)
+
+    with pytest.raises(ValueError, match="Invalid FX rates for CNY=X"):
+        fetcher.fetch_rates("2025-01-01", "2025-02-01")
+
+
 @pytest.mark.parametrize("bad_rate", [0.0, -1.0, float("inf")])
 def test_fetch_rates_rejects_non_positive_or_non_finite_quotes(
     monkeypatch: pytest.MonkeyPatch, bad_rate: float
