@@ -72,6 +72,13 @@ export function setCrosshairExternalUpdate(fn) {
 let crosshairOverlayCanvas = null;
 let crosshairOverlayCtx = null;
 let crosshairOverlayPaintCount = 0;
+// Paints the animated glow halos on the overlay before the crosshair, so every
+// overlay frame (hover repaint or glow pulse) is composed in one place.
+let crosshairOverlayGlowPainter = null;
+
+export function setCrosshairOverlayGlowPainter(painter) {
+    crosshairOverlayGlowPainter = typeof painter === 'function' ? painter : null;
+}
 
 export function setCrosshairOverlayCanvas(canvas) {
     if (!canvas || typeof canvas.getContext !== 'function') {
@@ -118,11 +125,11 @@ export function clearCrosshairOverlay() {
  * `crosshairState`. No-op when the page has no overlay canvas (the chart
  * renderers then paint the crosshair onto the chart canvas as before).
  */
-export function paintCrosshairOverlay() {
+export function paintCrosshairOverlay(frameTimestamp) {
     if (!crosshairOverlayCtx) {
         return;
     }
-    drawCrosshairOverlay(crosshairOverlayCtx, getActiveLayout());
+    drawCrosshairOverlay(crosshairOverlayCtx, getActiveLayout(), frameTimestamp);
 }
 
 function getCrosshairElements() {
@@ -538,7 +545,7 @@ function validateAndGetCrosshairReference(layout) {
     return { hasHover, hasRange, time, x };
 }
 
-export function drawCrosshairOverlay(ctx, layout) {
+export function drawCrosshairOverlay(ctx, layout, frameTimestamp) {
     const overlayActive =
         Boolean(crosshairOverlayCtx) && crosshairOverlayCanvas?.isConnected !== false;
     const target = overlayActive ? crosshairOverlayCtx : ctx;
@@ -548,6 +555,9 @@ export function drawCrosshairOverlay(ctx, layout) {
     if (overlayActive) {
         crosshairOverlayPaintCount += 1;
         clearCrosshairOverlay();
+        if (crosshairOverlayGlowPainter) {
+            crosshairOverlayGlowPainter(target, layout, frameTimestamp);
+        }
     }
 
     const refs = validateAndGetCrosshairReference(layout);

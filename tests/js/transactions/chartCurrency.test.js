@@ -105,6 +105,9 @@ describe('Regression: Currency Double Conversion in Balance Chart', () => {
                 schedule: jest.fn(),
                 advance: jest.fn(),
                 drawSeriesGlow: jest.fn(),
+                setOverlayAvailable: jest.fn(),
+                beginOverlayCapture: jest.fn(),
+                paintOverlayGlow: jest.fn(),
             })),
         }));
 
@@ -453,6 +456,9 @@ describe('Regression: DrawdownAbs Currency Scaling', () => {
                 schedule: jest.fn(),
                 advance: jest.fn(),
                 drawSeriesGlow: jest.fn(),
+                setOverlayAvailable: jest.fn(),
+                beginOverlayCapture: jest.fn(),
+                paintOverlayGlow: jest.fn(),
             })),
         }));
 

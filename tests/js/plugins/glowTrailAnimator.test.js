@@ -183,4 +183,101 @@ describe('glowTrailAnimator', () => {
             expect(mockCtx.beginPath).toHaveBeenCalled();
         });
     });
+
+    describe('overlay halo capture', () => {
+        function createMockCtx() {
+            const gradient = { addColorStop: jest.fn() };
+            return {
+                createLinearGradient: jest.fn(() => gradient),
+                createRadialGradient: jest.fn(() => gradient),
+                save: jest.fn(),
+                restore: jest.fn(),
+                beginPath: jest.fn(),
+                moveTo: jest.fn(),
+                lineTo: jest.fn(),
+                stroke: jest.fn(),
+                arc: jest.fn(),
+                fill: jest.fn(),
+                globalCompositeOperation: '',
+                fillStyle: '',
+                strokeStyle: '',
+                shadowColor: '',
+                shadowBlur: 0,
+                lineWidth: 0,
+                globalAlpha: 1,
+            };
+        }
+
+        const series = {
+            coords: [
+                { x: 10, y: 10 },
+                { x: 20, y: 20 },
+            ],
+            color: '#ff0000',
+            lineWidth: 2,
+        };
+
+        it('keeps the tail on the chart canvas but leaves the halo for the overlay', () => {
+            const chartCtx = createMockCtx();
+            animator.setOverlayAvailable(true);
+            animator.beginOverlayCapture();
+
+            animator.drawSeriesGlow(chartCtx, series, { chartKey: 'test', seriesIndex: 0 });
+
+            expect(chartCtx.createLinearGradient).toHaveBeenCalled();
+            expect(chartCtx.createRadialGradient).not.toHaveBeenCalled();
+            expect(chartCtx.arc).not.toHaveBeenCalled();
+        });
+
+        it('replays captured halos on the overlay canvas', () => {
+            const chartCtx = createMockCtx();
+            const overlayCtx = createMockCtx();
+            animator.setOverlayAvailable(true);
+            animator.beginOverlayCapture();
+            animator.drawSeriesGlow(chartCtx, series, { chartKey: 'test', seriesIndex: 0 });
+
+            animator.paintOverlayGlow(overlayCtx, 1000);
+
+            expect(overlayCtx.createRadialGradient).toHaveBeenCalled();
+            expect(overlayCtx.arc).toHaveBeenCalled();
+            expect(overlayCtx.fill).toHaveBeenCalled();
+        });
+
+        it('paints nothing on the overlay when the page has no overlay layer', () => {
+            const chartCtx = createMockCtx();
+            const overlayCtx = createMockCtx();
+            animator.setOverlayAvailable(false);
+            animator.beginOverlayCapture();
+            animator.drawSeriesGlow(chartCtx, series, { chartKey: 'test', seriesIndex: 0 });
+
+            animator.paintOverlayGlow(overlayCtx, 1000);
+
+            expect(overlayCtx.createRadialGradient).not.toHaveBeenCalled();
+        });
+
+        it('never draws the chart canvas halo twice across frames', () => {
+            const chartCtx = createMockCtx();
+            animator.setOverlayAvailable(true);
+            animator.beginOverlayCapture();
+            animator.drawSeriesGlow(chartCtx, series, { chartKey: 'test', seriesIndex: 0 });
+
+            // A later frame replays only the overlay.
+            animator.paintOverlayGlow(createMockCtx(), 1016);
+
+            expect(chartCtx.createRadialGradient).not.toHaveBeenCalled();
+        });
+
+        it('schedules overlay paints instead of full chart redraws', (done) => {
+            const chartManager = { paintGlow: jest.fn(), redraw: jest.fn() };
+            animator.setOverlayAvailable(true);
+            animator.schedule('test', chartManager);
+
+            setTimeout(() => {
+                expect(chartManager.paintGlow).toHaveBeenCalled();
+                expect(chartManager.redraw).not.toHaveBeenCalled();
+                animator.stop('test');
+                done();
+            }, 10);
+        });
+    });
 });

@@ -46,6 +46,9 @@ describe('createChartManager', () => {
                 stopPerformanceAnimation: jest.fn(),
                 stopContributionAnimation: jest.fn(),
                 stopFxAnimation: jest.fn(),
+                setGlowOverlayAvailable: jest.fn(),
+                beginGlowCapture: jest.fn(),
+                paintOverlayGlow: jest.fn(),
             };
             interactionMocks = {
                 updateCrosshairUI: jest.fn(),
@@ -57,6 +60,7 @@ describe('createChartManager', () => {
                 clearCrosshairOverlay: jest.fn(),
                 getCrosshairOverlayPaintCount: jest.fn(() => 0),
                 invalidatePointerRect: jest.fn(),
+                setCrosshairOverlayGlowPainter: jest.fn(),
             };
             jest.doMock('../../../js/transactions/chart/animation.js', () => animationMocks);
             jest.doMock('../../../js/transactions/chart/interaction.js', () => interactionMocks);

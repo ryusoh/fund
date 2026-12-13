@@ -137,3 +137,17 @@ export function advanceYieldAnimation(timestamp) {
 export function drawSeriesGlow(ctx, series, drawOptions) {
     glowAnimator.drawSeriesGlow(ctx, series, drawOptions);
 }
+
+// The halo pulse animates on the crosshair overlay canvas when the page has
+// one, so the chart canvas is painted once per render instead of per frame.
+export function setGlowOverlayAvailable(available) {
+    glowAnimator.setOverlayAvailable(available);
+}
+
+export function beginGlowCapture() {
+    glowAnimator.beginOverlayCapture();
+}
+
+export function paintOverlayGlow(ctx, timestamp) {
+    glowAnimator.paintOverlayGlow(ctx, timestamp);
+}

@@ -75,9 +75,10 @@
     filter: drop-shadow(0 12px 18px rgba(11, 15, 30, 0.75));
 }
 
-/* Crosshair-only layer stacked over the chart canvas: pointer moves repaint
-   this surface and leave the chart bitmap (and its raster) untouched. Same
-   filter as the chart canvas so crosshair strokes keep their drop shadow. */
+/* Overlay layer stacked over the chart canvas: the glow halo pulse and the
+   crosshair repaint here, leaving the chart bitmap (and its raster) untouched.
+   No CSS filter: a full-layer drop shadow would re-blur the whole 1-2 MP
+   surface on every animation frame. */
 .chart-overlay {
     position: absolute;
     inset: 0;
@@ -86,7 +87,6 @@
     display: block;
     pointer-events: none;
     touch-action: none;
-    filter: drop-shadow(0 12px 18px rgba(11, 15, 30, 0.75));
 }
 
 .table-header {

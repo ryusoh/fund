@@ -2,6 +2,9 @@ import { PIE_CHART_GLASS_EFFECT, UI_BREAKPOINTS } from '@js/config.js';
 import { TableGlassWebGL } from './tableGlassWebGL.js';
 import { LiquidGlassRefraction } from './liquidGlassRefraction.js';
 
+// Ambient glass cadence on phones: ~30fps instead of the display refresh rate.
+const MOBILE_GLASS_FRAME_INTERVAL_MS = 32;
+
 function isExcludedByStructure(row) {
     if (row.closest('thead') || row.querySelector('th')) {
         return true;
@@ -523,9 +526,20 @@ export class TableGlassEffect {
     }
 
     startLoop() {
+        let lastDrawn = -Infinity;
         const loop = (time) => {
-            this.update(time);
-            this.draw();
+            // The glass motion (reflection sweep, trails, iridescence) is slow;
+            // on phones a 30fps cadence is visually indistinguishable and halves
+            // the per-frame cost of compositing this pane.
+            const minInterval =
+                typeof window !== 'undefined' && window.innerWidth <= UI_BREAKPOINTS.MOBILE
+                    ? MOBILE_GLASS_FRAME_INTERVAL_MS
+                    : 0;
+            if (time - lastDrawn >= minInterval) {
+                this.update(time);
+                this.draw();
+                lastDrawn = time;
+            }
             this.animationFrame = requestAnimationFrame(loop);
         };
         this.animationFrame = requestAnimationFrame(loop);

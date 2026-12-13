@@ -27,6 +27,7 @@ describe('crosshair overlay layer', () => {
             fillText: jest.fn(),
             measureText: jest.fn(() => ({ width: 10 })),
             createLinearGradient: jest.fn(() => ({ addColorStop: jest.fn() })),
+            createRadialGradient: jest.fn(() => ({ addColorStop: jest.fn() })),
         };
     }
 
@@ -276,6 +277,78 @@ describe('crosshair overlay layer', () => {
         jest.spyOn(manager, 'redraw').mockImplementation(() => {});
 
         expect(manager.paintCrosshair()).toBe(false);
+        expect(manager.redraw).toHaveBeenCalled();
+    });
+
+    it('animates the glow halo on the overlay without re-rendering the chart', async () => {
+        const { baseCtx, overlayCtx } = mountDom();
+        const { chartModule, chartState, stateModule } = await hydrate();
+        const animation = await import('../../../../js/transactions/chart/animation.js');
+        const drawChart = jest.fn((ctx) => {
+            animation.drawSeriesGlow(
+                ctx,
+                {
+                    coords: [
+                        { x: 10, y: 10 },
+                        { x: 20, y: 20 },
+                    ],
+                    color: '#ff0000',
+                    lineWidth: 2,
+                },
+                { chartKey: 'contribution', seriesIndex: 0, basePhase: 0 }
+            );
+        });
+        const manager = createManager({ chartModule, stateModule, drawChart });
+        chartState.chartLayouts.contribution = buildLayout();
+        const animationFrame = captureAnimationFrame();
+
+        manager.redraw();
+        await animationFrame.frame(1000);
+
+        // The halo is owned by the overlay; the chart canvas only got the tail.
+        expect(baseCtx.createRadialGradient).not.toHaveBeenCalled();
+        expect(drawChart).toHaveBeenCalledTimes(1);
+
+        baseCtx.clearRect.mockClear();
+        overlayCtx.clearRect.mockClear();
+        overlayCtx.createRadialGradient.mockClear();
+
+        manager.paintGlow(1016);
+
+        expect(drawChart).toHaveBeenCalledTimes(1);
+        expect(baseCtx.clearRect).not.toHaveBeenCalled();
+        expect(overlayCtx.clearRect).toHaveBeenCalled();
+        expect(overlayCtx.createRadialGradient).toHaveBeenCalled();
+    });
+
+    it('keeps the halo on the chart canvas when no overlay layer exists', async () => {
+        const { baseCtx } = mountDom({ withOverlay: false });
+        const { chartModule, stateModule } = await hydrate();
+        const animation = await import('../../../../js/transactions/chart/animation.js');
+        const drawChart = jest.fn((ctx) => {
+            animation.drawSeriesGlow(
+                ctx,
+                {
+                    coords: [
+                        { x: 10, y: 10 },
+                        { x: 20, y: 20 },
+                    ],
+                    color: '#ff0000',
+                    lineWidth: 2,
+                },
+                { chartKey: 'contribution', seriesIndex: 0, basePhase: 0 }
+            );
+        });
+        const manager = createManager({ chartModule, stateModule, drawChart });
+        const animationFrame = captureAnimationFrame();
+
+        manager.redraw();
+        await animationFrame.frame(1000);
+
+        expect(baseCtx.createRadialGradient).toHaveBeenCalled();
+
+        jest.spyOn(manager, 'redraw').mockImplementation(() => {});
+        manager.paintGlow(1016);
         expect(manager.redraw).toHaveBeenCalled();
     });
 

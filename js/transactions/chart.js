@@ -4,6 +4,9 @@ import {
     stopPerformanceAnimation,
     stopContributionAnimation,
     stopFxAnimation,
+    setGlowOverlayAvailable,
+    beginGlowCapture,
+    paintOverlayGlow,
 } from './chart/animation.js';
 
 import {
@@ -36,6 +39,7 @@ import {
     getCrosshairOverlayPaintCount,
     getCrosshairOverlayCanvas,
     invalidatePointerRect,
+    setCrosshairOverlayGlowPainter,
 } from './chart/interaction.js';
 
 // ---------------------------------------------------------------------------
@@ -97,7 +101,7 @@ function syncCrosshairOverlay(baseCanvas, dpr) {
     const overlay = resolveCrosshairOverlay(baseCanvas);
     if (!overlay) {
         setCrosshairOverlayCanvas(null);
-        return;
+        return false;
     }
     if (overlay.width !== baseCanvas.width || overlay.height !== baseCanvas.height) {
         overlay.width = baseCanvas.width;
@@ -105,12 +109,13 @@ function syncCrosshairOverlay(baseCanvas, dpr) {
     }
     const overlayCtx = setCrosshairOverlayCanvas(overlay);
     if (!overlayCtx) {
-        return;
+        return false;
     }
     // Resizing the canvas resets its transform; keep CSS-pixel drawing for the
     // crosshair so it uses the same coordinates as the chart layout.
     overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
     overlayCtx.scale(dpr, dpr);
+    return true;
 }
 
 // --- Main Chart Manager ---
@@ -118,6 +123,9 @@ function syncCrosshairOverlay(baseCanvas, dpr) {
 export function createChartManager(options = {}) {
     const crosshairCallbacks = options.crosshairCallbacks || {};
     setCrosshairExternalUpdate(crosshairCallbacks.onUpdate || null);
+    setCrosshairOverlayGlowPainter((overlayCtx, layout, timestamp) => {
+        paintOverlayGlow(overlayCtx, timestamp);
+    });
     updateCrosshairUI(null, null);
 
     let pendingFrame = null;
@@ -154,7 +162,10 @@ export function createChartManager(options = {}) {
             canvas.height = targetHeight;
         }
 
-        syncCrosshairOverlay(canvas, dpr);
+        // The glow halo animates on the overlay layer when one exists, so this
+        // canvas (and its CSS filters) only has to be rasterized once per render.
+        setGlowOverlayAvailable(syncCrosshairOverlay(canvas, dpr));
+        beginGlowCapture();
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.scale(dpr, dpr);
@@ -183,6 +194,27 @@ export function createChartManager(options = {}) {
                 return;
             }
             pendingFrame = requestAnimationFrame(renderFrame);
+        },
+
+        // Repaint only the overlay (glow halos + crosshair). Falls back to a full
+        // chart redraw when the page has no overlay layer.
+        paintGlow(timestamp) {
+            if (pendingFrame !== null) {
+                return;
+            }
+            const canvas = document.getElementById('runningAmountCanvas');
+            if (!canvas) {
+                stopAnimationsAndCrosshair();
+                return;
+            }
+            const overlay = resolveCrosshairOverlay(canvas);
+            if (!overlay) {
+                this.redraw(timestamp);
+                return;
+            }
+            const dpr = window.devicePixelRatio || 1;
+            syncCrosshairOverlay(canvas, dpr);
+            paintCrosshairOverlay(timestamp);
         },
 
         // Repaint only the crosshair layer (pointer move / drag). Returns true

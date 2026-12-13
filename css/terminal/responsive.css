@@ -184,9 +184,12 @@
 }
 
 @media screen and (min-width: 769px) {
+    /* Keep the documented 320px plot floor: on short viewports (landscape
+       phones, squat windows) `100vh - 260px` alone collapses the card to a
+       sliver and leaves the chart renderers a negative plot height. */
     .table-responsive-container,
     .chart-card {
-        height: min(clamp(320px, 50vh, 480px), calc(100vh - 260px));
+        height: max(320px, min(clamp(320px, 50vh, 480px), calc(100vh - 260px)));
     }
 }
 

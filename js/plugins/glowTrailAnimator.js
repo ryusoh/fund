@@ -189,23 +189,31 @@ function _drawGlowCore(
     ctx.restore();
 }
 
-function drawGlow(ctx, series, options, settings) {
-    const { coords, color, lineWidth } = series;
-    if (!coords || coords.length === 0) {
-        return;
-    }
-
-    const { isMobile = false, basePhase = 0, seriesIndex = 0 } = options;
-    const appliedPhase = basePhase + seriesIndex * settings.phaseOffsetStep;
+function resolveHalo(settings, lineWidth, isMobile, appliedPhase) {
     const oscillation = 0.5 + 0.5 * Math.sin(appliedPhase * settings.oscillationSpeed);
     const minPulseRadius = Math.max(settings.minPulseRadius, lineWidth / 2);
     const haloBase = isMobile ? settings.mobileHaloBase : settings.desktopHaloBase;
     const haloOscillation = isMobile
         ? settings.mobileHaloOscillation
         : settings.desktopHaloOscillation;
-    const haloRadius = minPulseRadius + haloBase + oscillation * haloOscillation;
+    return {
+        oscillation,
+        minPulseRadius,
+        haloRadius: minPulseRadius + haloBase + oscillation * haloOscillation,
+    };
+}
 
-    _drawGlowTail(ctx, coords, color, lineWidth, options, settings);
+function drawGlowHalo(ctx, glow, settings, appliedPhase) {
+    const { coords, color, lineWidth, isMobile } = glow;
+    if (!Array.isArray(coords) || coords.length === 0) {
+        return;
+    }
+    const { oscillation, minPulseRadius, haloRadius } = resolveHalo(
+        settings,
+        lineWidth,
+        isMobile,
+        appliedPhase
+    );
     _drawGlowCore(
         ctx,
         coords[coords.length - 1],
@@ -213,7 +221,7 @@ function drawGlow(ctx, series, options, settings) {
         minPulseRadius,
         haloRadius,
         oscillation,
-        options,
+        { isMobile },
         settings
     );
 }
@@ -226,6 +234,43 @@ export function createGlowTrailAnimator(options = {}) {
     };
 
     const states = new Map();
+
+    // When the page provides a crosshair overlay canvas, the pulsing halo is
+    // painted there instead of onto the chart canvas. Each full render records
+    // one glow per animated series; the overlay painter replays them every
+    // frame so the chart bitmap (a 1-2 MP canvas behind CSS filters) is not
+    // re-rasterized at animation rate.
+    let overlayAvailable = false;
+    const overlayGlows = [];
+
+    function setOverlayAvailable(available) {
+        overlayAvailable = Boolean(available);
+    }
+
+    function beginOverlayCapture() {
+        overlayGlows.length = 0;
+    }
+
+    function paintOverlayGlow(ctx, timestamp) {
+        if (!overlayAvailable || overlayGlows.length === 0) {
+            return;
+        }
+        const phases = new Map();
+        for (let i = 0; i < overlayGlows.length; i += 1) {
+            const glow = overlayGlows[i];
+            const key = glow.chartKey;
+            const settings = getChartSettings(key);
+            if (!phases.has(key)) {
+                phases.set(key, advance(key, timestamp));
+            }
+            drawGlowHalo(
+                ctx,
+                glow,
+                settings,
+                phases.get(key) + glow.seriesIndex * settings.phaseOffsetStep
+            );
+        }
+    }
 
     function ensureState(key) {
         if (!states.has(key)) {
@@ -280,7 +325,12 @@ export function createGlowTrailAnimator(options = {}) {
                 stop(key);
                 return;
             }
-            chartManager.redraw(timestamp);
+            if (chartManager && typeof chartManager.paintGlow === 'function') {
+                chartManager.paintGlow(timestamp);
+            } else {
+                chartManager.redraw(timestamp);
+            }
+            schedule(key, chartManager, { isActive });
         });
     }
 
@@ -310,7 +360,31 @@ export function createGlowTrailAnimator(options = {}) {
 
     function drawSeriesGlow(ctx, series, drawOptions = {}) {
         const settings = getChartSettings(drawOptions.chartKey);
-        drawGlow(ctx, series, drawOptions, settings);
+        const { coords, color, lineWidth } = series;
+        if (!Array.isArray(coords) || coords.length === 0) {
+            return;
+        }
+        const { isMobile = false, basePhase = 0, seriesIndex = 0 } = drawOptions;
+        // The tail is static for a given render; it stays on the chart canvas,
+        // below the end labels, exactly where it was drawn before.
+        _drawGlowTail(ctx, coords, color, lineWidth, drawOptions, settings);
+        if (overlayAvailable) {
+            overlayGlows.push({
+                chartKey: drawOptions.chartKey,
+                coords,
+                color,
+                lineWidth,
+                seriesIndex,
+                isMobile,
+            });
+            return;
+        }
+        drawGlowHalo(
+            ctx,
+            { coords, color, lineWidth, isMobile },
+            settings,
+            basePhase + seriesIndex * settings.phaseOffsetStep
+        );
     }
 
     return {
@@ -320,5 +394,8 @@ export function createGlowTrailAnimator(options = {}) {
         stopAll,
         advance,
         drawSeriesGlow,
+        setOverlayAvailable,
+        beginOverlayCapture,
+        paintOverlayGlow,
     };
 }
