@@ -1,47 +1,32 @@
 name: Auto-merge Dependabot PRs
 
-# This workflow is correct as written; the pull_request_target path also needs
-# two one-time repo settings or every PR-event run dies silently:
+# Sweep-only: event-triggered runs of this file are held for maintainer
+# approval before any job starts, so they cannot merge anything unattended.
+# Observed from 2026-12-13 04:25Z: every pull_request_target run came up
+# "action_required" ("awaiting approval from a maintainer in #NNN") and then
+# failed when its PR closed ("required approval but was not approved before it
+# expired", zero jobs, one failure email each). A push-triggered pages.yml run
+# on 2026-12-11 was held the same way. Runs started by workflow_dispatch are
+# not held, which is why this workflow no longer has a PR-event trigger.
 #
-# 1. Actions event policy allowing `pull_request_target` FOR THIS FILE.
-#    GitHub blocks pull_request_target by default in public repos since
-#    2026-12-02. Every pull_request_target run before that policy existed died
-#    as startup_failure: zero jobs, no logs — read that pattern as "the platform
-#    refused", not "the YAML is broken". The same policy also caps which events
-#    may start this workflow, so list every trigger you use; an unlisted event
-#    dies at startup (zero jobs) and GitHub emails a failure notice for it.
-#    Fix (repo admin, one time):
-#      gh api -X POST repos/ryusoh/fund/actions/policies \
-#        -H "Accept: application/vnd.github+json" \
-#        -H "X-GitHub-Api-Version: 2026-03-10" \
-#        -f name="Allow pull_request_target for dependabot auto-merge" \
-#        -f 'conditions[workflow_path][include][]=.github/workflows/auto-merge-dependabot.yml' \
-#        -f 'rules[][type]=restrict_action_events' \
-#        -f 'rules[][parameters][allowed_events][]=pull_request_target' \
-#        -f 'rules[][parameters][allowed_events][]=workflow_dispatch' \
-#        -f 'rules[][parameters][allowed_events][]=schedule'
+# One-time repo settings:
+# 1. Actions event policy "Allow pull_request_target for dependabot auto-merge"
+#    (id 27609) lists the events this file may use — `workflow_dispatch` and
+#    `schedule`. An event missing from allowed_events dies before any job:
+#    zero jobs, no logs, one failure email per occurrence.
+#      gh api repos/ryusoh/fund/actions/policies/27609
 # 2. Settings > General > "Allow auto-merge" (GraphQL
 #    enablePullRequestAutoMerge, with a direct squash-merge fallback).
-#
-# No cron trigger: the policy above was created with only `pull_request_target`
-# in allowed_events, so every `schedule` run of this file died as
-# startup_failure (zero jobs) from 2026-12-09 on, one failure email each. The
-# PR-event path is what merges dependabot PRs (label, approve, enable squash
-# auto-merge at open time); the dispatch sweep below is the manual fallback and
-# needs `workflow_dispatch` in allowed_events. To restore the periodic sweep:
-# re-add the `schedule` trigger, add `schedule` to the policy's allowed_events,
-# then run it once by hand — the sweep step conditions already accept it.
 #
 # Approval uses the AUTO_APPROVE_TOKEN PAT when configured; without it the
 # default-token approve fallback additionally needs Settings > Actions >
 # General > "Allow GitHub Actions to create and approve pull requests".
-#
-# Safe under pull_request_target: it executes no PR-controlled code — the
-# steps only call the GitHub API against PR metadata.
 on:
-    pull_request_target:
-        types: [opened, synchronize, reopened, labeled]
     workflow_dispatch:
+    schedule:
+        # Weekly sweep, matching dependabot's weekly cadence; an empty run
+        # concludes successfully and sends no notice.
+        - cron: '0 8 * * 1'
 
 concurrency:
     group: ${{ github.workflow }}
@@ -49,10 +34,6 @@ concurrency:
 
 jobs:
     ensure-and-merge:
-        # Run the PR-event path only for dependabot; the dispatch sweep always
-        # runs. Without this guard every non-dependabot PR shows a successful
-        # (all-steps-skipped) run for this workflow.
-        if: github.event_name != 'pull_request_target' || github.actor == 'dependabot[bot]'
         permissions:
             contents: write
             pull-requests: write
@@ -61,153 +42,6 @@ jobs:
             AUTO_APPROVE_TOKEN: ${{ secrets.AUTO_APPROVE_TOKEN }}
             FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
         steps:
-            - name: Auto-label + auto-merge single PR (pull_request_target)
-              if: github.event_name == 'pull_request_target' && github.actor == 'dependabot[bot]'
-              uses: actions/github-script@v9
-              with:
-                  script: |
-                      const pr = context.payload.pull_request;
-
-                      // Skip if PR modifies workflow files (requires elevated permissions)
-                      try {
-                        const { data: files } = await github.rest.pulls.listFiles({
-                          owner: context.repo.owner,
-                          repo: context.repo.repo,
-                          pull_number: pr.number,
-                          per_page: 100
-                        });
-                        const touchesWorkflows = files.some(f => f.filename.startsWith('.github/workflows/'));
-                        if (touchesWorkflows) {
-                          // Normalize PR title to our Japanese format for workflow-touching PRs
-                          function formatHeadline(title) {
-                            const re1 = /^build\(([^)]+)\):\s*bump\s+(.+)\s+from\s+([^\s]+)\s+to\s+([^\s]+)/i;
-                            const re2 = /^bump\s+(.+)\s+from\s+([^\s]+)\s+to\s+([^\s]+)/i;
-                            let m = title.match(re1);
-                            if (m) {
-                              const [, scope, pkg, fromV, toV] = m;
-                              return `build(${scope}): ${pkg} を ${fromV} → ${toV} に更新`;
-                            }
-                            m = title.match(re2);
-                            if (m) {
-                              const [, pkg, fromV, toV] = m;
-                              return `build(deps): ${pkg} を ${fromV} → ${toV} に更新`;
-                            }
-                            return title;
-                          }
-                          const newTitle = formatHeadline(pr.title || 'build(deps): update dependencies');
-                          if (newTitle !== pr.title) {
-                            try {
-                              await github.rest.pulls.update({
-                                owner: context.repo.owner,
-                                repo: context.repo.repo,
-                                pull_number: pr.number,
-                                title: newTitle,
-                              });
-                              core.info(`Normalized PR title to: ${newTitle}`);
-                            } catch (e2) {
-                              core.warning(`Failed to normalize PR title: ${e2.message}`);
-                            }
-                          }
-                          core.info('Skipping auto-merge: PR touches .github/workflows/**');
-                          return;
-                        }
-                      } catch (e) {
-                        core.warning(`Failed to inspect PR files: ${e.message}`);
-                      }
-                      // Add "automerge" label if missing (label must exist in repo)
-                      const hasAuto = pr.labels?.some(l => l.name === 'automerge');
-                      if (!hasAuto) {
-                        try {
-                          await github.rest.issues.addLabels({
-                            owner: context.repo.owner,
-                            repo: context.repo.repo,
-                            issue_number: pr.number,
-                            labels: ['automerge']
-                          });
-                        } catch (e) {
-                          core.warning(`Failed adding automerge label: ${e.message}`);
-                        }
-                      }
-
-                      // Auto-approve fallback using default token (may be blocked by org settings)
-                      try {
-                        await github.rest.pulls.createReview({
-                          owner: context.repo.owner,
-                          repo: context.repo.repo,
-                          pull_number: pr.number,
-                          event: 'APPROVE',
-                          body: 'Auto-approve: Dependabot update'
-                        });
-                      } catch (e) {
-                        core.info(`Auto-approve (default token) skipped: ${e.message}`);
-                      }
-
-                      // Build formatted commit headline/body in Japanese (fallback to PR title/body)
-                      function formatHeadline(title) {
-                        const re1 = /^build\(([^)]+)\):\s*bump\s+(.+)\s+from\s+([^\s]+)\s+to\s+([^\s]+)/i;
-                        const re2 = /^bump\s+(.+)\s+from\s+([^\s]+)\s+to\s+([^\s]+)/i;
-                        let m = title.match(re1);
-                        if (m) {
-                          const [, scope, pkg, fromV, toV] = m;
-                          return `build(${scope}): ${pkg} を ${fromV} → ${toV} に更新`;
-                        }
-                        m = title.match(re2);
-                        if (m) {
-                          const [, pkg, fromV, toV] = m;
-                          return `build(deps): ${pkg} を ${fromV} → ${toV} に更新`;
-                        }
-                        return title; // fallback
-                      }
-                      const commitHeadline = formatHeadline(pr.title);
-                      const commitBody = pr.body ? pr.body : 'Auto-merge: Dependabot update';
-
-                      // Enable auto-merge (squash) with custom commit message
-                      try {
-                        await github.graphql(`
-                          mutation($input: EnablePullRequestAutoMergeInput!) {
-                            enablePullRequestAutoMerge(input: $input) { clientMutationId }
-                          }
-                        `, { input: { pullRequestId: pr.node_id, mergeMethod: "SQUASH", commitHeadline, commitBody } });
-                      } catch (e) {
-                        const msg = String(e.message || e);
-                        if (/clean status/i.test(msg)) {
-                          core.info('PR is clean; attempting direct squash merge');
-                          try {
-                            await github.rest.pulls.merge({
-                              owner: context.repo.owner,
-                              repo: context.repo.repo,
-                              pull_number: pr.number,
-                              merge_method: 'squash',
-                              commit_title: commitHeadline,
-                              commit_message: commitBody,
-                            });
-                          } catch (mergeErr) {
-                            core.warning(`Direct merge failed: ${mergeErr.message}`);
-                          }
-                        } else {
-                          core.info(`Enable auto-merge skipped: ${msg}`);
-                        }
-                      }
-
-            - name: Auto-approve with PAT (single)
-              if: github.event_name == 'pull_request_target' && github.actor == 'dependabot[bot]' && env.AUTO_APPROVE_TOKEN != ''
-              uses: actions/github-script@v9
-              with:
-                  github-token: ${{ secrets.AUTO_APPROVE_TOKEN }}
-                  script: |
-                      const pr = context.payload.pull_request;
-                      try {
-                        await github.rest.pulls.createReview({
-                          owner: context.repo.owner,
-                          repo: context.repo.repo,
-                          pull_number: pr.number,
-                          event: 'APPROVE',
-                          body: 'Auto-approve (PAT): Dependabot update'
-                        });
-                      } catch (e) {
-                        core.warning(`Auto-approve (PAT) failed: ${e.message}`);
-                      }
-
             - name: Sweep open Dependabot PRs (dispatch/schedule)
               if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
               uses: actions/github-script@v9
