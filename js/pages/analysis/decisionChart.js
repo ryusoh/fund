@@ -296,17 +296,7 @@ function buildPastPointsAndBands({
     return { pastPoints, multiples };
 }
 
-function buildForwardCurvesAndRays({
-    mode,
-    todayPrice,
-    futureYears,
-    bandOpts,
-    outcomes,
-    xFutureScale,
-}) {
-    if (mode === 'thesis-broken') {
-        return { futureCurves: [], scenarioRays: [] };
-    }
+function buildForwardCurvesAndRays({ todayPrice, futureYears, bandOpts, outcomes, xFutureScale }) {
     const futureCurves = [];
     for (let i = 0; i < FORWARD_SAMPLE_COUNT; i++) {
         const t = (i / (FORWARD_SAMPLE_COUNT - 1)) * futureYears;
@@ -455,10 +445,9 @@ function packRightEdgeLabels(scenarioRays, yScale, plotTop, plotBottom) {
     return items;
 }
 
-function resolveChartMode(decision, epsAll, todayMs) {
-    if (decision && decision.gate1Broken) {
-        return 'thesis-broken';
-    }
+// Gate 1 (thesis broken) is a verdict/summary fact, not a chart mode: the chart
+// keeps its normal price/band frame and paints the state as a status line.
+function resolveChartMode(epsAll, todayMs) {
     const twoYearsAgoMs = todayMs - 2 * YEAR_MS;
     const epsInTwoYears = epsAll.filter((pt) => pt.dMs >= twoYearsAgoMs);
     return epsInTwoYears.length >= 2 ? 'eps-corridor' : 'horizontal-bands';
@@ -486,6 +475,7 @@ function buildChartMetadata(history, decision, metrics, config) {
         hasDividends: dividendRate > 0,
         unitBreak: UNIT_BREAK_LABEL,
         verdictLabel: d.verdictLabel || '',
+        thesisBroken: Boolean(d.gate1Broken),
         nextTrigger: d.nextTrigger || null,
         meanCagr: m.expectedCagr !== undefined ? m.expectedCagr : null,
     };
@@ -520,7 +510,7 @@ export function buildDecisionChartGeometry({
     const todayMs = resolveTodayMs(config, history, decision);
 
     const epsAll = extractSortedPositiveEps(history, todayMs);
-    const mode = resolveChartMode(decision, epsAll, todayMs);
+    const mode = resolveChartMode(epsAll, todayMs);
     const { pastYears, futureYears, splitRatio, hasScaleBreak, xToday } = resolveChartSplits(
         mode,
         horizonMode,
@@ -535,15 +525,8 @@ export function buildDecisionChartGeometry({
     const xFutureScale = (t) => xToday + (t / futureYears) * (plotRight - xToday);
 
     const bandToday =
-        mode === 'thesis-broken'
-            ? null
-            : (decision && decision.bands) ||
-              computeIsoCagrBands(
-                  bandOpts.expectedTerminalTotalValue,
-                  bandOpts.horizon,
-                  bandOpts,
-                  0
-              );
+        (decision && decision.bands) ||
+        computeIsoCagrBands(bandOpts.expectedTerminalTotalValue, bandOpts.horizon, bandOpts, 0);
     const epsHistAtToday = epsAll.length > 0 ? epsAll[epsAll.length - 1].v : null;
 
     const pastPrices = extractSortedPositivePrices(history, minPastMs, todayMs);
@@ -557,7 +540,6 @@ export function buildDecisionChartGeometry({
     });
 
     const { futureCurves, scenarioRays } = buildForwardCurvesAndRays({
-        mode,
         todayPrice,
         futureYears,
         bandOpts,
@@ -681,10 +663,7 @@ export function resolveCrosshairHit(pointerX, geometry) {
         if (!pt) {
             return null;
         }
-        const zoneLabel =
-            geometry.mode === 'thesis-broken'
-                ? 'THESIS BROKEN'
-                : classifyPointZone(pt.close, pt.bands);
+        const zoneLabel = classifyPointZone(pt.close, pt.bands);
         const basisLabel = geometry.priceBasisVerified ? 'Raw close' : 'Legacy close (unverified)';
         const epsCaveat =
             geometry.mode === 'eps-corridor'
@@ -715,21 +694,6 @@ export function resolveCrosshairHit(pointerX, geometry) {
                   geometry.futureYears
               )
             : 0;
-    if (geometry.mode === 'thesis-broken') {
-        return {
-            side: 'future',
-            x: pointerX,
-            yearsAhead,
-            bullValue: null,
-            baseValue: null,
-            bearValue: null,
-            buyEntryValue: null,
-            fairEntryValue: null,
-            hasScaleBreak: geometry.hasScaleBreak,
-            hasDividends: geometry.hasDividends,
-            unit: 'totalReturnValue',
-        };
-    }
     const rayValue = (role) => {
         const ray = findScenarioRay(geometry.scenarioRays, role);
         if (!ray || !isFinitePositive(geometry.todayPrice)) {
@@ -834,23 +798,7 @@ function buildPastBandSeries(pastPoints, bandToday, plotLeft, xToday) {
 }
 
 function paintZoneBands(ctx, geometry, colors) {
-    const { mode, pastPoints, futureCurves, yScale, plotTop, plotBottom, plotRight, xToday } =
-        geometry;
-    if (mode === 'thesis-broken') {
-        ctx.save();
-        ctx.fillStyle = colors.muted || '#8b949e';
-        ctx.globalAlpha = 0.22;
-        ctx.font = '700 18px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(
-            'THESIS BROKEN',
-            (geometry.plotLeft + plotRight) / 2,
-            (plotTop + plotBottom) / 2
-        );
-        ctx.restore();
-        return;
-    }
+    const { pastPoints, futureCurves, yScale, plotTop, plotBottom, xToday } = geometry;
 
     const fillBandPoly = (pts, topKey, botKey, fillStyle) => {
         const valid = pts.filter((p) => p.bands);
@@ -992,10 +940,10 @@ function paintAxesAndGrid(ctx, geometry, colors) {
 }
 
 function paintStatusNotice(ctx, geometry, colors) {
-    const { plotLeft, mode, priceBasisVerified } = geometry;
+    const { plotLeft, priceBasisVerified, thesisBroken } = geometry;
     const warnings = [];
-    if (mode === 'thesis-broken') {
-        warnings.push('Thesis broken');
+    if (thesisBroken) {
+        warnings.push('THESIS BROKEN');
     }
     if (!priceBasisVerified) {
         warnings.push('⚑ PRICE BASIS UNVERIFIED');
@@ -1007,15 +955,12 @@ function paintStatusNotice(ctx, geometry, colors) {
     ctx.font = CHART_FONT_FAMILY;
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.fillStyle = mode === 'thesis-broken' ? colors.red || '#ea4335' : colors.muted || '#8b949e';
+    ctx.fillStyle = thesisBroken ? colors.red || '#ea4335' : colors.muted || '#8b949e';
     ctx.fillText(warnings.join(' · '), plotLeft + 4, 2);
     ctx.restore();
 }
 
 function paintCurvesAndRays(ctx, geometry, colors) {
-    if (geometry.mode === 'thesis-broken') {
-        return;
-    }
     const {
         futureCurves,
         scenarioRays,
@@ -1136,8 +1081,7 @@ function paintCurvesAndRays(ctx, geometry, colors) {
 }
 
 function paintTodayAndHistory(ctx, geometry, colors) {
-    const { xToday, plotLeft, plotTop, plotBottom, pastPoints, todayPrice, yScale, mode } =
-        geometry;
+    const { xToday, plotLeft, plotTop, plotBottom, pastPoints, todayPrice, yScale } = geometry;
     ctx.save();
     ctx.strokeStyle = colors.divider || 'rgba(255, 255, 255, 0.25)';
     ctx.lineWidth = 1;
@@ -1151,15 +1095,13 @@ function paintTodayAndHistory(ctx, geometry, colors) {
     if (pastPoints.length > 0) {
         const lineColor = colors.line || '#c9d1d9';
         const historyStroke =
-            mode === 'thesis-broken'
-                ? colors.red || '#ea4335'
-                : resolveHorizontalGradient(
-                      ctx,
-                      plotLeft,
-                      xToday,
-                      colorWithAlpha(lineColor, 0.65),
-                      lineColor
-                  ) || lineColor;
+            resolveHorizontalGradient(
+                ctx,
+                plotLeft,
+                xToday,
+                colorWithAlpha(lineColor, 0.65),
+                lineColor
+            ) || lineColor;
         ctx.save();
         ctx.strokeStyle = historyStroke;
         ctx.lineWidth = 1.5;
@@ -1195,7 +1137,6 @@ const ZONE_COLOR_KEYS = {
     FAIR: 'gold',
     RICH: 'gold',
     SELL: 'red',
-    'THESIS BROKEN': 'red',
 };
 
 function resolvePastDateLabel(dateStr) {
@@ -1207,8 +1148,7 @@ function resolvePastDateLabel(dateStr) {
 }
 
 function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
-    const lineColor =
-        geometry.mode === 'thesis-broken' ? colors.red || '#ea4335' : colors.line || '#c9d1d9';
+    const lineColor = colors.line || '#c9d1d9';
     const zoneColorKey = ZONE_COLOR_KEYS[crosshairHit.zoneLabel] || 'muted';
     const zoneColor = colors[zoneColorKey] || colors.muted || '#8b949e';
     return {
@@ -1245,14 +1185,6 @@ function buildFutureCrosshairSnapshot(crosshairHit, colors) {
             series.push({ key, label, color, formatted: formatPriceValue(value) });
         }
     }
-    if (series.length === 0) {
-        series.push({
-            key: 'broken',
-            label: 'Status',
-            color: colors.red || '#ea4335',
-            formatted: 'THESIS BROKEN',
-        });
-    }
     return {
         dateLabel: futureLabel,
         chartKey: 'valuation',
@@ -1275,7 +1207,7 @@ function paintCrosshair(ctx, geometry, crosshairHit, colors) {
     if (!crosshairHit) {
         return;
     }
-    const { plotTop, plotBottom, plotLeft, plotRight, yScale, mode } = geometry;
+    const { plotTop, plotBottom, plotLeft, plotRight, yScale } = geometry;
     const cx = clamp(crosshairHit.x, plotLeft, plotRight);
     drawCrosshairLine(
         ctx,
@@ -1286,9 +1218,9 @@ function paintCrosshair(ctx, geometry, crosshairHit, colors) {
     ctx.save();
     if (crosshairHit.side === 'past') {
         const y = clamp(crosshairHit.y, plotTop, plotBottom);
-        const color = mode === 'thesis-broken' ? colors.red || '#ea4335' : colors.line || '#c9d1d9';
+        const color = colors.line || '#c9d1d9';
         drawCrosshairPoint(ctx, cx, y, color);
-    } else if (mode !== 'thesis-broken') {
+    } else {
         const rays = [
             { val: crosshairHit.bullValue, color: colors.line || '#c9d1d9' },
             { val: crosshairHit.baseValue, color: colors.blue || '#64b5f6' },

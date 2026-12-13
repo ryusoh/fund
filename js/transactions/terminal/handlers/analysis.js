@@ -14,7 +14,7 @@ function loadLabModule() {
 
 const USAGE_LINE = 'Usage: plot valuation | plot valuation <TICKER> [all] (alias: p val)';
 
-async function openAnalysisPane(lab) {
+async function initPane(lab) {
     const section = document.getElementById('analysisSection');
     if (!section) {
         return null;
@@ -24,7 +24,44 @@ async function openAnalysisPane(lab) {
         await lab.initAnalysisPane(section);
     }
     setAnalysisAutocompleteSymbols(lab.getAnalysisSymbols());
+    return section;
+}
+
+async function openAnalysisPane(lab) {
+    const section = await initPane(lab);
+    if (!section) {
+        return null;
+    }
     return showOnlyTerminalPane('analysis');
+}
+
+/**
+ * Load the valuation lab without revealing the pane. Mobile calls this once
+ * after boot so the swipe carousel can append one entry per ticker without a
+ * first-swipe fetch stall. Returns the carousel order (held positions first,
+ * then watchlist) and is empty when the index cannot be loaded.
+ */
+export async function prewarmAnalysis() {
+    const lab = await loadLabModule();
+    const section = await initPane(lab);
+    if (!section) {
+        return [];
+    }
+    return lab.getValuationSymbols();
+}
+
+/**
+ * Per-ticker Decision Chart for the mobile carousel: reveals the pane and
+ * renders the chart without printing a terminal snapshot. Returns the snapshot,
+ * or null when the pane or symbol is unavailable.
+ */
+export async function openTickerValuation(symbol, { horizonMode = '2y' } = {}) {
+    const lab = await loadLabModule();
+    const section = await openAnalysisPane(lab);
+    if (!section) {
+        return null;
+    }
+    return lab.showTickerDecision(symbol, { horizonMode });
 }
 
 function formatBoardMessage(board) {

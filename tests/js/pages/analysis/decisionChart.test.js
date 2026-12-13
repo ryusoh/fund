@@ -229,7 +229,11 @@ describe('decisionChart (WO4)', () => {
                 height: 192,
             })
         );
-        expect(cbrsGeo.mode).toBe('thesis-broken');
+        // Gate 1 (thesis broken) is a summary fact, not a chart mode. CBRS has no
+        // forward valuation left after its scenarios retired, so the chart keeps
+        // the past price/band frame and paints the state as a status line.
+        expect(cbrsGeo.mode).toBe('horizontal-bands');
+        expect(cbrsGeo.thesisBroken).toBe(true);
         expect(cbrsGeo.futureCurves).toEqual([]);
         expect(cbrsGeo.scenarioRays).toEqual([]);
     });

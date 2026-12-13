@@ -10,6 +10,7 @@ import { ensureChartData } from '@js/transactions/chart/dataRequirements.js';
 import { INITIAL_CHART_DATE_RANGE } from '../../config.js';
 
 // Full set of 19 available charts for mobile swipe navigation (js/transactions/chart.js).
+// Per-ticker valuation charts are appended after these by setValuationCharts().
 const ALL_CHARTS = [
     { key: 'contribution', label: 'Balance' },
     { key: 'performance', label: 'Performance' },
@@ -32,25 +33,69 @@ const ALL_CHARTS = [
     { key: 'beta', label: 'Beta' },
 ];
 
-export function initMobileControls({ chartManager } = {}) {
+async function openValuationView(symbol) {
+    const { openTickerValuation } = await import('@js/transactions/terminal/handlers/analysis.js');
+    return openTickerValuation(symbol, { horizonMode: '2y' });
+}
+
+export function initMobileControls({ chartManager, openValuation } = {}) {
     const container = document.querySelector('.transaction-container');
     const section = document.getElementById('runningAmountSection');
     if (!container || !section || !chartManager) {
         return null;
     }
 
+    // Plot charts stay at their fixed indices; valuation views are appended as
+    // a tail so swiping past the last chart continues into per-ticker charts.
+    const charts = ALL_CHARTS.slice();
+    const renderValuation = typeof openValuation === 'function' ? openValuation : openValuationView;
     let currentChartIndex = 0;
+
+    function setValuationCharts(entries) {
+        const list = Array.isArray(entries) ? entries : [];
+        charts.length = ALL_CHARTS.length;
+        list.forEach((entry) => {
+            const symbol = String(entry?.symbol || entry || '')
+                .trim()
+                .toUpperCase();
+            if (!symbol) {
+                return;
+            }
+            charts.push({
+                kind: 'valuation',
+                key: `valuation:${symbol}`,
+                symbol,
+                label: `${symbol} Valuation`,
+            });
+        });
+        if (currentChartIndex >= charts.length) {
+            currentChartIndex = 0;
+        }
+        return charts.length;
+    }
+
     // Each swipe paints only if it is still the latest one: the performance
     // family awaits a lazy fetch, and a fast second swipe must not be
     // overwritten by the request it interrupted.
     let switchSequence = 0;
 
     function switchToChart(index) {
-        currentChartIndex = (index + ALL_CHARTS.length) % ALL_CHARTS.length;
-        const chart = ALL_CHARTS[currentChartIndex];
+        currentChartIndex = (index + charts.length) % charts.length;
+        const chart = charts[currentChartIndex];
         const sequence = ++switchSequence;
         whenTransactionDataReady().then(async () => {
             if (sequence !== switchSequence) {
+                return;
+            }
+            if (chart.kind === 'valuation') {
+                // The plot canvas is not the active surface: stop its glow loop
+                // and let the valuation pane (DOM + its own canvas) take over.
+                setActiveChart(null);
+                await renderValuation(chart.symbol);
+                if (sequence !== switchSequence) {
+                    return;
+                }
+                adjustMobilePanels();
                 return;
             }
             setActiveChart(chart.key);
@@ -99,9 +144,16 @@ export function initMobileControls({ chartManager } = {}) {
         });
     }
 
+    // Which pane the gesture started on: pinch resizes the plot timeline, so it
+    // is ignored on the valuation pane (a two-finger gesture there has no target).
+    let gestureSource = 'plot';
+
     function handleTouchStart(e) {
         const pinchDistance = getPinchDistance(e.touches);
         if (pinchDistance !== null) {
+            if (gestureSource !== 'plot') {
+                return;
+            }
             pinchStartDistance = pinchDistance > 0 ? pinchDistance : null;
             pinchHandled = false;
             suppressSwipe = true;
@@ -176,15 +228,32 @@ export function initMobileControls({ chartManager } = {}) {
         suppressSwipe = false;
     }
 
-    section.addEventListener('touchstart', handleTouchStart, { passive: true });
-    section.addEventListener('touchmove', handleTouchMove, { passive: false });
-    section.addEventListener('touchend', handleTouchEnd, { passive: true });
-    section.addEventListener('touchcancel', handleTouchCancel, { passive: true });
+    function bindGestures(target, source) {
+        if (!target) {
+            return;
+        }
+        target.addEventListener(
+            'touchstart',
+            (event) => {
+                gestureSource = source;
+                handleTouchStart(event);
+            },
+            { passive: true }
+        );
+        target.addEventListener('touchmove', handleTouchMove, { passive: false });
+        target.addEventListener('touchend', handleTouchEnd, { passive: true });
+        target.addEventListener('touchcancel', handleTouchCancel, { passive: true });
+    }
+
+    bindGestures(section, 'plot');
+    bindGestures(document.getElementById('analysisSection'), 'analysis');
 
     return {
         nextChart,
         prevChart,
         switchToChart,
-        getCurrentChart: () => ALL_CHARTS[currentChartIndex],
+        setValuationCharts,
+        getCurrentChart: () => charts[currentChartIndex],
+        getChartCount: () => charts.length,
     };
 }

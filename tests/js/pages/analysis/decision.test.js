@@ -185,6 +185,14 @@ describe('decision engine (WO3)', () => {
         expect(decisions.CBRS.decision.verdictLabel).toBe('AVOID · THESIS BROKEN');
         expect(decisions.CBRS.decision.gate1Broken).toBe(true);
         expect(decisions.CBRS.decision.gate1Reasons).toContain('thesis-intact-low');
+
+        const cbrsSnap = buildDecisionSnapshot(
+            decisions.CBRS.config,
+            decisions.CBRS.decision,
+            decisions.CBRS.metrics
+        );
+        expect(cbrsSnap.text).toContain('Gate 1 THESIS BROKEN');
+        expect(cbrsSnap.text).toContain('thesis-intact-low');
         expect(decisions.CBRS.decision.nextTrigger).toBeNull();
         expect(decisions.CBRS.decision.bands).toBeNull();
 

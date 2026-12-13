@@ -25,6 +25,21 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
   (`handleActiveValuationShortcut`):**
     - `<TICKER> [all]` switches directly to that ticker's Decision Chart.
     - `all` expands the currently active ticker chart to its full horizon $T$.
+- **Mobile carousel (chart-first layout, below `768px`):**
+    - `js/pages/terminal/mobileControls.js` appends one per-ticker Decision
+      Chart per tracked symbol **after** the 19 plot charts, in
+      `getValuationSymbols()` order: held positions first, watchlist tickers
+      after (analysis index order inside each group). The portfolio Decision
+      Board is not in the carousel (no `PORT` entry).
+    - `index.js` prewarms the lab after boot (`prewarmAnalysis()` in
+      `handlers/analysis.js`) and calls `setValuationCharts(symbols)` so the
+      first valuation swipe does not stall on a fetch; entries are replaced, not
+      duplicated, when the symbol list is re-registered.
+    - Swiping on `#analysisSection` navigates the carousel; two-finger pinch is
+      ignored there (pinch only resizes the plot timeline).
+    - A valuation entry sets `activeChart = null` and reveals
+      `#analysisSection` via `openTickerValuation()` (`horizonMode: '2y'`), i.e.
+      no terminal snapshot is printed.
 - **Lazy loading & pane exclusivity:**
     - `handlers/analysis.js` lazy-loads `@pages/analysis/lab.js` on first use,
       initializes `#analysisSection`, and registers tracked symbols with
@@ -99,7 +114,7 @@ Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
   4-sided outer plot rectangle matching `plot composition`.
 - **X-axis split at `TODAY`:**
     - `splitRatio = clamp(pastYears / (pastYears + futureYears), 0.30, 0.60)`,
-      yielding `50% / 50%` in default `2y` EPS-corridor/broken modes,
+      yielding `50% / 50%` in default `2y` EPS-corridor mode,
       `33.3% / 66.7%` in `2y` horizontal-band mode (`1y` past / `2y` future), and
       clamping to `30%` when compressed in `all` mode (`hasScaleBreak`).
 - **Left side (Past — `data/analysis/<SYM>.history.json`, weekly closes
@@ -111,8 +126,12 @@ Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
       point-in-time (`docs/data/pe-forward-pe-pipeline.md`).
     - _Mode 2 (`horizontal-bands`):_ When positive EPS history is absent (e.g.
       `VT`, `AEHR`), plots 1Y closes against horizontal current-thesis bands.
-    - _Mode 3 (`thesis-broken`):_ When Gate 1 trips, plots 2Y price history in
-      muted red with `THESIS BROKEN` and suppresses green valuation zones.
+    - Gate 1 (`THESIS BROKEN`) is **not** a chart mode: the chart keeps the
+      EPS-corridor/band frame and prints `THESIS BROKEN` in the red status notice
+      (`paintStatusNotice`). The snapshot text carries the detail
+      (`Gate 1 THESIS BROKEN (<reasons>, thesis-intact p N%)`). A broken thesis
+      generally has no forward terminal value left, so the right side renders
+      without corridor/rays.
 - **Right side (Future — `2y` default or full horizon `T` via `all`):**
     - Plots dashed iso-CAGR entry-value curves $V(r, t) = E[TV_T]/(1 + r)^{T - t}$
       and three scenario total-return account-value rays $V_i(t) = P_0(1 + r_i)^t$

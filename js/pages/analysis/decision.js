@@ -1452,6 +1452,8 @@ function formatSnapshotText(
         : 'n/a';
     const triggerStr = formatTriggerSummary(dec.nextTrigger);
     const headline = `${symbol}: ${verdict} · Mean ${meanStr} · ${triggerStr}`;
+    // Gate 1 (thesis broken) no longer has its own chart mode; it is stated here.
+    const gateLine = formatBrokenThesisLine(dec);
     const scenariosLine = formatSnapshotScenarios(metrics, dec, formatPrice);
     const sizingLine = formatSnapshotSizing(
         metrics,
@@ -1460,7 +1462,20 @@ function formatSnapshotText(
         calibration
     );
     const refLine = latestArtifactPath ? `Ref: ${latestArtifactPath}` : '';
-    return [headline, scenariosLine, sizingLine, refLine].filter(Boolean).join('\n');
+    return [headline, gateLine, scenariosLine, sizingLine, refLine].filter(Boolean).join('\n');
+}
+
+function formatBrokenThesisLine(dec) {
+    if (!dec?.gate1Broken) {
+        return '';
+    }
+    const reasons = Array.isArray(dec.gate1Reasons) ? dec.gate1Reasons.filter(Boolean) : [];
+    const probBit =
+        dec.hasThesisIntactProbability && isFiniteNumber(dec.thesisIntactProbability)
+            ? `thesis-intact p ${Math.round(dec.thesisIntactProbability * 100)}%`
+            : '';
+    const detail = [...reasons, probBit].filter(Boolean).join(', ');
+    return detail ? `Gate 1 THESIS BROKEN (${detail})` : 'Gate 1 THESIS BROKEN';
 }
 
 export function buildDecisionSnapshot(config, decision, metricsArg = null, options = {}) {

@@ -314,7 +314,10 @@ doc before touching the area.
   The terminal `plot valuation` (`p val`) command has a 2-view toggle grammar
   (`plot valuation` → Decision Board; `plot valuation <ticker> [all]` → Decision
   Chart; repeat to hide; while open, `<ticker>` switches tickers and `all`
-  expands the active ticker's time span).
+  expands the active ticker's time span). Mobile appends one per-ticker Decision
+  Chart per tracked symbol after the 19 plot charts (no board in the carousel).
+  Gate 1 "thesis broken" is a chart status line + snapshot-text line, not a
+  chart mode.
   JS (`js/pages/analysis/decision.js`) and Python (`scripts/analysis/sync_configs.py`)
   must maintain GH-7 quadrature parity for Kelly sizing and Total Return
   compounding; scenario `terminalPrice` stays price-only while

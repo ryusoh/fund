@@ -460,6 +460,8 @@ describe('analysis lab 2-view controller (WO5)', () => {
         const { root } = await setupLab();
         expect(lab.getActiveAnalysisConfig()).toBeNull();
         expect(lab.getAnalysisSymbols()).toEqual(['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']);
+        // Carousel order: positions first (index order), watchlist after.
+        expect(lab.getValuationSymbols()).toEqual(['ANET', 'GOOG', 'PDD', 'VT', 'AEHR', 'CBRS']);
 
         const rows = Array.from(root.querySelectorAll('.decision-board .board-row')).slice(1);
         expect(rows).toHaveLength(6);

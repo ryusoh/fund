@@ -11,6 +11,7 @@ jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
     })),
     showTickerDecision: jest.fn(),
     getAnalysisSymbols: jest.fn(() => ['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']),
+    getValuationSymbols: jest.fn(() => ['ANET', 'GOOG', 'PDD', 'VT', 'AEHR', 'CBRS']),
     getActiveAnalysisConfig: jest.fn(() => null),
     getActiveAnalysisHorizonMode: jest.fn(() => '2y'),
 }));
@@ -36,6 +37,8 @@ function paneHtml() {
 describe('handleAnalysisCommand (via plot valuation / p val)', () => {
     let handleAnalysisCommand;
     let handleActiveValuationShortcut;
+    let prewarmAnalysis;
+    let openTickerValuation;
     let handlePlotCommand;
     let handleTransactionCommand;
     let createUiController;
@@ -44,7 +47,12 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
 
     beforeEach(() => {
         jest.isolateModules(() => {
-            ({ handleAnalysisCommand, handleActiveValuationShortcut } = require(HANDLER_PATH));
+            ({
+                handleAnalysisCommand,
+                handleActiveValuationShortcut,
+                prewarmAnalysis,
+                openTickerValuation,
+            } = require(HANDLER_PATH));
             ({ handlePlotCommand } = require(PLOT_HANDLER_PATH));
             ({ handleTransactionCommand } = require(TRANSACTION_HANDLER_PATH));
             ({ createUiController } = require(UI_PATH));
@@ -241,5 +249,44 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(analysisSection.classList.contains('is-hidden')).toBe(true);
         expect(plotSection.classList.contains('is-hidden')).toBe(true);
         expect(tableContainer.classList.contains('is-hidden')).toBe(false);
+    });
+
+    it('prewarms the valuation lab for the mobile carousel without revealing the pane', async () => {
+        const section = document.getElementById('analysisSection');
+
+        const symbols = await prewarmAnalysis();
+
+        expect(symbols).toEqual(['ANET', 'GOOG', 'PDD', 'VT', 'AEHR', 'CBRS']);
+        expect(labModule.initAnalysisPane).toHaveBeenCalledWith(section);
+        expect(section.classList.contains('is-hidden')).toBe(true);
+        expect(appendMessage).not.toHaveBeenCalled();
+        // Autocomplete keeps the analysis index order; the carousel reorders.
+        expect(getAnalysisAutocompleteSymbols()).toEqual([
+            'AEHR',
+            'ANET',
+            'CBRS',
+            'GOOG',
+            'PDD',
+            'VT',
+        ]);
+    });
+
+    it('opens a per-ticker valuation chart for the mobile carousel without terminal output', async () => {
+        jest.mocked(labModule.showTickerDecision).mockReturnValueOnce({
+            symbol: 'GOOG',
+            text: 'GOOG: HOLD',
+        });
+
+        const snapshot = await openTickerValuation('GOOG');
+
+        expect(snapshot).toEqual({ symbol: 'GOOG', text: 'GOOG: HOLD' });
+        expect(labModule.showTickerDecision).toHaveBeenCalledWith('GOOG', { horizonMode: '2y' });
+        expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
+            false
+        );
+        expect(
+            document.getElementById('runningAmountSection').classList.contains('is-hidden')
+        ).toBe(true);
+        expect(appendMessage).not.toHaveBeenCalled();
     });
 });

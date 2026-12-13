@@ -41,6 +41,7 @@ function setupDom() {
     document.body.innerHTML = `
         <div class="transaction-container">
             <section id="runningAmountSection" class="is-hidden"></section>
+            <section id="analysisSection" class="is-hidden"></section>
         </div>
     `;
 }
@@ -111,6 +112,57 @@ describe('mobileControls', () => {
         await flushMicrotasks();
 
         expect(setActiveChart).not.toHaveBeenCalled();
+    });
+
+    describe('per-ticker valuation tail', () => {
+        test('appends valuation charts after the plot charts and is idempotent', () => {
+            const controller = initMobileControls({ chartManager: { update: jest.fn() } });
+
+            expect(controller.getChartCount()).toBe(19);
+            controller.setValuationCharts([{ symbol: 'GOOG' }, { symbol: 'vt' }]);
+
+            expect(controller.getChartCount()).toBe(21);
+            expect(controller.getCurrentChart().key).toBe('contribution');
+
+            // Re-registering replaces the tail instead of duplicating it.
+            controller.setValuationCharts([{ symbol: 'GOOG' }]);
+            expect(controller.getChartCount()).toBe(20);
+        });
+
+        test('swiping past the last plot chart opens the ticker valuation pane', async () => {
+            const openValuation = jest.fn().mockResolvedValue({ symbol: 'GOOG' });
+            const chartManager = { update: jest.fn() };
+            const controller = initMobileControls({ chartManager, openValuation });
+            controller.setValuationCharts([{ symbol: 'GOOG' }]);
+
+            controller.switchToChart(19);
+            await flushMicrotasks();
+
+            expect(openValuation).toHaveBeenCalledWith('GOOG');
+            expect(setActiveChart).toHaveBeenLastCalledWith(null);
+            expect(chartManager.update).not.toHaveBeenCalled();
+        });
+
+        test('a swipe on the valuation pane advances the carousel', async () => {
+            const chartManager = { update: jest.fn() };
+            const controller = initMobileControls({
+                chartManager,
+                openValuation: jest.fn().mockResolvedValue({ symbol: 'GOOG' }),
+            });
+            controller.setValuationCharts([{ symbol: 'GOOG' }]);
+
+            controller.switchToChart(19);
+            await flushMicrotasks();
+            expect(controller.getCurrentChart().key).toBe('valuation:GOOG');
+
+            const analysis = document.getElementById('analysisSection');
+            swipe(analysis, { fromX: 90, toX: 160 }); // right -> previous chart (Beta)
+            await flushMicrotasks();
+
+            expect(controller.getCurrentChart().key).toBe('beta');
+            expect(setActiveChart).toHaveBeenLastCalledWith('beta');
+            expect(chartManager.update).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('lazy chart data', () => {

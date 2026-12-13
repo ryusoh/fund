@@ -705,6 +705,20 @@ export function getAnalysisSymbols() {
     return state.configs.map((cfg) => cfg.symbol);
 }
 
+/**
+ * Carousel order: held positions first, then watchlist tickers, preserving the
+ * analysis index order inside each group.
+ */
+export function getValuationSymbols() {
+    const held = [];
+    const watchlist = [];
+    for (const cfg of state.configs) {
+        const shares = toFiniteNumber(cfg?.position?.shares);
+        (shares !== null && shares > 0 ? held : watchlist).push(cfg.symbol);
+    }
+    return [...held, ...watchlist];
+}
+
 export function getActiveAnalysisConfig() {
     if (state.activeSection === 'board') {
         return null;

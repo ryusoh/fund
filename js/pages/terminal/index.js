@@ -317,6 +317,19 @@ async function loadTransactions() {
     }
 }
 
+// Mobile carousel: append one per-ticker valuation chart after the 19 plot
+// charts, once the valuation lab has loaded its tracked symbols.
+async function loadMobileValuationCharts(controls) {
+    if (!controls || typeof controls.setValuationCharts !== 'function') {
+        return;
+    }
+    const { prewarmAnalysis } = await import('@js/transactions/terminal/handlers/analysis.js');
+    const symbols = await prewarmAnalysis();
+    if (Array.isArray(symbols) && symbols.length > 0) {
+        controls.setValuationCharts(symbols.map((symbol) => ({ symbol })));
+    }
+}
+
 function isMobileViewport() {
     return (
         typeof window.matchMedia === 'function' &&
@@ -435,13 +448,14 @@ function initialize() {
     // Mobile (chart-first view): CSS hides the terminal pane and table, so the
     // chart is the whole page — reveal it once the data has loaded.
     if (isMobileViewport()) {
-        initMobileControls({ chartManager });
+        const mobileControls = initMobileControls({ chartManager });
         whenTransactionDataReady().then(() => {
             showOnlyTerminalPane('plot');
             if (chartManager && typeof chartManager.update === 'function') {
                 chartManager.update();
             }
             adjustMobilePanels();
+            loadMobileValuationCharts(mobileControls).catch(() => null);
         });
     }
 
