@@ -33,26 +33,38 @@ Rules that follow from this:
 
 ## What repaints, when — the cost model
 
-Two independent things paint on the terminal chart, and only one of them is the cursor:
+The overlay owns **both** per-frame visuals: the crosshair and the glow halo. The chart
+canvas is a static bitmap between content changes.
 
-| Trigger                                                       | Repaints                                          |
-| ------------------------------------------------------------- | ------------------------------------------------- |
-| pointer move / drag / leave                                   | overlay canvas only (~10 canvas ops)              |
-| content change (`update()`, data load, resize, legend toggle) | full chart, then the overlay                      |
-| glow-trail animation frame                                    | full chart **and** overlay (animated charts only) |
+| Trigger                                                       | Repaints                             |
+| ------------------------------------------------------------- | ------------------------------------ |
+| pointer move / drag / leave                                   | overlay canvas only (~10 canvas ops) |
+| content change (`update()`, data load, resize, legend toggle) | full chart, then the overlay         |
+| glow-trail animation frame                                    | overlay canvas only (halo replay)    |
 
 The glow-trail animation (`ANIMATED_LINE_SETTINGS` + `advance*Animation()` in
-`js/transactions/chart/animation.js`) schedules a `chartManager.redraw()` every frame
-for the charts whose renderer calls `drawSeriesGlow()`, so those charts repaint the
-whole chart continuously even when the pointer is idle — measured ~500 2D canvas ops
-per frame, and it is the dominant chart cost while hovering. Only the glow renderers do
-this: `composition`, `sectors`, `geography`, `marketcap`, `drawdown`, `rolling`,
-`volatility` are static between content changes, which is why hovering them no longer
-repaints anything but the overlay.
+`js/transactions/chart/animation.js`) used to schedule a `chartManager.redraw()` every
+frame, re-rasterizing a 1–2 MP canvas behind CSS filters at animation rate. Now a
+renderer calls `drawSeriesGlow()` once per render, which paints the static tail on the
+chart canvas and **registers** the series endpoint; the animator's loop calls
+`chartManager.paintGlow()`, and `drawCrosshairOverlay()` replays the halo on the overlay
+via `setCrosshairOverlayGlowPainter()`. Charts with a glow renderer: `contribution`
+(balance), `performance`, `drawdown`, `beta`, `fx`, `yield`, `pe`, `concentration`.
+`composition`, `sectors`, `geography`, `marketcap`, `rolling`, `volatility` never paint
+between content changes.
 
-Hovering must never be added to the list of full-repaint triggers. If a hover-driven
-visual needs more than the overlay can hold, extend `drawCrosshairOverlay()`; do not
-call `chartManager.redraw()` from a pointer handler.
+Rules that follow from the cost model:
+
+- Hovering must never be added to the list of full-repaint triggers. If a hover-driven
+  visual needs more than the overlay can hold, extend `drawCrosshairOverlay()`; do not
+  call `chartManager.redraw()` from a pointer handler.
+- Per-frame work belongs on the overlay. Never put a CSS `filter` on `.chart-overlay`
+  (the `#runningAmountCanvas` drop shadow is fine — that canvas repaints per content
+  change): a full-layer blur on a 2 MP transparent surface re-runs on every glow frame.
+  Removing it measured 17 → 30 fps for a glow chart at a 390x844 viewport.
+- The ambient glass overlay (`js/ui/tableGlassEffect.js`) paints its own canvas every
+  frame; it is capped to ~30 fps at the mobile breakpoint so it does not stack with the
+  chart's animation cost.
 
 ## Verify the layer with `make chart-crosshair-check`
 
@@ -60,13 +72,14 @@ call `chartManager.redraw()` from a pointer handler.
 hovers it, and fails unless the overlay exists, is box-aligned over the chart canvas,
 `position: absolute`, `pointer-events: none`, has painted pixels, the DOM tooltip listed
 series rows, and a chart that is render-free at rest started zero chart renders while
-hovering. A glow-animated chart re-renders by design, so the gate measures that from its
-own idle render count instead of hardcoding a list — and it counts full-canvas clears,
-not bitmap hashes, because rasterization lands on its own schedule.
+hovering. The gate measures idle renders from each chart's own behaviour instead of
+hardcoding a list — and it counts full-canvas clears, not bitmap hashes, because
+rasterization lands on its own schedule.
 
 ```bash
 make chart-crosshair-check                      # every plot subcommand (~60s)
 make chart-crosshair-check ARGS="--only balance,pe --measure"
+make chart-mobile-check                         # the swipe path (~30s)
 ```
 
 `--measure` also prints the per-frame canvas op count and the CDP main-thread
@@ -83,6 +96,19 @@ On a checkout without the fixtures the gate reports `SKIP` instead of failing: e
 `missing fixture: <url> (404)`, or `chart rendered empty` when the loader had already
 cached the failed fetch. A blank chart that also raised a JS error still fails — that is
 the "plot broke before drawing" case.
+
+### The mobile path has its own gate
+
+Below 768px the terminal is hidden and charts switch by touch swipe
+(`js/pages/terminal/mobileControls.js`), so the `plot` handler — and anything it loads
+on the way in — is bypassed. `scripts/check_chart_mobile.mjs` (`make chart-mobile-check`)
+runs at 390x844 with touch enabled, swipes through all 19 charts, and fails if one paints
+nothing, the pane is hidden, a swipe leaves the active chart unchanged, or a page error
+fires. A blank chart is only a `SKIP` when a `/data/` request 404ed; the lazy
+`performanceSeries` charts read committed data, so a blank one there is always a failure.
+Charts that need a lazy series must go through
+`js/transactions/chart/dataRequirements.js` (`ensureChartData`), which is the same gate
+the `plot` handler uses.
 
 ## The stacked-area family (composition / sectors / geography / marketcap)
 

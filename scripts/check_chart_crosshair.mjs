@@ -8,17 +8,16 @@
  *      is `position: absolute` + `pointer-events: none`, and has painted pixels
  *      (the crosshair and hover tip pane landed on the overlay);
  *   2. the DOM crosshair tooltip lists at least one series row and is active;
- *   3. a chart that is render-free at rest (no glow-trail animation) also
- *      starts zero chart renders while hovering — the hover repainted only the
- *      overlay;
+ *   3. a chart that is render-free at rest also starts zero chart renders while
+ *      hovering — the hover repainted only the overlay;
  *   4. no page errors / console errors while the chart is open.
  *
- * Charts that animate a glow trail (`drawSeriesGlow()`) re-render the chart
- * canvas continuously by design, so only assertions 1, 2 and 4 apply to them;
- * whether a chart animates is measured from its own idle render count rather
- * than a hardcoded list. Rendering is counted as full-canvas `clearRect` calls
- * on `#runningAmountCanvas`, which is deterministic; comparing bitmap hashes is
- * not, because rasterization lands on its own schedule.
+ * Glow halos animate on the same overlay layer, so no chart should re-render at
+ * rest; assertion 3 still measures idle renders from the chart's own behaviour
+ * (rather than a hardcoded list) so a future per-frame renderer fails the gate
+ * instead of silently passing. Rendering is counted as full-canvas `clearRect`
+ * calls on `#runningAmountCanvas`, which is deterministic; comparing bitmap
+ * hashes is not, because rasterization lands on its own schedule.
  *
  * Charts whose data fixture is absent from the checkout are reported as SKIP,
  * not PASS or FAIL: the stacked-area family reads `data/output/figures/*.json`,
@@ -342,11 +341,11 @@ async function checkChart(page, command, cdp, { measure, requireData }) {
     await runTerminalCommand(page, `plot ${command}`);
     await waitForChartReady(page);
 
-    // 1. A chart that keeps re-rendering while idle is running its glow-trail
-    //    animation and repaints by design; a chart that is render-free at rest
-    //    must stay render-free through a hover. Counting renders (not bitmap
-    //    hashes) keeps this deterministic: rasterization lands on its own
-    //    schedule, the render call does not.
+    // 1. A chart that keeps re-rendering while idle is repainting the chart
+    //    bitmap per frame (today: only a regression would do that); a chart that
+    //    is render-free at rest must stay render-free through a hover. Counting
+    //    renders (not bitmap hashes) keeps this deterministic: rasterization
+    //    lands on its own schedule, the render call does not.
     const idleRenders = await countChartRenders(page, 600);
     const animates = idleRenders > 0;
 

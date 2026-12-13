@@ -155,6 +155,7 @@ visual is a draft marked "visual review required".
 | Page smoke (console/CSP errors)                | `make smoke`                                                                                         |
 | Analysis pane layout gate (headless)           | `make analysis-layout-check`                                                                         |
 | Chart crosshair gate (headless)                | `make chart-crosshair-check` (all 19 charts need `make chart-data-fixtures` first)                   |
+| Mobile chart gate (headless, swipe path)       | `make chart-mobile-check` (same fixtures/Chromium; asserts every chart paints when swiped to)        |
 | Install Chromium for headless gates            | `make ensure-playwright`                                                                             |
 | Run TWRR data pipeline locally                 | `make twrr-refresh`                                                                                  |
 | Validate regenerated TWRR data (gate)          | `make twrr-validate`                                                                                 |
@@ -223,10 +224,13 @@ doc before touching the area.
 - **Liquid glass** (terminal panes, position donut) → `docs/ui/liquid-glass.md`.
   Layered Canvas/WebGL/SVG, Chromium-only; verify in Chrome (`make serve`,
   `/terminal/`). The doc's gotcha checklist saves a debugging round-trip.
-- **Transaction chart crosshair** → `docs/ui/chart-crosshair-layout.md`.
+- **Terminal chart overlay (crosshair + glow)** → `docs/ui/chart-crosshair-layout.md`.
   `interaction.js` reads layout fields by name; a stacked renderer that omits
-  one (e.g. `dates`) renders 0%. Hover paints only `#runningAmountOverlay`;
-  `make chart-crosshair-check` is the headless gate for that layer.
+  one (e.g. `dates`) renders 0%. Per-frame work (hover, glow halo) paints only
+  `#runningAmountOverlay` — the chart canvas is static between content changes,
+  and `.chart-overlay` must stay filter-free. `make chart-crosshair-check` gates
+  the layer; `make chart-mobile-check` gates the swipe activation path (below
+  768px the terminal is hidden, so `plot`-only loading is bypassed).
 - **Calendar renderer migration** (Cal-Heatmap → DOM/CSS behind a flag) →
   `docs/ui/calendar-renderer-migration.md`, before touching `js/pages/calendar/`
   or `js/ui/cal-heatmap-src/`.
@@ -259,7 +263,9 @@ doc before touching the area.
   servers. In-browser paint work is a CDP `Performance.getMetrics`
   `TaskDuration` share, not headless fps (noisy), with hover driven by a
   synthetic `PointerEvent` (`page.mouse.move` round-trips ~170ms here);
-  `scripts/check_chart_crosshair.mjs --measure` is the worked example.
+  `scripts/check_chart_crosshair.mjs --measure` is the worked example, and
+  `scripts/check_chart_mobile.mjs --measure` reports the mobile swipe path
+  (chart renders/s, overlay repaints/s, `TaskDuration` share).
 - **Position table starts hidden** (`display:none` until the donut-center
   toggle, `setTableVisibilityState` in `js/charts/allocationChartManager.js`).
   Layout measurements during the initial render return 0 — measure on reveal

@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test _js-all-tests vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check chart-crosshair-check chart-data-fixtures ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test _js-all-tests vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check chart-crosshair-check chart-mobile-check chart-data-fixtures ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons audit-gates triage-brief decision-attribution provenance screen screen-market screen-public anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -82,6 +82,7 @@ help:
 	@echo "  smoke         Headless load of all pages; fails on pageerrors/console errors"
 	@echo "  analysis-layout-check Headless 1280x580 viewport-fit gate for analysis pane"
 	@echo "  chart-crosshair-check Headless per-chart crosshair-layer gate (hover repaints only the overlay)"
+	@echo "  chart-mobile-check   Headless mobile-swipe gate: every chart must paint when swiped to"
 	@echo "  chart-data-fixtures Regenerate the offline chart fixtures the browser gates read"
 	@echo "  ensure-playwright Install Playwright Chromium binary for headless gates"
 	@echo "  images        Regenerate AVIF/WebP tiers for CSS background JPEGs"
@@ -414,14 +415,26 @@ analysis-layout-check:
 
 # Headless gate for the terminal chart crosshair layer: opens every `plot <chart>`,
 # hovers it, and fails unless the crosshair painted on #runningAmountOverlay, the
-# tooltip listed series rows, a stable chart's bitmap stayed byte-identical through
-# the hover, and no page errors fired. A glow-trail chart repaints every frame by
-# design, so its bitmap check is skipped (detected from its own idle behaviour).
+# tooltip listed series rows, the chart bitmap stayed byte-identical through the
+# hover, and no page errors fired. Glow halos paint on that same overlay, so no
+# chart re-renders while idle; `animates` still measures any future exception.
 # Requires the Chromium binary: run `make ensure-playwright` once.
 #   make chart-crosshair-check
 #   make chart-crosshair-check ARGS="--only balance,pe --measure"
 chart-crosshair-check:
 	node scripts/check_chart_crosshair.mjs $(ARGS)
+
+# Headless mobile chart gate: below 768px the terminal is hidden and charts switch
+# by touch swipe (js/pages/terminal/mobileControls.js) — a second activation path
+# the `plot` gate never exercises. Swipes through all 19 charts at 390x844 and fails
+# if one paints nothing (or the pane is hidden / a page error fires). The lazy
+# `performanceSeries` gate is the known trap: its five renderers draw nothing when
+# the series is empty. Requires the Chromium binary (`make ensure-playwright`) and,
+# for the stacked-area charts, `make chart-data-fixtures` (missing fixtures SKIP).
+#   make chart-mobile-check
+#   make chart-mobile-check ARGS="--only performance,beta --measure"
+chart-mobile-check:
+	node scripts/check_chart_mobile.mjs $(ARGS)
 
 # Generate the offline chart fixtures the browser gates need: the composition,
 # sectors and marketcap JSON under data/output/figures/ are gitignored pipeline

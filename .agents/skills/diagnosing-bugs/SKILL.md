@@ -13,7 +13,7 @@ repo's worst bugs are silent wrong output, not errors.
 ## Suspect the silent-failure classes first
 
 AGENTS.md lists the per-subsystem ones (TZ off-by-one, crosshair 0%, terminal
-"(no data)", null forward P/E, TWRR $0 history, glass). Three more:
+"(no data)", null forward P/E, TWRR $0 history, glass). Four more:
 
 - **Generated `data/` history that rewrites itself.** The pipeline regenerates
   whole time series each run, so a past date's value can change today. The
@@ -29,6 +29,13 @@ AGENTS.md lists the per-subsystem ones (TZ off-by-one, crosshair 0%, terminal
 - **"Caustics" is ambiguous** — the lens's `causticGain`, the glass3dPlugin
   shadow ring, or the former `WebGLCaustics`. Confirm which one the user means
   (`docs/ui/liquid-glass.md`).
+- **Mobile layout is a second activation path.** Below 768px `.terminal` is
+  `display:none` and charts switch by touch swipe
+  (`js/pages/terminal/mobileControls.js`), so whatever the `plot` handler loads
+  on the way in (e.g. the lazy `performanceSeries`) can be skipped; renderers
+  then clear the canvas and draw nothing, with no error. Drive the real path
+  with CDP `Input.dispatchTouchEvent` and assert painted pixels —
+  `make chart-mobile-check` is that loop.
 
 ## Phase 1 — Build a red-capable loop (most of the effort goes here)
 

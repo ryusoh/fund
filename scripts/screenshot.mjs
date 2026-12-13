@@ -27,8 +27,10 @@
  *       --shot "plot composition|#runningAmountSection|screenshots/ref-composition.png" \
  *       --shot "plot valuation goog|#analysisSection|screenshots/valuation-goog-after.png"
  *
- * --keys is repeatable: each command is typed into the terminal and executed in
- * order, with --settle MS (default 1000) between them. --shot is repeatable: each
+ * --keys is repeatable: each command is dispatched into the terminal input and
+ * executed in order, with --settle MS (default 1000) between them. Dispatch is
+ * programmatic, so it also works on mobile layouts where #terminalInput is
+ * hidden (below 768px) — the chart is revealed by the existing mobile path. --shot is repeatable: each
  * "KEYS|SELECTOR|OUT" spec optionally executes KEYS (if non-empty) and captures
  * SELECTOR (or --el / full viewport if empty) to OUT inside one session.
  * --el crops the shot to a single element (e.g. '#analysisSection'). --probe is
@@ -278,7 +280,9 @@ async function runSetupSteps(page, opts) {
     const hasTerminalCommands =
         opts.cmd.length > 0 || opts.shots.some((shot) => shot.keys.length > 0);
     if (hasTerminalCommands) {
-        await page.waitForSelector(opts.into, { timeout: 15000 });
+        // Attached, not visible: mobile layouts hide #terminalInput, and commands
+        // are dispatched programmatically so they work with the terminal hidden.
+        await page.waitForSelector(opts.into, { state: 'attached', timeout: 15000 });
     }
     // Each --keys command is executed in order with a settle delay between them.
     for (const cmd of opts.cmd) {
