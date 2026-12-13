@@ -4,6 +4,9 @@ This module hosts the HTML financial-statement structuring core that is
 independent of the concrete form type. `6-K` is currently wired in, and a reuse
 entry is reserved for the later `10-K/10-Q/20-F` HTML fallback.
 
+Local modification (2026-12-14): accept punctuated month abbreviations, skip
+missing-value markers as row labels, and handle non-finite year candidates.
+
 Boundary constraints:
 - This module is not responsible for statement-type classification rules and holds no
   `6-K`/`10-K`/`20-F`-specific patterns.
@@ -17,6 +20,7 @@ from __future__ import annotations
 
 import calendar
 import datetime as dt
+import math
 import re
 import unicodedata
 from collections.abc import Callable
@@ -513,6 +517,8 @@ def _is_year_like_numeric(value: float) -> bool:
         RuntimeError: raised when the judgment fails.
     """
 
+    if not math.isfinite(value):
+        return False
     rounded = int(value)
     return rounded == value and 1900 <= rounded <= 2100
 
@@ -1189,7 +1195,7 @@ def _extract_first_date(text: str) -> Optional[dt.date]:
             return candidate
 
     for match in re.finditer(
-        r"\b([A-Za-zÀ-ÿ]{3,12})\s+(\d{1,2})(?:,)?\s+(19\d{2}|20\d{2}|2100)\b",
+        r"\b([A-Za-zÀ-ÿ]{3,12})\.?\s+(\d{1,2})(?:,)?\s+(19\d{2}|20\d{2}|2100)\b",
         normalized,
     ):
         month = _resolve_month_token(match.group(1))
@@ -1728,7 +1734,19 @@ def _extract_row_label(row: list[str]) -> Optional[str]:
 
     for candidate in row[:6]:
         normalized = _normalize_whitespace(candidate)
-        if not normalized or normalized.lower() == "nan":
+        if not normalized or normalized.lower() in {
+            "nan",
+            "none",
+            "nat",
+            "n/a",
+            "na",
+            "nm",
+            "n/m",
+            "-",
+            "--",
+            "—",
+            "–",
+        }:
             continue
         if _parse_optional_numeric(normalized) is not None:
             continue
