@@ -17,10 +17,10 @@
  *
  * After the 19 plot charts it keeps swiping into the per-ticker valuation tail
  * and asserts that `#analysisSection` is revealed, the plot pane is hidden, the
- * decision canvas painted, Gate 1 (thesis broken) tickers are absent, and the
- * order is holdings first then watchlist (computed from
- * `data/analysis/index.json` + `data/holdings_details.json`, not from the app).
- * `--only` skips this pass.
+ * decision canvas painted **in the same CSS box as the plot charts**, Gate 1
+ * (thesis broken) tickers are absent, and the order is holdings first then
+ * watchlist (computed from `data/analysis/index.json` + `data/holdings_details.json`,
+ * not from the app). `--only` skips this pass.
  *
  * A chart that paints nothing because a `/data/` request 404ed is reported as
  * SKIP (the stacked-area family reads gitignored `data/output/figures/*.json`
@@ -374,6 +374,9 @@ async function main() {
         await cdp.send('Performance.enable');
 
         let previousChart = null;
+        // The box the valuation canvases must match on mobile (one chart box for
+        // every carousel view; a reintroduced pane max-height shows up here).
+        let plotCanvasBox = null;
         // 19 charts in `mobileControls.js` order; one sample per chart, with a
         // swipe between samples.
         for (let index = 0; index < 19; index += 1) {
@@ -446,6 +449,9 @@ async function main() {
                 stepFailures.push(`page error: ${message}`);
             }
 
+            if (state.cssWidth > 0 && state.cssHeight > 0) {
+                plotCanvasBox = { width: state.cssWidth, height: state.cssHeight };
+            }
             const result = {
                 chart,
                 paintedSamples: state.painted,
@@ -531,6 +537,15 @@ async function main() {
                         if (!(state.canvasWidth > 0 && state.canvasHeight > 0)) {
                             stepFailures.push(
                                 `decision canvas has no layout box (${state.canvasWidth}x${state.canvasHeight})`
+                            );
+                        } else if (
+                            plotCanvasBox &&
+                            (Math.abs(state.canvasWidth - plotCanvasBox.width) > 1 ||
+                                Math.abs(state.canvasHeight - plotCanvasBox.height) > 1)
+                        ) {
+                            stepFailures.push(
+                                `chart box ${state.canvasWidth}x${state.canvasHeight} deviates from ` +
+                                    `the plot chart box ${plotCanvasBox.width}x${plotCanvasBox.height}`
                             );
                         }
                     }
