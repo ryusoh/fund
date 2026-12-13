@@ -17,7 +17,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import Decimal, getcontext
+from decimal import Decimal, InvalidOperation, getcontext
 from pathlib import Path
 from typing import Callable, Dict, List, Mapping, Sequence, cast
 
@@ -95,10 +95,13 @@ def _read_holdings(holdings_path: Path) -> Dict[str, Decimal]:
     holdings: Dict[str, Decimal] = {}
     for ticker, meta in data.items():
         try:
-            shares = meta["shares"] if isinstance(meta, dict) else meta
-            holdings[ticker] = Decimal(str(shares))
-        except Exception as exc:  # pragma: no cover - defensive branch
+            raw_shares = meta["shares"] if isinstance(meta, dict) else meta
+            shares = Decimal(str(raw_shares))
+        except (InvalidOperation, KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Invalid shares value for {ticker}: {meta}") from exc
+        if not shares.is_finite():
+            raise ValueError(f"Invalid shares value for {ticker}: shares must be finite")
+        holdings[ticker] = shares
 
     if not holdings:
         raise ValueError("No holdings found in holdings file")
@@ -122,12 +125,26 @@ def _read_history(csv_path: Path) -> HistoryData:
         rows = [dict(row) for row in reader]
         fieldnames = list(reader.fieldnames or [])
 
+    if len(set(fieldnames)) != len(fieldnames):
+        raise ValueError("History CSV contains duplicate columns")
     if not rows:
         raise ValueError("History CSV contains no data rows")
     if "date" not in fieldnames:
         raise ValueError("History CSV is missing 'date' column")
+    if "value_usd" not in fieldnames:
+        raise ValueError("History CSV is missing 'value_usd' column")
 
-    earliest = min(datetime.strptime(row["date"], "%Y-%m-%d").date() for row in rows)
+    date_values = [str(row.get("date") or "") for row in rows]
+    if any(not value.strip() for value in date_values):
+        raise ValueError("History CSV contains a blank date")
+    try:
+        parsed_dates = [datetime.strptime(value, "%Y-%m-%d").date() for value in date_values]
+    except (TypeError, ValueError) as exc:
+        raise ValueError("History CSV contains an invalid date") from exc
+    if len(set(parsed_dates)) != len(parsed_dates):
+        raise ValueError("History CSV contains duplicate dates")
+
+    earliest = min(parsed_dates)
     return HistoryData(rows=rows, fieldnames=fieldnames, earliest_date=earliest)
 
 
@@ -285,6 +302,10 @@ def _ensure_price_coverage(
         if missing:
             formatted = ", ".join(day.isoformat() for day in missing)
             raise ValueError(f"Missing prices for {ticker}: {formatted}")
+        for day in trading_dates:
+            price = prices[ticker][day]
+            if not isinstance(price, Decimal) or not price.is_finite() or price <= 0:
+                raise ValueError(f"Invalid price for {ticker} on {day.isoformat()}")
 
 
 def _ensure_fx_coverage(
@@ -299,6 +320,9 @@ def _ensure_fx_coverage(
         for currency in currencies:
             if currency not in day_rates:
                 raise ValueError(f"Missing FX rate for {currency} on {day.isoformat()}")
+            rate = day_rates[currency]
+            if not isinstance(rate, Decimal) or not rate.is_finite() or rate <= 0:
+                raise ValueError(f"Invalid FX rate for {currency} on {day.isoformat()}")
 
 
 def backfill_portfolio_history(
