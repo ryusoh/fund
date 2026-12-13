@@ -35,9 +35,13 @@
  * SELECTOR (or --el / full viewport if empty) to OUT inside one session.
  * --el crops the shot to a single element (e.g. '#analysisSection'). --probe is
  * repeatable and prints one JSON line per selector to stderr with objective state
- * for verification: found/visible dimensions, whether the element scrolls
- * internally, and how many buttons it holds — so a render can be checked without
- * eyeballing the PNG.
+ * for verification: found/visible edges (left/top/right/bottom) and dimensions,
+ * whether the element scrolls internally, and how many buttons it holds — so a
+ * render, an alignment, or a gutter can be checked without eyeballing the PNG.
+ * Probes are read after the settle delay, so their numbers match the PNG.
+ *
+ * --click/--eval run after an initial --wait so they act on data-loaded DOM;
+ * --keys runs immediately (terminal commands wait for data themselves).
  *
  * Pages with an entrance fade-in (e.g. /calendar/) can out-race the default
  * 1200ms wait and shoot blank — pass a longer wait such as `--wait 2500`. Any page
@@ -223,12 +227,17 @@ async function runProbes(page, probes) {
                 return { selector: sel, found: false };
             }
             const box = el.getBoundingClientRect();
+            const round = (value) => Math.round(value * 10) / 10;
             return {
                 selector: sel,
                 found: true,
                 visible: box.width > 0 && box.height > 0,
-                width: Math.round(box.width),
-                height: Math.round(box.height),
+                left: round(box.left),
+                top: round(box.top),
+                right: round(box.right),
+                bottom: round(box.bottom),
+                width: round(box.width),
+                height: round(box.height),
                 scrollable: el.scrollHeight > el.clientHeight + 1,
                 buttons: el.querySelectorAll('button').length,
             };
@@ -303,9 +312,10 @@ async function runShotSequence(page, opts, path) {
             repoRoot,
             opts.out || `screenshots/${slug}-${new Date().toISOString().replace(/[:.]/g, '-')}.png`
         );
-        await runProbes(page, opts.probe);
-        // Let fonts, canvas/WebGL, and the glass animation settle before shooting.
+        // Let fonts, canvas/WebGL, and the glass animation settle before both the
+        // probes and the shot, so probe numbers describe the captured state.
         await sleep(opts.wait);
+        await runProbes(page, opts.probe);
         await captureTarget(page, opts.el, out, opts.full);
         return;
     }
@@ -362,6 +372,12 @@ async function main() {
         const response = await page.goto(`${base}${path}`, { waitUntil: 'domcontentloaded' });
         if (response && response.status() >= 400) {
             throw new Error(`HTTP ${response.status()} for ${path}`);
+        }
+        // --click/--eval target elements the page only renders after its data
+        // load settles (e.g. the position donut whose click reveals the table);
+        // firing before that lands on a chart a later render resets.
+        if (opts.click || opts.eval) {
+            await sleep(opts.wait);
         }
         await runSetupSteps(page, opts);
         await runShotSequence(page, opts, path);

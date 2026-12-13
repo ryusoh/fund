@@ -16,10 +16,6 @@ describe('nav dock consistency (matching ryusoh.github.io)', () => {
         expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?z-index:\s*1000;/);
     });
 
-    it('defines the dock inset once as the canonical content gutter', () => {
-        expect(css).toMatch(/:root\s*\{[\s\S]*?--dock-inset:\s*20px;/);
-    });
-
     it('keeps custom cursor persistent across view transitions', () => {
         const cursorCss = readRepoFile('css/cursor.css');
         expect(cursorCss).toMatch(

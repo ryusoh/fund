@@ -104,9 +104,12 @@ repo's dark-only palette, typography, Canvas chart grammar, page-scoping boundar
 conventions. You can't judge rendering, and unit tests can't see colour, layout,
 or the Chromium-only liquid-glass lens. For a visual change: green tests, then one
 `make screenshot URL=/<page>/` (read the PNG) to confirm it rendered and is
-placed, then hand off. Report objectively checkable facts (DOM attribute,
-contrast ratio, passing test) and leave aesthetic or "matches the reference"
-judgments to the user. For fidelity-sensitive effects (glass, lighting), have
+placed, then hand off. `--probe <selector>` prints an element's edges and
+dimensions on stderr (read after `--wait`, so it describes the PNG) — that is how
+alignment/gutter changes get checked without a throwaway browser probe. Report
+objectively checkable facts (DOM attribute, measured edge, contrast ratio,
+passing test) and leave aesthetic or "matches the reference" judgments to the
+user. For fidelity-sensitive effects (glass, lighting), have
 the user view the live page before you change a default. A PR whose payoff is
 visual is a draft marked "visual review required".
 

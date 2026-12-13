@@ -33,16 +33,7 @@ describe('Position page pie chart stability & table mobile bounds (TDD)', () => 
         );
         // Table must have smooth momentum vertical scrolling
         expect(layoutCss).toMatch(/\.table-responsive-container\s*\{[\s\S]*?overflow-y:\s*auto/);
-        // Table borders must align with the fixed currency (left) and nav (right)
-        // docks, which define the canonical gutter (--dock-inset).
-        expect(layoutCss).toMatch(
-            /\.content-block\s*\{[\s\S]*?margin-left:\s*calc\(var\(--dock-inset\)\s*\+\s*env\(safe-area-inset-left,\s*0px\)\)/
-        );
-        expect(layoutCss).toMatch(
-            /\.content-block\s*\{[\s\S]*?margin-right:\s*calc\(var\(--dock-inset\)\s*\+\s*env\(safe-area-inset-right,\s*0px\)\)/
-        );
-        expect(layoutCss).toMatch(
-            /\.content-block\s*\{[\s\S]*?width:\s*calc\([\s\S]*?var\(--dock-inset\)/
-        );
+        // Horizontal alignment against the dock gutter is covered by
+        // tests/js/css/dock_content_alignment.test.js (single source for the token).
     });
 });
