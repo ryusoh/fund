@@ -9,7 +9,7 @@ or anything that consumes `data/output/balance_series.json`.
 transactions.csv
   → step01 load → step02 splits → step03 fetch prices (yfinance batch
     → single-ticker → stooq fallbacks; writes historical_prices.parquet/.json)
-  → step04 holdings × prices → daily_market_value.parquet   [fillna(0.0)!]
+  → step04 holdings × prices → daily_market_value.parquet   [prior-quote ffill; fail closed]
   → step05 cashflows → step06 TWRR → step07 plot
   → ratios/calculate_ratios.py → data/output/balance_series.json
   → js/transactions/dataLoader.js loadPortfolioSeries()
@@ -35,8 +35,11 @@ Drift between the two shows up as a jump at the seam.
    transient upstream gap). Fixed 2026-09-03: `step03` treats all-NaN as a
    failure so fallbacks run. (The 2026-09-02 ANET incident: one flaky run
    wiped ANET's entire history → balance understated ~45%.)
-2. **`step04` `fillna(0.0)`** — any missing price for a held position is
-   silently valued at $0. This is where missing prices become wrong numbers.
+2. **Missing price during valuation** — `step04` forward-fills only from a
+   previously observed quote; it never backfills from the future. If a
+   position above 0.01 shares still has a missing, non-finite, or non-positive
+   price, the run fails before writing either holdings or market-value
+   checkpoint instead of silently valuing the position at $0.
 3. **Flat-lining staleness** — `ffill().bfill()` in step03/step04 carries a
    stopped series at its last price forever, no error. Two variants: a ticker
    that stops trading, and a **stale upstream snapshot** — 2026-09-22: an

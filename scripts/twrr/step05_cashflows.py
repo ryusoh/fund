@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List
 
+import numpy as np
 import pandas as pd
 
 sys.path.append(str(Path(__file__).parent))
@@ -46,20 +47,47 @@ def compute_cashflows(transactions: pd.DataFrame) -> pd.Series:
     df['trade_date'] = pd.to_datetime(df['trade_date']).dt.tz_localize(None)
 
     if 'fee' in df.columns:
-        fee = pd.to_numeric(df['fee'], errors='coerce').fillna(0.0)
+        raw_fee = df['fee']
+        fee = pd.to_numeric(raw_fee, errors='coerce')
+        blank_fee = raw_fee.isna() | raw_fee.astype('string').str.strip().eq('')
+        invalid_fee = ~blank_fee & fee.isna()
+        if invalid_fee.any():
+            raise ValueError('fee must be numeric or blank.')
+        fee = fee.fillna(0.0)
     else:
         fee = pd.Series(0.0, index=df.index)
+    fee_values = fee.to_numpy(dtype='float64')
+    if not np.isfinite(fee_values).all() or (fee_values < 0).any():
+        raise ValueError('fee must be finite and non-negative.')
+
     if 'cashflow_type' in df.columns:
-        external_mask = df['cashflow_type'].astype('string').str.strip().str.lower() != 'internal'
+        cashflow_type = df['cashflow_type'].astype('string').str.strip().str.lower().fillna('')
+        invalid_types = ~cashflow_type.isin(['', 'external', 'internal'])
+        if invalid_types.any():
+            invalid = sorted(cashflow_type.loc[invalid_types].unique().tolist())
+            raise ValueError(f'cashflow_type must be External or Internal; got {invalid!r}.')
+        external_mask = cashflow_type != 'internal'
     else:
         external_mask = pd.Series(True, index=df.index)
 
-    order_type_lower = df['order_type'].str.lower()
+    order_type_lower = df['order_type'].astype('string').str.strip().str.lower()
+    invalid_order_types = ~order_type_lower.isin(['buy', 'sell'])
+    if invalid_order_types.any():
+        invalid = sorted(order_type_lower.loc[invalid_order_types].dropna().unique().tolist())
+        raise ValueError(f'order_type must be Buy or Sell; got {invalid!r}.')
+
+    for column in ('executed_price', 'trade_value'):
+        values = pd.to_numeric(df[column], errors='coerce')
+        numeric_values = values.to_numpy(dtype='float64')
+        if not np.isfinite(numeric_values).all() or (numeric_values < 0).any():
+            raise ValueError(f'{column} must be finite and non-negative.')
+        df[column] = values
+
     cashflow = pd.Series(0.0, index=df.index)
 
     buy_mask = order_type_lower == 'buy'
     sell_mask = order_type_lower == 'sell'
-    zero_price_mask = df['executed_price'].fillna(0) == 0
+    zero_price_mask = df['executed_price'] == 0
 
     buy_external = buy_mask & external_mask & ~zero_price_mask
     sell_external = sell_mask & external_mask & ~zero_price_mask

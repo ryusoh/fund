@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List
 
+import numpy as np
 import pandas as pd
 
 sys.path.append(str(Path(__file__).parent))
@@ -62,20 +63,62 @@ def load_prices() -> pd.DataFrame:
 
 
 def build_holdings(transactions: pd.DataFrame, date_index: pd.DatetimeIndex) -> pd.DataFrame:
-    order_type = transactions['order_type'].str.upper()
-    signed_quantity = transactions['adjusted_quantity'].where(
-        order_type == 'BUY', -transactions['adjusted_quantity']
-    )
+    date_index = pd.DatetimeIndex(date_index)
+    if date_index.tz is not None:
+        date_index = date_index.tz_localize(None)
+    date_index = date_index.normalize()
 
-    delta = transactions.assign(delta_quantity=signed_quantity)
+    trade_dates = pd.DatetimeIndex(pd.to_datetime(transactions['trade_date']))
+    if trade_dates.tz is not None:
+        trade_dates = trade_dates.tz_localize(None)
+    trade_dates = trade_dates.normalize()
+    if not trade_dates.isin(date_index).all():
+        raise ValueError('Transactions contain dates outside the holdings date index.')
+
+    order_type = transactions['order_type'].astype('string').str.strip().str.upper()
+    invalid_order_types = ~order_type.isin(['BUY', 'SELL'])
+    if invalid_order_types.any():
+        invalid = sorted(order_type.loc[invalid_order_types].dropna().unique().tolist())
+        raise ValueError(f'order_type must be BUY or SELL; got {invalid!r}.')
+
+    quantity = pd.to_numeric(transactions['adjusted_quantity'], errors='raise')
+    signed_quantity = quantity.where(order_type == 'BUY', -quantity)
+
+    delta = transactions.assign(trade_date=trade_dates, delta_quantity=signed_quantity)
 
     pivot = delta.groupby(['trade_date', 'security'])['delta_quantity'].sum().unstack(fill_value=0)
 
-    pivot.index = pd.DatetimeIndex(pivot.index).tz_localize(None)
     pivot = pivot.reindex(date_index, fill_value=0.0)
 
     holdings = pivot.cumsum().ffill().fillna(0.0)
     return holdings
+
+
+def compute_market_value(holdings: pd.DataFrame, prices: pd.DataFrame) -> pd.Series:
+    holdings = holdings.copy()
+    holdings.index = pd.DatetimeIndex(holdings.index)
+    if holdings.index.tz is not None:
+        holdings.index = holdings.index.tz_localize(None)
+    holdings.index = holdings.index.normalize()
+
+    prices = prices.copy()
+    prices.index = pd.DatetimeIndex(prices.index)
+    if prices.index.tz is not None:
+        prices.index = prices.index.tz_localize(None)
+    prices.index = prices.index.normalize()
+
+    aligned_prices = prices.reindex(holdings.index).reindex(columns=holdings.columns).ffill()
+    aligned_prices = aligned_prices.apply(pd.to_numeric, errors='coerce')
+    held = holdings.abs() > 0.01
+    valid_prices = aligned_prices.notna() & np.isfinite(aligned_prices) & (aligned_prices > 0)
+    invalid_held_prices = held & ~valid_prices
+    if invalid_held_prices.any().any():
+        ticker = invalid_held_prices.columns[invalid_held_prices.any()][0]
+        date = invalid_held_prices.index[invalid_held_prices[ticker]][0]
+        raise ValueError(f'Missing or invalid price for {ticker} while held on {date.date()}.')
+
+    market_values = (holdings * aligned_prices).where(held, 0.0)
+    return market_values.sum(axis=1)
 
 
 def write_holdings(holdings: pd.DataFrame) -> None:
@@ -130,12 +173,8 @@ def main() -> None:
     date_index = pd.date_range(start=start_date, end=end_date, freq='D')
 
     holdings = build_holdings(transactions, date_index)
+    portfolio_mv = compute_market_value(holdings, prices)
     write_holdings(holdings)
-
-    aligned_prices = prices.reindex(date_index).ffill().bfill()
-    aligned_prices = aligned_prices.reindex(columns=holdings.columns).fillna(0.0)
-
-    portfolio_mv = (holdings * aligned_prices).sum(axis=1)
     write_market_value(portfolio_mv)
 
     artifacts = [
