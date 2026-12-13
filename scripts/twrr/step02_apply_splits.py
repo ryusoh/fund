@@ -53,9 +53,13 @@ def parse_split_ratio(value: str) -> float:
         den = float(denominator)
     except ValueError as exc:
         raise ValueError(f'Non-numeric split ratio: {value!r}') from exc
+    if not np.isfinite(num) or not np.isfinite(den):
+        raise ValueError(f'Split ratio components must be finite: {value!r}')
     if den == 0:
         raise ValueError(f'Split ratio denominator is zero: {value!r}')
     factor = num / den
+    if not np.isfinite(factor):
+        raise ValueError(f'Split ratio factor must be finite: {value!r}')
     if factor <= 0:
         raise ValueError(f'Split ratio must be positive: {value!r}')
     return factor
@@ -71,6 +75,10 @@ def load_split_history() -> pd.DataFrame:
         'Split Date': 'split_date',
         'Split Ratio': 'split_ratio',
     }
+    missing_columns = set(rename_map) - set(df.columns)
+    if missing_columns:
+        missing = ', '.join(sorted(missing_columns))
+        raise ValueError(f'Split history missing required columns: {missing}')
     df = df.rename(columns=rename_map)
 
     df['split_date'] = pd.to_datetime(df['split_date'], errors='coerce')

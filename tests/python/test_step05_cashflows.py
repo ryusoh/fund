@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TWRR_DIR = PROJECT_ROOT / 'scripts' / 'twrr'
@@ -53,7 +54,9 @@ def _transactions(rows: list, with_fee: bool = True, with_type: bool = True) -> 
     return pd.DataFrame(rows, columns=columns)
 
 
-def _row(day: str, order: str, value: float, fee: object = 0.0, flow: str = "External") -> list:
+def _row(
+    day: str, order: str | None, value: float, fee: object = 0.0, flow: str | None = "External"
+) -> list:
     return [day, order, "XYZ", 1.0, value, value, fee, flow]
 
 
@@ -131,3 +134,78 @@ def test_timezone_aware_trades_group_by_local_trade_date() -> None:
 
     assert daily.index.tolist() == [pd.Timestamp("2024-03-10")]
     assert daily.iloc[0] == 20.0
+
+
+@pytest.mark.parametrize(
+    ("order", "value", "expected"),
+    [(" Buy ", 100.0, -100.0), ("BUY", 100.0, -100.0), ("sElL", 100.0, 100.0)],
+)
+def test_order_types_are_trimmed_and_case_insensitive(
+    order: str, value: float, expected: float
+) -> None:
+    daily = step05.compute_cashflows(_transactions([_row("2024-01-02", order, value)]))
+
+    assert daily.iloc[0] == expected
+
+
+@pytest.mark.parametrize("order", ["transfer", "", None])
+def test_unknown_or_missing_order_types_fail_closed(order: str | None) -> None:
+    with pytest.raises(ValueError, match="order_type must be Buy or Sell"):
+        step05.compute_cashflows(_transactions([_row("2024-01-02", order, 100.0)]))
+
+
+@pytest.mark.parametrize("flow", ["", None])
+def test_blank_cashflow_type_defaults_to_external(flow: str | None) -> None:
+    daily = step05.compute_cashflows(_transactions([_row("2024-01-02", "Buy", 100.0, flow=flow)]))
+
+    assert daily.iloc[0] == -100.0
+
+
+@pytest.mark.parametrize("flow", ["transfer", "dividend"])
+def test_unknown_cashflow_types_are_rejected(flow: str) -> None:
+    with pytest.raises(ValueError, match="cashflow_type"):
+        step05.compute_cashflows(_transactions([_row("2024-01-02", "Buy", 100.0, flow=flow)]))
+
+
+@pytest.mark.parametrize("fee", ["not-a-fee", "NaN", "inf", -1.0])
+def test_invalid_fees_are_not_silently_converted_to_zero(fee: object) -> None:
+    with pytest.raises(ValueError, match="fee"):
+        step05.compute_cashflows(_transactions([_row("2024-01-02", "Buy", 100.0, fee=fee)]))
+
+
+@pytest.mark.parametrize("fee", [None, ""])
+def test_blank_fees_still_default_to_zero(fee: object) -> None:
+    daily = step05.compute_cashflows(_transactions([_row("2024-01-02", "Buy", 100.0, fee=fee)]))
+
+    assert daily.iloc[0] == -100.0
+
+
+@pytest.mark.parametrize("price", [None, "not-a-price", float("nan"), float("inf"), -1.0])
+def test_invalid_execution_prices_are_rejected(price: object) -> None:
+    transactions = _transactions([_row("2024-01-02", "Buy", 100.0)])
+    transactions['executed_price'] = [price]
+
+    with pytest.raises(ValueError, match="executed_price"):
+        step05.compute_cashflows(transactions)
+
+
+@pytest.mark.parametrize("trade_value", [None, "not-a-value", float("nan"), float("inf"), -1.0])
+def test_invalid_trade_values_are_rejected(trade_value: object) -> None:
+    transactions = _transactions([_row("2024-01-02", "Buy", 100.0)])
+    transactions['trade_value'] = [trade_value]
+
+    with pytest.raises(ValueError, match="trade_value"):
+        step05.compute_cashflows(transactions)
+
+
+def test_same_day_external_cashflows_with_fees_net_after_normalizing_order_types() -> None:
+    daily = step05.compute_cashflows(
+        _transactions(
+            [
+                _row("2024-01-02", " buy ", 100.0, 2.0),
+                _row("2024-01-02", " SELL ", 60.0, 1.0),
+            ]
+        )
+    )
+
+    assert daily.tolist() == [-43.0]
