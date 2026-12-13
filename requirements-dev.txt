@@ -2,6 +2,7 @@ pytest
 pytest-mock
 pytest-cov
 hypothesis
+pyyaml
 diff-cover
 
 # Linters and security

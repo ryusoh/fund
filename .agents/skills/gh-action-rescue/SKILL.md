@@ -15,9 +15,25 @@ it precisely.
 ## 1. Anchor target and state
 
 Resolve the run live from GitHub (`run_number` like `#523` differs from the
-API `run.id`). Use authenticated `gh` when available, or public GitHub APIs for
-metadata plus an authenticated browser for logs, PRs, and manual dispatch;
-keep credentials out of command output and URLs.
+API `run.id`). When `gh auth login` is unavailable (its interactive prompt
+needs a TTY), `git credential fill` exposes the stored token for API reads and
+writes; otherwise use public GitHub APIs for metadata plus an authenticated
+browser for logs, PRs, and manual dispatch. Keep credentials out of command
+output and URLs.
+
+Classify the run before reading code — a zero-job run is a platform refusal,
+not a YAML bug:
+
+- `startup_failure` → the event is missing from the workflow's Actions event
+  policy allowlist.
+- `action_required` → held for maintainer approval; no job will start. A held
+  pull-request run fails with "required approval but was not approved before it
+  expired" once its PR closes, which mails "No jobs were run". `workflow_dispatch`
+  runs are never held.
+- `failure` with jobs → a real step error; read the log bottom-up.
+
+Triage table, policy id/update recipe, and the auth command:
+`docs/operations/github-actions-run-triage.md`.
 
 - Run `git status --short`, `git branch --show-current`, and
   `git log --oneline -3`.

@@ -18,13 +18,13 @@ and archived design history live in [research/](research/).
 
 ### Subsystem guides
 
-| Category      | Guides                                                                                                                                                                                                                                               |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Data          | [TWRR pipeline](data/twrr-data-pipeline.md), [forward P/E pipeline](data/pe-forward-pe-pipeline.md), [SEC filings adapter](data/filings-adapter.md)                                                                                                  |
-| Frontend      | [Terminal data readiness](frontend/terminal-data-readiness.md), [JavaScript typing strategy](frontend/js-typing-strategy.md)                                                                                                                         |
-| UI            | [Analysis UI](ui/analysis-ui.md), [liquid glass](ui/liquid-glass.md), [chart crosshair layout](ui/chart-crosshair-layout.md), [Y-axis tick algorithm](ui/y-axis-tick-algorithm.md), [calendar renderer migration](ui/calendar-renderer-migration.md) |
-| Operations    | [Pages deployment](operations/pages-deploy.md), [Git sync notes](operations/git-sync-notes.md), [security and cleanup pitfalls](operations/security-and-cleanup-pitfalls.md), [polyrepo sharing strategy](operations/polyrepo-sharing-strategy.md)   |
-| Agent tooling | [Agentic quality gates](agents/agentic-quality-gates.md), [command and skill sync](agents/command-skill-sync.md)                                                                                                                                     |
+| Category      | Guides                                                                                                                                                                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Data          | [TWRR pipeline](data/twrr-data-pipeline.md), [forward P/E pipeline](data/pe-forward-pe-pipeline.md), [SEC filings adapter](data/filings-adapter.md)                                                                                                                                                                      |
+| Frontend      | [Terminal data readiness](frontend/terminal-data-readiness.md), [JavaScript typing strategy](frontend/js-typing-strategy.md)                                                                                                                                                                                             |
+| UI            | [Analysis UI](ui/analysis-ui.md), [liquid glass](ui/liquid-glass.md), [chart crosshair layout](ui/chart-crosshair-layout.md), [Y-axis tick algorithm](ui/y-axis-tick-algorithm.md), [calendar renderer migration](ui/calendar-renderer-migration.md)                                                                     |
+| Operations    | [Pages deployment](operations/pages-deploy.md), [Git sync notes](operations/git-sync-notes.md), [security and cleanup pitfalls](operations/security-and-cleanup-pitfalls.md), [GitHub Actions run triage](operations/github-actions-run-triage.md), [polyrepo sharing strategy](operations/polyrepo-sharing-strategy.md) |
+| Agent tooling | [Agentic quality gates](agents/agentic-quality-gates.md), [command and skill sync](agents/command-skill-sync.md)                                                                                                                                                                                                         |
 
 ## Project layout overview
 
@@ -104,6 +104,9 @@ Run hooks manually anytime with `pre-commit run --all-files`.
 - Workflows update data via scripts under `scripts/data/` and `scripts/pnl/`.
   If you move or add scripts that are used by workflows, update
   `.github/workflows/*.yml` accordingly.
+- A run that did nothing (`startup_failure`, `action_required`, zero jobs) is a
+  platform refusal, not a YAML bug — see
+  [GitHub Actions run triage](operations/github-actions-run-triage.md).
 
 ## Personal brand & footer parity (`ryusoh.github.io`)
 

@@ -255,7 +255,12 @@ doc before touching the area.
 - **Pages deploy and bot data workflows** → `docs/operations/pages-deploy.md`. Bot
   commits reach the live site only via an explicit `workflow_dispatch` of
   `pages.yml`; a skip-ci marker anywhere in a commit message (even quoted in
-  the body) suppresses every push workflow, including the deploy.
+  the body) suppresses every push workflow, including the deploy. A run that did
+  nothing (`startup_failure` or `action_required`, zero jobs) is a platform
+  refusal — event-policy allowlist or maintainer approval, not YAML; a
+  `workflow_dispatch` run is never held. Triage table, policy id/update recipe,
+  and the `git credential fill` token that performs API writes without
+  `gh auth login` → `docs/operations/github-actions-run-triage.md`.
 - **Terminal output vs. data load** → `docs/frontend/terminal-data-readiness.md`.
   Commands run before `loadTransactions()` settles; output that reads
   `transactionState` must await `whenTransactionDataReady()` or it prints
