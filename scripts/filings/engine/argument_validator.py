@@ -6,10 +6,13 @@ Split out from ToolRegistry; encapsulates all argument-validation logic:
 - generic limits on string length / array size
 - type coercion per schema type
 - required-field and default-value filling
+
+Local modification: reject non-finite numeric values during number coercion.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Optional
 
 from scripts.filings.engine.tool_result import build_error
@@ -447,16 +450,29 @@ class ArgumentValidator:
                     [{"path": path, "reason": "type_mismatch", "expected": "number"}],
                 )
             if isinstance(value, (int, float)):
+                if isinstance(value, float) and not math.isfinite(value):
+                    return (
+                        False,
+                        None,
+                        [{"path": path, "reason": "type_mismatch", "expected": "number"}],
+                    )
                 return True, value, []
             if isinstance(value, str):
                 try:
-                    return True, float(value), []
+                    number = float(value)
                 except ValueError:
                     return (
                         False,
                         None,
                         [{"path": path, "reason": "type_mismatch", "expected": "number"}],
                     )
+                if not math.isfinite(number):
+                    return (
+                        False,
+                        None,
+                        [{"path": path, "reason": "type_mismatch", "expected": "number"}],
+                    )
+                return True, number, []
             return False, None, [{"path": path, "reason": "type_mismatch", "expected": "number"}]
 
         if schema_type == "boolean":

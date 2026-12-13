@@ -16,6 +16,11 @@ unmodified, as the license requires). It became first-party code under
 
 ## Modifications relative to upstream
 
+- `engine/argument_validator.py` (2026-12-13): reject non-finite float and
+  string-to-float values for JSON Schema `number` arguments.
+- `engine/processors/search_utils.py` (2026-12-13): preserve complete query
+  anchors where the configured snippet length permits and enforce snippet
+  character limits after word-boundary alignment.
 - `fins/processors/sec_xbrl_query.py` (2026-10-12): accept edgartools' suffixed
   period columns ("2026-05-29 (FY)") in `_extract_period_columns` /
   `_build_period_summary` — previously no period column matched, so
