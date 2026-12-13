@@ -9,6 +9,9 @@ This module implements the complete document search pipeline:
 - Deduplication and evidenced structure construction
 
 All functions are module-level private functions called by FinsToolService.
+
+Local modification: keep centered matched-text snippets within their size limit
+without truncating a query anchor that fits.
 """
 
 from __future__ import annotations
@@ -1248,6 +1251,8 @@ def _center_matched_text(snippet: str, query: str, max_chars: int = _MATCHED_TEX
     """
     if not snippet:
         return ""
+    if max_chars <= 0:
+        return ""
     if len(snippet) <= max_chars:
         return snippet
     normalized_query = str(query or "").strip()
@@ -1261,10 +1266,14 @@ def _center_matched_text(snippet: str, query: str, max_chars: int = _MATCHED_TEX
     match = pattern.search(snippet)
     if match is None:
         return snippet[:max_chars]
-    # Left budget = half of max_chars, centering the hit position
-    left_budget = max(1, max_chars // 2)
+    if match.end() - match.start() > max_chars:
+        return snippet[max(0, match.start() - max_chars // 2) :][:max_chars]
+    left_budget = max(1, (max_chars - (match.end() - match.start())) // 2)
     start = max(0, match.start() - left_budget)
     end = min(len(snippet), start + max_chars)
+    if end < match.end():
+        end = match.end()
+        start = max(0, end - max_chars)
     start = max(0, end - max_chars)
     return snippet[start:end]
 
