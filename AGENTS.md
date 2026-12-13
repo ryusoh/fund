@@ -106,7 +106,9 @@ or the Chromium-only liquid-glass lens. For a visual change: green tests, then o
 `make screenshot URL=/<page>/` (read the PNG) to confirm it rendered and is
 placed, then hand off. `--probe <selector>` prints an element's edges and
 dimensions on stderr (read after `--wait`, so it describes the PNG) — that is how
-alignment/gutter changes get checked without a throwaway browser probe. Report
+alignment/gutter changes get checked without a throwaway browser probe — and
+`--swipe N` drives the mobile carousel before the shot (e.g. `--width 390
+--height 844 --swipe 19 --probe "#analysisSection"`). Report
 objectively checkable facts (DOM attribute, measured edge, contrast ratio,
 passing test) and leave aesthetic or "matches the reference" judgments to the
 user. For fidelity-sensitive effects (glass, lighting), have

@@ -15,6 +15,12 @@
  *   3. the chart canvas painted pixels;
  *   4. no page error / console error while the chart was open.
  *
+ * After the 19 plot charts it keeps swiping into the per-ticker valuation tail
+ * and asserts, per tracked symbol, that `#analysisSection` is revealed, the plot
+ * pane is hidden, the decision canvas painted, and the order is holdings first
+ * then watchlist (computed from `data/analysis/index.json` +
+ * `data/holdings_details.json`, not from the app). `--only` skips this pass.
+ *
  * A chart that paints nothing because a `/data/` request 404ed is reported as
  * SKIP (the stacked-area family reads gitignored `data/output/figures/*.json`
  * pipeline output); `--require-data` turns that SKIP into a failure for runs
@@ -209,6 +215,98 @@ async function readActiveChart(page) {
     });
 }
 
+/**
+ * Expected valuation order, derived independently of the app: held positions
+ * first (index order), then watchlist tickers. Mirrors lab.js `normalizeConfig`,
+ * where holdings_details shares win over the analysis config's own position.
+ */
+async function readExpectedValuationSymbols(base) {
+    try {
+        const [index, holdings] = await Promise.all([
+            fetch(`${base}/data/analysis/index.json`).then((res) => (res.ok ? res.json() : null)),
+            fetch(`${base}/data/holdings_details.json`).then((res) => (res.ok ? res.json() : null)),
+        ]);
+        const entries = Array.isArray(index?.tickers) ? index.tickers : [];
+        const held = [];
+        const watchlist = [];
+        for (const entry of entries) {
+            const symbol = String(entry.symbol || '').toUpperCase();
+            if (!symbol) {
+                continue;
+            }
+            const config = entry.path
+                ? await fetch(`${base}/${String(entry.path).replace(/^\.\.\//, '')}`)
+                      .then((res) => (res.ok ? res.json() : null))
+                      .catch(() => null)
+                : null;
+            const shares = holdings?.[symbol]?.shares ?? config?.position?.shares;
+            (Number(shares) > 0 ? held : watchlist).push(symbol);
+        }
+        return [...held, ...watchlist];
+    } catch {
+        return [];
+    }
+}
+
+/** Poll the page until the valuation lab has loaded its carousel symbols. */
+async function waitForValuationSymbols(page, timeoutMs = 12000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        const symbols = await page.evaluate(async () => {
+            try {
+                const lab = await import('/js/pages/analysis/lab.js');
+                return lab.getValuationSymbols();
+            } catch {
+                return [];
+            }
+        });
+        if (Array.isArray(symbols) && symbols.length > 0) {
+            return symbols;
+        }
+        await sleep(200);
+    }
+    return [];
+}
+
+/** State of the valuation pane after a swipe past the plot charts. */
+async function readValuationState(page) {
+    return page.evaluate(async () => {
+        const section = document.getElementById('analysisSection');
+        const plot = document.getElementById('runningAmountSection');
+        const canvas = document.getElementById('decisionChartCanvas');
+        if (!section || !plot || !canvas) {
+            return { error: 'valuation pane, plot pane or decision canvas missing' };
+        }
+        let painted = 0;
+        if (canvas.width > 0 && canvas.height > 0) {
+            const data = canvas
+                .getContext('2d')
+                .getImageData(0, 0, canvas.width, canvas.height).data;
+            for (let i = 3; i < data.length; i += 4 * 9) {
+                if (data[i] !== 0) {
+                    painted += 1;
+                }
+            }
+        }
+        let active = null;
+        try {
+            const lab = await import('/js/pages/analysis/lab.js');
+            active = lab.getActiveAnalysisConfig()?.symbol || null;
+        } catch {
+            active = null;
+        }
+        const box = canvas.getBoundingClientRect();
+        return {
+            active,
+            painted,
+            analysisVisible: !section.classList.contains('is-hidden'),
+            plotHidden: plot.classList.contains('is-hidden'),
+            canvasWidth: Math.round(box.width),
+            canvasHeight: Math.round(box.height),
+        };
+    });
+}
+
 /** Idle cost of the open chart: full-canvas renders, overlay repaints, CPU share. */
 async function measureIdle(page, cdp) {
     const metric = (list, name) => (list.metrics.find((m) => m.name === name) || {}).value || 0;
@@ -241,6 +339,7 @@ async function main() {
     let failures = 0;
     let skipped = 0;
     let checked = 0;
+    let checkedValuations = 0;
     try {
         await waitForServer(base);
         browser = await chromium.launch({ args: ['--ignore-gpu-blocklist'] });
@@ -359,6 +458,77 @@ async function main() {
             );
             failures += stepFailures.length;
         }
+
+        // --- Per-ticker valuation tail (holdings first, watchlist after) ---
+        if (!opts.only) {
+            const expected = await readExpectedValuationSymbols(base);
+            const symbols = expected.length > 0 ? await waitForValuationSymbols(page) : [];
+            if (expected.length === 0) {
+                console.log('SKIP valuation carousel — analysis index unavailable');
+            } else if (symbols.length === 0) {
+                failures += 1;
+                console.log('FAIL valuation carousel — the app loaded no valuation symbols');
+            } else {
+                for (let i = 0; i < expected.length; i += 1) {
+                    const symbol = expected[i];
+                    errors.length = 0;
+                    await swipeLeft(page);
+                    const deadline = Date.now() + 5000;
+                    let state = await readValuationState(page);
+                    while (
+                        Date.now() < deadline &&
+                        !state.error &&
+                        (!state.analysisVisible ||
+                            !state.plotHidden ||
+                            state.active !== symbol ||
+                            state.painted === 0)
+                    ) {
+                        await sleep(150);
+                        state = await readValuationState(page);
+                    }
+                    const stepFailures = [];
+                    if (state.error) {
+                        stepFailures.push(state.error);
+                    } else {
+                        if (!state.analysisVisible) {
+                            stepFailures.push('valuation pane is hidden');
+                        }
+                        if (!state.plotHidden) {
+                            stepFailures.push('plot pane stayed visible');
+                        }
+                        if (state.active !== symbol) {
+                            stepFailures.push(
+                                `showed ${state.active || 'nothing'}, expected ${symbol}`
+                            );
+                        }
+                        if (state.painted === 0) {
+                            stepFailures.push('decision canvas painted no pixels');
+                        }
+                        if (!(state.canvasWidth > 0 && state.canvasHeight > 0)) {
+                            stepFailures.push(
+                                `decision canvas has no layout box (${state.canvasWidth}x${state.canvasHeight})`
+                            );
+                        }
+                    }
+                    for (const message of errors.filter(
+                        (text) => !text.includes('Failed to load resource')
+                    )) {
+                        stepFailures.push(`page error: ${message}`);
+                    }
+                    const status = stepFailures.length === 0 ? 'PASS' : 'FAIL';
+                    console.log(
+                        `${status} valuation ${symbol} ${JSON.stringify({
+                            paintedSamples: state.painted,
+                            canvas: `${state.canvasWidth}x${state.canvasHeight}`,
+                        })}${stepFailures.length ? ` — ${stepFailures.join('; ')}` : ''}`
+                    );
+                    if (stepFailures.length === 0) {
+                        checkedValuations += 1;
+                    }
+                    failures += stepFailures.length;
+                }
+            }
+        }
     } finally {
         if (browser) {
             await browser.close();
@@ -370,7 +540,8 @@ async function main() {
         process.exit(1);
     }
     const skippedNote = skipped > 0 ? `, ${skipped} skipped (no data fixture)` : '';
-    console.log(`\nmobile chart check: ${checked} chart(s) clean${skippedNote}`);
+    const valuationNote = checkedValuations > 0 ? ` + ${checkedValuations} valuation view(s)` : '';
+    console.log(`\nmobile chart check: ${checked} chart(s)${valuationNote} clean${skippedNote}`);
 }
 
 main().catch((error) => {

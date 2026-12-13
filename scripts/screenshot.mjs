@@ -12,7 +12,7 @@
  *                               [--keys "TEXT"]... [--settle MS]
  *                               [--el SELECTOR] [--probe SELECTOR]...
  *                               [--into SELECTOR] [--gl swiftshader|plain]
- *                               [--shot "KEYS|SELECTOR|OUT"]...
+ *                               [--swipe N] [--shot "KEYS|SELECTOR|OUT"]...
  *   make screenshot URL=/terminal/
  *   # Reveal panes hidden until a terminal command runs (table -> `transaction`,
  *   # chart -> `plot balance`, both -> `reset`), then shoot:
@@ -42,6 +42,9 @@
  *
  * --click/--eval run after an initial --wait so they act on data-loaded DOM;
  * --keys runs immediately (terminal commands wait for data themselves).
+ * --swipe N drives the mobile chart carousel before setup/shot (touch events,
+ * ~320ms per swipe), so a valuation entry can be reached with
+ * `--width 390 --height 844 --swipe 19 --probe "#analysisSection"`.
  *
  * Pages with an entrance fade-in (e.g. /calendar/) can out-race the default
  * 1200ms wait and shoot blank — pass a longer wait such as `--wait 2500`. Any page
@@ -107,6 +110,9 @@ const VALUE_FLAG_HANDLERS = {
     '--el': (opts, value) => {
         opts.el = value;
     },
+    '--swipe': (opts, value) => {
+        opts.swipe = Number(value);
+    },
     '--probe': (opts, value) => {
         opts.probe.push(value);
     },
@@ -154,6 +160,7 @@ export function parseArgs(argv) {
         eval: null,
         gl: 'swiftshader',
         shots: [],
+        swipe: 0,
     };
     const positional = [];
     for (let i = 0; i < argv.length; i++) {
@@ -285,6 +292,37 @@ function startDevServer(port) {
     return { server, isExited: () => serverExited };
 }
 
+/** Drag the mobile chart carousel left N times (touch, not the terminal). */
+async function swipeCarousel(page, count) {
+    if (!(count > 0)) {
+        return;
+    }
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        const viewport = page.viewportSize();
+        const y = Math.round(viewport.height * 0.5);
+        const startX = Math.round(viewport.width * 0.87);
+        const endX = Math.round(viewport.width * 0.15);
+        for (let index = 0; index < count; index += 1) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchStart',
+                touchPoints: [{ x: startX, y, id: 1 }],
+            });
+            for (let step = 1; step <= 6; step += 1) {
+                await cdp.send('Input.dispatchTouchEvent', {
+                    type: 'touchMove',
+                    touchPoints: [{ x: startX + ((endX - startX) * step) / 6, y, id: 1 }],
+                });
+                await sleep(16);
+            }
+            await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            await sleep(320);
+        }
+    } finally {
+        await cdp.detach();
+    }
+}
+
 async function runSetupSteps(page, opts) {
     const hasTerminalCommands =
         opts.cmd.length > 0 || opts.shots.some((shot) => shot.keys.length > 0);
@@ -376,9 +414,10 @@ async function main() {
         // --click/--eval target elements the page only renders after its data
         // load settles (e.g. the position donut whose click reveals the table);
         // firing before that lands on a chart a later render resets.
-        if (opts.click || opts.eval) {
+        if (opts.click || opts.eval || opts.swipe > 0) {
             await sleep(opts.wait);
         }
+        await swipeCarousel(page, opts.swipe);
         await runSetupSteps(page, opts);
         await runShotSequence(page, opts, path);
     } finally {
