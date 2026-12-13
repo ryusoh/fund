@@ -10,6 +10,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
 
@@ -45,8 +46,16 @@ def fetch_rates(start: str, end: str) -> pd.DataFrame:
         )  # consider leave interval default? fallback
         if 'Close' not in data.columns and 'Adj Close' not in data.columns:
             raise ValueError(f'Missing Close data for {symbol or currency}')
-        series = data.get('Adj Close', data['Close'])
-        series = pd.Series(series)
+        series = data['Adj Close'] if 'Adj Close' in data.columns else data['Close']
+        try:
+            series = pd.to_numeric(pd.Series(series), errors='raise').astype(float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f'Invalid FX rates for {symbol}') from exc
+        if series.empty or not series.notna().any():
+            raise ValueError(f'Missing FX rates for {symbol}')
+        available = series.dropna().to_numpy()
+        if not bool((np.isfinite(available) & (available > 0)).all()):
+            raise ValueError(f'Invalid FX rates for {symbol}: rates must be finite and positive')
         series.name = currency
         series.index = pd.to_datetime(series.index).tz_localize(None)
         frames.append(series)
