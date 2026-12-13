@@ -8,6 +8,9 @@ multiple Processors, with the goals of:
    not flood the results.
 3. Producing output via deterministic rules, ensuring reproducibility and
    testability.
+
+Local modification: keep query-centered and token-cooccurrence snippets within
+their configured character limits.
 """
 
 from __future__ import annotations
@@ -56,7 +59,12 @@ def extract_query_anchored_snippets(
 
     normalized_content = _normalize_whitespace(content)
     normalized_query = str(query or "").strip()
-    if not normalized_content or not normalized_query:
+    if (
+        not normalized_content
+        or not normalized_query
+        or max_chars <= 0
+        or len(normalized_query) > max_chars
+    ):
         return []
 
     sentence_spans = _split_sentence_spans(normalized_content)
@@ -426,9 +434,15 @@ def _truncate_around_query(text: str, query: str, max_chars: int) -> str:
     if match is None:
         return normalized[:max_chars]
 
-    left_budget = max(1, max_chars // 2)
+    if match.end() - match.start() > max_chars:
+        return normalized[max(0, match.start() - max_chars // 2) :][:max_chars]
+
+    left_budget = max(1, (max_chars - (match.end() - match.start())) // 2)
     start = max(0, match.start() - left_budget)
     end = min(len(normalized), start + max_chars)
+    if end < match.end():
+        end = match.end()
+        start = max(0, end - max_chars)
     start = max(0, end - max_chars)
     return normalized[start:end]
 
@@ -453,7 +467,7 @@ def _fallback_char_window_snippets(content: str, query: str, max_chars: int) -> 
     """
 
     snippets: list[str] = []
-    if not content or not query:
+    if not content or not query or max_chars <= 0 or len(query) > max_chars:
         return snippets
 
     pattern = re.compile(re.escape(query), flags=re.IGNORECASE)
@@ -464,6 +478,7 @@ def _fallback_char_window_snippets(content: str, query: str, max_chars: int) -> 
         # Step 14: adaptively align to the nearest word boundary
         start = _snap_to_word_boundary_left(content, start)
         end = _snap_to_word_boundary_right(content, end)
+        end = min(end, start + max_chars)
         snippet = _normalize_whitespace(content[start:end])
         if snippet:
             snippets.append(snippet)
@@ -561,7 +576,8 @@ def extract_token_cooccurrence_snippets(
         deduplicated and rate-limited snippet list.
     """
     normalized = _normalize_whitespace(content)
-    if not normalized or not tokens:
+    normalized_tokens = [token.strip() for token in tokens if token.strip()]
+    if not normalized or not normalized_tokens or max_chars <= 0:
         return []
 
     # Try an exact match first (rarely, an exact match still exists on the token-fallback path)
@@ -576,7 +592,7 @@ def extract_token_cooccurrence_snippets(
 
     # Collect all occurrence positions of each token
     token_positions: list[tuple[int, int]] = []  # (position, token_index)
-    for token_idx, token in enumerate(tokens):
+    for token_idx, token in enumerate(normalized_tokens):
         pattern = re.compile(re.escape(token), flags=re.IGNORECASE)
         for m in pattern.finditer(normalized):
             token_positions.append((m.start(), token_idx))
@@ -616,6 +632,7 @@ def extract_token_cooccurrence_snippets(
     start = max(0, end - max_chars)
     start = _snap_to_word_boundary_left(normalized, start)
     end = _snap_to_word_boundary_right(normalized, end)
+    end = min(end, start + max_chars)
     snippet = _normalize_whitespace(normalized[start:end])
 
     if not snippet:
