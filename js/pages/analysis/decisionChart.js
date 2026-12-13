@@ -475,7 +475,6 @@ function buildChartMetadata(history, decision, metrics, config) {
         hasDividends: dividendRate > 0,
         unitBreak: UNIT_BREAK_LABEL,
         verdictLabel: d.verdictLabel || '',
-        thesisBroken: Boolean(d.gate1Broken),
         nextTrigger: d.nextTrigger || null,
         meanCagr: m.expectedCagr !== undefined ? m.expectedCagr : null,
     };
@@ -940,11 +939,8 @@ function paintAxesAndGrid(ctx, geometry, colors) {
 }
 
 function paintStatusNotice(ctx, geometry, colors) {
-    const { plotLeft, priceBasisVerified, thesisBroken } = geometry;
+    const { plotLeft, priceBasisVerified } = geometry;
     const warnings = [];
-    if (thesisBroken) {
-        warnings.push('THESIS BROKEN');
-    }
     if (!priceBasisVerified) {
         warnings.push('⚑ PRICE BASIS UNVERIFIED');
     }
@@ -955,7 +951,7 @@ function paintStatusNotice(ctx, geometry, colors) {
     ctx.font = CHART_FONT_FAMILY;
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.fillStyle = thesisBroken ? colors.red || '#ea4335' : colors.muted || '#8b949e';
+    ctx.fillStyle = colors.muted || '#8b949e';
     ctx.fillText(warnings.join(' · '), plotLeft + 4, 2);
     ctx.restore();
 }

@@ -61,6 +61,7 @@ async function measureStage(page) {
         }
         const boardRows = document.querySelectorAll('.decision-board .board-row').length;
         const canvas = document.querySelector('#decisionChartCanvas');
+        const note = document.querySelector('#decisionChartNote');
         return {
             section: visible ? visible.dataset.analysisSection : null,
             client: stage.clientHeight,
@@ -68,6 +69,8 @@ async function measureStage(page) {
             boardRows,
             canvasWidth: canvas ? canvas.width : 0,
             canvasHeight: canvas ? canvas.height : 0,
+            noteVisible: Boolean(note && !note.classList.contains('is-hidden')),
+            noteChars: note ? note.textContent.trim().length : 0,
         };
     });
 }
@@ -110,8 +113,29 @@ async function main() {
             if (expectedSection === 'board') {
                 await page.waitForSelector('.decision-board .board-row', { timeout: 15000 });
             } else {
-                await page.waitForSelector(
-                    '[data-analysis-section="ticker"]:not(.is-hidden) #decisionChartCanvas',
+                // Gate 1 tickers render a text summary instead of a chart; the
+                // view is ready when either one is painted/visible.
+                await page.waitForFunction(
+                    () => {
+                        const section = document.querySelector(
+                            '[data-analysis-section="ticker"]:not(.is-hidden)'
+                        );
+                        if (!section) {
+                            return false;
+                        }
+                        const canvas = section.querySelector('#decisionChartCanvas');
+                        const note = section.querySelector('#decisionChartNote');
+                        const canvasShown = Boolean(
+                            canvas && !canvas.closest('.is-hidden') && canvas.width > 0
+                        );
+                        const noteShown = Boolean(
+                            note &&
+                            !note.classList.contains('is-hidden') &&
+                            note.textContent.trim().length > 0
+                        );
+                        return canvasShown || noteShown;
+                    },
+                    undefined,
                     { timeout: 15000 }
                 );
             }
@@ -128,6 +152,10 @@ async function main() {
             if (expectedSection === 'board') {
                 if (m.boardRows < 7) {
                     throw new Error(`board did not render completely after '${cmd}'`);
+                }
+            } else if (m.noteVisible) {
+                if (!(m.noteChars > 0)) {
+                    throw new Error(`decision summary is empty after '${cmd}'`);
                 }
             } else if (!(m.canvasWidth > 0 && m.canvasHeight > 0)) {
                 throw new Error(
@@ -169,7 +197,9 @@ async function main() {
             console.log(
                 `  ${r.label.padEnd(12)} section=${String(r.section).padEnd(8)} ` +
                     `${r.scroll}/${r.client}px (overflow ${r.overflow}) ` +
-                    `canvas=${r.canvasWidth}x${r.canvasHeight}`
+                    (r.noteVisible
+                        ? `note=${r.noteChars} chars`
+                        : `canvas=${r.canvasWidth}x${r.canvasHeight}`)
             );
         }
     } finally {

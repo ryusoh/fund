@@ -460,8 +460,9 @@ describe('analysis lab 2-view controller (WO5)', () => {
         const { root } = await setupLab();
         expect(lab.getActiveAnalysisConfig()).toBeNull();
         expect(lab.getAnalysisSymbols()).toEqual(['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']);
-        // Carousel order: positions first (index order), watchlist after.
-        expect(lab.getValuationSymbols()).toEqual(['ANET', 'GOOG', 'PDD', 'VT', 'AEHR', 'CBRS']);
+        // Carousel order: positions first (index order), watchlist after, and
+        // Gate 1 (thesis broken) tickers excluded.
+        expect(lab.getValuationSymbols()).toEqual(['ANET', 'GOOG', 'PDD', 'VT', 'AEHR']);
 
         const rows = Array.from(root.querySelectorAll('.decision-board .board-row')).slice(1);
         expect(rows).toHaveLength(6);
@@ -539,6 +540,22 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(mockCtx.fillText.mock.calls.map((c) => c[0])).toContain('+10Y');
 
         expect(lab.showTickerDecision('UNKNOWN')).toBeNull();
+    });
+
+    it('shows the summary text instead of a chart for a Gate 1 ticker, and restores the chart after', async () => {
+        const { root } = await setupLab();
+        const note = root.querySelector('#decisionChartNote');
+        const wrap = root.querySelector('#decisionChartWrap');
+
+        const broken = lab.showTickerDecision('CBRS');
+        expect(broken.text).toContain('Gate 1 THESIS BROKEN');
+        expect(wrap.classList.contains('is-hidden')).toBe(true);
+        expect(note.classList.contains('is-hidden')).toBe(false);
+        expect(note.textContent).toContain('Gate 1 THESIS BROKEN');
+
+        lab.showTickerDecision('GOOG');
+        expect(note.classList.contains('is-hidden')).toBe(true);
+        expect(wrap.classList.contains('is-hidden')).toBe(false);
         const boardSnap = lab.showDecisionBoard();
         expect(boardSnap.rows).toHaveLength(6);
         expect(lab.getActiveAnalysisConfig()).toBeNull();

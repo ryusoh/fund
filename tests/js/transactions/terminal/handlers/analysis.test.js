@@ -11,7 +11,7 @@ jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
     })),
     showTickerDecision: jest.fn(),
     getAnalysisSymbols: jest.fn(() => ['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']),
-    getValuationSymbols: jest.fn(() => ['ANET', 'GOOG', 'PDD', 'VT', 'AEHR', 'CBRS']),
+    getValuationSymbols: jest.fn(() => ['ANET', 'GOOG', 'PDD', 'VT', 'AEHR']),
     getActiveAnalysisConfig: jest.fn(() => null),
     getActiveAnalysisHorizonMode: jest.fn(() => '2y'),
 }));
@@ -256,7 +256,7 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
 
         const symbols = await prewarmAnalysis();
 
-        expect(symbols).toEqual(['ANET', 'GOOG', 'PDD', 'VT', 'AEHR', 'CBRS']);
+        expect(symbols).toEqual(['ANET', 'GOOG', 'PDD', 'VT', 'AEHR']);
         expect(labModule.initAnalysisPane).toHaveBeenCalledWith(section);
         expect(section.classList.contains('is-hidden')).toBe(true);
         expect(appendMessage).not.toHaveBeenCalled();

@@ -39,7 +39,12 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       ignored there (pinch only resizes the plot timeline).
     - A valuation entry sets `activeChart = null` and reveals
       `#analysisSection` via `openTickerValuation()` (`horizonMode: '2y'`), i.e.
-      no terminal snapshot is printed.
+      no terminal snapshot is printed. Gate 1 (thesis broken) tickers are
+      **excluded from the carousel** — no forward valuation to chart, and their
+      summary text is a desktop/terminal surface.
+    - The mobile pane fills the same flex slot as the plot card (`max-height:
+none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
+      chart's box — at 390×844 both are 318×676 CSS px.
 - **Lazy loading & pane exclusivity:**
     - `handlers/analysis.js` lazy-loads `@pages/analysis/lab.js` on first use,
       initializes `#analysisSection`, and registers tracked symbols with
@@ -105,7 +110,8 @@ Rendered in `#decisionBoard` (`role="table"`), sorted by action urgency
 
 Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
 `js/pages/analysis/decisionChart.js`, paired with an accessible `aria-label`
-(`buildChartAriaLabel`) and a terminal text snapshot (`buildDecisionSnapshot`):
+(`buildChartAriaLabel`) and a terminal text snapshot (`buildDecisionSnapshot`).
+Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
 
 - **Logarithmic USD Y-axis & plot frame:** Reuses the strict no-overlap tick
   collision pipeline (`docs/ui/y-axis-tick-algorithm.md`,
@@ -126,12 +132,13 @@ Rendered on a DPR-scaled (`<= 2`) canvas via `renderDecisionChart` in
       point-in-time (`docs/data/pe-forward-pe-pipeline.md`).
     - _Mode 2 (`horizontal-bands`):_ When positive EPS history is absent (e.g.
       `VT`, `AEHR`), plots 1Y closes against horizontal current-thesis bands.
-    - Gate 1 (`THESIS BROKEN`) is **not** a chart mode: the chart keeps the
-      EPS-corridor/band frame and prints `THESIS BROKEN` in the red status notice
-      (`paintStatusNotice`). The snapshot text carries the detail
-      (`Gate 1 THESIS BROKEN (<reasons>, thesis-intact p N%)`). A broken thesis
-      generally has no forward terminal value left, so the right side renders
-      without corridor/rays.
+    - Gate 1 (`THESIS BROKEN`) is **not** a chart mode and has **no chart**: on
+      desktop the ticker view renders `#decisionChartNote` with the same summary
+      text the terminal prints (`buildDecisionSnapshot().text`, headline in red)
+      and hides `#decisionChartWrap`; mobile omits these tickers from the
+      carousel entirely. The detail line is
+      `Gate 1 THESIS BROKEN (<reasons>, thesis-intact p N%)`. A broken thesis has
+      no forward terminal value left, so a corridor would render empty.
 - **Right side (Future — `2y` default or full horizon `T` via `all`):**
     - Plots dashed iso-CAGR entry-value curves $V(r, t) = E[TV_T]/(1 + r)^{T - t}$
       and three scenario total-return account-value rays $V_i(t) = P_0(1 + r_i)^t$

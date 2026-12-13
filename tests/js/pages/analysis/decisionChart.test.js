@@ -233,7 +233,6 @@ describe('decisionChart (WO4)', () => {
         // forward valuation left after its scenarios retired, so the chart keeps
         // the past price/band frame and paints the state as a status line.
         expect(cbrsGeo.mode).toBe('horizontal-bands');
-        expect(cbrsGeo.thesisBroken).toBe(true);
         expect(cbrsGeo.futureCurves).toEqual([]);
         expect(cbrsGeo.scenarioRays).toEqual([]);
     });

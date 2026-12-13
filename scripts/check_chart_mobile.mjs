@@ -16,10 +16,11 @@
  *   4. no page error / console error while the chart was open.
  *
  * After the 19 plot charts it keeps swiping into the per-ticker valuation tail
- * and asserts, per tracked symbol, that `#analysisSection` is revealed, the plot
- * pane is hidden, the decision canvas painted, and the order is holdings first
- * then watchlist (computed from `data/analysis/index.json` +
- * `data/holdings_details.json`, not from the app). `--only` skips this pass.
+ * and asserts that `#analysisSection` is revealed, the plot pane is hidden, the
+ * decision canvas painted, Gate 1 (thesis broken) tickers are absent, and the
+ * order is holdings first then watchlist (computed from
+ * `data/analysis/index.json` + `data/holdings_details.json`, not from the app).
+ * `--only` skips this pass.
  *
  * A chart that paints nothing because a `/data/` request 404ed is reported as
  * SKIP (the stacked-area family reads gitignored `data/output/figures/*.json`
@@ -295,10 +296,13 @@ async function readValuationState(page) {
         } catch {
             active = null;
         }
+        const note = section.querySelector('#decisionChartNote');
         const box = canvas.getBoundingClientRect();
         return {
             active,
             painted,
+            noteVisible: Boolean(note && !note.classList.contains('is-hidden')),
+            noteChars: note ? note.textContent.trim().length : 0,
             analysisVisible: !section.classList.contains('is-hidden'),
             plotHidden: plot.classList.contains('is-hidden'),
             canvasWidth: Math.round(box.width),
@@ -461,27 +465,42 @@ async function main() {
 
         // --- Per-ticker valuation tail (holdings first, watchlist after) ---
         if (!opts.only) {
-            const expected = await readExpectedValuationSymbols(base);
-            const symbols = expected.length > 0 ? await waitForValuationSymbols(page) : [];
-            if (expected.length === 0) {
+            const expectedOrder = await readExpectedValuationSymbols(base);
+            const symbols = expectedOrder.length > 0 ? await waitForValuationSymbols(page) : [];
+            if (expectedOrder.length === 0) {
                 console.log('SKIP valuation carousel — analysis index unavailable');
             } else if (symbols.length === 0) {
                 failures += 1;
                 console.log('FAIL valuation carousel — the app loaded no valuation symbols');
             } else {
-                for (let i = 0; i < expected.length; i += 1) {
-                    const symbol = expected[i];
+                // The app leaves Gate 1 tickers out; what remains must keep the
+                // independent holdings-first order (subsequence check).
+                const positions = symbols.map((symbol) => expectedOrder.indexOf(symbol));
+                const ordered = positions.every(
+                    (position, index) =>
+                        position >= 0 && (index === 0 || position > positions[index - 1])
+                );
+                if (!ordered) {
+                    failures += 1;
+                    console.log(
+                        `FAIL valuation carousel order ${JSON.stringify(symbols)} — ` +
+                            `expected a subsequence of ${JSON.stringify(expectedOrder)}`
+                    );
+                }
+                for (let i = 0; i < symbols.length; i += 1) {
+                    const symbol = symbols[i];
                     errors.length = 0;
                     await swipeLeft(page);
                     const deadline = Date.now() + 5000;
                     let state = await readValuationState(page);
+                    const viewReady = (view) => view.painted > 0 && !view.noteVisible;
                     while (
                         Date.now() < deadline &&
                         !state.error &&
                         (!state.analysisVisible ||
                             !state.plotHidden ||
                             state.active !== symbol ||
-                            state.painted === 0)
+                            !viewReady(state))
                     ) {
                         await sleep(150);
                         state = await readValuationState(page);
@@ -501,6 +520,11 @@ async function main() {
                                 `showed ${state.active || 'nothing'}, expected ${symbol}`
                             );
                         }
+                        if (state.noteVisible) {
+                            stepFailures.push(
+                                'Gate 1 summary note shown — broken ticker leaked into the carousel'
+                            );
+                        }
                         if (state.painted === 0) {
                             stepFailures.push('decision canvas painted no pixels');
                         }
@@ -516,11 +540,14 @@ async function main() {
                         stepFailures.push(`page error: ${message}`);
                     }
                     const status = stepFailures.length === 0 ? 'PASS' : 'FAIL';
+                    const viewShape = {
+                        paintedSamples: state.painted,
+                        canvas: `${state.canvasWidth}x${state.canvasHeight}`,
+                    };
                     console.log(
-                        `${status} valuation ${symbol} ${JSON.stringify({
-                            paintedSamples: state.painted,
-                            canvas: `${state.canvasWidth}x${state.canvasHeight}`,
-                        })}${stepFailures.length ? ` — ${stepFailures.join('; ')}` : ''}`
+                        `${status} valuation ${symbol} ${JSON.stringify(viewShape)}${
+                            stepFailures.length ? ` — ${stepFailures.join('; ')}` : ''
+                        }`
                     );
                     if (stepFailures.length === 0) {
                         checkedValuations += 1;

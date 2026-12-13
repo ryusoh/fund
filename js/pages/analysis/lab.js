@@ -22,6 +22,8 @@ import { getSelectedCurrency, whenTransactionDataReady } from '../../transaction
 let paneRoot = null;
 let decisionBoardEl = null;
 let decisionChartCanvas = null;
+let decisionChartWrap = null;
+let decisionChartNote = null;
 let detachChartInteractions = null;
 
 const state = {
@@ -54,7 +56,7 @@ const PANE_MARKUP = `
                 data-analysis-section="ticker"
                 class="decision-ticker-section is-hidden"
             >
-                <div class="decision-chart-wrap">
+                <div class="decision-chart-wrap" id="decisionChartWrap">
                     <canvas
                         id="decisionChartCanvas"
                         class="pane-canvas"
@@ -62,6 +64,12 @@ const PANE_MARKUP = `
                         aria-label="Ticker valuation corridor and decision chart"
                     ></canvas>
                 </div>
+                <div
+                    class="decision-note is-hidden"
+                    id="decisionChartNote"
+                    role="note"
+                    aria-label="Ticker decision summary"
+                ></div>
             </section>
         </div>
     </div>
@@ -428,6 +436,8 @@ function resolvePaneElements(rootEl) {
     syncPaneChartColors();
     decisionBoardEl = rootEl.querySelector('#decisionBoard');
     decisionChartCanvas = rootEl.querySelector('#decisionChartCanvas');
+    decisionChartWrap = rootEl.querySelector('#decisionChartWrap');
+    decisionChartNote = rootEl.querySelector('#decisionChartNote');
 }
 
 function makeEl(tag, className, textContent = null) {
@@ -603,28 +613,50 @@ function currentChartPayload() {
     };
 }
 
-function renderTickerDecision(config) {
+function renderDecisionNote(noteEl, snapshot, fallbackSymbol) {
+    const text = String(snapshot?.text || '').trim();
+    const [headline, ...rest] = text.split('\n');
+    noteEl.replaceChildren(
+        makeEl('div', 'decision-note-headline', headline || `${fallbackSymbol} THESIS BROKEN`),
+        makeEl('div', 'decision-note-body', rest.join('\n'))
+    );
+}
+
+function renderTickerDecision(config, snapshot) {
     if (!config) {
         return;
     }
-    if (decisionChartCanvas) {
-        renderDecisionChart(
-            decisionChartCanvas,
-            {
-                config,
-                history: config.history || unavailableHistory(config.symbol),
-                decision: config.decision,
-                metrics: config.metrics,
-                horizonMode: state.horizonMode,
-            },
-            PANE_CHART_COLORS
-        );
-        if (!detachChartInteractions) {
-            detachChartInteractions = attachDecisionChartInteractions(decisionChartCanvas, () => ({
-                payload: currentChartPayload(),
-                colors: PANE_CHART_COLORS,
-            }));
+    // A broken thesis has no forward valuation to draw; the pane shows the same
+    // summary text the terminal prints instead of an empty corridor chart.
+    const thesisBroken = Boolean(config.decision?.gate1Broken);
+    if (decisionChartWrap) {
+        decisionChartWrap.classList.toggle('is-hidden', thesisBroken);
+    }
+    if (decisionChartNote) {
+        if (thesisBroken) {
+            renderDecisionNote(decisionChartNote, snapshot, config.symbol);
         }
+        decisionChartNote.classList.toggle('is-hidden', !thesisBroken);
+    }
+    if (thesisBroken || !decisionChartCanvas) {
+        return;
+    }
+    renderDecisionChart(
+        decisionChartCanvas,
+        {
+            config,
+            history: config.history || unavailableHistory(config.symbol),
+            decision: config.decision,
+            metrics: config.metrics,
+            horizonMode: state.horizonMode,
+        },
+        PANE_CHART_COLORS
+    );
+    if (!detachChartInteractions) {
+        detachChartInteractions = attachDecisionChartInteractions(decisionChartCanvas, () => ({
+            payload: currentChartPayload(),
+            colors: PANE_CHART_COLORS,
+        }));
     }
 }
 
@@ -682,8 +714,6 @@ export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
     state.activeSymbol = config.symbol;
     state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
     toggleSectionVisibility('ticker');
-    renderTickerDecision(config);
-    checkPaneViewportFit();
     const delta = config.decision?.weightDelta;
     const deltaUsd =
         !config.decision?.kellyUnavailable &&
@@ -695,10 +725,13 @@ export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
         deltaUsd !== null
             ? `${deltaUsd >= 0 ? '+' : '-'}${formatCompactCurrency(Math.abs(deltaUsd))}`
             : null;
-    return buildDecisionSnapshot(config, config.decision, config.metrics, {
+    const snapshot = buildDecisionSnapshot(config, config.decision, config.metrics, {
         deltaUsdFormatted,
         formatPrice: formatSnapshotPrice,
     });
+    renderTickerDecision(config, snapshot);
+    checkPaneViewportFit();
+    return snapshot;
 }
 
 export function getAnalysisSymbols() {
@@ -706,13 +739,18 @@ export function getAnalysisSymbols() {
 }
 
 /**
- * Carousel order: held positions first, then watchlist tickers, preserving the
- * analysis index order inside each group.
+ * Mobile carousel order: held positions first, then watchlist tickers,
+ * preserving the analysis index order inside each group. Gate 1 (thesis broken)
+ * tickers are left out — they have no forward valuation to chart and their
+ * summary is a desktop/terminal surface.
  */
 export function getValuationSymbols() {
     const held = [];
     const watchlist = [];
     for (const cfg of state.configs) {
+        if (cfg?.decision?.gate1Broken) {
+            continue;
+        }
         const shares = toFiniteNumber(cfg?.position?.shares);
         (shares !== null && shares > 0 ? held : watchlist).push(cfg.symbol);
     }

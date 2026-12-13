@@ -427,7 +427,8 @@ chart-crosshair-check:
 # Headless mobile chart gate: below 768px the terminal is hidden and charts switch
 # by touch swipe (js/pages/terminal/mobileControls.js) — a second activation path
 # the `plot` gate never exercises. Swipes through all 19 charts at 390x844, then
-# through the per-ticker valuation tail (holdings first, watchlist after), and
+# through the per-ticker valuation tail (holdings first, watchlist after, Gate 1
+# tickers excluded), and
 # fails if one view paints nothing (or the wrong pane is shown / a page error
 # fires). The lazy `performanceSeries` gate is the known trap: its five renderers
 # draw nothing when the series is empty. Requires the Chromium binary
