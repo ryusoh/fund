@@ -2,6 +2,8 @@
 
 Extracts structured information such as plain text and table preceding context
 from raw HTML, for use by SecProcessor and the table-building pipeline.
+
+Local modification: nonpositive context limits produce empty table context.
 """
 
 from __future__ import annotations
@@ -119,6 +121,8 @@ def _extract_dom_context_before(
         RuntimeError: raised when extraction fails.
     """
 
+    if max_chars <= 0:
+        return ""
     text_parts: list[str] = []
     total_len = 0
     for node in table_tag.previous_elements:
@@ -137,6 +141,21 @@ def _extract_dom_context_before(
         if _is_within_table(node, table_tag_ids=table_tag_ids):
             continue
         if isinstance(node, NavigableString):
+            boundary = ""
+            for ancestor in node.parents:
+                if not isinstance(ancestor, Tag):
+                    continue
+                ancestor_name = str(ancestor.name or "").lower()
+                if ancestor_name in _HEADING_TAGS:
+                    boundary = "heading"
+                    break
+                if _is_hidden_tag(ancestor):
+                    boundary = "hidden"
+                    break
+            if boundary == "heading":
+                break
+            if boundary == "hidden":
+                continue
             text = _normalize_whitespace(str(node))
             if not text:
                 continue
