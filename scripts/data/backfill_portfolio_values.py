@@ -7,6 +7,7 @@ import argparse
 from pathlib import Path
 from typing import Sequence
 
+import numpy as np
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +43,7 @@ def load_fx_history() -> pd.DataFrame:
     columns = []
     date_column = None
     for col in fx.columns:
-        if col.lower() == 'date':
+        if col.strip().lower() == 'date':
             date_column = col
             columns.append('date')
         else:
@@ -53,6 +54,8 @@ def load_fx_history() -> pd.DataFrame:
         raise ValueError('FX history must contain a "date" column.')
 
     fx['date'] = pd.to_datetime(fx['date']).dt.tz_localize(None)
+    if fx['date'].duplicated().any():
+        raise ValueError('FX history contains duplicate dates.')
     fx = fx.sort_values('date').set_index('date')
 
     missing = [col for col in REQUIRED_COLUMNS if col not in fx.columns]
@@ -60,13 +63,25 @@ def load_fx_history() -> pd.DataFrame:
         raise ValueError(
             f'FX history missing required columns: {missing}. Expected {list(REQUIRED_COLUMNS)}.'
         )
-    fx = fx[list(REQUIRED_COLUMNS)].astype(float)
+    try:
+        fx = fx[list(REQUIRED_COLUMNS)].astype(float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError('FX history rates must be finite positive numbers.') from exc
+    values = fx.to_numpy()
+    if not bool((np.isfinite(values) & (values > 0)).all()):
+        raise ValueError('FX history rates must be finite positive numbers.')
     return fx
 
 
 def compute_portfolio_values(portfolio_mv: pd.Series, fx_history: pd.DataFrame) -> pd.DataFrame:
     date_index = portfolio_mv.index
-    fx_history = fx_history.reindex(date_index).ffill().bfill()
+    fx_history = fx_history.reindex(date_index).ffill()
+    required = ['CNY', 'JPY', 'KRW']
+    if fx_history[required].isna().any().any():
+        raise ValueError('Portfolio dates have missing FX rates.')
+    values = fx_history[required].to_numpy(dtype=float)
+    if not bool((np.isfinite(values) & (values > 0)).all()):
+        raise ValueError('Portfolio dates have non-positive or non-finite FX rates.')
 
     df = pd.DataFrame(index=date_index)
     df['value_usd'] = portfolio_mv
