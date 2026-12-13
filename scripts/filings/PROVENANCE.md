@@ -16,6 +16,9 @@ unmodified, as the license requires). It became first-party code under
 
 ## Modifications relative to upstream
 
+- `fins/processors/html_financial_statement_common.py` (2026-12-14): recognize
+  month abbreviations with trailing periods, skip common missing-value markers
+  when choosing row labels, and guard year detection against non-finite values.
 - `engine/argument_validator.py` (2026-12-13): reject non-finite float and
   string-to-float values for JSON Schema `number` arguments.
 - `engine/processors/search_utils.py` (2026-12-13): preserve complete query
