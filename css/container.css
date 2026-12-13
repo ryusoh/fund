@@ -4,13 +4,20 @@
    Matches ryusoh.github.io top-right dock layout
    ========================================= */
 
+:root {
+    /* Canonical horizontal dock inset. The fixed currency (left) and nav (right)
+       docks define the page's content edges: mobile content blocks and the
+       terminal panes align their outer borders to this same gutter. */
+    --dock-inset: 20px;
+}
+
 /* Reset & Base */
 .container,
 .nav-container {
     position: fixed;
     z-index: 1000;
     top: 16px;
-    right: 20px;
+    right: var(--dock-inset);
     margin: 0;
     line-height: 1;
     box-sizing: border-box;
@@ -39,7 +46,7 @@
 @supports (right: env(safe-area-inset-right)) {
     .container,
     .nav-container {
-        right: calc(20px + env(safe-area-inset-right));
+        right: calc(var(--dock-inset) + env(safe-area-inset-right));
     }
 }
 

@@ -1,7 +1,7 @@
 #currencyToggleContainer {
     position: fixed;
     top: 16px;
-    left: 20px;
+    left: var(--dock-inset);
     display: flex;
     flex-direction: row;
     background-color: rgba(50, 50, 50, 0.4); /* Dark grey, half-transparent for dark theme */
@@ -23,7 +23,7 @@
 
 @supports (left: env(safe-area-inset-left)) {
     #currencyToggleContainer {
-        left: calc(20px + env(safe-area-inset-left));
+        left: calc(var(--dock-inset) + env(safe-area-inset-left));
     }
 }
 

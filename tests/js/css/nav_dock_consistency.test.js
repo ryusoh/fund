@@ -10,8 +10,14 @@ describe('nav dock consistency (matching ryusoh.github.io)', () => {
     it('positions the nav dock at top-right by default', () => {
         expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?position:\s*fixed;/);
         expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?top:\s*16px;/);
-        expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?right:\s*20px;/);
+        expect(css).toMatch(
+            /\.container,\s*\.nav-container\s*\{[\s\S]*?right:\s*var\(--dock-inset\);/
+        );
         expect(css).toMatch(/\.container,\s*\.nav-container\s*\{[\s\S]*?z-index:\s*1000;/);
+    });
+
+    it('defines the dock inset once as the canonical content gutter', () => {
+        expect(css).toMatch(/:root\s*\{[\s\S]*?--dock-inset:\s*20px;/);
     });
 
     it('keeps custom cursor persistent across view transitions', () => {
@@ -25,6 +31,9 @@ describe('nav dock consistency (matching ryusoh.github.io)', () => {
     it('supports iOS safe-area top and right insets', () => {
         expect(css).toMatch(/@supports\s*\(\s*top:\s*env\(safe-area-inset-top\)\s*\)/);
         expect(css).toMatch(/@supports\s*\(\s*right:\s*env\(safe-area-inset-right\)\s*\)/);
+        expect(css).toMatch(
+            /right:\s*calc\(var\(--dock-inset\)\s*\+\s*env\(safe-area-inset-right\)\)/
+        );
     });
 
     it('uses 30x30 square buttons with 4px border-radius', () => {

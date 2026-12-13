@@ -157,11 +157,15 @@ a.nav-back {
         background-size: cover !important; /* Cover the entire viewport */
     }
     .content-block {
-        width: calc(100% - 30px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+        /* Outer borders align to the fixed currency (left) and nav (right) docks. */
+        width: calc(
+            100% - (var(--dock-inset) * 2) - env(safe-area-inset-left, 0px) -
+                env(safe-area-inset-right, 0px)
+        );
         display: block; /* Reset from table to block for mobile scrolling */
         max-width: none; /* Reset max-width */
-        margin-left: calc(15px + env(safe-area-inset-left, 0px));
-        margin-right: calc(15px + env(safe-area-inset-right, 0px));
+        margin-left: calc(var(--dock-inset) + env(safe-area-inset-left, 0px));
+        margin-right: calc(var(--dock-inset) + env(safe-area-inset-right, 0px));
         margin-top: 10px;
         margin-bottom: calc(55px + env(safe-area-inset-bottom, 0px));
         box-sizing: border-box;

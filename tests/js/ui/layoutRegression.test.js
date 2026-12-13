@@ -24,7 +24,7 @@ describe('CSS Layout Regression Tests', () => {
     describe('Mobile Content Block', () => {
         it('should enforce display: block and dock-aligned width for .content-block on mobile', () => {
             const expectedRuleRegex =
-                /\.content-block\s*\{[^}]*width:\s*calc\([^}]*100%\s*-\s*30px[^}]*\);[^}]*display:\s*block;[^}]*max-width:\s*none;[^}]*\}/s;
+                /\.content-block\s*\{[^}]*width:\s*calc\([^}]*var\(--dock-inset\)[^}]*\);[^}]*display:\s*block;[^}]*max-width:\s*none;[^}]*\}/s;
 
             expect(layoutCssContent).toMatch(expectedRuleRegex);
 
@@ -36,6 +36,25 @@ describe('CSS Layout Regression Tests', () => {
 
                 expect(lastMediaQuery).toBeGreaterThan(-1);
             }
+        });
+
+        it('should align the mobile content-block borders to the dock gutter', () => {
+            // The base `.content-block` rule is the desktop block; pick the
+            // mobile override, the one that derives from the dock gutter.
+            const rules = [...layoutCssContent.matchAll(/\.content-block\s*\{([^}]*)\}/gs)];
+            const mobile = rules.find((rule) => rule[1].includes('var(--dock-inset)'));
+            expect(mobile).toBeDefined();
+            const body = mobile[1];
+
+            // Width drops one dock gutter per side; both margins sit on the gutter
+            // the currency/nav docks are fixed at.
+            expect(body).toMatch(/width:\s*calc\([^)]*var\(--dock-inset\)/);
+            expect(body).toMatch(
+                /margin-left:\s*calc\(var\(--dock-inset\)\s*\+\s*env\(safe-area-inset-left/
+            );
+            expect(body).toMatch(
+                /margin-right:\s*calc\(var\(--dock-inset\)\s*\+\s*env\(safe-area-inset-right/
+            );
         });
     });
 });

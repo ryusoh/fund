@@ -71,9 +71,13 @@
 
     .transaction-container {
         max-width: none;
-        width: calc(100% - 30px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-        margin-left: calc(15px + env(safe-area-inset-left, 0px));
-        margin-right: calc(15px + env(safe-area-inset-right, 0px));
+        /* Outer borders align to the fixed currency (left) and nav (right) docks. */
+        width: calc(
+            100% - (var(--dock-inset) * 2) - env(safe-area-inset-left, 0px) -
+                env(safe-area-inset-right, 0px)
+        );
+        margin-left: calc(var(--dock-inset) + env(safe-area-inset-left, 0px));
+        margin-right: calc(var(--dock-inset) + env(safe-area-inset-right, 0px));
         padding: 0;
         margin-top: calc(75px + env(safe-area-inset-top, 0px));
         margin-bottom: calc(55px + env(safe-area-inset-bottom, 0px));

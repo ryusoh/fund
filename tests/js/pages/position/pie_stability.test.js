@@ -33,15 +33,16 @@ describe('Position page pie chart stability & table mobile bounds (TDD)', () => 
         );
         // Table must have smooth momentum vertical scrolling
         expect(layoutCss).toMatch(/\.table-responsive-container\s*\{[\s\S]*?overflow-y:\s*auto/);
-        // Table margin and width must align with currency toggle (left 15px) and nav container (right 15px)
+        // Table borders must align with the fixed currency (left) and nav (right)
+        // docks, which define the canonical gutter (--dock-inset).
         expect(layoutCss).toMatch(
-            /\.content-block\s*\{[\s\S]*?margin-left:\s*calc\(15px\s*\+\s*env\(safe-area-inset-left,\s*0px\)\)/
+            /\.content-block\s*\{[\s\S]*?margin-left:\s*calc\(var\(--dock-inset\)\s*\+\s*env\(safe-area-inset-left,\s*0px\)\)/
         );
         expect(layoutCss).toMatch(
-            /\.content-block\s*\{[\s\S]*?margin-right:\s*calc\(15px\s*\+\s*env\(safe-area-inset-right,\s*0px\)\)/
+            /\.content-block\s*\{[\s\S]*?margin-right:\s*calc\(var\(--dock-inset\)\s*\+\s*env\(safe-area-inset-right,\s*0px\)\)/
         );
         expect(layoutCss).toMatch(
-            /\.content-block\s*\{[\s\S]*?width:\s*calc\([\s\S]*?100%\s*-\s*30px/
+            /\.content-block\s*\{[\s\S]*?width:\s*calc\([\s\S]*?var\(--dock-inset\)/
         );
     });
 });
