@@ -143,6 +143,36 @@ def test_sentence_window_building_respects_hit_position_and_character_budget(
 
 
 @pytest.mark.parametrize(
+    ("text", "query", "max_chars", "expected"),
+    [
+        ("prefix revenue", "revenue", 7, "revenue"),
+        ("prefix revenue suffix", "revenue", 10, " revenue s"),
+        ("abcdefghij", "abcdefghij", 4, "abcd"),
+    ],
+)
+def test_truncate_around_query_keeps_full_anchor_when_it_fits(
+    text: str, query: str, max_chars: int, expected: str
+) -> None:
+    assert search_utils._truncate_around_query(text, query, max_chars) == expected
+
+
+@pytest.mark.parametrize(
+    ("content", "query", "max_chars", "expected"),
+    [
+        ("", "cash", 8, []),
+        ("cash", "", 8, []),
+        ("cash", "cash", 0, []),
+        ("revenue", "revenue", 3, []),
+        ("cash abcdefghijklmno end", "cash", 8, ["cash abc"]),
+    ],
+)
+def test_fallback_character_windows_reject_invalid_bounds_and_obey_character_cap(
+    content: str, query: str, max_chars: int, expected: list[str]
+) -> None:
+    assert search_utils._fallback_char_window_snippets(content, query, max_chars) == expected
+
+
+@pytest.mark.parametrize(
     ("content", "query", "expected_match"),
     [
         ("Revenue increased.", "revenue", "Revenue"),
