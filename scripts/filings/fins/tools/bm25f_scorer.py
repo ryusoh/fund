@@ -5,6 +5,9 @@ This module provides low-intrusion multi-field lexical ranking for
 - builds a document-level lexical index from section summary fields.
 - computes a BM25F-style score for a single search hit.
 - only enhances ranking; retrieval is out of scope.
+
+Local modification: tokenize query text case-insensitively to match normalized
+section fields.
 """
 
 from __future__ import annotations
@@ -289,4 +292,4 @@ def _tokenize(text: str) -> list[str]:
         RuntimeError: raised when tokenization fails.
     """
 
-    return _TOKEN_PATTERN.findall(text)
+    return _TOKEN_PATTERN.findall(text.lower())
