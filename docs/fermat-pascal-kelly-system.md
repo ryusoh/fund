@@ -186,6 +186,11 @@ Decision Board and Chart (UI layout spec in
 [docs/ui/analysis-ui.md](ui/analysis-ui.md)); and `js/pages/analysis/lab.js`
 powers interactive belief-gap scenario testing.
 
+Every new `scripts/analysis/*.py` module should wire its execution path on first
+landing: nightly refresh (`sync_configs.py` / `analysis-sync.yml`), periodic
+audit (`prediction-sweep.yml` / `quarterly-audit.yml`), live-repo `pytest`
+ledger validation, or intentionally local/interactive CLI usage.
+
 Cross-layer mathematical and documentation consistency is enforced continuously:
 
 | Verification Gate                                          | Scope & Invariants Enforced                                                                                             |

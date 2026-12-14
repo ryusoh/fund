@@ -35,6 +35,10 @@ accounts. Concentrate on:
   `Math.random()` — throw and fail closed.
 - **Header parity:** keep security headers consistent between the static site
   (`_headers`) and worker responses; the weaker surface is the weak link.
+- **Bandit `# nosec` comments:** keep `# nosec Bxxx` standalone at the end of a
+  line and put the rationale on the preceding comment line (`bandit` parses
+  trailing words after `# nosec` as test IDs and emits `Test in comment`
+  warnings).
 
 ## Removing dead code
 

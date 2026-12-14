@@ -219,7 +219,10 @@ visual is a draft marked "visual review required".
   point-in-time findings, proposals, and archived design/WO history. Prose docs
   use lowercase kebab-case filenames; `README.md` and thesis ticker/evidence
   files are the exceptions. `make docs-check` enforces the categories, names,
-  index coverage, and repo-local references.
+  index coverage, and repo-local references. Fold documentation for
+  implemented changes directly into the existing living spec (without citing
+  external inspiration sites) and reserve `docs/research/` for standalone
+  point-in-time studies.
 
 ## Subsystem landmines
 
