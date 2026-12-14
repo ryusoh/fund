@@ -10,6 +10,7 @@ jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
         residualTargetCash: 0.311,
     })),
     showTickerDecision: jest.fn(),
+    getTickerDecisionSnapshot: jest.fn(),
     getAnalysisSymbols: jest.fn(() => ['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']),
     getValuationSymbols: jest.fn(() => ['ANET', 'GOOG', 'PDD', 'VT', 'AEHR']),
     getActiveAnalysisConfig: jest.fn(() => null),
@@ -207,6 +208,7 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(typeof realLab.initAnalysisPane).toBe('function');
         expect(typeof realLab.showDecisionBoard).toBe('function');
         expect(typeof realLab.showTickerDecision).toBe('function');
+        expect(typeof realLab.getTickerDecisionSnapshot).toBe('function');
         expect(typeof realLab.getAnalysisSymbols).toBe('function');
         expect(typeof realLab.getActiveAnalysisConfig).toBe('function');
         expect(typeof realLab.getActiveAnalysisHorizonMode).toBe('function');
@@ -288,5 +290,44 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
             document.getElementById('runningAmountSection').classList.contains('is-hidden')
         ).toBe(true);
         expect(appendMessage).not.toHaveBeenCalled();
+    });
+
+    it('treats Gate 1 (thesis broken) tickers like a stats command without opening the pane', async () => {
+        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce({
+            symbol: 'CBRS',
+            gate1Broken: true,
+            text: 'CBRS: AVOID · THESIS BROKEN · Mean n/a · n/a\nGate 1 THESIS BROKEN (thesis-intact p 15%)',
+        });
+
+        await handlePlotCommand(['val', 'cbrs'], { appendMessage });
+
+        expect(labModule.initAnalysisPane).toHaveBeenCalledTimes(1);
+        expect(labModule.getTickerDecisionSnapshot).toHaveBeenCalledWith('CBRS');
+        expect(labModule.showTickerDecision).not.toHaveBeenCalled();
+        expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
+            true
+        );
+        expect(
+            document.querySelector('.table-responsive-container').classList.contains('is-hidden')
+        ).toBe(false);
+        expect(appendMessage).toHaveBeenCalledWith(
+            expect.stringContaining('CBRS: AVOID · THESIS BROKEN')
+        );
+
+        // With the Decision Board open, `cbrs` shortcut prints summary without disturbing the board
+        await handlePlotCommand(['val'], { appendMessage });
+        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce({
+            symbol: 'CBRS',
+            gate1Broken: true,
+            text: 'CBRS: AVOID · THESIS BROKEN · Mean n/a · n/a\nGate 1 THESIS BROKEN (thesis-intact p 15%)',
+        });
+        expect(await handleActiveValuationShortcut('cbrs', [], { appendMessage })).toBe(true);
+        expect(labModule.showTickerDecision).not.toHaveBeenCalled();
+        expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
+            false
+        );
+        expect(appendMessage).toHaveBeenLastCalledWith(
+            expect.stringContaining('Gate 1 THESIS BROKEN')
+        );
     });
 });

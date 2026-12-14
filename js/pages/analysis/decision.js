@@ -1547,6 +1547,7 @@ export function buildDecisionSnapshot(config, decision, metricsArg = null, optio
         name: cfg.name || symbol,
         verdict,
         verdictCode: orNull(dec.verdictCode),
+        gate1Broken: Boolean(dec.gate1Broken),
         zone: orNull(dec.zone),
         meanCagr: orNull(metrics.expectedCagr),
         geoCagr: orNull(metrics.geometricCagr),

@@ -703,17 +703,7 @@ export function showDecisionBoard() {
     return board;
 }
 
-export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
-    const norm = String(symbol || '')
-        .trim()
-        .toUpperCase();
-    const config = state.configs.find((cfg) => cfg.symbol === norm);
-    if (!config) {
-        return null;
-    }
-    state.activeSymbol = config.symbol;
-    state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
-    toggleSectionVisibility('ticker');
+function buildConfigSnapshot(config) {
     const delta = config.decision?.weightDelta;
     const deltaUsd =
         !config.decision?.kellyUnavailable &&
@@ -725,10 +715,35 @@ export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
         deltaUsd !== null
             ? `${deltaUsd >= 0 ? '+' : '-'}${formatCompactCurrency(Math.abs(deltaUsd))}`
             : null;
-    const snapshot = buildDecisionSnapshot(config, config.decision, config.metrics, {
+    return buildDecisionSnapshot(config, config.decision, config.metrics, {
         deltaUsdFormatted,
         formatPrice: formatSnapshotPrice,
     });
+}
+
+export function getTickerDecisionSnapshot(symbol) {
+    const norm = String(symbol || '')
+        .trim()
+        .toUpperCase();
+    const config = state.configs.find((cfg) => cfg.symbol === norm);
+    if (!config) {
+        return null;
+    }
+    return buildConfigSnapshot(config);
+}
+
+export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
+    const norm = String(symbol || '')
+        .trim()
+        .toUpperCase();
+    const config = state.configs.find((cfg) => cfg.symbol === norm);
+    if (!config) {
+        return null;
+    }
+    state.activeSymbol = config.symbol;
+    state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
+    toggleSectionVisibility('ticker');
+    const snapshot = buildConfigSnapshot(config);
     renderTickerDecision(config, snapshot);
     checkPaneViewportFit();
     return snapshot;

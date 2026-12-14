@@ -122,8 +122,24 @@ async function handleTickerSubcommand(lab, rawSymbol, horizonMode, appendMessage
         return;
     }
 
-    const section = await openAnalysisPane(lab);
+    const section = await initPane(lab);
     if (!section) {
+        appendMessage('Valuation pane is not available on this page.');
+        return;
+    }
+
+    // Gate 1 (thesis broken) tickers have no forward valuation to chart;
+    // behave like a `stats` command and print only the summary text.
+    const preview =
+        typeof lab.getTickerDecisionSnapshot === 'function'
+            ? lab.getTickerDecisionSnapshot(symbol)
+            : null;
+    if (preview?.gate1Broken) {
+        appendMessage(preview.text);
+        return;
+    }
+
+    if (!(await openAnalysisPane(lab))) {
         appendMessage('Valuation pane is not available on this page.');
         return;
     }

@@ -547,6 +547,12 @@ describe('analysis lab 2-view controller (WO5)', () => {
         const note = root.querySelector('#decisionChartNote');
         const wrap = root.querySelector('#decisionChartWrap');
 
+        const brokenSnap = lab.getTickerDecisionSnapshot('cbrs');
+        expect(brokenSnap.gate1Broken).toBe(true);
+        expect(brokenSnap.text).toContain('Gate 1 THESIS BROKEN');
+        expect(lab.getActiveAnalysisConfig()).toBeNull();
+        expect(lab.getTickerDecisionSnapshot('UNKNOWN')).toBeNull();
+
         const broken = lab.showTickerDecision('CBRS');
         expect(broken.text).toContain('Gate 1 THESIS BROKEN');
         expect(wrap.classList.contains('is-hidden')).toBe(true);

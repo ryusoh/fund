@@ -139,11 +139,12 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
       `consensusEpsCagr2y`, or `model.preferences.preferredMetric`, emits a
       compact `Quality:` line in terminal text and populates `qualitySummary`
       (omitted when absent).
-    - Gate 1 (`THESIS BROKEN`) is **not** a chart mode and has **no chart**: on
-      desktop the ticker view renders `#decisionChartNote` with the same summary
-      text the terminal prints (`buildDecisionSnapshot().text`, headline in red)
-      and hides `#decisionChartWrap`; mobile omits these tickers from the
-      carousel entirely. The detail line is
+    - Gate 1 (`THESIS BROKEN`) is **not** a chart mode and has **no chart**:
+      terminal commands (`plot valuation <TICKER>` / `p val <TICKER>` and the
+      `<TICKER>` shortcut) treat it like a `stats` command — printing
+      `buildDecisionSnapshot().text` to `#terminalOutput` without opening or
+      altering `#analysisSection`; mobile omits these tickers from the carousel
+      entirely. The detail line is
       `Gate 1 THESIS BROKEN (<reasons>, thesis-intact p N%)`. A broken thesis has
       no forward terminal value left, so a corridor would render empty.
 - **Right side (Future — `2y` default or full horizon `T` via `all`):**

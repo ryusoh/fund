@@ -173,6 +173,25 @@ async function main() {
             }
         };
 
+        // Gate 1 (thesis broken) tickers behave like `stats` commands: print
+        // summary text to #terminalOutput without revealing #analysisSection.
+        await runCommand(page, 'p val cbrs');
+        await page.waitForFunction(
+            () => {
+                const out = document.querySelector('#terminalOutput');
+                return Boolean(out && out.textContent.includes('Gate 1 THESIS BROKEN'));
+            },
+            undefined,
+            { timeout: 15000 }
+        );
+        const cbrsSectionHidden = await page.evaluate(() => {
+            const sec = document.querySelector('#analysisSection');
+            return Boolean(sec && sec.classList.contains('is-hidden'));
+        });
+        if (!cbrsSectionHidden) {
+            throw new Error("expected #analysisSection to stay hidden after 'p val cbrs'");
+        }
+
         await visit('board', 'plot valuation', 'board');
         await visit('goog-2y', 'plot valuation goog', 'ticker');
         await visit('goog-all', 'plot valuation goog all', 'ticker');
@@ -180,7 +199,6 @@ async function main() {
         await visit('pdd-2y', 'p val pdd', 'ticker');
         await visit('vt-2y', 'p val vt', 'ticker');
         await visit('aehr-2y', 'p val aehr', 'ticker');
-        await visit('cbrs-2y', 'p val cbrs', 'ticker');
 
         const clients = results.map((r) => r.client);
         const spread = Math.max(...clients) - Math.min(...clients);
