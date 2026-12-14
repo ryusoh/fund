@@ -153,6 +153,52 @@ def test_python_js_math_parity_on_live_and_edge_configs() -> None:
                     }
                 ],
             },
+            {
+                "symbol": "MISSINGPE",
+                "model": {"preferences": {"horizon": 5, "kellyScale": 0.5}},
+                "market": {"price": 100.0, "eps": 5.0},
+                "risk": {"volatility": 0.25},
+                "scenarios": [
+                    {"id": "base", "name": "Base", "prob": 1.0, "growth": {"epsCagr": 0.1}}
+                ],
+            },
+            {
+                "symbol": "ZEROEPSOVR",
+                "model": {"preferences": {"horizon": 5, "overrides": {"eps": 0}}},
+                "market": {"price": 100.0, "eps": 5.0},
+                "risk": {"volatility": 0.25},
+                "scenarios": [
+                    {
+                        "id": "base",
+                        "name": "Base",
+                        "prob": 1.0,
+                        "growth": {"epsCagr": 0.1},
+                        "valuation": {"exitPe": 20.0},
+                    }
+                ],
+            },
+            {
+                "symbol": "MKTVOL_RETIRED",
+                "model": {"preferences": {"horizon": 5, "kellyScale": 0.5}},
+                "market": {"price": 100.0, "eps": 5.0, "volatility": 0.30},
+                "risk": {},
+                "scenarios": [
+                    {
+                        "id": "old",
+                        "name": "  retired - Old",
+                        "prob": 0.5,
+                        "growth": {"epsCagr": -0.2},
+                        "valuation": {"exitPe": 5.0},
+                    },
+                    {
+                        "id": "base",
+                        "name": "Base",
+                        "prob": 1.0,
+                        "growth": {"epsCagr": 0.1},
+                        "valuation": {"exitPe": 20.0},
+                    },
+                ],
+            },
         ]
     )
 
@@ -182,7 +228,18 @@ def _assert_config_parity(cfg: dict[str, Any], js_out: dict[str, Any]) -> None:
         _, _, scenario_returns = metrics
         prefs = (py_cfg.get("model") or {}).get("preferences") or {}
         overrides = prefs.get("overrides") or {}
-        sigma = overrides.get("volatility", (py_cfg.get("risk") or {}).get("volatility"))
+        sigma = next(
+            (
+                v
+                for v in (
+                    overrides.get("volatility"),
+                    (py_cfg.get("risk") or {}).get("volatility"),
+                    (py_cfg.get("market") or {}).get("volatility"),
+                )
+                if v is not None and v != ""
+            ),
+            None,
+        )
         resid_sigma = compute_residual_volatility(sigma, scenario_returns)
         rf = prefs.get("riskFreeRate", 0.04)
         kelly_scale = prefs.get("kellyScale", 0.5)
