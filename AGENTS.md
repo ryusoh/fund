@@ -185,9 +185,11 @@ visual is a draft marked "visual review required".
   the user's browser is UTC+8 — a date off-by-one can be green in tests and
   wrong in the browser. Read `docs/testing-notes.md` before debugging an odd
   JS test.
-- `make type` runs mypy (blocking) and JS `tsc` (blocking — CI-enforced via the
-  `tsc-js` pre-commit hook; keep the strict-error count from rising;
-  `docs/frontend/js-typing-strategy.md`).
+- `make type` runs mypy (blocking) and JS `tsc` (blocking — CI-enforced via
+  `tsc-js` and `tsc-js-tests-ratchet`; `docs/frontend/js-typing-strategy.md`).
+  When touching a JS file or JS test, clear any `tsc` errors in that file along
+  the way and lower `tests/js/.typecheck-baseline` to the new count until it
+  reaches `0`.
 - Python tools (`ruff`, `black`, `mypy`, `pytest`, `diff-cover`) live in
   `venv/bin/`. A linked worktree has no local `venv/`: `make` resolves the
   main checkout's, and direct calls use

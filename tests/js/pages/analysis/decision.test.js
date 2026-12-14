@@ -555,7 +555,7 @@ describe('decision engine (WO3)', () => {
         const maxDate = [...goog.decision_journal]
             .map((e) => e.date)
             .sort()
-            .at(-1);
+            .slice(-1)[0];
         expect(latest.date).toBe(maxDate);
         expect(latest.review_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
