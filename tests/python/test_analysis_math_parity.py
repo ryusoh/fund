@@ -26,8 +26,9 @@ DECISION_JS = ROOT / "js" / "pages" / "analysis" / "decision.js"
 
 def _run_js_metrics(configs: list[dict]) -> list[dict]:
     script = (
+        'import fs from "node:fs";\n'
         f"import {{ computeMetrics }} from {json.dumps(DECISION_JS.as_uri())};\n"
-        "const configs = JSON.parse(process.argv[1]);\n"
+        'const configs = JSON.parse(fs.readFileSync(0, "utf8"));\n'
         "const out = configs.map((cfg) => {\n"
         "  const m = computeMetrics(cfg);\n"
         "  return {\n"
@@ -43,8 +44,9 @@ def _run_js_metrics(configs: list[dict]) -> list[dict]:
         "process.stdout.write(JSON.stringify(out));\n"
     )
     proc = subprocess.run(
-        ["node", "--input-type=module", "-e", script, json.dumps(configs)],
+        ["node", "--input-type=module", "-e", script],
         cwd=ROOT,
+        input=json.dumps(configs),
         check=True,
         capture_output=True,
         text=True,
