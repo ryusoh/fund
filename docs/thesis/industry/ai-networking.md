@@ -6,8 +6,8 @@
 # AI Data Center Networking – Industry Thesis
 
 - **Domain**: Cloud & AI Data Center Interconnect Infrastructure
-- **Related Portfolios**: ANET (Arista Networks), GOOG (Google Cloud / TPU Infrastructure)
-- **As of Date**: 2026-09-30
+- **Related Portfolios**: ANET (Arista Networks), GOOG (Google Cloud / TPU Infrastructure), NVDA (Spectrum-X / Photonics CPO), CLS (Watchlist, AI Switch/Rack ODM)
+- **As of Date**: 2026-12-14
 - **Time Horizon**: 3–7 Years
 - **Key Standards**: IEEE 802.3, Ultra Ethernet Consortium (UEC), RoCEv2, PCIe Gen 6/7
 
@@ -56,12 +56,12 @@ The industry is defined by two interlocking structural dynamics:
 ### 2.1 Silicon Layer
 
 - **Merchant Silicon Dominance**: Broadcom maintains leadership in high-radix switching silicon with Tomahawk 5 (51.2 Tbps, 64x800G) and Jericho 3AI (deep buffers, VOQ, cell-based fabric). Tomahawk 6 (102.4 Tbps) sets the benchmark for 1.6T generation.
-- **Nvidia Spectrum-X**: Nvidia is aggressively pushing its own merchant/semi-custom Ethernet silicon, bundling Spectrum-X switches with BlueField-3 DPUs and SuperNICs to control the entire Ethernet stack.
+- **Nvidia Spectrum-X**: Nvidia is aggressively pushing its own merchant/semi-custom Ethernet silicon, bundling Spectrum-X switches with BlueField-3/4 DPUs and SuperNICs to control the entire Ethernet stack. Per Dell'Oro Group 3Q 2026 AI back-end Ethernet switch tracking, NVIDIA (Spectrum-X) and Celestica (ODM) tied for #1 globally ahead of Arista (#3, +2pp share gain tempered by deferred revenue) and Cisco (#4), as AI back-end Ethernet sales more than doubled YoY and 1.6Tbps ports exceeded 1M units (following 2Q 2026 when AI back-end switch sales first surpassed front-end).
 
 ### 2.2 Systems & Network OS (NOS) Layer
 
 - **Arista Networks (ANET)**: Dominant high-radix switch vendor in cloud data centers with ~40%+ market share in 100G/400G/800G. Core differentiator is EOS (Extensible Operating System) — a single, state-driven binary with high programmability, fast self-healing, NetDL analytics, and deep hyperscaler operational integration.
-- **White-Box / ODMs + SONiC**: Hyperscalers (led by Microsoft and Meta) develop open-source NOS (SONiC) on top of ODM hardware (Accton, Celestica, Quanta). While white-box captures high volume in lower-tier fabrics, mission-critical AI back-end clusters and enterprise deployments favor branded, highly reliable systems like Arista.
+- **White-Box / ODMs + SONiC**: Hyperscalers (led by Microsoft and Meta) develop open-source NOS (SONiC) on top of ODM hardware (Accton, Celestica, Quanta). While branded systems retain enterprise and multi-tenant appeal, JDM/HPS ODMs now compete directly inside mission-critical AI back-end and scale-up fabrics: Celestica (tied #1 in Dell'Oro 3Q 2026 AI back-end Ethernet) scaled CCS Networking to $3,263.2M (+68% YoY; HPS ~$2.3B, 40% of revenue) in Q3 2026 and launched 1.6TbE Tomahawk 6 (`DS6000`/`DS6001` UEC/ESUN), Co-Packaged Optics (`DS6005` Davisson CPO), and dual-TH6 204.8 Tbps UALoE/UEC scale-up switches (`DS6010` for AMD `Helios`).
 - **Cisco Systems**: Incumbent enterprise leader trying to recapture cloud market share with Silicon One and 8000-series routers, but burdened by legacy codebase fragmentation.
 
 ### 2.3 Optical Interconnect Layer
@@ -106,11 +106,11 @@ The economic foundation of AI networking is hyperscaler capex. The top four hype
 In a multi-asset fund holding concentrated positions in technology and cloud infrastructure:
 
 1. **Capex Digestion Shock**: A macro tightening or AI ROI skepticism causes hyperscalers to pause or stretch datacenter deployment schedules. This simultaneously hits:
-    - Systems OEMs (Arista - ANET)
+    - Systems OEMs & ODMs (Arista - ANET, Celestica - CLS)
     - Cloud Hyperscalers (Google - GOOG)
-    - Semiconductor Foundries and Chip Vendors
+    - Semiconductor Foundries, GPU/Networking Silicon, and Chip Vendors (NVIDIA - NVDA)
 2. **Correlation Matrix Implication**:
-   Under normal market conditions, individual company betas suggest moderate co-movement. However, under an **Industry Capex Pause** or **Silicon Commoditization Shock**, the correlation between ANET, GOOG, and broader tech escalates to $\rho \ge 0.70$.
+   Under normal market conditions, individual company betas suggest moderate co-movement. However, under an **Industry Capex Pause** or **Silicon Commoditization Shock**, the correlation between ANET, GOOG, NVDA, CLS, and broader tech escalates to $\rho \ge 0.70$. Note that CLS acts both as an intra-sector white-box competitor to ANET and shares the same `ai_capex_bust` downside correlation.
 3. **Kelly Sizing Constraint**:
    Assuming zero correlation across holdings severely underestimates portfolio volatility ($\sigma_p^2 = \mathbf{w}^T \mathbf{\Sigma} \mathbf{w}$) and inflates optimal Kelly sizing by 2–3x. Sizing must explicitly reflect this shared industry factor.
 

@@ -273,6 +273,14 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-14 – Cross-ticker read-through from CLS onboarding (Dell'Oro #1 tie & custom-ASIC/AMD rack ramps)
+
+- What happened:
+    - Cross-ticker audit from the `CLS` watchlist onboarding ([cls-initial-thesis.md](../research/tickers/cls-initial-thesis.md)) confirmed via [Dell'Oro 3Q 2026](https://www.delloro.com/newsroom/ai-back-end-ethernet-sales-3q-2026/) that NVIDIA `Spectrum-X` tied with Celestica (`ODM`) for `#1` globally in AI back-end Ethernet switches (`1.6Tbps` ports `>1M` units), reinforcing NVIDIA's networking moat (`>$21B` Q3 FY27).
+    - Offsetting competitive & cycle signal: Celestica's [Oct 26, 2026 8-K Ex. 99.1](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000049/cls-20260930prcondensedfs.htm) (`$40.0B` FY27 outlook), [Q3 2026 10-Q](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000050/cls-20260930.htm), and partner releases corroborate accelerating non-NVIDIA rack-scale ecosystems (`Google TPU` U.S. expansion, `OpenAI/Broadcom Jalapeno` inference racks, and `AMD Helios MI450` racks with `DS6010` `UALoE/UEC` scale-up switches) alongside downstream hardware working-capital stretch (`CLS` `$4.51B` inventory, `$700.8M` sold A/R, projected 2027 net use of cash). Updated [cloud-ai-ecosystem](industry/cloud-ai-ecosystem.md) and [ai-networking](industry/ai-networking.md).
+- Impact on scenarios:
+    - **Scenarios (`0.20 / 0.50 / 0.30`, `20% / 8% / -10%`, `24x / 18x / 12x`), `overrides.eps` (`$8.36`), and `thesis_intact_probability` (`0.65`) unchanged.** Scheduled review remains `2027-03-05`.
+
 #### 2026-12-11 – Initial watchlist onboarding from deep-research run
 
 - What happened:

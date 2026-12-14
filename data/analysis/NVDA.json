@@ -198,7 +198,8 @@
             "Earnings quality and cash conversion drag: TTM GAAP net income includes +$30,965M pre-tax equity-securities marks (+$25,474M in 9M FY27); 9M FCF conversion fell to 69.2% ($113.67B vs $164.37B Non-GAAP net income) as AR jumped to $81,033M (64 DSO, 35% in two customers) and inventory hit $39,724M [Q3 FY27 10-Q; Ex. 99.2].",
             "Thin net liquid cash ex-equities: $53,512M cash & marketable debt minus $32,371M long-term debt ($25B Jun 2026 notes) leaves +$21,141M net liquid cash after $58.1B 9M equity purchases ($109.75B equity/VC portfolio) and $35.5B M&A/licenses (Groq, Poolside, pending Hugging Face) [Q3 FY27 10-Q].",
             "Gross margin step-down and custom-ASIC competition: Q4 FY27 GM guidance drops ~330 bps to 71.0%-72.0% on Rubin ramp; Broadcom raised FY27 AI revenue guidance to $125B (Dec 9) across 4 XPU customers while Google scales external TPU sales and AMD pushes MI400 [Q3 Ex. 99.1; Broadcom Q4 FY26 release].",
-            "Portfolio ai_capex overlap: Existing holdings ANET and GOOG already represent >50% direct portfolio exposure to AI hyperscaler capex, creating high downside correlation in ai_capex_bust."
+            "Portfolio ai_capex overlap: Existing holdings ANET and GOOG already represent >50% direct portfolio exposure to AI hyperscaler capex, creating high downside correlation in ai_capex_bust.",
+            "Cross-ticker custom-ASIC/open-rack competition & downstream working-capital stretch: Celestica's Q3 2026 8-K/10-Q ($40.0B FY27 outlook) and partner releases confirm scaling non-NVIDIA rack deployments (Google TPU U.S. expansion, OpenAI/Broadcom Jalapeno inference racks, AMD Helios MI450 with DS6010 UALoE/UEC switches), while CLS's $4.51B inventory, $700.8M sold A/R factoring, and projected 2027 net use of cash highlight downstream hardware cash-conversion stretch [CLS Q3 2026 10-Q / 8-K Ex. 99.1]."
         ],
         "open_questions": [
             "Outcomes and financial penalties/monitorships from the Board independent investigation, NDCA grand jury subpoena, SEC/DOJ/Commerce probes, and Taiwan deliveries export-control compliance review.",
@@ -208,7 +209,7 @@
             "HSR/EU/DOJ antitrust disposition of the pending $11.9B Hugging Face acquisition and DOJ scrutiny of the $17B Groq license/acqui-hire.",
             "Whether the Dec 10 overseas regional-cloud retained-ownership leasing overhaul forces management to revise its pre-leasing Nov 17 FY28 outlook (~75% YoY revenue growth, 72%-73% GM)."
         ],
-        "as_of": "2026-12-11T00:00:00Z",
+        "as_of": "2026-12-14T00:00:00Z",
         "thesis_intact_probability": 0.65
     },
     "reviewed_filings": [

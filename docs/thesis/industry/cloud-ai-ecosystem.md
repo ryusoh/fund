@@ -6,8 +6,8 @@
 # Cloud AI & Hyperscale Infrastructure – Industry Thesis
 
 - **Domain**: Hyperscale Cloud, Custom Silicon, and Foundation Model Infrastructure
-- **Related Portfolios**: GOOG (Alphabet / Google Cloud), ANET (Network Supplier Ecosystem), VT (Broad Market Anchor)
-- **As of Date**: 2026-09-30
+- **Related Portfolios**: GOOG (Alphabet / Google Cloud), ANET (Network Supplier Ecosystem), NVDA (AI Compute & Networking), CLS (Watchlist, AI Switch/Rack JDM), VT (Broad Market Anchor)
+- **As of Date**: 2026-12-14
 - **Time Horizon**: 5–10 Years
 - **Key Benchmarks**: Capex-to-Sales Ratios, Cloud Operating Margins, Token Deflation Rates
 
@@ -53,12 +53,17 @@ Key pillars defining the ecosystem:
 - **Azure**: Strong enterprise enterprise-sales moat, tightly integrated with OpenAI ecosystem; building out Maia accelerators while deploying massive InfiniBand and Ethernet fleets.
 - **AWS**: Scale leader in traditional compute; aggressively marketing Trainium 2 to capture cost-sensitive model inference and fine-tuning.
 
+### 2.3 Custom-Silicon & Open-Rack ODM Expansion (2026 Update)
+
+- Beyond internal hyperscaler ASICs, open-rack and JDM custom-accelerator alliances accelerated in 2026: Broadcom guided FY2027 AI semiconductor revenue to $125B across scaling XPU customers, OpenAI and Broadcom partnered with Celestica on custom `Jalapeno` inference racks, AMD partnered with Celestica on the OCP Open-Rack-Wide `Helios` MI450 platform (`DS6010` UALoE/UEC switch), and Google expanded U.S. TPU production (Texas) while multi-sourcing across Foxconn, Quanta, and Inventec.
+
 ---
 
 ## 3. Portfolio Risk & Correlation Modeling
 
-1. **Capex Digestion Shock**: If monetization lags datacenter depreciation, hyperscalers simultaneously moderate capex growth, creating high co-movement ($\rho \ge 0.65$) across Alphabet, Arista, and semiconductor suppliers.
-2. **Margin Cannibalization**: AI search summaries and generative inference carry higher marginal compute cost than traditional indexed retrieval, creating transitional margin friction before token unit costs decline.
-3. **Concentration Safeguard**: VT (Global Market Index) provides the essential uncorrelated or lower-beta anchor against concentrated AI infrastructure bets.
+1. **Capex Digestion Shock**: If monetization lags datacenter depreciation, hyperscalers simultaneously moderate capex growth, creating high co-movement ($\rho \ge 0.65$) across Alphabet, Arista, NVIDIA, Celestica, and semiconductor suppliers.
+2. **Upstream Supply-Chain Cash-Conversion Strain**: Celestica's Q3 2026 `$4.51B` inventory (`+106%` in 9M), `$700.8M` off-balance-sheet sold A/R, `$1.5B–$2.0B` 2027 CapEx, and explicit `"net use of cash in 2027"` guidance mirror downstream hyperscaler capex/inventory intensity (e.g., Alphabet's `$13.3B` TPU-heavy inventory and negative FCF), serving as an early cyclical barometer for hardware digestion risk.
+3. **Margin Cannibalization**: AI search summaries and generative inference carry higher marginal compute cost than traditional indexed retrieval, creating transitional margin friction before token unit costs decline.
+4. **Concentration Safeguard**: VT (Global Market Index) provides the essential uncorrelated or lower-beta anchor against concentrated AI infrastructure bets.
 
 {% endraw %}

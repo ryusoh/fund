@@ -484,6 +484,13 @@ Detailed notes can live in separate files under `docs/thesis/GOOG/`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-14 – Cross-ticker supply-chain read-through from CLS onboarding
+
+- What happened:
+    - Cross-ticker audit from the `CLS` watchlist onboarding ([cls-initial-thesis.md](../research/tickers/cls-initial-thesis.md)) reviewed Celestica's [Q3 2026 Form 10-Q](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000050/cls-20260930.htm) and primary Texas TPU-production expansion disclosures: `CCS Compute & Storage` grew `+242% YoY` to `$1,609.1M` (`35%` top CCS customer concentration), while `CLS` inventories doubled to `$4,509.7M` alongside `$1.5B–$2.0B` 2027 CapEx and an explicit `"net use of cash in 2027"` — corroborating rapid internal/external TPU hardware scaling alongside Alphabet's `$13.308B` TPU-heavy inventory while highlighting upstream ODM working-capital intensity and multi-sourcing across Foxconn, Quanta, and Inventec. Updated [cloud-ai-ecosystem](industry/cloud-ai-ecosystem.md) §2.3 and §3.
+- Impact on scenarios and valuation:
+    - **Scenarios (`0.20 / 0.60 / 0.20`, `14% / 8% / 2%`, `25x / 20x / 15x`), `overrides.eps` (`$10.68`), and `thesis_intact_probability` (`0.85`) unchanged.** Added the upstream TPU ODM capacity/working-capital link to `belief_state.open_questions`; scheduled review remains `2027-02-15`.
+
 #### 2026-12-02 – FEP belief-gap audit, Q3 2026 10-Q review & normalized operating EPS rebase
 
 - What happened:

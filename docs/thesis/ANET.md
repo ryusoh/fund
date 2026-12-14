@@ -497,6 +497,14 @@ Detailed notes live under `docs/thesis/ANET/`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-14 – Cross-ticker read-through from CLS onboarding (Dell'Oro 3Q 2026 & 1.6T HPS/scale-up competition)
+
+- What happened:
+    - Cross-ticker audit from the `CLS` watchlist onboarding ([cls-initial-thesis.md](../research/tickers/cls-initial-thesis.md)) verified primary [Dell'Oro 3Q 2026](https://www.delloro.com/newsroom/ai-back-end-ethernet-sales-3q-2026/) AI back-end Ethernet switch tracking: **Celestica (ODM)** and **NVIDIA (Spectrum-X)** tied for `#1` globally ahead of **Arista (`#3`)** (`+2pp` share gain, tempered by deferred revenue) and Cisco (`#4`, strongest quarterly share gain), as AI back-end switch sales more than doubled YoY and `1.6Tbps` ports crossed `1M` units.
+    - Verified via [Celestica's Q3 2026 10-Q](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000050/cls-20260930.htm) and primary IR releases that `CCS Networking` scaled to `$3,263.2M` in Q3 2026 (`+68% YoY`, `HPS ~$2.3B`), alongside 2026 Tomahawk 6 `1.6TbE` (`DS6000`/`DS6001`), Co-Packaged Optics (`DS6005` Davisson CPO), and `204.8 Tbps` `UALoE/UEC` scale-up switches (`DS6010` for AMD `Helios`). Updated [ai-networking](industry/ai-networking.md) §2.2 and §5.
+- Impact on scenarios:
+    - **Bull `0.35` / Base `0.50` / Bear `0.15`, EPS CAGRs (`28%/18%/8%`), exit P/Es (`38x/28x/20x`), Base `drivers`, and `thesis_intact_probability` (`0.80`) unchanged.** Competitive OEM/ODM ceiling is already embedded in the Bear/Base assumptions; scheduled review remains `2027-02-15`.
+
 #### 2026-12-02 – FEP belief-gap audit: CAP_BREACH tripped at $195.71 (`33.2%` vs `3.8%` ½K)
 
 - What happened:

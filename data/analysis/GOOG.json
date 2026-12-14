@@ -142,10 +142,11 @@
         "open_questions": [
             "What are revenue, inference cost, and contribution profit per AI Search query relative to traditional Search?",
             "What are ex-TPU Cloud growth, TPU-system hardware margins, and conversion/write-down risk on the $13.308 billion inventory balance?",
+            "How do upstream TPU ODM capacity/inventory strain (Celestica Q3 2026 inventory $4.51B, $1.5B-$2.0B 2027 CapEx, and projected 2027 net use of cash alongside Foxconn/Quanta/Inventec multi-sourcing) affect Google's TPU unit economics and delivery cadence?",
             "Can TTM FCF recover as $145.270 billion of assets not yet in service enter depreciation and $924.4 billion of purchase commitments plus $130.5 billion of uncommenced leases come due?",
             "Will FY2027 operating EPS grow toward Street consensus (~$14.90-$15.30) after higher depreciation, senior-note interest expense, and $1.192 billion annualized preferred dividends?"
         ],
-        "as_of": "2026-12-02T00:00:00Z",
+        "as_of": "2026-12-14T00:00:00Z",
         "thesis_intact_probability": 0.85
     },
     "reviewed_filings": [

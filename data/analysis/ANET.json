@@ -209,7 +209,7 @@
         ],
         "evidence_against": [
             "Customer concentration ROSE: top-2 end customers 42% of FY2025 revenue (16% + 26%), up from 35% in FY2024 — management expects at least three and perhaps four 10% customers in FY2026, but this remains shipment-dependent and unconfirmed until the 10-K [10-K s_0003_c09; Q3'26 captions 1488-1509].",
-            "Nvidia Spectrum-X bundling aggressively pushes full-stack networking alongside GPUs — and Spectrum-X IS Ethernet: NVIDIA networking surpassed $21B in a single quarter in Q3 FY27 (reported 2026-11-17) with Meta expanding Spectrum-X Ethernet + BlueField-4 deployments alongside Vera Rubin systems and NVIDIA Photonics CPO entering production (>10k GB300 GPUs at Lambda). Independent Dell'Oro 2026 AI back-end Ethernet switch rankings place Celestica (ODM) and NVIDIA #1/#2 with Arista #3 (closer adjusting for deferred revenue) and Cisco #4 gaining share; the 'Ethernet wins therefore Arista wins' syllogism is broken.",
+            "Nvidia Spectrum-X bundling aggressively pushes full-stack networking alongside GPUs — and Spectrum-X IS Ethernet: NVIDIA networking surpassed $21B in a single quarter in Q3 FY27 (reported 2026-11-17) with Meta expanding Spectrum-X Ethernet + BlueField-4 deployments alongside Vera Rubin systems and NVIDIA Photonics CPO entering production (>10k GB300 GPUs at Lambda). Independent Dell'Oro 3Q 2026 AI back-end Ethernet switch rankings confirm Celestica (ODM) and NVIDIA (Spectrum-X) tied for #1 ahead of Arista (#3, +2pp share gain tempered by deferred revenue) and Cisco (#4, strongest quarterly gain) as 1.6Tbps ports exceeded 1M units; Celestica's Q3 2026 CCS Networking ($3,263.2M, +68% YoY; HPS ~$2.3B) and Tomahawk 6 DS6000/DS6005 CPO/DS6010 UALoE scale-up launches show ODMs scaling directly into mission-critical 1.6T back-end and scale-up AI fabrics, breaking the 'Ethernet wins therefore Arista wins' syllogism.",
             "Gross margin remains below prior year despite sequential recovery: Q3'26 GAAP/non-GAAP 63.6%/64.0% vs 64.6%/65.2% a year earlier; FY2027 non-GAAP guide stays 62-64% [Q3'26 SEC Ex-99.1 p4; Arista 2027 Outlook p15].",
             "Premium valuation limits margin of safety on capex digestion shocks; the position-size override remains a separate governance risk and must be assessed on pipeline-refreshed market data, not stale pre-print multiples.",
             "Guidance remains supply-constrained with about two quarters of visibility; not every FY2027 order has been placed, so supply execution remains a direct revenue risk [Q3'26 official call captions].",
@@ -224,7 +224,7 @@
             "What do third-party share data (Dell'Oro/Crehan/IDC) show for exact Spectrum-X vs EtherLink port and revenue share percentages in 2026–2027 AI back-end builds after adjusting for Arista's deferred revenue, and how does Meta split Vera Rubin networking between Spectrum-X and EtherLink?",
             "Does the FY2026 10-K disclose a third >=10% customer (prediction anet-third-10pct-customer-fy26)?"
         ],
-        "as_of": "2026-12-02T00:00:00Z",
+        "as_of": "2026-12-14T00:00:00Z",
         "thesis_intact_probability": 0.8
     },
     "reviewed_filings": [
