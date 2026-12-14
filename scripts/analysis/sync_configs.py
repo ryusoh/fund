@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import copy
 import json
 import logging
 import math
 import shutil
+import subprocess
 import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -38,6 +40,7 @@ from scripts.analysis.xbrl_fundamentals import (
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
 ANALYSIS_DIR = DATA_DIR / "analysis"
+_DEFAULT_ANALYSIS_DIR = ANALYSIS_DIR
 INDEX_FILE = ANALYSIS_DIR / "index.json"
 FUND_FILE = DATA_DIR / "fund_data.json"
 HOLDINGS_FILE = DATA_DIR / "holdings_details.json"
@@ -547,10 +550,10 @@ def ensure_structure(symbol: str, config: dict) -> dict:
                 except (TypeError, ValueError):
                     prob = 0.0
 
-        growth_raw = scenario.get('growth', {})
+        growth_raw = scenario.get('growth')
         eps_cagr_raw = (
             growth_raw.get('epsCagr')
-            if isinstance(growth_raw, dict)
+            if isinstance(growth_raw, dict) and 'epsCagr' in growth_raw
             else scenario.get('epsCagr', 0)
         )
         eps_cagr = 0.0
@@ -563,7 +566,7 @@ def ensure_structure(symbol: str, config: dict) -> dict:
 
         eps_cagr_sigma_raw = (
             growth_raw.get('epsCagrSigma')
-            if isinstance(growth_raw, dict)
+            if isinstance(growth_raw, dict) and 'epsCagrSigma' in growth_raw
             else scenario.get('epsCagrSigma')
         )
         eps_cagr_sigma = None
@@ -574,10 +577,10 @@ def ensure_structure(symbol: str, config: dict) -> dict:
                 except (TypeError, ValueError):
                     eps_cagr_sigma = None
 
-        valuation_raw = scenario.get('valuation', {})
+        valuation_raw = scenario.get('valuation')
         exit_pe_raw = (
             valuation_raw.get('exitPe')
-            if isinstance(valuation_raw, dict)
+            if isinstance(valuation_raw, dict) and 'exitPe' in valuation_raw
             else scenario.get('exitPe', 1)
         )
         exit_pe = 1.0
@@ -590,7 +593,7 @@ def ensure_structure(symbol: str, config: dict) -> dict:
 
         exit_pe_sigma_raw = (
             valuation_raw.get('exitPeSigma')
-            if isinstance(valuation_raw, dict)
+            if isinstance(valuation_raw, dict) and 'exitPeSigma' in valuation_raw
             else scenario.get('exitPeSigma')
         )
         exit_pe_sigma = None
@@ -884,13 +887,231 @@ def _load_cached_eps(symbol: str) -> list[dict[str, Any]]:
     return [{"d": day, "v": by_date[day]} for day in sorted(by_date)]
 
 
+def _load_existing_history(symbol: str) -> dict[str, Any] | None:
+    path = ANALYSIS_DIR / f"{symbol.upper()}.history.json"
+    if not path.exists():
+        return None
+    try:
+        payload = load_json(path)
+        return payload if isinstance(payload, dict) else None
+    except Exception as e:
+        logging.warning(f"Failed to read existing history for {symbol}: {e}")
+        return None
+
+
+def _is_gate1_broken(config: dict[str, Any]) -> bool:
+    belief = config.get('belief_state')
+    if isinstance(belief, dict):
+        tip = belief.get('thesis_intact_probability')
+        if _is_finite_number(tip) and float(tip) < 0.15:
+            return True
+    journal = config.get('decision_journal')
+    if isinstance(journal, list) and journal:
+        entries = [
+            (str(item.get('date') or ''), idx, item)
+            for idx, item in enumerate(journal)
+            if isinstance(item, dict)
+        ]
+        if entries:
+            entries.sort(key=lambda row: (row[0], row[1]))
+            action = str(entries[-1][2].get('action') or '').strip().upper()
+            if action in {'CLOSE_LONG', 'EXIT'}:
+                return True
+    return False
+
+
+def _normalize_config_for_bands(raw: dict[str, Any], symbol: str | None = None) -> dict[str, Any]:
+    sym = str(raw.get('symbol') or symbol or '').strip().upper() or 'TICKER'
+    normalized = ensure_structure(sym, copy.deepcopy(raw))
+    market = normalized.get('market')
+    if isinstance(market, dict) and not _is_finite_number(market.get('eps')):
+        derive_market_eps(market, {})
+    return normalized
+
+
+def compute_iso_cagr_bands_from_config(
+    config: dict[str, Any], *, symbol: str | None = None
+) -> dict[str, float] | None:
+    """Compute today's iso-CAGR bands (strongBuy, buy, fair, sell) and effective EPS."""
+    if not isinstance(config, dict):
+        return None
+    normalized = _normalize_config_for_bands(config, symbol)
+    if _is_gate1_broken(normalized):
+        return None
+    metrics = _compute_scenario_metrics(normalized)
+    if metrics is None:
+        return None
+
+    expected_multiple, _, _ = metrics
+    prefs = normalized['model']['preferences']
+    overrides = prefs.get('overrides', {})
+    market = normalized['market']
+    price = overrides.get('price', market.get('price'))
+    eps = overrides.get('eps', market.get('eps'))
+    horizon = prefs.get('horizon')
+    target = prefs.get('targetCagr', PREFERENCE_DEFAULTS['targetCagr'])
+    bench_raw = prefs.get('benchmark')
+    bench = bench_raw.get('value', 0.065) if isinstance(bench_raw, dict) else bench_raw
+    rf = prefs.get('riskFreeRate', 0.04)
+
+    if not all(_is_finite_number(v) for v in (price, eps, horizon, target, bench, rf)):
+        return None
+    horizon_val = float(horizon)
+    target_val = float(target)
+    bench_val = float(bench)
+    rf_val = float(rf)
+    strong_val = target_val + 0.05
+    if horizon_val <= 0 or any(1.0 + r <= 0 for r in (target_val, bench_val, rf_val, strong_val)):
+        return None
+
+    ettv = expected_multiple * float(price)
+    if not math.isfinite(ettv) or ettv <= 0:
+        return None
+    return {
+        "strongBuy": round(ettv / (1.0 + strong_val) ** horizon_val, 4),
+        "buy": round(ettv / (1.0 + target_val) ** horizon_val, 4),
+        "fair": round(ettv / (1.0 + bench_val) ** horizon_val, 4),
+        "sell": round(ettv / (1.0 + rf_val) ** horizon_val, 4),
+        "eps": round(float(eps), 4),
+    }
+
+
+def _parse_valuation_entry(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    day_val = _parse_iso_date(raw.get("d"))
+    if day_val is None:
+        return None
+    bands: dict[str, Any] = {"d": day_val.isoformat()}
+    for key in ("strongBuy", "buy", "fair", "sell"):
+        num = _to_positive_float(raw.get(key))
+        if num is None:
+            return None
+        bands[key] = maybe_round(num)
+    eps_num = _to_positive_float(raw.get("eps"))
+    if eps_num is not None:
+        bands["eps"] = maybe_round(eps_num)
+    return bands
+
+
+def _load_existing_valuation_history(
+    existing_history: dict[str, Any] | None,
+) -> dict[str, dict[str, Any]]:
+    by_date: dict[str, dict[str, Any]] = {}
+    if not isinstance(existing_history, dict):
+        return by_date
+    raw_list = existing_history.get("valuationHistory")
+    if not isinstance(raw_list, list):
+        return by_date
+    for item in raw_list:
+        parsed = _parse_valuation_entry(item)
+        if parsed is not None:
+            by_date[parsed["d"]] = parsed
+    return by_date
+
+
+def _extract_git_valuation_history(symbol: str) -> dict[str, dict[str, Any]]:
+    by_date: dict[str, dict[str, Any]] = {}
+    rel_path = f"data/analysis/{symbol.upper()}.json"
+    try:
+        log_proc = subprocess.run(
+            ["git", "log", "--format=%H %ad", "--date=short", "--", rel_path],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except Exception:
+        return by_date
+    if log_proc.returncode != 0 or not log_proc.stdout.strip():
+        return by_date
+
+    sha_by_date: dict[str, str] = {}
+    for line in log_proc.stdout.splitlines():
+        parts = line.strip().split()
+        if len(parts) != 2:
+            continue
+        sha, day_str = parts
+        if _parse_iso_date(day_str) is not None and day_str not in sha_by_date:
+            sha_by_date[day_str] = sha
+
+    for day_str in sorted(sha_by_date):
+        sha = sha_by_date[day_str]
+        try:
+            show_proc = subprocess.run(
+                ["git", "show", f"{sha}:{rel_path}"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=15,
+                check=False,
+            )
+            if show_proc.returncode != 0:
+                continue
+            cfg = json.loads(show_proc.stdout)
+        except Exception:
+            continue
+        bands = compute_iso_cagr_bands_from_config(cfg, symbol=symbol)
+        if bands is not None:
+            by_date[day_str] = {"d": day_str, **bands}
+    return by_date
+
+
+def _bands_materially_changed(prev: dict[str, Any], curr: dict[str, Any]) -> bool:
+    for key in ("strongBuy", "buy", "fair", "sell"):
+        prev_val = float(prev[key])
+        curr_val = float(curr[key])
+        diff = abs(curr_val - prev_val)
+        if diff >= 0.05 and (diff / max(prev_val, 1e-9)) >= 0.005:
+            return True
+    return False
+
+
+def _compact_valuation_history(by_date: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    if not by_date:
+        return []
+    ordered = [by_date[day] for day in sorted(by_date)]
+    if len(ordered) <= 2:
+        return ordered
+    compacted: list[dict[str, Any]] = [ordered[0]]
+    for entry in ordered[1:-1]:
+        if _bands_materially_changed(compacted[-1], entry):
+            compacted.append(entry)
+    if ordered[-1]["d"] != compacted[-1]["d"]:
+        compacted.append(ordered[-1])
+    return compacted
+
+
+def build_valuation_history(
+    symbol: str,
+    current_config: dict[str, Any] | None = None,
+    *,
+    existing_history: dict[str, Any] | None = None,
+    include_git: bool = True,
+) -> list[dict[str, Any]]:
+    """Merge existing PIT bands, git thesis history, and the live config snapshot."""
+    by_date = _load_existing_valuation_history(existing_history)
+    if include_git:
+        by_date.update(_extract_git_valuation_history(symbol))
+    if isinstance(current_config, dict):
+        bands = compute_iso_cagr_bands_from_config(current_config, symbol=symbol)
+        if bands is not None:
+            as_of = _parse_iso_date((current_config.get("meta") or {}).get("asOf"))
+            day_str = (as_of or datetime.now(timezone.utc).date()).isoformat()
+            by_date[day_str] = {"d": day_str, **bands}
+    return _compact_valuation_history(by_date)
+
+
 def build_ticker_history(
     symbol: str,
     ticker: Any = None,
     *,
     xbrl_eps: list[dict[str, Any]] | None = None,
+    existing_history: dict[str, Any] | None = None,
+    valuation_history: list[dict[str, Any]] | None = None,
 ) -> Dict[str, Any]:
-    """Build compact 2Y weekly close + TTM EPS history (PIT XBRL when available)."""
+    """Build compact 2Y weekly close + TTM EPS + PIT valuation history."""
     symbol_upper = symbol.upper()
     prices: list[dict[str, Any]] = []
     price_basis = "legacyClose"
@@ -928,6 +1149,14 @@ def build_ticker_history(
     if len(pit_eps) >= 2:
         eps_series = pit_eps
         eps_certified = True
+    elif (
+        isinstance(existing_history, dict)
+        and existing_history.get("epsPointInTimeCertified") is True
+        and isinstance(existing_history.get("eps"), list)
+        and len(existing_history["eps"]) >= 2
+    ):
+        eps_series = list(existing_history["eps"])
+        eps_certified = True
     else:
         eps_series = _load_cached_eps(symbol_upper)
         eps_certified = False
@@ -940,6 +1169,7 @@ def build_ticker_history(
         "epsPointInTimeCertified": eps_certified,
         "prices": prices,
         "eps": eps_series,
+        "valuationHistory": valuation_history if valuation_history is not None else [],
     }
 
 
@@ -1117,18 +1347,30 @@ def main() -> None:
             except ValueError as e:
                 logging.warning(f"Failed to update shares for {symbol}: {e}")
 
+        existing_history = _load_existing_history(symbol)
         xbrl_bundle = fetch_xbrl_fundamentals(symbol)
         xbrl_eps = xbrl_bundle.get("pitEps") if isinstance(xbrl_bundle, dict) else None
-        history_payload = build_ticker_history(symbol, xbrl_eps=xbrl_eps)
-        if _apply_xbrl_fundamentals(market, history_payload.get("prices") or [], xbrl_bundle):
-            changed = True
-
         insider_summary = fetch_insider_activity(symbol)
         if isinstance(insider_summary, dict) and market.get("insiderActivity") != insider_summary:
             market["insiderActivity"] = insider_summary
             changed = True
 
         if recompute_derived(config):
+            changed = True
+
+        valuation_history = build_valuation_history(
+            symbol,
+            config,
+            existing_history=existing_history,
+            include_git=(ANALYSIS_DIR == _DEFAULT_ANALYSIS_DIR),
+        )
+        history_payload = build_ticker_history(
+            symbol,
+            xbrl_eps=xbrl_eps,
+            existing_history=existing_history,
+            valuation_history=valuation_history,
+        )
+        if _apply_xbrl_fundamentals(market, history_payload.get("prices") or [], xbrl_bundle):
             changed = True
 
         if changed:

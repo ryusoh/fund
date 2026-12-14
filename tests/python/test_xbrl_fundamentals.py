@@ -167,6 +167,113 @@ def test_extract_pit_ttm_eps_handles_stock_split_and_ytd_q4() -> None:
     ]
 
 
+def test_extract_pit_ttm_eps_normalizes_unrestated_pre_split_quarters_and_multi_splits() -> None:
+    # Simulate two splits (4:1 in mid-2021, 10:1 in mid-2024) where older quarters
+    # were never re-reported after subsequent splits.
+    entries = [
+        # 2020 Q1-Q4 (40x pre-current shares, never restated in 2021+)
+        {
+            "form": "10-Q",
+            "start": "2020-01-01",
+            "end": "2020-03-31",
+            "filed": "2020-05-01",
+            "val": 8.0,
+        },
+        {
+            "form": "10-Q",
+            "start": "2020-04-01",
+            "end": "2020-06-30",
+            "filed": "2020-08-01",
+            "val": 12.0,
+        },
+        {
+            "form": "10-Q",
+            "start": "2020-07-01",
+            "end": "2020-09-30",
+            "filed": "2020-11-01",
+            "val": 16.0,
+        },
+        {
+            "form": "10-K",
+            "start": "2020-10-01",
+            "end": "2020-12-31",
+            "filed": "2021-02-20",
+            "val": 20.0,
+        },
+        # 2021 Q1 originally 24.0, restated to 6.0 in 2022 Q1 after mid-2021 4:1 split
+        {
+            "form": "10-Q",
+            "start": "2021-01-01",
+            "end": "2021-03-31",
+            "filed": "2021-05-01",
+            "val": 24.0,
+        },
+        {
+            "form": "10-Q",
+            "start": "2021-01-01",
+            "end": "2021-03-31",
+            "filed": "2022-05-01",
+            "val": 6.0,
+        },
+        # 2023 Q2-Q4 (10x pre-2024 split, never re-reported in 2024+ quarterly 90d frames)
+        {
+            "form": "10-Q",
+            "start": "2023-04-01",
+            "end": "2023-06-30",
+            "filed": "2023-08-01",
+            "val": 3.0,
+        },
+        {
+            "form": "10-Q",
+            "start": "2023-07-01",
+            "end": "2023-09-30",
+            "filed": "2023-11-01",
+            "val": 4.0,
+        },
+        {
+            "form": "10-K",
+            "start": "2023-10-01",
+            "end": "2023-12-31",
+            "filed": "2024-02-20",
+            "val": 5.0,
+        },
+        # 2024 Q1 originally 6.0, restated to 0.6 in 2025 Q1 after mid-2024 10:1 split
+        {
+            "form": "10-Q",
+            "start": "2024-01-01",
+            "end": "2024-03-31",
+            "filed": "2024-05-01",
+            "val": 6.0,
+        },
+        {
+            "form": "10-Q",
+            "start": "2024-01-01",
+            "end": "2024-03-31",
+            "filed": "2025-05-01",
+            "val": 0.6,
+        },
+        # 2024 Q2 post-split 0.7
+        {
+            "form": "10-Q",
+            "start": "2024-04-01",
+            "end": "2024-06-30",
+            "filed": "2024-08-01",
+            "val": 0.7,
+        },
+    ]
+    facts = {"facts": {"us-gaap": {"EarningsPerShareDiluted": {"units": {"USD/shares": entries}}}}}
+    pit = xbrl_fundamentals.extract_pit_ttm_eps(facts)
+    by_end = {pt["end"]: pt["v"] for pt in pit}
+    # 2020 TTM = (8+12+16+20)/40 = 1.40
+    assert by_end["2020-12-31"] == pytest.approx(1.4, abs=1e-4)
+    # 2021 Q1 TTM = (12+16+20)/40 + 6.0/10 = 1.80
+    assert by_end["2021-03-31"] == pytest.approx(1.8, abs=1e-4)
+    # 2024 Q1 TTM = 0.3 + 0.4 + 0.5 + 0.6 = 1.80 (no cliff from summing 3+4+5+0.6)
+    assert by_end["2024-03-31"] == pytest.approx(1.8, abs=1e-4)
+    # 2024 Q2 TTM = 0.4 + 0.5 + 0.6 + 0.7 = 2.20
+    assert by_end["2024-06-30"] == pytest.approx(2.2, abs=1e-4)
+
+
 def test_extract_annual_fundamentals_and_stability() -> None:
     annual = xbrl_fundamentals.extract_annual_fundamentals(_sample_companyfacts())
     # Latest FY: OCF=320, CapEx=70 => FCF=250, Shares=94, SBC=50, NI=250

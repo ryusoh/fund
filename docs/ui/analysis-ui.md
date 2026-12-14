@@ -120,20 +120,35 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
   4-sided outer plot rectangle matching `plot composition`.
 - **X-axis split at `TODAY`:**
     - `splitRatio = clamp(pastYears / (pastYears + futureYears), 0.30, 0.60)`,
-      yielding `50% / 50%` in default `2y` EPS-corridor mode,
-      `33.3% / 66.7%` in `2y` horizontal-band mode (`1y` past / `2y` future), and
-      clamping to `30%` when compressed in `all` mode (`hasScaleBreak`).
+      yielding `50% / 50%` in default `2y` `pit-valuation` / `eps-corridor`
+      mode, `33.3% / 66.7%` in `2y` horizontal-band mode (`1y` past / `2y`
+      future), and clamping to `30%` when compressed in `all` mode
+      (`hasScaleBreak`).
 - **Left side (Past — `data/analysis/<SYM>.history.json`, weekly closes
-  `auto_adjust=False`, band polygons clamped flush across `[plotLeft, xToday]`):**
-    - _Mode 1 (`eps-corridor`, `Thesis×EPS · cached`):_ When `history.eps` has at
-      least two positive points overlapping the past window, scales step-held
-      TTM EPS (certified filing-date PIT via `scripts/analysis/xbrl_fundamentals.py`
-      when `epsPointInTimeCertified: true`, or cached legacy EPS otherwise) by
-      today's model multiples normalized to the latest EPS at `TODAY`. Legacy
-      cached EPS is disclosed in crosshair/details as not strictly point-in-time
+  `auto_adjust=False`):**
+    - _Mode 0 (`pit-valuation`, default when `valuationHistory` exists):_ Renders
+      true point-in-time historical iso-CAGR bands (`strongBuy`, `buy`, `fair`,
+      `sell`) backfilled by `scripts/analysis/sync_configs.py` from git history
+      of `data/analysis/<SYM>.json` plus live sync snapshots. Step-holds each
+      recorded valuation starting at the first tracked thesis date (never
+      fabricating bands before tracking began; crosshair reports `Untracked`
+      prior to `valuationHistory[0].d`, and omits past band polygons when
+      tracking starts within 2 px of `TODAY`).
+    - _Mode 1 (`eps-corridor`, `Thesis×EPS · cached` fallback):_ When
+      `valuationHistory` is absent and `history.eps` has at least two positive
+      points overlapping the past window, scales step-held TTM EPS (certified
+      filing-date PIT via `scripts/analysis/xbrl_fundamentals.py` when
+      `epsPointInTimeCertified: true`, or cached legacy EPS otherwise) by
+      today's model multiples normalized to the latest EPS at `TODAY` —
+      **unless** `model.preferences.overrides.eps` diverges from
+      `epsHistAtToday` by more than 15% (accounting-basis mismatch guard), in
+      which case it refuses the corridor and falls back to Mode 2. Legacy cached
+      EPS is disclosed in crosshair/details as not strictly point-in-time
       (`docs/data/pe-forward-pe-pipeline.md`).
-    - _Mode 2 (`horizontal-bands`):_ When positive EPS history is absent (e.g.
-      `VT`, `AEHR`), plots 1Y closes against horizontal current-thesis bands.
+    - _Mode 2 (`horizontal-bands`):_ When neither PIT bands nor a consistent
+      positive EPS history is available (or when a Gate 1 broken ticker renders
+      without forward curves), plots 1Y closes against horizontal current-thesis
+      bands clamped across `[plotLeft, xToday]`.
     - _Snapshot `Quality:` line (`buildDecisionSnapshot`):_ When `market` carries
       `fcfConversion`, `netShareChange3y`, `historicalMultiples`,
       `consensusEpsCagr2y`, or `model.preferences.preferredMetric`, emits a

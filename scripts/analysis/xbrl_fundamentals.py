@@ -161,6 +161,71 @@ def _dedup_by_filed(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(by_filed.values(), key=lambda row: row["d"])
 
 
+def _detect_split_events(rows: list[dict[str, Any]]) -> list[tuple[str, float]]:
+    """Detect stock-split events (pre_cutoff_filed_date, factor) from restated rows."""
+    observations: list[tuple[str, str, float, int]] = []
+    for row in rows:
+        orig_val = float(row["origVal"])
+        latest_val = float(row["val"])
+        pre_filed = str(row["filed"])
+        post_filed = str(row["_latestFiled"])
+        if pre_filed >= post_filed or orig_val == 0.0 or latest_val == 0.0:
+            continue
+        if (orig_val > 0) != (latest_val > 0):
+            continue
+        ratio = latest_val / orig_val
+        if ratio <= 0.55 or ratio >= 1.8:
+            span = (date.fromisoformat(post_filed) - date.fromisoformat(pre_filed)).days
+            observations.append((pre_filed, post_filed, ratio, span))
+
+    observations.sort(key=lambda obs: (obs[3], obs[0], obs[1]))
+    clusters: list[dict[str, Any]] = []
+    for pre_f, post_f, ratio, _span in observations:
+        matched = None
+        for cl in clusters:
+            if max(pre_f, cl["pre"]) < min(post_f, cl["post"]):
+                cl_ratio = statistics.median(cl["ratios"])
+                if 0.9 <= (ratio / cl_ratio) <= 1.1:
+                    matched = cl
+                    break
+        if matched is not None:
+            matched["pre"] = max(matched["pre"], pre_f)
+            matched["post"] = min(matched["post"], post_f)
+            matched["ratios"].append(ratio)
+            continue
+
+        contained = [
+            statistics.median(cl["ratios"])
+            for cl in clusters
+            if pre_f <= cl["pre"] and cl["post"] <= post_f
+        ]
+        if len(contained) >= 2:
+            product = math.prod(contained)
+            if 0.9 <= (ratio / product) <= 1.1:
+                continue
+        clusters.append({"pre": pre_f, "post": post_f, "ratios": [ratio]})
+
+    events = [(str(cl["pre"]), float(statistics.median(cl["ratios"]))) for cl in clusters]
+    events.sort(key=lambda item: item[0])
+    return events
+
+
+def _apply_split_adjustments(
+    rows: list[dict[str, Any]], split_events: list[tuple[str, float]]
+) -> None:
+    """Scale each row's latest val to post-split basis using cumulative split events."""
+    if not split_events:
+        return
+    for row in rows:
+        latest_filed = str(row["_latestFiled"])
+        factor = 1.0
+        for pre_cutoff, ratio in split_events:
+            if latest_filed <= pre_cutoff:
+                factor *= ratio
+        if factor != 1.0:
+            row["val"] = float(row["val"]) * factor
+
+
 def _build_ytd_ttm_eps(
     annuals: list[dict[str, Any]], ytd_rows: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
@@ -195,16 +260,7 @@ def _build_ytd_ttm_eps(
         )
         if ytd_prev is None:
             continue
-        orig_curr = float(curr["origVal"])
-        if (
-            orig_curr != 0.0
-            and abs(float(curr["val"]) / orig_curr - 1.0) > 0.05
-            and ytd_prev["_latestFiled"] < curr["_latestFiled"]
-        ):
-            scale = float(curr["val"]) / orig_curr
-            ttm_val = (float(ann_prev["origVal"]) + orig_curr - float(ytd_prev["origVal"])) * scale
-        else:
-            ttm_val = float(ann_prev["val"]) + float(curr["val"]) - float(ytd_prev["val"])
+        ttm_val = float(ann_prev["val"]) + float(curr["val"]) - float(ytd_prev["val"])
         by_end[curr["end"]] = {
             "d": curr["filed"],
             "v": round(ttm_val, 4),
@@ -251,6 +307,11 @@ def extract_pit_ttm_eps(companyfacts: dict[str, Any]) -> list[dict[str, Any]]:
     quarters = _parse_period_entries(
         entries, allowed_forms=QUARTERLY_FORMS, min_days=75, max_days=105
     )
+
+    split_events = _detect_split_events(annuals + ytd_rows + quarters)
+    _apply_split_adjustments(annuals, split_events)
+    _apply_split_adjustments(ytd_rows, split_events)
+    _apply_split_adjustments(quarters, split_events)
 
     merged_by_end: dict[str, dict[str, Any]] = {}
     for pt in _build_quarterly_ttm_eps(quarters):

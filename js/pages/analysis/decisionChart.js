@@ -4,6 +4,7 @@ import {
     computeIsoCagrBands,
     getBenchmarkRate,
     getEffectiveDividendRate,
+    getEffectiveEps,
     getEffectivePrice,
 } from './decision.js';
 import {
@@ -41,6 +42,8 @@ const YEAR_MS = 365.25 * 86_400_000;
 const LOG_MULTIPLIERS = [1, 1.5, 2, 3, 5, 7];
 const FORWARD_SAMPLE_COUNT = 25;
 const LABEL_MIN_GAP_PX = 12;
+const EPS_BASIS_MISMATCH_THRESHOLD = 0.15;
+const MIN_PIT_SPAN_PX = 2;
 
 function isFinitePositive(value) {
     return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -229,6 +232,61 @@ function stepHoldEpsAt(epsPoints, dMs) {
     return current;
 }
 
+function extractSortedValuationHistory(history, todayMs) {
+    const raw = Array.isArray(history?.valuationHistory) ? history.valuationHistory : [];
+    const parsed = [];
+    for (let i = 0; i < raw.length; i++) {
+        const entry = raw[i];
+        const dMs = parseUtcDayMs(entry?.d);
+        const strongBuy = Number(entry?.strongBuy);
+        const buy = Number(entry?.buy);
+        const fair = Number(entry?.fair);
+        const sell = Number(entry?.sell);
+        const validBands =
+            isFinitePositive(strongBuy) &&
+            isFinitePositive(buy) &&
+            isFinitePositive(fair) &&
+            isFinitePositive(sell);
+        if (dMs !== null && dMs <= todayMs && validBands) {
+            parsed.push({ d: entry.d, dMs, strongBuy, buy, fair, sell });
+        }
+    }
+    parsed.sort((a, b) => a.dMs - b.dMs);
+    return parsed;
+}
+
+function stepHoldBandsAt(pitBands, dMs) {
+    if (!Array.isArray(pitBands) || pitBands.length === 0 || dMs < pitBands[0].dMs) {
+        return null;
+    }
+    let current = pitBands[0];
+    for (let i = 1; i < pitBands.length; i++) {
+        if (pitBands[i].dMs <= dMs) {
+            current = pitBands[i];
+        } else {
+            break;
+        }
+    }
+    return {
+        strongBuy: current.strongBuy,
+        buy: current.buy,
+        fair: current.fair,
+        sell: current.sell,
+    };
+}
+
+function hasEpsBasisMismatch(config, epsHistAtToday) {
+    const overrideEps = Number(config?.model?.preferences?.overrides?.eps);
+    if (!isFinitePositive(overrideEps) || !isFinitePositive(epsHistAtToday)) {
+        return false;
+    }
+    const effectiveEps = getEffectiveEps(config);
+    if (!isFinitePositive(effectiveEps)) {
+        return false;
+    }
+    return Math.abs(epsHistAtToday / effectiveEps - 1) > EPS_BASIS_MISMATCH_THRESHOLD;
+}
+
 function resolveBandOptions(config, metrics) {
     const prefs = config?.model?.preferences || {};
     const targetCagr = Number.isFinite(Number(metrics?.targetCagr))
@@ -260,6 +318,7 @@ function buildPastPointsAndBands({
     mode,
     pastPrices,
     epsPoints,
+    pitBands,
     bandToday,
     epsHistAtToday,
     xPastScale,
@@ -276,7 +335,9 @@ function buildPastPointsAndBands({
 
     const pastPoints = pastPrices.map((pt) => {
         let bands = null;
-        if (mode === 'eps-corridor' && multiples) {
+        if (mode === 'pit-valuation') {
+            bands = stepHoldBandsAt(pitBands, pt.dMs);
+        } else if (mode === 'eps-corridor' && multiples) {
             const epsVal = stepHoldEpsAt(epsPoints, pt.dMs);
             bands = {
                 strongBuy: multiples.strongBuy * epsVal,
@@ -448,10 +509,17 @@ function packRightEdgeLabels(scenarioRays, yScale, plotTop, plotBottom) {
 
 // Gate 1 (thesis broken) is a verdict/summary fact, not a chart mode: the chart
 // keeps its normal price/band frame and paints the state as a status line.
-function resolveChartMode(epsAll, todayMs) {
+function resolveChartMode(pitBands, epsAll, todayMs, config, bandToday) {
+    if (pitBands.length >= 1 && bandToday) {
+        return 'pit-valuation';
+    }
     const twoYearsAgoMs = todayMs - 2 * YEAR_MS;
     const epsInTwoYears = epsAll.filter((pt) => pt.dMs >= twoYearsAgoMs);
-    return epsInTwoYears.length >= 2 ? 'eps-corridor' : 'horizontal-bands';
+    const epsHistAtToday = epsAll.length > 0 ? epsAll[epsAll.length - 1].v : null;
+    if (epsInTwoYears.length >= 2 && !hasEpsBasisMismatch(config, epsHistAtToday)) {
+        return 'eps-corridor';
+    }
+    return 'horizontal-bands';
 }
 
 function resolveChartSplits(mode, horizonMode, horizon, plotLeft, plotRight) {
@@ -464,7 +532,7 @@ function resolveChartSplits(mode, horizonMode, horizon, plotLeft, plotRight) {
     return { pastYears, futureYears, splitRatio, hasScaleBreak, xToday };
 }
 
-function buildChartMetadata(history, decision, metrics, config) {
+function buildChartMetadata(history, decision, metrics, config, mode) {
     const dividendRate = getEffectiveDividendRate(config) ?? 0;
     const h = history || {};
     const d = decision || {};
@@ -473,6 +541,7 @@ function buildChartMetadata(history, decision, metrics, config) {
         priceBasis: h.priceBasis || 'unavailable',
         priceBasisVerified: Boolean(h.priceBasisVerified),
         epsPointInTimeCertified: Boolean(h.epsPointInTimeCertified),
+        valuationPointInTime: mode === 'pit-valuation',
         hasDividends: dividendRate > 0,
         unitBreak: UNIT_BREAK_LABEL,
         verdictLabel: d.verdictLabel || '',
@@ -481,6 +550,18 @@ function buildChartMetadata(history, decision, metrics, config) {
     };
 }
 
+/**
+ * @param {{
+ *   config?: any,
+ *   history?: any,
+ *   decision?: any,
+ *   metrics?: any,
+ *   horizonMode?: string,
+ *   width?: number,
+ *   height?: number,
+ *   padding?: { top: number, right: number, bottom: number, left: number },
+ * }} [options]
+ */
 export function buildDecisionChartGeometry({
     config,
     history,
@@ -511,8 +592,12 @@ export function buildDecisionChartGeometry({
     const bandOpts = resolveBandOptions(config, metrics);
     const todayMs = resolveTodayMs(config, history, decision);
 
+    const bandToday =
+        (decision && decision.bands) ||
+        computeIsoCagrBands(bandOpts.expectedTerminalTotalValue, bandOpts.horizon, bandOpts, 0);
+    const pitBands = extractSortedValuationHistory(history, todayMs);
     const epsAll = extractSortedPositiveEps(history, todayMs);
-    const mode = resolveChartMode(epsAll, todayMs);
+    const mode = resolveChartMode(pitBands, epsAll, todayMs, config, bandToday);
     const { pastYears, futureYears, splitRatio, hasScaleBreak, xToday } = resolveChartSplits(
         mode,
         horizonMode,
@@ -526,9 +611,6 @@ export function buildDecisionChartGeometry({
         plotLeft + ((dMs - minPastMs) / (todayMs - minPastMs)) * (xToday - plotLeft);
     const xFutureScale = (t) => xToday + (t / futureYears) * (plotRight - xToday);
 
-    const bandToday =
-        (decision && decision.bands) ||
-        computeIsoCagrBands(bandOpts.expectedTerminalTotalValue, bandOpts.horizon, bandOpts, 0);
     const epsHistAtToday = epsAll.length > 0 ? epsAll[epsAll.length - 1].v : null;
 
     const pastPrices = extractSortedPositivePrices(history, minPastMs, todayMs);
@@ -536,6 +618,7 @@ export function buildDecisionChartGeometry({
         mode,
         pastPrices,
         epsPoints: epsAll,
+        pitBands,
         bandToday,
         epsHistAtToday,
         xPastScale,
@@ -590,6 +673,9 @@ export function buildDecisionChartGeometry({
         bandToday,
         epsHistAtToday,
         epsMultiples: multiples,
+        pitBands,
+        firstPitMs: pitBands.length > 0 ? pitBands[0].dMs : null,
+        xPastScale,
         pastPoints,
         futureCurves,
         scenarioRays,
@@ -598,12 +684,15 @@ export function buildDecisionChartGeometry({
         yMax,
         yScale,
         yTicks,
-        ...buildChartMetadata(history, decision, metrics, config),
+        ...buildChartMetadata(history, decision, metrics, config, mode),
     };
 }
 
-function classifyPointZone(value, bands) {
-    if (!bands || !isFinitePositive(value)) {
+function classifyPointZone(value, bands, mode) {
+    if (!bands) {
+        return mode === 'pit-valuation' ? 'Untracked' : 'n/a';
+    }
+    if (!isFinitePositive(value)) {
         return 'n/a';
     }
     if (value <= bands.strongBuy) {
@@ -665,7 +754,7 @@ export function resolveCrosshairHit(pointerX, geometry) {
         if (!pt) {
             return null;
         }
-        const zoneLabel = classifyPointZone(pt.close, pt.bands);
+        const zoneLabel = classifyPointZone(pt.close, pt.bands, geometry.mode);
         const basisLabel = geometry.priceBasisVerified ? 'Raw close' : 'Legacy close (unverified)';
         const epsCaveat =
             geometry.mode === 'eps-corridor'
@@ -779,7 +868,52 @@ function resolveHorizontalGradient(ctx, x0, x1, startColor, endColor) {
     return null;
 }
 
-function buildPastBandSeries(pastPoints, bandToday, plotLeft, xToday) {
+function buildPitPastBandSeries(geometry) {
+    const { pitBands, bandToday, plotLeft, xToday, minPastMs, todayMs, xPastScale } = geometry;
+    if (!Array.isArray(pitBands) || pitBands.length === 0 || typeof xPastScale !== 'function') {
+        return [];
+    }
+    const startMs = Math.max(minPastMs, pitBands[0].dMs);
+    const xStart = clamp(xPastScale(startMs), plotLeft, xToday);
+    if (xToday - xStart < MIN_PIT_SPAN_PX) {
+        return [];
+    }
+    const initialBands = stepHoldBandsAt(pitBands, startMs);
+    if (!initialBands) {
+        return [];
+    }
+    const series = [{ x: xStart, bands: initialBands }];
+    for (let i = 0; i < pitBands.length; i++) {
+        const entry = pitBands[i];
+        if (entry.dMs <= startMs || entry.dMs >= todayMs) {
+            continue;
+        }
+        const ex = clamp(xPastScale(entry.dMs), plotLeft, xToday);
+        const prevBands = series[series.length - 1].bands;
+        series.push({ x: ex, bands: prevBands });
+        series.push({
+            x: ex,
+            bands: {
+                strongBuy: entry.strongBuy,
+                buy: entry.buy,
+                fair: entry.fair,
+                sell: entry.sell,
+            },
+        });
+    }
+    const tailBands = series[series.length - 1].bands;
+    const todayBands = bandToday || tailBands;
+    if (series[series.length - 1].x < xToday) {
+        series.push({ x: xToday, bands: todayBands });
+    }
+    return series;
+}
+
+function buildPastBandSeries(geometry) {
+    if (geometry.mode === 'pit-valuation') {
+        return buildPitPastBandSeries(geometry);
+    }
+    const { pastPoints, bandToday, plotLeft, xToday } = geometry;
     const valid = pastPoints.filter((p) => p.bands);
     if (valid.length === 0) {
         return bandToday
@@ -800,7 +934,7 @@ function buildPastBandSeries(pastPoints, bandToday, plotLeft, xToday) {
 }
 
 function paintZoneBands(ctx, geometry, colors) {
-    const { pastPoints, futureCurves, yScale, plotTop, plotBottom, xToday } = geometry;
+    const { futureCurves, yScale, plotTop, plotBottom, xToday } = geometry;
 
     const fillBandPoly = (pts, topKey, botKey, fillStyle) => {
         const valid = pts.filter((p) => p.bands);
@@ -831,12 +965,7 @@ function paintZoneBands(ctx, geometry, colors) {
         ctx.restore();
     };
 
-    const pastBandSeries = buildPastBandSeries(
-        pastPoints,
-        geometry.bandToday,
-        geometry.plotLeft,
-        xToday
-    );
+    const pastBandSeries = buildPastBandSeries(geometry);
 
     const greenDeep = colors.greenDeepFill || 'rgba(29, 92, 46, 0.50)';
     const greenBuy = colors.greenFill || 'rgba(29, 92, 46, 0.36)';

@@ -181,7 +181,10 @@ describe('decisionChart (WO4)', () => {
         expect(pddGeo.hasScaleBreak).toBe(false);
 
         const vt = loadJson('data/analysis/VT.json');
-        const vtHistory = loadJson('data/analysis/VT.history.json');
+        const vtHistory = {
+            ...loadJson('data/analysis/VT.history.json'),
+            valuationHistory: [],
+        };
         const vtMetrics = computeMetrics(vt);
         const vtDecision = evaluateTickerDecision(
             vt,
@@ -315,7 +318,17 @@ describe('decisionChart (WO4)', () => {
     });
 
     it('resolves past vs future crosshair units and discloses legacy/cached caveats', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
+        const rawGoog = loadJson('data/analysis/GOOG.json');
+        const goog = {
+            ...rawGoog,
+            model: {
+                ...rawGoog.model,
+                preferences: {
+                    ...rawGoog.model.preferences,
+                    overrides: {},
+                },
+            },
+        };
         const legacyHistory = {
             symbol: 'GOOG',
             priceBasis: 'legacyClose',
@@ -610,5 +623,119 @@ describe('decisionChart (WO4)', () => {
             (f) => f.minX === rendered.plotLeft && f.maxX === rendered.xToday
         );
         expect(pastBandFills.length).toBe(5);
+    });
+
+    it('uses true PIT valuationHistory without fabricating untracked history or clobbering on EPS basis mismatch', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(
+            goog,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
+
+        // 1. Basis-mismatch guard: without valuationHistory, GOOG ($10.68 override vs $19.39 GAAP)
+        // must refuse eps-corridor and fall back to horizontal-bands.
+        const mismatchHistory = {
+            symbol: 'GOOG',
+            priceBasis: 'rawClose',
+            priceBasisVerified: true,
+            epsPointInTimeCertified: true,
+            prices: [
+                { d: '2025-01-06', c: 190 },
+                { d: '2026-01-05', c: 250 },
+                { d: '2026-11-16', c: 264 },
+            ],
+            eps: [
+                { d: '2025-06-30', v: 10.1 },
+                { d: '2026-10-29', v: 19.39 },
+            ],
+        };
+        const mismatchGeo = buildDecisionChartGeometry(
+            /** @type {{ horizonMode?: string; padding?: { top: number; right: number; bottom: number; left: number; }; }} */ ({
+                config: goog,
+                history: mismatchHistory,
+                decision,
+                metrics,
+                horizonMode: '2y',
+                width: 672,
+                height: 226,
+            })
+        );
+        expect(mismatchGeo.mode).toBe('horizontal-bands');
+
+        // 2. True PIT valuationHistory starting mid-window leaves earlier dates untracked
+        // and starts the band fill at firstPitMs (not plotLeft).
+        const pitHistory = {
+            symbol: 'GOOG',
+            priceBasis: 'rawClose',
+            priceBasisVerified: true,
+            epsPointInTimeCertified: true,
+            prices: [
+                { d: '2025-01-06', c: 190 },
+                { d: '2025-11-10', c: 276 },
+                { d: '2025-12-01', c: 310 },
+                { d: '2026-11-16', c: 264 },
+            ],
+            eps: [
+                { d: '2025-06-30', v: 10.1 },
+                { d: '2026-10-29', v: 19.39 },
+            ],
+            valuationHistory: [
+                { d: '2025-11-14', strongBuy: 155, buy: 192, fair: 248, sell: 279, eps: 10.14 },
+                { d: '2026-08-04', strongBuy: 304, buy: 378, fair: 486, sell: 548, eps: 19.94 },
+            ],
+        };
+        const pitCanvas = makeStubCanvas(672, 226);
+        const pitGeo = renderDecisionChart(
+            pitCanvas,
+            { config: goog, history: pitHistory, decision, metrics, horizonMode: '2y' },
+            {}
+        );
+        expect(pitGeo.mode).toBe('pit-valuation');
+        expect(pitGeo.valuationPointInTime).toBe(true);
+        expect(pitGeo.pastPoints[0].bands).toBeNull();
+        expect(pitGeo.pastPoints[1].bands).toBeNull();
+        expect(pitGeo.pastPoints[2].bands.buy).toBe(192);
+        expect(pitGeo.pastPoints[3].bands.buy).toBe(378);
+
+        const earlyHit = resolveCrosshairHit(pitGeo.pastPoints[0].x, pitGeo);
+        expect(earlyHit.zoneLabel).toBe('Untracked');
+        expect(earlyHit.epsCaveat).toBeNull();
+
+        const trackedHit = resolveCrosshairHit(pitGeo.pastPoints[2].x, pitGeo);
+        expect(trackedHit.zoneLabel).toBe('SELL');
+
+        const clampedLeftPastFills = pitCanvas.fillCalls.filter(
+            (f) => f.minX === pitGeo.plotLeft && f.maxX === pitGeo.xToday
+        );
+        expect(clampedLeftPastFills.length).toBe(0);
+        const pitStartX = pitGeo.xPastScale(Date.parse('2025-11-14T00:00:00Z'));
+        const alignedPastFills = pitCanvas.fillCalls.filter(
+            (f) => Math.abs((f.minX ?? -1) - pitStartX) < 1e-6 && f.maxX === pitGeo.xToday
+        );
+        expect(alignedPastFills.length).toBe(5);
+
+        // 3. Brand-new ticker (firstPitMs at TODAY) renders zero fake historical band polygons
+        const brandNewHistory = {
+            ...pitHistory,
+            valuationHistory: [
+                { d: '2026-11-20', strongBuy: 110, buy: 171, fair: 282, sell: 358, eps: 10.68 },
+            ],
+        };
+        const brandNewCanvas = makeStubCanvas(672, 226);
+        const brandNewGeo = renderDecisionChart(
+            brandNewCanvas,
+            { config: goog, history: brandNewHistory, decision, metrics, horizonMode: '2y' },
+            {}
+        );
+        expect(brandNewGeo.mode).toBe('pit-valuation');
+        const anyPastFills = brandNewCanvas.fillCalls.filter(
+            (f) => f.maxX !== null && Math.abs(f.maxX - brandNewGeo.xToday) < 1e-6
+        );
+        expect(anyPastFills.length).toBe(0);
     });
 });

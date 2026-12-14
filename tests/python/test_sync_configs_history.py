@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from types import SimpleNamespace
+from typing import Any
 
 import pandas as pd
 
@@ -189,3 +190,167 @@ def test_orphan_cleanup_preserves_history_and_metadata(tmp_path, monkeypatch):
             "historyPath": "../data/analysis/VT.history.json",
         },
     ]
+
+
+def test_compute_iso_cagr_bands_current_legacy_and_gate1() -> None:
+    current: dict[str, Any] = {
+        "symbol": "GOOG",
+        "model": {
+            "preferences": {
+                "horizon": 10,
+                "targetCagr": 0.12,
+                "benchmark": {"type": "annualReturn", "value": 0.065},
+                "riskFreeRate": 0.04,
+                "overrides": {"eps": 10.68},
+            }
+        },
+        "market": {"price": 264.8, "eps": 19.15, "dividendYield": 0.33},
+        "scenarios": [
+            {"id": "bull", "prob": 0.2, "growth": {"epsCagr": 0.14}, "valuation": {"exitPe": 25.0}},
+            {"id": "base", "prob": 0.6, "growth": {"epsCagr": 0.08}, "valuation": {"exitPe": 20.0}},
+            {"id": "bear", "prob": 0.2, "growth": {"epsCagr": 0.02}, "valuation": {"exitPe": 15.0}},
+        ],
+    }
+    bands = sync_configs.compute_iso_cagr_bands_from_config(current)
+    assert bands is not None
+    assert bands["eps"] == 10.68
+    assert bands["strongBuy"] < bands["buy"] < bands["fair"] < bands["sell"]
+    assert 170.0 < bands["buy"] < 172.0
+
+    legacy = {
+        "symbol": "GOOG",
+        "manual": {"horizon": 5, "benchmark": 0.065, "targetCagr": 0.11},
+        "market": {"price": 278.5, "eps": 10.13, "dividendYield": 0.3},
+        "scenarios": [
+            {"name": "Bull", "prob": 0.35, "epsCagr": 0.18, "exitPe": 30},
+            {"name": "Base", "prob": 0.45, "epsCagr": 0.12, "exitPe": 25},
+            {"name": "Bear", "prob": 0.2, "epsCagr": 0.04, "exitPe": 18},
+        ],
+    }
+    legacy_bands = sync_configs.compute_iso_cagr_bands_from_config(legacy)
+    assert legacy_bands is not None
+    assert legacy_bands["eps"] == 10.13
+    assert legacy_bands["buy"] > 200.0
+
+    broken_belief = {**current, "belief_state": {"thesis_intact_probability": 0.10}}
+    assert sync_configs.compute_iso_cagr_bands_from_config(broken_belief) is None
+
+    broken_journal = {
+        **current,
+        "decision_journal": [{"date": "2026-12-01", "action": "EXIT"}],
+    }
+    assert sync_configs.compute_iso_cagr_bands_from_config(broken_journal) is None
+
+    retired = {
+        **current,
+        "scenarios": [
+            {**current["scenarios"][0], "name": "RETIRED - Bull", "prob": 1.0},
+        ],
+    }
+    assert sync_configs.compute_iso_cagr_bands_from_config(retired) is None
+
+
+def test_valuation_history_compaction_and_shallow_clone_preservation() -> None:
+    by_date = {
+        "2025-11-14": {
+            "d": "2025-11-14",
+            "strongBuy": 150.0,
+            "buy": 200.0,
+            "fair": 260.0,
+            "sell": 300.0,
+        },
+        "2025-11-15": {
+            "d": "2025-11-15",
+            "strongBuy": 150.1,
+            "buy": 200.2,
+            "fair": 260.1,
+            "sell": 300.1,
+        },
+        "2026-05-01": {
+            "d": "2026-05-01",
+            "strongBuy": 180.0,
+            "buy": 240.0,
+            "fair": 310.0,
+            "sell": 360.0,
+        },
+        "2026-05-02": {
+            "d": "2026-05-02",
+            "strongBuy": 180.1,
+            "buy": 240.2,
+            "fair": 310.1,
+            "sell": 360.2,
+        },
+        "2026-12-14": {
+            "d": "2026-12-14",
+            "strongBuy": 110.45,
+            "buy": 170.94,
+            "fair": 282.83,
+            "sell": 358.67,
+        },
+    }
+    compacted = sync_configs._compact_valuation_history(by_date)
+    assert [row["d"] for row in compacted] == ["2025-11-14", "2026-05-01", "2026-12-14"]
+
+    existing_history = {
+        "epsPointInTimeCertified": True,
+        "eps": [{"d": "2025-10-30", "v": 10.11}, {"d": "2026-10-29", "v": 19.21}],
+        "valuationHistory": [
+            {
+                "d": "2025-11-14",
+                "strongBuy": 150.0,
+                "buy": 200.0,
+                "fair": 260.0,
+                "sell": 300.0,
+                "eps": 10.13,
+            }
+        ],
+    }
+    merged = sync_configs.build_valuation_history(
+        "GOOG",
+        {
+            "meta": {"asOf": "2026-12-14T00:00:00Z"},
+            "model": {
+                "preferences": {
+                    "horizon": 10,
+                    "targetCagr": 0.12,
+                    "benchmark": 0.065,
+                    "overrides": {"eps": 10.68},
+                }
+            },
+            "market": {"price": 264.8, "eps": 19.15, "dividendYield": 0.33},
+            "scenarios": [
+                {
+                    "id": "bull",
+                    "prob": 0.2,
+                    "growth": {"epsCagr": 0.14},
+                    "valuation": {"exitPe": 25.0},
+                },
+                {
+                    "id": "base",
+                    "prob": 0.6,
+                    "growth": {"epsCagr": 0.08},
+                    "valuation": {"exitPe": 20.0},
+                },
+                {
+                    "id": "bear",
+                    "prob": 0.2,
+                    "growth": {"epsCagr": 0.02},
+                    "valuation": {"exitPe": 15.0},
+                },
+            ],
+        },
+        existing_history=existing_history,
+        include_git=False,
+    )
+    assert [row["d"] for row in merged] == ["2025-11-14", "2026-12-14"]
+
+    rebuilt = sync_configs.build_ticker_history(
+        "GOOG",
+        ticker=_FakeTicker(pd.DataFrame({"Close": [264.8]}, index=pd.to_datetime(["2026-12-07"]))),
+        xbrl_eps=None,
+        existing_history=existing_history,
+        valuation_history=merged,
+    )
+    assert rebuilt["epsPointInTimeCertified"] is True
+    assert rebuilt["eps"] == existing_history["eps"]
+    assert rebuilt["valuationHistory"] == merged
