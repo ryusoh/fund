@@ -49,14 +49,35 @@ canonical `deep-research` and `thesis-update` skills before changing files.
 4. If onboarding is partial, inventory the existing artifacts and resume at the
    first incomplete stage. Preserve other sessions' uncommitted changes.
 
+### 1.5 Stage 0: Business-Only Fast-Kill Gate (anti-anchoring)
+
+Before launching the 4-subagent `/deep-research` fan-out or inspecting valuation
+multiples:
+
+1. Check prior rejections via
+   `venv/bin/python -m scripts.analysis.passed_tickers show --ticker <TICKER>`.
+   If an active record exists without a met `revisit_trigger`, stop and confirm
+   with the user whether anything changed.
+2. Ingest the latest 10-K via
+   `venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K`
+   and read **Item 1 (Business)** to test business-model clarity, unit
+   economics, and circle of competence without price/multiple anchoring.
+3. If the business is outside circle of competence or structurally unattractive,
+   **stop early** (do not fan out or create a thesis) and log the pass via
+   `venv/bin/python -m scripts.analysis.passed_tickers record --date <YYYY-MM-DD> --ticker <TICKER> --category <too_hard|weak_moat|bad_economics|governance|better_peer|valuation> --reason "<REASON>" --source-ref "<10-K REF>" [--revisit-trigger "<TRIGGER>"]`.
+
 ### 2. Establish the research record
 
-1. Invoke `deep-research` for initial coverage, including filings, internal
-   state, primary web sources, and the adversarial red team.
+1. Invoke `deep-research` for initial coverage, including filings (with the
+   4-point Footnote Audit), internal state, primary web sources (2–3 direct peer
+   comparison + historical price-shock reaction function), and the adversarial
+   red team.
 2. Persist a dossier under `docs/research/tickers/` containing the executive
-   summary, business and financial baseline, variant perception, Bull/Base/Bear
-   inputs, red-team case, claim-to-source map, open questions, falsifiers, and
-   candidate dated predictions.
+   summary, business and financial baseline (including footnote audit and
+   2–3 peer comparison table), market reaction function (historical ±8%+ shock
+   attribution), variant perception, Bull/Base/Bear inputs (plus secondary
+   non-P/E valuation sanity check), red-team case, claim-to-source map, open
+   questions, falsifiers, and candidate dated predictions.
 3. Complete the independent confirm pass. Keep unsupported or transcript-only
    claims explicitly unverified rather than promoting them into thesis facts.
 4. Follow `deep-research` for dossier persistence and for the boundary between
@@ -76,11 +97,12 @@ Invoke `thesis-update` using the confirmed dossier and complete the initial
 coverage through that workflow:
 
 - `docs/thesis/<TICKER>.md`, following `docs/thesis-template.md` without leaving
-  unresolved template placeholders, matching JSON scenario headings
-  (`### 4.x Bull|Base|Bear`) and backticked fields (`` `prob`: ``,
-  `` `growth.epsCagr`: ``, `` `valuation.exitPe`: ``). Any `drivers` block must
-  align `horizonYears` within `±5%` and register every `falsifiers` ID in
-  `predictions[]`.
+  unresolved template placeholders, completing the §2.2 peer comparison table,
+  §3.2 market reaction function table, and §4.1 secondary valuation cross-check,
+  and matching JSON scenario headings (`### 4.x Bull|Base|Bear`) and backticked
+  fields (`` `prob`: ``, `` `growth.epsCagr`: ``, `` `valuation.exitPe`: ``). Any
+  `drivers` block must align `horizonYears` within `±5%` and register every
+  `falsifiers` ID in `predictions[]`.
 - `data/analysis/<TICKER>.json`, including the real company name, model
   preferences, three sourced scenarios with probabilities summing to 1.0,
   belief state, open questions, dated falsification predictions, and an initial

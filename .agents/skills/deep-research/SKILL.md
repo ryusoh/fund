@@ -12,20 +12,28 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
 
 ## Workflow
 
-0. **Disambiguate the subject before fan-out:** this repo is a fund, so treat
-   a bare uppercase token as a **stock ticker first**. When a token collides
-   with a non-ticker acronym, check thematic adjacency against
+0. **Disambiguate the subject & Stage-0 triage before fan-out:** this repo is
+   a fund, so treat a bare uppercase token as a **stock ticker first**. When a
+   token collides with a non-ticker acronym, check thematic adjacency against
    `data/analysis/`, `docs/thesis/`, and `docs/thesis/industry/`. If two
    readings both touch portfolio holdings or industry docs, ask the user one
-   clarifying question before launching subagents.
+   clarifying question before launching subagents. For new tickers, check
+   `venv/bin/python -m scripts.analysis.passed_tickers show --ticker <TICKER>`
+   first and establish business comprehension from 10-K Item 1 before anchoring
+   on valuation multiples (if clearly outside circle of competence or
+   structurally unattractive, stop and log via `passed_tickers record`).
 1. **Parallel read-only fan-out (4 subagents):**
     - **Filings:** query SEC filings via
       `venv/bin/python -m scripts.analysis.filings_adapter` (`ingest` first
       for new tickers — `docs/data/filings-adapter.md`). Extract financials, risk
-      disclosures, customer concentration, and management commentary. For
-      earnings 8-Ks, `ingest` often fetches only the body and misses Exhibit
-      99.1 — inspect the filing index and fetch the SEC exhibit directly
-      before confirming earnings numbers.
+      disclosures, customer concentration, and management commentary, and run a
+      **4-point Footnote Audit** on Notes to Financial Statements: (a) accounting
+      policy changes & revenue recognition, (b) SBC/dilution & Non-GAAP-to-GAAP
+      bridge (including non-operating marks), (c) off-balance-sheet leases,
+      commitments & debt covenants, and (d) segment reclassifications, customer
+      concentration & related-party transactions. For earnings 8-Ks, `ingest`
+      often fetches only the body and misses Exhibit 99.1 — inspect the filing
+      index and fetch the SEC exhibit directly before confirming earnings numbers.
     - **Internal state:** run
       `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` and
       `venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`
@@ -36,15 +44,23 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
       track records, and open questions.
     - **Web (primary sources only):** regulatory disclosures, IR decks,
       earnings-call transcripts, and standards bodies (skip blogs and
-      aggregators).
+      aggregators). Also build: (a) a **2–3 direct peer comparison table**
+      (revenue growth, gross/operating/FCF margins, ROIC, net leverage, valuation
+      multiple, and whether a rival is a better bet), and (b) a **historical
+      price-shock reaction function** (run
+      `venv/bin/python -m scripts.analysis.price_shocks --ticker <TICKER>` if
+      `data/analysis/<TICKER>.history.json` exists, or inspect the 2Y chart, and
+      attribute top 5–8 large moves to catalysts as noise vs. thesis killer).
     - **Red team (adversarial):** argue the strongest case against
       `data/analysis/<TICKER>.json` `belief_state`, attack load-bearing
       claims, and list concrete falsifiers ranked by thesis-killing potential.
 2. **Synthesis:** merge all four outputs into a claim-to-source map where
    every quantitative claim carries an exact locator or URL. Preserve the red
-   team's disconfirming case in its own dedicated section. If workers disagree
-   on verification status, reconcile against the strongest primary source
-   before synthesizing.
+   team's disconfirming case in its own dedicated section, and include the
+   footnote audit, 2–3 peer comparison table, price-shock reaction function, and
+   a secondary non-P/E valuation sanity check (`EV/FCF`, `EV/EBITDA`, or `P/B`
+   vs. `ROE`). If workers disagree on verification status, reconcile against the
+   strongest primary source before synthesizing.
 3. **Fresh-context confirm pass:** launch a **new** subagent (independent of
    synthesis) to verify every quantitative SEC claim via
    `venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <T> --claim "<claim>"`

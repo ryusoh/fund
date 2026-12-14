@@ -77,6 +77,17 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
     - **Safety:** balance-sheet leverage, earnings/margin volatility, beta.
     - **Payout & dilution discipline:** net share issuance (SBC vs. buybacks), dividends, debt issuance.
 
+#### Peer comparison (2–3 direct competitors)
+
+| Ticker     | Rev CAGR (3Y) | Gross / Op / FCF Margin | ROIC     | Net Debt / EBITDA | P/E or EV/EBITDA | Moat Edge vs. Subject |
+| ---------- | ------------- | ----------------------- | -------- | ----------------- | ---------------- | --------------------- |
+| {{TICKER}} | {{rev_cagr}}  | {{margins}}             | {{roic}} | {{leverage}}      | {{multiple}}     | {{baseline}}          |
+| {{PEER_1}} | {{rev_cagr}}  | {{margins}}             | {{roic}} | {{leverage}}      | {{multiple}}     | {{edge}}              |
+| {{PEER_2}} | {{rev_cagr}}  | {{margins}}             | {{roic}} | {{leverage}}      | {{multiple}}     | {{edge}}              |
+
+- Better-rival check:
+    - {{Is any direct peer a superior risk-adjusted investment on moat durability, capital efficiency, or entry multiple?}}
+
 ### 2.3 Management & capital allocation
 
 - Management quality:
@@ -114,6 +125,17 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 - Explicit thesis-kill triggers:
     - {{Concrete, observable events that would make me materially cut Bull/Base probabilities or exit}}
 
+#### Market reaction function (historical shocks)
+
+Identify top 5–8 large moves via `venv/bin/python -m scripts.analysis.price_shocks --ticker {{TICKER}}` (or 2Y price history) and map each move to its catalyst:
+
+| Period         | Move          | Catalyst                                                               | Noise vs. Thesis-Killer                          |
+| -------------- | ------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
+| {{YYYY-MM-DD}} | {{+X% / -X%}} | {{Earnings beat/miss, macro print, customer concentration news, etc.}} | {{Overreaction noise vs. genuine Gate 1 signal}} |
+
+- Short-term price drivers vs. long-term fundamentals:
+    - {{What Wall Street reacts to immediately (rates, quarterly guide, margin optics) vs. what actually alters 5Y owner earnings}}
+
 ---
 
 ## 4. Scenario Design – Fermat–Pascal Three States
@@ -132,6 +154,8 @@ This section documents how I choose the JSON `scenarios` block and why.
 - For macro-linked names (optional split):
     - Macro layer: {{e.g. WTI mid-cycle price, housing cycle, credit cycle}}
     - Company layer: {{Company execution conditional on that macro}}
+- Secondary valuation cross-check (sanity check against EPS × Exit P/E):
+    - {{Check sector-appropriate multiple — e.g. EV/FCF or owner-earnings yield, EV/EBITDA for capital-intensive/leveraged names, or P/B vs. ROE for financials — to catch GAAP P/E distortions alongside `EV_MC_DISTORTION`}}
 
 ---
 

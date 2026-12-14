@@ -49,6 +49,12 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
 Read `docs/thesis/<TICKER>.md`, `data/analysis/<TICKER>.json`, and
 `data/analysis/<TICKER>.evidence.jsonl`, and load active cross-ticker lessons
 from `data/analysis/lessons.jsonl` first (`venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`).
+When revising EPS, `exitPe`, or bear-case durability from a 10-K/10-Q, audit
+**Notes to Financial Statements (Footnotes)** for accounting policy changes,
+non-operating marks, SBC/dilution, and off-balance-sheet obligations, and check
+`venv/bin/python -m scripts.analysis.price_shocks --ticker <TICKER>` when
+triaging sharp post-print moves against the ticker's historical reaction
+function.
 Pull new material from the user prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`,
 or SEC filings:
 

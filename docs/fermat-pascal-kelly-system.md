@@ -644,6 +644,15 @@ $$
       `record` / `verify`) maintains the git-tracked cross-ticker investment
       post-mortem ledger (`data/analysis/lessons.jsonl`), loaded at the start
       of `/thesis-update` and `/deep-research`.
+    - `scripts/analysis/price_shocks.py` (`make price-shocks`, `--ticker` /
+      `--all` / `--history-file`) ranks the largest historical price moves in
+      `data/analysis/<TICKER>.history.json` with period z-scores so research
+      dossiers and `/thesis-update` attribute short-term market reaction
+      functions (noise vs. Gate 1 thesis killers).
+    - `scripts/analysis/passed_tickers.py` (`make passed-tickers`, `show` /
+      `record` / `verify`) maintains the git-tracked Stage-0 "Too Hard / Passed"
+      ledger (`data/analysis/passed_tickers.jsonl`) checked before launching
+      `/deep-research` or `/watchlist-add` fan-outs.
     - `scripts/analysis/audit_gates.py` (`make audit-gates`) performs the
       read-only quarterly gate-recalibration audit (trailing 12M Ken French `RF`
       vs. `DEFAULT_RISK_FREE_RATE`, `CALIBRATION_ROT` vs. `kellyScale`,
