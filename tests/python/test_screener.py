@@ -1163,3 +1163,25 @@ def test_market_acronym_context_gate_and_guid_overrides() -> None:
         is_tracked_or_curated=False,
     )
     assert pg_ovr == {"g_fin_pg", "g_verified"}
+
+
+def test_share_class_canonical_map_gives_googl_goog_parity() -> None:
+    docs = [
+        {"guid": "g1", "text": "Google Search moat and Waymo", "tags": []},
+        {"guid": "g2", "text": "GOOG TPU efficiency", "tags": []},
+    ]
+    corpus: dict[str, Any] = {
+        "docs": docs,
+        "pagerank": {"g1": 0.9, "g2": 0.8},
+        "adjacency": {},
+        "stats": {"g1": [5, 0, 90], "g2": [5, 0, 90]},
+    }
+    cfg = {"aliases": {"GOOG": ["Google", "Waymo"]}}
+    goog = anki_screener_seed.score_ticker_competence(
+        "GOOG", corpus, cfg, company_name="Alphabet Inc.", is_tracked_or_curated=False
+    )
+    googl = anki_screener_seed.score_ticker_competence(
+        "GOOGL", corpus, cfg, company_name="Alphabet Inc.", is_tracked_or_curated=False
+    )
+    assert googl["totalNotes"] == goog["totalNotes"] == 2
+    assert googl["graphScore"] == goog["graphScore"]

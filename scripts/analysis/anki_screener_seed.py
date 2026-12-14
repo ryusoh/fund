@@ -252,6 +252,13 @@ MIN_SEED_CONSOLIDATED = 1
 MIN_SEED_PAGERANK_PCT = 0.75
 GRAPH_SEED_SCORE_FLOOR = 8.0
 WARM_GRAPH_SCORE_FLOOR = 40.0
+
+SHARE_CLASS_CANONICAL: dict[str, str] = {
+    "GOOGL": "GOOG",
+    "BRK-A": "BRK-B",
+    "FOXA": "FOX",
+    "NWSA": "NWS",
+}
 OVERLAP_CORRELATED_THRESHOLD = 0.08
 FIRST_PRINCIPLES_MIN_PR_PCT = 0.75
 PEER_CENTROID_TOP_K = 10
@@ -941,14 +948,19 @@ def find_direct_ticker_guids(
 ) -> tuple[set[str], int, int, float]:
     """Return (direct_guids, total_notes, consolidated_notes, max_pagerank_pct) for one ticker."""
     sym = symbol.strip().upper()
-    alias_terms = list(_compile_alias_patterns(local_config).get(sym) or [])
+    canonical_sym = SHARE_CLASS_CANONICAL.get(sym, sym)
+    all_aliases = _compile_alias_patterns(local_config)
+    alias_terms = list(all_aliases.get(sym) or [])
+    if canonical_sym != sym:
+        alias_terms.extend(all_aliases.get(canonical_sym) or [])
     excluded_by_sym, verified_by_sym = _all_guid_overrides(local_config)
-    excluded = excluded_by_sym.get(sym, set())
-    verified = verified_by_sym.get(sym, set())
+    excluded = excluded_by_sym.get(sym, set()) | excluded_by_sym.get(canonical_sym, set())
+    verified = verified_by_sym.get(sym, set()) | verified_by_sym.get(canonical_sym, set())
     has_alias_override = bool(alias_terms)
     name_ascii_re, name_cjk_terms = _company_name_matchers(company_name)
     industry_re = _compile_context_regex(context_terms)
-    sym_pattern = re.compile(rf"(?<![A-Z0-9]){re.escape(sym)}(?![A-Z0-9])")
+    sym_alts = "|".join(re.escape(s) for s in sorted({sym, canonical_sym}))
+    sym_pattern = re.compile(rf"(?<![A-Z0-9])(?:{sym_alts})(?![A-Z0-9])")
     stats_map = corpus.get("stats") or {}
     pct_map = (
         percentiles
