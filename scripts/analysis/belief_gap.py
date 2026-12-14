@@ -674,6 +674,61 @@ def _counterfactual_fwd_fields(
     }
 
 
+SCREENER_CONFLICT_MIN_SCORE = 75.0
+EPS_OVERRIDE_DRIFT_THRESHOLD = 0.25
+
+
+def _load_screener_valuation_map(data_dir: Path) -> dict[str, float]:
+    raw = _load_json(data_dir / "screener_public.json")
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, float] = {}
+    for item in raw.get("candidates") or []:
+        if not isinstance(item, dict):
+            continue
+        sym = str(item.get("symbol") or "").strip().upper()
+        val = _to_finite(item.get("valuationScore"))
+        if sym and val is not None:
+            out[sym] = val
+    return out
+
+
+def _check_eps_override_drift_flag(config: dict[str, Any]) -> dict[str, Any] | None:
+    preferences = (config.get("model") or {}).get("preferences") or {}
+    overrides = preferences.get("overrides") or {}
+    market = config.get("market") or {}
+    override_eps = _to_positive_finite(overrides.get("eps"))
+    market_eps = _to_positive_finite(market.get("eps"))
+    if override_eps is None or market_eps is None:
+        return None
+    rel_gap = override_eps / market_eps - 1.0
+    if abs(rel_gap) <= EPS_OVERRIDE_DRIFT_THRESHOLD:
+        return None
+    return {
+        "code": "EPS_OVERRIDE_DRIFT",
+        "detail": f"overrides.eps ${override_eps:.2f} vs market.eps ${market_eps:.2f} ({rel_gap:+.1%})",
+    }
+
+
+def _check_screener_valuation_conflict_flag(
+    sym: str,
+    valuation: dict[str, Any] | None,
+    screener_scores: dict[str, float] | None,
+) -> dict[str, Any] | None:
+    if not valuation or not screener_scores:
+        return None
+    val_score = screener_scores.get(sym)
+    zone = str(valuation.get("zone") or "")
+    if val_score is None or val_score < SCREENER_CONFLICT_MIN_SCORE:
+        return None
+    if zone not in ("OVERVALUED", "RICH"):
+        return None
+    return {
+        "code": "SCREENER_VALUATION_CONFLICT",
+        "detail": f"screener valuationScore {val_score:.1f} vs plot zone {zone}",
+    }
+
+
 def _check_fwd_eps_flag(config: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any] | None:
     eps = _to_positive_finite(inputs["eps"])
     fwd_eps = _to_positive_finite(inputs["forwardEps"])
@@ -844,14 +899,19 @@ def _check_hygiene_flags(
     w_curr: float,
     latest_journal: dict[str, Any] | None,
     as_of_date: date,
+    *,
+    screener_scores: dict[str, float] | None = None,
 ) -> list[dict[str, Any]]:
+    sym = str(config.get("symbol") or "").strip().upper()
     flags: list[dict[str, Any]] = []
     for maybe_flag in (
+        _check_eps_override_drift_flag(config),
         _check_fwd_eps_flag(config, inputs),
         _check_ev_mc_flag(config),
         _check_fcf_eps_flag(config, inputs),
         _check_dilution_flag(config),
         _check_exit_pe_history_flag(config, outcomes),
+        _check_screener_valuation_conflict_flag(sym, valuation, screener_scores),
     ):
         if maybe_flag is not None:
             flags.append(maybe_flag)
@@ -1049,6 +1109,7 @@ def analyze_ticker_gap(
     snapshot_only: bool = False,
     as_of: date | None = None,
     eps_override: float | None = None,
+    screener_scores: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Compute full FEP expectations inversion, Kelly surprisal, and EIG brief for one ticker."""
     sym = symbol.upper()
@@ -1090,7 +1151,14 @@ def analyze_ticker_gap(
 
     kelly_inversion = _compute_kelly_inversion(config, inputs, valuation, w_curr)
     hygiene_flags = _check_hygiene_flags(
-        config, inputs, valuation, outcomes, w_curr, latest_journal, as_of_date
+        config,
+        inputs,
+        valuation,
+        outcomes,
+        w_curr,
+        latest_journal,
+        as_of_date,
+        screener_scores=screener_scores,
     )
     scen_eig, driver_eig = _rank_eig_sensitivities(outcomes, valuation, float(inputs["horizon"]))
     return {
@@ -1156,9 +1224,16 @@ def analyze_portfolio_gaps(
 ) -> list[dict[str, Any]]:
     """Analyze every tracked ticker and sort descending by surprisalScore."""
     configs, fund_prices, holdings = load_analysis_universe(data_dir, fund_file, holdings_file)
+    screener_scores = _load_screener_valuation_map(data_dir)
     reports = [
         analyze_ticker_gap(
-            sym, configs, fund_prices, holdings, snapshot_only=snapshot_only, as_of=as_of
+            sym,
+            configs,
+            fund_prices,
+            holdings,
+            snapshot_only=snapshot_only,
+            as_of=as_of,
+            screener_scores=screener_scores,
         )
         for sym in configs
     ]
@@ -1363,6 +1438,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     configs, fund_prices, holdings = load_analysis_universe(args.data_dir)
+    screener_scores = _load_screener_valuation_map(args.data_dir)
     sym = args.ticker.upper()
     if sym not in configs:
         sys.stderr.write(f"Error: ticker {sym} not found in {args.data_dir}\n")
@@ -1375,6 +1451,7 @@ def main(argv: list[str] | None = None) -> int:
         snapshot_only=args.snapshot_only,
         as_of=as_of_date,
         eps_override=args.eps,
+        screener_scores=screener_scores,
     )
     print(json.dumps(report, indent=2) if args.json else format_ticker_report(report))
     return 0

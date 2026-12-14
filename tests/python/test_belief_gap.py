@@ -501,3 +501,23 @@ def test_quality_and_multiple_hygiene_flags() -> None:
     assert "FCF_EPS_DIVERGENCE" not in codes_ok
     assert "HIGH_DILUTION" not in codes_ok
     assert "EXIT_PE_ABOVE_HISTORY" not in codes_ok
+
+
+def test_eps_override_drift_and_screener_conflict_flags() -> None:
+    cfg = _make_config(
+        "TEST",
+        price=500.0,
+        eps=15.0,
+    )
+    cfg["model"]["preferences"]["overrides"] = {"eps": 8.0}
+    rep = belief_gap.analyze_ticker_gap(
+        "TEST",
+        {"TEST": cfg},
+        {},
+        {},
+        as_of=date(2026, 12, 14),
+        screener_scores={"TEST": 85.7},
+    )
+    codes = {f["code"] for f in rep["hygieneFlags"]}
+    assert "EPS_OVERRIDE_DRIFT" in codes
+    assert "SCREENER_VALUATION_CONFLICT" in codes
