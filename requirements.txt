@@ -6,7 +6,7 @@ requests>=2.34.2
 urllib3>=2.8.0
 # Transitive (requests/httpx); floor pins past PYSEC-2026-4320
 certifi>=2026.11.20
-argcomplete>=3.8.0
+argcomplete>=3.9.1
 lxml>=6.2.1
 pytz
 Pillow>=12.3.0
