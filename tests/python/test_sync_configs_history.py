@@ -249,6 +249,22 @@ def test_compute_iso_cagr_bands_current_legacy_and_gate1() -> None:
     }
     assert sync_configs.compute_iso_cagr_bands_from_config(retired) is None
 
+    # Archived commit with 0.95 prob sum: strict live mode returns None, git backfill mode recovers bands
+    near_unity = {
+        **current,
+        "scenarios": [
+            {**current["scenarios"][0], "prob": 0.25},
+            {**current["scenarios"][1], "prob": 0.50},
+            {**current["scenarios"][2], "prob": 0.20},
+        ],
+    }
+    assert sync_configs.compute_iso_cagr_bands_from_config(near_unity) is None
+    rescaled = sync_configs.compute_iso_cagr_bands_from_config(
+        near_unity, normalize_legacy_probs=True
+    )
+    assert rescaled is not None
+    assert rescaled["buy"] > 150.0
+
 
 def test_valuation_history_compaction_and_shallow_clone_preservation() -> None:
     by_date = {

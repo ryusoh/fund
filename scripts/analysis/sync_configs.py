@@ -837,7 +837,9 @@ def _extract_weekly_prices_from_history(history: Any) -> list[dict[str, Any]]:
     return [{"d": day, "c": by_date[day]} for day in sorted(by_date)]
 
 
-def _load_legacy_weekly_prices(symbol: str, *, lookback_days: int = 730) -> list[dict[str, Any]]:
+def _load_legacy_weekly_prices_window(
+    symbol: str, *, lookback_days: int = 730
+) -> list[dict[str, Any]]:
     if not HISTORICAL_PRICES_FILE.exists():
         return []
     try:
@@ -867,11 +869,15 @@ def _load_legacy_weekly_prices(symbol: str, *, lookback_days: int = 730) -> list
     return [{"d": day, "c": close} for day, close in sorted(weekly.values(), key=lambda x: x[0])]
 
 
+def _load_legacy_weekly_prices(symbol: str) -> list[dict[str, Any]]:
+    return _load_legacy_weekly_prices_window(symbol, lookback_days=730)
+
+
 def _build_extended_weekly_prices(
     symbol: str, recent_prices: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     merged: dict[str, dict[str, Any]] = {}
-    for pt in _load_legacy_weekly_prices(symbol, lookback_days=1825):
+    for pt in _load_legacy_weekly_prices_window(symbol, lookback_days=1825):
         merged[pt["d"]] = pt
     for pt in recent_prices:
         if isinstance(pt, dict) and isinstance(pt.get("d"), str):
@@ -942,8 +948,28 @@ def _normalize_config_for_bands(raw: dict[str, Any], symbol: str | None = None) 
     return normalized
 
 
+def _renormalize_legacy_scenario_probs(normalized: dict[str, Any]) -> None:
+    scenarios = normalized.get('scenarios')
+    if not isinstance(scenarios, list):
+        return
+    active = [
+        sc
+        for sc in scenarios
+        if isinstance(sc, dict) and not str(sc.get('name', '')).startswith('RETIRED')
+    ]
+    if not active:
+        return
+    prob_sum = sum(float(sc.get('prob') or 0.0) for sc in active)
+    if 0.85 <= prob_sum <= 1.15 and not math.isclose(prob_sum, 1.0, rel_tol=0.0, abs_tol=1e-9):
+        for sc in active:
+            sc['prob'] = float(sc.get('prob') or 0.0) / prob_sum
+
+
 def compute_iso_cagr_bands_from_config(
-    config: dict[str, Any], *, symbol: str | None = None
+    config: dict[str, Any],
+    *,
+    symbol: str | None = None,
+    normalize_legacy_probs: bool = False,
 ) -> dict[str, float] | None:
     """Compute today's iso-CAGR bands (strongBuy, buy, fair, sell) and effective EPS."""
     if not isinstance(config, dict):
@@ -951,6 +977,8 @@ def compute_iso_cagr_bands_from_config(
     normalized = _normalize_config_for_bands(config, symbol)
     if _is_gate1_broken(normalized):
         return None
+    if normalize_legacy_probs:
+        _renormalize_legacy_scenario_probs(normalized)
     metrics = _compute_scenario_metrics(normalized)
     if metrics is None:
         return None
@@ -1065,7 +1093,7 @@ def _extract_git_valuation_history(symbol: str) -> dict[str, dict[str, Any]]:
             cfg = json.loads(show_proc.stdout)
         except Exception:
             continue
-        bands = compute_iso_cagr_bands_from_config(cfg, symbol=symbol)
+        bands = compute_iso_cagr_bands_from_config(cfg, symbol=symbol, normalize_legacy_probs=True)
         if bands is not None:
             by_date[day_str] = {"d": day_str, **bands}
     return by_date
