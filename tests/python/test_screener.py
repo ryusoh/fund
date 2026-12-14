@@ -1107,8 +1107,8 @@ def test_company_name_phrase_matching_and_centroid_cap() -> None:
 
 def test_market_acronym_context_gate_and_guid_overrides() -> None:
     docs = [
-        {"guid": "g_tech_nvs", "text": "NVS non-volatile storage virtualization", "tags": []},
-        {"guid": "g_fin_nvs", "text": "NVS oncology pipeline and PE valuation", "tags": []},
+        {"guid": "g_tech_nvs", "text": "NVS non-volatile storage margin PE", "tags": []},
+        {"guid": "g_fin_nvs", "text": "NVS healthcare drug pipeline and PE valuation", "tags": []},
         {"guid": "g_tech_pg", "text": "PG port group and PostgreSQL index", "tags": []},
         {"guid": "g_fin_pg", "text": "$PG consumer moat and dividend", "tags": []},
         {"guid": "g_verified", "text": "Novartis pipeline note without ticker", "tags": []},

@@ -882,7 +882,6 @@ def _compile_context_regex(context_terms: list[str] | None) -> re.Pattern[str] |
                 tok.isascii()
                 and len(tok) >= 4
                 and tok not in _LEGAL_ENTITY_SUFFIXES
-                and tok not in _COMPANY_NAME_STOPWORDS
                 and tok not in FINANCIAL_ACRONYM_STOPLIST
             ):
                 tokens.append(tok)
@@ -932,6 +931,8 @@ def _doc_matches_ticker(
     if len(sym) <= 2:
         return False
     if len(sym) == 3:
+        if industry_re is not None:
+            return bool(industry_re.search(lowered))
         return _has_finance_or_industry_context(lowered, industry_re)
     return True
 
