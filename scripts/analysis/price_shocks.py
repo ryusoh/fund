@@ -112,6 +112,25 @@ def compute_price_shocks(
     }
 
 
+def compute_latest_move(series: list[tuple[str, float]]) -> dict[str, Any] | None:
+    """Return the latest period-to-period move, z-score, and 2-sigma shock flag."""
+    if len(series) < 2:
+        return None
+    returns_pct = [
+        ((series[idx][1] / series[idx - 1][1]) - 1.0) * 100.0 for idx in range(1, len(series))
+    ]
+    latest_pct = returns_pct[-1]
+    std_pct = statistics.stdev(returns_pct) if len(returns_pct) >= 2 else None
+    z_val = (latest_pct / std_pct) if (std_pct is not None and std_pct > 0) else None
+    return {
+        "prevDate": series[-2][0],
+        "date": series[-1][0],
+        "pctChange": round(latest_pct, 2),
+        "zScore": round(z_val, 2) if z_val is not None else None,
+        "isShock": bool(z_val is not None and abs(z_val) >= 2.0),
+    }
+
+
 def format_markdown(report: dict[str, Any]) -> str:
     """Render a price-shock report as concise Markdown for dossiers and chat."""
     sym = report.get("symbol") or "UNKNOWN"

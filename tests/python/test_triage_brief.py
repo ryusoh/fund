@@ -232,3 +232,47 @@ def test_triage_brief_ingest_fallbacks_and_state_legacy_keys(
     loaded = triage_brief._load_alerts_from_state(state_legacy)
     assert len(loaded) == 2
     assert triage_brief._load_alerts_from_state(tmp_path / "missing.json") == []
+
+
+def test_triage_brief_includes_latest_price_shock_and_omits_when_missing(tmp_path: Path) -> None:
+    analysis_dir, root_data, lessons_path = _setup_triage_repo(tmp_path)
+    brief_no_hist = triage_brief.build_triage_brief(
+        ticker="ANET",
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data,
+        lessons_path=lessons_path,
+    )
+    assert "latestPriceShock" not in brief_no_hist["packets"][0]["snapshot"]
+
+    (analysis_dir / "ANET.history.json").write_text(
+        json.dumps(
+            {
+                "symbol": "ANET",
+                "prices": [
+                    {"d": "2026-01-05", "c": 100.0},
+                    {"d": "2026-01-12", "c": 101.0},
+                    {"d": "2026-01-19", "c": 100.0},
+                    {"d": "2026-01-26", "c": 101.0},
+                    {"d": "2026-02-02", "c": 100.0},
+                    {"d": "2026-02-09", "c": 101.0},
+                    {"d": "2026-02-16", "c": 100.0},
+                    {"d": "2026-02-23", "c": 101.0},
+                    {"d": "2026-03-02", "c": 75.0},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    brief = triage_brief.build_triage_brief(
+        ticker="ANET",
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data,
+        lessons_path=lessons_path,
+    )
+    shock = brief["packets"][0]["snapshot"]["latestPriceShock"]
+    assert shock["pctChange"] < -20.0
+    assert shock["isShock"] is True
+    md = triage_brief.format_triage_markdown(brief)
+    assert "Catalysts & Insider Signals:" in md
+    assert "[2σ+ SHOCK]" in md
+    assert "$" not in md

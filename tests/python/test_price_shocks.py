@@ -115,3 +115,24 @@ def test_live_aehr_history_smoke(capsys: pytest.CaptureFixture[str]) -> None:
     payload = json.loads(capsys.readouterr().out)
     assert payload["symbol"] == "AEHR"
     assert 1 <= len(payload["shocks"]) <= 3
+
+
+def test_compute_latest_move_detects_two_sigma_shock() -> None:
+    series = [
+        ("2026-01-05", 100.0),
+        ("2026-01-12", 101.0),
+        ("2026-01-19", 100.0),
+        ("2026-01-26", 101.0),
+        ("2026-02-02", 100.0),
+        ("2026-02-09", 101.0),
+        ("2026-02-16", 100.0),
+        ("2026-02-23", 101.0),
+        ("2026-03-02", 125.0),
+    ]
+    latest = price_shocks.compute_latest_move(series)
+    assert latest is not None
+    assert latest["date"] == "2026-03-02"
+    assert latest["pctChange"] == pytest.approx(23.76)
+    assert latest["zScore"] >= 2.0
+    assert latest["isShock"] is True
+    assert price_shocks.compute_latest_move([("2026-01-05", 100.0)]) is None

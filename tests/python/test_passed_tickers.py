@@ -148,3 +148,8 @@ def test_cli_subcommands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert shown[0]["category"] == "better_peer"
 
     assert passed_tickers.main(["verify", "--path", str(ledger)]) == 0
+
+
+def test_live_passed_tickers_ledger_valid() -> None:
+    assert passed_tickers.validate_passed_file(passed_tickers.DEFAULT_PASSED_PATH) == []
+    assert passed_tickers.main(["verify"]) == 0

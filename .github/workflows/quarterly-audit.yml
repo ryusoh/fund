@@ -1,0 +1,73 @@
+name: quarterly-audit
+on:
+    workflow_dispatch:
+    schedule:
+        - cron: '15 8 1 1,4,7,10 *'
+
+concurrency:
+    group: ${{ github.workflow }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+    issues: write
+
+jobs:
+    audit:
+        runs-on: ubuntu-latest
+        env:
+            FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v7
+              with:
+                  python-version: '3.12'
+            - name: Run quarterly gate-recalibration and decision-attribution audits
+              run: |
+                  python -m scripts.analysis.audit_gates > /tmp/audit_gates.txt
+                  python -m scripts.analysis.decision_attribution > /tmp/decision_attribution.txt
+            - name: Post quarterly audit comment to monitor issue
+              uses: actions/github-script@v9
+              with:
+                  script: |
+                      const fs = require('fs');
+                      const gates = fs.readFileSync('/tmp/audit_gates.txt', 'utf8').trim();
+                      const attr = fs.readFileSync('/tmp/decision_attribution.txt', 'utf8').trim();
+                      const body = [
+                        '### Quarterly Gate-Recalibration & Decision Attribution Audit',
+                        '',
+                        '#### Gate Recalibration (`audit_gates.py`)',
+                        '```text',
+                        gates,
+                        '```',
+                        '',
+                        '#### Decision Attribution (`decision_attribution.py`)',
+                        '```text',
+                        attr,
+                        '```',
+                      ].join('\n');
+                      const title = '[Monitor] Active Portfolio & Pipeline Alerts';
+                      const { data: openIssues } = await github.rest.issues.listForRepo({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        state: 'open',
+                        labels: 'monitor',
+                        per_page: 20,
+                      });
+                      let issue = openIssues.find((i) => !i.pull_request && i.title === title);
+                      if (!issue) {
+                        const created = await github.rest.issues.create({
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          title,
+                          body: 'Automated portfolio & pipeline monitor thread.',
+                          labels: ['monitor'],
+                        });
+                        issue = created.data;
+                      }
+                      await github.rest.issues.createComment({
+                        owner: context.repo.owner,
+                        repo: context.repo.repo,
+                        issue_number: issue.number,
+                        body,
+                      });

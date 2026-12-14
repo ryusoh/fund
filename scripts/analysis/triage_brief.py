@@ -20,6 +20,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import analyze_portfolio_gaps
 from scripts.analysis.calibration_report import build_calibration_report
 from scripts.analysis.investment_lessons import DEFAULT_LESSONS_PATH, load_lessons
+from scripts.analysis.price_shocks import compute_latest_move, load_price_series
 from scripts.analysis.risk_alerts import evaluate_all_alerts
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -91,6 +92,17 @@ def _read_market_signals(analysis_dir: Path, sym: str) -> dict[str, Any]:
     return signals
 
 
+def _read_latest_price_shock(analysis_dir: Path, sym: str) -> dict[str, Any] | None:
+    hist_path = analysis_dir / f"{sym}.history.json"
+    if not hist_path.is_file():
+        return None
+    try:
+        _symbol, series = load_price_series(hist_path)
+        return compute_latest_move(series)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return None
+
+
 def build_ticker_triage_packet(
     ticker: str,
     alerts: list[dict[str, Any]],
@@ -124,6 +136,9 @@ def build_ticker_triage_packet(
     cal_row = (cal_report.get("perTicker") or [{}])[0]
     lessons = load_lessons(lessons_path, ticker=sym)
     market_signals = _read_market_signals(analysis_dir, sym)
+    latest_shock = _read_latest_price_shock(analysis_dir, sym)
+    if latest_shock is not None:
+        market_signals["latestPriceShock"] = latest_shock
 
     snapshot_block: dict[str, Any] = {
         "zone": val.get("zone"),
@@ -305,6 +320,14 @@ def format_triage_markdown(brief: dict[str, Any]) -> str:
             signal_bits.append(
                 f"Form 4 90d `{insider.get('buys90d', 0)}B/{insider.get('sells90d', 0)}S` "
                 f"(net `{insider.get('netShares90d', 0):+,.0f}` sh)"
+            )
+        shock = snap.get("latestPriceShock")
+        if isinstance(shock, dict):
+            z_val = shock.get("zScore")
+            z_bit = f" ({z_val:+.2f}σ)" if isinstance(z_val, (int, float)) else ""
+            shock_tag = " [2σ+ SHOCK]" if shock.get("isShock") else ""
+            signal_bits.append(
+                f"latest move `{shock.get('pctChange', 0.0):+.2f}%`{z_bit}{shock_tag}"
             )
         if signal_bits:
             lines.append(f"- **Catalysts & Insider Signals:** {', '.join(signal_bits)}")

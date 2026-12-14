@@ -684,17 +684,20 @@ $$
       read-only quarterly gate-recalibration audit (trailing 12M Ken French `RF`
       vs. `DEFAULT_RISK_FREE_RATE`, `CALIBRATION_ROT` vs. `kellyScale`,
       `decision_journal[]` directional forward-return hit rates, and static
-      `verify_thesis` + Blind Checker telemetry health).
+      `verify_thesis` + Blind Checker telemetry health), scheduled quarterly via
+      `.github/workflows/quarterly-audit.yml` onto `[Monitor] Active Portfolio & Pipeline Alerts`.
     - `scripts/analysis/triage_brief.py` (`make triage-brief`) builds
       privacy-safe pre-research triage packets (`belief_gap`,
-      `calibration_report`, `investment_lessons`, optional `SEC_USER_AGENT`-gated
-      `filings_adapter` ingest) triggered by high-signal alert transitions in
-      `.github/workflows/analysis-sync.yml`.
+      `calibration_report`, `investment_lessons`, `price_shocks.compute_latest_move`
+      2σ move alerts, `market.nextEarningsDate` / `market.insiderActivity`, and
+      optional `SEC_USER_AGENT`-gated `filings_adapter` ingest) triggered by
+      high-signal alert transitions in `.github/workflows/analysis-sync.yml`.
     - `scripts/analysis/decision_attribution.py` (`make decision-attribution`)
       joins `data/transactions.csv` (including optional `Decision ID` linkage
       from `manage_holdings.py` / `step01_load_transactions.py`) with
       `decision_journal[]`, `VT` forward-return benchmarks, sizing-override
-      governance events, and offline FKP 6-factor attribution.
+      governance events, and offline FKP 6-factor attribution (also reported
+      quarterly in `.github/workflows/quarterly-audit.yml`).
     - `scripts/analysis/provenance.py` (`make provenance`, `record` / `show` /
       `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
       with gitignored `.agents/state/session_index.json` session records and
