@@ -727,9 +727,10 @@ $$
       and run weekly without Anki in `.github/workflows/screener-sync.yml` to
       refresh `data/analysis/screener_public.json` for `/terminal/`
       `stats screen`). Ranks candidates on Munger QMJ quality, valuation,
-      inversion disqualifiers, bounded degree-dampened 1–2 hop
-      composite-centrality graph competence (`HOP1_MAX_NODES = 25`,
-      `HOP2_MAX_NODES = 50`, `graphScore`, `firstPrinciplesHits`), `WARM` /
+      inversion disqualifiers, `0–100` bounded degree-dampened 1–2 hop
+      composite-centrality graph familiarity (`HOP1_MAX_NODES = 25`,
+      `HOP2_MAX_NODES = 50`, `graphScore`, `firstPrinciplesHits`), share-class
+      parity (`SHARE_CLASS_CANONICAL`), `WARM` /
       `PARTIAL` / `COLD` DD effort tiers, and L2-normalized cosine holding-hub
       overlap (`ORTHOGONAL` / `CORRELATED:<SYM>`,
       `OVERLAP_CORRELATED_THRESHOLD = 0.08`). Direct-note tickers and holdings

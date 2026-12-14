@@ -45,7 +45,7 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
 
 ### 1. Gather inputs & confirm facts
 
-Read `docs/thesis/<TICKER>.md`, `data/analysis/<TICKER>.json`, and
+Read `docs/thesis/<TICKER>.md` (especially §4.1 baseline `overrides.eps` rationale before treating an `EPS_OVERRIDE_DRIFT` / `FWD_EPS_DIVERGENCE` flag as stale), `data/analysis/<TICKER>.json`, and
 `data/analysis/<TICKER>.evidence.jsonl`, and load active cross-ticker lessons
 from `data/analysis/lessons.jsonl` first (`venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`).
 When revising EPS, `exitPe`, or bear-case durability from a 10-K/10-Q, audit
