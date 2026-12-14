@@ -502,18 +502,47 @@ describe('decisionChart (WO4)', () => {
         setCrosshairExternalUpdate((snap) => externalUpdates.push(snap));
         const origRaf = global.requestAnimationFrame;
         global.requestAnimationFrame = (cb) => {
-            cb();
+            cb(0);
             return 1;
         };
         try {
+            const pdd = loadJson('data/analysis/PDD.json');
+            const pddHistory = loadJson('data/analysis/PDD.history.json');
+            const pddMetrics = computeMetrics(pdd);
+            const pddDecision = evaluateTickerDecision(
+                pdd,
+                pddMetrics,
+                /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                    currentWeight: 0.2,
+                    nowMs: NOW_MS,
+                })
+            );
+            let activePayload = { config: goog, history, decision, metrics, horizonMode: '2y' };
             const detach = attachDecisionChartInteractions(canvas, () => ({
-                payload: { config: goog, history, decision, metrics },
+                payload: activePayload,
                 colors: {},
             }));
             const onMove = Array.from(canvas.listeners.get('pointermove'))[0];
             const onLeave = Array.from(canvas.listeners.get('pointerleave'))[0];
             onMove({ clientX: geo.xToday + 40 });
             expect(externalUpdates[externalUpdates.length - 1].chartKey).toBe('valuation');
+
+            activePayload = {
+                config: pdd,
+                history: pddHistory,
+                decision: pddDecision,
+                metrics: pddMetrics,
+                horizonMode: '2y',
+            };
+            onMove({ clientX: geo.xToday - 20 });
+            const pddSnap = externalUpdates[externalUpdates.length - 1];
+            expect(pddSnap.series[0].label).toBe('PDD');
+            const pddPastPt = pddHistory.prices.find((p) => p.d >= '2026-08-01');
+            expect(
+                Number.parseFloat(pddSnap.series[0].formatted.replace(/[^0-9.]/g, ''))
+            ).toBeLessThan(200);
+            expect(pddPastPt).toBeDefined();
+
             onLeave();
             expect(externalUpdates[externalUpdates.length - 1]).toBeNull();
             detach();

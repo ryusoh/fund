@@ -1727,6 +1727,10 @@ export function renderDecisionChart(canvas, payload, colors = {}, crosshairHit =
     return geometry;
 }
 
+function buildPayloadKey(args, rect) {
+    return `${args?.payload?.config?.symbol || ''}|${args?.payload?.horizonMode || ''}|${rect?.width || 0}x${rect?.height || 0}`;
+}
+
 export function attachDecisionChartInteractions(canvas, getRenderArgs) {
     if (!canvas || typeof canvas.addEventListener !== 'function') {
         return () => {};
@@ -1737,6 +1741,7 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
 
     let rafId = null;
     let lastGeometry = null;
+    let lastPayloadKey = null;
     let activeHit = null;
 
     const redraw = (hit = activeHit) => {
@@ -1753,13 +1758,17 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
             return;
         }
         const clientX = event?.clientX;
+        let flushed = false;
         rafId = requestAnimationFrame(() => {
+            flushed = true;
             rafId = null;
             const rect = canvas.getBoundingClientRect();
             const pointerX = Number.isFinite(clientX) ? clientX - rect.left : NaN;
             let args = typeof getRenderArgs === 'function' ? getRenderArgs() : null;
-            if (!lastGeometry) {
+            const payloadKey = buildPayloadKey(args, rect);
+            if (!lastGeometry || payloadKey !== lastPayloadKey) {
                 args = redraw(null);
+                lastPayloadKey = payloadKey;
             }
             activeHit = resolveCrosshairHit(pointerX, lastGeometry);
             redraw(activeHit);
@@ -1773,6 +1782,9 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
                 null
             );
         });
+        if (flushed) {
+            rafId = null;
+        }
     };
 
     const onPointerLeave = () => {
