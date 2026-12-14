@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T11:33:00.742489+00:00",
+        "asOf": "2026-12-14T11:37:53.728387+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -39,7 +39,7 @@
         "beta": 3.361,
         "marketCap": 1468550784.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T11:32:54.746326+00:00",
+        "marketDataUpdatedAt": "2026-12-14T11:37:51.821888+00:00",
         "pegRatio": 0.38,
         "enterpriseValue": 1373452800.0,
         "ebitda": -11344000.0,
@@ -101,7 +101,7 @@
         {
             "id": "bull",
             "name": "Bull – AI Burn-In Standard + SiC Recovery",
-            "prob": 0.25,
+            "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.35,
@@ -116,7 +116,7 @@
         {
             "id": "base",
             "name": "Base – Guide Met, Then Deceleration",
-            "prob": 0.5,
+            "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.2,
@@ -145,15 +145,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1263,
-        "expectedMultiple": 1.8122,
+        "expectedCagr": 0.11,
+        "expectedMultiple": 1.6852,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0037,
-            "scaledKelly": 0.0019
+            "fullKelly": 0.0013,
+            "scaledKelly": 0.0006
         }
     },
     "industry_thesis": null,

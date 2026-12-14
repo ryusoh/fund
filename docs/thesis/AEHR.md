@@ -132,7 +132,7 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 ### 4.2 Bull Case – "AI Burn-In Standard + SiC Recovery"
 
-- JSON mapping: `prob`: 0.25, `growth.epsCagr`: 0.35, `valuation.exitPe`: 45
+- JSON mapping: `prob`: 0.20, `growth.epsCagr`: 0.35, `valuation.exitPe`: 45
 
 #### 4.2.1 Narrative
 
@@ -161,7 +161,7 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 ### 4.3 Base Case – "Guide Met, Then Deceleration"
 
-- JSON mapping: `prob`: 0.50, `growth.epsCagr`: 0.20, `valuation.exitPe`: 30
+- JSON mapping: `prob`: 0.55, `growth.epsCagr`: 0.20, `valuation.exitPe`: 30
 
 #### 4.3.1 Narrative
 

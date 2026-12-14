@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T11:33:25.387842+00:00",
+        "asOf": "2026-12-14T11:37:39.931209+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -42,13 +42,13 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 259.08,
-        "marketDataUpdatedAt": "2026-12-14T11:33:19.414377+00:00",
+        "marketDataUpdatedAt": "2026-12-14T11:37:32.467041+00:00",
         "evToEbitda": 17.0266,
         "eps": 19.15,
         "price": 264.8,
         "fiftyDayAverage": 302.1054,
         "twoHundredDayAverage": 332.6369,
-        "averageVolume": 22315325.0,
+        "averageVolume": 22312641.0,
         "averageDailyVolume10Day": 24109130.0,
         "pegRatio": 0.46,
         "nextEarningsDate": "2026-10-28",
@@ -63,10 +63,10 @@
             "fcf": 55.6
         },
         "historicalMultiples": {
-            "peMedian": 25.32,
-            "peP25": 19.07,
-            "peP75": 27.89,
-            "peP90": 31.11,
+            "peMedian": 25.69,
+            "peP25": 19.85,
+            "peP75": 28.96,
+            "peP90": 31.21,
             "sampleCount": 105,
             "currentPePercentile": 0.019
         },
@@ -117,7 +117,7 @@
         {
             "id": "base",
             "name": "Base",
-            "prob": 0.6,
+            "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.1,
@@ -132,7 +132,7 @@
         {
             "id": "bear",
             "name": "Bear",
-            "prob": 0.2,
+            "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": 0.02,
@@ -146,12 +146,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0831,
-        "expectedMultiple": 2.2225,
+        "expectedCagr": 0.0797,
+        "expectedMultiple": 2.1525,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2569,
-            "scaledKelly": 0.1285
+            "fullKelly": 0.2131,
+            "scaledKelly": 0.1065
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

@@ -272,7 +272,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 ### 4.3 Base Case – Steady Compounder
 
 - JSON mapping:
-    - `prob`: 0.60
+    - `prob`: 0.55
     - `growth.epsCagr`: 0.10
     - `valuation.exitPe`: 20
 
@@ -323,7 +323,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 ### 4.4 Bear Case – Moat Erosion and Stagnation
 
 - JSON mapping:
-    - `prob`: 0.20
+    - `prob`: 0.25
     - `growth.epsCagr`: 0.02
     - `valuation.exitPe`: 15
 

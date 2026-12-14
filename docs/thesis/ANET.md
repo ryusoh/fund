@@ -210,7 +210,7 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
 ### 4.2 Bull Case – “AI Ethernet Champion”
 
 - JSON mapping:
-    - `prob`: 0.25
+    - `prob`: 0.20
     - `growth.epsCagr`: 0.25
     - `valuation.exitPe`: 48
 
@@ -334,7 +334,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 ### 4.4 Bear Case – “Capex Hangover & Competition Bite”
 
 - JSON mapping:
-    - `prob`: 0.20
+    - `prob`: 0.25
     - `growth.epsCagr`: 0.05
     - `valuation.exitPe`: 20
 
