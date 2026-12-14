@@ -19,6 +19,12 @@
             "historyPath": "../data/analysis/CBRS.history.json"
         },
         {
+            "symbol": "CLS",
+            "name": "Celestica Inc.",
+            "path": "../data/analysis/CLS.json",
+            "historyPath": "../data/analysis/CLS.history.json"
+        },
+        {
             "symbol": "GOOG",
             "name": "Alphabet",
             "path": "../data/analysis/GOOG.json",
