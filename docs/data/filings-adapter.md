@@ -79,7 +79,9 @@ the skills enforce **≥ 0.60**. Confidence is count/exactness-based (0.60/0.80/
 but displayed spans are re-ranked so number-bearing matches lead, cover-page
 sections are demoted, and a claim containing numerals is capped at 0.60 unless a
 matched span actually contains one of its numbers (`numbers_anchored` field).
-Treat it as coarse grounding, not proof.
+Because `verify` displays only the top-2 ranked spans, split multi-section
+claims into atomic single-section `--claim` queries to confirm numeric anchoring
+cleanly. Treat it as coarse grounding, not proof.
 
 ## Known gaps (found in the 2026-10-12 AEHR appliance test)
 

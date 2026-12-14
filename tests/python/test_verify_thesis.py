@@ -652,3 +652,105 @@ def test_thesis_md_scenario_parity_formats_and_drift(tmp_path: Path) -> None:
         "TEST", {"scenarios": [{"id": "custom", "prob": 1.0}]}, repo_root=tmp_path
     )
     assert res_skip["status"] == "SKIP"
+
+
+def test_sec_confirm_gate_on_new_ticker_and_non_scenario_appends() -> None:
+    base_cfg = _base_config()
+    sec_url = "https://www.sec.gov/Archives/edgar/data/123/10q.htm"
+    base_evid = [_active_evidence()]
+
+    # Brand-new ticker (baseline_config is None) checks SEC confirm when check_sec_confirm_on_new=True
+    new_ok = verify_thesis.check_scenario_edit_evidence(
+        base_cfg,
+        [_active_evidence(source_url=sec_url, confirm_confidence=0.80)],
+        check_sec_confirm_on_new=True,
+    )
+    assert [(c["gate"], c["status"]) for c in new_ok] == [
+        ("SCENARIO_EDIT_EVIDENCE", "PASS"),
+        ("SEC_CONFIRM_GATE", "PASS"),
+    ]
+
+    new_fail = verify_thesis.check_scenario_edit_evidence(
+        base_cfg,
+        [_active_evidence(source_url=sec_url, claim="Unverified 10-Q claim")],
+        check_sec_confirm_on_new=True,
+    )
+    assert [(c["gate"], c["status"]) for c in new_fail] == [
+        ("SCENARIO_EDIT_EVIDENCE", "PASS"),
+        ("SEC_CONFIRM_GATE", "FAIL"),
+    ]
+
+    # Legacy static mode (check_sec_confirm_on_new=False) skips SEC check on historical evidence
+    legacy_static = verify_thesis.check_scenario_edit_evidence(
+        base_cfg,
+        [_active_evidence(source_url=sec_url, claim="Legacy unverified claim")],
+        check_sec_confirm_on_new=False,
+    )
+    assert [(c["gate"], c["status"]) for c in legacy_static] == [
+        ("SCENARIO_EDIT_EVIDENCE", "PASS"),
+    ]
+
+    # Unchanged scenarios + newly appended SEC evidence still enforce SEC_CONFIRM_GATE
+    unchanged_ok = verify_thesis.check_scenario_edit_evidence(
+        base_cfg,
+        [*base_evid, _active_evidence(source_url=sec_url, confirm_confidence=0.80)],
+        baseline_config=base_cfg,
+        baseline_evidence=base_evid,
+    )
+    assert [(c["gate"], c["status"]) for c in unchanged_ok] == [
+        ("SCENARIO_EDIT_EVIDENCE", "PASS"),
+        ("SEC_CONFIRM_GATE", "PASS"),
+    ]
+
+    unchanged_fail = verify_thesis.check_scenario_edit_evidence(
+        base_cfg,
+        [*base_evid, _active_evidence(source_url=sec_url, claim="Appended without confirm")],
+        baseline_config=base_cfg,
+        baseline_evidence=base_evid,
+    )
+    assert [(c["gate"], c["status"]) for c in unchanged_fail] == [
+        ("SCENARIO_EDIT_EVIDENCE", "PASS"),
+        ("SEC_CONFIRM_GATE", "FAIL"),
+    ]
+
+
+def test_checker_verdict_ignores_none_placeholder_gates(tmp_path: Path) -> None:
+    log_path = tmp_path / "verdicts.jsonl"
+    rec = verify_thesis.record_checker_verdict(
+        log_path,
+        ticker="CLS",
+        verdict="PASS",
+        failed_gates=["none", "N/A", "-"],
+        notes="clean pass",
+    )
+    assert rec["failed_gates"] == []
+
+    # Pre-existing legacy JSONL entry with "none" is also ignored when computing stats
+    with log_path.open("a", encoding="utf-8") as handle:
+        handle.write(
+            json.dumps(
+                {
+                    "timestamp": "2026-12-14T00:00:00+00:00",
+                    "ticker": "CLS",
+                    "verdict": "PASS",
+                    "failed_gates": ["none"],
+                    "notes": None,
+                }
+            )
+            + "\n"
+        )
+        handle.write(
+            json.dumps(
+                {
+                    "timestamp": "2026-12-14T01:00:00+00:00",
+                    "ticker": "CLS",
+                    "verdict": "REVISE",
+                    "failed_gates": ["DRIVER_EPS_DRIFT", "na"],
+                    "notes": "drift",
+                }
+            )
+            + "\n"
+        )
+
+    stats = verify_thesis.compute_verdict_stats(log_path)
+    assert stats["failedGateCounts"] == {"DRIVER_EPS_DRIFT": 1}

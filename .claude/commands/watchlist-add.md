@@ -76,7 +76,11 @@ Invoke `thesis-update` using the confirmed dossier and complete the initial
 coverage through that workflow:
 
 - `docs/thesis/<TICKER>.md`, following `docs/thesis-template.md` without leaving
-  unresolved template placeholders.
+  unresolved template placeholders, matching JSON scenario headings
+  (`### 4.x Bull|Base|Bear`) and backticked fields (`` `prob`: ``,
+  `` `growth.epsCagr`: ``, `` `valuation.exitPe`: ``). Any `drivers` block must
+  align `horizonYears` within `±5%` and register every `falsifiers` ID in
+  `predictions[]`.
 - `data/analysis/<TICKER>.json`, including the real company name, model
   preferences, three sourced scenarios with probabilities summing to 1.0,
   belief state, open questions, dated falsification predictions, and an initial
@@ -94,7 +98,9 @@ complete `WATCH` onboarding. Do not bend assumptions to justify entry.
 
 ### 5. Generate and inspect derived artifacts
 
-1. Run the ticker-scoped `sync_configs` step specified by `thesis-update`.
+1. Run the ticker-scoped `sync_configs` step specified by `thesis-update`,
+   then seed annual EPS checkpoints via
+   `venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker <TICKER> --apply`.
 2. Inspect `data/analysis/<TICKER>.json` for populated market and risk data,
    recomputed derived outputs, zero watchlist shares, and timely market data.
    Flag stale or unavailable inputs rather than hiding them.

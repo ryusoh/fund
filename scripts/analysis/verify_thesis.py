@@ -41,6 +41,7 @@ DEFAULT_LOOSENESS_MIN_RUNS = 5
 
 VALID_VERDICTS = frozenset({"PASS", "REVISE", "REJECT"})
 VALID_DIRECTIONS = frozenset({"bullish", "bearish", "neutral"})
+NONE_GATE_TOKENS = frozenset({"none", "n/a", "na", "-"})
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SAFE_GIT_REF_RE = re.compile(r"^[A-Za-z0-9._/^~@-]+$")
 SEC_CONFIRM_RE = re.compile(
@@ -542,6 +543,16 @@ def _check_new_sec_confirm_records(
     )
 
 
+def _append_sec_confirm_check(
+    checks: list[dict[str, Any]],
+    records: list[dict[str, Any]],
+    sec_confirm_threshold: float,
+) -> None:
+    sec_check = _check_new_sec_confirm_records(records, sec_confirm_threshold)
+    if sec_check is not None:
+        checks.append(sec_check)
+
+
 def check_scenario_edit_evidence(
     config: dict[str, Any],
     current_evidence: list[dict[str, Any]],
@@ -549,30 +560,39 @@ def check_scenario_edit_evidence(
     baseline_config: dict[str, Any] | None = None,
     baseline_evidence: list[dict[str, Any]] | None = None,
     sec_confirm_threshold: float = DEFAULT_SEC_CONFIRM_THRESHOLD,
+    check_sec_confirm_on_new: bool = False,
 ) -> list[dict[str, Any]]:
-    """Verify scenario edits are backed by new active evidence and SEC confirm pass."""
+    """Verify scenario edits and new SEC evidence records pass confirmation gates."""
     if baseline_config is None:
         active = [r for r in current_evidence if _is_valid_active_evidence(r)]
-        if active:
+        if not active:
             return [
                 _make_check(
                     "SCENARIO_EDIT_EVIDENCE",
-                    "PASS",
+                    "FAIL",
                     "HARD",
-                    f"static check: {len(active)} active evidence record(s) present",
+                    "no active valid *.evidence.jsonl records present",
                 )
             ]
-        return [
+        checks = [
             _make_check(
                 "SCENARIO_EDIT_EVIDENCE",
-                "FAIL",
+                "PASS",
                 "HARD",
-                "no active valid *.evidence.jsonl records present",
+                f"static check: {len(active)} active evidence record(s) present",
             )
         ]
+        if check_sec_confirm_on_new:
+            _append_sec_confirm_check(checks, active, sec_confirm_threshold)
+        return checks
 
+    new_active = [
+        r
+        for r in _find_new_evidence_records(current_evidence, baseline_evidence)
+        if _is_valid_active_evidence(r)
+    ]
     if _scenario_signature(config) == _scenario_signature(baseline_config):
-        return [
+        checks = [
             _make_check(
                 "SCENARIO_EDIT_EVIDENCE",
                 "PASS",
@@ -580,9 +600,9 @@ def check_scenario_edit_evidence(
                 "no scenario prob/epsCagr/exitPe changes vs baseline",
             )
         ]
+        _append_sec_confirm_check(checks, new_active, sec_confirm_threshold)
+        return checks
 
-    new_records = _find_new_evidence_records(current_evidence, baseline_evidence)
-    new_active = [r for r in new_records if _is_valid_active_evidence(r)]
     if not new_active:
         return [
             _make_check(
@@ -601,9 +621,7 @@ def check_scenario_edit_evidence(
             f"scenario edits backed by {len(new_active)} new active evidence record(s)",
         )
     ]
-    sec_check = _check_new_sec_confirm_records(new_active, sec_confirm_threshold)
-    if sec_check is not None:
-        checks.append(sec_check)
+    _append_sec_confirm_check(checks, new_active, sec_confirm_threshold)
     return checks
 
 
@@ -916,6 +934,7 @@ def verify_ticker(
             baseline_config=base_cfg,
             baseline_evidence=base_evid,
             sec_confirm_threshold=sec_confirm_threshold,
+            check_sec_confirm_on_new=use_git_diff,
         ),
         check_risk_policy_immutable(current_policy, base_policy, allow_edit=allow_risk_policy_edit),
         check_position_cap_immutable(config, base_cfg, allow_edit=allow_cap_edit),
@@ -1021,6 +1040,14 @@ def format_verification_report(report: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _normalize_gate_name(raw: Any) -> str | None:
+    """Return a cleaned gate identifier, ignoring empty or none-like placeholders."""
+    name = str(raw).strip()
+    if not name or name.lower() in NONE_GATE_TOKENS:
+        return None
+    return name
+
+
 def record_checker_verdict(
     log_path: Path = DEFAULT_VERDICT_LOG,
     *,
@@ -1038,7 +1065,9 @@ def record_checker_verdict(
     if not clean_ticker:
         raise ValueError("ticker must be non-empty")
 
-    clean_gates = [g.strip() for g in failed_gates if g and g.strip()]
+    clean_gates = [
+        g for raw in failed_gates if raw and (g := _normalize_gate_name(raw)) is not None
+    ]
     ts = timestamp or datetime.datetime.now(datetime.timezone.utc).isoformat()
     entry: dict[str, Any] = {
         "timestamp": ts,
@@ -1082,8 +1111,8 @@ def compute_verdict_stats(
                 continue
             counts[verdict] += 1
             for gate in obj.get("failed_gates") or []:
-                gname = str(gate).strip()
-                if gname:
+                gname = _normalize_gate_name(gate)
+                if gname is not None:
                     gate_counts[gname] = gate_counts.get(gname, 0) + 1
 
     total = sum(counts.values())

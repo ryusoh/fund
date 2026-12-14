@@ -132,6 +132,8 @@ shrink the anchor):
    launch a fresh-context **Blind Checker** subagent (`research` or read-only
    subagent) with **zero maker reasoning prose** — pass only:
     - `git diff data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
+      (for brand-new untracked files such as `/watchlist-add`, pass the full file
+      contents or `git diff --no-index /dev/null <file>`)
     - `verify_thesis --ticker <TICKER> --json` output
     - `belief_gap --ticker <TICKER>` and `calibration_report --ticker <TICKER>`
       outputs
@@ -143,7 +145,7 @@ shrink the anchor):
    `stats` to guard against rubber-stamping):
 
 ```bash
-venv/bin/python -m scripts.analysis.verify_thesis record --ticker <TICKER> --verdict <PASS|REVISE|REJECT> --failed-gates "<GATES>" --notes "<SUMMARY>"
+venv/bin/python -m scripts.analysis.verify_thesis record --ticker <TICKER> --verdict <PASS|REVISE|REJECT> [--failed-gates "<GATES>"] --notes "<SUMMARY>"  # omit --failed-gates on PASS
 venv/bin/python -m scripts.analysis.verify_thesis stats
 ```
 
