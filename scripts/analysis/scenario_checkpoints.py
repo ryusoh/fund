@@ -95,6 +95,18 @@ def _get_existing_prediction_ids(config: dict[str, Any]) -> set[str]:
     }
 
 
+def _get_blocking_prediction_ids(config: dict[str, Any], *, refresh: bool = False) -> set[str]:
+    if not refresh:
+        return _get_existing_prediction_ids(config)
+    return {
+        str(p.get("id"))
+        for p in (config.get("predictions") or [])
+        if isinstance(p, dict)
+        and p.get("id") is not None
+        and (not str(p.get("id")).startswith("checkpoint:") or bool(p.get("resolved")))
+    }
+
+
 def _make_checkpoint_entry(
     *,
     pred_id: str,
@@ -215,7 +227,9 @@ def _extract_config_params(config: dict[str, Any]) -> tuple[str, float, int]:
     return symbol, eps, horizon
 
 
-def build_checkpoints(config: dict[str, Any], as_of: date) -> list[dict[str, Any]]:
+def build_checkpoints(
+    config: dict[str, Any], as_of: date, *, refresh: bool = False
+) -> list[dict[str, Any]]:
     """Build annual EPS checkpoints above the worst-case scenario."""
     symbol, eps, horizon = _extract_config_params(config)
 
@@ -228,7 +242,7 @@ def build_checkpoints(config: dict[str, Any], as_of: date) -> list[dict[str, Any
     if total_prob <= 0:
         return []
 
-    existing_ids = _get_existing_prediction_ids(config)
+    existing_ids = _get_blocking_prediction_ids(config, refresh=refresh)
     proposals = []
     # The worst scenario's checkpoint is almost surely cleared; skip it.
     for idx, scenario in enumerate(scenarios[1:], start=1):
@@ -245,6 +259,7 @@ def build_quarterly_checkpoints(
     as_of: date,
     *,
     quarters: int = 4,
+    refresh: bool = False,
 ) -> list[dict[str, Any]]:
     """Build upcoming quarterly TTM EPS path checkpoints above the worst-case scenario."""
     symbol, eps, _horizon = _extract_config_params(config)
@@ -257,7 +272,7 @@ def build_quarterly_checkpoints(
     if total_prob <= 0:
         return []
 
-    existing_ids = _get_existing_prediction_ids(config)
+    existing_ids = _get_blocking_prediction_ids(config, refresh=refresh)
     proposals = []
     for idx, scenario in enumerate(scenarios[1:], start=1):
         proposals.extend(
@@ -268,10 +283,31 @@ def build_quarterly_checkpoints(
     return proposals
 
 
+def _prune_unresolved_checkpoints(
+    preds: list[Any], proposal_ids: set[str]
+) -> tuple[list[Any], bool]:
+    kept: list[Any] = []
+    removed = False
+    for p in preds:
+        is_drop = (
+            isinstance(p, dict)
+            and str(p.get("id") or "") in proposal_ids
+            and str(p.get("id") or "").startswith("checkpoint:")
+            and not bool(p.get("resolved"))
+        )
+        if is_drop:
+            removed = True
+        else:
+            kept.append(p)
+    return kept, removed
+
+
 def apply_checkpoints(
     ticker: str,
     proposals: list[dict[str, Any]],
     analysis_dir: Path | None = None,
+    *,
+    refresh: bool = False,
 ) -> int:
     """Append non-duplicate proposed checkpoints into <TICKER>.json predictions[]."""
     directory = analysis_dir or ANALYSIS_DIR
@@ -283,7 +319,11 @@ def apply_checkpoints(
     preds = config.get("predictions")
     if not isinstance(preds, list):
         preds = []
-        config["predictions"] = preds
+    removed = False
+    if refresh and proposals:
+        proposal_ids = {str(item.get("id") or "") for item in proposals if item.get("id")}
+        preds, removed = _prune_unresolved_checkpoints(preds, proposal_ids)
+    config["predictions"] = preds
 
     existing_ids = _get_existing_prediction_ids(config)
     added = 0
@@ -295,7 +335,7 @@ def apply_checkpoints(
         existing_ids.add(pid)
         added += 1
 
-    if added > 0:
+    if added > 0 or removed:
         config_path.write_text(
             json.dumps(config, indent=4, ensure_ascii=False) + "\n",
             encoding="utf-8",
@@ -318,16 +358,21 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Append non-duplicate proposals into data/analysis/<TICKER>.json.",
     )
+    parser.add_argument(
+        "--refresh",
+        action="store_true",
+        help="Overwrite unresolved checkpoint:* entries with updated scenario paths.",
+    )
     args = parser.parse_args(argv)
     as_of = date.fromisoformat(args.as_of)
     config = load_config(args.ticker)
     proposals = (
-        build_quarterly_checkpoints(config, as_of, quarters=args.quarters)
+        build_quarterly_checkpoints(config, as_of, quarters=args.quarters, refresh=args.refresh)
         if args.quarterly
-        else build_checkpoints(config, as_of)
+        else build_checkpoints(config, as_of, refresh=args.refresh)
     )
     if args.apply:
-        added = apply_checkpoints(args.ticker, proposals)
+        added = apply_checkpoints(args.ticker, proposals, refresh=args.refresh)
         sys.stderr.write(
             f"Applied {added} checkpoint(s) to {(ANALYSIS_DIR / f'{args.ticker.upper()}.json').name}\n"
         )

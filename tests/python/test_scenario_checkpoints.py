@@ -182,3 +182,44 @@ def test_main_prints_json_and_apply_flag(
     _ = capsys.readouterr()
     stored = json.loads((analysis_dir / "X.json").read_text(encoding="utf-8"))
     assert len(stored["predictions"]) == 8
+
+
+def test_refresh_replaces_unresolved_checkpoints_and_keeps_resolved_and_custom(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cfg = _config()
+    cfg["predictions"] = [
+        {"id": "custom-falsifier", "resolved": False, "claim": "keep me"},
+        {
+            "id": "checkpoint:X:fy2027:base",
+            "resolved": True,
+            "outcome": True,
+            "modeled_value": 1.0,
+            "claim": "resolved keep",
+        },
+        {
+            "id": "checkpoint:X:fy2028:base",
+            "resolved": False,
+            "outcome": None,
+            "modeled_value": 999.0,
+            "claim": "stale unresolved",
+        },
+    ]
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    (analysis_dir / "X.json").write_text(json.dumps(cfg), encoding="utf-8")
+    monkeypatch.setattr(scenario_checkpoints, "ANALYSIS_DIR", analysis_dir)
+
+    assert main(["--ticker", "X", "--as-of", "2026-01-01", "--apply", "--refresh"]) == 0
+    _ = capsys.readouterr()
+    updated = json.loads((analysis_dir / "X.json").read_text(encoding="utf-8"))
+    by_id = {p["id"]: p for p in updated["predictions"]}
+    assert by_id["custom-falsifier"]["claim"] == "keep me"
+    assert by_id["checkpoint:X:fy2027:base"]["resolved"] is True
+    assert by_id["checkpoint:X:fy2027:base"]["modeled_value"] == 1.0
+    assert by_id["checkpoint:X:fy2028:base"]["modeled_value"] != 999.0
+    assert (
+        len(updated["predictions"]) == 5
+    )  # 1 custom + 1 resolved + 3 refreshed (2028 base, 2027-2028 bull)

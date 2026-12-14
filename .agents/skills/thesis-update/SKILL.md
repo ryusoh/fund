@@ -86,8 +86,8 @@ Present:
    `predictions` entry for `prediction_sweeper.py`, and align start/end periods
    before comparing fixed-fiscal-year driver CAGR against the engine's rolling
    five-year `epsCagr`. On annual or major scenario revisions, run
-   `venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker <TICKER>`
-   to seed dated EPS checkpoints (`checkpoint:<SYM>:fy<YYYY>:<sid>`), and
+   `venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker <TICKER> --apply --refresh`
+   to refresh unresolved EPS checkpoints (`checkpoint:<SYM>:fy<YYYY>:<sid>`), and
    optionally record `modeled_value`, `actual_value`, and `unit` on resolved
    numeric predictions for `make calibration-report`. When proposing `prob`,
    `epsCagr`, or `exitPe` changes, compare side-by-side against `VT`

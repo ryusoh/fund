@@ -438,3 +438,37 @@ def test_main_derives_vt_eps_when_metadata_omits_it(tmp_path, monkeypatch):
 
     regenerated = json.loads((analysis_dir / "VT.json").read_text(encoding="utf-8"))
     assert regenerated["market"]["eps"] == pytest.approx(8.0197, abs=1e-4)
+
+
+def test_ensure_structure_preserves_optional_valuation_fields() -> None:
+    raw = {
+        "symbol": "TEST",
+        "model": {
+            "preferences": {
+                "horizon": 5,
+                "kellyScale": 0.5,
+                "dilutionRate": 0.02,
+                "cashHaircut": 0.5,
+                "overrides": {"eps": 8.5, "epsAsOf": "2026-12-14"},
+            }
+        },
+        "market": {"price": 100.0, "eps": 7.0, "netCashPerShare": 20.0},
+        "scenarios": [
+            {
+                "id": "base",
+                "name": "Base",
+                "prob": 1.0,
+                "growth": {"epsCagr": 0.1, "nearTermCagr": 0.25, "nearTermYears": 2},
+                "valuation": {"exitPe": 20.0},
+            }
+        ],
+    }
+    norm = sync_configs.ensure_structure("TEST", raw)
+    prefs = norm["model"]["preferences"]
+    assert prefs["overrides"]["epsAsOf"] == "2026-12-14"
+    assert prefs["dilutionRate"] == 0.02
+    assert prefs["cashHaircut"] == 0.5
+    assert norm["market"]["netCashPerShare"] == 20.0
+    growth = norm["scenarios"][0]["growth"]
+    assert growth["nearTermCagr"] == 0.25
+    assert growth["nearTermYears"] == 2.0
