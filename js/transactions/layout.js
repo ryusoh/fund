@@ -1,4 +1,4 @@
-function resetDesktopStyles(tableContainer, plotSection, chartContainer) {
+function resetDesktopStyles(tableContainer, plotSection, chartContainer, analysisSection) {
     if (tableContainer) {
         tableContainer.style.height = '';
     }
@@ -7,6 +7,9 @@ function resetDesktopStyles(tableContainer, plotSection, chartContainer) {
     }
     if (chartContainer) {
         chartContainer.style.height = '';
+    }
+    if (analysisSection) {
+        analysisSection.style.height = '';
     }
 }
 
@@ -29,16 +32,17 @@ function adjustChartContainerHeight(plotSection, chartContainer, legend, cardHei
         const paddingTop = parseFloat(cardStyles.paddingTop) || 0;
         const paddingBottom = parseFloat(cardStyles.paddingBottom) || 0;
         const legendHeight = legend ? legend.offsetHeight : 0;
-        // The legend sits below the chart on desktop (margin-top) and above it
-        // on mobile (margin-bottom) — both consume card height.
+        // The legend sits below the chart on desktop (margin-top) and is hidden
+        // on mobile — ignore CSS margins when display:none or height is 0.
         const legendStyles = legend ? window.getComputedStyle(legend) : null;
-        const legendMargin = legendStyles
-            ? (parseFloat(legendStyles.marginTop) || 0) +
-              (parseFloat(legendStyles.marginBottom) || 0)
-            : 0;
+        const legendHidden = !legendStyles || legendStyles.display === 'none' || legendHeight === 0;
+        const legendMargin = legendHidden
+            ? 0
+            : (parseFloat(legendStyles.marginTop) || 0) +
+              (parseFloat(legendStyles.marginBottom) || 0);
         const innerAvailable = Math.max(
             160,
-            cardHeight - paddingTop - paddingBottom - legendHeight - legendMargin - 8
+            cardHeight - paddingTop - paddingBottom - legendHeight - legendMargin
         );
         chartContainer.style.height = `${innerAvailable}px`;
     }
@@ -47,11 +51,12 @@ function adjustChartContainerHeight(plotSection, chartContainer, legend, cardHei
 export function adjustMobilePanels() {
     const tableContainer = document.querySelector('.table-responsive-container');
     const plotSection = document.getElementById('runningAmountSection');
+    const analysisSection = document.getElementById('analysisSection');
     const chartContainer = plotSection ? plotSection.querySelector('.chart-container') : null;
     const legend = plotSection ? plotSection.querySelector('.chart-legend') : null;
 
     if (window.innerWidth > 768) {
-        resetDesktopStyles(tableContainer, plotSection, chartContainer);
+        resetDesktopStyles(tableContainer, plotSection, chartContainer, analysisSection);
         return;
     }
 
@@ -68,5 +73,9 @@ export function adjustMobilePanels() {
         if (plotSection) {
             plotSection.style.height = '';
         }
+    }
+
+    if (analysisSection) {
+        calculatePanelHeight(analysisSection, viewportHeight, bottomSpacing);
     }
 }

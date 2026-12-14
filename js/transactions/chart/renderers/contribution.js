@@ -10,7 +10,7 @@ import {
     mountainFill,
     CHART_LINE_WIDTHS,
 } from '../../../config.js';
-import { BALANCE_GRADIENTS } from '../config.js';
+import { BALANCE_GRADIENTS, getChartPadding } from '../config.js';
 import { drawAxes, drawStartValue, drawEndValue, drawMountainFill } from '../core.js';
 import {
     drawSeriesGlow,
@@ -818,9 +818,7 @@ async function buildContributionPipeline(drawdownMode) {
 
 function resolveContributionPanelGeometry(canvas) {
     const isMobile = window.innerWidth <= 768;
-    const padding = isMobile
-        ? { top: 15, right: 20, bottom: 35, left: 50 }
-        : { top: 20, right: 30, bottom: 48, left: 70 };
+    const padding = getChartPadding(isMobile);
     const plotWidth = canvas.offsetWidth - padding.left - padding.right;
     const totalPlotHeight = canvas.offsetHeight - padding.top - padding.bottom;
     const volumeGap = isMobile ? 10 : 16;

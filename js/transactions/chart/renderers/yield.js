@@ -2,7 +2,7 @@ import { logger } from '../../../utils/logger.js';
 import { transactionState, getShowChartLabels } from '../../state.js';
 import { chartLayouts } from '../state.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
-import { BENCHMARK_GRADIENTS } from '../config.js';
+import { BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import {
     stopPerformanceAnimation,
     stopContributionAnimation,
@@ -457,7 +457,8 @@ export async function drawYieldChart(ctx, chartManager, timestamp) {
         return;
     }
 
-    const margin = { top: 40, right: 60, bottom: 40, left: 60 };
+    const isMobile = window.innerWidth <= 768;
+    const margin = getChartPadding(isMobile);
     const chartWidth = width - margin.left - margin.right;
     const chartHeight = height - margin.top - margin.bottom;
 
@@ -511,7 +512,6 @@ export async function drawYieldChart(ctx, chartManager, timestamp) {
 
     const rootStyles = window.getComputedStyle(document.documentElement);
     const colors = getChartColors(rootStyles);
-    const isMobile = window.innerWidth <= 768;
     const monoFont =
         'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
 

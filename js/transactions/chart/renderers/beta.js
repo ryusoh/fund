@@ -13,7 +13,7 @@ import {
     updateLegend,
     legendState,
 } from '../interaction.js';
-import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS } from '../config.js';
+import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
 import { convertBetweenCurrencies } from '../../utils.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
@@ -392,9 +392,7 @@ function drawBetaEndValueLabels(ctx, renderedSeries, isMobile, padding, plotWidt
 
 function resolveChartMetrics(canvas) {
     const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
-    const padding = isMobile
-        ? { top: 15, right: 20, bottom: 35, left: 50 }
-        : { top: 20, right: 30, bottom: 48, left: 70 };
+    const padding = getChartPadding(isMobile);
     return {
         isMobile,
         padding,

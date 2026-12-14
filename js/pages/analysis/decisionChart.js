@@ -29,10 +29,11 @@ import {
     drawCrosshairPoint,
     updateCrosshairUI,
 } from '../../transactions/chart/interaction.js';
+import { getChartPadding } from '../../transactions/chart/config.js';
 
 export const CHART_FONT_SIZE = 11;
 export const CHART_FONT_FAMILY = `${CHART_FONT_SIZE}px ${getMonoFontFamily()}`;
-export const DEFAULT_CHART_PADDING = { top: 16, right: 20, bottom: 28, left: 58 };
+export const DEFAULT_CHART_PADDING = getChartPadding(false);
 export const UNIT_BREAK_LABEL = 'PRICE → TOTAL-RETURN VALUE';
 
 const LATEST_FX_DATE = '9999-12-31';
@@ -488,15 +489,17 @@ export function buildDecisionChartGeometry({
     horizonMode = '2y',
     width,
     height,
-    padding = DEFAULT_CHART_PADDING,
+    padding,
 } = {}) {
     if (!isFinitePositive(width) || !isFinitePositive(height)) {
         return null;
     }
-    const plotLeft = padding.left;
-    const plotRight = width - padding.right;
-    const plotTop = padding.top;
-    const plotBottom = height - padding.bottom;
+    const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
+    const resolvedPadding = padding || getChartPadding(isMobile);
+    const plotLeft = resolvedPadding.left;
+    const plotRight = width - resolvedPadding.right;
+    const plotTop = resolvedPadding.top;
+    const plotBottom = height - resolvedPadding.bottom;
     const plotWidth = plotRight - plotLeft;
     const plotHeight = plotBottom - plotTop;
     if (!(plotWidth > 0) || !(plotHeight > 0)) {
@@ -572,7 +575,7 @@ export function buildDecisionChartGeometry({
         hasScaleBreak,
         width,
         height,
-        padding,
+        padding: resolvedPadding,
         plotLeft,
         plotRight,
         plotTop,

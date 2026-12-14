@@ -13,7 +13,7 @@ import {
     updateLegend,
     legendState,
 } from '../interaction.js';
-import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS } from '../config.js';
+import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
 import { convertBetweenCurrencies } from '../../utils.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
@@ -85,9 +85,7 @@ function preparePerformancePlot(canvas) {
     }
 
     const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
-    const padding = isMobile
-        ? { top: 15, right: 20, bottom: 35, left: 50 }
-        : { top: 20, right: 30, bottom: 48, left: 70 };
+    const padding = getChartPadding(isMobile);
     const plotWidth = canvas.offsetWidth - padding.left - padding.right;
     const plotHeight = canvas.offsetHeight - padding.top - padding.bottom;
     return { isMobile, padding, plotWidth, plotHeight };

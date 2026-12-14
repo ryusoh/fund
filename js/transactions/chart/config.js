@@ -39,3 +39,16 @@ export const BALANCE_GRADIENTS = {
     contribution: ['#0d3b66', '#64b5f6'],
     appreciation: ['#CC4E1F', '#FF9A62'],
 };
+
+export const CHART_PADDING_MOBILE = Object.freeze({ top: 15, right: 52, bottom: 35, left: 60 });
+export const CHART_PADDING_DESKTOP = Object.freeze({ top: 20, right: 60, bottom: 48, left: 80 });
+
+/**
+ * Return the shared plot-area padding for the active viewport breakpoint.
+ * Keeps x-axis baseline height, y-axis position, and plot aspect ratio uniform
+ * across all terminal and valuation charts.
+ * @param {boolean} isMobile
+ */
+export function getChartPadding(isMobile) {
+    return isMobile ? CHART_PADDING_MOBILE : CHART_PADDING_DESKTOP;
+}

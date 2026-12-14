@@ -21,6 +21,7 @@ import {
     convertValueToCurrency,
 } from '../../utils.js';
 import { COLOR_PALETTES } from '../../../config.js';
+import { getChartPadding } from '../config.js';
 let sectorsDataCache = null;
 let sectorsDataLoading = false;
 
@@ -131,9 +132,7 @@ function prepareSectorsPlot(canvas) {
     const canvasWidth = canvas.offsetWidth;
     const canvasHeight = canvas.offsetHeight;
     const isMobile = window.innerWidth <= 768;
-    const padding = isMobile
-        ? { top: 15, right: 18, bottom: 36, left: 48 }
-        : { top: 22, right: 26, bottom: 48, left: 68 };
+    const padding = getChartPadding(isMobile);
     const plotWidth = canvasWidth - padding.left - padding.right;
     const plotHeight = canvasHeight - padding.top - padding.bottom;
     return { isMobile, padding, plotWidth, plotHeight };

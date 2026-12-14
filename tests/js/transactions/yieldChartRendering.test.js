@@ -54,6 +54,7 @@ describe('Yield Chart Rendering & Interaction', () => {
         }));
 
         jest.doMock('../../../js/transactions/chart/config.js', () => ({
+            ...jest.requireActual('../../../js/transactions/chart/config.js'),
             CHART_LINE_WIDTHS: { main: 2 },
             mountainFill: { enabled: true },
             BENCHMARK_GRADIENTS: {
@@ -158,8 +159,8 @@ describe('Yield Chart Rendering & Interaction', () => {
         expect(drawAxes).toHaveBeenCalled();
         const callArgs = drawAxes.mock.calls[0];
 
-        expect(callArgs[2]).toBe(880);
-        expect(callArgs[3]).toBe(420);
+        expect(callArgs[2]).toBe(860);
+        expect(callArgs[3]).toBe(432);
     });
 
     test('calls drawAxes with correct function arguments for X and Y scales', async () => {
@@ -173,7 +174,7 @@ describe('Yield Chart Rendering & Interaction', () => {
         expect(typeof xScale).toBe('function');
         expect(typeof yScale).toBe('function');
 
-        expect(xScale(callArgs[4])).toBeCloseTo(60);
+        expect(xScale(callArgs[4])).toBeCloseTo(80);
     });
 
     test('passes series with "name" property to updateLegend', async () => {
@@ -279,6 +280,7 @@ describe('Yield Chart Right-Axis Alignment', () => {
         }));
 
         jest.doMock('../../../js/transactions/chart/config.js', () => ({
+            ...jest.requireActual('../../../js/transactions/chart/config.js'),
             CHART_LINE_WIDTHS: { main: 2 },
             mountainFill: { enabled: true },
             BENCHMARK_GRADIENTS: {
@@ -565,6 +567,7 @@ describe('Yield Chart Label Toggle', () => {
         }));
 
         jest.doMock('../../../js/transactions/chart/config.js', () => ({
+            ...jest.requireActual('../../../js/transactions/chart/config.js'),
             CHART_LINE_WIDTHS: { main: 2 },
             mountainFill: { enabled: true },
             BENCHMARK_GRADIENTS: {

@@ -20,6 +20,7 @@ import {
     convertValueToCurrency,
 } from '../../utils.js';
 import { COLOR_PALETTES } from '../../../config.js';
+import { getChartPadding } from '../config.js';
 
 let marketcapDataCache = null;
 let marketcapDataLoading = false;
@@ -187,9 +188,7 @@ function sortCategoriesInDisplayOrder(dataCategories, chartData) {
 function resolveMarketcapGeometry(ctx) {
     const canvas = ctx.canvas;
     const isMobile = window.innerWidth <= 768;
-    const padding = isMobile
-        ? { top: 15, right: 18, bottom: 36, left: 48 }
-        : { top: 22, right: 26, bottom: 48, left: 68 };
+    const padding = getChartPadding(isMobile);
     const plotWidth = canvas.offsetWidth - padding.left - padding.right;
     const plotHeight = canvas.offsetHeight - padding.top - padding.bottom;
     if (plotWidth <= 0 || plotHeight <= 0) {

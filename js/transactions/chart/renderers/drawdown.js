@@ -1,7 +1,7 @@
 import { transactionState, getShowChartLabels } from '../../state.js';
 import { chartLayouts } from '../state.js';
 import { mountainFill, CHART_LINE_WIDTHS } from '../../../config.js';
-import { BENCHMARK_GRADIENTS, PERFORMANCE_SERIES_CURRENCY } from '../config.js';
+import { BENCHMARK_GRADIENTS, PERFORMANCE_SERIES_CURRENCY, getChartPadding } from '../config.js';
 import { convertBetweenCurrencies } from '../../utils.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import { getChartColors, createTimeInterpolator, clampTime, parseLocalDate } from '../helpers.js';
@@ -70,9 +70,7 @@ function clearDrawdownChart() {
 
 function resolveDrawdownGeometry(canvas) {
     const isMobile = window.innerWidth <= 768;
-    const padding = isMobile
-        ? { top: 15, right: 20, bottom: 35, left: 50 }
-        : { top: 20, right: 30, bottom: 48, left: 70 };
+    const padding = getChartPadding(isMobile);
     return {
         isMobile,
         padding,

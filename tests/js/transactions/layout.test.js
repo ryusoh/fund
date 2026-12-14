@@ -96,11 +96,10 @@ describe('adjustMobilePanels', () => {
         // paddings = 10+10 = 20
         // legend height = 20
         // legend margin = 5
-        // constant subtraction = 8
-        // innerAvailable = 684 - 20 - 20 - 5 - 8 = 631
+        // innerAvailable = 684 - 20 - 20 - 5 = 639
         adjustMobilePanels();
         expect(plotSection.style.height).toBe('684px');
-        expect(chartContainer.style.height).toBe('631px');
+        expect(chartContainer.style.height).toBe('639px');
     });
 
     it('uses fallback math.max for small heights', () => {
@@ -109,7 +108,7 @@ describe('adjustMobilePanels', () => {
         adjustMobilePanels();
         expect(tableContainer.style.height).toBe('200px');
         expect(plotSection.style.height).toBe('200px');
-        // chart inner available => 200 - 20 - 20 - 5 - 8 = 147 < 160 => 160px
+        // chart inner available => 200 - 20 - 20 - 5 = 155 < 160 => 160px
         expect(chartContainer.style.height).toBe('160px');
     });
 
@@ -119,8 +118,8 @@ describe('adjustMobilePanels', () => {
         // cardHeight = 684
         // paddings = 20
         // legend missing = 0 height, 0 margin
-        // inner = 684 - 20 - 0 - 0 - 8 = 656
-        expect(chartContainer.style.height).toBe('656px');
+        // inner = 684 - 20 - 0 - 0 = 664
+        expect(chartContainer.style.height).toBe('664px');
     });
 
     it('subtracts legend margin-bottom (legend above chart on mobile)', () => {
@@ -132,8 +131,26 @@ describe('adjustMobilePanels', () => {
         });
         adjustMobilePanels();
         // cardHeight = 684, paddings = 20, legend height = 20, margin = 0 + 12
-        // inner = 684 - 20 - 20 - 12 - 8 = 624
-        expect(chartContainer.style.height).toBe('624px');
+        // inner = 684 - 20 - 20 - 12 = 632
+        expect(chartContainer.style.height).toBe('632px');
+    });
+
+    it('ignores legend margin when legend is display:none', () => {
+        Object.defineProperty(legend, 'offsetHeight', {
+            value: 0,
+            writable: true,
+            configurable: true,
+        });
+        window.getComputedStyle = jest.fn().mockImplementation((el) => {
+            if (el === legend) {
+                return { display: 'none', marginTop: '12px', marginBottom: '0px' };
+            }
+            return { paddingTop: '10px', paddingBottom: '10px' };
+        });
+        adjustMobilePanels();
+        // cardHeight = 684, paddings = 20, hidden legend = 0
+        // inner = 684 - 20 = 664
+        expect(chartContainer.style.height).toBe('664px');
     });
 
     it('handles hidden plotSection and clears chart container height', () => {
@@ -185,7 +202,7 @@ describe('adjustMobilePanels', () => {
         });
 
         adjustMobilePanels();
-        // Since plotSection padding is 0, legend is 0, inner = 684 - 8 = 676
-        expect(chartContainer.style.height).toBe('676px');
+        // Since plotSection padding is 0, legend is 0, inner = 684
+        expect(chartContainer.style.height).toBe('684px');
     });
 });

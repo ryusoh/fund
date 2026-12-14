@@ -2,7 +2,7 @@ import { transactionState } from '../../state.js';
 import { chartLayouts } from '../state.js';
 import { loadCompositionSnapshotData } from '../../dataLoader.js';
 import { mountainFill, CHART_LINE_WIDTHS } from '../../../config.js';
-import { BENCHMARK_GRADIENTS } from '../config.js';
+import { BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import { logger } from '@utils/logger.js';
 import {
     stopPerformanceAnimation,
@@ -247,9 +247,7 @@ function isConcentrationSnapshotValid(data) {
 function resolveConcentrationGeometry(ctx) {
     const canvas = ctx.canvas;
     const isMobile = window.innerWidth <= 768;
-    const padding = isMobile
-        ? { top: 15, right: 20, bottom: 35, left: 50 }
-        : { top: 20, right: 30, bottom: 48, left: 70 };
+    const padding = getChartPadding(isMobile);
     const plotWidth = canvas.offsetWidth - padding.left - padding.right;
     const plotHeight = canvas.offsetHeight - padding.top - padding.bottom;
 

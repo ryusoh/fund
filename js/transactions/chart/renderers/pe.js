@@ -2,7 +2,7 @@ import { logger } from '../../../utils/logger.js';
 import { transactionState } from '../../state.js';
 import { chartLayouts } from '../state.js';
 import { mountainFill, CHART_LINE_WIDTHS } from '../../../config.js';
-import { BENCHMARK_GRADIENTS } from '../config.js';
+import { BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
 import {
     stopPerformanceAnimation,
     stopContributionAnimation,
@@ -1077,9 +1077,7 @@ function _getPECanvasSettings(ctx) {
     const canvasWidth = canvas.offsetWidth;
     const canvasHeight = canvas.offsetHeight;
     const isMobile = window.innerWidth <= 768;
-    const padding = isMobile
-        ? { top: 15, right: 20, bottom: 35, left: 50 }
-        : { top: 20, right: 30, bottom: 48, left: 70 };
+    const padding = getChartPadding(isMobile);
     const plotWidth = canvasWidth - padding.left - padding.right;
     const plotHeight = canvasHeight - padding.top - padding.bottom;
 

@@ -25,6 +25,7 @@ import {
     convertValueToCurrency,
 } from '../../utils.js';
 import { COLOR_PALETTES, getHoldingAssetClass } from '../../../config.js';
+import { getChartPadding } from '../config.js';
 let compositionDataCache = null;
 let compositionDataLoading = false;
 
@@ -160,9 +161,7 @@ function resolveChartMetrics(canvas) {
     const canvasWidth = canvas.offsetWidth;
     const canvasHeight = canvas.offsetHeight;
     const isMobile = window.innerWidth <= 768;
-    const padding = isMobile
-        ? { top: 15, right: 18, bottom: 36, left: 48 }
-        : { top: 22, right: 26, bottom: 48, left: 68 };
+    const padding = getChartPadding(isMobile);
     return {
         canvasWidth,
         canvasHeight,

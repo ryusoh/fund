@@ -160,6 +160,7 @@ jest.mock('../../../../../js/config.js', () => ({
 }));
 
 jest.mock('../../../../../js/transactions/chart/config.js', () => ({
+    ...jest.requireActual('../../../../../js/transactions/chart/config.js'),
     BALANCE_GRADIENTS: {},
     BENCHMARK_GRADIENTS: {},
 }));

@@ -9,7 +9,7 @@ import {
     drawSeriesGlow,
 } from '../animation.js';
 import { updateCrosshairUI, drawCrosshairOverlay, updateLegend } from '../interaction.js';
-import { FX_CURRENCY_ORDER, FX_LINE_COLORS, FX_GRADIENTS } from '../config.js';
+import { FX_CURRENCY_ORDER, FX_LINE_COLORS, FX_GRADIENTS, getChartPadding } from '../config.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
 import { convertBetweenCurrencies } from '../../utils.js';
 import { drawAxes, drawMountainFill, drawEndValue, computePercentTickInfo } from '../core.js';
@@ -498,9 +498,7 @@ export function drawFxChart(ctx, chartManager, timestamp) {
     }
 
     const isMobile = window.innerWidth <= 768;
-    const padding = isMobile
-        ? { top: 15, right: 20, bottom: 35, left: 60 }
-        : { top: 20, right: 30, bottom: 48, left: 80 };
+    const padding = getChartPadding(isMobile);
     const plotWidth = ctx.canvas.offsetWidth - padding.left - padding.right;
     const plotHeight = ctx.canvas.offsetHeight - padding.top - padding.bottom;
     const chartBounds = {
