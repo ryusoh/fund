@@ -124,6 +124,10 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
       mode, `33.3% / 66.7%` in `2y` horizontal-band mode (`1y` past / `2y`
       future), and clamping to `30%` when compressed in `all` mode
       (`hasScaleBreak`).
+    - Calendar year/month ticks and vertical grid lines use
+      `generateYearBasedTicks` + `renderXAxis` (`js/transactions/chart/core.js`)
+      over the piecewise `xTimeScale` (`minPastMs` to `maxFutureMs`), matching
+      `plot composition` and other terminal charts.
 - **Left side (Past — `data/analysis/<SYM>.history.json`, weekly closes
   `auto_adjust=False`):**
     - _Mode 0 (`pit-valuation`, default when `valuationHistory` exists):_ Renders

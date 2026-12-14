@@ -15,9 +15,9 @@ import {
 import { getSelectedCurrency } from '../../transactions/state.js';
 
 import {
-    _drawXAxisBaseline,
-    _drawXAxisTickLabel,
     drawEndValue,
+    generateYearBasedTicks,
+    renderXAxis,
 } from '../../transactions/chart/core.js';
 import { BENCHMARK_GRADIENTS } from '../../transactions/chart/config.js';
 import {
@@ -649,9 +649,12 @@ export function buildDecisionChartGeometry({
     );
 
     const minPastMs = todayMs - pastYears * YEAR_MS;
+    const maxFutureMs = todayMs + futureYears * YEAR_MS;
     const xPastScale = (dMs) =>
         plotLeft + ((dMs - minPastMs) / (todayMs - minPastMs)) * (xToday - plotLeft);
     const xFutureScale = (t) => xToday + (t / futureYears) * (plotRight - xToday);
+    const xTimeScale = (timeMs) =>
+        timeMs <= todayMs ? xPastScale(timeMs) : xFutureScale((timeMs - todayMs) / YEAR_MS);
 
     const epsHistAtToday = epsAll.length > 0 ? epsAll[epsAll.length - 1].v : null;
 
@@ -710,6 +713,7 @@ export function buildDecisionChartGeometry({
         plotHeight,
         xToday,
         minPastMs,
+        maxFutureMs,
         todayMs,
         todayPrice,
         bandOpts,
@@ -720,6 +724,7 @@ export function buildDecisionChartGeometry({
         peRefPoints,
         firstPitMs: pitBands.length > 0 ? pitBands[0].dMs : null,
         xPastScale,
+        xTimeScale,
         pastPoints,
         futureCurves,
         scenarioRays,
@@ -1139,7 +1144,7 @@ function paintZoneBands(ctx, geometry, colors) {
 }
 
 function paintAxesAndGrid(ctx, geometry, colors) {
-    const { plotLeft, plotRight, plotTop, plotBottom, yTicks, xToday, pastYears, futureYears } =
+    const { plotLeft, plotRight, plotTop, plotBottom, yTicks, minPastMs, maxFutureMs, xTimeScale } =
         geometry;
     const plotWidth = plotRight - plotLeft;
     const plotHeight = plotBottom - plotTop;
@@ -1166,18 +1171,19 @@ function paintAxesAndGrid(ctx, geometry, colors) {
     });
 
     const axisPadding = { left: plotLeft, top: plotTop };
-    const futureLabel = `+${Number.isInteger(futureYears) ? futureYears : futureYears.toFixed(1)}Y`;
-    const xTicks = [
-        { label: `-${pastYears}Y`, x: plotLeft },
-        { label: 'TODAY', x: xToday },
-        { label: futureLabel, x: plotRight },
-    ];
-    _drawXAxisBaseline(ctx, axisPadding, plotWidth, plotHeight, isMobile, monoFont);
-    ctx.font = axisFont;
+    const yearTicks = generateYearBasedTicks(minPastMs, maxFutureMs);
     ctx.fillStyle = colors.muted || '#8b949e';
-    xTicks.forEach((tick, idx) => {
-        _drawXAxisTickLabel(ctx, tick, idx, tick.x, xTicks, axisPadding, plotHeight, isMobile);
-    });
+    renderXAxis(
+        ctx,
+        yearTicks,
+        xTimeScale,
+        axisPadding,
+        plotWidth,
+        plotHeight,
+        isMobile,
+        monoFont,
+        true
+    );
     ctx.strokeStyle = colors.frameBorder || 'rgba(128, 128, 128, 0.5)';
     ctx.lineWidth = 1;
     ctx.beginPath();

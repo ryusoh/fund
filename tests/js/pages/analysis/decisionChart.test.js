@@ -10,6 +10,7 @@ import {
     renderDecisionChart,
     resolveCrosshairHit,
 } from '../../../../js/pages/analysis/decisionChart.js';
+import { generateYearBasedTicks } from '../../../../js/transactions/chart/core.js';
 import { setCrosshairExternalUpdate } from '../../../../js/transactions/chart/interaction.js';
 import { computeMetrics, evaluateTickerDecision } from '../../../../js/pages/analysis/decision.js';
 
@@ -80,6 +81,7 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
                 strokeStyle: ctx.strokeStyle,
                 lineWidth: ctx.lineWidth,
                 dash: [...currentDash],
+                xs: [...currentPathXs],
             });
         }),
         fillRect: jest.fn(),
@@ -461,7 +463,10 @@ describe('decisionChart (WO4)', () => {
         const untrackedPastHit = resolveCrosshairHit(geo.plotLeft + 25, geo);
         const untrackedPastSnap = buildValuationCrosshairSnapshot(untrackedPastHit, geo, goog, {});
         expect(untrackedPastSnap.chartKey).toBe('valuation');
-        expect(untrackedPastSnap.series.map((s) => s.label)).toEqual(['GOOG', 'Zone']);
+        const expectedUntrackedLabels = untrackedPastHit.peRef
+            ? ['GOOG', 'Zone', 'Hist P/E']
+            : ['GOOG', 'Zone'];
+        expect(untrackedPastSnap.series.map((s) => s.label)).toEqual(expectedUntrackedLabels);
 
         const trackedPastHit = resolveCrosshairHit(geo.xToday - 15, geo);
         const trackedPastSnap = buildValuationCrosshairSnapshot(trackedPastHit, geo, goog, {});
@@ -567,7 +572,11 @@ describe('decisionChart (WO4)', () => {
 
         // 1. Without createLinearGradient (fallback color path)
         const fallbackCanvas = makeStubCanvas(672, 226, { withGradients: false });
-        renderDecisionChart(fallbackCanvas, { config: goog, history, decision, metrics }, {});
+        const fallbackGeo = renderDecisionChart(
+            fallbackCanvas,
+            { config: goog, history, decision, metrics },
+            {}
+        );
 
         // Past valuation zone boundaries are stroked as solid 1px semi-transparent seams
         const pastZoneBorders = fallbackCanvas.strokeCalls.filter(
@@ -607,7 +616,11 @@ describe('decisionChart (WO4)', () => {
 
         // TODAY vertical divider uses white-alpha with [3, 3] dash
         const todayDivider = fallbackCanvas.strokeCalls.find(
-            (c) => c.dash.length === 2 && c.dash[0] === 3 && c.dash[1] === 3
+            (c) =>
+                c.dash.length === 2 &&
+                c.dash[0] === 3 &&
+                c.dash[1] === 3 &&
+                c.xs.includes(fallbackGeo.xToday)
         );
         expect(todayDivider).toBeDefined();
         expect(todayDivider.strokeStyle).toBe('rgba(255, 255, 255, 0.25)');
@@ -952,6 +965,45 @@ describe('decisionChart (WO4)', () => {
         const tightY = tightBandOps.map((op) => op[3]).sort((a, b) => a - b);
         for (let i = 1; i < tightY.length; i++) {
             expect(tightY[i] - tightY[i - 1]).toBeGreaterThanOrEqual(CHART_FONT_SIZE + 8);
+        }
+    });
+
+    it('renders calendar year-based x-axis ticks consistent with other terminal charts', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const history = loadJson('data/analysis/GOOG.history.json');
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
+
+        const canvas2y = makeStubCanvas(672, 240);
+        const geo2y = renderDecisionChart(
+            canvas2y,
+            { config: goog, history, decision, metrics, horizonMode: '2y' },
+            {}
+        );
+        const xAxisTexts2y = canvas2y.ops
+            .filter((op) => op[0] === 'fillText' && op[3] > geo2y.plotBottom)
+            .map((op) => String(op[1]));
+        const expectedTicks2y = generateYearBasedTicks(geo2y.minPastMs, geo2y.maxFutureMs);
+        expect(xAxisTexts2y.length).toBeGreaterThanOrEqual(3);
+        expect(xAxisTexts2y).not.toContain('TODAY');
+        expect(xAxisTexts2y).not.toContain('-2Y');
+        expect(xAxisTexts2y).not.toContain('+2Y');
+        expect(
+            xAxisTexts2y.every((lbl) => expectedTicks2y.some((t) => String(t.label) === lbl))
+        ).toBe(true);
+
+        const fullCanvas = makeStubCanvas(672, 240);
+        const geoFull = renderDecisionChart(
+            fullCanvas,
+            { config: goog, history, decision, metrics, horizonMode: 'full' },
+            {}
+        );
+        const xAxisOpsFull = fullCanvas.ops.filter(
+            (op) => op[0] === 'fillText' && op[3] > geoFull.plotBottom
+        );
+        expect(xAxisOpsFull.length).toBeGreaterThanOrEqual(4);
+        for (let i = 1; i < xAxisOpsFull.length; i++) {
+            expect(xAxisOpsFull[i][2] - xAxisOpsFull[i - 1][2]).toBeGreaterThanOrEqual(40);
         }
     });
 });

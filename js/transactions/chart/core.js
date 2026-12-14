@@ -466,12 +466,19 @@ export function _drawXAxisBaseline(ctx, padding, plotWidth, plotHeight, isMobile
     ctx.font = isMobile ? `9px ${monoFont}` : `11px ${monoFont}`;
 }
 
-export function _shouldDrawTickLabel(index, x, yearTicks, xScale, isMobile) {
+export function _shouldDrawTickLabel(
+    index,
+    x,
+    yearTicks,
+    xScale,
+    isMobile,
+    lastDrawnX = undefined
+) {
     if (index === 0) {
         return true;
     }
     const minSpacing = isMobile ? 30 : 40;
-    const prevTickX = xScale(yearTicks[index - 1].time);
+    const prevTickX = Number.isFinite(lastDrawnX) ? lastDrawnX : xScale(yearTicks[index - 1].time);
     return x - prevTickX >= minSpacing;
 }
 
@@ -490,7 +497,7 @@ export function _drawXAxisTickLabel(ctx, tick, index, x, yearTicks, padding, plo
     ctx.fillText(tick.label, x, padding.top + plotHeight + (isMobile ? 8 : 10));
 }
 
-function renderXAxis(
+export function renderXAxis(
     ctx,
     yearTicks,
     xScale,
@@ -505,14 +512,23 @@ function renderXAxis(
         _drawXAxisBaseline(ctx, padding, plotWidth, plotHeight, isMobile, monoFont);
     }
 
+    let lastDrawnX = -Infinity;
     for (let index = 0; index < yearTicks.length; index++) {
         const tick = yearTicks[index];
         const x = xScale(tick.time);
 
-        const shouldDrawLabel = _shouldDrawTickLabel(index, x, yearTicks, xScale, isMobile);
+        const shouldDrawLabel = _shouldDrawTickLabel(
+            index,
+            x,
+            yearTicks,
+            xScale,
+            isMobile,
+            lastDrawnX
+        );
 
         if (drawXAxis && shouldDrawLabel) {
             _drawXAxisTickLabel(ctx, tick, index, x, yearTicks, padding, plotHeight, isMobile);
+            lastDrawnX = x;
         }
 
         renderXAxisGrid(ctx, tick, x, padding, plotHeight, plotWidth);
@@ -760,13 +776,13 @@ export function drawMarker(context, x, y, radius, isBuy, colors, chartBounds) {
  * keeps it closer to its natural position (where the data line is); if that
  * would push it out of the visible plot area it tries the other direction.
  *
- * @param {number} textY – initial y centre of the label
- * @param {number} textHeight – total text height
- * @param {number} bgPadding – padding around the text background
- * @param {Array} existingBounds – bounding boxes of previously placed labels
- * @param {object} padding – chart padding ({ top, … })
- * @param {number} plotHeight – available plot height
- * @param {number} [naturalY] – optional, the y position of the data point
+ * @param {number} textY - initial y centre of the label
+ * @param {number} textHeight - total text height
+ * @param {number} bgPadding - padding around the text background
+ * @param {Array} existingBounds - bounding boxes of previously placed labels
+ * @param {object} padding - chart padding ({ top, ... })
+ * @param {number} plotHeight - available plot height
+ * @param {number} [naturalY] - optional, the y position of the data point
  *   on the chart.  When provided, the nudge direction will prefer moving
  *   toward this position rather than always trying downward first.
  */
