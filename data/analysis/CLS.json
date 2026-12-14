@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T05:06:16.399538+00:00",
+        "asOf": "2026-12-14T07:50:14.138756+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,9 +31,9 @@
     },
     "market": {
         "price": 202.33,
-        "eps": 10.6,
+        "eps": 10.75,
         "forwardEps": 22.3045,
-        "pe": 19.0877,
+        "pe": 18.8214,
         "forwardPe": 9.0712,
         "pegRatio": 0.27,
         "beta": 1.412,
@@ -42,14 +42,41 @@
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T05:06:15.786417+00:00",
+        "marketDataUpdatedAt": "2026-12-14T07:50:08.034049+00:00",
         "fiftyDayAverage": 262.1534,
         "twoHundredDayAverage": 320.9702,
         "averageVolume": 2964643.0,
         "averageDailyVolume10Day": 2755870.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
-        "evToEbitda": 13.2747
+        "evToEbitda": 13.2747,
+        "nextEarningsDate": "2026-10-26",
+        "consensusEpsCagr2y": 1.0748,
+        "netShareChange3y": -0.0204,
+        "fundamentalStability": {
+            "revenue": 75.5,
+            "netIncome": 30.3,
+            "fcf": null
+        },
+        "historicalMultiples": {
+            "peMedian": 50.0,
+            "peP25": 36.57,
+            "peP75": 55.07,
+            "peP90": 59.2,
+            "sampleCount": 59,
+            "currentPePercentile": 0.034
+        },
+        "insiderActivity": {
+            "asOf": "2026-12-14",
+            "buys90d": 0,
+            "sells90d": 9,
+            "netShares90d": -43514.0,
+            "clusterBuys90d": 0,
+            "clusterBuySignal": false,
+            "buys365d": 0,
+            "sells365d": 15,
+            "netShares365d": -67010.0
+        }
     },
     "risk": {
         "volatility": 0.8076,

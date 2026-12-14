@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T05:30:41.750421+00:00",
+        "asOf": "2026-12-14T07:50:26.354223+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -48,8 +48,35 @@
         "averageDailyVolume10Day": 271201580.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 123.88,
-        "marketDataUpdatedAt": "2026-12-14T05:30:40.854736+00:00",
-        "evToEbitda": 12.3385
+        "marketDataUpdatedAt": "2026-12-14T07:50:20.410056+00:00",
+        "evToEbitda": 12.3385,
+        "nextEarningsDate": "2026-11-17",
+        "consensusEpsCagr2y": 0.7875,
+        "netShareChange3y": 1.1384,
+        "fundamentalStability": {
+            "revenue": 48.1,
+            "netIncome": 0.0,
+            "fcf": null
+        },
+        "historicalMultiples": {
+            "peMedian": 32.36,
+            "peP25": 17.33,
+            "peP75": 47.16,
+            "peP90": 54.29,
+            "sampleCount": 105,
+            "currentPePercentile": 0.286
+        },
+        "insiderActivity": {
+            "asOf": "2026-12-14",
+            "buys90d": 0,
+            "sells90d": 24,
+            "netShares90d": -1469268.0,
+            "clusterBuys90d": 0,
+            "clusterBuySignal": false,
+            "buys365d": 0,
+            "sells365d": 31,
+            "netShares365d": -2491507.0
+        }
     },
     "risk": {
         "volatility": 0.5353,

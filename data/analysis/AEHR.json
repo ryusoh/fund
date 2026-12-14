@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-12T00:49:55.759829+00:00",
+        "asOf": "2026-12-14T07:49:55.193395+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,18 +38,46 @@
         "beta": 3.361,
         "marketCap": 1468550784.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-12T00:49:55.627794+00:00",
+        "marketDataUpdatedAt": "2026-12-14T07:49:49.192265+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1357383296.0,
+        "enterpriseValue": 1373452800.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 61.2914,
-        "twoHundredDayAverage": 77.5269,
-        "averageVolume": 2610001.0,
-        "averageDailyVolume10Day": 2040840.0,
+        "fiftyDayAverage": 60.155,
+        "twoHundredDayAverage": 77.5518,
+        "averageVolume": 2589676.0,
+        "averageDailyVolume10Day": 2045420.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -119.6565
+        "evToEbitda": -121.0731,
+        "nextEarningsDate": "2026-11-02",
+        "fcfPerShare": -0.1753,
+        "sbcAdjustedFcfPerShare": -0.3957,
+        "netShareChange3y": 0.0163,
+        "fundamentalStability": {
+            "revenue": 49.5,
+            "netIncome": 0.0,
+            "fcf": 0.0
+        },
+        "historicalMultiples": {
+            "peMedian": 136.79,
+            "peP25": 75.0,
+            "peP75": 368.21,
+            "peP90": 502.92,
+            "sampleCount": 105,
+            "currentPePercentile": 0.686
+        },
+        "insiderActivity": {
+            "asOf": "2026-12-14",
+            "buys90d": 0,
+            "sells90d": 0,
+            "netShares90d": 0.0,
+            "clusterBuys90d": 0,
+            "clusterBuySignal": false,
+            "buys365d": 0,
+            "sells365d": 0,
+            "netShares365d": 0.0
+        }
     },
     "risk": {
         "volatility": 1.3546,

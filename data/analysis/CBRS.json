@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-12T00:49:56.528438+00:00",
+        "asOf": "2026-12-14T07:50:07.878478+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -36,18 +36,30 @@
         "beta": null,
         "marketCap": 25590683648.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-12T00:49:56.408179+00:00",
+        "marketDataUpdatedAt": "2026-12-14T07:50:01.963631+00:00",
         "pegRatio": null,
-        "enterpriseValue": 18557452288.0,
+        "enterpriseValue": 19680126976.0,
         "ebitda": -661307008.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 116.3642,
-        "twoHundredDayAverage": 179.5731,
-        "averageVolume": 10918250.0,
-        "averageDailyVolume10Day": 11504100.0,
+        "fiftyDayAverage": 115.08,
+        "twoHundredDayAverage": 179.068,
+        "averageVolume": 10844604.0,
+        "averageDailyVolume10Day": 11613850.0,
         "fiftyTwoWeekHigh": 386.34,
         "fiftyTwoWeekLow": 77.84,
-        "evToEbitda": -28.0618
+        "evToEbitda": -29.7594,
+        "nextEarningsDate": "2026-11-12",
+        "insiderActivity": {
+            "asOf": "2026-12-14",
+            "buys90d": 0,
+            "sells90d": 141,
+            "netShares90d": -1013075.0,
+            "clusterBuys90d": 0,
+            "clusterBuySignal": false,
+            "buys365d": 0,
+            "sells365d": 161,
+            "netShares365d": -1153976.0
+        }
     },
     "risk": {
         "volatility": 1.1866,
