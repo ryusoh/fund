@@ -70,6 +70,11 @@ function makeSnapshotPortfolio() {
                 market: { price: 274.99, eps: 19.15, dividendYield: 0.32 },
                 risk: { volatility: 0.33 },
                 preferences: { overrides: {} },
+                scenarios: [
+                    { prob: 0.2, growth: { epsCagr: 0.14 }, valuation: { exitPe: 25.0 } },
+                    { prob: 0.6, growth: { epsCagr: 0.08 }, valuation: { exitPe: 20.0 } },
+                    { prob: 0.2, growth: { epsCagr: 0.02 }, valuation: { exitPe: 15.0 } },
+                ],
                 decision_journal: [{ date: '2026-10-29', review_date: '2026-11-30' }],
             }),
             weight: 0.1967,

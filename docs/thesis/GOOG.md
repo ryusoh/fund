@@ -7,7 +7,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-02 (FEP belief-gap audit, Q3 2026 10-Q review & normalized operating EPS baseline)
+- **Last updated**: 2026-12-14 (Base EPS CAGR recalibration 8% → 10% on Cloud RPO & Search resilience)
 - **Time Horizon**: 10 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -273,22 +273,22 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 - JSON mapping:
     - `prob`: 0.60
-    - `growth.epsCagr`: 0.08
+    - `growth.epsCagr`: 0.10
     - `valuation.exitPe`: 20
 
 #### 4.3.1 Narrative (world description)
 
 - Search and YouTube remain dominant but mature; AI protects the franchise more than it expands it.
-- Cloud grows mid-teens for several years, then slows to low-teens; it is an important but not dominant player (solid #3).
+- Cloud monetizes its `$560.8B` RPO backlog strongly in the near term before moderating to low-teens growth; it is an important, profitable #3 hyperscaler.
 - Other Bets remain a moderate cash drag before gradually narrowing; no “second Google,” but no catastrophic cash drain.
-- Alphabet becomes a stable, high-quality compounder: high-single-digit revenue growth and ~8% EPS growth while heavy investment constrains near-term buybacks.
+- Alphabet becomes a stable, high-quality compounder: high-single to low-double-digit revenue growth and ~10% consolidated EPS compounding off the `$10.68` normalized operating base while heavy investment constrains near-term buybacks.
 
 #### 4.3.2 Key assumptions
 
 - Revenue / volume:
-    - Consolidated revenue CAGR ~8–9%.
-    - Ads: ~4–6% CAGR; Search + YouTube roughly in line with digital ad market growth.
-    - Cloud: ~15–18% CAGR in early years, slowing over time.
+    - Consolidated revenue CAGR ~9–10%.
+    - Ads: ~5–7% CAGR; Search + YouTube roughly in line with digital ad market growth.
+    - Cloud: ~18–22% CAGR in early years on `$560.8B` RPO conversion, slowing over time.
     - Subscriptions: high-single to low-teens CAGR off a smaller base.
 
 - Margin structure:
@@ -301,10 +301,10 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (8%):
-    - Revenue ~8–9% + flat/slightly rising margins + roughly flat share count = ~8% EPS CAGR after financing costs and mix effects.
+- EPS CAGR rationale (10%):
+    - Revenue ~9–10% + resilient Services/Cloud operating margins + roughly flat share count = ~10% EPS CAGR off the `$10.68` operating EPS base after rising AI infrastructure depreciation and financing costs.
 - Exit PE rationale (20x):
-    - Reasonable multiple for a mega-cap with high-single-digit EPS growth, a strong moat, and substantial but more capital-intensive infrastructure.
+    - Reasonable multiple for a mega-cap with ~10% EPS growth, a strong moat, and substantial but more capital-intensive infrastructure.
 
 #### 4.3.4 Evidence & supporting material (Base)
 
@@ -483,6 +483,13 @@ Detailed notes can live in separate files under `docs/thesis/GOOG/`.
 - Bear evidence file: `docs/thesis/GOOG/GOOG-bear-evidence.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-14 – Base EPS CAGR recalibration (8% → 10%)
+
+- What happened:
+    - Recalibrated Base `epsCagr` from `0.08` to `0.10` (keeping 10-year horizon, `0.20 / 0.60 / 0.20` scenario probabilities, and `25x / 20x / 15x` exit P/Es). Off the `$10.68` SEC-normalized operating EPS base (`forwardEps $15.41`), Q3 2026 Google Cloud revenue (`+103% YoY` to `$30.71B`, `36.2%` OPM) backed by `$560.8B` Cloud RPO (`>55%` within 24 months) and Search resilience (`+12% YoY`, `42.5%` 9M Services OPM) support ~10% 10-year compounding even after rising depreciation on `$145.3B` assets entering service and financing costs.
+- Action:
+    - **HOLD** (`0` shares changed). Scheduled review remains `2027-02-15` (FY2026 earnings & FCF/op-EPS falsifiers).
 
 #### 2026-12-14 – Cross-ticker supply-chain read-through from CLS onboarding
 

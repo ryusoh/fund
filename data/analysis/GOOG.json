@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T08:08:39.429008+00:00",
+        "asOf": "2026-12-14T10:18:58.712757+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -41,7 +41,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 259.08,
-        "marketDataUpdatedAt": "2026-12-14T08:08:33.520538+00:00",
+        "marketDataUpdatedAt": "2026-12-14T10:18:50.606175+00:00",
         "evToEbitda": 17.0266,
         "eps": 19.15,
         "price": 264.8,
@@ -62,10 +62,10 @@
             "fcf": 55.6
         },
         "historicalMultiples": {
-            "peMedian": 25.32,
-            "peP25": 19.07,
-            "peP75": 27.89,
-            "peP90": 31.11,
+            "peMedian": 25.69,
+            "peP25": 19.85,
+            "peP75": 28.96,
+            "peP90": 31.21,
             "sampleCount": 105,
             "currentPePercentile": 0.019
         },
@@ -119,14 +119,14 @@
             "prob": 0.6,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.08,
+                "epsCagr": 0.1,
                 "epsCagrSigma": null
             },
             "valuation": {
                 "exitPe": 20.0,
                 "exitPeSigma": null
             },
-            "notes": "Steady compounder: Search/YouTube remain dominant, Cloud grows mid-teens then slows, and EPS compounds ~8% while heavy AI investment limits near-term buybacks."
+            "notes": "Steady compounder: Search/YouTube remain dominant, Cloud monetizes $560.8B RPO off the $10.68 operating EPS base before normalizing, and consolidated EPS compounds ~10% while heavy AI capex limits near-term buybacks."
         },
         {
             "id": "bear",
@@ -145,12 +145,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.072,
-        "expectedMultiple": 2.005,
+        "expectedCagr": 0.0831,
+        "expectedMultiple": 2.2225,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.1561,
-            "scaledKelly": 0.078
+            "fullKelly": 0.2499,
+            "scaledKelly": 0.125
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
@@ -176,7 +176,7 @@
             "Can TTM FCF recover as $145.270 billion of assets not yet in service enter depreciation and $924.4 billion of purchase commitments plus $130.5 billion of uncommenced leases come due?",
             "Will FY2027 operating EPS grow toward Street consensus (~$14.90-$15.30) after higher depreciation, senior-note interest expense, and $1.192 billion annualized preferred dividends?"
         ],
-        "as_of": "2026-12-14T00:00:00Z",
+        "as_of": "2026-12-14T10:20:00Z",
         "thesis_intact_probability": 0.85
     },
     "reviewed_filings": [
@@ -239,113 +239,113 @@
         },
         {
             "id": "checkpoint:GOOG:fy2027:base",
-            "claim": "FY2027 EPS >= 11.53 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 11.75 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.53,
+            "modeled_value": 11.75,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2028:base",
-            "claim": "FY2028 EPS >= 12.46 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 12.92 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.46,
+            "modeled_value": 12.92,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2029:base",
-            "claim": "FY2029 EPS >= 13.45 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 14.22 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.45,
+            "modeled_value": 14.22,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2030:base",
-            "claim": "FY2030 EPS >= 14.53 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 15.64 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.53,
+            "modeled_value": 15.64,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2031:base",
-            "claim": "FY2031 EPS >= 15.69 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 17.2 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 15.69,
+            "modeled_value": 17.2,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2032:base",
-            "claim": "FY2032 EPS >= 16.95 (base-path checkpoint)",
+            "claim": "FY2032 EPS >= 18.92 (base-path checkpoint)",
             "target_date": "2032-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 16.95,
+            "modeled_value": 18.92,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2033:base",
-            "claim": "FY2033 EPS >= 18.3 (base-path checkpoint)",
+            "claim": "FY2033 EPS >= 20.81 (base-path checkpoint)",
             "target_date": "2033-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 18.3,
+            "modeled_value": 20.81,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2034:base",
-            "claim": "FY2034 EPS >= 19.77 (base-path checkpoint)",
+            "claim": "FY2034 EPS >= 22.89 (base-path checkpoint)",
             "target_date": "2034-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.77,
+            "modeled_value": 22.89,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2035:base",
-            "claim": "FY2035 EPS >= 21.35 (base-path checkpoint)",
+            "claim": "FY2035 EPS >= 25.18 (base-path checkpoint)",
             "target_date": "2035-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 21.35,
+            "modeled_value": 25.18,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2036:base",
-            "claim": "FY2036 EPS >= 23.06 (base-path checkpoint)",
+            "claim": "FY2036 EPS >= 27.7 (base-path checkpoint)",
             "target_date": "2036-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 23.06,
+            "modeled_value": 27.7,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2027:bull",
@@ -356,7 +356,7 @@
             "outcome": null,
             "modeled_value": 12.18,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2028:bull",
@@ -367,7 +367,7 @@
             "outcome": null,
             "modeled_value": 13.88,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2029:bull",
@@ -378,7 +378,7 @@
             "outcome": null,
             "modeled_value": 15.82,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2030:bull",
@@ -389,7 +389,7 @@
             "outcome": null,
             "modeled_value": 18.04,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2031:bull",
@@ -400,7 +400,7 @@
             "outcome": null,
             "modeled_value": 20.56,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2032:bull",
@@ -411,7 +411,7 @@
             "outcome": null,
             "modeled_value": 23.44,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2033:bull",
@@ -422,7 +422,7 @@
             "outcome": null,
             "modeled_value": 26.72,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2034:bull",
@@ -433,7 +433,7 @@
             "outcome": null,
             "modeled_value": 30.47,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2035:bull",
@@ -444,7 +444,7 @@
             "outcome": null,
             "modeled_value": 34.73,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2036:bull",
@@ -455,7 +455,7 @@
             "outcome": null,
             "modeled_value": 39.59,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         }
     ],
     "decision_journal": [
@@ -516,6 +516,22 @@
             "expected_outcomes": {
                 "Core Search/Cloud resilience holds, Q4 operating EPS approaches ~$11+ run rate, and position is reviewed/trimmed toward thesis target": 0.6,
                 "Rising depreciation on $145.3B assets entering service and AI Search margin friction compress operating EPS or FCF recovery": 0.25,
+                "Cloud RPO monetization accelerates ex-TPU economics and FCF recovers faster than modeled, shifting expectations toward Bull": 0.15
+            },
+            "review_date": "2027-02-15"
+        },
+        {
+            "date": "2026-12-14",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Base scenario EPS CAGR recalibration (8% -> 10% over 10y, keeping 20%/60%/20% probabilities and 25x/20x/15x exit P/Es). Off the $10.68 normalized operating EPS base (forwardEps $15.41), Q3 2026 Cloud revenue (+103% YoY to $30.71B, 36.2% OPM) backed by $560.8B Cloud RPO (>55% in 24m) plus Search (+12% YoY, 42.5% Services OPM) supports 10% 10-year Base compounding even after rising depreciation on $145.3B assets entering service and financing costs.",
+            "alternatives_rejected": [
+                "Keep 8% Base CAGR off $10.68 (rejected: under-credits $560.8B Cloud backlog and Search momentum from the depressed $10.68 operating base).",
+                "Shorten horizon to 5y or raise exit P/E above 20x (rejected: 10y captures full AI capex/depreciation cycle and 20x appropriately reflects higher capital intensity)."
+            ],
+            "expected_outcomes": {
+                "Cloud RPO monetization and Search resilience drive ~10% Base operating EPS CAGR": 0.6,
+                "Rising depreciation on $145.3B assets entering service compresses operating EPS or FCF recovery": 0.25,
                 "Cloud RPO monetization accelerates ex-TPU economics and FCF recovers faster than modeled, shifting expectations toward Bull": 0.15
             },
             "review_date": "2027-02-15"
