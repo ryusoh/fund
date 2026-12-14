@@ -250,7 +250,8 @@ UPPER_WORD_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z]{2,5}(?:-[A-Z])?)(?![A-Za-z0-
 MIN_SEED_NOTES = 2
 MIN_SEED_CONSOLIDATED = 1
 MIN_SEED_PAGERANK_PCT = 0.75
-GRAPH_SEED_SCORE_FLOOR = 0.75
+GRAPH_SEED_SCORE_FLOOR = 8.0
+WARM_GRAPH_SCORE_FLOOR = 40.0
 OVERLAP_CORRELATED_THRESHOLD = 0.08
 FIRST_PRINCIPLES_MIN_PR_PCT = 0.75
 PEER_CENTROID_TOP_K = 10
@@ -465,14 +466,15 @@ def compute_node_neighborhood(
             fp_hits += 1
 
     hop_score = sum(w for g, w in neighborhood.items() if seed_hop != 0 or g not in seed_guids)
-    direct_bonus = 0.0
+    direct_pts = 0.0
     if seed_hop == 0:
-        top_direct = sorted(
-            (neighborhood[g] for g in seed_guids if g in neighborhood),
-            reverse=True,
-        )[:3]
-        direct_bonus = 0.5 * sum(top_direct)
-    graph_score = round(hop_score + direct_bonus, 3)
+        direct_mass = sum(
+            BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(g)), 0.1) for g in seed_guids
+        )
+        direct_pts = 60.0 * (1.0 - math.exp(-direct_mass / 25.0))
+    nb_pts = 30.0 * (1.0 - math.exp(-hop_score / 1.2))
+    fp_pts = 10.0 * min(1.0, fp_hits / 20.0)
+    graph_score = round(min(100.0, direct_pts + nb_pts + fp_pts), 1)
     return neighborhood, graph_score, fp_hits
 
 
@@ -603,7 +605,7 @@ def _assign_dd_tier(
     if (
         consolidated_notes >= 2
         or (consolidated_notes >= 1 and max_pagerank_pct >= 0.75)
-        or (total_notes >= 1 and graph_score >= 1.5)
+        or (total_notes >= 1 and graph_score >= WARM_GRAPH_SCORE_FLOOR)
     ):
         return "WARM"
     if total_notes >= 1 or domain_hub_hits >= 2 or graph_score >= GRAPH_SEED_SCORE_FLOOR:
@@ -725,6 +727,52 @@ _COMPANY_NAME_STOPWORDS: frozenset[str] = frozenset(
         "total",
         "world",
         "home",
+        "research",
+        "advanced",
+        "micro",
+        "devices",
+        "shell",
+        "union",
+        "meta",
+        "platforms",
+        "apple",
+        "target",
+        "visa",
+        "gamble",
+        "depot",
+    }
+)
+
+
+_LEGAL_ENTITY_SUFFIXES: frozenset[str] = frozenset(
+    {
+        "inc",
+        "corp",
+        "corporation",
+        "incorporated",
+        "ltd",
+        "limited",
+        "plc",
+        "co",
+        "company",
+        "holdings",
+        "holding",
+        "group",
+        "n.v",
+        "nv",
+        "sa",
+        "se",
+        "ag",
+        "class",
+        "common",
+        "stock",
+        "shares",
+        "adr",
+        "ads",
+        "etf",
+        "the",
+        "wholesale",
+        "platforms",
     }
 )
 
@@ -734,21 +782,36 @@ def _company_name_matchers(
 ) -> tuple[re.Pattern[str] | None, list[str]]:
     if not company_name:
         return None, []
-    ascii_tokens: list[str] = []
+    core_ascii: list[str] = []
     cjk_tokens: list[str] = []
     for tok in tokenize(company_name):
-        if tok in _COMPANY_NAME_STOPWORDS or tok in FINANCIAL_ACRONYM_STOPLIST:
-            continue
         if tok.isascii():
-            if len(tok) >= 4:
-                ascii_tokens.append(tok)
+            if tok not in _LEGAL_ENTITY_SUFFIXES:
+                core_ascii.append(tok)
         elif len(tok) >= 2:
             cjk_tokens.append(tok)
-    ascii_re = (
-        re.compile(rf"(?<![a-z0-9])(?:{'|'.join(re.escape(t) for t in ascii_tokens)})(?![a-z0-9])")
-        if ascii_tokens
-        else None
-    )
+
+    if len(core_ascii) >= 2:
+        pair = core_ascii[:2]
+        if any(
+            t not in _COMPANY_NAME_STOPWORDS and t not in FINANCIAL_ACRONYM_STOPLIST for t in pair
+        ):
+            phrase = r"\s+".join(re.escape(t) for t in pair)
+            ascii_re: re.Pattern[str] | None = re.compile(rf"(?<![a-z0-9]){phrase}(?![a-z0-9])")
+        else:
+            ascii_re = None
+    elif len(core_ascii) == 1:
+        tok = core_ascii[0]
+        if (
+            len(tok) >= 4
+            and tok not in _COMPANY_NAME_STOPWORDS
+            and tok not in FINANCIAL_ACRONYM_STOPLIST
+        ):
+            ascii_re = re.compile(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])")
+        else:
+            ascii_re = None
+    else:
+        ascii_re = None
     return ascii_re, cjk_tokens
 
 

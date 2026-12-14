@@ -388,8 +388,8 @@ def test_graph_propagation_first_principles_and_holding_overlap(tmp_path: Path) 
     )
 
     by_sym = {c["symbol"]: c for c in payload["candidates"]}
-    # COHR has only 1 fragile direct card, yet graph propagation sees h1/h2 + 2 physics hubs -> graphScore > 0.75
-    assert by_sym["COHR"]["graphScore"] >= 0.75
+    # COHR has only 1 fragile direct card, yet graph propagation sees h1/h2 + 2 physics hubs -> graphScore >= floor
+    assert by_sym["COHR"]["graphScore"] >= anki_screener_seed.GRAPH_SEED_SCORE_FLOOR
     assert by_sym["COHR"]["firstPrinciplesHits"] == 2
     assert by_sym["COHR"]["ddTier"] == "PARTIAL"
     assert by_sym["COHR"]["overlapTag"] == "CORRELATED:AVGO"
@@ -1079,3 +1079,27 @@ def test_direct_note_bonus_for_isolated_consolidated_card() -> None:
         {"g1"}, corpus, centrality, seed_hop=0
     )
     assert graph_score > 0.0
+
+
+def test_company_name_phrase_matching_and_centroid_cap() -> None:
+    ascii_re, _ = anki_screener_seed._company_name_matchers("Lam Research Corporation")
+    assert ascii_re is not None
+    assert ascii_re.search("lam research etcher")
+    assert not ascii_re.search("operations research paper")
+
+    shell_re, _ = anki_screener_seed._company_name_matchers("Shell plc")
+    assert shell_re is None
+
+    # 0-direct-note spillover (seed_hop=1) is capped at the 0-40 domain/neighborhood ceiling.
+    pagerank: dict[str, float] = {f"h{i}": 0.99 for i in range(10)}
+    adjacency: dict[str, list[str]] = {f"h{i}": [] for i in range(10)}
+    corpus: dict[str, Any] = {
+        "pagerank": pagerank,
+        "adjacency": adjacency,
+        "stats": {f"h{i}": [10, 0, 90] for i in range(10)},
+    }
+    centrality = anki_screener_seed._centrality_percentiles(pagerank, adjacency)
+    _nb, centroid_score, _fp = anki_screener_seed.compute_node_neighborhood(
+        set(pagerank), corpus, centrality, seed_hop=1
+    )
+    assert 0.0 < centroid_score <= 40.0

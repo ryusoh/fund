@@ -788,7 +788,7 @@ def format_screener_table(payload: dict[str, Any]) -> str:
             f"{c['symbol']:<7} {c['screenBucket']:<14} {c['ddTier']:<8} "
             f"{c['trackingStatus']:<9} {c['source']:<7} "
             f"{c['qualityScore']:>5.1f} {c['valuationScore']:>5.1f} {c['compositeScore']:>5.1f} "
-            f"{float(c.get('graphScore') or 0.0):>5.2f} {str(c.get('overlapTag') or 'N/A'):<15} "
+            f"{float(c.get('graphScore') or 0.0):>5.1f} {str(c.get('overlapTag') or 'N/A'):<15} "
             f"{_fmt_num(m.get('forwardPE'), '.1f'):>7} "
             f"{_fmt_num(m.get('fcfYield'), '.1%'):>6} "
             f"{_fmt_num(m.get('drawdownFrom52wHigh'), '+.1%'):>7} {flags}"
