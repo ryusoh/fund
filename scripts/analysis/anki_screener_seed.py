@@ -471,7 +471,7 @@ def compute_node_neighborhood(
         direct_mass = sum(
             BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(g)), 0.1) for g in seed_guids
         )
-        direct_pts = 60.0 * (1.0 - math.exp(-direct_mass / 25.0))
+        direct_pts = 60.0 * math.log1p(direct_mass) / math.log1p(1000.0)
     nb_pts = 30.0 * (1.0 - math.exp(-hop_score / 1.2))
     fp_pts = 10.0 * min(1.0, fp_hits / 20.0)
     graph_score = round(min(100.0, direct_pts + nb_pts + fp_pts), 1)
