@@ -87,7 +87,9 @@ describe('Regression: Currency Double Conversion in Balance Chart', () => {
 
         // Mock chart/config.js for contribution.js renderer
         jest.doMock('../../../js/transactions/chart/config.js', () => ({
-            ...jest.requireActual('../../../js/transactions/chart/config.js'),
+            .../** @type {Record<string, any>} */ (
+                jest.requireActual('../../../js/transactions/chart/config.js')
+            ),
             BALANCE_GRADIENTS: {
                 contribution: ['#4CAF50', '#81C784'],
                 balance: ['#2196F3', '#64B5F6'],
@@ -439,7 +441,9 @@ describe('Regression: DrawdownAbs Currency Scaling', () => {
         }));
 
         jest.doMock('../../../js/transactions/chart/config.js', () => ({
-            ...jest.requireActual('../../../js/transactions/chart/config.js'),
+            .../** @type {Record<string, any>} */ (
+                jest.requireActual('../../../js/transactions/chart/config.js')
+            ),
             BALANCE_GRADIENTS: {
                 contribution: ['#4CAF50', '#81C784'],
                 balance: ['#2196F3', '#64B5F6'],

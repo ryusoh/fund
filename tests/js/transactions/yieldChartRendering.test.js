@@ -54,7 +54,9 @@ describe('Yield Chart Rendering & Interaction', () => {
         }));
 
         jest.doMock('../../../js/transactions/chart/config.js', () => ({
-            ...jest.requireActual('../../../js/transactions/chart/config.js'),
+            .../** @type {Record<string, any>} */ (
+                jest.requireActual('../../../js/transactions/chart/config.js')
+            ),
             CHART_LINE_WIDTHS: { main: 2 },
             mountainFill: { enabled: true },
             BENCHMARK_GRADIENTS: {
@@ -280,7 +282,9 @@ describe('Yield Chart Right-Axis Alignment', () => {
         }));
 
         jest.doMock('../../../js/transactions/chart/config.js', () => ({
-            ...jest.requireActual('../../../js/transactions/chart/config.js'),
+            .../** @type {Record<string, any>} */ (
+                jest.requireActual('../../../js/transactions/chart/config.js')
+            ),
             CHART_LINE_WIDTHS: { main: 2 },
             mountainFill: { enabled: true },
             BENCHMARK_GRADIENTS: {
@@ -567,7 +571,9 @@ describe('Yield Chart Label Toggle', () => {
         }));
 
         jest.doMock('../../../js/transactions/chart/config.js', () => ({
-            ...jest.requireActual('../../../js/transactions/chart/config.js'),
+            .../** @type {Record<string, any>} */ (
+                jest.requireActual('../../../js/transactions/chart/config.js')
+            ),
             CHART_LINE_WIDTHS: { main: 2 },
             mountainFill: { enabled: true },
             BENCHMARK_GRADIENTS: {

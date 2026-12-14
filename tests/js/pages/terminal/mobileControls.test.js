@@ -365,20 +365,23 @@ describe('mobileControls', () => {
 
             initMobileControls({ chartManager: { update: jest.fn() } });
 
-            const start = new Event('touchstart', { bubbles: true });
-            start.touches = [{ clientX: 200, clientY: 100 }];
+            const start = Object.assign(new Event('touchstart', { bubbles: true }), {
+                touches: [{ clientX: 200, clientY: 100 }],
+            });
             section.dispatchEvent(start);
 
-            const move = new Event('touchmove', { bubbles: true });
-            move.touches = [{ clientX: 175, clientY: 100 }];
+            const move = Object.assign(new Event('touchmove', { bubbles: true }), {
+                touches: [{ clientX: 175, clientY: 100 }],
+            });
             section.dispatchEvent(move);
 
             expect(chartContainer.style.transform).toContain('translate3d(');
             expect(Number(chartContainer.style.opacity)).toBeLessThan(1);
             expect(section.style.transform).toBe('');
 
-            const end = new Event('touchend', { bubbles: true });
-            end.changedTouches = [{ clientX: 175, clientY: 100 }];
+            const end = Object.assign(new Event('touchend', { bubbles: true }), {
+                changedTouches: [{ clientX: 175, clientY: 100 }],
+            });
             section.dispatchEvent(end);
 
             expect(chartContainer.style.transform).toBe('translate3d(0, 0, 0)');

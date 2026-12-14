@@ -54,7 +54,9 @@ jest.mock('../../../js/config.js', () => ({
 
 // mock chart/renderers/config.js (gradients)
 jest.mock('../../../js/transactions/chart/config.js', () => ({
-    ...jest.requireActual('../../../js/transactions/chart/config.js'),
+    .../** @type {Record<string, any>} */ (
+        jest.requireActual('../../../js/transactions/chart/config.js')
+    ),
     BALANCE_GRADIENTS: {
         appreciation: ['red', 'blue'],
         balance: ['green', 'lime'],

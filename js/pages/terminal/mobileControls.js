@@ -38,6 +38,9 @@ async function openValuationView(symbol) {
     return openTickerValuation(symbol, { horizonMode: '2y' });
 }
 
+/**
+ * @param {{ chartManager?: any; openValuation?: (symbol: string) => Promise<any> }} [options]
+ */
 export function initMobileControls({ chartManager, openValuation } = {}) {
     const container = document.querySelector('.transaction-container');
     const section = document.getElementById('runningAmountSection');
@@ -54,11 +57,19 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         );
     }
 
+    /**
+     * @param {string} kind
+     * @returns {HTMLElement | null}
+     */
     function getSwipeSurface(kind) {
         if (kind === 'analysis' || kind === 'valuation') {
-            return analysisSection?.querySelector('.analysis-stage') || analysisSection;
+            return /** @type {HTMLElement | null} */ (
+                analysisSection?.querySelector('.analysis-stage') || analysisSection
+            );
         }
-        return section.querySelector('.chart-container') || section;
+        return /** @type {HTMLElement | null} */ (
+            section.querySelector('.chart-container') || section
+        );
     }
 
     let transitionCleanupTimer = null;
