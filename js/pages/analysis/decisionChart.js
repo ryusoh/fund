@@ -1144,18 +1144,8 @@ function paintZoneBands(ctx, geometry, colors) {
 }
 
 function paintAxesAndGrid(ctx, geometry, colors) {
-    const {
-        plotLeft,
-        plotRight,
-        plotTop,
-        plotBottom,
-        yTicks,
-        minPastMs,
-        maxFutureMs,
-        xTimeScale,
-        horizonMode,
-        futureYears,
-    } = geometry;
+    const { plotLeft, plotRight, plotTop, plotBottom, yTicks, minPastMs, maxFutureMs, xTimeScale } =
+        geometry;
     const plotWidth = plotRight - plotLeft;
     const plotHeight = plotBottom - plotTop;
     const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
@@ -1179,11 +1169,6 @@ function paintAxesAndGrid(ctx, geometry, colors) {
         ctx.fillStyle = colors.muted || '#8b949e';
         ctx.fillText(formatCompactPriceValue(tick.value), plotLeft - (isMobile ? 8 : 10), tick.y);
     });
-
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.fillStyle = colors.muted || '#8b949e';
-    ctx.fillText(horizonMode === 'full' ? `+${futureYears}Y` : '+2Y', plotRight, plotTop - 6);
 
     const axisPadding = { left: plotLeft, top: plotTop };
     const yearTicks = generateYearBasedTicks(minPastMs, maxFutureMs);

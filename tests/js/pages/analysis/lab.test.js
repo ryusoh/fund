@@ -532,12 +532,12 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(root.querySelector('#verdictStrip')).toBeNull();
         expect(root.querySelector('#riskFooter')).toBeNull();
         expect(root.querySelector('#sizingBullet')).toBeNull();
-        expect(mockCtx.fillText.mock.calls.map((c) => c[0])).toContain('+2Y');
+        expect(mockCtx.fillText.mock.calls.map((c) => c[0])).not.toContain('+2Y');
 
         mockCtx.fillText.mockClear();
         lab.showTickerDecision('GOOG', { horizonMode: 'full' });
         expect(lab.__analysisLabTesting.state.horizonMode).toBe('full');
-        expect(mockCtx.fillText.mock.calls.map((c) => c[0])).toContain('+10Y');
+        expect(mockCtx.fillText.mock.calls.map((c) => c[0])).not.toContain('+10Y');
 
         expect(lab.showTickerDecision('UNKNOWN')).toBeNull();
     });
