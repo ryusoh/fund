@@ -220,6 +220,8 @@ type:
 	$(PY) -m mypy --python-version 3.12
 	@echo "JS type check (tsc --checkJs on whitelist; blocking — see docs/frontend/js-typing-strategy.md):"
 	@if [ -x ./node_modules/typescript5/bin/tsc ]; then ./node_modules/typescript5/bin/tsc -p jsconfig.json; else npx --yes typescript@5.9 -p jsconfig.json; fi
+	@echo "JS test type ratchet (jsconfig.test.json):"
+	@node scripts/agents/check_js_test_types.js
 
 sec:
 	$(PY) -m bandit -r scripts -lll
