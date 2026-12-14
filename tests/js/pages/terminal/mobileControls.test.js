@@ -354,4 +354,68 @@ describe('mobileControls', () => {
             expect(setActiveChart).toHaveBeenCalledWith('performance');
         });
     });
+
+    describe('smooth swipe transitions', () => {
+        test('tracks horizontal drag on inner chart-container and snaps back if below threshold', () => {
+            jest.useFakeTimers();
+            const section = document.getElementById('runningAmountSection');
+            const chartContainer = document.createElement('div');
+            chartContainer.className = 'chart-container';
+            section.appendChild(chartContainer);
+
+            initMobileControls({ chartManager: { update: jest.fn() } });
+
+            const start = new Event('touchstart', { bubbles: true });
+            start.touches = [{ clientX: 200, clientY: 100 }];
+            section.dispatchEvent(start);
+
+            const move = new Event('touchmove', { bubbles: true });
+            move.touches = [{ clientX: 175, clientY: 100 }];
+            section.dispatchEvent(move);
+
+            expect(chartContainer.style.transform).toContain('translate3d(');
+            expect(Number(chartContainer.style.opacity)).toBeLessThan(1);
+            expect(section.style.transform).toBe('');
+
+            const end = new Event('touchend', { bubbles: true });
+            end.changedTouches = [{ clientX: 175, clientY: 100 }];
+            section.dispatchEvent(end);
+
+            expect(chartContainer.style.transform).toBe('translate3d(0, 0, 0)');
+            expect(chartContainer.style.opacity).toBe('1');
+
+            jest.runAllTimers();
+            expect(chartContainer.style.transform).toBe('');
+            expect(chartContainer.style.transition).toBe('');
+            jest.useRealTimers();
+        });
+
+        test('animates incoming chart-container directionally on committed swipe', async () => {
+            jest.useFakeTimers();
+            const origRaf = global.requestAnimationFrame;
+            global.requestAnimationFrame = (cb) => {
+                cb(0);
+                return 1;
+            };
+            const section = document.getElementById('runningAmountSection');
+            const chartContainer = document.createElement('div');
+            chartContainer.className = 'chart-container';
+            section.appendChild(chartContainer);
+
+            const controller = initMobileControls({ chartManager: { update: jest.fn() } });
+            controller.nextChart();
+            await flushMicrotasks();
+
+            expect(chartContainer.style.transition).toContain('transform 260ms');
+            expect(chartContainer.style.transform).toBe('translate3d(0, 0, 0)');
+            expect(chartContainer.style.opacity).toBe('1');
+
+            jest.runAllTimers();
+            expect(chartContainer.style.transform).toBe('');
+            expect(chartContainer.style.opacity).toBe('');
+
+            global.requestAnimationFrame = origRaf;
+            jest.useRealTimers();
+        });
+    });
 });

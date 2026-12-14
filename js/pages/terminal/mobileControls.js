@@ -41,8 +41,94 @@ async function openValuationView(symbol) {
 export function initMobileControls({ chartManager, openValuation } = {}) {
     const container = document.querySelector('.transaction-container');
     const section = document.getElementById('runningAmountSection');
+    const analysisSection = document.getElementById('analysisSection');
     if (!container || !section || !chartManager) {
         return null;
+    }
+
+    function prefersReducedMotion() {
+        return Boolean(
+            typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+    }
+
+    function getSwipeSurface(kind) {
+        if (kind === 'analysis' || kind === 'valuation') {
+            return analysisSection?.querySelector('.analysis-stage') || analysisSection;
+        }
+        return section.querySelector('.chart-container') || section;
+    }
+
+    let transitionCleanupTimer = null;
+    let transitionRafId = null;
+
+    function cancelSurfaceAnimation() {
+        if (transitionCleanupTimer !== null) {
+            clearTimeout(transitionCleanupTimer);
+            transitionCleanupTimer = null;
+        }
+        if (transitionRafId !== null && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(transitionRafId);
+            transitionRafId = null;
+        }
+    }
+
+    function clearSurfaceStyles(el) {
+        if (!el || !el.style) {
+            return;
+        }
+        el.style.transition = '';
+        el.style.transform = '';
+        el.style.opacity = '';
+        el.style.willChange = '';
+    }
+
+    function snapBackSurface(el) {
+        if (!el || !el.style || prefersReducedMotion()) {
+            clearSurfaceStyles(el);
+            return;
+        }
+        cancelSurfaceAnimation();
+        el.style.transition =
+            'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out';
+        el.style.transform = 'translate3d(0, 0, 0)';
+        el.style.opacity = '1';
+        transitionCleanupTimer = setTimeout(() => {
+            clearSurfaceStyles(el);
+            transitionCleanupTimer = null;
+        }, 240);
+    }
+
+    function animateIncomingSurface(el, direction) {
+        if (
+            !el ||
+            !el.style ||
+            prefersReducedMotion() ||
+            typeof requestAnimationFrame !== 'function'
+        ) {
+            clearSurfaceStyles(el);
+            return;
+        }
+        cancelSurfaceAnimation();
+        const offset = direction === 0 ? 0 : direction * 34;
+        el.style.transition = 'none';
+        el.style.willChange = 'transform, opacity';
+        el.style.transform = `translate3d(${offset}px, 0, 0)`;
+        el.style.opacity = '0';
+
+        transitionRafId = requestAnimationFrame(() => {
+            transitionRafId = null;
+            el.style.transition =
+                'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out';
+            el.style.transform = 'translate3d(0, 0, 0)';
+            el.style.opacity = '1';
+            transitionCleanupTimer = setTimeout(() => {
+                clearSurfaceStyles(el);
+                transitionCleanupTimer = null;
+            }, 280);
+        });
     }
 
     // Plot charts stay at their fixed indices; valuation views are appended as
@@ -79,10 +165,12 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     // overwritten by the request it interrupted.
     let switchSequence = 0;
 
-    function switchToChart(index) {
+    function switchToChart(index, direction = 0) {
+        const prevChart = charts[currentChartIndex];
         currentChartIndex = (index + charts.length) % charts.length;
         const chart = charts[currentChartIndex];
         const sequence = ++switchSequence;
+        clearSurfaceStyles(getSwipeSurface(prevChart?.kind === 'valuation' ? 'analysis' : 'plot'));
         whenTransactionDataReady().then(async () => {
             if (sequence !== switchSequence) {
                 return;
@@ -96,6 +184,7 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
                     return;
                 }
                 adjustMobilePanels();
+                animateIncomingSurface(getSwipeSurface('analysis'), direction);
                 return;
             }
             setActiveChart(chart.key);
@@ -106,15 +195,16 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
             }
             chartManager.update();
             adjustMobilePanels();
+            animateIncomingSurface(getSwipeSurface('plot'), direction);
         });
     }
 
     function nextChart() {
-        switchToChart(currentChartIndex + 1);
+        switchToChart(currentChartIndex + 1, 1);
     }
 
     function prevChart() {
-        switchToChart(currentChartIndex - 1);
+        switchToChart(currentChartIndex - 1, -1);
     }
 
     // Touch and pointer swipe detection across chart section
@@ -124,6 +214,7 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     let pinchStartDistance = null;
     let pinchHandled = false;
     let suppressSwipe = false;
+    let isDraggingSwipe = false;
 
     function getPinchDistance(touches) {
         if (!touches || touches.length < 2) {
@@ -167,10 +258,37 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         touchStartX = touch.clientX;
         touchStartY = touch.clientY;
         touchStartTime = Date.now();
+        isDraggingSwipe = false;
     }
 
     function handleTouchMove(e) {
         if (pinchStartDistance === null) {
+            if (suppressSwipe || prefersReducedMotion()) {
+                return;
+            }
+            const touch = (e.touches && e.touches[0]) || null;
+            if (!touch) {
+                return;
+            }
+            const deltaX = touch.clientX - touchStartX;
+            const deltaY = touch.clientY - touchStartY;
+            if (!isDraggingSwipe) {
+                if (Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+                    isDraggingSwipe = true;
+                    cancelSurfaceAnimation();
+                } else {
+                    return;
+                }
+            }
+            const surface = getSwipeSurface(gestureSource);
+            if (surface && surface.style) {
+                surface.style.transition = 'none';
+                surface.style.willChange = 'transform, opacity';
+                surface.style.transform = `translate3d(${(deltaX * 0.35).toFixed(1)}px, 0, 0)`;
+                surface.style.opacity = String(
+                    Math.max(0.7, 1 - Math.min(0.3, Math.abs(deltaX) / 320))
+                );
+            }
             return;
         }
         const pinchDistance = getPinchDistance(e.touches);
@@ -214,11 +332,15 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         const isSwipe = Math.abs(deltaX) >= 40 && (elapsed < 600 || Math.abs(deltaX) >= 80);
 
         if (isHorizontal && isSwipe) {
+            isDraggingSwipe = false;
             if (deltaX < 0) {
                 nextChart();
             } else {
                 prevChart();
             }
+        } else if (isDraggingSwipe) {
+            isDraggingSwipe = false;
+            snapBackSurface(getSwipeSurface(gestureSource));
         }
     }
 
@@ -226,6 +348,10 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         pinchStartDistance = null;
         pinchHandled = false;
         suppressSwipe = false;
+        if (isDraggingSwipe) {
+            isDraggingSwipe = false;
+            snapBackSurface(getSwipeSurface(gestureSource));
+        }
     }
 
     function bindGestures(target, source) {
@@ -246,7 +372,7 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     }
 
     bindGestures(section, 'plot');
-    bindGestures(document.getElementById('analysisSection'), 'analysis');
+    bindGestures(analysisSection, 'analysis');
 
     return {
         nextChart,
