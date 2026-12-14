@@ -722,6 +722,9 @@ _COMPANY_NAME_STOPWORDS: frozenset[str] = frozenset(
         "medical",
         "bio",
         "biosciences",
+        "total",
+        "world",
+        "home",
     }
 )
 
