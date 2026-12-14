@@ -1034,3 +1034,48 @@ def test_committed_screener_public_privacy_and_hygiene() -> None:
         assert not screener._is_otc_foreign_ordinary(str(item["symbol"]))
         fcf_y = (item.get("metrics") or {}).get("fcfYield")
         assert fcf_y is None or abs(float(fcf_y)) <= 0.50
+
+
+def test_ascii_alias_word_boundaries_and_two_letter_ticker_gating() -> None:
+    config = {
+        "aliases": {
+            "AEHR": ["SiC", "wafer-level"],
+            "VT": ["ERP", "全球股票"],
+        }
+    }
+    aliases = anki_screener_seed._compile_alias_patterns(config)
+    known = {"AEHR", "VT", "PG", "HD", "AVGO"}
+    priority = {"VT"}
+
+    noisy_doc = {"text": "Basic physics enterprise super HD PG PostgreSQL sic erp", "tags": []}
+    matched_noisy = anki_screener_seed._doc_matched_tickers(
+        noisy_doc, known, aliases, priority_tickers=priority
+    )
+    assert matched_noisy == set()
+
+    clean_doc = {"text": "碳化硅SiC wafer-level burn-in and 全球股票 $PG AVGO", "tags": []}
+    matched_clean = anki_screener_seed._doc_matched_tickers(
+        clean_doc, known, aliases, priority_tickers=priority
+    )
+    assert matched_clean == {"AEHR", "VT", "PG", "AVGO"}
+
+    # Bare 2-letter priority ticker (VT) is still allowed without $.
+    vt_doc = {"text": "Long VT index core", "tags": []}
+    assert anki_screener_seed._doc_matched_tickers(
+        vt_doc, known, aliases, priority_tickers=priority
+    ) == {"VT"}
+
+
+def test_direct_note_bonus_for_isolated_consolidated_card() -> None:
+    pagerank: dict[str, float] = {"g1": 0.9}
+    adjacency: dict[str, list[str]] = {"g1": []}
+    corpus: dict[str, Any] = {
+        "pagerank": pagerank,
+        "adjacency": adjacency,
+        "stats": {"g1": [5, 0, 60]},
+    }
+    centrality = anki_screener_seed._centrality_percentiles(pagerank, adjacency)
+    _nb, graph_score, _fp = anki_screener_seed.compute_node_neighborhood(
+        {"g1"}, corpus, centrality, seed_hop=0
+    )
+    assert graph_score > 0.0

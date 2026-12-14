@@ -290,29 +290,60 @@ def load_known_tickers(
     return {t for t in known if t and t not in FINANCIAL_ACRONYM_STOPLIST}
 
 
-def _compile_alias_patterns(local_config: dict[str, Any]) -> dict[str, list[str]]:
+AliasMatcher = tuple[re.Pattern[str] | None, str | None]
+
+
+def _compile_alias_patterns(local_config: dict[str, Any]) -> dict[str, list[AliasMatcher]]:
     raw_aliases = local_config.get("aliases")
     if not isinstance(raw_aliases, dict):
         return {}
-    out: dict[str, list[str]] = {}
+    out: dict[str, list[AliasMatcher]] = {}
     for sym, terms in raw_aliases.items():
         if not isinstance(terms, list):
             continue
-        cleaned = [
-            str(t).strip().lower() for t in terms if isinstance(t, str) and len(t.strip()) >= 2
-        ]
-        if cleaned:
-            out[str(sym).strip().upper()] = cleaned
+        matchers: list[AliasMatcher] = []
+        for term in terms:
+            if not isinstance(term, str):
+                continue
+            cleaned = term.strip()
+            if len(cleaned) < 2:
+                continue
+            if cleaned.isascii():
+                flags = (
+                    0
+                    if (len(cleaned) <= 4 and any(c.isupper() for c in cleaned))
+                    else re.IGNORECASE
+                )
+                pattern = re.compile(
+                    rf"(?<![A-Za-z0-9]){re.escape(cleaned)}(?![A-Za-z0-9])",
+                    flags,
+                )
+                matchers.append((pattern, None))
+            else:
+                matchers.append((None, cleaned.lower()))
+        if matchers:
+            out[str(sym).strip().upper()] = matchers
     return out
+
+
+def _matches_any_alias(raw_text: str, lowered: str, matchers: list[AliasMatcher]) -> bool:
+    for pattern, cjk_lower in matchers:
+        if pattern is not None and pattern.search(raw_text):
+            return True
+        if cjk_lower is not None and cjk_lower in lowered:
+            return True
+    return False
 
 
 def _doc_matched_tickers(
     doc: dict[str, Any],
     known_tickers: set[str],
-    aliases_by_sym: dict[str, list[str]],
+    aliases_by_sym: dict[str, list[AliasMatcher]],
+    priority_tickers: set[str] | None = None,
 ) -> set[str]:
     text = f"{doc.get('text') or ''} {' '.join(doc.get('tags') or [])}"
     matched: set[str] = set()
+    allowed_two_letter = (priority_tickers or set()) | set(aliases_by_sym)
 
     for match in EXPLICIT_TICKER_RE.finditer(text):
         candidate = next((g for g in match.groups() if g), "")
@@ -321,14 +352,16 @@ def _doc_matched_tickers(
             matched.add(sym)
 
     for word in UPPER_WORD_RE.findall(text):
-        if word in known_tickers and word not in FINANCIAL_ACRONYM_STOPLIST:
+        if word in FINANCIAL_ACRONYM_STOPLIST or word not in known_tickers:
+            continue
+        if len(word) >= 3 or word in allowed_two_letter:
             matched.add(word)
 
     lowered = text.lower()
-    for sym, alias_list in aliases_by_sym.items():
+    for sym, matchers in aliases_by_sym.items():
         if sym in FINANCIAL_ACRONYM_STOPLIST:
             continue
-        if any(alias in lowered for alias in alias_list):
+        if _matches_any_alias(text, lowered, matchers):
             matched.add(sym)
     return matched
 
@@ -362,8 +395,9 @@ def _populate_direct_and_hop1(
         c = float(percentiles.get(guid, 0.0))
         neighborhood[guid] = HOP_DECAY[0] * b_w * (0.25 + 0.75 * c)
 
+    seed_mass = 1.0 / math.sqrt(max(1, len(seed_guids)))
     mass1 = _expand_degree_dampened_hop(
-        {guid: 1.0 for guid in seed_guids}, set(neighborhood), adjacency
+        {guid: seed_mass for guid in seed_guids}, set(neighborhood), adjacency
     )
     ranked1: list[tuple[float, float, str]] = []
     for node, mass in mass1.items():
@@ -430,9 +464,15 @@ def compute_node_neighborhood(
         if bucket == "consolidated" and c >= FIRST_PRINCIPLES_MIN_PR_PCT:
             fp_hits += 1
 
-    graph_score = round(
-        sum(w for g, w in neighborhood.items() if seed_hop != 0 or g not in seed_guids), 3
-    )
+    hop_score = sum(w for g, w in neighborhood.items() if seed_hop != 0 or g not in seed_guids)
+    direct_bonus = 0.0
+    if seed_hop == 0:
+        top_direct = sorted(
+            (neighborhood[g] for g in seed_guids if g in neighborhood),
+            reverse=True,
+        )[:3]
+        direct_bonus = 0.5 * sum(top_direct)
+    graph_score = round(hop_score + direct_bonus, 3)
     return neighborhood, graph_score, fp_hits
 
 
@@ -481,6 +521,8 @@ def extract_anki_seeds(
     corpus: dict[str, Any],
     local_config: dict[str, Any],
     known_tickers: set[str],
+    *,
+    priority_tickers: set[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Extract Circle-of-Competence ticker seeds from the Anki 金融 corpus."""
     docs = corpus.get("docs") or []
@@ -506,7 +548,9 @@ def extract_anki_seeds(
     for doc in docs:
         if not isinstance(doc, dict):
             continue
-        syms = _doc_matched_tickers(doc, known_tickers, aliases_by_sym)
+        syms = _doc_matched_tickers(
+            doc, known_tickers, aliases_by_sym, priority_tickers=priority_tickers
+        )
         if not syms:
             continue
         guid = str(doc.get("guid") or "")
@@ -709,13 +753,13 @@ def _doc_matches_ticker(
     raw_text: str,
     lowered: str,
     sym_pattern: re.Pattern[str],
-    alias_terms: list[str],
+    alias_matchers: list[AliasMatcher],
     name_ascii_re: re.Pattern[str] | None,
     name_cjk_terms: list[str],
 ) -> bool:
     return bool(
         sym_pattern.search(raw_text)
-        or any(alias in lowered for alias in alias_terms)
+        or _matches_any_alias(raw_text, lowered, alias_matchers)
         or (name_ascii_re is not None and name_ascii_re.search(lowered))
         or any(term in lowered for term in name_cjk_terms)
     )
@@ -1143,7 +1187,8 @@ def load_or_build_anki_context(
     if refresh_sec:
         refresh_sec_tickers_cache(sec_cache_path)
     known = load_known_tickers(sec_cache_path, extra_tickers=extra_tickers)
-    seeds = extract_anki_seeds(corpus, local_config, known)
+    priority = {str(t).strip().upper() for t in (extra_tickers or []) if str(t).strip()}
+    seeds = extract_anki_seeds(corpus, local_config, known, priority_tickers=priority)
     if write_seeds:
         seeds_out_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
