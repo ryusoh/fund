@@ -23,6 +23,7 @@ except Exception as e:
     yf = None
 
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
+from scripts.analysis.insider_activity import fetch_insider_activity
 from scripts.analysis.kelly_math import (
     is_finite_number as _is_finite_number,
 )
@@ -89,6 +90,7 @@ MARKET_EXTRA_KEYS = [
     "netShareChange3y",
     "fundamentalStability",
     "historicalMultiples",
+    "insiderActivity",
 ]
 VALID_PREFERRED_METRICS = frozenset({"pe", "pfcf", "ev_ebitda", "pb_roe", "p_affo"})
 
@@ -1119,6 +1121,11 @@ def main() -> None:
         xbrl_eps = xbrl_bundle.get("pitEps") if isinstance(xbrl_bundle, dict) else None
         history_payload = build_ticker_history(symbol, xbrl_eps=xbrl_eps)
         if _apply_xbrl_fundamentals(market, history_payload.get("prices") or [], xbrl_bundle):
+            changed = True
+
+        insider_summary = fetch_insider_activity(symbol)
+        if isinstance(insider_summary, dict) and market.get("insiderActivity") != insider_summary:
+            market["insiderActivity"] = insider_summary
             changed = True
 
         if recompute_derived(config):

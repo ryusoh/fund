@@ -677,8 +677,9 @@ $$
       only, excluding awards/exercises `A`/`M`/`F` and rejecting `DOCTYPE`/`ENTITY`),
       aggregates 90d/365d net share flows, detects multi-insider 90d cluster
       buying (`clusterBuySignal` when $\ge 2$ distinct insiders buy), and feeds
-      `triage_brief.py` alongside `event_scanner.py`'s `earnings_upcoming`
-      (`market.nextEarningsDate` within 14 days).
+      `sync_configs.py` (`market.insiderActivity`) and `triage_brief.py`
+      alongside `event_scanner.py`'s `earnings_upcoming` (`market.nextEarningsDate`
+      within 14 days).
     - `scripts/analysis/audit_gates.py` (`make audit-gates`) performs the
       read-only quarterly gate-recalibration audit (trailing 12M Ken French `RF`
       vs. `DEFAULT_RISK_FREE_RATE`, `CALIBRATION_ROT` vs. `kellyScale`,

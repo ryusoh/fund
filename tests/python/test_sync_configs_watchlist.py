@@ -142,6 +142,31 @@ class TestMainWatchlistIntegration:
         assert market["fcfPerShare"] == 4.25
         assert market["historicalMultiples"]["sampleCount"] == 4
 
+    def test_main_merges_insider_activity_fail_open(self, sandbox, monkeypatch):
+        (sandbox / "watchlist.json").write_text(json.dumps({"tickers": ["AEHR"]}), encoding="utf-8")
+        sample_insider = {
+            "asOf": "2026-12-14",
+            "buys90d": 2,
+            "sells90d": 0,
+            "netShares90d": 5000.0,
+            "clusterBuys90d": 2,
+            "clusterBuySignal": True,
+            "buys365d": 2,
+            "sells365d": 0,
+            "netShares365d": 5000.0,
+        }
+        monkeypatch.setattr(sync_configs, "fetch_xbrl_fundamentals", lambda _sym: None)
+        monkeypatch.setattr(
+            sync_configs,
+            "fetch_insider_activity",
+            lambda sym: sample_insider if sym == "AEHR" else None,
+        )
+        main()
+        aehr_cfg = json.loads((sandbox / "AEHR.json").read_text(encoding="utf-8"))
+        vt_cfg = json.loads((sandbox / "VT.json").read_text(encoding="utf-8"))
+        assert aehr_cfg["market"]["insiderActivity"] == sample_insider
+        assert "insiderActivity" not in vt_cfg["market"]
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
