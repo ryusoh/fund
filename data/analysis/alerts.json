@@ -1,16 +1,8 @@
 {
-  "generatedAt": "2026-12-14T08:08:51.579136+00:00",
+  "generatedAt": "2026-12-14T11:33:37.778190+00:00",
   "asOf": "2026-12-14",
   "consecutiveEdgarErrors": {},
   "alerts": [
-    {
-      "id": "CAP_BREACH:PDD",
-      "severity": "CRITICAL",
-      "category": "sizing",
-      "ticker": "PDD",
-      "title": "PDD weight 20.0% breaches cap (RICH)",
-      "detail": "weight 20.0% exceeds cap 15% + deadband 1.5% (zone: RICH)"
-    },
     {
       "id": "CAP_BREACH:ANET",
       "severity": "WARN",
@@ -18,6 +10,54 @@
       "ticker": "ANET",
       "title": "ANET weight 27.6% breaches cap (FAIR)",
       "detail": "weight 27.6% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
+    },
+    {
+      "id": "CAP_BREACH:PDD",
+      "severity": "WARN",
+      "category": "sizing",
+      "ticker": "PDD",
+      "title": "PDD weight 20.0% breaches cap (FAIR)",
+      "detail": "weight 20.0% exceeds cap 15% + deadband 1.5% (zone: FAIR)"
+    },
+    {
+      "id": "CAP_POLICY_DRIFT:ANET",
+      "severity": "WARN",
+      "category": "sizing",
+      "ticker": "ANET",
+      "title": "ANET cap 25% exceeds core_compounder policy",
+      "detail": "bear NAV hit 12.4% (25% x -50%) > 10%+2%"
+    },
+    {
+      "id": "MACRO_STATE_PROB_DRIFT:ai_capex_boom",
+      "severity": "WARN",
+      "category": "macro-coherence",
+      "ticker": null,
+      "title": "Shared macroState 'ai_capex_boom' probability diverges (5% spread)",
+      "detail": "AEHR=25%, ANET=25%, CLS=20%, GOOG=20%, NVDA=20%"
+    },
+    {
+      "id": "MACRO_STATE_PROB_DRIFT:ai_capex_bust",
+      "severity": "WARN",
+      "category": "macro-coherence",
+      "ticker": null,
+      "title": "Shared macroState 'ai_capex_bust' probability diverges (5% spread)",
+      "detail": "AEHR=25%, ANET=20%, CLS=25%, GOOG=20%, NVDA=25%"
+    },
+    {
+      "id": "MACRO_STATE_PROB_DRIFT:ai_capex_normal",
+      "severity": "WARN",
+      "category": "macro-coherence",
+      "ticker": null,
+      "title": "Shared macroState 'ai_capex_normal' probability diverges (10% spread)",
+      "detail": "AEHR=50%, ANET=55%, CLS=55%, GOOG=60%, NVDA=55%"
+    },
+    {
+      "id": "ZONE:NVDA:DEEP_VALUE",
+      "severity": "OPPORTUNITY",
+      "category": "valuation",
+      "ticker": "NVDA",
+      "title": "NVDA entered DEEP_VALUE zone",
+      "detail": "weight 6.7%, E[CAGR] 20.6%, Geo 16.2%"
     }
   ]
 }

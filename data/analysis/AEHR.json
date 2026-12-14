@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T11:09:48.915559+00:00",
+        "asOf": "2026-12-14T11:33:00.742489+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -39,7 +39,7 @@
         "beta": 3.361,
         "marketCap": 1468550784.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T11:09:46.794305+00:00",
+        "marketDataUpdatedAt": "2026-12-14T11:32:54.746326+00:00",
         "pegRatio": 0.38,
         "enterpriseValue": 1373452800.0,
         "ebitda": -11344000.0,
