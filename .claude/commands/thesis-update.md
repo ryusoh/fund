@@ -112,6 +112,11 @@ shrink the anchor):
       Always pass `--ticker` so only this ticker refreshes (leave full
       refreshes to the nightly bot; if an unscoped run happens, commit
       incidental refreshes separately as `chore(data)`).
+    - When correcting a past scenario-calibration error (rather than a genuine
+      thesis change), add a `{from, to, reason}` entry to
+      `valuation_restatements` in `data/analysis/<TICKER>.json` so
+      `sync_configs.py` restates that date window in `valuationHistory` without
+      rewriting git history.
     - Inspect `market.eps`, `marketDataUpdatedAt`, and price timeliness
       afterward; if they predate the new print, flag that `derived.expectedCagr`
       still reflects pre-earnings market inputs.

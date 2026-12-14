@@ -269,9 +269,11 @@ doc before touching the area.
   `transactionState` must await `whenTransactionDataReady()` or it prints
   "(no data)".
 - **Perf measurement** → `make latency` (`scripts/probe_latency.mjs`). The local
-  dev server (`scripts/dev_server.py`, `SimpleHTTPRequestHandler`) serves no
-  gzip and no `Range`, while GitHub Pages gzips JSON/CSV 5–13× and supports
-  `Range` — so localhost byte counts and timings are not the deployed numbers.
+  dev server (`make serve`, `scripts/dev_server.py`) sends
+  `Cache-Control: no-store` (bare `python -m http.server` omits it, causing
+  Chrome to cache stale ES modules and CSS across reloads) and serves no gzip
+  and no `Range`, while GitHub Pages gzips JSON/CSV 5–13× and supports `Range`
+  — so localhost byte counts and timings are not the deployed numbers.
   Port 8765 is AnkiConnect's local HTTP API; pick another port for probes/dev
   servers. In-browser paint work is a CDP `Performance.getMetrics`
   `TaskDuration` share, not headless fps (noisy), with hover driven by a
