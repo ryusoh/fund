@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T07:50:20.247472+00:00",
+        "asOf": "2026-12-14T08:08:39.429008+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -41,7 +41,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 259.08,
-        "marketDataUpdatedAt": "2026-12-14T07:50:14.298689+00:00",
+        "marketDataUpdatedAt": "2026-12-14T08:08:33.520538+00:00",
         "evToEbitda": 17.0266,
         "eps": 19.15,
         "price": 264.8,
@@ -62,10 +62,10 @@
             "fcf": 55.6
         },
         "historicalMultiples": {
-            "peMedian": 25.69,
-            "peP25": 19.85,
-            "peP75": 28.96,
-            "peP90": 31.21,
+            "peMedian": 25.32,
+            "peP25": 19.07,
+            "peP75": 27.89,
+            "peP90": 31.11,
             "sampleCount": 105,
             "currentPePercentile": 0.019
         },

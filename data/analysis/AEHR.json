@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T07:49:55.193395+00:00",
+        "asOf": "2026-12-14T08:08:14.686462+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "beta": 3.361,
         "marketCap": 1468550784.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T07:49:49.192265+00:00",
+        "marketDataUpdatedAt": "2026-12-14T08:08:08.795142+00:00",
         "pegRatio": 0.38,
         "enterpriseValue": 1373452800.0,
         "ebitda": -11344000.0,
@@ -60,10 +60,10 @@
             "fcf": 0.0
         },
         "historicalMultiples": {
-            "peMedian": 136.79,
-            "peP25": 75.0,
-            "peP75": 368.21,
-            "peP90": 502.92,
+            "peMedian": 33.32,
+            "peP25": 16.72,
+            "peP75": 89.69,
+            "peP90": 122.51,
             "sampleCount": 105,
             "currentPePercentile": 0.686
         },

@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T07:50:07.878478+00:00",
+        "asOf": "2026-12-14T08:08:26.718236+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -36,7 +36,7 @@
         "beta": null,
         "marketCap": 25590683648.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T07:50:01.963631+00:00",
+        "marketDataUpdatedAt": "2026-12-14T08:08:20.890162+00:00",
         "pegRatio": null,
         "enterpriseValue": 19680126976.0,
         "ebitda": -661307008.0,
