@@ -815,6 +815,205 @@ def check_calibration_overconfidence(
     )
 
 
+def _as_dict(value: Any) -> dict[str, Any]:
+    return value if isinstance(value, dict) else {}
+
+
+def _scenario_map(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    raw = config.get("scenarios")
+    if not isinstance(raw, list):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for s in raw:
+        if not isinstance(s, dict):
+            continue
+        if str(s.get("name") or "").upper().startswith("RETIRED"):
+            continue
+        sid = str(s.get("id") or "").strip().lower()
+        if sid:
+            out[sid] = s
+    return out
+
+
+def _extract_scenario_nums(
+    scen: dict[str, Any] | None,
+) -> tuple[float | None, float | None, float | None]:
+    if not isinstance(scen, dict):
+        return None, None, None
+    prob = _finite_float(scen.get("prob"))
+    growth = scen.get("growth")
+    valuation = scen.get("valuation")
+    eps_cagr = _finite_float(growth.get("epsCagr")) if isinstance(growth, dict) else None
+    exit_pe = _positive_float(valuation.get("exitPe")) if isinstance(valuation, dict) else None
+    return prob, eps_cagr, exit_pe
+
+
+def _effective_market_eps(market: dict[str, Any], config: dict[str, Any]) -> float | None:
+    model = config.get("model")
+    prefs = model.get("preferences") if isinstance(model, dict) else None
+    overrides = prefs.get("overrides") if isinstance(prefs, dict) else None
+    if isinstance(overrides, dict):
+        ovr_eps = _positive_float(overrides.get("eps"))
+        if ovr_eps is not None:
+            return ovr_eps
+    return _positive_float(market.get("eps"))
+
+
+def check_prob_skew_guard(config: dict[str, Any], *, max_skew: float = 0.10) -> dict[str, Any]:
+    """Warn when scenario probabilities skew asymmetrically away from symmetric priors."""
+    smap = _scenario_map(config)
+    p_bull, _, _ = _extract_scenario_nums(smap.get("bull"))
+    p_bear, _, _ = _extract_scenario_nums(smap.get("bear"))
+    if p_bull is None or p_bear is None:
+        return _make_check("PROB_SKEW_GUARD", "SKIP", "WARN", "missing bull or bear probability")
+    skew = p_bull - p_bear
+    if abs(skew) > max_skew + 1e-9:
+        direction = "bull-skewed" if skew > 0 else "bear-skewed"
+        return _make_check(
+            "PROB_SKEW_GUARD",
+            "WARN",
+            "WARN",
+            (
+                f"p_bull={p_bull:.0%} vs p_bear={p_bear:.0%} "
+                f"({direction}, |Δ|={abs(skew):.0%} > {max_skew:.0%})"
+            ),
+        )
+    return _make_check(
+        "PROB_SKEW_GUARD",
+        "PASS",
+        "WARN",
+        f"p_bull={p_bull:.0%} vs p_bear={p_bear:.0%} within +/-{max_skew:.0%}",
+    )
+
+
+def check_exit_pe_anchor_drift(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn on all-scenario multiple compression or Bear exit P/E below net-cash floor."""
+    market = _as_dict(config.get("market"))
+    smap = _scenario_map(config)
+    _, _, bull_pe = _extract_scenario_nums(smap.get("bull"))
+    _, _, bear_pe = _extract_scenario_nums(smap.get("bear"))
+    price = _positive_float(market.get("price"))
+    eff_eps = _effective_market_eps(market, config)
+    curr_pe = (price / eff_eps) if (price is not None and eff_eps is not None) else None
+    hm = _as_dict(market.get("historicalMultiples"))
+    hist_p25 = _positive_float(hm.get("peP25"))
+    ev = _finite_float(market.get("enterpriseValue"))
+    mc = _positive_float(market.get("marketCap"))
+    ev_mc = (ev / mc) if (ev is not None and mc is not None) else None
+
+    issues: list[str] = []
+    if (
+        bull_pe is not None
+        and curr_pe is not None
+        and bull_pe < curr_pe
+        and (hist_p25 is None or bull_pe < hist_p25)
+    ):
+        p25_note = f" & P25 {hist_p25:.1f}x" if hist_p25 is not None else ""
+        issues.append(f"Bull exitPe {bull_pe:.1f}x < curr {curr_pe:.1f}x{p25_note}")
+    if (
+        ev_mc is not None
+        and ev_mc < 0.75
+        and curr_pe is not None
+        and bear_pe is not None
+        and bear_pe < (1.0 - ev_mc) * curr_pe
+    ):
+        cash_pe = (1.0 - ev_mc) * curr_pe
+        issues.append(
+            f"Bear exitPe {bear_pe:.1f}x < net-cash P/E {cash_pe:.1f}x (EV/MC={ev_mc:.2f})"
+        )
+    if issues:
+        return _make_check("EXIT_PE_ANCHOR_DRIFT", "WARN", "WARN", "; ".join(issues))
+    return _make_check(
+        "EXIT_PE_ANCHOR_DRIFT", "PASS", "WARN", "exit multiples anchored to valuation baseline"
+    )
+
+
+def check_tail_triple_count(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when Bear stacks high probability, negative growth, and <0.5x median multiple."""
+    market = _as_dict(config.get("market"))
+    hm = _as_dict(market.get("historicalMultiples"))
+    hist_med = _positive_float(hm.get("peMedian"))
+    smap = _scenario_map(config)
+    p_bear, bear_cagr, bear_pe = _extract_scenario_nums(smap.get("bear"))
+    if (
+        p_bear is not None
+        and p_bear >= 0.30 - 1e-9
+        and bear_cagr is not None
+        and bear_cagr < 0
+        and hist_med is not None
+        and bear_pe is not None
+        and bear_pe < 0.5 * hist_med
+    ):
+        return _make_check(
+            "TAIL_TRIPLE_COUNT",
+            "WARN",
+            "WARN",
+            (
+                f"Bear stacks p={p_bear:.0%}, epsCagr={bear_cagr:+.1%}, "
+                f"exitPe={bear_pe:.1f}x (< 0.5x med {hist_med:.1f}x)"
+            ),
+        )
+    return _make_check("TAIL_TRIPLE_COUNT", "PASS", "WARN", "no Bear tail triple-counting detected")
+
+
+def check_bear_floor_optimism(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when a high-vol or negative-GAAP-EPS ticker assumes positive Bear growth and >=20x exit."""
+    market = _as_dict(config.get("market"))
+    risk = _as_dict(config.get("risk"))
+    vol = _positive_float(risk.get("volatility"))
+    gaap_eps = _finite_float(market.get("eps"))
+    smap = _scenario_map(config)
+    _, bear_cagr, bear_pe = _extract_scenario_nums(smap.get("bear"))
+    high_risk = (vol is not None and vol > 0.60) or (gaap_eps is not None and gaap_eps <= 0)
+    if (
+        high_risk
+        and bear_cagr is not None
+        and bear_cagr > 0
+        and bear_pe is not None
+        and bear_pe >= 20.0
+    ):
+        return _make_check(
+            "BEAR_FLOOR_OPTIMISM",
+            "WARN",
+            "WARN",
+            f"high-risk Bear floor stays optimistic (epsCagr={bear_cagr:+.1%}, exitPe={bear_pe:.1f}x)",
+        )
+    return _make_check("BEAR_FLOOR_OPTIMISM", "PASS", "WARN", "Bear floor reflects risk profile")
+
+
+def _scenario_diff_issues(curr: dict[str, Any], base: dict[str, Any], sid: str) -> list[str]:
+    cp, cg, cpe = _extract_scenario_nums(curr)
+    bp, bg, bpe = _extract_scenario_nums(base)
+    out: list[str] = []
+    if cp is not None and bp is not None and abs(cp - bp) >= 0.10 - 1e-9:
+        out.append(f"{sid}.prob {bp:.0%}->{cp:.0%}")
+    if cg is not None and bg is not None and abs(cg - bg) >= 0.05 - 1e-9:
+        out.append(f"{sid}.epsCagr {bg:+.1%}->{cg:+.1%}")
+    if cpe is not None and bpe is not None and bpe > 0 and abs(cpe - bpe) / bpe >= 0.25 - 1e-9:
+        out.append(f"{sid}.exitPe {bpe:.1f}x->{cpe:.1f}x")
+    return out
+
+
+def check_scenario_edit_shock(
+    config: dict[str, Any],
+    baseline_config: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Warn when a single edit shifts scenario prob/epsCagr/exitPe sharply vs baseline."""
+    if baseline_config is None:
+        return _make_check(
+            "SCENARIO_EDIT_SHOCK", "SKIP", "WARN", "no baseline config available for edit shock"
+        )
+    curr_map = _scenario_map(config)
+    base_map = _scenario_map(baseline_config)
+    issues: list[str] = []
+    for sid in ("bull", "base", "bear"):
+        if sid in curr_map and sid in base_map:
+            issues.extend(_scenario_diff_issues(curr_map[sid], base_map[sid], sid))
+    if issues:
+        return _make_check("SCENARIO_EDIT_SHOCK", "WARN", "WARN", "; ".join(issues))
+    return _make_check("SCENARIO_EDIT_SHOCK", "PASS", "WARN", "scenario edits within shock bounds")
+
+
 def _resolve_baselines(
     sym: str,
     *,
@@ -949,6 +1148,11 @@ def verify_ticker(
             baseline_config=base_cfg,
             bias_warn_threshold=bias_warn_threshold,
         ),
+        check_prob_skew_guard(config),
+        check_exit_pe_anchor_drift(config),
+        check_tail_triple_count(config),
+        check_bear_floor_optimism(config),
+        check_scenario_edit_shock(config, baseline_config=base_cfg),
     ]
 
     hard_failures = [c["gate"] for c in checks if c["status"] == "FAIL"]

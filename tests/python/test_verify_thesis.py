@@ -449,6 +449,19 @@ def test_live_repo_read_only_smoke() -> None:
     assert by_sym["CBRS"]["passed"] is True
     assert "DRIVER_EPS_DRIFT" in by_sym["ANET"]["hardFailures"]
     assert "CALIBRATION_OVERCONFIDENCE" in by_sym["ANET"]["warnings"]
+    assert {"EXIT_PE_ANCHOR_DRIFT", "TAIL_TRIPLE_COUNT"} <= set(by_sym["CLS"]["warnings"])
+    assert "TAIL_TRIPLE_COUNT" in by_sym["NVDA"]["warnings"]
+    assert "BEAR_FLOOR_OPTIMISM" in by_sym["AEHR"]["warnings"]
+    assert {"PROB_SKEW_GUARD", "EXIT_PE_ANCHOR_DRIFT"} <= set(by_sym["ANET"]["warnings"])
+    cal_gates = {
+        "PROB_SKEW_GUARD",
+        "EXIT_PE_ANCHOR_DRIFT",
+        "TAIL_TRIPLE_COUNT",
+        "BEAR_FLOOR_OPTIMISM",
+        "SCENARIO_EDIT_SHOCK",
+    }
+    for clean_sym in ("GOOG", "PDD", "VT"):
+        assert not (cal_gates & set(by_sym[clean_sym]["warnings"]))
     for item in report["tickers"]:
         parity = next(c for c in item["checks"] if c["gate"] == "THESIS_MD_SCENARIO_PARITY")
         assert parity["status"] == "PASS"
@@ -754,3 +767,79 @@ def test_checker_verdict_ignores_none_placeholder_gates(tmp_path: Path) -> None:
 
     stats = verify_thesis.compute_verdict_stats(log_path)
     assert stats["failedGateCounts"] == {"DRIVER_EPS_DRIFT": 1}
+
+
+def test_scenario_calibration_warning_gates() -> None:
+    sym_cfg = _base_config(prob_bull=0.20, prob_base=0.60, prob_bear=0.20)
+    assert verify_thesis.check_prob_skew_guard(sym_cfg)["status"] == "PASS"
+
+    skew_cfg = _base_config(prob_bull=0.35, prob_base=0.50, prob_bear=0.15)
+    skew_warn = verify_thesis.check_prob_skew_guard(skew_cfg)
+    assert skew_warn["status"] == "WARN"
+    assert "bull-skewed" in skew_warn["detail"]
+
+    retired_cfg = {"scenarios": [{"id": "bull", "name": "RETIRED", "prob": 0.5}]}
+    assert verify_thesis.check_prob_skew_guard(retired_cfg)["status"] == "SKIP"
+
+    anchor_ok = _base_config(prob_bull=0.20, prob_base=0.60, prob_bear=0.20)
+    anchor_ok["market"] = {
+        "price": 100.0,
+        "eps": 5.0,
+        "historicalMultiples": {"peP25": 22.0, "peMedian": 28.0},
+        "enterpriseValue": 950.0,
+        "marketCap": 1000.0,
+    }
+    assert verify_thesis.check_exit_pe_anchor_drift(anchor_ok)["status"] == "PASS"
+
+    compressed_cfg = _base_config(prob_bull=0.20, prob_base=0.60, prob_bear=0.20)
+    compressed_cfg["market"] = {
+        "price": 160.0,
+        "eps": 4.0,
+        "historicalMultiples": {"peP25": 42.0, "peMedian": 48.0},
+        "enterpriseValue": 900.0,
+        "marketCap": 1000.0,
+    }
+    comp_warn = verify_thesis.check_exit_pe_anchor_drift(compressed_cfg)
+    assert comp_warn["status"] == "WARN"
+    assert "Bull exitPe 35.0x < curr 40.0x" in comp_warn["detail"]
+
+    cash_floor_cfg = _base_config(prob_bull=0.20, prob_base=0.60, prob_bear=0.20)
+    cash_floor_cfg["market"] = {
+        "price": 100.0,
+        "eps": 5.0,
+        "enterpriseValue": 400.0,
+        "marketCap": 1000.0,
+    }
+    cash_floor_cfg["scenarios"][2]["valuation"]["exitPe"] = 8.0  # < (1 - 0.4) * 20x = 12x
+    cash_warn = verify_thesis.check_exit_pe_anchor_drift(cash_floor_cfg)
+    assert cash_warn["status"] == "WARN"
+    assert "net-cash P/E" in cash_warn["detail"]
+
+    assert verify_thesis.check_tail_triple_count(anchor_ok)["status"] == "PASS"
+    triple_cfg = _base_config(prob_bull=0.20, prob_base=0.50, prob_bear=0.30)
+    triple_cfg["market"] = {"historicalMultiples": {"peMedian": 42.0}}
+    triple_cfg["scenarios"][2]["growth"]["epsCagr"] = -0.08
+    triple_cfg["scenarios"][2]["valuation"]["exitPe"] = 10.0
+    triple_warn = verify_thesis.check_tail_triple_count(triple_cfg)
+    assert triple_warn["status"] == "WARN"
+    assert "Bear stacks" in triple_warn["detail"]
+
+    assert verify_thesis.check_bear_floor_optimism(anchor_ok)["status"] == "PASS"
+    opt_bear_cfg = _base_config(prob_bull=0.25, prob_base=0.50, prob_bear=0.25)
+    opt_bear_cfg["market"] = {"eps": -0.5}
+    opt_bear_cfg["risk"] = {"volatility": 0.90}
+    opt_bear_cfg["scenarios"][2]["growth"]["epsCagr"] = 0.05
+    opt_bear_cfg["scenarios"][2]["valuation"]["exitPe"] = 20.0
+    opt_warn = verify_thesis.check_bear_floor_optimism(opt_bear_cfg)
+    assert opt_warn["status"] == "WARN"
+    assert "high-risk Bear floor stays optimistic" in opt_warn["detail"]
+
+    assert verify_thesis.check_scenario_edit_shock(anchor_ok, None)["status"] == "SKIP"
+    assert verify_thesis.check_scenario_edit_shock(anchor_ok, anchor_ok)["status"] == "PASS"
+    shocked = _base_config(prob_bull=0.30, prob_base=0.50, prob_bear=0.20, base_cagr=0.22)
+    shocked["scenarios"][2]["valuation"]["exitPe"] = 10.0
+    shock_warn = verify_thesis.check_scenario_edit_shock(shocked, anchor_ok)
+    assert shock_warn["status"] == "WARN"
+    assert "bull.prob" in shock_warn["detail"]
+    assert "base.epsCagr" in shock_warn["detail"]
+    assert "bear.exitPe" in shock_warn["detail"]

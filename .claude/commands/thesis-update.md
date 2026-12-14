@@ -88,7 +88,11 @@ Present:
    `venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker <TICKER>`
    to seed dated EPS checkpoints (`checkpoint:<SYM>:fy<YYYY>:<sid>`), and
    optionally record `modeled_value`, `actual_value`, and `unit` on resolved
-   numeric predictions for `make calibration-report`.
+   numeric predictions for `make calibration-report`. When proposing `prob`,
+   `epsCagr`, or `exitPe` changes, compare side-by-side against `VT`
+   (`20/60/20`, `8%/5%/2%`, `25x/20x/15x`) and 1–2 held peers, and reconcile
+   `Base epsCagr` against basis-matched `consensusEpsCagr2y` (Years 1–2 vs.
+   Years 3–5 fade).
 
 ### 3. Apply surgical patches
 
@@ -136,7 +140,10 @@ shrink the anchor):
    and resolve any hard failures (`DRIVER_EPS_DRIFT`,
    `HOLDING_CHECKPOINT_COVERAGE`, `SCENARIO_EDIT_EVIDENCE`, `SEC_CONFIRM_GATE`,
    `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
-   `PROVENANCE_PRIVACY_GUARD`).
+   `PROVENANCE_PRIVACY_GUARD`). Explicitly justify or resolve any calibration
+   `WARN` gates (`PROB_SKEW_GUARD`, `EXIT_PE_ANCHOR_DRIFT`,
+   `TAIL_TRIPLE_COUNT`, `BEAR_FLOOR_OPTIMISM`, `SCENARIO_EDIT_SHOCK`) during
+   the Blind Checker pass.
 2. **Blind Checker subagent:** Whenever the update touches `scenarios`,
    `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`,
    launch a fresh-context **Blind Checker** subagent (`research` or read-only
