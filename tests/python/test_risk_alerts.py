@@ -591,3 +591,33 @@ def test_evaluate_cap_policy_alerts_tiers_bear_budget_and_exemptions() -> None:
     assert "retired tier 0%" in by_id["CAP_POLICY_DRIFT:RETIRED_DRIFT"]["detail"]
     for alert in alerts:
         assert "$" not in f"{alert['title']} {alert['detail']}"
+
+
+def test_evaluate_macro_state_alerts_flags_divergent_shared_probabilities() -> None:
+    configs = {
+        "AAA": {
+            "scenarios": [
+                {"name": "Bull", "prob": 0.25, "macroState": "ai_capex_boom"},
+                {"name": "Base", "prob": 0.50, "macroState": "ai_capex_normal"},
+                {"name": "Bear", "prob": 0.25, "macroState": "ai_capex_bust"},
+            ]
+        },
+        "BBB": {
+            "scenarios": [
+                {"name": "Bull", "prob": 0.25, "macroState": "ai_capex_boom"},
+                {"name": "Base", "prob": 0.55, "macroState": "ai_capex_normal"},
+                {"name": "Bear", "prob": 0.20, "macroState": "ai_capex_bust"},
+            ]
+        },
+        "RET": {
+            "scenarios": [
+                {"name": "RETIRED - Bear", "prob": 0.90, "macroState": "ai_capex_bust"},
+            ]
+        },
+    }
+    alerts = risk_alerts.evaluate_macro_state_alerts(configs)
+    by_id = {a["id"]: a for a in alerts}
+    assert "MACRO_STATE_PROB_DRIFT:ai_capex_bust" in by_id
+    assert "MACRO_STATE_PROB_DRIFT:ai_capex_normal" in by_id
+    assert "MACRO_STATE_PROB_DRIFT:ai_capex_boom" not in by_id
+    assert "RET" not in by_id["MACRO_STATE_PROB_DRIFT:ai_capex_bust"]["detail"]

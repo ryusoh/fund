@@ -713,6 +713,17 @@ def _resolve_scenario_terminal_eps(
     return float(eps_value * (1.0 + float(cagr)) ** horizon_value)
 
 
+def _pick_override_or_market(overrides: dict[str, Any], key: str, fallback: Any) -> Any:
+    raw = overrides.get(key)
+    if raw is not None and raw != '':
+        return raw
+    return fallback
+
+
+def _is_retired_scenario(scenario: dict[str, Any]) -> bool:
+    return str(scenario.get('name') or '').strip().upper().startswith('RETIRED')
+
+
 def _compute_scenario_metrics(
     config: dict,
 ) -> tuple[float, float, list[tuple[float, float]]] | None:
@@ -726,8 +737,8 @@ def _compute_scenario_metrics(
     if not isinstance(overrides, dict):
         return None
 
-    price = overrides.get('price', market.get('price'))
-    eps = overrides.get('eps', market.get('eps'))
+    price = _pick_override_or_market(overrides, 'price', market.get('price'))
+    eps = _pick_override_or_market(overrides, 'eps', market.get('eps'))
     horizon = preferences.get('horizon')
     if not _is_finite_number(price) or price <= 0:
         return None
@@ -756,7 +767,7 @@ def _compute_scenario_metrics(
     for scenario in scenarios:
         if not isinstance(scenario, dict):
             return None
-        if not str(scenario.get('name', '')).startswith('RETIRED'):
+        if not _is_retired_scenario(scenario):
             active_scenarios.append(scenario)
     if not active_scenarios:
         return None
@@ -769,15 +780,22 @@ def _compute_scenario_metrics(
         valuation = scenario.get('valuation', {})
         if not isinstance(growth, dict) or not isinstance(valuation, dict):
             return None
-        cagr = growth.get('epsCagr') or 0.0
-        exit_pe = valuation.get('exitPe') or 1.0
-        probability = scenario.get('prob') or 0.0
-        if not _is_finite_number(cagr) or 1 + cagr <= 0:
+        cagr = (
+            growth.get('epsCagr') if growth.get('epsCagr') is not None else scenario.get('epsCagr')
+        )
+        exit_pe = (
+            valuation.get('exitPe')
+            if valuation.get('exitPe') is not None
+            else scenario.get('exitPe')
+        )
+        probability = scenario.get('prob')
+        if not _is_finite_number(cagr) or 1 + float(cagr) <= 0:
             return None
-        if not _is_finite_number(exit_pe) or exit_pe <= 0:
+        if not _is_finite_number(exit_pe) or float(exit_pe) <= 0:
             return None
-        if not _is_finite_number(probability) or not 0 <= probability <= 1:
+        if not _is_finite_number(probability) or not 0 <= float(probability) <= 1:
             return None
+        prob_val = float(probability)
         terminal_eps = _resolve_scenario_terminal_eps(eps_value, growth, float(cagr), horizon_value)
         if terminal_eps is None:
             return None
@@ -788,9 +806,9 @@ def _compute_scenario_metrics(
         multiple = terminal_price / price_value * (1 + dividend_rate) ** horizon_value
         if not math.isfinite(multiple) or multiple <= 0:
             return None
-        expected_multiple += probability * multiple
-        probability_total += probability
-        scenario_returns.append((probability, multiple ** (1 / horizon_value) - 1))
+        expected_multiple += prob_val * multiple
+        probability_total += prob_val
+        scenario_returns.append((prob_val, multiple ** (1 / horizon_value) - 1))
 
     if not math.isclose(probability_total, 1.0, rel_tol=0.0, abs_tol=1e-9):
         return None
@@ -821,11 +839,23 @@ def recompute_derived(config: dict) -> bool:
         preferences = {}
     overrides = preferences.get('overrides', {})
     risk = config.get('risk', {})
+    market = config.get('market', {})
     if not isinstance(risk, dict):
         risk = {}
+    if not isinstance(market, dict):
+        market = {}
     if not isinstance(overrides, dict):
         overrides = {}
-    sigma = overrides.get('volatility', risk.get('volatility'))
+    sigma = None
+    for candidate in (
+        overrides.get('volatility'),
+        risk.get('volatility'),
+        market.get('volatility'),
+    ):
+        if candidate is None or candidate == '':
+            continue
+        sigma = candidate
+        break
     risk_free_rate = preferences.get('riskFreeRate', 0.04)
     kelly_scale = preferences.get('kellyScale', PREFERENCE_DEFAULTS['kellyScale'])
 

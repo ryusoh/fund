@@ -837,4 +837,27 @@ describe('decision engine (WO3)', () => {
         expect(board.clusterSummary[0].warned).toBe(true);
         expect(board.warnings.some((w) => w.includes('AI Hyperscaler Capex'))).toBe(true);
     });
+
+    it('fails closed on missing scenario exitPe/epsCagr and respects zero eps override', () => {
+        const missingPeCfg = buildSnapshotConfig('GOOG', {
+            scenarios: [{ id: 'base', name: 'Base', prob: 1, growth: { epsCagr: 0.1 } }],
+        });
+        expect(computeMetrics(missingPeCfg).expectedCagr).toBeNull();
+
+        const missingCagrCfg = buildSnapshotConfig('GOOG', {
+            scenarios: [{ id: 'base', name: 'Base', prob: 1, valuation: { exitPe: 20 } }],
+        });
+        expect(computeMetrics(missingCagrCfg).expectedCagr).toBeNull();
+
+        const zeroOverrideCfg = buildSnapshotConfig('GOOG', {
+            preferences: { overrides: { eps: 0 } },
+        });
+        expect(computeMetrics(zeroOverrideCfg).expectedCagr).toBeNull();
+        const decision = evaluateTickerDecision(zeroOverrideCfg, computeMetrics(zeroOverrideCfg), {
+            currentWeight: 0,
+            nowMs: SNAPSHOT_NOW_MS,
+        });
+        expect(decision.gate1Broken).toBe(true);
+        expect(decision.gate1Reasons).toContain('non-positive-eps');
+    });
 });

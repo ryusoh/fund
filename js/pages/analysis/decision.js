@@ -109,9 +109,9 @@ export function getBenchmarkRate(config) {
 
 export function getEffectivePrice(config) {
     const overrides = getOverrides(config);
-    const overridePrice = toFiniteNumber(overrides.price);
-    if (overridePrice !== null && overridePrice !== 0) {
-        return overridePrice;
+    if (overrides.price !== null && overrides.price !== undefined && overrides.price !== '') {
+        const overridePrice = toFiniteNumber(overrides.price);
+        return overridePrice ?? 0;
     }
     const market = getObjectField(config, 'market');
     return pickFiniteNumber([market.price], 0);
@@ -119,9 +119,9 @@ export function getEffectivePrice(config) {
 
 export function getEffectiveEps(config) {
     const overrides = getOverrides(config);
-    const overrideEps = toFiniteNumber(overrides.eps);
-    if (overrideEps !== null && overrideEps !== 0) {
-        return overrideEps;
+    if (overrides.eps !== null && overrides.eps !== undefined && overrides.eps !== '') {
+        const overrideEps = toFiniteNumber(overrides.eps);
+        return overrideEps ?? 0;
     }
     const market = getObjectField(config, 'market');
     return pickFiniteNumber([market.eps], 0);
@@ -233,7 +233,15 @@ function buildInvalidDerivedOutcome(base, epsCagr) {
 
 function isValidDerivedInputs(eps, epsCagr, exitPe, dilutionRate) {
     const validDilution = isFiniteNumber(dilutionRate) && dilutionRate >= 0 && dilutionRate < 1;
-    return isFiniteNumber(eps) && eps > 0 && 1 + epsCagr > 0 && exitPe > 0 && validDilution;
+    return (
+        isFiniteNumber(eps) &&
+        eps > 0 &&
+        isFiniteNumber(epsCagr) &&
+        1 + epsCagr > 0 &&
+        isFiniteNumber(exitPe) &&
+        exitPe > 0 &&
+        validDilution
+    );
 }
 
 function computeCashCredit(netCashPerShare, cashHaircut) {
@@ -256,8 +264,8 @@ function buildDerivedOutcome(
 ) {
     const growth = getObjectField(item, 'growth');
     const valuation = getObjectField(item, 'valuation');
-    const epsCagr = pickFiniteNumber([growth.epsCagr, item.epsCagr], 0);
-    const exitPe = pickFiniteNumber([valuation.exitPe, item.exitPe], 1);
+    const epsCagr = pickFiniteNumber([growth.epsCagr, item.epsCagr], null);
+    const exitPe = pickFiniteNumber([valuation.exitPe, item.exitPe], null);
     if (!isValidDerivedInputs(eps, epsCagr, exitPe, dilutionRate)) {
         return buildInvalidDerivedOutcome(base, epsCagr);
     }

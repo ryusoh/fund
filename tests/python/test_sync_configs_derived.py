@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -472,3 +473,66 @@ def test_ensure_structure_preserves_optional_valuation_fields() -> None:
     growth = norm["scenarios"][0]["growth"]
     assert growth["nearTermCagr"] == 0.25
     assert growth["nearTermYears"] == 2.0
+
+
+def test_missing_scenario_fields_fail_closed_and_retired_case_insensitive() -> None:
+    missing_exit_pe: dict[str, Any] = {
+        "model": {"preferences": {"horizon": 5}},
+        "market": {"price": 100.0, "eps": 5.0, "dividendYield": 0.0},
+        "risk": {"volatility": 0.25},
+        "scenarios": [{"id": "base", "name": "Base", "prob": 1.0, "growth": {"epsCagr": 0.1}}],
+    }
+    sync_configs.recompute_derived(missing_exit_pe)
+    assert missing_exit_pe["derived"]["expectedCagr"] is None
+    assert missing_exit_pe["derived"]["kelly"] == {"fullKelly": None, "scaledKelly": None}
+
+    missing_cagr: dict[str, Any] = {
+        "model": {"preferences": {"horizon": 5}},
+        "market": {"price": 100.0, "eps": 5.0, "dividendYield": 0.0},
+        "risk": {"volatility": 0.25},
+        "scenarios": [{"id": "base", "name": "Base", "prob": 1.0, "valuation": {"exitPe": 20.0}}],
+    }
+    sync_configs.recompute_derived(missing_cagr)
+    assert missing_cagr["derived"]["expectedCagr"] is None
+
+    retired_case: dict[str, Any] = {
+        "model": {"preferences": {"horizon": 5}},
+        "market": {"price": 100.0, "eps": 5.0, "dividendYield": 0.0, "volatility": 0.25},
+        "risk": {},
+        "scenarios": [
+            {
+                "id": "old",
+                "name": "  retired - Old",
+                "prob": 0.5,
+                "growth": {"epsCagr": -0.2},
+                "valuation": {"exitPe": 5.0},
+            },
+            {
+                "id": "base",
+                "name": "Base",
+                "prob": 1.0,
+                "growth": {"epsCagr": 0.1},
+                "valuation": {"exitPe": 20.0},
+            },
+        ],
+    }
+    sync_configs.recompute_derived(retired_case)
+    assert retired_case["derived"]["expectedCagr"] is not None
+    assert retired_case["derived"]["kelly"]["fullKelly"] is not None
+
+    zero_eps_override: dict[str, Any] = {
+        "model": {"preferences": {"horizon": 5, "overrides": {"eps": 0}}},
+        "market": {"price": 100.0, "eps": 5.0, "dividendYield": 0.0},
+        "risk": {"volatility": 0.25},
+        "scenarios": [
+            {
+                "id": "base",
+                "name": "Base",
+                "prob": 1.0,
+                "growth": {"epsCagr": 0.1},
+                "valuation": {"exitPe": 20.0},
+            }
+        ],
+    }
+    sync_configs.recompute_derived(zero_eps_override)
+    assert zero_eps_override["derived"]["expectedCagr"] is None

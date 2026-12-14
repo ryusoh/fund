@@ -578,8 +578,10 @@ Full mathematical derivations and `/grill-me` decisions live in
     3. _Step 1B (Revealed-Preference GH-7 Kelly Inversion):_ Solves implied
        volatility `σ*`, uniform growth shift `Δg_kelly*`, and counterfactual
        `½K(forwardEps)`.
-    4. _Step 2 (EIG Ranking):_ Ranks scenario parameters and `drivers` by log
-       elasticity to prioritize epistemic foraging in `/thesis-update <SYM> gap`.
+    4. _Step 2 (EIG Ranking & Structural Diagnostics):_ Ranks scenario parameters
+       and `drivers` by log elasticity to prioritize epistemic foraging in
+       `/thesis-update <SYM> gap`, and reports `horizonSensitivity` (`T = 3, 5, 10`)
+       plus `persistentBearBrbBound` (bear-regime BRB drawdown bound).
 
 For anchor rate $r \in \{r_{\text{tgt}}, r_{\text{bench}}\}$, define required terminal wealth $TV^{\ast}(r) = P_0 (1 + r)^T$, non-bear wealth $TV_{\text{non-bear}} = \frac{\sum_{i \neq \text{bear}} p_i TV_{i,T}}{1 - p_{\text{bear}}}$, and required base wealth $TV_{\text{base}}^{\ast}(r) = \frac{TV^{\ast}(r) - \sum_{i \neq \text{base}} p_i TV_{i,T}}{p_{\text{base}}}$ (flagging `UNMODELED_LEFT_TAIL` if $TV^{\ast}(r) < \min_i TV_{i,T}$ and `UNMODELED_RIGHT_TAIL` if $TV^{\ast}(r) > \max_i TV_{i,T}$):
 
@@ -617,7 +619,8 @@ $$
       `edgarCheckedCount`, and optional `edgarSkippedReason` telemetry).
     - `scripts/analysis/risk_alerts.py` (`make risk-alerts`) evaluates
       Munger-calibrated Gate 1, valuation zones (`OVERVALUED`/`DEEP_VALUE`),
-      `CAP_BREACH`, `CAP_POLICY_DRIFT` (tier and `10%` bear NAV-loss cap-policy
+      `MACRO_STATE_PROB_DRIFT` (divergent probabilities across tickers sharing a
+      `macroState`), `CAP_BREACH`, `CAP_POLICY_DRIFT` (tier and `10%` bear NAV-loss cap-policy
       audit via `positionCaps`), look-through sector and thematic cluster caps, trailing
       60-day realized return correlation (`CORR_PAIR` excluding broad
       multi-sector ETFs, plus `CORR_PORTFOLIO_AVG` and the diversification Sharpe

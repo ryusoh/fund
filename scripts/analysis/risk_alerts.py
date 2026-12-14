@@ -294,6 +294,56 @@ def evaluate_cap_policy_alerts(
     return alerts
 
 
+def evaluate_macro_state_alerts(
+    configs: dict[str, dict[str, Any]],
+    *,
+    max_prob_spread: float = 0.02,
+) -> list[dict[str, Any]]:
+    """Flag shared scenario macroStates whose assigned probabilities diverge across tickers."""
+    state_probs: dict[str, list[tuple[str, float]]] = {}
+    for sym, cfg in sorted(configs.items()):
+        scenarios = cfg.get("scenarios")
+        if not isinstance(scenarios, list):
+            continue
+        active = [
+            s
+            for s in scenarios
+            if isinstance(s, dict)
+            and not str(s.get("name") or "").strip().upper().startswith("RETIRED")
+        ]
+        if not active:
+            continue
+        per_ticker: dict[str, float] = {}
+        for scen in active:
+            state = str(scen.get("macroState") or "").strip()
+            prob = scen.get("prob")
+            if not state or not isinstance(prob, (int, float)) or isinstance(prob, bool):
+                continue
+            per_ticker[state] = per_ticker.get(state, 0.0) + float(prob)
+        for state, prob_sum in per_ticker.items():
+            state_probs.setdefault(state, []).append((sym, prob_sum))
+
+    alerts: list[dict[str, Any]] = []
+    for state, entries in sorted(state_probs.items()):
+        if len(entries) < 2:
+            continue
+        probs = [p for _, p in entries]
+        spread = max(probs) - min(probs)
+        if spread > max_prob_spread + 1e-9:
+            detail_bits = ", ".join(f"{sym}={p:.0%}" for sym, p in entries)
+            alerts.append(
+                _make_alert(
+                    f"MACRO_STATE_PROB_DRIFT:{state}",
+                    "WARN",
+                    "macro-coherence",
+                    None,
+                    f"Shared macroState '{state}' probability diverges ({spread:.0%} spread)",
+                    detail_bits,
+                )
+            )
+    return alerts
+
+
 def evaluate_ticker_alerts(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Map per-ticker belief_gap reports to actionable CRITICAL/WARN/OPPORTUNITY alerts."""
     alerts: list[dict[str, Any]] = []
@@ -1197,6 +1247,7 @@ def evaluate_all_alerts(
     current_alerts = sort_alerts(
         [
             *evaluate_ticker_alerts(reports),
+            *evaluate_macro_state_alerts(configs),
             *evaluate_cap_policy_alerts(reports, configs, sector_allocations, policy),
             *evaluate_sector_and_cluster_alerts(
                 reports, policy, sector_allocations, ticker_metadata

@@ -195,9 +195,9 @@ def _compute_portfolio_weights(
 
 
 def _resolve_effective_eps(overrides: dict[str, Any], market: dict[str, Any]) -> float | None:
-    override_eps = _to_finite(overrides.get("eps"))
-    if override_eps is not None and override_eps != 0:
-        return override_eps
+    raw_override = overrides.get("eps")
+    if raw_override is not None and raw_override != "":
+        return _to_finite(raw_override)
     return _to_finite(market.get("eps"))
 
 
@@ -414,6 +414,19 @@ def _compute_valuation_summary(
         else None
     )
 
+    min_ret = min(ret for _, ret in kelly_states)
+    persistent_bear_brb_bound = (
+        compute_brb_drawdown_bound(
+            [(1.0, min_ret)],
+            resid_sigma,
+            scaled_k,
+            risk_free_rate=r_rf,
+            max_drawdown=max_dd,
+        )
+        if scaled_k is not None
+        else None
+    )
+
     return {
         "expectedTerminalTotalValue": e_tv,
         "expectedMultiple": e_mult,
@@ -425,8 +438,45 @@ def _compute_valuation_summary(
         "scaledKelly": scaled_k,
         "brbKelly": brb_k,
         "brbDrawdownBound": brb_dd_bound,
+        "persistentBearBrbBound": persistent_bear_brb_bound,
         "recommendedWeight": w_rec,
     }
+
+
+def _compute_horizon_sensitivity(
+    config: dict[str, Any],
+    inputs: dict[str, Any],
+    horizons: tuple[int, ...] = (3, 5, 10),
+) -> list[dict[str, Any]]:
+    eps = inputs.get("eps")
+    price = inputs.get("price")
+    if eps is None or price is None or eps <= 0 or price <= 0:
+        return []
+    r_rf = float(inputs["riskFreeRate"])
+    out: list[dict[str, Any]] = []
+    for horizon_val in horizons:
+        outcomes = _build_scenario_outcomes(
+            config,
+            float(eps),
+            float(price),
+            float(horizon_val),
+            float(inputs["divRate"]),
+        )
+        if outcomes is None:
+            continue
+        e_tv = float(sum(o["prob"] * o["terminalTotalValue"] for o in outcomes))
+        e_cagr = (e_tv / float(price)) ** (1.0 / horizon_val) - 1.0
+        kelly_states = [(o["prob"], o["totalReturnCagr"]) for o in outcomes if o["prob"] > 0]
+        resid_sigma = compute_residual_volatility(inputs["volatility"], kelly_states)
+        full_k = solve_gh7_kelly(kelly_states, resid_sigma, r_rf, KELLY_FRACTION_CAP)
+        out.append(
+            {
+                "horizon": horizon_val,
+                "expectedCagr": e_cagr,
+                "fullKelly": full_k,
+            }
+        )
+    return out
 
 
 def _find_role_outcome(outcomes: list[dict[str, Any]], role: str) -> dict[str, Any]:
@@ -1132,6 +1182,7 @@ def analyze_ticker_gap(
     outcomes: list[dict[str, Any]] | None = None
     valuation: dict[str, Any] | None = None
     price_inversions: list[dict[str, Any]] = []
+    horizon_sensitivity: list[dict[str, Any]] = []
     if not gate1_broken and price is not None and inputs["eps"] is not None:
         outcomes = _build_scenario_outcomes(
             config,
@@ -1142,6 +1193,7 @@ def analyze_ticker_gap(
         )
         if outcomes is not None:
             valuation = _compute_valuation_summary(outcomes, inputs)
+            horizon_sensitivity = _compute_horizon_sensitivity(config, inputs)
             bands = valuation["bands"]
             price_inversions = [
                 _invert_price_at_anchor(
@@ -1179,6 +1231,7 @@ def analyze_ticker_gap(
         "gate1Broken": gate1_broken,
         "gate1Reasons": gate1_reasons,
         "valuation": valuation,
+        "horizonSensitivity": horizon_sensitivity,
         "hygieneFlags": hygiene_flags,
         "priceInversions": price_inversions,
         "kellyInversion": kelly_inversion,
@@ -1360,9 +1413,11 @@ def format_ticker_report(report: dict[str, Any]) -> str:
         val = report["valuation"]
         brb_bit = ""
         if val.get("brbKelly") is not None:
+            bear_dd = val.get("persistentBearBrbBound")
+            bear_bit = f", bear-regime≤{_fmt_pct(bear_dd)}" if bear_dd is not None else ""
             brb_bit = (
                 f" | BRB(30%,5%) {_fmt_pct(val.get('brbKelly'))} "
-                f"(P(DD>30%)≤{_fmt_pct(val.get('brbDrawdownBound'))})"
+                f"(P(DD>30%)≤{_fmt_pct(val.get('brbDrawdownBound'))}{bear_bit})"
             )
         lines.append(
             f"Zone: {val['zone']} | E[CAGR] {val['expectedCagr']:.2%} (Geo {val['geometricCagr']:.2%}) | "
@@ -1370,6 +1425,13 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             f"Rec wt {_fmt_pct(val['recommendedWeight'])} (½K {_fmt_pct(val['scaledKelly'])})"
             f"{brb_bit}"
         )
+        hs = report.get("horizonSensitivity") or []
+        if hs:
+            hs_bits = [
+                f"{row['horizon']}y: {row['expectedCagr']:.1%} / K={_fmt_pct(row['fullKelly'])}"
+                for row in hs
+            ]
+            lines.append(f"Horizon Sensitivity: {' | '.join(hs_bits)}")
     lines.extend(_format_hygiene_lines(report["hygieneFlags"]))
     lines.extend(_format_inversion_lines(report))
     lines.extend(_format_epistemic_lines(report))

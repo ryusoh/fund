@@ -521,3 +521,6 @@ def test_eps_override_drift_and_screener_conflict_flags() -> None:
     codes = {f["code"] for f in rep["hygieneFlags"]}
     assert "EPS_OVERRIDE_DRIFT" in codes
     assert "SCREENER_VALUATION_CONFLICT" in codes
+    assert [row["horizon"] for row in rep["horizonSensitivity"]] == [3, 5, 10]
+    assert rep["valuation"]["persistentBearBrbBound"] is not None
+    assert 0.0 <= rep["valuation"]["persistentBearBrbBound"] <= 1.0
