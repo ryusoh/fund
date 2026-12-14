@@ -387,6 +387,11 @@ describe('decision engine (WO3)', () => {
             market: { price: 38.0, eps: -0.23, dividendYield: 0 },
             risk: { volatility: 1.31 },
             preferences: { overrides: { eps: 0.895 } },
+            scenarios: [
+                { prob: 0.25, growth: { epsCagr: 0.35 }, valuation: { exitPe: 45.0 } },
+                { prob: 0.5, growth: { epsCagr: 0.2 }, valuation: { exitPe: 30.0 } },
+                { prob: 0.25, growth: { epsCagr: 0.05 }, valuation: { exitPe: 20.0 } },
+            ],
         });
         const metrics = computeMetrics(aehrAtDeepPrice);
         const bands = computeIsoCagrBands(

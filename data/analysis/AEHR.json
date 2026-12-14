@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T08:08:14.686462+00:00",
+        "asOf": "2026-12-14T10:53:29.175931+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "beta": 3.361,
         "marketCap": 1468550784.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T08:08:08.795142+00:00",
+        "marketDataUpdatedAt": "2026-12-14T10:53:25.383125+00:00",
         "pegRatio": 0.38,
         "enterpriseValue": 1373452800.0,
         "ebitda": -11344000.0,
@@ -132,26 +132,26 @@
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": 0.05,
+                "epsCagr": -0.05,
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 20.0,
+                "exitPe": 15.0,
                 "exitPeSigma": null
             },
             "notes": "Most customer POs are cancellable/reschedulable with limited penalties; backlog slips or the revised $150M FY2027 guide is cut; lead AI customer insources or qualifies a competitor; device yield improvements cut burn-in intensity; negative cash conversion persists; SiC glut persists past 2028. Re-rating to cyclical multiple."
         }
     ],
     "derived": {
-        "expectedCagr": 0.1348,
-        "expectedMultiple": 1.8818,
+        "expectedCagr": 0.1263,
+        "expectedMultiple": 1.8122,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0107,
-            "scaledKelly": 0.0053
+            "fullKelly": 0.0035,
+            "scaledKelly": 0.0018
         }
     },
     "industry_thesis": null,
@@ -296,6 +296,22 @@
                 "Backlog, concentration, cash-conversion, or burn-in-intensity risks drive a de-rating": 0.25
             },
             "review_date": "2027-01-31"
+        },
+        {
+            "date": "2026-12-14",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Cross-sectional scenario calibration audit: resolved BEAR_FLOOR_OPTIMISM by lowering Bear case from +5%/20x to -5%/15x (near historical P25 16.7x) to reflect 135% realized volatility, -$0.23 GAAP EPS, and 72.6% two-customer Q1 concentration.",
+            "alternatives_rejected": [
+                "Keep +5% EPS CAGR and 20x Bear exit P/E (rejected: zero cyclical downside despite high-beta concentration and negative Q1 operating cash flow)."
+            ],
+            "expected_outcomes": {
+                "guide_met_deceleration": 0.5,
+                "ai_burnin_monopoly_scale": 0.25,
+                "backlog_pause_dilution": 0.25
+            },
+            "review_date": "2027-01-31",
+            "artifact_path": "docs/thesis/AEHR.md"
         }
     ]
 }

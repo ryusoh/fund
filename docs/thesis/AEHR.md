@@ -185,7 +185,7 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 ### 4.4 Bear Case – "Backlog Evaporates / Burn-In Intensity Falls"
 
-- JSON mapping: `prob`: 0.25, `growth.epsCagr`: 0.05, `valuation.exitPe`: 20
+- JSON mapping: `prob`: 0.25, `growth.epsCagr`: -0.05, `valuation.exitPe`: 15
 
 #### 4.4.1 Narrative
 
@@ -271,6 +271,13 @@ Append-only log. Machine-readable records: `data/analysis/AEHR.evidence.jsonl`. 
 - Bear evidence file: `docs/thesis/AEHR/AEHR-bear-evidence.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-14 – Bear floor recalibration (`BEAR_FLOOR_OPTIMISM` fix)
+
+- What happened:
+    - Cross-sectional calibration audit flagged `BEAR_FLOOR_OPTIMISM`: despite `135%` realized volatility and `-$0.23` GAAP EPS, Bear still projected `+5%` 5Y EPS growth and a `20x` exit P/E.
+- Impact on scenarios:
+    - Recalibrated Bear to `prob: 0.25`, `growth.epsCagr: -0.05`, `valuation.exitPe: 15` (anchored near historical P25 `16.7x`); Bull (`0.25 / 35% / 45x`) and Base (`0.50 / 20% / 30x`) unchanged.
 
 #### 2026-11-23 – Explicit thesis-intact probability review (WO8 migration)
 

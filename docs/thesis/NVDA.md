@@ -127,8 +127,8 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.20
-    - `valuation.exitPe`: 24
+    - `growth.epsCagr`: 0.22
+    - `valuation.exitPe`: 28
 
 #### 4.2.1 Narrative (world description)
 
@@ -155,9 +155,9 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 ### 4.3 Base Case – Rubin Ramp, Then ASIC Competition & Governance Discount
 
 - JSON mapping:
-    - `prob`: 0.50
-    - `growth.epsCagr`: 0.08
-    - `valuation.exitPe`: 18
+    - `prob`: 0.55
+    - `growth.epsCagr`: 0.12
+    - `valuation.exitPe`: 20
 
 #### 4.3.1 Narrative (world description)
 
@@ -184,9 +184,9 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 ### 4.4 Bear Case – Capex Digestion, $668B Commitment Leverage & Enforcement Shock
 
 - JSON mapping:
-    - `prob`: 0.30
-    - `growth.epsCagr`: -0.10
-    - `valuation.exitPe`: 12
+    - `prob`: 0.25
+    - `growth.epsCagr`: -0.05
+    - `valuation.exitPe`: 15
 
 #### 4.4.1 Narrative (world description)
 
@@ -272,6 +272,13 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
 - Initial research dossier: [nvda-initial-thesis.md](../research/tickers/nvda-initial-thesis.md)
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-14 – Scenario calibration audit against cross-sectional anchors
+
+- What happened:
+    - Cross-sectional calibration audit (`verify_thesis.py`) flagged Bear tail triple-counting (`30%` prob + `-10%` EPS CAGR + `12x` exit P/E) and Base growth/exit-multiple compression below `VT` (`20x / 15x`) and NVDA historical P25 (`32.9x`) against `$16.64` FY28 street consensus EPS (`cons2y = +78.8%`).
+- Impact on scenarios:
+    - Rebalanced to Bull `0.20` (`22%` / `28x`), Base `0.55` (`12%` / `20x`, driver build updated to `$734.78B` FY32 revenue @ `46%` net margin = `$14.60` `derivedEps`, `-0.9%` drift), and Bear `0.25` (`-5%` / `15x`).
 
 #### 2026-12-14 – Cross-ticker read-through from CLS onboarding (Dell'Oro #1 tie & custom-ASIC/AMD rack ramps)
 

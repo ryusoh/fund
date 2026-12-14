@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T08:08:33.348767+00:00",
+        "asOf": "2026-12-14T10:53:16.775746+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,9 +31,9 @@
     },
     "market": {
         "price": 202.33,
-        "eps": 10.75,
+        "eps": 10.6,
         "forwardEps": 22.3045,
-        "pe": 18.8214,
+        "pe": 19.0877,
         "forwardPe": 9.0712,
         "pegRatio": 0.27,
         "beta": 1.412,
@@ -42,7 +42,7 @@
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T08:08:26.898533+00:00",
+        "marketDataUpdatedAt": "2026-12-14T10:53:15.800519+00:00",
         "fiftyDayAverage": 262.1534,
         "twoHundredDayAverage": 320.9702,
         "averageVolume": 2964643.0,
@@ -51,7 +51,7 @@
         "fiftyTwoWeekLow": 169.54,
         "evToEbitda": 13.2747,
         "nextEarningsDate": "2026-10-26",
-        "consensusEpsCagr2y": 1.0748,
+        "consensusEpsCagr2y": 1.1042,
         "netShareChange3y": -0.0204,
         "fundamentalStability": {
             "revenue": 75.5,
@@ -105,7 +105,7 @@
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 18.0,
+                "exitPe": 24.0,
                 "exitPeSigma": null
             },
             "notes": "Hyperscaler AI capex sustains multi-year expansion; CLS executes the FY2027 $40.0B / 9.0% adjusted operating margin ramp across Google TPU, OpenAI Jalapeno, AMD Helios, and 1.6T/3.2T Tomahawk HPS switches; FCF inflects strongly positive in 2028+ as CapEx normalizes, compounding normalized Operating EPS toward ~$26.55 by FY2031 at top-of-band 18x exit P/E."
@@ -113,14 +113,14 @@
         {
             "id": "base",
             "name": "Base – 2027 Ramp Moderates, Capex Digestion & EMS Margin Normalization",
-            "prob": 0.5,
+            "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.14,
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 13.5,
+                "exitPe": 17.0,
                 "exitPeSigma": null
             },
             "notes": "Hyperscaler AI switching and custom compute scale strongly through 2027 before moderating under multi-sourcing (Foxconn, Quanta, Accton), NVIDIA Spectrum-X bundling, contractual price-downs, rising D&A on $2.5B-$3.0B cumulative CapEx, and Thailand 2027-2029 tax-holiday expirations. Revenue reaches ~$35.5B by FY2031 at ~7.5% post-SBC operating margin (~5.95% net margin), compounding normalized Operating EPS at 14%/yr to ~$16.76 at a mid-band 13.5x EMS/JDM multiple.",
@@ -183,26 +183,26 @@
         {
             "id": "bear",
             "name": "Bear – AI Capex Pause, Margin Reversion & Working-Capital Bullwhip",
-            "prob": 0.3,
+            "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.08,
+                "epsCagr": -0.05,
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 10.0,
+                "exitPe": 12.0,
                 "exitPeSigma": null
             },
             "notes": "Hyperscaler capex digestion or top-customer in-sourcing/multi-sourcing hits cancellable POs against $4.51B inventory (12.4% deposit-backed), $5.04B stretched A/P, $700.8M off-BS sold A/R, and $450M+ annual D&A; operating margins revert toward ~4.5%, compressing Operating EPS at -8%/yr (~$5.73) at a 10x trough EMS multiple."
         }
     ],
     "derived": {
-        "expectedCagr": 0.0222,
-        "expectedMultiple": 1.1163,
+        "expectedCagr": 0.085,
+        "expectedMultiple": 1.5038,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0,
-            "scaledKelly": 0.0
+            "fullKelly": 0.0087,
+            "scaledKelly": 0.0044
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
@@ -433,6 +433,23 @@
             },
             "review_date": "2027-02-05",
             "artifact_path": "docs/research/tickers/cls-initial-thesis.md"
+        },
+        {
+            "date": "2026-12-14",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Cross-sectional scenario calibration audit: resolved EXIT_PE_ANCHOR_DRIFT (Bull 18x below curr 23.3x & P25 32.5x) and Bear TAIL_TRIPLE_COUNT (30%/-8%/10x) by recalibrating to 20/55/25, 25%/14%/-5%, 24x/17x/12x while keeping Base $16.76 driver EPS intact.",
+            "alternatives_rejected": [
+                "Leave Bull at 18x / Base 13.5x / Bear 10x (rejected: compresses E[CAGR] to 2.2% despite +14% Base CAGR and 107% 2Y consensus).",
+                "Anchor exit P/Es near peak 32x-42x AI historical P/E (rejected: EMS/JDM hardware asset intensity warrants conservative 17x Base below VT/GOOG 20x)."
+            ],
+            "expected_outcomes": {
+                "cycle_moderation_base": 0.55,
+                "capex_pause_wc_bullwhip": 0.25,
+                "ai_ramp_fcf_inflection": 0.2
+            },
+            "review_date": "2027-02-05",
+            "artifact_path": "docs/thesis/CLS.md"
         }
     ]
 }

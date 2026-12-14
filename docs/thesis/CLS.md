@@ -123,7 +123,7 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 - JSON mapping:
     - `prob`: 0.20
     - `growth.epsCagr`: 0.25
-    - `valuation.exitPe`: 18
+    - `valuation.exitPe`: 24
 
 #### 4.2.1 Narrative (world description)
 
@@ -150,9 +150,9 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 ### 4.3 Base Case – 2027 Ramp Moderates, Capex Digestion & EMS Margin Normalization
 
 - JSON mapping:
-    - `prob`: 0.50
+    - `prob`: 0.55
     - `growth.epsCagr`: 0.14
-    - `valuation.exitPe`: 13.5
+    - `valuation.exitPe`: 17
 
 #### 4.3.1 Narrative (world description)
 
@@ -178,9 +178,9 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 ### 4.4 Bear Case – AI Capex Pause, Margin Reversion & Working-Capital Bullwhip
 
 - JSON mapping:
-    - `prob`: 0.30
-    - `growth.epsCagr`: -0.08
-    - `valuation.exitPe`: 10
+    - `prob`: 0.25
+    - `growth.epsCagr`: -0.05
+    - `valuation.exitPe`: 12
 
 #### 4.4.1 Narrative (world description)
 
@@ -282,6 +282,13 @@ Detailed evidence stream is maintained in `data/analysis/CLS.evidence.jsonl`; re
 - Initial deep-research dossier: `docs/research/tickers/cls-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-14 – Scenario calibration audit against cross-sectional anchors
+
+- What happened:
+    - Cross-sectional calibration audit (`verify_thesis.py`) flagged `EXIT_PE_ANCHOR_DRIFT` (Bull `18x` below current `23.3x` and historical P25 `32.5x`) and Bear `TAIL_TRIPLE_COUNT` (`30%` / `-8%` / `10x`), which compressed modeled `E[CAGR]` to `2.2%` despite `14%` Base growth and `107%` 2Y consensus.
+- Impact on scenarios:
+    - Recalibrated to Bull `0.20` (`25%` / `24x`), Base `0.55` (`14%` / `17x`, keeping existing driver build at `$16.76` `derivedEps`, `+0.1%` drift), and Bear `0.25` (`-5%` / `12x`).
 
 #### 2026-12-14 – Initial Watchlist Onboarding (`/watchlist-add CLS`)
 

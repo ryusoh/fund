@@ -447,12 +447,7 @@ def test_live_repo_read_only_smoke() -> None:
     by_sym = {t["ticker"]: t for t in report["tickers"]}
     assert by_sym["AEHR"]["passed"] is True
     assert by_sym["CBRS"]["passed"] is True
-    assert "DRIVER_EPS_DRIFT" in by_sym["ANET"]["hardFailures"]
     assert "CALIBRATION_OVERCONFIDENCE" in by_sym["ANET"]["warnings"]
-    assert {"EXIT_PE_ANCHOR_DRIFT", "TAIL_TRIPLE_COUNT"} <= set(by_sym["CLS"]["warnings"])
-    assert "TAIL_TRIPLE_COUNT" in by_sym["NVDA"]["warnings"]
-    assert "BEAR_FLOOR_OPTIMISM" in by_sym["AEHR"]["warnings"]
-    assert {"PROB_SKEW_GUARD", "EXIT_PE_ANCHOR_DRIFT"} <= set(by_sym["ANET"]["warnings"])
     cal_gates = {
         "PROB_SKEW_GUARD",
         "EXIT_PE_ANCHOR_DRIFT",
@@ -460,9 +455,10 @@ def test_live_repo_read_only_smoke() -> None:
         "BEAR_FLOOR_OPTIMISM",
         "SCENARIO_EDIT_SHOCK",
     }
-    for clean_sym in ("GOOG", "PDD", "VT"):
-        assert not (cal_gates & set(by_sym[clean_sym]["warnings"]))
     for item in report["tickers"]:
+        assert item["passed"] is True
+        assert item["hardFailures"] == []
+        assert not (cal_gates & set(item["warnings"]))
         parity = next(c for c in item["checks"] if c["gate"] == "THESIS_MD_SCENARIO_PARITY")
         assert parity["status"] == "PASS"
 

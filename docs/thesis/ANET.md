@@ -210,9 +210,9 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
 ### 4.2 Bull Case – “AI Ethernet Champion”
 
 - JSON mapping:
-    - `prob`: 0.35
-    - `growth.epsCagr`: 0.28
-    - `valuation.exitPe`: 38
+    - `prob`: 0.25
+    - `growth.epsCagr`: 0.25
+    - `valuation.exitPe`: 48
 
 #### 4.2.1 Narrative (world description)
 
@@ -267,9 +267,9 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
 ### 4.3 Base Case – “Strong but Shared AI Winner”
 
 - JSON mapping:
-    - `prob`: 0.5
-    - `growth.epsCagr`: 0.18
-    - `valuation.exitPe`: 28
+    - `prob`: 0.55
+    - `growth.epsCagr`: 0.15
+    - `valuation.exitPe`: 32
 
 #### 4.3.1 Narrative (world description)
 
@@ -334,8 +334,8 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 ### 4.4 Bear Case – “Capex Hangover & Competition Bite”
 
 - JSON mapping:
-    - `prob`: 0.15
-    - `growth.epsCagr`: 0.08
+    - `prob`: 0.20
+    - `growth.epsCagr`: 0.05
     - `valuation.exitPe`: 20
 
 #### 4.4.1 Narrative (world description)
@@ -496,6 +496,13 @@ Detailed notes live under `docs/thesis/ANET/`.
 - Bear evidence file: `docs/thesis/ANET/ANET-bear-evidence.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-14 – Scenario calibration audit & Base driver drift reconciliation
+
+- What happened:
+    - Cross-sectional audit (`verify_thesis.py`) flagged `DRIVER_EPS_DRIFT` (`-12.2%`, `driverEPS $7.49` vs `18%` CAGR `$8.53`), `PROB_SKEW_GUARD` (`35/50/15` bull-skew), and `EXIT_PE_ANCHOR_DRIFT` (`Bull 38x` well below current `50.8x` and historical P25 `47.2x`).
+- Impact on scenarios:
+    - Aligned scenarios to Bull `0.25` (`25%` / `48x`), Base `0.55` (`15%` / `32x`, reconciling with existing `$7.49` `derivedEps` to `-0.1%` drift), and Bear `0.20` (`5%` / `20x`).
 
 #### 2026-12-14 – Cross-ticker read-through from CLS onboarding (Dell'Oro 3Q 2026 & 1.6T HPS/scale-up competition)
 
