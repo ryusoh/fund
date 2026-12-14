@@ -446,3 +446,58 @@ def test_valuation_summary_and_report_include_brb_fields(tmp_path: Path) -> None
     text = format_ticker_report(rep)
     assert "BRB(30%,5%)" in text
     assert "P(DD>30%)≤" in text
+
+
+def test_quality_and_multiple_hygiene_flags() -> None:
+    from scripts.analysis.belief_gap import analyze_ticker_gap
+
+    base_cfg = {
+        "symbol": "QUAL",
+        "model": {
+            "preferences": {
+                "horizon": 5,
+                "targetCagr": 0.12,
+                "kellyScale": 0.5,
+                "benchmark": {"value": 0.065},
+            }
+        },
+        "market": {
+            "price": 100.0,
+            "eps": 5.0,
+            "volatility": 0.30,
+            "fcfConversion": 0.55,
+            "sbcAdjustedFcfPerShare": 2.5,
+            "netShareChange3y": 0.035,
+            "historicalMultiples": {"peMedian": 18.0, "peP75": 22.0, "peP90": 25.0},
+        },
+        "position": {"constraints": {"minWeight": 0.0, "maxWeight": 0.1}},
+        "scenarios": [
+            {"id": "bull", "prob": 0.3, "growth": {"epsCagr": 0.2}, "valuation": {"exitPe": 32.0}},
+            {"id": "base", "prob": 0.5, "growth": {"epsCagr": 0.12}, "valuation": {"exitPe": 28.0}},
+            {"id": "bear", "prob": 0.2, "growth": {"epsCagr": 0.0}, "valuation": {"exitPe": 15.0}},
+        ],
+        "belief_state": {"as_of": "2026-12-10", "confidence": 0.8},
+    }
+    rep = analyze_ticker_gap("QUAL", {"QUAL": base_cfg}, {"QUAL": 100.0}, {})
+    codes = {f["code"] for f in rep["hygieneFlags"]}
+    assert "FCF_EPS_DIVERGENCE" in codes
+    assert "HIGH_DILUTION" in codes
+    assert "EXIT_PE_ABOVE_HISTORY" in codes
+
+    healthy_cfg = {
+        **base_cfg,
+        "market": {
+            "price": 100.0,
+            "eps": 5.0,
+            "volatility": 0.30,
+            "fcfConversion": 0.95,
+            "sbcAdjustedFcfPerShare": 4.2,
+            "netShareChange3y": -0.015,
+            "historicalMultiples": {"peMedian": 24.0, "peP75": 27.0, "peP90": 32.0},
+        },
+    }
+    rep_ok = analyze_ticker_gap("QUAL", {"QUAL": healthy_cfg}, {"QUAL": 100.0}, {})
+    codes_ok = {f["code"] for f in rep_ok["hygieneFlags"]}
+    assert "FCF_EPS_DIVERGENCE" not in codes_ok
+    assert "HIGH_DILUTION" not in codes_ok
+    assert "EXIT_PE_ABOVE_HISTORY" not in codes_ok

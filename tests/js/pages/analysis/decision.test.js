@@ -286,6 +286,44 @@ describe('decision engine (WO3)', () => {
         expect(artSnap.text.split('\n').pop()).toBe(
             'Ref: docs/research/tickers/anet-q3-2026-deep-research.md'
         );
+        expect(artSnap.qualitySummary).toBeNull();
+        expect(artSnap.text).not.toContain('Quality: ');
+
+        const qualSnap = buildDecisionSnapshot(
+            {
+                ...decisions.GOOG.config,
+                model: {
+                    ...decisions.GOOG.config.model,
+                    preferences: {
+                        ...decisions.GOOG.config.model.preferences,
+                        preferredMetric: 'pfcf',
+                    },
+                },
+                market: {
+                    ...decisions.GOOG.config.market,
+                    fcfConversion: 0.92,
+                    netShareChange3y: -0.014,
+                    consensusEpsCagr2y: 0.165,
+                    historicalMultiples: { peMedian: 24.5, peP25: 20.1, peP75: 28.4 },
+                },
+                decision_journal: [
+                    {
+                        date: '2026-12-01',
+                        action: 'HOLD',
+                        artifact_path: 'docs/research/tickers/goog-test.md',
+                    },
+                ],
+            },
+            decisions.GOOG.decision,
+            decisions.GOOG.metrics
+        );
+        expect(qualSnap.qualitySummary).toContain('FCF/NI 92%');
+        expect(qualSnap.qualitySummary).toContain('Net Shares -1.4%/yr');
+        expect(qualSnap.qualitySummary).toContain('Hist P/E med 24.5x (p25–p75 20.1–28.4x)');
+        expect(qualSnap.qualitySummary).toContain('Street Fwd +16.5%');
+        expect(qualSnap.qualitySummary).toContain('Metric PFCF');
+        expect(qualSnap.text).toContain('Quality: FCF/NI 92%');
+        expect(qualSnap.text.split('\n').pop()).toBe('Ref: docs/research/tickers/goog-test.md');
 
         const board = buildBoardSnapshot(rows, {
             flagsGeneratedAt: FLAGS_GENERATED_AT,

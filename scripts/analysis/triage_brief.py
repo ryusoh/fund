@@ -72,6 +72,25 @@ def _recommended_command(ticker: str, alerts: list[dict[str, Any]]) -> str:
     return f"/thesis-update {ticker}"
 
 
+def _read_market_signals(analysis_dir: Path, sym: str) -> dict[str, Any]:
+    cfg_path = analysis_dir / f"{sym}.json"
+    if not cfg_path.is_file():
+        return {}
+    try:
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    market = cfg.get("market") if isinstance(cfg, dict) else None
+    if not isinstance(market, dict):
+        return {}
+    signals: dict[str, Any] = {}
+    if isinstance(market.get("nextEarningsDate"), str) and market["nextEarningsDate"].strip():
+        signals["nextEarningsDate"] = market["nextEarningsDate"].strip()
+    if isinstance(market.get("insiderActivity"), dict):
+        signals["insiderActivity"] = market["insiderActivity"]
+    return signals
+
+
 def build_ticker_triage_packet(
     ticker: str,
     alerts: list[dict[str, Any]],
@@ -104,6 +123,20 @@ def build_ticker_triage_packet(
     )
     cal_row = (cal_report.get("perTicker") or [{}])[0]
     lessons = load_lessons(lessons_path, ticker=sym)
+    market_signals = _read_market_signals(analysis_dir, sym)
+
+    snapshot_block: dict[str, Any] = {
+        "zone": val.get("zone"),
+        "action": val.get("action"),
+        "expectedCagr": val.get("expectedCagr"),
+        "geometricCagr": val.get("geometricCagr"),
+        "currentWeight": gap_row.get("currentWeight"),
+        "targetWeight": val.get("targetWeight"),
+        "maxWeight": gap_row.get("maxWeight"),
+        "surprisalScore": gap_row.get("surprisalScore"),
+        "hygieneFlags": [str(f.get("code") or "") for f in (gap_row.get("hygieneFlags") or [])],
+    }
+    snapshot_block.update(market_signals)
 
     return {
         "ticker": sym,
@@ -116,17 +149,7 @@ def build_ticker_triage_packet(
             for a in alerts
         ],
         "filingsIngestStatus": ingest_status,
-        "snapshot": {
-            "zone": val.get("zone"),
-            "action": val.get("action"),
-            "expectedCagr": val.get("expectedCagr"),
-            "geometricCagr": val.get("geometricCagr"),
-            "currentWeight": gap_row.get("currentWeight"),
-            "targetWeight": val.get("targetWeight"),
-            "maxWeight": gap_row.get("maxWeight"),
-            "surprisalScore": gap_row.get("surprisalScore"),
-            "hygieneFlags": [str(f.get("code") or "") for f in (gap_row.get("hygieneFlags") or [])],
-        },
+        "snapshot": snapshot_block,
         "calibration": {
             "resolved": cal_row.get("resolved", 0),
             "open": cal_row.get("open", 0),
@@ -274,6 +297,17 @@ def format_triage_markdown(brief: dict[str, Any]) -> str:
                 ),
             ]
         )
+        signal_bits: list[str] = []
+        if snap.get("nextEarningsDate"):
+            signal_bits.append(f"next earnings `{snap['nextEarningsDate']}`")
+        insider = snap.get("insiderActivity")
+        if isinstance(insider, dict):
+            signal_bits.append(
+                f"Form 4 90d `{insider.get('buys90d', 0)}B/{insider.get('sells90d', 0)}S` "
+                f"(net `{insider.get('netShares90d', 0):+,.0f}` sh)"
+            )
+        if signal_bits:
+            lines.append(f"- **Catalysts & Insider Signals:** {', '.join(signal_bits)}")
         if pkt["activeLessons"]:
             lines.append("- **Active Lessons:**")
             for lesson in pkt["activeLessons"]:

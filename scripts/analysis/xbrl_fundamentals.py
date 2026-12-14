@@ -1,0 +1,416 @@
+"""SEC EDGAR XBRL fundamentals: point-in-time TTM EPS, owner earnings & multiple bands.
+
+Extracts filing-date-stamped TTM diluted EPS (zero look-ahead bias), annual
+FCF / SBC-adjusted FCF / diluted share-count drift, 0-100 fundamental stability
+scores, and historical P/E distribution bands from SEC EDGAR ``companyfacts``
+JSON. Live fetches are strictly fail-open when ``SEC_USER_AGENT`` is unset or
+the ticker is a non-reporting instrument (e.g. ETFs such as ``VT``).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import math
+import os
+import statistics
+import sys
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
+from scripts.filings.fins.downloaders.sec_downloader import SecDownloader
+
+EDGAR_COMPANYFACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik10}.json"
+EDGAR_SKIP_TICKERS: frozenset[str] = frozenset({"VT"})
+
+ANNUAL_FORMS: frozenset[str] = frozenset({"10-K", "20-F"})
+QUARTERLY_FORMS: frozenset[str] = frozenset({"10-K", "10-Q", "20-F"})
+
+EPS_CONCEPTS: tuple[str, ...] = ("EarningsPerShareDiluted", "EarningsPerShareBasic")
+REVENUE_CONCEPTS: tuple[str, ...] = (
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "Revenues",
+    "SalesRevenueNet",
+)
+NET_INCOME_CONCEPTS: tuple[str, ...] = ("NetIncomeLoss",)
+OCF_CONCEPTS: tuple[str, ...] = ("NetCashProvidedByUsedInOperatingActivities",)
+CAPEX_CONCEPTS: tuple[str, ...] = ("PaymentsToAcquirePropertyPlantAndEquipment",)
+SBC_CONCEPTS: tuple[str, ...] = (
+    "ShareBasedCompensation",
+    "AllocatedShareBasedCompensationExpense",
+)
+SHARES_CONCEPTS: tuple[str, ...] = ("WeightedAverageNumberOfDilutedSharesOutstanding",)
+
+
+def _parse_iso_day(raw: Any) -> date | None:
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()[:10]
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def _to_finite(raw: Any) -> float | None:
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return None
+    val = float(raw)
+    return val if math.isfinite(val) else None
+
+
+def _resolve_workspace(override: Path | None = None) -> Path:
+    if override is not None:
+        override.mkdir(parents=True, exist_ok=True)
+        return override
+    env_path = os.environ.get("FILINGS_WORKSPACE")
+    if env_path:
+        path = Path(env_path)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
+    default_cache = Path.home() / ".cache" / "filings"
+    default_cache.mkdir(parents=True, exist_ok=True)
+    return default_cache
+
+
+def _fact_entries(
+    companyfacts: dict[str, Any],
+    concepts: tuple[str, ...],
+    unit_keys: tuple[str, ...],
+) -> list[dict[str, Any]]:
+    us_gaap = (companyfacts.get("facts") or {}).get("us-gaap") or {}
+    if not isinstance(us_gaap, dict):
+        return []
+    for concept in concepts:
+        block = us_gaap.get(concept)
+        if not isinstance(block, dict):
+            continue
+        units = block.get("units") or {}
+        if not isinstance(units, dict):
+            continue
+        for unit_key in unit_keys:
+            entries = units.get(unit_key)
+            if isinstance(entries, list) and entries:
+                return [item for item in entries if isinstance(item, dict)]
+    return []
+
+
+def _parse_period_entries(
+    entries: list[dict[str, Any]],
+    *,
+    allowed_forms: frozenset[str],
+    min_days: int,
+    max_days: int,
+) -> list[dict[str, Any]]:
+    by_end: dict[str, dict[str, Any]] = {}
+    for item in entries:
+        form = str(item.get("form") or "").strip().upper()
+        if form not in allowed_forms:
+            continue
+        start_d = _parse_iso_day(item.get("start"))
+        end_d = _parse_iso_day(item.get("end"))
+        filed_d = _parse_iso_day(item.get("filed"))
+        val = _to_finite(item.get("val"))
+        if start_d is None or end_d is None or filed_d is None or val is None:
+            continue
+        span_days = (end_d - start_d).days
+        if not (min_days <= span_days <= max_days):
+            continue
+        end_key = end_d.isoformat()
+        filed_key = filed_d.isoformat()
+        prev = by_end.get(end_key)
+        # Keep the earliest initial filing per period end so PIT reflects what was known then.
+        if prev is None or filed_key < prev["filed"]:
+            by_end[end_key] = {
+                "end": end_key,
+                "filed": filed_key,
+                "val": val,
+                "form": form,
+                "_endDate": end_d,
+            }
+    return sorted(by_end.values(), key=lambda row: row["end"])
+
+
+def _dedup_by_filed(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_filed: dict[str, dict[str, Any]] = {}
+    for pt in points:
+        filed_key = pt["d"]
+        prev = by_filed.get(filed_key)
+        if prev is None or pt["end"] >= prev["end"]:
+            by_filed[filed_key] = pt
+    return sorted(by_filed.values(), key=lambda row: row["d"])
+
+
+def extract_pit_ttm_eps(companyfacts: dict[str, Any]) -> list[dict[str, Any]]:
+    """Build filing-date-stamped (point-in-time) TTM diluted EPS from companyfacts."""
+    entries = _fact_entries(companyfacts, EPS_CONCEPTS, ("USD/shares",))
+    if not entries:
+        return []
+
+    quarters = _parse_period_entries(
+        entries, allowed_forms=QUARTERLY_FORMS, min_days=75, max_days=105
+    )
+    points: list[dict[str, Any]] = []
+    for idx in range(3, len(quarters)):
+        window = quarters[idx - 3 : idx + 1]
+        span = (window[-1]["_endDate"] - window[0]["_endDate"]).days
+        if span > 400:
+            continue
+        ttm_val = sum(q["val"] for q in window)
+        filed_date = max(q["filed"] for q in window)
+        points.append(
+            {
+                "d": filed_date,
+                "v": round(ttm_val, 4),
+                "end": window[-1]["end"],
+                "form": window[-1]["form"],
+            }
+        )
+
+    if not points:
+        annuals = _parse_period_entries(
+            entries, allowed_forms=ANNUAL_FORMS, min_days=350, max_days=380
+        )
+        for ann in annuals:
+            points.append(
+                {
+                    "d": ann["filed"],
+                    "v": round(ann["val"], 4),
+                    "end": ann["end"],
+                    "form": ann["form"],
+                }
+            )
+
+    return _dedup_by_filed(points)
+
+
+def _stability_score(values: list[float]) -> float | None:
+    if len(values) < 3:
+        return None
+    mean_val = statistics.mean(values)
+    if abs(mean_val) <= 1e-9:
+        return None
+    stdev_val = statistics.stdev(values)
+    raw_score = 100.0 * (1.0 - (stdev_val / abs(mean_val)))
+    return round(max(0.0, min(100.0, raw_score)), 1)
+
+
+def _extract_annual_series(
+    companyfacts: dict[str, Any],
+    concepts: tuple[str, ...],
+    unit_keys: tuple[str, ...],
+) -> list[dict[str, Any]]:
+    entries = _fact_entries(companyfacts, concepts, unit_keys)
+    if not entries:
+        return []
+    parsed = _parse_period_entries(entries, allowed_forms=ANNUAL_FORMS, min_days=350, max_days=380)
+    return parsed[-10:]
+
+
+def _compute_share_cagr_3y(shares_series: list[dict[str, Any]]) -> float | None:
+    if len(shares_series) < 2:
+        return None
+    subset = shares_series[-4:]
+    start_val = float(subset[0]["val"])
+    end_val = float(subset[-1]["val"])
+    if start_val <= 0 or end_val <= 0:
+        return None
+    years = max(1, len(subset) - 1)
+    return round(float((end_val / start_val) ** (1.0 / years) - 1.0), 4)
+
+
+def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
+    """Extract FCF/share, SBC-adjusted FCF/share, FCF conversion, dilution, and stability."""
+    rev_rows = _extract_annual_series(companyfacts, REVENUE_CONCEPTS, ("USD",))
+    ni_rows = _extract_annual_series(companyfacts, NET_INCOME_CONCEPTS, ("USD",))
+    ocf_rows = _extract_annual_series(companyfacts, OCF_CONCEPTS, ("USD",))
+    capex_rows = _extract_annual_series(companyfacts, CAPEX_CONCEPTS, ("USD",))
+    sbc_rows = _extract_annual_series(companyfacts, SBC_CONCEPTS, ("USD",))
+    shares_rows = _extract_annual_series(companyfacts, SHARES_CONCEPTS, ("shares",))
+
+    ocf_by_end = {row["end"]: row["val"] for row in ocf_rows}
+    capex_by_end = {row["end"]: abs(row["val"]) for row in capex_rows}
+    sbc_by_end = {row["end"]: abs(row["val"]) for row in sbc_rows}
+    ni_by_end = {row["end"]: row["val"] for row in ni_rows}
+    shares_by_end = {row["end"]: row["val"] for row in shares_rows}
+
+    fcf_ends = sorted(set(ocf_by_end) & set(capex_by_end))
+    fcf_values = [ocf_by_end[end] - capex_by_end[end] for end in fcf_ends]
+
+    fcf_per_share: float | None = None
+    sbc_adj_fcf_per_share: float | None = None
+    fcf_conversion: float | None = None
+
+    if fcf_ends:
+        latest_end = fcf_ends[-1]
+        latest_fcf = ocf_by_end[latest_end] - capex_by_end[latest_end]
+        latest_shares = shares_by_end.get(latest_end)
+        if latest_shares is not None and latest_shares > 0:
+            fcf_per_share = round(latest_fcf / latest_shares, 4)
+            if latest_end in sbc_by_end:
+                sbc_adj_fcf_per_share = round(
+                    (latest_fcf - sbc_by_end[latest_end]) / latest_shares, 4
+                )
+        latest_ni = ni_by_end.get(latest_end)
+        if latest_ni is not None and latest_ni > 0:
+            fcf_conversion = round(latest_fcf / latest_ni, 4)
+
+    return {
+        "fcfPerShare": fcf_per_share,
+        "sbcAdjustedFcfPerShare": sbc_adj_fcf_per_share,
+        "fcfConversion": fcf_conversion,
+        "netShareChange3y": _compute_share_cagr_3y(shares_rows),
+        "fundamentalStability": {
+            "revenue": _stability_score([row["val"] for row in rev_rows]),
+            "netIncome": _stability_score([row["val"] for row in ni_rows]),
+            "fcf": _stability_score(fcf_values),
+        },
+    }
+
+
+def _quantile(sorted_vals: list[float], q: float) -> float:
+    if len(sorted_vals) == 1:
+        return sorted_vals[0]
+    pos = (len(sorted_vals) - 1) * q
+    lo = int(math.floor(pos))
+    hi = int(math.ceil(pos))
+    if lo == hi:
+        return sorted_vals[lo]
+    frac = pos - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
+def compute_historical_multiples(
+    prices: list[dict[str, Any]], pit_eps: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """Compute historical P/E quantiles by joining price closes to step-held PIT EPS."""
+    eps_points = sorted(
+        (
+            (str(item["d"])[:10], float(item["v"]))
+            for item in pit_eps
+            if isinstance(item, dict)
+            and isinstance(item.get("d"), str)
+            and _to_finite(item.get("v")) is not None
+            and float(item["v"]) > 0
+        ),
+        key=lambda pair: pair[0],
+    )
+    price_points = sorted(
+        (
+            (str(item["d"])[:10], float(item["c"]))
+            for item in prices
+            if isinstance(item, dict)
+            and isinstance(item.get("d"), str)
+            and _to_finite(item.get("c")) is not None
+            and float(item["c"]) > 0
+        ),
+        key=lambda pair: pair[0],
+    )
+    if not eps_points or not price_points:
+        return None
+
+    pe_series: list[float] = []
+    eps_idx = 0
+    current_eps: float | None = None
+    for p_date, close in price_points:
+        while eps_idx < len(eps_points) and eps_points[eps_idx][0] <= p_date:
+            current_eps = eps_points[eps_idx][1]
+            eps_idx += 1
+        if current_eps is not None and current_eps > 0:
+            pe_series.append(close / current_eps)
+
+    if len(pe_series) < 4:
+        return None
+
+    latest_pe = pe_series[-1]
+    sorted_pe = sorted(pe_series)
+    rank_count = sum(1 for val in sorted_pe if val <= latest_pe)
+    return {
+        "peMedian": round(_quantile(sorted_pe, 0.50), 2),
+        "peP25": round(_quantile(sorted_pe, 0.25), 2),
+        "peP75": round(_quantile(sorted_pe, 0.75), 2),
+        "peP90": round(_quantile(sorted_pe, 0.90), 2),
+        "sampleCount": len(sorted_pe),
+        "currentPePercentile": round(rank_count / len(sorted_pe), 3),
+    }
+
+
+async def _fetch_companyfacts(ticker: str, workspace: Path) -> dict[str, Any]:
+    downloader = SecDownloader(workspace)
+    try:
+        normalized = downloader.normalize_ticker(ticker)
+        _cik, _name, cik10 = await downloader.resolve_company(normalized)
+        return await downloader.fetch_json(EDGAR_COMPANYFACTS_URL.format(cik10=cik10))
+    finally:
+        await downloader.close()
+
+
+def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> dict[str, Any] | None:
+    """Fail-open SEC EDGAR XBRL fundamentals bundle for one ticker."""
+    sym = ticker.strip().upper()
+    if not sym or sym in EDGAR_SKIP_TICKERS:
+        return None
+    if not os.environ.get(SEC_USER_AGENT_ENV, "").strip():
+        return None
+    try:
+        ws = _resolve_workspace(workspace)
+        companyfacts = asyncio.run(_fetch_companyfacts(sym, ws))
+    except Exception:  # noqa: BLE001 — strictly fail-open for offline/CI resilience
+        return None
+
+    if not isinstance(companyfacts, dict):
+        return None
+    pit_eps = extract_pit_ttm_eps(companyfacts)
+    annuals = extract_annual_fundamentals(companyfacts)
+    return {
+        "symbol": sym,
+        "pitEps": pit_eps,
+        **annuals,
+    }
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ticker", required=True, type=str, help="Ticker symbol (e.g. NVDA).")
+    parser.add_argument("--workspace", type=Path, default=None, help="Optional filings workspace.")
+    parser.add_argument("--json", action="store_true", help="Emit JSON output.")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for SEC XBRL fundamentals inspection."""
+    args = _build_parser().parse_args(argv)
+    sym = args.ticker.strip().upper()
+    bundle = fetch_xbrl_fundamentals(sym, workspace=args.workspace)
+    if bundle is None:
+        if not os.environ.get(SEC_USER_AGENT_ENV, "").strip():
+            msg = f"Skipped {sym}: {SEC_USER_AGENT_ENV} not configured."
+        else:
+            msg = f"No XBRL fundamentals available for {sym}."
+        if args.json:
+            print(json.dumps({"symbol": sym, "available": False, "reason": msg}, indent=2))
+        else:
+            print(msg)
+        return 0
+
+    if args.json:
+        print(json.dumps(bundle, indent=2))
+    else:
+        stab = bundle.get("fundamentalStability") or {}
+        print(
+            f"{sym} XBRL: pitEps={len(bundle.get('pitEps') or [])} pts, "
+            f"fcfPerShare={bundle.get('fcfPerShare')}, "
+            f"sbcAdjFcfPerShare={bundle.get('sbcAdjustedFcfPerShare')}, "
+            f"fcfConversion={bundle.get('fcfConversion')}, "
+            f"netShareChange3y={bundle.get('netShareChange3y')}, "
+            f"stability={stab}"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

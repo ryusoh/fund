@@ -1,0 +1,107 @@
+"""Tests for SEC Form 4 insider activity aggregator (scripts.analysis.insider_activity)."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+
+import pytest
+
+from scripts.analysis import insider_activity
+from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
+
+
+def _sample_form4_xml(reporter: str, txs: list[tuple[str, str, float, float]]) -> str:
+    blocks = []
+    for tx_date, code, shares, price in txs:
+        blocks.append(
+            f"""
+            <nonDerivativeTransaction>
+              <transactionDate><value>{tx_date}</value></transactionDate>
+              <transactionCoding><transactionCode>{code}</transactionCode></transactionCoding>
+              <transactionAmounts>
+                <transactionShares><value>{shares}</value></transactionShares>
+                <transactionPricePerShare><value>{price}</value></transactionPricePerShare>
+              </transactionAmounts>
+            </nonDerivativeTransaction>
+            """
+        )
+    return (
+        "<ownershipDocument>"
+        f"<reportingOwner><reportingOwnerId><rptOwnerName>{reporter}</rptOwnerName></reportingOwnerId></reportingOwner>"
+        f"<nonDerivativeTable>{''.join(blocks)}</nonDerivativeTable>"
+        "</ownershipDocument>"
+    )
+
+
+def test_parse_form4_xml_filters_open_market_and_rejects_xxe() -> None:
+    xml_doc = _sample_form4_xml(
+        "Alice Director",
+        [
+            ("2026-11-10", "P", 1000.0, 42.5),
+            ("2026-11-15", "A", 5000.0, 0.0),  # award -> ignored
+            ("2026-11-20", "M", 2000.0, 10.0),  # exercise -> ignored
+            ("2026-12-01", "S", 250.0, 48.0),
+        ],
+    )
+    parsed = insider_activity.parse_form4_xml(xml_doc)
+    assert len(parsed) == 2
+    assert parsed[0]["transactionCode"] == "P"
+    assert parsed[0]["shares"] == pytest.approx(1000.0)
+    assert parsed[1]["transactionCode"] == "S"
+    assert parsed[1]["shares"] == pytest.approx(250.0)
+
+    with pytest.raises(ValueError, match="Unsafe|DOCTYPE|ENTITY|unsafe"):
+        insider_activity.parse_form4_xml("<!DOCTYPE foo><ownershipDocument/>")
+
+
+def test_summarize_form4_transactions_windows_and_cluster_buy() -> None:
+    txs = [
+        {
+            "reporterName": "Alice",
+            "transactionDate": "2026-11-01",
+            "transactionCode": "P",
+            "shares": 500,
+        },
+        {
+            "reporterName": "Bob",
+            "transactionDate": "2026-11-15",
+            "transactionCode": "P",
+            "shares": 300,
+        },
+        {
+            "reporterName": "Carol",
+            "transactionDate": "2026-04-01",
+            "transactionCode": "S",
+            "shares": 200,
+        },
+        {
+            "reporterName": "Old",
+            "transactionDate": "2024-01-01",
+            "transactionCode": "P",
+            "shares": 9999,
+        },
+    ]
+    summary = insider_activity.summarize_form4_transactions(txs, as_of=date(2026, 12, 14))
+    assert summary["buys90d"] == 2
+    assert summary["sells90d"] == 0
+    assert summary["netShares90d"] == pytest.approx(800.0)
+    assert summary["clusterBuys90d"] == 2
+    assert summary["clusterBuySignal"] is True
+    assert summary["buys365d"] == 2
+    assert summary["sells365d"] == 1
+    assert summary["netShares365d"] == pytest.approx(600.0)
+
+
+def test_fetch_insider_activity_fail_open_without_ua(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv(SEC_USER_AGENT_ENV, raising=False)
+    assert insider_activity.fetch_insider_activity("NVDA") is None
+    assert insider_activity.fetch_insider_activity("VT") is None
+
+    rc = insider_activity.main(["--ticker", "nvda", "--json"])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["symbol"] == "NVDA"
+    assert payload["available"] is False

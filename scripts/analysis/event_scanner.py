@@ -231,9 +231,50 @@ def scan_review_dates(
     return flags
 
 
+def scan_upcoming_earnings(
+    data_dir: Path, tickers: list[str], today: datetime.date, warn_days: int = REVIEW_WARN_DAYS
+) -> list[dict[str, Any]]:
+    """Flag upcoming market.nextEarningsDate within warn_days."""
+    flags: list[dict[str, Any]] = []
+    for ticker in tickers:
+        file_path = data_dir / f"{ticker}.json"
+        try:
+            data = json.loads(file_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        market = data.get("market")
+        if not isinstance(market, dict):
+            continue
+        raw_date = market.get("nextEarningsDate")
+        if not isinstance(raw_date, str) or not raw_date.strip():
+            continue
+        try:
+            earnings_date = datetime.date.fromisoformat(raw_date.strip()[:10])
+        except ValueError:
+            continue
+        days_until = (earnings_date - today).days
+        if 0 <= days_until <= warn_days:
+            flags.append(
+                {
+                    "ticker": ticker,
+                    "type": "earnings_upcoming",
+                    "earnings_date": earnings_date.isoformat(),
+                    "days_until": days_until,
+                }
+            )
+    return flags
+
+
 def _format_flag(flag: dict[str, Any]) -> str:
     if flag["type"] == "filing":
         return f"{flag['ticker']} {flag['form']} filed {flag['filing_date']}: {flag['url']}"
+    if flag["type"] == "earnings_upcoming":
+        return (
+            f"{flag['ticker']} earnings_upcoming {flag['earnings_date']} "
+            f"(in {flag['days_until']} days)"
+        )
     if "days_overdue" in flag:
         return (
             f"{flag['ticker']} review_date {flag['review_date']} "
@@ -256,6 +297,15 @@ def _contract_flags(flags: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "form": flag["form"],
                     "date": flag["filing_date"],
                     "url": flag["url"],
+                }
+            )
+        elif flag["type"] == "earnings_upcoming":
+            contract.append(
+                {
+                    "ticker": flag["ticker"],
+                    "kind": "earnings_upcoming",
+                    "date": flag["earnings_date"],
+                    "daysUntil": flag["days_until"],
                 }
             )
         else:
@@ -323,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     reviewed_urls = reviewed_filing_urls(args.data_dir, tickers)
     flags = [flag for flag in flags if flag["type"] != "filing" or flag["url"] not in reviewed_urls]
     flags += scan_review_dates(args.data_dir, tickers, today, REVIEW_WARN_DAYS)
+    flags += scan_upcoming_earnings(args.data_dir, tickers, today, REVIEW_WARN_DAYS)
 
     for flag in flags:
         print(_format_flag(flag))

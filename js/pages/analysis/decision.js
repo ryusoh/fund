@@ -1436,6 +1436,47 @@ function resolveLatestArtifactPath(journal) {
     return bestPath;
 }
 
+function formatQualitySummary(config) {
+    const market = getObjectField(config, 'market');
+    const prefs = getPreferences(config);
+    const parts = [];
+
+    const fcfConv = toFiniteNumber(market.fcfConversion);
+    if (fcfConv !== null) {
+        parts.push(`FCF/NI ${Math.round(fcfConv * 100)}%`);
+    }
+
+    const shareDrift = toFiniteNumber(market.netShareChange3y);
+    if (shareDrift !== null) {
+        const pct = shareDrift * 100;
+        const sign = pct >= 0 ? '+' : '';
+        parts.push(`Net Shares ${sign}${pct.toFixed(1)}%/yr`);
+    }
+
+    const hist = getObjectField(market, 'historicalMultiples');
+    const peMed = toFiniteNumber(hist.peMedian);
+    if (peMed !== null) {
+        const p25 = toFiniteNumber(hist.peP25);
+        const p75 = toFiniteNumber(hist.peP75);
+        const band =
+            p25 !== null && p75 !== null ? ` (p25–p75 ${p25.toFixed(1)}–${p75.toFixed(1)}x)` : '';
+        parts.push(`Hist P/E med ${peMed.toFixed(1)}x${band}`);
+    }
+
+    const fwdGrowth = toFiniteNumber(market.consensusEpsCagr2y);
+    if (fwdGrowth !== null) {
+        const pct = fwdGrowth * 100;
+        const sign = pct >= 0 ? '+' : '';
+        parts.push(`Street Fwd ${sign}${pct.toFixed(1)}%`);
+    }
+
+    if (typeof prefs.preferredMetric === 'string' && prefs.preferredMetric.trim()) {
+        parts.push(`Metric ${prefs.preferredMetric.trim().toUpperCase()}`);
+    }
+
+    return parts.join(' · ');
+}
+
 function formatSnapshotText(
     symbol,
     verdict,
@@ -1443,7 +1484,8 @@ function formatSnapshotText(
     dec,
     options,
     calibration,
-    latestArtifactPath
+    latestArtifactPath,
+    qualitySummary
 ) {
     const formatPrice =
         typeof options.formatPrice === 'function' ? options.formatPrice : defaultFormatPrice;
@@ -1461,8 +1503,11 @@ function formatSnapshotText(
         options.deltaUsdFormatted || null,
         calibration
     );
+    const qualityLine = qualitySummary ? `Quality: ${qualitySummary}` : '';
     const refLine = latestArtifactPath ? `Ref: ${latestArtifactPath}` : '';
-    return [headline, gateLine, scenariosLine, sizingLine, refLine].filter(Boolean).join('\n');
+    return [headline, gateLine, scenariosLine, sizingLine, qualityLine, refLine]
+        .filter(Boolean)
+        .join('\n');
 }
 
 function formatBrokenThesisLine(dec) {
@@ -1486,6 +1531,7 @@ export function buildDecisionSnapshot(config, decision, metricsArg = null, optio
     const verdict = dec.verdictDisplay || dec.verdictLabel || 'HOLD';
     const calibration = computeBrierScore(Array.isArray(cfg.predictions) ? cfg.predictions : []);
     const latestArtifactPath = resolveLatestArtifactPath(cfg.decision_journal);
+    const qualitySummary = formatQualitySummary(cfg);
     const text = formatSnapshotText(
         symbol,
         verdict,
@@ -1493,7 +1539,8 @@ export function buildDecisionSnapshot(config, decision, metricsArg = null, optio
         dec,
         options,
         calibration,
-        latestArtifactPath
+        latestArtifactPath,
+        qualitySummary
     );
     return {
         symbol,
@@ -1518,6 +1565,7 @@ export function buildDecisionSnapshot(config, decision, metricsArg = null, optio
         brierScore: calibration ? calibration.brierScore : null,
         resolvedPredictions: calibration ? calibration.count : 0,
         latestArtifactPath,
+        qualitySummary: qualitySummary || null,
         text,
     };
 }

@@ -36,6 +36,9 @@ FWD_EPS_REL_THRESHOLD = 0.15
 DRIVER_DRIFT_REL_THRESHOLD = 0.05
 EV_MC_LOW = 0.75
 EV_MC_HIGH = 1.25
+FCF_CONVERSION_MIN = 0.70
+OWNER_EARNINGS_EPS_MIN = 0.65
+HIGH_DILUTION_THRESHOLD = 0.02
 BELIEF_STALE_DAYS = 30
 PREDICTION_DUE_WARN_DAYS = 30
 
@@ -777,6 +780,62 @@ def _build_journal_conflict_flag(
     )
 
 
+def _check_fcf_eps_flag(config: dict[str, Any], inputs: dict[str, Any]) -> dict[str, Any] | None:
+    market = _dict(config, "market")
+    fcf_conv = _to_finite(market.get("fcfConversion"))
+    sbc_fcf_ps = _to_finite(market.get("sbcAdjustedFcfPerShare"))
+    eps = _to_positive_finite(inputs.get("eps"))
+
+    reasons: list[str] = []
+    if fcf_conv is not None and fcf_conv < FCF_CONVERSION_MIN:
+        reasons.append(f"FCF/NI = {fcf_conv:.0%} (< {FCF_CONVERSION_MIN:.0%})")
+    if sbc_fcf_ps is not None and eps is not None:
+        owner_ratio = sbc_fcf_ps / eps
+        if owner_ratio < OWNER_EARNINGS_EPS_MIN:
+            reasons.append(f"SBC-adj FCF/EPS = {owner_ratio:.0%} (< {OWNER_EARNINGS_EPS_MIN:.0%})")
+    if not reasons:
+        return None
+    return {"code": "FCF_EPS_DIVERGENCE", "detail": "; ".join(reasons)}
+
+
+def _check_dilution_flag(config: dict[str, Any]) -> dict[str, Any] | None:
+    market = _dict(config, "market")
+    share_cagr = _to_finite(market.get("netShareChange3y"))
+    if share_cagr is None or share_cagr <= HIGH_DILUTION_THRESHOLD:
+        return None
+    return {
+        "code": "HIGH_DILUTION",
+        "detail": (
+            f"netShareChange3y = {share_cagr:+.2%}/yr (> {HIGH_DILUTION_THRESHOLD:+.1%}/yr)"
+        ),
+    }
+
+
+def _check_exit_pe_history_flag(
+    config: dict[str, Any], outcomes: list[dict[str, Any]] | None
+) -> dict[str, Any] | None:
+    if not outcomes:
+        return None
+    hist_mult = _dict(_dict(config, "market"), "historicalMultiples")
+    pe_p90 = _to_positive_finite(hist_mult.get("peP90"))
+    pe_p75 = _to_positive_finite(hist_mult.get("peP75"))
+    ceiling = pe_p90 if pe_p90 is not None else (1.25 * pe_p75 if pe_p75 is not None else None)
+    if ceiling is None:
+        return None
+
+    base = next((o for o in outcomes if o.get("id") == "base"), None)
+    if base is None:
+        return None
+    exit_pe = _to_positive_finite(base.get("exitPe"))
+    if exit_pe is None or exit_pe <= ceiling:
+        return None
+    ref_label = f"p90 {pe_p90:.1f}x" if pe_p90 is not None else f"1.25*p75 {ceiling:.1f}x"
+    return {
+        "code": "EXIT_PE_ABOVE_HISTORY",
+        "detail": f"base exitPe {exit_pe:.1f}x exceeds historical {ref_label}",
+    }
+
+
 def _check_hygiene_flags(
     config: dict[str, Any],
     inputs: dict[str, Any],
@@ -787,7 +846,13 @@ def _check_hygiene_flags(
     as_of_date: date,
 ) -> list[dict[str, Any]]:
     flags: list[dict[str, Any]] = []
-    for maybe_flag in (_check_fwd_eps_flag(config, inputs), _check_ev_mc_flag(config)):
+    for maybe_flag in (
+        _check_fwd_eps_flag(config, inputs),
+        _check_ev_mc_flag(config),
+        _check_fcf_eps_flag(config, inputs),
+        _check_dilution_flag(config),
+        _check_exit_pe_history_flag(config, outcomes),
+    ):
         if maybe_flag is not None:
             flags.append(maybe_flag)
     flags.extend(_check_driver_drift_flags(outcomes, inputs))

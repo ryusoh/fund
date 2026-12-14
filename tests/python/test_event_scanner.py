@@ -15,6 +15,7 @@ from scripts.analysis.event_scanner import (
     main,
     scan_edgar_leg,
     scan_review_dates,
+    scan_upcoming_earnings,
     tracked_tickers,
 )
 
@@ -368,3 +369,46 @@ def test_json_out_records_edgar_errors_and_skipped_reason(
     assert skipped["errors"] == []
     assert skipped["edgarCheckedCount"] == 1
     assert skipped["edgarSkippedReason"] == f"{SEC_USER_AGENT_ENV} unset"
+
+
+def test_scan_upcoming_earnings_window_and_contract(
+    fake_downloader: type[_FakeDownloader], analysis_dir: Path, tmp_path: Path
+) -> None:
+    import datetime as dt
+
+    fake_downloader.payload = _submissions([])
+    (analysis_dir / "SOON.json").write_text(
+        json.dumps({"market": {"nextEarningsDate": "2026-06-20"}}),
+        encoding="utf-8",
+    )
+    (analysis_dir / "LATER.json").write_text(
+        json.dumps({"market": {"nextEarningsDate": "2026-08-15"}}),
+        encoding="utf-8",
+    )
+    (analysis_dir / "PAST.json").write_text(
+        json.dumps({"market": {"nextEarningsDate": "2026-06-01"}}),
+        encoding="utf-8",
+    )
+    flags = scan_upcoming_earnings(
+        analysis_dir, ["SOON", "LATER", "PAST"], dt.date(2026, 6, 15), warn_days=14
+    )
+    assert flags == [
+        {
+            "ticker": "SOON",
+            "type": "earnings_upcoming",
+            "earnings_date": "2026-06-20",
+            "days_until": 5,
+        }
+    ]
+    out_path = tmp_path / "event_flags.json"
+    code = main(
+        ["--data-dir", str(analysis_dir), "--as-of", "2026-06-15", "--json-out", str(out_path)]
+    )
+    assert code == 0
+    dumped = json.loads(out_path.read_text(encoding="utf-8"))
+    assert {
+        "ticker": "SOON",
+        "kind": "earnings_upcoming",
+        "date": "2026-06-20",
+        "daysUntil": 5,
+    } in dumped["flags"]

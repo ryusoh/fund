@@ -103,6 +103,45 @@ class TestMainWatchlistIntegration:
         assert (sandbox / "screener_universe.json").exists()
         assert (sandbox / "screener_public.json").exists()
 
+    def test_build_ticker_history_with_pit_xbrl_eps_and_apply(self, monkeypatch):
+        monkeypatch.setattr(
+            sync_configs,
+            "_load_legacy_weekly_prices",
+            lambda _sym: [
+                {"d": "2025-02-24", "c": 100.0},
+                {"d": "2025-03-10", "c": 110.0},
+                {"d": "2025-04-14", "c": 120.0},
+                {"d": "2025-05-05", "c": 108.0},
+            ],
+        )
+        pit_eps = [
+            {"d": "2025-02-20", "v": 5.0},
+            {"d": "2025-05-02", "v": 5.4},
+        ]
+        hist = sync_configs.build_ticker_history("NVDA", ticker=object(), xbrl_eps=pit_eps)
+        assert hist["epsPointInTimeCertified"] is True
+        assert hist["eps"] == [{"d": "2025-02-20", "v": 5.0}, {"d": "2025-05-02", "v": 5.4}]
+
+        hist_fallback = sync_configs.build_ticker_history("NVDA", ticker=object(), xbrl_eps=None)
+        assert hist_fallback["epsPointInTimeCertified"] is False
+
+        market: dict = {}
+        changed = sync_configs._apply_xbrl_fundamentals(
+            market,
+            hist["prices"],
+            {
+                "pitEps": pit_eps,
+                "fcfPerShare": 4.25,
+                "sbcAdjustedFcfPerShare": 3.8,
+                "fcfConversion": 0.92,
+                "netShareChange3y": -0.015,
+                "fundamentalStability": {"revenue": 91.2, "netIncome": 87.5, "fcf": 85.0},
+            },
+        )
+        assert changed is True
+        assert market["fcfPerShare"] == 4.25
+        assert market["historicalMultiples"]["sampleCount"] == 4
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

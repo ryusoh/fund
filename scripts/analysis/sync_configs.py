@@ -29,6 +29,10 @@ from scripts.analysis.kelly_math import (
 from scripts.analysis.kelly_math import (
     solve_gh7_kelly,
 )
+from scripts.analysis.xbrl_fundamentals import (
+    compute_historical_multiples,
+    fetch_xbrl_fundamentals,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data"
@@ -72,7 +76,21 @@ MARKET_FIELD_MAP = {
     "averageDailyVolume10Day": "averageDailyVolume10Day",
 }
 
-MARKET_EXTRA_KEYS = ["fiftyTwoWeekHigh", "fiftyTwoWeekLow", "marketDataUpdatedAt", "evToEbitda"]
+MARKET_EXTRA_KEYS = [
+    "fiftyTwoWeekHigh",
+    "fiftyTwoWeekLow",
+    "marketDataUpdatedAt",
+    "evToEbitda",
+    "nextEarningsDate",
+    "consensusEpsCagr2y",
+    "fcfPerShare",
+    "sbcAdjustedFcfPerShare",
+    "fcfConversion",
+    "netShareChange3y",
+    "fundamentalStability",
+    "historicalMultiples",
+]
+VALID_PREFERRED_METRICS = frozenset({"pe", "pfcf", "ev_ebitda", "pb_roe", "p_affo"})
 
 SCHEMA_VERSION = "1.1.0"
 MODEL_VERSION = "1.0.0"
@@ -301,6 +319,31 @@ def fetch_market_metadata(
     result_metadata['marketDataUpdatedAt'] = datetime.now(
         timezone.utc
     ).isoformat()  # Assigned to new variable
+
+    earnings_ts = info.get('earningsTimestamp') or info.get('earningsTimestampStart')
+    if (
+        isinstance(earnings_ts, (int, float))
+        and not isinstance(earnings_ts, bool)
+        and earnings_ts > 0
+    ):
+        try:
+            result_metadata['nextEarningsDate'] = (
+                datetime.fromtimestamp(float(earnings_ts), tz=timezone.utc).date().isoformat()
+            )
+        except (OSError, OverflowError, ValueError):
+            pass
+
+    eps_val = result_metadata.get('eps')
+    fwd_eps_val = result_metadata.get('forwardEps')
+    if (
+        _is_finite_number(eps_val)
+        and float(eps_val) > 0
+        and _is_finite_number(fwd_eps_val)
+        and float(fwd_eps_val) > 0
+    ):
+        result_metadata['consensusEpsCagr2y'] = round(
+            (float(fwd_eps_val) / float(eps_val)) - 1.0, 4
+        )
     if hasattr(ticker, "history"):
         try:
             history = ticker.history(period='1y', interval='1d', auto_adjust=True)
@@ -428,6 +471,14 @@ def ensure_structure(symbol: str, config: dict) -> dict:
         key: float(value) for key, value in overrides.items() if isinstance(value, (int, float))
     }
     preferences['overrides'] = overrides
+    raw_pref_metric = preferences.get('preferredMetric')
+    if (
+        isinstance(raw_pref_metric, str)
+        and raw_pref_metric.strip().lower() in VALID_PREFERRED_METRICS
+    ):
+        preferences['preferredMetric'] = raw_pref_metric.strip().lower()
+    elif 'preferredMetric' in preferences:
+        preferences.pop('preferredMetric', None)
     model['preferences'] = preferences
     model['engine'] = engine
     model.setdefault('version', MODEL_VERSION)
@@ -831,8 +882,13 @@ def _load_cached_eps(symbol: str) -> list[dict[str, Any]]:
     return [{"d": day, "v": by_date[day]} for day in sorted(by_date)]
 
 
-def build_ticker_history(symbol: str, ticker: Any = None) -> Dict[str, Any]:
-    """Build compact 2Y weekly close + cached TTM EPS history for a ticker."""
+def build_ticker_history(
+    symbol: str,
+    ticker: Any = None,
+    *,
+    xbrl_eps: list[dict[str, Any]] | None = None,
+) -> Dict[str, Any]:
+    """Build compact 2Y weekly close + TTM EPS history (PIT XBRL when available)."""
     symbol_upper = symbol.upper()
     prices: list[dict[str, Any]] = []
     price_basis = "legacyClose"
@@ -857,15 +913,63 @@ def build_ticker_history(symbol: str, ticker: Any = None) -> Dict[str, Any]:
     if not prices:
         prices = _load_legacy_weekly_prices(symbol_upper)
 
+    pit_eps: list[dict[str, Any]] = []
+    if isinstance(xbrl_eps, list):
+        for item in xbrl_eps:
+            if not isinstance(item, dict):
+                continue
+            day_str = _parse_iso_date(item.get("d"))
+            eps_num = _to_positive_float(item.get("v"))
+            if day_str is not None and eps_num is not None:
+                pit_eps.append({"d": day_str.isoformat(), "v": maybe_round(eps_num)})
+
+    if len(pit_eps) >= 2:
+        eps_series = pit_eps
+        eps_certified = True
+    else:
+        eps_series = _load_cached_eps(symbol_upper)
+        eps_certified = False
+
     return {
         "symbol": symbol_upper,
         "asOf": datetime.now(timezone.utc).isoformat(),
         "priceBasis": price_basis,
         "priceBasisVerified": price_basis_verified,
-        "epsPointInTimeCertified": False,
+        "epsPointInTimeCertified": eps_certified,
         "prices": prices,
-        "eps": _load_cached_eps(symbol_upper),
+        "eps": eps_series,
     }
+
+
+def _apply_xbrl_fundamentals(
+    market: dict[str, Any],
+    prices: list[dict[str, Any]],
+    xbrl_bundle: dict[str, Any] | None,
+) -> bool:
+    """Merge non-None SEC XBRL owner-earnings, stability, and multiple-band fields."""
+    if not isinstance(xbrl_bundle, dict):
+        return False
+    changed = False
+    for key in ("fcfPerShare", "sbcAdjustedFcfPerShare", "fcfConversion", "netShareChange3y"):
+        val = xbrl_bundle.get(key)
+        if _is_finite_number(val):
+            rounded = maybe_round(float(val))
+            if market.get(key) != rounded:
+                market[key] = rounded
+                changed = True
+
+    stability = xbrl_bundle.get("fundamentalStability")
+    if isinstance(stability, dict) and any(v is not None for v in stability.values()):
+        if market.get("fundamentalStability") != stability:
+            market["fundamentalStability"] = stability
+            changed = True
+
+    hist_mults = compute_historical_multiples(prices, xbrl_bundle.get("pitEps") or [])
+    if hist_mults is not None and market.get("historicalMultiples") != hist_mults:
+        market["historicalMultiples"] = hist_mults
+        changed = True
+
+    return changed
 
 
 def main() -> None:
@@ -1011,6 +1115,12 @@ def main() -> None:
             except ValueError as e:
                 logging.warning(f"Failed to update shares for {symbol}: {e}")
 
+        xbrl_bundle = fetch_xbrl_fundamentals(symbol)
+        xbrl_eps = xbrl_bundle.get("pitEps") if isinstance(xbrl_bundle, dict) else None
+        history_payload = build_ticker_history(symbol, xbrl_eps=xbrl_eps)
+        if _apply_xbrl_fundamentals(market, history_payload.get("prices") or [], xbrl_bundle):
+            changed = True
+
         if recompute_derived(config):
             changed = True
 
@@ -1020,7 +1130,6 @@ def main() -> None:
             updated += 1
         configs_cache[symbol] = config
 
-        history_payload = build_ticker_history(symbol)
         save_json(ANALYSIS_DIR / f"{symbol}.history.json", history_payload)
 
     print(f"Updated {updated} analysis config(s)")

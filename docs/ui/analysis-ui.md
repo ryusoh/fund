@@ -127,11 +127,18 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
   `auto_adjust=False`, band polygons clamped flush across `[plotLeft, xToday]`):**
     - _Mode 1 (`eps-corridor`, `Thesis×EPS · cached`):_ When `history.eps` has at
       least two positive points overlapping the past window, scales step-held
-      cached TTM EPS by today's model multiples normalized to the latest cached
-      EPS at `TODAY`. Disclosed in crosshair/details as cached and not strictly
-      point-in-time (`docs/data/pe-forward-pe-pipeline.md`).
+      TTM EPS (certified filing-date PIT via `scripts/analysis/xbrl_fundamentals.py`
+      when `epsPointInTimeCertified: true`, or cached legacy EPS otherwise) by
+      today's model multiples normalized to the latest EPS at `TODAY`. Legacy
+      cached EPS is disclosed in crosshair/details as not strictly point-in-time
+      (`docs/data/pe-forward-pe-pipeline.md`).
     - _Mode 2 (`horizontal-bands`):_ When positive EPS history is absent (e.g.
       `VT`, `AEHR`), plots 1Y closes against horizontal current-thesis bands.
+    - _Snapshot `Quality:` line (`buildDecisionSnapshot`):_ When `market` carries
+      `fcfConversion`, `netShareChange3y`, `historicalMultiples`,
+      `consensusEpsCagr2y`, or `model.preferences.preferredMetric`, emits a
+      compact `Quality:` line in terminal text and populates `qualitySummary`
+      (omitted when absent).
     - Gate 1 (`THESIS BROKEN`) is **not** a chart mode and has **no chart**: on
       desktop the ticker view renders `#decisionChartNote` with the same summary
       text the terminal prints (`buildDecisionSnapshot().text`, headline in red)

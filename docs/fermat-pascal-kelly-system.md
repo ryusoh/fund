@@ -128,18 +128,23 @@ flowchart TD
 
 ### 1.2 Field Ownership & Schema Contracts
 
-- **Pipeline-owned (`sync_configs.py`):** `market.*`, `position.shares`,
-  `derived` (`expectedMultiple`, `expectedCagr`, `kelly`, `entryPriceForTarget`,
-  `edge`), and `<SYM>.history.json`. Live prices, multiples, and engine outputs
-  belong only in pipeline-owned fields and dated historical logs
-  (`decision_journal` and thesis §8.2), never in `belief_state`, scenario notes,
-  or evidence prose.
+- **Pipeline-owned (`sync_configs.py`):** `market.*` (including
+  `nextEarningsDate`, `consensusEpsCagr2y`, `fcfPerShare`,
+  `sbcAdjustedFcfPerShare`, `fcfConversion`, `netShareChange3y`,
+  `fundamentalStability`, `historicalMultiples`, and `insiderActivity`),
+  `position.shares`, `derived` (`expectedMultiple`, `expectedCagr`, `kelly`,
+  `entryPriceForTarget`, `edge`), and `<SYM>.history.json`. Live prices,
+  multiples, and engine outputs belong only in pipeline-owned fields and dated
+  historical logs (`decision_journal` and thesis §8.2), never in `belief_state`,
+  scenario notes, or evidence prose.
 - **Author-owned (Human / `/thesis-update`):** `scenarios[]` (`prob`,
   `growth.epsCagr`, `valuation.exitPe`), optional `drivers`, `belief_state`,
   `predictions[]`, `decision_journal[]` (including optional git-tracked
   `artifact_path` under `docs/` and `thesis_commit` git SHA; local
   `session_id` / `agent_provider` / `resume_hint` live strictly in gitignored
-  `.agents/state/session_index.json`), and `model.preferences.overrides.*`.
+  `.agents/state/session_index.json`), `model.preferences.overrides.*`, and
+  optional `model.preferences.preferredMetric` (`pe` | `pfcf` | `ev_ebitda` |
+  `pb_roe` | `p_affo`).
 - **Dividend yield unit:** `market.dividendYield` is stored in percentage points
   (`0.32` means `0.32%`) and normalized via
   `clamp(dividendYield / 100, 0, 0.25)` in both `sync_configs.py` and
@@ -550,7 +555,8 @@ Full mathematical derivations and `/grill-me` decisions live in
   `make belief-gap`):** Read-only, zero-network CLI matching `lab.js` localhost
   parity (`--ticker`, `--all`, `--snapshot-only`, `--json`, `--eps`):
     1. _Step 0 (Hygiene):_ Flags `FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
-       `EV_MC_DISTORTION`, `JOURNAL_ACTION_CONFLICT`, and `CAP_BREACH`.
+       `EV_MC_DISTORTION`, `FCF_EPS_DIVERGENCE`, `HIGH_DILUTION`,
+       `EXIT_PE_ABOVE_HISTORY`, `JOURNAL_ACTION_CONFLICT`, and `CAP_BREACH`.
     2. _Step 1A (Price-vs-Value Inversion):_ Dual-anchor (`V_buy` primary,
        `V_fair` secondary) exact market-implied `p_bear*`, `g_base*`, uniform
        `Δg*`, and `exitPe_base*`.
@@ -590,7 +596,8 @@ $$
 
 - **Event, Risk-Alert & Calibration Sweeps:**
     - `scripts/analysis/event_scanner.py` scans EDGAR filings
-      (`8-K`, `10-Q`, `10-K`, `S-1`, `424B4`) and journal `review_date`s to emit
+      (`8-K`, `10-Q`, `10-K`, `S-1`, `424B4`), journal `review_date`s, and
+      upcoming `market.nextEarningsDate` (`earnings_upcoming`) to emit
       `data/analysis/event_flags.json` (with structured `errors[]`,
       `edgarCheckedCount`, and optional `edgarSkippedReason` telemetry).
     - `scripts/analysis/risk_alerts.py` (`make risk-alerts`) evaluates
@@ -653,6 +660,25 @@ $$
       `record` / `verify`) maintains the git-tracked Stage-0 "Too Hard / Passed"
       ledger (`data/analysis/passed_tickers.jsonl`) checked before launching
       `/deep-research` or `/watchlist-add` fan-outs.
+    - `scripts/analysis/xbrl_fundamentals.py` (`make xbrl-fundamentals`, fail-open
+      on missing `SEC_USER_AGENT` / `VT`) extracts filing-date-stamped PIT TTM
+      diluted EPS (`epsPointInTimeCertified: true` in `<SYM>.history.json`),
+      owner-earnings `sbcAdjustedFcfPerShare = (OCF - CapEx - SBC) / dilutedShares`,
+      `fcfConversion = FCF / Net Income`, 3Y diluted share-count CAGR
+      (`netShareChange3y`), 0–100 `fundamentalStability`
+      ($\operatorname{clamp}(100(1 - \sigma/\lvert\mu\rvert), 0, 100)$ across
+      Revenue, Net Income, and FCF), and step-held historical P/E quantile bands
+      (`peMedian`, `peP25`, `peP75`, `peP90`, `currentPePercentile`) for
+      `sync_configs.py` and `belief_gap.py` (`FCF_EPS_DIVERGENCE`: `FCF/NI < 70%`
+      or `SBC-adj FCF/EPS < 65%`; `HIGH_DILUTION`: `netShareChange3y > +2.0%/yr`;
+      `EXIT_PE_ABOVE_HISTORY`: Base `exitPe > peP90`).
+    - `scripts/analysis/insider_activity.py` (`make insider-activity`, fail-open
+      on missing `SEC_USER_AGENT` / `VT`) parses Form 4 XML (open-market `P`/`S`
+      only, excluding awards/exercises `A`/`M`/`F` and rejecting `DOCTYPE`/`ENTITY`),
+      aggregates 90d/365d net share flows, detects multi-insider 90d cluster
+      buying (`clusterBuySignal` when $\ge 2$ distinct insiders buy), and feeds
+      `triage_brief.py` alongside `event_scanner.py`'s `earnings_upcoming`
+      (`market.nextEarningsDate` within 14 days).
     - `scripts/analysis/audit_gates.py` (`make audit-gates`) performs the
       read-only quarterly gate-recalibration audit (trailing 12M Ken French `RF`
       vs. `DEFAULT_RISK_FREE_RATE`, `CALIBRATION_ROT` vs. `kellyScale`,
