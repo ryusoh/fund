@@ -383,3 +383,106 @@ class TestMainIntegration:
 
         out = capsys.readouterr().out
         assert "update_fund_data" not in out
+
+
+class TestPostBuyInitiation:
+    def test_remove_from_watchlist_removes_case_insensitively(self, tmp_path: Path) -> None:
+        watchlist = tmp_path / "watchlist.json"
+        watchlist.write_text(json.dumps({"tickers": ["AEHR", "CLS", "NVDA"]}), encoding="utf-8")
+
+        assert mh.remove_from_watchlist("nvda", watchlist) is True
+        assert json.loads(watchlist.read_text(encoding="utf-8")) == {"tickers": ["AEHR", "CLS"]}
+        assert mh.remove_from_watchlist("NVDA", watchlist) is False
+
+    def test_graduate_new_holding_runs_all_steps_when_analysis_config_exists(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        analysis_dir = tmp_path / "analysis"
+        analysis_dir.mkdir()
+        watchlist = analysis_dir / "watchlist.json"
+        watchlist.write_text(json.dumps({"tickers": ["AEHR", "CLS"]}), encoding="utf-8")
+        (analysis_dir / "CLS.json").write_text(
+            json.dumps({"position": {"constraints": {"maxWeight": 0.05}}}),
+            encoding="utf-8",
+        )
+        risk_policy = analysis_dir / "risk_policy.json"
+        risk_policy.write_text(
+            json.dumps({"thematicClusters": [{"id": "ai_capex", "tickers": ["ANET"]}]}),
+            encoding="utf-8",
+        )
+        logos_dir = tmp_path / "logos"
+        logos_dir.mkdir()
+        js_config = tmp_path / "config.js"
+        js_config.write_text("export const TICKER_TO_LOGO_MAP = {};\n", encoding="utf-8")
+
+        recorded: list[list[str]] = []
+
+        def fake_runner(args: list[str]) -> bool:
+            recorded.append(args)
+            return True
+
+        summary = mh.graduate_new_holding(
+            "cls",
+            watchlist_path=watchlist,
+            analysis_dir=analysis_dir,
+            risk_policy_path=risk_policy,
+            logos_dir=logos_dir,
+            js_config_path=js_config,
+            step_runner=fake_runner,
+        )
+
+        assert summary["watchlist_removed"] is True
+        assert summary["failed_steps"] == []
+        assert recorded == [
+            ["scripts.data.update_fund_data"],
+            ["scripts.portfolio.reconcile_holdings", "--create-baseline"],
+            ["scripts.analysis.sync_configs", "--ticker", "CLS"],
+            ["scripts.analysis.scenario_checkpoints", "--ticker", "CLS", "--apply"],
+            ["scripts.analysis.risk_alerts", "--write"],
+        ]
+        assert json.loads(watchlist.read_text(encoding="utf-8")) == {"tickers": ["AEHR"]}
+        followups = summary["followups"]
+        assert isinstance(followups, list)
+        assert any("assets/logos/cls.png" in note for note in followups)
+        assert any("TICKER_TO_LOGO_MAP.CLS" in note for note in followups)
+        assert any("probation_watchlist" in note for note in followups)
+        assert any("thematicClusters" in note for note in followups)
+        assert any("/initiate-position CLS" in note for note in followups)
+
+        out = capsys.readouterr().out
+        assert "Post-initiation summary for CLS" in out
+
+    def test_buy_with_init_flag_invokes_graduate_new_holding(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        holdings = tmp_path / "holdings.json"
+        ledger = tmp_path / "transactions.csv"
+        splits = tmp_path / "splits.csv"
+        _splits(splits)
+        _holdings(holdings, {})
+
+        called: list[str] = []
+
+        def fake_graduate(ticker: str) -> dict[str, object]:
+            called.append(ticker)
+            return {"ticker": ticker}
+
+        monkeypatch.setattr(mh, "graduate_new_holding", fake_graduate)
+
+        mh.main(
+            [
+                "--file",
+                str(holdings),
+                "--transactions",
+                str(ledger),
+                "--splits",
+                str(splits),
+                "buy",
+                "CLS",
+                "10",
+                "50",
+                "--init",
+            ]
+        )
+
+        assert called == ["CLS"]

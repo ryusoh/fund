@@ -3,11 +3,12 @@ import csv
 import json
 import logging
 import os
+import subprocess
 import sys
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -21,6 +22,11 @@ DEFAULT_HOLDINGS_FILE_PATH = BASE_DIR / "data" / DEFAULT_HOLDINGS_FILE_NAME
 DEFAULT_TRANSACTIONS_FILE_NAME = "transactions.csv"
 DEFAULT_TRANSACTIONS_FILE_PATH = BASE_DIR / "data" / DEFAULT_TRANSACTIONS_FILE_NAME
 DEFAULT_SPLITS_FILE_PATH = BASE_DIR / "data" / "split_history.csv"
+DEFAULT_ANALYSIS_DIR = BASE_DIR / "data" / "analysis"
+DEFAULT_WATCHLIST_PATH = DEFAULT_ANALYSIS_DIR / "watchlist.json"
+DEFAULT_RISK_POLICY_PATH = DEFAULT_ANALYSIS_DIR / "risk_policy.json"
+DEFAULT_LOGOS_DIR = BASE_DIR / "assets" / "logos"
+DEFAULT_JS_CONFIG_PATH = BASE_DIR / "js" / "config.js"
 
 BASE_LEDGER_COLUMNS = ["Trade Date", "Order Type", "Security", "Quantity", "Executed Price"]
 OPTIONAL_LEDGER_COLUMNS = ["Fee", "Cashflow Type", "Lot ID", "Lot Allocations"]
@@ -436,7 +442,8 @@ def buy_shares(
             f"Added new ticker {ticker}: Bought {shares_bought} shares at ${purchase_price:.2f}."
         )
         print(
-            f"\nNew ticker {ticker} added. Run these before committing:\n"
+            f"\nNew ticker {ticker} added. Run with --init to auto-graduate watchlist, "
+            f"sync configs, checkpoints, baseline, and alerts, or run manually:\n"
             f"  venv/bin/python -m scripts.data.update_fund_data\n"
             f"  venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker {ticker} --apply\n"
             f"  venv/bin/python scripts/portfolio/reconcile_holdings.py --create-baseline\n"
@@ -518,6 +525,168 @@ def list_holdings(holdings: HoldingsType) -> None:
     logging.info(separator)
 
 
+def remove_from_watchlist(ticker: str, watchlist_path: Path = DEFAULT_WATCHLIST_PATH) -> bool:
+    """Remove ticker from watchlist.json if present; return True if removed."""
+    if not watchlist_path.exists():
+        return False
+    try:
+        payload = json.loads(watchlist_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logging.warning(f"Could not read watchlist file {watchlist_path}: {exc}")
+        return False
+    if not isinstance(payload, dict):
+        return False
+    raw_tickers = payload.get("tickers")
+    if not isinstance(raw_tickers, list):
+        return False
+
+    symbol = ticker.upper()
+    normalized = sorted({str(t).strip().upper() for t in raw_tickers if str(t).strip()})
+    if symbol not in normalized:
+        return False
+
+    payload["tickers"] = [t for t in normalized if t != symbol]
+    watchlist_path.write_text(json.dumps(payload, indent=4) + "\n", encoding="utf-8")
+    logging.info(f"Removed {symbol} from watchlist {watchlist_path}.")
+    return True
+
+
+def _run_module_step(module_args: List[str]) -> bool:
+    """Run a repository Python module step and return True on exit code 0."""
+    cmd = [sys.executable, "-m", *module_args]
+    proc = subprocess.run(cmd, cwd=BASE_DIR, check=False)
+    if proc.returncode != 0:
+        logging.warning(f"Step failed ({proc.returncode}): {' '.join(cmd)}")
+        return False
+    return True
+
+
+def _has_logo_map_entry(ticker: str, js_config_path: Path) -> bool:
+    if not js_config_path.exists():
+        return False
+    text = js_config_path.read_text(encoding="utf-8")
+    return any(token in text for token in (f"    {ticker}:", f"'{ticker}':", f'"{ticker}":'))
+
+
+def audit_initiation_followups(
+    ticker: str,
+    *,
+    analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
+    risk_policy_path: Path = DEFAULT_RISK_POLICY_PATH,
+    logos_dir: Path = DEFAULT_LOGOS_DIR,
+    js_config_path: Path = DEFAULT_JS_CONFIG_PATH,
+) -> List[str]:
+    """Return human/agent follow-up reminders after initiating a new holding."""
+    symbol = ticker.upper()
+    notes: List[str] = []
+
+    logo_file = logos_dir / f"{symbol.lower()}.png"
+    if not logo_file.exists():
+        notes.append(f"Add logo asset: assets/logos/{symbol.lower()}.png")
+    if not _has_logo_map_entry(symbol, js_config_path):
+        notes.append(f"Add TICKER_TO_LOGO_MAP.{symbol} entry in js/config.js")
+
+    config_path = analysis_dir / f"{symbol}.json"
+    if not config_path.exists():
+        notes.append(
+            f"No analysis config at data/analysis/{symbol}.json — run /watchlist-add {symbol} "
+            f"(or /deep-research + /thesis-update) to create thesis & scenarios."
+        )
+        return notes
+
+    try:
+        cfg = json.loads(config_path.read_text(encoding="utf-8"))
+        max_weight = (
+            cfg.get("position", {}).get("constraints", {}).get("maxWeight")
+            if isinstance(cfg, dict)
+            else None
+        )
+        if isinstance(max_weight, (int, float)) and max_weight <= 0.05:
+            notes.append(
+                f"position.constraints.maxWeight is {max_weight:.2f} (probation_watchlist); "
+                f"review tier promotion with user sign-off to avoid CAP_BREACH alerts."
+            )
+    except (OSError, json.JSONDecodeError):
+        pass
+
+    if risk_policy_path.exists():
+        try:
+            policy = json.loads(risk_policy_path.read_text(encoding="utf-8"))
+            clusters = policy.get("thematicClusters", []) if isinstance(policy, dict) else []
+            in_cluster = any(
+                symbol in (c.get("tickers") or []) for c in clusters if isinstance(c, dict)
+            )
+            if not in_cluster:
+                notes.append(
+                    f"Check if {symbol} belongs in a thematicClusters entry in "
+                    f"data/analysis/risk_policy.json."
+                )
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    notes.append(
+        f"Run /initiate-position {symbol} (or /thesis-update {symbol}) to log the BUY entry "
+        f"in decision_journal and update docs/thesis/{symbol}.md from WATCH to held."
+    )
+    return notes
+
+
+def graduate_new_holding(
+    ticker: str,
+    *,
+    watchlist_path: Path = DEFAULT_WATCHLIST_PATH,
+    analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
+    risk_policy_path: Path = DEFAULT_RISK_POLICY_PATH,
+    logos_dir: Path = DEFAULT_LOGOS_DIR,
+    js_config_path: Path = DEFAULT_JS_CONFIG_PATH,
+    step_runner: Optional[Callable[[List[str]], bool]] = None,
+) -> Dict[str, object]:
+    """Run deterministic post-buy graduation steps for a newly initiated ticker."""
+    symbol = ticker.upper()
+    runner = step_runner or _run_module_step
+    removed_from_watchlist = remove_from_watchlist(symbol, watchlist_path)
+
+    steps_to_run: List[List[str]] = [
+        ["scripts.data.update_fund_data"],
+        ["scripts.portfolio.reconcile_holdings", "--create-baseline"],
+    ]
+    if (analysis_dir / f"{symbol}.json").exists():
+        steps_to_run.extend(
+            [
+                ["scripts.analysis.sync_configs", "--ticker", symbol],
+                ["scripts.analysis.scenario_checkpoints", "--ticker", symbol, "--apply"],
+                ["scripts.analysis.risk_alerts", "--write"],
+            ]
+        )
+
+    failed_steps = [" ".join(step) for step in steps_to_run if not runner(step)]
+    followups = audit_initiation_followups(
+        symbol,
+        analysis_dir=analysis_dir,
+        risk_policy_path=risk_policy_path,
+        logos_dir=logos_dir,
+        js_config_path=js_config_path,
+    )
+
+    print(f"\nPost-initiation summary for {symbol}:")
+    print(f"  - watchlist.json removed: {removed_from_watchlist}")
+    print(f"  - pipeline steps run: {len(steps_to_run) - len(failed_steps)}/{len(steps_to_run)}")
+    if failed_steps:
+        print(f"  - failed steps: {', '.join(failed_steps)}")
+    if followups:
+        print("  - remaining manual/agent follow-ups:")
+        for item in followups:
+            print(f"    * {item}")
+
+    return {
+        "ticker": symbol,
+        "watchlist_removed": removed_from_watchlist,
+        "steps_run": len(steps_to_run),
+        "failed_steps": failed_steps,
+        "followups": followups,
+    }
+
+
 def _cashflow_type_arg(raw: str) -> str:
     normalized = raw.strip().title()
     if normalized not in ("External", "Internal"):
@@ -571,6 +740,11 @@ def main(argv: Optional[List[str]] = None) -> None:
         type=str,
         default=None,
         help="Optional decision_journal linkage ID (e.g. ANET:2026-12-09:BUY)",
+    )
+    buy_parser.add_argument(
+        "--init",
+        action="store_true",
+        help="Run post-initiation graduation (remove from watchlist, sync configs, checkpoints, baseline, alerts)",
     )
 
     sell_parser = subparsers.add_parser("sell", help="Record a sell transaction")
@@ -631,6 +805,8 @@ def main(argv: Optional[List[str]] = None) -> None:
                 lot_id=lot_id if persist_lot else None,
                 decision_id=args.decision_id,
             )
+            if args.init:
+                graduate_new_holding(ticker)
     elif args.command == "sell":
         try:
             shares_to_sell = Decimal(args.shares)

@@ -19,6 +19,8 @@ def _run(args: argparse.Namespace) -> None:
         if not all([args.ticker, args.shares, args.price]):
             raise SystemExit(f"{args.action} requires ticker, shares, and price")
         cmd_args.extend([args.ticker, args.shares, args.price])
+        if args.action == "buy" and getattr(args, "init", False):
+            cmd_args.append("--init")
 
     original_argv = sys.argv
     sys.argv = cmd_args
@@ -52,6 +54,11 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument("ticker", nargs="?", help="Stock ticker symbol")
     parser.add_argument("shares", nargs="?", help="Number of shares")
     parser.add_argument("price", nargs="?", help="Price per share")
+    parser.add_argument(
+        "--init",
+        action="store_true",
+        help="On buy: run post-initiation graduation (watchlist, sync, checkpoints, baseline, alerts)",
+    )
     parser.set_defaults(func=_run)
 
     # Optional: argcomplete dynamic ticker completion from holdings file

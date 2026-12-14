@@ -1,15 +1,23 @@
 {
-  "generatedAt": "2026-12-12T00:50:01.116323+00:00",
-  "asOf": "2026-12-12",
+  "generatedAt": "2026-12-14T05:30:42.739986+00:00",
+  "asOf": "2026-12-14",
   "consecutiveEdgarErrors": {},
   "alerts": [
     {
-      "id": "CAP_BREACH:NVDA",
+      "id": "CAP_BREACH:PDD",
+      "severity": "CRITICAL",
+      "category": "sizing",
+      "ticker": "PDD",
+      "title": "PDD weight 20.0% breaches cap (RICH)",
+      "detail": "weight 20.0% exceeds cap 15% + deadband 1.5% (zone: RICH)"
+    },
+    {
+      "id": "CAP_BREACH:ANET",
       "severity": "WARN",
       "category": "sizing",
-      "ticker": "NVDA",
-      "title": "NVDA weight 6.6% breaches cap (BUY)",
-      "detail": "weight 6.6% exceeds cap 5% + deadband 0.5% (zone: BUY)"
+      "ticker": "ANET",
+      "title": "ANET weight 27.6% breaches cap (FAIR)",
+      "detail": "weight 27.6% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     }
   ]
 }

@@ -3,9 +3,9 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-12T00:49:57.341840+00:00",
+        "asOf": "2026-12-14T05:30:41.750421+00:00",
         "timezone": "UTC",
-        "source": "watchlist-add"
+        "source": "analysis-sync"
     },
     "model": {
         "version": "1.0.0",
@@ -32,24 +32,24 @@
     "market": {
         "price": 127.53,
         "eps": 9.31,
-        "forwardEps": 16.6517,
+        "forwardEps": 16.6414,
         "pe": 13.6982,
-        "forwardPe": 7.6587,
-        "pegRatio": 0.15,
+        "forwardPe": 7.6634,
+        "pegRatio": 0.14,
         "beta": 2.318,
         "marketCap": 3060719943680.0,
-        "enterpriseValue": 2954661986304.0,
+        "enterpriseValue": 3001701892096.0,
         "ebitda": 243280003072.0,
-        "dividendYield": 0.8,
+        "dividendYield": 0.78,
         "currency": "USD",
-        "fiftyDayAverage": 186.9036,
-        "twoHundredDayAverage": 200.5216,
-        "averageVolume": 207623995.0,
-        "averageDailyVolume10Day": 262207070.0,
+        "fiftyDayAverage": 184.837,
+        "twoHundredDayAverage": 200.2348,
+        "averageVolume": 208687756.0,
+        "averageDailyVolume10Day": 271201580.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 123.88,
-        "marketDataUpdatedAt": "2026-12-12T00:49:57.211972+00:00",
-        "evToEbitda": 12.1451
+        "marketDataUpdatedAt": "2026-12-14T05:30:40.854736+00:00",
+        "evToEbitda": 12.3385
     },
     "risk": {
         "volatility": 0.5353,
@@ -170,12 +170,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1324,
-        "expectedMultiple": 1.8619,
+        "expectedCagr": 0.1322,
+        "expectedMultiple": 1.8601,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.1302,
-            "scaledKelly": 0.0651
+            "fullKelly": 0.1296,
+            "scaledKelly": 0.0648
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
@@ -424,6 +424,23 @@
             },
             "review_date": "2027-03-05",
             "artifact_path": "docs/research/tickers/nvda-initial-thesis.md"
+        },
+        {
+            "date": "2026-12-11",
+            "action": "BUY",
+            "shares_changed": 720.7313,
+            "situation": "Initiated 720.7313 shares at $125.0633 avg ($90,137.05 cost basis across 3 tranches) funded by trimming ANET (418 shares) and PDD (138 shares). Lifted the initial WATCH override at $125.06 (below V_buy $134.53; expectedCagr 13.56%, scaledKelly 6.93%) while maintaining the 15% cyclical_or_discount cap (position.constraints.maxWeight = 0.15) and ai_capex cluster discipline until FY27 10-K ICFR remediation and regulatory/leasing clarity.",
+            "alternatives_rejected": [
+                "Remain at 0 shares (WATCH) until FY27 10-K (rejected: ~48% drawdown below $134.53 V_buy offered sufficient margin of safety to start a ~6.6% position funded by trimming higher-multiple ANET and PDD).",
+                "Size up to a 25% core_compounder cap immediately (rejected: unresolved ICFR material weaknesses, NDCA/DOJ/SEC/Taiwan probes, and Dec 10 overseas leasing shift warrant the 15% cyclical_or_discount cap)."
+            ],
+            "expected_outcomes": {
+                "Rubin ramp executes while ASIC competition, leasing friction, and governance discount cap 5Y CAGR near ~8% (Base)": 0.5,
+                "Regulatory/ICFR probes escalate, margin cracks <67%, or $668B commitments meet capex digestion (Bear)": 0.3,
+                "Governance clears cleanly and full-stack AI dominance drives ~20% EPS CAGR (Bull)": 0.2
+            },
+            "review_date": "2027-03-05",
+            "artifact_path": "docs/thesis/NVDA.md"
         }
     ]
 }

@@ -19,7 +19,7 @@
     - Kelly scale: 0.5
 
 - **Position**
-    - Watchlist: 0 shares (tracked via `data/analysis/watchlist.json`); live portfolio data is pipeline-owned — see `data/analysis/NVDA.json`.
+    - Live shares / portfolio weight: pipeline-owned — see `data/analysis/NVDA.json` (`position` block, synced from holdings by `sync_configs`) and the analysis lab. Do not hand-copy numbers here.
     - Constraints: min 0%, max 15%
     - Max Kelly weight (model): a model output, not a fixed number — see `data/analysis/NVDA.json` `derived.kelly` and the analysis lab.
 
@@ -41,7 +41,7 @@
 ### 1.2 Why this is in my universe
 
 - Thesis type:
-    - Watchlist (`WATCH`, 0 shares): dominant AI compute/networking franchise in an acute governance, regulatory, and capital-structure transition after an operational boom and ~48% equity drawdown.
+    - Active `cyclical_or_discount` position (`BUY`, initiated `2026-12-11`): dominant AI compute/networking franchise in an acute governance, regulatory, and capital-structure transition after an operational boom and ~48% equity drawdown.
 - My edge / variant perception vs market:
     - The market is wrestling with whether NVIDIA is a cheap mega-cap compounder or a cyclical peak wrapped in a governance/export-control scandal. Separating real operating earnings (`$8.36` TTM Operating Non-GAAP EPS including SBC, stripping `+$30.97B` equity-securities marks) from balance-sheet mark-to-market noise, `$668B` off-BS commitment leverage, and the Dec 10 overseas leasing overhaul prevents chasing optical P/E without prematurely dismissing CUDA/rack-scale durability.
 
@@ -224,7 +224,7 @@ Pipeline-owned engine outputs live in `data/analysis/NVDA.json` (`derived.*`) an
 
 - Benchmark: `6.5%`; Target hurdle: `12%`.
 - Explicit Gate 1 thesis-intact assessment (`belief_state.thesis_intact_probability = 0.65`, distinct from legacy `probability = 0.50` and `confidence = 0.55`): the core CUDA + NVLink + Vera Rubin compute-and-networking moat remains intact (`$115.84B` Q3 revenue, `74.8%` GM, `$130.0B` Q4 guide), while the `~35%` structural break hazard reflects unresolved NDCA grand jury / DOJ / SEC / Commerce / Taiwan export-control probes, Item 4 ICFR material weaknesses with FY26 PwC non-reliance, `2026-12-10` forced overseas retained-ownership leasing, and `$668.0B` off-balance-sheet commitment/guarantee leverage against Broadcom/Google custom-ASIC competition.
-- Even where headline scenario CAGR clears the `12%` hurdle at depressed multiples (`$125.57` vs `$8.36` Operating EPS), **positive Kelly sizing is overridden to `WATCH` (0 shares)** by three non-price constraints: (1) unresolved criminal/regulatory/ICFR binary outcomes, (2) unquantified accounting/capital-intensity impacts of the `2026-12-10` overseas leasing overhaul, and (3) portfolio-level `ai_capex` cluster concentration (`ANET` + `GOOG` already `>52%` direct weight before `VT` look-through).
+- At `$125.06` avg entry (below `V_buy` `$134.53`), the initial `WATCH` override was lifted on `2026-12-11` for a `720.7313`-share starter position (~6.6% weight, funded by trimming `ANET` and `PDD`), while three non-price constraints still cap sizing under the `15%` `cyclical_or_discount` ceiling: (1) unresolved criminal/regulatory/ICFR binary outcomes, (2) unquantified accounting/capital-intensity impacts of the `2026-12-10` overseas leasing overhaul, and (3) portfolio-level `ai_capex` cluster concentration (`ANET` + `GOOG` + `NVDA` monitored against `risk_policy.json`'s `60%` warn cap).
 
 ---
 
@@ -234,8 +234,8 @@ Pipeline-owned engine outputs live in `data/analysis/NVDA.json` (`derived.*`) an
 
 - Live shares / portfolio weight: pipeline-owned — see `data/analysis/NVDA.json` (`position` block, synced from holdings by `sync_configs`). Hard constraint: `15%` (`position.constraints.maxWeight: 0.15`, `cyclical_or_discount` tier while ICFR/regulatory/leasing probes remain open; promotable to `25%` `core_compounder` after a clean FY27 10-K and bounded probe resolution).
 - Entry / add rules:
-    - Do **not** initiate while ICFR remediation, NDCA grand jury / Taiwan export-control outcomes, and Dec 10 leasing accounting remain opaque, **or** while total portfolio `ai_capex` cluster weight remains near `risk_policy.json`'s `0.60` warn cap unless explicitly re-budgeted against `ANET`/`GOOG`.
-    - Re-evaluate for a starter (`<= 2%`, well within the `15%` cap and portfolio correlation budget) once Q4 FY27 / FY27 10-K confirms zero restatement, regulatory/export exposures are bounded, and expected CAGR remains `>= 12%`.
+    - Do **not** add above the `15%` `cyclical_or_discount` cap or breach `risk_policy.json`'s `ai_capex` cluster budget while ICFR remediation, NDCA grand jury / Taiwan export-control outcomes, and Dec 10 leasing accounting remain opaque.
+    - Re-evaluate for promotion toward `25%` `core_compounder` only after Q4 FY27 / FY27 10-K confirms zero restatement, regulatory/export exposures are bounded, and expected CAGR remains `>= 12%`.
 - Trim / exit rules:
     - Thesis-kill triggers in §3.2 (`thesis_intact_probability < 0.15`, restatement, `>= $5B` enforcement/ban, or structural GM `< 62%` bust).
 
@@ -280,6 +280,16 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
     - Offsetting competitive & cycle signal: Celestica's [Oct 26, 2026 8-K Ex. 99.1](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000049/cls-20260930prcondensedfs.htm) (`$40.0B` FY27 outlook), [Q3 2026 10-Q](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000050/cls-20260930.htm), and partner releases corroborate accelerating non-NVIDIA rack-scale ecosystems (`Google TPU` U.S. expansion, `OpenAI/Broadcom Jalapeno` inference racks, and `AMD Helios MI450` racks with `DS6010` `UALoE/UEC` scale-up switches) alongside downstream hardware working-capital stretch (`CLS` `$4.51B` inventory, `$700.8M` sold A/R, projected 2027 net use of cash). Updated [cloud-ai-ecosystem](industry/cloud-ai-ecosystem.md) and [ai-networking](industry/ai-networking.md).
 - Impact on scenarios:
     - **Scenarios (`0.20 / 0.50 / 0.30`, `20% / 8% / -10%`, `24x / 18x / 12x`), `overrides.eps` (`$8.36`), and `thesis_intact_probability` (`0.65`) unchanged.** Scheduled review remains `2027-03-05`.
+
+#### 2026-12-11 – Position initiation (720.7313 shares @ $125.06 avg)
+
+- What happened:
+    - Initiated `720.7313` shares at `$125.0633` avg (`$90,137.05` cost basis across 3 tranches in `data/transactions.csv`), funded by trimming `ANET` (`418` shares) and `PDD` (`138` shares).
+    - Updated `position.constraints.maxWeight` to `0.15` (`cyclical_or_discount` tier), added `NVDA` to `risk_policy.json`'s `ai_capex` cluster (`5f35abceb`), and seeded 10 annual `checkpoint:NVDA:*` EPS checkpoints.
+- Impact on scenarios & assumptions:
+    - **Scenarios (`0.20 / 0.50 / 0.30`, `20% / 8% / -10%`, `24x / 18x / 12x`), `overrides.eps` (`$8.36`), and `thesis_intact_probability` (`0.65`) unchanged.**
+- Action:
+    - **`BUY` / `720.7313` shares** (lifted `WATCH` override below `$134.53` `V_buy`, sized within the `15%` `cyclical_or_discount` cap). Next formal review **`2027-03-05`** (Q4 FY27 earnings & FY27 10-K window).
 
 #### 2026-12-11 – Initial watchlist onboarding from deep-research run
 
