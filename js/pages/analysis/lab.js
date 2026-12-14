@@ -23,6 +23,7 @@ let paneRoot = null;
 let decisionBoardEl = null;
 let decisionChartCanvas = null;
 let decisionChartWrap = null;
+let decisionChartLegend = null;
 let decisionChartNote = null;
 let detachChartInteractions = null;
 
@@ -65,6 +66,11 @@ const PANE_MARKUP = `
                     ></canvas>
                 </div>
                 <div
+                    class="chart-legend decision-chart-legend"
+                    id="decisionChartLegend"
+                    aria-label="Decision chart legend"
+                ></div>
+                <div
                     class="decision-note is-hidden"
                     id="decisionChartNote"
                     role="note"
@@ -80,9 +86,11 @@ const PANE_CHART_COLORS = {
     divider: 'rgba(255, 255, 255, 0.25)',
     frameBorder: 'rgba(128, 128, 128, 0.5)',
     line: '#c9d1d9',
+    current: '#ffffff',
     muted: '#8b949e',
     gold: '#f0b90b',
     green: '#34a853',
+    greenDeep: '#81c995',
     greenFill: 'rgba(29, 92, 46, 0.36)',
     greenDeepFill: 'rgba(29, 92, 46, 0.50)',
     fairFill: 'rgba(13, 18, 30, 0.26)',
@@ -437,6 +445,7 @@ function resolvePaneElements(rootEl) {
     decisionBoardEl = rootEl.querySelector('#decisionBoard');
     decisionChartCanvas = rootEl.querySelector('#decisionChartCanvas');
     decisionChartWrap = rootEl.querySelector('#decisionChartWrap');
+    decisionChartLegend = rootEl.querySelector('#decisionChartLegend');
     decisionChartNote = rootEl.querySelector('#decisionChartNote');
 }
 
@@ -622,6 +631,29 @@ function renderDecisionNote(noteEl, snapshot, fallbackSymbol) {
     );
 }
 
+function renderDecisionLegend(legendEl, colors) {
+    if (!legendEl) {
+        return;
+    }
+    const items = [
+        { label: 'Current', color: colors.current || '#ffffff' },
+        { label: 'Sell', color: colors.red || '#ea4335' },
+        { label: 'Rich', color: colors.gold || '#f0b90b' },
+        { label: 'Buy', color: colors.green || '#34a853' },
+        { label: 'Deep', color: colors.greenDeep || '#81c995' },
+    ];
+    legendEl.replaceChildren(
+        ...items.map(({ label, color }) => {
+            const item = makeEl('div', 'legend-item');
+            const swatch = makeEl('span', 'legend-swatch');
+            swatch.style.background = 'none';
+            swatch.style.backgroundColor = color;
+            item.append(swatch, makeEl('span', null, label));
+            return item;
+        })
+    );
+}
+
 function renderTickerDecision(config, snapshot) {
     if (!config) {
         return;
@@ -631,6 +663,12 @@ function renderTickerDecision(config, snapshot) {
     const thesisBroken = Boolean(config.decision?.gate1Broken);
     if (decisionChartWrap) {
         decisionChartWrap.classList.toggle('is-hidden', thesisBroken);
+    }
+    if (decisionChartLegend) {
+        if (!thesisBroken) {
+            renderDecisionLegend(decisionChartLegend, PANE_CHART_COLORS);
+        }
+        decisionChartLegend.classList.toggle('is-hidden', thesisBroken);
     }
     if (decisionChartNote) {
         if (thesisBroken) {

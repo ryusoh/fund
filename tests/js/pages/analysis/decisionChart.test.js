@@ -458,15 +458,34 @@ describe('decisionChart (WO4)', () => {
             })
         );
 
-        const pastHit = resolveCrosshairHit(geo.plotLeft + 25, geo);
-        const pastSnap = buildValuationCrosshairSnapshot(pastHit, geo, goog, {});
-        expect(pastSnap.chartKey).toBe('valuation');
-        expect(pastSnap.series.map((s) => s.label)).toEqual(['GOOG', 'Zone']);
+        const untrackedPastHit = resolveCrosshairHit(geo.plotLeft + 25, geo);
+        const untrackedPastSnap = buildValuationCrosshairSnapshot(untrackedPastHit, geo, goog, {});
+        expect(untrackedPastSnap.chartKey).toBe('valuation');
+        expect(untrackedPastSnap.series.map((s) => s.label)).toEqual(['GOOG', 'Zone']);
+
+        const trackedPastHit = resolveCrosshairHit(geo.xToday - 15, geo);
+        const trackedPastSnap = buildValuationCrosshairSnapshot(trackedPastHit, geo, goog, {});
+        expect(trackedPastSnap.series.map((s) => s.label)).toEqual([
+            'GOOG',
+            'Zone',
+            'Sell',
+            'Rich',
+            'Buy',
+            'Deep',
+        ]);
 
         const futureHit = resolveCrosshairHit(geo.xToday + 40, geo);
         const futureSnap = buildValuationCrosshairSnapshot(futureHit, geo, goog, {});
         expect(futureSnap.dateLabel).toContain('Y');
-        expect(futureSnap.series.map((s) => s.label)).toEqual(['Bull', 'Base', 'Bear', 'Buy ≤']);
+        expect(futureSnap.series.map((s) => s.label)).toEqual([
+            'Bull',
+            'Base',
+            'Bear',
+            'Sell',
+            'Rich',
+            'Buy',
+            'Deep',
+        ]);
 
         const canvas = makeStubCanvas(672, 226);
         renderDecisionChart(canvas, { config: goog, history, decision, metrics }, {}, futureHit);
@@ -827,6 +846,83 @@ describe('decisionChart (WO4)', () => {
 
         const trackedHit = resolveCrosshairHit(geoWithRef.pastPoints[2].x, geoWithRef);
         const trackedSnap = buildValuationCrosshairSnapshot(trackedHit, geoWithRef, goog, {});
-        expect(trackedSnap.series.map((s) => s.label)).toEqual(['GOOG', 'Zone']);
+        expect(trackedSnap.series.map((s) => s.label)).toEqual([
+            'GOOG',
+            'Zone',
+            'Sell',
+            'Rich',
+            'Buy',
+            'Deep',
+        ]);
+    });
+
+    it('renders band and current prices as collision-packed dark pills without bare band labels', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const history = loadJson('data/analysis/GOOG.history.json');
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(
+            goog,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
+
+        const canvas = makeStubCanvas(672, 226);
+        const geo = renderDecisionChart(
+            canvas,
+            { config: goog, history, decision, metrics, horizonMode: '2y' },
+            {}
+        );
+
+        const drawnTextOps = canvas.ops.filter((op) => op[0] === 'fillText');
+        const drawnTexts = drawnTextOps.map((op) => String(op[1]));
+        expect(drawnTexts).not.toContain('SELL');
+        expect(drawnTexts).not.toContain('RICH');
+        expect(drawnTexts).not.toContain('BUY');
+        expect(drawnTexts).not.toContain('DEEP');
+
+        const leftBandTexts = drawnTextOps.filter(
+            (op) => op[2] > geo.plotLeft && op[2] < geo.xToday && String(op[1]).startsWith('$')
+        );
+        expect(leftBandTexts.length).toBe(4);
+        const sortedLeftY = leftBandTexts.map((op) => op[3]).sort((a, b) => a - b);
+        for (let i = 1; i < sortedLeftY.length; i++) {
+            expect(sortedLeftY[i] - sortedLeftY[i - 1]).toBeGreaterThanOrEqual(CHART_FONT_SIZE + 8);
+        }
+
+        const currentPriceTexts = drawnTextOps.filter(
+            (op) => op[2] >= geo.xToday && op[2] < geo.xToday + 30 && String(op[1]).startsWith('$')
+        );
+        expect(currentPriceTexts.length).toBe(1);
+        const pillBoxes = canvas.ops.filter(
+            (op) => op[0] === 'roundRect' && op[2] >= geo.plotTop && op[4] >= CHART_FONT_SIZE + 8
+        );
+        expect(pillBoxes.length).toBeGreaterThanOrEqual(5);
+
+        // Tightly clustered bands force collision packing while staying inside plotHeight
+        const tightCanvas = makeStubCanvas(672, 160);
+        const tightDecision = {
+            ...decision,
+            bands: { strongBuy: 198, buy: 200, fair: 202, sell: 204 },
+        };
+        const tightGeo = renderDecisionChart(
+            tightCanvas,
+            { config: goog, history, decision: tightDecision, metrics, horizonMode: '2y' },
+            {}
+        );
+        const tightBandOps = tightCanvas.ops.filter(
+            (op) =>
+                op[0] === 'fillText' &&
+                op[2] > tightGeo.plotLeft &&
+                op[2] < tightGeo.xToday &&
+                String(op[1]).startsWith('$')
+        );
+        expect(tightBandOps.length).toBe(4);
+        const tightY = tightBandOps.map((op) => op[3]).sort((a, b) => a - b);
+        for (let i = 1; i < tightY.length; i++) {
+            expect(tightY[i] - tightY[i - 1]).toBeGreaterThanOrEqual(CHART_FONT_SIZE + 8);
+        }
     });
 });

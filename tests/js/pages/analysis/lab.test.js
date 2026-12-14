@@ -554,14 +554,26 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(lab.getTickerDecisionSnapshot('UNKNOWN')).toBeNull();
 
         const broken = lab.showTickerDecision('CBRS');
+        const legend = root.querySelector('#decisionChartLegend');
         expect(broken.text).toContain('Gate 1 THESIS BROKEN');
         expect(wrap.classList.contains('is-hidden')).toBe(true);
+        expect(legend.classList.contains('is-hidden')).toBe(true);
         expect(note.classList.contains('is-hidden')).toBe(false);
         expect(note.textContent).toContain('Gate 1 THESIS BROKEN');
 
         lab.showTickerDecision('GOOG');
         expect(note.classList.contains('is-hidden')).toBe(true);
         expect(wrap.classList.contains('is-hidden')).toBe(false);
+        expect(legend.classList.contains('is-hidden')).toBe(false);
+        const legendItems = [...legend.querySelectorAll('.legend-item')];
+        expect(legendItems.map((el) => el.textContent.trim())).toEqual([
+            'Current',
+            'Sell',
+            'Rich',
+            'Buy',
+            'Deep',
+        ]);
+        expect(legendItems.every((el) => !el.hasAttribute('data-series'))).toBe(true);
         const boardSnap = lab.showDecisionBoard();
         expect(boardSnap.rows).toHaveLength(6);
         expect(lab.getActiveAnalysisConfig()).toBeNull();

@@ -174,7 +174,18 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
       and three scenario total-return account-value rays $V_i(t) = P_0(1 + r_i)^t$
       over a shaded Bear–Bull envelope (`Scenario range (3 states)`), with
       greedily packed right-edge end-value labels.
+- **Today price pills & bottom `.chart-legend` (`#decisionChartLegend`):**
+    - `TODAY` (`xToday`) displays color-coded formatted prices inside dark rounded
+      pills (`rgba(0, 0, 0, 0.45)`, matching right-edge scenario labels): the
+      four valuation thresholds (`Sell`, `Rich`, `Buy`, `Deep`) are
+      collision-packed just left of `xToday`, and the current price (`Current`,
+      white) is anchored just right of `xToday` beside the white dot.
+    - `#decisionChartLegend` renders the semantic swatches (`Current`, `Sell`,
+      `Rich`, `Buy`, `Deep`) in the 36px footer slot below `#decisionChartWrap` on
+      desktop (matching `#runningAmountSection`, hidden below 768px and hidden
+      for Gate 1 broken notes).
 - **Hover crosshair (`attachDecisionChartInteractions`):** rAF-throttled pointer
-  tracking renders past (`Date · Raw/Legacy Close · Historical Implied Zone ·
-EPS caveat`) or future (`Date (+X.Xy) · Bear/Base/Bull Total Value · Buy/Fair
-Entry Value`) readouts via `updateCrosshairUI` (`js/transactions/chart/interaction.js`).
+  tracking renders past (`Date · Raw/Legacy Close · Zone · Sell/Rich/Buy/Deep` on
+  tracked dates, or `Hist P/E` on untracked dates) or future (`Date (+X.Xy) ·
+Bull/Base/Bear · Sell/Rich/Buy/Deep`) readouts via `updateCrosshairUI`
+  (`js/transactions/chart/interaction.js`).

@@ -810,6 +810,7 @@ export function resolveCrosshairHit(pointerX, geometry) {
             y: geometry.yScale(pt.close),
             date: pt.d,
             close: pt.close,
+            bands: pt.bands || null,
             priceBasis: geometry.priceBasis,
             priceBasisVerified: geometry.priceBasisVerified,
             basisLabel,
@@ -850,6 +851,7 @@ export function resolveCrosshairHit(pointerX, geometry) {
         bullValue: rayValue('bull'),
         baseValue: rayValue('base'),
         bearValue: rayValue('bear'),
+        bands: futureBands || null,
         buyEntryValue: futureBands ? futureBands.buy : null,
         fairEntryValue: futureBands ? futureBands.fair : null,
         hasScaleBreak: geometry.hasScaleBreak,
@@ -1094,7 +1096,7 @@ function paintUntrackedPeReference(ctx, geometry) {
 }
 
 function paintZoneBands(ctx, geometry, colors) {
-    const { futureCurves, yScale, plotTop, plotBottom, xToday } = geometry;
+    const { futureCurves, yScale, plotTop, plotBottom } = geometry;
 
     paintUntrackedPeReference(ctx, geometry);
 
@@ -1115,7 +1117,7 @@ function paintZoneBands(ctx, geometry, colors) {
     });
 
     const pastBorderSpecs = [
-        { key: 'strongBuy', color: colors.green || '#34a853' },
+        { key: 'strongBuy', color: colors.greenDeep || '#81c995' },
         { key: 'buy', color: colors.green || '#34a853' },
         { key: 'fair', color: colors.gold || '#f0b90b' },
         { key: 'sell', color: colors.red || '#ea4335' },
@@ -1134,25 +1136,6 @@ function paintZoneBands(ctx, geometry, colors) {
             false
         );
     });
-
-    if (geometry.bandToday) {
-        const tags = [
-            { label: 'SELL', val: geometry.bandToday.sell, color: colors.red || '#ea4335' },
-            { label: 'RICH', val: geometry.bandToday.fair, color: colors.gold || '#f0b90b' },
-            { label: 'BUY', val: geometry.bandToday.buy, color: colors.green || '#34a853' },
-            { label: 'DEEP', val: geometry.bandToday.strongBuy, color: colors.green || '#34a853' },
-        ];
-        ctx.save();
-        ctx.font = CHART_FONT_FAMILY;
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        tags.forEach((tag) => {
-            const y = clamp(yScale(tag.val), plotTop + 6, plotBottom - 6);
-            ctx.fillStyle = colorWithAlpha(tag.color, 0.78);
-            ctx.fillText(tag.label, xToday - 4, y);
-        });
-        ctx.restore();
-    }
 }
 
 function paintAxesAndGrid(ctx, geometry, colors) {
@@ -1178,7 +1161,7 @@ function paintAxesAndGrid(ctx, geometry, colors) {
         ctx.moveTo(plotLeft, tick.y);
         ctx.lineTo(plotRight, tick.y);
         ctx.stroke();
-        ctx.fillStyle = tick.isAnchor ? colors.gold || '#f0b90b' : colors.muted || '#8b949e';
+        ctx.fillStyle = colors.muted || '#8b949e';
         ctx.fillText(formatCompactPriceValue(tick.value), plotLeft - (isMobile ? 8 : 10), tick.y);
     });
 
@@ -1234,7 +1217,7 @@ function paintCurvesAndRays(ctx, geometry, colors) {
     } = geometry;
 
     const bandKeys = [
-        { key: 'strongBuy', color: colors.green || '#34a853' },
+        { key: 'strongBuy', color: colors.greenDeep || '#81c995' },
         { key: 'buy', color: colors.green || '#34a853' },
         { key: 'fair', color: colors.gold || '#f0b90b' },
         { key: 'sell', color: colors.red || '#ea4335' },
@@ -1384,12 +1367,140 @@ function paintTodayAndHistory(ctx, geometry, colors) {
 
     if (isFinitePositive(todayPrice)) {
         ctx.save();
-        ctx.fillStyle = colors.gold || '#f0b90b';
+        ctx.fillStyle = colors.current || '#ffffff';
         ctx.beginPath();
         ctx.arc(xToday, clamp(yScale(todayPrice), plotTop, plotBottom), 3, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
     }
+}
+
+function packColumnPillY(items, plotTop, plotBottom, pillHeight) {
+    if (items.length === 0) {
+        return [];
+    }
+    const minY = plotTop + pillHeight / 2;
+    const maxY = Math.max(minY, plotBottom - pillHeight / 2);
+    const minGap = pillHeight + 2;
+    const packed = items
+        .map((item) => ({ ...item, y: clamp(item.targetY, minY, maxY) }))
+        .sort((a, b) => a.targetY - b.targetY);
+
+    for (let i = 1; i < packed.length; i++) {
+        if (packed[i].y - packed[i - 1].y < minGap) {
+            packed[i].y = packed[i - 1].y + minGap;
+        }
+    }
+    if (packed[packed.length - 1].y > maxY) {
+        packed[packed.length - 1].y = maxY;
+        for (let i = packed.length - 2; i >= 0; i--) {
+            if (packed[i + 1].y - packed[i].y < minGap) {
+                packed[i].y = Math.max(minY, packed[i + 1].y - minGap);
+            }
+        }
+    }
+    return packed;
+}
+
+function drawPricePill(ctx, text, boxLeft, centerY, textWidth, fontSize, font, color) {
+    const bgPadding = 4;
+    const boxWidth = textWidth + bgPadding * 2;
+    const boxHeight = fontSize + bgPadding * 2;
+    const boxTop = centerY - boxHeight / 2;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(boxLeft, boxTop, boxWidth, boxHeight, 3);
+    } else {
+        ctx.rect(boxLeft, boxTop, boxWidth, boxHeight);
+    }
+    ctx.fill();
+
+    ctx.font = font;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    ctx.fillText(text, boxLeft + bgPadding, centerY);
+}
+
+function paintTodayPriceTags(ctx, geometry, colors) {
+    const { bandToday, todayPrice, yScale, plotLeft, plotRight, plotTop, plotBottom, xToday } =
+        geometry;
+    if (!bandToday && !isFinitePositive(todayPrice)) {
+        return;
+    }
+    const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
+    const fontSize = isMobile ? 9 : CHART_FONT_SIZE;
+    const font = `${fontSize}px ${getMonoFontFamily()}`;
+    const bgPadding = 4;
+    const pillHeight = fontSize + bgPadding * 2;
+
+    ctx.save();
+    ctx.font = font;
+
+    if (bandToday) {
+        const specs = [
+            { val: bandToday.sell, color: colors.red || '#ea4335' },
+            { val: bandToday.fair, color: colors.gold || '#f0b90b' },
+            { val: bandToday.buy, color: colors.green || '#34a853' },
+            { val: bandToday.strongBuy, color: colors.greenDeep || '#81c995' },
+        ];
+        const rawItems = [];
+        for (let i = 0; i < specs.length; i++) {
+            const spec = specs[i];
+            if (!isFinitePositive(spec.val)) {
+                continue;
+            }
+            const label = formatEdgePrice(spec.val);
+            const textWidth = ctx.measureText(label).width;
+            rawItems.push({
+                label,
+                textWidth,
+                color: spec.color,
+                targetY: yScale(spec.val),
+            });
+        }
+        const packed = packColumnPillY(rawItems, plotTop, plotBottom, pillHeight);
+        for (let i = 0; i < packed.length; i++) {
+            const item = packed[i];
+            const pillWidth = item.textWidth + bgPadding * 2;
+            const boxRight = Math.min(xToday - 6, plotRight - 2);
+            const boxLeft = Math.max(plotLeft + 2, boxRight - pillWidth);
+            drawPricePill(
+                ctx,
+                item.label,
+                boxLeft,
+                item.y,
+                item.textWidth,
+                fontSize,
+                font,
+                item.color
+            );
+        }
+    }
+
+    if (isFinitePositive(todayPrice)) {
+        const label = formatEdgePrice(todayPrice);
+        const textWidth = ctx.measureText(label).width;
+        const pillWidth = textWidth + bgPadding * 2;
+        const minY = plotTop + pillHeight / 2;
+        const maxY = Math.max(minY, plotBottom - pillHeight / 2);
+        const centerY = clamp(yScale(todayPrice), minY, maxY);
+        const boxLeft = Math.max(plotLeft + 2, Math.min(xToday + 6, plotRight - pillWidth - 2));
+        drawPricePill(
+            ctx,
+            label,
+            boxLeft,
+            centerY,
+            textWidth,
+            fontSize,
+            font,
+            colors.current || '#ffffff'
+        );
+    }
+
+    ctx.restore();
 }
 
 const ZONE_COLOR_KEYS = {
@@ -1425,6 +1536,24 @@ function formatPeRefPosition(close, peRef) {
     return `Above P75 (Med ${medStr})`;
 }
 
+function appendBandCrosshairSeries(series, bands, colors) {
+    if (!bands) {
+        return;
+    }
+    const specs = [
+        ['sell', 'Sell', colors.red || '#ea4335', bands.sell],
+        ['rich', 'Rich', colors.gold || '#f0b90b', bands.fair],
+        ['buy', 'Buy', colors.green || '#34a853', bands.buy],
+        ['deep', 'Deep', colors.greenDeep || '#81c995', bands.strongBuy],
+    ];
+    for (let i = 0; i < specs.length; i++) {
+        const [key, label, color, value] = specs[i];
+        if (isFinitePositive(value)) {
+            series.push({ key, label, color, formatted: formatEdgePrice(value) });
+        }
+    }
+}
+
 function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
     const lineColor = colors.line || '#c9d1d9';
     const zoneColorKey = ZONE_COLOR_KEYS[crosshairHit.zoneLabel] || 'muted';
@@ -1443,6 +1572,7 @@ function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
             formatted: crosshairHit.zoneLabel || 'n/a',
         },
     ];
+    appendBandCrosshairSeries(series, crosshairHit.bands, colors);
     if (crosshairHit.peRef) {
         series.push({
             key: 'peRef',
@@ -1465,12 +1595,21 @@ function buildFutureCrosshairSnapshot(crosshairHit, colors) {
         ['bull', 'Bull', colors.line || '#c9d1d9', crosshairHit.bullValue],
         ['base', 'Base', colors.blue || '#64b5f6', crosshairHit.baseValue],
         ['bear', 'Bear', colors.line || '#c9d1d9', crosshairHit.bearValue],
-        ['buy', 'Buy ≤', colors.green || '#34a853', crosshairHit.buyEntryValue],
     ];
     for (const [key, label, color, value] of specs) {
         if (isFinitePositive(value)) {
             series.push({ key, label, color, formatted: formatPriceValue(value) });
         }
+    }
+    if (crosshairHit.bands) {
+        appendBandCrosshairSeries(series, crosshairHit.bands, colors);
+    } else if (isFinitePositive(crosshairHit.buyEntryValue)) {
+        series.push({
+            key: 'buy',
+            label: 'Buy',
+            color: colors.green || '#34a853',
+            formatted: formatEdgePrice(crosshairHit.buyEntryValue),
+        });
     }
     return {
         dateLabel: futureLabel,
@@ -1576,6 +1715,7 @@ export function renderDecisionChart(canvas, payload, colors = {}, crosshairHit =
     paintStatusNotice(ctx, geometry, colors);
     paintCurvesAndRays(ctx, geometry, colors);
     paintTodayAndHistory(ctx, geometry, colors);
+    paintTodayPriceTags(ctx, geometry, colors);
     paintCrosshair(ctx, geometry, crosshairHit, colors);
 
     if (typeof canvas.setAttribute === 'function') {

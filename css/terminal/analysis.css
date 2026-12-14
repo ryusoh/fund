@@ -265,12 +265,8 @@
     }
 }
 
-/* Desktop: reserve the same 36px footer slot as .chart-legend (20px + 16px margin-top)
-   so decision charts share the exact canvas height of plot charts. */
-@media screen and (min-width: 769px) {
-    .analysis-pane .decision-chart-wrap {
-        margin-bottom: 36px;
-    }
+.analysis-pane .decision-chart-legend .legend-item {
+    cursor: default;
 }
 
 /* Scrollbar — subtle, matches the terminal (css/terminal/base.css) */
