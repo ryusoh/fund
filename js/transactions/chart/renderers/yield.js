@@ -163,7 +163,7 @@ function drawYieldSecondaryAxis(
     ctx.save();
     ctx.fillStyle = '#8b949e';
     ctx.font = isMobile ? `9px ${monoFont}` : `11px ${monoFont}`;
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
 
     // Map yield tick positions to income values for aligned labels
@@ -188,7 +188,7 @@ function drawYieldSecondaryAxis(
         if (y >= chartTop - labelPadding && y <= chartBottom + labelPadding) {
             ctx.fillText(
                 formatCurrencyCompact(Math.round(incomeValue), { currency: selectedCurrency }),
-                margin.left + chartWidth + 10,
+                margin.left + chartWidth - 6,
                 y
             );
         }

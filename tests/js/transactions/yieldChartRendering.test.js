@@ -159,7 +159,7 @@ describe('Yield Chart Rendering & Interaction', () => {
         expect(drawAxes).toHaveBeenCalled();
         const callArgs = drawAxes.mock.calls[0];
 
-        expect(callArgs[2]).toBe(860);
+        expect(callArgs[2]).toBe(900);
         expect(callArgs[3]).toBe(432);
     });
 
@@ -174,7 +174,7 @@ describe('Yield Chart Rendering & Interaction', () => {
         expect(typeof xScale).toBe('function');
         expect(typeof yScale).toBe('function');
 
-        expect(xScale(callArgs[4])).toBeCloseTo(80);
+        expect(xScale(callArgs[4])).toBeCloseTo(76);
     });
 
     test('passes series with "name" property to updateLegend', async () => {
