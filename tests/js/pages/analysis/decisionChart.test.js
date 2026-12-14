@@ -738,4 +738,95 @@ describe('decisionChart (WO4)', () => {
         );
         expect(anyPastFills.length).toBe(0);
     });
+
+    it('renders muted peReferenceHistory strictly on untracked dates without altering Y-domain', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(
+            goog,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; }} */ ({
+                currentWeight: 0.2,
+                nowMs: NOW_MS,
+            })
+        );
+        const baseHistory = {
+            symbol: 'GOOG',
+            priceBasis: 'rawClose',
+            priceBasisVerified: true,
+            epsPointInTimeCertified: true,
+            prices: [
+                { d: '2025-01-06', c: 190 },
+                { d: '2025-06-02', c: 175 },
+                { d: '2025-12-01', c: 310 },
+                { d: '2026-11-16', c: 264 },
+            ],
+            eps: [
+                { d: '2025-06-30', v: 10.1 },
+                { d: '2026-10-29', v: 19.39 },
+            ],
+            valuationHistory: [
+                { d: '2025-11-14', strongBuy: 155, buy: 192, fair: 248, sell: 279, eps: 10.14 },
+                { d: '2026-08-04', strongBuy: 304, buy: 378, fair: 486, sell: 548, eps: 19.94 },
+            ],
+        };
+        const geoWithoutRef = buildDecisionChartGeometry(
+            /** @type {{ horizonMode?: string; padding?: { top: number; right: number; bottom: number; left: number; }; }} */ ({
+                config: goog,
+                history: baseHistory,
+                decision,
+                metrics,
+                horizonMode: '2y',
+                width: 672,
+                height: 226,
+            })
+        );
+
+        const withRefHistory = {
+            ...baseHistory,
+            peReferenceHistory: [
+                { d: '2025-01-06', p25: 150, median: 180, p75: 220 },
+                { d: '2025-06-02', p25: 155, median: 185, p75: 225 },
+                // Deliberately extreme post-tracking value to verify both untracked-only clipping & Y-domain immunity
+                { d: '2026-01-05', p25: 10, median: 20, p75: 9000 },
+            ],
+        };
+        const canvas = makeStubCanvas(672, 226);
+        const geoWithRef = renderDecisionChart(
+            canvas,
+            { config: goog, history: withRefHistory, decision, metrics, horizonMode: '2y' },
+            {}
+        );
+
+        expect(geoWithRef.yMin).toBeCloseTo(geoWithoutRef.yMin, 6);
+        expect(geoWithRef.yMax).toBeCloseTo(geoWithoutRef.yMax, 6);
+
+        const mutedFill = canvas.fillCalls.find((f) => f.fillStyle === 'rgba(139, 148, 158, 0.10)');
+        expect(mutedFill).toBeDefined();
+        expect(mutedFill.maxX).toBeLessThan(
+            geoWithRef.xPastScale(Date.parse('2025-11-14T00:00:00Z'))
+        );
+
+        const dottedPeEdges = canvas.strokeCalls.filter(
+            (c) => c.dash.length === 2 && c.dash[0] === 2 && c.dash[1] === 3
+        );
+        expect(dottedPeEdges.length).toBe(2);
+        const dashedPeMedian = canvas.strokeCalls.filter(
+            (c) => c.dash.length === 2 && c.dash[0] === 4 && c.dash[1] === 3
+        );
+        expect(dashedPeMedian.length).toBe(1);
+        const trackedSeam = canvas.strokeCalls.find(
+            (c) => c.dash.length === 2 && c.dash[0] === 2 && c.dash[1] === 4
+        );
+        expect(trackedSeam).toBeDefined();
+
+        const untrackedHit = resolveCrosshairHit(geoWithRef.pastPoints[0].x, geoWithRef);
+        const untrackedSnap = buildValuationCrosshairSnapshot(untrackedHit, geoWithRef, goog, {});
+        expect(untrackedSnap.series.map((s) => s.label)).toEqual(['GOOG', 'Zone', 'Hist P/E']);
+        expect(untrackedSnap.series[2].formatted).toContain('Med–P75');
+
+        const trackedHit = resolveCrosshairHit(geoWithRef.pastPoints[2].x, geoWithRef);
+        const trackedSnap = buildValuationCrosshairSnapshot(trackedHit, geoWithRef, goog, {});
+        expect(trackedSnap.series.map((s) => s.label)).toEqual(['GOOG', 'Zone']);
+    });
 });

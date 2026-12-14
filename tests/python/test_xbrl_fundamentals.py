@@ -323,3 +323,48 @@ def test_fetch_xbrl_fundamentals_fail_open_without_ua_or_vt(
     payload = json.loads(capsys.readouterr().out)
     assert payload["symbol"] == "NVDA"
     assert payload["available"] is False
+
+
+def test_compute_pit_pe_reference_bands_zero_lookahead() -> None:
+    pit_eps = [
+        {"d": "2024-01-01", "v": 2.0},
+        {"d": "2024-02-01", "v": 4.0},
+    ]
+    # 5 weekly points with P/E = 10, 12, 14, 16, 18 -> P25=12, Med=14, P75=16
+    base_prices = [
+        {"d": "2024-01-04", "c": 4.0},  # P/E = 2.0 < min_pe=3.0 -> ignored
+        {"d": "2024-01-08", "c": 20.0},
+        {"d": "2024-01-15", "c": 24.0},
+        {"d": "2024-01-22", "c": 28.0},
+        {"d": "2024-01-29", "c": 32.0},
+        {"d": "2024-02-05", "c": 72.0},  # P/E = 18.0 on EPS 4.0
+        {"d": "2024-02-12", "c": 1000.0},  # P/E = 250 > max_pe=200 -> ignored
+    ]
+    bands_base = xbrl_fundamentals.compute_pit_pe_reference_bands(
+        base_prices, pit_eps, target_dates=["2024-02-05"], min_samples=4
+    )
+    assert len(bands_base) == 1
+    assert bands_base[0] == {
+        "d": "2024-02-05",
+        "p25": pytest.approx(12.0 * 4.0),
+        "median": pytest.approx(14.0 * 4.0),
+        "p75": pytest.approx(16.0 * 4.0),
+    }
+
+    # Appending huge future prices after 2024-02-05 must NOT alter 2024-02-05 bands
+    future_prices = base_prices + [
+        {"d": "2024-03-01", "c": 400.0},
+        {"d": "2024-04-01", "c": 500.0},
+    ]
+    bands_with_future = xbrl_fundamentals.compute_pit_pe_reference_bands(
+        future_prices, pit_eps, target_dates=["2024-02-05"], min_samples=4
+    )
+    assert bands_with_future == bands_base
+
+    # Gated when fewer than min_samples exist
+    assert (
+        xbrl_fundamentals.compute_pit_pe_reference_bands(
+            base_prices, pit_eps, target_dates=["2024-02-05"], min_samples=10
+        )
+        == []
+    )

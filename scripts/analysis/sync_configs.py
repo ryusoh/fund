@@ -34,6 +34,7 @@ from scripts.analysis.kelly_math import (
 )
 from scripts.analysis.xbrl_fundamentals import (
     compute_historical_multiples,
+    compute_pit_pe_reference_bands,
     fetch_xbrl_fundamentals,
 )
 
@@ -836,7 +837,7 @@ def _extract_weekly_prices_from_history(history: Any) -> list[dict[str, Any]]:
     return [{"d": day, "c": by_date[day]} for day in sorted(by_date)]
 
 
-def _load_legacy_weekly_prices(symbol: str) -> list[dict[str, Any]]:
+def _load_legacy_weekly_prices(symbol: str, *, lookback_days: int = 730) -> list[dict[str, Any]]:
     if not HISTORICAL_PRICES_FILE.exists():
         return []
     try:
@@ -856,7 +857,7 @@ def _load_legacy_weekly_prices(symbol: str) -> list[dict[str, Any]]:
     if not parsed_points:
         return []
     parsed_points.sort(key=lambda item: item[0])
-    cutoff = parsed_points[-1][0] - timedelta(days=730)
+    cutoff = parsed_points[-1][0] - timedelta(days=lookback_days)
     weekly: dict[tuple[int, int], tuple[str, float]] = {}
     for parsed_date, numeric_close in parsed_points:
         if parsed_date < cutoff:
@@ -864,6 +865,18 @@ def _load_legacy_weekly_prices(symbol: str) -> list[dict[str, Any]]:
         iso = parsed_date.isocalendar()
         weekly[(iso.year, iso.week)] = (parsed_date.isoformat(), maybe_round(numeric_close))
     return [{"d": day, "c": close} for day, close in sorted(weekly.values(), key=lambda x: x[0])]
+
+
+def _build_extended_weekly_prices(
+    symbol: str, recent_prices: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    merged: dict[str, dict[str, Any]] = {}
+    for pt in _load_legacy_weekly_prices(symbol, lookback_days=1825):
+        merged[pt["d"]] = pt
+    for pt in recent_prices:
+        if isinstance(pt, dict) and isinstance(pt.get("d"), str):
+            merged[pt["d"]] = pt
+    return [merged[day] for day in sorted(merged)]
 
 
 def _load_cached_eps(symbol: str) -> list[dict[str, Any]]:
@@ -1161,6 +1174,20 @@ def build_ticker_history(
         eps_series = _load_cached_eps(symbol_upper)
         eps_certified = False
 
+    if len(pit_eps) >= 2 and prices:
+        extended_prices = _build_extended_weekly_prices(symbol_upper, prices)
+        pe_ref_history = compute_pit_pe_reference_bands(
+            extended_prices,
+            pit_eps,
+            target_dates=[pt["d"] for pt in prices],
+        )
+    elif isinstance(existing_history, dict) and isinstance(
+        existing_history.get("peReferenceHistory"), list
+    ):
+        pe_ref_history = list(existing_history["peReferenceHistory"])
+    else:
+        pe_ref_history = []
+
     return {
         "symbol": symbol_upper,
         "asOf": datetime.now(timezone.utc).isoformat(),
@@ -1170,6 +1197,7 @@ def build_ticker_history(
         "prices": prices,
         "eps": eps_series,
         "valuationHistory": valuation_history if valuation_history is not None else [],
+        "peReferenceHistory": pe_ref_history,
     }
 
 

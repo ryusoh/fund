@@ -354,3 +354,58 @@ def test_valuation_history_compaction_and_shallow_clone_preservation() -> None:
     assert rebuilt["epsPointInTimeCertified"] is True
     assert rebuilt["eps"] == existing_history["eps"]
     assert rebuilt["valuationHistory"] == merged
+
+
+def test_build_ticker_history_pe_reference_bands(tmp_path, monkeypatch) -> None:
+    # Build 30 weeks of historical_prices.json prior to 2y recent prices
+    start = pd.Timestamp("2024-01-01")
+    hist_dates = [(start + pd.Timedelta(days=7 * i)).strftime("%Y-%m-%d") for i in range(30)]
+    legacy_prices = {d: 100.0 + i * 2.0 for i, d in enumerate(hist_dates)}
+    legacy_file = tmp_path / "historical_prices.json"
+    legacy_file.write_text(json.dumps({"GOOG": legacy_prices}), encoding="utf-8")
+    monkeypatch.setattr(sync_configs, "HISTORICAL_PRICES_FILE", legacy_file)
+    monkeypatch.setattr(sync_configs, "EPS_CACHE_FILE", tmp_path / "missing_eps.json")
+
+    recent_df = pd.DataFrame(
+        {"Close": [160.0, 170.0]},
+        index=pd.to_datetime(["2024-08-05", "2024-08-12"]),
+    )
+    fresh_eps = [
+        {"d": "2024-01-01", "v": 5.0},
+        {"d": "2024-07-01", "v": 6.0},
+    ]
+
+    # With fresh XBRL EPS, peReferenceHistory is computed from extended history
+    payload = sync_configs.build_ticker_history(
+        "GOOG",
+        ticker=_FakeTicker(recent_df),
+        xbrl_eps=fresh_eps,
+    )
+    assert len(payload["peReferenceHistory"]) == 2
+    assert [pt["d"] for pt in payload["peReferenceHistory"]] == ["2024-08-05", "2024-08-12"]
+    assert (
+        payload["peReferenceHistory"][0]["p25"]
+        <= payload["peReferenceHistory"][0]["median"]
+        <= payload["peReferenceHistory"][0]["p75"]
+    )
+
+    # Offline (xbrl_eps=None) preserves existing peReferenceHistory instead of recomputing
+    preserved = sync_configs.build_ticker_history(
+        "GOOG",
+        ticker=_FakeTicker(recent_df),
+        xbrl_eps=None,
+        existing_history={
+            "epsPointInTimeCertified": True,
+            "eps": fresh_eps,
+            "peReferenceHistory": payload["peReferenceHistory"],
+        },
+    )
+    assert preserved["peReferenceHistory"] == payload["peReferenceHistory"]
+
+    # Without fresh XBRL EPS or existing peReferenceHistory, defaults to []
+    empty = sync_configs.build_ticker_history(
+        "GOOG",
+        ticker=_FakeTicker(recent_df),
+        xbrl_eps=None,
+    )
+    assert empty["peReferenceHistory"] == []

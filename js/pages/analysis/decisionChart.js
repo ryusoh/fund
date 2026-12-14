@@ -275,6 +275,43 @@ function stepHoldBandsAt(pitBands, dMs) {
     };
 }
 
+function extractSortedPeReference(history, todayMs) {
+    const raw = Array.isArray(history?.peReferenceHistory) ? history.peReferenceHistory : [];
+    const parsed = [];
+    for (let i = 0; i < raw.length; i++) {
+        const entry = raw[i];
+        const dMs = parseUtcDayMs(entry?.d);
+        const p25 = Number(entry?.p25);
+        const median = Number(entry?.median);
+        const p75 = Number(entry?.p75);
+        const valid = isFinitePositive(p25) && isFinitePositive(median) && isFinitePositive(p75);
+        if (dMs !== null && dMs <= todayMs && valid) {
+            parsed.push({ d: entry.d, dMs, p25, median, p75 });
+        }
+    }
+    parsed.sort((a, b) => a.dMs - b.dMs);
+    return parsed;
+}
+
+function findPeRefAt(peRefPoints, dMs) {
+    if (!Array.isArray(peRefPoints) || peRefPoints.length === 0 || dMs < peRefPoints[0].dMs) {
+        return null;
+    }
+    let current = peRefPoints[0];
+    for (let i = 1; i < peRefPoints.length; i++) {
+        if (peRefPoints[i].dMs <= dMs) {
+            current = peRefPoints[i];
+        } else {
+            break;
+        }
+    }
+    return {
+        p25: current.p25,
+        median: current.median,
+        p75: current.p75,
+    };
+}
+
 function hasEpsBasisMismatch(config, epsHistAtToday) {
     const overrideEps = Number(config?.model?.preferences?.overrides?.eps);
     if (!isFinitePositive(overrideEps) || !isFinitePositive(epsHistAtToday)) {
@@ -319,6 +356,7 @@ function buildPastPointsAndBands({
     pastPrices,
     epsPoints,
     pitBands,
+    peRefPoints,
     bandToday,
     epsHistAtToday,
     xPastScale,
@@ -348,10 +386,13 @@ function buildPastPointsAndBands({
         } else if (mode === 'horizontal-bands' && bandToday) {
             bands = { ...bandToday };
         }
+        const peRef =
+            mode === 'pit-valuation' && bands === null ? findPeRefAt(peRefPoints, pt.dMs) : null;
         return {
             ...pt,
             x: xPastScale(pt.dMs),
             bands,
+            peRef,
         };
     });
 
@@ -596,6 +637,7 @@ export function buildDecisionChartGeometry({
         (decision && decision.bands) ||
         computeIsoCagrBands(bandOpts.expectedTerminalTotalValue, bandOpts.horizon, bandOpts, 0);
     const pitBands = extractSortedValuationHistory(history, todayMs);
+    const peRefPoints = extractSortedPeReference(history, todayMs);
     const epsAll = extractSortedPositiveEps(history, todayMs);
     const mode = resolveChartMode(pitBands, epsAll, todayMs, config, bandToday);
     const { pastYears, futureYears, splitRatio, hasScaleBreak, xToday } = resolveChartSplits(
@@ -619,6 +661,7 @@ export function buildDecisionChartGeometry({
         pastPrices,
         epsPoints: epsAll,
         pitBands,
+        peRefPoints,
         bandToday,
         epsHistAtToday,
         xPastScale,
@@ -674,6 +717,7 @@ export function buildDecisionChartGeometry({
         epsHistAtToday,
         epsMultiples: multiples,
         pitBands,
+        peRefPoints,
         firstPitMs: pitBands.length > 0 ? pitBands[0].dMs : null,
         xPastScale,
         pastPoints,
@@ -772,6 +816,7 @@ export function resolveCrosshairHit(pointerX, geometry) {
             zoneLabel,
             epsPointInTimeCertified: geometry.epsPointInTimeCertified,
             epsCaveat,
+            peRef: pt.bands === null ? pt.peRef || null : null,
             unit: 'closePrice',
         };
     }
@@ -813,6 +858,17 @@ export function resolveCrosshairHit(pointerX, geometry) {
     };
 }
 
+/**
+ * @param {any} ctx
+ * @param {any[]} pts
+ * @param {(pt: any) => number} valueFn
+ * @param {(val: number) => number} yScale
+ * @param {number} plotTop
+ * @param {number} plotBottom
+ * @param {any} strokeStyle
+ * @param {number} lineWidth
+ * @param {boolean | number[]} [dashed=false]
+ */
 function strokeSeriesPath(
     ctx,
     pts,
@@ -831,7 +887,7 @@ function strokeSeriesPath(
     ctx.strokeStyle = strokeStyle;
     ctx.lineWidth = lineWidth;
     if (dashed) {
-        ctx.setLineDash([4, 4]);
+        ctx.setLineDash(Array.isArray(dashed) ? dashed : [4, 4]);
     }
     ctx.beginPath();
     let started = false;
@@ -933,37 +989,114 @@ function buildPastBandSeries(geometry) {
     return series;
 }
 
+function fillBandPolygon(ctx, pts, topKey, botKey, fillStyle, yScale, plotTop, plotBottom) {
+    const valid = pts.filter((p) => p.bands);
+    if (valid.length < 2) {
+        return;
+    }
+    ctx.save();
+    ctx.fillStyle = fillStyle;
+    ctx.beginPath();
+    for (let i = 0; i < valid.length; i++) {
+        const yVal = topKey ? clamp(yScale(valid[i].bands[topKey]), plotTop, plotBottom) : plotTop;
+        if (i === 0) {
+            ctx.moveTo(valid[i].x, yVal);
+        } else {
+            ctx.lineTo(valid[i].x, yVal);
+        }
+    }
+    for (let i = valid.length - 1; i >= 0; i--) {
+        const yVal = botKey
+            ? clamp(yScale(valid[i].bands[botKey]), plotTop, plotBottom)
+            : plotBottom;
+        ctx.lineTo(valid[i].x, yVal);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+}
+
+function paintUntrackedPeReference(ctx, geometry) {
+    const { mode, peRefPoints, firstPitMs, minPastMs, todayMs, plotLeft, plotTop, plotBottom } =
+        geometry;
+    const { xToday, xPastScale, yScale } = geometry;
+    if (mode !== 'pit-valuation' || typeof xPastScale !== 'function') {
+        return;
+    }
+    if (Array.isArray(peRefPoints) && peRefPoints.length >= 2) {
+        const untrackedEndMs = firstPitMs !== null ? Math.min(firstPitMs, todayMs) : todayMs;
+        const untrackedPts = peRefPoints
+            .filter((pt) => pt.dMs >= minPastMs && pt.dMs <= untrackedEndMs)
+            .map((pt) => ({
+                x: clamp(xPastScale(pt.dMs), plotLeft, xToday),
+                bands: { p25: pt.p25, median: pt.median, p75: pt.p75 },
+            }));
+        if (untrackedPts.length >= 2) {
+            fillBandPolygon(
+                ctx,
+                untrackedPts,
+                'p75',
+                'p25',
+                'rgba(139, 148, 158, 0.10)',
+                yScale,
+                plotTop,
+                plotBottom
+            );
+            strokeSeriesPath(
+                ctx,
+                untrackedPts,
+                (pt) => pt.bands.p25,
+                yScale,
+                plotTop,
+                plotBottom,
+                'rgba(139, 148, 158, 0.30)',
+                1,
+                [2, 3]
+            );
+            strokeSeriesPath(
+                ctx,
+                untrackedPts,
+                (pt) => pt.bands.p75,
+                yScale,
+                plotTop,
+                plotBottom,
+                'rgba(139, 148, 158, 0.30)',
+                1,
+                [2, 3]
+            );
+            strokeSeriesPath(
+                ctx,
+                untrackedPts,
+                (pt) => pt.bands.median,
+                yScale,
+                plotTop,
+                plotBottom,
+                'rgba(139, 148, 158, 0.50)',
+                1,
+                [4, 3]
+            );
+        }
+    }
+    if (firstPitMs !== null) {
+        const xPitStart = clamp(xPastScale(firstPitMs), plotLeft, xToday);
+        if (xPitStart > plotLeft + MIN_PIT_SPAN_PX && xToday - xPitStart >= MIN_PIT_SPAN_PX) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 4]);
+            ctx.beginPath();
+            ctx.moveTo(xPitStart, plotTop);
+            ctx.lineTo(xPitStart, plotBottom);
+            ctx.stroke();
+            ctx.restore();
+        }
+    }
+}
+
 function paintZoneBands(ctx, geometry, colors) {
     const { futureCurves, yScale, plotTop, plotBottom, xToday } = geometry;
 
-    const fillBandPoly = (pts, topKey, botKey, fillStyle) => {
-        const valid = pts.filter((p) => p.bands);
-        if (valid.length < 2) {
-            return;
-        }
-        ctx.save();
-        ctx.fillStyle = fillStyle;
-        ctx.beginPath();
-        for (let i = 0; i < valid.length; i++) {
-            const yVal = topKey
-                ? clamp(yScale(valid[i].bands[topKey]), plotTop, plotBottom)
-                : plotTop;
-            if (i === 0) {
-                ctx.moveTo(valid[i].x, yVal);
-            } else {
-                ctx.lineTo(valid[i].x, yVal);
-            }
-        }
-        for (let i = valid.length - 1; i >= 0; i--) {
-            const yVal = botKey
-                ? clamp(yScale(valid[i].bands[botKey]), plotTop, plotBottom)
-                : plotBottom;
-            ctx.lineTo(valid[i].x, yVal);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-    };
+    paintUntrackedPeReference(ctx, geometry);
 
     const pastBandSeries = buildPastBandSeries(geometry);
 
@@ -974,11 +1107,11 @@ function paintZoneBands(ctx, geometry, colors) {
     const redSell = colors.redFill || 'rgba(129, 37, 29, 0.46)';
 
     [pastBandSeries, futureCurves].forEach((series) => {
-        fillBandPoly(series, 'strongBuy', null, greenDeep);
-        fillBandPoly(series, 'buy', 'strongBuy', greenBuy);
-        fillBandPoly(series, 'fair', 'buy', fairNeutral);
-        fillBandPoly(series, 'sell', 'fair', goldRich);
-        fillBandPoly(series, null, 'sell', redSell);
+        fillBandPolygon(ctx, series, 'strongBuy', null, greenDeep, yScale, plotTop, plotBottom);
+        fillBandPolygon(ctx, series, 'buy', 'strongBuy', greenBuy, yScale, plotTop, plotBottom);
+        fillBandPolygon(ctx, series, 'fair', 'buy', fairNeutral, yScale, plotTop, plotBottom);
+        fillBandPolygon(ctx, series, 'sell', 'fair', goldRich, yScale, plotTop, plotBottom);
+        fillBandPolygon(ctx, series, null, 'sell', redSell, yScale, plotTop, plotBottom);
     });
 
     const pastBorderSpecs = [
@@ -1275,27 +1408,53 @@ function resolvePastDateLabel(dateStr) {
     return dateStr || '';
 }
 
+function formatPeRefPosition(close, peRef) {
+    const medStr = formatCompactPriceValue(peRef.median);
+    if (!isFinitePositive(close)) {
+        return `Med ${medStr}`;
+    }
+    if (close < peRef.p25) {
+        return `Below P25 (Med ${medStr})`;
+    }
+    if (close <= peRef.median) {
+        return `P25–Med (${medStr})`;
+    }
+    if (close <= peRef.p75) {
+        return `Med–P75 (${medStr})`;
+    }
+    return `Above P75 (Med ${medStr})`;
+}
+
 function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
     const lineColor = colors.line || '#c9d1d9';
     const zoneColorKey = ZONE_COLOR_KEYS[crosshairHit.zoneLabel] || 'muted';
     const zoneColor = colors[zoneColorKey] || colors.muted || '#8b949e';
+    const series = [
+        {
+            key: 'price',
+            label: symbol,
+            color: lineColor,
+            formatted: formatPriceValue(crosshairHit.close),
+        },
+        {
+            key: 'zone',
+            label: 'Zone',
+            color: zoneColor,
+            formatted: crosshairHit.zoneLabel || 'n/a',
+        },
+    ];
+    if (crosshairHit.peRef) {
+        series.push({
+            key: 'peRef',
+            label: 'Hist P/E',
+            color: colors.muted || '#8b949e',
+            formatted: formatPeRefPosition(crosshairHit.close, crosshairHit.peRef),
+        });
+    }
     return {
         dateLabel: resolvePastDateLabel(crosshairHit.date),
         chartKey: 'valuation',
-        series: [
-            {
-                key: 'price',
-                label: symbol,
-                color: lineColor,
-                formatted: formatPriceValue(crosshairHit.close),
-            },
-            {
-                key: 'zone',
-                label: 'Zone',
-                color: zoneColor,
-                formatted: crosshairHit.zoneLabel || 'n/a',
-            },
-        ],
+        series,
     };
 }
 

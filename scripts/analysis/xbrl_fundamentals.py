@@ -473,6 +473,80 @@ def compute_historical_multiples(
     }
 
 
+def _parse_dated_positive_series(
+    rows: list[dict[str, Any]], value_key: str
+) -> list[tuple[date, float]]:
+    parsed: list[tuple[date, float]] = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        day = _parse_iso_day(item.get("d"))
+        val = _to_finite(item.get(value_key))
+        if day is not None and val is not None and val > 0:
+            parsed.append((day, val))
+    parsed.sort(key=lambda pair: pair[0])
+    return parsed
+
+
+def compute_pit_pe_reference_bands(
+    prices: list[dict[str, Any]],
+    pit_eps: list[dict[str, Any]],
+    target_dates: list[str] | None = None,
+    *,
+    lookback_days: int = 1825,
+    min_samples: int = 26,
+    min_pe: float = 3.0,
+    max_pe: float = 200.0,
+) -> list[dict[str, Any]]:
+    """Compute strictly backward-looking rolling/expanding P/E reference bands."""
+    eps_points = _parse_dated_positive_series(pit_eps, "v")
+    price_points = _parse_dated_positive_series(prices, "c")
+    if not eps_points or not price_points:
+        return []
+
+    target_set: set[date] | None = None
+    if target_dates is not None:
+        target_set = {parsed for raw in target_dates if (parsed := _parse_iso_day(raw)) is not None}
+
+    observations: list[tuple[date, float, float]] = []
+    eps_idx = 0
+    current_eps: float | None = None
+    for p_date, close in price_points:
+        while eps_idx < len(eps_points) and eps_points[eps_idx][0] <= p_date:
+            current_eps = eps_points[eps_idx][1]
+            eps_idx += 1
+        if current_eps is None or current_eps <= 0:
+            continue
+        pe = close / current_eps
+        if min_pe <= pe <= max_pe:
+            observations.append((p_date, current_eps, pe))
+
+    bands: list[dict[str, Any]] = []
+    for idx, (p_date, curr_eps, _pe) in enumerate(observations):
+        if target_set is not None and p_date not in target_set:
+            continue
+        window_pes = [
+            observations[j][2]
+            for j in range(idx + 1)
+            if (p_date - observations[j][0]).days <= lookback_days
+        ]
+        if len(window_pes) < min_samples:
+            continue
+        window_pes.sort()
+        p25 = _quantile(window_pes, 0.25)
+        med = _quantile(window_pes, 0.50)
+        p75 = _quantile(window_pes, 0.75)
+        bands.append(
+            {
+                "d": p_date.isoformat(),
+                "p25": round(p25 * curr_eps, 4),
+                "median": round(med * curr_eps, 4),
+                "p75": round(p75 * curr_eps, 4),
+            }
+        )
+    return bands
+
+
 async def _fetch_companyfacts(ticker: str, workspace: Path) -> dict[str, Any]:
     downloader = SecDownloader(workspace)
     try:

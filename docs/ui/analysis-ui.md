@@ -133,7 +133,14 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
       recorded valuation starting at the first tracked thesis date (never
       fabricating bands before tracking began; crosshair reports `Untracked`
       prior to `valuationHistory[0].d`, and omits past band polygons when
-      tracking starts within 2 px of `TODAY`).
+      tracking starts within 2 px of `TODAY`). On untracked dates prior to
+      `valuationHistory[0].d`, when `peReferenceHistory` (strictly
+      backward-looking rolling 5Y P/E `P25 / Median / P75 × PIT EPS` computed
+      by `compute_pit_pe_reference_bands()` from fresh split-adjusted XBRL EPS
+      with `3.0 <= P/E <= 200.0` and `min_samples = 26`) is present, paints a
+      muted slate envelope (`P25..P75` dotted borders, dashed `Median`, excluded
+      from Y-domain) separated from tracked PIT bands by a subtle vertical
+      dashed seam and surfaces `Hist P/E` in the untracked crosshair readout.
     - _Mode 1 (`eps-corridor`, `Thesis×EPS · cached` fallback):_ When
       `valuationHistory` is absent and `history.eps` has at least two positive
       points overlapping the past window, scales step-held TTM EPS (certified
