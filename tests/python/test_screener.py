@@ -1103,3 +1103,63 @@ def test_company_name_phrase_matching_and_centroid_cap() -> None:
         set(pagerank), corpus, centrality, seed_hop=1
     )
     assert 0.0 < centroid_score <= 40.0
+
+
+def test_market_acronym_context_gate_and_guid_overrides() -> None:
+    docs = [
+        {"guid": "g_tech_nvs", "text": "NVS non-volatile storage virtualization", "tags": []},
+        {"guid": "g_fin_nvs", "text": "NVS oncology pipeline and PE valuation", "tags": []},
+        {"guid": "g_tech_pg", "text": "PG port group and PostgreSQL index", "tags": []},
+        {"guid": "g_fin_pg", "text": "$PG consumer moat and dividend", "tags": []},
+        {"guid": "g_verified", "text": "Novartis pipeline note without ticker", "tags": []},
+    ]
+    corpus: dict[str, Any] = {
+        "docs": docs,
+        "pagerank": {d["guid"]: 0.5 for d in docs},
+        "adjacency": {},
+        "stats": {d["guid"]: [5, 0, 90] for d in docs},
+    }
+
+    nvs_guids, _, _, _ = anki_screener_seed.find_direct_ticker_guids(
+        "NVS",
+        corpus,
+        {},
+        company_name="Novartis AG",
+        is_tracked_or_curated=False,
+        context_terms=["Drug Manufacturers", "Healthcare"],
+    )
+    assert nvs_guids == {"g_fin_nvs", "g_verified"}
+
+    pg_guids, _, _, _ = anki_screener_seed.find_direct_ticker_guids(
+        "PG",
+        corpus,
+        {},
+        company_name="The Procter & Gamble Company",
+        is_tracked_or_curated=False,
+        context_terms=["Household Products"],
+    )
+    assert pg_guids == {"g_fin_pg"}
+
+    # excluded_guids & verified_guids overrides in local_config
+    override_cfg = {
+        "excluded_guids": {"NVS": ["g_fin_nvs"]},
+        "verified_guids": {"PG": ["g_verified"]},
+    }
+    nvs_ovr, _, _, _ = anki_screener_seed.find_direct_ticker_guids(
+        "NVS",
+        corpus,
+        override_cfg,
+        company_name="Novartis AG",
+        is_tracked_or_curated=False,
+        context_terms=["Healthcare"],
+    )
+    assert nvs_ovr == {"g_verified"}
+
+    pg_ovr, _, _, _ = anki_screener_seed.find_direct_ticker_guids(
+        "PG",
+        corpus,
+        override_cfg,
+        company_name="The Procter & Gamble Company",
+        is_tracked_or_curated=False,
+    )
+    assert pg_ovr == {"g_fin_pg", "g_verified"}

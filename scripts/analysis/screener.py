@@ -677,6 +677,7 @@ def run_screener(
 
         industry_key = str(info.get("industry") or "").strip().lower()
         centroid = bucket_centroids.get(meta["bucket"]) or industry_centroids.get(industry_key)
+        is_tracked = meta.get("source") != "market" or sym in held_syms or sym in watch_syms
         competence = score_ticker_competence(
             sym,
             anki_ctx.get("corpus"),
@@ -685,6 +686,7 @@ def run_screener(
             industry_terms=_extract_industry_terms(info),
             domain_keywords=meta.get("keywords") or None,
             company_name=metrics.get("shortName"),
+            is_tracked_or_curated=is_tracked,
         )
         overlap_tag, max_overlap, _overlap_sym = (
             compute_holding_overlap(

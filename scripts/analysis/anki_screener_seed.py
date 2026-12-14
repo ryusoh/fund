@@ -547,19 +547,26 @@ def extract_anki_seeds(
         }
     )
 
+    excluded_by_sym, verified_by_sym = _all_guid_overrides(local_config)
+
     for doc in docs:
         if not isinstance(doc, dict):
             continue
+        guid = str(doc.get("guid") or "")
         syms = _doc_matched_tickers(
             doc, known_tickers, aliases_by_sym, priority_tickers=priority_tickers
         )
+        for sym, v_guids in verified_by_sym.items():
+            if guid in v_guids:
+                syms.add(sym)
         if not syms:
             continue
-        guid = str(doc.get("guid") or "")
         bucket = classify_bucket(stats_map.get(guid))
         pr_pct = float(percentiles.get(guid, 0.0))
         bucket_key = f"{bucket}Notes"
         for sym in syms:
+            if guid in excluded_by_sym.get(sym, set()):
+                continue
             seed_guids_by_sym[sym].add(guid)
             row = tallies[sym]
             row["totalNotes"] += 1
@@ -815,20 +822,111 @@ def _company_name_matchers(
     return ascii_re, cjk_tokens
 
 
+_FINANCE_CONTEXT_RE = re.compile(
+    r"(?<![a-z0-9])(?:pe|pb|ps|peg|roe|roa|roic|roce|fcf|ocf|ebitda|ebit|eps|dcf|wacc|ev|"
+    r"cagr|moat|valuation|revenue|margin|margins|dividend|buyback|capex|opex|guidance|earnings|"
+    r"ticker|equity|stock|shares|market\s+cap|balance\s+sheet)(?![a-z0-9])"
+)
+_FINANCE_CJK_TERMS: tuple[str, ...] = (
+    "估值",
+    "财报",
+    "护城河",
+    "市值",
+    "股价",
+    "市盈率",
+    "自由现金流",
+    "毛利率",
+    "净利率",
+    "现金流",
+    "分红",
+    "回购",
+    "营收",
+    "业绩",
+    "竞争壁垒",
+)
+
+
+def _all_guid_overrides(
+    local_config: dict[str, Any],
+) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    excluded: dict[str, set[str]] = {}
+    verified: dict[str, set[str]] = {}
+    for raw_map, target in (
+        (local_config.get("excluded_guids"), excluded),
+        (local_config.get("verified_guids"), verified),
+    ):
+        if not isinstance(raw_map, dict):
+            continue
+        for sym, guids in raw_map.items():
+            if isinstance(guids, list):
+                cleaned = {str(g).strip() for g in guids if str(g).strip()}
+                if cleaned:
+                    target[str(sym).strip().upper()] = cleaned
+    return excluded, verified
+
+
+def _compile_context_regex(context_terms: list[str] | None) -> re.Pattern[str] | None:
+    if not context_terms:
+        return None
+    tokens: list[str] = []
+    for term in context_terms:
+        for tok in tokenize(term):
+            if (
+                tok.isascii()
+                and len(tok) >= 4
+                and tok not in _LEGAL_ENTITY_SUFFIXES
+                and tok not in _COMPANY_NAME_STOPWORDS
+                and tok not in FINANCIAL_ACRONYM_STOPLIST
+            ):
+                tokens.append(tok)
+    if not tokens:
+        return None
+    return re.compile(
+        rf"(?<![a-z0-9])(?:{'|'.join(re.escape(t) for t in sorted(set(tokens)))})(?![a-z0-9])"
+    )
+
+
+def _has_finance_or_industry_context(lowered: str, industry_re: re.Pattern[str] | None) -> bool:
+    if _FINANCE_CONTEXT_RE.search(lowered):
+        return True
+    if any(term in lowered for term in _FINANCE_CJK_TERMS):
+        return True
+    return bool(industry_re is not None and industry_re.search(lowered))
+
+
 def _doc_matches_ticker(
     raw_text: str,
     lowered: str,
+    sym: str,
     sym_pattern: re.Pattern[str],
     alias_matchers: list[AliasMatcher],
     name_ascii_re: re.Pattern[str] | None,
     name_cjk_terms: list[str],
+    *,
+    is_tracked_or_curated: bool = True,
+    industry_re: re.Pattern[str] | None = None,
 ) -> bool:
-    return bool(
-        sym_pattern.search(raw_text)
-        or _matches_any_alias(raw_text, lowered, alias_matchers)
+    if (
+        _matches_any_alias(raw_text, lowered, alias_matchers)
         or (name_ascii_re is not None and name_ascii_re.search(lowered))
         or any(term in lowered for term in name_cjk_terms)
+    ):
+        return True
+    if not sym_pattern.search(raw_text):
+        return False
+    if is_tracked_or_curated:
+        return True
+    explicit_hit = any(
+        (next((g for g in m.groups() if g), "").upper() == sym)
+        for m in EXPLICIT_TICKER_RE.finditer(raw_text)
     )
+    if explicit_hit:
+        return True
+    if len(sym) <= 2:
+        return False
+    if len(sym) == 3:
+        return _has_finance_or_industry_context(lowered, industry_re)
+    return True
 
 
 def find_direct_ticker_guids(
@@ -838,11 +936,18 @@ def find_direct_ticker_guids(
     *,
     company_name: str | None = None,
     percentiles: dict[str, float] | None = None,
+    is_tracked_or_curated: bool = True,
+    context_terms: list[str] | None = None,
 ) -> tuple[set[str], int, int, float]:
     """Return (direct_guids, total_notes, consolidated_notes, max_pagerank_pct) for one ticker."""
     sym = symbol.strip().upper()
     alias_terms = list(_compile_alias_patterns(local_config).get(sym) or [])
+    excluded_by_sym, verified_by_sym = _all_guid_overrides(local_config)
+    excluded = excluded_by_sym.get(sym, set())
+    verified = verified_by_sym.get(sym, set())
+    has_alias_override = bool(alias_terms)
     name_ascii_re, name_cjk_terms = _company_name_matchers(company_name)
+    industry_re = _compile_context_regex(context_terms)
     sym_pattern = re.compile(rf"(?<![A-Z0-9]){re.escape(sym)}(?![A-Z0-9])")
     stats_map = corpus.get("stats") or {}
     pct_map = (
@@ -858,13 +963,23 @@ def find_direct_ticker_guids(
     for doc in corpus.get("docs") or []:
         if not isinstance(doc, dict):
             continue
+        guid = str(doc.get("guid") or "")
+        if guid in excluded:
+            continue
         raw_text = f"{doc.get('text') or ''} {' '.join(doc.get('tags') or [])}"
         lowered = raw_text.lower()
-        if not _doc_matches_ticker(
-            raw_text, lowered, sym_pattern, alias_terms, name_ascii_re, name_cjk_terms
+        if guid not in verified and not _doc_matches_ticker(
+            raw_text,
+            lowered,
+            sym,
+            sym_pattern,
+            alias_terms,
+            name_ascii_re,
+            name_cjk_terms,
+            is_tracked_or_curated=is_tracked_or_curated or has_alias_override,
+            industry_re=industry_re,
         ):
             continue
-        guid = str(doc.get("guid") or "")
         direct_guids.add(guid)
         if classify_bucket(stats_map.get(guid)) == "consolidated":
             consolidated_notes += 1
@@ -949,6 +1064,7 @@ def score_ticker_competence(
     industry_terms: list[str] | None = None,
     domain_keywords: list[str] | None = None,
     company_name: str | None = None,
+    is_tracked_or_curated: bool = True,
 ) -> dict[str, Any]:
     """Score Circle-of-Competence DD effort (WARM / PARTIAL / COLD) for one ticker."""
     if not corpus:
@@ -973,6 +1089,8 @@ def score_ticker_competence(
         local_config,
         company_name=company_name,
         percentiles=percentiles,
+        is_tracked_or_curated=is_tracked_or_curated,
+        context_terms=industry_terms,
     )
 
     if direct_guids:
