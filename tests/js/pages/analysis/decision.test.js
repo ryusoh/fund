@@ -3,6 +3,7 @@ import path from 'path';
 import {
     computeIsoCagrBands,
     computeMetrics,
+    computeResidualVolatility,
     evaluateTickerDecision,
     getLatestJournalEntry,
     buildDecisionSnapshot,
@@ -720,5 +721,120 @@ describe('decision engine (WO3)', () => {
                 maxDrawdown: 0.5,
             })
         ).toBe(0);
+    });
+
+    it('decomposes residual volatility, applies 2-stage/dilution/net-cash math, enforces Geo>=bench BUY guard, and aggregates cluster summary', () => {
+        expect(computeResidualVolatility(0.25, 0.15)).toBeCloseTo(0.2, 10);
+        expect(computeResidualVolatility(0.1, 0.15)).toBe(0);
+        expect(computeResidualVolatility(null, 0.15)).toBeNull();
+
+        // Optional 2-stage + dilution + netCashPerShare adjustments
+        const adjCfg = {
+            symbol: 'ADJ',
+            model: {
+                preferences: {
+                    horizon: 5,
+                    kellyScale: 0.5,
+                    riskFreeRate: 0.04,
+                    dilutionRate: 0.02,
+                    cashHaircut: 0.5,
+                },
+            },
+            market: { price: 80, eps: 5, dividendYield: 0, netCashPerShare: 20 },
+            risk: { volatility: 0.25 },
+            scenarios: [
+                {
+                    id: 'bull',
+                    name: 'Bull',
+                    prob: 0.25,
+                    growth: { epsCagr: 0.1, nearTermCagr: 0.25, nearTermYears: 2 },
+                    valuation: { exitPe: 20 },
+                },
+                {
+                    id: 'base',
+                    name: 'Base',
+                    prob: 0.5,
+                    growth: { epsCagr: 0.08, nearTermCagr: 0.15, nearTermYears: 2 },
+                    valuation: { exitPe: 15 },
+                },
+                {
+                    id: 'bear',
+                    name: 'Bear',
+                    prob: 0.25,
+                    growth: { epsCagr: -0.05 },
+                    valuation: { exitPe: 10 },
+                },
+            ],
+        };
+        const mAdj = computeMetrics(adjCfg);
+        expect(mAdj.residualVolatility).toBeLessThan(0.25);
+        const expectedBullEps = (5 * 1.25 ** 2 * 1.1 ** 3) / 1.02 ** 5;
+        expect(mAdj.outcomes[0].terminalEps).toBeCloseTo(expectedBullEps, 6);
+        expect(mAdj.outcomes[0].terminalPrice).toBeCloseTo(expectedBullEps * 20 + 20 * 0.5, 6);
+
+        // Geo < benchmark downgrades BUY -> FAIR even when price <= bands.buy
+        const lottoCfg = {
+            symbol: 'LOTTO',
+            model: { preferences: { horizon: 5, kellyScale: 0.5, targetCagr: 0.12 } },
+            market: { price: 85, eps: 5, dividendYield: 0 },
+            risk: { volatility: 0.4 },
+            belief_state: { thesis_intact_probability: 0.8 },
+            position: { shares: 0, constraints: { minWeight: 0, maxWeight: 0.2 } },
+            scenarios: [
+                {
+                    id: 'bull',
+                    name: 'Bull',
+                    prob: 0.5,
+                    growth: { epsCagr: 0.35 },
+                    valuation: { exitPe: 30 },
+                },
+                {
+                    id: 'bear',
+                    name: 'Bear',
+                    prob: 0.5,
+                    growth: { epsCagr: -0.35 },
+                    valuation: { exitPe: 5 },
+                },
+            ],
+        };
+        const lottoMetrics = computeMetrics(lottoCfg);
+        expect(lottoMetrics.expectedCagr).toBeGreaterThan(0.12);
+        expect(lottoMetrics.geometricCagr).toBeLessThan(0.065);
+        const lottoDecision = evaluateTickerDecision(lottoCfg, lottoMetrics, {
+            currentWeight: 0,
+            nowMs: SNAPSHOT_NOW_MS,
+        });
+        expect(lottoDecision.zone).toBe('FAIR');
+
+        // Cluster summary in buildBoardSnapshot
+        const board = buildBoardSnapshot(
+            [
+                {
+                    symbol: 'NVDA',
+                    decision: { currentWeight: 0.35, targetWeight: 0.2, sortPriority: 1 },
+                },
+                {
+                    symbol: 'ANET',
+                    decision: { currentWeight: 0.3, targetWeight: 0.25, sortPriority: 2 },
+                },
+            ],
+            {
+                riskPolicy: {
+                    thematicClusters: [
+                        {
+                            id: 'ai_capex',
+                            label: 'AI Hyperscaler Capex',
+                            tickers: ['NVDA', 'ANET'],
+                            warn: 0.6,
+                            critical: 0.75,
+                        },
+                    ],
+                },
+            }
+        );
+        expect(board.clusterSummary).toHaveLength(1);
+        expect(board.clusterSummary[0].currentWeight).toBeCloseTo(0.65, 6);
+        expect(board.clusterSummary[0].warned).toBe(true);
+        expect(board.warnings.some((w) => w.includes('AI Hyperscaler Capex'))).toBe(true);
     });
 });

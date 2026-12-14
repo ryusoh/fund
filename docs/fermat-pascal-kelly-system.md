@@ -239,14 +239,20 @@ gated for parity within `1e-4` on `expectedMultiple`, `expectedCagr`,
 
 For scenario $i$ over horizon $T$ with effective entry price $P_0$, effective
 EPS $\text{eps}$, normalized dividend rate $d$, growth rate $g_i$ (`epsCagr`),
+optional 2-stage near-term growth $(g_{\text{near},i}, T_{\text{near},i})$,
+optional annual dilution drag $\delta_{\text{dil}}$ (`dilutionRate`),
+optional net cash per share $C_{\text{net}} \cdot h_{\text{cash}}$ (`netCashPerShare` $\times$ `cashHaircut`),
 and exit multiple $\text{exitPe}_i$:
 
 $$
-P_{i,T} = \text{eps}\,(1 + g_i)^T\,\text{exitPe}_i, \qquad
+\text{eps}_{i,T} = \frac{\text{eps}\,(1 + g_{\text{near},i})^{T_{\text{near},i}}\,(1 + g_i)^{T - T_{\text{near},i}}}{(1 + \delta_{\text{dil}})^T}, \qquad
+P_{i,T} = \text{eps}_{i,T}\,\text{exitPe}_i + C_{\text{net}} h_{\text{cash}}, \qquad
 TV_{i,T} = P_{i,T}\,(1 + d)^T, \qquad
 M_i = \frac{TV_{i,T}}{P_0}, \qquad
 r_i = M_i^{1/T} - 1
 $$
+
+(When 2-stage growth, dilution, or cash fields are omitted, they reduce to $0$ and simplify to $\text{eps}\,(1 + g_i)^T\,\text{exitPe}_i$.)
 
 - `terminalPrice` stays price-only ($P_{i,T}$); `terminalTotalValue` ($TV_{i,T}$),
   CAGRs, and Kelly sizing compound reinvested dividends ($d$).
@@ -289,12 +295,16 @@ Single source of truth: `solve_gh7_kelly` in
 
 ### 3.1 Quadrature Expansion & Monotone Bisection
 
-1. **Volatility resolution:** `overrides.volatility` $\to$ `risk.volatility`
-   $\to$ `market.volatility`. Missing, negative, or non-finite $\sigma$ fails
-   closed to `null` (never silently `0`).
-2. **7-point probabilists' Gauss–Hermite expansion:** Using fixed nodes $z_k$ and
-   weights $w_k$ ($k = 1 \dots 7$), perturb each scenario's annualized return
-   $r_i$:
+1. **Volatility decomposition (`residualVolatility`):** `overrides.volatility` $\to$ `risk.volatility`
+   $\to$ `market.volatility` resolves total $\sigma$; scenario dispersion
+   $\sigma_{\text{scenarios}}$ is then removed via
+   $\sigma_{\text{resid}} = \sqrt{\max(0, \sigma^2 - \sigma_{\text{scenarios}}^2)}$
+   before GH-7 quadrature so scenario spread and trailing volatility are never
+   double-counted. Missing, negative, or non-finite $\sigma$ fails closed to `null`
+   (never silently `0`).
+2. **7-point probabilists' Gauss–Hermite expansion:** Using fixed nodes $z_k$,
+   weights $w_k$ ($k = 1 \dots 7$), and $\sigma_{\text{resid}}$, perturb each
+   scenario's annualized return $r_i$:
 
 $$
 1 + R_{i,k} = (1 + r_i)\exp\!\left(\sigma z_k - \tfrac{1}{2}\sigma^2\right),
@@ -513,13 +523,13 @@ or `EXIT · THESIS BROKEN` ($w_{\text{curr}} > 0$) when **any** condition holds:
 
 ### Gate 2 — Iso-CAGR Valuation Zones (with `Geo` Guard)
 
-| Zone         | Condition                                                                     |
-| ------------ | ----------------------------------------------------------------------------- |
-| `DEEP_VALUE` | $P_0 \le V(r_{\text{tgt}} + 0.05, 0)$ **and** $\text{Geo} \ge r_{\text{tgt}}$ |
-| `BUY`        | $P_0 \le V(r_{\text{tgt}}, 0)$ (includes failed `Geo` guard above)            |
-| `FAIR`       | $V(r_{\text{tgt}}, 0) < P_0 \le V(r_{\text{bench}}, 0)$                       |
-| `RICH`       | $V(r_{\text{bench}}, 0) < P_0 \le V(r_f, 0)$                                  |
-| `OVERVALUED` | $P_0 > V(r_f, 0)$                                                             |
+| Zone         | Condition                                                                       |
+| ------------ | ------------------------------------------------------------------------------- |
+| `DEEP_VALUE` | $P_0 \le V(r_{\text{tgt}} + 0.05, 0)$ **and** $\text{Geo} \ge r_{\text{tgt}}$   |
+| `BUY`        | $P_0 \le V(r_{\text{tgt}}, 0)$ **and** $\text{Geo} \ge r_{\text{bench}}$        |
+| `FAIR`       | $V(r_{\text{tgt}}, 0) < P_0 \le V(r_{\text{bench}}, 0)$ (or failed `Geo` guard) |
+| `RICH`       | $V(r_{\text{bench}}, 0) < P_0 \le V(r_f, 0)$                                    |
+| `OVERVALUED` | $P_0 > V(r_f, 0)$                                                               |
 
 Directional trigger readout tracks the Buy/Fair boundary ($V_{\text{buy}} = V(r_{\text{tgt}}, 0)$):
 `Fair > V_buy` when $P_0 \le V_{\text{buy}}$, `Buy < V_buy` otherwise, with

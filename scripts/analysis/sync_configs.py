@@ -27,10 +27,11 @@ except Exception as e:
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.analysis.insider_activity import fetch_insider_activity
 from scripts.analysis.kelly_math import (
-    is_finite_number as _is_finite_number,
+    compute_residual_volatility,
+    solve_gh7_kelly,
 )
 from scripts.analysis.kelly_math import (
-    solve_gh7_kelly,
+    is_finite_number as _is_finite_number,
 )
 from scripts.analysis.xbrl_fundamentals import (
     compute_historical_multiples,
@@ -473,9 +474,13 @@ def ensure_structure(symbol: str, config: dict) -> dict:
     for field in ('price', 'eps', 'volatility'):
         if field in legacy_manual and legacy_manual[field] not in (None, ''):
             overrides.setdefault(field, legacy_manual[field])
-    overrides = {
-        key: float(value) for key, value in overrides.items() if isinstance(value, (int, float))
-    }
+    norm_overrides: dict[str, Any] = {}
+    for key, value in overrides.items():
+        if key == 'epsAsOf' and isinstance(value, str) and value.strip():
+            norm_overrides['epsAsOf'] = value.strip()
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            norm_overrides[key] = float(value)
+    overrides = norm_overrides
     preferences['overrides'] = overrides
     raw_pref_metric = preferences.get('preferredMetric')
     if (
@@ -607,15 +612,22 @@ def ensure_structure(symbol: str, config: dict) -> dict:
 
         notes = scenario.get('notes')
 
+        growth_entry: dict[str, Any] = {
+            'epsCagr': eps_cagr,
+            'epsCagrSigma': eps_cagr_sigma,
+        }
+        if isinstance(growth_raw, dict):
+            for opt_key in ('nearTermCagr', 'nearTermYears'):
+                opt_val = growth_raw.get(opt_key)
+                if _is_finite_number(opt_val):
+                    growth_entry[opt_key] = float(opt_val)
+
         entry = {
             'id': scenario_id,
             'name': name,
             'prob': prob,
             'macroState': scenario.get('macroState'),
-            'growth': {
-                'epsCagr': eps_cagr,
-                'epsCagrSigma': eps_cagr_sigma,
-            },
+            'growth': growth_entry,
             'valuation': {
                 'exitPe': exit_pe,
                 'exitPeSigma': exit_pe_sigma,
@@ -658,6 +670,49 @@ def ensure_structure(symbol: str, config: dict) -> dict:
     return config
 
 
+def _resolve_balance_adjustments(
+    preferences: dict[str, Any], market: dict[str, Any], horizon_value: float
+) -> tuple[float, float] | None:
+    raw_dilution = preferences.get('dilutionRate', 0.0)
+    if raw_dilution is None or raw_dilution == '':
+        raw_dilution = 0.0
+    if not _is_finite_number(raw_dilution) or not 0.0 <= float(raw_dilution) < 1.0:
+        return None
+    dilution_factor = (1.0 + float(raw_dilution)) ** horizon_value
+
+    raw_haircut = preferences.get('cashHaircut', 0.0)
+    raw_net_cash = market.get('netCashPerShare')
+    cash_credit = 0.0
+    if (
+        _is_finite_number(raw_haircut)
+        and 0.0 < float(raw_haircut) <= 1.0
+        and _is_finite_number(raw_net_cash)
+    ):
+        cash_credit = float(raw_net_cash) * float(raw_haircut)
+    return dilution_factor, cash_credit
+
+
+def _resolve_scenario_terminal_eps(
+    eps_value: float, growth: dict[str, Any], cagr: float, horizon_value: float
+) -> float | None:
+    near_cagr = growth.get('nearTermCagr')
+    near_years = growth.get('nearTermYears')
+    if (
+        _is_finite_number(near_cagr)
+        and _is_finite_number(near_years)
+        and 0.0 < float(near_years) < horizon_value
+    ):
+        if 1.0 + float(near_cagr) <= 0:
+            return None
+        ny = float(near_years)
+        return float(
+            eps_value
+            * ((1.0 + float(near_cagr)) ** ny)
+            * ((1.0 + float(cagr)) ** (horizon_value - ny))
+        )
+    return float(eps_value * (1.0 + float(cagr)) ** horizon_value)
+
+
 def _compute_scenario_metrics(
     config: dict,
 ) -> tuple[float, float, list[tuple[float, float]]] | None:
@@ -691,6 +746,11 @@ def _compute_scenario_metrics(
         return None
     dividend_rate = min(0.25, max(0.0, float(raw_dividend) / 100.0))
 
+    bal_adj = _resolve_balance_adjustments(preferences, market, horizon_value)
+    if bal_adj is None:
+        return None
+    dilution_factor, cash_credit = bal_adj
+
     scenarios = config.get('scenarios') or []
     active_scenarios = []
     for scenario in scenarios:
@@ -718,13 +778,14 @@ def _compute_scenario_metrics(
             return None
         if not _is_finite_number(probability) or not 0 <= probability <= 1:
             return None
-        multiple = (
-            eps_value
-            * (1 + cagr) ** horizon_value
-            * exit_pe
-            / price_value
-            * (1 + dividend_rate) ** horizon_value
-        )
+        terminal_eps = _resolve_scenario_terminal_eps(eps_value, growth, float(cagr), horizon_value)
+        if terminal_eps is None:
+            return None
+        terminal_eps /= dilution_factor
+        terminal_price = terminal_eps * float(exit_pe) + cash_credit
+        if not math.isfinite(terminal_price) or terminal_price <= 0:
+            return None
+        multiple = terminal_price / price_value * (1 + dividend_rate) ** horizon_value
         if not math.isfinite(multiple) or multiple <= 0:
             return None
         expected_multiple += probability * multiple
@@ -771,7 +832,8 @@ def recompute_derived(config: dict) -> bool:
     full_kelly = None
     scaled_kelly = None
     if scenario_returns is not None:
-        solved = solve_gh7_kelly(scenario_returns, sigma, risk_free_rate)
+        resid_sigma = compute_residual_volatility(sigma, scenario_returns)
+        solved = solve_gh7_kelly(scenario_returns, resid_sigma, risk_free_rate)
         if solved is not None and _is_finite_number(kelly_scale) and kelly_scale >= 0:
             full_kelly = round(solved, 4)
             scaled_kelly = round(solved * kelly_scale, 4)
@@ -1419,6 +1481,23 @@ def main() -> None:
 
         if derive_market_eps(market, market_metadata):
             changed = True
+
+        eff_eps = (
+            overrides.get('eps')
+            if _is_finite_number(overrides.get('eps')) and float(overrides['eps']) > 0
+            else market.get('eps')
+        )
+        fwd_eps = market.get('forwardEps')
+        if (
+            _is_finite_number(eff_eps)
+            and float(eff_eps) > 0
+            and _is_finite_number(fwd_eps)
+            and float(fwd_eps) > 0
+        ):
+            norm_cons = round((float(fwd_eps) / float(eff_eps)) - 1.0, 4)
+            if market.get('consensusEpsCagr2y') != norm_cons:
+                market['consensusEpsCagr2y'] = norm_cons
+                changed = True
 
         ev = market.get('enterpriseValue')
         ebitda = market.get('ebitda')

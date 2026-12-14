@@ -110,6 +110,37 @@ def _upper_fraction_bound(states: list[tuple[float, float]], rate: float, cap: f
     )
 
 
+def compute_scenario_volatility(scenario_returns: list[tuple[float, float]]) -> float | None:
+    """Return probability-weighted standard deviation of annualized scenario returns."""
+    if not scenario_returns:
+        return None
+    prob_total = 0.0
+    mean = 0.0
+    for raw_prob, raw_ret in scenario_returns:
+        parsed = _valid_return_state(raw_prob, raw_ret)
+        if parsed is None:
+            return None
+        prob, ret = parsed
+        prob_total += prob
+        mean += prob * ret
+    if not math.isclose(prob_total, 1.0, rel_tol=0.0, abs_tol=1e-9):
+        return None
+    variance = sum(float(prob) * (float(ret) - mean) ** 2 for prob, ret in scenario_returns)
+    return math.sqrt(max(0.0, variance))
+
+
+def compute_residual_volatility(
+    total_sigma: Any, scenario_returns: list[tuple[float, float]]
+) -> float | None:
+    """Decompose idiosyncratic/residual sigma as sqrt(max(0, sigma^2 - sigma_scenarios^2))."""
+    if not is_finite_number(total_sigma) or float(total_sigma) < 0.0:
+        return None
+    scenario_sigma = compute_scenario_volatility(scenario_returns)
+    if scenario_sigma is None:
+        return None
+    return math.sqrt(max(0.0, float(total_sigma) ** 2 - scenario_sigma**2))
+
+
 def solve_gh7_kelly(
     scenario_returns: list[tuple[float, float]],
     sigma: Any,

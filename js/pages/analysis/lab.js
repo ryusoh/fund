@@ -33,6 +33,7 @@ const state = {
     activeSection: 'board',
     horizonMode: '2y',
     eventFlags: null,
+    riskPolicy: null,
     portfolioTotalValue: 0,
     lastNowMs: null,
 };
@@ -246,6 +247,12 @@ function normalizeModelConfig(model) {
     prefs.kellyScale = toFiniteNumber(prefs.kellyScale) ?? 0.5;
     prefs.targetCagr = toFiniteNumber(prefs.targetCagr) ?? 0.12;
     prefs.riskFreeRate = toFiniteNumber(prefs.riskFreeRate) ?? DEFAULT_RISK_FREE_RATE;
+    if (prefs.dilutionRate !== undefined && prefs.dilutionRate !== null) {
+        prefs.dilutionRate = toFiniteNumber(prefs.dilutionRate);
+    }
+    if (prefs.cashHaircut !== undefined && prefs.cashHaircut !== null) {
+        prefs.cashHaircut = toFiniteNumber(prefs.cashHaircut);
+    }
     prefs.benchmark = normalizeBenchmark(prefs.benchmark);
     const overrides = prefs.overrides ? { ...prefs.overrides } : {};
     ['price', 'eps', 'volatility'].forEach((key) => {
@@ -370,15 +377,17 @@ function groupFlagsBySymbol(eventFlags) {
 }
 
 async function buildConfigs() {
-    const [analysisIndex, holdingsData, eventFlags, realTimeData] = await Promise.all([
+    const [analysisIndex, holdingsData, eventFlags, riskPolicy, realTimeData] = await Promise.all([
         fetchJson('../data/analysis/index.json'),
         fetchJson('../data/holdings_details.json'),
         fetchJson('../data/analysis/event_flags.json').catch(() => null),
+        fetchJson('../data/analysis/risk_policy.json').catch(() => null),
         fetchRealTimeData().catch(() => null),
     ]);
     const nowMs = Date.now();
     state.lastNowMs = nowMs;
     state.eventFlags = eventFlags;
+    state.riskPolicy = riskPolicy;
 
     const entries = Array.isArray(analysisIndex?.tickers) ? analysisIndex.tickers : [];
     const loaded = await Promise.all(
@@ -552,7 +561,11 @@ function formatBoardVerdict(decision) {
 function renderDecisionBoard() {
     const board = buildBoardSnapshot(
         state.configs.map((cfg) => ({ symbol: cfg.symbol, config: cfg, decision: cfg.decision })),
-        { flagsGeneratedAt: state.eventFlags?.generatedAt || null, nowMs: state.lastNowMs }
+        {
+            flagsGeneratedAt: state.eventFlags?.generatedAt || null,
+            nowMs: state.lastNowMs,
+            riskPolicy: state.riskPolicy,
+        }
     );
     if (!decisionBoardEl) {
         return board;
@@ -850,7 +863,8 @@ export async function initAnalysisPane(rootEl, { autoLoad = true } = {}) {
 
 if (typeof document !== 'undefined') {
     document.addEventListener('currencyChangedGlobal', async (event) => {
-        if (!paneRoot || !event?.detail?.currency) {
+        const detail = /** @type {CustomEvent} */ (event)?.detail;
+        if (!paneRoot || !detail?.currency) {
             return;
         }
         await whenTransactionDataReady();

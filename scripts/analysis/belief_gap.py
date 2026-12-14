@@ -21,6 +21,7 @@ from scripts.analysis.kelly_math import (
     DEFAULT_DRAWDOWN_TOLERANCE,
     DEFAULT_MAX_DRAWDOWN,
     compute_brb_drawdown_bound,
+    compute_residual_volatility,
     solve_brb_kelly,
     solve_gh7_kelly,
 )
@@ -387,14 +388,15 @@ def _compute_valuation_summary(
     }
 
     kelly_states = [(o["prob"], o["totalReturnCagr"]) for o in outcomes if o["prob"] > 0]
-    full_k = solve_gh7_kelly(kelly_states, inputs["volatility"], r_rf, KELLY_FRACTION_CAP)
+    resid_sigma = compute_residual_volatility(inputs["volatility"], kelly_states)
+    full_k = solve_gh7_kelly(kelly_states, resid_sigma, r_rf, KELLY_FRACTION_CAP)
     scaled_k = full_k * float(inputs["kellyScale"]) if full_k is not None else None
     w_rec = min(scaled_k, float(inputs["maxWeight"])) if scaled_k is not None else None
     max_dd = float(inputs["maxDrawdown"])
     dd_tol = float(inputs["drawdownTolerance"])
     brb_k = solve_brb_kelly(
         kelly_states,
-        inputs["volatility"],
+        resid_sigma,
         r_rf,
         KELLY_FRACTION_CAP,
         max_drawdown=max_dd,
@@ -403,7 +405,7 @@ def _compute_valuation_summary(
     brb_dd_bound = (
         compute_brb_drawdown_bound(
             kelly_states,
-            inputs["volatility"],
+            resid_sigma,
             scaled_k,
             risk_free_rate=r_rf,
             max_drawdown=max_dd,
@@ -572,7 +574,8 @@ def _half_kelly_for(
     if not outs:
         return None
     states = [(o["prob"], o["totalReturnCagr"]) for o in outs if o["prob"] > 0]
-    fk = solve_gh7_kelly(states, sigma_val, float(inputs["riskFreeRate"]), KELLY_FRACTION_CAP)
+    resid_sigma = compute_residual_volatility(sigma_val, states)
+    fk = solve_gh7_kelly(states, resid_sigma, float(inputs["riskFreeRate"]), KELLY_FRACTION_CAP)
     return fk * float(inputs["kellyScale"]) if fk is not None else None
 
 

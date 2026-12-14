@@ -1014,6 +1014,59 @@ def check_scenario_edit_shock(
     return _make_check("SCENARIO_EDIT_SHOCK", "PASS", "WARN", "scenario edits within shock bounds")
 
 
+def _parse_iso_day(value: Any) -> datetime.date | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})", value.strip())
+    if not m:
+        return None
+    try:
+        return datetime.date.fromisoformat(m.group(1))
+    except ValueError:
+        return None
+
+
+def check_override_eps_staleness(
+    config: dict[str, Any], *, max_age_days: int = 120
+) -> dict[str, Any]:
+    """Warn when overrides.eps lacks a recent overrides.epsAsOf review date."""
+    model = _as_dict(config.get("model"))
+    prefs = _as_dict(model.get("preferences"))
+    overrides = _as_dict(prefs.get("overrides"))
+    ovr_eps = _positive_float(overrides.get("eps"))
+    if ovr_eps is None:
+        return _make_check("STALE_EPS_OVERRIDE", "SKIP", "WARN", "no overrides.eps set")
+    eps_as_of = _parse_iso_day(overrides.get("epsAsOf"))
+    if eps_as_of is None:
+        return _make_check(
+            "STALE_EPS_OVERRIDE",
+            "WARN",
+            "WARN",
+            "overrides.eps set without overrides.epsAsOf date",
+        )
+    market = _as_dict(config.get("market"))
+    meta = _as_dict(config.get("meta"))
+    ref_day = (
+        _parse_iso_day(market.get("marketDataUpdatedAt"))
+        or _parse_iso_day(meta.get("asOf"))
+        or datetime.date.today()
+    )
+    age_days = (ref_day - eps_as_of).days
+    if age_days > max_age_days:
+        return _make_check(
+            "STALE_EPS_OVERRIDE",
+            "WARN",
+            "WARN",
+            f"overrides.epsAsOf={eps_as_of.isoformat()} is {age_days}d old (> {max_age_days}d)",
+        )
+    return _make_check(
+        "STALE_EPS_OVERRIDE",
+        "PASS",
+        "WARN",
+        f"overrides.epsAsOf={eps_as_of.isoformat()} ({max(0, age_days)}d old)",
+    )
+
+
 def _resolve_baselines(
     sym: str,
     *,
@@ -1152,6 +1205,7 @@ def verify_ticker(
         check_exit_pe_anchor_drift(config),
         check_tail_triple_count(config),
         check_bear_floor_optimism(config),
+        check_override_eps_staleness(config),
         check_scenario_edit_shock(config, baseline_config=base_cfg),
     ]
 

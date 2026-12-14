@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from scripts.analysis import belief_gap
-from scripts.analysis.kelly_math import solve_gh7_kelly
+from scripts.analysis.kelly_math import compute_residual_volatility, solve_gh7_kelly
 
 
 def _make_config(
@@ -242,7 +242,7 @@ def test_kelly_inversion_round_trip_and_unreachable() -> None:
         (o["prob"], o["totalReturnCagr"])
         for o in belief_gap._build_scenario_outcomes(tst, 5.0, 90.0, 5.0, 0.01) or []
     ]
-    fk_at_sig = solve_gh7_kelly(states, sig_star, 0.04, 1.0)
+    fk_at_sig = solve_gh7_kelly(states, compute_residual_volatility(sig_star, states), 0.04, 1.0)
     assert fk_at_sig is not None
     assert math.isclose(fk_at_sig * 0.5, target_w, abs_tol=1e-4)
 
@@ -252,7 +252,7 @@ def test_kelly_inversion_round_trip_and_unreachable() -> None:
         (o["prob"], o["totalReturnCagr"])
         for o in belief_gap._build_scenario_outcomes(tst, 5.0, 90.0, 5.0, 0.01, dg=dg_k_star) or []
     ]
-    fk_at_dg = solve_gh7_kelly(states_dg, 0.55, 0.04, 1.0)
+    fk_at_dg = solve_gh7_kelly(states_dg, compute_residual_volatility(0.55, states_dg), 0.04, 1.0)
     assert fk_at_dg is not None
     assert math.isclose(fk_at_dg * 0.5, target_w, abs_tol=1e-4)
 

@@ -50,7 +50,7 @@ DEFAULT_RISK_POLICY: dict[str, Any] = {
         {
             "id": "ai_capex",
             "label": "AI Hyperscaler Capex",
-            "tickers": ["ANET", "GOOG", "AEHR", "CBRS", "NVDA"],
+            "tickers": ["ANET", "GOOG", "AEHR", "CBRS", "NVDA", "CLS"],
             "warn": 0.60,
             "critical": 0.75,
         }

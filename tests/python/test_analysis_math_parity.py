@@ -16,6 +16,7 @@ from scripts.analysis.kelly_math import (
     DEFAULT_DRAWDOWN_TOLERANCE,
     DEFAULT_MAX_DRAWDOWN,
     compute_brb_drawdown_bound,
+    compute_residual_volatility,
     solve_brb_kelly,
     solve_gh7_kelly,
 )
@@ -182,18 +183,19 @@ def _assert_config_parity(cfg: dict[str, Any], js_out: dict[str, Any]) -> None:
         prefs = (py_cfg.get("model") or {}).get("preferences") or {}
         overrides = prefs.get("overrides") or {}
         sigma = overrides.get("volatility", (py_cfg.get("risk") or {}).get("volatility"))
+        resid_sigma = compute_residual_volatility(sigma, scenario_returns)
         rf = prefs.get("riskFreeRate", 0.04)
         kelly_scale = prefs.get("kellyScale", 0.5)
         max_dd = prefs.get("maxDrawdown", DEFAULT_MAX_DRAWDOWN)
         tol = prefs.get("drawdownTolerance", DEFAULT_DRAWDOWN_TOLERANCE)
         py_brb = solve_brb_kelly(
-            scenario_returns, sigma, rf, max_drawdown=max_dd, drawdown_tolerance=tol
+            scenario_returns, resid_sigma, rf, max_drawdown=max_dd, drawdown_tolerance=tol
         )
-        unrounded_fk = solve_gh7_kelly(scenario_returns, sigma, rf)
+        unrounded_fk = solve_gh7_kelly(scenario_returns, resid_sigma, rf)
         py_dd_bound = (
             compute_brb_drawdown_bound(
                 scenario_returns,
-                sigma,
+                resid_sigma,
                 unrounded_fk * kelly_scale,
                 risk_free_rate=rf,
                 max_drawdown=max_dd,
@@ -274,3 +276,46 @@ def test_python_js_math_parity_randomized_configs(configs: list[dict[str, Any]])
     assert len(js_results) == len(configs)
     for cfg, js_out in zip(configs, js_results, strict=True):
         _assert_config_parity(cfg, js_out)
+
+
+def test_python_js_math_parity_with_optional_adjustments() -> None:
+    cfg: dict[str, Any] = {
+        "symbol": "ADJ",
+        "model": {
+            "preferences": {
+                "horizon": 5,
+                "kellyScale": 0.5,
+                "riskFreeRate": 0.04,
+                "dilutionRate": 0.02,
+                "cashHaircut": 0.6,
+            }
+        },
+        "market": {"price": 80.0, "eps": 5.0, "dividendYield": 1.0, "netCashPerShare": 25.0},
+        "risk": {"volatility": 0.40},
+        "scenarios": [
+            {
+                "id": "bull",
+                "name": "Bull",
+                "prob": 0.25,
+                "growth": {"epsCagr": 0.16, "nearTermCagr": 0.30, "nearTermYears": 2},
+                "valuation": {"exitPe": 22.0},
+            },
+            {
+                "id": "base",
+                "name": "Base",
+                "prob": 0.55,
+                "growth": {"epsCagr": 0.10, "nearTermCagr": 0.20, "nearTermYears": 2},
+                "valuation": {"exitPe": 16.0},
+            },
+            {
+                "id": "bear",
+                "name": "Bear",
+                "prob": 0.20,
+                "growth": {"epsCagr": -0.05},
+                "valuation": {"exitPe": 10.0},
+            },
+        ],
+    }
+    js_results = _run_js_metrics([cfg])
+    assert len(js_results) == 1
+    _assert_config_parity(cfg, js_results[0])

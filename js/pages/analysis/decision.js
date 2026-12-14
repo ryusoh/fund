@@ -207,26 +207,71 @@ function buildPrecomputedOutcome(scenario, base, precomputedMultiple, price, saf
     };
 }
 
-function buildDerivedOutcome(item, base, price, eps, safeHorizon, divRate) {
+function resolveScenarioTerminalEps(eps, growth, epsCagr, safeHorizon) {
+    const nearCagr = toFiniteNumber(growth.nearTermCagr);
+    const nearYears = toFiniteNumber(growth.nearTermYears);
+    if (nearCagr !== null && nearYears !== null && nearYears > 0 && nearYears < safeHorizon) {
+        if (1 + nearCagr <= 0) {
+            return null;
+        }
+        return eps * (1 + nearCagr) ** nearYears * (1 + epsCagr) ** (safeHorizon - nearYears);
+    }
+    return eps * (1 + epsCagr) ** safeHorizon;
+}
+
+function buildInvalidDerivedOutcome(base, epsCagr) {
+    return {
+        ...base,
+        multiple: 0,
+        totalReturnCagr: null,
+        earningsCagr: epsCagr,
+        terminalEps: null,
+        terminalPrice: null,
+        terminalTotalValue: null,
+    };
+}
+
+function isValidDerivedInputs(eps, epsCagr, exitPe, dilutionRate) {
+    const validDilution = isFiniteNumber(dilutionRate) && dilutionRate >= 0 && dilutionRate < 1;
+    return isFiniteNumber(eps) && eps > 0 && 1 + epsCagr > 0 && exitPe > 0 && validDilution;
+}
+
+function computeCashCredit(netCashPerShare, cashHaircut) {
+    return isFiniteNumber(cashHaircut) &&
+        cashHaircut > 0 &&
+        cashHaircut <= 1 &&
+        isFiniteNumber(netCashPerShare)
+        ? netCashPerShare * cashHaircut
+        : 0;
+}
+
+function buildDerivedOutcome(
+    item,
+    base,
+    price,
+    eps,
+    safeHorizon,
+    divRate,
+    { dilutionRate = 0, netCashPerShare = 0, cashHaircut = 0 } = {}
+) {
     const growth = getObjectField(item, 'growth');
     const valuation = getObjectField(item, 'valuation');
     const epsCagr = pickFiniteNumber([growth.epsCagr, item.epsCagr], 0);
     const exitPe = pickFiniteNumber([valuation.exitPe, item.exitPe], 1);
-    if (!isFiniteNumber(eps) || eps <= 0 || 1 + epsCagr <= 0 || exitPe <= 0) {
-        return {
-            ...base,
-            multiple: 0,
-            totalReturnCagr: null,
-            earningsCagr: epsCagr,
-            terminalEps: null,
-            terminalPrice: null,
-            terminalTotalValue: null,
-        };
+    if (!isValidDerivedInputs(eps, epsCagr, exitPe, dilutionRate)) {
+        return buildInvalidDerivedOutcome(base, epsCagr);
+    }
+
+    const rawTerminalEps = resolveScenarioTerminalEps(eps, growth, epsCagr, safeHorizon);
+    const cashCredit = computeCashCredit(netCashPerShare, cashHaircut);
+    const terminalEps =
+        rawTerminalEps !== null ? rawTerminalEps / (1 + dilutionRate) ** safeHorizon : null;
+    const terminalPrice = terminalEps !== null ? terminalEps * exitPe + cashCredit : null;
+    if (terminalEps === null || !isFiniteNumber(terminalPrice) || terminalPrice <= 0) {
+        return buildInvalidDerivedOutcome(base, epsCagr);
     }
 
     const safeDivRate = isFiniteNumber(divRate) ? Math.min(0.25, Math.max(0, divRate)) : 0;
-    const terminalEps = eps * (1 + epsCagr) ** safeHorizon;
-    const terminalPrice = terminalEps * exitPe;
     const terminalTotalValue = terminalPrice * (1 + safeDivRate) ** safeHorizon;
     const multiple = isFiniteNumber(price) && price > 0 ? terminalTotalValue / price : 0;
     const totalReturnCagr = multiple > 0 ? multiple ** (1 / safeHorizon) - 1 : null;
@@ -242,7 +287,10 @@ function buildDerivedOutcome(item, base, price, eps, safeHorizon, divRate) {
     };
 }
 
-export function computeScenarioOutcome(scenario, { price, eps, horizon, divRate = 0 }) {
+export function computeScenarioOutcome(
+    scenario,
+    { price, eps, horizon, divRate = 0, dilutionRate = 0, netCashPerShare = 0, cashHaircut = 0 }
+) {
     const safeHorizon = isFiniteNumber(horizon) && horizon > 0 ? horizon : 1;
     const item = scenario && typeof scenario === 'object' ? scenario : {};
     const prob = pickFiniteNumber([item.prob], 0);
@@ -257,7 +305,11 @@ export function computeScenarioOutcome(scenario, { price, eps, horizon, divRate 
     if (precomputedMultiple !== null && precomputedMultiple > 0) {
         return buildPrecomputedOutcome(item, base, precomputedMultiple, price, safeHorizon);
     }
-    return buildDerivedOutcome(item, base, price, eps, safeHorizon, divRate);
+    return buildDerivedOutcome(item, base, price, eps, safeHorizon, divRate, {
+        dilutionRate,
+        netCashPerShare,
+        cashHaircut,
+    });
 }
 
 export function computeGeometricCagr(kellyReturns) {
@@ -288,6 +340,13 @@ export function computeScenarioVolatility(kellyReturns) {
         variance += kellyReturns[i].prob * (kellyReturns[i].ret - mean) ** 2;
     }
     return Math.sqrt(variance);
+}
+
+export function computeResidualVolatility(totalSigma, scenarioSigma) {
+    if (!isFiniteNumber(totalSigma) || totalSigma < 0 || !isFiniteNumber(scenarioSigma)) {
+        return null;
+    }
+    return Math.sqrt(Math.max(0, totalSigma * totalSigma - scenarioSigma * scenarioSigma));
 }
 
 function kellyGrowthDerivative(fraction, states, riskFreeRate) {
@@ -591,6 +650,7 @@ function buildEmptyMetrics(baseMeta, outcomes) {
         brbKelly: null,
         brbDrawdownBound: null,
         scenarioVolatility: null,
+        residualVolatility: null,
         kellyReturns: [],
         expectedTerminalPrice: null,
         expectedTerminalTotalValue: null,
@@ -655,8 +715,21 @@ export function computeMetrics(config) {
         return buildEmptyMetrics(baseMeta, []);
     }
 
+    const market = getObjectField(config, 'market');
+    const dilutionRate = pickFiniteNumber([preferences.dilutionRate], 0);
+    const cashHaircut = pickFiniteNumber([preferences.cashHaircut], 0);
+    const netCashPerShare = pickFiniteNumber([market.netCashPerShare], 0);
+
     const outcomes = activeScenarios.map((scenario) =>
-        computeScenarioOutcome(scenario, { price, eps, horizon: safeHorizon, divRate })
+        computeScenarioOutcome(scenario, {
+            price,
+            eps,
+            horizon: safeHorizon,
+            divRate,
+            dilutionRate,
+            netCashPerShare,
+            cashHaircut,
+        })
     );
     const agg = aggregateOutcomes(outcomes);
     if (!agg) {
@@ -667,11 +740,17 @@ export function computeMetrics(config) {
     const expectedCagr = expectedMultiple ** (1 / safeHorizon) - 1;
     const geometricCagr = computeGeometricCagr(kellyReturns);
     const scenarioVolatility = computeScenarioVolatility(kellyReturns);
-    const fullKelly = solveGh7Kelly(kellyReturns, volatility, riskFreeRate, KELLY_FRACTION_CAP);
+    const residualVolatility = computeResidualVolatility(volatility, scenarioVolatility);
+    const fullKelly = solveGh7Kelly(
+        kellyReturns,
+        residualVolatility,
+        riskFreeRate,
+        KELLY_FRACTION_CAP
+    );
     const scaledKelly = fullKelly !== null && kellyScale >= 0 ? fullKelly * kellyScale : null;
     const { brbKelly, brbDrawdownBound } = computeBrbMetrics(
         kellyReturns,
-        volatility,
+        residualVolatility,
         riskFreeRate,
         scaledKelly,
         preferences
@@ -696,6 +775,7 @@ export function computeMetrics(config) {
         brbKelly,
         brbDrawdownBound,
         scenarioVolatility,
+        residualVolatility,
         kellyReturns,
         expectedTerminalPrice,
         expectedTerminalTotalValue,
@@ -712,6 +792,12 @@ function areValidBandRates(rates) {
     return true;
 }
 
+/**
+ * @param {number | null | undefined} expectedTerminalTotalValue
+ * @param {number | null | undefined} horizon
+ * @param {{ targetCagr?: number | null, benchmark?: number | null, riskFreeRate?: number | null, strongCagr?: number | null }} [rates]
+ * @param {number} [t]
+ */
 export function computeIsoCagrBands(
     expectedTerminalTotalValue,
     horizon,
@@ -879,7 +965,7 @@ function evaluateFlagsAndStaleness(config, eventFlags, flagsGeneratedAt, nowMs) 
     };
 }
 
-function classifyGate2Zone(price, bands, geometricCagr, targetCagr) {
+function classifyGate2Zone(price, bands, geometricCagr, targetCagr, benchmark = 0.065) {
     if (!bands || !(price > 0)) {
         return {
             zone: 'UNAVAILABLE',
@@ -892,7 +978,10 @@ function classifyGate2Zone(price, bands, geometricCagr, targetCagr) {
     let zone;
     if (price <= bands.strongBuy && isFiniteNumber(geometricCagr) && geometricCagr >= targetCagr) {
         zone = 'DEEP_VALUE';
-    } else if (price <= bands.buy) {
+    } else if (
+        price <= bands.buy &&
+        (!isFiniteNumber(geometricCagr) || geometricCagr >= benchmark)
+    ) {
         zone = 'BUY';
     } else if (price <= bands.fair) {
         zone = 'FAIR';
@@ -1218,6 +1307,11 @@ function buildBrokenDecision({
     };
 }
 
+/**
+ * @param {Record<string, any>} config
+ * @param {Record<string, any> | null | undefined} metrics
+ * @param {{ currentWeight?: number, eventFlags?: any[], flagsGeneratedAt?: string | number | null, nowMs?: number }} [options]
+ */
 export function evaluateTickerDecision(
     config,
     metrics,
@@ -1268,7 +1362,13 @@ export function evaluateTickerDecision(
         },
         0
     );
-    const gate2 = classifyGate2Zone(inputs.price, bands, inputs.geometricCagr, inputs.targetCagr);
+    const gate2 = classifyGate2Zone(
+        inputs.price,
+        bands,
+        inputs.geometricCagr,
+        inputs.targetCagr,
+        inputs.benchmark
+    );
     const gate3 = synthesizeGate3Verdict({
         zone: gate2.zone,
         bands,
@@ -1581,6 +1681,68 @@ function resolveBoardWeight(row) {
     return 0;
 }
 
+const DEFAULT_THEMATIC_CLUSTERS = [
+    {
+        id: 'ai_capex',
+        label: 'AI Hyperscaler Capex',
+        tickers: ['ANET', 'GOOG', 'AEHR', 'CBRS', 'NVDA', 'CLS'],
+        warn: 0.6,
+        critical: 0.75,
+    },
+];
+
+function sumClusterWeights(tickers, sortedRows) {
+    let currentWeight = 0;
+    let targetWeight = 0;
+    for (let j = 0; j < sortedRows.length; j++) {
+        const row = sortedRows[j];
+        const sym = String(row?.symbol || row?.config?.symbol || '').toUpperCase();
+        if (!tickers.has(sym)) {
+            continue;
+        }
+        currentWeight += resolveBoardWeight(row);
+        const recW = row?.decision?.targetWeight;
+        targetWeight += isFiniteNumber(recW) ? recW : 0;
+    }
+    return { currentWeight, targetWeight };
+}
+
+function summarizeCluster(cluster, sortedRows) {
+    const tickers = new Set(
+        (Array.isArray(cluster?.tickers) ? cluster.tickers : []).map((t) => String(t).toUpperCase())
+    );
+    if (tickers.size === 0) {
+        return null;
+    }
+    const { currentWeight, targetWeight } = sumClusterWeights(tickers, sortedRows);
+    const warn = isFiniteNumber(cluster?.warn) ? cluster.warn : 0.6;
+    const critical = isFiniteNumber(cluster?.critical) ? cluster.critical : 0.75;
+    return {
+        id: cluster.id || 'cluster',
+        label: cluster.label || cluster.id || 'Cluster',
+        currentWeight,
+        targetWeight,
+        warn,
+        critical,
+        breached: currentWeight >= critical || targetWeight >= critical,
+        warned: currentWeight >= warn || targetWeight >= warn,
+    };
+}
+
+function computeClusterSummary(sortedRows, riskPolicy) {
+    const rawClusters = Array.isArray(riskPolicy?.thematicClusters)
+        ? riskPolicy.thematicClusters
+        : DEFAULT_THEMATIC_CLUSTERS;
+    const out = [];
+    for (let i = 0; i < rawClusters.length; i++) {
+        const summary = summarizeCluster(rawClusters[i], sortedRows);
+        if (summary !== null) {
+            out.push(summary);
+        }
+    }
+    return out;
+}
+
 export function buildBoardSnapshot(rows = [], metadata = {}) {
     const sorted = [...rows].sort((a, b) => {
         const wa = resolveBoardWeight(a);
@@ -1640,6 +1802,16 @@ export function buildBoardSnapshot(rows = [], metadata = {}) {
         warnings.push('Budget >100% — scale ADDs pro-rata');
     }
 
+    const clusterSummary = computeClusterSummary(sorted, metadata.riskPolicy);
+    for (let i = 0; i < clusterSummary.length; i++) {
+        const c = clusterSummary[i];
+        if (c.warned) {
+            warnings.push(
+                `${c.label}: curr ${formatPctLabel(c.currentWeight)} / target ${formatPctLabel(c.targetWeight)}`
+            );
+        }
+    }
+
     return {
         rows: sorted,
         totalCurrentWeight,
@@ -1649,6 +1821,7 @@ export function buildBoardSnapshot(rows = [], metadata = {}) {
         budgetExceeded,
         thesisProbUnmigrated,
         flagsStale,
+        clusterSummary,
         warnings,
     };
 }

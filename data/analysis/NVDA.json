@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T10:53:07.403531+00:00",
+        "asOf": "2026-12-14T11:09:22.191167+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -25,7 +25,8 @@
             "kellyScale": 0.5,
             "targetCagr": 0.12,
             "overrides": {
-                "eps": 8.36
+                "eps": 8.36,
+                "epsAsOf": "2026-12-14"
             }
         }
     },
@@ -48,10 +49,10 @@
         "averageDailyVolume10Day": 271201580.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 123.88,
-        "marketDataUpdatedAt": "2026-12-14T10:53:04.808431+00:00",
+        "marketDataUpdatedAt": "2026-12-14T11:09:20.583896+00:00",
         "evToEbitda": 12.3385,
         "nextEarningsDate": "2026-11-17",
-        "consensusEpsCagr2y": 0.7875,
+        "consensusEpsCagr2y": 0.9906,
         "netShareChange3y": -0.0074,
         "fundamentalStability": {
             "revenue": 48.1,
@@ -201,8 +202,8 @@
         "expectedMultiple": 2.5503,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.3869,
-            "scaledKelly": 0.1935
+            "fullKelly": 0.4191,
+            "scaledKelly": 0.2096
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

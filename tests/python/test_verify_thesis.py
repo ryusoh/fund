@@ -839,3 +839,17 @@ def test_scenario_calibration_warning_gates() -> None:
     assert "bull.prob" in shock_warn["detail"]
     assert "base.epsCagr" in shock_warn["detail"]
     assert "bear.exitPe" in shock_warn["detail"]
+
+    # STALE_EPS_OVERRIDE coverage
+    assert verify_thesis.check_override_eps_staleness(_base_config())["status"] == "SKIP"
+    missing_date = _base_config()
+    missing_date["model"]["preferences"]["overrides"] = {"eps": 5.0}
+    assert verify_thesis.check_override_eps_staleness(missing_date)["status"] == "WARN"
+    stale_date = _base_config()
+    stale_date["model"]["preferences"]["overrides"] = {"eps": 5.0, "epsAsOf": "2026-01-01"}
+    stale_date["market"] = {"eps": 4.0, "marketDataUpdatedAt": "2026-12-14T00:00:00Z"}
+    assert verify_thesis.check_override_eps_staleness(stale_date)["status"] == "WARN"
+    fresh_date = _base_config()
+    fresh_date["model"]["preferences"]["overrides"] = {"eps": 5.0, "epsAsOf": "2026-12-01"}
+    fresh_date["market"] = {"eps": 4.0, "marketDataUpdatedAt": "2026-12-14T00:00:00Z"}
+    assert verify_thesis.check_override_eps_staleness(fresh_date)["status"] == "PASS"

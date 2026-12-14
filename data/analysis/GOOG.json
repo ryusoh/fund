@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T10:18:58.712757+00:00",
+        "asOf": "2026-12-14T11:09:11.355530+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -25,7 +25,8 @@
             "kellyScale": 0.5,
             "targetCagr": 0.12,
             "overrides": {
-                "eps": 10.68
+                "eps": 10.68,
+                "epsAsOf": "2026-12-14"
             }
         }
     },
@@ -41,7 +42,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 259.08,
-        "marketDataUpdatedAt": "2026-12-14T10:18:50.606175+00:00",
+        "marketDataUpdatedAt": "2026-12-14T11:09:04.461544+00:00",
         "evToEbitda": 17.0266,
         "eps": 19.15,
         "price": 264.8,
@@ -51,7 +52,7 @@
         "averageDailyVolume10Day": 24109130.0,
         "pegRatio": 0.46,
         "nextEarningsDate": "2026-10-28",
-        "consensusEpsCagr2y": -0.1954,
+        "consensusEpsCagr2y": 0.4426,
         "fcfPerShare": 5.9907,
         "sbcAdjustedFcfPerShare": 3.9504,
         "fcfConversion": 0.5543,
@@ -149,8 +150,8 @@
         "expectedMultiple": 2.2225,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2499,
-            "scaledKelly": 0.125
+            "fullKelly": 0.2569,
+            "scaledKelly": 0.1285
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

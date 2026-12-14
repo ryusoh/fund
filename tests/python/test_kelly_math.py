@@ -11,6 +11,8 @@ from scripts.analysis.kelly_math import (
     _brb_moment,
     _expand_gh7_states,
     compute_brb_drawdown_bound,
+    compute_residual_volatility,
+    compute_scenario_volatility,
     solve_brb_kelly,
     solve_gh7_kelly,
 )
@@ -166,3 +168,15 @@ def test_brb_zero_rf_gh7_and_negative_rf_and_flat_return_edge_cases() -> None:
         compute_brb_drawdown_bound([(1.0, 0.0)], 0.0, 1.0, risk_free_rate=0.0, max_drawdown=0.5)
         == 0.0
     )
+
+
+def test_residual_volatility_decomposition_and_guards() -> None:
+    states = [(0.5, 0.25), (0.5, -0.05)]  # mean = 0.10, std = 0.15
+    scen_sig = compute_scenario_volatility(states)
+    assert scen_sig == pytest.approx(0.15, abs=1e-12)
+    assert compute_residual_volatility(0.25, states) == pytest.approx(0.20, abs=1e-12)
+    assert compute_residual_volatility(0.10, states) == pytest.approx(0.0, abs=1e-12)
+    assert compute_residual_volatility(None, states) is None
+    assert compute_residual_volatility(-0.1, states) is None
+    assert compute_scenario_volatility([]) is None
+    assert compute_scenario_volatility([(0.5, 0.1)]) is None

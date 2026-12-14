@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T10:53:41.443918+00:00",
+        "asOf": "2026-12-14T11:01:04.698938+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 217.41,
         "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2026-12-14T10:53:34.963236+00:00",
+        "marketDataUpdatedAt": "2026-12-14T11:00:58.451189+00:00",
         "evToEbitda": 42.444,
         "eps": 3.73,
         "price": 189.56,
@@ -220,8 +220,8 @@
             130.0
         ],
         "kelly": {
-            "fullKelly": 0.0439,
-            "scaledKelly": 0.0219
+            "fullKelly": 0.046,
+            "scaledKelly": 0.023
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",

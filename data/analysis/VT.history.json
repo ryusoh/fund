@@ -1,6 +1,6 @@
 {
     "symbol": "VT",
-    "asOf": "2026-12-14T08:08:48.329175+00:00",
+    "asOf": "2026-12-14T11:02:39.609465+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": false,
@@ -484,5 +484,6 @@
             "sell": 185.3545,
             "eps": 8.0197
         }
-    ]
+    ],
+    "peReferenceHistory": []
 }
