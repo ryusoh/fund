@@ -37,7 +37,10 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
   (confidence ≥ 0.60 with primary text spans) before promoting them.
 - **Human-owned risk boundaries:** `data/analysis/risk_policy.json` and
   `position.constraints.maxWeight` are human-owned and must remain untouched
-  during `/thesis-update` (enforced by `scripts/analysis/verify_thesis.py`).
+  during `/thesis-update` (enforced by `scripts/analysis/verify_thesis.py`). When
+  an update crosses a `positionCaps` tier threshold or Gate 1 kill, surface the
+  `CAP_POLICY_DRIFT` realignment recommendation for human sign-off rather than
+  editing `maxWeight` silently.
 
 ## Protocol
 

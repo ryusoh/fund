@@ -19,8 +19,11 @@ canonical `deep-research` and `thesis-update` skills before changing files.
 - Deliver analysis parity, not portfolio parity. Keep the ticker at zero shares
   and leave `data/holdings_details.json`, `data/transactions.csv`, TWRR data,
   and performance history untouched.
-- Leave `data/analysis/risk_policy.json` and human-owned position constraints,
-  including `position.constraints.maxWeight`, untouched.
+- Leave `data/analysis/risk_policy.json` and existing human-owned
+  `position.constraints.maxWeight` values untouched; new watchlist configs
+  default to `0.05` (`probation_watchlist` in `sync_configs.py` /
+  `risk_policy.json` `positionCaps`), and any tier recommendation (audited by
+  `CAP_POLICY_DRIFT` in `risk_alerts.py`) requires explicit human sign-off.
 - Follow the ownership rules in `thesis-update`: authors own reasoning fields;
   `sync_configs` owns market, risk, position shares, derived outputs, history,
   and the analysis index. Never hand-edit generated values.

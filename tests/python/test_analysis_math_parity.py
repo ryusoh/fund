@@ -60,7 +60,13 @@ def _assert_parity(py_val: float | None, js_val: float | None, label: str) -> No
 
 
 def test_python_js_math_parity_on_live_and_edge_configs() -> None:
-    live_symbols = ["AEHR", "ANET", "CBRS", "GOOG", "PDD", "VT"]
+    index_data = json.loads((ROOT / "data" / "analysis" / "index.json").read_text(encoding="utf-8"))
+    live_symbols = sorted(
+        str(entry["symbol"]).upper()
+        for entry in index_data.get("tickers", [])
+        if isinstance(entry, dict) and entry.get("symbol")
+    )
+    assert len(live_symbols) >= 6
     configs: list[dict] = [
         json.loads((ROOT / "data" / "analysis" / f"{sym}.json").read_text(encoding="utf-8"))
         for sym in live_symbols

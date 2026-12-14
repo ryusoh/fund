@@ -413,3 +413,68 @@ def test_joint_brb_kelly_recentering_feasibility_and_optimality(case: dict[str, 
     grad_proj = portfolio_kelly.project_capped_simplex(grad_l, upper)
     for q in (b_brb, b_cash, grad_proj):
         assert float(grad_l @ (q - b_full)) <= 2e-4
+
+
+@st.composite
+def _constrained_simplex_case(
+    draw: st.DrawFn,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[tuple[tuple[int, ...], float]]]:
+    n = draw(st.integers(4, 6))
+    raw = np.array(
+        draw(
+            st.lists(
+                st.floats(-1.0, 2.0, allow_nan=False, allow_infinity=False),
+                min_size=n,
+                max_size=n,
+            )
+        ),
+        dtype=np.float64,
+    )
+    other_raw = np.array(
+        draw(
+            st.lists(
+                st.floats(-1.0, 2.0, allow_nan=False, allow_infinity=False),
+                min_size=n,
+                max_size=n,
+            )
+        ),
+        dtype=np.float64,
+    )
+    risky_upper = draw(
+        st.lists(
+            st.floats(0.15, 0.80, allow_nan=False, allow_infinity=False),
+            min_size=n - 1,
+            max_size=n - 1,
+        )
+    )
+    upper = np.array([*risky_upper, 1.0], dtype=np.float64)
+    overlapping = draw(st.booleans())
+    cap1 = draw(st.floats(0.15, 0.70, allow_nan=False, allow_infinity=False))
+    cap2 = draw(st.floats(0.15, 0.70, allow_nan=False, allow_infinity=False))
+    if overlapping:
+        cluster_caps: list[tuple[tuple[int, ...], float]] = [((0, 1), cap1), ((1, 2), cap2)]
+    else:
+        cluster_caps = [((0, 1), cap1)]
+        if draw(st.booleans()):
+            cluster_caps.append(((2,), cap2))
+    return raw, other_raw, upper, cluster_caps
+
+
+@given(case=_constrained_simplex_case())
+@settings(max_examples=40, derandomize=True, database=None, deadline=None)
+def test_project_constrained_simplex_feasibility_idempotence_and_kkt(
+    case: tuple[np.ndarray, np.ndarray, np.ndarray, list[tuple[tuple[int, ...], float]]],
+) -> None:
+    raw, other_raw, upper, cluster_caps = case
+    proj = portfolio_kelly.project_constrained_simplex(raw, upper, cluster_caps)
+    assert float(np.sum(proj)) == pytest.approx(1.0, abs=1e-7)
+    assert np.all(proj >= -1e-9)
+    assert np.all(proj <= upper + 1e-7)
+    for idxs, cap in cluster_caps:
+        assert sum(float(proj[i]) for i in idxs) <= cap + 1e-6
+
+    reproj = portfolio_kelly.project_constrained_simplex(proj, upper, cluster_caps)
+    assert np.allclose(reproj, proj, atol=1e-6)
+
+    q = portfolio_kelly.project_constrained_simplex(other_raw, upper, cluster_caps)
+    assert float((proj - raw) @ (q - proj)) >= -1e-5

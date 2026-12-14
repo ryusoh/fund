@@ -291,7 +291,7 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 - Target weight range:
     - Normal target: {{LOW_TARGET_WEIGHT}} – {{HIGH_TARGET_WEIGHT}}
-    - Max allowed (constraints): {{position.constraints.maxWeight}}
+    - Max allowed (constraints): {{position.constraints.maxWeight}} ({{tier}} per `data/analysis/risk_policy.json` `positionCaps`)
     - Model-justified max (scaled Kelly): {{derived.kelly.scaledKelly}}
 
 - Entry / add rules:

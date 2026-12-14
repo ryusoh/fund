@@ -136,39 +136,39 @@ visual is a draft marked "visual review required".
 
 ## Commands — prefer `make` (matches CI)
 
-| Need                                           | Command                                                                                              |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| CI gate (fix, then check)                      | `make precommit-fix`                                                                                 |
-| All checks (lint + types + sec + tests)        | `make verify`                                                                                        |
-| Lint (JS + CSS + Python + Markdown)            | `make lint`                                                                                          |
-| Auto-fix lint + format                         | `make fix`                                                                                           |
-| Full test suite (JS + Python, coverage)        | `make test`                                                                                          |
-| Scoped JS test (fast, no coverage)             | `make test-js FILE=<path/to/test>` or `npx jest <path/to/test>`                                      |
-| Scoped Python test (fast, macOS-safe)          | `make test-py FILE=<path> [COV=scripts/<path>.py]`                                                   |
-| Scoped Python check (fast)                     | `make check-py FILES="<paths>"` (black + ruff + mypy + pre-commit mypy + xenon + bandit)             |
-| JS strict type check                           | `npx tsc -p jsconfig.json`                                                                           |
-| Scoped JS / CSS / Markdown check               | `npx eslint <path.js> --max-warnings=0`, `npx stylelint <path.css>`, `make check-md FILES="<paths>"` |
-| Generated-commands freshness check             | `make sync-check`                                                                                    |
-| Documentation structure and reference audit    | `make docs-check`                                                                                    |
-| Dependency-structure gate (JS)                 | `make depcheck`                                                                                      |
-| Validate DESIGN.md tokens & contrast           | `make design-check`                                                                                  |
-| JS mutation test (scoped, manual only)         | `make mutate-js MUTATE=js/utils/host.js`                                                             |
-| Py mutation test (scoped, manual only)         | `make mutate-py SCOPE='scripts.utils.security_utils.*'`                                              |
-| Dev server (serves repo root at :8000)         | `make serve`                                                                                         |
-| Measure deployed-origin latency/throughput     | `make latency [ARGS="--globalping --limit 5"]` (TLS/TTFB/bytes — not localhost)                      |
-| Headless screenshot (visual verify)            | `make screenshot URL=/terminal/`                                                                     |
-| Page smoke (console/CSP errors)                | `make smoke`                                                                                         |
-| Analysis pane layout gate (headless)           | `make analysis-layout-check`                                                                         |
-| Chart crosshair gate (headless)                | `make chart-crosshair-check` (all 19 charts need `make chart-data-fixtures` first)                   |
-| Mobile chart gate (headless, swipe path)       | `make chart-mobile-check` (same fixtures/Chromium; asserts every chart paints when swiped to)        |
-| Install Chromium for headless gates            | `make ensure-playwright`                                                                             |
-| Run TWRR data pipeline locally                 | `make twrr-refresh`                                                                                  |
-| Validate regenerated TWRR data (gate)          | `make twrr-validate`                                                                                 |
-| Run market + Anki circle-of-competence screen  | `make screen` (public JSON: `make screen-public`)                                                    |
-| Privacy-safe Anki graph & alias diagnostic     | `make anki-diag`                                                                                     |
-| Prune stale cross-repo sync caches             | `make prune-sync-caches`                                                                             |
-| Regenerate AVIF/WebP background tiers          | `make images`                                                                                        |
-| Deploy Cloudflare Worker (`api.lyeutsaon.com`) | `make deploy-worker`                                                                                 |
+| Need                                           | Command                                                                                       |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| CI gate (fix, then check)                      | `make precommit-fix`                                                                          |
+| All checks (lint + types + sec + tests)        | `make verify`                                                                                 |
+| Lint (JS + CSS + Python + Markdown)            | `make lint`                                                                                   |
+| Auto-fix lint + format                         | `make fix`                                                                                    |
+| Full test suite (JS + Python, coverage)        | `make test`                                                                                   |
+| Scoped JS test (fast, no coverage)             | `make test-js FILE=<path/to/test>` or `npx jest <path/to/test>`                               |
+| Scoped Python test (fast, macOS-safe)          | `make test-py FILE=<path> [COV=scripts/<path>.py]`                                            |
+| Scoped Python check (fast)                     | `make check-py FILES="<paths>"` (black + ruff + mypy + pre-commit mypy + xenon + bandit)      |
+| JS strict type check                           | `npx tsc -p jsconfig.json`                                                                    |
+| Scoped JS / CSS / Markdown check               | `make check-js FILES="<paths>"`, `npx stylelint <path.css>`, `make check-md FILES="<paths>"`  |
+| Generated-commands freshness check             | `make sync-check`                                                                             |
+| Documentation structure and reference audit    | `make docs-check`                                                                             |
+| Dependency-structure gate (JS)                 | `make depcheck`                                                                               |
+| Validate DESIGN.md tokens & contrast           | `make design-check`                                                                           |
+| JS mutation test (scoped, manual only)         | `make mutate-js MUTATE=js/utils/host.js`                                                      |
+| Py mutation test (scoped, manual only)         | `make mutate-py SCOPE='scripts.utils.security_utils.*'`                                       |
+| Dev server (serves repo root at :8000)         | `make serve`                                                                                  |
+| Measure deployed-origin latency/throughput     | `make latency [ARGS="--globalping --limit 5"]` (TLS/TTFB/bytes — not localhost)               |
+| Headless screenshot (visual verify)            | `make screenshot URL=/terminal/`                                                              |
+| Page smoke (console/CSP errors)                | `make smoke`                                                                                  |
+| Analysis pane layout gate (headless)           | `make analysis-layout-check`                                                                  |
+| Chart crosshair gate (headless)                | `make chart-crosshair-check` (all 19 charts need `make chart-data-fixtures` first)            |
+| Mobile chart gate (headless, swipe path)       | `make chart-mobile-check` (same fixtures/Chromium; asserts every chart paints when swiped to) |
+| Install Chromium for headless gates            | `make ensure-playwright`                                                                      |
+| Run TWRR data pipeline locally                 | `make twrr-refresh`                                                                           |
+| Validate regenerated TWRR data (gate)          | `make twrr-validate`                                                                          |
+| Run market + Anki circle-of-competence screen  | `make screen` (public JSON: `make screen-public`)                                             |
+| Privacy-safe Anki graph & alias diagnostic     | `make anki-diag`                                                                              |
+| Prune stale cross-repo sync caches             | `make prune-sync-caches`                                                                      |
+| Regenerate AVIF/WebP background tiers          | `make images`                                                                                 |
+| Deploy Cloudflare Worker (`api.lyeutsaon.com`) | `make deploy-worker`                                                                          |
 
 - Use scoped commands for the edit→verify loop and `make` targets for
   whole-repo runs. Finish file edits before running tests that import them;
