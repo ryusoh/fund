@@ -14,7 +14,7 @@ from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
 def _sample_form4_xml(reporter: str, txs: list[tuple[str, str, float, float]]) -> str:
     blocks = []
     for tx_date, code, shares, price in txs:
-        blocks.append(f"""
+        block = f"""
             <nonDerivativeTransaction>
               <transactionDate><value>{tx_date}</value></transactionDate>
               <transactionCoding><transactionCode>{code}</transactionCode></transactionCoding>
@@ -23,7 +23,8 @@ def _sample_form4_xml(reporter: str, txs: list[tuple[str, str, float, float]]) -
                 <transactionPricePerShare><value>{price}</value></transactionPricePerShare>
               </transactionAmounts>
             </nonDerivativeTransaction>
-            """)
+            """
+        blocks.append(block)
     return (
         "<ownershipDocument>"
         f"<reportingOwner><reportingOwnerId><rptOwnerName>{reporter}</rptOwnerName></reportingOwnerId></reportingOwner>"

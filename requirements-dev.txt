@@ -7,7 +7,7 @@ diff-cover
 
 # Linters and security
 ruff
-black
+black==25.1.0
 mypy
 bandit
 radon
