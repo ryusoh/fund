@@ -6,7 +6,7 @@
 # PDD – Investment Thesis
 
 - **Ticker / Name**: PDD – PDD Holdings Inc.
-- **Date**: 2026-12-01 (initiated 2025-11-15)
+- **Date**: 2026-12-14 (initiated 2025-11-15)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (global equity proxy)
 - **Target CAGR (Hurdle)**: 12%
@@ -179,9 +179,9 @@ This section documents how I choose the JSON `scenarios` block and why.
 ### 4.2 Bull Case – Domestic Compounder + Temu Stabilization + Capital Return Unlock
 
 - JSON mapping:
-    - `prob`: 0.15
+    - `prob`: 0.20
     - `growth.epsCagr`: 0.14
-    - `valuation.exitPe`: 14
+    - `valuation.exitPe`: 15
 
 #### 4.2.1 Narrative (world description)
 
@@ -203,8 +203,8 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 - EPS CAGR rationale (14%):
     - Low-double-digit operating profit growth plus modest buyback accretion and HNTE tax continuity supports mid-teens EPS growth over 5 years.
-- Exit PE rationale (14×):
-    - Still discounted relative to global e-commerce peers for China/VIE risk, but meaningfully re-rated from single digits once capital return and Temu stability are proven.
+- Exit PE rationale (15×):
+    - Reflects ~11× ex-cash operating P/E plus haircutted net cash credit; still discounted relative to global e-commerce peers for China/VIE risk, but re-rated once capital return and Temu stability are proven.
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
@@ -217,18 +217,18 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 ---
 
-### 4.3 Base Case – Resilient Domestic Cash Cow, Breakeven Temu, Persistent Cash Discount
+### 4.3 Base Case – Resilient Domestic Cash Cow, Breakeven Temu, Haircutted Cash Anchor
 
 - JSON mapping:
-    - `prob`: 0.50
-    - `growth.epsCagr`: 0.07
-    - `valuation.exitPe`: 10.5
+    - `prob`: 0.55
+    - `growth.epsCagr`: 0.08
+    - `valuation.exitPe`: 12
 
 #### 4.3.1 Narrative (world description)
 
-- Pinduoduo remains China's most efficient value-commerce platform, taking incremental share in a sluggish macro and sustaining mid-to-high single-digit domestic earnings growth.
+- Pinduoduo remains China's most efficient value-commerce platform, taking incremental share in a sluggish macro and sustaining high-single-digit domestic earnings growth.
 - Temu survives US/EU customs reforms via semi-managed local fulfillment, but higher tariffs, handling fees, and DSA compliance keep international economics near breakeven rather than a major profit engine.
-- Effective tax rate drifts slightly higher (high teens to ~20%–21%) and capital return remains absent or token, capping valuation re-rating near peer China internet multiples.
+- Effective tax rate drifts slightly higher (high teens to ~20%–21%) and capital return remains absent or token, capping valuation re-rating near peer China internet multiples plus haircutted net-cash backing.
 
 #### 4.3.2 Key assumptions
 
@@ -241,10 +241,10 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (7%):
+- EPS CAGR rationale (8%):
     - Reflects realistic mature domestic compounding net of higher ETR, modest capex/depreciation step-up, lower deposit yields on cash, and minimal buyback support.
-- Exit PE rationale (10.5×):
-    - Calibrated to mature China internet peers (Alibaba/JD range); without active capital return, a 15× multiple is not justified.
+- Exit PE rationale (12×):
+    - Anchored at ~8–9× ex-cash operating P/E plus heavily haircutted net-cash credit (rather than valuing ~$67.5B net cash at zero).
 
 #### 4.3.4 Evidence & supporting material (Base)
 
@@ -256,34 +256,34 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 ---
 
-### 4.4 Bear Case – Regulatory Pincer, Top-Line Stagnation, Permanent Cash Black Box
+### 4.4 Bear Case – Regulatory Pincer, Top-Line Stagnation, Deep Cash-Haircut Floor
 
 - JSON mapping:
-    - `prob`: 0.35
-    - `growth.epsCagr`: -0.02
-    - `valuation.exitPe`: 7
+    - `prob`: 0.25
+    - `growth.epsCagr`: 0.00
+    - `valuation.exitPe`: 8.5
 
 #### 4.4.1 Narrative (world description)
 
 - Q3 2026's revenue stall (+0.06% YoY) proves structural rather than transient: EU's stacking €3 duty + €2 handling fee and DSA Article 35 enforcement shrink Temu's European footprint while local-to-local fails to earn positive unit economics in the US.
 - Domestic competition forces S&M back above 28% of revenue to defend traffic, compressing operating margins back toward or below 20%.
-- Non-renewal of core PRC 15% HNTE tax certificates lifts ETR toward 22%–25%, while management continues hoarding cash in the VIE with zero shareholder return — cementing a permanent deep-value-trap multiple.
+- Non-renewal of core PRC 15% HNTE tax certificates lifts ETR toward 22%–25%, while management continues hoarding cash in the VIE with zero shareholder return — capping the combined operating core plus heavily haircutted net cash at a single-digit multiple.
 
 #### 4.4.2 Key assumptions
 
 - Revenue / volume:
     - Consolidated revenue flat to slightly negative over the next 2–3 years before stabilizing at low-single-digit nominal growth.
 - Margin structure:
-    - Operating margin compresses to the high teens; elevated ETR and repeat regulatory/compliance costs erode net earnings.
+    - Operating margin compresses to the high teens; elevated ETR and repeat regulatory/compliance costs erode net earnings, keeping 5-year EPS roughly flat.
 - Capital allocation:
-    - Zero buybacks or dividends; rising capex and cash trapped onshore earn declining yields with no attribution to ADR holders.
+    - Zero buybacks or dividends; rising capex and cash trapped onshore earn declining yields with minimal attribution to ADR holders.
 
 #### 4.4.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (-2%):
-    - Captures genuine downside from stagnant top-line, margin reversion, and an ETR step-up rather than assuming positive earnings compounding in a Bear state.
-- Exit PE rationale (7×):
-    - Reflects permanent governance/VIE/cash-black-box pricing for an ex-growth China ADR returning zero cash.
+- EPS CAGR rationale (0%):
+    - Captures genuine downside stagnation from margin reversion and an ETR step-up offset by interest income and domestic scale.
+- Exit PE rationale (8.5×):
+    - Values the operating core at a deep single-digit trough multiple plus heavily haircutted net cash without implying negative operating equity value.
 
 #### 4.4.4 Evidence & supporting material (Bear)
 
@@ -311,7 +311,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 - Target (hurdle) CAGR: 12%
 
 - Commentary:
-    - Under the recalibrated 5-year three-state scenarios (Bull 15% / Base 50% / Bear 35%), expected return sits closer to the benchmark than the 12% hurdle — reflecting that while domestic Pinduoduo cash flows provide a strong floor, the lack of capital return and active US/EU trade and DSA shocks cap upside re-rating.
+    - Under the calibrated 5-year three-state scenarios (Bull 20% / Base 55% / Bear 25%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
     - Risk comes primarily from exogenous trade/regulatory policy, tax-rate renewal, and governance/capital-allocation opacity rather than financial leverage.
 
 ---
@@ -394,6 +394,18 @@ Detailed notes can live in separate files under `docs/thesis/PDD/`.
 - Bear evidence file: `docs/thesis/PDD/PDD-bear-evidence.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-14 – Scenario Calibration Audit (Ex-Cash Parity & Falsifier Alignment)
+
+- What happened:
+    - Audited Nov 19 scenario parameters against `PDD.json` falsifiers (`55%` Q4 positive revenue growth, `60%` HNTE renewal, `25%` inaugural capital return) and balance-sheet structure (`~$67.5B` net cash / `51.8%` of market cap, `3.99×` EV/EBITDA).
+    - Determined that the prior `(15% / 50% / 35%)` probabilities and `(14× / 10.5× / 7×)` multiples triple-counted tariff/governance discounts and implicitly valued net cash at zero (Bear terminal price `$57.39` below projected net cash per share).
+- Impact on scenarios:
+    - Bull: `prob 0.15 → 0.20`, `exitPe 14 → 15`, `epsCagr` held at `14%`.
+    - Base: `prob 0.50 → 0.55`, `epsCagr 7% → 8%`, `exitPe 10.5 → 12` (`~8–9×` ex-cash operating P/E plus haircutted net-cash credit).
+    - Bear: `prob 0.35 → 0.25`, `epsCagr -2% → 0%`, `exitPe 7 → 8.5`.
+- Action:
+    - **HOLD** (0 shares changed). Next scheduled catalyst review remains `2027-03-31` (Q4 2026 earnings) or earlier on a final EC DSA Art. 35 order.
 
 #### 2026-12-01 – FEP Belief Gap Audit (`/thesis-update PDD gap`)
 

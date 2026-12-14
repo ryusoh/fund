@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T08:08:47.885486+00:00",
+        "asOf": "2026-12-14T10:15:48.645093+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-14T08:08:45.652825+00:00",
+        "marketDataUpdatedAt": "2026-12-14T10:15:41.570090+00:00",
         "evToEbitda": 3.9885,
         "eps": 9.07,
         "price": 91.52,
@@ -52,7 +52,7 @@
         "consensusEpsCagr2y": 0.3908,
         "fcfPerShare": 0.9049,
         "sbcAdjustedFcfPerShare": 0.7887,
-        "netShareChange3y": 9.0964,
+        "netShareChange3y": 0.0096,
         "fundamentalStability": {
             "revenue": 8.6,
             "netIncome": 0.0,
@@ -98,56 +98,56 @@
         {
             "id": "bull",
             "name": "Bull",
-            "prob": 0.15,
+            "prob": 0.2,
             "macroState": "china_stimulus",
             "growth": {
                 "epsCagr": 0.14,
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 14.0,
+                "exitPe": 15.0,
                 "exitPeSigma": null
             },
-            "notes": "Domestic Pinduoduo sustains high-single to low-double-digit profit growth with HNTE tax renewal, Temu stabilizes post-tariff via local-to-local fulfillment at modest profitability, and management initiates meaningful capital return (buybacks or dividends) to narrow the governance discount."
+            "notes": "Domestic Pinduoduo sustains high-single to low-double-digit profit growth with HNTE tax renewal, Temu stabilizes post-tariff via local-to-local fulfillment at modest profitability, and management initiates meaningful capital return (buybacks or dividends) to narrow the governance discount (~11x ex-cash operating P/E plus haircutted net cash)."
         },
         {
             "id": "base",
             "name": "Base",
-            "prob": 0.5,
+            "prob": 0.55,
             "macroState": "china_normal",
             "growth": {
-                "epsCagr": 0.07,
+                "epsCagr": 0.08,
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 10.5,
+                "exitPe": 12.0,
                 "exitPeSigma": null
             },
-            "notes": "Domestic value e-commerce remains a durable, share-gaining cash cow supporting mid-to-high single-digit earnings growth, while Temu hovers near breakeven under US/EU customs and DSA friction, ETR drifts higher post-2026 HNTE expirations, and cash remains largely unreturned, capping multiple re-rating."
+            "notes": "Domestic value e-commerce remains a durable, share-gaining cash cow supporting high-single-digit earnings growth, while Temu hovers near breakeven under US/EU customs and DSA friction and ETR drifts modestly higher post-2026 HNTE expirations. Anchored at ~8-9x ex-cash operating P/E plus haircutted net cash credit (~$67.5B net cash / 4.0x EV/EBITDA) rather than valuing cash at zero."
         },
         {
             "id": "bear",
             "name": "Bear",
-            "prob": 0.35,
+            "prob": 0.25,
             "macroState": "china_deflation",
             "growth": {
-                "epsCagr": -0.02,
+                "epsCagr": 0.0,
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 7.0,
+                "exitPe": 8.5,
                 "exitPeSigma": null
             },
-            "notes": "Structural value trap: consolidated revenue stagnates as Transaction Services contracts under US/EU customs duties and DSA Article 35 enforcement, S&M re-escalates to defend domestic share, HNTE non-renewal lifts ETR toward 22-25%, and zero capital return locks in a permanent VIE/cash-black-box multiple discount."
+            "notes": "Value-trap downside: consolidated revenue stagnates as Transaction Services contracts under US/EU customs duties and DSA Article 35 enforcement, S&M re-escalates to defend domestic share, and HNTE non-renewal keeps consolidated EPS roughly flat. 8.5x exit P/E prices the operating core at a deep single-digit trough plus heavily haircutted net cash without implying negative operating equity value."
         }
     ],
     "derived": {
-        "expectedCagr": 0.0618,
-        "expectedMultiple": 1.3499,
+        "expectedCagr": 0.1177,
+        "expectedMultiple": 1.7441,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0043,
-            "scaledKelly": 0.0022
+            "fullKelly": 0.4429,
+            "scaledKelly": 0.2214
         }
     },
     "belief_state": {
@@ -173,7 +173,7 @@
             "What drove the +386% YTD jump in net PP&E and software (RMB 1.31B to RMB 6.35B) and the RMB 9.50B 9M 2026 Other loss?",
             "What threshold of balance-sheet cash will trigger an inaugural buyback or dividend policy?"
         ],
-        "as_of": "2026-12-01T12:00:00Z",
+        "as_of": "2026-12-14T10:05:00Z",
         "thesis_intact_probability": 0.55
     },
     "predictions": [
@@ -229,113 +229,113 @@
         },
         {
             "id": "checkpoint:PDD:fy2027:base",
-            "claim": "FY2027 EPS >= 9.7 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 9.8 (base-path checkpoint)",
             "target_date": "2027-12-31",
-            "probability": 0.65,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 9.7,
+            "modeled_value": 9.8,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2028:base",
-            "claim": "FY2028 EPS >= 10.38 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 10.58 (base-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.65,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.38,
+            "modeled_value": 10.58,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2029:base",
-            "claim": "FY2029 EPS >= 11.11 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 11.43 (base-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.65,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.11,
+            "modeled_value": 11.43,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2030:base",
-            "claim": "FY2030 EPS >= 11.89 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 12.34 (base-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.65,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.89,
+            "modeled_value": 12.34,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2031:base",
-            "claim": "FY2031 EPS >= 12.72 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 13.33 (base-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.65,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.72,
+            "modeled_value": 13.33,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2027:bull",
             "claim": "FY2027 EPS >= 10.34 (bull-path checkpoint)",
             "target_date": "2027-12-31",
-            "probability": 0.15,
+            "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 10.34,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2028:bull",
             "claim": "FY2028 EPS >= 11.79 (bull-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.15,
+            "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 11.79,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2029:bull",
             "claim": "FY2029 EPS >= 13.44 (bull-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.15,
+            "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 13.44,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2030:bull",
             "claim": "FY2030 EPS >= 15.32 (bull-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.15,
+            "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 15.32,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2031:bull",
             "claim": "FY2031 EPS >= 17.46 (bull-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.15,
+            "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 17.46,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
         }
     ],
     "decision_journal": [
@@ -401,6 +401,29 @@
                 "capital return + Temu stabilization re-rating": 0.15
             },
             "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-14",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Scenario calibration audit against falsifiers and balance-sheet parity ($67.5B net cash / 51.8% of market cap, EV/EBITDA 3.99x). Eliminated double-counted cash/governance discount in exit multiples (Bull 15x, Base 12x, Bear 8.5x embedding haircutted net cash credit rather than zero value) and rebalanced scenario weights (20% / 55% / 25%) to align Bear tail weight with active falsifier odds (55% Q4 revenue positive, 60% HNTE renewal) and Bull weight with 25% capital-return probability.",
+            "alternatives_rejected": [
+                "Keep Nov 19 15%/50%/35% and 7x Bear P/E (rejected: triple-counted tariff/governance risks, implied negative operating equity value against $47/share net cash, and overstated Bear odds relative to registered falsifiers).",
+                "Credit 100% of onshore VIE cash at 1.0x (rejected: PRC SAFE/10% withholding tax and zero buyback/dividend resolution in Nov 24 AGM 6-K still warrant a substantial net-cash haircut)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.25,
+                "capital return + Temu stabilization re-rating": 0.2
+            },
+            "review_date": "2027-03-31"
+        }
+    ],
+    "valuation_restatements": [
+        {
+            "from": "2026-11-19",
+            "to": "2026-12-13",
+            "reason": "Restate Nov 19 Q3-2026 scenario calibration error to Dec 14 ex-cash/falsifier-aligned parameters"
         }
     ]
 }

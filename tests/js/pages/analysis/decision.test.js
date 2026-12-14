@@ -58,6 +58,7 @@ function buildSnapshotConfig(symbol, overrides = {}) {
             ...cfg.belief_state,
             ...(overrides.belief_state || {}),
         },
+        scenarios: overrides.scenarios || cfg.scenarios,
         decision_journal: overrides.decision_journal || cfg.decision_journal,
     };
 }
@@ -86,6 +87,11 @@ function makeSnapshotPortfolio() {
                 market: { price: 85.56, eps: 9.07, dividendYield: 0 },
                 risk: { volatility: 0.35 },
                 preferences: { overrides: {} },
+                scenarios: [
+                    { prob: 0.15, growth: { epsCagr: 0.14 }, valuation: { exitPe: 14.0 } },
+                    { prob: 0.5, growth: { epsCagr: 0.07 }, valuation: { exitPe: 10.5 } },
+                    { prob: 0.35, growth: { epsCagr: -0.02 }, valuation: { exitPe: 7.0 } },
+                ],
             }),
             weight: 0.2036,
         },

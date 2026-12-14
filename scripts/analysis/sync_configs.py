@@ -1124,6 +1124,41 @@ def _compact_valuation_history(by_date: dict[str, dict[str, Any]]) -> list[dict[
     return compacted
 
 
+def _apply_valuation_restatements(
+    by_date: dict[str, dict[str, Any]],
+    current_config: dict[str, Any] | None,
+    symbol: str,
+) -> None:
+    if not isinstance(current_config, dict) or not by_date:
+        return
+    raw_rules = current_config.get("valuation_restatements")
+    if not isinstance(raw_rules, list) or not raw_rules:
+        return
+    live_bands = compute_iso_cagr_bands_from_config(current_config, symbol=symbol)
+    if live_bands is None:
+        return
+    live_eps = float(live_bands.get("eps") or 0.0)
+
+    windows: list[tuple[str, str]] = []
+    for rule in raw_rules:
+        if not isinstance(rule, dict):
+            continue
+        start_d = _parse_iso_date(rule.get("from"))
+        end_d = _parse_iso_date(rule.get("to"))
+        if start_d is not None and end_d is not None and start_d <= end_d:
+            windows.append((start_d.isoformat(), end_d.isoformat()))
+    if not windows:
+        return
+
+    for day_str, entry in by_date.items():
+        if not any(start_s <= day_str <= end_s for start_s, end_s in windows):
+            continue
+        entry_eps = _to_positive_float(entry.get("eps"))
+        scale = (entry_eps / live_eps) if (entry_eps is not None and live_eps > 0.0) else 1.0
+        for key in ("strongBuy", "buy", "fair", "sell"):
+            entry[key] = maybe_round(float(live_bands[key]) * scale)
+
+
 def build_valuation_history(
     symbol: str,
     current_config: dict[str, Any] | None = None,
@@ -1141,6 +1176,7 @@ def build_valuation_history(
             as_of = _parse_iso_date((current_config.get("meta") or {}).get("asOf"))
             day_str = (as_of or datetime.now(timezone.utc).date()).isoformat()
             by_date[day_str] = {"d": day_str, **bands}
+    _apply_valuation_restatements(by_date, current_config, symbol)
     return _compact_valuation_history(by_date)
 
 

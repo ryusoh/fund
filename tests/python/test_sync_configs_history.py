@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pandas as pd
+import pytest
 
 from scripts.analysis import sync_configs
 
@@ -425,3 +426,74 @@ def test_build_ticker_history_pe_reference_bands(tmp_path, monkeypatch) -> None:
         xbrl_eps=None,
     )
     assert empty["peReferenceHistory"] == []
+
+
+def test_build_valuation_history_applies_valuation_restatements() -> None:
+    existing_history = {
+        "valuationHistory": [
+            {
+                "d": "2026-10-16",
+                "strongBuy": 110.25,
+                "buy": 137.16,
+                "fair": 176.43,
+                "sell": 198.68,
+                "eps": 8.89,
+            },
+            {
+                "d": "2026-11-19",
+                "strongBuy": 55.23,
+                "buy": 68.71,
+                "fair": 88.38,
+                "sell": 99.53,
+                "eps": 8.89,
+            },
+            {
+                "d": "2026-12-11",
+                "strongBuy": 56.35,
+                "buy": 70.10,
+                "fair": 90.17,
+                "sell": 101.55,
+                "eps": 9.07,
+            },
+        ]
+    }
+    config = {
+        "meta": {"asOf": "2026-12-14T10:00:00Z"},
+        "model": {
+            "preferences": {
+                "horizon": 5,
+                "targetCagr": 0.12,
+                "benchmark": {"type": "annualReturn", "value": 0.065},
+                "riskFreeRate": 0.04,
+                "overrides": {},
+            }
+        },
+        "market": {"price": 91.52, "eps": 9.07, "dividendYield": 0.0},
+        "scenarios": [
+            {"id": "bull", "prob": 0.2, "growth": {"epsCagr": 0.14}, "valuation": {"exitPe": 15.0}},
+            {
+                "id": "base",
+                "prob": 0.55,
+                "growth": {"epsCagr": 0.08},
+                "valuation": {"exitPe": 12.0},
+            },
+            {"id": "bear", "prob": 0.25, "growth": {"epsCagr": 0.0}, "valuation": {"exitPe": 8.5}},
+        ],
+        "valuation_restatements": [
+            {
+                "from": "2026-11-19",
+                "to": "2026-12-13",
+                "reason": "Fix Nov 19 scenario calibration",
+            }
+        ],
+    }
+    history = sync_configs.build_valuation_history(
+        "PDD", config, existing_history=existing_history, include_git=False
+    )
+    by_day = {row["d"]: row for row in history}
+    # Untouched prior to restatement window
+    assert by_day["2026-10-16"]["buy"] == 137.16
+    # Restated inside window, scaled by historical EPS (8.89 / 9.07)
+    assert by_day["2026-11-19"]["buy"] == pytest.approx(90.5734 * (8.89 / 9.07), abs=0.05)
+    assert by_day["2026-12-11"]["buy"] == pytest.approx(90.5734, abs=0.05)
+    assert by_day["2026-12-14"]["buy"] == pytest.approx(90.5734, abs=0.05)
