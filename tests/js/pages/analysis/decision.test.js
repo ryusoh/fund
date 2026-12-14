@@ -265,9 +265,15 @@ describe('decision engine (WO3)', () => {
         expect(noArtSnap.latestArtifactPath).toBeNull();
         expect(noArtSnap.text).not.toContain('Ref: ');
 
+        const plainMarket = { ...decisions.GOOG.config.market };
+        delete plainMarket.fcfConversion;
+        delete plainMarket.netShareChange3y;
+        delete plainMarket.consensusEpsCagr2y;
+        delete plainMarket.historicalMultiples;
         const artSnap = buildDecisionSnapshot(
             {
                 ...decisions.GOOG.config,
+                market: plainMarket,
                 decision_journal: [
                     {
                         date: '2026-11-04',

@@ -97,6 +97,76 @@ def test_extract_pit_ttm_eps_stamps_by_filing_date() -> None:
     assert pit[1] == {"d": "2025-05-02", "v": 5.4, "end": "2025-03-31", "form": "10-Q"}
 
 
+def test_extract_pit_ttm_eps_handles_stock_split_and_ytd_q4() -> None:
+    # Simulate a 10:1 split in mid-2024: original 2024 filings reported 10x pre-split EPS,
+    # while 2025 filings restated prior-year comparatives post-split.
+    # Also omits standalone Q4 90d frames (only 10-K annual frames exist for Q4).
+    facts = {
+        "facts": {
+            "us-gaap": {
+                "EarningsPerShareDiluted": {
+                    "units": {
+                        "USD/shares": [
+                            # FY2023 10-K: originally 10.0, restated to 1.0 in FY2024 10-K
+                            {
+                                "form": "10-K",
+                                "start": "2023-01-01",
+                                "end": "2023-12-31",
+                                "filed": "2024-02-20",
+                                "val": 10.0,
+                            },
+                            {
+                                "form": "10-K",
+                                "start": "2023-01-01",
+                                "end": "2023-12-31",
+                                "filed": "2025-02-20",
+                                "val": 1.0,
+                            },
+                            # Q1 2024: originally 3.0, restated to 0.3 in Q1 2025 10-Q
+                            {
+                                "form": "10-Q",
+                                "start": "2024-01-01",
+                                "end": "2024-03-31",
+                                "filed": "2024-05-01",
+                                "val": 3.0,
+                            },
+                            {
+                                "form": "10-Q",
+                                "start": "2024-01-01",
+                                "end": "2024-03-31",
+                                "filed": "2025-05-01",
+                                "val": 0.3,
+                            },
+                            # FY2024 10-K: post-split 1.60
+                            {
+                                "form": "10-K",
+                                "start": "2024-01-01",
+                                "end": "2024-12-31",
+                                "filed": "2025-02-20",
+                                "val": 1.6,
+                            },
+                            # Q1 2025: post-split 0.50 -> TTM = 1.60 + 0.50 - 0.30 = 1.80
+                            {
+                                "form": "10-Q",
+                                "start": "2025-01-01",
+                                "end": "2025-03-31",
+                                "filed": "2025-05-01",
+                                "val": 0.5,
+                            },
+                        ]
+                    }
+                }
+            }
+        }
+    }
+    pit = xbrl_fundamentals.extract_pit_ttm_eps(facts)
+    assert pit == [
+        {"d": "2024-02-20", "v": 1.0, "end": "2023-12-31", "form": "10-K"},
+        {"d": "2025-02-20", "v": 1.6, "end": "2024-12-31", "form": "10-K"},
+        {"d": "2025-05-01", "v": 1.8, "end": "2025-03-31", "form": "10-Q"},
+    ]
+
+
 def test_extract_annual_fundamentals_and_stability() -> None:
     annual = xbrl_fundamentals.extract_annual_fundamentals(_sample_companyfacts())
     # Latest FY: OCF=320, CapEx=70 => FCF=250, Shares=94, SBC=50, NI=250

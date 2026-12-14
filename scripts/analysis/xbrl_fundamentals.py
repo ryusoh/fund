@@ -105,8 +105,9 @@ def _parse_period_entries(
     allowed_forms: frozenset[str],
     min_days: int,
     max_days: int,
+    key_by_start_end: bool = False,
 ) -> list[dict[str, Any]]:
-    by_end: dict[str, dict[str, Any]] = {}
+    by_key: dict[tuple[str, str], dict[str, Any]] = {}
     for item in entries:
         form = str(item.get("form") or "").strip().upper()
         if form not in allowed_forms:
@@ -120,19 +121,34 @@ def _parse_period_entries(
         span_days = (end_d - start_d).days
         if not (min_days <= span_days <= max_days):
             continue
+        start_key = start_d.isoformat()
         end_key = end_d.isoformat()
         filed_key = filed_d.isoformat()
-        prev = by_end.get(end_key)
-        # Keep the earliest initial filing per period end so PIT reflects what was known then.
-        if prev is None or filed_key < prev["filed"]:
-            by_end[end_key] = {
+        key = (start_key, end_key) if key_by_start_end else ("", end_key)
+        prev = by_key.get(key)
+        if prev is None:
+            by_key[key] = {
+                "start": start_key,
                 "end": end_key,
                 "filed": filed_key,
+                "_latestFiled": filed_key,
+                "origVal": val,
                 "val": val,
                 "form": form,
+                "_startDate": start_d,
                 "_endDate": end_d,
+                "_spanDays": span_days,
             }
-    return sorted(by_end.values(), key=lambda row: row["end"])
+            continue
+        # Preserve earliest filing date/value for PIT timing, and latest value for split-adjusted consistency.
+        if filed_key < prev["filed"]:
+            prev["filed"] = filed_key
+            prev["origVal"] = val
+        if filed_key >= prev["_latestFiled"]:
+            prev["_latestFiled"] = filed_key
+            prev["val"] = val
+            prev["form"] = form
+    return sorted(by_key.values(), key=lambda row: (row["end"], row["_spanDays"]))
 
 
 def _dedup_by_filed(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -145,23 +161,68 @@ def _dedup_by_filed(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(by_filed.values(), key=lambda row: row["d"])
 
 
-def extract_pit_ttm_eps(companyfacts: dict[str, Any]) -> list[dict[str, Any]]:
-    """Build filing-date-stamped (point-in-time) TTM diluted EPS from companyfacts."""
-    entries = _fact_entries(companyfacts, EPS_CONCEPTS, ("USD/shares",))
-    if not entries:
-        return []
+def _build_ytd_ttm_eps(
+    annuals: list[dict[str, Any]], ytd_rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    by_end: dict[str, dict[str, Any]] = {}
+    for ann in annuals:
+        by_end[ann["end"]] = {
+            "d": ann["filed"],
+            "v": round(float(ann["val"]), 4),
+            "end": ann["end"],
+            "form": ann["form"],
+        }
 
-    quarters = _parse_period_entries(
-        entries, allowed_forms=QUARTERLY_FORMS, min_days=75, max_days=105
-    )
+    for curr in ytd_rows:
+        ann_prev = next(
+            (
+                ann
+                for ann in reversed(annuals)
+                if abs((curr["_startDate"] - ann["_endDate"]).days - 1) <= 5
+            ),
+            None,
+        )
+        if ann_prev is None:
+            continue
+        ytd_prev = next(
+            (
+                row
+                for row in ytd_rows
+                if abs((row["_startDate"] - ann_prev["_startDate"]).days) <= 5
+                and abs(row["_spanDays"] - curr["_spanDays"]) <= 10
+            ),
+            None,
+        )
+        if ytd_prev is None:
+            continue
+        orig_curr = float(curr["origVal"])
+        if (
+            orig_curr != 0.0
+            and abs(float(curr["val"]) / orig_curr - 1.0) > 0.05
+            and ytd_prev["_latestFiled"] < curr["_latestFiled"]
+        ):
+            scale = float(curr["val"]) / orig_curr
+            ttm_val = (float(ann_prev["origVal"]) + orig_curr - float(ytd_prev["origVal"])) * scale
+        else:
+            ttm_val = float(ann_prev["val"]) + float(curr["val"]) - float(ytd_prev["val"])
+        by_end[curr["end"]] = {
+            "d": curr["filed"],
+            "v": round(ttm_val, 4),
+            "end": curr["end"],
+            "form": curr["form"],
+        }
+    return list(by_end.values())
+
+
+def _build_quarterly_ttm_eps(quarters: list[dict[str, Any]]) -> list[dict[str, Any]]:
     points: list[dict[str, Any]] = []
     for idx in range(3, len(quarters)):
         window = quarters[idx - 3 : idx + 1]
-        span = (window[-1]["_endDate"] - window[0]["_endDate"]).days
-        if span > 400:
+        total_span = (window[-1]["_endDate"] - window[0]["_startDate"]).days
+        if total_span > 385:
             continue
-        ttm_val = sum(q["val"] for q in window)
-        filed_date = max(q["filed"] for q in window)
+        ttm_val = sum(float(q["val"]) for q in window)
+        filed_date = max(str(q["filed"]) for q in window)
         points.append(
             {
                 "d": filed_date,
@@ -170,22 +231,34 @@ def extract_pit_ttm_eps(companyfacts: dict[str, Any]) -> list[dict[str, Any]]:
                 "form": window[-1]["form"],
             }
         )
+    return points
 
-    if not points:
-        annuals = _parse_period_entries(
-            entries, allowed_forms=ANNUAL_FORMS, min_days=350, max_days=380
-        )
-        for ann in annuals:
-            points.append(
-                {
-                    "d": ann["filed"],
-                    "v": round(ann["val"], 4),
-                    "end": ann["end"],
-                    "form": ann["form"],
-                }
-            )
 
-    return _dedup_by_filed(points)
+def extract_pit_ttm_eps(companyfacts: dict[str, Any]) -> list[dict[str, Any]]:
+    """Build split-adjusted, filing-date-stamped TTM diluted EPS from companyfacts."""
+    entries = _fact_entries(companyfacts, EPS_CONCEPTS, ("USD/shares",))
+    if not entries:
+        return []
+
+    annuals = _parse_period_entries(entries, allowed_forms=ANNUAL_FORMS, min_days=350, max_days=380)
+    ytd_rows = _parse_period_entries(
+        entries,
+        allowed_forms=QUARTERLY_FORMS,
+        min_days=75,
+        max_days=290,
+        key_by_start_end=True,
+    )
+    quarters = _parse_period_entries(
+        entries, allowed_forms=QUARTERLY_FORMS, min_days=75, max_days=105
+    )
+
+    merged_by_end: dict[str, dict[str, Any]] = {}
+    for pt in _build_quarterly_ttm_eps(quarters):
+        merged_by_end[pt["end"]] = pt
+    for pt in _build_ytd_ttm_eps(annuals, ytd_rows):
+        merged_by_end[pt["end"]] = pt
+
+    return _dedup_by_filed(list(merged_by_end.values()))
 
 
 def _stability_score(values: list[float]) -> float | None:
