@@ -28,7 +28,7 @@ jobs:
                   python-version: '3.13'
 
             - name: Install dependencies
-              run: pip install yfinance requests
+              run: pip install yfinance requests httpx
 
             - name: Run public Munger screener
               run: |

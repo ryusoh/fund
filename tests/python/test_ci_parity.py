@@ -247,6 +247,21 @@ class TestCIParity:
                     r"cache:\s*['\"]?npm['\"]?", text
                 ), f"{wf.name} runs npm ci without setup-node cache: 'npm'"
 
+    def test_screener_sync_installs_httpx_import_dependency(self) -> None:
+        """The screener imports SEC-backed config modules that require httpx."""
+        workflow = Path(".github/workflows/screener-sync.yml")
+        content = workflow.read_text(encoding="utf-8")
+        match = re.search(
+            r"^\s*run:\s*pip install\b([^\n]*)",
+            content,
+            re.MULTILINE,
+        )
+        assert match is not None, "Screener sync must declare its pip dependencies"
+        assert re.search(r"\bhttpx\b", match.group(1)), (
+            "Screener sync imports sync_configs, which imports SecDownloader; "
+            "install httpx before running the screener"
+        )
+
     def test_non_ci_workflows_do_not_duplicate_npm_test(self) -> None:
         """Auxiliary workflows must not duplicate the full Jest suite already run in CI."""
         workflows_dir = Path(".github/workflows")
