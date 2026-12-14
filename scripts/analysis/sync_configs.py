@@ -88,7 +88,7 @@ PREFERENCE_DEFAULTS = {
     "kellyScale": 0.5,
     "targetCagr": 0.12,
 }
-CONSTRAINT_DEFAULTS = {"minWeight": 0.0, "maxWeight": 0.3}
+CONSTRAINT_DEFAULTS = {"minWeight": 0.0, "maxWeight": 0.05}
 
 DEFAULT_SCENARIOS = [
     {

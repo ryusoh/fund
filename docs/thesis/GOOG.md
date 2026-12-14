@@ -399,7 +399,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 - Target weight range:
     - Normal target: 5–10% of portfolio.
-    - Max allowed (constraints): 25%.
+    - Max allowed (constraints): 25% (`core_compounder` tier).
     - Model-justified max: pipeline-owned scaled Kelly, subject to the 25% constraint.
 
 - Entry / add rules:

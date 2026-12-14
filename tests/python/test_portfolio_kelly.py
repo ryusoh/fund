@@ -495,3 +495,119 @@ def test_analysis_with_no_selected_history_fails_with_clear_message(
         portfolio_kelly.analyze_portfolio_kelly(
             analysis_dir=tmp_path, root_data_dir=tmp_path, tickers=["MISSING"]
         )
+
+
+def test_project_constrained_simplex_respects_overlapping_cluster_caps() -> None:
+    upper = np.array([0.50, 0.50, 0.50, 1.0], dtype=np.float64)
+    raw = np.array([0.45, 0.45, 0.45, 0.0], dtype=np.float64)
+    cluster_caps = [((0, 1), 0.40), ((1, 2), 0.35)]
+    proj = portfolio_kelly.project_constrained_simplex(raw, upper, cluster_caps)
+
+    assert float(np.sum(proj)) == pytest.approx(1.0, abs=1e-9)
+    assert np.all(proj >= -1e-9)
+    assert np.all(proj <= upper + 1e-9)
+    assert float(proj[0] + proj[1]) <= 0.40 + 1e-8
+    assert float(proj[1] + proj[2]) <= 0.35 + 1e-8
+    # Idempotence on already-feasible point
+    reproj = portfolio_kelly.project_constrained_simplex(proj, upper, cluster_caps)
+    assert np.allclose(reproj, proj, atol=1e-8)
+
+
+def test_joint_brb_enforces_thematic_cluster_caps_from_risk_policy(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from datetime import date, timedelta
+
+    root_data = tmp_path / "data"
+    analysis_dir = root_data / "analysis"
+    analysis_dir.mkdir(parents=True)
+
+    (root_data / "fund_data.json").write_text(
+        json.dumps({"AAA": 100.0, "BBB": 100.0, "CCC": 100.0}), encoding="utf-8"
+    )
+    (root_data / "holdings_details.json").write_text(
+        json.dumps(
+            {
+                "AAA": {"shares": "40", "average_price": "90"},
+                "BBB": {"shares": "40", "average_price": "90"},
+                "CCC": {"shares": "20", "average_price": "90"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (analysis_dir / "risk_policy.json").write_text(
+        json.dumps(
+            {
+                "thematicClusters": [
+                    {
+                        "id": "ai_capex",
+                        "label": "AI Capex",
+                        "tickers": ["AAA", "BBB"],
+                        "warn": 0.30,
+                        "critical": 0.45,
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    days: list[str] = []
+    cur = date(2026, 9, 1)
+    while len(days) < 50:
+        if cur.weekday() < 5:
+            days.append(cur.isoformat())
+        cur += timedelta(days=1)
+
+    prices: dict[str, dict[str, float]] = {"AAA": {}, "BBB": {}, "CCC": {}}
+    vals = {"AAA": 100.0, "BBB": 100.0, "CCC": 100.0}
+    for idx, day in enumerate(days):
+        r_a = 0.015 if idx % 2 == 0 else -0.011
+        r_b = 0.014 if idx % 2 == 0 else -0.010
+        r_c = -0.005 if idx % 2 == 0 else 0.009
+        vals["AAA"] *= 1.0 + r_a
+        vals["BBB"] *= 1.0 + r_b
+        vals["CCC"] *= 1.0 + r_c
+        for sym in ("AAA", "BBB", "CCC"):
+            prices[sym][day] = round(vals[sym], 4)
+    (root_data / "historical_prices.json").write_text(json.dumps(prices), encoding="utf-8")
+
+    for sym, cagr in [("AAA", 0.22), ("BBB", 0.20), ("CCC", 0.12)]:
+        (analysis_dir / f"{sym}.json").write_text(
+            json.dumps(
+                {
+                    "symbol": sym,
+                    "model": {"preferences": {"horizon": 5, "riskFreeRate": 0.04}},
+                    "market": {"price": 100.0, "eps": 5.0},
+                    "risk": {"volatility": 0.25},
+                    "position": {"constraints": {"maxWeight": 0.30}},
+                    "scenarios": [
+                        {
+                            "id": "base",
+                            "name": "Base",
+                            "prob": 1.0,
+                            "growth": {"epsCagr": cagr},
+                            "valuation": {"exitPe": 20.0},
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    rc = portfolio_kelly.main(
+        ["--data-dir", str(analysis_dir), "--root-data-dir", str(root_data), "--json"]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    fk_w = payload["allocations"]["jointFullKellyCapped"]["weights"]
+    brb_w = payload["allocations"]["jointBrbCapped"]["weights"]
+    assert fk_w["AAA"] + fk_w["BBB"] <= 0.30 + 1e-5
+    assert brb_w["AAA"] + brb_w["BBB"] <= 0.30 + 1e-5
+    assert len(payload["clusterCaps"]) == 1
+    assert payload["clusterCaps"][0]["cap"] == 0.30
+    assert payload["clusterCaps"][0]["currentWeight"] == pytest.approx(0.80, abs=1e-4)
+
+    text = portfolio_kelly.format_portfolio_kelly_report(payload)
+    assert "Thematic Cluster Caps:" in text
+    assert "AI Capex (ai_capex, cap <= 30%)" in text

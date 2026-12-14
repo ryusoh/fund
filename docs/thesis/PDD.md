@@ -18,7 +18,7 @@
 
 - **Position**
     - Live shares / portfolio weight: pipeline-owned — see `data/analysis/PDD.json` (`position` block, synced from holdings by `sync_configs`). Do not hand-copy numbers here.
-    - Constraints: min 0.0, max 0.25
+    - Constraints: min 0.0, max 0.15
     - Max Kelly weight (model): a model output, not a fixed number — see `data/analysis/PDD.json` `derived.kelly` and the analysis lab.
 
 ---
@@ -322,7 +322,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 
 - Target weight range:
     - Normal target: 5–10% of portfolio.
-    - Max allowed (constraints): 25% (aligned with `data/analysis/PDD.json` `position.constraints.maxWeight`).
+    - Max allowed (constraints): 15% (`cyclical_or_discount` tier reflecting `thesis_intact_probability = 0.55` VIE/capital-return discount, aligned with `data/analysis/PDD.json` `position.constraints.maxWeight`).
     - Model-justified max (scaled Kelly): pipeline-owned — see `data/analysis/PDD.json` `derived.kelly`.
 - Entry / add rules:
     - Prefer adding only when:

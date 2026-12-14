@@ -512,3 +512,82 @@ def test_evaluate_alpha_decay_alerts_offline_and_triggers(tmp_path: Path) -> Non
     assert decay_alerts[0]["id"] == "ALPHA_DECAY:PORTFOLIO"
     assert decay_alerts[0]["severity"] == "WARN"
     assert "freeze new adds" in decay_alerts[0]["detail"]
+
+
+def test_load_risk_policy_merges_position_caps(tmp_path: Path) -> None:
+    policy_file = tmp_path / "risk_policy.json"
+    policy_file.write_text(
+        json.dumps(
+            {
+                "positionCaps": {
+                    "tiers": {"core_compounder": 0.22},
+                    "maxSingleNameBearNavLoss": 0.09,
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded = risk_alerts.load_risk_policy(policy_file)
+    assert loaded["positionCaps"]["tiers"]["core_compounder"] == 0.22
+    assert loaded["positionCaps"]["tiers"]["broad_etf"] == 0.30
+    assert loaded["positionCaps"]["maxSingleNameBearNavLoss"] == 0.09
+
+
+def test_evaluate_cap_policy_alerts_tiers_bear_budget_and_exemptions() -> None:
+    policy = _base_policy()
+    sector_allocations = {"VT": {"Technology": 40.0, "Financials": 30.0, "Industrials": 30.0}}
+    reports = [
+        {"symbol": "VT", "maxWeight": 0.30, "gate1Broken": False},
+        {"symbol": "CORE_OK", "maxWeight": 0.25, "gate1Broken": False},
+        {"symbol": "CORE_DRIFT", "maxWeight": 0.30, "gate1Broken": False},
+        {"symbol": "DISC_OK", "maxWeight": 0.15, "gate1Broken": False},
+        {"symbol": "BEAR_DRIFT", "maxWeight": 0.25, "gate1Broken": False},
+        {"symbol": "STRICTER_OK", "maxWeight": 0.05, "gate1Broken": False},
+        {"symbol": "RETIRED_DRIFT", "maxWeight": 0.05, "gate1Broken": True},
+    ]
+
+    def _cfg(
+        intact: float | None, price: float, eps: float, bear_g: float, bear_pe: float
+    ) -> dict[str, Any]:
+        return {
+            "model": {"preferences": {"horizon": 5}},
+            "market": {"price": price, "eps": eps, "dividendYield": 0.0},
+            "belief_state": {"thesis_intact_probability": intact} if intact is not None else {},
+            "scenarios": [
+                {
+                    "id": "bear",
+                    "prob": 0.3,
+                    "growth": {"epsCagr": bear_g},
+                    "valuation": {"exitPe": bear_pe},
+                }
+            ],
+        }
+
+    configs = {
+        "VT": _cfg(0.95, 100.0, 5.0, 0.0, 18.0),
+        # bear mult = 5 * 1.0^5 * 14 / 100 = 0.70 (-30% dd) -> 0.25 * 0.30 = 7.5% <= 12%
+        "CORE_OK": _cfg(0.85, 100.0, 5.0, 0.0, 14.0),
+        # intact 0.85 -> core_compounder 25%, maxWeight 30% breaches tier
+        "CORE_DRIFT": _cfg(0.85, 100.0, 5.0, 0.0, 14.0),
+        # intact 0.65 -> cyclical_or_discount 15%, bear -50% -> 0.15 * 0.50 = 7.5% <= 12%
+        "DISC_OK": _cfg(0.65, 100.0, 5.0, 0.0, 10.0),
+        # intact 0.85 -> core_compounder 25% OK, but bear -70% -> 0.25 * 0.70 = 17.5% > 12%
+        "BEAR_DRIFT": _cfg(0.85, 100.0, 5.0, 0.0, 6.0),
+        # intact 0.60 -> tier 15%, stricter cap 5% passes cleanly
+        "STRICTER_OK": _cfg(0.60, 100.0, 5.0, 0.0, 10.0),
+        # gate1Broken -> retired 0%, cap 5% breaches
+        "RETIRED_DRIFT": _cfg(0.05, 100.0, 5.0, -0.1, 10.0),
+    }
+
+    alerts = risk_alerts.evaluate_cap_policy_alerts(reports, configs, sector_allocations, policy)
+    by_id = {a["id"]: a for a in alerts}
+    assert set(by_id) == {
+        "CAP_POLICY_DRIFT:CORE_DRIFT",
+        "CAP_POLICY_DRIFT:BEAR_DRIFT",
+        "CAP_POLICY_DRIFT:RETIRED_DRIFT",
+    }
+    assert "core_compounder tier 25%" in by_id["CAP_POLICY_DRIFT:CORE_DRIFT"]["detail"]
+    assert "bear NAV hit 17.5%" in by_id["CAP_POLICY_DRIFT:BEAR_DRIFT"]["detail"]
+    assert "retired tier 0%" in by_id["CAP_POLICY_DRIFT:RETIRED_DRIFT"]["detail"]
+    for alert in alerts:
+        assert "$" not in f"{alert['title']} {alert['detail']}"

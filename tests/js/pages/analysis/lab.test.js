@@ -670,4 +670,28 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(PANE_CHART_COLORS.goldFill).toBe('rgba(132, 102, 6, 0.34)');
         expect(PANE_CHART_COLORS.redFill).toBe('rgba(129, 37, 29, 0.46)');
     });
+
+    it('treats maxWeight === 0 literally in mini sizing bullet instead of falling back to 0.3', async () => {
+        const { root } = await setupLab();
+        const { state, renderDecisionBoard } = lab.__analysisLabTesting;
+        const cbrs = state.configs.find((cfg) => cfg.symbol === 'CBRS');
+        cbrs.decision = {
+            ...cbrs.decision,
+            kellyUnavailable: false,
+            maxWeight: 0,
+            currentWeight: 0.05,
+            targetWeight: 0,
+        };
+
+        renderDecisionBoard();
+
+        const rows = Array.from(root.querySelectorAll('.decision-board .board-row')).slice(1);
+        const cbrsRow = rows.find(
+            (row) => row.querySelector('.board-ticker')?.textContent === 'CBRS'
+        );
+        expect(cbrsRow).toBeDefined();
+        const fill = /** @type {HTMLElement | null} */ (cbrsRow.querySelector('.mini-bullet-fill'));
+        expect(fill).not.toBeNull();
+        expect(fill.style.width).toBe('50%');
+    });
 });

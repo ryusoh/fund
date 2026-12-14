@@ -483,7 +483,7 @@ function createMiniSizingBullet(decision) {
         wrap.appendChild(makeEl('span', 'mini-bullet-na', 'Kelly n/a'));
         return wrap;
     }
-    const wMax = decision.maxWeight || 0.3;
+    const wMax = Number.isFinite(decision.maxWeight) ? decision.maxWeight : 0.3;
     const wCurr = decision.currentWeight || 0;
     const wRec = decision.targetWeight ?? 0;
     const scaleMax = Math.max(wMax * 1.25, wCurr * 1.15, 0.1);

@@ -62,7 +62,7 @@
         "portfolioId": null,
         "constraints": {
             "minWeight": 0.0,
-            "maxWeight": 0.25
+            "maxWeight": 0.15
         }
     },
     "scenarios": [

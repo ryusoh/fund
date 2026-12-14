@@ -20,7 +20,7 @@
 
 - **Position**
     - Watchlist: 0 shares (tracked via `data/analysis/watchlist.json`); live portfolio data is pipeline-owned — see `data/analysis/NVDA.json`.
-    - Constraints: min 0%, max 5%
+    - Constraints: min 0%, max 15%
     - Max Kelly weight (model): a model output, not a fixed number — see `data/analysis/NVDA.json` `derived.kelly` and the analysis lab.
 
 ---
@@ -232,10 +232,10 @@ Pipeline-owned engine outputs live in `data/analysis/NVDA.json` (`derived.*`) an
 
 ### 6.1 Position policy
 
-- Current: `0` shares (`WATCH`). Max allowed on entry: `5%` (`position.constraints.maxWeight: 0.05`).
+- Live shares / portfolio weight: pipeline-owned — see `data/analysis/NVDA.json` (`position` block, synced from holdings by `sync_configs`). Hard constraint: `15%` (`position.constraints.maxWeight: 0.15`, `cyclical_or_discount` tier while ICFR/regulatory/leasing probes remain open; promotable to `25%` `core_compounder` after a clean FY27 10-K and bounded probe resolution).
 - Entry / add rules:
     - Do **not** initiate while ICFR remediation, NDCA grand jury / Taiwan export-control outcomes, and Dec 10 leasing accounting remain opaque, **or** while total portfolio `ai_capex` cluster weight remains near `risk_policy.json`'s `0.60` warn cap unless explicitly re-budgeted against `ANET`/`GOOG`.
-    - Re-evaluate for a starter (`<= 2%`, well within `5%` cap and portfolio correlation budget) once Q4 FY27 / FY27 10-K confirms zero restatement, regulatory/export exposures are bounded, and expected CAGR remains `>= 12%`.
+    - Re-evaluate for a starter (`<= 2%`, well within the `15%` cap and portfolio correlation budget) once Q4 FY27 / FY27 10-K confirms zero restatement, regulatory/export exposures are bounded, and expected CAGR remains `>= 12%`.
 - Trim / exit rules:
     - Thesis-kill triggers in §3.2 (`thesis_intact_probability < 0.15`, restatement, `>= $5B` enforcement/ban, or structural GM `< 62%` bust).
 

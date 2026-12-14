@@ -20,7 +20,7 @@
 
 - **Position**
     - Research tracking only: 0 shares; the long thesis closed on 2026-11-13. Watchlist registration is retained solely for evidence/prediction history, not as an active entry candidate.
-    - Constraints: min 0%, max 5% (entry disabled under the closed thesis)
+    - Constraints: min 0%, max 0% (entry disabled under the closed thesis)
     - Max Kelly weight: 0%; the former fair-value range and scenario outputs are retired.
 
 ---
@@ -207,7 +207,7 @@ A new long thesis—not merely a lower price—is required before re-engagement.
 
 ### 6.1 Position policy
 
-- Current: 0 shares; **long thesis closed**. Watchlist registration is retained only to preserve evidence and prediction history.
+- Current: 0 shares; **long thesis closed** (`retired` tier, `maxWeight: 0.0`). Watchlist registration is retained only to preserve evidence and prediction history.
 - Entry rule: none under the retired thesis. Any future entry requires a new thesis and a fresh valuation review.
 - Add rule: disabled. `cbrs-openai-mra-intact-fy26` has resolved FALSE and cannot support the former add condition.
 - Kill rule: executed 2026-11-13 after the Q3 delivery-shortfall disclosure.

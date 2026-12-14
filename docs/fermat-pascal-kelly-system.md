@@ -368,19 +368,68 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    days (`build_recentered_gross_returns`), alongside a daily $r_f$ cash column.
 2. **Dual-bisection projected-gradient solver:** Maximizes
    $\mathbb{E}[\ln(r_t^\top b)] - \nu\,\mathbb{E}[(r_t^\top b)^{-\lambda}]$ over
-   the capped simplex $\{0 \le b \le w_{\max}, \sum b_i = 1\}$ via Barzilai–Borwein
-   projected gradient (`solve_penalized_kelly`) and bisection on $\nu \ge 0$
-   (`solve_joint_brb_kelly`) until $\mathbb{E}[(r_t^\top b)^{-\lambda}] \le 1$.
+   the capped simplex intersected with `thematicClusters` linear constraints
+   $\{0 \le b \le w_{\max},\; \sum_{i \in C} b_i \le w_{\text{cluster},C},\; \sum b_i = 1\}$
+   via Barzilai–Borwein projected gradient (`solve_penalized_kelly`, using
+   exact KKT breakpoint projection `project_constrained_simplex` for disjoint
+   clusters with Dykstra alternating-projection fallback for overlapping
+   clusters) and bisection on
+   $\nu \ge 0$ (`solve_joint_brb_kelly`) until $\mathbb{E}[(r_t^\top b)^{-\lambda}] \le 1$.
 3. **Diagnostic output:** Compares `Current`, `Per-Ticker 1/2K`, `Joint FullK
 (capped)`, `Joint BRB (capped)`, and `Joint BRB (uncapped)` with annualized
    geometric CAGR, volatility, empirical daily `CVaR(95%)`,
    `compute_portfolio_brb_bound`, PCA risk concentration (`EffBets` /
    `pc1RiskShare` and `universePca`), weighted average pairwise correlation
-   $\bar{\rho}$, and shared discrete `macroState` stress tests
+   $\bar{\rho}$, active `thematicClusters` constraint usage (`clusterCaps`), and
+   shared discrete `macroState` stress tests
    (`compute_macro_state_stress`, stressing correlated clusters such as
    `ai_capex` across `Current` vs. `Joint BRB (capped)` while falling back to
    expected wealth for orthogonal assets). Privacy-safe (weights and ratios
    only; zero dollar balances or share counts).
+
+### 3.5 Position-Cap Policy (`positionCaps`) & Munger-Calibrated Hybrid Rubric
+
+Single-name `position.constraints.maxWeight` values are **human-owned**
+(immutable during `/thesis-update` per `POSITION_CAP_IMMUTABLE` in
+`scripts/analysis/verify_thesis.py`) rather than derived from trailing return
+volatility. Three structural reasons motivate this boundary:
+
+1. **No volatility double-counting:** GH-7 Kelly, the BRB drawdown bound, and
+   `portfolio_kelly.py` already penalize volatility ($\sigma$), discrete Bear
+   tails, and empirical cross-asset correlation.
+2. **Anti-pro-cyclicality:** Pure volatility caps expand during calm market
+   tops and contract during drawdowns when `E[CAGR]` is highest.
+3. **Knightian & governance uncertainty + Munger concentration:** Unresolved
+   legal/ICFR probes, accounting shifts, and model-misspecification risk are not
+   visible in 252-day realized $\sigma$; conversely, high-conviction compounders
+   inside the circle of competence should not be artificially "diworsified" to
+   pod-shop 5% limits. Separately enforcing `thematicClusters` caps inside
+   `portfolio_kelly.py` prevents first-mover bias where an older holding crowds
+   out a newer idea's standalone cap.
+
+Each ticker's ceiling follows the hybrid rubric in
+`data/analysis/risk_policy.json` (`positionCaps`):
+
+$$
+w_{\max,i} = \min\!\Bigl(w_{\text{tier},i},\; w_{\text{loss},i},\; w_{\text{liq},i}\Bigr)
+$$
+
+where $w_{\text{loss},i}$ is `maxSingleNameBearNavLoss / bearDrawdown` (`0.10`
+max permanent NAV hit, `+0.02` tolerance) and $w_{\text{liq},i}$ is the ADV
+exit ceiling from `risk_policy.json` (`liquidity`).
+
+| Tier                   | Qualification Rule                                                         | Tier Cap | Assigned Tickers               |
+| :--------------------- | :------------------------------------------------------------------------- | -------: | :----------------------------- |
+| `broad_etf`            | Diversified multi-sector ETF (`>= broadEtfMinSectors` sectors)             |    `30%` | `VT` (`30%`)                   |
+| `core_compounder`      | `thesis_intact_probability >= 0.80`, clean governance                      |    `25%` | `ANET` (`25%`), `GOOG` (`25%`) |
+| `cyclical_or_discount` | `0.50 <= thesis_intact_probability < 0.80` or governance/capex discount    |    `15%` | `NVDA` (`15%`), `PDD` (`15%`)  |
+| `probation_watchlist`  | `< 0.50` / unverified ramp / small-cap concentration (`sync_configs` def.) |     `5%` | `AEHR` (`5%`)                  |
+| `retired`              | Gate 1 broken / closed thesis                                              |     `0%` | `CBRS` (`0%`)                  |
+
+`scripts/analysis/risk_alerts.py` (`evaluate_cap_policy_alerts`) audits every
+tracked config against its tier ceiling and the `10%` (`+2%` tolerance) single-name
+bear-loss budget, emitting `CAP_POLICY_DRIFT:<SYM>` on breaches while allowing
+stricter discretionary caps (e.g., `AEHR` at `5%`).
 
 ---
 
@@ -546,7 +595,8 @@ $$
       `edgarCheckedCount`, and optional `edgarSkippedReason` telemetry).
     - `scripts/analysis/risk_alerts.py` (`make risk-alerts`) evaluates
       Munger-calibrated Gate 1, valuation zones (`OVERVALUED`/`DEEP_VALUE`),
-      `CAP_BREACH`, look-through sector and thematic cluster caps, trailing
+      `CAP_BREACH`, `CAP_POLICY_DRIFT` (tier and `10%` bear NAV-loss cap-policy
+      audit via `positionCaps`), look-through sector and thematic cluster caps, trailing
       60-day realized return correlation (`CORR_PAIR` excluding broad
       multi-sector ETFs, plus `CORR_PORTFOLIO_AVG` and the diversification Sharpe
       multiplier $\sqrt{N/(1+(N-1)\bar{\rho})}$, configured in

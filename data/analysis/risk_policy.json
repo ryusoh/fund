@@ -13,6 +13,19 @@
             "critical": 0.75
         }
     ],
+    "positionCaps": {
+        "tiers": {
+            "broad_etf": 0.3,
+            "core_compounder": 0.25,
+            "cyclical_or_discount": 0.15,
+            "probation_watchlist": 0.05,
+            "retired": 0.0
+        },
+        "coreMinIntactProb": 0.8,
+        "discountMinIntactProb": 0.5,
+        "maxSingleNameBearNavLoss": 0.1,
+        "bearNavLossTolerance": 0.02
+    },
     "liquidity": {
         "participationRate": 0.1,
         "warnDays": 3.0,

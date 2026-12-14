@@ -229,7 +229,7 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 ### 6.1 Position policy
 
-- Current: 0 shares (watchlist). Max allowed on entry: 5% (discretionary cap; Kelly currently 0%).
+- Current: 0 shares (watchlist). Max allowed on entry: 5% (`probation_watchlist` discretionary cap due to small-cap concentration; Kelly currently 0%).
 - Entry rule: consider a starter (≤2%) below ~$48 with thesis intact, or after actuals reset the EPS base such that expected CAGR ≥ 12%.
 - Add rule: raise toward scaled-Kelly sizing only after concentration, cash-conversion, and second-supplier predictions resolve favorably.
 - Kill rule: thesis-kill triggers in §3.2 end coverage of the long thesis entirely.

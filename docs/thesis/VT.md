@@ -305,7 +305,7 @@ Fund-specific valuation notes (durable):
 
 - Target weight range:
     - Normal target: 25% – 30%
-    - Max allowed (constraints): 30%
+    - Max allowed (constraints): 30% (`broad_etf` tier)
     - Model-justified max (scaled Kelly): ≈ 30%
 
 - Entry / add rules:

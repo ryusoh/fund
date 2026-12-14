@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 import sys
+from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -139,21 +140,164 @@ def build_recentered_gross_returns(
     return gross
 
 
-def project_capped_simplex(values: np.ndarray, upper: np.ndarray) -> np.ndarray:
-    """Project values onto {b : 0 <= b <= upper, sum(b) = 1} via 80-step bisection."""
-    if np.sum(upper) < 1.0 - 1e-9:
-        raise ValueError("Sum of upper bounds must be at least 1.0")
-    lo = float(np.min(values - upper)) - 1.0
-    hi = float(np.max(values)) + 1.0
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        if float(np.sum(np.clip(values - mid, 0.0, upper))) > 1.0:
+def _solve_piecewise_theta(
+    breakpoints: np.ndarray,
+    eval_sum: Callable[[float], float],
+    target: float,
+) -> float:
+    lo = 0
+    hi = int(breakpoints.size) - 1
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if eval_sum(float(breakpoints[mid])) > target:
             lo = mid
         else:
             hi = mid
-    projected = np.clip(values - 0.5 * (lo + hi), 0.0, upper)
+    t0, t1 = float(breakpoints[lo]), float(breakpoints[hi])
+    s0, s1 = eval_sum(t0), eval_sum(t1)
+    if abs(s0 - s1) <= 1e-15:
+        return 0.5 * (t0 + t1)
+    return t0 + (t1 - t0) * (s0 - target) / (s0 - s1)
+
+
+def _project_capped_sum(
+    values: np.ndarray,
+    upper: np.ndarray,
+    target: float,
+) -> tuple[np.ndarray, float]:
+    if target <= 0.0:
+        return np.zeros_like(values, dtype=np.float64), float(np.max(values)) + 1.0
+    u_sum = float(np.sum(upper))
+    if u_sum <= target + 1e-12:
+        return upper.astype(np.float64, copy=True), float(np.min(values - upper)) - 1.0
+    bp = np.sort(np.concatenate((values - upper, values)))
+    theta = _solve_piecewise_theta(
+        bp,
+        lambda th: float(np.sum(np.clip(values - th, 0.0, upper))),
+        target,
+    )
+    return np.clip(values - theta, 0.0, upper), theta
+
+
+def project_capped_simplex(values: np.ndarray, upper: np.ndarray) -> np.ndarray:
+    """Project values onto {b : 0 <= b <= upper, sum(b) = 1} via exact breakpoints."""
+    if float(np.sum(upper)) < 1.0 - 1e-9:
+        raise ValueError("Sum of upper bounds must be at least 1.0")
+    projected, _ = _project_capped_sum(values, upper, 1.0)
     total = float(np.sum(projected))
     return projected / total if total > 0.0 else projected
+
+
+def _project_disjoint_clusters(
+    values: np.ndarray,
+    upper: np.ndarray,
+    indexed: list[tuple[np.ndarray, float]],
+) -> np.ndarray:
+    pre: list[tuple[np.ndarray, np.ndarray, float]] = []
+    in_cluster = np.zeros(values.size, dtype=bool)
+    max_total = 0.0
+    for idx_arr, cap in indexed:
+        in_cluster[idx_arr] = True
+        b_cap, lam_k = _project_capped_sum(values[idx_arr], upper[idx_arr], cap)
+        pre.append((idx_arr, b_cap, lam_k))
+        max_total += min(float(np.sum(upper[idx_arr])), cap)
+    free_mask = ~in_cluster
+    max_total += float(np.sum(upper[free_mask]))
+    if max_total < 1.0 - 1e-9:
+        raise ValueError("Feasible set is empty: upper and cluster caps sum to less than 1.0")
+
+    def eval_vec(theta: float) -> np.ndarray:
+        out = np.empty_like(values, dtype=np.float64)
+        out[free_mask] = np.clip(values[free_mask] - theta, 0.0, upper[free_mask])
+        for idx_arr, b_cap, lam_k in pre:
+            out[idx_arr] = (
+                b_cap if theta < lam_k else np.clip(values[idx_arr] - theta, 0.0, upper[idx_arr])
+            )
+        return out
+
+    extra = np.array([lam_k for _, _, lam_k in pre], dtype=np.float64)
+    bp = np.sort(np.concatenate((values - upper, values, extra)))
+    theta = _solve_piecewise_theta(bp, lambda th: float(np.sum(eval_vec(th))), 1.0)
+    out = eval_vec(theta)
+    total = float(np.sum(out))
+    return out / total if abs(total - 1.0) > 1e-9 and total > 0.0 else out
+
+
+def _project_halfspace(vec: np.ndarray, idx_arr: np.ndarray, cap: float) -> np.ndarray:
+    total = float(np.sum(vec[idx_arr]))
+    if total <= cap:
+        return vec
+    out = vec.copy()
+    out[idx_arr] -= (total - cap) / float(idx_arr.size)
+    return out
+
+
+def _has_cluster_violation(
+    vec: np.ndarray,
+    indexed_caps: list[tuple[np.ndarray, float]],
+    tol: float = 1e-10,
+) -> bool:
+    return any(float(np.sum(vec[idx_arr])) > cap + tol for idx_arr, cap in indexed_caps)
+
+
+def _clamp_feasible_weights(
+    weights: np.ndarray,
+    upper: np.ndarray,
+    indexed: list[tuple[np.ndarray, float]],
+) -> np.ndarray:
+    out = np.clip(weights, 0.0, upper)
+    for idx_arr, cap in indexed:
+        cluster_sum = float(np.sum(out[idx_arr]))
+        if cluster_sum > cap > 0.0:
+            out[idx_arr] *= cap / cluster_sum
+        elif cluster_sum > 0.0 and cap == 0.0:
+            out[idx_arr] = 0.0
+    risky_sum = float(np.sum(out[:-1]))
+    if risky_sum <= 1.0 and 1.0 - risky_sum <= float(upper[-1]):
+        out[-1] = 1.0 - risky_sum
+        return out
+    total = float(np.sum(out))
+    return out / total if total > 0.0 else out
+
+
+def project_constrained_simplex(
+    values: np.ndarray,
+    upper: np.ndarray,
+    cluster_caps: Sequence[tuple[Sequence[int], float]] | None = None,
+) -> np.ndarray:
+    """Project values onto capped simplex intersected with sum_{i in C} b_i <= cap_C."""
+    proj = project_capped_simplex(values, upper)
+    if not cluster_caps:
+        return proj
+
+    indexed = [
+        (np.array(idxs, dtype=np.intp), float(cap))
+        for idxs, cap in cluster_caps
+        if idxs and is_finite_number(cap) and float(cap) >= 0.0
+    ]
+    if not indexed or not _has_cluster_violation(proj, indexed):
+        return proj
+
+    all_idxs = [i for idx_arr, _ in indexed for i in idx_arr.tolist()]
+    if len(all_idxs) == len(set(all_idxs)):
+        return _project_disjoint_clusters(values, upper, indexed)
+
+    x = np.array(values, dtype=np.float64)
+    p_simplex = np.zeros_like(x)
+    p_clusters = [np.zeros_like(x) for _ in indexed]
+    for _ in range(400):
+        prev = x.copy()
+        for m, (idx_arr, cap) in enumerate(indexed):
+            y = x + p_clusters[m]
+            x_new = _project_halfspace(y, idx_arr, cap)
+            p_clusters[m] = y - x_new
+            x = x_new
+        y_s = x + p_simplex
+        x = project_capped_simplex(y_s, upper)
+        p_simplex = y_s - x
+        if float(np.max(np.abs(x - prev))) < 1e-10 and not _has_cluster_violation(x, indexed):
+            return x
+    return _clamp_feasible_weights(x, upper, indexed)
 
 
 def brb_moment_portfolio(gross_returns: np.ndarray, weights: np.ndarray, lam: float) -> float:
@@ -200,10 +344,11 @@ def _line_search_step(
     step: float,
     lam: float,
     nu: float,
+    cluster_caps: Sequence[tuple[Sequence[int], float]] | None = None,
 ) -> tuple[np.ndarray, float, np.ndarray, float]:
     t = step
     while t > 1e-12:
-        candidate = project_capped_simplex(weights + t * grad, upper)
+        candidate = project_constrained_simplex(weights + t * grad, upper, cluster_caps)
         cand_val, cand_grad = _penalized_obj_grad(gross_returns, candidate, lam, nu)
         if cand_val >= val + 1e-4 * float(grad @ (candidate - weights)):
             return candidate, cand_val, cand_grad, t
@@ -218,20 +363,21 @@ def solve_penalized_kelly(
     nu: float,
     b0: np.ndarray | None = None,
     max_iters: int = 800,
+    cluster_caps: Sequence[tuple[Sequence[int], float]] | None = None,
 ) -> np.ndarray:
-    """Maximize E[log(r^T b)] - nu * E[(r^T b)^(-lam)] over {0 <= b <= upper, sum b = 1}."""
+    """Maximize E[log(r^T b)] - nu * E[(r^T b)^(-lam)] over {0 <= b <= upper, cluster caps, sum b = 1}."""
     if b0 is None:
         init = np.zeros(gross_returns.shape[1], dtype=np.float64)
         init[-1] = 1.0
-        weights = project_capped_simplex(init, upper)
+        weights = project_constrained_simplex(init, upper, cluster_caps)
     else:
-        weights = project_capped_simplex(np.array(b0, dtype=np.float64), upper)
+        weights = project_constrained_simplex(np.array(b0, dtype=np.float64), upper, cluster_caps)
 
     step = 1.0
     val, grad = _penalized_obj_grad(gross_returns, weights, lam, nu)
     for _ in range(max_iters):
         next_w, next_val, next_grad, used_t = _line_search_step(
-            gross_returns, upper, weights, val, grad, step, lam, nu
+            gross_returns, upper, weights, val, grad, step, lam, nu, cluster_caps
         )
         diff = next_w - weights
         if float(np.linalg.norm(diff)) < 1e-10:
@@ -251,25 +397,32 @@ def solve_joint_brb_kelly(
     upper: np.ndarray,
     max_drawdown: float = DEFAULT_MAX_DRAWDOWN,
     drawdown_tolerance: float = DEFAULT_DRAWDOWN_TOLERANCE,
+    cluster_caps: Sequence[tuple[Sequence[int], float]] | None = None,
 ) -> tuple[np.ndarray, float]:
     """Solve joint BRB drawdown-constrained Kelly weights and dual multiplier nu."""
     lam = _brb_lambda(max_drawdown, drawdown_tolerance)
-    b_full = solve_penalized_kelly(gross_returns, upper, lam, 0.0)
+    b_full = solve_penalized_kelly(gross_returns, upper, lam, 0.0, cluster_caps=cluster_caps)
     if brb_moment_portfolio(gross_returns, b_full, lam) <= 1.0:
         return b_full, 0.0
 
     nu_lo = 0.0
     nu_hi = 1e-4
-    b_hi = solve_penalized_kelly(gross_returns, upper, lam, nu_hi, b_full)
+    b_hi = solve_penalized_kelly(
+        gross_returns, upper, lam, nu_hi, b_full, cluster_caps=cluster_caps
+    )
     while brb_moment_portfolio(gross_returns, b_hi, lam) > 1.0 and nu_hi < 1e6:
         nu_lo = nu_hi
         nu_hi *= 2.0
-        b_hi = solve_penalized_kelly(gross_returns, upper, lam, nu_hi, b_hi)
+        b_hi = solve_penalized_kelly(
+            gross_returns, upper, lam, nu_hi, b_hi, cluster_caps=cluster_caps
+        )
 
     b_best = b_hi
     for _ in range(35):
         nu_mid = 0.5 * (nu_lo + nu_hi)
-        b_mid = solve_penalized_kelly(gross_returns, upper, lam, nu_mid, b_best)
+        b_mid = solve_penalized_kelly(
+            gross_returns, upper, lam, nu_mid, b_best, cluster_caps=cluster_caps
+        )
         if brb_moment_portfolio(gross_returns, b_mid, lam) > 1.0:
             nu_lo = nu_mid
         else:
@@ -571,10 +724,77 @@ def compute_macro_state_stress(
     return out
 
 
+def _extract_cluster_caps(
+    policy: dict[str, Any],
+    selected: list[str],
+) -> tuple[list[tuple[tuple[int, ...], float]], list[dict[str, Any]]]:
+    index_by_sym = {sym: idx for idx, sym in enumerate(selected)}
+    caps: list[tuple[tuple[int, ...], float]] = []
+    meta: list[dict[str, Any]] = []
+    raw_clusters = policy.get("thematicClusters")
+    if not isinstance(raw_clusters, list):
+        return caps, meta
+    for cluster in raw_clusters:
+        if not isinstance(cluster, dict):
+            continue
+        cid = str(cluster.get("id") or "").strip()
+        raw_cap = cluster.get("warn")
+        if not cid or not is_finite_number(raw_cap):
+            continue
+        cap = float(raw_cap)
+        if not 0.0 <= cap < 1.0:
+            continue
+        members = [
+            str(t).upper() for t in (cluster.get("tickers") or []) if str(t).upper() in index_by_sym
+        ]
+        if not members:
+            continue
+        idxs = tuple(index_by_sym[sym] for sym in members)
+        caps.append((idxs, cap))
+        meta.append(
+            {
+                "id": cid,
+                "label": str(cluster.get("label") or cid),
+                "cap": cap,
+                "tickers": members,
+            }
+        )
+    return caps, meta
+
+
+def _summarize_cluster_caps(
+    cluster_meta: list[dict[str, Any]],
+    allocations: dict[str, Any],
+) -> list[dict[str, Any]]:
+    curr_w = (allocations.get("current") or {}).get("weights") or {}
+    fk_w = (allocations.get("jointFullKellyCapped") or {}).get("weights") or {}
+    brb_w = (allocations.get("jointBrbCapped") or {}).get("weights") or {}
+    out: list[dict[str, Any]] = []
+    for item in cluster_meta:
+        members = item["tickers"]
+        out.append(
+            {
+                "id": item["id"],
+                "label": item["label"],
+                "cap": round(float(item["cap"]), 6),
+                "tickers": members,
+                "currentWeight": round(sum(float(curr_w.get(sym, 0.0)) for sym in members), 6),
+                "jointFullKellyCappedWeight": round(
+                    sum(float(fk_w.get(sym, 0.0)) for sym in members), 6
+                ),
+                "jointBrbCappedWeight": round(
+                    sum(float(brb_w.get(sym, 0.0)) for sym in members), 6
+                ),
+            }
+        )
+    return out
+
+
 def analyze_portfolio_kelly(
     *,
     analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
     root_data_dir: Path = DEFAULT_ROOT_DATA_DIR,
+    policy_path: Path | None = None,
     max_drawdown: float = DEFAULT_MAX_DRAWDOWN,
     drawdown_tolerance: float = DEFAULT_DRAWDOWN_TOLERANCE,
     lookback_days: int = TRADING_DAYS_PER_YEAR,
@@ -588,11 +808,13 @@ def analyze_portfolio_kelly(
         holdings_file=root_data_dir / "holdings_details.json",
     )
     historical_prices = _load_json_dict(root_data_dir / "historical_prices.json")
+    policy = _load_json_dict(policy_path or (analysis_dir / "risk_policy.json"))
     current_weights = _compute_portfolio_weights(configs, fund_prices, holdings, False)
 
     selected, cagrs, max_weights, half_kellys = _select_active_tickers(
         configs, current_weights, historical_prices, tickers
     )
+    cluster_caps, cluster_meta = _extract_cluster_caps(policy, selected)
     common_dates, daily_returns = extract_aligned_daily_returns(
         historical_prices, selected, lookback_days=lookback_days
     )
@@ -613,9 +835,15 @@ def analyze_portfolio_kelly(
         w_current[-1] = 1.0 - curr_sum
 
     w_half_k = _normalize_half_kelly_vector(half_kellys, max_weights)
-    w_joint_full_cap = solve_penalized_kelly(gross, upper_capped, lam, 0.0)
+    w_joint_full_cap = solve_penalized_kelly(
+        gross, upper_capped, lam, 0.0, cluster_caps=cluster_caps
+    )
     w_joint_brb_cap, nu_cap = solve_joint_brb_kelly(
-        gross, upper_capped, max_drawdown=max_drawdown, drawdown_tolerance=drawdown_tolerance
+        gross,
+        upper_capped,
+        max_drawdown=max_drawdown,
+        drawdown_tolerance=drawdown_tolerance,
+        cluster_caps=cluster_caps,
     )
     w_joint_brb_uncap, nu_uncap = solve_joint_brb_kelly(
         gross, upper_uncapped, max_drawdown=max_drawdown, drawdown_tolerance=drawdown_tolerance
@@ -643,6 +871,7 @@ def analyze_portfolio_kelly(
     macro_stress = compute_macro_state_stress(
         configs, selected, allocations, risk_free_rate=risk_free_rate
     )
+    cluster_summary = _summarize_cluster_caps(cluster_meta, allocations)
     return {
         "tickers": selected,
         "windowStart": common_dates[0],
@@ -654,6 +883,7 @@ def analyze_portfolio_kelly(
         "riskFreeRate": risk_free_rate,
         "targetCagrs": {sym: round(c, 6) for sym, c in zip(selected, cagrs, strict=True)},
         "maxWeights": {sym: round(w, 6) for sym, w in zip(selected, max_weights, strict=True)},
+        "clusterCaps": cluster_summary,
         "currentWeightedAvgCorr": round(avg_rho, 4) if avg_rho is not None else None,
         "universePca": universe_pca,
         "allocations": allocations,
@@ -703,6 +933,17 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
         )
     if summary_bits:
         lines.append(" | ".join(summary_bits))
+    cluster_caps = result.get("clusterCaps") or []
+    if cluster_caps:
+        lines.extend(["", "Thematic Cluster Caps:"])
+        for item in cluster_caps:
+            members = ",".join(item["tickers"])
+            lines.append(
+                f"- {item['label']} ({item['id']}, cap <= {item['cap']:.0%}): "
+                f"Current {item['currentWeight']:.1%} | "
+                f"Joint FullK {item['jointFullKellyCappedWeight']:.1%} | "
+                f"Joint BRB {item['jointBrbCappedWeight']:.1%} [{members}]"
+            )
     macro_stress = result.get("macroStateStress") or []
     if macro_stress:
         lines.extend(

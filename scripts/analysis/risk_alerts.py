@@ -22,7 +22,14 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis.belief_gap import analyze_portfolio_gaps, load_analysis_universe
+from scripts.analysis.belief_gap import (
+    _resolve_dividend_rate,
+    _resolve_effective_eps,
+    _to_finite,
+    _to_positive_finite,
+    analyze_portfolio_gaps,
+    load_analysis_universe,
+)
 from scripts.analysis.calibration_report import compute_brier_summary
 from scripts.analysis.prediction_sweeper import scan_predictions
 
@@ -48,6 +55,19 @@ DEFAULT_RISK_POLICY: dict[str, Any] = {
             "critical": 0.75,
         }
     ],
+    "positionCaps": {
+        "tiers": {
+            "broad_etf": 0.30,
+            "core_compounder": 0.25,
+            "cyclical_or_discount": 0.15,
+            "probation_watchlist": 0.05,
+            "retired": 0.0,
+        },
+        "coreMinIntactProb": 0.80,
+        "discountMinIntactProb": 0.50,
+        "maxSingleNameBearNavLoss": 0.10,
+        "bearNavLossTolerance": 0.02,
+    },
     "liquidity": {
         "participationRate": 0.10,
         "warnDays": 3.0,
@@ -123,6 +143,14 @@ def load_risk_policy(policy_path: Path = DEFAULT_POLICY_PATH) -> dict[str, Any]:
             policy[key].update(raw[key])
     if isinstance(raw.get("thematicClusters"), list):
         policy["thematicClusters"] = raw["thematicClusters"]
+    raw_caps = raw.get("positionCaps")
+    if isinstance(raw_caps, dict):
+        raw_tiers = raw_caps.get("tiers")
+        for cap_key, cap_val in raw_caps.items():
+            if cap_key != "tiers":
+                policy["positionCaps"][cap_key] = cap_val
+        if isinstance(raw_tiers, dict):
+            policy["positionCaps"]["tiers"].update(raw_tiers)
     return policy
 
 
@@ -142,6 +170,128 @@ def _make_alert(
         "title": title,
         "detail": detail,
     }
+
+
+def _classify_cap_tier(
+    sym: str,
+    config: dict[str, Any],
+    report: dict[str, Any],
+    sector_allocations: dict[str, Any],
+    policy: dict[str, Any],
+) -> tuple[str, float]:
+    cap_policy = policy.get("positionCaps") or {}
+    tiers = cap_policy.get("tiers") or {}
+    if bool(report.get("gate1Broken")):
+        return "retired", float(tiers.get("retired", 0.0))
+
+    corr_policy = policy.get("correlation") or {}
+    min_sectors = int(corr_policy.get("broadEtfMinSectors", 3))
+    if _is_broad_etf(sym, sector_allocations, min_sectors):
+        return "broad_etf", float(tiers.get("broad_etf", 0.30))
+
+    belief_state = config.get("belief_state")
+    intact = (
+        _to_finite(belief_state.get("thesis_intact_probability"))
+        if isinstance(belief_state, dict)
+        else None
+    )
+    core_min = float(cap_policy.get("coreMinIntactProb", 0.80))
+    disc_min = float(cap_policy.get("discountMinIntactProb", 0.50))
+    if intact is not None and intact >= core_min:
+        return "core_compounder", float(tiers.get("core_compounder", 0.25))
+    if intact is not None and intact >= disc_min:
+        return "cyclical_or_discount", float(tiers.get("cyclical_or_discount", 0.15))
+    return "probation_watchlist", float(tiers.get("probation_watchlist", 0.05))
+
+
+def _as_dict(val: Any) -> dict[str, Any]:
+    return val if isinstance(val, dict) else {}
+
+
+def _compute_bear_drawdown(config: dict[str, Any]) -> float | None:
+    scenarios = config.get("scenarios")
+    if not isinstance(scenarios, list):
+        return None
+    bear = next(
+        (s for s in scenarios if isinstance(s, dict) and str(s.get("id") or "").lower() == "bear"),
+        None,
+    )
+    if bear is None:
+        return None
+    market = _as_dict(config.get("market"))
+    model = _as_dict(config.get("model"))
+    prefs = _as_dict(model.get("preferences"))
+    overrides = _as_dict(prefs.get("overrides"))
+
+    price = _to_positive_finite(market.get("price"))
+    eps = _resolve_effective_eps(overrides, market)
+    horizon = float(_to_positive_finite(prefs.get("horizon")) or 5.0)
+    div_rate = _resolve_dividend_rate(market)
+    growth = _as_dict(bear.get("growth"))
+    valuation = _as_dict(bear.get("valuation"))
+    eps_cagr = _to_finite(growth.get("epsCagr"))
+    exit_pe = _to_positive_finite(valuation.get("exitPe"))
+    if (
+        price is None
+        or eps is None
+        or eps <= 0.0
+        or eps_cagr is None
+        or 1.0 + eps_cagr <= 0.0
+        or exit_pe is None
+    ):
+        return None
+    terminal_price = (
+        float(eps)
+        * ((1.0 + float(eps_cagr)) ** horizon)
+        * float(exit_pe)
+        * ((1.0 + div_rate) ** horizon)
+    )
+    return float(max(0.0, 1.0 - (terminal_price / float(price))))
+
+
+def evaluate_cap_policy_alerts(
+    reports: list[dict[str, Any]],
+    configs: dict[str, dict[str, Any]],
+    sector_allocations: dict[str, Any],
+    policy: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Audit single-name maxWeight against Munger-calibrated tier and bear-loss limits."""
+    cap_policy = policy.get("positionCaps") or {}
+    max_nav_loss = float(cap_policy.get("maxSingleNameBearNavLoss", 0.10))
+    loss_tol = float(cap_policy.get("bearNavLossTolerance", 0.02))
+    alerts: list[dict[str, Any]] = []
+    for report in reports:
+        sym = str(report.get("symbol") or "").upper()
+        if not sym:
+            continue
+        cfg = configs.get(sym) or {}
+        raw_max = report.get("maxWeight")
+        w_max = float(raw_max) if raw_max is not None else 0.0
+        tier, tier_cap = _classify_cap_tier(sym, cfg, report, sector_allocations, policy)
+        reasons: list[str] = []
+        if w_max > tier_cap + 1e-6:
+            reasons.append(f"maxWeight {w_max:.0%} > {tier} tier {tier_cap:.0%}")
+        if tier not in {"retired", "broad_etf"}:
+            bear_dd = _compute_bear_drawdown(cfg)
+            if bear_dd is not None and bear_dd > 0.0:
+                nav_hit = w_max * bear_dd
+                if nav_hit > max_nav_loss + loss_tol + 1e-6:
+                    reasons.append(
+                        f"bear NAV hit {nav_hit:.1%} ({w_max:.0%} x -{bear_dd:.0%}) "
+                        f"> {max_nav_loss:.0%}+{loss_tol:.0%}"
+                    )
+        if reasons:
+            alerts.append(
+                _make_alert(
+                    f"CAP_POLICY_DRIFT:{sym}",
+                    "WARN",
+                    "sizing",
+                    sym,
+                    f"{sym} cap {w_max:.0%} exceeds {tier} policy",
+                    "; ".join(reasons),
+                )
+            )
+    return alerts
 
 
 def evaluate_ticker_alerts(reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1047,6 +1197,7 @@ def evaluate_all_alerts(
     current_alerts = sort_alerts(
         [
             *evaluate_ticker_alerts(reports),
+            *evaluate_cap_policy_alerts(reports, configs, sector_allocations, policy),
             *evaluate_sector_and_cluster_alerts(
                 reports, policy, sector_allocations, ticker_metadata
             ),

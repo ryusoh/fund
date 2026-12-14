@@ -19,7 +19,7 @@
 
 - **Position**
     - Live shares / portfolio weight: pipeline-owned — see `data/analysis/ANET.json` (`position` block, synced from holdings by `sync_configs`) and the analysis lab. Do not hand-copy numbers here.
-    - Constraints: min 0%, max 30%
+    - Constraints: min 0%, max 25%
     - Max Kelly weight (model): see §5 — scaled Kelly is a model output, not a fixed number.
 
 ---
@@ -411,7 +411,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 - Target weight range:
     - Normal target: 2–4% of portfolio (around the recent scaled-Kelly range).
     - Discretionary risk cap: 10–15% (well above the model).
-    - Hard constraint: 30% (`position.constraints.maxWeight` in the JSON).
+    - Hard constraint: 25% (`position.constraints.maxWeight` in the JSON; `core_compounder` tier + `10%` single-name bear NAV-loss budget).
     - Model-justified max: live `derived.kelly.scaledKelly`, not a fixed percentage.
 
 - Entry / add rules:
