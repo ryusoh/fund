@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T11:37:53.728387+00:00",
+        "asOf": "2026-12-15T04:03:47.894384+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 44.78,
+        "price": 43.27,
         "eps": -0.23,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 26.6152,
+        "forwardPe": 25.7177,
         "beta": 3.361,
-        "marketCap": 1468550784.0,
+        "marketCap": 1419030656.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T11:37:51.821888+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:03:41.073914+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1373452800.0,
+        "enterpriseValue": 1323932544.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
         "fiftyDayAverage": 60.155,
         "twoHundredDayAverage": 77.5518,
-        "averageVolume": 2589676.0,
+        "averageVolume": 2581238.0,
         "averageDailyVolume10Day": 2045420.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -121.0731,
+        "evToEbitda": -116.7077,
         "nextEarningsDate": "2026-11-02",
         "fcfPerShare": -0.1753,
         "sbcAdjustedFcfPerShare": -0.3957,
@@ -61,15 +61,15 @@
             "fcf": 0.0
         },
         "historicalMultiples": {
-            "peMedian": 33.32,
-            "peP25": 16.72,
+            "peMedian": 33.74,
+            "peP25": 16.85,
             "peP75": 89.69,
             "peP90": 122.51,
             "sampleCount": 105,
-            "currentPePercentile": 0.686
+            "currentPePercentile": 0.657
         },
         "insiderActivity": {
-            "asOf": "2026-12-14",
+            "asOf": "2026-12-15",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -82,7 +82,7 @@
         "consensusEpsCagr2y": 0.8799
     },
     "risk": {
-        "volatility": 1.3546,
+        "volatility": 1.3533,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -145,15 +145,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.11,
-        "expectedMultiple": 1.6852,
+        "expectedCagr": 0.1177,
+        "expectedMultiple": 1.744,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0013,
-            "scaledKelly": 0.0006
+            "fullKelly": 0.0027,
+            "scaledKelly": 0.0014
         }
     },
     "industry_thesis": null,

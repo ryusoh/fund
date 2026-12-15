@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T11:37:39.931209+00:00",
+        "asOf": "2026-12-15T04:04:12.605686+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -32,20 +32,20 @@
     },
     "market": {
         "forwardEps": 15.4072,
-        "pe": 13.8277,
-        "forwardPe": 17.1868,
+        "pe": 13.7358,
+        "forwardPe": 17.0725,
         "beta": 1.197,
-        "marketCap": 3255450992640.0,
-        "enterpriseValue": 3158707273728.0,
+        "marketCap": 3233813889024.0,
+        "enterpriseValue": 3137069645824.0,
         "ebitda": 185515999232.0,
         "dividendYield": 0.33,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 259.08,
-        "marketDataUpdatedAt": "2026-12-14T11:37:32.467041+00:00",
-        "evToEbitda": 17.0266,
+        "marketDataUpdatedAt": "2026-12-15T04:04:06.630446+00:00",
+        "evToEbitda": 16.91,
         "eps": 19.15,
-        "price": 264.8,
+        "price": 263.04,
         "fiftyDayAverage": 302.1054,
         "twoHundredDayAverage": 332.6369,
         "averageVolume": 22312641.0,
@@ -63,15 +63,15 @@
             "fcf": 55.6
         },
         "historicalMultiples": {
-            "peMedian": 25.69,
-            "peP25": 19.85,
-            "peP75": 28.96,
-            "peP90": 31.21,
+            "peMedian": 25.07,
+            "peP25": 18.93,
+            "peP75": 27.89,
+            "peP90": 31.11,
             "sampleCount": 105,
-            "currentPePercentile": 0.019
+            "currentPePercentile": 0.01
         },
         "insiderActivity": {
-            "asOf": "2026-12-14",
+            "asOf": "2026-12-15",
             "buys90d": 0,
             "sells90d": 4,
             "netShares90d": -547.0,
@@ -83,7 +83,7 @@
         }
     },
     "risk": {
-        "volatility": 0.339,
+        "volatility": 0.3391,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -146,12 +146,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0797,
-        "expectedMultiple": 2.1525,
+        "expectedCagr": 0.0804,
+        "expectedMultiple": 2.1669,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2131,
-            "scaledKelly": 0.1065
+            "fullKelly": 0.2188,
+            "scaledKelly": 0.1094
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

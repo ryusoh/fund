@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-14T11:33:19.195995+00:00",
+        "asOf": "2026-12-15T04:04:06.468189+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 202.33,
-        "eps": 10.75,
+        "price": 201.17,
+        "eps": 10.6,
         "forwardEps": 22.3045,
-        "pe": 18.8214,
-        "forwardPe": 9.0712,
+        "pe": 18.9783,
+        "forwardPe": 9.0192,
         "pegRatio": 0.27,
         "beta": 1.412,
-        "marketCap": 25516201984.0,
-        "enterpriseValue": 22584201216.0,
+        "marketCap": 25369911296.0,
+        "enterpriseValue": 22437912576.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-14T11:33:13.204453+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:04:00.491438+00:00",
         "fiftyDayAverage": 262.1534,
         "twoHundredDayAverage": 320.9702,
-        "averageVolume": 2964643.0,
+        "averageVolume": 2973868.0,
         "averageDailyVolume10Day": 2755870.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
-        "evToEbitda": 13.2747,
+        "evToEbitda": 13.1887,
         "nextEarningsDate": "2026-10-26",
         "consensusEpsCagr2y": 1.5637,
         "netShareChange3y": -0.0204,
@@ -60,15 +60,15 @@
             "fcf": null
         },
         "historicalMultiples": {
-            "peMedian": 42.43,
-            "peP25": 32.47,
-            "peP75": 49.07,
+            "peMedian": 41.8,
+            "peP25": 32.29,
+            "peP75": 48.71,
             "peP90": 52.87,
-            "sampleCount": 93,
-            "currentPePercentile": 0.032
+            "sampleCount": 94,
+            "currentPePercentile": 0.021
         },
         "insiderActivity": {
-            "asOf": "2026-12-14",
+            "asOf": "2026-12-15",
             "buys90d": 0,
             "sells90d": 9,
             "netShares90d": -43514.0,
@@ -80,7 +80,7 @@
         }
     },
     "risk": {
-        "volatility": 0.8076,
+        "volatility": 0.8075,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -198,12 +198,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.085,
-        "expectedMultiple": 1.5038,
+        "expectedCagr": 0.0863,
+        "expectedMultiple": 1.5125,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0091,
-            "scaledKelly": 0.0046
+            "fullKelly": 0.0104,
+            "scaledKelly": 0.0052
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
