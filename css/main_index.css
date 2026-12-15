@@ -194,32 +194,7 @@ footer .fa-github {
 }
 
 .quantum-widget.is-offline {
-    filter: grayscale(1) contrast(1.05);
-}
-
-.quantum-widget.is-offline canvas {
-    background: repeating-linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.18),
-        rgba(255, 255, 255, 0.18) 8px,
-        rgba(0, 0, 0, 0.18) 8px,
-        rgba(0, 0, 0, 0.18) 16px
-    ) !important;
-}
-
-.quantum-widget .quantum-offline {
-    width: 100% !important;
-    height: 100% !important;
-    mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 1) 70%, rgba(0, 0, 0, 0) 100%);
-    mask-repeat: no-repeat;
-    mask-size: 120% 120%;
-    -webkit-mask-image: radial-gradient(
-        circle at 50% 50%,
-        rgba(0, 0, 0, 1) 70%,
-        rgba(0, 0, 0, 0) 100%
-    );
-    -webkit-mask-repeat: no-repeat;
-    -webkit-mask-size: 120% 120%;
+    display: none;
 }
 
 @media screen and (max-width: 768px) {

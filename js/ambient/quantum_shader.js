@@ -43,7 +43,7 @@ function clamp(value, min, max) {
 
 function initControls(container, surface, state, uniforms, onStateChange) {
     document.addEventListener('keydown', (event) => {
-        const target = event.target;
+        const target = /** @type {HTMLElement | null} */ (event.target);
         const tag = target?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) {
             return;
@@ -464,29 +464,12 @@ function createBackgroundLayer(THREE) {
     return { scene, camera, particles, material };
 }
 
-function bakeOfflineFallback(container) {
+function hideQuantumWidget(container) {
     container.classList.add('is-offline');
-    const canvas = document.createElement('canvas');
-    canvas.width = 320;
-    canvas.height = 320;
-    canvas.className = 'quantum-offline';
-    const ctx = canvas.getContext('2d');
-
-    const drawNoise = () => {
-        const imageData = ctx.createImageData(canvas.width, canvas.height);
-        const data = imageData.data;
-        for (let i = 0; i < data.length; i += 4) {
-            const value = Math.random() * 255;
-            data[i] = value;
-            data[i + 1] = value;
-            data[i + 2] = value;
-            data[i + 3] = 255;
-        }
-        ctx.putImageData(imageData, 0, 0);
-    };
-
-    drawNoise();
-    container.appendChild(canvas);
+    container.hidden = true;
+    container.replaceChildren();
+    container.remove();
+    document.querySelectorAll('.quantum-background-canvas').forEach((el) => el.remove());
 }
 
 function init() {
@@ -619,11 +602,11 @@ function init() {
             if (
                 typeof window !== 'undefined' &&
                 window.console &&
-                typeof window.console.error === 'function'
+                typeof window.console.warn === 'function'
             ) {
-                window.console.error('[quantum-shader] three.js failed to load', error);
+                window.console.warn('[quantum-shader] failed to render; hiding widget', error);
             }
-            bakeOfflineFallback(container);
+            hideQuantumWidget(container);
         });
 }
 

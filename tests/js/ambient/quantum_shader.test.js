@@ -57,7 +57,7 @@ describe('quantum_shader coverage', () => {
         jest.restoreAllMocks();
     });
 
-    it('initializes and triggers offline fallback without three.js', async () => {
+    it('hides quantum widget without three.js', async () => {
         jest.mock(
             '../../../js/vendor/three.module.js',
             () => {
@@ -71,8 +71,37 @@ describe('quantum_shader coverage', () => {
 
         await new Promise((resolve) => setTimeout(resolve, 0));
 
-        const offlineFallback = document.querySelector('.quantum-offline');
-        expect(offlineFallback).not.toBeNull();
+        expect(document.querySelector('.quantum-widget')).toBeNull();
+        expect(document.querySelector('.quantum-offline')).toBeNull();
+        expect(document.querySelector('.quantum-background-canvas')).toBeNull();
+    });
+
+    it('hides quantum widget when WebGL context creation fails', async () => {
+        jest.mock(
+            '../../../js/vendor/three.module.js',
+            () => ({
+                WebGLRenderer: class {
+                    constructor() {
+                        throw new Error('Error creating WebGL context.');
+                    }
+                },
+                Vector2: class {
+                    constructor(x, y) {
+                        this.x = x;
+                        this.y = y;
+                    }
+                },
+            }),
+            { virtual: true }
+        );
+
+        requireScript('@js/ambient/quantum_shader.js');
+        document.dispatchEvent(new Event('DOMContentLoaded'));
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(document.querySelector('.quantum-widget')).toBeNull();
+        expect(document.querySelector('.quantum-background-canvas')).toBeNull();
     });
 
     it('initializes normal rendering path if three.js loads', async () => {
@@ -119,8 +148,7 @@ describe('quantum_shader coverage', () => {
             },
             PerspectiveCamera: class {
                 constructor() {
-                    this.position = new mockVector2(0, 0);
-                    this.position.z = 0;
+                    this.position = Object.assign(new mockVector2(0, 0), { z: 0 });
                 }
                 lookAt() {}
                 updateProjectionMatrix() {}
@@ -196,18 +224,20 @@ describe('quantum_shader coverage', () => {
         expect(container).not.toBeNull();
 
         // Trigger pointer move
-        let event = new MouseEvent('pointermove', { clientX: 50, clientY: 50 });
+        let event = /** @type {any} */ (
+            new MouseEvent('pointermove', { clientX: 50, clientY: 50 })
+        );
         container.dispatchEvent(event);
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
         // Trigger pointer down
-        event = new MouseEvent('pointerdown', { clientX: 50, clientY: 50 });
+        event = /** @type {any} */ (new MouseEvent('pointerdown', { clientX: 50, clientY: 50 }));
         event.pointerId = 1;
         container.setPointerCapture = jest.fn();
         container.dispatchEvent(event);
 
         // Error path for pointer capture
-        event = new MouseEvent('pointerdown', { clientX: 50, clientY: 50 });
+        event = /** @type {any} */ (new MouseEvent('pointerdown', { clientX: 50, clientY: 50 }));
         event.pointerId = 2;
         container.setPointerCapture = jest.fn(() => {
             throw new Error('Capture error');
@@ -215,34 +245,36 @@ describe('quantum_shader coverage', () => {
         container.dispatchEvent(event);
 
         // Trigger pointer move after down
-        event = new MouseEvent('pointermove', { clientX: 100, clientY: 100 });
+        event = /** @type {any} */ (new MouseEvent('pointermove', { clientX: 100, clientY: 100 }));
         event.pointerId = 2;
         container.dispatchEvent(event);
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
         // Different pointer ID
-        event = new MouseEvent('pointermove', { clientX: 100, clientY: 100 });
+        event = /** @type {any} */ (new MouseEvent('pointermove', { clientX: 100, clientY: 100 }));
         event.pointerId = 1;
         container.dispatchEvent(event);
         await new Promise((resolve) => requestAnimationFrame(resolve));
 
         // Trigger pointer up
-        event = new MouseEvent('pointerup');
+        event = /** @type {any} */ (new MouseEvent('pointerup'));
         event.pointerId = 2;
         container.releasePointerCapture = jest.fn();
         container.hasPointerCapture = jest.fn(() => true);
         container.dispatchEvent(event);
 
         // pointerup with missing pointerId
-        event = new MouseEvent('pointerup');
+        event = /** @type {any} */ (new MouseEvent('pointerup'));
         event.pointerId = 1;
         container.dispatchEvent(event);
 
         // Error path for pointer release
-        event = new MouseEvent('pointerup');
+        event = /** @type {any} */ (new MouseEvent('pointerup'));
         event.pointerId = 2;
         // manually set the pointer back to active
-        const downEvent = new MouseEvent('pointerdown', { clientX: 50, clientY: 50 });
+        const downEvent = /** @type {any} */ (
+            new MouseEvent('pointerdown', { clientX: 50, clientY: 50 })
+        );
         downEvent.pointerId = 2;
         container.setPointerCapture = jest.fn();
         container.dispatchEvent(downEvent);
@@ -253,16 +285,18 @@ describe('quantum_shader coverage', () => {
         container.dispatchEvent(event);
 
         // Trigger pointer cancel
-        event = new MouseEvent('pointercancel');
+        event = /** @type {any} */ (new MouseEvent('pointercancel'));
         event.pointerId = 2;
         container.dispatchEvent(event);
 
         // Trigger pointer leave
-        event = new MouseEvent('pointerleave');
+        event = /** @type {any} */ (new MouseEvent('pointerleave'));
         container.dispatchEvent(event);
 
         // set pointerActive
-        const dEvent = new MouseEvent('pointerdown', { clientX: 50, clientY: 50 });
+        const dEvent = /** @type {any} */ (
+            new MouseEvent('pointerdown', { clientX: 50, clientY: 50 })
+        );
         dEvent.pointerId = 2;
         container.dispatchEvent(dEvent);
         container.dispatchEvent(event); // pointerleave while active
