@@ -1,6 +1,6 @@
 {
     "symbol": "PDD",
-    "asOf": "2026-12-15T04:30:49.676250+00:00",
+    "asOf": "2026-12-15T04:39:13.320783+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -1040,14 +1040,6 @@
             "fair": 116.5044,
             "sell": 131.197,
             "eps": 9.07
-        },
-        {
-            "d": "2026-12-14",
-            "strongBuy": 68.4704,
-            "buy": 85.1809,
-            "fair": 109.5681,
-            "sell": 123.3859,
-            "eps": 8.53
         },
         {
             "d": "2026-12-15",

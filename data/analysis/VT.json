@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:30:50.209190+00:00",
+        "asOf": "2026-12-15T04:38:09.254295+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -33,7 +33,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-15T04:30:49.901662+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:38:03.120323+00:00",
         "price": 144.65,
         "eps": 8.0197,
         "fiftyDayAverage": 154.176,
@@ -127,7 +127,7 @@
         "open_questions": [
             "Will ex-US developed and emerging equities begin outperforming US large-cap equities?"
         ],
-        "as_of": "2026-09-30T10:00:00Z",
+        "as_of": "2026-11-23T00:00:00Z",
         "thesis_intact_probability": 0.95
     },
     "predictions": [

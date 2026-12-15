@@ -368,3 +368,14 @@ def test_compute_pit_pe_reference_bands_zero_lookahead() -> None:
         )
         == []
     )
+
+
+def test_compute_share_cagr_3y_normalizes_xbrl_unit_scale_outlier() -> None:
+    series = [
+        {"end": "2022-12-31", "val": 5_761_291.0},  # reported in thousands vs units
+        {"end": "2023-12-31", "val": 5_839_630_000.0},
+        {"end": "2024-12-31", "val": 5_916_592_000.0},
+        {"end": "2025-12-31", "val": 5_929_576_000.0},
+    ]
+    expected = round((5_929_576_000.0 / 5_761_291_000.0) ** (1.0 / 3.0) - 1.0, 4)
+    assert xbrl_fundamentals._compute_share_cagr_3y(series) == pytest.approx(expected, abs=1e-4)

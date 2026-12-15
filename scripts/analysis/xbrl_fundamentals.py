@@ -345,12 +345,30 @@ def _extract_annual_series(
     return parsed[-10:]
 
 
+def _rescale_share_unit_outlier(val: float, median_val: float) -> float:
+    """Normalize 1,000x / 1,000,000x XBRL unit-scale typos against the series median."""
+    if val <= 0 or median_val <= 0:
+        return val
+    for factor in (1e3, 1e6):
+        if 0.5 <= (val * factor) / median_val <= 2.0:
+            return val * factor
+        if 0.5 <= (val / factor) / median_val <= 2.0:
+            return val / factor
+    return val
+
+
 def _compute_share_cagr_3y(shares_series: list[dict[str, Any]]) -> float | None:
     if len(shares_series) < 2:
         return None
     subset = shares_series[-4:]
-    start_val = float(subset[0]["val"])
-    end_val = float(subset[-1]["val"])
+    raw_vals = [float(row["val"]) for row in subset]
+    if len(raw_vals) >= 3:
+        median_val = statistics.median(raw_vals)
+        start_val = _rescale_share_unit_outlier(raw_vals[0], median_val)
+        end_val = _rescale_share_unit_outlier(raw_vals[-1], median_val)
+    else:
+        start_val = raw_vals[0]
+        end_val = raw_vals[-1]
     if start_val <= 0 or end_val <= 0:
         return None
     years = max(1, len(subset) - 1)

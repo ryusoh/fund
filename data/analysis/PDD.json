@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:30:49.676540+00:00",
+        "asOf": "2026-12-15T04:39:13.320941+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-15T04:30:47.201154+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:38:54.406865+00:00",
         "evToEbitda": 3.5027,
         "eps": 8.53,
         "price": 86.08,
@@ -52,7 +52,7 @@
         "consensusEpsCagr2y": 0.4788,
         "fcfPerShare": 0.9049,
         "sbcAdjustedFcfPerShare": 0.7887,
-        "netShareChange3y": 9.0964,
+        "netShareChange3y": 0.0096,
         "fundamentalStability": {
             "revenue": 8.6,
             "netIncome": 0.0,
