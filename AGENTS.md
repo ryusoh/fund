@@ -1,10 +1,11 @@
 # AGENTS.md
 
 Canonical agent guidance for this repo — edit this file; `CLAUDE.md` only
-imports it. Domain rules live in `.agents/rules/` (synced to `.claude/rules/`
-and `docs/agents/subsystem-landmines.md`). Skills live in `.agents/skills/` (synced
-to `.claude/commands/` by `scripts/sync_commands.py`; `make sync-check` catches
-drift).
+imports it. Domain rules live in `.agents/rules/` (and
+`docs/agents/subsystem-landmines.md`). All committed `.claude/` config
+(`commands/`, `agents/`, `rules/`, `settings.json`) is generated from `.agents/`
+by `scripts/sync_commands.py` (`make sync-check` catches drift) — never
+hand-edit `.claude/`.
 
 ## Context & Workflow
 

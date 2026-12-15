@@ -47,7 +47,7 @@
                 "hooks": [
                     {
                         "type": "command",
-                        "command": "f=$(jq -r '.tool_input.file_path // empty'); rel=\"${f#$(pwd)/}\"; case \"$rel\" in data/*) echo \"Blocked: data/ is pipeline output. Regenerate via bin/update-all or make twrr-refresh instead of hand-editing.\" >&2; exit 2 ;; esac; exit 0"
+                        "command": "f=$(jq -r '.tool_input.file_path // empty'); rel=\"${f#$(pwd)/}\"; case \"$rel\" in data/*) echo \"Blocked: data/ is pipeline output. Regenerate via bin/update-all or make twrr-refresh instead of hand-editing.\" >&2; exit 2 ;; .claude/commands/*|.claude/agents/*|.claude/rules/*|.claude/settings.json) echo \"Blocked: $rel is generated from .agents/. Edit .agents/ and run 'python3 scripts/sync_commands.py'.\" >&2; exit 2 ;; esac; exit 0"
                     }
                 ]
             },

@@ -9,9 +9,10 @@ generated directory looks fine until the next sync **deletes it**.
 - **Canonical source:** `.agents/skills/<name>/SKILL.md` — the open Agent Skills
   format: YAML frontmatter (`name`, `description`, optional `argument-hint`) +
   Markdown body, using `{{args}}` for interpolated arguments. Edit skills **here**.
-- **Generated:** `.claude/commands/<name>.md` — consumed by Claude Code.
-  **Never hand-edit.** `scripts/sync_commands.py` calls `shutil.rmtree` on the
-  whole directory and regenerates it, so any manual edit is **silently lost**.
+- **Generated:** `.claude/commands/<name>.md`, `.claude/agents/*.md`,
+  `.claude/rules/*.md`, and `.claude/settings.json` — consumed by Claude Code.
+  **Never hand-edit.** `scripts/sync_commands.py` regenerates these from
+  `.agents/`, so any manual edit is **silently lost**.
 
 ## Progressive disclosure
 
@@ -42,9 +43,10 @@ For each `.agents/skills/<name>/SKILL.md` it writes `.claude/commands/<name>.md`
 
 ## Gate enforcement
 
-`make sync-check` (part of `make verify`) regenerates `.claude/commands/` and
-compares a content hash before/after. If the sync was not a no-op, the check
-fails with the exact remedy — so the generated copy can never silently go stale.
+`make sync-check` (part of `make verify`) regenerates `.claude/commands/`,
+`.claude/agents/`, `.claude/rules/`, and `.claude/settings.json` and compares a
+content hash before/after. If the sync was not a no-op, the check fails with
+the exact remedy — so the generated copy can never silently go stale.
 
 ## Tests & schema validation
 

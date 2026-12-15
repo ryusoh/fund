@@ -8,10 +8,12 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
 
 ## Shared sibling traits vs. fund-only quirks
 
-- **All three siblings** generate `.claude/commands/` via
-  `tools/sync_commands.py` with a naive `content.split("---", 2)` parser —
-  omit `---` horizontal rules in skill bodies (anki also expects single-line
-  `description`/`argument-hint` frontmatter).
+- **All three siblings** generate `.claude/{commands,rules,settings.json}`
+  (plus `.claude/agents/` in `anki`) from `.agents/` via `tools/sync_commands.py`
+  with a naive `content.split("---", 2)` parser for skills — omit `---`
+  horizontal rules in skill bodies (anki also expects single-line
+  `description`/`argument-hint` frontmatter), and all four repos enforce
+  `AGENTS.md <= 10,000` bytes in their doc-tool reference tests.
 - **Fund-only (absent in all siblings):** `.husky/pre-push`
   fast-forward/deletion guard, `.github/workflows/commit-lint.yml` +
   `scripts/agents/check_commit_message.py` (keep commit-title guidance generic

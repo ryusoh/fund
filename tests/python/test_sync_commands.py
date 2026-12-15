@@ -31,11 +31,34 @@ You are tasked with shipping the branch: **{{args}}**.
 
 
 def _run_main(skills_dir: Path, claude_dir: Path) -> None:
-    # Patch out the prettier subprocess so the test is hermetic and fast; the
-    # sync-logic assertions below are on the raw generated output.
+    # Patch out all repo-root paths and prettier so the test is hermetic and fast.
+    tmp_root = skills_dir.parents[1]
     with (
+        patch("scripts.sync_commands.WORKSPACE_ROOT", str(tmp_root)),
         patch("scripts.sync_commands.SKILLS_DIR", str(skills_dir)),
+        patch("scripts.sync_commands.AGENTS_DIR", str(tmp_root / ".agents" / "agents")),
+        patch("scripts.sync_commands.RULES_DIR", str(tmp_root / ".agents" / "rules")),
+        patch(
+            "scripts.sync_commands.SETTINGS_FILE",
+            str(tmp_root / ".agents" / "settings.json"),
+        ),
         patch("scripts.sync_commands.CLAUDE_DIR", str(claude_dir)),
+        patch(
+            "scripts.sync_commands.CLAUDE_AGENTS_DIR",
+            str(tmp_root / ".claude" / "agents"),
+        ),
+        patch(
+            "scripts.sync_commands.CLAUDE_RULES_DIR",
+            str(tmp_root / ".claude" / "rules"),
+        ),
+        patch(
+            "scripts.sync_commands.CLAUDE_SETTINGS_FILE",
+            str(tmp_root / ".claude" / "settings.json"),
+        ),
+        patch(
+            "scripts.sync_commands.CLAUDE_SKILLS_LINK",
+            str(tmp_root / ".claude" / "skills"),
+        ),
         patch("scripts.sync_commands.format_generated_commands"),
     ):
         main()
@@ -145,3 +168,28 @@ def test_ensure_skills_symlink(tmp_path: Path) -> None:
         # Calling again should be idempotent without error
         ensure_skills_symlink()
         assert claude_skills_link.is_symlink()
+
+
+def test_sync_rules_and_settings(tmp_path: Path) -> None:
+    """main() mirrors .agents/rules/*.md and .agents/settings.json into .claude/."""
+    agents_dir = tmp_path / ".agents"
+    skills_dir = agents_dir / "skills"
+    rules_dir = agents_dir / "rules"
+    skills_dir.mkdir(parents=True)
+    rules_dir.mkdir(parents=True)
+
+    (rules_dir / "frontend-js.md").write_text(
+        '---\npaths:\n  - "js/**"\n---\n\n# JS Rules\n',
+        encoding="utf-8",
+    )
+    (agents_dir / "settings.json").write_text('{"permissions": {}}\n', encoding="utf-8")
+
+    claude_dir = tmp_path / ".claude" / "commands"
+    _run_main(skills_dir, claude_dir)
+
+    mirrored_rule = tmp_path / ".claude" / "rules" / "frontend-js.md"
+    mirrored_settings = tmp_path / ".claude" / "settings.json"
+    assert mirrored_rule.is_file()
+    assert "# JS Rules" in mirrored_rule.read_text(encoding="utf-8")
+    assert mirrored_settings.is_file()
+    assert '"permissions"' in mirrored_settings.read_text(encoding="utf-8")
