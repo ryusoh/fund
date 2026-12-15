@@ -236,5 +236,78 @@ class TestSyncConfigsIntegration:
         ), f"Stored EV/EBITDA ({ev_to_ebitda}) doesn't match calculated ({expected_ratio:.2f})"
 
 
+class TestConsensusExtraction:
+    """Test yfinance FY0/FY+1 consensus extraction and FX conversion."""
+
+    def test_extract_consensus_converts_cny_to_usd(self, monkeypatch):
+        import pandas as pd
+
+        from scripts.analysis import sync_configs
+
+        monkeypatch.setattr(sync_configs, "load_fx_rates", lambda: {"USD": 1.0, "CNY": 7.0})
+
+        class FakeTicker:
+            earnings_estimate = pd.DataFrame(
+                {
+                    "avg": [70.0, 84.0],
+                    "low": [63.0, 63.0],
+                    "high": [77.0, 98.0],
+                    "numberOfAnalysts": [28, 30],
+                    "growth": [-0.01, 0.20],
+                    "currency": ["CNY", "CNY"],
+                },
+                index=["0y", "+1y"],
+            )
+            revenue_estimate = pd.DataFrame(
+                {
+                    "avg": [420_000_000_000.0, 490_000_000_000.0],
+                    "numberOfAnalysts": [30, 34],
+                    "growth": [0.05, 0.1667],
+                    "currency": ["CNY", "CNY"],
+                },
+                index=["0y", "+1y"],
+            )
+            eps_trend = pd.DataFrame(
+                {
+                    "current": [70.0, 84.0],
+                    "30daysAgo": [68.0, 82.0],
+                    "90daysAgo": [65.0, 80.0],
+                    "currency": ["CNY", "CNY"],
+                },
+                index=["0y", "+1y"],
+            )
+            eps_revisions = pd.DataFrame(
+                {
+                    "upLast30days": [22, 20],
+                    "downLast30days": [2, 5],
+                    "upLast7days": [22, 20],
+                    "downLast7Days": [2, 5],
+                },
+                index=["0y", "+1y"],
+            )
+
+        out = sync_configs._extract_yfinance_consensus(FakeTicker(), "USD", fallback_currency="CNY")
+        assert out["fy0"]["epsAvg"] == pytest.approx(10.0, abs=1e-4)
+        assert out["fy1"]["epsAvg"] == pytest.approx(12.0, abs=1e-4)
+        assert out["fy0"]["revAvg"] == pytest.approx(60_000_000_000.0, abs=1.0)
+        assert out["fy1"]["rev90dPct"] == pytest.approx(0.05, abs=1e-4)
+        assert out["fy1"]["up30d"] == 20
+        assert out["fy1"]["down30d"] == 5
+
+    def test_extract_consensus_fails_open_on_empty_or_error(self):
+        from scripts.analysis import sync_configs
+
+        class BrokenTicker:
+            @property
+            def earnings_estimate(self):
+                raise RuntimeError("404 Not Found")
+
+            revenue_estimate = None
+            eps_trend = None
+            eps_revisions = None
+
+        assert sync_configs._extract_yfinance_consensus(BrokenTicker(), "USD") == {}
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

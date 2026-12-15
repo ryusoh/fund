@@ -136,6 +136,11 @@ export interface AnalysisTickerPayload {
         averageVolume?: number | null;
         averageDailyVolume10Day?: number | null;
         consensusEpsCagr2y?: number | null;
+        consensus?: {
+            fy0?: Record<string, unknown>;
+            fy1?: Record<string, unknown>;
+            [key: string]: unknown;
+        } | null;
         fcfPerShare?: number | null;
         sbcAdjustedFcfPerShare?: number | null;
         netShareChange3y?: number | null;

@@ -96,6 +96,7 @@ MARKET_EXTRA_KEYS = [
     "fundamentalStability",
     "historicalMultiples",
     "insiderActivity",
+    "consensus",
 ]
 VALID_PREFERRED_METRICS = frozenset({"pe", "pfcf", "ev_ebitda", "pb_roe", "p_affo"})
 
@@ -280,6 +281,148 @@ def slugify(name: Any) -> str:
     return "".join(ch.lower() if ch.isalnum() else "-" for ch in name_str).strip("-") or "scenario"
 
 
+def _safe_df_row(df: Any, period: str) -> dict[str, Any]:
+    """Extract a single period row from a yfinance DataFrame, failing open."""
+    if df is None:
+        return {}
+    try:
+        if getattr(df, 'empty', True):
+            return {}
+        if hasattr(df, 'index') and period in df.index:
+            row = df.loc[period]
+            if hasattr(row, 'to_dict'):
+                return dict(row.to_dict())
+            if isinstance(row, dict):
+                return dict(row)
+    except Exception:
+        return {}
+    return {}
+
+
+def _to_finite_opt(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _to_int_opt(value: Any) -> int | None:
+    num = _to_finite_opt(value)
+    return int(round(num)) if num is not None else None
+
+
+def _convert_consensus_amount(
+    value: float | None,
+    from_currency: str,
+    to_currency: str,
+    fx_rates_cache: dict[str, dict[str, float]],
+) -> float | None:
+    if value is None:
+        return None
+    src = from_currency.upper()
+    dst = to_currency.upper()
+    if src == dst:
+        return maybe_round(value)  # type: ignore[no-any-return]
+    if "rates" not in fx_rates_cache:
+        fx_rates_cache["rates"] = load_fx_rates()
+    converted = convert_financial_currency(value, src, dst, fx_rates_cache["rates"])
+    if isinstance(converted, (int, float)) and math.isfinite(float(converted)):
+        return maybe_round(float(converted))  # type: ignore[no-any-return]
+    return maybe_round(value)  # type: ignore[no-any-return]
+
+
+def _build_consensus_period(
+    period: str,
+    tables: dict[str, Any],
+    trading_currency: str,
+    fallback_currency: str | None,
+    fx_rates_cache: dict[str, dict[str, float]],
+) -> dict[str, Any]:
+    """Build normalized FY0/FY+1 consensus summary from yfinance tables."""
+    earn = _safe_df_row(tables.get("earnings_estimate"), period)
+    rev = _safe_df_row(tables.get("revenue_estimate"), period)
+    trend = _safe_df_row(tables.get("eps_trend"), period)
+    revs = _safe_df_row(tables.get("eps_revisions"), period)
+
+    out: dict[str, Any] = {}
+    earn_curr = str(earn.get("currency") or fallback_currency or trading_currency).strip().upper()
+    eps_avg = _convert_consensus_amount(
+        _to_finite_opt(earn.get("avg")), earn_curr, trading_currency, fx_rates_cache
+    )
+    eps_low = _convert_consensus_amount(
+        _to_finite_opt(earn.get("low")), earn_curr, trading_currency, fx_rates_cache
+    )
+    eps_high = _convert_consensus_amount(
+        _to_finite_opt(earn.get("high")), earn_curr, trading_currency, fx_rates_cache
+    )
+    if eps_avg is not None:
+        out["epsAvg"] = eps_avg
+    if eps_low is not None:
+        out["epsLow"] = eps_low
+    if eps_high is not None:
+        out["epsHigh"] = eps_high
+    if eps_avg is not None and abs(eps_avg) > 1e-6 and eps_low is not None and eps_high is not None:
+        out["epsDispersionPct"] = maybe_round((eps_high - eps_low) / abs(eps_avg))
+    if (analysts := _to_int_opt(earn.get("numberOfAnalysts"))) is not None:
+        out["analysts"] = analysts
+    if (eps_growth := _to_finite_opt(earn.get("growth"))) is not None:
+        out["epsGrowth"] = maybe_round(eps_growth)
+
+    cur_trend = _to_finite_opt(trend.get("current"))
+    for label, col in (("rev30dPct", "30daysAgo"), ("rev90dPct", "90daysAgo")):
+        prior = _to_finite_opt(trend.get(col))
+        if cur_trend is not None and prior is not None and abs(prior) > 1e-6:
+            out[label] = maybe_round((cur_trend / prior) - 1.0)
+
+    for key, col in (
+        ("up30d", "upLast30days"),
+        ("down30d", "downLast30days"),
+        ("up7d", "upLast7days"),
+        ("down7d", "downLast7Days"),
+    ):
+        if (cnt := _to_int_opt(revs.get(col))) is not None:
+            out[key] = cnt
+
+    rev_curr = str(rev.get("currency") or fallback_currency or trading_currency).strip().upper()
+    rev_avg = _convert_consensus_amount(
+        _to_finite_opt(rev.get("avg")), rev_curr, trading_currency, fx_rates_cache
+    )
+    if rev_avg is not None:
+        out["revAvg"] = rev_avg
+    if (rev_growth := _to_finite_opt(rev.get("growth"))) is not None:
+        out["revGrowth"] = maybe_round(rev_growth)
+    if (rev_analysts := _to_int_opt(rev.get("numberOfAnalysts"))) is not None:
+        out["revAnalysts"] = rev_analysts
+    return out
+
+
+def _extract_yfinance_consensus(
+    ticker: Any,
+    trading_currency: str,
+    fallback_currency: str | None = None,
+) -> dict[str, Any]:
+    """Fetch FY0/FY+1 consensus EPS, revenue, and revision trends, failing open."""
+    tables: dict[str, Any] = {}
+    for attr in ("earnings_estimate", "revenue_estimate", "eps_trend", "eps_revisions"):
+        try:
+            tables[attr] = getattr(ticker, attr, None)
+        except Exception:
+            tables[attr] = None
+
+    fx_rates_cache: dict[str, dict[str, float]] = {}
+    consensus: dict[str, Any] = {}
+    for yf_period, out_key in (("0y", "fy0"), ("+1y", "fy1")):
+        entry = _build_consensus_period(
+            yf_period, tables, trading_currency, fallback_currency, fx_rates_cache
+        )
+        if entry:
+            consensus[out_key] = entry
+    return consensus
+
+
 def fetch_market_metadata(
     symbol: str, dividend_yield_unit: str = 'percentage-points'
 ) -> Dict[str, Any]:  # type: ignore[no-any-return]
@@ -396,6 +539,15 @@ def fetch_market_metadata(
                 cash_usd_val = cash_usd if isinstance(cash_usd, (int, float)) else 0.0
                 debt_usd_val = debt_usd if isinstance(debt_usd, (int, float)) else 0.0
                 result_metadata['enterpriseValue'] = market_cap + debt_usd_val - cash_usd_val
+
+    trading_curr_str = str(result_metadata.get('currency') or 'USD').strip().upper()
+    consensus_payload = _extract_yfinance_consensus(
+        ticker,
+        trading_curr_str,
+        fallback_currency=CURRENCY_CONVERSION_TICKERS.get(symbol_upper),
+    )
+    if consensus_payload:
+        result_metadata['consensus'] = consensus_payload
 
     return result_metadata  # Returned new variable
 

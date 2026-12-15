@@ -42,6 +42,8 @@ OWNER_EARNINGS_EPS_MIN = 0.65
 HIGH_DILUTION_THRESHOLD = 0.02
 BELIEF_STALE_DAYS = 30
 PREDICTION_DUE_WARN_DAYS = 30
+CONSENSUS_REV_SHIFT_THRESHOLD = 0.10
+CONSENSUS_DISPERSION_THRESHOLD = 0.30
 
 
 def _load_json(path: Path) -> Any:
@@ -790,10 +792,58 @@ def _check_fwd_eps_flag(config: dict[str, Any], inputs: dict[str, Any]) -> dict[
     rel_gap = fwd_eps / eps - 1.0
     if abs(rel_gap) <= FWD_EPS_REL_THRESHOLD:
         return None
+    rollover_note = ""
+    fy1 = _dict(_dict(_dict(config, "market"), "consensus"), "fy1")
+    fy1_eps = _to_positive_finite(fy1.get("epsAvg"))
+    if fy1_eps is not None and abs(fy1_eps / fwd_eps - 1.0) <= 0.05:
+        n_txt = (
+            f", n={int(fy1['analysts'])}" if isinstance(fy1.get("analysts"), (int, float)) else ""
+        )
+        rollover_note = f" [FY+1 consensus ${fy1_eps:.2f}{n_txt}]"
     return {
         "code": "FWD_EPS_DIVERGENCE",
-        "detail": f"forwardEps ${fwd_eps:.2f} vs effective eps ${eps:.2f} ({rel_gap:+.1%})",
+        "detail": f"forwardEps ${fwd_eps:.2f} vs effective eps ${eps:.2f} ({rel_gap:+.1%}){rollover_note}",
         **_counterfactual_fwd_fields(config, inputs, fwd_eps),
+    }
+
+
+def _check_consensus_revision_flag(config: dict[str, Any]) -> dict[str, Any] | None:
+    consensus = _dict(_dict(config, "market"), "consensus")
+    hits: list[str] = []
+    for key, label in (("fy0", "FY0"), ("fy1", "FY+1")):
+        entry = _dict(consensus, key)
+        rev90 = _to_finite(entry.get("rev90dPct"))
+        if rev90 is not None and abs(rev90) > CONSENSUS_REV_SHIFT_THRESHOLD:
+            up = entry.get("up30d")
+            dn = entry.get("down30d")
+            counts = f" ({int(up)}↑/{int(dn)}↓ 30d)" if up is not None and dn is not None else ""
+            hits.append(f"{label} {rev90:+.1%} 90d{counts}")
+    if not hits:
+        return None
+    return {
+        "code": "STREET_REVISION_SHIFT",
+        "detail": "; ".join(hits),
+    }
+
+
+def _check_consensus_dispersion_flag(config: dict[str, Any]) -> dict[str, Any] | None:
+    consensus = _dict(_dict(config, "market"), "consensus")
+    hits: list[str] = []
+    for key, label in (("fy0", "FY0"), ("fy1", "FY+1")):
+        entry = _dict(consensus, key)
+        disp = _to_finite(entry.get("epsDispersionPct"))
+        if disp is not None and disp > CONSENSUS_DISPERSION_THRESHOLD:
+            lo = _to_finite(entry.get("epsLow"))
+            hi = _to_finite(entry.get("epsHigh"))
+            n = entry.get("analysts")
+            rng = f" (${lo:.2f}-${hi:.2f})" if lo is not None and hi is not None else ""
+            n_txt = f", n={int(n)}" if isinstance(n, (int, float)) else ""
+            hits.append(f"{label} EPS spread {disp:.1%}{rng}{n_txt}")
+    if not hits:
+        return None
+    return {
+        "code": "STREET_DISPERSION_WIDE",
+        "detail": "; ".join(hits),
     }
 
 
@@ -965,6 +1015,8 @@ def _check_hygiene_flags(
         _check_dilution_flag(config),
         _check_exit_pe_history_flag(config, outcomes),
         _check_screener_valuation_conflict_flag(sym, valuation, screener_scores),
+        _check_consensus_revision_flag(config),
+        _check_consensus_dispersion_flag(config),
     ):
         if maybe_flag is not None:
             flags.append(maybe_flag)
@@ -1224,6 +1276,7 @@ def analyze_ticker_gap(
         "price": price,
         "effectiveEps": inputs["eps"],
         "forwardEps": inputs["forwardEps"],
+        "consensus": _dict(_dict(config, "market"), "consensus") or None,
         "horizon": inputs["horizon"],
         "currentWeight": w_curr,
         "maxWeight": inputs["maxWeight"],
@@ -1432,6 +1485,23 @@ def format_ticker_report(report: dict[str, Any]) -> str:
                 for row in hs
             ]
             lines.append(f"Horizon Sensitivity: {' | '.join(hs_bits)}")
+    consensus = report.get("consensus")
+    if isinstance(consensus, dict) and (consensus.get("fy0") or consensus.get("fy1")):
+        c_parts: list[str] = []
+        for key, label in (("fy0", "FY0"), ("fy1", "FY+1")):
+            entry = consensus.get(key)
+            if not isinstance(entry, dict):
+                continue
+            eps_s = _fmt_price(entry.get("epsAvg"))
+            n = entry.get("analysts")
+            n_s = f" n={int(n)}" if isinstance(n, (int, float)) else ""
+            rev90 = _to_finite(entry.get("rev90dPct"))
+            rev_s = f" 90d={rev90:+.1%}" if rev90 is not None else ""
+            rev_g = _to_finite(entry.get("revGrowth"))
+            rg_s = f" revG={rev_g:+.1%}" if rev_g is not None else ""
+            c_parts.append(f"{label} EPS {eps_s}{n_s}{rev_s}{rg_s}")
+        if c_parts:
+            lines.append(f"Street Consensus: {' | '.join(c_parts)}")
     lines.extend(_format_hygiene_lines(report["hygieneFlags"]))
     lines.extend(_format_inversion_lines(report))
     lines.extend(_format_epistemic_lines(report))

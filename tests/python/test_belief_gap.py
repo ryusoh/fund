@@ -524,3 +524,49 @@ def test_eps_override_drift_and_screener_conflict_flags() -> None:
     assert [row["horizon"] for row in rep["horizonSensitivity"]] == [3, 5, 10]
     assert rep["valuation"]["persistentBearBrbBound"] is not None
     assert 0.0 <= rep["valuation"]["persistentBearBrbBound"] <= 1.0
+
+
+def test_street_consensus_flags_and_report_line() -> None:
+    cfg = _make_config("TEST", price=200.0, eps=10.0)
+    cfg["market"]["forwardEps"] = 14.0
+    cfg["market"]["consensus"] = {
+        "fy0": {
+            "epsAvg": 11.0,
+            "epsLow": 10.5,
+            "epsHigh": 11.5,
+            "epsDispersionPct": 0.0909,
+            "analysts": 12,
+            "rev90dPct": 0.15,
+            "up30d": 5,
+            "down30d": 1,
+            "revGrowth": 0.12,
+        },
+        "fy1": {
+            "epsAvg": 14.0,
+            "epsLow": 11.0,
+            "epsHigh": 16.5,
+            "epsDispersionPct": 0.3929,
+            "analysts": 10,
+            "rev90dPct": -0.02,
+            "up30d": 2,
+            "down30d": 4,
+            "revGrowth": 0.18,
+        },
+    }
+    rep = belief_gap.analyze_ticker_gap(
+        "TEST",
+        {"TEST": cfg},
+        {},
+        {},
+        as_of=date(2026, 12, 15),
+    )
+    flags_by_code = {f["code"]: f for f in rep["hygieneFlags"]}
+    assert "STREET_REVISION_SHIFT" in flags_by_code
+    assert "FY0 +15.0% 90d (5↑/1↓ 30d)" in flags_by_code["STREET_REVISION_SHIFT"]["detail"]
+    assert "STREET_DISPERSION_WIDE" in flags_by_code
+    assert "FY+1 EPS spread 39.3%" in flags_by_code["STREET_DISPERSION_WIDE"]["detail"]
+    assert "[FY+1 consensus $14.00, n=10]" in flags_by_code["FWD_EPS_DIVERGENCE"]["detail"]
+
+    formatted = belief_gap.format_ticker_report(rep)
+    assert "Street Consensus: FY0 EPS $11.00 n=12 90d=+15.0% revG=+12.0%" in formatted
+    assert "FY+1 EPS $14.00 n=10 90d=-2.0% revG=+18.0%" in formatted

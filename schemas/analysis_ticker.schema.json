@@ -103,6 +103,14 @@
                 "averageVolume": { "type": ["number", "null"] },
                 "averageDailyVolume10Day": { "type": ["number", "null"] },
                 "consensusEpsCagr2y": { "type": ["number", "null"] },
+                "consensus": {
+                    "type": ["object", "null"],
+                    "additionalProperties": true,
+                    "properties": {
+                        "fy0": { "type": "object", "additionalProperties": true },
+                        "fy1": { "type": "object", "additionalProperties": true }
+                    }
+                },
                 "fcfPerShare": { "type": ["number", "null"] },
                 "sbcAdjustedFcfPerShare": { "type": ["number", "null"] },
                 "netShareChange3y": { "type": ["number", "null"] },
