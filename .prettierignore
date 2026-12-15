@@ -33,3 +33,7 @@ docs/research/cursor-performance.md
 # Machine-managed type-error count for the tsc-js-tests-ratchet hook
 # (written by check_js_test_types.js, not prettier-formatted).
 tests/js/.typecheck-baseline
+
+# Generated deterministically by scripts/agents/generate_schema_types.py
+# (checked by make schema-check / test_data_schemas.py).
+js/types/data-contracts.d.ts
