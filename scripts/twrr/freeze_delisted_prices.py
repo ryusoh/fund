@@ -126,6 +126,8 @@ def _search_git_history_json(
             capture_output=True,
             check=True,
         ).stdout
+        if not any(f'"{t}"'.encode() in blob for t in pending):
+            continue
         payload = json.loads(blob.decode('utf-8'))
         for ticker in sorted(pending):
             series = _series_from_raw_json(payload, ticker)

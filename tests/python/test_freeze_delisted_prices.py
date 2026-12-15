@@ -132,3 +132,27 @@ def test_refreezing_purges_stale_weekend_override_rows(tmp_path):
     assert len(ctra_rows) == 2
     assert set(ctra_rows['date'].dt.strftime('%Y-%m-%d')) == {'2023-07-11', '2023-07-12'}
     assert len(result[result['ticker'] == 'BKI']) == 1
+
+
+def test_search_git_history_json_skips_json_loads_without_pending_ticker():
+    rev_other = 'dddd4444'
+    payload_other = json.dumps({'OTHER': {'2023-07-01': 10.0, '2023-07-02': 11.0}}).encode()
+
+    def fake_run(cmd, **kwargs):
+        class Result:
+            def __init__(self, stdout):
+                self.stdout = stdout
+
+        if cmd[:3] == ['git', 'log', '--format=%H']:
+            return Result(f'{rev_other}\n')
+        return Result(payload_other)
+
+    with (
+        patch.object(freeze_mod.subprocess, 'run', side_effect=fake_run),
+        patch.object(
+            freeze_mod.json, 'loads', side_effect=AssertionError('should skip json.loads')
+        ),
+    ):
+        found = freeze_mod._search_git_history_json(['CHX'], {})
+
+    assert found == {}

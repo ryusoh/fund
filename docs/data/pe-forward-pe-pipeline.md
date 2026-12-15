@@ -66,9 +66,12 @@ values forward:
   one of the portfolio's holdings (this happened on 2026-07-23: VT, IHF, VNQ,
   VOO, VOX vanished and the curve rewrote ~2 points lower). If a ticker had data
   in the previous file but this run produced none, the previous series is
-  rebuilt date-aligned and forward-filled, and its anchor price is carried into
-  `ticker_prices` (the frontend's realtime scaling needs it to keep the same
-  EPS basis). Fresh data is never overwritten.
+  rebuilt date-aligned (preserving `null` on closed/unheld dates, masking
+  against `holdings_df` `abs(shares) > 0.01` to self-heal already-smeared closed
+  positions, and forward-filling only genuinely new tail dates when active at
+  the prior tail), and its anchor price is carried into `ticker_prices` (the
+  frontend's realtime scaling needs it to keep the same EPS basis). Fresh data
+  is never overwritten.
   Caveat: it carries from the _previous_ file, so if a broken file is already
   committed, the hole heals only on the next successful fetch.
 - `recompute_portfolio_pe_from_ticker_series` — consistency net. `portfolio_pe`
