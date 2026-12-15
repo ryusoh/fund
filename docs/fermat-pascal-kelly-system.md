@@ -632,12 +632,19 @@ $$
       (peak-to-trough `^LZ` drawdown freeze-adds & audit alert via
       `portfolioDrawdown`), `ALPHA_DECAY:PORTFOLIO` (offline-cached FKP
       Newey–West HAC alpha-decay review alert via `alphaDecay`), ADV exit
-      liquidity,
+      liquidity, `PRICE_SHOCK:<SYM>` (recent $2\sigma+$ daily moves),
+      `INSIDER_CLUSTER:<SYM>` (Form 4 open-market cluster buying),
+      `DATA_STALE:<SOURCE>` (embedded-timestamp freshness SLAs),
       unreviewed filings, overdue predictions, and EDGAR outage telemetry
       against `data/analysis/risk_policy.json`, persists state-diffed
-      `data/analysis/alerts.json`, and drives the rolling GitHub Issue
-      (`[Monitor] Active Portfolio & Pipeline Alerts`, label `monitor`) via
-      `.github/workflows/analysis-sync.yml` (nightly transitions),
+      `data/analysis/alerts.json`, and — together with
+      `scripts/analysis/monitor_report.py` (which renders the daily
+      performance strip, 14-day catalyst calendar, tracked universe board, risk
+      budget/correlation telemetry, top `NEW` `FAT_PITCH` screener highlights,
+      and calibration/pipeline health table) — keeps the rolling GitHub Issue
+      (`[Monitor] Active Portfolio & Pipeline Alerts`, label `monitor`) open
+      and refreshed daily via `.github/workflows/analysis-sync.yml` (with
+      edge-triggered comments on transitions),
       `.github/workflows/prediction-sweep.yml` (Monday digest), and
       `.github/workflows/pipeline-failure-alert.yml` (`workflow_run` failure
       watcher). Mechanical $-5\% / -7.5\%$ price stop-losses from pod-shop
