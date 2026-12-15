@@ -3,6 +3,7 @@ pytest-mock
 pytest-cov
 hypothesis
 pyyaml
+jsonschema
 diff-cover
 
 # Linters and security

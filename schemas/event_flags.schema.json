@@ -1,0 +1,40 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/event_flags.schema.json",
+    "title": "EventFlagsPayload",
+    "description": "Automated SEC EDGAR and earnings event-scanner output.",
+    "type": "object",
+    "required": ["generatedAt", "flags", "errors", "edgarCheckedCount"],
+    "additionalProperties": true,
+    "properties": {
+        "generatedAt": { "type": "string", "minLength": 1 },
+        "flags": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/EventFlagItem"
+            }
+        },
+        "errors": {
+            "type": "array",
+            "items": {
+                "type": ["string", "object"]
+            }
+        },
+        "edgarCheckedCount": { "type": "integer", "minimum": 0 }
+    },
+    "$defs": {
+        "EventFlagItem": {
+            "type": "object",
+            "required": ["symbol", "type"],
+            "additionalProperties": true,
+            "properties": {
+                "symbol": { "type": "string" },
+                "type": { "type": "string" },
+                "severity": { "type": ["string", "null"] },
+                "title": { "type": ["string", "null"] },
+                "date": { "type": ["string", "null"] },
+                "detail": { "type": ["string", "null"] }
+            }
+        }
+    }
+}

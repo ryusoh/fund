@@ -1,0 +1,251 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/analysis_ticker.schema.json",
+    "title": "AnalysisTickerPayload",
+    "description": "Synced per-ticker Fermat-Pascal-Kelly valuation, market, risk, and thesis payload.",
+    "type": "object",
+    "required": [
+        "symbol",
+        "name",
+        "meta",
+        "model",
+        "market",
+        "risk",
+        "position",
+        "scenarios",
+        "derived",
+        "belief_state",
+        "predictions",
+        "decision_journal"
+    ],
+    "additionalProperties": true,
+    "properties": {
+        "symbol": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "industry_thesis": { "type": ["string", "null"] },
+        "meta": {
+            "type": "object",
+            "required": ["schemaVersion", "asOf", "timezone", "source"],
+            "additionalProperties": true,
+            "properties": {
+                "schemaVersion": { "type": "string" },
+                "asOf": { "type": "string" },
+                "timezone": { "type": "string" },
+                "source": { "type": "string" }
+            }
+        },
+        "model": {
+            "type": "object",
+            "required": ["version", "engine", "preferences"],
+            "additionalProperties": true,
+            "properties": {
+                "version": { "type": "string" },
+                "engine": {
+                    "type": "object",
+                    "required": ["type", "useMonteCarlo", "paths", "useBayesianUpdate"],
+                    "additionalProperties": true,
+                    "properties": {
+                        "type": { "type": "string" },
+                        "useMonteCarlo": { "type": "boolean" },
+                        "paths": { "type": "integer", "minimum": 1 },
+                        "useBayesianUpdate": { "type": "boolean" }
+                    }
+                },
+                "preferences": {
+                    "type": "object",
+                    "required": ["horizon", "benchmark", "kellyScale", "targetCagr"],
+                    "additionalProperties": true,
+                    "properties": {
+                        "horizon": { "type": "number", "exclusiveMinimum": 0 },
+                        "benchmark": {
+                            "type": "object",
+                            "required": ["type", "value", "name"],
+                            "additionalProperties": true,
+                            "properties": {
+                                "type": { "type": "string" },
+                                "value": { "type": "number" },
+                                "name": { "type": "string" }
+                            }
+                        },
+                        "kellyScale": { "type": "number", "minimum": 0 },
+                        "targetCagr": { "type": "number" },
+                        "thesis_broken": { "type": ["boolean", "null"] },
+                        "overrides": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    }
+                }
+            }
+        },
+        "market": {
+            "type": "object",
+            "required": ["currency", "marketDataUpdatedAt"],
+            "additionalProperties": true,
+            "properties": {
+                "currency": { "type": "string" },
+                "price": { "type": ["number", "null"] },
+                "eps": { "type": ["number", "null"] },
+                "forwardEps": { "type": ["number", "null"] },
+                "pe": { "type": ["number", "null"] },
+                "forwardPe": { "type": ["number", "null"] },
+                "pegRatio": { "type": ["number", "null"] },
+                "dividendYield": { "type": ["number", "null"] },
+                "marketCap": { "type": ["number", "null"] },
+                "enterpriseValue": { "type": ["number", "null"] },
+                "ebitda": { "type": ["number", "null"] },
+                "evToEbitda": { "type": ["number", "null"] },
+                "beta": { "type": ["number", "null"] },
+                "fiftyTwoWeekHigh": { "type": ["number", "null"] },
+                "fiftyTwoWeekLow": { "type": ["number", "null"] },
+                "fiftyDayAverage": { "type": ["number", "null"] },
+                "twoHundredDayAverage": { "type": ["number", "null"] },
+                "averageVolume": { "type": ["number", "null"] },
+                "averageDailyVolume10Day": { "type": ["number", "null"] },
+                "consensusEpsCagr2y": { "type": ["number", "null"] },
+                "fcfPerShare": { "type": ["number", "null"] },
+                "sbcAdjustedFcfPerShare": { "type": ["number", "null"] },
+                "netShareChange3y": { "type": ["number", "null"] },
+                "marketDataUpdatedAt": { "type": ["string", "null"] },
+                "nextEarningsDate": { "type": ["string", "null"] }
+            }
+        },
+        "risk": {
+            "type": "object",
+            "required": ["volatility", "estimateSource"],
+            "additionalProperties": true,
+            "properties": {
+                "volatility": { "type": ["number", "null"] },
+                "estimateSource": { "type": ["string", "null"] },
+                "correlations": {
+                    "type": ["object", "null"],
+                    "additionalProperties": { "type": "number" }
+                }
+            }
+        },
+        "position": {
+            "type": "object",
+            "required": [
+                "shares",
+                "currentWeight",
+                "targetWeight",
+                "maxKellyWeight",
+                "constraints"
+            ],
+            "additionalProperties": true,
+            "properties": {
+                "shares": { "type": "number", "minimum": 0 },
+                "currentWeight": { "type": ["number", "null"] },
+                "targetWeight": { "type": ["number", "null"] },
+                "maxKellyWeight": { "type": ["number", "null"] },
+                "portfolioId": { "type": ["string", "null"] },
+                "constraints": {
+                    "type": "object",
+                    "required": ["minWeight", "maxWeight"],
+                    "additionalProperties": true,
+                    "properties": {
+                        "minWeight": { "type": "number", "minimum": 0 },
+                        "maxWeight": { "type": "number", "minimum": 0 }
+                    }
+                }
+            }
+        },
+        "scenarios": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+                "$ref": "#/$defs/AnalysisScenario"
+            }
+        },
+        "derived": {
+            "type": "object",
+            "required": ["expectedCagr", "expectedMultiple", "kelly"],
+            "additionalProperties": true,
+            "properties": {
+                "expectedCagr": { "type": ["number", "null"] },
+                "expectedMultiple": { "type": ["number", "null"] },
+                "fairValueRange": {
+                    "type": ["array", "null"],
+                    "items": { "type": "number" }
+                },
+                "kelly": {
+                    "type": "object",
+                    "required": ["fullKelly", "scaledKelly"],
+                    "additionalProperties": true,
+                    "properties": {
+                        "fullKelly": { "type": ["number", "null"] },
+                        "scaledKelly": { "type": ["number", "null"] }
+                    }
+                }
+            }
+        },
+        "belief_state": {
+            "type": "object",
+            "required": [
+                "probability",
+                "confidence",
+                "evidence_for",
+                "evidence_against",
+                "open_questions"
+            ],
+            "additionalProperties": true,
+            "properties": {
+                "probability": { "type": "number", "minimum": 0, "maximum": 1 },
+                "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+                "thesis_intact_probability": {
+                    "type": ["number", "null"],
+                    "minimum": 0,
+                    "maximum": 1
+                },
+                "as_of": { "type": ["string", "null"] },
+                "evidence_for": { "type": "array", "items": { "type": "string" } },
+                "evidence_against": { "type": "array", "items": { "type": "string" } },
+                "open_questions": { "type": "array", "items": { "type": "string" } }
+            }
+        },
+        "reviewed_filings": {
+            "type": "array",
+            "items": { "type": "object" }
+        },
+        "predictions": {
+            "type": "array",
+            "items": { "type": "object" }
+        },
+        "decision_journal": {
+            "type": "array",
+            "items": { "type": "object" }
+        }
+    },
+    "$defs": {
+        "AnalysisScenario": {
+            "type": "object",
+            "required": ["id", "name", "prob", "growth", "valuation"],
+            "additionalProperties": true,
+            "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "prob": { "type": "number", "minimum": 0, "maximum": 1 },
+                "macroState": { "type": ["string", "null"] },
+                "notes": { "type": ["string", "null"] },
+                "growth": {
+                    "type": "object",
+                    "required": ["epsCagr"],
+                    "additionalProperties": true,
+                    "properties": {
+                        "epsCagr": { "type": "number" },
+                        "epsCagrSigma": { "type": ["number", "null"] }
+                    }
+                },
+                "valuation": {
+                    "type": "object",
+                    "required": ["exitPe"],
+                    "additionalProperties": true,
+                    "properties": {
+                        "exitPe": { "type": "number" },
+                        "exitPeSigma": { "type": ["number", "null"] }
+                    }
+                }
+            }
+        }
+    }
+}

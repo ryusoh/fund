@@ -1,0 +1,62 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/screener_public.schema.json",
+    "title": "ScreenerPublicPayload",
+    "description": "Public financial-only equity screener output (no private Anki data).",
+    "type": "object",
+    "required": ["schemaVersion", "generatedAt", "candidateCount", "candidates"],
+    "additionalProperties": true,
+    "properties": {
+        "schemaVersion": { "type": "string" },
+        "generatedAt": { "type": "string" },
+        "candidateCount": { "type": "integer", "minimum": 0 },
+        "candidates": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/ScreenerCandidate"
+            }
+        }
+    },
+    "$defs": {
+        "ScreenerCandidate": {
+            "type": "object",
+            "required": [
+                "symbol",
+                "name",
+                "qualityScore",
+                "valuationScore",
+                "compositeScore",
+                "metrics"
+            ],
+            "additionalProperties": true,
+            "properties": {
+                "symbol": { "type": "string" },
+                "name": { "type": "string" },
+                "source": { "type": ["string", "null"] },
+                "themeBucket": { "type": ["string", "null"] },
+                "trackingStatus": { "type": ["string", "null"] },
+                "screenBucket": { "type": ["string", "null"] },
+                "qualityScore": { "type": ["number", "null"] },
+                "valuationScore": { "type": ["number", "null"] },
+                "compositeScore": { "type": ["number", "null"] },
+                "disqualifiers": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                },
+                "metrics": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "properties": {
+                        "price": { "type": ["number", "null"] },
+                        "forwardPE": { "type": ["number", "null"] },
+                        "enterpriseToEbitda": { "type": ["number", "null"] },
+                        "fcfYield": { "type": ["number", "null"] },
+                        "operatingMargins": { "type": ["number", "null"] },
+                        "revenueGrowth": { "type": ["number", "null"] },
+                        "drawdownFrom52wHigh": { "type": ["number", "null"] }
+                    }
+                }
+            }
+        }
+    }
+}

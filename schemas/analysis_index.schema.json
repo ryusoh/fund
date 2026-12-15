@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/analysis_index.schema.json",
+    "title": "AnalysisIndexPayload",
+    "description": "Index manifest listing tracked analysis tickers and their data/history paths.",
+    "type": "object",
+    "required": ["tickers"],
+    "additionalProperties": true,
+    "properties": {
+        "tickers": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/AnalysisIndexEntry"
+            }
+        }
+    },
+    "$defs": {
+        "AnalysisIndexEntry": {
+            "type": "object",
+            "required": ["symbol", "name", "path"],
+            "additionalProperties": true,
+            "properties": {
+                "symbol": { "type": "string", "minLength": 1 },
+                "name": { "type": "string", "minLength": 1 },
+                "path": { "type": "string", "minLength": 1 },
+                "historyPath": { "type": ["string", "null"] }
+            }
+        }
+    }
+}

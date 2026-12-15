@@ -1,0 +1,103 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/risk_policy.schema.json",
+    "title": "RiskPolicyPayload",
+    "description": "Portfolio concentration, cap, liquidity, and correlation risk policy.",
+    "type": "object",
+    "required": [
+        "schemaVersion",
+        "lookthroughSectorCap",
+        "thematicClusters",
+        "positionCaps",
+        "liquidity",
+        "edgarOutage",
+        "correlation"
+    ],
+    "additionalProperties": true,
+    "properties": {
+        "schemaVersion": { "type": "string" },
+        "lookthroughSectorCap": {
+            "$ref": "#/$defs/WarnCriticalThreshold"
+        },
+        "thematicClusters": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/ThematicCluster"
+            }
+        },
+        "positionCaps": {
+            "type": "object",
+            "required": ["tiers"],
+            "additionalProperties": true,
+            "properties": {
+                "tiers": {
+                    "type": "object",
+                    "additionalProperties": { "type": "number" }
+                },
+                "coreMinIntactProb": { "type": "number" },
+                "discountMinIntactProb": { "type": "number" },
+                "maxSingleNameBearNavLoss": { "type": "number" },
+                "bearNavLossTolerance": { "type": "number" }
+            }
+        },
+        "liquidity": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+                "participationRate": { "type": "number" },
+                "warnDays": { "type": "number" },
+                "criticalDays": { "type": "number" },
+                "minAdvUsdWarn": { "type": "number" },
+                "minAdvUsdCritical": { "type": "number" }
+            }
+        },
+        "edgarOutage": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+                "consecutiveTickerWarnRuns": { "type": "integer" },
+                "systemicErrorFractionCritical": { "type": "number" }
+            }
+        },
+        "correlation": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+                "lookbackDays": { "type": "integer" },
+                "minOverlapDays": { "type": "integer" },
+                "excludeBroadEtfs": { "type": "boolean" },
+                "broadEtfMinSectors": { "type": "integer" },
+                "pairWarn": { "type": "number" },
+                "pairCritical": { "type": "number" },
+                "portfolioAvgWarn": { "type": "number" },
+                "portfolioAvgCritical": { "type": "number" }
+            }
+        }
+    },
+    "$defs": {
+        "WarnCriticalThreshold": {
+            "type": "object",
+            "required": ["warn", "critical"],
+            "additionalProperties": true,
+            "properties": {
+                "warn": { "type": "number" },
+                "critical": { "type": "number" }
+            }
+        },
+        "ThematicCluster": {
+            "type": "object",
+            "required": ["id", "label", "tickers", "warn", "critical"],
+            "additionalProperties": true,
+            "properties": {
+                "id": { "type": "string" },
+                "label": { "type": "string" },
+                "tickers": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                },
+                "warn": { "type": "number" },
+                "critical": { "type": "number" }
+            }
+        }
+    }
+}
