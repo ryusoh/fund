@@ -26,13 +26,17 @@ DOC_PATH_PATTERN = re.compile(r"(?<!/)\bdocs/([a-zA-Z0-9_\-/\.]+\.md)\b")
 # Backticked `make <target>` invocations (e.g. `make precommit-fix`, `make test-js FILE=...`)
 MAKE_TARGET_PATTERN = re.compile(r"`make\s+([a-zA-Z0-9_-]+)(?:\s[^`]*)?`")
 
-# Keep AGENTS.md comfortably under the ~24 KB auto-load truncation ceiling.
-AGENTS_MD_MAX_BYTES = 20_000
+# Keep AGENTS.md compact (~100 lines / <= 10 KB) so it acts as a fast routing map.
+AGENTS_MD_MAX_BYTES = 10_000
 
 
 def _collect_markdown_files() -> list[Path]:
-    """Collect AGENTS.md, DESIGN.md, and agent skill definitions."""
+    """Collect AGENTS.md, DESIGN.md, path-scoped rules, and agent skill definitions."""
     md_files = [REPO_ROOT / "AGENTS.md", REPO_ROOT / "DESIGN.md"]
+
+    rules_dir = REPO_ROOT / ".agents" / "rules"
+    if rules_dir.is_dir():
+        md_files.extend(sorted(rules_dir.rglob("*.md")))
 
     skills_dir = REPO_ROOT / ".agents" / "skills"
     if skills_dir.is_dir():

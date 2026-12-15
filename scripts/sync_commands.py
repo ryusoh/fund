@@ -16,8 +16,12 @@ from typing import Dict, Tuple
 WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS_DIR = os.path.join(WORKSPACE_ROOT, ".agents", "skills")
 AGENTS_DIR = os.path.join(WORKSPACE_ROOT, ".agents", "agents")
+RULES_DIR = os.path.join(WORKSPACE_ROOT, ".agents", "rules")
+SETTINGS_FILE = os.path.join(WORKSPACE_ROOT, ".agents", "settings.json")
 CLAUDE_DIR = os.path.join(WORKSPACE_ROOT, ".claude", "commands")
 CLAUDE_AGENTS_DIR = os.path.join(WORKSPACE_ROOT, ".claude", "agents")
+CLAUDE_RULES_DIR = os.path.join(WORKSPACE_ROOT, ".claude", "rules")
+CLAUDE_SETTINGS_FILE = os.path.join(WORKSPACE_ROOT, ".claude", "settings.json")
 CLAUDE_SKILLS_LINK = os.path.join(WORKSPACE_ROOT, ".claude", "skills")
 
 
@@ -79,32 +83,52 @@ def main() -> None:
                 f.write("\n")
 
     sync_agents()
+    sync_rules()
+    sync_settings()
     format_generated_commands()
     ensure_skills_symlink()
 
-    print("Successfully synchronized Agent Skills and subagents to Claude Code.")
+    print("Successfully synchronized Agent Skills, subagents, rules, and settings to Claude Code.")
 
 
-def sync_agents() -> None:
-    """Mirror canonical .agents/agents/*.md definitions into .claude/agents/."""
-    if os.path.exists(CLAUDE_AGENTS_DIR):
-        shutil.rmtree(CLAUDE_AGENTS_DIR)
-    os.makedirs(CLAUDE_AGENTS_DIR, exist_ok=True)
+def _mirror_markdown_dir(src_dir: str, dst_dir: str) -> None:
+    """Mirror canonical *.md files from src_dir into dst_dir."""
+    if os.path.exists(dst_dir):
+        shutil.rmtree(dst_dir)
+    os.makedirs(dst_dir, exist_ok=True)
 
-    if not os.path.isdir(AGENTS_DIR):
+    if not os.path.isdir(src_dir):
         return
 
-    for entry in sorted(os.listdir(AGENTS_DIR)):
+    for entry in sorted(os.listdir(src_dir)):
         if not entry.endswith(".md"):
             continue
-        src = os.path.join(AGENTS_DIR, entry)
+        src = os.path.join(src_dir, entry)
         if not os.path.isfile(src):
             continue
-        dst = os.path.join(CLAUDE_AGENTS_DIR, entry)
+        dst = os.path.join(dst_dir, entry)
         with open(src, "r", encoding="utf-8") as f_in:
             content = f_in.read()
         with open(dst, "w", encoding="utf-8") as f_out:
             f_out.write(content)
+
+
+def sync_agents() -> None:
+    """Mirror canonical .agents/agents/*.md definitions into .claude/agents/."""
+    _mirror_markdown_dir(AGENTS_DIR, CLAUDE_AGENTS_DIR)
+
+
+def sync_rules() -> None:
+    """Mirror canonical .agents/rules/*.md definitions into .claude/rules/."""
+    _mirror_markdown_dir(RULES_DIR, CLAUDE_RULES_DIR)
+
+
+def sync_settings() -> None:
+    """Mirror canonical .agents/settings.json into .claude/settings.json."""
+    if not os.path.isfile(SETTINGS_FILE):
+        return
+    os.makedirs(os.path.dirname(CLAUDE_SETTINGS_FILE), exist_ok=True)
+    shutil.copyfile(SETTINGS_FILE, CLAUDE_SETTINGS_FILE)
 
 
 def ensure_skills_symlink() -> None:
@@ -135,6 +159,8 @@ def format_generated_commands() -> None:
             ".prettierignore",
             CLAUDE_DIR,
             CLAUDE_AGENTS_DIR,
+            CLAUDE_RULES_DIR,
+            CLAUDE_SETTINGS_FILE,
         ]
         if os.path.isfile(local_prettier)
         else [
@@ -145,6 +171,8 @@ def format_generated_commands() -> None:
             ".prettierignore",
             CLAUDE_DIR,
             CLAUDE_AGENTS_DIR,
+            CLAUDE_RULES_DIR,
+            CLAUDE_SETTINGS_FILE,
         ]
     )
     try:

@@ -1,0 +1,14 @@
+---
+paths:
+    - '.github/**'
+    - 'docs/**'
+---
+
+# Commits, PRs & Documentation Rules
+
+- **Conventional Commits** (enforced by `scripts/agents/check_commit_message.py` and `pr-title`): `type(scope): summary` with type in `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `build`, `ci`; lower-case scope `[a-z0-9._/-]`; full subject `<= 72` chars, imperative lower-case summary, no emoji. Check with:
+  `printf '%s\n' "<subject>" | python3 -m scripts.agents.check_commit_message --stdin`
+- **PR structure:** Publish as one commit with a real diff (amend + `git push --force-with-lease` on revision). Body: what & why (1–2 sentences); verification (exact commands + pasted results); visual ("no visual surface" or "visual — human review required (draft)").
+- **Bot commits:** Workflow-authored commits use `github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>`.
+- **Docs hygiene:** Prose docs use lowercase kebab-case filenames (`README.md` and thesis ticker/evidence files excepted). `make docs-check` enforces categories, names, `docs/README.md` index coverage, and repo-local references. Fold implemented changes into existing living specs; reserve `docs/research/` for standalone point-in-time studies.
+- **Skills:** Author skills in `.agents/skills/<name>/SKILL.md`; `scripts/sync_commands.py` regenerates `.claude/commands/` and `make sync-check` catches drift (`docs/agents/command-skill-sync.md`).

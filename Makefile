@@ -326,13 +326,13 @@ verify: lint type sec test sync-check thinking-check bot-pr-check
 # scripts/sync_commands.py. Fail if regeneration is not a no-op (content hash of
 # the tree before vs after), so the generated copy can never silently go stale.
 sync-check:
-	@before=$$(find .claude/commands .claude/agents -type f 2>/dev/null | LC_ALL=C sort | xargs shasum | shasum | cut -d' ' -f1); \
+	@before=$$(find .claude/commands .claude/agents .claude/rules .claude/settings.json -type f 2>/dev/null | LC_ALL=C sort | xargs shasum | shasum | cut -d' ' -f1); \
 	$(PY) scripts/sync_commands.py >/dev/null; \
-	after=$$(find .claude/commands .claude/agents -type f 2>/dev/null | LC_ALL=C sort | xargs shasum | shasum | cut -d' ' -f1); \
+	after=$$(find .claude/commands .claude/agents .claude/rules .claude/settings.json -type f 2>/dev/null | LC_ALL=C sort | xargs shasum | shasum | cut -d' ' -f1); \
 	if [ "$$before" = "$$after" ]; then \
-		echo "sync-check: .claude/commands and .claude/agents are up to date"; \
+		echo "sync-check: .claude/commands, .claude/agents, .claude/rules, and .claude/settings.json are up to date"; \
 	else \
-		echo "sync-check FAIL: .claude/commands or .claude/agents was stale and has been regenerated — commit the updated files (python3 scripts/sync_commands.py)."; \
+		echo "sync-check FAIL: generated .claude/ files were stale and have been regenerated — commit the updated files (python3 scripts/sync_commands.py)."; \
 		exit 1; \
 	fi
 

@@ -37,6 +37,7 @@ reports/
 .claude/*
 !.claude/commands/
 !.claude/agents/
+!.claude/rules/
 !.claude/skills
 !.claude/settings.json
 !.claude/launch.json
