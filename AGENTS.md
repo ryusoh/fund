@@ -208,7 +208,7 @@ visual is a draft marked "visual review required".
 - `js/` — frontend ES modules: `js/pages/<page>/` per-page entries, `js/ui/`
   shared UI/effects, `js/config.js` central tunables; `@js/`-style aliases come
   from each `*/index.html` import map and jest `moduleNameMapper`. `js/vendor/`
-  holds minified third-party bundles (d3, GSAP, Cal-Heatmap) — exclude it from
+  holds minified third-party bundles (d3, Cal-Heatmap) — exclude it from
   content searches; a hit there is an unreadable one-line blob.
 - `css/<page>/` — stylesheets by page. `<page>/index.html` — page entries
   (`terminal/`, `position/`, `calendar/`).

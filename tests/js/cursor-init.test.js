@@ -12,26 +12,17 @@ describe('cursor-init', () => {
         }));
 
         mockConsoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-        window.gsap = /** @type {any} */ ({}); // Provide mock gsap
     });
 
     afterEach(() => {
         mockConsoleError.mockRestore();
-        delete window.gsap;
         delete window.cursorInstances;
     });
 
-    it('initializes cursor when gsap is present', () => {
+    it('initializes cursor when DOM is ready', () => {
         require('@js/cursor-init');
         expect(mockInitCursor).toHaveBeenCalled();
         expect(window.cursorInstances).toBeDefined();
-    });
-
-    it('skips initialization if gsap is missing', () => {
-        delete window.gsap;
-        require('@js/cursor-init');
-        expect(mockInitCursor).not.toHaveBeenCalled();
-        expect(window.cursorInstances).toBeUndefined();
     });
 
     it('waits for DOMContentLoaded if document is loading', () => {

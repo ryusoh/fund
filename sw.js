@@ -34,7 +34,6 @@ const CORE_ASSETS = [
     './js/ui/nav_current_page.js',
     './js/ui/currencyBootstrap.js',
     './js/ui/video_warmup.js',
-    './js/vendor/gsap.min.js',
     './assets/banners/banner.png',
     './assets/icons/icon-180.png',
     './assets/mobile_bg.jpg',

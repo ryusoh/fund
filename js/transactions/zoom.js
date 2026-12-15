@@ -1,13 +1,85 @@
 /**
  * Zoom module for terminal - handles expanding/collapsing terminal to take over chart area.
- * Uses GSAP for smooth animations when zooming in/out.
+ * Uses the Web Animations API with a per-frame RAF sync for the glass refraction canvas.
  */
-/* global gsap */
 import { isZoomed, setZoomed } from './state.js';
 
-const ANIMATION_DURATION = 0.35;
-const EASING = 'power2.inOut';
+const ANIMATION_DURATION_MS = 350;
+const FADE_DURATION_MS = Math.round(ANIMATION_DURATION_MS * 0.8);
+const FADE_IN_DELAY_MS = Math.round(ANIMATION_DURATION_MS * 0.3);
+const EASING = 'cubic-bezier(0.45, 0, 0.55, 1)';
 let animating = false;
+
+/**
+ * Starts a Web Animation on an element with graceful style fallback when WAAPI is unavailable.
+ * @param {Element} el
+ * @param {Keyframe[]} keyframes
+ * @param {KeyframeAnimationOptions} options
+ * @returns {{ finished: Promise<void>, cancel: () => void }}
+ */
+function runElementAnimation(el, keyframes, options) {
+    if (typeof el.animate === 'function') {
+        const anim = el.animate(keyframes, { ...options, fill: 'forwards' });
+        const finished = Promise.resolve(anim.finished).then(
+            () => undefined,
+            () => undefined
+        );
+        return {
+            finished,
+            cancel: () => anim.cancel?.(),
+        };
+    }
+    const finalFrame = keyframes[keyframes.length - 1] || {};
+    const htmlEl = /** @type {HTMLElement} */ (el);
+    if (htmlEl.style) {
+        if (finalFrame.height !== undefined) {
+            htmlEl.style.height = String(finalFrame.height);
+        }
+        if (finalFrame.opacity !== undefined) {
+            htmlEl.style.opacity = String(finalFrame.opacity);
+        }
+        if (finalFrame.transform !== undefined) {
+            htmlEl.style.transform = String(finalFrame.transform);
+        }
+    }
+    return { finished: Promise.resolve(), cancel: () => {} };
+}
+
+/**
+ * Runs animations while syncing the terminal glass canvas on every animation frame.
+ * @param {Element & { glassEffect?: { pauseResize?: () => void, syncResize?: () => void, resumeResize?: () => void } }} terminal
+ * @param {Array<{ finished: Promise<void>, cancel: () => void }>} animations
+ * @returns {Promise<void>}
+ */
+async function runWithGlassSync(terminal, animations) {
+    let active = true;
+    let rafId = 0;
+
+    const tick = () => {
+        if (!active) {
+            return;
+        }
+        terminal.glassEffect?.syncResize?.();
+        if (typeof requestAnimationFrame === 'function') {
+            rafId = requestAnimationFrame(tick);
+        }
+    };
+
+    terminal.glassEffect?.pauseResize?.();
+    if (typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(tick);
+    }
+
+    try {
+        await Promise.all(animations.map((a) => a.finished));
+    } finally {
+        active = false;
+        if (rafId && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(rafId);
+        }
+        terminal.glassEffect?.resumeResize?.();
+    }
+}
 
 /**
  * Gets the elements needed for zoom transitions.
@@ -74,89 +146,64 @@ function calculateZoomedOutputHeight(terminal, chart, terminalOutput) {
  * @param {Element} terminalOutput
  * @returns {Promise<void>}
  */
-function animateZoomIn(terminal, chart, terminalOutput) {
-    return new Promise((resolve) => {
-        const targetHeight = calculateZoomedOutputHeight(terminal, chart, terminalOutput);
+async function animateZoomIn(terminal, chart, terminalOutput) {
+    const startHeight = terminalOutput.getBoundingClientRect().height;
+    const targetHeight = calculateZoomedOutputHeight(terminal, chart, terminalOutput);
 
-        // Store original height for restoration
-        terminalOutput.dataset.originalHeight = terminalOutput.getBoundingClientRect().height;
+    // Store original height for restoration
+    terminalOutput.dataset.originalHeight = startHeight;
 
-        // Pause observer-driven glass resizes (they fire async and thrash), but
-        // sync the canvas to the growing pane on every tween frame — otherwise
-        // the expanded area has no glass until the animation completes.
-        terminal.glassEffect?.pauseResize();
+    const animations = [];
+    const fadeTargets = [
+        chart && !chart.classList.contains('is-hidden') ? chart : null,
+        (() => {
+            const table = document.querySelector('.table-responsive-container');
+            if (table && !table.classList.contains('is-hidden')) {
+                table.classList.add('chart-zoomed-out');
+                return table;
+            }
+            return null;
+        })(),
+        (() => {
+            const analysisSection = document.getElementById('analysisSection');
+            if (analysisSection && !analysisSection.classList.contains('is-hidden')) {
+                analysisSection.classList.add('chart-zoomed-out');
+                return analysisSection;
+            }
+            return null;
+        })(),
+    ];
 
-        const timeline = gsap.timeline({
-            onUpdate: () => {
-                terminal.glassEffect?.syncResize();
-            },
-            onComplete: () => {
-                terminal.glassEffect?.resumeResize();
-                terminal.classList.add('terminal-zoomed');
-                if (chart) {
-                    chart.classList.add('chart-zoomed-out');
-                }
-                resolve();
-            },
-        });
-
-        // Fade out chart
-        if (chart && !chart.classList.contains('is-hidden')) {
-            timeline.to(
-                chart,
-                {
-                    opacity: 0,
-                    scale: 0.98,
-                    duration: ANIMATION_DURATION * 0.8,
-                    ease: EASING,
-                },
-                0
-            );
+    for (const target of fadeTargets) {
+        if (!target) {
+            continue;
         }
-
-        // Also fade out table if visible
-        const table = document.querySelector('.table-responsive-container');
-        if (table && !table.classList.contains('is-hidden')) {
-            table.classList.add('chart-zoomed-out'); // Use same class for ease
-            timeline.to(
-                table,
-                {
-                    opacity: 0,
-                    scale: 0.98,
-                    duration: ANIMATION_DURATION * 0.8,
-                    ease: EASING,
-                },
-                0
-            );
-        }
-
-        // Fade out analysis pane if visible (mirrors the table treatment)
-        const analysisSection = document.getElementById('analysisSection');
-        if (analysisSection && !analysisSection.classList.contains('is-hidden')) {
-            analysisSection.classList.add('chart-zoomed-out');
-            timeline.to(
-                analysisSection,
-                {
-                    opacity: 0,
-                    scale: 0.98,
-                    duration: ANIMATION_DURATION * 0.8,
-                    ease: EASING,
-                },
-                0
-            );
-        }
-
-        // Expand terminal output
-        timeline.to(
-            terminalOutput,
-            {
-                height: targetHeight,
-                duration: ANIMATION_DURATION,
-                ease: EASING,
-            },
-            0
+        animations.push(
+            runElementAnimation(
+                target,
+                [
+                    { opacity: 1, transform: 'scale(1)' },
+                    { opacity: 0, transform: 'scale(0.98)' },
+                ],
+                { duration: FADE_DURATION_MS, easing: EASING }
+            )
         );
-    });
+    }
+
+    animations.push(
+        runElementAnimation(
+            terminalOutput,
+            [{ height: `${startHeight}px` }, { height: `${targetHeight}px` }],
+            { duration: ANIMATION_DURATION_MS, easing: EASING }
+        )
+    );
+
+    await runWithGlassSync(terminal, animations);
+
+    terminal.classList.add('terminal-zoomed');
+    if (chart) {
+        chart.classList.add('chart-zoomed-out');
+    }
 }
 
 /**
@@ -166,88 +213,60 @@ function animateZoomIn(terminal, chart, terminalOutput) {
  * @param {Element} terminalOutput
  * @returns {Promise<void>}
  */
-function animateZoomOut(terminal, chart, terminalOutput) {
-    return new Promise((resolve) => {
-        const originalHeight = parseFloat(terminalOutput.dataset.originalHeight) || 270;
+async function animateZoomOut(terminal, chart, terminalOutput) {
+    const startHeight = terminalOutput.getBoundingClientRect().height;
+    const originalHeight = parseFloat(terminalOutput.dataset.originalHeight) || 270;
 
-        // Pause observer-driven glass resizes but track the shrinking pane
-        // per frame, mirroring the zoom-in path.
-        terminal.glassEffect?.pauseResize();
-
-        const timeline = gsap.timeline({
-            onUpdate: () => {
-                terminal.glassEffect?.syncResize();
-            },
-            onComplete: () => {
-                terminal.glassEffect?.resumeResize();
-                terminal.classList.remove('terminal-zoomed');
-                if (chart) {
-                    chart.classList.remove('chart-zoomed-out');
-                }
-                // Clear inline styles set by GSAP
-                gsap.set(terminalOutput, { clearProps: 'height' });
-                if (chart) {
-                    gsap.set(chart, { clearProps: 'opacity,scale' });
-                }
-                resolve();
-            },
-        });
-
-        // Collapse terminal output
-        timeline.to(
+    const animations = [
+        runElementAnimation(
             terminalOutput,
-            {
-                height: originalHeight,
-                duration: ANIMATION_DURATION,
-                ease: EASING,
-            },
-            0
+            [{ height: `${startHeight}px` }, { height: `${originalHeight}px` }],
+            { duration: ANIMATION_DURATION_MS, easing: EASING }
+        ),
+    ];
+
+    const fadeInTargets = [
+        chart && !chart.classList.contains('is-hidden') ? chart : null,
+        (() => {
+            const table = document.querySelector('.table-responsive-container');
+            return table && !table.classList.contains('is-hidden') ? table : null;
+        })(),
+        (() => {
+            const analysisSection = document.getElementById('analysisSection');
+            return analysisSection && !analysisSection.classList.contains('is-hidden')
+                ? analysisSection
+                : null;
+        })(),
+    ];
+
+    for (const target of fadeInTargets) {
+        if (!target) {
+            continue;
+        }
+        animations.push(
+            runElementAnimation(
+                target,
+                [
+                    { opacity: 0, transform: 'scale(0.98)' },
+                    { opacity: 1, transform: 'scale(1)' },
+                ],
+                { duration: FADE_DURATION_MS, delay: FADE_IN_DELAY_MS, easing: EASING }
+            )
         );
+    }
 
-        // Fade in chart
-        if (chart && !chart.classList.contains('is-hidden')) {
-            timeline.to(
-                chart,
-                {
-                    opacity: 1,
-                    scale: 1,
-                    duration: ANIMATION_DURATION * 0.8,
-                    ease: EASING,
-                },
-                ANIMATION_DURATION * 0.3
-            );
-        }
+    await runWithGlassSync(terminal, animations);
 
-        // Also fade in table if present (it shares the same chart-zoomed-out class mechanism if applied)
-        const table = document.querySelector('.table-responsive-container');
-        if (table && !table.classList.contains('is-hidden')) {
-            timeline.to(
-                table,
-                {
-                    opacity: 1,
-                    scale: 1,
-                    duration: ANIMATION_DURATION * 0.8,
-                    ease: EASING,
-                },
-                ANIMATION_DURATION * 0.3
-            );
-        }
-
-        // Fade in analysis pane if present (mirrors the table treatment)
-        const analysisSection = document.getElementById('analysisSection');
-        if (analysisSection && !analysisSection.classList.contains('is-hidden')) {
-            timeline.to(
-                analysisSection,
-                {
-                    opacity: 1,
-                    scale: 1,
-                    duration: ANIMATION_DURATION * 0.8,
-                    ease: EASING,
-                },
-                ANIMATION_DURATION * 0.3
-            );
-        }
-    });
+    for (const anim of animations) {
+        anim.cancel();
+    }
+    terminal.classList.remove('terminal-zoomed');
+    if (chart) {
+        chart.classList.remove('chart-zoomed-out');
+        chart.style.opacity = '';
+        chart.style.transform = '';
+    }
+    terminalOutput.style.height = '';
 }
 
 /**

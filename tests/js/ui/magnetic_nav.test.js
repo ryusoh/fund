@@ -5,7 +5,7 @@
 import { initMagneticNav } from '../../../js/ui/magnetic_nav.js';
 
 describe('Magnetic Nav', () => {
-    let mockGsap;
+    let animateMock;
 
     beforeEach(() => {
         jest.resetModules();
@@ -26,10 +26,8 @@ describe('Magnetic Nav', () => {
             <footer><a href="#">Footer</a></footer>
         `;
 
-        mockGsap = {
-            to: jest.fn(),
-        };
-        window.gsap = /** @type {any} */ (mockGsap);
+        animateMock = jest.fn(() => ({ finished: Promise.resolve(), cancel: jest.fn() }));
+        Element.prototype.animate = animateMock;
 
         // Reset touch mock
         delete window.ontouchstart;
@@ -54,12 +52,11 @@ describe('Magnetic Nav', () => {
         });
 
         firstLi.dispatchEvent(mouseMoveEvent);
-        expect(mockGsap.to).toHaveBeenCalled();
+        expect(animateMock).toHaveBeenCalled();
 
         const mouseLeaveEvent = new MouseEvent('mouseleave');
         firstLi.dispatchEvent(mouseLeaveEvent);
-        // Expect more calls to gsap.to for elastic snapback
-        expect(mockGsap.to.mock.calls.length).toBeGreaterThan(1);
+        expect(animateMock.mock.calls.length).toBeGreaterThan(1);
     });
 
     it('should not attach listeners on touch devices', () => {
@@ -72,7 +69,7 @@ describe('Magnetic Nav', () => {
         const mouseMoveEvent = new MouseEvent('mousemove', { clientX: 60, clientY: 60 });
         firstLi.dispatchEvent(mouseMoveEvent);
 
-        expect(mockGsap.to).not.toHaveBeenCalled();
+        expect(animateMock).not.toHaveBeenCalled();
     });
 
     it('should apply magnetic effect to currency toggle buttons', () => {
@@ -92,17 +89,16 @@ describe('Magnetic Nav', () => {
         });
 
         currencyBtn.dispatchEvent(mouseMoveEvent);
-        expect(mockGsap.to).toHaveBeenCalled();
+        expect(animateMock).toHaveBeenCalled();
 
-        mockGsap.to.mockClear();
+        animateMock.mockClear();
         const mouseLeaveEvent = new MouseEvent('mouseleave');
         currencyBtn.dispatchEvent(mouseLeaveEvent);
-        expect(mockGsap.to).toHaveBeenCalledWith(
-            currencyBtn,
+        expect(animateMock).toHaveBeenCalledWith(
+            [{ transform: 'translate(0px, 0px)' }],
             expect.objectContaining({
-                x: 0,
-                y: 0,
-                ease: 'elastic.out(1, 0.3)',
+                duration: 700,
+                fill: 'forwards',
             })
         );
     });
@@ -125,6 +121,6 @@ describe('Magnetic Nav', () => {
 
         calBtn.dispatchEvent(mouseMoveEvent);
         // Calendar nav buttons are excluded from magnetic effect
-        expect(mockGsap.to).not.toHaveBeenCalled();
+        expect(animateMock).not.toHaveBeenCalled();
     });
 });

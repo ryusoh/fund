@@ -1,5 +1,21 @@
+const PULL_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+const SNAPBACK_EASING = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
+
+function animateOffset(el, x, y, durationMs, easing) {
+    const transform = `translate(${x}px, ${y}px)`;
+    if (typeof el.animate === 'function') {
+        el.animate([{ transform }], {
+            duration: durationMs,
+            easing,
+            fill: 'forwards',
+        });
+        return;
+    }
+    el.style.transform = transform;
+}
+
 export function initMagneticNav() {
-    if (typeof window === 'undefined' || !window.gsap) {
+    if (typeof window === 'undefined') {
         return;
     }
 
@@ -26,46 +42,31 @@ export function initMagneticNav() {
             const distX = e.clientX - centerX;
             const distY = e.clientY - centerY;
 
-            // Apply magnetic pull using GSAP
             // Strength of pull factor (lower = less pull)
             const strength = 0.4;
 
-            window.gsap.to(el, {
-                x: distX * strength,
-                y: distY * strength,
-                duration: 0.3,
-                ease: 'power2.out',
-            });
+            animateOffset(el, distX * strength, distY * strength, 300, PULL_EASING);
 
             // Pull the child element (e.g. <a> or <i>) slightly more for a parallax effect
             const child = el.querySelector('a, i');
             if (child) {
-                window.gsap.to(child, {
-                    x: distX * (strength * 1.5),
-                    y: distY * (strength * 1.5),
-                    duration: 0.3,
-                    ease: 'power2.out',
-                });
+                animateOffset(
+                    child,
+                    distX * (strength * 1.5),
+                    distY * (strength * 1.5),
+                    300,
+                    PULL_EASING
+                );
             }
         });
 
         el.addEventListener('mouseleave', () => {
             // Elastic snap back to origin
-            window.gsap.to(el, {
-                x: 0,
-                y: 0,
-                duration: 0.7,
-                ease: 'elastic.out(1, 0.3)',
-            });
+            animateOffset(el, 0, 0, 700, SNAPBACK_EASING);
 
             const child = el.querySelector('a, i');
             if (child) {
-                window.gsap.to(child, {
-                    x: 0,
-                    y: 0,
-                    duration: 0.7,
-                    ease: 'elastic.out(1, 0.3)',
-                });
+                animateOffset(child, 0, 0, 700, SNAPBACK_EASING);
             }
         });
     });

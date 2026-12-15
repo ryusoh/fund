@@ -1,6 +1,6 @@
 // Type-only ambient declarations for the third-party libraries this repo loads
 // through <script> tags (vendored UMD bundles under js/vendor/: chart.js,
-// chartjs-plugin-datalabels, GSAP, d3 v7, cal-heatmap). Never shipped —
+// chartjs-plugin-datalabels, d3 v7, cal-heatmap). Never shipped —
 // consumed by `tsc --checkJs` only. Each declaration covers exactly the
 // surface first-party code uses; values returned by the untyped vendor
 // bundles (d3 bound data, fetched rows) stay `any` on purpose. Declared
@@ -38,27 +38,6 @@ declare var Chart: {
 
 /** chartjs-plugin-datalabels global, registered with Chart.register(). */
 declare var ChartDataLabels: object;
-
-/** GSAP surface used by the terminal zoom animation and magnetic nav. */
-interface GsapTimeline {
-    to(
-        target: Element | null,
-        vars: Record<string, unknown>,
-        position?: string | number
-    ): GsapTimeline;
-}
-
-interface GsapGlobal {
-    timeline(vars: { onUpdate?: () => void; onComplete?: () => void }): GsapTimeline;
-    to(target: Element | null, vars: Record<string, unknown>): void;
-    set(target: Element | null, vars: Record<string, unknown>): void;
-}
-
-declare var gsap: GsapGlobal;
-
-interface Window {
-    gsap: GsapGlobal;
-}
 
 /** d3 v7 surface used by the calendar renderers and dataService. */
 interface D3Transition {

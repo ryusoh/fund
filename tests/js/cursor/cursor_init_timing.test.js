@@ -27,14 +27,12 @@ describe('Cursor Initialization Timing', () => {
 
     beforeEach(() => {
         // Clean up global state before each test
-        delete window.gsap;
         delete window.cursorInstances;
         jest.clearAllMocks();
     });
 
     describe('cursor-init.js', () => {
         test('should wait for DOMContentLoaded before initializing', () => {
-            // The file must listen for DOMContentLoaded to ensure GSAP is loaded
             expect(cursorInitContent).toContain('DOMContentLoaded');
         });
 
@@ -43,9 +41,8 @@ describe('Cursor Initialization Timing', () => {
             expect(cursorInitContent).toContain('document.readyState');
         });
 
-        test('should check for window.gsap availability', () => {
-            // GSAP is required for cursor functionality
-            expect(cursorInitContent).toContain('window.gsap');
+        test('should not reference window.gsap', () => {
+            expect(cursorInitContent).not.toContain('window.gsap');
         });
 
         test('should not initialize cursor at module evaluation time', () => {
@@ -92,9 +89,8 @@ describe('Cursor Initialization Timing', () => {
             expect(cursorVendorContent).toContain('export function initCursor');
         });
 
-        test('initCursor should handle missing GSAP gracefully', () => {
-            // Should check for gsap availability
-            expect(cursorVendorContent).toContain('window.gsap');
+        test('cursor vendor module should not depend on window.gsap', () => {
+            expect(cursorVendorContent).not.toContain('window.gsap');
         });
 
         test('CustomCursor should check for touch devices', () => {
@@ -109,15 +105,7 @@ describe('Cursor Initialization Timing', () => {
             jest.resetModules();
         });
 
-        test('should initialize cursor when GSAP is available and DOM is ready', async () => {
-            // Mock GSAP
-            window.gsap = /** @type {GsapGlobal} */ ({
-                registerPlugin: jest.fn(),
-                to: jest.fn(),
-                timeline: jest.fn(),
-                utils: { clamp: jest.fn(), mapRange: jest.fn() },
-            });
-
+        test('should initialize cursor when DOM is ready', async () => {
             // Mock document.readyState to simulate DOM already loaded
             Object.defineProperty(document, 'readyState', {
                 value: 'complete',
@@ -138,14 +126,6 @@ describe('Cursor Initialization Timing', () => {
         test('should wait for DOMContentLoaded when document is still loading', async () => {
             // Reset modules first
             jest.resetModules();
-
-            // Mock GSAP
-            window.gsap = /** @type {GsapGlobal} */ ({
-                registerPlugin: jest.fn(),
-                to: jest.fn(),
-                timeline: jest.fn(),
-                utils: { clamp: jest.fn(), mapRange: jest.fn() },
-            });
 
             // Mock document.readyState to simulate loading state
             Object.defineProperty(document, 'readyState', {
@@ -168,29 +148,6 @@ describe('Cursor Initialization Timing', () => {
             // Now cursor should be initialized
             expect(window.cursorInstances).toBeDefined();
             expect(window.cursorInstances.cursor).toBeDefined();
-        });
-
-        test('should not initialize when GSAP is not available', async () => {
-            // Reset modules first
-            jest.resetModules();
-
-            // Ensure GSAP is NOT available
-            delete window.gsap;
-
-            // Mock document.readyState to simulate DOM already loaded
-            Object.defineProperty(document, 'readyState', {
-                value: 'complete',
-                configurable: true,
-            });
-
-            // Import the module
-            await import('../../../js/cursor-init.js');
-
-            // Give it time to potentially initialize
-            await new Promise((resolve) => setTimeout(resolve, 10));
-
-            // Cursor should NOT be initialized because GSAP is missing
-            expect(window.cursorInstances).toBeUndefined();
         });
     });
 });

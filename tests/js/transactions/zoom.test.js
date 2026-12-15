@@ -1,22 +1,32 @@
 /* global document */
 import { jest } from '@jest/globals';
 import { transactionState, setZoomed, isZoomed } from '../../../js/transactions/state.js';
-import { mockGlobalGsap } from '@tests/helpers/mockGlobalGsap.js';
 
-// Mock GSAP
-const timelineMock = {
-    to: jest.fn().mockReturnThis(),
-    onComplete: null,
-};
-
-const gsapMock = mockGlobalGsap({
-    timeline: jest.fn((opts) => {
-        timelineMock.onComplete = opts?.onComplete || null;
-        return timelineMock;
-    }),
-    to: jest.fn(),
-    set: jest.fn(),
-});
+function createDeferredAnimationMock(autoResolve = false) {
+    /** @type {Array<{ target: Element, resolve: () => void }>} */
+    const pending = [];
+    const animateSpy = jest.fn(function () {
+        /** @type {() => void} */
+        let resolveFn = () => {};
+        const finished = autoResolve
+            ? Promise.resolve()
+            : new Promise((resolve) => {
+                  resolveFn = resolve;
+              });
+        pending.push({ target: this, resolve: resolveFn });
+        return { finished, cancel: jest.fn() };
+    });
+    Element.prototype.animate = /** @type {any} */ (animateSpy);
+    return {
+        animateSpy,
+        pending,
+        resolveAll() {
+            while (pending.length > 0) {
+                pending.shift().resolve();
+            }
+        },
+    };
+}
 
 function setupDom() {
     document.body.innerHTML = `
@@ -122,16 +132,13 @@ describe('zoom state management', () => {
 describe('toggleZoom function', () => {
     let toggleZoom;
     let stateModule;
+    let animHarness;
 
     beforeEach(async () => {
         jest.resetModules();
         setupDom();
 
-        // Re-mock gsap for each test
-        gsapMock.timeline = jest.fn((opts) => ({
-            to: jest.fn().mockReturnThis(),
-            onComplete: opts?.onComplete,
-        }));
+        animHarness = createDeferredAnimationMock(false);
 
         // Import state and zoom from the same module cache
         stateModule = await import('../../../js/transactions/state.js');
@@ -151,24 +158,8 @@ describe('toggleZoom function', () => {
     });
 
     test('returns zoomed: true message when zooming in', async () => {
-        // Simulate the animation completing
-        const mockTimeline = {
-            to: jest.fn().mockReturnThis(),
-        };
-        /** @type {any} */
-        let completionCallback;
-        gsapMock.timeline = jest.fn((opts) => {
-            completionCallback = opts?.onComplete;
-            return mockTimeline;
-        });
-
         const resultPromise = toggleZoom();
-
-        // Trigger the completion callback
-        if (completionCallback) {
-            completionCallback();
-        }
-
+        animHarness.resolveAll();
         const result = await resultPromise;
 
         expect(result.zoomed).toBe(true);
@@ -179,23 +170,8 @@ describe('toggleZoom function', () => {
         // First set state to zoomed using the same module instance
         stateModule.setZoomed(true);
 
-        const mockTimeline = {
-            to: jest.fn().mockReturnThis(),
-        };
-        /** @type {any} */
-        let completionCallback;
-        gsapMock.timeline = jest.fn((opts) => {
-            completionCallback = opts?.onComplete;
-            return mockTimeline;
-        });
-
         const resultPromise = toggleZoom();
-
-        // Trigger the completion callback
-        if (completionCallback) {
-            completionCallback();
-        }
-
+        animHarness.resolveAll();
         const result = await resultPromise;
 
         expect(result.zoomed).toBe(false);
@@ -203,55 +179,32 @@ describe('toggleZoom function', () => {
     });
 
     test('is a no-op when called while animation is in progress', async () => {
-        const mockTimeline = {
-            to: jest.fn().mockReturnThis(),
-        };
-        /** @type {any} */
-        let completionCallback;
-        gsapMock.timeline = jest.fn((opts) => {
-            completionCallback = opts?.onComplete;
-            return mockTimeline;
-        });
-
         // First call - starts animation (don't resolve yet)
         const firstResult = toggleZoom();
+        const callsAfterFirst = animHarness.animateSpy.mock.calls.length;
 
         // Second call while first is still animating - should be a no-op
         const secondResult = await toggleZoom();
 
         expect(secondResult.message).toContain('animation in progress');
         expect(secondResult.zoomed).toBe(false); // unchanged from initial state
-
-        // gsap.timeline should only have been called once (for the first call)
-        expect(global.gsap.timeline).toHaveBeenCalledTimes(1);
+        expect(animHarness.animateSpy).toHaveBeenCalledTimes(callsAfterFirst);
 
         // Now complete the first animation
-        if (completionCallback) {
-            completionCallback();
-        }
+        animHarness.resolveAll();
         const first = await firstResult;
         expect(first.zoomed).toBe(true);
     });
 
     test('allows toggle after previous animation completes', async () => {
-        const mockTimeline = {
-            to: jest.fn().mockReturnThis(),
-        };
-        /** @type {any} */
-        let completionCallback;
-        gsapMock.timeline = jest.fn((opts) => {
-            completionCallback = opts?.onComplete;
-            return mockTimeline;
-        });
-
         // First call - zoom in
         const firstPromise = toggleZoom();
-        completionCallback();
+        animHarness.resolveAll();
         await firstPromise;
 
         // Second call - should work since first completed
         const secondPromise = toggleZoom();
-        completionCallback();
+        animHarness.resolveAll();
         const secondResult = await secondPromise;
 
         expect(secondResult.zoomed).toBe(false);
@@ -263,30 +216,12 @@ describe('toggleZoom function', () => {
         table.classList.remove('is-hidden');
         document.getElementById('runningAmountSection').classList.add('is-hidden');
 
-        const animationTargets = [];
-        /** @type {any} */
-        let completionCallback;
-
-        gsapMock.timeline = jest.fn((opts) => {
-            completionCallback = opts?.onComplete;
-            return {
-                to: jest.fn((target) => {
-                    animationTargets.push(target);
-                    return { to: jest.fn().mockReturnThis() }; // Needed for chaining
-                }),
-            };
-        });
-
         const togglePromise = toggleZoom();
-
-        // Trigger completion to resolve the promise
-        if (completionCallback) {
-            completionCallback();
-        }
-
+        const animatedTargets = animHarness.pending.map((item) => item.target);
+        animHarness.resolveAll();
         await togglePromise;
 
-        expect(animationTargets).toContain(table);
+        expect(animatedTargets).toContain(table);
         expect(table.classList.contains('chart-zoomed-out')).toBe(true);
     });
 });
@@ -295,7 +230,10 @@ describe('glass effect sync during zoom animation', () => {
     let toggleZoom;
     let stateModule;
     let glassEffect;
-    let capturedOpts;
+    let animHarness;
+    let rafCallbacks;
+    let originalRaf;
+    let originalCancelRaf;
 
     beforeEach(async () => {
         jest.resetModules();
@@ -312,11 +250,15 @@ describe('glass effect sync during zoom animation', () => {
             document.getElementById('terminal')
         ).glassEffect = glassEffect;
 
-        capturedOpts = null;
-        gsapMock.timeline = jest.fn((opts) => {
-            capturedOpts = opts;
-            return { to: jest.fn().mockReturnThis() };
+        animHarness = createDeferredAnimationMock(false);
+        rafCallbacks = [];
+        originalRaf = window.requestAnimationFrame;
+        originalCancelRaf = window.cancelAnimationFrame;
+        window.requestAnimationFrame = jest.fn((cb) => {
+            rafCallbacks.push(cb);
+            return rafCallbacks.length;
         });
+        window.cancelAnimationFrame = jest.fn();
 
         stateModule = await import('../../../js/transactions/state.js');
         stateModule.transactionState.isZoomed = false;
@@ -325,22 +267,27 @@ describe('glass effect sync during zoom animation', () => {
         toggleZoom = zoomModule.toggleZoom;
     });
 
+    afterEach(() => {
+        window.requestAnimationFrame = originalRaf;
+        window.cancelAnimationFrame = originalCancelRaf;
+    });
+
     test('zoom-in resizes the glass canvas on every animation tick, not just at the end', async () => {
         const promise = toggleZoom();
 
         expect(glassEffect.pauseResize).toHaveBeenCalledTimes(1);
-        expect(typeof capturedOpts.onUpdate).toBe('function');
+        expect(rafCallbacks.length).toBeGreaterThanOrEqual(1);
 
-        // Simulate three GSAP frames while the pane is still growing
-        capturedOpts.onUpdate();
-        capturedOpts.onUpdate();
-        capturedOpts.onUpdate();
+        // Simulate three animation frames while the pane is still growing
+        rafCallbacks.shift()();
+        rafCallbacks.shift()();
+        rafCallbacks.shift()();
 
         expect(glassEffect.syncResize).toHaveBeenCalledTimes(3);
         // The canvas must track the pane *before* the animation completes
         expect(glassEffect.resumeResize).not.toHaveBeenCalled();
 
-        capturedOpts.onComplete();
+        animHarness.resolveAll();
         await promise;
         expect(glassEffect.resumeResize).toHaveBeenCalledTimes(1);
     });
@@ -351,15 +298,15 @@ describe('glass effect sync during zoom animation', () => {
         const promise = toggleZoom();
 
         expect(glassEffect.pauseResize).toHaveBeenCalledTimes(1);
-        expect(typeof capturedOpts.onUpdate).toBe('function');
+        expect(rafCallbacks.length).toBeGreaterThanOrEqual(1);
 
-        capturedOpts.onUpdate();
-        capturedOpts.onUpdate();
+        rafCallbacks.shift()();
+        rafCallbacks.shift()();
 
         expect(glassEffect.syncResize).toHaveBeenCalledTimes(2);
         expect(glassEffect.resumeResize).not.toHaveBeenCalled();
 
-        capturedOpts.onComplete();
+        animHarness.resolveAll();
         await promise;
         expect(glassEffect.resumeResize).toHaveBeenCalledTimes(1);
     });
@@ -370,8 +317,8 @@ describe('glass effect sync during zoom animation', () => {
         ).glassEffect = null;
 
         const promise = toggleZoom();
-        capturedOpts.onUpdate?.();
-        capturedOpts.onComplete();
+        rafCallbacks.shift()?.();
+        animHarness.resolveAll();
         const result = await promise;
 
         expect(result.zoomed).toBe(true);
@@ -386,15 +333,7 @@ describe('zoom CSS classes', () => {
         jest.resetModules();
         setupDom();
 
-        let completionCallback;
-        gsapMock.timeline = jest.fn((opts) => {
-            completionCallback = opts?.onComplete;
-            // Immediately call the completion callback to test class application
-            setTimeout(() => completionCallback(), 0);
-            return {
-                to: jest.fn().mockReturnThis(),
-            };
-        });
+        createDeferredAnimationMock(true);
 
         stateModule = await import('../../../js/transactions/state.js');
         stateModule.transactionState.isZoomed = false;

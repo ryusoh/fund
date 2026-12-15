@@ -1,11 +1,8 @@
 // Custom cursor and UI enhancements
 import { initCursor } from './vendor/cursor.js';
 
-// Initialize cursor after DOM is ready and GSAP is loaded
+// Initialize cursor after DOM is ready
 function initCursorOnce() {
-    if (!window.gsap) {
-        return;
-    }
     const { cursor } = initCursor({
         cursor: {
             hoverTargets: 'a, button, .container li',
@@ -17,8 +14,7 @@ function initCursorOnce() {
     window.cursorInstances = { cursor };
 }
 
-// Module scripts are deferred, but we wait for DOMContentLoaded to ensure
-// GSAP (loaded via blocking script) is available and DOM is fully parsed
+// Module scripts are deferred; wait for DOMContentLoaded when still loading
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initCursorOnce);
 } else {

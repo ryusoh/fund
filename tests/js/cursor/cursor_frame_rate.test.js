@@ -41,13 +41,11 @@ describe('CustomCursor frame-rate independent easing', () => {
             addListener: jest.fn(),
             removeListener: jest.fn(),
         }));
-        window.gsap = /** @type {any} */ ({ set: jest.fn() });
         ({ CustomCursor } = await import('../../../js/vendor/cursor.js'));
     });
 
     afterAll(() => {
         window.matchMedia = originalMatchMedia;
-        delete window.gsap;
     });
 
     beforeEach(() => {

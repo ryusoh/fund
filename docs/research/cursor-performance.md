@@ -939,14 +939,14 @@ releaseForceHideCursor();
 
 ---
 
-### Work order 6 `[worthy — pending, P1]` — Decouple `cursor.js` and `cursor-init.js` from `window.gsap`
+### Work order 6 `[done]` — Decouple `cursor.js` and `cursor-init.js` from `window.gsap`
 
 - **Files:** [`js/vendor/cursor.js`](../../js/vendor/cursor.js), [`js/cursor-init.js`](../../js/cursor-init.js), [`tests/js/cursor/cursor_init_timing.test.js`](../../tests/js/cursor/cursor_init_timing.test.js)
 - **Why skipped:** `tests/js/cursor/cursor_init_timing.test.js:95-98` asserts `expect(cursorVendorContent).toContain('window.gsap')`. Removing GSAP references requires rewriting the test suite expectations concurrently; route to a stronger model.
 
 ---
 
-### Work order 7 `[worthy — pending, P1]` — Migrate `magnetic_nav.js` and `zoom.js` off GSAP & drop `gsap.min.js` from HTML
+### Work order 7 `[done]` — Migrate `magnetic_nav.js` and `zoom.js` off GSAP & drop `gsap.min.js` from HTML
 
 - **Audit (2026-12-15):** Worthy (P1) — eliminates a 70 KB synchronous vendor script loaded on all 4 HTML pages (`index.html`, `calendar/index.html`, `position/index.html`, `terminal/index.html`) that is only used by `cursor-init.js`, `magnetic_nav.js`, and `zoom.js`.
 
