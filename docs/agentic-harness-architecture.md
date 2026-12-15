@@ -220,6 +220,9 @@ graph TD
         DepCruiser["Dependency-Cruiser Isolation<br/>(.dependency-cruiser.cjs)"]
         ComplexityRatchet["Complexity Ratchet<br/>(Xenon + ESLint Bulk Suppressions)"]
         MutationTesting["Mutation Testing Ratchet<br/>(StrykerJS + Mutmut)"]
+        SchemaGate["Data Contracts<br/>(schemas/*.schema.json -> .d.ts)"]
+        SecurityAST["AST Security & CVE Gates<br/>(ESLint + Ruff S + Bandit + pip/npm-audit)"]
+        DocTruth["Doc-Truth & Context Budget<br/>(AGENTS.md <= 20KB + Make targets)"]
     end
 
     subgraph CI_Composite["3. Composite CI Gates"]
@@ -249,9 +252,9 @@ graph TD
     - Rejects stray bot artifacts (`pr_body.txt`, `pr_description.txt`, scratch files).
     - Enforces complexity ratchet integrity on `eslint-suppressions.json` (rejects new suppressions / count increases; lane-restricted to Architect `refactor` commits).
 
-#### 3. Gate Guard Idempotency (`scripts/agents/gate_guard.py`)
+#### 3. Gate Guard Idempotency & Telemetry (`scripts/agents/gate_guard.py`)
 
-- **Purpose**: Prevents unattended routines from wasting runs against an untouched worktree. Takes a hash snapshot before the run; blocks retrying red gates if the tree has not changed.
+- **Purpose**: Prevents unattended or interactive sessions from wasting runs against an untouched worktree (`snapshot` / `check`), and logs compact gate outcomes (`record`) to gitignored `.agents/state/gate_telemetry.jsonl` for `/retro` friction analysis.
 
 #### 4. Complexity Ratchet (Xenon + ESLint Bulk Suppressions)
 
@@ -269,35 +272,67 @@ graph TD
 - **Tool**: Dependency-Cruiser (`.dependency-cruiser.cjs`).
 - **Invariants**: Prohibits circular dependencies and strictly forbids cross-page imports (e.g. terminal code importing from calendar or position pages).
 
+#### 7. Shared Data Contracts (`make schema-check`, `make schema-types`)
+
+- **Scripts**: `scripts/agents/validate_data_schemas.py` and `scripts/agents/generate_schema_types.py`.
+- **Contract**: 22 JSON Schema Draft 2020-12 definitions under `schemas/` validate 45 generated/committed `data/` JSON files (`data/analysis/*.json`, `data/analysis/*.history.json`, `data/fund_data.json`, `data/holdings_details.json`, `data/fx_data.json`, `data/output/*.json`, `data/output/series/*.json`, `data/output/figures/*.json`).
+- **JS Integration**: `generate_schema_types.py` deterministically emits `js/types/data-contracts.d.ts` (auto-loaded by `jsconfig.json`) for JSDoc `@type` checking in `js/pages/analysis/` and `js/services/dataService.js`. Freshness is gated in `make precommit` and `.github/workflows/analysis-sync.yml`.
+
+#### 8. Native AST Security Ratchets & Dependency CVE Audits
+
+- **ESLint (`eslint.config.cjs`)**: Enforces `no-eval`, `no-implied-eval`, `no-new-func` in app/worker code; bans `innerHTML` / `outerHTML` / `insertAdjacentHTML` and `Math.random()` in `js/**/*.js` (outside 4 decorative ambient/glass modules); bans `origin.endsWith(...)` in `worker/**/*.js` to enforce `URL` + exact `hostname` CORS matching.
+- **Ruff `S` & Bandit**: `pyproject.toml` enables Ruff `S102`, `S110`, `S301`, `S307`, `S501`, `S602`, `S605`, `S608` (excluding vendored `scripts/filings/**`, `scripts/vendor/**`, and test harnesses), and `.pre-commit-config.yaml` runs `bandit -q -r scripts -lll` on `scripts/*.py` changes.
+- **CVE Audits**: `.github/workflows/npm-audit.yml` runs `npm audit --omit=dev --audit-level=high` and `pip-audit -r requirements.txt -r requirements-dev.txt` on push, PR, and daily schedule (kept out of `make precommit-fix` so upstream advisory outages do not flake routine PRs).
+
+#### 9. Doc-Truth, Context-Budget, and Toolchain Parity Gates
+
+- **Context Budget & Command Truth (`tests/python/test_doc_tool_references.py`)**: Enforces `AGENTS.md <= 20,000` bytes (preventing harness auto-load truncation; verbose landmines live in `docs/agents/subsystem-landmines.md`) and verifies every backticked `` `make <target>` `` in agent docs and skills exists in `Makefile`.
+- **Toolchain Parity (`tests/python/test_ci_parity.py`)**: Verifies `.python-version` (`3.12`) and `.nvmrc` (`24`) match `.github/workflows/ci.yml`.
+
 ---
 
-## 7. The Agent Skills & Slash Commands Engine
+## 7. Agent Skills, Canonical Subagents & Slash Commands Engine
 
-The repository organizes reusable workflows into **Agent Skills** following the open Agent Skills standard.
+The repository organizes reusable workflows into **Agent Skills** (`.agents/skills/`) and read-only **Subagent Definitions** (`.agents/agents/`):
 
 ```mermaid
 graph TD
-    SkillSource[".agents/skills/<name>/SKILL.md<br/>(Canonical Source of Truth)"]
+    SkillSource[".agents/skills/<name>/SKILL.md<br/>(Canonical Skills)"]
+    AgentSource[".agents/agents/<role>.md<br/>(Canonical Read-Only Subagents)"]
 
     subgraph Compilation_Pipeline["Autonomous Compilation Pipeline"]
         SyncScript["scripts/sync_commands.py<br/>(Compilation Engine)"]
-        TestSkills["tests/python/test_skills.py<br/>(Schema Validator)"]
+        TestSkills["tests/python/test_skills.py<br/>(Skill & Subagent Validator)"]
     end
 
     subgraph Targets["Generated Targets & Discovery"]
         ClaudeCommands[".claude/commands/<name>.md<br/>(Claude Slash Commands)"]
+        ClaudeAgents[".claude/agents/<role>.md<br/>(Claude Subagents)"]
         ClaudeSymlink[".claude/skills<br/>(Symlinked to ../.agents/skills)"]
     end
 
     subgraph CI_Gate["CI Freshness Verification"]
-        SyncCheck["make sync-check<br/>(Fails if .claude/commands is stale)"]
+        SyncCheck["make sync-check<br/>(Fails if .claude/commands or .claude/agents is stale)"]
     end
 
     SkillSource --> SyncScript --> ClaudeCommands
+    AgentSource --> SyncScript --> ClaudeAgents
     SkillSource --> ClaudeSymlink
     SkillSource --> TestSkills
+    AgentSource --> TestSkills
     ClaudeCommands --> SyncCheck
+    ClaudeAgents --> SyncCheck
 ```
+
+### Canonical Read-Only Subagents (`.agents/agents/`)
+
+Three strictly read-only roles (`disallowedTools: Edit, Write`) provide isolated context for recurring audit tasks without reproducing the retired unattended PR fleet:
+
+| Role                    | Purpose                                                                                           |
+| :---------------------- | :------------------------------------------------------------------------------------------------ |
+| **`blind-verifier`**    | Independent verification of thesis claims, scenario checkpoints, and SEC filing citations.        |
+| **`security-auditor`**  | Diff review against `docs/operations/security-and-cleanup-pitfalls.md` and repo-wide grep checks. |
+| **`contract-reviewer`** | Cross-layer Python/JS GH-7 math parity, directional triggers, and `schemas/*.schema.json` checks. |
 
 ### Canonical Skills Registry
 
@@ -315,9 +350,9 @@ graph TD
 
 ---
 
-## 8. Today's State-Oriented SDN Upgrades (Arista EOS & Google Jupiter/Orion)
+## 8. State-Oriented SDN Control Plane (Arista EOS & Google Jupiter/Orion)
 
-Today's architectural enhancement integrates the **Arista EOS SysDB** state separation model and **Google Jupiter / Orion SDN Control Plane** principles into the harness:
+The harness integrates the **Arista EOS SysDB** state separation model and **Google Jupiter / Orion SDN Control Plane** principles:
 
 ```mermaid
 graph TD
@@ -441,7 +476,9 @@ graph TD
 | make thinking-check                  | Scan for stream-of-consciousness comments        |
 | make bot-pr-check                    | Verify bot-authored commit hygiene               |
 | make depcheck                        | Verify JS modular dependency boundaries          |
-| make sync-check                      | Check generated Claude commands freshness        |
+| make schema-check                    | Validate data/*.json schemas & .d.ts freshness   |
+| make schema-types                    | Regenerate js/types/data-contracts.d.ts          |
+| make sync-check                      | Check generated Claude commands & agents         |
 | make mutate-js / mutate-py           | Run Stryker / Mutmut mutation test ratchets      |
 | /action-items <doc>                  | Compile findings doc into tagged work orders     |
 | /implement-action-items <doc>        | Execute work orders sequentially with commits    |
