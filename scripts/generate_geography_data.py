@@ -796,7 +796,7 @@ def save_chart_json(data, output_path):
         json.dump(data, f, separators=(",", ":"))
 
 
-def main():
+def main() -> None:
     """Main function to generate geography data."""
     print("Loading data...")
     holdings_df, prices_data, metadata = load_data()

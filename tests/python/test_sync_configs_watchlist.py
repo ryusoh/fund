@@ -103,7 +103,9 @@ class TestMainWatchlistIntegration:
         assert (sandbox / "screener_universe.json").exists()
         assert (sandbox / "screener_public.json").exists()
 
-    def test_build_ticker_history_with_pit_xbrl_eps_and_apply(self, monkeypatch):
+    def test_build_ticker_history_with_pit_xbrl_eps_and_apply(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setattr(
             sync_configs,
             "_load_legacy_weekly_prices",
