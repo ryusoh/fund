@@ -1398,8 +1398,47 @@ def apply_fail_open_backstop(
     return final_output
 
 
+def _held_dates_by_ticker(holdings_df: Optional[pd.DataFrame]) -> Dict[str, set[str]]:
+    if holdings_df is None or holdings_df.empty:
+        return {}
+    date_strs = pd.to_datetime(holdings_df.index).strftime("%Y-%m-%d")
+    held: Dict[str, set[str]] = {}
+    for col in holdings_df.columns:
+        mask = pd.to_numeric(holdings_df[col], errors="coerce").abs() > 0.01
+        held[str(col)] = set(date_strs[mask.to_numpy()])
+    return held
+
+
+def _carry_series_values(
+    prev_series: List[Any],
+    old_index: Dict[str, int],
+    last_old_date: Optional[str],
+    new_dates: List[str],
+    held_dates: Optional[set[str]],
+) -> List[Any]:
+    carried: List[Any] = []
+    last_val: Any = None
+    for d in new_dates:
+        if held_dates is not None and d not in held_dates:
+            last_val = None
+            carried.append(None)
+            continue
+        j = old_index.get(d)
+        if j is not None and j < len(prev_series):
+            val = prev_series[j]
+            last_val = val
+        elif last_old_date is not None and d > last_old_date:
+            val = last_val
+        else:
+            val = None
+        carried.append(val)
+    return carried
+
+
 def carry_forward_ticker_series(
-    final_output: Dict[str, Any], existing_pe_data: Optional[Dict[str, Any]]
+    final_output: Dict[str, Any],
+    existing_pe_data: Optional[Dict[str, Any]],
+    holdings_df: Optional[pd.DataFrame] = None,
 ) -> Dict[str, Any]:
     """Per-ticker fail-open for ticker_pe / ticker_weights / ticker_prices.
 
@@ -1409,10 +1448,11 @@ def carry_forward_ticker_series(
     file entirely — silently rewriting the whole historical curve without one
     of the portfolio's holdings. When a ticker had data in the previous file
     but this run produced nothing for it, rebuild its series from the previous
-    file date-aligned, forward-filling dates added since (the chart's trailing
-    tail stays continuous). Tickers with any fresh data are never touched.
-    Restored tickers also get their previous anchor price carried into
-    ticker_prices so the frontend's realtime scaling keeps the same EPS basis.
+    file date-aligned, preserving None on closed/unheld dates and forward-filling
+    only genuinely new tail dates when still active. Tickers with any fresh
+    data are never touched. Restored tickers also get their previous anchor
+    price carried into ticker_prices so the frontend's realtime scaling keeps
+    the same EPS basis.
     """
     if not isinstance(existing_pe_data, dict):
         return final_output
@@ -1421,6 +1461,8 @@ def carry_forward_ticker_series(
     if not isinstance(new_dates, list) or not isinstance(old_dates, list):
         return final_output
     old_index = {d: i for i, d in enumerate(old_dates)}
+    last_old_date = max(old_dates) if old_dates else None
+    held_by_ticker = _held_dates_by_ticker(holdings_df)
     restored_tickers = set()
     for key in ("ticker_pe", "ticker_weights"):
         prev_block = existing_pe_data.get(key)
@@ -1436,13 +1478,15 @@ def carry_forward_ticker_series(
             new_series = new_block.get(ticker)
             if isinstance(new_series, list) and any(v is not None for v in new_series):
                 continue  # fresh data — never overwrite
-            carried: List[Any] = []
-            last_val: Any = None
-            for d in new_dates:
-                j = old_index.get(d)
-                if j is not None and j < len(prev_series) and prev_series[j] is not None:
-                    last_val = prev_series[j]
-                carried.append(last_val)
+            carried = _carry_series_values(
+                prev_series,
+                old_index,
+                last_old_date,
+                new_dates,
+                held_by_ticker.get(ticker),
+            )
+            if not any(v is not None for v in carried):
+                continue
             new_block[ticker] = carried
             restored_tickers.add(ticker)
             print(
@@ -1849,7 +1893,9 @@ def main() -> None:
     # Per-ticker fail-open: a single flaky fetch must not erase a holding from
     # all of history (e.g. VT's trailingPE returning None rewrites the whole
     # curve without its largest-weight ticker).
-    final_output = carry_forward_ticker_series(final_output, existing_pe_data)
+    final_output = carry_forward_ticker_series(
+        final_output, existing_pe_data, holdings_df=holdings_df
+    )
 
     # Final safety net: never blank a block the previous file had just because
     # this run's fetch for it failed (e.g. benchmark_pe on a total scrape outage).

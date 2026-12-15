@@ -863,6 +863,53 @@ class TestGeneratePEData(unittest.TestCase):
         self.assertEqual(recompute_portfolio_pe_from_ticker_series(fresh), fresh)
         self.assertEqual(recompute_portfolio_pe_from_ticker_series({"dates": []}), {"dates": []})
 
+    def test_carry_forward_ticker_series_does_not_smear_closed_position_after_none(self):
+        from scripts.generate_pe_data import carry_forward_ticker_series
+
+        fresh = {
+            "dates": ["2023-07-31", "2023-08-01", "2023-09-13", "2023-09-14"],
+            "ticker_pe": {"GOOG": [20.0, 20.1, 20.2, 20.3]},
+            "ticker_weights": {"GOOG": [1.0, 1.0, 1.0, 1.0]},
+        }
+        existing = {
+            "dates": ["2023-07-31", "2023-08-01", "2023-09-13"],
+            "ticker_pe": {"CBZ": [25.0, 25.56, None]},
+            "ticker_weights": {"CBZ": [0.1, 0.1, None]},
+        }
+        result = carry_forward_ticker_series(fresh, existing)
+        self.assertEqual(result["ticker_pe"]["CBZ"], [25.0, 25.56, None, None])
+        self.assertEqual(result["ticker_weights"]["CBZ"], [0.1, 0.1, None, None])
+
+    def test_carry_forward_ticker_series_heals_smeared_closed_position_with_holdings(self):
+        from scripts.generate_pe_data import (
+            carry_forward_ticker_series,
+            recompute_portfolio_pe_from_ticker_series,
+        )
+
+        dates = ["2023-07-31", "2023-08-01", "2023-09-13", "2023-09-14"]
+        holdings_df = pd.DataFrame(
+            {"CBZ": [1.0, 1.0, 0.0, 0.0], "GOOG": [10.0, 10.0, 10.0, 10.0]},
+            index=pd.to_datetime(dates),
+        )
+        fresh = {
+            "dates": dates,
+            "portfolio_pe": [20.0, 20.0, 20.0, 20.0],
+            "ticker_pe": {"GOOG": [20.0, 20.0, 20.0, 20.0]},
+            "ticker_weights": {"GOOG": [0.9, 0.9, 1.0, 1.0]},
+        }
+        existing = {
+            "dates": ["2023-07-31", "2023-08-01", "2023-09-13"],
+            "ticker_pe": {"CBZ": [25.0, 25.56, 25.56]},
+            "ticker_weights": {"CBZ": [0.1, 0.1, 0.1]},
+        }
+        result = carry_forward_ticker_series(fresh, existing, holdings_df=holdings_df)
+        self.assertEqual(result["ticker_pe"]["CBZ"], [25.0, 25.56, None, None])
+        self.assertEqual(result["ticker_weights"]["CBZ"], [0.1, 0.1, None, None])
+
+        recomputed = recompute_portfolio_pe_from_ticker_series(result)
+        self.assertAlmostEqual(recomputed["portfolio_pe"][-1], 20.0, places=2)
+        self.assertAlmostEqual(recomputed["portfolio_pe"][-2], 20.0, places=2)
+
     @patch("scripts.generate_pe_data.HOLDINGS_DETAILS_PATH")
     def test_fetch_forward_pe_exception(self, mock_path):
         from scripts.generate_pe_data import fetch_forward_pe
