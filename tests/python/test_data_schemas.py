@@ -19,7 +19,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 def test_live_analysis_data_matches_schemas() -> None:
     checked, errors = validate_all(DEFAULT_SCHEMAS_DIR, DEFAULT_DATA_DIR)
-    assert checked >= 45
+    # 42 tracked JSON files on a fresh checkout; 45 when gitignored deploy figures exist.
+    assert checked >= 42
     assert errors == []
 
 
