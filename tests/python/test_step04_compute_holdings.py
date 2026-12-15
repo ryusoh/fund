@@ -6,6 +6,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -259,3 +260,37 @@ def test_main_does_not_write_partial_checkpoints_when_price_validation_fails(
 
     with pytest.raises(ValueError, match='Missing or invalid price'):
         step04.main()
+
+
+def test_committed_ledger_has_valid_prices_for_all_held_positions() -> None:
+    data_dir = PROJECT_ROOT / 'data'
+    transactions = pd.read_parquet(data_dir / 'checkpoints' / 'transactions_with_splits.parquet')
+    prices = pd.read_parquet(data_dir / 'historical_prices.parquet')
+    overrides = pd.read_parquet(data_dir / 'historical_prices_overrides.parquet')
+
+    transactions['trade_date'] = (
+        pd.to_datetime(transactions['trade_date']).dt.tz_localize(None).dt.normalize()
+    )
+    prices.index = pd.DatetimeIndex(prices.index).tz_localize(None).normalize()
+
+    date_index = pd.date_range(
+        start=transactions['trade_date'].min(), end=prices.index.max(), freq='D'
+    )
+    if not overrides.empty:
+        overrides = overrides.copy()
+        overrides['date'] = pd.to_datetime(overrides['date']).dt.tz_localize(None).dt.normalize()
+        overrides['ticker'] = overrides['ticker'].astype(str).str.upper()
+        override_pivot = overrides.pivot_table(
+            index='date', columns='ticker', values='adj_close', aggfunc='last'
+        ).reindex(date_index)
+        merged_prices = prices.reindex(date_index).combine_first(override_pivot).ffill()
+    else:
+        merged_prices = prices.reindex(date_index).ffill()
+
+    holdings = step04.build_holdings(transactions, date_index)
+    market_values = step04.compute_market_value(holdings, merged_prices)
+
+    assert len(market_values) == len(date_index)
+    assert market_values.notna().all()
+    assert np.isfinite(market_values).all()
+    assert (market_values >= 0).all()
