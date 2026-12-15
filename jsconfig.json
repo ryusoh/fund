@@ -24,7 +24,8 @@
         "js/config.js",
         "js/config/**/*.js",
         "js/utils/**/*.js",
-        "js/pages/performance/twrr.js"
+        "js/pages/performance/twrr.js",
+        "js/pages/analysis/bayes.js"
     ],
     "exclude": ["node_modules"]
 }

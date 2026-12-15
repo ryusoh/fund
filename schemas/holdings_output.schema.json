@@ -1,0 +1,26 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/holdings_output.schema.json",
+    "title": "HoldingsOutputPayload",
+    "description": "Computed holdings table rows keyed by display currency.",
+    "type": "object",
+    "additionalProperties": {
+        "type": "array",
+        "items": {
+            "$ref": "#/$defs/HoldingOutputRow"
+        }
+    },
+    "$defs": {
+        "HoldingOutputRow": {
+            "type": "object",
+            "required": ["security", "shares", "average_price", "total_cost"],
+            "additionalProperties": true,
+            "properties": {
+                "security": { "type": "string" },
+                "shares": { "type": "number" },
+                "average_price": { "type": "number" },
+                "total_cost": { "type": "number" }
+            }
+        }
+    }
+}

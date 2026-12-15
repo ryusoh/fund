@@ -1,0 +1,45 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/pe_ratio_figure.schema.json",
+    "title": "PeRatioFigurePayload",
+    "description": "Historical portfolio, per-ticker, and benchmark P/E series.",
+    "type": "object",
+    "required": ["dates", "portfolio_pe", "ticker_pe", "ticker_weights", "ticker_prices"],
+    "additionalProperties": true,
+    "properties": {
+        "dates": {
+            "type": "array",
+            "items": { "type": "string" }
+        },
+        "portfolio_pe": {
+            "type": "array",
+            "items": { "type": ["number", "null"] }
+        },
+        "ticker_pe": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "array",
+                "items": { "type": ["number", "null"] }
+            }
+        },
+        "ticker_weights": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "array",
+                "items": { "type": ["number", "null"] }
+            }
+        },
+        "ticker_prices": {
+            "type": "object",
+            "additionalProperties": { "type": ["number", "null"] }
+        },
+        "forward_pe": {
+            "type": "object",
+            "additionalProperties": true
+        },
+        "benchmark_pe": {
+            "type": "object",
+            "additionalProperties": true
+        }
+    }
+}

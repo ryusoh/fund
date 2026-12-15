@@ -1,5 +1,8 @@
 import { computeBrierScore } from './bayes.js';
 
+/** @typedef {import('@js/types/data-contracts').AnalysisTickerPayload} AnalysisTickerPayload */
+/** @typedef {import('@js/types/data-contracts').EventFlagItem} EventFlagItem */
+
 export const GH7_NODES = [
     -3.7504397177, -2.3667594107, -1.1544053947, 0.0, 1.1544053947, 2.3667594107, 3.7504397177,
 ];
@@ -692,6 +695,9 @@ function aggregateOutcomes(outcomes) {
     return { expectedMultiple, kellyReturns };
 }
 
+/**
+ * @param {AnalysisTickerPayload | Record<string, any>} config
+ */
 export function computeMetrics(config) {
     const preferences = getPreferences(config);
     const price = getEffectivePrice(config);
@@ -1316,9 +1322,9 @@ function buildBrokenDecision({
 }
 
 /**
- * @param {Record<string, any>} config
+ * @param {AnalysisTickerPayload | Record<string, any>} config
  * @param {Record<string, any> | null | undefined} metrics
- * @param {{ currentWeight?: number, eventFlags?: any[], flagsGeneratedAt?: string | number | null, nowMs?: number }} [options]
+ * @param {{ currentWeight?: number, eventFlags?: EventFlagItem[], flagsGeneratedAt?: string | number | null, nowMs?: number }} [options]
  */
 export function evaluateTickerDecision(
     config,

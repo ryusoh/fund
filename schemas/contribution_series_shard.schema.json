@@ -1,0 +1,23 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/contribution_series_shard.schema.json",
+    "title": "ContributionSeriesShardPayload",
+    "description": "Single-currency portfolio contribution time-series shard.",
+    "type": "array",
+    "items": {
+        "$ref": "#/$defs/ContributionShardPoint"
+    },
+    "$defs": {
+        "ContributionShardPoint": {
+            "type": "object",
+            "required": ["tradeDate", "amount", "orderType", "netAmount"],
+            "additionalProperties": true,
+            "properties": {
+                "tradeDate": { "type": "string" },
+                "amount": { "type": "number" },
+                "orderType": { "type": "string" },
+                "netAmount": { "type": "number" }
+            }
+        }
+    }
+}

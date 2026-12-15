@@ -1,0 +1,28 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/geography_aggregated.schema.json",
+    "title": "GeographyAggregatedPayload",
+    "description": "Latest portfolio geographic breakdown aggregated by continent, subregion, and country.",
+    "type": "object",
+    "required": ["dates", "latest_date", "by_continent", "by_subregion", "by_country"],
+    "additionalProperties": true,
+    "properties": {
+        "dates": {
+            "type": "array",
+            "items": { "type": "string" }
+        },
+        "latest_date": { "type": "string" },
+        "by_continent": {
+            "type": "object",
+            "additionalProperties": { "type": "number" }
+        },
+        "by_subregion": {
+            "type": "object",
+            "additionalProperties": { "type": "number" }
+        },
+        "by_country": {
+            "type": "object",
+            "additionalProperties": { "type": "number" }
+        }
+    }
+}

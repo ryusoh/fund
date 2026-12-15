@@ -1,0 +1,23 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/fx_daily_rates.schema.json",
+    "title": "FxDailyRatesPayload",
+    "description": "Historical daily FX rates indexed by ISO date.",
+    "type": "object",
+    "required": ["base", "currencies", "rates"],
+    "additionalProperties": true,
+    "properties": {
+        "base": { "type": "string" },
+        "currencies": {
+            "type": "array",
+            "items": { "type": "string" }
+        },
+        "rates": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "object",
+                "additionalProperties": { "type": "number" }
+            }
+        }
+    }
+}

@@ -1,0 +1,25 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/forward_pe_figure.schema.json",
+    "title": "ForwardPeFigurePayload",
+    "description": "Current portfolio, ticker, MSCI, and benchmark forward P/E snapshot.",
+    "type": "object",
+    "required": ["target_date", "portfolio_forward_pe", "ticker_forward_pe", "msci_pe_ratio"],
+    "additionalProperties": true,
+    "properties": {
+        "target_date": { "type": "string" },
+        "portfolio_forward_pe": { "type": ["number", "null"] },
+        "ticker_forward_pe": {
+            "type": "object",
+            "additionalProperties": { "type": ["number", "null"] }
+        },
+        "msci_pe_ratio": {
+            "type": "object",
+            "additionalProperties": { "type": ["number", "string", "null"] }
+        },
+        "benchmark_forward_pe": {
+            "type": "object",
+            "additionalProperties": { "type": ["number", "null"] }
+        }
+    }
+}

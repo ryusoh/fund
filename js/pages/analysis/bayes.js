@@ -3,8 +3,8 @@
  * Score = (1/N) * sum((probability - outcome)^2)
  * Lower is better: 0 is perfect calibration, 0.25 is random chance on 50/50.
  *
- * @param {Array<Object>} predictions - Array of prediction objects
- * @returns {{ count: number, brierScore: number, resolved: Array<Object> } | null}
+ * @param {Array<{ resolved?: boolean, outcome?: boolean | number | null, probability?: number, [key: string]: unknown }>} [predictions] - Array of prediction objects
+ * @returns {{ count: number, brierScore: number, resolved: Array<Record<string, unknown>> } | null}
  */
 export function computeBrierScore(predictions = []) {
     if (!Array.isArray(predictions) || predictions.length === 0) {

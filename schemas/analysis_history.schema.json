@@ -1,0 +1,84 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/analysis_history.schema.json",
+    "title": "AnalysisHistoryPayload",
+    "description": "Point-in-time historical price, EPS, and valuation band series for an analysis ticker.",
+    "type": "object",
+    "required": ["symbol", "asOf", "prices", "eps", "valuationHistory"],
+    "additionalProperties": true,
+    "properties": {
+        "symbol": { "type": "string", "minLength": 1 },
+        "asOf": { "type": "string" },
+        "priceBasis": { "type": ["string", "null"] },
+        "priceBasisVerified": { "type": ["boolean", "null"] },
+        "epsPointInTimeCertified": { "type": ["boolean", "null"] },
+        "prices": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/HistoryPricePoint"
+            }
+        },
+        "eps": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/HistoryEpsPoint"
+            }
+        },
+        "valuationHistory": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/ValuationHistoryPoint"
+            }
+        },
+        "peReferenceHistory": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/PeReferenceHistoryPoint"
+            }
+        }
+    },
+    "$defs": {
+        "HistoryPricePoint": {
+            "type": "object",
+            "required": ["d", "c"],
+            "additionalProperties": true,
+            "properties": {
+                "d": { "type": "string" },
+                "c": { "type": "number" }
+            }
+        },
+        "HistoryEpsPoint": {
+            "type": "object",
+            "required": ["d", "v"],
+            "additionalProperties": true,
+            "properties": {
+                "d": { "type": "string" },
+                "v": { "type": ["number", "null"] }
+            }
+        },
+        "ValuationHistoryPoint": {
+            "type": "object",
+            "required": ["d", "strongBuy", "buy", "fair", "sell"],
+            "additionalProperties": true,
+            "properties": {
+                "d": { "type": "string" },
+                "strongBuy": { "type": ["number", "null"] },
+                "buy": { "type": ["number", "null"] },
+                "fair": { "type": ["number", "null"] },
+                "sell": { "type": ["number", "null"] },
+                "eps": { "type": ["number", "null"] }
+            }
+        },
+        "PeReferenceHistoryPoint": {
+            "type": "object",
+            "required": ["d"],
+            "additionalProperties": true,
+            "properties": {
+                "d": { "type": "string" },
+                "p25": { "type": ["number", "null"] },
+                "median": { "type": ["number", "null"] },
+                "p75": { "type": ["number", "null"] }
+            }
+        }
+    }
+}

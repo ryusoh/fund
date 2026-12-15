@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/balance_series_shard.schema.json",
+    "title": "BalanceSeriesShardPayload",
+    "description": "Single-currency portfolio balance time-series shard.",
+    "type": "array",
+    "items": {
+        "$ref": "#/$defs/BalanceShardPoint"
+    },
+    "$defs": {
+        "BalanceShardPoint": {
+            "type": "object",
+            "required": ["date", "value"],
+            "additionalProperties": true,
+            "properties": {
+                "date": { "type": "string" },
+                "value": { "type": "number" }
+            }
+        }
+    }
+}

@@ -1,0 +1,24 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/balance_series.schema.json",
+    "title": "BalanceSeriesPayload",
+    "description": "Portfolio balance time series keyed by display currency.",
+    "type": "object",
+    "additionalProperties": {
+        "type": "array",
+        "items": {
+            "$ref": "#/$defs/DateValuePoint"
+        }
+    },
+    "$defs": {
+        "DateValuePoint": {
+            "type": "object",
+            "required": ["date", "value"],
+            "additionalProperties": true,
+            "properties": {
+                "date": { "type": "string" },
+                "value": { "type": "number" }
+            }
+        }
+    }
+}

@@ -376,7 +376,11 @@ function groupFlagsBySymbol(eventFlags) {
     return map;
 }
 
+/**
+ * @returns {Promise<void>}
+ */
 async function buildConfigs() {
+    /** @type {[import('@js/types/data-contracts').AnalysisIndexPayload, import('@js/types/data-contracts').HoldingsDetailsPayload, import('@js/types/data-contracts').EventFlagsPayload | null, import('@js/types/data-contracts').RiskPolicyPayload | null, any]} */
     const [analysisIndex, holdingsData, eventFlags, riskPolicy, realTimeData] = await Promise.all([
         fetchJson('../data/analysis/index.json'),
         fetchJson('../data/holdings_details.json'),

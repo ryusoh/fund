@@ -1,0 +1,37 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/twrr_figure.schema.json",
+    "title": "TwrrFigurePayload",
+    "description": "Plotly-compatible TWRR figure traces and metadata.",
+    "type": "object",
+    "required": ["data", "meta"],
+    "additionalProperties": true,
+    "properties": {
+        "data": {
+            "type": "array",
+            "items": {
+                "$ref": "#/$defs/TwrrTrace"
+            }
+        },
+        "meta": {
+            "type": "object",
+            "additionalProperties": true
+        }
+    },
+    "$defs": {
+        "TwrrTrace": {
+            "type": "object",
+            "required": ["name", "x"],
+            "additionalProperties": true,
+            "properties": {
+                "name": { "type": "string" },
+                "mode": { "type": ["string", "null"] },
+                "type": { "type": ["string", "null"] },
+                "x": {
+                    "type": "array",
+                    "items": { "type": "string" }
+                }
+            }
+        }
+    }
+}

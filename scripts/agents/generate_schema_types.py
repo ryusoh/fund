@@ -87,7 +87,7 @@ def _render_interface(name: str, schema: dict[str, Any]) -> list[str]:
     desc = schema.get("description")
     if isinstance(desc, str) and desc.strip():
         lines.append(f"/** {desc.strip()} */")
-    body = _object_ts_type(schema, indent=0)
+    body = _ts_type(schema, indent=0)
     if body.startswith("{"):
         lines.append(f"export interface {name} {body}")
     else:

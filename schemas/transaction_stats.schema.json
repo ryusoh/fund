@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/transaction_stats.schema.json",
+    "title": "TransactionStatsPayload",
+    "description": "Aggregated transaction counts and currency-converted totals.",
+    "type": "object",
+    "required": ["counts", "currency_values"],
+    "additionalProperties": true,
+    "properties": {
+        "counts": {
+            "type": "object",
+            "additionalProperties": { "type": "integer" }
+        },
+        "currency_values": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/$defs/CurrencyTransactionTotals"
+            }
+        }
+    },
+    "$defs": {
+        "CurrencyTransactionTotals": {
+            "type": "object",
+            "required": ["total_buy_amount", "total_sell_amount", "net_contributions"],
+            "additionalProperties": true,
+            "properties": {
+                "total_buy_amount": { "type": "number" },
+                "total_sell_amount": { "type": "number" },
+                "net_contributions": { "type": "number" }
+            }
+        }
+    }
+}

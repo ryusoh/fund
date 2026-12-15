@@ -46,6 +46,20 @@ def resolve_schema_targets(
         ("figure_series.schema.json", data_dir / "output" / "figures" / "composition.json"),
         ("figure_series.schema.json", data_dir / "output" / "figures" / "sectors.json"),
         ("figure_series.schema.json", data_dir / "output" / "figures" / "marketcap.json"),
+        ("figure_series.schema.json", data_dir / "output" / "figures" / "geography.json"),
+        ("balance_series.schema.json", data_dir / "output" / "balance_series.json"),
+        ("contribution_series.schema.json", data_dir / "output" / "contribution_series.json"),
+        ("performance_series.schema.json", data_dir / "output" / "performance_series.json"),
+        ("holdings_output.schema.json", data_dir / "output" / "holdings.json"),
+        ("transaction_stats.schema.json", data_dir / "output" / "transaction_stats.json"),
+        ("fx_daily_rates.schema.json", data_dir / "output" / "fx_daily_rates.json"),
+        ("twrr_figure.schema.json", data_dir / "output" / "figures" / "twrr.json"),
+        ("pe_ratio_figure.schema.json", data_dir / "output" / "figures" / "pe_ratio.json"),
+        ("forward_pe_figure.schema.json", data_dir / "output" / "figures" / "forward_pe.json"),
+        (
+            "geography_aggregated.schema.json",
+            data_dir / "output" / "figures" / "geography_aggregated.json",
+        ),
     )
     for schema_name, data_path in fixed_mappings:
         schema_path = schemas_dir / schema_name
@@ -53,13 +67,28 @@ def resolve_schema_targets(
             pairs.append((schema_path, data_path))
 
     ticker_schema = schemas_dir / "analysis_ticker.schema.json"
-    if ticker_schema.is_file() and analysis_dir.is_dir():
+    history_schema = schemas_dir / "analysis_history.schema.json"
+    if analysis_dir.is_dir():
         for data_path in sorted(analysis_dir.glob("*.json")):
             if data_path.name in NON_TICKER_ANALYSIS_FILES:
                 continue
             if data_path.name.endswith(".history.json"):
+                if history_schema.is_file():
+                    pairs.append((history_schema, data_path))
                 continue
-            pairs.append((ticker_schema, data_path))
+            if ticker_schema.is_file():
+                pairs.append((ticker_schema, data_path))
+
+    series_dir = data_dir / "output" / "series"
+    bal_shard_schema = schemas_dir / "balance_series_shard.schema.json"
+    contrib_shard_schema = schemas_dir / "contribution_series_shard.schema.json"
+    if series_dir.is_dir():
+        if bal_shard_schema.is_file():
+            for data_path in sorted(series_dir.glob("balance_series-*.json")):
+                pairs.append((bal_shard_schema, data_path))
+        if contrib_shard_schema.is_file():
+            for data_path in sorted(series_dir.glob("contribution_series-*.json")):
+                pairs.append((contrib_shard_schema, data_path))
 
     return pairs
 

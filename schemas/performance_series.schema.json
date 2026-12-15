@@ -1,0 +1,24 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/performance_series.schema.json",
+    "title": "PerformanceSeriesPayload",
+    "description": "TWRR performance series keyed by fund/benchmark symbol.",
+    "type": "object",
+    "additionalProperties": {
+        "type": "array",
+        "items": {
+            "$ref": "#/$defs/PerformancePoint"
+        }
+    },
+    "$defs": {
+        "PerformancePoint": {
+            "type": "object",
+            "required": ["date", "value"],
+            "additionalProperties": true,
+            "properties": {
+                "date": { "type": "string" },
+                "value": { "type": "number" }
+            }
+        }
+    }
+}

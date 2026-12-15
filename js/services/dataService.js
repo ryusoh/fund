@@ -44,6 +44,7 @@ async function fetchJSON(url, { cacheBust = false } = {}) {
 }
 
 export async function fetchPortfolioData() {
+    /** @type {import('@js/types/data-contracts').HoldingsDetailsPayload} */
     const holdingsDetails = await fetchJSON(HOLDINGS_DETAILS_URL);
     const symbols = holdingsDetails ? Object.keys(holdingsDetails).join(',') : '';
 
@@ -585,7 +586,7 @@ function alignDayChangeStacks() {
         }
         let maxWidth = 0;
         for (let j = 0; j < stacks.length; j++) {
-            const stack = stacks[j];
+            const stack = /** @type {HTMLElement} */ (stacks[j]);
             stack.style.width = '';
             maxWidth = Math.max(maxWidth, stack.scrollWidth);
         }
@@ -598,7 +599,7 @@ function alignDayChangeStacks() {
             continue;
         }
         for (let i = 0; i < stacks.length; i++) {
-            const stack = stacks[i];
+            const stack = /** @type {HTMLElement} */ (stacks[i]);
             stack.style.width = `${maxWidth}px`;
         }
     }
@@ -1221,7 +1222,7 @@ function _updatePerColumn(marketRatiosByTicker, sortedHoldings) {
     const rows = document.querySelectorAll('table tbody tr');
     const holdingByTicker = new Map(sortedHoldings.map((h) => [h.ticker, h]));
     for (let i = 0; i < rows.length; i++) {
-        const row = rows[i];
+        const row = /** @type {HTMLElement} */ (rows[i]);
         const ticker = row.dataset.ticker;
         if (!ticker) {
             continue;

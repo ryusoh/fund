@@ -672,7 +672,7 @@ An earlier standalone review (2026-08-27, updated 2026-11-12 for Jules retiremen
 - **Semgrep (WO #7):** Revisit only if the frontend starts rendering untrusted third-party HTML or supply-chain attacks bypass `npm-audit.yml` + native ESLint/Ruff/Bandit gates.
 - **CPG / Vector index / `symbols.json` (WO #10):** Revisit only if `/retro` telemetry shows codebase discovery burning significant session turns (e.g., repo scales toward ~500k LOC).
 
-**Optional follow-ons (not yet done):**
+**Optional follow-ons (`[done]`):**
 
-1. **JS consumer `@type` adoption:** Incrementally annotate `js/pages/analysis/decision.js`, `js/pages/analysis/lab.js`, and `js/services/dataService.js` against `js/types/data-contracts.d.ts` as those modules graduate onto the `jsconfig.json` whitelist.
-2. **Tier 3 JSON Schemas:** Extend `schemas/` beyond the 18 currently validated files to cover `data/output/*.json` series and `data/analysis/*.history.json` payloads if those schemas churn.
+1. **JS consumer `@type` adoption `[done]`:** Graduated `js/pages/analysis/bayes.js` onto the `jsconfig.json` strict whitelist (0 errors, lowering `tests/js/.typecheck-baseline` from 804 to 801) and added `@js/types/data-contracts` JSDoc `@typedef` / `@type` annotations in `js/pages/analysis/decision.js`, `js/pages/analysis/lab.js`, and `js/services/dataService.js`.
+2. **Tier 3 JSON Schemas `[done]`:** Extended `schemas/` to 22 schemas covering 45 `data/` JSON files (`data/analysis/*.history.json`, `data/output/*.json`, `data/output/series/*.json`, and `data/output/figures/*.json`).
