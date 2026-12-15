@@ -11,7 +11,7 @@ function createDeferredAnimationMock(autoResolve = false) {
         const finished = autoResolve
             ? Promise.resolve()
             : new Promise((resolve) => {
-                  resolveFn = resolve;
+                  resolveFn = /** @type {() => void} */ (resolve);
               });
         pending.push({ target: this, resolve: resolveFn });
         return { finished, cancel: jest.fn() };
@@ -254,10 +254,14 @@ describe('glass effect sync during zoom animation', () => {
         rafCallbacks = [];
         originalRaf = window.requestAnimationFrame;
         originalCancelRaf = window.cancelAnimationFrame;
-        window.requestAnimationFrame = jest.fn((cb) => {
-            rafCallbacks.push(cb);
-            return rafCallbacks.length;
-        });
+        window.requestAnimationFrame = /** @type {typeof requestAnimationFrame} */ (
+            /** @type {unknown} */ (
+                jest.fn((cb) => {
+                    rafCallbacks.push(cb);
+                    return rafCallbacks.length;
+                })
+            )
+        );
         window.cancelAnimationFrame = jest.fn();
 
         stateModule = await import('../../../js/transactions/state.js');

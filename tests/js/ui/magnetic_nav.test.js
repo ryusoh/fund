@@ -27,7 +27,9 @@ describe('Magnetic Nav', () => {
         `;
 
         animateMock = jest.fn(() => ({ finished: Promise.resolve(), cancel: jest.fn() }));
-        Element.prototype.animate = animateMock;
+        Element.prototype.animate = /** @type {typeof Element.prototype.animate} */ (
+            /** @type {unknown} */ (animateMock)
+        );
 
         // Reset touch mock
         delete window.ontouchstart;
@@ -39,12 +41,15 @@ describe('Magnetic Nav', () => {
         const firstLi = document.querySelector('li');
 
         // Mock getBoundingClientRect
-        firstLi.getBoundingClientRect = jest.fn(() => ({
-            left: 0,
-            top: 0,
-            width: 100,
-            height: 100,
-        }));
+        firstLi.getBoundingClientRect = jest.fn(
+            () =>
+                /** @type {DOMRect} */ ({
+                    left: 0,
+                    top: 0,
+                    width: 100,
+                    height: 100,
+                })
+        );
 
         const mouseMoveEvent = new MouseEvent('mousemove', {
             clientX: 60,
@@ -60,11 +65,13 @@ describe('Magnetic Nav', () => {
     });
 
     it('should not attach listeners on touch devices', () => {
-        window.ontouchstart = true;
+        /** @type {any} */ (window).ontouchstart = true;
         initMagneticNav();
 
         const firstLi = document.querySelector('li');
-        firstLi.getBoundingClientRect = jest.fn(() => ({ width: 100, height: 100 }));
+        firstLi.getBoundingClientRect = jest.fn(
+            () => /** @type {DOMRect} */ ({ width: 100, height: 100 })
+        );
 
         const mouseMoveEvent = new MouseEvent('mousemove', { clientX: 60, clientY: 60 });
         firstLi.dispatchEvent(mouseMoveEvent);
@@ -76,12 +83,15 @@ describe('Magnetic Nav', () => {
         initMagneticNav();
         const currencyBtn = document.querySelector('#currencyToggleContainer .currency-toggle');
 
-        currencyBtn.getBoundingClientRect = jest.fn(() => ({
-            left: 0,
-            top: 0,
-            width: 30,
-            height: 30,
-        }));
+        currencyBtn.getBoundingClientRect = jest.fn(
+            () =>
+                /** @type {DOMRect} */ ({
+                    left: 0,
+                    top: 0,
+                    width: 30,
+                    height: 30,
+                })
+        );
 
         const mouseMoveEvent = new MouseEvent('mousemove', {
             clientX: 20,
@@ -107,12 +117,15 @@ describe('Magnetic Nav', () => {
         initMagneticNav();
         const calBtn = document.querySelector('#calendar-navigation-controls .cal-nav-btn');
 
-        calBtn.getBoundingClientRect = jest.fn(() => ({
-            left: 0,
-            top: 0,
-            width: 30,
-            height: 30,
-        }));
+        calBtn.getBoundingClientRect = jest.fn(
+            () =>
+                /** @type {DOMRect} */ ({
+                    left: 0,
+                    top: 0,
+                    width: 30,
+                    height: 30,
+                })
+        );
 
         const mouseMoveEvent = new MouseEvent('mousemove', {
             clientX: 20,

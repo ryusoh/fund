@@ -32,6 +32,7 @@ export function initMagneticNav() {
 
     magneticElements.forEach((el) => {
         el.addEventListener('mousemove', (e) => {
+            const mouseEvent = /** @type {MouseEvent} */ (e);
             const rect = el.getBoundingClientRect();
 
             // Calculate center of element
@@ -39,8 +40,8 @@ export function initMagneticNav() {
             const centerY = rect.top + rect.height / 2;
 
             // Calculate distance from center to cursor
-            const distX = e.clientX - centerX;
-            const distY = e.clientY - centerY;
+            const distX = mouseEvent.clientX - centerX;
+            const distY = mouseEvent.clientY - centerY;
 
             // Strength of pull factor (lower = less pull)
             const strength = 0.4;

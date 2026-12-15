@@ -83,7 +83,7 @@ async function runWithGlassSync(terminal, animations) {
 
 /**
  * Gets the elements needed for zoom transitions.
- * @returns {{terminal: Element, chart: Element, terminalOutput: Element} | null}
+ * @returns {{terminal: HTMLElement, chart: HTMLElement | null, terminalOutput: HTMLElement} | null}
  */
 function getZoomElements() {
     const terminal = document.getElementById('terminal');
@@ -141,9 +141,9 @@ function calculateZoomedOutputHeight(terminal, chart, terminalOutput) {
 
 /**
  * Animates terminal zoom-in (expand terminal, fade out chart).
- * @param {Element} terminal
- * @param {Element} chart
- * @param {Element} terminalOutput
+ * @param {HTMLElement} terminal
+ * @param {HTMLElement | null} chart
+ * @param {HTMLElement} terminalOutput
  * @returns {Promise<void>}
  */
 async function animateZoomIn(terminal, chart, terminalOutput) {
@@ -151,7 +151,7 @@ async function animateZoomIn(terminal, chart, terminalOutput) {
     const targetHeight = calculateZoomedOutputHeight(terminal, chart, terminalOutput);
 
     // Store original height for restoration
-    terminalOutput.dataset.originalHeight = startHeight;
+    terminalOutput.dataset.originalHeight = String(startHeight);
 
     const animations = [];
     const fadeTargets = [
@@ -208,9 +208,9 @@ async function animateZoomIn(terminal, chart, terminalOutput) {
 
 /**
  * Animates terminal zoom-out (collapse terminal, fade in chart).
- * @param {Element} terminal
- * @param {Element} chart
- * @param {Element} terminalOutput
+ * @param {HTMLElement} terminal
+ * @param {HTMLElement | null} chart
+ * @param {HTMLElement} terminalOutput
  * @returns {Promise<void>}
  */
 async function animateZoomOut(terminal, chart, terminalOutput) {

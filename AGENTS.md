@@ -188,9 +188,10 @@ visual is a draft marked "visual review required".
   JS test.
 - `make type` runs mypy (blocking) and JS `tsc` (blocking — CI-enforced via
   `tsc-js` and `tsc-js-tests-ratchet`; `docs/frontend/js-typing-strategy.md`).
-  When touching a JS file or JS test, clear any `tsc` errors in that file along
-  the way and lower `tests/js/.typecheck-baseline` to the new count until it
-  reaches `0`.
+  When touching a JS file or JS test, **fix every `tsc` diagnostic printed for
+  that file** (do not ignore per-file `error TS...` output just because the
+  global count is `<= baseline`) and lower `tests/js/.typecheck-baseline` to the
+  new count until it reaches `0`.
 - Python tools (`ruff`, `black`, `mypy`, `pytest`, `diff-cover`) live in
   `venv/bin/`. A linked worktree has no local `venv/`: `make` resolves the
   main checkout's, and direct calls use
