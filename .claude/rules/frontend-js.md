@@ -9,7 +9,7 @@ paths:
 
 # Frontend JS & TypeScript Rules
 
-- **Type checking (`tsc`):** Always invoke `./node_modules/typescript5/bin/tsc` (or `npm run typecheck:js` / `make type`) — never bare `tsc` or `npx tsc` (both `typescript` 7.x preview and `typescript5` 5.9 alias claim `node_modules/.bin/tsc`). See `docs/frontend/js-typing-strategy.md`.
+- **Type checking (`tsc`):** Always invoke `./node_modules/typescript5/bin/tsc` (or `npm run typecheck:js` / `make type`) — never bare `tsc` or `npx tsc` (both `typescript` 7.x preview and `typescript5` 5.9 alias claim `node_modules/.bin/tsc`). Target is pre-ES2022: use `Object.prototype.hasOwnProperty.call(...)` instead of `Object.hasOwn`, and `async` callbacks in `mockGlobalFetch`. See `docs/frontend/js-typing-strategy.md`.
 - **Per-file `tsc` discipline:** When touching a JS file or JS test, fix **every** `tsc` diagnostic printed for that file (do not ignore per-file `error TS...` output just because the global count is `<= baseline`) and lower `tests/js/.typecheck-baseline` to the new count until it reaches `0`.
 - **ESLint & complexity:** `eslint --max-warnings=0`; new JS functions must stay `complexity <= 20`. Format only touched files — repo-wide formatter runs rewrite `eslint-suppressions.json` (suppressions only shrink via `npx eslint --prune-suppressions`).
 - **Scoped checks:** `make check-js FILES="<paths>"` (eslint --fix + whitelist tsc + test-type ratchet) and `make test-js FILE=<path/to/test>` (or `npx jest <path/to/test>`). `make depcheck` enforces JS module boundaries. `make mutate-js MUTATE=<path>` is manual only.

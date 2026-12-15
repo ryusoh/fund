@@ -96,12 +96,13 @@ cleanly. Treat it as coarse grounding, not proof.
   Claims sourced from an older filing then FAIL at 0%, and PASSes can anchor on
   non-number-bearing boilerplate spans. Always pass `--doc fil_<accession>`;
   check that matched spans actually contain the claim's numbers.
-- **Large HTML prospectuses (S-1/424B4) have no processor**: `sections` and
-  `verify` on an ~8.5MB S-1 raise `ValueError: no usable processor found`
-  (reproduced 3/3). Workaround: direct text extraction of the cached `.htm`
-  under `~/.cache/filings/portfolio/<T>/filings/fil_<accession>/` (strip tags,
-  regex the number with context) — verbatim quotes from that file are an
-  acceptable confirm-pass substitute.
+- **Large HTML prospectuses (S-1/424B4) fall back to `raw_html` chunking**:
+  when `FinsToolService` raises `ValueError: no usable processor found`,
+  `sections`, `read`, and `verify` now fall back to stripping and chunking the
+  cached `.htm` files under
+  `<workspace>/portfolio/<T>/filings/fil_<accession>/` (`fallback: "raw_html"`).
 - `ingest` pulls only the **latest filing per form** — an original S-1 is not
-  fetched once a refiled S-1 exists; the 8-K exhibit 99.1 (earnings release) is
-  not downloaded either (body only).
+  fetched once a refiled S-1 exists. For `8-K`, `ingest --forms 8-K` now also
+  downloads `EX-99*` HTML exhibits (including Exhibit 99.1 earnings releases),
+  and `verify` falls back to searching cached exhibit HTML when the 8-K cover
+  sheet returns 0 matches.
