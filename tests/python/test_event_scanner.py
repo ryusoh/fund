@@ -412,3 +412,22 @@ def test_scan_upcoming_earnings_window_and_contract(
         "date": "2026-06-20",
         "daysUntil": 5,
     } in dumped["flags"]
+
+
+def test_scan_edgar_leg_flags_20f_and_6k(
+    fake_downloader: type[_FakeDownloader], analysis_dir: Path
+) -> None:
+    import datetime as dt
+
+    fake_downloader.payload = _submissions(
+        [
+            ("20-F", "2026-06-10", "0001111111-26-000001", "pdd-20f.htm"),
+            ("6-K", "2026-06-12", "0001111111-26-000002", "pdd-6k.htm"),
+            ("4", "2026-06-12", "0001111111-26-000003", "insider.xml"),
+        ]
+    )
+    flags = scan_edgar_leg(["PDD"], analysis_dir, dt.date(2026, 6, 15), lookback_days=14)
+    assert [(f["form"], f["filing_date"]) for f in flags] == [
+        ("20-F", "2026-06-10"),
+        ("6-K", "2026-06-12"),
+    ]

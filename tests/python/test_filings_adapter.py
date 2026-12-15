@@ -686,3 +686,96 @@ def test_cli_sections_flags(capsys, monkeypatch) -> None:
         out_filter = capsys.readouterr().out
         assert "1 matching of 30 items" in out_filter
         assert "s_28_eq" in out_filter
+
+
+def test_ingest_8k_collects_exhibit_99_1(tmp_path: Path) -> None:
+    from scripts.filings.fins.downloaders.sec_downloader import RemoteFileDescriptor
+
+    downloader = MagicMock()
+    downloader.normalize_ticker.side_effect = lambda t: t.upper()
+    downloader.resolve_company = AsyncMock(
+        return_value=("0001654954", "Aehr Test Systems", "0001654954")
+    )
+    downloader.fetch_submissions = AsyncMock(
+        return_value={
+            "filings": {
+                "recent": {
+                    "form": ["8-K"],
+                    "filingDate": ["2026-07-10"],
+                    "reportDate": ["2026-07-10"],
+                    "accessionNumber": ["0001654954-26-000111"],
+                    "primaryDocument": ["aehr8k.htm"],
+                }
+            }
+        }
+    )
+    downloader.list_filing_files = AsyncMock(
+        return_value=[
+            RemoteFileDescriptor(
+                name="aehr8k.htm",
+                source_url="https://www.sec.gov/Archives/edgar/data/1654954/000165495426000111/aehr8k.htm",
+                http_etag=None,
+                http_last_modified=None,
+                remote_size=1000,
+            )
+        ]
+    )
+    downloader._try_fetch_index_items = AsyncMock(
+        return_value=[
+            {"name": "aehr8k.htm", "type": "8-K"},
+            {"name": "ex99_1.htm", "type": "EX-99.1"},
+        ]
+    )
+    downloader.download_files = AsyncMock(return_value=None)
+    downloader.close = AsyncMock(return_value=None)
+
+    file_store = MagicMock()
+    with (
+        patch("scripts.analysis.filings_adapter.SecDownloader", return_value=downloader),
+        patch("scripts.analysis.filings_adapter.LocalFileStore", return_value=file_store),
+        patch("scripts.analysis.filings_adapter.FsCompanyMetaRepository"),
+        patch("scripts.analysis.filings_adapter.FsSourceDocumentRepository") as mock_repo,
+    ):
+        mock_repo.return_value.list_source_document_ids.return_value = []
+        ingested = ingest_ticker("aehr", forms=("8-K",), workspace_root=tmp_path)
+
+    assert len(ingested) == 1
+    remote_files = downloader.download_files.call_args.kwargs["remote_files"]
+    assert [f.name for f in remote_files] == ["aehr8k.htm", "ex99_1.htm"]
+
+
+def test_large_html_fallback_sections_read_verify(tmp_path: Path) -> None:
+    filing_dir = tmp_path / "portfolio" / "CBRS" / "filings" / "fil_0001"
+    filing_dir.mkdir(parents=True)
+    (filing_dir / "s1.htm").write_text(
+        "<html><body><h1>Business</h1>"
+        "<p>Cerebras recorded revenue of $136.4 million in 2024 with 87% concentration.</p>"
+        "</body></html>",
+        encoding="utf-8",
+    )
+
+    mock_service = MagicMock()
+    mock_service._adapter_workspace = tmp_path
+    mock_service.get_document_sections.side_effect = ValueError("no usable processor found: s1.htm")
+    mock_service.read_section.side_effect = ValueError("no usable processor found: s1.htm")
+    mock_service.search_document.side_effect = ValueError("no usable processor found: s1.htm")
+
+    sec_tree = get_document_sections_tree(mock_service, "CBRS", document_id="fil_0001")
+    assert sec_tree["citation"]["fallback"] == "raw_html"
+    assert len(sec_tree["sections"]) == 1
+    ref = sec_tree["sections"][0]["ref"]
+    assert ref.startswith("raw_")
+
+    section_body = read_filing_section(mock_service, "CBRS", ref, document_id="fil_0001")
+    assert "136.4 million" in section_body["content"]
+
+    verify_res = verify_claim_against_filing(
+        mock_service,
+        "CBRS",
+        "Cerebras recorded revenue of $136.4 million in 2024",
+        document_id="fil_0001",
+    )
+    assert verify_res["verified"] is True
+    assert verify_res["confidence"] >= 0.60
+    assert verify_res["numbers_anchored"] is True
+    assert verify_res["citation"]["fallback"] == "raw_html"

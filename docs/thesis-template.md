@@ -97,6 +97,14 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 - Alignment:
     - {{Insider ownership, comp structure, governance red flags or positives}}
 
+#### Cross-quarter management claim tracker
+
+Track key operating commitments and guidance across quarters (never backfill later outcomes into earlier quarters; distinguish _"not discussed"_ from _"transcript unavailable"_):
+
+| Quarter / Event | Operating Question | Management Claim & Conditions | Subsequent Actions & Verified Outcome | Delta (`continued` / `strengthened` / `narrowed` / `pivoted` / `retracted` / `unverified`) |
+| --------------- | ------------------ | ----------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| {{YYYY-QX}}     | {{Topic}}          | {{Verbatim/anchored claim}}   | {{Observed actions/results to date}}  | {{Delta}}                                                                                  |
+
 ---
 
 ## 3. Key Drivers & Risk Map

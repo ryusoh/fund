@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import html
 import json
 import os
 import re
 from pathlib import Path
 from typing import Any, Optional
+from weakref import WeakKeyDictionary
 
 from scripts.filings.fins.domain.document_models import (
     CompanyMeta,
@@ -23,7 +25,12 @@ from scripts.filings.fins.domain.document_models import (
     now_iso8601,
 )
 from scripts.filings.fins.domain.enums import SourceKind
-from scripts.filings.fins.downloaders.sec_downloader import SecDownloader
+from scripts.filings.fins.downloaders.sec_downloader import (
+    ARCHIVES_BASE,
+    RemoteFileDescriptor,
+    SecDownloader,
+    pick_exhibit_files,
+)
 from scripts.filings.fins.processors.registry import build_fins_processor_registry
 from scripts.filings.fins.storage.fs_company_meta_repository import FsCompanyMetaRepository
 from scripts.filings.fins.storage.fs_processed_document_repository import (
@@ -36,6 +43,7 @@ from scripts.filings.fins.storage.local_file_store import LocalFileStore
 from scripts.filings.fins.tools.service import FinsToolService
 
 DEFAULT_INGEST_FORMS = ("10-K", "10-Q")
+_SERVICE_WORKSPACES: WeakKeyDictionary[Any, Path] = WeakKeyDictionary()
 
 
 def resolve_workspace(override: Optional[Path | str] = None) -> Path:
@@ -65,12 +73,14 @@ def build_filings_service(workspace_root: Optional[Path | str] = None) -> FinsTo
     processed_repo = FsProcessedDocumentRepository(workspace)
     registry = build_fins_processor_registry()
 
-    return FinsToolService(
+    service = FinsToolService(
         company_repository=company_repo,
         source_repository=source_repo,
         processed_repository=processed_repo,
         processor_registry=registry,
     )
+    _SERVICE_WORKSPACES[service] = workspace
+    return service
 
 
 def list_ticker_filings(service: FinsToolService, ticker: str) -> list[dict[str, Any]]:
@@ -98,12 +108,48 @@ def _infer_fiscal_context(
         return None, None
     year = int(report_date[:4])
     month = int(report_date[5:7])
-    if form_type == "10-K":
+    if form_type in {"10-K", "20-F"}:
         return year, "FY"
     months_since_fy_end = (month - fy_end_month) % 12
     quarter = 4 if months_since_fy_end == 0 else min(4, (months_since_fy_end + 2) // 3)
     fiscal_year = year + (1 if fy_end_month < 12 and month > fy_end_month else 0)
     return fiscal_year, f"Q{quarter}"
+
+
+async def _collect_8k_exhibit_descriptors(
+    downloader: SecDownloader,
+    *,
+    cik: str,
+    accession_no_dash: str,
+    existing_names: set[str],
+) -> list[RemoteFileDescriptor]:
+    """Fetch EX-99* (e.g. Exhibit 99.1 earnings release) descriptors for 8-K filings."""
+    fetch_items = getattr(downloader, "_try_fetch_index_items", None)
+    if not callable(fetch_items):
+        return []
+    index_items = await fetch_items(cik=cik, accession_no_dash=accession_no_dash)
+    if not isinstance(index_items, list):
+        return []
+    exhibits = pick_exhibit_files(index_items)
+    if not exhibits:
+        fetch_headers = getattr(downloader, "_try_fetch_index_header_documents", None)
+        if callable(fetch_headers):
+            header_items = await fetch_headers(cik=cik, accession_no_dash=accession_no_dash)
+            if isinstance(header_items, list):
+                exhibits = pick_exhibit_files(header_items)
+    archive_base = ARCHIVES_BASE.format(cik=str(int(cik)), accession_no_dash=accession_no_dash)
+    return [
+        RemoteFileDescriptor(
+            name=name,
+            source_url=archive_base + name,
+            http_etag=None,
+            http_last_modified=None,
+            remote_size=None,
+            sec_document_type="EX-99",
+        )
+        for name in exhibits
+        if name not in existing_names
+    ]
 
 
 async def _ingest_filings_async(
@@ -164,6 +210,15 @@ async def _ingest_filings_async(
                 primary_document=primary,
                 form_type=form,
             )
+            if form == "8-K":
+                extra = await _collect_8k_exhibit_descriptors(
+                    downloader,
+                    cik=cik,
+                    accession_no_dash=accession.replace("-", ""),
+                    existing_names={d.name for d in descriptors},
+                )
+                if extra:
+                    descriptors = [*descriptors, *extra]
             stored: list[Any] = []
 
             def store_file(
@@ -242,6 +297,160 @@ def get_latest_annual_report(service: FinsToolService, ticker: str) -> Optional[
     return docs[0] if docs else None
 
 
+_HTML_SCRIPT_STYLE_RE = re.compile(
+    r"<(?:script|style)\b[^>]*>.*?</(?:script|style)>",
+    re.IGNORECASE | re.DOTALL,
+)
+_HTML_BLOCK_BREAK_RE = re.compile(
+    r"</?(?:p|div|tr|li|h[1-6]|section|article|table|blockquote|br\s*/?)[^>]*>",
+    re.IGNORECASE,
+)
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _resolve_filing_dir(service: FinsToolService, ticker: str, document_id: str) -> Optional[Path]:
+    """Locate the cached filing directory if it exists on disk."""
+    workspace = _SERVICE_WORKSPACES.get(service) or getattr(service, "_adapter_workspace", None)
+    if not isinstance(workspace, Path):
+        env_ws = os.environ.get("FILINGS_WORKSPACE")
+        workspace = Path(env_ws) if env_ws else Path.home() / ".cache" / "filings"
+    filing_dir = workspace / "portfolio" / ticker.upper() / "filings" / document_id
+    return filing_dir if filing_dir.is_dir() else None
+
+
+def _html_to_text(raw_html: str) -> str:
+    """Extract readable plain text from an HTML filing or exhibit."""
+    cleaned = _HTML_SCRIPT_STYLE_RE.sub(" ", raw_html)
+    cleaned = _HTML_BLOCK_BREAK_RE.sub("\n", cleaned)
+    cleaned = _HTML_TAG_RE.sub(" ", cleaned)
+    cleaned = html.unescape(cleaned)
+    lines = [re.sub(r"[ \t\r\f\v]+", " ", line).strip() for line in cleaned.splitlines()]
+    return "\n".join(line for line in lines if line)
+
+
+def _chunk_raw_html_files(filing_dir: Path, chunk_size: int = 8000) -> list[dict[str, Any]]:
+    """Build deterministic text chunks from cached HTML files in a filing directory."""
+    html_files = sorted(
+        p
+        for p in filing_dir.iterdir()
+        if p.is_file()
+        and p.suffix.lower() in {".htm", ".html"}
+        and not p.name.lower().endswith("-index.htm")
+        and not p.name.lower().endswith("-index.html")
+    )
+    chunks: list[dict[str, Any]] = []
+    for file_idx, path in enumerate(html_files, start=1):
+        try:
+            raw_html = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        text = _html_to_text(raw_html)
+        if not text:
+            continue
+        parts: list[str] = []
+        pos = 0
+        while pos < len(text):
+            end = min(len(text), pos + chunk_size)
+            if end < len(text):
+                nl = text.rfind("\n", pos + chunk_size // 2, end)
+                if nl > pos:
+                    end = nl
+            part = text[pos:end].strip()
+            if part:
+                parts.append(part)
+            pos = end + 1 if end < len(text) and text[end] == "\n" else end
+        total_parts = len(parts)
+        for chunk_idx, part in enumerate(parts, start=1):
+            chunks.append(
+                {
+                    "ref": f"raw_{file_idx:02d}_{chunk_idx:03d}",
+                    "title": f"{path.name} (part {chunk_idx}/{total_parts})",
+                    "topic": "raw_fallback",
+                    "level": 1,
+                    "content": part,
+                    "filename": path.name,
+                }
+            )
+    return chunks
+
+
+def _raw_sections_payload(
+    service: FinsToolService, ticker: str, document_id: str
+) -> dict[str, Any]:
+    filing_dir = _resolve_filing_dir(service, ticker, document_id)
+    if not filing_dir:
+        return {"ticker": ticker, "document_id": document_id, "sections": [], "citation": {}}
+    chunks = _chunk_raw_html_files(filing_dir)
+    return {
+        "ticker": ticker,
+        "document_id": document_id,
+        "sections": [
+            {"ref": c["ref"], "title": c["title"], "topic": c["topic"], "level": c["level"]}
+            for c in chunks
+        ],
+        "citation": {"document_id": document_id, "fallback": "raw_html"},
+    }
+
+
+def _raw_read_payload(
+    service: FinsToolService, ticker: str, document_id: str, ref: str
+) -> dict[str, Any]:
+    filing_dir = _resolve_filing_dir(service, ticker, document_id)
+    if not filing_dir:
+        return {"error": f"Section {ref} not found for {ticker} ({document_id})"}
+    for chunk in _chunk_raw_html_files(filing_dir):
+        if chunk["ref"] == ref:
+            content = chunk["content"]
+            return {
+                "content": content,
+                "content_word_count": len(content.split()),
+                "citation": {
+                    "heading": chunk["title"],
+                    "document_id": document_id,
+                    "fallback": "raw_html",
+                },
+            }
+    return {"error": f"Section {ref} not found for {ticker} ({document_id})"}
+
+
+def _raw_search_matches(
+    service: FinsToolService, ticker: str, document_id: str, query: str, claim: str
+) -> list[dict[str, Any]]:
+    filing_dir = _resolve_filing_dir(service, ticker, document_id)
+    if not filing_dir:
+        return []
+    terms = [t.lower() for t in query.split() if len(t) >= 2]
+    if not terms:
+        return []
+    claim_lower = claim.strip().lower()
+    matches: list[dict[str, Any]] = []
+    for chunk in _chunk_raw_html_files(filing_dir):
+        text = chunk["content"]
+        text_lower = text.lower()
+        hit_terms = [t for t in terms if t in text_lower]
+        if not hit_terms:
+            continue
+        is_exact = bool(claim_lower) and claim_lower in text_lower
+        anchor = claim_lower if is_exact else max(hit_terms, key=len)
+        idx = text_lower.find(anchor)
+        start = max(0, idx - 120)
+        end = min(len(text), idx + len(anchor) + 180)
+        context = text[start:end].replace("\n", " ").strip()
+        matches.append(
+            {
+                "section": {"ref": chunk["ref"], "title": chunk["title"]},
+                "evidence": {
+                    "matched_text": text[idx : idx + len(anchor)],
+                    "context": context,
+                },
+                "is_exact_phrase": is_exact,
+                "_score": (1 if is_exact else 0, len(hit_terms)),
+            }
+        )
+    matches.sort(key=lambda m: m["_score"], reverse=True)
+    return matches
+
+
 def get_document_sections_tree(
     service: FinsToolService,
     ticker: str,
@@ -255,7 +464,10 @@ def get_document_sections_tree(
             return {"ticker": ticker, "document_id": None, "sections": [], "citation": {}}
         target_doc_id = doc["document_id"]
 
-    return dict(service.get_document_sections(ticker=ticker, document_id=target_doc_id))
+    try:
+        return dict(service.get_document_sections(ticker=ticker, document_id=target_doc_id))
+    except ValueError:
+        return _raw_sections_payload(service, ticker, target_doc_id)
 
 
 def read_filing_section(
@@ -272,7 +484,12 @@ def read_filing_section(
             return {"error": f"No filings found for {ticker}"}
         target_doc_id = doc["document_id"]
 
-    return dict(service.read_section(ticker=ticker, document_id=target_doc_id, ref=ref))
+    if ref.startswith("raw_"):
+        return _raw_read_payload(service, ticker, target_doc_id, ref)
+    try:
+        return dict(service.read_section(ticker=ticker, document_id=target_doc_id, ref=ref))
+    except ValueError:
+        return _raw_read_payload(service, ticker, target_doc_id, ref)
 
 
 def estimate_token_count(text: str) -> int:
@@ -431,9 +648,22 @@ def verify_claim_against_filing(
     if not query:
         return {"verified": False, "confidence": 0.0, "reason": "Empty search query from claim"}
 
-    search_res = service.search_document(ticker=ticker, document_id=target_doc_id, query=query)
-    matches = search_res.get("matches", [])
-    total_matches = search_res.get("total_matches", len(matches))
+    try:
+        search_res = service.search_document(ticker=ticker, document_id=target_doc_id, query=query)
+        matches = search_res.get("matches", [])
+        total_matches = search_res.get("total_matches", len(matches))
+        citation = search_res.get("citation")
+    except ValueError:
+        matches = []
+        total_matches = 0
+        citation = {"document_id": target_doc_id, "fallback": "raw_html"}
+
+    if total_matches == 0:
+        raw_matches = _raw_search_matches(service, ticker, target_doc_id, query, claim)
+        if raw_matches:
+            matches = raw_matches
+            total_matches = len(raw_matches)
+            citation = {"document_id": target_doc_id, "fallback": "raw_html"}
 
     claim_numbers = _extract_claim_numbers(claim)
     pool = matches[:10]
@@ -495,7 +725,7 @@ def verify_claim_against_filing(
         "numbers_anchored": numbers_anchored,
         "document_id": target_doc_id,
         "evidence_spans": evidence_spans,
-        "citation": search_res.get("citation"),
+        "citation": citation,
     }
 
 

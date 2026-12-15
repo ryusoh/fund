@@ -55,16 +55,18 @@ non-operating marks, SBC/dilution, and off-balance-sheet obligations, and check
 triaging sharp post-print moves against the ticker's historical reaction
 function.
 Pull new material from the user prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`,
-or SEC filings:
+or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases):
 
 ```bash
-venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K,10-Q  # refresh latest filings first
+venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K,10-Q  # or 20-F,6-K / 8-K
 venv/bin/python -m scripts.analysis.filings_adapter list --ticker <TICKER>
 venv/bin/python -m scripts.analysis.filings_adapter sections --ticker <TICKER> --doc <DOC> [--all | --filter "<TOPIC>"]
 venv/bin/python -m scripts.analysis.filings_adapter read --ticker <TICKER> --doc <DOC> --ref <REF>
 venv/bin/python -m scripts.analysis.filings_adapter candidates --ticker <TICKER>
 venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <TICKER> --claim "<EXACT CLAIM TEXT>"
 ```
+
+**Targeted external corroboration:** When the subject company's own filing cannot disambiguate a key driver (e.g., customer concentration, hyperscaler capex, or pricing power), cross-check customers', suppliers', or direct competitors' primary filings before finalizing the scenario update.
 
 ### 2. Synthesize in chat
 
@@ -93,6 +95,12 @@ Present:
    (`20/60/20`, `8%/5%/2%`, `25x/20x/15x`) and 1–2 held peers, and reconcile
    `Base epsCagr` against basis-matched `consensusEpsCagr2y` (Years 1–2 vs.
    Years 3–5 fade).
+4. **Cross-quarter management claim check:** Whenever an earnings call or new
+   filing updates prior-quarter commitments, update thesis §2.3's cross-quarter
+   claim tracker (`continued`, `strengthened`, `narrowed`, `pivoted`,
+   `retracted`, `unverified`). Never backfill later outcomes into earlier
+   quarters, distinguish _"not discussed"_ from _"transcript unavailable"_, and
+   register falsifiable commitments in `predictions[]` and `*.evidence.jsonl`.
 
 ### 3. Apply surgical patches
 
@@ -159,6 +167,9 @@ shrink the anchor):
       outputs
     - `filings_adapter verify` spans for any SEC claims
     - `data/analysis/risk_policy.json`
+    - **Asymmetric-evidence check:** Costs and headwinds are easier to document
+      than future payoffs; verify the update neither zeros out unproved future
+      payoffs nor linearly extrapolates near-term spending.
 3. **Verdict telemetry:** Record the Blind Checker's verdict (`PASS`,
    `REVISE`, or `REJECT`) locally in gitignored
    `.agents/state/checker_verdicts.jsonl` (and inspect rejection rates via
