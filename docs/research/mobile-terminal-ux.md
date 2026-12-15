@@ -739,9 +739,7 @@ still hold); mobile screenshots of Balance AND Composition (dense legend stays o
 
 ---
 
-**WO4** `[worthy — pending, P2 visual polish]` — Direct data labels on ≤3-series charts** (claim 26). Drawing canvas end-labels
-on the contribution/performance/drawdown renderers (collision-aware placement, per-renderer
-plumbing, visual judgment) — route to a stronger model with human visual review. Pointer:
+**WO4** `[done]` — Direct data labels on ≤3-series charts** (claim 26). Implemented across chart renderers (`drawSeriesEndLabel` in `contribution.js`, `drawPerformanceEndLabels` in `performance.js`, `drawDrawdownEndLabels` in `drawdown.js`, plus `beta.js`, `concentration.js`, `rolling.js`, `volatility.js`, and `yield.js`). Pointer:
 `js/transactions/chart/renderers/contribution.js` and the M2 direct-labels guidance in
 `docs/research/mobile-chart-declutter.md` §3.
 
