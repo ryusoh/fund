@@ -250,20 +250,16 @@ def build_universe_rows(
     return rows
 
 
-def build_risk_budget_summary(
+def compute_lookthrough_sectors(
     reports: list[dict[str, Any]],
-    policy: dict[str, Any],
     sector_allocations: dict[str, Any],
     ticker_metadata: dict[str, Any],
-    historical_prices: dict[str, Any],
-) -> dict[str, Any]:
-    """Summarize look-through sectors, thematic clusters, and 60d avg correlation."""
+) -> dict[str, float]:
+    """Compute look-through GICS sector weights across held positions."""
     sector_weights: dict[str, float] = defaultdict(float)
-    weights_by_sym: dict[str, float] = {}
     for report in reports:
         sym = str(report.get("symbol") or "").upper()
         w = float(report.get("currentWeight") or 0.0)
-        weights_by_sym[sym] = w
         if w <= 0:
             continue
         etf_sec = sector_allocations.get(sym)
@@ -277,6 +273,62 @@ def build_risk_budget_summary(
             sector = meta.get("sector") if isinstance(meta, dict) else None
             if isinstance(sector, str) and sector.strip():
                 sector_weights[sector.strip()] += w
+    return dict(sector_weights)
+
+
+def weekday_daily_returns(price_map: Any, lookback_days: int) -> dict[str, float]:
+    """Compute trailing weekday-only daily simple returns from a date->price map."""
+    if not isinstance(price_map, dict):
+        return {}
+    pts: list[tuple[str, float]] = []
+    for raw_d, raw_p in price_map.items():
+        dt = _parse_iso_date(raw_d)
+        px = _to_pos_float(raw_p)
+        if dt is not None and px is not None and dt.weekday() < 5:
+            pts.append((dt.isoformat(), px))
+    pts.sort(key=lambda item: item[0])
+    if lookback_days > 0:
+        pts = pts[-(lookback_days + 1) :]
+    return {
+        d_cur: (p_cur / p_prev) - 1.0
+        for (_, p_prev), (d_cur, p_cur) in zip(pts, pts[1:], strict=False)
+    }
+
+
+def pearson_correlation(
+    series_a: dict[str, float],
+    series_b: dict[str, float],
+    min_overlap: int,
+) -> tuple[float, int] | None:
+    """Compute Pearson r and overlap count for two date-indexed return maps."""
+    common = sorted(set(series_a) & set(series_b))
+    n = len(common)
+    if n < min_overlap:
+        return None
+    xs = [series_a[d] for d in common]
+    ys = [series_b[d] for d in common]
+    mx = sum(xs) / n
+    my = sum(ys) / n
+    cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True))
+    vx = sum((x - mx) ** 2 for x in xs)
+    vy = sum((y - my) ** 2 for y in ys)
+    if vx <= 0.0 or vy <= 0.0:
+        return None
+    return max(-1.0, min(1.0, cov / math.sqrt(vx * vy))), n
+
+
+def build_risk_budget_summary(
+    reports: list[dict[str, Any]],
+    policy: dict[str, Any],
+    sector_allocations: dict[str, Any],
+    ticker_metadata: dict[str, Any],
+    historical_prices: dict[str, Any],
+) -> dict[str, Any]:
+    """Summarize look-through sectors, thematic clusters, and 60d avg correlation."""
+    sector_weights = compute_lookthrough_sectors(reports, sector_allocations, ticker_metadata)
+    weights_by_sym = {
+        str(r.get("symbol") or "").upper(): float(r.get("currentWeight") or 0.0) for r in reports
+    }
 
     top_sectors = sorted(sector_weights.items(), key=lambda item: -item[1])[:4]
     clusters: list[dict[str, Any]] = []
@@ -321,22 +373,7 @@ def _compute_avg_correlation(
         w = float(report.get("currentWeight") or 0.0)
         if w <= 0 or sym not in historical_prices:
             continue
-        price_map = historical_prices.get(sym)
-        if not isinstance(price_map, dict):
-            continue
-        pts: list[tuple[str, float]] = []
-        for raw_d, raw_p in price_map.items():
-            dt = _parse_iso_date(raw_d)
-            px = _to_pos_float(raw_p)
-            if dt is not None and px is not None and dt.weekday() < 5:
-                pts.append((dt.isoformat(), px))
-        pts.sort(key=lambda item: item[0])
-        if lookback > 0:
-            pts = pts[-(lookback + 1) :]
-        rets = {
-            d_cur: (p_cur / p_prev) - 1.0
-            for (_, p_prev), (d_cur, p_cur) in zip(pts, pts[1:], strict=False)
-        }
+        rets = weekday_daily_returns(historical_prices.get(sym), lookback)
         if len(rets) >= min_overlap:
             series_by_sym[sym] = rets
             weights[sym] = w
@@ -349,19 +386,10 @@ def _compute_avg_correlation(
     weighted_den = 0.0
     for idx, sym_a in enumerate(syms):
         for sym_b in syms[idx + 1 :]:
-            common = sorted(set(series_by_sym[sym_a]) & set(series_by_sym[sym_b]))
-            if len(common) < min_overlap:
+            res = pearson_correlation(series_by_sym[sym_a], series_by_sym[sym_b], min_overlap)
+            if res is None:
                 continue
-            xs = [series_by_sym[sym_a][d] for d in common]
-            ys = [series_by_sym[sym_b][d] for d in common]
-            n = len(common)
-            mx, my = sum(xs) / n, sum(ys) / n
-            cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True))
-            vx = sum((x - mx) ** 2 for x in xs)
-            vy = sum((y - my) ** 2 for y in ys)
-            if vx <= 0 or vy <= 0:
-                continue
-            rho = max(-1.0, min(1.0, cov / math.sqrt(vx * vy)))
+            rho, _n = res
             pw = weights[sym_a] * weights[sym_b]
             weighted_num += pw * rho
             weighted_den += pw

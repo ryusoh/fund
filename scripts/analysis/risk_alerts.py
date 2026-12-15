@@ -17,7 +17,6 @@ import datetime
 import json
 import math
 import sys
-from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +33,10 @@ from scripts.analysis.calibration_report import compute_brier_summary
 from scripts.analysis.monitor_report import (
     build_daily_snapshot,
     build_freshness_rows,
+    compute_lookthrough_sectors,
+    pearson_correlation,
     render_daily_snapshot_markdown,
+    weekday_daily_returns,
 )
 from scripts.analysis.prediction_sweeper import scan_predictions
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
@@ -416,31 +418,6 @@ def evaluate_ticker_alerts(reports: list[dict[str, Any]]) -> list[dict[str, Any]
     return alerts
 
 
-def _compute_lookthrough_sectors(
-    reports: list[dict[str, Any]],
-    sector_allocations: dict[str, Any],
-    ticker_metadata: dict[str, Any],
-) -> dict[str, float]:
-    sector_weights: dict[str, float] = defaultdict(float)
-    for report in reports:
-        sym = str(report.get("symbol") or "").upper()
-        w = float(report.get("currentWeight") or 0.0)
-        if w <= 0:
-            continue
-        etf_sectors = sector_allocations.get(sym)
-        if isinstance(etf_sectors, dict) and etf_sectors:
-            for sector, pct in etf_sectors.items():
-                pct_val = _to_positive_float(pct)
-                if pct_val is not None:
-                    sector_weights[str(sector)] += w * (pct_val / 100.0)
-        else:
-            meta = ticker_metadata.get(sym)
-            sector = meta.get("sector") if isinstance(meta, dict) else None
-            if isinstance(sector, str) and sector.strip():
-                sector_weights[sector.strip()] += w
-    return dict(sector_weights)
-
-
 def evaluate_sector_and_cluster_alerts(
     reports: list[dict[str, Any]],
     policy: dict[str, Any],
@@ -453,7 +430,7 @@ def evaluate_sector_and_cluster_alerts(
     sec_warn = float(sec_cap.get("warn", 0.60))
     sec_crit = float(sec_cap.get("critical", 0.75))
 
-    sector_weights = _compute_lookthrough_sectors(reports, sector_allocations, ticker_metadata)
+    sector_weights = compute_lookthrough_sectors(reports, sector_allocations, ticker_metadata)
     for sector, weight in sorted(sector_weights.items()):
         if weight >= sec_crit:
             alerts.append(
@@ -525,52 +502,6 @@ def _is_broad_etf(symbol: str, sector_allocations: dict[str, Any], min_sectors: 
     return active >= min_sectors
 
 
-def _weekday_daily_returns(price_map: Any, lookback_days: int) -> dict[str, float]:
-    if not isinstance(price_map, dict):
-        return {}
-    points: list[tuple[str, float]] = []
-    for raw_day, raw_price in price_map.items():
-        if not isinstance(raw_day, str):
-            continue
-        price = _to_positive_float(raw_price)
-        if price is None:
-            continue
-        try:
-            parsed = datetime.date.fromisoformat(raw_day[:10])
-        except ValueError:
-            continue
-        if parsed.weekday() < 5:
-            points.append((parsed.isoformat(), price))
-    points.sort(key=lambda item: item[0])
-    if lookback_days > 0:
-        points = points[-(lookback_days + 1) :]
-    return {
-        day_cur: (price_cur / price_prev) - 1.0
-        for (_, price_prev), (day_cur, price_cur) in zip(points, points[1:], strict=False)
-    }
-
-
-def _pearson_correlation(
-    series_a: dict[str, float],
-    series_b: dict[str, float],
-    min_overlap: int,
-) -> tuple[float, int] | None:
-    common = sorted(set(series_a) & set(series_b))
-    n = len(common)
-    if n < min_overlap:
-        return None
-    xs = [series_a[d] for d in common]
-    ys = [series_b[d] for d in common]
-    mx = sum(xs) / n
-    my = sum(ys) / n
-    cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True))
-    vx = sum((x - mx) ** 2 for x in xs)
-    vy = sum((y - my) ** 2 for y in ys)
-    if vx <= 0.0 or vy <= 0.0:
-        return None
-    return max(-1.0, min(1.0, cov / math.sqrt(vx * vy))), n
-
-
 def _pair_correlation_alert(
     sym_a: str,
     sym_b: str,
@@ -623,7 +554,7 @@ def evaluate_correlation_alerts(
         w = float(report.get("currentWeight") or 0.0)
         if w <= 0.0 or sym not in historical_prices:
             continue
-        rets = _weekday_daily_returns(historical_prices.get(sym), lookback)
+        rets = weekday_daily_returns(historical_prices.get(sym), lookback)
         if len(rets) >= min_overlap:
             weights[sym] = w
             series_by_sym[sym] = rets
@@ -639,7 +570,7 @@ def evaluate_correlation_alerts(
 
     for idx, sym_a in enumerate(held_syms):
         for sym_b in held_syms[idx + 1 :]:
-            res = _pearson_correlation(series_by_sym[sym_a], series_by_sym[sym_b], min_overlap)
+            res = pearson_correlation(series_by_sym[sym_a], series_by_sym[sym_b], min_overlap)
             if res is None:
                 continue
             rho, n_days = res
