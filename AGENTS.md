@@ -149,6 +149,7 @@ visual is a draft marked "visual review required".
 | JS strict type check                           | `npx tsc -p jsconfig.json`                                                                    |
 | Scoped JS / CSS / Markdown check               | `make check-js FILES="<paths>"`, `npx stylelint <path.css>`, `make check-md FILES="<paths>"`  |
 | Generated-commands freshness check             | `make sync-check`                                                                             |
+| Data-contract & `.d.ts` freshness check        | `make schema-check` (`make schema-types` regenerates `js/types/data-contracts.d.ts`)          |
 | Documentation structure and reference audit    | `make docs-check`                                                                             |
 | Dependency-structure gate (JS)                 | `make depcheck`                                                                               |
 | Validate DESIGN.md tokens & contrast           | `make design-check`                                                                           |
