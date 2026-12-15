@@ -749,7 +749,8 @@ def test_daily_snapshot_renders_all_sections_and_preserves_privacy(tmp_path: Pat
         encoding="utf-8",
     )
     (output_dir / "ratios.txt").write_text(
-        "| ^LZ    |  0.656 |   0.961 |   95.5% | 1.09 |  +3.48% |      0.361 |\n",
+        "| ^LZ    |  0.656 |   0.961 |   95.5% | 1.09 |  +3.48% |      0.361 |\n"
+        "| ^GSPC  |  0.581 |   0.825 |   93.3% | 1.00 |  -0.00% |        N/A |\n",
         encoding="utf-8",
     )
 
@@ -809,7 +810,11 @@ def test_daily_snapshot_renders_all_sections_and_preserves_privacy(tmp_path: Pat
     body = risk_alerts.render_issue_body([], "2026-12-15", snapshot=snapshot)
     assert "All clear" in body
     assert "Portfolio Performance (`^LZ` as of `2026-12-14`)" in body
+    assert "**Risk Ratios (`^LZ`):**" in body
     assert "Sharpe `0.656`" in body
+    assert "**Risk Ratios (`^GSPC`):**" in body
+    assert "Sharpe `0.581`" in body
+    assert "Info Ratio `N/A`" in body
     assert "Upcoming 14-Day Catalysts" in body
     assert "2026-12-20" in body
     assert "2026-12-22" in body

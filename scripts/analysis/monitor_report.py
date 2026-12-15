@@ -117,26 +117,33 @@ def _compute_series_metrics(pts: list[tuple[datetime.date, float]]) -> dict[str,
     }
 
 
-def _parse_lz_ratios(ratios_path: Path) -> dict[str, str]:
+def _parse_ratios_by_series(
+    ratios_path: Path,
+    series_list: tuple[str, ...] = ("^LZ", "^GSPC"),
+) -> dict[str, dict[str, str]]:
+    """Parse risk ratios for the requested series from `ratios.txt`."""
     if not ratios_path.is_file():
         return {}
     try:
         text = ratios_path.read_text(encoding="utf-8")
     except OSError:
         return {}
+    wanted = set(series_list)
+    parsed: dict[str, dict[str, str]] = {}
     for line in text.splitlines():
-        if "| ^LZ " in line or line.strip().startswith("| ^LZ"):
-            parts = [p.strip() for p in line.split("|") if p.strip()]
-            if len(parts) >= 7 and parts[0] == "^LZ":
-                return {
-                    "sharpe": parts[1],
-                    "sortino": parts[2],
-                    "psr": parts[3],
-                    "beta": parts[4],
-                    "alpha": parts[5],
-                    "infoRatio": parts[6],
-                }
-    return {}
+        if not line.strip().startswith("|"):
+            continue
+        parts = [p.strip() for p in line.split("|") if p.strip()]
+        if len(parts) >= 7 and parts[0] in wanted:
+            parsed[parts[0]] = {
+                "sharpe": parts[1],
+                "sortino": parts[2],
+                "psr": parts[3],
+                "beta": parts[4],
+                "alpha": parts[5],
+                "infoRatio": parts[6],
+            }
+    return parsed
 
 
 def build_performance_summary(
@@ -149,8 +156,13 @@ def build_performance_summary(
         return {}
     lz = _compute_series_metrics(lz_pts)
     gspc = _compute_series_metrics(_series_points(performance_series, "^GSPC"))
-    ratios = _parse_lz_ratios(ratios_path)
-    return {"lz": lz, "gspc": gspc, "ratios": ratios}
+    parsed_ratios = _parse_ratios_by_series(ratios_path)
+    return {
+        "lz": lz,
+        "gspc": gspc,
+        "ratios": parsed_ratios.get("^LZ", {}),
+        "gspcRatios": parsed_ratios.get("^GSPC", {}),
+    }
 
 
 def build_freshness_rows(
@@ -591,12 +603,22 @@ def build_daily_snapshot(
     }
 
 
+def _format_risk_ratio_line(series: str, ratios: dict[str, str]) -> str:
+    return (
+        f"- **Risk Ratios (`{series}`):** Sharpe `{ratios.get('sharpe', 'n/a')}` · "
+        f"Sortino `{ratios.get('sortino', 'n/a')}` · PSR(>0) `{ratios.get('psr', 'n/a')}` · "
+        f"Beta `{ratios.get('beta', 'n/a')}` · Alpha `{ratios.get('alpha', 'n/a')}` · "
+        f"Info Ratio `{ratios.get('infoRatio', 'n/a')}`"
+    )
+
+
 def _render_performance_lines(perf: dict[str, Any]) -> list[str]:
     if not perf or not perf.get("lz"):
         return []
     lz = perf["lz"]
     gspc = perf.get("gspc") or {}
     ratios = perf.get("ratios") or {}
+    gspc_ratios = perf.get("gspcRatios") or {}
     lines = [
         f"### Portfolio Performance (`^LZ` as of `{lz['asOf']}`)",
         "",
@@ -614,18 +636,13 @@ def _render_performance_lines(perf: dict[str, Any]) -> list[str]:
             f"{_fmt_pct(gspc.get('retMtd'))} | {_fmt_pct(gspc.get('retYtd'))} | "
             f"{_fmt_pct(gspc.get('cumReturn'))} | {_fmt_pct(-abs(gspc.get('drawdown', 0.0)))} |"
         )
-    if ratios:
-        lines.extend(
-            [
-                "",
-                (
-                    f"**Risk Ratios (`^LZ`):** Sharpe `{ratios.get('sharpe', 'n/a')}` · "
-                    f"Sortino `{ratios.get('sortino', 'n/a')}` · PSR(>0) `{ratios.get('psr', 'n/a')}` · "
-                    f"Beta `{ratios.get('beta', 'n/a')}` · Alpha `{ratios.get('alpha', 'n/a')}` · "
-                    f"Info Ratio `{ratios.get('infoRatio', 'n/a')}`"
-                ),
-            ]
-        )
+    ratio_lines = [
+        _format_risk_ratio_line(label, r)
+        for label, r in (("^LZ", ratios), ("^GSPC", gspc_ratios))
+        if r
+    ]
+    if ratio_lines:
+        lines.extend(["", *ratio_lines])
     lines.append("")
     return lines
 
