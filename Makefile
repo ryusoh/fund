@@ -226,7 +226,7 @@ type:
 
 sec:
 	$(PY) -m bandit -r scripts -lll
-	@echo "Note: For Python dependency security scanning, run: pip install pip-audit && pip-audit"
+	@echo "Note: Dependency CVE audits (npm audit + pip-audit) run in .github/workflows/npm-audit.yml"
 
 js-lint:
 	@# eslint-suppressions.json baselines the legacy complexity violations

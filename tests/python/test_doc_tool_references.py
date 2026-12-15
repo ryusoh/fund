@@ -23,6 +23,12 @@ PYTHON_MODULE_PATTERN = re.compile(r"python3\s+-m\s+(scripts\.[a-zA-Z0-9_\.]+)")
 # Regex pattern to extract docs/ markdown paths (e.g. docs/fermat-pascal-kelly-system.md)
 DOC_PATH_PATTERN = re.compile(r"(?<!/)\bdocs/([a-zA-Z0-9_\-/\.]+\.md)\b")
 
+# Backticked `make <target>` invocations (e.g. `make precommit-fix`, `make test-js FILE=...`)
+MAKE_TARGET_PATTERN = re.compile(r"`make\s+([a-zA-Z0-9_-]+)(?:\s[^`]*)?`")
+
+# Keep AGENTS.md comfortably under the ~24 KB auto-load truncation ceiling.
+AGENTS_MD_MAX_BYTES = 20_000
+
 
 def _collect_markdown_files() -> list[Path]:
     """Collect AGENTS.md, DESIGN.md, and agent skill definitions."""
@@ -114,4 +120,43 @@ def test_documented_doc_files_exist() -> None:
         not missing_refs
     ), f"Found {len(missing_refs)} missing doc reference(s) in documentation:\n" + "\n".join(
         missing_refs
+    )
+
+
+def test_agents_md_size_budget() -> None:
+    """AGENTS.md must stay under the auto-load byte ceiling to avoid truncation."""
+    agents_path = REPO_ROOT / "AGENTS.md"
+    size = agents_path.stat().st_size
+    assert size <= AGENTS_MD_MAX_BYTES, (
+        f"AGENTS.md is {size} bytes (budget: {AGENTS_MD_MAX_BYTES}); "
+        "offload verbose subsystem prose to docs/agents/subsystem-landmines.md."
+    )
+
+
+def test_documented_make_targets_exist() -> None:
+    """Every backticked `make <target>` in agent docs and skills must exist in Makefile."""
+    makefile_text = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+    targets = set(re.findall(r"^([a-zA-Z0-9_-]+)\s*:", makefile_text, re.MULTILINE))
+    phony_match = re.search(r"^\.PHONY:\s*(.+)$", makefile_text, re.MULTILINE)
+    if phony_match:
+        targets.update(phony_match.group(1).split())
+
+    md_files = _collect_markdown_files()
+    docs_readme = REPO_ROOT / "docs" / "README.md"
+    if docs_readme.is_file():
+        md_files.append(docs_readme)
+
+    missing_targets: list[str] = []
+    for md_file in md_files:
+        content = md_file.read_text(encoding="utf-8")
+        for target in MAKE_TARGET_PATTERN.findall(content):
+            if target not in targets:
+                missing_targets.append(
+                    f"{md_file.relative_to(REPO_ROOT)} references unknown make target: make {target}"
+                )
+
+    assert (
+        not missing_targets
+    ), f"Found {len(missing_targets)} missing make target reference(s):\n" + "\n".join(
+        missing_targets
     )

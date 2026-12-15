@@ -178,3 +178,12 @@ repos:
           - id: mypy
             files: '^scripts/|^tests/python/'
             additional_dependencies: ['types-requests', 'types-pytz']
+
+    - repo: local
+      hooks:
+          - id: bandit
+            name: bandit (Python security lint)
+            entry: bash -lc 'PY=venv/bin/python; [ -x "$PY" ] || PY=python3; if ! "$PY" -c "import bandit" >/dev/null 2>&1; then echo "bandit missing; skipping"; exit 0; fi; "$PY" -m bandit -q -r scripts -lll'
+            language: system
+            files: '^scripts/.*\.py$'
+            pass_filenames: false

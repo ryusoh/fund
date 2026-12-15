@@ -561,45 +561,87 @@ Sections 1–16 get a repo to Level 2 and enable Level 3. Level 4 is not a struc
 - **Guardrail**: `docs/architecture.md` does not exist; `docs/README.md` is
   the real data-flow doc.
 
-#### 4. `[skip]` Root `REPO_MAP.md` (§4.3, §6 Strategy 1)
+#### 4. `[re-scoped]` Root `REPO_MAP.md` (§4.3, §6 Strategy 1)
 
-`AGENTS.md` §Layout already maps every top-level path to its functional area
-and is auto-loaded, so a separate map would duplicate it. Revisit only if the
-Layout section outgrows its bullet list; then create `REPO_MAP.md` and link it
-from `AGENTS.md`.
+`AGENTS.md` §Layout already maps every top-level path and `docs/README.md` indexes living docs, so a separate `REPO_MAP.md` would duplicate both. However, `AGENTS.md` grew to 26,038 bytes (exceeding the ~24 KB harness auto-load limit and truncating its bottom rules). See §19 (Design 3): offload verbose subsystem landmines into `docs/agents/subsystem-landmines.md` + existing subsystem docs, keep a compact routing table in `AGENTS.md`, and enforce a `≤ 20 KB` byte budget in `tests/python/test_doc_tool_references.py`.
 
-#### 5. `[skip]` First-class agent evals suite (§10)
+#### 5. `[re-scoped]` First-class agent evals suite (§10)
 
-Needs an eval runner (`scripts/evals/run_suite.py`), seeded-bug fixtures, and a
-gating workflow (`.github/workflows/agent-evals.yml`). Design decision on
-agent harness + budget thresholds; route to a stronger model.
+PR-gating live-LLM CI (`agent-evals.yml`) is high-cost and non-deterministic for a solo repo, while Playwright gates (`smoke`, `chart-crosshair-check`, `chart-mobile-check`), weekly `mutation-testing.yml`, and `audit_gates.py` already cover deterministic quality. Re-scoped to a deterministic **Agent-Ergonomics & Doc-Truth Gate** (`AGENTS.md` byte budget + `make <target>` verification in `tests/python/test_doc_tool_references.py`, plus an optional ergonomics report). See §19 (Design 3).
 
-#### 6. `[skip]` Hermetic sandboxing: `.devcontainer/` or `flake.nix` (§8)
+#### 6. `[closed / salvaged]` Hermetic sandboxing: `.devcontainer/` or `flake.nix` (§8)
 
-New environment infra; needs a decision on which (devcontainer vs Nix) and
-validation that `make install-dev` / `make verify` behave identically inside
-it. Not mechanical.
+Single macOS host + Ubuntu CI; `flake.nix` fights Dependabot and native/browser binaries (`playwright`, `kaleido`, `pyarrow`, `highspy`, `sharp`). Closed `flake.nix`; `.devcontainer/` deferred unless running headless containerized agents. Salvaged: `.python-version` / `.nvmrc` parity pins checked by `tests/python/test_ci_parity.py`. See §19 (Design 5).
 
-#### 7. `[skip]` AST auditing / Semgrep dependency lockdown (§9)
+#### 7. `[re-scoped]` AST auditing / Semgrep dependency lockdown (§9)
 
-New CI security gates (Semgrep ruleset, `npm audit`/`pip-audit` enforcement).
-Requires rule curation to avoid false-positive noise; overlaps the Sentinel
-lane. Not mechanical.
+`npm audit` and `pip-audit` are already gated in `.github/workflows/npm-audit.yml`. Instead of adding Semgrep, promote the repo's prose security rules (`docs/operations/security-and-cleanup-pitfalls.md`) into native ESLint AST rules (`no-eval`, `innerHTML`, `Math.random` outside decorative effects, worker CORS `endsWith`), Ruff `S` security rules (`S102`, `S110`, `S301`, `S307`, `S501`, `S602`, `S605`, `S608`), and a `bandit` pre-commit/CI hook. See §19 (Design 2).
 
-#### 8. `[skip]` Shared `/schemas` typed contracts (§4.5)
+#### 8. `[adopt]` Shared `/schemas` typed contracts (§4.5)
 
-Frontend reads generated `data/*.json` with no schema validation today.
-Adding JSON-Schema generation to the Python pipeline plus a JS-side check is
-a design task (generator choice, where validation runs). Not mechanical.
+Highest-churn unguarded boundary (`scripts/analysis/` ↔ `data/analysis/*.json` ↔ `js/pages/analysis/`). Adopt JSON Schema Draft 2020-12 under `schemas/` (`jsonschema` in `requirements-dev.txt`), a deterministic stdlib generator emitting `js/types/data-contracts.d.ts` for `tsc -p jsconfig.json`, and `make schema-check` in CI/pipeline gates. See §19 (Design 1).
 
-#### 9. `[skip]` Subagent team definitions under `.claude/agents/` (§16)
+#### 9. `[adopt]` Subagent team definitions under `.agents/agents/` (§16)
 
-`.claude/agents/` does not exist yet. Defining scoped subagents (roles,
-allowed tools) is a persona-design task; the retired `jules-persona` skill's
-conventions remain in Git history at `034e6c55`.
+Keep `.agents/` as the canonical source (not hand-authored `.claude/agents/`). Define 3 narrow, strictly read-only canonical subagents (`blind-verifier`, `security-auditor`, `contract-reviewer`) under `.agents/agents/`, synced to `.claude/agents/` via `scripts/sync_commands.py` and gated by `make sync-check`. See §19 (Design 4).
 
-#### 10. `[skip]` Semantic layer + agent telemetry (§12, §14)
+#### 10. `[closed / salvaged]` Semantic layer + agent telemetry (§12, §14)
 
-LSP-bridge tools, vector index, symbol maps, and trace logging are external
-infrastructure with no in-repo anchor today. Evaluate only after the
-compounding loop (§17) shows search cost is actually the bottleneck.
+At ~134k LOC, ripgrep + `tsc` + `mypy` + `dependency-cruiser` + native harness LSP outperform custom CPG / Qdrant / `symbols.json` with zero staleness. Closed custom semantic indexing; salvaged lightweight local `gate_telemetry.jsonl` logging in `scripts/agents/gate_guard.py` for `/retro`. See §19 (Design 5).
+
+---
+
+## 19. Audit & Design of Skipped Items (2026-12-15)
+
+Live repository baseline at audit time: **47,152 LOC** first-party JS, **87,247 LOC** first-party Python, **19 canonical skills** in `.agents/skills/`, retired Jules fleet (`docs/research/jules-retirement-plan.md`), interactive Antigravity / Claude Code / Kimi workflow.
+
+### Triage Matrix
+
+| WO      | Item                             | Live repo finding                                                                                                                                                                       | Verdict                                                  | Priority |
+| :------ | :------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------- | :------- |
+| **#8**  | Shared `schemas/` contracts      | ~20 JSON shapes cross Python→JS; only 3 figure files validated (`scripts/validate_frontend_figures.py`); `js/types/` has zero data contracts; 18 of last 25 commits touched `analysis/` | **Adopt (JSON Schema + `.d.ts`)**                        | **P0**   |
+| **#7**  | AST security & dep lockdown      | `npm-audit.yml` already runs `npm audit` + `pip-audit`; `bandit` never runs in `ci.yml` (`make precommit-fix`); Ruff lacks `S` rules; JS rules are prose-only (only 1 `innerHTML` site) | **Adopt (native ESLint/Ruff/Bandit)**                    | **P0**   |
+| **#4**  | `REPO_MAP.md` / `AGENTS.md` size | `AGENTS.md` reached **359 lines / 26,038 bytes** and was truncated by 2,068 bytes on auto-load; `docs/README.md` already indexes docs                                                   | **Re-scope (offload landmines + 20 KB cap)**             | **P1**   |
+| **#5**  | First-class agent evals          | Live-LLM CI evals are high-cost/flaky; `test_doc_tool_references.py` checks paths/docs but not `make <target>` names or `AGENTS.md` size                                                | **Re-scope (deterministic doc-truth & ergonomics gate)** | **P1**   |
+| **#9**  | Subagent team definitions        | `.jules/` retired, but 3 read-only interactive audit roles prevent context pollution and confirmation bias                                                                              | **Adopt (3 read-only `.agents/agents/` roles)**          | **P2**   |
+| **#6**  | Hermetic sandboxing              | `flake.nix` conflicts with Dependabot and native/browser deps; minor Python/Node version drift exists vs CI                                                                             | **Close `flake.nix`; salvage version pins**              | **P3**   |
+| **#10** | Semantic layer + telemetry       | Native search + `tsc`/`mypy`/`dependency-cruiser` suffice at ~134k LOC; local gate-failure telemetry helps `/retro`                                                                     | **Close semantic infra; salvage `gate_telemetry.jsonl`** | **P3**   |
+
+### Design 1 (WO #8, P0): Shared `schemas/` Typed Contracts (Python ↔ JS)
+
+- **Source of truth:** `schemas/*.schema.json` (JSON Schema Draft 2020-12). Keep `requirements.txt` untouched; add `jsonschema` only to `requirements-dev.txt`.
+- **Codegen:** `scripts/agents/generate_schema_types.py` (stdlib-only, deterministic) emits `js/types/data-contracts.d.ts` (auto-loaded by `jsconfig.json`). Freshness is checked identically to `make sync-check`.
+- **Validation:** `scripts/agents/validate_data_schemas.py` validates `data/**/*.json` against `schemas/*.schema.json`, wired into `make schema-check`, `make precommit`, `make twrr-validate`, and `.github/workflows/analysis-sync.yml`.
+- **Phased rollout:**
+    - _Tier 1 (highest churn):_ `analysis_ticker.schema.json` (`data/analysis/{TICKER}.json`), `analysis_index.schema.json`, `event_flags.schema.json`, `risk_policy.schema.json`, `screener_public.schema.json`.
+    - _Tier 2 (core portfolio & figures):_ `fund_data.schema.json`, `holdings_details.schema.json` (enforcing `Decimal`-encoded string `shares`/`average_price`), `fx_data.schema.json`, `figure_series.schema.json` (complementing `scripts/validate_frontend_figures.py` float-tolerance comparisons).
+
+### Design 2 (WO #7, P0): Native AST Security Ratchets & CI Wiring
+
+- **ESLint (`eslint.config.cjs`):**
+    - Global `no-eval`, `no-implied-eval`, `no-new-func` as `error`.
+    - Frontend `js/**/*.js`: ban `innerHTML` / `outerHTML` / `insertAdjacentHTML` (1 explicit `eslint-disable-next-line` for constant `PANE_MARKUP` in `js/pages/analysis/lab.js`), and ban `Math.random()` outside the 4 decorative ambient/glass effect files (`js/ambient/**`, `js/plugins/glass3dPlugin.js`, `js/ui/tableGlassEffect.js`).
+    - Worker `worker/**/*.js`: ban `origin.endsWith(...)` in `no-restricted-syntax` to enforce `URL` + exact `hostname` CORS matching.
+- **Ruff (`pyproject.toml`):** Enable `S102`, `S110`, `S301`, `S307`, `S501`, `S602`, `S605`, `S608` (excluding vendored `scripts/filings/**`, `scripts/vendor/**`, and test `S102`/`S110` patterns via `per-file-ignores`).
+- **Bandit in CI (`.pre-commit-config.yaml`):** Add a local `bandit -q -r scripts -lll` hook triggered on `^scripts/.*\.py$` so `make precommit-fix` / `.github/workflows/ci.yml` gates Python security automatically.
+
+### Design 3 (WO #4 + #5, P1): `AGENTS.md` Budget Split & Deterministic Ergonomics Gate
+
+- **Offload landmines:** Fold subsystem-specific landmines into their living specs and move cross-cutting landmines to `docs/agents/subsystem-landmines.md` (indexed in `docs/README.md`), leaving a compact routing table in `AGENTS.md` while keeping critical safety rules near the top.
+- **Hard ceiling + Make-target truth:** Extend `tests/python/test_doc_tool_references.py` with `test_agents_md_size_budget` (`≤ 20,000` bytes) and `test_documented_make_targets_exist` (verifying every backticked `` `make <target>` `` in `AGENTS.md`, `DESIGN.md`, `docs/README.md`, and `.agents/skills/*/SKILL.md` exists in `Makefile`).
+
+### Design 4 (WO #9, P2): Canonical Read-Only Subagents (`.agents/agents/`)
+
+- Define 3 strictly read-only roles (`blind-verifier`, `security-auditor`, `contract-reviewer`) in `.agents/agents/*.md` with explicit `tools` / `disallowedTools`.
+- Extend `scripts/sync_commands.py` to mirror `.agents/agents/*.md` → `.claude/agents/*.md` and enforce freshness via `make sync-check` and `tests/python/test_skills.py`.
+
+### Design 5 (WO #6 + #10, P3): Minimal Salvages
+
+- **Toolchain pins:** Add `.python-version` (`3.12`) and `.nvmrc` (`24`), align `pyproject.toml` target-version to `py312` and `scripts/twrr/step_validate.py` shebang to `python3`, and assert CI parity in `tests/python/test_ci_parity.py`.
+- **Gate telemetry:** Add `record` to `scripts/agents/gate_guard.py` appending compact JSON lines to gitignored `.agents/state/gate_telemetry.jsonl` for `/retro`.
+
+### Phased Rollout
+
+1. **Phase 1 (immediate):** WO #4/#5 (`AGENTS.md` diet + `docs/agents/subsystem-landmines.md` + `test_doc_tool_references.py` gates) and WO #7 (ESLint AST rules + Ruff `S` + `.pre-commit-config.yaml` `bandit` hook).
+2. **Phase 2 (next):** WO #8 Tier 1 (`schemas/` for `analysis/`, `generate_schema_types.py`, `js/types/data-contracts.d.ts`, `make schema-check` in CI).
+3. **Phase 3 (follow-up):** WO #8 Tier 2 (`fund_data`, `holdings_details`, `fx_data`, `figure_series`), WO #9 (`.agents/agents/` + `sync_commands.py`), and WO #6/#10 salvages.

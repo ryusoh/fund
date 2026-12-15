@@ -72,6 +72,9 @@ module.exports = [
             complexity: ['error', { max: 20 }],
             'no-unreachable': 'error',
             'no-constant-binary-expression': 'error',
+            'no-eval': 'error',
+            'no-implied-eval': 'error',
+            'no-new-func': 'error',
             eqeqeq: ['warn', 'always', { null: 'ignore' }],
             'no-var': 'warn',
             'prefer-const': ['warn', { destructuring: 'all' }],
@@ -112,6 +115,39 @@ module.exports = [
                         "CallExpression[callee.property.name='split'][callee.object.callee.property.name='toISOString']",
                     message:
                         'toISOString() day keys shift a day in UTC+ timezones. Use toLocalIsoDate() from js/utils/date.js for local-calendar dates, or eslint-disable this line with a comment proving the Date is UTC-domain.',
+                },
+                {
+                    selector:
+                        "AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/], CallExpression[callee.property.name='insertAdjacentHTML']",
+                    message:
+                        'Unsafe DOM HTML sink; use textContent/createElement or document static-template safety with an explicit eslint-disable.',
+                },
+                {
+                    selector:
+                        "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+                    message:
+                        'Math.random() is banned in app/financial logic (use crypto.getRandomValues()); only decorative ambient/glass effect modules are exempt.',
+                },
+            ],
+        },
+    },
+    {
+        // Purely decorative visual particle/shimmer effects (non-financial)
+        files: ['js/ambient/**/*.js', 'js/plugins/glass3dPlugin.js', 'js/ui/tableGlassEffect.js'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector:
+                        "CallExpression[callee.property.name='split'][callee.object.callee.property.name='toISOString']",
+                    message:
+                        'toISOString() day keys shift a day in UTC+ timezones. Use toLocalIsoDate() from js/utils/date.js for local-calendar dates, or eslint-disable this line with a comment proving the Date is UTC-domain.',
+                },
+                {
+                    selector:
+                        "AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/], CallExpression[callee.property.name='insertAdjacentHTML']",
+                    message:
+                        'Unsafe DOM HTML sink; use textContent/createElement or document static-template safety with an explicit eslint-disable.',
                 },
             ],
         },
@@ -158,6 +194,9 @@ module.exports = [
         },
         rules: {
             'no-console': 'off',
+            'no-eval': 'off',
+            'no-implied-eval': 'off',
+            'no-new-func': 'off',
             'no-restricted-syntax': [
                 'error',
                 {
@@ -182,6 +221,17 @@ module.exports = [
                 fetch: 'readonly',
                 console: 'readonly',
             },
+        },
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector:
+                        "CallExpression[callee.property.name='endsWith'][callee.object.name=/origin/i]",
+                    message:
+                        'Never validate CORS origins with .endsWith(); parse Origin via new URL() and match exact hostname + https: (docs/operations/security-and-cleanup-pitfalls.md).',
+                },
+            ],
         },
     },
     {

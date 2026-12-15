@@ -18,11 +18,24 @@ select = [
   "F",  # pyflakes
   "I",  # isort
   "B",  # flake8-bugbear
+  "S102",  # exec-builtin
+  "S110",  # try-except-pass
+  "S301",  # suspicious-pickle-usage
+  "S307",  # suspicious-eval-usage
+  "S501",  # request-with-no-cert-validation
+  "S602",  # subprocess-popen-with-shell-equals-true
+  "S605",  # start-process-with-a-shell
+  "S608",  # hardcoded-sql-expression
 ]
 ignore = [
   "E501",  # handled by black (line length)
 ]
-per-file-ignores = { "bin/*" = ["E402"] }
+
+[tool.ruff.lint.per-file-ignores]
+"bin/*" = ["E402"]
+"scripts/filings/**" = ["S110"]
+"scripts/vendor/**" = ["S110"]
+"tests/**" = ["S102", "S110"]
 
 # Mutation testing (docs/agents/agentic-quality-gates.md §2): manual/scheduled only,
 # NEVER part of `make verify` / `make precommit-fix`. Run via `make mutate-py`.

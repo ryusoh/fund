@@ -444,6 +444,7 @@ function buildPaneDom(rootEl) {
     const wrapper = document.createElement('div');
     wrapper.className = 'lab-container';
     // Static markup only — no interpolated data.
+    // eslint-disable-next-line no-restricted-syntax -- static module-constant HTML template
     wrapper.innerHTML = PANE_MARKUP;
     rootEl.appendChild(wrapper);
 }
