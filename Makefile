@@ -303,9 +303,8 @@ check-md:
 check-js:
 	@test -n "$(FILES)" || { echo "Usage: make check-js FILES='js/... tests/js/...'"; exit 2; }
 	$(call NODE_BIN,eslint) --fix --max-warnings=0 $(FILES)
-	@if [ -x ./node_modules/typescript5/bin/tsc ]; then ./node_modules/typescript5/bin/tsc -p jsconfig.json --noEmit; else npx --yes typescript@5.9 -p jsconfig.json --noEmit; fi
-	@$(PY) -c 'import pathlib, subprocess, sys; files = sys.argv[1:]; tsc = "./node_modules/typescript5/bin/tsc"; cmd = [tsc if pathlib.Path(tsc).exists() else "npx", *(["--yes", "typescript@5.9"] if not pathlib.Path(tsc).exists() else []), "-p", "jsconfig.test.json", "--noEmit"]; p = subprocess.run(cmd, capture_output=True, text=True); hits = [l for l in (p.stdout + p.stderr).splitlines() if "error TS" in l and any(l.startswith(f + "(") for f in files)]; print("\n".join(hits)) if hits else None' $(FILES)
-	@node scripts/agents/check_js_test_types.js
+	@$(PY) -c 'import pathlib, subprocess, sys; tsc = "./node_modules/typescript5/bin/tsc"; cmd = [tsc if pathlib.Path(tsc).exists() else "npx", *(["--yes", "typescript@5.9"] if not pathlib.Path(tsc).exists() else []), "-p", "jsconfig.json", "--noEmit"]; raise SystemExit(subprocess.run(cmd).returncode)'
+	@node scripts/agents/check_js_test_types.js --files $(FILES)
 
 # JS suite under a UTC− and a UTC+ zone (no coverage). The default suite runs
 # TZ=UTC, where timezone regression tests pass trivially; these two runs are
