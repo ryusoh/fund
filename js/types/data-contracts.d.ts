@@ -212,6 +212,18 @@ export interface AnalysisTickerPayload {
     [key: string]: unknown;
 }
 
+export interface TickerCompetenceScore {
+    graphScore: number;
+    ddTier: "WARM" | "PARTIAL" | "COLD" | "N/A";
+}
+
+/** Derived per-ticker Anki Circle-of-Competence scores (graphScore and ddTier only; zero card content or note counts). */
+export interface AnkiCompetencePayload {
+    schemaVersion: string;
+    generatedAt: string;
+    scores: Record<string, TickerCompetenceScore>;
+}
+
 export interface DateValuePoint {
     date: string;
     value: number;
@@ -421,6 +433,8 @@ export interface ScreenerCandidate {
     themeBucket?: string | null;
     trackingStatus?: string | null;
     screenBucket?: string | null;
+    ddTier?: string | null;
+    graphScore?: number | null;
     qualityScore: number | null;
     valuationScore: number | null;
     compositeScore: number | null;

@@ -592,6 +592,9 @@ screen-market:
 screen-public:
 	$(PY) -m scripts.analysis.screener --market --no-anki --public-out data/analysis/screener_public.json
 
+anki-competence:
+	$(PY) -m scripts.analysis.screener --market --competence-out data/analysis/anki_competence.json
+
 anki-diag:
 	$(PY) -m scripts.analysis.anki_screener_seed --diagnose
 

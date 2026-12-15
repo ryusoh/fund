@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/anki_competence.schema.json",
+    "title": "AnkiCompetencePayload",
+    "description": "Derived per-ticker Anki Circle-of-Competence scores (graphScore and ddTier only; zero card content or note counts).",
+    "type": "object",
+    "required": ["schemaVersion", "generatedAt", "scores"],
+    "additionalProperties": false,
+    "properties": {
+        "schemaVersion": { "type": "string" },
+        "generatedAt": { "type": "string" },
+        "scores": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/$defs/TickerCompetenceScore"
+            }
+        }
+    },
+    "$defs": {
+        "TickerCompetenceScore": {
+            "type": "object",
+            "required": ["graphScore", "ddTier"],
+            "additionalProperties": false,
+            "properties": {
+                "graphScore": { "type": "number" },
+                "ddTier": { "type": "string", "enum": ["WARM", "PARTIAL", "COLD", "N/A"] }
+            }
+        }
+    }
+}

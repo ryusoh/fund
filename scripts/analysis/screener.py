@@ -59,6 +59,7 @@ DEFAULT_CACHE_PATH = ROOT / ".agents" / "state" / "screener_cache.json"
 DEFAULT_MARKET_CACHE_PATH = ROOT / ".agents" / "state" / "screener_market_cache.json"
 DEFAULT_OUT_PATH = ROOT / ".agents" / "state" / "screener_candidates.json"
 DEFAULT_PUBLIC_OUT_PATH = DEFAULT_ANALYSIS_DIR / "screener_public.json"
+DEFAULT_COMPETENCE_PATH = DEFAULT_ANALYSIS_DIR / "anki_competence.json"
 DEFAULT_CACHE_TTL_HOURS = 24.0
 DEFAULT_MARKET_CACHE_TTL_HOURS = 168.0
 DEFAULT_MARKET_LIMIT = 50
@@ -529,8 +530,56 @@ def _build_bucket_and_industry_centroids(
     )
 
 
+def _load_competence_snapshot(path: Path | None) -> dict[str, dict[str, Any]]:
+    """Load committed per-ticker Anki competence scores (graphScore, ddTier)."""
+    if path is None or not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    scores_raw = raw.get("scores")
+    if not isinstance(scores_raw, dict):
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for sym, entry in scores_raw.items():
+        if not isinstance(entry, dict):
+            continue
+        gs = _finite(entry.get("graphScore"))
+        if gs is None:
+            continue
+        dd_tier = str(entry.get("ddTier") or "N/A")
+        out[str(sym).upper()] = {"graphScore": round(gs, 1), "ddTier": dd_tier}
+    return out
+
+
+def build_anki_competence_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Extract per-ticker graphScore and ddTier for non-Anki-only symbols."""
+    scores: dict[str, dict[str, Any]] = {}
+    for item in payload.get("candidates") or []:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("source") or "") == "anki":
+            continue
+        sym = str(item.get("symbol") or "").upper()
+        if not sym:
+            continue
+        gs = _finite(item.get("graphScore"))
+        scores[sym] = {
+            "graphScore": round(gs if gs is not None else 0.0, 1),
+            "ddTier": str(item.get("ddTier") or "N/A"),
+        }
+    return {
+        "schemaVersion": "1.0.0",
+        "generatedAt": payload.get("generatedAt"),
+        "scores": dict(sorted(scores.items())),
+    }
+
+
 def build_public_screener_payload(payload: dict[str, Any]) -> dict[str, Any]:
-    """Strip all Anki-derived fields and Anki-only seeds for safe public git tracking."""
+    """Strip private Anki note/tag fields and Anki-only seeds for safe public git tracking."""
     public_candidates: list[dict[str, Any]] = []
     for item in payload.get("candidates") or []:
         if not isinstance(item, dict):
@@ -539,6 +588,7 @@ def build_public_screener_payload(payload: dict[str, Any]) -> dict[str, Any]:
         if raw_source == "anki":
             continue
         public_source = "curated" if raw_source == "both" else raw_source
+        gs = _finite(item.get("graphScore"))
         public_candidates.append(
             {
                 "symbol": item["symbol"],
@@ -547,6 +597,8 @@ def build_public_screener_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 "themeBucket": item["themeBucket"],
                 "trackingStatus": item["trackingStatus"],
                 "screenBucket": item["screenBucket"],
+                "ddTier": str(item.get("ddTier") or "N/A"),
+                "graphScore": round(gs if gs is not None else 0.0, 1),
                 "qualityScore": item["qualityScore"],
                 "valuationScore": item["valuationScore"],
                 "compositeScore": item["compositeScore"],
@@ -557,7 +609,9 @@ def build_public_screener_payload(payload: dict[str, Any]) -> dict[str, Any]:
     public_candidates.sort(
         key=lambda c: (
             -BUCKET_RANK.get(c["screenBucket"], 0),
+            -DD_TIER_RANK.get(c["ddTier"], 0),
             -float(c["compositeScore"]),
+            -float(c["graphScore"]),
             str(c["symbol"]),
         )
     )
@@ -578,6 +632,8 @@ def run_screener(
     market_cache_path: Path = DEFAULT_MARKET_CACHE_PATH,
     out_path: Path | None = DEFAULT_OUT_PATH,
     public_out_path: Path | None = None,
+    competence_in_path: Path | None = DEFAULT_COMPETENCE_PATH,
+    competence_out_path: Path | None = None,
     bucket: str | None = None,
     cli_tickers: str | None = None,
     include_market: bool = False,
@@ -655,6 +711,9 @@ def run_screener(
     bucket_centroids, industry_centroids = _build_bucket_and_industry_centroids(
         entries, infos, anki_ctx
     )
+    competence_fallback = (
+        {} if anki_ctx.get("available") else _load_competence_snapshot(competence_in_path)
+    )
 
     candidates: list[dict[str, Any]] = []
     for sym, meta in sorted(entries.items()):
@@ -688,6 +747,9 @@ def run_screener(
             company_name=metrics.get("shortName"),
             is_tracked_or_curated=is_tracked,
         )
+        if not anki_ctx.get("available") and sym in competence_fallback:
+            competence["graphScore"] = competence_fallback[sym]["graphScore"]
+            competence["ddTier"] = competence_fallback[sym]["ddTier"]
         overlap_tag, max_overlap, _overlap_sym = (
             compute_holding_overlap(
                 competence.get("neighborhood") or {},
@@ -765,6 +827,21 @@ def run_screener(
         public_out_path.write_text(
             json.dumps(public_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
+    resolved_competence_out = competence_out_path
+    if (
+        resolved_competence_out is None
+        and anki_root is None
+        and anki_ctx.get("available")
+        and not cli_tickers
+        and not bucket
+    ):
+        resolved_competence_out = DEFAULT_COMPETENCE_PATH
+    if resolved_competence_out is not None and anki_ctx.get("available"):
+        comp_payload = build_anki_competence_payload(payload)
+        resolved_competence_out.parent.mkdir(parents=True, exist_ok=True)
+        resolved_competence_out.write_text(
+            json.dumps(comp_payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     return payload
 
 
@@ -819,7 +896,19 @@ def _build_parser() -> argparse.ArgumentParser:
         "--public-out",
         type=Path,
         default=None,
-        help="Write public financial-only JSON (zero Anki fields) to PATH.",
+        help="Write public JSON (zero raw Anki note/tag fields) to PATH.",
+    )
+    parser.add_argument(
+        "--competence-in",
+        type=Path,
+        default=DEFAULT_COMPETENCE_PATH,
+        help="Fallback per-ticker Anki competence snapshot when --no-anki is set.",
+    )
+    parser.add_argument(
+        "--competence-out",
+        type=Path,
+        default=None,
+        help="Write derived per-ticker graphScore/ddTier snapshot to PATH.",
     )
     parser.add_argument("--ttl-hours", type=float, default=DEFAULT_CACHE_TTL_HOURS)
     parser.add_argument(
@@ -849,6 +938,8 @@ def main(argv: list[str] | None = None) -> int:
         market_cache_path=args.market_cache,
         out_path=args.out,
         public_out_path=args.public_out,
+        competence_in_path=args.competence_in,
+        competence_out_path=args.competence_out,
         bucket=args.bucket,
         cli_tickers=args.tickers,
         include_market=args.market,

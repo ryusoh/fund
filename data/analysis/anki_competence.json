@@ -1,0 +1,262 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedAt": "2026-12-15T16:49:18.306193+00:00",
+  "scores": {
+    "ACN": {
+      "graphScore": 28.3,
+      "ddTier": "PARTIAL"
+    },
+    "AMAT": {
+      "graphScore": 21.5,
+      "ddTier": "PARTIAL"
+    },
+    "AMD": {
+      "graphScore": 55.0,
+      "ddTier": "WARM"
+    },
+    "AMGN": {
+      "graphScore": 18.0,
+      "ddTier": "PARTIAL"
+    },
+    "AMZN": {
+      "graphScore": 29.6,
+      "ddTier": "WARM"
+    },
+    "ASML": {
+      "graphScore": 26.8,
+      "ddTier": "PARTIAL"
+    },
+    "AVGO": {
+      "graphScore": 72.0,
+      "ddTier": "WARM"
+    },
+    "AZN": {
+      "graphScore": 18.0,
+      "ddTier": "PARTIAL"
+    },
+    "BABA": {
+      "graphScore": 34.5,
+      "ddTier": "WARM"
+    },
+    "BHP": {
+      "graphScore": 28.5,
+      "ddTier": "PARTIAL"
+    },
+    "BRK-B": {
+      "graphScore": 26.2,
+      "ddTier": "PARTIAL"
+    },
+    "CAT": {
+      "graphScore": 28.2,
+      "ddTier": "PARTIAL"
+    },
+    "CLS": {
+      "graphScore": 31.5,
+      "ddTier": "WARM"
+    },
+    "COHR": {
+      "graphScore": 32.8,
+      "ddTier": "PARTIAL"
+    },
+    "COP": {
+      "graphScore": 21.8,
+      "ddTier": "PARTIAL"
+    },
+    "COST": {
+      "graphScore": 46.2,
+      "ddTier": "WARM"
+    },
+    "CRM": {
+      "graphScore": 29.5,
+      "ddTier": "WARM"
+    },
+    "CSCO": {
+      "graphScore": 30.2,
+      "ddTier": "WARM"
+    },
+    "CYATY": {
+      "graphScore": 29.0,
+      "ddTier": "PARTIAL"
+    },
+    "DTEGY": {
+      "graphScore": 29.2,
+      "ddTier": "PARTIAL"
+    },
+    "GEV": {
+      "graphScore": 23.8,
+      "ddTier": "PARTIAL"
+    },
+    "GLW": {
+      "graphScore": 32.8,
+      "ddTier": "PARTIAL"
+    },
+    "GOOG": {
+      "graphScore": 78.5,
+      "ddTier": "WARM"
+    },
+    "GOOGL": {
+      "graphScore": 78.5,
+      "ddTier": "WARM"
+    },
+    "HD": {
+      "graphScore": 24.5,
+      "ddTier": "PARTIAL"
+    },
+    "IBM": {
+      "graphScore": 21.5,
+      "ddTier": "PARTIAL"
+    },
+    "JD": {
+      "graphScore": 21.8,
+      "ddTier": "WARM"
+    },
+    "KO": {
+      "graphScore": 7.9,
+      "ddTier": "COLD"
+    },
+    "LITE": {
+      "graphScore": 41.4,
+      "ddTier": "WARM"
+    },
+    "LMT": {
+      "graphScore": 0.0,
+      "ddTier": "COLD"
+    },
+    "LRCX": {
+      "graphScore": 34.1,
+      "ddTier": "PARTIAL"
+    },
+    "LVMUY": {
+      "graphScore": 19.2,
+      "ddTier": "PARTIAL"
+    },
+    "MELI": {
+      "graphScore": 26.2,
+      "ddTier": "PARTIAL"
+    },
+    "META": {
+      "graphScore": 20.9,
+      "ddTier": "WARM"
+    },
+    "MRVL": {
+      "graphScore": 32.8,
+      "ddTier": "PARTIAL"
+    },
+    "MSFT": {
+      "graphScore": 62.9,
+      "ddTier": "WARM"
+    },
+    "MU": {
+      "graphScore": 26.6,
+      "ddTier": "PARTIAL"
+    },
+    "NFLX": {
+      "graphScore": 42.3,
+      "ddTier": "WARM"
+    },
+    "NVDA": {
+      "graphScore": 76.5,
+      "ddTier": "WARM"
+    },
+    "NVO": {
+      "graphScore": 18.0,
+      "ddTier": "PARTIAL"
+    },
+    "NVS": {
+      "graphScore": 18.0,
+      "ddTier": "PARTIAL"
+    },
+    "ORCL": {
+      "graphScore": 43.6,
+      "ddTier": "WARM"
+    },
+    "PDD": {
+      "graphScore": 65.3,
+      "ddTier": "WARM"
+    },
+    "PEP": {
+      "graphScore": 7.9,
+      "ddTier": "COLD"
+    },
+    "PG": {
+      "graphScore": 24.4,
+      "ddTier": "PARTIAL"
+    },
+    "PGR": {
+      "graphScore": 32.3,
+      "ddTier": "WARM"
+    },
+    "QCOM": {
+      "graphScore": 26.6,
+      "ddTier": "PARTIAL"
+    },
+    "RHHBY": {
+      "graphScore": 18.0,
+      "ddTier": "PARTIAL"
+    },
+    "SAP": {
+      "graphScore": 30.2,
+      "ddTier": "PARTIAL"
+    },
+    "SBGSY": {
+      "graphScore": 21.0,
+      "ddTier": "PARTIAL"
+    },
+    "SHEL": {
+      "graphScore": 29.4,
+      "ddTier": "PARTIAL"
+    },
+    "SONY": {
+      "graphScore": 16.3,
+      "ddTier": "PARTIAL"
+    },
+    "SPGI": {
+      "graphScore": 28.8,
+      "ddTier": "PARTIAL"
+    },
+    "TCEHY": {
+      "graphScore": 21.8,
+      "ddTier": "PARTIAL"
+    },
+    "TJX": {
+      "graphScore": 20.4,
+      "ddTier": "PARTIAL"
+    },
+    "TMUS": {
+      "graphScore": 29.2,
+      "ddTier": "PARTIAL"
+    },
+    "TSM": {
+      "graphScore": 32.8,
+      "ddTier": "PARTIAL"
+    },
+    "TTE": {
+      "graphScore": 29.4,
+      "ddTier": "PARTIAL"
+    },
+    "UL": {
+      "graphScore": 24.4,
+      "ddTier": "PARTIAL"
+    },
+    "UNH": {
+      "graphScore": 20.7,
+      "ddTier": "PARTIAL"
+    },
+    "UNP": {
+      "graphScore": 0.0,
+      "ddTier": "COLD"
+    },
+    "VZ": {
+      "graphScore": 29.2,
+      "ddTier": "PARTIAL"
+    },
+    "WDC": {
+      "graphScore": 29.2,
+      "ddTier": "PARTIAL"
+    },
+    "XOM": {
+      "graphScore": 20.4,
+      "ddTier": "PARTIAL"
+    }
+  }
+}

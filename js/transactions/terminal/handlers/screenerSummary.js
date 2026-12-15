@@ -31,6 +31,7 @@ function formatTickerDetail(candidate, dateStr) {
     const lines = [
         `Munger Screen — ${candidate.symbol} (${candidate.name || candidate.symbol}) [${dateStr}]`,
         `  Bucket:     ${candidate.screenBucket}  |  Status: ${candidate.trackingStatus}  |  Source: ${candidate.source}`,
+        `  Competence: DD ${candidate.ddTier || 'N/A'}  |  Graph ${fmtNum(candidate.graphScore, 1)}`,
         `  Scores:     Quality ${fmtNum(candidate.qualityScore, 1)}  |  Valuation ${fmtNum(candidate.valuationScore, 1)}  |  Composite ${fmtNum(candidate.compositeScore, 1)}`,
         `  Valuation:  Fwd P/E ${fmtNum(metrics.forwardPE, 1)}  |  EV/EBITDA ${fmtNum(metrics.enterpriseToEbitda, 1)}  |  FCF Yield ${fmtPct(metrics.fcfYield)}  |  52W DD ${fmtPct(metrics.drawdownFrom52wHigh, true)}`,
         `  Quality:    Op Margin ${fmtPct(metrics.operatingMargins)}  |  Rev Growth ${fmtPct(metrics.revenueGrowth, true)}  |  Flags: ${flags}`,
@@ -47,7 +48,7 @@ function filterCandidates(candidates, rawFilter) {
             (c) => c.screenBucket === 'FAT_PITCH' || c.screenBucket === 'QUALITY_WATCH'
         );
     }
-    if (Object.hasOwn(BUCKET_FILTERS, norm)) {
+    if (Object.prototype.hasOwnProperty.call(BUCKET_FILTERS, norm)) {
         const target = BUCKET_FILTERS[norm];
         return target ? candidates.filter((c) => c.screenBucket === target) : candidates;
     }
@@ -64,10 +65,12 @@ function formatTableRow(candidate) {
     const qual = fmtNum(candidate.qualityScore, 1).padStart(5);
     const val = fmtNum(candidate.valuationScore, 1).padStart(5);
     const comp = fmtNum(candidate.compositeScore, 1).padStart(5);
+    const dd = String(candidate.ddTier || 'N/A').padEnd(7);
+    const graph = fmtNum(candidate.graphScore, 1).padStart(5);
     const fwdPe = fmtNum(metrics.forwardPE, 1).padStart(7);
     const fcfY = fmtPct(metrics.fcfYield).padStart(6);
     const dd52w = fmtPct(metrics.drawdownFrom52wHigh, true).padStart(7);
-    return `${sym} ${bucket} ${stat} ${qual} ${val} ${comp} ${fwdPe} ${fcfY} ${dd52w} ${flags}`;
+    return `${sym} ${bucket} ${stat} ${qual} ${val} ${comp} ${dd} ${graph} ${fwdPe} ${fcfY} ${dd52w} ${flags}`;
 }
 
 /**
@@ -88,7 +91,8 @@ export function formatPublicScreenerText(payload, filterArg = '') {
 
     const norm = String(filterArg || '').trim();
     const normLower = norm.toLowerCase();
-    const isSymbolLookup = normLower !== '' && !Object.hasOwn(BUCKET_FILTERS, normLower);
+    const isSymbolLookup =
+        normLower !== '' && !Object.prototype.hasOwnProperty.call(BUCKET_FILTERS, normLower);
     const filtered = filterCandidates(candidates, norm);
 
     if (isSymbolLookup) {
@@ -99,7 +103,7 @@ export function formatPublicScreenerText(payload, filterArg = '') {
     }
 
     const lines = [
-        'SYM     BUCKET         STAT       QUAL   VAL  COMP  FWD_PE  FCF_Y  DD_52W FLAGS',
+        'SYM     BUCKET         STAT       QUAL   VAL  COMP DD      GRAPH  FWD_PE  FCF_Y  DD_52W FLAGS',
         ...filtered.map(formatTableRow),
     ];
 

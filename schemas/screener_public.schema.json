@@ -36,6 +36,8 @@
                 "themeBucket": { "type": ["string", "null"] },
                 "trackingStatus": { "type": ["string", "null"] },
                 "screenBucket": { "type": ["string", "null"] },
+                "ddTier": { "type": ["string", "null"] },
+                "graphScore": { "type": ["number", "null"] },
                 "qualityScore": { "type": ["number", "null"] },
                 "valuationScore": { "type": ["number", "null"] },
                 "compositeScore": { "type": ["number", "null"] },

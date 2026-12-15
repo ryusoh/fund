@@ -17,6 +17,7 @@ DEFAULT_DATA_DIR = REPO_ROOT / "data"
 NON_TICKER_ANALYSIS_FILES = frozenset(
     {
         "alerts.json",
+        "anki_competence.json",
         "event_flags.json",
         "index.json",
         "risk_policy.json",
@@ -40,6 +41,7 @@ def resolve_schema_targets(
         ("event_flags.schema.json", analysis_dir / "event_flags.json"),
         ("risk_policy.schema.json", analysis_dir / "risk_policy.json"),
         ("screener_public.schema.json", analysis_dir / "screener_public.json"),
+        ("anki_competence.schema.json", analysis_dir / "anki_competence.json"),
         ("fund_data.schema.json", data_dir / "fund_data.json"),
         ("holdings_details.schema.json", data_dir / "holdings_details.json"),
         ("fx_data.schema.json", data_dir / "fx_data.json"),

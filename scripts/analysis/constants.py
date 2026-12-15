@@ -9,5 +9,6 @@ NON_TICKER_ANALYSIS_FILES: frozenset[str] = frozenset(
         "alerts.json",
         "screener_universe.json",
         "screener_public.json",
+        "anki_competence.json",
     }
 )

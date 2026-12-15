@@ -30,6 +30,20 @@ def _run(args: argparse.Namespace) -> None:
     except Exception as e:
         print(f"Daily P&L update failed: {e}")
 
+    try:
+        from ..analysis.screener import DEFAULT_COMPETENCE_PATH, run_screener  # lazy import
+
+        res = run_screener(
+            offline=True,
+            include_market=True,
+            out_path=None,
+            competence_out_path=DEFAULT_COMPETENCE_PATH,
+        )
+        if res.get("ankiAvailable"):
+            print("Anki competence snapshot updated")
+    except Exception as e:
+        print(f"Anki competence update skipped: {e}")
+
     print("All updates completed.")
 
 

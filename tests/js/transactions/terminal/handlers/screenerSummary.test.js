@@ -23,6 +23,8 @@ const SAMPLE_PAYLOAD = {
             themeBucket: 'ai_networking_silicon',
             trackingStatus: 'NEW',
             screenBucket: 'FAT_PITCH',
+            ddTier: 'WARM',
+            graphScore: 72.5,
             qualityScore: 97.3,
             valuationScore: 85.0,
             compositeScore: 91.8,
@@ -122,6 +124,7 @@ describe('screenerSummary handler', () => {
 
         const detail = formatPublicScreenerText(SAMPLE_PAYLOAD, 'nvda');
         expect(detail).toContain('Munger Screen — NVDA (NVIDIA Corporation)');
+        expect(detail).toContain('Competence: DD WARM  |  Graph 72.5');
         expect(detail).toContain('Op Margin 62.0%');
         expect(detail).toContain('Rev Growth +55.0%');
 

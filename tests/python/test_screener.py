@@ -994,18 +994,110 @@ def test_public_screener_payload_strips_private_anki_fields(tmp_path: Path) -> N
     pub_text = public_out_path.read_text(encoding="utf-8")
     for forbidden in (
         "ankiAvailable",
-        "ddTier",
         "ankiNotes",
         "ankiConsolidated",
         "domainHubHits",
-        "graphScore",
         "firstPrinciplesHits",
         "overlapTag",
         "maxHoldingOverlap",
         '"source": "both"',
     ):
         assert forbidden not in pub_text
-    assert json.loads(pub_text)["schemaVersion"] == "1.0.0"
+    pub_data = json.loads(pub_text)
+    assert pub_data["schemaVersion"] == "1.0.0"
+    assert all("graphScore" in c and "ddTier" in c for c in pub_data["candidates"])
+
+
+def test_competence_snapshot_export_and_no_anki_fallback(tmp_path: Path) -> None:
+    anki_root = _synthetic_anki_root(tmp_path)
+    universe_path = tmp_path / "universe.json"
+    universe_path.write_text(
+        json.dumps(
+            {
+                "buckets": {
+                    "net": {"label": "Net", "tickers": ["AVGO", "COST"]},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    holdings_path = tmp_path / "holdings.json"
+    holdings_path.write_text(json.dumps({}), encoding="utf-8")
+    watchlist_path = tmp_path / "watchlist.json"
+    watchlist_path.write_text(json.dumps({"tickers": []}), encoding="utf-8")
+
+    good_info = {
+        "shortName": "Broadcom Inc.",
+        "sector": "Technology",
+        "industry": "Semiconductors",
+        "currentPrice": 120.0,
+        "marketCap": 3_000_000_000_000,
+        "enterpriseValue": 3_000_000_000_000,
+        "trailingEps": 3.0,
+        "forwardPE": 25.0,
+        "enterpriseToEbitda": 20.0,
+        "freeCashflow": 60_000_000_000,
+        "operatingCashflow": 70_000_000_000,
+        "returnOnEquity": 0.85,
+        "operatingMargins": 0.62,
+        "revenueGrowth": 0.55,
+        "fiftyTwoWeekHigh": 150.0,
+    }
+    now_iso = "2026-12-08T12:00:00+00:00"
+    cache_path = tmp_path / "cache.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "AVGO": {"fetchedAt": now_iso, "info": good_info},
+                "COST": {"fetchedAt": now_iso, "info": {**good_info, "shortName": "Costco"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    comp_path = tmp_path / "anki_competence.json"
+    screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+        watchlist_path=watchlist_path,
+        cache_path=cache_path,
+        out_path=None,
+        competence_out_path=comp_path,
+        offline=True,
+        use_anki=True,
+        anki_root=anki_root,
+        now_utc=datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc),
+    )
+    comp_data = json.loads(comp_path.read_text(encoding="utf-8"))
+    assert comp_data["scores"]["AVGO"]["graphScore"] > 0.0
+    assert comp_data["scores"]["AVGO"]["ddTier"] in {"WARM", "PARTIAL", "COLD"}
+
+    # Corrupt/missing competence file fails open cleanly
+    assert screener._load_competence_snapshot(tmp_path / "missing.json") == {}
+    bad_path = tmp_path / "bad.json"
+    bad_path.write_text("{not-json", encoding="utf-8")
+    assert screener._load_competence_snapshot(bad_path) == {}
+
+    # --no-anki run loads graphScore/ddTier from competence_in_path into public output
+    pub_path = tmp_path / "screener_public.json"
+    res = screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=holdings_path,
+        watchlist_path=watchlist_path,
+        cache_path=cache_path,
+        out_path=None,
+        public_out_path=pub_path,
+        competence_in_path=comp_path,
+        offline=True,
+        use_anki=False,
+        now_utc=datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc),
+    )
+    avgo_row = next(c for c in res["candidates"] if c["symbol"] == "AVGO")
+    assert avgo_row["graphScore"] == comp_data["scores"]["AVGO"]["graphScore"]
+    assert avgo_row["ddTier"] == comp_data["scores"]["AVGO"]["ddTier"]
+    pub_rows = json.loads(pub_path.read_text(encoding="utf-8"))["candidates"]
+    pub_avgo = next(c for c in pub_rows if c["symbol"] == "AVGO")
+    assert pub_avgo["graphScore"] == comp_data["scores"]["AVGO"]["graphScore"]
+    assert pub_avgo["ddTier"] == comp_data["scores"]["AVGO"]["ddTier"]
 
 
 def test_committed_screener_public_privacy_and_hygiene() -> None:
@@ -1014,11 +1106,9 @@ def test_committed_screener_public_privacy_and_hygiene() -> None:
     raw = pub_path.read_text(encoding="utf-8")
     for forbidden in (
         "ankiAvailable",
-        "ddTier",
         "ankiNotes",
         "ankiConsolidated",
         "domainHubHits",
-        "graphScore",
         "firstPrinciplesHits",
         "overlapTag",
         "maxHoldingOverlap",

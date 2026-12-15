@@ -152,6 +152,8 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   degree-dampened bounded hops (re-check live with `make anki-diag`). In
   `screener.py`, `yfinance` corrupts `enterpriseValue` when
   `financialCurrency != currency` and `yfinance.screen()` returns 5-letter OTC
-  `*F` duplicates; `make screen-public` exports financial-only
-  `data/analysis/screener_public.json` (gated by
-  `test_committed_screener_public_privacy_and_hygiene`).
+  `*F` duplicates; `make anki-competence` exports derived per-ticker
+  `graphScore`/`ddTier` to `data/analysis/anki_competence.json`, and
+  `make screen-public` merges them into `data/analysis/screener_public.json`
+  (while `test_committed_screener_public_privacy_and_hygiene` blocks raw Anki
+  note counts, tags, overlap, and Anki-only seeds).
