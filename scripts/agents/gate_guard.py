@@ -16,10 +16,14 @@ or to a brand-new file — changes it.
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
+import json
 import subprocess
 import sys
 from pathlib import Path
+
+DEFAULT_TELEMETRY_REL = Path(".agents") / "state" / "gate_telemetry.jsonl"
 
 
 def _git(repo: Path, *args: str) -> bytes:
@@ -51,6 +55,29 @@ def worktree_fingerprint(repo: Path) -> str:
     return digest.hexdigest()
 
 
+def record_gate_telemetry(
+    repo: Path,
+    gate: str,
+    status: str,
+    reason: str = "",
+    telemetry_path: Path | None = None,
+) -> Path:
+    """Append a compact gate-execution telemetry event to .agents/state/gate_telemetry.jsonl."""
+    out_path = telemetry_path or (repo / DEFAULT_TELEMETRY_REL)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    head = _git(repo, "rev-parse", "--short", "HEAD").decode("utf-8", errors="replace").strip()
+    event = {
+        "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "head": head,
+        "gate": gate,
+        "status": status,
+        "reason": reason,
+    }
+    with out_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(event, separators=(",", ":")) + "\n")
+    return out_path
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Hash the worktree so a failed gate is not rerun on an unchanged tree.",
@@ -64,7 +91,32 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument("snapshot", help="Fingerprint from an earlier `snapshot` run.")
     check.add_argument("--repo", type=Path, default=Path.cwd())
+    rec = sub.add_parser(
+        "record",
+        help="Append a local gate pass/fail telemetry event for /retro.",
+    )
+    rec.add_argument("--repo", type=Path, default=Path.cwd())
+    rec.add_argument("--gate", required=True, help="Gate name (e.g. precommit-fix, verify).")
+    rec.add_argument("--status", required=True, choices=["pass", "fail"])
+    rec.add_argument("--reason", default="", help="Optional short failure tag or hook name.")
+    rec.add_argument("--out", type=Path, default=None, help="Override telemetry JSONL path.")
     args = parser.parse_args(argv)
+
+    if args.command == "record":
+        try:
+            out_path = record_gate_telemetry(
+                args.repo,
+                gate=args.gate,
+                status=args.status,
+                reason=args.reason,
+                telemetry_path=args.out,
+            )
+        except FileNotFoundError:
+            parser.error("git not found on PATH.")
+        except subprocess.CalledProcessError as exc:
+            parser.error(f"git failed ({' '.join(exc.cmd)}): {exc.stderr.decode().strip()}")
+        print(out_path)
+        return 0
 
     try:
         fingerprint = worktree_fingerprint(args.repo)

@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/holdings_details.schema.json",
+    "title": "HoldingsDetailsPayload",
+    "description": "Current holdings map with Decimal-encoded string shares and average_price.",
+    "type": "object",
+    "additionalProperties": {
+        "$ref": "#/$defs/HoldingDetailEntry"
+    },
+    "$defs": {
+        "HoldingDetailEntry": {
+            "type": "object",
+            "required": ["shares", "average_price"],
+            "additionalProperties": true,
+            "properties": {
+                "shares": {
+                    "type": "string",
+                    "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "average_price": {
+                    "type": "string",
+                    "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                }
+            }
+        }
+    }
+}

@@ -404,3 +404,19 @@ def _find_job_level_env_ifs(text: str) -> list[tuple[int, str]]:
             bad.append((lineno, stripped))
 
     return bad
+
+
+def test_toolchain_version_pins_match_ci() -> None:
+    """Verify .python-version and .nvmrc match CI PYTHON_VERSION and NODE_VERSION."""
+    ci_text = get_ci_workflow_content()
+    py_match = re.search(r"PYTHON_VERSION:\s*['\"]?([0-9.]+)['\"]?", ci_text)
+    node_match = re.search(r"NODE_VERSION:\s*['\"]?([0-9.]+)['\"]?", ci_text)
+    assert py_match is not None, "CI workflow missing PYTHON_VERSION"
+    assert node_match is not None, "CI workflow missing NODE_VERSION"
+
+    py_pin = Path(".python-version")
+    nvmrc = Path(".nvmrc")
+    assert py_pin.is_file(), ".python-version missing"
+    assert nvmrc.is_file(), ".nvmrc missing"
+    assert py_pin.read_text(encoding="utf-8").strip() == py_match.group(1)
+    assert nvmrc.read_text(encoding="utf-8").strip() == node_match.group(1)

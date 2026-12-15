@@ -1,0 +1,8 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/fund_data.schema.json",
+    "title": "FundDataPayload",
+    "description": "Official 16:00 ET regular-session closing prices per held ticker (USD).",
+    "type": "object",
+    "additionalProperties": { "type": "number", "minimum": 0 }
+}

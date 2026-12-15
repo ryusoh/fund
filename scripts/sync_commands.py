@@ -15,7 +15,9 @@ from typing import Dict, Tuple
 # Constants
 WORKSPACE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS_DIR = os.path.join(WORKSPACE_ROOT, ".agents", "skills")
+AGENTS_DIR = os.path.join(WORKSPACE_ROOT, ".agents", "agents")
 CLAUDE_DIR = os.path.join(WORKSPACE_ROOT, ".claude", "commands")
+CLAUDE_AGENTS_DIR = os.path.join(WORKSPACE_ROOT, ".claude", "agents")
 CLAUDE_SKILLS_LINK = os.path.join(WORKSPACE_ROOT, ".claude", "skills")
 
 
@@ -76,10 +78,33 @@ def main() -> None:
                 f.write(body)
                 f.write("\n")
 
+    sync_agents()
     format_generated_commands()
     ensure_skills_symlink()
 
-    print("Successfully synchronized Agent Skills to Claude commands.")
+    print("Successfully synchronized Agent Skills and subagents to Claude Code.")
+
+
+def sync_agents() -> None:
+    """Mirror canonical .agents/agents/*.md definitions into .claude/agents/."""
+    if os.path.exists(CLAUDE_AGENTS_DIR):
+        shutil.rmtree(CLAUDE_AGENTS_DIR)
+    os.makedirs(CLAUDE_AGENTS_DIR, exist_ok=True)
+
+    if not os.path.isdir(AGENTS_DIR):
+        return
+
+    for entry in sorted(os.listdir(AGENTS_DIR)):
+        if not entry.endswith(".md"):
+            continue
+        src = os.path.join(AGENTS_DIR, entry)
+        if not os.path.isfile(src):
+            continue
+        dst = os.path.join(CLAUDE_AGENTS_DIR, entry)
+        with open(src, "r", encoding="utf-8") as f_in:
+            content = f_in.read()
+        with open(dst, "w", encoding="utf-8") as f_out:
+            f_out.write(content)
 
 
 def ensure_skills_symlink() -> None:
@@ -103,9 +128,24 @@ def format_generated_commands() -> None:
     """
     local_prettier = os.path.join(WORKSPACE_ROOT, "node_modules", ".bin", "prettier")
     cmd = (
-        [local_prettier, "--write", "--ignore-path", ".prettierignore", CLAUDE_DIR]
+        [
+            local_prettier,
+            "--write",
+            "--ignore-path",
+            ".prettierignore",
+            CLAUDE_DIR,
+            CLAUDE_AGENTS_DIR,
+        ]
         if os.path.isfile(local_prettier)
-        else ["npx", "prettier", "--write", "--ignore-path", ".prettierignore", CLAUDE_DIR]
+        else [
+            "npx",
+            "prettier",
+            "--write",
+            "--ignore-path",
+            ".prettierignore",
+            CLAUDE_DIR,
+            CLAUDE_AGENTS_DIR,
+        ]
     )
     try:
         subprocess.run(

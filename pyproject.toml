@@ -2,14 +2,14 @@
 
 [tool.black]
 line-length = 100
-target-version = ["py311"]
+target-version = ["py312"]
 skip-string-normalization = true
 # Mutation-testing scratch copy trees (mutmut / Stryker) — never reformat them.
 extend-exclude = "(mutants|\\.stryker-tmp)/"
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 extend-exclude = ["venv", ".venv", ".mypy_cache", ".ruff_cache"]
 
 [tool.ruff.lint]

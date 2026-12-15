@@ -1,0 +1,17 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://fund.lyeutsaon.com/schemas/fx_data.schema.json",
+    "title": "FxDataPayload",
+    "description": "Latest FX conversion rates relative to base currency.",
+    "type": "object",
+    "required": ["base", "rates", "last_updated"],
+    "additionalProperties": true,
+    "properties": {
+        "base": { "type": "string", "minLength": 1 },
+        "rates": {
+            "type": "object",
+            "additionalProperties": { "type": "number", "exclusiveMinimum": 0 }
+        },
+        "last_updated": { "type": "string", "minLength": 1 }
+    }
+}

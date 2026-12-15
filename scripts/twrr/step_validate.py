@@ -1,4 +1,4 @@
-#!/usr/bin/env python3.11
+#!/usr/bin/env python3
 """Validate generated TWRR pipeline data before it is committed.
 
 The pipeline fully regenerates its time series every run, so a single bad

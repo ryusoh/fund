@@ -165,6 +165,34 @@ export interface EventFlagsPayload {
     [key: string]: unknown;
 }
 
+/** Stacked-area frontend figure JSON (composition, sectors, marketcap). */
+export interface FigureSeriesPayload {
+    dates: string[];
+    total_values: number[];
+    series: Record<string, number[]>;
+    [key: string]: unknown;
+}
+
+/** Official 16:00 ET regular-session closing prices per held ticker (USD). */
+export type FundDataPayload = Record<string, number>;
+
+/** Latest FX conversion rates relative to base currency. */
+export interface FxDataPayload {
+    base: string;
+    rates: Record<string, number>;
+    last_updated: string;
+    [key: string]: unknown;
+}
+
+export interface HoldingDetailEntry {
+    shares: string;
+    average_price: string;
+    [key: string]: unknown;
+}
+
+/** Current holdings map with Decimal-encoded string shares and average_price. */
+export type HoldingsDetailsPayload = Record<string, HoldingDetailEntry>;
+
 export interface WarnCriticalThreshold {
     warn: number;
     critical: number;

@@ -40,6 +40,12 @@ def resolve_schema_targets(
         ("event_flags.schema.json", analysis_dir / "event_flags.json"),
         ("risk_policy.schema.json", analysis_dir / "risk_policy.json"),
         ("screener_public.schema.json", analysis_dir / "screener_public.json"),
+        ("fund_data.schema.json", data_dir / "fund_data.json"),
+        ("holdings_details.schema.json", data_dir / "holdings_details.json"),
+        ("fx_data.schema.json", data_dir / "fx_data.json"),
+        ("figure_series.schema.json", data_dir / "output" / "figures" / "composition.json"),
+        ("figure_series.schema.json", data_dir / "output" / "figures" / "sectors.json"),
+        ("figure_series.schema.json", data_dir / "output" / "figures" / "marketcap.json"),
     )
     for schema_name, data_path in fixed_mappings:
         schema_path = schemas_dir / schema_name

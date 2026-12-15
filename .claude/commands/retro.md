@@ -13,7 +13,9 @@ Work through these steps:
    things that cost tokens or caused back-and-forth: wrong guesses, missing
    context, repeated verification, commands you had to discover, knowledge you
    re-derived from scratch, edits that matched the wrong site. Quote concrete
-   moments — don't generalize.
+   moments — don't generalize. If `.agents/state/gate_telemetry.jsonl` exists,
+   inspect recent entries (`scripts/agents/gate_guard.py record`) for recurring
+   gate failures.
    If `$ARGUMENTS` is non-empty, focus the retrospective there.
 
 2. **Map each friction point to a principle and a durable artifact.** Use

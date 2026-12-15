@@ -91,3 +91,32 @@ def test_main_check_changed_exits_0(repo: Path) -> None:
 def test_main_errors_outside_git_repo(tmp_path: Path) -> None:
     with pytest.raises(SystemExit):
         main(["snapshot", "--repo", str(tmp_path)])
+
+
+def test_main_record_appends_telemetry_jsonl(repo: Path, tmp_path: Path) -> None:
+    import json
+
+    out_file = tmp_path / "telemetry.jsonl"
+    rc = main(
+        [
+            "record",
+            "--repo",
+            str(repo),
+            "--gate",
+            "precommit-fix",
+            "--status",
+            "fail",
+            "--reason",
+            "eslint",
+            "--out",
+            str(out_file),
+        ]
+    )
+    assert rc == 0
+    lines = out_file.read_text(encoding="utf-8").strip().splitlines()
+    assert len(lines) == 1
+    row = json.loads(lines[0])
+    assert row["gate"] == "precommit-fix"
+    assert row["status"] == "fail"
+    assert row["reason"] == "eslint"
+    assert row["head"]

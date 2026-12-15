@@ -11,6 +11,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = REPO_ROOT / ".agents" / "skills"
+AGENTS_DIR = REPO_ROOT / ".agents" / "agents"
 CLAUDE_SKILLS_SYMLINK = REPO_ROOT / ".claude" / "skills"
 
 
@@ -87,3 +88,19 @@ def test_self_contained_skill_bundle_paths() -> None:
         if refs_dir.is_dir():
             refs = list(refs_dir.iterdir())
             assert len(refs) > 0, f"Empty references/ directory in {skill_dir.name}"
+
+
+def test_canonical_read_only_subagents_valid() -> None:
+    """Canonical .agents/agents/*.md definitions must be valid and read-only."""
+    assert AGENTS_DIR.is_dir(), ".agents/agents directory missing"
+    agent_files = sorted(AGENTS_DIR.glob("*.md"))
+    assert agent_files, "No subagent definitions found in .agents/agents"
+    for agent_md in agent_files:
+        frontmatter, body = _parse_frontmatter(agent_md.read_text(encoding="utf-8"))
+        assert frontmatter.get("name") == agent_md.stem, f"{agent_md} name mismatch"
+        assert len(frontmatter.get("description", "")) > 10, f"{agent_md} description too short"
+        disallowed = frontmatter.get("disallowedTools", "")
+        assert (
+            "Edit" in disallowed and "Write" in disallowed
+        ), f"{agent_md} must disallow Edit and Write (read-only subagent policy)"
+        assert len(body) > 0, f"{agent_md} body is empty"
