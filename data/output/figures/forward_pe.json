@@ -1,1 +1,1 @@
-{"target_date":"2027-12-15","portfolio_forward_pe":12.74,"ticker_forward_pe":{"GOOG":17.07,"NVDA":7.44,"ANET":31.35,"PDD":6.82},"msci_pe_ratio":{"trailing_pe":24.74,"forward_pe":19.6,"ratio":1.2622},"benchmark_forward_pe":{"^GSPC":17.79}}
+{"target_date":"2027-12-15","portfolio_forward_pe":12.74,"ticker_forward_pe":{"PDD":6.82,"ANET":31.35,"GOOG":17.07,"NVDA":7.44},"msci_pe_ratio":{"trailing_pe":24.74,"forward_pe":19.6,"ratio":1.2622},"benchmark_forward_pe":{"^GSPC":17.79}}
