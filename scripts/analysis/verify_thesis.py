@@ -1067,6 +1067,153 @@ def check_override_eps_staleness(
     )
 
 
+def check_eps_adjustments(
+    config: dict[str, Any], *, max_age_days: int = 120
+) -> list[dict[str, Any]]:
+    """Reconcile model.preferences.eps_adjustments[] against overrides.eps and check staleness."""
+    model = _as_dict(config.get("model"))
+    prefs = _as_dict(model.get("preferences"))
+    raw_adj = prefs.get("eps_adjustments")
+    if not isinstance(raw_adj, list) or not raw_adj:
+        return [
+            _make_check(
+                "EPS_ADJUSTMENTS_RECONCILIATION",
+                "SKIP",
+                "WARN",
+                "no eps_adjustments[] configured",
+            )
+        ]
+
+    overrides = _as_dict(prefs.get("overrides"))
+    ovr_eps = _positive_float(overrides.get("eps"))
+    market = _as_dict(config.get("market"))
+    mkt_eps = _finite_float(market.get("eps"))
+
+    seen_ids: set[str] = set()
+    dup_ids: list[str] = []
+    invalid_items: list[str] = []
+    gap_items: list[str] = []
+    stale_items: list[str] = []
+    net_adj = 0.0
+    active_count = 0
+
+    meta = _as_dict(config.get("meta"))
+    ref_day = (
+        _parse_iso_day(market.get("marketDataUpdatedAt"))
+        or _parse_iso_day(meta.get("asOf"))
+        or datetime.date.today()
+    )
+    fallback_as_of = _parse_iso_day(overrides.get("epsAsOf"))
+    raw_reviewed = config.get("reviewed_filings")
+    reviewed_list: list[Any] = raw_reviewed if isinstance(raw_reviewed, list) else []
+    reviewed_dates = [
+        d
+        for d in (_parse_iso_day(_as_dict(rf).get("filing_date")) for rf in reviewed_list)
+        if d is not None
+    ]
+    latest_filing_day = max(reviewed_dates) if reviewed_dates else None
+
+    for idx, raw_entry in enumerate(raw_adj):
+        if not isinstance(raw_entry, dict):
+            invalid_items.append(f"[{idx}]")
+            continue
+        adj_id = str(raw_entry.get("id") or f"[{idx}]")
+        if adj_id in seen_ids:
+            dup_ids.append(adj_id)
+        seen_ids.add(adj_id)
+
+        if raw_entry.get("fact_status") == "gap":
+            gap_items.append(adj_id)
+
+        adjust = raw_entry.get("adjust")
+        direction = raw_entry.get("direction")
+        amount = _finite_float(raw_entry.get("amount"))
+        if adjust is True:
+            active_count += 1
+            if direction not in {"add", "subtract"} or amount is None or amount < 0:
+                invalid_items.append(adj_id)
+            else:
+                net_adj += amount if direction == "add" else -amount
+
+        item_day = _parse_iso_day(raw_entry.get("as_of")) or fallback_as_of
+        if item_day is None:
+            stale_items.append(f"{adj_id}(no as_of)")
+        elif (ref_day - item_day).days > max_age_days:
+            stale_items.append(f"{adj_id}({(ref_day - item_day).days}d)")
+        elif latest_filing_day is not None and latest_filing_day > item_day:
+            stale_items.append(f"{adj_id}(pre-filing {latest_filing_day.isoformat()})")
+
+    if dup_ids or invalid_items:
+        detail = "; ".join(
+            part
+            for part in (
+                f"duplicate ids: {', '.join(dup_ids)}" if dup_ids else "",
+                f"invalid active adjustments: {', '.join(invalid_items)}" if invalid_items else "",
+            )
+            if part
+        )
+        recon_check = _make_check("EPS_ADJUSTMENTS_RECONCILIATION", "FAIL", "HARD", detail)
+    elif active_count > 0 and ovr_eps is None:
+        recon_check = _make_check(
+            "EPS_ADJUSTMENTS_RECONCILIATION",
+            "FAIL",
+            "HARD",
+            f"{active_count} active adjustment(s) but overrides.eps is unset",
+        )
+    elif ovr_eps is not None and mkt_eps is None:
+        recon_check = _make_check(
+            "EPS_ADJUSTMENTS_RECONCILIATION",
+            "FAIL",
+            "HARD",
+            "eps_adjustments[] cannot reconcile without finite market.eps",
+        )
+    elif ovr_eps is not None and mkt_eps is not None:
+        reconciled = mkt_eps + net_adj
+        tol = max(0.02, 0.02 * abs(ovr_eps))
+        diff = abs(reconciled - ovr_eps)
+        if diff > tol:
+            recon_check = _make_check(
+                "EPS_ADJUSTMENTS_RECONCILIATION",
+                "FAIL",
+                "HARD",
+                f"market.eps ({mkt_eps:.4f}) + net_adj ({net_adj:+.4f}) = {reconciled:.4f} != overrides.eps ({ovr_eps:.4f})",
+            )
+        else:
+            recon_check = _make_check(
+                "EPS_ADJUSTMENTS_RECONCILIATION",
+                "PASS",
+                "HARD",
+                f"reconciled {mkt_eps:.4f} + ({net_adj:+.4f}) = {reconciled:.4f} vs overrides.eps {ovr_eps:.4f}",
+            )
+    else:
+        recon_check = _make_check(
+            "EPS_ADJUSTMENTS_RECONCILIATION",
+            "PASS",
+            "HARD",
+            f"{len(raw_adj)} adjustment(s) reviewed unadjusted",
+        )
+
+    carry_issues = [
+        part
+        for part in (
+            f"fact_status=gap: {', '.join(gap_items)}" if gap_items else "",
+            f"stale carry-forward: {', '.join(stale_items)}" if stale_items else "",
+        )
+        if part
+    ]
+    carry_check = (
+        _make_check("EPS_ADJUSTMENTS_CARRY_FORWARD", "WARN", "WARN", "; ".join(carry_issues))
+        if carry_issues
+        else _make_check(
+            "EPS_ADJUSTMENTS_CARRY_FORWARD",
+            "PASS",
+            "WARN",
+            f"{len(raw_adj)} adjustment(s) current",
+        )
+    )
+    return [recon_check, carry_check]
+
+
 def _resolve_baselines(
     sym: str,
     *,
@@ -1206,6 +1353,7 @@ def verify_ticker(
         check_tail_triple_count(config),
         check_bear_floor_optimism(config),
         check_override_eps_staleness(config),
+        *check_eps_adjustments(config),
         check_scenario_edit_shock(config, baseline_config=base_cfg),
     ]
 

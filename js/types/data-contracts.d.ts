@@ -59,6 +59,22 @@ export interface AnalysisIndexPayload {
     [key: string]: unknown;
 }
 
+export interface EpsAdjustment {
+    id: string;
+    item: string;
+    period: string;
+    direction: "add" | "subtract";
+    amount?: number | null;
+    source_kind?: "reported" | "derived";
+    formula?: string | null;
+    adjust: boolean;
+    fact_status: "complete" | "gap";
+    as_of?: string | null;
+    source_ref?: string | null;
+    quote?: string | null;
+    [key: string]: unknown;
+}
+
 export interface AnalysisScenario {
     id: string;
     name: string;
@@ -111,6 +127,7 @@ export interface AnalysisTickerPayload {
             targetCagr: number;
             thesis_broken?: boolean | null;
             overrides?: Record<string, unknown>;
+            eps_adjustments?: EpsAdjustment[];
             [key: string]: unknown;
         };
         [key: string]: unknown;

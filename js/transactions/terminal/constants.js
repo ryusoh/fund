@@ -51,6 +51,7 @@ export const STATS_SUBCOMMANDS = [
     'ratio',
     'geography',
     'screen',
+    'lookthrough',
 ];
 
 export const PLOT_SUBCOMMANDS = [

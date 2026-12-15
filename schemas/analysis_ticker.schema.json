@@ -73,6 +73,10 @@
                         "overrides": {
                             "type": "object",
                             "additionalProperties": true
+                        },
+                        "eps_adjustments": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/EpsAdjustment" }
                         }
                     }
                 }
@@ -225,6 +229,25 @@
         }
     },
     "$defs": {
+        "EpsAdjustment": {
+            "type": "object",
+            "required": ["id", "item", "period", "direction", "adjust", "fact_status"],
+            "additionalProperties": true,
+            "properties": {
+                "id": { "type": "string", "minLength": 1 },
+                "item": { "type": "string", "minLength": 1 },
+                "period": { "type": "string", "minLength": 1 },
+                "direction": { "type": "string", "enum": ["add", "subtract"] },
+                "amount": { "type": ["number", "null"], "minimum": 0 },
+                "source_kind": { "type": "string", "enum": ["reported", "derived"] },
+                "formula": { "type": ["string", "null"] },
+                "adjust": { "type": "boolean" },
+                "fact_status": { "type": "string", "enum": ["complete", "gap"] },
+                "as_of": { "type": ["string", "null"] },
+                "source_ref": { "type": ["string", "null"] },
+                "quote": { "type": ["string", "null"] }
+            }
+        },
         "AnalysisScenario": {
             "type": "object",
             "required": ["id", "name", "prob", "growth", "valuation"],

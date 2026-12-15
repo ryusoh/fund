@@ -853,3 +853,64 @@ def test_scenario_calibration_warning_gates() -> None:
     fresh_date["model"]["preferences"]["overrides"] = {"eps": 5.0, "epsAsOf": "2026-12-01"}
     fresh_date["market"] = {"eps": 4.0, "marketDataUpdatedAt": "2026-12-14T00:00:00Z"}
     assert verify_thesis.check_override_eps_staleness(fresh_date)["status"] == "PASS"
+
+
+def test_eps_adjustments_reconciliation_and_carry_forward() -> None:
+    # 1. Absent -> SKIP
+    skip = verify_thesis.check_eps_adjustments(_base_config())
+    assert [c["gate"] for c in skip] == ["EPS_ADJUSTMENTS_RECONCILIATION"]
+    assert skip[0]["status"] == "SKIP"
+
+    # 2. Reconciled + current -> both PASS
+    ok_cfg = _base_config()
+    ok_cfg["market"] = {"eps": 4.0, "marketDataUpdatedAt": "2026-12-14T00:00:00Z"}
+    ok_cfg["model"]["preferences"]["overrides"] = {"eps": 4.75, "epsAsOf": "2026-12-01"}
+    ok_cfg["model"]["preferences"]["eps_adjustments"] = [
+        {
+            "id": "sbc-addback",
+            "item": "SBC after tax",
+            "period": "TTM",
+            "direction": "add",
+            "amount": 1.0,
+            "adjust": True,
+            "fact_status": "complete",
+            "as_of": "2026-12-01",
+        },
+        {
+            "id": "one-off-gain",
+            "item": "Equity security mark",
+            "period": "2026Q3",
+            "direction": "subtract",
+            "amount": 0.25,
+            "adjust": True,
+            "fact_status": "complete",
+            "as_of": "2026-12-01",
+        },
+    ]
+    res_ok = {c["gate"]: c for c in verify_thesis.check_eps_adjustments(ok_cfg)}
+    assert res_ok["EPS_ADJUSTMENTS_RECONCILIATION"]["status"] == "PASS"
+    assert res_ok["EPS_ADJUSTMENTS_CARRY_FORWARD"]["status"] == "PASS"
+
+    # 3. Mismatch -> HARD FAIL; pre-filing + gap -> WARN
+    bad_cfg = _base_config()
+    bad_cfg["market"] = {"eps": 4.0, "marketDataUpdatedAt": "2026-12-14T00:00:00Z"}
+    bad_cfg["model"]["preferences"]["overrides"] = {"eps": 5.50, "epsAsOf": "2026-10-01"}
+    bad_cfg["reviewed_filings"] = [{"filing_date": "2026-11-20", "url": "https://sec.gov/1"}]
+    bad_cfg["model"]["preferences"]["eps_adjustments"] = [
+        {
+            "id": "sbc-addback",
+            "item": "SBC",
+            "period": "2026Q2",
+            "direction": "add",
+            "amount": 1.0,
+            "adjust": True,
+            "fact_status": "gap",
+            "as_of": "2026-10-01",
+        }
+    ]
+    res_bad = {c["gate"]: c for c in verify_thesis.check_eps_adjustments(bad_cfg)}
+    assert res_bad["EPS_ADJUSTMENTS_RECONCILIATION"]["status"] == "FAIL"
+    assert res_bad["EPS_ADJUSTMENTS_RECONCILIATION"]["severity"] == "HARD"
+    assert res_bad["EPS_ADJUSTMENTS_CARRY_FORWARD"]["status"] == "WARN"
+    assert "fact_status=gap" in res_bad["EPS_ADJUSTMENTS_CARRY_FORWARD"]["detail"]
+    assert "pre-filing" in res_bad["EPS_ADJUSTMENTS_CARRY_FORWARD"]["detail"]

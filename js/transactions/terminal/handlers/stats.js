@@ -13,6 +13,7 @@ import {
     getTechnicalStatsText,
 } from '../../terminalStats.js';
 import { getGeographySummaryText } from './geographySummary.js';
+import { getLookthroughSummaryText } from './lookthroughSummary.js';
 import { getScreenerSummaryText } from './screenerSummary.js';
 import { STATS_SUBCOMMANDS } from '../constants.js';
 
@@ -30,6 +31,7 @@ const STATS_DISPATCH = {
     concentration: () => getConcentrationText(),
     geography: () => getGeographySummaryText(),
     screen: (extraArgs) => getScreenerSummaryText(extraArgs),
+    lookthrough: () => getLookthroughSummaryText(),
 };
 
 export async function handleStatsCommand(args, { appendMessage }) {
@@ -49,6 +51,7 @@ export async function handleStatsCommand(args, { appendMessage }) {
             '  stats ratio         - Show Sharpe, Sortino, CAPM alpha, beta, and info ratio\n' +
             '  stats geography     - Show geographic allocation by continent/region\n' +
             '  stats screen        - Show weekly public Munger quality & fat-pitch screen\n' +
+            '  stats lookthrough   - Show look-through holding-company earnings & FCF\n' +
             '\nUsage: stats <subcommand> or s <subcommand>';
         appendMessage(result);
         return;
@@ -64,7 +67,7 @@ export async function handleStatsCommand(args, { appendMessage }) {
     const subcommand = args[0].toLowerCase();
     let result = '';
 
-    if (Object.hasOwn(STATS_DISPATCH, subcommand)) {
+    if (Object.prototype.hasOwnProperty.call(STATS_DISPATCH, subcommand)) {
         result = await STATS_DISPATCH[subcommand](args.slice(1));
     } else {
         result = `Unknown stats subcommand: ${subcommand}\nAvailable: ${STATS_SUBCOMMANDS.join(', ')}`;
