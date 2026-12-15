@@ -10,22 +10,11 @@ from typing import Any
 
 import jsonschema  # type: ignore[import-untyped]
 
+from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCHEMAS_DIR = REPO_ROOT / "schemas"
 DEFAULT_DATA_DIR = REPO_ROOT / "data"
-
-NON_TICKER_ANALYSIS_FILES = frozenset(
-    {
-        "alerts.json",
-        "anki_competence.json",
-        "event_flags.json",
-        "index.json",
-        "risk_policy.json",
-        "screener_public.json",
-        "screener_universe.json",
-        "watchlist.json",
-    }
-)
 
 
 def resolve_schema_targets(
