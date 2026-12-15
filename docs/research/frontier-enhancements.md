@@ -1,6 +1,6 @@
 # Frontier Enhancements for the Compounding Research Engine
 
-**Status: Findings / Recommendation**
+**Status: Implemented (WO-1–WO-6b complete; WO-6c rejected as not worthy at current corpus scale — audited 2026-12-15)**
 **Date: 2026-10-01**
 
 All external claims below cite a primary source fetched this session (arXiv
@@ -698,7 +698,7 @@ p.get("target_date") and p["target_date"] < date.today().isoformat()`
 ### WO-6 — Tier B builds — HLD
 
 Recon changed the picture: much of B1/B2 already exists, so 6a/6b are
-skill-authoring tasks (`[low]`), not infrastructure builds. 6c stays `[skip]`.
+skill-authoring tasks (`[low]`), not infrastructure builds. 6c is `[rejected — not worthy]` at current corpus scale (~8 ticker theses).
 
 #### WO-6a [low] — B1: `/filings-capture` skill (fund)
 

@@ -339,7 +339,7 @@ controls the vars.
 
 ### Work orders
 
-**1. `[skip]` Refactor `js/pages/analysis/lab.js` to an explicit init API**
+**1. `[superseded]` Refactor `js/pages/analysis/lab.js` to an explicit init API**
 
 - **File:** `js/pages/analysis/lab.js`
 - **Find:** the module-eval side-effect block:
@@ -419,7 +419,7 @@ controls the vars.
 - **Guardrail:** visual — a human must review the rendered pane afterwards
   (`make serve`, `/terminal/`, run `analysis`). Do not claim it looks right.
 
-**4. `[skip]` New handler `js/transactions/terminal/handlers/analysis.js`**
+**4. `[superseded]` New handler `js/transactions/terminal/handlers/analysis.js`**
 
 - **File:** `js/transactions/terminal/handlers/analysis.js` (new) + new test
   file `tests/js/transactions/terminal/handlers/analysis.test.js`
@@ -766,7 +766,7 @@ controls the vars.
   `.chart-card` entry does NOT cover the new pane; this explicit entry is
   required, not redundant.
 
-**14. `[skip]` Wire the pane to `currencyChangedGlobal`**
+**14. `[superseded]` Wire the pane to `currencyChangedGlobal`**
 
 - **File:** `js/pages/analysis/lab.js` (and the handler from item 4)
 - **Change:** replace the hardcoded `$` formatters (`formatCurrency` /

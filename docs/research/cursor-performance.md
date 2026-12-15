@@ -939,14 +939,16 @@ releaseForceHideCursor();
 
 ---
 
-### Work order 6 `[skip]` — Decouple `cursor.js` and `cursor-init.js` from `window.gsap`
+### Work order 6 `[worthy — pending, P1]` — Decouple `cursor.js` and `cursor-init.js` from `window.gsap`
 
 - **Files:** [`js/vendor/cursor.js`](../../js/vendor/cursor.js), [`js/cursor-init.js`](../../js/cursor-init.js), [`tests/js/cursor/cursor_init_timing.test.js`](../../tests/js/cursor/cursor_init_timing.test.js)
 - **Why skipped:** `tests/js/cursor/cursor_init_timing.test.js:95-98` asserts `expect(cursorVendorContent).toContain('window.gsap')`. Removing GSAP references requires rewriting the test suite expectations concurrently; route to a stronger model.
 
 ---
 
-### Work order 7 `[skip]` — Migrate `magnetic_nav.js` and `zoom.js` off GSAP & drop `gsap.min.js` from HTML
+### Work order 7 `[worthy — pending, P1]` — Migrate `magnetic_nav.js` and `zoom.js` off GSAP & drop `gsap.min.js` from HTML
+
+- **Audit (2026-12-15):** Worthy (P1) — eliminates a 70 KB synchronous vendor script loaded on all 4 HTML pages (`index.html`, `calendar/index.html`, `position/index.html`, `terminal/index.html`) that is only used by `cursor-init.js`, `magnetic_nav.js`, and `zoom.js`.
 
 - **Files:** [`js/ui/magnetic_nav.js`](../../js/ui/magnetic_nav.js), [`js/transactions/zoom.js`](../../js/transactions/zoom.js), [`index.html`](../../index.html), [`calendar/index.html`](../../calendar/index.html), [`position/index.html`](../../position/index.html), [`terminal/index.html`](../../terminal/index.html), [`sw.js`](../../sw.js)
 - **Why skipped:** Cross-subsystem refactor requiring Web Animations API replacements for nav magnetism and terminal WebGL canvas sync on zoom (`zoom.js:87-89`). Route to a stronger model with full visual verification.

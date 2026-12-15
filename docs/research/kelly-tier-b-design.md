@@ -1,6 +1,6 @@
 # Kelly Engine Tier-B Designs
 
-**Status: Design (not yet implemented)**
+**Status: Implemented (Designs 2–4 complete, Design 5 offline prototype complete, Design 1 deferred — audited 2026-12-15; see §Current disposition & effort)**
 **Date: 2026-10-14**
 **Scope:** the five deferred `[skip]` items from
 `docs/research/kelly-system-review.md` → Action items → Deferred. Designs are

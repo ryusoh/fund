@@ -1,6 +1,6 @@
 # Cross-Repo Anki Synergy: fund × networking × anki
 
-**Status: Findings / Proposal**
+**Status: Implemented (Phase 1 & Phase 2 complete via `anki_prior.py` / `anki_screener_seed.py` — audited 2026-12-15)**
 **Date: 2026-09-29**
 **Synthesis: this is a component finding of `docs/research/compounding-research-engine.md`.**
 

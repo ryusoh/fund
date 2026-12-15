@@ -340,10 +340,10 @@ Rules for the implementer (apply to every item):
   `<!-- Preconnect removed: using local assets only -->` (calendar/index.html:23),
   delete it — it is stale once this line exists.
 - **Verify:** `npx prettier --check` on the three files.
-- **Not included** [skip]: de-serializing the holdings→Worker chain in
-  `fetchPortfolioData` (js/services/dataService.js:60-83) needs a design
-  decision (the Worker URL is built from `holdings_details.json` keys) plus
-  tests — assign to a stronger model.
+- **Not included** `[rejected — not worthy]` (audited 2026-12-15): de-serializing the holdings→Worker chain in
+  `fetchPortfolioData` (js/services/dataService.js:60-83) would require duplicating
+  the held-ticker list in JS or adding a Worker holdings endpoint — violating
+  single-source-of-truth for ~25 ms on one page.
 
 ### 6. [low] [visual] Calendar: don't gate LCP on the entrance fade
 
@@ -382,11 +382,11 @@ calls `updatePieChart` immediately, then asynchronously resolves
 `_updatePerColumn`. The pie chart no longer waits on analysis JSON network
 requests.
 
-### 9. [skip] Consolidate the 8–11 render-blocking stylesheets per page
+### 9. [rejected — not worthy] Consolidate the 8–11 render-blocking stylesheets per page
 
-No build step exists, so this means hand-merging CSS files and editing every
-`<link>` plus the `CORE_ASSETS` list in `sw.js`. Wide blast radius for a
-stylistic win; do only with human direction.
+Audited 2026-12-15: rejected unless a bundler/build step is ever added. Hand-merging
+modular page-scoped CSS files breaks page-scoping hygiene and adds maintenance
+burden for minimal gain over HTTP/2 multiplexing and Service Worker caching.
 
 ## Open questions / what I couldn't verify
 

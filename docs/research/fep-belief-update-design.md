@@ -1,6 +1,6 @@
 # Free Energy Principle (FEP) Belief-Update & Epistemic Foraging Design
 
-**Status: Locked Design & Executable Implementation Plan (`Q1–Q7` Implemented · Phase 2 `Q8–Q13` `/grill-me` Resolved)**
+**Status: Implemented (Phase 1 `WO1–WO3` & Phase 2 `WO4–WO6` Complete — audited 2026-12-15)**
 **Date: 2026-11-29 (Phase 2 locked 2026-12-02)**
 **Related Docs:** `docs/fermat-pascal-kelly-system.md` · `docs/ui/analysis-ui.md` · `docs/research/compounding-research-engine.md` · `docs/research/cross-repo-anki-synergy.md` · `docs/research/kelly-tier-b-design.md`
 

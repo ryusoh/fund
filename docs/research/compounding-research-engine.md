@@ -1,6 +1,6 @@
 # The Compounding Research Engine — Integrated Design
 
-**Status: Synthesis / Proposal**
+**Status: Implemented (archived synthesis — audited 2026-12-15)**
 **Date: 2026-09-29**
 **Component findings** (evidence lives there, not repeated here):
 
@@ -355,7 +355,7 @@ but referenced by no rule).
 **Verify:** `npx stylelint css/analysis-proto.css && npx prettier --check analysis/index.html && make smoke`;
 `make screenshot URL=/analysis/` for a human glance.
 
-### WO-6 [skip] — Author the fund `/anki-capture` skill
+### WO-6 [done] — Author the fund `/anki-capture` skill
 
 Needs skill-authorship judgment, not mechanics. Spec:
 `docs/research/cross-repo-anki-synergy.md` §3 (Phase 1) — reads the session's
@@ -378,7 +378,7 @@ Completed. Spec: `docs/research/analysis-lab-revival.md` §5 items 1–8.
 - Visualizations consensus trio: Bank of England percentile fan chart, 20% & 5% VaR tail histograms, Kelly growth curve with 1/4, 1/2, full Kelly and 2x Kelly cliff.
 - Lab navigation: Deliberately kept unlisted from main nav container (`index.html`, `position/`, `calendar/`, `terminal/`) per product decision; internal header on `analysis/` provides outbound links.
 
-### WO-8 [skip] — Appliance-test the external filings project
+### WO-8 [done] — Appliance-test the external filings project
 
 Interactive evaluation, not a mechanical edit. Spec:
 `docs/research/external-filings-agent-evaluation.md` §6.1 — isolated venv, set

@@ -1,6 +1,6 @@
 # Reviving the `analysis/` Lab Page
 
-**Status: Findings / Proposal**
+**Status: Superseded (by `docs/ui/analysis-ui.md` and `docs/research/analysis-decision-chart-design.md` — audited 2026-12-15)**
 **Date: 2026-09-29**
 **Synthesis: this is a component finding of `docs/research/compounding-research-engine.md`.**
 
