@@ -42,15 +42,17 @@ resolve.
 
 ### Domain & archive directories
 
-Not individually indexed here (not required by `docs-check`), organized by
-lifetime:
+Not individually indexed here (not required by `docs-check`), separated into
+**living state** vs. **immutable point-in-time archive**:
 
-- `docs/thesis/` — live per-ticker investment theses (`<TICKER>.md`),
+- `docs/thesis/` — **living current state**: one canonical thesis per tracked
+  ticker (`<TICKER>.md`, edited in-place and verified against
+  `data/analysis/<TICKER>.json` by `scripts/analysis/verify_thesis.py`),
   scenario evidence logs (`<TICKER>/<TICKER>-{base,bear,bull}-evidence.md`,
   `<TICKER>-inbox.md`), and `docs/thesis/industry/` sector notes.
-- `docs/research/` — point-in-time studies, earnings/deep-research notes
-  (`docs/research/tickers/`), rejected or superseded designs, and archived
-  work-order history.
+- `docs/research/` — **immutable point-in-time archive**: dated earnings
+  reviews and deep-research dossiers (`docs/research/tickers/`), rejected or
+  superseded designs, and archived work-order history.
 
 ## System map
 
