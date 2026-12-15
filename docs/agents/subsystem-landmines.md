@@ -117,6 +117,12 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   `venv/bin/python -m scripts.analysis.filings_adapter`; `ingest` a new ticker
   before `list`/`verify`; `verify` confidence is numeric-anchored, so confirm
   claims by reading the cited section.
+- **`yfinance` ADR currency split** — `ticker.info["forwardEps"]` is returned in
+  the trading currency (`USD` for ADRs like `PDD`), whereas
+  `earnings_estimate`, `revenue_estimate`, and `eps_trend` report in the
+  company's financial reporting currency (`CNY`), and ETFs (`VT`) raise 404/empty
+  tables. Always convert table amounts via `convert_financial_currency()` and
+  fail open on empty tables (`sync_configs.py`).
 
 ## Operations & Privacy
 
