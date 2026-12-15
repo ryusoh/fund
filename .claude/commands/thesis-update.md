@@ -113,6 +113,9 @@ shrink the anchor):
       into gitignored `.agents/state/session_index.json`.
     - Apply belief/scenario edits, then run:
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
+      (prefix `SEC_USER_AGENT="<Name> <email>"` when refreshing SEC XBRL
+      fundamentals such as `pitEps`, `fcfPerShare`, or `netShareChange3y`,
+      otherwise `fetch_xbrl_fundamentals` skips XBRL refresh).
       Always pass `--ticker` so only this ticker refreshes (leave full
       refreshes to the nightly bot; if an unscoped run happens, commit
       incidental refreshes separately as `chore(data)`).

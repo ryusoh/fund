@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import math
 import os
 import statistics
@@ -581,6 +582,7 @@ def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> di
     if not sym or sym in EDGAR_SKIP_TICKERS:
         return None
     if not os.environ.get(SEC_USER_AGENT_ENV, "").strip():
+        logging.warning("Skipping XBRL fundamentals for %s: %s not set.", sym, SEC_USER_AGENT_ENV)
         return None
     try:
         ws = _resolve_workspace(workspace)
