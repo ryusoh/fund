@@ -621,3 +621,201 @@ def test_evaluate_macro_state_alerts_flags_divergent_shared_probabilities() -> N
     assert "MACRO_STATE_PROB_DRIFT:ai_capex_normal" in by_id
     assert "MACRO_STATE_PROB_DRIFT:ai_capex_boom" not in by_id
     assert "RET" not in by_id["MACRO_STATE_PROB_DRIFT:ai_capex_bust"]["detail"]
+
+
+def test_evaluate_price_shock_and_insider_and_freshness_alerts(tmp_path: Path) -> None:
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir(parents=True)
+    # Build a history series with a recent >2-sigma move
+    prices = [
+        {"d": f"2026-11-{i:02d}", "c": 100.0 + (0.2 if i % 2 == 0 else -0.2)} for i in range(1, 20)
+    ]
+    prices.append({"d": "2026-12-14", "c": 120.0})
+    (analysis_dir / "NVDA.history.json").write_text(
+        json.dumps({"symbol": "NVDA", "prices": prices}), encoding="utf-8"
+    )
+    # Stale shock (older than 7 days) should not trigger
+    old_prices = [
+        {"d": f"2026-10-{i:02d}", "c": 100.0 + (0.2 if i % 2 == 0 else -0.2)} for i in range(1, 20)
+    ]
+    old_prices.append({"d": "2026-11-25", "c": 80.0})
+    (analysis_dir / "OLD.history.json").write_text(
+        json.dumps({"symbol": "OLD", "prices": old_prices}), encoding="utf-8"
+    )
+
+    shock_alerts = risk_alerts.evaluate_price_shock_alerts(
+        [{"symbol": "NVDA"}, {"symbol": "OLD"}],
+        analysis_dir,
+        datetime.date(2026, 12, 15),
+    )
+    assert [a["id"] for a in shock_alerts] == ["PRICE_SHOCK:NVDA"]
+    assert shock_alerts[0]["severity"] == "WARN"
+
+    insider_alerts = risk_alerts.evaluate_insider_alerts(
+        {
+            "CLS": {
+                "market": {
+                    "insiderActivity": {
+                        "asOf": "2026-12-14",
+                        "buys90d": 3,
+                        "sells90d": 0,
+                        "clusterBuys90d": 2,
+                        "clusterBuySignal": True,
+                    }
+                }
+            },
+            "ANET": {
+                "market": {"insiderActivity": {"clusterBuySignal": False, "buys90d": 0}},
+            },
+        }
+    )
+    assert [a["id"] for a in insider_alerts] == ["INSIDER_CLUSTER:CLS"]
+    assert insider_alerts[0]["severity"] == "OPPORTUNITY"
+    assert "$" not in insider_alerts[0]["detail"]
+
+    stale_alerts = risk_alerts.evaluate_freshness_alerts(
+        [
+            {"source": "TWRR", "latest": "2026-12-01", "ageDays": 14, "slaDays": 5, "stale": True},
+            {"source": "Forex", "latest": "2026-12-14", "ageDays": 1, "slaDays": 3, "stale": False},
+        ]
+    )
+    assert [a["id"] for a in stale_alerts] == ["DATA_STALE:TWRR"]
+
+
+def test_daily_snapshot_renders_all_sections_and_preserves_privacy(tmp_path: Path) -> None:
+    from scripts.analysis import monitor_report
+
+    root_data = tmp_path / "data"
+    analysis_dir = root_data / "analysis"
+    output_dir = root_data / "output"
+    analysis_dir.mkdir(parents=True)
+    output_dir.mkdir(parents=True)
+
+    (root_data / "fx_data.json").write_text(
+        json.dumps({"last_updated": "2026-12-14T12:00:00+00:00"}), encoding="utf-8"
+    )
+    (analysis_dir / "event_flags.json").write_text(
+        json.dumps(
+            {
+                "generatedAt": "2026-12-15T07:00:00+00:00",
+                "flags": [
+                    {
+                        "ticker": "ANET",
+                        "kind": "earnings_upcoming",
+                        "date": "2026-12-20",
+                        "daysUntil": 5,
+                    }
+                ],
+                "errors": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (analysis_dir / "screener_public.json").write_text(
+        json.dumps(
+            {
+                "generatedAt": "2026-12-14T08:00:00+00:00",
+                "candidates": [
+                    {
+                        "symbol": "TSM",
+                        "themeBucket": "ai_networking_silicon",
+                        "trackingStatus": "NEW",
+                        "screenBucket": "FAT_PITCH",
+                        "compositeScore": 96.0,
+                        "qualityScore": 92.7,
+                        "valuationScore": 100.0,
+                        "metrics": {"forwardPE": 14.1, "drawdownFrom52wHigh": -0.32},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (output_dir / "performance_series.json").write_text(
+        json.dumps(
+            {
+                "^LZ": [
+                    {"date": "2025-12-31", "value": 2.0},
+                    {"date": "2026-11-30", "value": 2.4},
+                    {"date": "2026-12-11", "value": 2.5},
+                    {"date": "2026-12-14", "value": 2.6},
+                ],
+                "^GSPC": [
+                    {"date": "2025-12-31", "value": 1.5},
+                    {"date": "2026-12-14", "value": 1.65},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (output_dir / "ratios.txt").write_text(
+        "| ^LZ    |  0.656 |   0.961 |   95.5% | 1.09 |  +3.48% |      0.361 |\n",
+        encoding="utf-8",
+    )
+
+    snapshot = monitor_report.build_daily_snapshot(
+        reports=[
+            {
+                "symbol": "ANET",
+                "currentWeight": 0.25,
+                "maxWeight": 0.25,
+                "valuation": {
+                    "zone": "FAIR",
+                    "expectedCagr": 0.14,
+                    "geometricCagr": 0.12,
+                    "recommendedWeight": 0.18,
+                },
+                "hygieneFlags": [{"code": "FWD_EPS_DIVERGENCE"}],
+            }
+        ],
+        configs={
+            "ANET": {
+                "belief_state": {"as_of": "2026-12-01", "thesis_intact_probability": 0.85},
+                "predictions": [
+                    {
+                        "id": "p1",
+                        "claim": "Gross margin > 60%",
+                        "target_date": "2026-12-22",
+                        "probability": 0.8,
+                        "resolved": False,
+                    }
+                ],
+            }
+        },
+        policy=_base_policy(),
+        sector_allocations={},
+        ticker_metadata={"ANET": {"sector": "Technology"}},
+        historical_prices={},
+        performance_series=json.loads(
+            (output_dir / "performance_series.json").read_text(encoding="utf-8")
+        ),
+        event_flags_data=json.loads(
+            (analysis_dir / "event_flags.json").read_text(encoding="utf-8")
+        ),
+        upcoming_predictions=[
+            {
+                "ticker": "ANET",
+                "id": "p1",
+                "claim": "Gross margin > 60%",
+                "target_date": "2026-12-22",
+                "days_due": 7,
+            }
+        ],
+        stale_predictions=[],
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data,
+        as_of=datetime.date(2026, 12, 15),
+    )
+    body = risk_alerts.render_issue_body([], "2026-12-15", snapshot=snapshot)
+    assert "All clear" in body
+    assert "Portfolio Performance (`^LZ` as of `2026-12-14`)" in body
+    assert "Sharpe `0.656`" in body
+    assert "Upcoming 14-Day Catalysts" in body
+    assert "2026-12-20" in body
+    assert "2026-12-22" in body
+    assert "Tracked Universe Board (1 tickers)" in body
+    assert "FWD_EPS_DIVERGENCE" in body
+    assert "Top Screener Fat Pitches (1 NEW)" in body
+    assert "`TSM`" in body
+    assert "Calibration & Pipeline Health" in body
+    assert "$" not in body

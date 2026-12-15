@@ -31,7 +31,13 @@ from scripts.analysis.belief_gap import (
     load_analysis_universe,
 )
 from scripts.analysis.calibration_report import compute_brier_summary
+from scripts.analysis.monitor_report import (
+    build_daily_snapshot,
+    build_freshness_rows,
+    render_daily_snapshot_markdown,
+)
 from scripts.analysis.prediction_sweeper import scan_predictions
+from scripts.analysis.price_shocks import compute_latest_move, load_price_series
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -1053,6 +1059,101 @@ def evaluate_alpha_decay_alerts(
     return []
 
 
+def evaluate_price_shock_alerts(
+    reports: list[dict[str, Any]],
+    analysis_dir: Path,
+    as_of: datetime.date,
+    *,
+    max_age_days: int = 7,
+) -> list[dict[str, Any]]:
+    """Emit WARN alerts for recent 2-sigma+ single-period price moves."""
+    alerts: list[dict[str, Any]] = []
+    for report in reports:
+        sym = str(report.get("symbol") or "").upper()
+        if not sym:
+            continue
+        hist_path = analysis_dir / f"{sym}.history.json"
+        if not hist_path.is_file():
+            continue
+        try:
+            _s, series = load_price_series(hist_path)
+            move = compute_latest_move(series)
+        except (OSError, ValueError, json.JSONDecodeError):
+            continue
+        if not isinstance(move, dict) or not move.get("isShock"):
+            continue
+        try:
+            move_dt = datetime.date.fromisoformat(str(move.get("date") or "")[:10])
+        except ValueError:
+            continue
+        age = (as_of - move_dt).days
+        if age < 0 or age > max_age_days:
+            continue
+        pct = float(move.get("pctChange") or 0.0)
+        z_val = float(move.get("zScore") or 0.0)
+        alerts.append(
+            _make_alert(
+                f"PRICE_SHOCK:{sym}",
+                "WARN",
+                "market",
+                sym,
+                f"{sym} 2σ+ move ({pct:+.1f}%, {z_val:+.1f}σ)",
+                f"{move.get('prevDate')} -> {move.get('date')}: {pct:+.2f}% (z={z_val:+.2f}); check thesis vs noise",
+            )
+        )
+    return alerts
+
+
+def evaluate_insider_alerts(configs: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Emit OPPORTUNITY alerts when Form 4 open-market cluster buying is detected."""
+    alerts: list[dict[str, Any]] = []
+    for sym in sorted(configs):
+        cfg = configs[sym]
+        if not isinstance(cfg, dict):
+            continue
+        market = cfg.get("market")
+        if not isinstance(market, dict):
+            continue
+        insider = market.get("insiderActivity")
+        if not isinstance(insider, dict) or not insider.get("clusterBuySignal"):
+            continue
+        cluster_buys = int(insider.get("clusterBuys90d") or 0)
+        buys_90d = int(insider.get("buys90d") or 0)
+        sells_90d = int(insider.get("sells90d") or 0)
+        as_of_str = str(insider.get("asOf") or "n/a")
+        alerts.append(
+            _make_alert(
+                f"INSIDER_CLUSTER:{sym}",
+                "OPPORTUNITY",
+                "insider",
+                sym,
+                f"{sym} Form 4 cluster buy ({cluster_buys} insiders / 90d)",
+                f"buys90d={buys_90d}, sells90d={sells_90d} (asOf {as_of_str})",
+            )
+        )
+    return alerts
+
+
+def evaluate_freshness_alerts(freshness_rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Emit WARN alerts when any pipeline dataset exceeds its freshness SLA."""
+    alerts: list[dict[str, Any]] = []
+    for row in freshness_rows:
+        if not row.get("stale"):
+            continue
+        src = str(row.get("source") or "UNKNOWN")
+        alerts.append(
+            _make_alert(
+                f"DATA_STALE:{src.upper()}",
+                "WARN",
+                "pipeline",
+                None,
+                f"{src} data stale ({row.get('ageDays')}d > {row.get('slaDays')}d SLA)",
+                f"latest={row.get('latest')} (SLA {row.get('slaDays')}d)",
+            )
+        )
+    return alerts
+
+
 def sort_alerts(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Sort alerts by descending severity rank, then ascending alert ID."""
     return sorted(alerts, key=lambda a: (-SEVERITY_RANK.get(a["severity"], 0), a["id"]))
@@ -1113,43 +1214,54 @@ def alerts_body_changed(
     return _key(prev_alerts) != _key(current_alerts)
 
 
-def render_issue_body(alerts: list[dict[str, Any]], as_of: str) -> str:
+def render_issue_body(
+    alerts: list[dict[str, Any]],
+    as_of: str,
+    *,
+    snapshot: dict[str, Any] | None = None,
+) -> str:
     """Render the rolling GitHub Issue body (never includes dollar balances)."""
     ordered = sort_alerts(alerts)
-    if not ordered:
-        return (
-            f"# Portfolio & Pipeline Monitor (`{as_of}`)\n\n"
-            "All clear — 0 active portfolio or pipeline alerts.\n"
-        )
+    lines: list[str] = [f"# Portfolio & Pipeline Monitor (`{as_of}`)", ""]
 
-    counts = {
-        sev: sum(1 for a in ordered if a["severity"] == sev)
-        for sev in ("CRITICAL", "OPPORTUNITY", "WARN")
-    }
-    lines = [
-        f"# Portfolio & Pipeline Monitor (`{as_of}`)",
-        "",
-        (
-            f"**Active alerts:** {len(ordered)} "
-            f"(CRITICAL: {counts['CRITICAL']}, "
-            f"OPPORTUNITY: {counts['OPPORTUNITY']}, "
-            f"WARN: {counts['WARN']})"
-        ),
-        "",
-        "| Severity | ID | Summary | Detail |",
-        "| --- | --- | --- | --- |",
-    ]
-    for a in ordered:
-        detail = a["detail"].replace("|", "\\|")
-        title = a["title"].replace("|", "\\|")
-        lines.append(f"| `{a['severity']}` | `{a['id']}` | {title} | {detail} |")
-    lines.extend(
-        [
-            "",
-            "---",
-            "Inspect diagnostics locally via `make belief-gap` or `/thesis-update <TICKER> gap`.",
-        ]
-    )
+    if not ordered:
+        lines.append("All clear — 0 active portfolio or pipeline alerts.")
+    else:
+        counts = {
+            sev: sum(1 for a in ordered if a["severity"] == sev)
+            for sev in ("CRITICAL", "OPPORTUNITY", "WARN")
+        }
+        lines.extend(
+            [
+                (
+                    f"**Active alerts:** {len(ordered)} "
+                    f"(CRITICAL: {counts['CRITICAL']}, "
+                    f"OPPORTUNITY: {counts['OPPORTUNITY']}, "
+                    f"WARN: {counts['WARN']})"
+                ),
+                "",
+                "| Severity | ID | Summary | Detail |",
+                "| --- | --- | --- | --- |",
+            ]
+        )
+        for a in ordered:
+            detail = a["detail"].replace("|", "\\|")
+            title = a["title"].replace("|", "\\|")
+            lines.append(f"| `{a['severity']}` | `{a['id']}` | {title} | {detail} |")
+
+    if snapshot is not None:
+        snapshot_md = render_daily_snapshot_markdown(snapshot)
+        if snapshot_md:
+            lines.extend(["", "---", "", snapshot_md])
+
+    if ordered or snapshot is not None:
+        lines.extend(
+            [
+                "",
+                "---",
+                "Inspect diagnostics locally via `make belief-gap` or `/thesis-update <TICKER> gap`.",
+            ]
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -1239,10 +1351,13 @@ def evaluate_all_alerts(
         else {}
     )
 
-    stale_predictions, _upcoming = scan_predictions(data_dir=analysis_dir, as_of=today)
+    stale_predictions, upcoming_predictions = scan_predictions(
+        data_dir=analysis_dir, as_of=today, warn_days=14
+    )
     event_alerts, next_edgar_errors = evaluate_event_and_edgar_alerts(
         event_flags_data, prev_consecutive_errors, policy, today
     )
+    freshness_rows = build_freshness_rows(root_data_dir, analysis_dir, today)
 
     current_alerts = sort_alerts(
         [
@@ -1254,17 +1369,36 @@ def evaluate_all_alerts(
             ),
             *evaluate_correlation_alerts(reports, historical_prices, sector_allocations, policy),
             *evaluate_liquidity_alerts(reports, configs, holdings, policy),
+            *evaluate_price_shock_alerts(reports, analysis_dir, today),
+            *evaluate_insider_alerts(configs),
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),
             *evaluate_calibration_alerts(configs, policy),
             *evaluate_portfolio_drawdown_alerts(performance_series, policy),
             *evaluate_alpha_decay_alerts(perf_path, factors_csv, policy),
+            *evaluate_freshness_alerts(freshness_rows),
         ]
+    )
+
+    snapshot = build_daily_snapshot(
+        reports=reports,
+        configs=configs,
+        policy=policy,
+        sector_allocations=sector_allocations,
+        ticker_metadata=ticker_metadata,
+        historical_prices=historical_prices,
+        performance_series=performance_series,
+        event_flags_data=event_flags_data,
+        upcoming_predictions=upcoming_predictions,
+        stale_predictions=stale_predictions,
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data_dir,
+        as_of=today,
     )
 
     diff = diff_alerts(prev_alerts, current_alerts)
     as_of_str = today.isoformat()
-    issue_body = render_issue_body(current_alerts, as_of_str)
+    issue_body = render_issue_body(current_alerts, as_of_str, snapshot=snapshot)
     transition_comment = render_transition_comment(diff, as_of_str)
     digest_comment = render_weekly_digest(current_alerts, as_of_str)
 

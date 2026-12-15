@@ -96,39 +96,29 @@ jobs:
                         per_page: 20,
                       });
                       const existing = openIssues.find((i) => !i.pull_request && i.title === title);
-                      if (state.activeCount > 0) {
-                        if (!existing) {
-                          await github.rest.issues.create({
-                            owner: context.repo.owner,
-                            repo: context.repo.repo,
-                            title,
-                            body: issueBody,
-                            labels: ['monitor'],
-                          });
-                        } else {
-                          if (state.bodyChanged) {
-                            await github.rest.issues.update({
-                              owner: context.repo.owner,
-                              repo: context.repo.repo,
-                              issue_number: existing.number,
-                              body: issueBody,
-                            });
-                          }
-                          if (state.shouldComment && fullTransitionComment.trim()) {
-                            await github.rest.issues.createComment({
-                              owner: context.repo.owner,
-                              repo: context.repo.repo,
-                              issue_number: existing.number,
-                              body: fullTransitionComment,
-                            });
-                          }
-                        }
-                      } else if (existing) {
-                        await github.rest.issues.update({
+                      if (!existing) {
+                        await github.rest.issues.create({
                           owner: context.repo.owner,
                           repo: context.repo.repo,
-                          issue_number: existing.number,
+                          title,
                           body: issueBody,
-                          state: 'closed',
+                          labels: ['monitor'],
                         });
+                      } else {
+                        if ((existing.body || '') !== issueBody) {
+                          await github.rest.issues.update({
+                            owner: context.repo.owner,
+                            repo: context.repo.repo,
+                            issue_number: existing.number,
+                            body: issueBody,
+                          });
+                        }
+                        if (state.shouldComment && fullTransitionComment.trim()) {
+                          await github.rest.issues.createComment({
+                            owner: context.repo.owner,
+                            repo: context.repo.repo,
+                            issue_number: existing.number,
+                            body: fullTransitionComment,
+                          });
+                        }
                       }
