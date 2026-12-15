@@ -532,12 +532,18 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(root.querySelector('#verdictStrip')).toBeNull();
         expect(root.querySelector('#riskFooter')).toBeNull();
         expect(root.querySelector('#sizingBullet')).toBeNull();
-        expect(mockCtx.fillText.mock.calls.map((c) => c[0])).not.toContain('+2Y');
+        const labels2y = mockCtx.fillText.mock.calls.map((c) => String(c[0]));
+        const years2y = labels2y.filter((t) => /^\d{4}$/.test(t)).map(Number);
+        expect(labels2y).not.toContain('+2Y');
+        expect(years2y.length).toBeGreaterThanOrEqual(1);
 
         mockCtx.fillText.mockClear();
         lab.showTickerDecision('GOOG', { horizonMode: 'full' });
         expect(lab.__analysisLabTesting.state.horizonMode).toBe('full');
-        expect(mockCtx.fillText.mock.calls.map((c) => c[0])).not.toContain('+10Y');
+        const labelsFull = mockCtx.fillText.mock.calls.map((c) => String(c[0]));
+        const yearsFull = labelsFull.filter((t) => /^\d{4}$/.test(t)).map(Number);
+        expect(labelsFull).not.toContain('+10Y');
+        expect(Math.max(...yearsFull)).toBeGreaterThan(Math.max(...years2y));
 
         expect(lab.showTickerDecision('UNKNOWN')).toBeNull();
     });
