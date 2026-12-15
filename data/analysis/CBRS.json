@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:04:00.284421+00:00",
+        "asOf": "2026-12-15T04:30:27.331977+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,14 +29,14 @@
     },
     "market": {
         "price": 102.03,
-        "eps": -5.17,
+        "eps": -5.57,
         "forwardEps": 1.8685,
         "pe": null,
         "forwardPe": 54.6047,
         "beta": null,
         "marketCap": 24793632768.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-15T04:03:54.437329+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:30:21.244411+00:00",
         "pegRatio": null,
         "enterpriseValue": 18883076096.0,
         "ebitda": -661307008.0,

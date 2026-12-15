@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:03:54.286424+00:00",
+        "asOf": "2026-12-15T04:30:21.011559+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 217.41,
         "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2026-12-15T04:03:48.043013+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:30:14.851670+00:00",
         "evToEbitda": 42.3654,
         "eps": 3.73,
         "price": 189.23,

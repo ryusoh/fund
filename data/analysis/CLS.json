@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:04:06.468189+00:00",
+        "asOf": "2026-12-15T04:30:33.794485+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -43,7 +43,7 @@
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-15T04:04:00.491438+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:30:27.562534+00:00",
         "fiftyDayAverage": 262.1534,
         "twoHundredDayAverage": 320.9702,
         "averageVolume": 2973868.0,

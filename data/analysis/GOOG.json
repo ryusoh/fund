@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:04:12.605686+00:00",
+        "asOf": "2026-12-15T04:30:40.243938+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -42,7 +42,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 259.08,
-        "marketDataUpdatedAt": "2026-12-15T04:04:06.630446+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:30:34.029436+00:00",
         "evToEbitda": 16.91,
         "eps": 19.15,
         "price": 263.04,

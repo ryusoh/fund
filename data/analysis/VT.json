@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:04:21.857600+00:00",
+        "asOf": "2026-12-15T04:30:50.209190+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -33,7 +33,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-15T04:04:21.618987+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:30:49.901662+00:00",
         "price": 144.65,
         "eps": 8.0197,
         "fiftyDayAverage": 154.176,

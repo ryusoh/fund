@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:04:21.459341+00:00",
+        "asOf": "2026-12-15T04:30:49.676540+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-15T04:04:19.039225+00:00",
+        "marketDataUpdatedAt": "2026-12-15T04:30:47.201154+00:00",
         "evToEbitda": 3.5027,
         "eps": 8.53,
         "price": 86.08,

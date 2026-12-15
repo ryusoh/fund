@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T04:04:25.157668+00:00",
+  "generatedAt": "2026-12-15T04:30:53.418611+00:00",
   "asOf": "2026-12-15",
   "consecutiveEdgarErrors": {},
   "alerts": [
@@ -33,7 +33,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 6.7%, E[CAGR] 20.6%, Geo 16.2%"
+      "detail": "weight 6.7%, E[CAGR] 20.6%, Geo 16.3%"
     }
   ]
 }
