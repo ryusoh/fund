@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from scripts.agents.validate_data_schemas import DEFAULT_SCHEMAS_DIR, validate_file
 from scripts.analysis.event_scanner import (
     SEC_USER_AGENT_ENV,
     main,
@@ -338,6 +339,7 @@ def test_json_out_dump(
     assert dumped["errors"] == []
     assert dumped["edgarCheckedCount"] == 1
     assert "edgarSkippedReason" not in dumped
+    assert validate_file(DEFAULT_SCHEMAS_DIR / "event_flags.schema.json", out_path) == []
 
 
 def test_json_out_records_edgar_errors_and_skipped_reason(
@@ -412,6 +414,7 @@ def test_scan_upcoming_earnings_window_and_contract(
         "date": "2026-06-20",
         "daysUntil": 5,
     } in dumped["flags"]
+    assert validate_file(DEFAULT_SCHEMAS_DIR / "event_flags.schema.json", out_path) == []
 
 
 def test_scan_edgar_leg_flags_20f_and_6k(

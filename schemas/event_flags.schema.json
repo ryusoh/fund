@@ -25,15 +25,18 @@
     "$defs": {
         "EventFlagItem": {
             "type": "object",
-            "required": ["symbol", "type"],
+            "required": ["ticker", "kind"],
             "additionalProperties": true,
             "properties": {
-                "symbol": { "type": "string" },
-                "type": { "type": "string" },
-                "severity": { "type": ["string", "null"] },
-                "title": { "type": ["string", "null"] },
+                "ticker": { "type": "string", "minLength": 1 },
+                "kind": {
+                    "type": "string",
+                    "enum": ["filing", "review-date", "earnings_upcoming"]
+                },
                 "date": { "type": ["string", "null"] },
-                "detail": { "type": ["string", "null"] }
+                "form": { "type": ["string", "null"] },
+                "url": { "type": ["string", "null"] },
+                "daysUntil": { "type": ["integer", "null"] }
             }
         }
     }

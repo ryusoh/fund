@@ -265,12 +265,12 @@ export interface ContributionShardPoint {
 export type ContributionSeriesShardPayload = ContributionShardPoint[];
 
 export interface EventFlagItem {
-    symbol: string;
-    type: string;
-    severity?: string | null;
-    title?: string | null;
+    ticker: string;
+    kind: "filing" | "review-date" | "earnings_upcoming";
     date?: string | null;
-    detail?: string | null;
+    form?: string | null;
+    url?: string | null;
+    daysUntil?: number | null;
     [key: string]: unknown;
 }
 
