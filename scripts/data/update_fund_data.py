@@ -237,8 +237,9 @@ def get_alpaca_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
 def get_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
     """
     Fetches the latest prices for a list of tickers.
-    Prioritizes Alpaca during overnight hours (8 PM - 4 AM ET).
-    Prioritizes yfinance during standard/extended hours (4 AM - 8 PM ET).
+    Prioritizes Alpaca during overnight and pre-market hours (8 PM - 9:30 AM ET),
+    before regular trading opens and while Yahoo's daily bar can still lag.
+    Prioritizes yfinance during regular/post-close hours (9:30 AM - 8 PM ET).
     Polygon.io is the final failsafe.
     """
     data: Dict[str, Optional[float]] = {t: None for t in ticker_list}
@@ -248,7 +249,7 @@ def get_prices(ticker_list: List[str]) -> Dict[str, Optional[float]]:
 
     # Determine priority based on US/Eastern time
     et_now = datetime.now(ET_TZ)
-    is_overnight = et_now.hour >= 20 or et_now.hour < 4
+    is_overnight = et_now.hour >= 20 or et_now.hour < 9 or (et_now.hour == 9 and et_now.minute < 30)
 
     def fetch_from_alpaca(tickers: List[str]):
         logging.info(f"Trying to fetch prices from Alpaca for: {', '.join(tickers)}")

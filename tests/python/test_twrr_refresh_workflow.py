@@ -53,3 +53,9 @@ class TestTwrrRefreshWorkflow:
         assert "cache: 'pip'" in content
         assert "requirements-dev.txt" not in content
         assert "pandas-datareader" not in content
+
+    def test_precheck_skips_any_scheduled_run(self):
+        """Any delayed schedule run (not just the safety-net cron) skips if data already landed."""
+        content = get_workflow_content()
+        assert "github.event_name" in content
+        assert "'schedule'" in content

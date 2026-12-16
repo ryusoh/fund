@@ -40,23 +40,24 @@ jobs:
                   # at the current ~3 commits/day.
                   fetch-depth: 100
 
-            # The safety-net cron must be a true no-op when the main run
+            # Any scheduled run must be a true no-op when tonight's data is
             # already committed: a redundant full run is NOT idempotent,
-            # because update_fund_data.py is Alpaca-first overnight and
-            # yfinance-first at the 17:15 ET slot, and the two providers'
+            # because update_fund_data.py is Alpaca-first overnight/pre-market
+            # and yfinance-first at the 17:15 ET slot, and the two providers'
             # closes differ by cents — the rerun would commit a provider
             # flip-flop and dispatch Pages every night (verified locally
-            # 2026-10-14). A matching bot data commit since the most recent
-            # 16:00 ET market close means tonight's data already landed
-            # (validate gates commits, so a landed commit implies valid data);
-            # delayed previous-day runs and daytime manual test dispatches
-            # before 16:00 ET fall outside the window.
+            # 2026-10-14). Worse, a main cron delayed into early morning ET can
+            # hit a stale yfinance daily bar (2026-12-16 incident). A matching
+            # bot data commit since the most recent 16:00 ET market close means
+            # tonight's data already landed (validate gates commits, so a landed
+            # commit implies valid data); manual workflow_dispatch runs always
+            # execute.
             - name: Skip if tonight's data is already committed
               id: precheck
               run: |
-                  # Only the safety-net cron may skip — the main cron and
-                  # manual dispatches always run the full pipeline.
-                  if [ "${{ github.event.schedule }}" = '12 5 * * 2-6' ]; then
+                  # Any scheduled cron (safety-net or delayed main cron) may
+                  # skip; manual workflow_dispatch runs always execute.
+                  if [ "${{ github.event_name }}" = 'schedule' ]; then
                     now_et_hm=$(TZ=America/New_York date +%H%M)
                     if [ "$now_et_hm" -ge 1600 ]; then
                       cutoff_date=$(TZ=America/New_York date +%Y-%m-%d)

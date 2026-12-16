@@ -258,6 +258,40 @@ def test_get_prices_overnight_priority(mock_requests_get, mock_yf_download, mock
 
 
 @patch("scripts.data.update_fund_data.datetime")
+@patch("scripts.data.update_fund_data.yf.download")
+@patch("scripts.data.update_fund_data.requests.get")
+@patch.dict(
+    "os.environ",
+    {
+        "ALPACA_API_KEY": "test_alpaca_key",
+        "ALPACA_API_SECRET": "test_alpaca_secret",
+    },
+    clear=True,
+)
+def test_get_prices_premarket_uses_alpaca_first(mock_requests_get, mock_yf_download, mock_datetime):
+    # Regression (2026-12-16): at 04:29 ET Yahoo's daily bar can still lag at
+    # T-2, so pre-market (before 09:30 ET) must prioritize Alpaca's prevDailyBar.
+    mock_now = datetime(2026, 12, 16, 4, 29, tzinfo=pytz.timezone("US/Eastern"))
+    mock_datetime.now.return_value = mock_now
+
+    mock_resp = MagicMock()
+    mock_resp.json.return_value = {
+        "VT": {
+            "dailyBar": {"c": 143.37, "t": "2026-12-16T05:00:00Z"},
+            "prevDailyBar": {"c": 142.91, "t": "2026-12-15T05:00:00Z"},
+        }
+    }
+    mock_resp.status_code = 200
+    mock_requests_get.return_value = mock_resp
+
+    prices = get_prices(["VT"])
+
+    assert prices == {"VT": 142.91}
+    assert mock_requests_get.called
+    mock_yf_download.assert_not_called()
+
+
+@patch("scripts.data.update_fund_data.datetime")
 @patch("scripts.data.update_fund_data.requests.get")
 @patch.dict(
     "os.environ",
