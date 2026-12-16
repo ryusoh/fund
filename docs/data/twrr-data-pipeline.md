@@ -273,9 +273,10 @@ the overnight-first provider and its closes differ from yfinance's by cents),
 re-adjusted historical prices (2023 annual return moved 37.41% → 37.39%), and
 stamped fresh `generated_at` metadata — so a redundant run would commit a
 provider flip-flop and dispatch Pages every night. A precheck step therefore
-skips the whole job when a bot data commit already exists within the last 12
-hours; the skip applies only to the safety-net cron expression, never to the
-main cron or manual dispatches.
+skips the whole job when a bot data commit already exists since the most recent
+`16:00 ET` market close (ignoring delayed previous-day runs and daytime manual
+dispatches); the skip applies only to the safety-net cron expression, never to
+the main cron or manual dispatches.
 
 Regression tests: `tests/python/test_step_validate.py` (includes a smoke test
 running the gate against the real repo data) and
