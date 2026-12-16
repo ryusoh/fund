@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:30:40.243938+00:00",
+        "asOf": "2026-12-16T10:31:51.538692+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -32,24 +32,24 @@
     },
     "market": {
         "forwardEps": 15.4072,
-        "pe": 13.7358,
-        "forwardPe": 17.0725,
+        "pe": 13.5206,
+        "forwardPe": 16.8051,
         "beta": 1.197,
-        "marketCap": 3233813889024.0,
-        "enterpriseValue": 3137069645824.0,
+        "marketCap": 3183162425344.0,
+        "enterpriseValue": 3086418444288.0,
         "ebitda": 185515999232.0,
         "dividendYield": 0.33,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
-        "fiftyTwoWeekLow": 259.08,
-        "marketDataUpdatedAt": "2026-12-15T04:30:34.029436+00:00",
-        "evToEbitda": 16.91,
+        "fiftyTwoWeekLow": 258.81,
+        "marketDataUpdatedAt": "2026-12-16T10:31:43.938751+00:00",
+        "evToEbitda": 16.6369,
         "eps": 19.15,
-        "price": 263.04,
-        "fiftyDayAverage": 302.1054,
-        "twoHundredDayAverage": 332.6369,
-        "averageVolume": 22312641.0,
-        "averageDailyVolume10Day": 24109130.0,
+        "price": 258.92,
+        "fiftyDayAverage": 300.5592,
+        "twoHundredDayAverage": 332.395,
+        "averageVolume": 22414195.0,
+        "averageDailyVolume10Day": 21609460.0,
         "pegRatio": 0.46,
         "nextEarningsDate": "2026-10-28",
         "consensusEpsCagr2y": 0.4426,
@@ -71,7 +71,7 @@
             "currentPePercentile": 0.01
         },
         "insiderActivity": {
-            "asOf": "2026-12-15",
+            "asOf": "2026-12-16",
             "buys90d": 0,
             "sells90d": 4,
             "netShares90d": -547.0,
@@ -80,10 +80,46 @@
             "buys365d": 0,
             "sells365d": 4,
             "netShares365d": -547.0
+        },
+        "consensus": {
+            "fy0": {
+                "epsAvg": 12.8696,
+                "epsLow": 11.26,
+                "epsHigh": 19.3473,
+                "epsDispersionPct": 0.6284,
+                "analysts": 6,
+                "epsGrowth": 0.1905,
+                "rev30dPct": -0.0004,
+                "rev90dPct": 0.088,
+                "up30d": 0,
+                "down30d": 2,
+                "up7d": 1,
+                "down7d": 3,
+                "revAvg": 499616513880.0,
+                "revGrowth": 0.2402,
+                "revAnalysts": 51
+            },
+            "fy1": {
+                "epsAvg": 15.4092,
+                "epsLow": 13.13,
+                "epsHigh": 18.2837,
+                "epsDispersionPct": 0.3345,
+                "analysts": 25,
+                "epsGrowth": 0.1973,
+                "rev30dPct": -0.0088,
+                "rev90dPct": 0.026,
+                "up30d": 8,
+                "down30d": 11,
+                "up7d": 0,
+                "down7d": 2,
+                "revAvg": 638305689640.0,
+                "revGrowth": 0.2776,
+                "revAnalysts": 53
+            }
         }
     },
     "risk": {
-        "volatility": 0.3391,
+        "volatility": 0.3397,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -146,12 +182,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0804,
-        "expectedMultiple": 2.1669,
+        "expectedCagr": 0.0821,
+        "expectedMultiple": 2.2013,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2188,
-            "scaledKelly": 0.1094
+            "fullKelly": 0.2318,
+            "scaledKelly": 0.1159
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

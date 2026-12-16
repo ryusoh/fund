@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-15T04:30:53.075113+00:00",
-  "flags": [],
+  "generatedAt": "2026-12-16T10:32:04.476698+00:00",
+  "flags": [
+    {
+      "ticker": "PDD",
+      "kind": "filing",
+      "form": "6-K",
+      "date": "2026-12-09",
+      "url": "https://www.sec.gov/Archives/edgar/data/1737806/000110465926135944/tm2631562d1_6k.htm"
+    }
+  ],
   "errors": [],
   "edgarCheckedCount": 7
 }

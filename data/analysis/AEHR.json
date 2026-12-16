@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:30:14.602067+00:00",
+        "asOf": "2026-12-16T10:31:17.700864+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 43.27,
-        "eps": -0.22,
+        "price": 43.36,
+        "eps": -0.23,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 25.7177,
+        "forwardPe": 25.7712,
         "beta": 3.361,
-        "marketCap": 1419030656.0,
+        "marketCap": 1421982208.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-15T04:30:08.063023+00:00",
+        "marketDataUpdatedAt": "2026-12-16T10:31:02.661774+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1323932544.0,
+        "enterpriseValue": 1326884096.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 60.155,
-        "twoHundredDayAverage": 77.5518,
-        "averageVolume": 2581238.0,
-        "averageDailyVolume10Day": 2045420.0,
+        "fiftyDayAverage": 58.8762,
+        "twoHundredDayAverage": 77.581,
+        "averageVolume": 2567026.0,
+        "averageDailyVolume10Day": 1888590.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -116.7077,
+        "evToEbitda": -116.9679,
         "nextEarningsDate": "2026-11-02",
         "fcfPerShare": -0.1753,
         "sbcAdjustedFcfPerShare": -0.3957,
@@ -69,7 +69,7 @@
             "currentPePercentile": 0.657
         },
         "insiderActivity": {
-            "asOf": "2026-12-15",
+            "asOf": "2026-12-16",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -79,10 +79,45 @@
             "sells365d": 0,
             "netShares365d": 0.0
         },
-        "consensusEpsCagr2y": 0.8799
+        "consensusEpsCagr2y": 0.8799,
+        "consensus": {
+            "fy0": {
+                "epsAvg": 1.0033,
+                "epsLow": 0.9,
+                "epsHigh": 1.23,
+                "epsDispersionPct": 0.3289,
+                "analysts": 6,
+                "epsGrowth": 32.4443,
+                "rev30dPct": 0.303,
+                "rev90dPct": 0.303,
+                "up30d": 3,
+                "down30d": 0,
+                "up7d": 3,
+                "down7d": 0,
+                "revAvg": 150450830.0,
+                "revGrowth": 2.009,
+                "revAnalysts": 6
+            },
+            "fy1": {
+                "epsAvg": 1.6825,
+                "epsLow": 1.44,
+                "epsHigh": 2.08,
+                "epsDispersionPct": 0.3804,
+                "analysts": 4,
+                "epsGrowth": 0.6769,
+                "rev30dPct": 0.2236,
+                "up30d": 2,
+                "down30d": 0,
+                "up7d": 2,
+                "down7d": 0,
+                "revAvg": 229896500.0,
+                "revGrowth": 0.5281,
+                "revAnalysts": 4
+            }
+        }
     },
     "risk": {
-        "volatility": 1.3533,
+        "volatility": 1.3551,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -145,15 +180,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1177,
-        "expectedMultiple": 1.744,
+        "expectedCagr": 0.1172,
+        "expectedMultiple": 1.7404,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0027,
-            "scaledKelly": 0.0014
+            "fullKelly": 0.0026,
+            "scaledKelly": 0.0013
         }
     },
     "industry_thesis": null,

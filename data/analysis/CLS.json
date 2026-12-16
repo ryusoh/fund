@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-15T04:30:33.794485+00:00",
+        "asOf": "2026-12-16T10:31:43.798165+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 201.17,
+        "price": 203.42,
         "eps": 10.6,
         "forwardEps": 22.3045,
-        "pe": 18.9783,
-        "forwardPe": 9.0192,
+        "pe": 19.1906,
+        "forwardPe": 9.1201,
         "pegRatio": 0.27,
         "beta": 1.412,
-        "marketCap": 25369911296.0,
-        "enterpriseValue": 22437912576.0,
+        "marketCap": 25653663744.0,
+        "enterpriseValue": 22721662976.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-15T04:30:27.562534+00:00",
-        "fiftyDayAverage": 262.1534,
-        "twoHundredDayAverage": 320.9702,
-        "averageVolume": 2973868.0,
-        "averageDailyVolume10Day": 2755870.0,
+        "marketDataUpdatedAt": "2026-12-16T10:31:34.591714+00:00",
+        "fiftyDayAverage": 258.4304,
+        "twoHundredDayAverage": 320.5879,
+        "averageVolume": 2979426.0,
+        "averageDailyVolume10Day": 2682380.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
-        "evToEbitda": 13.1887,
+        "evToEbitda": 13.3555,
         "nextEarningsDate": "2026-10-26",
         "consensusEpsCagr2y": 1.5637,
         "netShareChange3y": -0.0204,
@@ -65,10 +65,10 @@
             "peP75": 48.71,
             "peP90": 52.87,
             "sampleCount": 94,
-            "currentPePercentile": 0.021
+            "currentPePercentile": 0.053
         },
         "insiderActivity": {
-            "asOf": "2026-12-15",
+            "asOf": "2026-12-16",
             "buys90d": 0,
             "sells90d": 9,
             "netShares90d": -43514.0,
@@ -77,10 +77,46 @@
             "buys365d": 0,
             "sells365d": 15,
             "netShares365d": -67010.0
+        },
+        "consensus": {
+            "fy0": {
+                "epsAvg": 11.5718,
+                "epsLow": 11.43,
+                "epsHigh": 11.9,
+                "epsDispersionPct": 0.0406,
+                "analysts": 22,
+                "epsGrowth": 0.9127,
+                "rev30dPct": 0.0014,
+                "rev90dPct": 0.0316,
+                "up30d": 20,
+                "down30d": 1,
+                "up7d": 2,
+                "down7d": 2,
+                "revAvg": 21044406740.0,
+                "revGrowth": 0.6984,
+                "revAnalysts": 20
+            },
+            "fy1": {
+                "epsAvg": 21.7826,
+                "epsLow": 20.65,
+                "epsHigh": 23.6,
+                "epsDispersionPct": 0.1354,
+                "analysts": 9,
+                "epsGrowth": 0.869,
+                "rev30dPct": 0.0011,
+                "rev90dPct": 0.1251,
+                "up30d": 8,
+                "down30d": 0,
+                "up7d": 0,
+                "down7d": 1,
+                "revAvg": 40274401530.0,
+                "revGrowth": 0.9138,
+                "revAnalysts": 19
+            }
         }
     },
     "risk": {
-        "volatility": 0.8075,
+        "volatility": 0.8078,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -198,12 +234,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0863,
-        "expectedMultiple": 1.5125,
+        "expectedCagr": 0.0839,
+        "expectedMultiple": 1.4957,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0104,
-            "scaledKelly": 0.0052
+            "fullKelly": 0.0079,
+            "scaledKelly": 0.0039
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
