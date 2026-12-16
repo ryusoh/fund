@@ -233,20 +233,27 @@ def test_update_all_success():
     update_all.add_parser(subparsers)
     args = parser.parse_args(["update-all"])
 
-    with patch("scripts.data.fetch_forex.fetch_forex_data") as mock_forex:
-        with patch("scripts.data.update_fund_data.main") as mock_fund:
-            with patch("scripts.pnl.update_daily_pnl.main") as mock_pnl:
-                with patch("builtins.print") as mock_print:
-                    args.func(args)
-                    mock_forex.assert_called_once()
-                    mock_fund.assert_called_once()
-                    mock_pnl.assert_called_once()
+    with (
+        patch("scripts.data.fetch_forex.fetch_forex_data") as mock_forex,
+        patch("scripts.data.update_fund_data.main") as mock_fund,
+        patch("scripts.pnl.update_daily_pnl.main") as mock_pnl,
+        patch(
+            "scripts.analysis.screener.run_screener",
+            return_value={"ankiAvailable": False},
+        ) as mock_screener,
+        patch("builtins.print") as mock_print,
+    ):
+        args.func(args)
+        mock_forex.assert_called_once()
+        mock_fund.assert_called_once()
+        mock_pnl.assert_called_once()
+        mock_screener.assert_called_once()
 
-                    mock_print.assert_any_call("Updating all data...")
-                    mock_print.assert_any_call("Forex data updated")
-                    mock_print.assert_any_call("Fund data updated")
-                    mock_print.assert_any_call("Daily P&L updated")
-                    mock_print.assert_any_call("All updates completed.")
+        mock_print.assert_any_call("Updating all data...")
+        mock_print.assert_any_call("Forex data updated")
+        mock_print.assert_any_call("Fund data updated")
+        mock_print.assert_any_call("Daily P&L updated")
+        mock_print.assert_any_call("All updates completed.")
 
 
 def test_update_all_failures():
@@ -255,14 +262,18 @@ def test_update_all_failures():
     update_all.add_parser(subparsers)
     args = parser.parse_args(["update-all"])
 
-    with patch("scripts.data.fetch_forex.fetch_forex_data", side_effect=Exception("forex err")):
-        with patch("scripts.data.update_fund_data.main", side_effect=Exception("fund err")):
-            with patch("scripts.pnl.update_daily_pnl.main", side_effect=Exception("pnl err")):
-                with patch("builtins.print") as mock_print:
-                    args.func(args)
-                    mock_print.assert_any_call("Forex update failed: forex err")
-                    mock_print.assert_any_call("Fund data update failed: fund err")
-                    mock_print.assert_any_call("Daily P&L update failed: pnl err")
+    with (
+        patch("scripts.data.fetch_forex.fetch_forex_data", side_effect=Exception("forex err")),
+        patch("scripts.data.update_fund_data.main", side_effect=Exception("fund err")),
+        patch("scripts.pnl.update_daily_pnl.main", side_effect=Exception("pnl err")),
+        patch("scripts.analysis.screener.run_screener", side_effect=Exception("screener err")),
+        patch("builtins.print") as mock_print,
+    ):
+        args.func(args)
+        mock_print.assert_any_call("Forex update failed: forex err")
+        mock_print.assert_any_call("Fund data update failed: fund err")
+        mock_print.assert_any_call("Daily P&L update failed: pnl err")
+        mock_print.assert_any_call("Anki competence update skipped: screener err")
 
 
 import sys  # noqa: E402
