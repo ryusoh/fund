@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-16T10:31:43.798165+00:00",
+        "asOf": "2026-12-16T18:24:15.213237+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,22 +31,22 @@
         }
     },
     "market": {
-        "price": 203.42,
+        "price": 223.6,
         "eps": 10.6,
         "forwardEps": 22.3045,
-        "pe": 19.1906,
-        "forwardPe": 9.1201,
+        "pe": 21.0943,
+        "forwardPe": 10.0249,
         "pegRatio": 0.27,
         "beta": 1.412,
-        "marketCap": 25653663744.0,
+        "marketCap": 28198600704.0,
         "enterpriseValue": 22721662976.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-16T10:31:34.591714+00:00",
+        "marketDataUpdatedAt": "2026-12-16T18:24:08.312058+00:00",
         "fiftyDayAverage": 258.4304,
         "twoHundredDayAverage": 320.5879,
-        "averageVolume": 2979426.0,
+        "averageVolume": 2999950.0,
         "averageDailyVolume10Day": 2682380.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
@@ -65,7 +65,7 @@
             "peP75": 48.71,
             "peP90": 52.87,
             "sampleCount": 94,
-            "currentPePercentile": 0.053
+            "currentPePercentile": 0.074
         },
         "insiderActivity": {
             "asOf": "2026-12-16",
@@ -116,7 +116,7 @@
         }
     },
     "risk": {
-        "volatility": 0.8078,
+        "volatility": 0.8108,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -234,12 +234,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0839,
-        "expectedMultiple": 1.4957,
+        "expectedCagr": 0.0635,
+        "expectedMultiple": 1.3607,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0079,
-            "scaledKelly": 0.0039
+            "fullKelly": 0.0,
+            "scaledKelly": 0.0
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",

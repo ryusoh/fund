@@ -1,6 +1,6 @@
 {
     "symbol": "VT",
-    "asOf": "2026-12-16T10:32:01.642097+00:00",
+    "asOf": "2026-12-16T18:24:31.899502+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": false,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-14",
-            "c": 142.91
+            "c": 143.45
         }
     ],
     "eps": [],
@@ -478,11 +478,11 @@
         },
         {
             "d": "2026-12-16",
-            "strongBuy": 122.3989,
-            "buy": 153.4798,
-            "fair": 176.6946,
-            "sell": 185.3545,
-            "eps": 8.0197
+            "strongBuy": 153.9125,
+            "buy": 192.9956,
+            "fair": 222.1875,
+            "sell": 233.077,
+            "eps": 10.0845
         }
     ],
     "peReferenceHistory": []

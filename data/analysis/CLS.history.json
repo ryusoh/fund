@@ -1,6 +1,6 @@
 {
     "symbol": "CLS",
-    "asOf": "2026-12-16T10:31:43.797938+00:00",
+    "asOf": "2026-12-16T18:24:15.212998+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-14",
-            "c": 203.42
+            "c": 223.6
         }
     ],
     "eps": [

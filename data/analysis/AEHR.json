@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-16T10:31:17.700864+00:00",
+        "asOf": "2026-12-16T18:23:55.094798+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,22 +31,22 @@
         }
     },
     "market": {
-        "price": 43.36,
+        "price": 46.58,
         "eps": -0.23,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 25.7712,
+        "forwardPe": 27.685,
         "beta": 3.361,
-        "marketCap": 1421982208.0,
+        "marketCap": 1527581440.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-16T10:31:02.661774+00:00",
+        "marketDataUpdatedAt": "2026-12-16T18:23:48.241567+00:00",
         "pegRatio": 0.38,
         "enterpriseValue": 1326884096.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
         "fiftyDayAverage": 58.8762,
         "twoHundredDayAverage": 77.581,
-        "averageVolume": 2567026.0,
+        "averageVolume": 2570261.0,
         "averageDailyVolume10Day": 1888590.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
@@ -66,7 +66,7 @@
             "peP75": 89.69,
             "peP90": 122.51,
             "sampleCount": 105,
-            "currentPePercentile": 0.657
+            "currentPePercentile": 0.686
         },
         "insiderActivity": {
             "asOf": "2026-12-16",
@@ -117,7 +117,7 @@
         }
     },
     "risk": {
-        "volatility": 1.3551,
+        "volatility": 1.3514,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -180,15 +180,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1172,
-        "expectedMultiple": 1.7404,
+        "expectedCagr": 0.1013,
+        "expectedMultiple": 1.6201,
         "fairValueRange": [
             45.0,
             50.0
         ],
         "kelly": {
-            "fullKelly": 0.0026,
-            "scaledKelly": 0.0013
+            "fullKelly": 0.0,
+            "scaledKelly": 0.0
         }
     },
     "industry_thesis": null,

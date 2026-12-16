@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-16T10:31:51.538692+00:00",
+        "asOf": "2026-12-16T18:24:21.732234+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -32,23 +32,23 @@
     },
     "market": {
         "forwardEps": 15.4072,
-        "pe": 13.5206,
-        "forwardPe": 16.8051,
+        "pe": 13.5567,
+        "forwardPe": 16.8499,
         "beta": 1.197,
-        "marketCap": 3183162425344.0,
+        "marketCap": 3191645143040.0,
         "enterpriseValue": 3086418444288.0,
         "ebitda": 185515999232.0,
         "dividendYield": 0.33,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
-        "fiftyTwoWeekLow": 258.81,
-        "marketDataUpdatedAt": "2026-12-16T10:31:43.938751+00:00",
+        "fiftyTwoWeekLow": 255.8254,
+        "marketDataUpdatedAt": "2026-12-16T18:24:15.436604+00:00",
         "evToEbitda": 16.6369,
         "eps": 19.15,
-        "price": 258.92,
+        "price": 259.61,
         "fiftyDayAverage": 300.5592,
         "twoHundredDayAverage": 332.395,
-        "averageVolume": 22414195.0,
+        "averageVolume": 22568138.0,
         "averageDailyVolume10Day": 21609460.0,
         "pegRatio": 0.46,
         "nextEarningsDate": "2026-10-28",
@@ -119,7 +119,7 @@
         }
     },
     "risk": {
-        "volatility": 0.3397,
+        "volatility": 0.3387,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -182,12 +182,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0821,
-        "expectedMultiple": 2.2013,
+        "expectedCagr": 0.0818,
+        "expectedMultiple": 2.1955,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2318,
-            "scaledKelly": 0.1159
+            "fullKelly": 0.2309,
+            "scaledKelly": 0.1154
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-16T10:31:57.806720+00:00",
+        "asOf": "2026-12-16T18:24:28.181803+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,25 +31,25 @@
         }
     },
     "market": {
-        "price": 119.22,
+        "price": 120.325,
         "eps": 8.98,
         "forwardEps": 16.6224,
-        "pe": 13.2762,
-        "forwardPe": 7.1722,
+        "pe": 13.3992,
+        "forwardPe": 7.2387,
         "pegRatio": 0.14,
         "beta": 2.318,
-        "marketCap": 2861280002048.0,
+        "marketCap": 2887799799808.0,
         "enterpriseValue": 2823262044160.0,
         "ebitda": 243280003072.0,
         "dividendYield": 0.81,
         "currency": "USD",
         "fiftyDayAverage": 182.6304,
         "twoHundredDayAverage": 199.9669,
-        "averageVolume": 211904030.0,
+        "averageVolume": 213764359.0,
         "averageDailyVolume10Day": 264342200.0,
         "fiftyTwoWeekHigh": 243.37,
-        "fiftyTwoWeekLow": 119.11,
-        "marketDataUpdatedAt": "2026-12-16T10:31:51.709703+00:00",
+        "fiftyTwoWeekLow": 118.25,
+        "marketDataUpdatedAt": "2026-12-16T18:24:21.974768+00:00",
         "evToEbitda": 11.605,
         "nextEarningsDate": "2026-11-17",
         "consensusEpsCagr2y": 0.9883,
@@ -116,7 +116,7 @@
         }
     },
     "risk": {
-        "volatility": 0.5371,
+        "volatility": 0.5361,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -234,12 +234,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.2226,
-        "expectedMultiple": 2.7322,
+        "expectedCagr": 0.2204,
+        "expectedMultiple": 2.7071,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.4687,
-            "scaledKelly": 0.2343
+            "fullKelly": 0.4635,
+            "scaledKelly": 0.2317
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
