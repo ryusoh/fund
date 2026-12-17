@@ -261,6 +261,12 @@ js-test:
 test-js:
 	$(call NODE_BIN,jest) $(FILE)
 
+# Run Jest tests related to edited source files (catches indirect static-check tests like chart_feature_parity):
+#   make test-js-related FILES="js/transactions/dataLoader.js"
+test-js-related:
+	@test -n "$(FILES)" || { echo "Usage: make test-js-related FILES='js/...'"; exit 2; }
+	$(call NODE_BIN,jest) --findRelatedTests $(FILES) --maxWorkers=$(JEST_WORKERS)
+
 # Scoped, fast Python test with macOS OpenMP/BLAS thread caps.
 # Uses directory `--cov=scripts` + `coverage report --include` rather than dotted
 # `--cov=scripts.<mod>`: coverage's `source_pkgs` lookup runs inside

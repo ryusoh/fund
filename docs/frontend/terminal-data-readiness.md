@@ -60,3 +60,16 @@ state.trackTransactionDataLoad(new Promise((r) => (finish = r)));
 // run the command in the terminal → expect "Loading portfolio data..."
 finish(); // → the correct summary appears once
 ```
+
+## Realtime intraday merge (non-blocking)
+
+Intraday quotes arrive on the cross-origin Worker chain (`fetchRealTimeData()` in `js/transactions/realtimeData.js`: holdings → prices → market ratios). Chart renderers must **not** block first paint on `fetchRealTimeData()`. Instead:
+
+1. Load the static/historical payload immediately with `{ realtime: false, onRealtimeUpdate: () => chartManager.update() }` (or `chartManager.redraw()`).
+2. `scheduleRealtimeSnapshotMerge` in `js/transactions/dataLoader.js` shares the singleton `fetchRealTimeData()` promise in the background, mutates the cached payload in-place, and triggers the repaint callback once resolved.
+3. Terminal text snapshots (`getCompositionSnapshotLine`) call `loadCompositionSnapshotData()` without `{ realtime: false }` so text output awaits the merged point.
+
+- **Portfolio & FX (`js/pages/terminal/index.js`):** Boot loads `portfolioSeries` with `{ realtime: false }`, then `fetchRealTimeData().then(...)` runs `mergeRealtimeIntoPortfolioSeries` and `mergeRealtimeIntoFxRates` and calls `chartManager.update()`.
+- **Performance-derived (`performance`, `drawdown`, `rolling`, `volatility`, `beta`):** `_estimateRealtimePerformance` anchors on the last `balance_series` and `^LZ` points strictly `< realtime.date` and updates or appends today's `^LZ` TWRR point (benchmarks stay at prior close).
+- **Snapshot figures (`composition`, `concentration`, `sectors`, `geography`, `marketcap`):** `load*SnapshotData` share `scheduleRealtimeSnapshotMerge` (category charts use `mergeRealtimeCategorySnapshot` + `fund_*` / `ticker_metadata.json` / `market_caps.json`).
+- **PE & Yield (`pe.js`, `yield.js`):** `pe.js` scales realtime PE to the historical EPS basis; `yield.js` recomputes `forward_yield` and `market_value` via `mergeRealtimeIntoYieldData`.
