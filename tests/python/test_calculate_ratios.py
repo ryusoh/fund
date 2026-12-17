@@ -402,7 +402,8 @@ class TestCalculateRatios(unittest.TestCase):
         points = [{'date': f'2023-01-{i:02d}', 'value': 100.0 * (1.001**i)} for i in range(1, 31)]
         series_map = {'^LZ': points}
 
-        res = self.cr.calculate_ratios(series_map)
+        with patch.object(self.cr, 'load_rf_rates', return_value=None):
+            res = self.cr.calculate_ratios(series_map)
         self.assertIn("RISK RATIOS", res)
         self.assertIn("^LZ", res)
         self.assertIn("4.0% risk-free rate", res)
@@ -669,6 +670,67 @@ class TestCalculateRatios(unittest.TestCase):
 
             self.assertIn("PERFORMANCE CAGR", res)
             self.assertIn(PORTFOLIO_SERIES_KEY, res)
+
+    def test_time_varying_rf_series_and_load_rf_rates(self):
+        if not self.has_pandas:
+            self.skipTest("pandas is not available")
+        import tempfile
+
+        import pandas as pd
+
+        bdays = pd.bdate_range('2024-01-02', periods=40)
+        p_vals = [100.0 * (1.001**i) for i in range(40)]
+        m_vals = [100.0 * (1.0005**i) for i in range(40)]
+        series_map = {
+            '^LZ': [
+                {'date': d.strftime('%Y-%m-%d'), 'value': v}
+                for d, v in zip(bdays, p_vals, strict=False)
+            ],
+            '^GSPC': [
+                {'date': d.strftime('%Y-%m-%d'), 'value': v}
+                for d, v in zip(bdays, m_vals, strict=False)
+            ],
+        }
+
+        rf_low = pd.Series(0.005, index=bdays)
+        table_low = self.cr.calculate_ratios(series_map, risk_free_rate=rf_low)
+        table_high = self.cr.calculate_ratios(series_map, risk_free_rate=0.04)
+        self.assertIn("historical ^IRX risk-free rate", table_low)
+        self.assertIn("avg 0.50%", table_low)
+        self.assertNotEqual(table_low, table_high)
+
+        wk_p = self.cr._compute_weekday_daily_returns(series_map['^LZ'])
+        wk_m = self.cr._compute_weekday_daily_returns(series_map['^GSPC'])
+        m_low = self.cr._compute_series_ratios(wk_p, wk_m, rf_low)
+        m_high = self.cr._compute_series_ratios(wk_p, wk_m, 0.04)
+        self.assertGreater(m_low['sharpe'], m_high['sharpe'])
+
+        # All-NaN RF series falls back to DEFAULT_RISK_FREE_RATE
+        all_nan_rf = pd.Series([float('nan')] * len(bdays), index=bdays)
+        resolved_fallback = self.cr._resolve_daily_rf(wk_p.index, all_nan_rf)
+        self.assertAlmostEqual(
+            float(resolved_fallback),
+            self.cr.DEFAULT_RISK_FREE_RATE / self.cr.TRADING_DAYS_PER_YEAR,
+        )
+
+        # load_rf_rates handles missing, invalid, and valid CSVs
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            self.assertIsNone(self.cr.load_rf_rates(tmp / 'missing.csv'))
+
+            bad_csv = tmp / 'bad.csv'
+            bad_csv.write_text('foo,bar\n1,2\n', encoding='utf-8')
+            self.assertIsNone(self.cr.load_rf_rates(bad_csv))
+
+            good_csv = tmp / 'rf.csv'
+            good_csv.write_text(
+                'date,rf_annual\n2024-01-02,0.050000\n2024-01-03,0.051000\n',
+                encoding='utf-8',
+            )
+            loaded = self.cr.load_rf_rates(good_csv)
+            self.assertIsNotNone(loaded)
+            self.assertEqual(len(loaded), 2)
+            self.assertAlmostEqual(float(loaded.iloc[-1]), 0.051)
 
 
 if __name__ == "__main__":

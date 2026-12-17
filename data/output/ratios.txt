@@ -4,20 +4,20 @@
 +--------+--------+---------+---------+------+---------+------------+
 | Series | Sharpe | Sortino | PSR(>0) | Beta |   Alpha | Info Ratio |
 +========+========+=========+=========+======+=========+============+
-| ^LZ    |  0.656 |   0.961 |   95.6% | 1.09 |  +3.73% |      0.380 |
-| ^DJI   |  0.433 |   0.618 |   86.9% | 0.81 |  -1.36% |     -0.463 |
-| ^GSPC  |  0.579 |   0.821 |   93.3% | 1.00 |  -0.00% |        N/A |
-| ^HSI   | -0.123 |  -0.176 |   37.5% | 0.15 |  -4.29% |     -0.460 |
-| ^IXIC  |  0.503 |   0.712 |   90.4% | 1.28 |  -1.06% |      0.196 |
-| ^N225  |  0.582 |   0.832 |   93.3% | 0.18 | +11.07% |      0.126 |
-| ^SSEC  |  0.015 |   0.020 |   51.5% | 0.09 |  -0.67% |     -0.434 |
+| ^LZ    |  0.700 |   1.028 |   96.5% | 1.09 |  +3.65% |      0.380 |
+| ^DJI   |  0.498 |   0.713 |   90.1% | 0.81 |  -1.18% |     -0.463 |
+| ^GSPC  |  0.637 |   0.906 |   95.0% | 1.00 |  -0.00% |        N/A |
+| ^HSI   | -0.082 |  -0.118 |   41.6% | 0.15 |  -3.48% |     -0.460 |
+| ^IXIC  |  0.546 |   0.775 |   92.1% | 1.28 |  -1.33% |      0.196 |
+| ^N225  |  0.625 |   0.896 |   94.6% | 0.18 | +11.86% |      0.126 |
+| ^SSEC  |  0.076 |   0.107 |   57.8% | 0.09 |  +0.19% |     -0.434 |
 +--------+--------+---------+---------+------+---------+------------+
 
-  Note: Weekday daily returns, 4.0% risk-free rate, ^GSPC benchmark.
+  Note: Weekday daily returns, historical ^IRX risk-free rate (avg 3.01%, latest 4.28%), ^GSPC benchmark.
   Higher values indicate better risk-adjusted returns.
 
-  - Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday returns)
-  - Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f/252
+  - Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday excess returns)
+  - Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f(t)/252
   - PSR(>0): Probabilistic Sharpe Ratio P(true Sharpe > 0) adjusted for skew, kurtosis & N
   - Beta & Alpha: CAPM slope and annualized excess alpha vs. ^GSPC
   - Info Ratio: Annualized active return vs. ^GSPC / Tracking Error

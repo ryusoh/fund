@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, getcontext
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Dict, List, Optional, Tuple, Union, cast
 
 import numpy as np
 import pandas as pd
@@ -28,6 +28,7 @@ TRADING_DAYS_PER_YEAR = 252
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / 'data'
 OUTPUT_DIR = DATA_DIR / 'output'
+RF_DAILY_RATES_PATH = DATA_DIR / 'rf_daily_rates.csv'
 SUPPORTED_CURRENCIES = ['USD', 'CNY', 'JPY', 'KRW']
 
 
@@ -623,10 +624,36 @@ def _compute_weekday_daily_returns(points: List[Dict[str, Any]]) -> Any:
     return df['value'].pct_change().dropna()
 
 
+def load_rf_rates(rf_path: Path = RF_DAILY_RATES_PATH) -> Any:
+    """Load cached historical annualized risk-free rates indexed by date, or None."""
+    if not rf_path.is_file():
+        return None
+    rf_df = pd.read_csv(rf_path)
+    if rf_df.empty or 'date' not in rf_df.columns or 'rf_annual' not in rf_df.columns:
+        return None
+    rf_df['date'] = pd.to_datetime(rf_df['date'], errors='coerce')
+    rf_df['rf_annual'] = pd.to_numeric(rf_df['rf_annual'], errors='coerce')
+    rf_df = rf_df.dropna(subset=['date', 'rf_annual']).sort_values('date')
+    if rf_df.empty:
+        return None
+    rf_df = rf_df.drop_duplicates(subset=['date'], keep='last')
+    return rf_df.set_index('date')['rf_annual'].astype(float)
+
+
+def _resolve_daily_rf(index: Any, risk_free_rate: Union[float, Any]) -> Union[float, Any]:
+    """Return daily risk-free rate as a scalar or a Series aligned to index."""
+    if isinstance(risk_free_rate, pd.Series):
+        aligned = risk_free_rate.sort_index().reindex(index).ffill().bfill()
+        if aligned.isna().all():
+            return DEFAULT_RISK_FREE_RATE / TRADING_DAYS_PER_YEAR
+        return aligned.fillna(DEFAULT_RISK_FREE_RATE) / TRADING_DAYS_PER_YEAR
+    return float(risk_free_rate) / TRADING_DAYS_PER_YEAR
+
+
 def _compute_relative_metrics(
     returns: Any,
     bench_returns: Any,
-    risk_free_rate: float,
+    risk_free_rate: Union[float, Any],
 ) -> Tuple[Optional[float], Optional[float], Optional[float]]:
     """Compute CAPM beta, annualized alpha, and information ratio against benchmark."""
     if bench_returns is None or len(bench_returns) < 2:
@@ -636,13 +663,17 @@ def _compute_relative_metrics(
     if len(aligned) < 2:
         return None, None, None
 
-    bench_var = float(aligned['m'].var())
-    beta = float(aligned['p'].cov(aligned['m']) / bench_var) if bench_var > 0 else None
+    rf_daily = _resolve_daily_rf(aligned.index, risk_free_rate)
+    port_excess_daily = aligned['p'] - rf_daily
+    bench_excess_daily = aligned['m'] - rf_daily
+
+    bench_var = float(bench_excess_daily.var())
+    beta = float(port_excess_daily.cov(bench_excess_daily) / bench_var) if bench_var > 0 else None
     alpha: Optional[float] = None
     if beta is not None:
-        port_excess = float(aligned['p'].mean()) * TRADING_DAYS_PER_YEAR - risk_free_rate
-        bench_excess = float(aligned['m'].mean()) * TRADING_DAYS_PER_YEAR - risk_free_rate
-        alpha = port_excess - beta * bench_excess
+        port_excess_ann = float(port_excess_daily.mean()) * TRADING_DAYS_PER_YEAR
+        bench_excess_ann = float(bench_excess_daily.mean()) * TRADING_DAYS_PER_YEAR
+        alpha = port_excess_ann - beta * bench_excess_ann
 
     active = aligned['p'] - aligned['m']
     tracking_error = float(active.std()) * float(np.sqrt(TRADING_DAYS_PER_YEAR))
@@ -657,18 +688,20 @@ def _compute_relative_metrics(
 def _compute_series_ratios(
     returns: Any,
     bench_returns: Any,
-    risk_free_rate: float,
+    risk_free_rate: Union[float, Any],
 ) -> Dict[str, Optional[float]]:
     """Compute Sharpe, full-sample Sortino, Beta, Alpha, and Info Ratio."""
-    mean_ann = float(returns.mean()) * TRADING_DAYS_PER_YEAR
-    std_dev = float(returns.std())
-    excess_return = mean_ann - risk_free_rate
+    rf_daily = _resolve_daily_rf(returns.index, risk_free_rate)
+    excess_daily = returns - rf_daily
+    excess_return = float(excess_daily.mean()) * TRADING_DAYS_PER_YEAR
+    excess_std = float(excess_daily.std())
     sharpe = (
-        excess_return / (std_dev * float(np.sqrt(TRADING_DAYS_PER_YEAR))) if std_dev > 0 else None
+        excess_return / (excess_std * float(np.sqrt(TRADING_DAYS_PER_YEAR)))
+        if excess_std > 0
+        else None
     )
 
-    rf_daily = risk_free_rate / TRADING_DAYS_PER_YEAR
-    downside_diff = np.minimum(returns.to_numpy(dtype=float) - rf_daily, 0.0)
+    downside_diff = np.minimum(excess_daily.to_numpy(dtype=float), 0.0)
     downside_dev = float(np.sqrt(np.mean(downside_diff**2))) if len(downside_diff) > 0 else 0.0
     sortino = (
         excess_return / (downside_dev * float(np.sqrt(TRADING_DAYS_PER_YEAR)))
@@ -677,7 +710,7 @@ def _compute_series_ratios(
     )
 
     beta, alpha, info_ratio = _compute_relative_metrics(returns, bench_returns, risk_free_rate)
-    excess_vals = [float(v) - rf_daily for v in returns]
+    excess_vals = [float(v) for v in excess_daily]
     psr_stats = compute_probabilistic_sharpe(
         excess_vals,
         benchmark_sr_annual=0.0,
@@ -701,9 +734,17 @@ def _format_ratio_value(value: Optional[float], spec: str) -> str:
 
 def calculate_ratios(
     series_map: Dict[str, List[Dict[str, Any]]],
-    risk_free_rate: float = DEFAULT_RISK_FREE_RATE,
+    risk_free_rate: Union[float, Any, None] = None,
     benchmark_key: str = BENCHMARK_SERIES_KEY,
 ) -> str:
+    if risk_free_rate is None:
+        loaded_rf = load_rf_rates()
+        effective_rf: Union[float, Any] = (
+            loaded_rf if loaded_rf is not None else DEFAULT_RISK_FREE_RATE
+        )
+    else:
+        effective_rf = risk_free_rate
+
     weekday_returns = {
         name: _compute_weekday_daily_returns(points) for name, points in series_map.items()
     }
@@ -713,7 +754,7 @@ def calculate_ratios(
     for name, returns in weekday_returns.items():
         if len(returns) < 2:
             continue
-        metrics = _compute_series_ratios(returns, bench_returns, risk_free_rate)
+        metrics = _compute_series_ratios(returns, bench_returns, effective_rf)
         ratio_data.append({'name': name, **metrics})
 
     sorted_items = sorted(ratio_data, key=lambda x: (x['name'] != PORTFOLIO_SERIES_KEY, x['name']))
@@ -737,13 +778,26 @@ def calculate_ratios(
         alignments=['left', 'right', 'right', 'right', 'right', 'right', 'right'],
     )
 
+    if isinstance(effective_rf, pd.Series) and not effective_rf.empty:
+        rf_note = (
+            f"historical ^IRX risk-free rate "
+            f"(avg {float(effective_rf.mean()):.2%}, latest {float(effective_rf.iloc[-1]):.2%})"
+        )
+    else:
+        rf_scalar = (
+            float(effective_rf)
+            if not isinstance(effective_rf, pd.Series)
+            else DEFAULT_RISK_FREE_RATE
+        )
+        rf_note = f"{rf_scalar:.1%} risk-free rate"
+
     indent = '  '
     notes = [
-        f"{indent}Note: Weekday daily returns, {risk_free_rate:.1%} risk-free rate, {benchmark_key} benchmark.",
+        f"{indent}Note: Weekday daily returns, {rf_note}, {benchmark_key} benchmark.",
         f"{indent}Higher values indicate better risk-adjusted returns.",
         '',
-        f"{indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday returns)",
-        f"{indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f/252",
+        f"{indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday excess returns)",
+        f"{indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f(t)/252",
         f"{indent}- PSR(>0): Probabilistic Sharpe Ratio P(true Sharpe > 0) adjusted for skew, kurtosis & N",
         f"{indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. {benchmark_key}",
         f"{indent}- Info Ratio: Annualized active return vs. {benchmark_key} / Tracking Error",
