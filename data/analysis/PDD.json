@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-16T18:24:30.964762+00:00",
+        "asOf": "2026-12-17T14:39:27.112760+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,27 +29,27 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.3914,
-        "forwardPe": 6.857,
+        "pe": 9.5271,
+        "forwardPe": 6.8502,
         "beta": -0.114,
-        "marketCap": 123116683264.0,
-        "enterpriseValue": 55855923378.04,
-        "ebitda": 15704947972.47,
+        "marketCap": 122996260864.0,
+        "enterpriseValue": 55797691226.54,
+        "ebitda": 15690426955.78,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-16T18:24:28.432081+00:00",
-        "evToEbitda": 3.5566,
-        "eps": 9.21,
-        "price": 86.495,
-        "fiftyDayAverage": 82.3244,
-        "twoHundredDayAverage": 88.0251,
-        "averageVolume": 6895132.0,
-        "averageDailyVolume10Day": 7767390.0,
+        "marketDataUpdatedAt": "2026-12-17T14:39:24.444849+00:00",
+        "evToEbitda": 3.5562,
+        "eps": 9.07,
+        "price": 86.4104,
+        "fiftyDayAverage": 82.678,
+        "twoHundredDayAverage": 87.8774,
+        "averageVolume": 6898312.0,
+        "averageDailyVolume10Day": 7658670.0,
         "pegRatio": 0.37,
         "dividendYield": 0.0,
         "nextEarningsDate": "2026-11-19",
-        "consensusEpsCagr2y": 0.3696,
+        "consensusEpsCagr2y": 0.3908,
         "fcfPerShare": 0.9049,
         "sbcAdjustedFcfPerShare": 0.7887,
         "netShareChange3y": 0.0096,
@@ -67,7 +67,7 @@
             "currentPePercentile": 0.238
         },
         "insiderActivity": {
-            "asOf": "2026-12-16",
+            "asOf": "2026-12-17",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -79,9 +79,9 @@
         },
         "consensus": {
             "fy0": {
-                "epsAvg": 10.7345,
-                "epsLow": 10.1578,
-                "epsHigh": 11.935,
+                "epsAvg": 10.7246,
+                "epsLow": 10.1484,
+                "epsHigh": 11.9239,
                 "epsDispersionPct": 0.1656,
                 "analysts": 28,
                 "epsGrowth": -0.0064,
@@ -91,14 +91,14 @@
                 "down30d": 2,
                 "up7d": 22,
                 "down7d": 2,
-                "revAvg": 67155193217.2,
+                "revAvg": 67093100577.14,
                 "revGrowth": 0.0418,
                 "revAnalysts": 30
             },
             "fy1": {
-                "epsAvg": 12.5745,
-                "epsLow": 9.2477,
-                "epsHigh": 14.5747,
+                "epsAvg": 12.5628,
+                "epsLow": 9.2391,
+                "epsHigh": 14.5612,
                 "epsDispersionPct": 0.4236,
                 "analysts": 30,
                 "epsGrowth": 0.1714,
@@ -108,14 +108,14 @@
                 "down30d": 5,
                 "up7d": 20,
                 "down7d": 5,
-                "revAvg": 72082280194.95,
+                "revAvg": 72015631900.68,
                 "revGrowth": 0.0734,
                 "revAnalysts": 34
             }
         }
     },
     "risk": {
-        "volatility": 0.3594,
+        "volatility": 0.3575,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -178,12 +178,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1338,
-        "expectedMultiple": 1.8739,
+        "expectedCagr": 0.1306,
+        "expectedMultiple": 1.8472,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.5781,
-            "scaledKelly": 0.2891
+            "fullKelly": 0.5609,
+            "scaledKelly": 0.2805
         }
     },
     "belief_state": {

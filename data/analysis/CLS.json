@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-16T18:24:15.213237+00:00",
+        "asOf": "2026-12-17T14:39:11.450457+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 223.6,
+        "price": 239.68,
         "eps": 10.6,
         "forwardEps": 22.3045,
-        "pe": 21.0943,
-        "forwardPe": 10.0249,
+        "pe": 22.6113,
+        "forwardPe": 10.7458,
         "pegRatio": 0.27,
         "beta": 1.412,
-        "marketCap": 28198600704.0,
-        "enterpriseValue": 22721662976.0,
+        "marketCap": 30226477056.0,
+        "enterpriseValue": 26087587840.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-16T18:24:08.312058+00:00",
-        "fiftyDayAverage": 258.4304,
-        "twoHundredDayAverage": 320.5879,
-        "averageVolume": 2999950.0,
-        "averageDailyVolume10Day": 2682380.0,
+        "marketDataUpdatedAt": "2026-12-17T14:39:05.273601+00:00",
+        "fiftyDayAverage": 251.6824,
+        "twoHundredDayAverage": 320.1359,
+        "averageVolume": 3005826.0,
+        "averageDailyVolume10Day": 2819050.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
-        "evToEbitda": 13.3555,
+        "evToEbitda": 15.3339,
         "nextEarningsDate": "2026-10-26",
         "consensusEpsCagr2y": 1.5637,
         "netShareChange3y": -0.0204,
@@ -65,10 +65,10 @@
             "peP75": 48.71,
             "peP90": 52.87,
             "sampleCount": 94,
-            "currentPePercentile": 0.074
+            "currentPePercentile": 0.085
         },
         "insiderActivity": {
-            "asOf": "2026-12-16",
+            "asOf": "2026-12-17",
             "buys90d": 0,
             "sells90d": 9,
             "netShares90d": -43514.0,
@@ -86,8 +86,8 @@
                 "epsDispersionPct": 0.0406,
                 "analysts": 22,
                 "epsGrowth": 0.9127,
-                "rev30dPct": 0.0014,
-                "rev90dPct": 0.0316,
+                "rev30dPct": 0.0,
+                "rev90dPct": 0.0311,
                 "up30d": 20,
                 "down30d": 1,
                 "up7d": 2,
@@ -116,7 +116,7 @@
         }
     },
     "risk": {
-        "volatility": 0.8108,
+        "volatility": 0.8151,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -234,8 +234,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0635,
-        "expectedMultiple": 1.3607,
+        "expectedCagr": 0.0489,
+        "expectedMultiple": 1.2694,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,

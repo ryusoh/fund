@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-16T18:24:21.732234+00:00",
+        "asOf": "2026-12-17T14:39:17.847482+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -32,24 +32,24 @@
     },
     "market": {
         "forwardEps": 15.4072,
-        "pe": 13.5567,
-        "forwardPe": 16.8499,
+        "pe": 14.0217,
+        "forwardPe": 17.4279,
         "beta": 1.197,
-        "marketCap": 3191645143040.0,
-        "enterpriseValue": 3086418444288.0,
+        "marketCap": 3301123555328.0,
+        "enterpriseValue": 3123792314368.0,
         "ebitda": 185515999232.0,
-        "dividendYield": 0.33,
+        "dividendYield": 0.34,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
-        "fiftyTwoWeekLow": 255.8254,
-        "marketDataUpdatedAt": "2026-12-16T18:24:15.436604+00:00",
-        "evToEbitda": 16.6369,
+        "fiftyTwoWeekLow": 255.825,
+        "marketDataUpdatedAt": "2026-12-17T14:39:11.614958+00:00",
+        "evToEbitda": 16.8384,
         "eps": 19.15,
-        "price": 259.61,
-        "fiftyDayAverage": 300.5592,
-        "twoHundredDayAverage": 332.395,
-        "averageVolume": 22568138.0,
-        "averageDailyVolume10Day": 21609460.0,
+        "price": 268.515,
+        "fiftyDayAverage": 297.2084,
+        "twoHundredDayAverage": 331.9497,
+        "averageVolume": 22610349.0,
+        "averageDailyVolume10Day": 20525230.0,
         "pegRatio": 0.46,
         "nextEarningsDate": "2026-10-28",
         "consensusEpsCagr2y": 0.4426,
@@ -68,18 +68,18 @@
             "peP75": 27.89,
             "peP90": 31.11,
             "sampleCount": 105,
-            "currentPePercentile": 0.01
+            "currentPePercentile": 0.038
         },
         "insiderActivity": {
-            "asOf": "2026-12-16",
+            "asOf": "2026-12-17",
             "buys90d": 0,
-            "sells90d": 4,
-            "netShares90d": -547.0,
+            "sells90d": 3,
+            "netShares90d": -464.0,
             "clusterBuys90d": 0,
             "clusterBuySignal": false,
             "buys365d": 0,
-            "sells365d": 4,
-            "netShares365d": -547.0
+            "sells365d": 3,
+            "netShares365d": -464.0
         },
         "consensus": {
             "fy0": {
@@ -119,7 +119,7 @@
         }
     },
     "risk": {
-        "volatility": 0.3387,
+        "volatility": 0.3384,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -182,12 +182,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0818,
-        "expectedMultiple": 2.1955,
+        "expectedCagr": 0.0783,
+        "expectedMultiple": 2.1248,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2309,
-            "scaledKelly": 0.1154
+            "fullKelly": 0.2025,
+            "scaledKelly": 0.1013
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
