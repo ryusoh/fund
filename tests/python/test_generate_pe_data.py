@@ -1498,3 +1498,48 @@ class TestFetchEtfPeExtract(unittest.TestCase):
             )
             delisted = load_delisted_tickers(csv_path)
             assert {"CBZ", "BKI"}.issubset(delisted)
+
+    def test_vt_in_manual_ticker_pe_curves(self) -> None:
+        from scripts.generate_pe_data import MANUAL_TICKER_PE_CURVES
+
+        assert "VT" in MANUAL_TICKER_PE_CURVES
+        assert len(MANUAL_TICKER_PE_CURVES["VT"]) >= 10
+
+    def test_freeze_etf_pe_history_preserves_past_and_updates_tail(self) -> None:
+        from scripts.generate_pe_data import _freeze_etf_pe_history
+
+        dates = pd.date_range("2026-12-13", "2026-12-17", freq="D")
+        fresh = pd.Series([20.0] * len(dates), index=dates)
+        existing = {
+            "dates": ["2026-12-13", "2026-12-14", "2026-12-15"],
+            "ticker_pe": {"VTI": [None, 22.0, 22.1]},
+        }
+
+        frozen = _freeze_etf_pe_history("VTI", fresh, existing, dates)
+        assert frozen.tolist() == [20.0, 22.0, 22.1, 20.0, 20.0]
+
+        # Manual ETFs are never frozen over their curve
+        manual = _freeze_etf_pe_history("VT", fresh, existing, dates)
+        assert manual.tolist() == [20.0] * len(dates)
+
+        # Missing or malformed existing data returns fresh series unchanged
+        assert _freeze_etf_pe_history("UNKNOWN", fresh, existing, dates).tolist() == [20.0] * 5
+        assert _freeze_etf_pe_history("VTI", fresh, {}, dates).tolist() == [20.0] * 5
+
+    def test_resolve_etf_pe_series_freezes_held_fallback_etf_history(self) -> None:
+        from scripts.generate_pe_data import _resolve_etf_pe_series
+
+        dates = pd.date_range("2026-12-14", "2026-12-16", freq="D")
+        existing = {
+            "dates": ["2026-12-14", "2026-12-15"],
+            "ticker_pe": {"VFFSX": [22.4, 22.5]},
+        }
+
+        with patch("scripts.generate_pe_data.yf.Ticker") as mock_ticker:
+            mock_stock = MagicMock()
+            mock_stock.info = {"trailingPE": 21.0}
+            mock_ticker.return_value = mock_stock
+            resolved = _resolve_etf_pe_series(["VFFSX"], dates, frozenset({"VFFSX"}), existing)
+
+        assert "VFFSX" in resolved
+        assert resolved["VFFSX"].tolist() == [22.4, 22.5, 21.0]

@@ -311,6 +311,21 @@ MANUAL_TICKER_PE_CURVES = {
         "2024-12-31": 32.0,
         "2026-02-19": 35.0,
     },
+    # Vanguard Total World Stock ETF — monthly anchors from committed pe_ratio.json snapshots
+    "VT": {
+        "2026-02-18": 23.10,
+        "2026-02-27": 23.23,
+        "2026-03-31": 21.09,
+        "2026-04-30": 23.16,
+        "2026-05-29": 23.39,
+        "2026-06-30": 22.41,
+        "2026-07-31": 22.42,
+        "2026-08-31": 23.24,
+        "2026-09-30": 20.54,
+        "2026-10-31": 19.79,
+        "2026-11-30": 18.86,
+        "2026-12-15": 17.87,
+    },
     # --- Benchmark indices (for PE chart benchmarks) ---
     # S&P 500 trailing PE — source: multpl.com (monthly)
     "^GSPC": {
@@ -564,6 +579,32 @@ def _series_from_existing_pe(
     return series.reindex(dates).ffill()  # type: ignore[no-any-return]
 
 
+def _freeze_etf_pe_history(
+    ticker: str,
+    fresh_series: pd.Series,
+    existing_pe_data: Dict[str, Any],
+    dates: pd.DatetimeIndex,
+) -> pd.Series:
+    """Preserve committed historical P/E values for non-manual ETFs, applying fresh values only to new dates."""
+    if ticker in MANUAL_TICKER_PE_CURVES:
+        return fresh_series
+    prev_dates = existing_pe_data.get("dates")
+    prev_series = existing_pe_data.get("ticker_pe", {}).get(ticker)
+    if not isinstance(prev_dates, list) or not isinstance(prev_series, list):
+        return fresh_series
+    if not prev_dates or len(prev_dates) != len(prev_series):
+        return fresh_series
+    prev_valid = pd.Series(prev_series, index=pd.to_datetime(prev_dates), dtype=float).dropna()
+    if prev_valid.empty:
+        return fresh_series
+    last_prev_date = prev_valid.index.max()
+    frozen = prev_valid.reindex(dates).ffill()
+    merged = fresh_series.copy()
+    mask = (dates <= last_prev_date) & frozen.notna()
+    merged.loc[mask] = frozen.loc[mask]
+    return merged
+
+
 def _resolve_etf_pe_series(
     etf_tickers: List[str],
     dates: pd.DatetimeIndex,
@@ -594,7 +635,7 @@ def _resolve_etf_pe_series(
             try:
                 pe_series = future.result()
                 if pe_series is not None:
-                    etf_pe_series[t] = pe_series
+                    etf_pe_series[t] = _freeze_etf_pe_history(t, pe_series, existing_pe_data, dates)
             except Exception as exc:
                 print(f"  Warning: fetching ETF PE for {t} generated an exception: {exc}")
     return etf_pe_series
