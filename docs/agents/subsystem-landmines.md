@@ -94,7 +94,10 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
 - **TWRR price pipeline** → `docs/data/twrr-data-pipeline.md`. `step03` fetch
   failures plus `step04`'s `fillna(0.0)` turn missing prices into $0 valuations
   across all history; stale upstream snapshots pass as success and get
-  flat-lined by ffill. `make twrr-validate` gates the bot's auto-commit.
+  flat-lined by ffill. `make twrr-validate` gates the bot's auto-commit. Any new
+  `data/*` output produced by `TWRR_STEPS` in `Makefile` must also be added to
+  the `git add` list in `.github/workflows/twrr-refresh.yaml`, or nightly CI will
+  regenerate and silently drop it.
 - **Position day-change baseline (`fund_data.json`) & live quotes** → baseline &
   23/5 sections of `docs/data/twrr-data-pipeline.md`, plus
   `docs/operations/pages-deploy.md` for Worker deploys. `update_fund_data.py`

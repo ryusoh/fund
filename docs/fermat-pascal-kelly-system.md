@@ -817,13 +817,16 @@ custom `--cache` and `--out` options to use the screener's normal gitignored
 
 - **Terminal `stats ratio` (`scripts/ratios/calculate_ratios.py`):** Computes
   portfolio and benchmark risk metrics from weekday-filtered daily returns
-  (eliminating calendar-day weekend forward-fill distortion) using
-  `DEFAULT_RISK_FREE_RATE = 0.04` (matching the Kelly numeraire), full-sample
-  downside semi-deviation below the daily risk-free minimum acceptable return
-  (`r_f / 252`), skew/kurtosis-adjusted Probabilistic Sharpe Ratio (`PSR(>0)` via
-  `scripts/utils/sharpe_stats.py`), and `^GSPC`-benchmarked CAPM `Beta`,
-  annualized Jensen's `Alpha`, and `Info Ratio` (active return ÷ tracking
-  error).
+  (eliminating calendar-day weekend forward-fill distortion) using historical
+  13-week T-bill (`^IRX`) daily annualized rates cached in
+  `data/rf_daily_rates.csv` (refreshed by `scripts/data/fetch_rf_rates.py` in
+  `TWRR_STEPS`, falling back to `DEFAULT_RISK_FREE_RATE = 0.04` when absent),
+  excess-return Sharpe (`σ(R - r_f)`), full-sample downside semi-deviation below
+  the daily risk-free minimum acceptable return (`r_f(t) / 252`),
+  skew/kurtosis-adjusted Probabilistic Sharpe Ratio (`PSR(>0)` via
+  `scripts/utils/sharpe_stats.py`), and `^GSPC`-benchmarked excess-return CAPM
+  `Beta`, annualized Jensen's `Alpha`, and `Info Ratio` (active return ÷
+  tracking error).
 - **Offline Multi-Factor Attribution (`scripts/analysis/factor_attribution.py`,
   `make factor-attribution`):** Regresses monthly TWRR excess returns
   (`data/output/performance_series.json` minus real Ken French 1-month T-bill
