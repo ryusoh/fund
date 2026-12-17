@@ -9,6 +9,8 @@ from typing import Optional
 
 import pandas as pd
 
+from scripts.utils.yf_cache import configure_yfinance_cache
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 RF_DAILY_RATES_PATH = DATA_DIR / "rf_daily_rates.csv"
@@ -65,6 +67,8 @@ def fetch_rf_rates(
 ) -> Optional[pd.DataFrame]:
     """Download historical ^IRX yields and merge with cached data/rf_daily_rates.csv."""
     import yfinance as yf
+
+    configure_yfinance_cache(yf)
 
     existing = load_cached_rf_rates(output_path)
     fetch_start = start_date
