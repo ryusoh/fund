@@ -2,6 +2,7 @@ import {
     drawYieldChart,
     loadYieldData,
     getCachedYieldData,
+    mergeRealtimeIntoYieldData,
 } from '../../../../../js/transactions/chart/renderers/yield.js';
 import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 
@@ -91,6 +92,37 @@ describe('Yield Chart Renderer', () => {
 
             // getCachedYieldData should return the same object synchronously
             expect(getCachedYieldData()).toBe(data1);
+        });
+    });
+
+    describe('mergeRealtimeIntoYieldData', () => {
+        it('appends and updates today forward_yield and market_value from realtime balance', () => {
+            const data = [
+                {
+                    date: '2026-12-16',
+                    forward_yield: 1.0,
+                    ttm_income: 500,
+                    market_value: 100000,
+                    daily_dividend: 0,
+                    daily_dividends_by_ticker: {},
+                },
+            ];
+
+            expect(mergeRealtimeIntoYieldData(data, { date: '2026-12-17', balance: 200000 })).toBe(
+                true
+            );
+            expect(data).toHaveLength(2);
+            expect(data[1].forward_yield).toBeCloseTo(0.5, 4);
+            expect(data[1].market_value).toBe(200000);
+
+            expect(mergeRealtimeIntoYieldData(data, { date: '2026-12-17', balance: 100000 })).toBe(
+                true
+            );
+            expect(data).toHaveLength(2);
+            expect(data[1].forward_yield).toBeCloseTo(1.0, 4);
+            expect(mergeRealtimeIntoYieldData(data, { date: '2026-12-15', balance: 100000 })).toBe(
+                false
+            );
         });
     });
 });

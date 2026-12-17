@@ -428,7 +428,9 @@ export function getDrawdownSnapshotLine(options = {}) {
     }
 
     const selectedCurrency = transactionState.selectedCurrency || 'USD';
-    const chartDateRange = transactionState.chartDateRange || {};
+    const chartDateRange = /** @type {{ from?: string | null, to?: string | null }} */ (
+        transactionState.chartDateRange || {}
+    );
     const filterFrom = parseDateSafe(chartDateRange.from);
     const filterTo = parseDateSafe(chartDateRange.to);
 
@@ -474,7 +476,7 @@ function _normalizePerformancePointsForSnapshot(
             normalizedPoints.push({ date: dateObj, value });
         }
     }
-    normalizedPoints.sort((a, b) => a.date - b.date);
+    normalizedPoints.sort((a, b) => a.date.getTime() - b.date.getTime());
     return normalizedPoints;
 }
 
@@ -949,7 +951,7 @@ export async function getCompositionSnapshotLine({ labelPrefix = 'Composition' }
     if (!_isActiveCompositionChart(transactionState.activeChart)) {
         return null;
     }
-    const data = await loadCompositionSnapshotData({ realtime: false });
+    const data = await loadCompositionSnapshotData();
     if (!_isCompositionDataValid(data)) {
         return null;
     }
@@ -1224,7 +1226,7 @@ function normalizeSeriesPoints(series, primaryDateKey, valueKey) {
             return { date, value };
         })
         .filter(Boolean)
-        .sort((a, b) => a.date - b.date);
+        .sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
 function findLastPointAtOrBefore(points, targetDate) {

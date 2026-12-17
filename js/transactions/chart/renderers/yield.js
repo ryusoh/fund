@@ -1,4 +1,5 @@
 import { logger } from '../../../utils/logger.js';
+import { fetchRealTimeData } from '../../realtimeData.js';
 import { transactionState, getShowChartLabels } from '../../state.js';
 import { chartLayouts } from '../state.js';
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
@@ -28,6 +29,47 @@ import {
 let yieldDataCache = null;
 let yieldDataPromise = null;
 let yieldDataLoading = false; // still used locally by drawYieldChart if we don't refactor it
+let yieldRealtimeMerged = false;
+
+export function mergeRealtimeIntoYieldData(yieldData, realtime) {
+    if (!Array.isArray(yieldData) || yieldData.length === 0) {
+        return false;
+    }
+    if (!realtime || !realtime.date || !(realtime.balance > 0)) {
+        return false;
+    }
+    const lastItem = yieldData[yieldData.length - 1];
+    if (!lastItem || lastItem.date > realtime.date) {
+        return false;
+    }
+    let baseline = null;
+    for (let i = yieldData.length - 1; i >= 0; i--) {
+        if (yieldData[i] && yieldData[i].date < realtime.date) {
+            baseline = yieldData[i];
+            break;
+        }
+    }
+    if (!baseline || !(baseline.market_value > 0) || !(baseline.forward_yield >= 0)) {
+        return false;
+    }
+    const impliedForwardIncome = (baseline.forward_yield / 100) * baseline.market_value;
+    const forwardYield = Number(((impliedForwardIncome / realtime.balance) * 100).toFixed(4));
+    const isSameDate = lastItem.date === realtime.date;
+    const nextEntry = {
+        ...baseline,
+        date: realtime.date,
+        forward_yield: forwardYield,
+        market_value: Number(realtime.balance.toFixed(2)),
+        daily_dividend: isSameDate ? lastItem.daily_dividend || 0 : 0,
+        daily_dividends_by_ticker: isSameDate ? lastItem.daily_dividends_by_ticker || {} : {},
+    };
+    if (isSameDate) {
+        yieldData[yieldData.length - 1] = nextEntry;
+    } else {
+        yieldData.push(nextEntry);
+    }
+    return true;
+}
 
 /**
  * Get synchronously cached yield data
@@ -70,6 +112,16 @@ async function ensureYieldDataLoaded(chartManager) {
         yieldDataCache = await loadYieldData();
         yieldDataLoading = false;
         chartManager.update();
+        if (yieldDataCache && !yieldRealtimeMerged) {
+            yieldRealtimeMerged = true;
+            fetchRealTimeData()
+                .then((realtime) => {
+                    if (realtime && mergeRealtimeIntoYieldData(yieldDataCache, realtime)) {
+                        chartManager.update();
+                    }
+                })
+                .catch(() => {});
+        }
         return false;
     }
     return Boolean(yieldDataCache);
@@ -290,8 +342,7 @@ function buildYieldInteractionSeries(
     yScale,
     y2Scale,
     gradientStops,
-    colors,
-    selectedCurrency
+    colors
 ) {
     const yieldSeries = {
         key: 'Yield',
@@ -312,7 +363,7 @@ function buildYieldInteractionSeries(
         points: incomePoints,
         yScale: y2Scale,
         getValueAtTime: createTimeInterpolator(incomePoints),
-        formatValue: (v) => formatCurrencyInline(v, { currency: selectedCurrency }),
+        formatValue: (v) => formatCurrencyInline(v),
     };
 
     return { yieldSeries, incomeSeries, series: [yieldSeries, incomeSeries] };
@@ -577,8 +628,7 @@ export async function drawYieldChart(ctx, chartManager, timestamp) {
         yScale,
         y2Scale,
         gradientStops,
-        colors,
-        selectedCurrency
+        colors
     );
 
     // Initialize chart layout for interaction system

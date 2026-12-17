@@ -495,7 +495,10 @@ function drawGeographyChartLoader(ctx, chartManager, valueMode) {
         return;
     }
     geographyDataLoading = true;
-    loadGeographySnapshotData()
+    loadGeographySnapshotData({
+        realtime: false,
+        onRealtimeUpdate: () => chartManager.update(),
+    })
         .then((data) => {
             if (!data) {
                 throw new Error('Failed to load geography data');

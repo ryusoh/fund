@@ -38,8 +38,10 @@ const MARKETCAP_CATEGORIES = [
     'Cash/Other',
 ];
 
-function loadMarketcapSnapshotData() {
-    return import('../../dataLoader.js').then((module) => module.loadMarketcapSnapshotData());
+function loadMarketcapSnapshotData(options) {
+    return import('../../dataLoader.js').then((module) =>
+        module.loadMarketcapSnapshotData(options)
+    );
 }
 
 function isMarketcapDataValid(data) {
@@ -534,7 +536,10 @@ function drawMarketcapChartLoader(ctx, chartManager, valueMode) {
     }
 
     marketcapDataLoading = true;
-    loadMarketcapSnapshotData()
+    loadMarketcapSnapshotData({
+        realtime: false,
+        onRealtimeUpdate: () => chartManager.update(),
+    })
         .then((data) => {
             if (!data) {
                 throw new Error('Failed to load market cap data');

@@ -87,6 +87,7 @@ import {
     loadPortfolioSeries,
     loadContributionSeries,
     loadFxDailyRates,
+    mergeRealtimeIntoFxRates,
     mergeRealtimeIntoPortfolioSeries,
 } from '@js/transactions/dataLoader.js';
 import { fetchRealTimeData } from '@js/transactions/realtimeData.js';
@@ -291,19 +292,28 @@ async function loadTransactions() {
         fetchRealTimeData()
             .catch(() => null)
             .then((realtime) => {
-                if (!realtime || !(realtime.balance > 0)) {
+                if (!realtime) {
                     return;
                 }
-                const merged = mergeRealtimeIntoPortfolioSeries(
-                    transactionState.portfolioSeriesByCurrency || {},
-                    realtime
-                );
-                setPortfolioSeriesMap(merged);
-                const active = transactionState.selectedCurrency;
-                if (active && merged[active]) {
-                    setPortfolioSeries(merged[active]);
+                let updated = false;
+                if (realtime.balance > 0) {
+                    const merged = mergeRealtimeIntoPortfolioSeries(
+                        transactionState.portfolioSeriesByCurrency || {},
+                        realtime
+                    );
+                    setPortfolioSeriesMap(merged);
+                    const active = transactionState.selectedCurrency;
+                    if (active && merged[active]) {
+                        setPortfolioSeries(merged[active]);
+                    }
+                    updated = true;
                 }
-                if (chartManager && transactionState.activeChart) {
+                if (realtime.fxRates && transactionState.fxRatesByCurrency) {
+                    mergeRealtimeIntoFxRates(transactionState.fxRatesByCurrency, realtime);
+                    setFxRatesByCurrency(transactionState.fxRatesByCurrency);
+                    updated = true;
+                }
+                if (updated && chartManager && transactionState.activeChart) {
                     chartManager.update();
                 }
             });
@@ -496,7 +506,7 @@ async function ensureCurrencySlices(currency) {
 }
 
 document.addEventListener('currencyChangedGlobal', async (event) => {
-    const newCurrency = event?.detail?.currency;
+    const newCurrency = /** @type {CustomEvent} */ (event)?.detail?.currency;
     if (!newCurrency) {
         return;
     }

@@ -480,7 +480,10 @@ function drawSectorsChartLoader(ctx, chartManager, valueMode) {
         return;
     }
     sectorsDataLoading = true;
-    loadSectorsSnapshotData()
+    loadSectorsSnapshotData({
+        realtime: false,
+        onRealtimeUpdate: () => chartManager.update(),
+    })
         .then((data) => {
             if (!data) {
                 throw new Error('Failed to load sectors data');

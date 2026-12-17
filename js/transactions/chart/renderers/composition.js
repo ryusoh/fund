@@ -845,7 +845,10 @@ function drawCompositionChartLoader(ctx, chartManager, valueMode) {
         return;
     }
     compositionDataLoading = true;
-    loadCompositionSnapshotData({ realtime: false })
+    loadCompositionSnapshotData({
+        realtime: false,
+        onRealtimeUpdate: () => chartManager.update(),
+    })
         .then((data) => {
             if (!data) {
                 throw new Error('Failed to load composition data');

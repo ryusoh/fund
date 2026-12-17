@@ -217,7 +217,10 @@ function ensureConcentrationData(chartManager, emptyState) {
     }
 
     concentrationDataLoading = true;
-    loadCompositionSnapshotData({ realtime: false })
+    loadCompositionSnapshotData({
+        realtime: false,
+        onRealtimeUpdate: () => chartManager.redraw(),
+    })
         .then((data) => {
             if (!data) {
                 throw new Error('Failed to load composition data');

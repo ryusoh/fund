@@ -26,7 +26,7 @@ describe('dataLoader basic history loaders', () => {
         jest.resetModules();
 
         mockFetch = jest.fn();
-        global.fetch = mockFetch;
+        global.fetch = /** @type {any} */ (mockFetch);
     });
 
     afterEach(() => {
@@ -77,7 +77,10 @@ describe('dataLoader basic history loaders', () => {
             const first = await loadSectorsSnapshotData();
             const second = await loadSectorsSnapshotData();
             expect(second).toBe(first);
-            expect(mockFetch).toHaveBeenCalledTimes(1);
+            const sectorCalls = mockFetch.mock.calls.filter((c) =>
+                String(c[0]).includes('figures/sectors.json')
+            );
+            expect(sectorCalls).toHaveLength(1);
         });
 
         it('loadGeographySnapshotData handles success', async () => {
@@ -101,7 +104,10 @@ describe('dataLoader basic history loaders', () => {
             const first = await loadGeographySnapshotData();
             const second = await loadGeographySnapshotData();
             expect(second).toBe(first);
-            expect(mockFetch).toHaveBeenCalledTimes(1);
+            const geoCalls = mockFetch.mock.calls.filter((c) =>
+                String(c[0]).includes('figures/geography.json')
+            );
+            expect(geoCalls).toHaveLength(1);
         });
 
         it('loadMarketcapSnapshotData handles success', async () => {
@@ -124,7 +130,10 @@ describe('dataLoader basic history loaders', () => {
             const first = await loadMarketcapSnapshotData();
             const second = await loadMarketcapSnapshotData();
             expect(second).toBe(first);
-            expect(mockFetch).toHaveBeenCalledTimes(1);
+            const mcCalls = mockFetch.mock.calls.filter((c) =>
+                String(c[0]).includes('figures/marketcap.json')
+            );
+            expect(mcCalls).toHaveLength(1);
         });
     });
 
@@ -841,13 +850,18 @@ describe('dataLoader real-time integration', () => {
     let loadPerformanceSeries;
     let loadContributionSeries;
     let loadCompositionSnapshotData;
+    let loadSectorsSnapshotData;
+    let loadGeographySnapshotData;
+    let loadMarketcapSnapshotData;
+    let mergeRealtimeIntoFxRates;
+    let _estimateRealtimePerformance;
     let mockFetch;
 
     beforeEach(() => {
         jest.resetModules();
 
         mockFetch = jest.fn();
-        global.fetch = mockFetch;
+        global.fetch = /** @type {any} */ (mockFetch);
     });
 
     afterEach(() => {
@@ -860,6 +874,11 @@ describe('dataLoader real-time integration', () => {
         loadPerformanceSeries = mod.loadPerformanceSeries;
         loadContributionSeries = mod.loadContributionSeries;
         loadCompositionSnapshotData = mod.loadCompositionSnapshotData;
+        loadSectorsSnapshotData = mod.loadSectorsSnapshotData;
+        loadGeographySnapshotData = mod.loadGeographySnapshotData;
+        loadMarketcapSnapshotData = mod.loadMarketcapSnapshotData;
+        mergeRealtimeIntoFxRates = mod.mergeRealtimeIntoFxRates;
+        _estimateRealtimePerformance = mod._estimateRealtimePerformance;
     }
 
     function createMockResponse(data, ok = true, isText = false) {
@@ -1362,6 +1381,205 @@ describe('dataLoader real-time integration', () => {
                 String(c[0]).includes('figures/composition.json')
             );
             expect(compositionCalls).toHaveLength(1);
+        });
+
+        it('loadCompositionSnapshotData with realtime:false and onRealtimeUpdate repaints in background', async () => {
+            jest.useFakeTimers();
+            jest.setSystemTime(new Date('2026-12-09T15:00:00Z'));
+            try {
+                mockFetch.mockImplementation((url) => {
+                    if (url.includes('composition.json')) {
+                        return Promise.resolve(
+                            createMockResponse({
+                                dates: ['2026-12-08'],
+                                total_values: [1000],
+                                composition: { AAPL: [100] },
+                            })
+                        );
+                    }
+                    if (url.includes('holdings_details.json')) {
+                        return Promise.resolve(createMockResponse({ AAPL: { shares: 10 } }));
+                    }
+                    if (url.includes('fund_data.json')) {
+                        return Promise.resolve(createMockResponse({ AAPL: 120 }));
+                    }
+                    if (url.includes('fx_data.json')) {
+                        return Promise.resolve(createMockResponse({ rates: { USD: 1 } }));
+                    }
+                    return Promise.resolve(createMockResponse({}));
+                });
+
+                await loadModule();
+                const onRealtimeUpdate = jest.fn();
+                const immediate = await loadCompositionSnapshotData({
+                    realtime: false,
+                    onRealtimeUpdate,
+                });
+                expect(immediate.dates).toEqual(['2026-12-08']);
+                await jest.advanceTimersByTimeAsync(0);
+                expect(onRealtimeUpdate).toHaveBeenCalledTimes(1);
+                expect(immediate.dates).toEqual(['2026-12-08', '2026-12-09']);
+                expect(immediate.total_values[1]).toBe(1200);
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+    });
+
+    describe('mergeRealtimeIntoFxRates and _estimateRealtimePerformance', () => {
+        it('mergeRealtimeIntoFxRates appends new date, updates same date, and ignores stale dates', async () => {
+            await loadModule();
+            const fxRatesByCurrency = {
+                CNY: {
+                    map: new Map([['2026-12-08', 7.2]]),
+                    sorted: [{ date: '2026-12-08', ts: Date.parse('2026-12-08') }],
+                },
+            };
+
+            mergeRealtimeIntoFxRates(fxRatesByCurrency, {
+                date: '2026-12-09',
+                fxRates: { cny: 7.25, INVALID: -1 },
+            });
+            expect(fxRatesByCurrency.CNY.map.get('2026-12-09')).toBe(7.25);
+            expect(fxRatesByCurrency.CNY.sorted).toHaveLength(2);
+
+            mergeRealtimeIntoFxRates(fxRatesByCurrency, {
+                date: '2026-12-09',
+                fxRates: { CNY: 7.3 },
+            });
+            expect(fxRatesByCurrency.CNY.map.get('2026-12-09')).toBe(7.3);
+            expect(fxRatesByCurrency.CNY.sorted).toHaveLength(2);
+
+            mergeRealtimeIntoFxRates(fxRatesByCurrency, {
+                date: '2026-12-08',
+                fxRates: { CNY: 7.0 },
+            });
+            expect(fxRatesByCurrency.CNY.map.get('2026-12-08')).toBe(7.2);
+        });
+
+        it('_estimateRealtimePerformance updates same-date ^LZ point using prior close baseline', async () => {
+            mockFetch.mockImplementation((url) => {
+                if (url.includes('balance_series')) {
+                    return Promise.resolve(
+                        createMockResponse({
+                            USD: [
+                                { date: '2026-12-08', value: 1000 },
+                                { date: '2026-12-09', value: 1050 },
+                            ],
+                        })
+                    );
+                }
+                return Promise.resolve(createMockResponse({}));
+            });
+
+            await loadModule();
+            const seriesMap = {
+                '^LZ': [
+                    { date: '2026-12-08', value: 1.0 },
+                    { date: '2026-12-09', value: 1.05 },
+                ],
+            };
+            await _estimateRealtimePerformance(seriesMap, {
+                date: '2026-12-09',
+                balance: 1100,
+            });
+            expect(seriesMap['^LZ']).toHaveLength(2);
+            expect(seriesMap['^LZ'][1].value).toBeCloseTo(1.1, 6);
+        });
+    });
+
+    describe('category snapshot realtime merges (sectors, geography, marketcap)', () => {
+        function mockCategoryRealtimeFetch() {
+            mockFetch.mockImplementation((url) => {
+                if (url.includes('sectors.json')) {
+                    return Promise.resolve(
+                        createMockResponse({
+                            dates: ['2026-12-08'],
+                            total_values: [1000],
+                            series: { Technology: [100] },
+                        })
+                    );
+                }
+                if (url.includes('geography.json')) {
+                    return Promise.resolve(
+                        createMockResponse({
+                            dates: ['2026-12-08'],
+                            total_values: [1000],
+                            series: { 'United States': [100] },
+                        })
+                    );
+                }
+                if (url.includes('marketcap.json')) {
+                    return Promise.resolve(
+                        createMockResponse({
+                            dates: ['2026-12-08'],
+                            total_values: [1000],
+                            series: { 'Mega Cap': [100] },
+                        })
+                    );
+                }
+                if (url.includes('fund_sector_allocations.json')) {
+                    return Promise.resolve(
+                        createMockResponse({ VT: { Technology: 60, Financials: 40 } })
+                    );
+                }
+                if (url.includes('fund_country_allocations.json')) {
+                    return Promise.resolve(createMockResponse({ VT: { usa: 60, China: 40 } }));
+                }
+                if (url.includes('fund_marketcap_breakdown.json')) {
+                    return Promise.resolve(
+                        createMockResponse({ VT: { 'Mega Cap': 70, 'Large Cap': 30 } })
+                    );
+                }
+                if (url.includes('ticker_metadata.json')) {
+                    return Promise.resolve(
+                        createMockResponse({
+                            AAPL: { sector: 'Information Technology', country: 'US' },
+                        })
+                    );
+                }
+                if (url.includes('market_caps.json')) {
+                    return Promise.resolve(createMockResponse({ AAPL: 3e12 }));
+                }
+                if (url.includes('holdings_details.json')) {
+                    return Promise.resolve(
+                        createMockResponse({ VT: { shares: 5 }, AAPL: { shares: 5 } })
+                    );
+                }
+                if (url.includes('fund_data.json')) {
+                    return Promise.resolve(createMockResponse({ VT: 100, AAPL: 100 }));
+                }
+                if (url.includes('fx_data.json')) {
+                    return Promise.resolve(createMockResponse({ rates: { USD: 1 } }));
+                }
+                return Promise.resolve(createMockResponse({}));
+            });
+        }
+
+        it('merges realtime data into sectors, geography, and marketcap snapshots', async () => {
+            jest.useFakeTimers();
+            jest.setSystemTime(new Date('2026-12-09T15:00:00Z'));
+            try {
+                mockCategoryRealtimeFetch();
+                await loadModule();
+
+                const sectors = await loadSectorsSnapshotData();
+                expect(sectors.dates).toEqual(['2026-12-08', '2026-12-09']);
+                expect(sectors.series.Technology[1]).toBeCloseTo(80, 4);
+                expect(sectors.series.Financials[1]).toBeCloseTo(20, 4);
+
+                const geography = await loadGeographySnapshotData();
+                expect(geography.dates).toEqual(['2026-12-08', '2026-12-09']);
+                expect(geography.series['United States'][1]).toBeCloseTo(80, 4);
+                expect(geography.series.China[1]).toBeCloseTo(20, 4);
+
+                const marketcap = await loadMarketcapSnapshotData();
+                expect(marketcap.dates).toEqual(['2026-12-08', '2026-12-09']);
+                expect(marketcap.series['Mega Cap'][1]).toBeCloseTo(85, 4);
+                expect(marketcap.series['Large Cap'][1]).toBeCloseTo(15, 4);
+            } finally {
+                jest.useRealTimers();
+            }
         });
     });
 });

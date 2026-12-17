@@ -5,61 +5,349 @@ let geographySnapshotPromise = null;
 let marketcapSnapshotPromise = null;
 let compositionSnapshotPromise = null;
 
-export async function loadSectorsSnapshotData() {
-    if (!sectorsSnapshotPromise) {
-        sectorsSnapshotPromise = (async () => {
-            try {
-                const response = await fetch('../data/output/figures/sectors.json');
-                if (!response.ok) {
-                    logger.warn('figures/sectors.json not found');
-                    return null;
-                }
-                return await response.json();
-            } catch (error) {
-                logger.warn('Failed to load sectors snapshot:', error);
-                return null;
-            }
-        })();
+const optionalJsonPromises = new Map();
+
+function fetchOptionalJson(url) {
+    if (!optionalJsonPromises.has(url)) {
+        const promise = fetch(url)
+            .then((res) => (res && res.ok ? res.json() : null))
+            .catch(() => null);
+        optionalJsonPromises.set(url, promise);
     }
-    return sectorsSnapshotPromise;
+    return optionalJsonPromises.get(url);
 }
 
-export async function loadGeographySnapshotData() {
-    if (!geographySnapshotPromise) {
-        geographySnapshotPromise = (async () => {
-            try {
-                const response = await fetch('../data/output/figures/geography.json');
-                if (!response.ok) {
-                    logger.warn('figures/geography.json not found');
-                    return null;
-                }
-                return await response.json();
-            } catch (error) {
-                logger.warn('Failed to load geography snapshot:', error);
-                return null;
-            }
-        })();
+function addWeightedBreakdown(totals, breakdown, value, normalizeKeyFn) {
+    let sum = 0;
+    const entries = Object.entries(breakdown);
+    for (let i = 0; i < entries.length; i++) {
+        const [k, v] = entries[i];
+        if (!k.startsWith('_') && Number.isFinite(v) && v > 0) {
+            sum += v;
+        }
     }
-    return geographySnapshotPromise;
+    if (sum <= 0) {
+        return false;
+    }
+    for (let i = 0; i < entries.length; i++) {
+        const [rawKey, v] = entries[i];
+        if (rawKey.startsWith('_') || !Number.isFinite(v) || v <= 0) {
+            continue;
+        }
+        const key = normalizeKeyFn ? normalizeKeyFn(rawKey) : rawKey;
+        totals[key] = (totals[key] || 0) + (value * v) / sum;
+    }
+    return true;
 }
 
-export async function loadMarketcapSnapshotData() {
-    if (!marketcapSnapshotPromise) {
-        marketcapSnapshotPromise = (async () => {
+const SECTOR_ALIASES = {
+    'Information Technology': 'Technology',
+    'Health Care': 'Healthcare',
+    Communication: 'Communication Services',
+    'Basic Material': 'Basic Materials',
+    'Financial Services': 'Financials',
+};
+
+function resolveTickerSector(ticker, tickerMetadata) {
+    const meta = tickerMetadata?.[ticker] || {};
+    let sector = meta.sector || meta.quoteType || 'Unknown';
+    if (sector === 'ETF' || sector === 'MUTUALFUND') {
+        sector = 'ETF';
+    } else if (sector === 'EQUITY') {
+        sector = 'Other Stocks';
+    }
+    return SECTOR_ALIASES[sector] || sector;
+}
+
+const COUNTRY_ALIASES = {
+    usa: 'United States',
+    us: 'United States',
+    'united states': 'United States',
+    'united states of america': 'United States',
+    uk: 'United Kingdom',
+    'united kingdom': 'United Kingdom',
+    'great britain': 'United Kingdom',
+    china: 'China',
+    prc: 'China',
+    'hong kong': 'Hong Kong',
+    hongkong: 'Hong Kong',
+    japan: 'Japan',
+    germany: 'Germany',
+    france: 'France',
+    switzerland: 'Switzerland',
+    canada: 'Canada',
+    australia: 'Australia',
+    india: 'India',
+    'south korea': 'South Korea',
+    korea: 'South Korea',
+    taiwan: 'Taiwan',
+    singapore: 'Singapore',
+    netherlands: 'Netherlands',
+    sweden: 'Sweden',
+    denmark: 'Denmark',
+    norway: 'Norway',
+    finland: 'Finland',
+    spain: 'Spain',
+    italy: 'Italy',
+    brazil: 'Brazil',
+    mexico: 'Mexico',
+    israel: 'Israel',
+    ireland: 'Ireland',
+    luxembourg: 'Luxembourg',
+    'cayman islands': 'Cayman Islands',
+    bermuda: 'Bermuda',
+};
+
+const SPECIAL_GEO_COUNTRIES = {
+    PDD: 'China',
+    BABA: 'China',
+    JD: 'China',
+    BIDU: 'China',
+    NIO: 'China',
+    XPEV: 'China',
+    LI: 'China',
+    BRKB: 'United States',
+};
+
+function normalizeCountryName(country) {
+    if (!country || typeof country !== 'string') {
+        return 'Other';
+    }
+    const trimmed = country.trim();
+    return COUNTRY_ALIASES[trimmed.toLowerCase()] || trimmed;
+}
+
+function classifyMarketCap(capUsd) {
+    const billions = capUsd / 1e9;
+    if (billions >= 200) {
+        return 'Mega Cap';
+    }
+    if (billions >= 10) {
+        return 'Large Cap';
+    }
+    if (billions >= 2) {
+        return 'Mid Cap';
+    }
+    if (billions >= 0.3) {
+        return 'Small Cap';
+    }
+    return 'Cash/Other';
+}
+
+function _applyCategoryPercentagesToSeries(series, pctMap, targetIndex) {
+    for (const cat of Object.keys(series)) {
+        if (Array.isArray(series[cat])) {
+            series[cat][targetIndex] = pctMap[cat] || 0;
+        }
+    }
+    for (const [cat, pct] of Object.entries(pctMap)) {
+        if (!series[cat] && pct > 0.001) {
+            series[cat] = new Array(targetIndex).fill(0);
+            series[cat][targetIndex] = pct;
+        }
+    }
+}
+
+function mergeRealtimeCategorySnapshot(data, realtime, categoryTotals) {
+    if (!data?.dates?.length || !realtime?.date || !categoryTotals) {
+        return false;
+    }
+    const lastDate = data.dates[data.dates.length - 1];
+    if (!(lastDate === realtime.date || lastDate < realtime.date)) {
+        return false;
+    }
+    const totalValue = Object.values(categoryTotals).reduce((acc, v) => acc + v, 0);
+    if (!(totalValue > 0)) {
+        return false;
+    }
+    const targetIndex = lastDate === realtime.date ? data.dates.length - 1 : data.dates.length;
+    if (lastDate !== realtime.date) {
+        data.dates.push(realtime.date);
+    }
+    if (Array.isArray(data.total_values) && Number.isFinite(realtime.balance)) {
+        data.total_values[targetIndex] = realtime.balance;
+    }
+    const pctMap = {};
+    for (const [cat, val] of Object.entries(categoryTotals)) {
+        pctMap[cat] = (val / totalValue) * 100;
+    }
+    _applyCategoryPercentagesToSeries(data.series || {}, pctMap, targetIndex);
+    return true;
+}
+
+async function mergeRealtimeSectors(data, realtime) {
+    if (!Array.isArray(realtime?.composition)) {
+        return false;
+    }
+    const [fundAllocs, tickerMeta] = await Promise.all([
+        fetchOptionalJson('../data/fund_sector_allocations.json'),
+        fetchOptionalJson('../data/ticker_metadata.json'),
+    ]);
+    if (!fundAllocs && !tickerMeta) {
+        return false;
+    }
+    const totals = {};
+    for (let i = 0; i < realtime.composition.length; i++) {
+        const { ticker, value } = realtime.composition[i];
+        if (!(value > 0)) {
+            continue;
+        }
+        const t = normalizeTicker(ticker);
+        const alloc = fundAllocs?.[t];
+        if (alloc && addWeightedBreakdown(totals, alloc, value, (s) => SECTOR_ALIASES[s] || s)) {
+            continue;
+        }
+        const sector = resolveTickerSector(t, tickerMeta);
+        totals[sector] = (totals[sector] || 0) + value;
+    }
+    return mergeRealtimeCategorySnapshot(data, realtime, totals);
+}
+
+async function mergeRealtimeGeography(data, realtime) {
+    if (!Array.isArray(realtime?.composition)) {
+        return false;
+    }
+    const [fundAllocs, tickerMeta] = await Promise.all([
+        fetchOptionalJson('../data/fund_country_allocations.json'),
+        fetchOptionalJson('../data/ticker_metadata.json'),
+    ]);
+    if (!fundAllocs && !tickerMeta) {
+        return false;
+    }
+    const totals = {};
+    for (let i = 0; i < realtime.composition.length; i++) {
+        const { ticker, value } = realtime.composition[i];
+        if (!(value > 0)) {
+            continue;
+        }
+        const t = normalizeTicker(ticker);
+        const alloc = fundAllocs?.[t];
+        if (alloc && addWeightedBreakdown(totals, alloc, value, normalizeCountryName)) {
+            continue;
+        }
+        const rawCountry = SPECIAL_GEO_COUNTRIES[t] || tickerMeta?.[t]?.country || 'Other';
+        const country = normalizeCountryName(rawCountry);
+        totals[country] = (totals[country] || 0) + value;
+    }
+    return mergeRealtimeCategorySnapshot(data, realtime, totals);
+}
+
+async function mergeRealtimeMarketcap(data, realtime) {
+    if (!Array.isArray(realtime?.composition)) {
+        return false;
+    }
+    const [fundMc, stockMc] = await Promise.all([
+        fetchOptionalJson('../data/fund_marketcap_breakdown.json'),
+        fetchOptionalJson('../data/market_caps.json'),
+    ]);
+    if (!fundMc && !stockMc) {
+        return false;
+    }
+    const totals = {};
+    for (let i = 0; i < realtime.composition.length; i++) {
+        const { ticker, value } = realtime.composition[i];
+        if (!(value > 0)) {
+            continue;
+        }
+        const t = normalizeTicker(ticker);
+        if (t === 'OTHERS' || t === 'CASH' || t === 'NET_OTHER_ASSETS') {
+            totals['Cash/Other'] = (totals['Cash/Other'] || 0) + value;
+        } else if (fundMc?.[t] && addWeightedBreakdown(totals, fundMc[t], value, null)) {
+            continue;
+        } else if (Number.isFinite(stockMc?.[t])) {
+            const cat = classifyMarketCap(stockMc[t]);
+            totals[cat] = (totals[cat] || 0) + value;
+        } else {
+            totals['Large Cap'] = (totals['Large Cap'] || 0) + value;
+        }
+    }
+    return mergeRealtimeCategorySnapshot(data, realtime, totals);
+}
+
+const sectorsRealtimeState = { realtimePromise: null, onUpdate: null };
+const geographyRealtimeState = { realtimePromise: null, onUpdate: null };
+const marketcapRealtimeState = { realtimePromise: null, onUpdate: null };
+
+async function loadFigureSnapshotWithRealtime(
+    url,
+    label,
+    promiseRef,
+    setPromise,
+    mergeFn,
+    rtState,
+    options = {}
+) {
+    let activePromise = promiseRef;
+    if (!activePromise) {
+        activePromise = (async () => {
             try {
-                const response = await fetch('../data/output/figures/marketcap.json');
+                const response = await fetch(url);
                 if (!response.ok) {
-                    logger.warn('figures/marketcap.json not found');
+                    logger.warn(`${label} not found`);
                     return null;
                 }
                 return await response.json();
             } catch (error) {
-                logger.warn('Failed to load market cap snapshot:', error);
+                logger.warn(`Failed to load ${label}:`, error);
                 return null;
             }
         })();
+        setPromise(activePromise);
     }
-    return marketcapSnapshotPromise;
+    const data = await activePromise;
+    if (!data) {
+        return null;
+    }
+    if (options.realtime === false) {
+        if (typeof options.onRealtimeUpdate === 'function') {
+            scheduleRealtimeSnapshotMerge(data, mergeFn, options.onRealtimeUpdate, rtState);
+        }
+        return data;
+    }
+    await scheduleRealtimeSnapshotMerge(data, mergeFn, options.onRealtimeUpdate, rtState);
+    return data;
+}
+
+export async function loadSectorsSnapshotData(options = {}) {
+    return loadFigureSnapshotWithRealtime(
+        '../data/output/figures/sectors.json',
+        'sectors snapshot',
+        sectorsSnapshotPromise,
+        (p) => {
+            sectorsSnapshotPromise = p;
+        },
+        mergeRealtimeSectors,
+        sectorsRealtimeState,
+        options
+    );
+}
+
+export async function loadGeographySnapshotData(options = {}) {
+    return loadFigureSnapshotWithRealtime(
+        '../data/output/figures/geography.json',
+        'geography snapshot',
+        geographySnapshotPromise,
+        (p) => {
+            geographySnapshotPromise = p;
+        },
+        mergeRealtimeGeography,
+        geographyRealtimeState,
+        options
+    );
+}
+
+export async function loadMarketcapSnapshotData(options = {}) {
+    return loadFigureSnapshotWithRealtime(
+        '../data/output/figures/marketcap.json',
+        'market cap snapshot',
+        marketcapSnapshotPromise,
+        (p) => {
+            marketcapSnapshotPromise = p;
+        },
+        mergeRealtimeMarketcap,
+        marketcapRealtimeState,
+        options
+    );
 }
 
 import { parseCSV, clearSplitAdjustmentCache } from './calculations.js';
@@ -440,6 +728,7 @@ export async function loadPortfolioSeries(currency, options = {}) {
                 }))
                 .filter((entry) => typeof entry.date === 'string' && Number.isFinite(entry.value));
 
+        /** @type {Record<string, any[]>} */
         let result = { USD: [] };
 
         if (Array.isArray(payload)) {
@@ -553,27 +842,38 @@ export function _parsePerformancePayload(payload) {
     return seriesMap;
 }
 
+function _findLastPointBefore(series, targetDate) {
+    if (!Array.isArray(series) || series.length === 0) {
+        return null;
+    }
+    for (let i = series.length - 1; i >= 0; i--) {
+        if (series[i] && (!series[i].date || series[i].date < targetDate)) {
+            return series[i];
+        }
+    }
+    return null;
+}
+
 export async function _estimateRealtimePerformance(seriesMap, realtime) {
-    if (!realtime || !seriesMap['^LZ'] || seriesMap['^LZ'].length === 0) {
+    if (!realtime || !realtime.date || !seriesMap['^LZ'] || seriesMap['^LZ'].length === 0) {
         return;
     }
     try {
         const balPayload = await loadBalanceSeriesPayload();
-        const usdOpen = Array.isArray(balPayload)
-            ? balPayload[balPayload.length - 1]
-            : balPayload.USD
-              ? balPayload.USD[balPayload.USD.length - 1]
-              : null;
+        const usdSeries = Array.isArray(balPayload) ? balPayload : balPayload?.USD;
+        const usdOpen = _findLastPointBefore(usdSeries, realtime.date);
+        const baseTwrrPoint = _findLastPointBefore(seriesMap['^LZ'], realtime.date);
 
-        if (usdOpen && usdOpen.value > 0) {
-            const lastTwrrPoint = seriesMap['^LZ'][seriesMap['^LZ'].length - 1];
+        if (usdOpen && usdOpen.value > 0 && baseTwrrPoint) {
             const dailyReturn = realtime.balance / usdOpen.value; // e.g. 1.01
+            const newTwrrValue = baseTwrrPoint.value * dailyReturn;
+            const lzSeries = seriesMap['^LZ'];
+            const lastTwrrPoint = lzSeries[lzSeries.length - 1];
 
-            // The series may already carry today's point from the batch job;
-            // only append when the real-time date is new.
-            if (lastTwrrPoint.date !== realtime.date) {
-                const newTwrrValue = lastTwrrPoint.value * dailyReturn;
-                seriesMap['^LZ'].push({
+            if (lastTwrrPoint.date === realtime.date) {
+                lastTwrrPoint.value = newTwrrValue;
+            } else if (lastTwrrPoint.date < realtime.date) {
+                lzSeries.push({
                     date: realtime.date,
                     value: newTwrrValue,
                 });
@@ -628,6 +928,38 @@ export function ensurePerformanceSeries() {
         trackPerformanceDataLoad(performanceSeriesPromise);
     }
     return performanceSeriesPromise;
+}
+
+/**
+ * Merge today's realtime FX rates into fxRatesByCurrency (in-place on each currency map/sorted).
+ * @param {Record<string, {map: Map<string, number>, sorted: Array<{date: string, ts: number}>}>} fxRatesByCurrency
+ * @param {{date?: string, fxRates?: Record<string, number>} | null} realtime
+ */
+export function mergeRealtimeIntoFxRates(fxRatesByCurrency, realtime) {
+    if (!fxRatesByCurrency || !realtime || !realtime.fxRates || !realtime.date) {
+        return fxRatesByCurrency;
+    }
+    const ts = Date.parse(realtime.date);
+    if (!Number.isFinite(ts)) {
+        return fxRatesByCurrency;
+    }
+    for (const [rawCode, rawRate] of Object.entries(realtime.fxRates)) {
+        const code = rawCode.toUpperCase();
+        const rate = Number(rawRate);
+        const entry = fxRatesByCurrency[code];
+        if (!entry || !Number.isFinite(rate) || rate <= 0) {
+            continue;
+        }
+        const lastSorted = entry.sorted[entry.sorted.length - 1];
+        if (lastSorted && lastSorted.date > realtime.date) {
+            continue;
+        }
+        if (!entry.map.has(realtime.date)) {
+            entry.sorted.push({ date: realtime.date, ts });
+        }
+        entry.map.set(realtime.date, rate);
+    }
+    return fxRatesByCurrency;
 }
 
 export async function loadFxDailyRates() {
@@ -695,13 +1027,13 @@ function mergeRealtimeCompositionValues(composition, realtime, targetIndex) {
 
 function mergeRealtimeComposition(data, realtime) {
     // Append date
-    if (!data.dates) {
-        return;
+    if (!data.dates || !realtime || !realtime.composition || !realtime.date) {
+        return false;
     }
     const lastDate = data.dates[data.dates.length - 1];
     // Update if dates match (intraday) or append if new date
     if (!(lastDate === realtime.date || lastDate < realtime.date)) {
-        return;
+        return false;
     }
     let targetIndex = data.dates.length;
     if (lastDate === realtime.date) {
@@ -720,44 +1052,79 @@ function mergeRealtimeComposition(data, realtime) {
     if (composition) {
         mergeRealtimeCompositionValues(composition, realtime, targetIndex);
     }
+    return true;
+}
+
+const compositionRealtimeState = { realtimePromise: null, onUpdate: null };
+
+function scheduleRealtimeSnapshotMerge(data, mergeFn, onRealtimeUpdate, state) {
+    if (!data) {
+        return null;
+    }
+    if (typeof onRealtimeUpdate === 'function') {
+        state.onUpdate = onRealtimeUpdate;
+    }
+    if (!state.realtimePromise) {
+        state.realtimePromise = fetchRealTimeData()
+            .then(async (realtime) => {
+                if (
+                    realtime &&
+                    (await mergeFn(data, realtime)) &&
+                    typeof state.onUpdate === 'function'
+                ) {
+                    state.onUpdate(data);
+                }
+                return data;
+            })
+            .catch((error) => {
+                logger.warn('Data loading failed:', error);
+                return data;
+            });
+    }
+    return state.realtimePromise;
 }
 
 /**
- * @param {{ realtime?: boolean }} [options] Set realtime:false for chart paths
- *   that must not wait on the cross-origin Worker chain.
+ * @param {{ realtime?: boolean, onRealtimeUpdate?: (data: any) => void }} [options]
+ *   Set realtime:false with onRealtimeUpdate to render immediately and repaint
+ *   once the background realtime merge completes.
  */
 export async function loadCompositionSnapshotData(options = {}) {
     if (!compositionSnapshotPromise) {
         compositionSnapshotPromise = (async () => {
             try {
-                const [response, realtime] = await Promise.all([
-                    fetch('../data/output/figures/composition.json'),
-                    options.realtime === false
-                        ? Promise.resolve(null)
-                        : fetchRealTimeData().catch((error) => {
-                              logger.warn('Data loading failed:', error);
-                              return null;
-                          }),
-                ]);
-
+                const response = await fetch('../data/output/figures/composition.json');
                 if (!response.ok) {
                     logger.warn('figures/composition.json not found');
                     return null;
                 }
-
-                const data = await response.json();
-
-                // Merge real-time composition
-                if (realtime && realtime.composition && realtime.date) {
-                    mergeRealtimeComposition(data, realtime);
-                }
-
-                return data;
+                return await response.json();
             } catch (error) {
                 logger.warn('Failed to load composition snapshot:', error);
                 return null;
             }
         })();
     }
-    return compositionSnapshotPromise;
+    const data = await compositionSnapshotPromise;
+    if (!data) {
+        return null;
+    }
+    if (options.realtime === false) {
+        if (typeof options.onRealtimeUpdate === 'function') {
+            scheduleRealtimeSnapshotMerge(
+                data,
+                mergeRealtimeComposition,
+                options.onRealtimeUpdate,
+                compositionRealtimeState
+            );
+        }
+        return data;
+    }
+    await scheduleRealtimeSnapshotMerge(
+        data,
+        mergeRealtimeComposition,
+        options.onRealtimeUpdate,
+        compositionRealtimeState
+    );
+    return data;
 }
