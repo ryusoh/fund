@@ -453,6 +453,10 @@ function buildDurationSummaryRows(snapshotDateLabel, entries, hasClosedData, clo
     return summaryRows;
 }
 
+/**
+ * Render `stats duration` (FIFO lot age: current open lots in Open, all sold lots in Closed).
+ * @returns {Promise<string>}
+ */
 export async function getDurationStatsText() {
     const snapshot = await getLatestCompositionSnapshot();
     if (!snapshot) {
@@ -730,6 +734,10 @@ function _buildLifespanSummaryRows(snapshot, openEntries, closedEntries) {
     return summaryRows;
 }
 
+/**
+ * Render `stats lifespan` (cumulative ticker days held across periods, excluding unheld gaps).
+ * @returns {Promise<string>}
+ */
 export async function getLifespanStatsText() {
     const snapshot = await getLatestCompositionSnapshot();
     if (!snapshot) {
