@@ -1,23 +1,24 @@
 import { formatCurrency, formatCurrencyCompact } from '../../utils.js';
 
-function makeBorder(widths, char = '-') {
-    return '+' + widths.map((width) => char.repeat(width + 2)).join('+') + '+';
+function makeBorder(widths, char = '-', cellPad = 1) {
+    return '+' + widths.map((width) => char.repeat(width + cellPad * 2)).join('+') + '+';
 }
 
-function formatRow(cells, widths, normalizedAlignments) {
+function formatRow(cells, widths, normalizedAlignments, cellPad = 1) {
+    const pad = ' '.repeat(cellPad);
     const formatted = cells.map((cell, index) => {
         const text = String(cell ?? '');
         const width = widths[index];
         const alignment = normalizedAlignments[index];
         if (alignment === 'right') {
-            return ` ${text.padStart(width)} `;
+            return `${pad}${text.padStart(width)}${pad}`;
         }
         if (alignment === 'center') {
             const leftPadding = Math.floor((width - text.length) / 2);
             const rightPadding = width - text.length - leftPadding;
-            return ` ${' '.repeat(leftPadding)}${text}${' '.repeat(rightPadding)} `;
+            return `${pad}${' '.repeat(leftPadding)}${text}${' '.repeat(rightPadding)}${pad}`;
         }
-        return ` ${text.padEnd(width)} `;
+        return `${pad}${text.padEnd(width)}${pad}`;
     });
     return `|${formatted.join('|')}|`;
 }
@@ -35,38 +36,52 @@ function calculateWidths(headers, rows, columnCount) {
     return widths;
 }
 
-function renderTitle(title, totalWidth, widths, lines) {
+function renderTitle(title, totalWidth, widths, lines, cellPad = 1) {
     const text = String(title);
     const padding = Math.max(totalWidth - 2 - text.length, 0);
     const leftPadding = Math.floor(padding / 2);
     const rightPadding = padding - leftPadding;
     const titleLine = `|${' '.repeat(leftPadding)}${text}${' '.repeat(rightPadding)}|`;
     lines.push(titleLine);
-    lines.push(makeBorder(widths, '-'));
+    lines.push(makeBorder(widths, '-', cellPad));
 }
 
-function buildTableLines(title, headers, rows, widths, totalWidth, normalizedAlignments) {
+function buildTableLines(
+    title,
+    headers,
+    rows,
+    widths,
+    totalWidth,
+    normalizedAlignments,
+    cellPad = 1
+) {
     const lines = [];
-    lines.push(makeBorder(widths, '-'));
+    lines.push(makeBorder(widths, '-', cellPad));
 
     if (title) {
-        renderTitle(title, totalWidth, widths, lines);
+        renderTitle(title, totalWidth, widths, lines, cellPad);
     }
 
     if (headers.length) {
-        lines.push(formatRow(headers, widths, normalizedAlignments));
-        lines.push(makeBorder(widths, '='));
+        lines.push(formatRow(headers, widths, normalizedAlignments, cellPad));
+        lines.push(makeBorder(widths, '=', cellPad));
     }
 
     rows.forEach((row) => {
-        lines.push(formatRow(row, widths, normalizedAlignments));
+        lines.push(formatRow(row, widths, normalizedAlignments, cellPad));
     });
 
-    lines.push(makeBorder(widths, '-'));
+    lines.push(makeBorder(widths, '-', cellPad));
     return lines;
 }
 
-export function renderAsciiTable({ title = null, headers = [], rows = [], alignments = [] }) {
+export function renderAsciiTable({
+    title = null,
+    headers = [],
+    rows = [],
+    alignments = [],
+    compact = false,
+}) {
     const columnCount = headers.length || (rows[0]?.length ?? 0);
     if (columnCount === 0) {
         return title ? `${title}` : '';
@@ -76,10 +91,20 @@ export function renderAsciiTable({ title = null, headers = [], rows = [], alignm
         return alignments[index] || 'left';
     });
 
+    const cellPad = compact ? 0 : 1;
     const widths = calculateWidths(headers, rows, columnCount);
-    const totalWidth = widths.reduce((sum, width) => sum + width + 2, 0) + columnCount + 1;
+    const totalWidth =
+        widths.reduce((sum, width) => sum + width + cellPad * 2, 0) + columnCount + 1;
 
-    const lines = buildTableLines(title, headers, rows, widths, totalWidth, normalizedAlignments);
+    const lines = buildTableLines(
+        title,
+        headers,
+        rows,
+        widths,
+        totalWidth,
+        normalizedAlignments,
+        cellPad
+    );
     return lines.join('\n');
 }
 
@@ -107,7 +132,7 @@ export function formatPercentageValue(value, { digits = 2, mode = 'auto' } = {})
     return `${percentage.toFixed(digits)}%`;
 }
 
-export function formatNumericPair(primaryValue, forwardValue, digits = 2) {
+export function formatNumericPair(primaryValue, forwardValue, digits = 2, separator = ' / ') {
     const primary = formatNumeric(primaryValue, digits);
     const forward = formatNumeric(forwardValue, digits);
     if (primary === '–' && forward === '–') {
@@ -119,7 +144,7 @@ export function formatNumericPair(primaryValue, forwardValue, digits = 2) {
     if (primary === '–') {
         return forward;
     }
-    return `${primary} / ${forward}`;
+    return `${primary}${separator}${forward}`;
 }
 
 export function formatPrice(value, currency = 'USD') {

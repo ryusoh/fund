@@ -180,11 +180,26 @@ describe('terminal stats formatting', () => {
             });
             expect(table).toContain('T');
         });
+        it('renders compact tables without cell padding', () => {
+            const table = renderAsciiTable({
+                title: 'HI',
+                headers: ['Tkr', 'Val'],
+                rows: [['ANET', '1.23']],
+                alignments: ['left', 'right'],
+                compact: true,
+            });
+            expect(table).toContain('+----+----+');
+            expect(table).toContain('|Tkr | Val|');
+            expect(table).toContain('|ANET|1.23|');
+        });
     });
 
     describe('formatNumericPair', () => {
         it('formats valid pair', () => {
             expect(formatNumericPair(1.23, 4.56)).toBe('1.23 / 4.56');
+        });
+        it('supports a custom separator', () => {
+            expect(formatNumericPair(1.23, 4.56, 2, '/')).toBe('1.23/4.56');
         });
         it('handles single valid value', () => {
             expect(formatNumericPair(1.23, NaN)).toBe('1.23');

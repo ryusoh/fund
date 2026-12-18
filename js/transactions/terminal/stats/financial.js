@@ -134,8 +134,8 @@ export async function getFinancialStatsText() {
 
                     return [
                         detail.symbol || entrySymbol || '—',
-                        formatNumericPair(market.eps, market.forwardEps, 2),
-                        formatNumericPair(market.pe, forwardPe, 2),
+                        formatNumericPair(market.eps, market.forwardEps, 2, '/'),
+                        formatNumericPair(market.pe, forwardPe, 2, '/'),
                         formatNumeric(market.pegRatio, 2),
                         resolveEvToEbitda(market),
                         formatMarketCap(market.enterpriseValue, currency),
@@ -157,17 +157,8 @@ export async function getFinancialStatsText() {
 
         const table = renderAsciiTable({
             title: 'FINANCIAL SNAPSHOT',
-            headers: [
-                'Ticker',
-                'EPS (Fwd)',
-                'P/E (Fwd)',
-                'PEG',
-                'EV/EBITDA',
-                'EV',
-                'EBITDA',
-                'Div%',
-                'Market Cap',
-            ],
+            compact: true,
+            headers: ['Tkr', 'EPS/F', 'P/E/F', 'PEG', 'EV/EB', 'EV', 'EBITDA', 'Div%', 'MktCap'],
             rows: normalizedRows,
             alignments: [
                 'left',

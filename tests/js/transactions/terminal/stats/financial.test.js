@@ -113,7 +113,7 @@ describe('getFinancialStatsText', () => {
         );
         expect(snapshot).toContain('FINANCIAL SNAPSHOT');
         expect(snapshot).toContain('ANET');
-        expect(snapshot).toContain('2.63 / 3.36');
+        expect(snapshot).toContain('2.63/3.36');
         expect(snapshot).toContain('1.25');
         expect(snapshot).toContain('1.25%');
     });
@@ -158,7 +158,7 @@ describe('getFinancialStatsText', () => {
             await import('../../../../../js/transactions/terminal/stats/financial.js');
         const snapshot = await getFinancialStatsText();
 
-        expect(snapshot).toContain('18.50 / 17.20');
+        expect(snapshot).toContain('18.50/17.20');
     });
 
     test('renders technical snapshot table from analysis data', async () => {
