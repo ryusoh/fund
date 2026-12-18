@@ -472,4 +472,41 @@ describe('buildLotSnapshots', () => {
         // it generates open table and summary table only.
         expect(renderAsciiTable).toHaveBeenCalledTimes(2);
     });
+
+    it('accumulates prior closed periods into open lifespan without double-counting closed table', async () => {
+        mockState.transactionState.allTransactions = [
+            {
+                security: 'AAPL',
+                orderType: 'buy',
+                tradeDate: '2021-01-01',
+                quantity: '10',
+            },
+            {
+                security: 'AAPL',
+                orderType: 'sell',
+                tradeDate: '2021-07-02',
+                quantity: '10',
+            },
+            {
+                security: 'AAPL',
+                orderType: 'buy',
+                tradeDate: '2022-12-22',
+                quantity: '5',
+            },
+        ];
+
+        const { getLifespanStatsText } =
+            await import('../../../../../js/transactions/terminal/stats/analysis.js');
+        const result = await getLifespanStatsText();
+        expect(result).toContain('MOCK_LIFESPAN_TABLE');
+
+        const { renderAsciiTable } =
+            await import('../../../../../js/transactions/terminal/stats/formatting.js');
+        // Summary + Open table only (prior AAPL period is rolled into Open, not Closed)
+        expect(renderAsciiTable).toHaveBeenCalledTimes(2);
+        const openTableCall = jest.mocked(renderAsciiTable).mock.calls[0][0];
+        expect(openTableCall.title).toBe('POSITION LIFESPAN (OPEN TICKERS)');
+        // 182 days (2021-01-01 to 2021-07-02) + 10 days (2022-12-22 to 2023-01-01) = 192
+        expect(openTableCall.rows[0]).toEqual(['AAPL', '5s', '192', '192y']);
+    });
 });

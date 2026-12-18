@@ -526,7 +526,33 @@ function _hasLifespanData(currentPeriodStart, closedPeriods) {
     return { hasOpenData, hasClosedData };
 }
 
-function _computeOpenEntry(holding, baselineDate, currentPeriodStart, lotsByTicker) {
+function _buildClosedDaysByTicker(closedPeriods) {
+    const closedDaysByTicker = new Map();
+    if (!Array.isArray(closedPeriods)) {
+        return closedDaysByTicker;
+    }
+    for (let i = 0; i < closedPeriods.length; i++) {
+        const period = closedPeriods[i];
+        if (!(period.start instanceof Date) || !(period.end instanceof Date)) {
+            continue;
+        }
+        const key = normalizeTickerKey(period.ticker || '');
+        if (!key) {
+            continue;
+        }
+        const spanDays = Math.max(0, (period.end.getTime() - period.start.getTime()) / MS_IN_DAY);
+        closedDaysByTicker.set(key, (closedDaysByTicker.get(key) || 0) + spanDays);
+    }
+    return closedDaysByTicker;
+}
+
+function _computeOpenEntry(
+    holding,
+    baselineDate,
+    currentPeriodStart,
+    lotsByTicker,
+    closedDaysByTicker
+) {
     const normalizedTicker = normalizeTickerKey(holding.ticker);
     const startDate = currentPeriodStart?.get(normalizedTicker);
     if (!(startDate instanceof Date)) {
@@ -540,7 +566,9 @@ function _computeOpenEntry(holding, baselineDate, currentPeriodStart, lotsByTick
     if (!Number.isFinite(openShares) || openShares <= 0) {
         return null;
     }
-    const spanDays = Math.max(0, (baselineDate - startDate) / MS_IN_DAY);
+    const currentSpanDays = Math.max(0, (baselineDate.getTime() - startDate.getTime()) / MS_IN_DAY);
+    const priorSpanDays = closedDaysByTicker?.get(normalizedTicker) || 0;
+    const spanDays = currentSpanDays + priorSpanDays;
     return {
         ticker: formatTicker(holding.ticker),
         spanDays,
@@ -548,10 +576,22 @@ function _computeOpenEntry(holding, baselineDate, currentPeriodStart, lotsByTick
     };
 }
 
-function _buildLifespanOpenEntries(snapshot, baselineDate, currentPeriodStart, lotsByTicker) {
+function _buildLifespanOpenEntries(
+    snapshot,
+    baselineDate,
+    currentPeriodStart,
+    lotsByTicker,
+    closedDaysByTicker
+) {
     return snapshot.holdings
         .map((holding) =>
-            _computeOpenEntry(holding, baselineDate, currentPeriodStart, lotsByTicker)
+            _computeOpenEntry(
+                holding,
+                baselineDate,
+                currentPeriodStart,
+                lotsByTicker,
+                closedDaysByTicker
+            )
         )
         .filter(Boolean)
         .sort((a, b) => b.spanDays - a.spanDays);
@@ -702,11 +742,13 @@ export async function getLifespanStatsText() {
     }
 
     const baselineDate = parseDateStrict(snapshot.dateLabel) || new Date();
+    const closedDaysByTicker = _buildClosedDaysByTicker(closedPeriods);
     const openEntries = _buildLifespanOpenEntries(
         snapshot,
         baselineDate,
         currentPeriodStart,
-        lotsByTicker
+        lotsByTicker,
+        closedDaysByTicker
     );
     const openTable = _buildLifespanOpenTable(openEntries);
 
@@ -734,7 +776,7 @@ export async function getLifespanStatsText() {
     }
 
     const note =
-        'Method: measures the span between the first recorded buy and the latest snapshot (for open tickers) or final sell (for closed tickers).';
+        'Method: measures cumulative days held across all periods excluding unheld gaps (for open tickers) or completed holding periods (for closed tickers).';
 
     return sections.length > 1
         ? `${sections.join('\n\n')}\n\n${note}`
