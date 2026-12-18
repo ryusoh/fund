@@ -420,3 +420,59 @@ def test_toolchain_version_pins_match_ci() -> None:
     assert nvmrc.is_file(), ".nvmrc missing"
     assert py_pin.read_text(encoding="utf-8").strip() == py_match.group(1)
     assert nvmrc.read_text(encoding="utf-8").strip() == node_match.group(1)
+
+
+def _first_scripts_import_line(tree: ast.Module) -> int | None:
+    """Return line number of first top-level `import scripts...` / `from scripts...`, if any."""
+    for node in tree.body:
+        if isinstance(node, ast.Import) and any(
+            alias.name == "scripts" or alias.name.startswith("scripts.") for alias in node.names
+        ):
+            return node.lineno
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.level == 0
+            and node.module is not None
+            and (node.module == "scripts" or node.module.startswith("scripts."))
+        ):
+            return node.lineno
+    return None
+
+
+def _first_sys_path_line(tree: ast.Module) -> int | None:
+    """Return line number of first top-level statement referencing `sys.path`."""
+    for node in tree.body:
+        for child in ast.walk(node):
+            if (
+                isinstance(child, ast.Attribute)
+                and child.attr == "path"
+                and isinstance(child.value, ast.Name)
+                and child.value.id == "sys"
+            ):
+                return node.lineno
+    return None
+
+
+def test_twrr_steps_resolve_scripts_imports() -> None:
+    """TWRR_STEPS run via `python <script>`; top-level `scripts.*` imports need `sys.path` first."""
+    mk = get_makefile_content()
+    match = re.search(r"TWRR_STEPS\s*:=\s*(.*?)\n\n", mk, re.DOTALL)
+    assert match is not None, "TWRR_STEPS not found in Makefile"
+
+    steps = [
+        line.strip().rstrip("\\").strip() for line in match.group(1).splitlines() if line.strip()
+    ]
+    assert steps, "TWRR_STEPS is empty"
+
+    for step in steps:
+        path = Path(step)
+        assert path.is_file(), f"TWRR_STEPS entry missing: {step}"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        imp_line = _first_scripts_import_line(tree)
+        if imp_line is None:
+            continue
+        sys_line = _first_sys_path_line(tree)
+        assert sys_line is not None and sys_line < imp_line, (
+            f"{step}:{imp_line} imports `scripts.*` without adding repo root to `sys.path` "
+            f"beforehand; `make twrr-refresh` invokes `$(PYTHON_BIN) {step}` directly."
+        )
