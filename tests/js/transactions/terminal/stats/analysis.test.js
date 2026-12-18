@@ -473,7 +473,7 @@ describe('buildLotSnapshots', () => {
         expect(renderAsciiTable).toHaveBeenCalledTimes(2);
     });
 
-    it('accumulates prior closed periods into open lifespan without double-counting closed table', async () => {
+    it('accumulates prior closed periods into open lifespan while including them in closed stats without double-counting All', async () => {
         mockState.transactionState.allTransactions = [
             {
                 security: 'AAPL',
@@ -502,11 +502,23 @@ describe('buildLotSnapshots', () => {
 
         const { renderAsciiTable } =
             await import('../../../../../js/transactions/terminal/stats/formatting.js');
-        // Summary + Open table only (prior AAPL period is rolled into Open, not Closed)
-        expect(renderAsciiTable).toHaveBeenCalledTimes(2);
+        expect(renderAsciiTable).toHaveBeenCalledTimes(3);
         const openTableCall = jest.mocked(renderAsciiTable).mock.calls[0][0];
+        const closedTableCall = jest.mocked(renderAsciiTable).mock.calls[1][0];
+        const summaryTableCall = jest.mocked(renderAsciiTable).mock.calls[2][0];
+
         expect(openTableCall.title).toBe('POSITION LIFESPAN (OPEN TICKERS)');
         // 182 days (2021-01-01 to 2021-07-02) + 10 days (2022-12-22 to 2023-01-01) = 192
         expect(openTableCall.rows[0]).toEqual(['AAPL', '5s', '192', '192y']);
+
+        expect(closedTableCall.title).toBe('POSITION LIFESPAN (CLOSED TICKERS)');
+        expect(closedTableCall.rows[0]).toEqual(['AAPL', '10s', '182', '182y']);
+
+        expect(summaryTableCall.title).toBe('HOLDING LIFESPAN');
+        const summaryMap = Object.fromEntries(summaryTableCall.rows);
+        expect(summaryMap['Weighted Avg (Open)']).toMatch(/^192 days/);
+        expect(summaryMap['Weighted Avg (Closed)']).toMatch(/^182 days/);
+        // All = (10 * 5 + 182 * 10) / (5 + 10) = 124.67 -> 125 days (no double-count)
+        expect(summaryMap['Weighted Avg (All)']).toMatch(/^125 days/);
     });
 });

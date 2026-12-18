@@ -576,6 +576,7 @@ function _computeOpenEntry(
     return {
         ticker: formatTicker(holding.ticker),
         spanDays,
+        currentSpanDays,
         openShares,
     };
 }
@@ -621,15 +622,14 @@ function _buildLifespanOpenTable(openEntries) {
         : '';
 }
 
-function _buildLifespanClosedEntries(closedPeriods, openTickerSet) {
+function _buildLifespanClosedEntries(closedPeriods) {
     return (Array.isArray(closedPeriods) ? closedPeriods : [])
-        .filter((period) => !openTickerSet.has(normalizeTickerKey(period.ticker || '')))
         .map((period) => ({
             ticker: formatTicker(period.ticker),
             shares: Number(period.shares) || 0,
             spanDays:
                 period.start instanceof Date && period.end instanceof Date
-                    ? Math.max(0, (period.end - period.start) / MS_IN_DAY)
+                    ? Math.max(0, (period.end.getTime() - period.start.getTime()) / MS_IN_DAY)
                     : null,
         }))
         .filter((entry) => Number.isFinite(entry.spanDays) && entry.spanDays !== null)
@@ -658,27 +658,26 @@ function _buildLifespanClosedTable(closedEntries) {
 
 function _computeWeightedAverages(openEntries, closedEntries) {
     let openShareSum = 0;
-    for (let i = 0; i < openEntries.length; i++) {
-        openShareSum += openEntries[i].openShares;
-    }
     let openWeightedSpanSum = 0;
+    let openCurrentWeightedSpanSum = 0;
     for (let i = 0; i < openEntries.length; i++) {
-        openWeightedSpanSum += openEntries[i].spanDays * openEntries[i].openShares;
+        const entry = openEntries[i];
+        openShareSum += entry.openShares;
+        openWeightedSpanSum += entry.spanDays * entry.openShares;
+        openCurrentWeightedSpanSum += (entry.currentSpanDays ?? entry.spanDays) * entry.openShares;
     }
     const weightedAvgOpen = openShareSum > 0 ? openWeightedSpanSum / openShareSum : null;
     let closedShareSum = 0;
-    for (let i = 0; i < closedEntries.length; i++) {
-        closedShareSum += closedEntries[i].shares;
-    }
     let closedWeightedSpanSum = 0;
     for (let i = 0; i < closedEntries.length; i++) {
+        closedShareSum += closedEntries[i].shares;
         closedWeightedSpanSum += closedEntries[i].spanDays * closedEntries[i].shares;
     }
     const weightedAvgClosed = closedShareSum > 0 ? closedWeightedSpanSum / closedShareSum : null;
     const combinedDenominator = openShareSum + closedShareSum;
     const weightedAvgAll =
         combinedDenominator > 0
-            ? (openWeightedSpanSum + closedWeightedSpanSum) / combinedDenominator
+            ? (openCurrentWeightedSpanSum + closedWeightedSpanSum) / combinedDenominator
             : null;
 
     return { weightedAvgOpen, weightedAvgClosed, weightedAvgAll };
@@ -760,10 +759,7 @@ export async function getLifespanStatsText() {
     );
     const openTable = _buildLifespanOpenTable(openEntries);
 
-    const openTickerSet = new Set(
-        snapshot.holdings.map((holding) => normalizeTickerKey(holding.ticker))
-    );
-    const closedEntries = _buildLifespanClosedEntries(closedPeriods, openTickerSet);
+    const closedEntries = _buildLifespanClosedEntries(closedPeriods);
     const closedTable = _buildLifespanClosedTable(closedEntries);
 
     const summaryRows = _buildLifespanSummaryRows(snapshot, openEntries, closedEntries);
