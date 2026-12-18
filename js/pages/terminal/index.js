@@ -285,6 +285,7 @@ async function loadTransactions() {
             tableController.filterAndSort('');
         }
         adjustMobilePanels();
+        scheduleCurrencySlicePrefetch(initialCurrency);
 
         // "Today"'s balance point arrives on the cross-origin Worker path
         // (holdings → prices → market ratios); awaiting it here would stall the
@@ -482,27 +483,81 @@ window.addEventListener('resize', () => {
     adjustMobilePanels();
 });
 
+/** @type {Map<string, Promise<void>>} */
+const inFlightCurrencySlices = new Map();
+
 /**
  * Initial load fetches only one currency's slices; pull a currency's series on
- * first switch so the chart keeps the pipeline-computed values instead of a
- * client-side conversion.
+ * first switch (or during background prefetch) so the chart keeps the
+ * pipeline-computed values instead of a client-side conversion.
  */
 async function ensureCurrencySlices(currency) {
     if (transactionState.runningAmountSeriesByCurrency?.[currency]) {
         return;
     }
-    const [contribution, balance] = await Promise.all([
-        loadContributionSeries(currency),
-        loadPortfolioSeries(currency),
-    ]);
-    setRunningAmountSeriesMap({
-        ...(transactionState.runningAmountSeriesByCurrency || {}),
-        ...contribution,
-    });
-    setPortfolioSeriesMap({
-        ...(transactionState.portfolioSeriesByCurrency || {}),
-        ...balance,
-    });
+    const existing = inFlightCurrencySlices.get(currency);
+    if (existing) {
+        await existing;
+        return;
+    }
+    const loadPromise = (async () => {
+        try {
+            const [contribution, balance] = await Promise.all([
+                loadContributionSeries(currency),
+                loadPortfolioSeries(currency),
+            ]);
+            setRunningAmountSeriesMap({
+                ...(transactionState.runningAmountSeriesByCurrency || {}),
+                ...contribution,
+            });
+            setPortfolioSeriesMap({
+                ...(transactionState.portfolioSeriesByCurrency || {}),
+                ...balance,
+            });
+        } finally {
+            inFlightCurrencySlices.delete(currency);
+        }
+    })();
+    inFlightCurrencySlices.set(currency, loadPromise);
+    await loadPromise;
+}
+
+function scheduleCurrencySlicePrefetch(activeCurrency) {
+    const remaining = SUPPORTED_CURRENCIES.filter((c) => c !== activeCurrency);
+    if (remaining.length === 0) {
+        return;
+    }
+    const runPrefetch = async () => {
+        for (const currency of remaining) {
+            await ensureCurrencySlices(currency).catch(() => null);
+        }
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(() => {
+            void runPrefetch();
+        });
+    } else if (typeof setTimeout === 'function') {
+        setTimeout(() => {
+            void runPrefetch();
+        }, 1500);
+    }
+}
+
+function refreshTableOrChartAfterCurrencyChange() {
+    const tableVisible =
+        tableController && typeof tableController.isVisible === 'function'
+            ? tableController.isVisible()
+            : true;
+    if (tableVisible && tableController && typeof tableController.filterAndSort === 'function') {
+        tableController.filterAndSort(getActiveFilterTerm());
+        return;
+    }
+    if (!tableVisible && tableController?.markTableRefreshPending) {
+        tableController.markTableRefreshPending();
+    }
+    if (chartManager && typeof chartManager.update === 'function') {
+        chartManager.update();
+    }
 }
 
 document.addEventListener('currencyChangedGlobal', async (event) => {
@@ -535,15 +590,7 @@ document.addEventListener('currencyChangedGlobal', async (event) => {
     setRunningAmountSeries(runningSeries);
     setPortfolioSeries(balanceSeries);
 
-    let filtersHandled = false;
-    if (tableController && typeof tableController.filterAndSort === 'function') {
-        const activeFilterTerm = getActiveFilterTerm();
-        tableController.filterAndSort(activeFilterTerm);
-        filtersHandled = true;
-    }
-    if (!filtersHandled && chartManager && typeof chartManager.update === 'function') {
-        chartManager.update();
-    }
+    refreshTableOrChartAfterCurrencyChange();
 
     adjustMobilePanels();
 });

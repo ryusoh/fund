@@ -239,7 +239,9 @@ function handleSort(column) {
     const sortState = transactionState.sortState;
     sortState.order = sortState.column === column && sortState.order === 'asc' ? 'desc' : 'asc';
     sortState.column = column;
-    const terminalInput = document.getElementById('terminalInput');
+    const terminalInput = /** @type {HTMLInputElement | null} */ (
+        document.getElementById('terminalInput')
+    );
     const searchTerm = terminalInput ? terminalInput.value : '';
     filterAndSort(searchTerm);
 }
@@ -271,7 +273,9 @@ function createFilterDropdown(column) {
             e.stopPropagation();
             const command =
                 option === 'All' ? '' : `${column === 'orderType' ? 'type' : 'security'}:${option}`;
-            const terminalInput = document.getElementById('terminalInput');
+            const terminalInput = /** @type {HTMLInputElement | null} */ (
+                document.getElementById('terminalInput')
+            );
             if (terminalInput) {
                 terminalInput.value = command;
             }
@@ -318,7 +322,8 @@ function setupTableControls() {
     const securityHeader = document.getElementById('header-security');
     if (securityHeader) {
         securityHeader.addEventListener('click', (e) => {
-            if (e.target.closest('.filter-indicator')) {
+            const target = /** @type {Element | null} */ (e.target);
+            if (target?.closest('.filter-indicator')) {
                 handleFilter('security', e.currentTarget);
             } else {
                 handleSort('security');
@@ -347,20 +352,39 @@ function setupTableControls() {
 
 let filterChangeListener = null;
 let pendingTableTransactions = null;
+let pendingTableResort = false;
+
+export function markTableRefreshPending() {
+    pendingTableResort = true;
+}
 
 export function refreshTableIfPending() {
-    if (pendingTableTransactions && isTransactionTableVisible()) {
+    if (!isTransactionTableVisible()) {
+        return;
+    }
+    if (pendingTableResort) {
+        pendingTableResort = false;
+        filterAndSort(getActiveFilterTerm());
+        return;
+    }
+    if (pendingTableTransactions) {
         displayTransactions(pendingTableTransactions);
         pendingTableTransactions = null;
     }
 }
 
-export function initTable({ onFilterChange } = {}) {
+/**
+ * @param {{ onFilterChange?: (filtered: any[]) => void }} [options]
+ */
+export function initTable(options = {}) {
+    const { onFilterChange } = options;
     filterChangeListener = typeof onFilterChange === 'function' ? onFilterChange : null;
     setupTableControls();
     return {
         filterAndSort,
         closeAllFilterDropdowns,
         refreshTableIfPending,
+        markTableRefreshPending,
+        isVisible: isTransactionTableVisible,
     };
 }
