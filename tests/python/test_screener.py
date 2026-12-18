@@ -153,13 +153,14 @@ def test_anki_seeding_filters_acronyms_and_scores_dd_tiers(tmp_path: Path) -> No
     avgo_comp = anki_screener_seed.score_ticker_competence(
         "AVGO", ctx["corpus"], ctx["localConfig"], domain_keywords=["networking", "silicon"]
     )
-    assert avgo_comp["ddTier"] == "WARM"
+    assert avgo_comp["ddTier"] == "PARTIAL"
     assert avgo_comp["consolidatedNotes"] == 2
+    assert avgo_comp["graphScore"] < anki_screener_seed.WARM_GRAPH_SCORE_FLOOR
 
     mrvl_comp = anki_screener_seed.score_ticker_competence(
         "MRVL", ctx["corpus"], ctx["localConfig"], domain_keywords=["networking", "silicon"]
     )
-    assert mrvl_comp["ddTier"] == "PARTIAL"
+    assert mrvl_comp["ddTier"] == "COLD"
 
     cold_comp = anki_screener_seed.score_ticker_competence(
         "ZZZZ", ctx["corpus"], ctx["localConfig"], domain_keywords=["timber"]
@@ -248,7 +249,7 @@ def test_run_screener_offline_ranking_and_privacy(tmp_path: Path) -> None:
     ranked_syms = [c["symbol"] for c in payload["candidates"]]
     assert ranked_syms == ["AVGO", "COLD", "REJECT_WARM"]
     by_sym = {c["symbol"]: c for c in payload["candidates"]}
-    assert by_sym["AVGO"]["ddTier"] == "WARM"
+    assert by_sym["AVGO"]["ddTier"] == "PARTIAL"
     assert by_sym["AVGO"]["trackingStatus"] == "HELD"
     assert by_sym["COLD"]["ddTier"] == "COLD"
     assert by_sym["COLD"]["trackingStatus"] == "WATCHLIST"
@@ -257,7 +258,7 @@ def test_run_screener_offline_ranking_and_privacy(tmp_path: Path) -> None:
 
     table = screener.format_screener_table(payload)
     assert "FAT_PITCH" in table
-    assert "WARM" in table
+    assert "PARTIAL" in table
     assert "NEG_OCF" in table
 
     # CLI offline no-anki smoke check
@@ -1275,3 +1276,13 @@ def test_share_class_canonical_map_gives_googl_goog_parity() -> None:
     )
     assert googl["totalNotes"] == goog["totalNotes"] == 2
     assert googl["graphScore"] == goog["graphScore"]
+
+
+def test_dd_tier_is_monotonic_with_graph_score() -> None:
+    # Pure graphScore thresholds: WARM >= 35.0, PARTIAL >= 8.0, COLD < 8.0
+    assert anki_screener_seed._assign_dd_tier(anki_screener_seed.WARM_GRAPH_SCORE_FLOOR) == "WARM"
+    assert anki_screener_seed._assign_dd_tier(34.9) == "PARTIAL"
+    assert (
+        anki_screener_seed._assign_dd_tier(anki_screener_seed.GRAPH_SEED_SCORE_FLOOR) == "PARTIAL"
+    )
+    assert anki_screener_seed._assign_dd_tier(7.9) == "COLD"

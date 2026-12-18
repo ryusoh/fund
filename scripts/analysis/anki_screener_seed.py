@@ -251,7 +251,8 @@ MIN_SEED_NOTES = 2
 MIN_SEED_CONSOLIDATED = 1
 MIN_SEED_PAGERANK_PCT = 0.75
 GRAPH_SEED_SCORE_FLOOR = 8.0
-WARM_GRAPH_SCORE_FLOOR = 40.0
+WARM_GRAPH_SCORE_FLOOR = 35.0
+DIRECT_MASS_SATURATION = 100.0
 
 SHARE_CLASS_CANONICAL: dict[str, str] = {
     "GOOGL": "GOOG",
@@ -478,7 +479,7 @@ def compute_node_neighborhood(
         direct_mass = sum(
             BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(g)), 0.1) for g in seed_guids
         )
-        direct_pts = 60.0 * math.log1p(direct_mass) / math.log1p(1000.0)
+        direct_pts = 60.0 * math.log1p(direct_mass) / math.log1p(DIRECT_MASS_SATURATION)
     nb_pts = 30.0 * (1.0 - math.exp(-hop_score / 1.2))
     fp_pts = 10.0 * min(1.0, fp_hits / 20.0)
     graph_score = round(min(100.0, direct_pts + nb_pts + fp_pts), 1)
@@ -609,20 +610,10 @@ def extract_anki_seeds(
     return seeds
 
 
-def _assign_dd_tier(
-    total_notes: int,
-    consolidated_notes: int,
-    max_pagerank_pct: float,
-    domain_hub_hits: int,
-    graph_score: float,
-) -> str:
-    if (
-        consolidated_notes >= 2
-        or (consolidated_notes >= 1 and max_pagerank_pct >= 0.75)
-        or (total_notes >= 1 and graph_score >= WARM_GRAPH_SCORE_FLOOR)
-    ):
+def _assign_dd_tier(graph_score: float) -> str:
+    if graph_score >= WARM_GRAPH_SCORE_FLOOR:
         return "WARM"
-    if total_notes >= 1 or domain_hub_hits >= 2 or graph_score >= GRAPH_SEED_SCORE_FLOOR:
+    if graph_score >= GRAPH_SEED_SCORE_FLOOR:
         return "PARTIAL"
     return "COLD"
 
@@ -1123,7 +1114,7 @@ def score_ticker_competence(
     neighborhood, graph_score, fp_hits = compute_node_neighborhood(
         seed_guids, corpus, centrality, seed_hop=seed_hop
     )
-    dd_tier = _assign_dd_tier(total_notes, consolidated_notes, max_pr, domain_hub_hits, graph_score)
+    dd_tier = _assign_dd_tier(graph_score)
     return {
         "available": True,
         "ddTier": dd_tier,
