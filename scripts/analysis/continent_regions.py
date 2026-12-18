@@ -384,6 +384,19 @@ def get_hierarchical_breakdown(country_data: Dict[str, float], min_threshold: fl
     return result
 
 
+REPORT_WIDTH = 70
+# Longest row prefix is countries: "  {i:2d}. {country:23s} {pct:6.2f}%  " (39 chars)
+MAX_BAR_WIDTH = REPORT_WIDTH - 39
+
+
+def _render_bar(pct: float, max_width: int = MAX_BAR_WIDTH) -> str:
+    """Render a block bar scaled to [0, max_width] so rows stay within REPORT_WIDTH."""
+    if pct <= 0 or max_width <= 0:
+        return ""
+    length = min(max_width, int(round((pct / 100.0) * max_width)))
+    return "█" * length
+
+
 def format_summary_report(country_data: Dict[str, float]) -> str:
     """
     Generate a formatted summary report with continent/region breakdown.
@@ -395,9 +408,9 @@ def format_summary_report(country_data: Dict[str, float]) -> str:
         Formatted string report
     """
     lines = []
-    lines.append("=" * 70)
+    lines.append("=" * REPORT_WIDTH)
     lines.append("PORTFOLIO GEOGRAPHIC ALLOCATION - HIERARCHICAL SUMMARY")
-    lines.append("=" * 70)
+    lines.append("=" * REPORT_WIDTH)
     lines.append("")
 
     # Continent level (ranked by percentage)
@@ -405,10 +418,10 @@ def format_summary_report(country_data: Dict[str, float]) -> str:
     sorted_continents = sorted(continent_data.items(), key=lambda x: -x[1])
 
     lines.append("CONTINENT BREAKDOWN (Ranked)")
-    lines.append("-" * 70)
+    lines.append("-" * REPORT_WIDTH)
     for continent, pct in sorted_continents:
         if pct >= 0.1:
-            bar = "█" * int(pct / 2)
+            bar = _render_bar(pct)
             lines.append(f"  {continent:25s} {pct:6.2f}%  {bar}")
     lines.append("")
 
@@ -417,10 +430,10 @@ def format_summary_report(country_data: Dict[str, float]) -> str:
     sorted_subregions = sorted(subregion_data.items(), key=lambda x: -x[1])
 
     lines.append("SUB-REGION BREAKDOWN (Ranked)")
-    lines.append("-" * 70)
+    lines.append("-" * REPORT_WIDTH)
     for subregion, pct in sorted_subregions:
         if pct >= 0.1:
-            bar = "█" * int(pct / 2)
+            bar = _render_bar(pct)
             lines.append(f"  {subregion:25s} {pct:6.2f}%  {bar}")
     lines.append("")
 
@@ -428,16 +441,16 @@ def format_summary_report(country_data: Dict[str, float]) -> str:
     sorted_countries = sorted(country_data.items(), key=lambda x: -x[1])
 
     lines.append("ALL COUNTRIES (Ranked)")
-    lines.append("-" * 70)
+    lines.append("-" * REPORT_WIDTH)
     for i, (country, pct) in enumerate(sorted_countries, 1):
         if pct >= 0.1:
-            bar = "█" * int(pct / 2)
+            bar = _render_bar(pct)
             lines.append(f"  {i:2d}. {country:23s} {pct:6.2f}%  {bar}")
     lines.append("")
 
     # Summary statistics
     lines.append("SUMMARY STATISTICS")
-    lines.append("-" * 70)
+    lines.append("-" * REPORT_WIDTH)
     lines.append(f"  Total countries tracked: {len(country_data)}")
     lines.append(
         f"  Countries mapped to regions: "
@@ -451,7 +464,7 @@ def format_summary_report(country_data: Dict[str, float]) -> str:
     # Check mutual exclusivity and total inclusivity
     total_pct = sum(country_data.values())
     lines.append(f"  Total allocation: {total_pct:.2f}%")
-    lines.append("=" * 70)
+    lines.append("=" * REPORT_WIDTH)
 
     return "\n".join(lines)
 

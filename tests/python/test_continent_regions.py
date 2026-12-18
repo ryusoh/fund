@@ -45,6 +45,15 @@ def test_format_summary_report():
     assert "Unknown Country" in report
 
 
+def test_format_summary_report_bars_fit_within_border():
+    report = format_summary_report({"United States": 72.60, "China": 27.40})
+    for line in report.splitlines():
+        assert len(line) <= 70, f"Line exceeds 70-char border ({len(line)}): {line!r}"
+    full_report = format_summary_report({"United States": 100.0})
+    for line in full_report.splitlines():
+        assert len(line) <= 70, f"Line exceeds 70-char border ({len(line)}): {line!r}"
+
+
 def test_main_execution():
     import runpy
 
