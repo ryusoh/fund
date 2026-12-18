@@ -4,14 +4,18 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Optional
 
 import pandas as pd
 
-from scripts.utils.yf_cache import configure_yfinance_cache
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from scripts.utils.yf_cache import configure_yfinance_cache  # noqa: E402
+
 DATA_DIR = PROJECT_ROOT / "data"
 RF_DAILY_RATES_PATH = DATA_DIR / "rf_daily_rates.csv"
 DEFAULT_RF_TICKER = "^IRX"

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
@@ -51,3 +54,27 @@ def test_fetch_rf_rates_merges_and_preserves_cache_on_empty(tmp_path: Path) -> N
         res3 = fr.fetch_rf_rates(output_path=csv_path, start_date="2024-01-01")
     assert res3 is not None
     assert len(res3) == 3
+
+
+def test_script_runs_directly_without_pythonpath(tmp_path: Path) -> None:
+    """Running `python scripts/data/fetch_rf_rates.py` must resolve `scripts.*` imports."""
+    script_path = Path(fr.__file__).resolve()
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    code = "\n".join(
+        [
+            "import runpy, sys",
+            "from unittest.mock import patch",
+            "import pandas as pd",
+            f"sys.path[0] = {str(script_path.parent)!r}",
+            "with patch('yfinance.download', return_value=pd.DataFrame()):",
+            f"    runpy.run_path({str(script_path)!r}, run_name='__main__')",
+        ]
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
