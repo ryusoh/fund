@@ -169,4 +169,37 @@ describe('Performance Chart Renderer', () => {
         expect(seriesLayout.formatValue(1.23)).toEqual('+1.23%');
         expect(seriesLayout.formatValue(-1.23)).toEqual('-1.23%');
     });
+
+    it('skips hidden benchmarks and reuses cached series across legend toggles', async () => {
+        transactionState.performanceSeries = {
+            '^LZ': [
+                { date: '2024-01-01', value: 100 },
+                { date: '2024-01-02', value: 105 },
+            ],
+            '^GSPC': [
+                { date: '2024-01-01', value: 100 },
+                { date: '2024-01-02', value: 102 },
+            ],
+            '^IXIC': [
+                { date: '2024-01-01', value: 100 },
+                { date: '2024-01-02', value: 103 },
+            ],
+        };
+        transactionState.chartVisibility = { '^LZ': true, '^GSPC': true, '^IXIC': false };
+
+        await drawPerformanceChart(mockCtx, mockChartManager, 0);
+        // Only visible series (^LZ and ^GSPC, 2 points each) are converted
+        expect(convertBetweenCurrencies).toHaveBeenCalledTimes(4);
+
+        // Toggling back to already-cached ^GSPC after viewing ^IXIC hits cache
+        transactionState.chartVisibility = { '^LZ': true, '^GSPC': false, '^IXIC': true };
+        await drawPerformanceChart(mockCtx, mockChartManager, 0);
+        // ^LZ hits cache; only ^IXIC (2 points) is converted
+        expect(convertBetweenCurrencies).toHaveBeenCalledTimes(6);
+
+        transactionState.chartVisibility = { '^LZ': true, '^GSPC': true, '^IXIC': false };
+        await drawPerformanceChart(mockCtx, mockChartManager, 0);
+        // Both ^LZ and ^GSPC hit cache -> 0 new conversions
+        expect(convertBetweenCurrencies).toHaveBeenCalledTimes(6);
+    });
 });

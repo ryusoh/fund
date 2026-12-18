@@ -24,6 +24,7 @@ import {
     formatPercentInline,
     clampTime,
     parseLocalDate,
+    getCachedSeriesData,
 } from '../helpers.js';
 import { smoothFinancialData } from '../../../utils/smoothing.js';
 import { chartLayouts } from '../state.js';
@@ -58,24 +59,40 @@ function ensurePerformanceVisibilityDefaults(orderedKeys) {
     }
 }
 
-function buildAllPossiblePerformanceSeries(performanceSeries, orderedKeys, selectedCurrency) {
-    return orderedKeys.map((key) => {
+function buildVisiblePerformanceSeries(
+    performanceSeries,
+    orderedKeys,
+    visibility,
+    selectedCurrency,
+    fxRef
+) {
+    const visibleSeries = [];
+    for (let i = 0; i < orderedKeys.length; i++) {
+        const key = orderedKeys[i];
+        if (visibility[key] === false) {
+            continue;
+        }
         const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
         const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-        return {
-            key,
-            name: key,
-            data: points.map((point) => ({
+        const data = getCachedSeriesData('performance', key, points, selectedCurrency, fxRef, () =>
+            points.map((point) => ({
                 date: point.date,
+                time: parseLocalDate(point.date).getTime(),
                 value: convertBetweenCurrencies(
                     Number(point.value),
                     sourceCurrency,
                     point.date,
                     selectedCurrency
                 ),
-            })),
-        };
-    });
+            }))
+        );
+        visibleSeries.push({
+            key,
+            name: key,
+            data,
+        });
+    }
+    return visibleSeries;
 }
 
 function preparePerformancePlot(canvas) {
@@ -92,39 +109,37 @@ function preparePerformancePlot(canvas) {
 }
 
 function normalizeSeriesToPercentChange(seriesToDraw, filterFrom, filterTo) {
-    const cloneSeries = (series) => ({
-        ...series,
-        data: Array.isArray(series.data) ? series.data.map((point) => ({ ...point })) : [],
-    });
-
-    let normalizedSeriesToDraw = seriesToDraw.map(cloneSeries);
-
     if (filterFrom || filterTo) {
+        const filterFromTime = filterFrom ? filterFrom.getTime() : null;
+        const filterToTime = filterTo ? filterTo.getTime() : null;
         // Bolt: Replaced O(N) Array .map().filter().map() with a single inline loop
-        normalizedSeriesToDraw = normalizedSeriesToDraw.map((series) =>
-            normalizeSeriesData(series, filterFrom, filterTo)
+        return seriesToDraw.map((series) =>
+            normalizeSeriesData(series, filterFromTime, filterToTime)
         );
     }
-    return normalizedSeriesToDraw;
+    return seriesToDraw;
 }
 
-function normalizeSeriesData(series, filterFrom, filterTo) {
+function normalizeSeriesData(series, filterFromTime, filterToTime) {
     const normalizedData = [];
     let startValue = 0;
     let hasStartValue = false;
 
     for (let j = 0; j < series.data.length; j++) {
         const d = series.data[j];
-        const pointDate = parseLocalDate(d.date);
+        const pointTime = Number.isFinite(d.time) ? d.time : parseLocalDate(d.date).getTime();
 
-        if ((!filterFrom || pointDate >= filterFrom) && (!filterTo || pointDate <= filterTo)) {
+        if (
+            (filterFromTime === null || pointTime >= filterFromTime) &&
+            (filterToTime === null || pointTime <= filterToTime)
+        ) {
             if (!hasStartValue) {
                 startValue = d.value;
                 hasStartValue = true;
             }
             normalizedData.push({
-                ...d,
-                date: pointDate,
+                date: d.date,
+                time: pointTime,
                 value: Number.isFinite(startValue) && startValue !== 0 ? d.value / startValue : 1,
             });
         }
@@ -172,7 +187,9 @@ function computePerformanceTimeExtents(allPoints, filterFrom) {
     let dataMax = -Infinity;
 
     for (let i = 0; i < allPoints.length; i++) {
-        const time = parseLocalDate(allPoints[i].date).getTime();
+        const time = Number.isFinite(allPoints[i].time)
+            ? allPoints[i].time
+            : parseLocalDate(allPoints[i].date).getTime();
         const val = allPoints[i].value;
         if (time < minTime) {
             minTime = time;
@@ -269,19 +286,16 @@ function drawPerformanceSeriesLine(
     // Optimize array allocation and eliminate chained .map() for GC reduction
     const mapRawPoints = new Array(rawPoints.length);
     for (let j = 0; j < rawPoints.length; j++) {
+        const raw = rawPoints[j];
         mapRawPoints[j] = {
-            x: parseLocalDate(rawPoints[j].date).getTime(),
-            y: rawPoints[j].value,
+            x: Number.isFinite(raw.time) ? raw.time : parseLocalDate(raw.date).getTime(),
+            y: raw.value,
         };
     }
     const smoothedPoints = smoothingConfig
         ? smoothFinancialData(mapRawPoints, smoothingConfig, true)
         : mapRawPoints;
 
-    const points = new Array(smoothedPoints.length);
-    for (let j = 0; j < smoothedPoints.length; j++) {
-        points[j] = { date: parseLocalDate(smoothedPoints[j].x), value: smoothedPoints[j].y };
-    }
     const gradientStops = BENCHMARK_GRADIENTS[series.key];
     const resolvedColor = gradientStops
         ? gradientStops[1]
@@ -296,12 +310,17 @@ function drawPerformanceSeriesLine(
         ctx.strokeStyle = resolvedColor;
     }
 
-    const coords = points.map((point) => {
-        const time = point.date.getTime();
-        const x = xScale(time);
-        const y = yScale(point.value);
-        return { x, y, time, value: point.value };
-    });
+    const coords = new Array(smoothedPoints.length);
+    for (let j = 0; j < smoothedPoints.length; j++) {
+        const time = smoothedPoints[j].x;
+        const value = smoothedPoints[j].y;
+        coords[j] = {
+            x: xScale(time),
+            y: yScale(value),
+            time,
+            value,
+        };
+    }
 
     if (mountainFill.enabled) {
         // Note: mountainFill.enabled check assumes mountainFill object is imported
@@ -326,8 +345,7 @@ function drawPerformanceSeriesLine(
     ctx.lineWidth = lineThickness;
     ctx.stroke();
 
-    const lastPoint = points[points.length - 1];
-    const lastCoord = coords[coords.length - 1] || { x: 0, y: 0 };
+    const lastCoord = coords[coords.length - 1] || { x: 0, y: 0, value: 0 };
 
     const rendered = {
         key: series.key,
@@ -335,7 +353,7 @@ function drawPerformanceSeriesLine(
         color: resolvedColor,
         x: lastCoord.x,
         y: lastCoord.y,
-        value: lastPoint.value,
+        value: lastCoord.value,
         coords,
         points: coords.map((coord) => ({ time: coord.time, value: coord.value })),
     };
@@ -438,14 +456,14 @@ function buildPerformanceLayout({
     };
 }
 
-function updatePerformanceLegendIfDirty(allPossibleSeries, colorMap, colors, chartManager) {
+function updatePerformanceLegendIfDirty(orderedKeys, colorMap, colors, chartManager) {
     if (!legendState.performanceDirty) {
         return;
     }
-    const legendSeries = allPossibleSeries.map((s) => ({
-        key: s.key,
-        name: s.name,
-        color: colorMap[s.key] || colors.contribution,
+    const legendSeries = orderedKeys.map((key) => ({
+        key,
+        name: key,
+        color: colorMap[key] || colors.contribution,
     }));
     updateLegend(legendSeries, chartManager);
     legendState.performanceDirty = false;
@@ -469,16 +487,16 @@ export async function drawPerformanceChart(ctx, chartManager, timestamp) {
     const orderedKeys = getOrderedPerformanceKeys(performanceSeries);
     ensurePerformanceVisibilityDefaults(orderedKeys);
 
-    const allPossibleSeries = buildAllPossiblePerformanceSeries(
+    const visibility = chartVisibility || {};
+    const seriesToDraw = buildVisiblePerformanceSeries(
         performanceSeries,
         orderedKeys,
-        selectedCurrency
+        visibility,
+        selectedCurrency,
+        transactionState.fxRatesByCurrency
     );
 
-    const visibility = chartVisibility || {};
-    const seriesToDraw = allPossibleSeries.filter((s) => visibility[s.key] !== false);
-
-    if (seriesToDraw.length === 0 && allPossibleSeries.length > 0) {
+    if (seriesToDraw.length === 0 && orderedKeys.length > 0) {
         // Draw axes and legend only
     } else if (seriesToDraw.length === 0) {
         clearPerformanceChart();
@@ -609,5 +627,5 @@ export async function drawPerformanceChart(ctx, chartManager, timestamp) {
 
     drawCrosshairOverlay(ctx, chartLayouts.performance);
 
-    updatePerformanceLegendIfDirty(allPossibleSeries, colorMap, colors, chartManager);
+    updatePerformanceLegendIfDirty(orderedKeys, colorMap, colors, chartManager);
 }

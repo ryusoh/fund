@@ -14,6 +14,7 @@ import {
     getMonoFontFamily,
     formatFxValue,
     formatCrosshairDateLabel,
+    getCachedSeriesData,
 } from '../../../../js/transactions/chart/helpers.js';
 
 describe('Chart Helpers', () => {
@@ -614,21 +615,27 @@ describe('getMonoFontFamily', () => {
     });
 
     it('returns custom font if defined in CSS variables', () => {
-        window.getComputedStyle = () => ({
-            getPropertyValue: (prop) => {
-                if (prop === '--font-family-mono') {
-                    return 'CustomMono';
-                }
-                return '';
-            },
-        });
+        window.getComputedStyle = () =>
+            /** @type {CSSStyleDeclaration} */ (
+                /** @type {unknown} */ ({
+                    getPropertyValue: (prop) => {
+                        if (prop === '--font-family-mono') {
+                            return 'CustomMono';
+                        }
+                        return '';
+                    },
+                })
+            );
         expect(getMonoFontFamily()).toBe('CustomMono');
     });
 
     it('returns default font if custom font is missing', () => {
-        window.getComputedStyle = () => ({
-            getPropertyValue: () => '',
-        });
+        window.getComputedStyle = () =>
+            /** @type {CSSStyleDeclaration} */ (
+                /** @type {unknown} */ ({
+                    getPropertyValue: () => '',
+                })
+            );
         expect(typeof getMonoFontFamily()).toBe('string');
     });
 
@@ -675,5 +682,38 @@ describe('formatCrosshairDateLabel', () => {
         const result = formatCrosshairDateLabel(1672531200000);
         expect(typeof result).toBe('string');
         expect(result.length).toBeGreaterThan(0);
+    });
+});
+
+describe('getCachedSeriesData', () => {
+    it('memoizes by points reference, currency, fxRef, and extraRef', () => {
+        const points = [
+            { date: '2024-01-01', value: 100 },
+            { date: '2024-01-02', value: 105 },
+        ];
+        const fxRef = { USD: {} };
+        const compute = jest.fn(() => [{ v: 1 }]);
+
+        const first = getCachedSeriesData('perf', '^GSPC', points, 'USD', fxRef, compute);
+        const second = getCachedSeriesData('perf', '^GSPC', points, 'USD', fxRef, compute);
+        expect(first).toBe(second);
+        expect(compute).toHaveBeenCalledTimes(1);
+
+        // Currency change invalidates
+        getCachedSeriesData('perf', '^GSPC', points, 'CNY', fxRef, compute);
+        expect(compute).toHaveBeenCalledTimes(2);
+
+        // FX reference change invalidates
+        getCachedSeriesData('perf', '^GSPC', points, 'USD', { USD: {} }, compute);
+        expect(compute).toHaveBeenCalledTimes(3);
+
+        // In-place array mutation invalidates
+        points.push({ date: '2024-01-03', value: 110 });
+        getCachedSeriesData('perf', '^GSPC', points, 'USD', fxRef, compute);
+        expect(compute).toHaveBeenCalledTimes(4);
+
+        // Non-array fallback calls computeFn directly
+        getCachedSeriesData('perf', '^GSPC', null, 'USD', fxRef, compute);
+        expect(compute).toHaveBeenCalledTimes(5);
     });
 });

@@ -4,7 +4,13 @@ import { mountainFill, CHART_LINE_WIDTHS } from '../../../config.js';
 import { BENCHMARK_GRADIENTS, PERFORMANCE_SERIES_CURRENCY, getChartPadding } from '../config.js';
 import { convertBetweenCurrencies } from '../../utils.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
-import { getChartColors, createTimeInterpolator, clampTime, parseLocalDate } from '../helpers.js';
+import {
+    getChartColors,
+    createTimeInterpolator,
+    clampTime,
+    parseLocalDate,
+    getCachedSeriesData,
+} from '../helpers.js';
 import { updateCrosshairUI, updateLegend, drawCrosshairOverlay } from '../interaction.js';
 import {
     stopContributionAnimation,
@@ -126,18 +132,30 @@ function convertAndBuildDrawdownSeries(key, points, selectedCurrency) {
     return buildDrawdownSeries(convertedPoints);
 }
 
-function buildAllExpectedDrawdownSeries(performanceSeries, orderedKeys, selectedCurrency) {
-    const allExpectedSeries = new Array(orderedKeys.length);
+function buildVisibleDrawdownSeries(
+    performanceSeries,
+    orderedKeys,
+    visibility,
+    selectedCurrency,
+    fxRef
+) {
+    const visibleSeries = [];
     for (let i = 0; i < orderedKeys.length; i++) {
         const key = orderedKeys[i];
+        if (visibility[key] === false) {
+            continue;
+        }
         const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
-        allExpectedSeries[i] = {
+        const data = getCachedSeriesData('drawdown', key, points, selectedCurrency, fxRef, () =>
+            convertAndBuildDrawdownSeries(key, points, selectedCurrency)
+        );
+        visibleSeries.push({
             key,
             name: key,
-            data: convertAndBuildDrawdownSeries(key, points, selectedCurrency),
-        };
+            data,
+        });
     }
-    return allExpectedSeries;
+    return visibleSeries;
 }
 
 function filterDrawdownSeriesByDateRange(seriesToDraw, filterFrom, filterTo) {
@@ -431,14 +449,15 @@ export async function drawDrawdownChart(ctx, chartManager, timestamp) {
     const orderedKeys = getOrderedPerformanceKeys(performanceSeries);
     ensureDrawdownVisibilityDefaults(orderedKeys);
 
-    const allExpectedSeries = buildAllExpectedDrawdownSeries(
+    const { chartVisibility } = transactionState;
+    const visibility = chartVisibility || {};
+    let seriesToDraw = buildVisibleDrawdownSeries(
         performanceSeries,
         orderedKeys,
-        selectedCurrency
+        visibility,
+        selectedCurrency,
+        transactionState.fxRatesByCurrency
     );
-
-    const { chartVisibility } = transactionState;
-    let seriesToDraw = allExpectedSeries.filter((s) => chartVisibility[s.key] !== false);
 
     if (seriesToDraw.length === 0) {
         clearDrawdownChart();

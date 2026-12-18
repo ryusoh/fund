@@ -648,3 +648,59 @@ export function constrainSeriesToRange(series, rangeStart, rangeEnd) {
         return true;
     });
 }
+
+/** @type {WeakMap<Array<any>, Map<string, { len: number, lastDate: any, lastVal: any, fxRef: any, extraRef: any, data: any }>>} */
+const derivedSeriesCache = new WeakMap();
+
+/**
+ * Memoize derived per-series data (currency-converted or rolling metrics) across
+ * chart redraws (e.g. legend benchmark toggles) when the raw points array,
+ * selected currency, FX table, and optional extra dependency have not changed.
+ *
+ * @template T
+ * @param {string} namespace
+ * @param {string} key
+ * @param {Array<any>} points
+ * @param {string} selectedCurrency
+ * @param {any} fxRef
+ * @param {() => T} computeFn
+ * @param {any} [extraRef]
+ * @returns {T}
+ */
+export function getCachedSeriesData(
+    namespace,
+    key,
+    points,
+    selectedCurrency,
+    fxRef,
+    computeFn,
+    extraRef = undefined
+) {
+    if (!Array.isArray(points)) {
+        return computeFn();
+    }
+    let byKey = derivedSeriesCache.get(points);
+    if (!byKey) {
+        byKey = new Map();
+        derivedSeriesCache.set(points, byKey);
+    }
+    const len = points.length;
+    const last = len > 0 ? points[len - 1] : null;
+    const lastDate = last ? last.date : '';
+    const lastVal = last ? last.value : '';
+    const cacheKey = `${namespace}|${key}|${selectedCurrency}`;
+    const existing = byKey.get(cacheKey);
+    if (
+        existing &&
+        existing.len === len &&
+        existing.lastDate === lastDate &&
+        existing.lastVal === lastVal &&
+        existing.fxRef === fxRef &&
+        existing.extraRef === extraRef
+    ) {
+        return existing.data;
+    }
+    const data = computeFn();
+    byKey.set(cacheKey, { len, lastDate, lastVal, fxRef, extraRef, data });
+    return data;
+}

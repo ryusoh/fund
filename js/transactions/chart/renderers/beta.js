@@ -17,7 +17,13 @@ import { PERFORMANCE_SERIES_CURRENCY, BENCHMARK_GRADIENTS, getChartPadding } fro
 import { CHART_LINE_WIDTHS, mountainFill } from '../../../config.js';
 import { convertBetweenCurrencies } from '../../utils.js';
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
-import { getChartColors, createTimeInterpolator, clampTime, parseLocalDate } from '../helpers.js';
+import {
+    getChartColors,
+    createTimeInterpolator,
+    clampTime,
+    parseLocalDate,
+    getCachedSeriesData,
+} from '../helpers.js';
 import { chartLayouts } from '../state.js';
 import { drawSeriesGlow } from '../animation.js';
 
@@ -69,37 +75,42 @@ function enforceSingleBenchmarkRule() {
     }
 }
 
-function computeDailyReturns(performanceSeries, orderedKeys, selectedCurrency) {
-    const returnsMap = {};
-    for (let i = 0; i < orderedKeys.length; i++) {
-        const key = orderedKeys[i];
-        const points = performanceSeries[key] || [];
-        const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
-        const returns = [];
-        for (let j = 1; j < points.length; j++) {
-            const startVal = convertBetweenCurrencies(
-                Number(points[j - 1].value),
-                sourceCurrency,
-                points[j - 1].date,
-                selectedCurrency
-            );
-            const endVal = convertBetweenCurrencies(
-                Number(points[j].value),
-                sourceCurrency,
-                points[j].date,
-                selectedCurrency
-            );
-            if (startVal !== 0) {
-                returns.push({
-                    date: points[j].date,
-                    time: parseLocalDate(points[j].date).getTime(),
-                    val: endVal / startVal - 1,
-                });
-            }
+function computeDailyReturnsForKey(key, points, selectedCurrency) {
+    const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
+    const returns = [];
+    let prevVal =
+        points.length > 0
+            ? convertBetweenCurrencies(
+                  Number(points[0].value),
+                  sourceCurrency,
+                  points[0].date,
+                  selectedCurrency
+              )
+            : 0;
+    for (let j = 1; j < points.length; j++) {
+        const endVal = convertBetweenCurrencies(
+            Number(points[j].value),
+            sourceCurrency,
+            points[j].date,
+            selectedCurrency
+        );
+        if (prevVal !== 0) {
+            returns.push({
+                date: points[j].date,
+                time: parseLocalDate(points[j].date).getTime(),
+                val: endVal / prevVal - 1,
+            });
         }
-        returnsMap[key] = returns;
+        prevVal = endVal;
     }
-    return returnsMap;
+    return returns;
+}
+
+function getCachedDailyReturns(key, performanceSeries, selectedCurrency, fxRef) {
+    const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+    return getCachedSeriesData('betaDailyReturns', key, points, selectedCurrency, fxRef, () =>
+        computeDailyReturnsForKey(key, points, selectedCurrency)
+    );
 }
 
 function computeAssetBetaData(key, marketReturns, assetReturnMap, windowSize) {
@@ -159,32 +170,52 @@ function computeAssetBetaData(key, marketReturns, assetReturnMap, windowSize) {
     return betaData;
 }
 
-function computeAllBetaSeries(returnsMap, orderedKeys, windowSize) {
-    const marketReturns = returnsMap[MARKET_REF];
-    const allPossibleSeries = [];
+function buildVisibleBetaSeries(
+    performanceSeries,
+    orderedKeys,
+    visibility,
+    marketReturns,
+    selectedCurrency,
+    fxRef
+) {
+    const visibleSeries = [];
     for (let k = 0; k < orderedKeys.length; k++) {
         const key = orderedKeys[k];
-        const assetReturns = returnsMap[key];
-        if (!assetReturns) {
+        if (visibility[key] === false) {
             continue;
         }
-
-        const assetReturnMap = new Map();
-        for (let i = 0; i < assetReturns.length; i++) {
-            const r = assetReturns[i];
-            assetReturnMap.set(r.date, r.val);
-        }
-
-        const betaData = computeAssetBetaData(key, marketReturns, assetReturnMap, windowSize);
+        const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const betaData = getCachedSeriesData(
+            'betaSeries',
+            key,
+            points,
+            selectedCurrency,
+            fxRef,
+            () => {
+                const assetReturns = getCachedDailyReturns(
+                    key,
+                    performanceSeries,
+                    selectedCurrency,
+                    fxRef
+                );
+                const assetReturnMap = new Map();
+                for (let i = 0; i < assetReturns.length; i++) {
+                    const r = assetReturns[i];
+                    assetReturnMap.set(r.date, r.val);
+                }
+                return computeAssetBetaData(key, marketReturns, assetReturnMap, BETA_WINDOW_SIZE);
+            },
+            marketReturns
+        );
         if (betaData.length > 0) {
-            allPossibleSeries.push({
+            visibleSeries.push({
                 key,
                 name: key,
                 data: betaData,
             });
         }
     }
-    return allPossibleSeries;
+    return visibleSeries;
 }
 
 function filterSeriesByDateRange(seriesToDraw, filterFrom, filterTo) {
@@ -475,14 +506,14 @@ function buildBetaChartLayout(
     };
 }
 
-function updateBetaLegend(allPossibleSeries, colorMap, colors, chartManager) {
+function updateBetaLegend(orderedKeys, colorMap, colors, chartManager) {
     if (!legendState.performanceDirty) {
         return;
     }
-    const legendSeries = allPossibleSeries.map((s) => ({
-        key: s.key,
-        name: s.name,
-        color: colorMap[s.key] || colors.contribution,
+    const legendSeries = orderedKeys.map((key) => ({
+        key,
+        name: key,
+        color: colorMap[key] || colors.contribution,
     }));
     updateLegend(legendSeries, chartManager);
     legendState.performanceDirty = false;
@@ -521,17 +552,27 @@ export async function drawBetaChart(ctx, chartManager, timestamp) {
     ensureChartVisibilityDefaults(orderedKeys);
     enforceSingleBenchmarkRule();
 
-    const returnsMap = computeDailyReturns(performanceSeries, orderedKeys, selectedCurrency);
-    const marketReturns = returnsMap[MARKET_REF];
+    const fxRef = transactionState.fxRatesByCurrency;
+    const marketReturns = getCachedDailyReturns(
+        MARKET_REF,
+        performanceSeries,
+        selectedCurrency,
+        fxRef
+    );
     if (!marketReturns || marketReturns.length < 20) {
         chartLayouts.beta = null;
         return;
     }
 
-    const allPossibleSeries = computeAllBetaSeries(returnsMap, orderedKeys, BETA_WINDOW_SIZE);
-
     const visibility = chartVisibility || {};
-    const seriesToDraw = allPossibleSeries.filter((s) => visibility[s.key] !== false);
+    const seriesToDraw = buildVisibleBetaSeries(
+        performanceSeries,
+        orderedKeys,
+        visibility,
+        marketReturns,
+        selectedCurrency,
+        fxRef
+    );
 
     if (seriesToDraw.length === 0) {
         clearBetaChart(true);
@@ -648,5 +689,5 @@ export async function drawBetaChart(ctx, chartManager, timestamp) {
 
     drawCrosshairOverlay(ctx, chartLayouts.beta);
 
-    updateBetaLegend(allPossibleSeries, colorMap, colors, chartManager);
+    updateBetaLegend(orderedKeys, colorMap, colors, chartManager);
 }

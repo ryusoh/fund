@@ -24,6 +24,7 @@ import {
     formatPercentInline,
     clampTime,
     parseLocalDate,
+    getCachedSeriesData,
 } from '../helpers.js';
 import { smoothFinancialData } from '../../../utils/smoothing.js';
 import { chartLayouts } from '../state.js';
@@ -60,15 +61,18 @@ function computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency)
     const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
     const sourceCurrency = PERFORMANCE_SERIES_CURRENCY[key] || 'USD';
 
-    // 1. Convert cumulative values and calculate daily returns
+    // 1. Convert cumulative values once per point and calculate daily returns
     const dailyReturns = [];
+    let prevVal =
+        points.length > 0
+            ? convertBetweenCurrencies(
+                  Number(points[0].value),
+                  sourceCurrency,
+                  points[0].date,
+                  selectedCurrency
+              )
+            : 0;
     for (let i = 1; i < points.length; i++) {
-        const startVal = convertBetweenCurrencies(
-            Number(points[i - 1].value),
-            sourceCurrency,
-            points[i - 1].date,
-            selectedCurrency
-        );
         const endVal = convertBetweenCurrencies(
             Number(points[i].value),
             sourceCurrency,
@@ -76,13 +80,14 @@ function computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency)
             selectedCurrency
         );
 
-        if (startVal !== 0) {
-            const ret = endVal / startVal - 1;
+        if (prevVal !== 0) {
+            const ret = endVal / prevVal - 1;
             dailyReturns.push({
                 date: points[i].date,
                 value: ret,
             });
         }
+        prevVal = endVal;
     }
 
     // 2. Calculate rolling standard deviation of daily returns (90-day window)
@@ -101,7 +106,8 @@ function computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency)
 
         let varianceSum = 0;
         for (let j = startIdx; j <= i; j++) {
-            varianceSum += Math.pow(dailyReturns[j].value - mean, 2);
+            const diff = dailyReturns[j].value - mean;
+            varianceSum += diff * diff;
         }
         const variance = varianceSum / (windowSize - 1);
 
@@ -119,13 +125,32 @@ function computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency)
     return volatilityData;
 }
 
-function buildAllPossibleVolatilitySeries(performanceSeries, orderedKeys, selectedCurrency) {
-    // Transform cumulative TWRR into 90-day annualized rolling volatility
-    return orderedKeys.map((key) => ({
-        key,
-        name: key,
-        data: computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency),
-    }));
+function buildVisibleVolatilitySeries(
+    performanceSeries,
+    orderedKeys,
+    visibility,
+    selectedCurrency,
+    fxRef
+) {
+    // Transform cumulative TWRR into 90-day annualized rolling volatility for visible series only,
+    // caching per (points, selectedCurrency, fxRef) across legend toggles.
+    const visibleSeries = [];
+    for (let i = 0; i < orderedKeys.length; i++) {
+        const key = orderedKeys[i];
+        if (visibility[key] === false) {
+            continue;
+        }
+        const points = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const data = getCachedSeriesData('volatility', key, points, selectedCurrency, fxRef, () =>
+            computeVolatilitySeriesForKey(key, performanceSeries, selectedCurrency)
+        );
+        visibleSeries.push({
+            key,
+            name: key,
+            data,
+        });
+    }
+    return visibleSeries;
 }
 
 function prepareVolatilityPlot(canvas) {
@@ -417,14 +442,14 @@ function buildVolatilityLayout({
     };
 }
 
-function updateVolatilityLegendIfDirty(allPossibleSeries, colorMap, colors, chartManager) {
+function updateVolatilityLegendIfDirty(orderedKeys, colorMap, colors, chartManager) {
     if (!legendState.performanceDirty) {
         return;
     }
-    const legendSeries = allPossibleSeries.map((s) => ({
-        key: s.key,
-        name: s.name,
-        color: colorMap[s.key] || colors.contribution,
+    const legendSeries = orderedKeys.map((key) => ({
+        key,
+        name: key,
+        color: colorMap[key] || colors.contribution,
     }));
     updateLegend(legendSeries, chartManager);
     legendState.performanceDirty = false;
@@ -448,14 +473,14 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
     const orderedKeys = getOrderedVolatilityKeys(performanceSeries);
     ensureVolatilityVisibilityDefaults(orderedKeys);
 
-    const allPossibleSeries = buildAllPossibleVolatilitySeries(
+    const visibility = chartVisibility || {};
+    const seriesToDraw = buildVisibleVolatilitySeries(
         performanceSeries,
         orderedKeys,
-        selectedCurrency
+        visibility,
+        selectedCurrency,
+        transactionState.fxRatesByCurrency
     );
-
-    const visibility = chartVisibility || {};
-    const seriesToDraw = allPossibleSeries.filter((s) => visibility[s.key] !== false);
 
     if (seriesToDraw.length === 0) {
         clearVolatilityChart();
@@ -580,5 +605,5 @@ export async function drawVolatilityChart(ctx, chartManager, timestamp) {
 
     drawCrosshairOverlay(ctx, chartLayouts.volatility);
 
-    updateVolatilityLegendIfDirty(allPossibleSeries, colorMap, colors, chartManager);
+    updateVolatilityLegendIfDirty(orderedKeys, colorMap, colors, chartManager);
 }

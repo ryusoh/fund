@@ -24,6 +24,7 @@ import {
     formatPercentInline,
     clampTime,
     parseLocalDate,
+    getCachedSeriesData,
 } from '../helpers.js';
 import { smoothFinancialData } from '../../../utils/smoothing.js';
 import { chartLayouts } from '../state.js';
@@ -117,17 +118,30 @@ function computeRollingSeriesForKey(key, performanceSeries, selectedCurrency) {
     return rollingData;
 }
 
-function buildAllPossibleRollingSeries(performanceSeries, orderedKeys, selectedCurrency) {
-    const allPossibleSeries = new Array(orderedKeys.length);
+function buildVisibleRollingSeries(
+    performanceSeries,
+    orderedKeys,
+    visibility,
+    selectedCurrency,
+    fxRef
+) {
+    const visibleSeries = [];
     for (let sIdx = 0; sIdx < orderedKeys.length; sIdx++) {
         const key = orderedKeys[sIdx];
-        allPossibleSeries[sIdx] = {
+        if (visibility[key] === false) {
+            continue;
+        }
+        const rawPoints = Array.isArray(performanceSeries[key]) ? performanceSeries[key] : [];
+        const data = getCachedSeriesData('rolling', key, rawPoints, selectedCurrency, fxRef, () =>
+            computeRollingSeriesForKey(key, performanceSeries, selectedCurrency)
+        );
+        visibleSeries.push({
             key,
             name: key,
-            data: computeRollingSeriesForKey(key, performanceSeries, selectedCurrency),
-        };
+            data,
+        });
     }
-    return allPossibleSeries;
+    return visibleSeries;
 }
 
 function prepareRollingPlot(canvas) {
@@ -438,17 +452,17 @@ function buildRollingLayout({
     };
 }
 
-function updateRollingLegendIfDirty(allPossibleSeries, colorMap, colors, chartManager) {
+function updateRollingLegendIfDirty(orderedKeys, colorMap, colors, chartManager) {
     if (!legendState.performanceDirty) {
         return;
     }
-    const legendSeries = new Array(allPossibleSeries.length);
-    for (let i = 0; i < allPossibleSeries.length; i++) {
-        const s = allPossibleSeries[i];
+    const legendSeries = new Array(orderedKeys.length);
+    for (let i = 0; i < orderedKeys.length; i++) {
+        const key = orderedKeys[i];
         legendSeries[i] = {
-            key: s.key,
-            name: s.name,
-            color: colorMap[s.key] || colors.contribution,
+            key,
+            name: key,
+            color: colorMap[key] || colors.contribution,
         };
     }
     updateLegend(legendSeries, chartManager);
@@ -473,15 +487,16 @@ export async function drawRollingChart(ctx, chartManager, timestamp) {
     const orderedKeys = getOrderedRollingKeys(performanceSeries);
     ensureRollingVisibilityDefaults(orderedKeys);
 
-    // Transform cumulative TWRR into rolling 1Y returns
-    const allPossibleSeries = buildAllPossibleRollingSeries(
+    const visibility = chartVisibility || {};
+    // Transform cumulative TWRR into rolling 1Y returns for visible series only,
+    // caching per (points, selectedCurrency, fxRef) across legend toggles.
+    const seriesToDraw = buildVisibleRollingSeries(
         performanceSeries,
         orderedKeys,
-        selectedCurrency
+        visibility,
+        selectedCurrency,
+        transactionState.fxRatesByCurrency
     );
-
-    const visibility = chartVisibility || {};
-    const seriesToDraw = allPossibleSeries.filter((s) => visibility[s.key] !== false);
 
     if (seriesToDraw.length === 0) {
         clearRollingChart();
@@ -600,5 +615,5 @@ export async function drawRollingChart(ctx, chartManager, timestamp) {
 
     drawCrosshairOverlay(ctx, chartLayouts.rolling);
 
-    updateRollingLegendIfDirty(allPossibleSeries, colorMap, colors, chartManager);
+    updateRollingLegendIfDirty(orderedKeys, colorMap, colors, chartManager);
 }
