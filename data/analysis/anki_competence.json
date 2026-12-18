@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-12-18T07:10:28.573885+00:00",
+  "generatedAt": "2026-12-18T07:27:01.423045+00:00",
   "scores": {
     "ACN": {
       "graphScore": 28.3,
@@ -11,32 +11,32 @@
       "ddTier": "PARTIAL"
     },
     "AMD": {
-      "graphScore": 56.2,
+      "graphScore": 64.7,
       "ddTier": "WARM"
     },
     "AMGN": {
-      "graphScore": 18.0,
+      "graphScore": 30.3,
       "ddTier": "PARTIAL"
     },
     "AMZN": {
-      "graphScore": 33.7,
-      "ddTier": "PARTIAL"
+      "graphScore": 35.3,
+      "ddTier": "WARM"
     },
     "ASML": {
-      "graphScore": 39.9,
+      "graphScore": 44.9,
       "ddTier": "WARM"
     },
     "AVGO": {
-      "graphScore": 73.6,
+      "graphScore": 82.0,
       "ddTier": "WARM"
     },
     "AZN": {
-      "graphScore": 18.0,
+      "graphScore": 28.2,
       "ddTier": "PARTIAL"
     },
     "BABA": {
-      "graphScore": 34.0,
-      "ddTier": "PARTIAL"
+      "graphScore": 41.6,
+      "ddTier": "WARM"
     },
     "BHP": {
       "graphScore": 28.5,
@@ -51,51 +51,51 @@
       "ddTier": "PARTIAL"
     },
     "CLS": {
-      "graphScore": 46.5,
-      "ddTier": "WARM"
-    },
-    "COHR": {
-      "graphScore": 33.6,
-      "ddTier": "PARTIAL"
-    },
-    "COP": {
-      "graphScore": 29.4,
-      "ddTier": "PARTIAL"
-    },
-    "COST": {
-      "graphScore": 53.2,
-      "ddTier": "WARM"
-    },
-    "CRM": {
       "graphScore": 52.0,
       "ddTier": "WARM"
     },
+    "COHR": {
+      "graphScore": 34.8,
+      "ddTier": "PARTIAL"
+    },
+    "COP": {
+      "graphScore": 30.0,
+      "ddTier": "PARTIAL"
+    },
+    "COST": {
+      "graphScore": 60.8,
+      "ddTier": "WARM"
+    },
+    "CRM": {
+      "graphScore": 56.9,
+      "ddTier": "WARM"
+    },
     "CSCO": {
-      "graphScore": 49.8,
+      "graphScore": 54.8,
       "ddTier": "WARM"
     },
     "CYATY": {
-      "graphScore": 29.0,
+      "graphScore": 30.6,
       "ddTier": "PARTIAL"
     },
     "DTEGY": {
-      "graphScore": 29.2,
+      "graphScore": 30.9,
       "ddTier": "PARTIAL"
     },
     "GEV": {
-      "graphScore": 23.8,
+      "graphScore": 23.6,
       "ddTier": "PARTIAL"
     },
     "GLW": {
-      "graphScore": 34.3,
-      "ddTier": "PARTIAL"
+      "graphScore": 35.0,
+      "ddTier": "WARM"
     },
     "GOOG": {
-      "graphScore": 86.0,
+      "graphScore": 90.7,
       "ddTier": "WARM"
     },
     "GOOGL": {
-      "graphScore": 86.0,
+      "graphScore": 90.7,
       "ddTier": "WARM"
     },
     "HD": {
@@ -103,55 +103,55 @@
       "ddTier": "PARTIAL"
     },
     "IBM": {
-      "graphScore": 33.9,
-      "ddTier": "PARTIAL"
+      "graphScore": 38.6,
+      "ddTier": "WARM"
     },
     "JD": {
-      "graphScore": 35.5,
+      "graphScore": 40.2,
       "ddTier": "WARM"
     },
     "KO": {
-      "graphScore": 7.9,
-      "ddTier": "COLD"
+      "graphScore": 14.5,
+      "ddTier": "PARTIAL"
     },
     "LITE": {
-      "graphScore": 56.7,
+      "graphScore": 61.4,
       "ddTier": "WARM"
     },
     "LMT": {
-      "graphScore": 0.0,
-      "ddTier": "COLD"
+      "graphScore": 17.6,
+      "ddTier": "PARTIAL"
     },
     "LRCX": {
-      "graphScore": 35.4,
+      "graphScore": 36.6,
       "ddTier": "WARM"
     },
     "LVMUY": {
-      "graphScore": 19.2,
+      "graphScore": 29.4,
       "ddTier": "PARTIAL"
     },
     "MELI": {
-      "graphScore": 25.0,
+      "graphScore": 29.8,
       "ddTier": "PARTIAL"
     },
     "META": {
-      "graphScore": 38.4,
+      "graphScore": 43.5,
       "ddTier": "WARM"
     },
     "MRVL": {
-      "graphScore": 32.8,
+      "graphScore": 34.3,
       "ddTier": "PARTIAL"
     },
     "MSFT": {
-      "graphScore": 74.0,
+      "graphScore": 77.5,
       "ddTier": "WARM"
     },
     "MU": {
-      "graphScore": 26.6,
+      "graphScore": 30.5,
       "ddTier": "PARTIAL"
     },
     "NFLX": {
-      "graphScore": 39.4,
+      "graphScore": 43.3,
       "ddTier": "WARM"
     },
     "NVDA": {
@@ -159,15 +159,15 @@
       "ddTier": "WARM"
     },
     "NVO": {
-      "graphScore": 18.0,
+      "graphScore": 28.2,
       "ddTier": "PARTIAL"
     },
     "NVS": {
-      "graphScore": 18.0,
+      "graphScore": 29.3,
       "ddTier": "PARTIAL"
     },
     "ORCL": {
-      "graphScore": 61.1,
+      "graphScore": 65.0,
       "ddTier": "WARM"
     },
     "PDD": {
@@ -175,11 +175,11 @@
       "ddTier": "WARM"
     },
     "PEP": {
-      "graphScore": 7.9,
-      "ddTier": "COLD"
+      "graphScore": 28.5,
+      "ddTier": "PARTIAL"
     },
     "PG": {
-      "graphScore": 24.4,
+      "graphScore": 30.2,
       "ddTier": "PARTIAL"
     },
     "PGR": {
@@ -187,51 +187,51 @@
       "ddTier": "PARTIAL"
     },
     "QCOM": {
-      "graphScore": 26.6,
+      "graphScore": 31.8,
       "ddTier": "PARTIAL"
     },
     "RHHBY": {
-      "graphScore": 18.0,
+      "graphScore": 22.3,
       "ddTier": "PARTIAL"
     },
     "SAP": {
-      "graphScore": 33.3,
-      "ddTier": "PARTIAL"
+      "graphScore": 35.6,
+      "ddTier": "WARM"
     },
     "SBGSY": {
-      "graphScore": 33.4,
-      "ddTier": "PARTIAL"
+      "graphScore": 41.7,
+      "ddTier": "WARM"
     },
     "SHEL": {
-      "graphScore": 29.4,
+      "graphScore": 31.3,
       "ddTier": "PARTIAL"
     },
     "SONY": {
-      "graphScore": 36.3,
+      "graphScore": 41.8,
       "ddTier": "WARM"
     },
     "SPGI": {
-      "graphScore": 28.8,
+      "graphScore": 30.1,
       "ddTier": "PARTIAL"
     },
     "TCEHY": {
-      "graphScore": 38.8,
+      "graphScore": 40.6,
       "ddTier": "WARM"
     },
     "TJX": {
-      "graphScore": 20.4,
+      "graphScore": 29.6,
       "ddTier": "PARTIAL"
     },
     "TMUS": {
-      "graphScore": 29.2,
+      "graphScore": 32.5,
       "ddTier": "PARTIAL"
     },
     "TSM": {
-      "graphScore": 32.8,
+      "graphScore": 34.9,
       "ddTier": "PARTIAL"
     },
     "TTE": {
-      "graphScore": 29.4,
+      "graphScore": 31.7,
       "ddTier": "PARTIAL"
     },
     "UL": {
@@ -239,7 +239,7 @@
       "ddTier": "PARTIAL"
     },
     "UNH": {
-      "graphScore": 20.7,
+      "graphScore": 30.5,
       "ddTier": "PARTIAL"
     },
     "UNP": {
@@ -247,15 +247,15 @@
       "ddTier": "COLD"
     },
     "VZ": {
-      "graphScore": 29.2,
+      "graphScore": 32.3,
       "ddTier": "PARTIAL"
     },
     "WDC": {
-      "graphScore": 29.2,
+      "graphScore": 26.0,
       "ddTier": "PARTIAL"
     },
     "XOM": {
-      "graphScore": 29.4,
+      "graphScore": 31.3,
       "ddTier": "PARTIAL"
     }
   }

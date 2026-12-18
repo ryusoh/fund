@@ -1312,3 +1312,36 @@ def test_single_word_company_name_guard_avoids_common_word_false_positives() -> 
     )
     assert cost_guids == {"g4"}
     assert cost_tot == 1
+
+
+def test_extract_summary_tech_terms_and_bm25_blending() -> None:
+    info = {
+        "longBusinessSummary": (
+            "Founded in 1985 in the USA, the company develops 5G, ADAS, and "
+            "system-on-a-chip platforms with OFDMA-based modems."
+        )
+    }
+    tech_terms = screener._extract_summary_tech_terms(info)
+    assert set(tech_terms) == {"5G", "ADAS", "OFDMA-based", "system-on-a-chip"}
+
+    docs = [
+        {"guid": "g1", "text": "5G modem and ADAS RF front-end architecture", "tags": []},
+        {"guid": "g2", "text": "Railroad freight pricing power", "tags": []},
+    ]
+    corpus: dict[str, Any] = {
+        "docs": docs,
+        "pagerank": {"g1": 0.9, "g2": 0.5},
+        "adjacency": {},
+        "stats": {"g1": [5, 0, 240], "g2": [5, 0, 240]},
+    }
+    res = anki_screener_seed.score_ticker_competence(
+        "QCOM",
+        corpus,
+        {},
+        industry_terms=["Semiconductors"],
+        summary_terms=tech_terms,
+        company_name="QUALCOMM Incorporated",
+    )
+    assert "g1" in res["neighborhood"]
+    assert "g2" not in res["neighborhood"]
+    assert res["graphScore"] > 0.0

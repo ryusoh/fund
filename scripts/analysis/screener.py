@@ -15,6 +15,7 @@ import argparse
 import datetime
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -465,6 +466,44 @@ def fetch_market_screen_tickers(
         return (cached_syms, err) if cached_syms else ([], err)
 
 
+_TECH_TERM_RE = re.compile(r"\b(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+|[A-Z0-9][A-Za-z0-9]{1,7})\b")
+_TECH_TERM_IGNORE: frozenset[str] = frozenset(
+    {
+        "USA",
+        "UK",
+        "EU",
+        "CEO",
+        "CFO",
+        "NYSE",
+        "NASDAQ",
+        "SEC",
+        "PLC",
+        "LLC",
+        "INC",
+        "CORP",
+        "LTD",
+        "THE",
+        "AND",
+        "FOR",
+    }
+)
+
+
+def _extract_summary_tech_terms(info: dict[str, Any]) -> list[str]:
+    """Extract structural technical acronyms and hyphenated compounds from longBusinessSummary."""
+    summary = info.get("longBusinessSummary")
+    if not isinstance(summary, str) or not summary.strip():
+        return []
+    terms = {
+        tok
+        for tok in _TECH_TERM_RE.findall(summary)
+        if not tok.isdigit()
+        and tok.upper() not in _TECH_TERM_IGNORE
+        and ("-" in tok or sum(1 for ch in tok if ch.isupper() or ch.isdigit()) >= 2)
+    }
+    return sorted(terms)
+
+
 def _extract_industry_terms(info: dict[str, Any]) -> list[str]:
     terms: list[str] = []
     for key in ("industry", "sector"):
@@ -744,6 +783,7 @@ def run_screener(
             peer_centroid_guids=centroid,
             industry_terms=_extract_industry_terms(info),
             domain_keywords=meta.get("keywords") or None,
+            summary_terms=_extract_summary_tech_terms(info),
             company_name=metrics.get("shortName"),
             is_tracked_or_curated=is_tracked,
         )

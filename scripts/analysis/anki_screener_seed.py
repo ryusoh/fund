@@ -1092,19 +1092,27 @@ def _bm25_domain_fallback_guids(
     terms: list[str],
     *,
     top_k: int = DOMAIN_FALLBACK_TOP_K,
+    min_match: int | None = None,
+    min_fraction: float | None = None,
+    min_bm25: float = 0.0,
 ) -> set[str]:
-    """Bounded BM25 fallback over yfinance industry/sector terms when no peer centroid exists."""
+    """Bounded BM25 fallback over yfinance industry/sector or summary technical terms."""
     cleaned = [t.strip() for t in terms if isinstance(t, str) and t.strip()]
     docs = [d for d in (corpus.get("docs") or []) if isinstance(d, dict)]
     if not cleaned or not docs:
         return set()
 
     stats_map = corpus.get("stats") or {}
-    raw_scores = score_groups(
-        docs, [{"id": "domain", "kind": "domain", "text": " ".join(cleaned)}]
-    )[0]
+    group: dict[str, Any] = {"id": "domain", "kind": "domain", "text": " ".join(cleaned)}
+    if min_match is not None:
+        group["minMatch"] = min_match
+    if min_fraction is not None:
+        group["minFraction"] = min_fraction
+    raw_scores = score_groups(docs, [group])[0]
     scored: list[tuple[float, str]] = []
     for idx, bm25_score in raw_scores.items():
+        if bm25_score < min_bm25:
+            continue
         guid = str(docs[idx].get("guid") or "")
         if classify_bucket(stats_map.get(guid)) not in ("consolidated", "intermediate"):
             continue
@@ -1122,6 +1130,7 @@ def score_ticker_competence(
     peer_centroid_guids: set[str] | None = None,
     industry_terms: list[str] | None = None,
     domain_keywords: list[str] | None = None,
+    summary_terms: list[str] | None = None,
     company_name: str | None = None,
     is_tracked_or_curated: bool = True,
 ) -> dict[str, Any]:
@@ -1154,6 +1163,11 @@ def score_ticker_competence(
 
     fallback_terms = [*(industry_terms or []), *(domain_keywords or [])]
     bm25_guids = _bm25_domain_fallback_guids(corpus, centrality, fallback_terms)
+    if summary_terms:
+        bm25_floor = min(8.0, math.log(max(2, len(corpus.get("docs") or ()))))
+        bm25_guids |= _bm25_domain_fallback_guids(
+            corpus, centrality, summary_terms, min_match=1, min_fraction=0.0, min_bm25=bm25_floor
+        )
 
     if direct_guids:
         seed_guids = direct_guids
