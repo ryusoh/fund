@@ -443,9 +443,10 @@ def compute_node_neighborhood(
     percentiles: dict[str, float],
     *,
     seed_hop: int = 0,
+    extra_hop1_guids: set[str] | None = None,
 ) -> tuple[dict[str, float], float, int]:
     """Bounded, degree-dampened centrality propagation across 0, 1, and 2 hops."""
-    if not seed_guids:
+    if not seed_guids and not extra_hop1_guids:
         return {}, 0.0, 0
 
     adjacency = corpus.get("adjacency") or {}
@@ -454,8 +455,17 @@ def compute_node_neighborhood(
         neighborhood, hop1_nodes = _populate_direct_and_hop1(
             seed_guids, stats_map, percentiles, adjacency
         )
+        for guid in sorted(extra_hop1_guids or ()):
+            if guid in neighborhood:
+                continue
+            b_w = BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(guid)), 0.1)
+            c = float(percentiles.get(guid, 0.0))
+            w = HOP_DECAY[1] * b_w * (0.25 + 0.75 * c) * 0.5
+            neighborhood[guid] = w
+            hop1_nodes[guid] = w
     else:
-        neighborhood, hop1_nodes = _populate_hop1_centroid(seed_guids, stats_map, percentiles)
+        combined_hop1 = seed_guids | (extra_hop1_guids or set())
+        neighborhood, hop1_nodes = _populate_hop1_centroid(combined_hop1, stats_map, percentiles)
 
     mass2 = _expand_degree_dampened_hop(hop1_nodes, set(neighborhood), adjacency)
     ranked2: list[tuple[float, float, str, str, float]] = []
@@ -1142,22 +1152,27 @@ def score_ticker_competence(
         context_terms=industry_terms,
     )
 
+    fallback_terms = [*(industry_terms or []), *(domain_keywords or [])]
+    bm25_guids = _bm25_domain_fallback_guids(corpus, centrality, fallback_terms)
+
     if direct_guids:
         seed_guids = direct_guids
         seed_hop = 0
-        domain_hub_hits = 0
+        domain_hub_hits = len(bm25_guids)
+        extra_hop1 = bm25_guids
     elif peer_centroid_guids:
-        seed_guids = set(peer_centroid_guids)
+        seed_guids = set(peer_centroid_guids) | bm25_guids
         seed_hop = 1
         domain_hub_hits = len(seed_guids)
+        extra_hop1 = None
     else:
-        fallback_terms = [*(industry_terms or []), *(domain_keywords or [])]
-        seed_guids = _bm25_domain_fallback_guids(corpus, centrality, fallback_terms)
+        seed_guids = bm25_guids
         seed_hop = 1
         domain_hub_hits = len(seed_guids)
+        extra_hop1 = None
 
     neighborhood, graph_score, fp_hits = compute_node_neighborhood(
-        seed_guids, corpus, centrality, seed_hop=seed_hop
+        seed_guids, corpus, centrality, seed_hop=seed_hop, extra_hop1_guids=extra_hop1
     )
     dd_tier = _assign_dd_tier(graph_score)
     return {
