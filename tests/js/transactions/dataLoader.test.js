@@ -569,6 +569,62 @@ describe('dataLoader basic history loaders', () => {
 
             expect(result['^LZ']).toHaveLength(1);
         });
+
+        it('resolves before realtime settles and dispatches performanceRealtimeUpdated', async () => {
+            let resolveRealtime = /** @type {(v: any) => void} */ (() => {});
+            const realtimePending = new Promise((resolve) => {
+                resolveRealtime = resolve;
+            });
+            mockFetch.mockImplementation((url) => {
+                const u = String(url);
+                if (u.includes('performance_series.json')) {
+                    return Promise.resolve(
+                        createMockResponse({
+                            '^LZ': [{ date: '2024-12-03', value: 1.0 }],
+                        })
+                    );
+                }
+                if (u.includes('holdings_details.json')) {
+                    return realtimePending;
+                }
+                if (u.includes('fx_data.json')) {
+                    return Promise.resolve(createMockResponse({ rates: { USD: 1.0 } }));
+                }
+                if (u.includes('balance_series')) {
+                    return Promise.resolve(
+                        createMockResponse({
+                            USD: [{ date: '2024-12-03', value: 10000 }],
+                        })
+                    );
+                }
+                return Promise.resolve(createMockResponse({ AAPL: 105 }));
+            });
+
+            const events = [];
+            const onUpdate = () => events.push('updated');
+            document.addEventListener('performanceRealtimeUpdated', onUpdate);
+
+            try {
+                await loadModule();
+                const result = await loadPerformanceSeries();
+
+                // Resolves immediately with historical data while realtime is still pending
+                expect(result['^LZ']).toHaveLength(1);
+                expect(events).toEqual([]);
+
+                resolveRealtime(
+                    createMockResponse({
+                        AAPL: { shares: 100 },
+                    })
+                );
+                await new Promise((r) => setTimeout(r, 20));
+
+                expect(result['^LZ']).toHaveLength(2);
+                expect(events).toEqual(['updated']);
+            } finally {
+                document.removeEventListener('performanceRealtimeUpdated', onUpdate);
+            }
+        });
     });
 
     describe('_parsePerformancePayload', () => {

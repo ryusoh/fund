@@ -887,13 +887,7 @@ export async function _estimateRealtimePerformance(seriesMap, realtime) {
 
 export async function loadPerformanceSeries() {
     try {
-        const [response, realtime] = await Promise.all([
-            fetch('../data/output/performance_series.json'),
-            fetchRealTimeData().catch((error) => {
-                logger.warn('Data loading failed:', error);
-                return null;
-            }),
-        ]);
+        const response = await fetch('../data/output/performance_series.json');
 
         if (!response.ok) {
             logger.warn('performance_series.json not found; performance chart disabled');
@@ -903,7 +897,30 @@ export async function loadPerformanceSeries() {
         const payload = await response.json();
         const seriesMap = _parsePerformancePayload(payload);
 
-        await _estimateRealtimePerformance(seriesMap, realtime);
+        // Merge today's estimated ^LZ point in the background so the initial
+        // performance chart renders immediately without blocking on the Worker.
+        fetchRealTimeData()
+            .catch((error) => {
+                logger.warn('Data loading failed:', error);
+                return null;
+            })
+            .then(async (realtime) => {
+                if (!realtime) {
+                    return;
+                }
+                const beforeLen = Array.isArray(seriesMap['^LZ']) ? seriesMap['^LZ'].length : 0;
+                const beforeLast = beforeLen > 0 ? seriesMap['^LZ'][beforeLen - 1]?.value : null;
+                await _estimateRealtimePerformance(seriesMap, realtime);
+                const afterLen = Array.isArray(seriesMap['^LZ']) ? seriesMap['^LZ'].length : 0;
+                const afterLast = afterLen > 0 ? seriesMap['^LZ'][afterLen - 1]?.value : null;
+                if (
+                    (afterLen !== beforeLen || afterLast !== beforeLast) &&
+                    typeof document !== 'undefined'
+                ) {
+                    document.dispatchEvent(new CustomEvent('performanceRealtimeUpdated'));
+                }
+            })
+            .catch(() => null);
 
         return seriesMap;
     } catch (error) {

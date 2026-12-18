@@ -87,6 +87,7 @@ import {
     loadPortfolioSeries,
     loadContributionSeries,
     loadFxDailyRates,
+    ensurePerformanceSeries,
     mergeRealtimeIntoFxRates,
     mergeRealtimeIntoPortfolioSeries,
 } from '@js/transactions/dataLoader.js';
@@ -528,6 +529,7 @@ function scheduleCurrencySlicePrefetch(activeCurrency) {
         return;
     }
     const runPrefetch = async () => {
+        await ensurePerformanceSeries().catch(() => null);
         for (const currency of remaining) {
             await ensureCurrencySlices(currency).catch(() => null);
         }
@@ -559,6 +561,12 @@ function refreshTableOrChartAfterCurrencyChange() {
         chartManager.update();
     }
 }
+
+document.addEventListener('performanceRealtimeUpdated', () => {
+    if (chartManager && typeof chartManager.update === 'function') {
+        chartManager.update();
+    }
+});
 
 document.addEventListener('currencyChangedGlobal', async (event) => {
     const newCurrency = /** @type {CustomEvent} */ (event)?.detail?.currency;

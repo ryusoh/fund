@@ -59,6 +59,7 @@ describe('Terminal index page', () => {
             loadPortfolioSeries: jest.fn().mockResolvedValue({}),
             loadContributionSeries: jest.fn().mockResolvedValue({}),
             loadPerformanceSeries: jest.fn().mockResolvedValue([]),
+            ensurePerformanceSeries: jest.fn().mockResolvedValue({}),
             loadFxDailyRates: jest.fn().mockResolvedValue(null),
             mergeRealtimeIntoPortfolioSeries: jest.fn((seriesMap) => seriesMap),
         }));
