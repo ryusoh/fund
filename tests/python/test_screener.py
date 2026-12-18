@@ -1286,3 +1286,29 @@ def test_dd_tier_is_monotonic_with_graph_score() -> None:
         anki_screener_seed._assign_dd_tier(anki_screener_seed.GRAPH_SEED_SCORE_FLOOR) == "PARTIAL"
     )
     assert anki_screener_seed._assign_dd_tier(7.9) == "COLD"
+
+
+def test_single_word_company_name_guard_avoids_common_word_false_positives() -> None:
+    docs = [
+        {"guid": "g1", "text": "progressive overload in strength training", "tags": []},
+        {"guid": "g2", "text": "Progressive discipline policy", "tags": []},
+        {"guid": "g3", "text": "Progressive combined ratio and auto insurance moat", "tags": []},
+        {"guid": "g4", "text": "Costco membership flywheel", "tags": []},
+    ]
+    corpus: dict[str, Any] = {
+        "docs": docs,
+        "pagerank": {d["guid"]: 0.5 for d in docs},
+        "adjacency": {},
+        "stats": {d["guid"]: [5, 0, 240] for d in docs},
+    }
+    pgr_guids, pgr_tot, _, _ = anki_screener_seed.find_direct_ticker_guids(
+        "PGR", corpus, {}, company_name="The Progressive Corporation"
+    )
+    assert pgr_guids == {"g3"}
+    assert pgr_tot == 1
+
+    cost_guids, cost_tot, _, _ = anki_screener_seed.find_direct_ticker_guids(
+        "COST", corpus, {}, company_name="Costco Wholesale Corporation"
+    )
+    assert cost_guids == {"g4"}
+    assert cost_tot == 1

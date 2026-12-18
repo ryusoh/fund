@@ -252,7 +252,7 @@ MIN_SEED_CONSOLIDATED = 1
 MIN_SEED_PAGERANK_PCT = 0.75
 GRAPH_SEED_SCORE_FLOOR = 8.0
 WARM_GRAPH_SCORE_FLOOR = 35.0
-DIRECT_MASS_SATURATION = 100.0
+DIRECT_MASS_SATURATION = 800.0
 
 SHARE_CLASS_CANONICAL: dict[str, str] = {
     "GOOGL": "GOOG",
@@ -479,7 +479,7 @@ def compute_node_neighborhood(
         direct_mass = sum(
             BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(g)), 0.1) for g in seed_guids
         )
-        direct_pts = 60.0 * math.log1p(direct_mass) / math.log1p(DIRECT_MASS_SATURATION)
+        direct_pts = 60.0 * min(1.0, math.log1p(direct_mass) / math.log1p(DIRECT_MASS_SATURATION))
     nb_pts = 30.0 * (1.0 - math.exp(-hop_score / 1.2))
     fp_pts = 10.0 * min(1.0, fp_hits / 20.0)
     graph_score = round(min(100.0, direct_pts + nb_pts + fp_pts), 1)
@@ -891,6 +891,39 @@ def _has_finance_or_industry_context(lowered: str, industry_re: re.Pattern[str] 
     return bool(industry_re is not None and industry_re.search(lowered))
 
 
+def _single_word_name_guard(
+    company_name: str | None,
+    docs: list[Any],
+) -> tuple[re.Pattern[str] | None, bool]:
+    """For single-token ASCII company names, require capitalization and corpus-checked context."""
+    if not company_name:
+        return None, False
+    core_ascii = [
+        tok for tok in tokenize(company_name) if tok.isascii() and tok not in _LEGAL_ENTITY_SUFFIXES
+    ]
+    if len(core_ascii) != 1:
+        return None, False
+    tok = core_ascii[0]
+    if len(tok) < 4 or tok in _COMPANY_NAME_STOPWORDS or tok in FINANCIAL_ACRONYM_STOPLIST:
+        return None, False
+    cap_re = re.compile(
+        rf"(?<![A-Za-z0-9]){re.escape(tok[0].upper())}"
+        rf"(?:{re.escape(tok[1:])}|{re.escape(tok[1:].upper())})(?![A-Za-z0-9])"
+    )
+    low_re = re.compile(rf"(?<![A-Za-z0-9]){re.escape(tok)}(?![A-Za-z0-9])")
+    cap_hits = 0
+    low_hits = 0
+    for doc in docs:
+        if not isinstance(doc, dict):
+            continue
+        text = str(doc.get("text") or "")
+        if cap_re.search(text):
+            cap_hits += 1
+        if low_re.search(text):
+            low_hits += 1
+    return cap_re, (low_hits > 0 and low_hits * 4 >= cap_hits)
+
+
 def _doc_matches_ticker(
     raw_text: str,
     lowered: str,
@@ -902,10 +935,18 @@ def _doc_matches_ticker(
     *,
     is_tracked_or_curated: bool = True,
     industry_re: re.Pattern[str] | None = None,
+    name_cap_re: re.Pattern[str] | None = None,
+    name_requires_context: bool = False,
 ) -> bool:
+    if name_cap_re is not None:
+        name_hit = bool(name_cap_re.search(raw_text)) and (
+            not name_requires_context or _has_finance_or_industry_context(lowered, industry_re)
+        )
+    else:
+        name_hit = name_ascii_re is not None and bool(name_ascii_re.search(lowered))
     if (
         _matches_any_alias(raw_text, lowered, alias_matchers)
-        or (name_ascii_re is not None and name_ascii_re.search(lowered))
+        or name_hit
         or any(term in lowered for term in name_cjk_terms)
     ):
         return True
@@ -949,7 +990,9 @@ def find_direct_ticker_guids(
     excluded = excluded_by_sym.get(sym, set()) | excluded_by_sym.get(canonical_sym, set())
     verified = verified_by_sym.get(sym, set()) | verified_by_sym.get(canonical_sym, set())
     has_alias_override = bool(alias_terms)
+    docs = corpus.get("docs") or []
     name_ascii_re, name_cjk_terms = _company_name_matchers(company_name)
+    name_cap_re, name_requires_context = _single_word_name_guard(company_name, docs)
     industry_re = _compile_context_regex(context_terms)
     sym_alts = "|".join(re.escape(s) for s in sorted({sym, canonical_sym}))
     sym_pattern = re.compile(rf"(?<![A-Z0-9])(?:{sym_alts})(?![A-Z0-9])")
@@ -964,7 +1007,7 @@ def find_direct_ticker_guids(
     consolidated_notes = 0
     max_pr = 0.0
 
-    for doc in corpus.get("docs") or []:
+    for doc in docs:
         if not isinstance(doc, dict):
             continue
         guid = str(doc.get("guid") or "")
@@ -982,6 +1025,8 @@ def find_direct_ticker_guids(
             name_cjk_terms,
             is_tracked_or_curated=is_tracked_or_curated or has_alias_override,
             industry_re=industry_re,
+            name_cap_re=name_cap_re,
+            name_requires_context=name_requires_context,
         ):
             continue
         direct_guids.add(guid)
