@@ -11,7 +11,10 @@ describe('transactions table sorting', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
         document.body.innerHTML = `
             <table>
                 <tbody id="transactionBody"></tbody>
@@ -196,7 +199,10 @@ describe('transaction date filtering visibility guard', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
 
         jest.isolateModules(() => {
             ({ initTable } = require('../../../js/transactions/table.js'));
@@ -246,7 +252,10 @@ describe('composition ticker filters derived from table search', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
         document.body.innerHTML = `
             <div class="table-responsive-container">
                 <table>
@@ -356,7 +365,10 @@ describe('asset class filters', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
         document.body.innerHTML = `
             <div class="table-responsive-container">
                 <table>
@@ -514,7 +526,10 @@ describe('sort indicator vs row order sync', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
         setupDom();
 
         jest.isolateModules(() => {
@@ -694,7 +709,10 @@ describe('sort after table becomes visible with date range', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
 
         jest.isolateModules(() => {
             ({ initTable } = require('../../../js/transactions/table.js'));
@@ -767,7 +785,7 @@ describe('sort after table becomes visible with date range', () => {
         expect(document.querySelectorAll('#transactionBody tr')).toHaveLength(3);
 
         // Ensure terminal input is empty (post-command state)
-        document.getElementById('terminalInput').value = '';
+        /** @type {HTMLInputElement} */ (document.getElementById('terminalInput')).value = '';
 
         document.getElementById('header-security').click();
 
@@ -804,7 +822,10 @@ describe('sort after table visible - date parse robustness', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
         document.body.innerHTML = `
             <div class="table-responsive-container">
                 <table>
@@ -903,7 +924,7 @@ describe('sort after table visible - date parse robustness', () => {
         const originalDateParse = Date.parse;
         jest.spyOn(Date, 'parse').mockImplementation((val) => {
             // If a Date object is passed, simulate browser failure
-            if (val instanceof Date) {
+            if (/** @type {unknown} */ (val) instanceof Date) {
                 return NaN;
             }
             // If the string looks like Date.toString() output, simulate failure
@@ -935,7 +956,10 @@ describe('ticker alias filtering', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
         document.body.innerHTML = `
             <div class="table-responsive-container">
                 <table>
@@ -1140,7 +1164,9 @@ describe('displayTransactions fallback and dropdowns', () => {
             const keydownEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
             option.dispatchEvent(keydownEvent);
 
-            const input = document.getElementById('terminalInput');
+            const input = /** @type {HTMLInputElement} */ (
+                document.getElementById('terminalInput')
+            );
             expect(input.value).toBe('');
         });
     });
@@ -1229,7 +1255,9 @@ describe('displayTransactions fallback and dropdowns', () => {
             const keydownEvent = new KeyboardEvent('keydown', { key: ' ', bubbles: true });
             option.dispatchEvent(keydownEvent);
 
-            const input = document.getElementById('terminalInput');
+            const input = /** @type {HTMLInputElement} */ (
+                document.getElementById('terminalInput')
+            );
             expect(input.value).toBeDefined();
         });
     });
@@ -1242,7 +1270,10 @@ describe('hidden table deferral', () => {
 
     beforeEach(() => {
         jest.resetModules();
-        global.requestAnimationFrame = (cb) => cb();
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 0;
+        };
         document.body.innerHTML = `
             <div class="table-responsive-container is-hidden">
                 <table>
@@ -1294,5 +1325,31 @@ describe('hidden table deferral', () => {
         controller.refreshTableIfPending();
 
         expect(document.querySelectorAll('#transactionBody tr').length).toBe(2);
+    });
+
+    it('re-runs filterAndSort on show when markTableRefreshPending was called while hidden', () => {
+        const sample = [
+            {
+                transactionId: 1,
+                tradeDate: '2025-01-01',
+                orderType: 'Buy',
+                security: 'AAA',
+                quantity: '1',
+                price: '100',
+                netAmount: '100',
+            },
+        ];
+        setAllTransactions(sample);
+
+        const controller = initTable();
+        controller.markTableRefreshPending();
+        controller.refreshTableIfPending();
+        expect(document.querySelectorAll('#transactionBody tr').length).toBe(0);
+
+        const container = document.querySelector('.table-responsive-container');
+        container.classList.remove('is-hidden');
+        controller.refreshTableIfPending();
+
+        expect(document.querySelectorAll('#transactionBody tr').length).toBe(1);
     });
 });
