@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-17T14:39:31.289246+00:00",
-  "asOf": "2026-12-17",
+  "generatedAt": "2026-12-18T14:26:52.287908+00:00",
+  "asOf": "2026-12-18",
   "consecutiveEdgarErrors": {},
   "alerts": [
     {
@@ -8,16 +8,24 @@
       "severity": "CRITICAL",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 29.6% breaches cap (RICH)",
-      "detail": "weight 29.6% exceeds cap 25% + deadband 2.5% (zone: RICH)"
+      "title": "ANET weight 30.5% breaches cap (OVERVALUED)",
+      "detail": "weight 30.5% exceeds cap 25% + deadband 2.5% (zone: OVERVALUED)"
+    },
+    {
+      "id": "ZONE:ANET:OVERVALUED",
+      "severity": "CRITICAL",
+      "category": "valuation",
+      "ticker": "ANET",
+      "title": "ANET in OVERVALUED zone (held 30.5%)",
+      "detail": "weight 30.5%, E[CAGR] 3.8% below risk-free floor"
     },
     {
       "id": "CAP_BREACH:PDD",
       "severity": "WARN",
       "category": "sizing",
       "ticker": "PDD",
-      "title": "PDD weight 18.8% breaches cap (BUY)",
-      "detail": "weight 18.8% exceeds cap 15% + deadband 1.5% (zone: BUY)"
+      "title": "PDD weight 17.9% breaches cap (BUY)",
+      "detail": "weight 17.9% exceeds cap 15% + deadband 1.5% (zone: BUY)"
     },
     {
       "id": "CAP_POLICY_DRIFT:ANET",
@@ -25,7 +33,7 @@
       "category": "sizing",
       "ticker": "ANET",
       "title": "ANET cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.6% (25% x -54%) > 10%+2%"
+      "detail": "bear NAV hit 14.2% (25% x -57%) > 10%+2%"
     },
     {
       "id": "FILING:PDD:2026-12-09:6-K",
@@ -36,12 +44,36 @@
       "detail": "6-K filed 2026-12-09: https://www.sec.gov/Archives/edgar/data/1737806/000110465926135944/tm2631562d1_6k.htm"
     },
     {
+      "id": "FILING:PDD:2026-12-18:6-K",
+      "severity": "WARN",
+      "category": "event",
+      "ticker": "PDD",
+      "title": "PDD unreviewed 6-K (2026-12-18)",
+      "detail": "6-K filed 2026-12-18: https://www.sec.gov/Archives/edgar/data/1737806/000110465926138825/tm2632309d1_6k.htm"
+    },
+    {
+      "id": "PRICE_SHOCK:ANET",
+      "severity": "WARN",
+      "category": "market",
+      "ticker": "ANET",
+      "title": "ANET 2σ+ move (+15.9%, +2.0σ)",
+      "detail": "2026-12-07 -> 2026-12-14: +15.88% (z=+2.05); check thesis vs noise"
+    },
+    {
+      "id": "PRICE_SHOCK:CBRS",
+      "severity": "WARN",
+      "category": "market",
+      "ticker": "CBRS",
+      "title": "CBRS 2σ+ move (+34.4%, +2.3σ)",
+      "detail": "2026-12-07 -> 2026-12-14: +34.37% (z=+2.34); check thesis vs noise"
+    },
+    {
       "id": "ZONE:NVDA:DEEP_VALUE",
       "severity": "OPPORTUNITY",
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 6.4%, E[CAGR] 21.5%, Geo 17.1%"
+      "detail": "weight 6.9%, E[CAGR] 18.7%, Geo 14.4%"
     },
     {
       "id": "ZONE:VT:DEEP_VALUE",
@@ -49,7 +81,7 @@
       "category": "valuation",
       "ticker": "VT",
       "title": "VT entered DEEP_VALUE zone",
-      "detail": "weight 27.2%, E[CAGR] 14.5%, Geo 13.8%"
+      "detail": "weight 26.7%, E[CAGR] 13.9%, Geo 13.2%"
     }
   ]
 }

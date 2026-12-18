@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-17T14:39:11.450457+00:00",
+        "asOf": "2026-12-18T14:26:32.068997+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 239.68,
-        "eps": 10.6,
+        "price": 239.36,
+        "eps": 11.99,
         "forwardEps": 22.3045,
-        "pe": 22.6113,
-        "forwardPe": 10.7458,
-        "pegRatio": 0.27,
+        "pe": 19.9633,
+        "forwardPe": 10.7314,
+        "pegRatio": 0.32,
         "beta": 1.412,
-        "marketCap": 30226477056.0,
-        "enterpriseValue": 26087587840.0,
+        "marketCap": 30186123264.0,
+        "enterpriseValue": 27254122496.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-17T14:39:05.273601+00:00",
-        "fiftyDayAverage": 251.6824,
-        "twoHundredDayAverage": 320.1359,
-        "averageVolume": 3005826.0,
-        "averageDailyVolume10Day": 2819050.0,
+        "marketDataUpdatedAt": "2026-12-18T14:26:25.279515+00:00",
+        "fiftyDayAverage": 249.0382,
+        "twoHundredDayAverage": 319.9795,
+        "averageVolume": 3020876.0,
+        "averageDailyVolume10Day": 2901700.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
-        "evToEbitda": 15.3339,
+        "evToEbitda": 16.0196,
         "nextEarningsDate": "2026-10-26",
         "consensusEpsCagr2y": 1.5637,
         "netShareChange3y": -0.0204,
@@ -68,7 +68,7 @@
             "currentPePercentile": 0.085
         },
         "insiderActivity": {
-            "asOf": "2026-12-17",
+            "asOf": "2026-12-18",
             "buys90d": 0,
             "sells90d": 9,
             "netShares90d": -43514.0,
@@ -116,7 +116,7 @@
         }
     },
     "risk": {
-        "volatility": 0.8151,
+        "volatility": 0.8164,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -234,8 +234,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0489,
-        "expectedMultiple": 1.2694,
+        "expectedCagr": 0.0492,
+        "expectedMultiple": 1.2711,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,

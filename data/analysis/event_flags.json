@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-17T14:39:30.830980+00:00",
+  "generatedAt": "2026-12-18T14:26:51.913167+00:00",
   "flags": [
+    {
+      "ticker": "PDD",
+      "kind": "filing",
+      "form": "6-K",
+      "date": "2026-12-18",
+      "url": "https://www.sec.gov/Archives/edgar/data/1737806/000110465926138825/tm2632309d1_6k.htm"
+    },
     {
       "ticker": "PDD",
       "kind": "filing",
