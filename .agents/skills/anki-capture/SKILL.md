@@ -38,7 +38,7 @@ cd ~/dev/networking && export PYTHONPATH=~/dev/networking
 
 # 0. Optional: reuse existing 金融 hub concept names verbatim (builds PageRank edges;
 #    AnkiGraphBridge indexes both English and CJK concept titles)
-~/dev/networking/venv/bin/python ~/dev/anki/graph/analyze.py --deck F --top 20 --hubs
+~/dev/anki/.venv/bin/python3 ~/dev/anki/graph/analyze.py --deck F --top 20 --hubs
 # 0b. Optional: prioritize high-PageRank retention-gap hubs (falls back to staged
 #     ~/dev/anki exports offline when AnkiConnect is closed)
 ~/dev/networking/venv/bin/python ~/dev/networking/tools/research/anki_retention.py --gaps --top 10
