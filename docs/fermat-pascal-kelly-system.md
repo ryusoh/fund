@@ -633,7 +633,12 @@ $$
       (`8-K`, `10-Q`, `10-K`, `S-1`, `424B4`), journal `review_date`s, and
       upcoming `market.nextEarningsDate` (`earnings_upcoming`) to emit
       `data/analysis/event_flags.json` (with structured `errors[]`,
-      `edgarCheckedCount`, and optional `edgarSkippedReason` telemetry).
+      `edgarCheckedCount`, and optional `edgarSkippedReason` telemetry). Filing
+      acknowledgments live in each `data/analysis/<TICKER>.json` `reviewed_filings[]`
+      entry (`url`, `reviewed_date`, and `note`); matching requires the exact filing
+      URL, so `/thesis-update` records each explicitly reviewed trigger and regenerates
+      `event_flags.json`. `edgarSkippedReason` means EDGAR coverage was skipped (for
+      example, when `SEC_USER_AGENT` is unset), not that no filings exist.
     - `scripts/analysis/risk_alerts.py` (`make risk-alerts`) evaluates
       Munger-calibrated Gate 1, valuation zones (`OVERVALUED`/`DEEP_VALUE`),
       `MACRO_STATE_PROB_DRIFT` (divergent probabilities across tickers sharing a

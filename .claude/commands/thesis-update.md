@@ -123,6 +123,14 @@ shrink the anchor):
       session references via
       `venv/bin/python -m scripts.analysis.provenance record --ticker <TICKER> --date <YYYY-MM-DD> --provider <PROVIDER> --session-id <ID> --artifact-path <DOCS_PATH>`
       into gitignored `.agents/state/session_index.json`.
+    - For every filing trigger explicitly reviewed during the update, append
+      `{url, reviewed_date, note}` to `reviewed_filings[]` so the event scanner
+      acknowledges that exact filing URL rather than clearing the whole ticker;
+      use the review date and a concise disposition note. Regenerate the derived
+      payload with
+      `venv/bin/python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json`
+      (prefix `SEC_USER_AGENT="<Name> <email>"` when available), and report any
+      `edgarSkippedReason` as skipped EDGAR coverage, not a clean no-filings result.
     - If `scenarios`, `drivers`, or `overrides.eps` changed, re-run
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
       (prefix `SEC_USER_AGENT="<Name> <email>"` when refreshing SEC XBRL
