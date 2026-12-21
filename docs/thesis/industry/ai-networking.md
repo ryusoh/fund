@@ -67,7 +67,7 @@ The industry is defined by two interlocking structural dynamics:
 ### 2.3 Optical Interconnect Layer
 
 - Optical transceivers (800G/1.6T OSFP and QSFP-DD) represent up to 30–40% of the total network bill of materials in AI clusters.
-- **LPO vs. DSP**: Linear Pluggable Optics eliminate the power-hungry DSP, reducing latency and cutting transceiver power consumption by ~50%. However, LPO requires pristine signal integrity and close tuning with the host switch SerDes.
+- **LPO vs. DSP vs. XPO vs. CPO**: Linear Pluggable Optics (LPO) eliminate the DSP to cut latency and transceiver power ~50%, but require pristine signal integrity. Ahead of OFC 2026 (March 2026), an Arista-led open MSA (with Microsoft, Marvell, and 100+ partners) launched **XPO (eXtra-dense Pluggable Optics)**: 12.8 Tbps/module (`64×200G`), 400W+ liquid-cooled cold plate, and 204.8 Tbps in `1OU` (`4×` OSFP density), positioning field-pluggable optics as a serviceable alternative to Co-Packaged Optics (CPO, e.g., Broadcom Tomahawk 6-Davisson and NVIDIA Photonics). For switch vendors, XPO protects chassis share rather than creating a standalone transceiver revenue stream (module BOM accrues to Coherent, InnoLight, Lumentum, Marvell, and Broadcom).
 
 ---
 

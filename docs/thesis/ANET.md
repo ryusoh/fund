@@ -120,7 +120,7 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 
 - Capital allocation:
     - No debt; large net cash.
-    - Uses cash for R&D, tuck-in M&A (campus/SD-WAN/security), and share buybacks.
+    - Uses cash for R&D, tuck-in M&A (campus/SD-WAN/security — incl. the `~$300M` VeloCloud SD-WAN carve-out from Broadcom closed `2025-07-01`), and share buybacks.
     - No dividend so far.
 
 - Alignment:
@@ -311,6 +311,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 - **Reconciliation**: ~22.2% EPS CAGR from actual FY2025 EPS of **$2.75** — above the scenario's `epsCagr` 0.15. Q3 passed the first revenue/margin reconciliation, and the FY2030 driver output ($7.49) aligns numerically with the current 5-year rolling base path ($3.73 × 1.15⁵ = $7.50) — however, that alignment is a horizon coincidence (FY2030 is ~4y away from Dec 2026 vs rolling 5y reaching late FY2031), and the build still embeds unproven terminal AI share and management's FY2027 targets. Roll the driver build forward to FY2031 upon FY2026 10-K publication (Feb 2027).
 - **Falsification drivers** (registered as dated predictions, swept by `prediction_sweeper.py`): `anet-ai-fabrics-fy26` (≥$3.5B), `anet-campus-fy26` (≥$1.25B), `anet-fy26-revenue-guide` (≥$12.6B), `anet-third-10pct-customer-fy26`, `anet-fy27-revenue-guide` (≥$18.5B), `anet-fy27-ai-fabrics` (≥$7B), `anet-fy27-campus` (≥$2B).
 - **Scale-up Ethernet (ESUN) call option (not capitalized in Base):** Industry forecasts (Dell'Oro mid-2026, Crehan Jan 2026) and Arista's updated `$200B–$220B` 2030 open-Ethernet TAM put scale-up at >50% of AI back-end switch spend by 2030. Management excludes scale-up from FY2027 guidance (H2 2027 pilots via `Etherlink SU-144`; 2028+ production; switches/EOS only, no integrated rack SKU) against `NVLink Fusion`, `UALink`, and single-digit-margin ODM/white-box alternatives (`Celestica DS6010`). Kept inside **Bull** until commercial conversion proves share and margin; tracked via `anet-esun-scaleup-pilots-2027`. Revisit adding a separate, margin-haircutted `ai-scale-up` leg when rolling `drivers` to FY2031 at the FY2026 10-K (Feb 2027).
+- **Scale-across split & adjacent-moat tracking (planned FY2031 roll):** Split `ai-backend` into separate `ai-scale-out` and `ai-scale-across` legs upon FY2026 10-K publication (Feb 2027) — FY2026 mix is ~70/30 rising to `≥ 1/3`+ in FY2027 (`≥ $2.3B` of the `$7B` guide), and multi-region DCI (`7800R4` / `Jericho 3-AI/4`) carries higher routing/EOS stickiness than intra-rack scale-up, making the current `8.74%` combined post-2027 CAGR (`$7B → $9B`) the key Base line to re-test. **Network security (`AGNI`, `Awake NDR`, `MSS`, `VeloCloud` SD-WAN)** stays embedded in `campus` + `service` (no standalone security revenue disclosure; acts as moat/GM defense against Cisco/HPE, with post-Broadcom VeloCloud MSP contract integration as a watch item).
 
 #### 4.3.3 Why these numbers are reasonable
 
@@ -674,6 +675,8 @@ Detailed notes live under `docs/thesis/ANET/`.
 
 - Unresolved uncertainties:
     - ESUN scale-up Ethernet (`Etherlink SU-144`): will H2 2027 pilots convert to 2028+ branded EOS orders above 62% GM, or accrue mainly to `NVLink Fusion`, `UALink`, and Broadcom+ODM white-box racks (`Celestica DS6010`)? Tracked by `anet-esun-scaleup-pilots-2027`.
+    - Optical architecture (`LPO / XPO / CPO`): will the Arista-led **XPO** liquid-cooled pluggable MSA (`12.8 Tbps/module`, `204.8 Tbps` in `1OU`, launched March 2026) defend branded switch chassis share and serviceability against Broadcom `Tomahawk 6-Davisson` / NVIDIA Photonics **CPO** (note: optical-module BOM accrues to transceiver/DSP suppliers, not Arista)?
+    - VeloCloud integration & enterprise security bundling (`AGNI` / `Awake NDR` / `MSS`): can Arista resolve post-Broadcom MSP contract friction and sustain `Cognitive Campus` expansion past ~5% share?
     - Durability of Arista’s AI share vs NVDA/ODMs over a full cycle.
     - Realistic campus/enterprise scale by 2030+.
     - Whether Ethernet fully dominates AI fabrics or alternative architectures gain share.
