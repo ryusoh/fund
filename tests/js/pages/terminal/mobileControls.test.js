@@ -8,7 +8,7 @@ jest.mock('../../../../js/transactions/state.js', () => ({
 }));
 
 jest.mock('../../../../js/transactions/dataLoader.js', () => ({
-    ensurePerformanceSeries: jest.fn(),
+    ensurePerformanceSeries: jest.fn(async () => ({})),
 }));
 
 jest.mock('../../../../js/transactions/layout.js', () => ({
@@ -28,11 +28,11 @@ async function flushMicrotasks() {
 }
 
 function swipe(section, { fromX, toX, fromY = 100, toY = 100 }) {
-    const touchStart = new Event('touchstart', { bubbles: true });
+    const touchStart = /** @type {any} */ (new Event('touchstart', { bubbles: true }));
     touchStart.touches = [{ clientX: fromX, clientY: fromY }];
     section.dispatchEvent(touchStart);
 
-    const touchEnd = new Event('touchend', { bubbles: true });
+    const touchEnd = /** @type {any} */ (new Event('touchend', { bubbles: true }));
     touchEnd.changedTouches = [{ clientX: toX, clientY: toY }];
     section.dispatchEvent(touchEnd);
 }
@@ -169,7 +169,7 @@ describe('mobileControls', () => {
         function deferPerformanceData() {
             const resolvers = [];
             const stateModule = require('../../../../js/transactions/state.js');
-            stateModule.whenPerformanceDataReady.mockImplementation(
+            /** @type {any} */ (stateModule.whenPerformanceDataReady).mockImplementation(
                 () =>
                     new Promise((resolve) => {
                         resolvers.push(resolve);
@@ -237,7 +237,7 @@ describe('mobileControls', () => {
 
     describe('pinch timeline controls', () => {
         function dispatchTouch(section, type, touches, changedTouches = touches) {
-            const event = new Event(type, { bubbles: true, cancelable: true });
+            const event = /** @type {any} */ (new Event(type, { bubbles: true, cancelable: true }));
             event.touches = touches;
             event.changedTouches = changedTouches;
             section.dispatchEvent(event);

@@ -5,7 +5,7 @@ jest.mock('../../../js/transactions/dataLoader.js', () => {
     const actual = jest.requireActual('../../../js/transactions/dataLoader.js');
     return {
         .../** @type {Record<string, any>} */ (actual),
-        ensurePerformanceSeries: jest.fn(),
+        ensurePerformanceSeries: jest.fn(async () => ({})),
     };
 });
 
