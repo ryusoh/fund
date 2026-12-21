@@ -139,7 +139,7 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 #### 4.2.3 Why these numbers are reasonable
 
 - EPS CAGR rationale (`0.25`): Compounding `25%`/yr from `$8.70` reaches `$26.55` in FY31 — only modestly above management's `$21.50` FY27 Non-GAAP target once SBC and post-2027 deceleration are factored in.
-- Exit PE rationale (`18`): Matches the top end of CLS's historical `7.7x–17.2x` trading band, crediting higher HPS/JDM engineering mix while respecting EMS capital intensity.
+- Exit PE rationale (`24`): Credits a hybrid HPS/JDM AI-networking re-rating if 2028+ FCF inflects strongly positive, while remaining well below `ANET`'s branded EOS multiple (`48x`) and Yahoo's 94-week AI-peak P25 (`32.3x`).
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
@@ -167,7 +167,7 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 #### 4.3.3 Why these numbers are reasonable
 
 - EPS CAGR rationale (`0.14`): Reflects genuine 2027 scaling off the `$8.70` 4Q-trailing base followed by post-peak cycle digestion rather than extrapolating 90% YoY growth linearly for five years.
-- Exit PE rationale (`13.5`): Squarely inside CLS's historical `10x–15x` EMS/JDM valuation band and peer group (Jabil/Flex/Sanmina) given high customer concentration and capital intensity.
+- Exit PE rationale (`17`): Modest premium over legacy commodity EMS bands (`10x–15x`) for HPS/JDM engineering mix, while staying below `VT`/`GOOG`/`NVDA` (`20x`) given `85%` customer concentration and capital intensity.
 
 #### 4.3.4 Evidence & supporting material (Base)
 
@@ -189,13 +189,13 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 #### 4.4.2 Key assumptions
 
 - Revenue / volume: Revenue stagnates or retreats toward `$18B–$22B` as custom compute programs multi-source and switching slows.
-- Margin structure: Unabsorbed fixed D&A, inventory write-downs, and price concessions compress operating margin back toward `~4.5%`, cutting Operating EPS `-8%`/yr (`~$5.73` by FY31).
+- Margin structure: Unabsorbed fixed D&A, inventory write-downs, and price concessions compress operating margin back toward `~4.5%–5.0%`, cutting Operating EPS `-5%`/yr (`~$6.73` by FY31).
 - Capital allocation: Working-capital unwind (`A/P` normalization + A/R factoring withdrawal) consumes cash reserves; buybacks remain suspended.
 
 #### 4.4.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`-0.08`): Consistent with historical EMS cyclical down-cycles (plus `FY25` Enterprise `-19%` YoY drop on a single hyperscaler transition) amplified by new fixed PP&E depreciation.
-- Exit PE rationale (`10`): Trough-to-mid EMS cyclical multiple (`7.7x–12x` historical trough band).
+- EPS CAGR rationale (`-0.05`): Consistent with historical EMS cyclical down-cycles amplified by new fixed PP&E depreciation without triple-counting an extreme left tail alongside Bear probability and multiple compression.
+- Exit PE rationale (`12`): Low-band EMS/JDM cyclical multiple (`7.7x–12x` historical trough band).
 
 #### 4.4.4 Evidence & supporting material (Bear)
 
@@ -282,6 +282,18 @@ Detailed evidence stream is maintained in `data/analysis/CLS.evidence.jsonl`; re
 - Initial deep-research dossier: `docs/research/tickers/cls-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-21 – FEP Gap Audit (`/thesis-update CLS gap`)
+
+- What happened:
+    - Refreshed market data via `sync_configs --ticker CLS` (`$243.80`, `+20.5%` from `$202.33` on `2026-12-14`, `sigma = 81.28%`, `dividendYield = 0.0%`). Engine outputs: **`Zone: RICH`**, `expectedMultiple = 1.2480x`, `expectedCagr = 4.53%` (`Geo = 0.03%`), `V_buy = $172.65`, `V_fair = $222.07`, `fullKelly = 0.0%`, `scaledKelly = 0.0%` (`w_curr = w_rec = 0.0%`, no sizing drift).
+    - No new operating SEC filings since Oct 30, 2026; audited all 8 `2026-12-02` Form 4 filings directly on EDGAR and confirmed every transaction is RSU vesting (`M`) + mandatory tax withholding (`F`), not discretionary open-market selling.
+    - Triaged Step 0 hygiene flags: kept `overrides.eps = $8.70` pinned (verified 4Q trailing ex-TRS/incl. after-tax SBC on `126.11M` post-offering shares; Q1–Q3 normalized op NI `$7.05/sh` + Q4 guided midpoint `~$3.32` post-SBC implies `~$10.38` FY2026E, so Yahoo `market.eps = $11.99` overshoots even FY2026 Non-GAAP guidance `$11.55`); rejected substituting FY2027 `forwardEps` (`$22.30`) or raising Bull `exitPe` toward Yahoo's 94-week AI-peak P25 (`32.3x`); explained why screener `FAT_PITCH` (`79.1`) conflicts with `RICH` (static `10.93x` forward P/E and trailing `2.89%` FCF yield ignoring negative 2027 FCF and `$700.8M` A/R factoring).
+    - Justified `SCENARIO_CONSENSUS_GAP` (FY+1 consensus `$21.78`, `n=9`, `+12.5%` 90d vs. Base `+14.0%` → `$16.75` FY31 EPS, `-6.35%/yr` 4Y fade from FY+1): retains deliberate fade for negative 2027 FCF (`$1.5B–$2.0B` CapEx), `$700.8M` off-BS sold A/R, `12.4%` inventory deposit coverage, `85%` top-10 concentration under cancellable POs, rising D&A, and Thailand 2027–2029 tax-holiday expirations, aligned with peer fade discipline (`NVDA` 2Y consensus `+98.8%` vs. Base `+12%`).
+- Impact on scenarios:
+    - No numeric scenario changes (`20/55/25`, `25%/14%/-5%`, `24x/17x/12x`, `overrides.eps = $8.70`, `thesis_intact_probability = 0.72` unchanged). Cleaned up stale pre-audit prose (`18x`/`13.5x`/`-8%`/`10x`) in §4.2.3–§4.4.3 and `CLS.json` scenario `notes`.
+- Action:
+    - `WATCH` (`0` shares); next review after Q4/FY2026 results (`2027-02-05`).
 
 #### 2026-12-14 – Scenario calibration audit against cross-sectional anchors
 

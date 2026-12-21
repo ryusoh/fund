@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-18T14:26:32.068997+00:00",
+        "asOf": "2026-12-21T06:18:43.096695+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 239.36,
+        "price": 243.8,
         "eps": 11.99,
         "forwardEps": 22.3045,
-        "pe": 19.9633,
-        "forwardPe": 10.7314,
+        "pe": 20.3336,
+        "forwardPe": 10.9305,
         "pegRatio": 0.32,
         "beta": 1.412,
-        "marketCap": 30186123264.0,
-        "enterpriseValue": 27254122496.0,
+        "marketCap": 30746058752.0,
+        "enterpriseValue": 27814057984.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-18T14:26:25.279515+00:00",
-        "fiftyDayAverage": 249.0382,
-        "twoHundredDayAverage": 319.9795,
-        "averageVolume": 3020876.0,
-        "averageDailyVolume10Day": 2901700.0,
+        "marketDataUpdatedAt": "2026-12-21T06:18:41.254103+00:00",
+        "fiftyDayAverage": 246.7836,
+        "twoHundredDayAverage": 319.8693,
+        "averageVolume": 3004229.0,
+        "averageDailyVolume10Day": 2803340.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
-        "evToEbitda": 16.0196,
+        "evToEbitda": 16.3487,
         "nextEarningsDate": "2026-10-26",
         "consensusEpsCagr2y": 1.5637,
         "netShareChange3y": -0.0204,
@@ -116,7 +116,7 @@
         }
     },
     "risk": {
-        "volatility": 0.8164,
+        "volatility": 0.8128,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -145,7 +145,7 @@
                 "exitPe": 24.0,
                 "exitPeSigma": null
             },
-            "notes": "Hyperscaler AI capex sustains multi-year expansion; CLS executes the FY2027 $40.0B / 9.0% adjusted operating margin ramp across Google TPU, OpenAI Jalapeno, AMD Helios, and 1.6T/3.2T Tomahawk HPS switches; FCF inflects strongly positive in 2028+ as CapEx normalizes, compounding normalized Operating EPS toward ~$26.55 by FY2031 at top-of-band 18x exit P/E."
+            "notes": "Hyperscaler AI capex sustains multi-year expansion; CLS executes the FY2027 $40.0B / 9.0% adjusted operating margin ramp across Google TPU, OpenAI Jalapeno, AMD Helios, and 1.6T/3.2T Tomahawk HPS switches; FCF inflects strongly positive in 2028+ as CapEx normalizes, compounding normalized Operating EPS toward ~$26.55 by FY2031 at a 24x exit P/E (hybrid HPS/JDM re-rating, below ANET/historical AI-peak P25)."
         },
         {
             "id": "base",
@@ -160,7 +160,7 @@
                 "exitPe": 17.0,
                 "exitPeSigma": null
             },
-            "notes": "Hyperscaler AI switching and custom compute scale strongly through 2027 before moderating under multi-sourcing (Foxconn, Quanta, Accton), NVIDIA Spectrum-X bundling, contractual price-downs, rising D&A on $2.5B-$3.0B cumulative CapEx, and Thailand 2027-2029 tax-holiday expirations. Revenue reaches ~$35.5B by FY2031 at ~7.5% post-SBC operating margin (~5.95% net margin), compounding normalized Operating EPS at 14%/yr to ~$16.76 at a mid-band 13.5x EMS/JDM multiple.",
+            "notes": "Hyperscaler AI switching and custom compute scale strongly through 2027 before moderating under multi-sourcing (Foxconn, Quanta, Accton), NVIDIA Spectrum-X bundling, contractual price-downs, rising D&A on $2.5B-$3.0B cumulative CapEx, and Thailand 2027-2029 tax-holiday expirations. Revenue reaches ~$35.5B by FY2031 at ~7.5% post-SBC operating margin (~5.95% net margin), compounding normalized Operating EPS at 14%/yr to ~$16.76 at a 17x exit P/E (below VT/GOOG 20x given concentration and capital intensity).",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -230,12 +230,12 @@
                 "exitPe": 12.0,
                 "exitPeSigma": null
             },
-            "notes": "Hyperscaler capex digestion or top-customer in-sourcing/multi-sourcing hits cancellable POs against $4.51B inventory (12.4% deposit-backed), $5.04B stretched A/P, $700.8M off-BS sold A/R, and $450M+ annual D&A; operating margins revert toward ~4.5%, compressing Operating EPS at -8%/yr (~$5.73) at a 10x trough EMS multiple."
+            "notes": "Hyperscaler capex digestion or top-customer in-sourcing/multi-sourcing hits cancellable POs against $4.51B inventory (12.4% deposit-backed), $5.04B stretched A/P, $700.8M off-BS sold A/R, and $450M+ annual D&A; operating margins revert toward ~4.5%-5.0%, compressing Operating EPS at -5%/yr (~$6.73) at a 12x trough-to-low EMS/JDM multiple."
         }
     ],
     "derived": {
-        "expectedCagr": 0.0492,
-        "expectedMultiple": 1.2711,
+        "expectedCagr": 0.0453,
+        "expectedMultiple": 1.248,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,
@@ -266,7 +266,7 @@
             "Identities and contractual termination/inventory protections of the 35%, 17%, and 14% CCS customers, and extent of Google TPU v7/8th-gen multi-sourcing to Foxconn, Quanta, and Inventec.",
             "Post-2027 effective tax rate trajectory as Thailand income tax holidays expire in 2027-2029 alongside U.S. capacity ramp in Fort Worth and Richardson, Texas."
         ],
-        "as_of": "2026-12-14T00:00:00Z",
+        "as_of": "2026-12-21T00:00:00Z",
         "thesis_intact_probability": 0.72
     },
     "reviewed_filings": [
@@ -479,6 +479,24 @@
             "alternatives_rejected": [
                 "Leave Bull at 18x / Base 13.5x / Bear 10x (rejected: compresses E[CAGR] to 2.2% despite +14% Base CAGR and 107% 2Y consensus).",
                 "Anchor exit P/Es near peak 32x-42x AI historical P/E (rejected: EMS/JDM hardware asset intensity warrants conservative 17x Base below VT/GOOG 20x)."
+            ],
+            "expected_outcomes": {
+                "cycle_moderation_base": 0.55,
+                "capex_pause_wc_bullwhip": 0.25,
+                "ai_ramp_fcf_inflection": 0.2
+            },
+            "review_date": "2027-02-05",
+            "artifact_path": "docs/thesis/CLS.md"
+        },
+        {
+            "date": "2026-12-21",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "FEP gap audit (/thesis-update CLS gap) after +20.5% weekly rebound from $202.33 (2026-12-14) to $243.80 (sigma=81.28%, dividendYield=0.0%, currency=USD) with no new operating SEC filings since Oct 30, 2026. Engine outputs: Zone RICH, expectedMultiple 1.2480x, expectedCagr 4.53% (Geo 0.03%), V_buy $172.65, V_fair $222.07, fullKelly 0.0%, scaledKelly 0.0% (w_curr=w_rec=0.0%, zero sizing drift). Triaged all Step 0 hygiene flags: (1) EPS_OVERRIDE_DRIFT (-27.4%, $8.70 vs Yahoo market.eps $11.99) — kept $8.70 pinned as verified 4Q trailing Normalized Operating EPS ex-TRS/incl. after-tax SBC on 126.11M post-offering shares (Q1-Q3 norm op NI $889.4M / $7.05 per share + Q4 guided midpoint ~$3.32 post-SBC implies ~$10.38 FY2026E, so Yahoo $11.99 overshoots even FY2026 Non-GAAP guidance $11.55); (2) FWD_EPS_DIVERGENCE (+156.4%, forwardEps $22.30 vs $8.70; cf V_buy $442.62, E[CAGR] 26.2%, 1/2K 10.9%) and STREET_REVISION_SHIFT (FY+1 $21.78, n=9, +12.5% 90d, 8 up/0 down 30d) — forwardEps reflects the one-year FY2027 guidance step-function ($40.0B / $21.50 Non-GAAP), so substituting it into a 5Y compounding base double-counts 2027 growth; (3) SCENARIO_CONSENSUS_GAP (FY+1 $21.78 +88.2% YoY vs Base +14.0%, implied Y3-5 fade -8.4%/yr; 4Y CAGR from $21.78 to FY31 Base $16.75 is -6.35%/yr) — explicitly retained because FY2027 guidance embeds peak-cycle scale ahead of negative 2027 FCF ($1.5B-$2.0B CapEx), $700.8M off-BS sold A/R factoring, $4.51B inventory (12.4% deposit-backed), 85% top-10 concentration under cancellable POs, rising D&A, and Thailand 2027-2029 tax-holiday expirations, consistent with peer fade discipline (NVDA 2Y consensus +98.8% vs Base +12%); (4) EXIT_PE_ANCHOR_DRIFT (Bull 24x < curr 28.0x & P25 32.3x) — rejected chasing Yahoo's 94-week AI re-rating sample (peMedian 41.8x) on an EMS/JDM hardware business; (5) SCREENER_VALUATION_CONFLICT (screener FAT_PITCH 79.1 vs RICH) — screener scores static forwardPE 10.93x and trailing fcfYield 2.89% while ignoring negative 2027 FCF and A/R factoring. Rejected market-implied expectations at $243.80 (V_fair 6.5%: g_base* 18.0%, p_bear* 15.0%, exitPe* 20.2x; V_buy 12.0%: g_base* 28.2%, p_bear* -17.1%, exitPe* 30.6x) and held scenarios unchanged (synced stale scenario notes text only). Audited Dec 2, 2026 Form 4 filings: all 8 executive filings are M/F RSU vest + tax-withholding entries, not open-market discretionary sales.",
+            "alternatives_rejected": [
+                "Substitute forwardEps ($22.30) or FY2026 run-rate (~$10.38) into overrides.eps to chase the +20.5% rebound (rejected: double-counts peak FY2027 step-function growth or pre-empts Q4/FY2026 10-K filing).",
+                "Raise Bull exitPe toward Yahoo's 94-week P25 (32.3x) to clear EXIT_PE_ANCHOR_DRIFT (rejected: conflates a 1.8Y AI momentum sample with durable EMS/JDM hardware terminal valuation).",
+                "Raise Base FY31 EPS above the $21.50 FY2027 Non-GAAP guide to close SCENARIO_CONSENSUS_GAP (rejected: unverified multi-year durability given negative 2027 FCF, $700.8M sold A/R, 85% top-10 concentration, and >52% existing ai_capex cluster exposure)."
             ],
             "expected_outcomes": {
                 "cycle_moderation_base": 0.55,
