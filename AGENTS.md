@@ -26,6 +26,10 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
   `git branch --show-current` right before every commit.
 - **No tracked scratch:** Keep probes/throwaway harnesses under `scratch/`
   (gitignored), never in tracked files.
+- **SEC/EDGAR identity:** Before event-scanner, filings-adapter, or XBRL commands,
+  run `source .agents/state/sec_user_agent.sh` when that gitignored file exists;
+  it supplies the real `SEC_USER_AGENT`. If absent, report skipped EDGAR coverage
+  and ask for a name/email — never invent or track the identity.
 
 ## Hard Invariants
 
