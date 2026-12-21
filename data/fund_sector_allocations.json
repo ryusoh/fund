@@ -1,16 +1,16 @@
 {
     "VT": {
-        "Technology": 31.3,
-        "Financials": 16.47,
-        "Industrials": 10.29,
-        "Healthcare": 9.68,
-        "Consumer Cyclical": 8.7,
-        "Communication Services": 6.76,
-        "Consumer Defensive": 4.73,
-        "Energy": 4.64,
-        "Basic Materials": 3.26,
-        "Utilities": 2.29,
-        "Real Estate": 1.88
+        "Technology": 29.35,
+        "Financials": 16.9,
+        "Industrials": 10.44,
+        "Healthcare": 9.92,
+        "Consumer Cyclical": 9.31,
+        "Communication Services": 7.16,
+        "Consumer Defensive": 5.07,
+        "Energy": 4.18,
+        "Basic Materials": 3.3,
+        "Utilities": 2.36,
+        "Real Estate": 2.01
     },
     "VOO": {
         "Technology": 33.59,
