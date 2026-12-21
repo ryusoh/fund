@@ -102,15 +102,19 @@ Today complexity is policed by a persona's manual labour, not by the gate.
 
 ### 2. Diff-scoped mutation testing, non-blocking then ratcheted (high value, real cost)
 
-**Status (2026-07-25):** landed, manual/scheduled-only. JS: StrykerJS
-(`@stryker-mutator/core` + `jest-runner` 9.6.1, `stryker.config.mjs`,
-incremental mode). Python: mutmut 3.6.0 (`[tool.mutmut]` in `pyproject.toml`).
+**Status (2026-12-21):** active, manual/scheduled-only. JS: StrykerJS
+(`@stryker-mutator/core` + `jest-runner` 10.1.1, `stryker.config.mjs`,
+`coverageAnalysis: 'perTest'`, incremental mode). Python: mutmut
+(`>=3.6` locally / `3.10` in CI, `[tool.mutmut]` in `pyproject.toml`).
 Wired as `make mutate-js MUTATE=js/utils/host.js` /
 `make mutate-py SCOPE='scripts.utils.security_utils.*'` — **not** in
 `make verify` / `make precommit-fix` — plus a weekly scheduled workflow
-(`.github/workflows/mutation-testing.yml`, Sunday 04:42 UTC, diff-scoped to
-files changed in the last 7 days, uploads reports as artifacts, never gates
-PRs). Ratchet: `mutation-ratchet.json` floors + `scripts/check_mutation_ratchet.py`
+(`.github/workflows/mutation-testing.yml`, Sunday 04:42 UTC) split into
+independent `mutation-js` and `mutation-py` jobs so a failure or timeout in one
+ecosystem never blocks or freezes the other's cache. JS scopes to changed line
+ranges via `scripts/mutation_diff_scope.py` (7-day `git diff -U0`), uploads
+`mutation-reports-js` / `mutation-reports-py` artifacts, and never gates PRs.
+Ratchet: `mutation-ratchet.json` floors + `scripts/check_mutation_ratchet.py`
 (covered by `tests/python/test_check_mutation_ratchet.py`); floors are `null`
 (report-only) until seeded from real scheduled runs via
 `make mutate-ratchet-update`.
@@ -132,11 +136,21 @@ PRs). Ratchet: `mutation-ratchet.json` floors + `scripts/check_mutation_ratchet.
 - npm `overrides.minimatch: ^3.1.2` broke Stryker's ESM `import { minimatch }`
   (v3 has no named export) — scoped exception added:
   `overrides["@stryker-mutator/core"].minimatch: ~10.2.4`.
-- Stryker `coverageAnalysis: 'perTest'` is **not usable here**: six test files
-  pin `@jest-environment jsdom` via docblock, overriding the config-level
-  environment, and plain jsdom can't report coverage to Stryker (dry run dies
-  with "Missing coverage results"). Shipped `'off'` (full suite per mutant,
-  ~3s each) — fine for diff-scoped weekly runs.
+- Stryker `coverageAnalysis: 'perTest'` requires tests to run under Stryker's
+  wrapped `testEnvironment`. Six redundant `@jest-environment jsdom` docblocks
+  were removed (`jsdom` is already the default in `package.json`), and the two
+  `@jest-environment node` suites (`coreMountainFill.test.js`,
+  `worker/index.test.js`) plus raw-source `cursor_init_timing.test.js` (which
+  reads `js/cursor-init.js` with `fs.readFileSync` and breaks under Stryker
+  instrumentation) are excluded via `jest.config.testPathIgnorePatterns` in
+  `stryker.config.mjs`. Guarded by
+  `tests/python/test_mutation_testing_workflow.py` (fails on new unignored
+  `@jest-environment` docblocks).
+- Whole-file diff scoping expanded active 7-day JS diffs (40–52 files) to
+  24k–28k mutants and hit the 120-minute timeout under `'off'`.
+  `scripts/mutation_diff_scope.py` emits Stryker `file.js:start-end` hunks from
+  `git diff -U0` (24,702 → 3,171 mutants on the same window; `perTest` runs
+  ~1.3 tests/mutant vs the full suite).
 - Stryker's sandbox dry run used to flake on
   `tests/js/transactions/terminal_core.test.js:400` (a
   `requestAnimationFrame`-vs-`setTimeout(0)` race that resolved differently
@@ -144,13 +158,17 @@ PRs). Ratchet: `mutation-ratchet.json` floors + `scripts/check_mutation_ratchet.
   `requestAnimationFrame`, which is deterministic (rAF callbacks run FIFO
   within a frame). The single retry in `make mutate-js` and the workflow is
   kept as belt-and-braces for any future sandbox flake.
-- mutmut 3.6 needs explicit config: `source_paths = ["scripts"]`, and
+- mutmut 3.x needs explicit config: `source_paths = ["scripts"]`, and
   `also_copy` must include `pytest.ini` — otherwise pytest inside `mutants/`
   loses `testpaths`/`pythonpath`, collects `scripts/test_*.py`, and the
   trampoline's sys.path side effects break collection
-  (`test_twrr_acceptance.py` import chain). `also_copy` also lists the repo
-  meta-files conformance tests read (`AGENTS.md`, `Makefile`,
-  `package.json`, `.github/`, `data/`).
+  (`test_twrr_acceptance.py` import chain). `also_copy` also lists the root
+  files/dirs tests read relative to the copied sandbox root (`AGENTS.md`,
+  `Makefile`, `package.json`, `.github/`, `data/`, `js/`, `schemas/` — the
+  latter two for `test_analysis_math_parity.py` and `test_data_schemas.py`).
+  A cold local `mutmut` run copies and instruments all of `scripts/` silently
+  before running the filtered scope, so the first run can look hung for
+  several minutes.
 - Four test files patch `os.environ.get` globally; mutmut's trampoline reads
   `MUTANT_UNDER_TEST` through `os.environ.get` at call time and crashes under
   the patch. They are `--ignore`d in `[tool.mutmut]` (tests can't be edited
