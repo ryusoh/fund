@@ -3,7 +3,7 @@ pandas~=2.3
 pyarrow>=26.0.1
 # Polygon backstops use stable REST endpoints, without SDK version coupling.
 requests>=2.34.2
-urllib3>=2.8.0
+urllib3>=2.8.1
 # Transitive (requests/httpx); floor pins past PYSEC-2026-4320
 certifi>=2026.11.20
 argcomplete>=3.9.1
