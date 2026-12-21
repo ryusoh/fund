@@ -4,6 +4,7 @@ import {
     getRatioText,
     buildCagrTextFromSeries,
     buildAnnualReturnTextFromSeries,
+    buildRatioTextFromSeries,
 } from '../../../../../js/transactions/terminal/stats/static.js';
 import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 import { logger } from '../../../../../js/utils/logger.js';
@@ -160,11 +161,49 @@ describe('static stats', () => {
             expect(result).toContain('5.00%');
         });
 
+        it('computes live risk ratios from performanceSeries and rf_daily_rates.csv', async () => {
+            transactionState.performanceSeries = {
+                '^LZ': [
+                    { date: '2026-12-01', value: 1.0 },
+                    { date: '2026-12-02', value: 1.02 },
+                    { date: '2026-12-03', value: 1.01 },
+                    { date: '2026-12-04', value: 1.04 },
+                    { date: '2026-12-07', value: 1.05 },
+                ],
+                '^GSPC': [
+                    { date: '2026-12-01', value: 1.0 },
+                    { date: '2026-12-02', value: 1.01 },
+                    { date: '2026-12-03', value: 1.0 },
+                    { date: '2026-12-04', value: 1.015 },
+                    { date: '2026-12-07', value: 1.02 },
+                ],
+            };
+            jest.mocked(global.fetch).mockResolvedValueOnce(
+                /** @type {any} */ ({
+                    ok: true,
+                    text: jest
+                        .fn()
+                        .mockResolvedValue('date,rf_annual\n2026-12-01,0.04\n2026-12-07,0.042\n'),
+                })
+            );
+
+            const result = await getRatioText();
+            expect(global.fetch).toHaveBeenCalledWith('../data/rf_daily_rates.csv');
+            expect(result).toContain('RISK RATIOS');
+            expect(result).toContain('PSR(>0)');
+            expect(result).toContain('historical ^IRX risk-free rate (avg 4.10%, latest 4.20%)');
+            expect(result).toContain('^LZ');
+            expect(result).toContain('^GSPC');
+        });
+
         it('returns null from builders when series data is insufficient', () => {
             expect(
                 buildCagrTextFromSeries({ '^LZ': [{ date: '2024-01-01', value: 1 }] })
             ).toBeNull();
             expect(buildAnnualReturnTextFromSeries({})).toBeNull();
+            expect(
+                buildRatioTextFromSeries({ '^LZ': [{ date: '2024-01-01', value: 1 }] })
+            ).toBeNull();
         });
     });
 });

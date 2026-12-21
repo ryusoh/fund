@@ -192,7 +192,310 @@ export async function getAnnualReturnText() {
     }
 }
 
+const DEFAULT_RISK_FREE_RATE = 0.04;
+const TRADING_DAYS_PER_YEAR = 252;
+const SQRT_TRADING_DAYS = Math.sqrt(TRADING_DAYS_PER_YEAR);
+const SQRT_2 = Math.SQRT2;
+const BENCHMARK_SERIES_KEY = '^GSPC';
+let rfDailyRatesPromise = null;
+
+function _erf(x) {
+    const sign = x < 0 ? -1 : 1;
+    const ax = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * ax);
+    const y =
+        1 -
+        ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t +
+            0.254829592) *
+            t *
+            Math.exp(-ax * ax);
+    return sign * y;
+}
+
+function _normalCdf(z) {
+    return 0.5 * (1 + _erf(z / SQRT_2));
+}
+
+function _parseRfCsv(text) {
+    if (typeof text !== 'string' || !text.trim()) {
+        return null;
+    }
+    const lines = text.trim().split(/\r?\n/);
+    const byDate = new Map();
+    for (let i = 1; i < lines.length; i += 1) {
+        const parts = lines[i].split(',');
+        if (parts.length < 2) {
+            continue;
+        }
+        const date = parts[0].trim();
+        const rate = Number(parts[1].trim());
+        if (date && Number.isFinite(rate)) {
+            byDate.set(date, rate);
+        }
+    }
+    if (byDate.size === 0) {
+        return null;
+    }
+    return [...byDate.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([date, rate]) => ({ date, rate }));
+}
+
+async function _loadRfDailyRates() {
+    if (!rfDailyRatesPromise) {
+        rfDailyRatesPromise = (async () => {
+            try {
+                const response = await fetch('../data/rf_daily_rates.csv');
+                if (!response.ok) {
+                    return null;
+                }
+                return _parseRfCsv(await response.text());
+            } catch (error) {
+                logger.warn('Failed to load rf_daily_rates.csv for live ratios:', error);
+                return null;
+            }
+        })();
+    }
+    const result = await rfDailyRatesPromise;
+    if (!result) {
+        rfDailyRatesPromise = null;
+    }
+    return result;
+}
+
+function _resolveDailyRf(dates, rfEntries) {
+    if (!Array.isArray(rfEntries) || rfEntries.length === 0) {
+        return dates.map(() => DEFAULT_RISK_FREE_RATE / TRADING_DAYS_PER_YEAR);
+    }
+    let rfIdx = 0;
+    let lastSeen = null;
+    const firstRate = rfEntries[0].rate;
+    return dates.map((date) => {
+        while (rfIdx < rfEntries.length && rfEntries[rfIdx].date <= date) {
+            lastSeen = rfEntries[rfIdx].rate;
+            rfIdx += 1;
+        }
+        const annual = lastSeen !== null ? lastSeen : firstRate;
+        return annual / TRADING_DAYS_PER_YEAR;
+    });
+}
+
+function _computeWeekdayDailyReturns(points) {
+    if (!Array.isArray(points) || points.length < 2) {
+        return [];
+    }
+    const sorted = points
+        .filter((p) => p && typeof p.date === 'string' && Number.isFinite(Number(p.value)))
+        .map((p) => ({ date: p.date, value: Number(p.value) }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    const weekdays = sorted.filter((p) => {
+        const ms = _parseIsoUtcMs(p.date);
+        if (!Number.isFinite(ms)) {
+            return false;
+        }
+        const dow = new Date(ms).getUTCDay();
+        return dow >= 1 && dow <= 5;
+    });
+    const source = weekdays.length >= 2 ? weekdays : sorted;
+    const returns = [];
+    for (let i = 1; i < source.length; i += 1) {
+        const prev = source[i - 1].value;
+        const curr = source[i].value;
+        if (prev > 0 && Number.isFinite(curr)) {
+            returns.push({ date: source[i].date, value: curr / prev - 1 });
+        }
+    }
+    return returns;
+}
+
+function _mean(vals) {
+    let sum = 0;
+    for (let i = 0; i < vals.length; i += 1) {
+        sum += vals[i];
+    }
+    return sum / vals.length;
+}
+
+function _sampleStats(vals) {
+    const n = vals.length;
+    if (n < 2) {
+        return null;
+    }
+    const mean = _mean(vals);
+    let sumSq = 0;
+    for (let i = 0; i < n; i += 1) {
+        const d = vals[i] - mean;
+        sumSq += d * d;
+    }
+    return { n, mean, sumSq, sampleVar: sumSq / (n - 1), popVar: sumSq / n };
+}
+
+function _computePsr(excessVals) {
+    const stats = _sampleStats(excessVals);
+    if (!stats || stats.sampleVar <= 0 || stats.popVar <= 0) {
+        return null;
+    }
+    const sampleSd = Math.sqrt(stats.sampleVar);
+    const popSd = Math.sqrt(stats.popVar);
+    if (sampleSd <= 1e-12 || popSd <= 1e-12) {
+        return null;
+    }
+    const srPeriod = stats.mean / sampleSd;
+    let skewSum = 0;
+    let kurtSum = 0;
+    for (let i = 0; i < stats.n; i += 1) {
+        const z = (excessVals[i] - stats.mean) / popSd;
+        const z2 = z * z;
+        skewSum += z2 * z;
+        kurtSum += z2 * z2;
+    }
+    const skew = skewSum / stats.n;
+    const kurt = kurtSum / stats.n;
+    const varTerm = Math.max(1 - skew * srPeriod + ((kurt - 1) / 4) * srPeriod * srPeriod, 1e-12);
+    const zScore = (srPeriod * Math.sqrt(stats.n - 1)) / Math.sqrt(varTerm);
+    return Math.min(1, Math.max(0, _normalCdf(zScore)));
+}
+
+function _computeRelativeMetrics(returns, benchReturns, rfEntries) {
+    if (!Array.isArray(benchReturns) || benchReturns.length < 2) {
+        return { beta: null, alpha: null, infoRatio: null };
+    }
+    const benchByDate = new Map(benchReturns.map((r) => [r.date, r.value]));
+    const alignedDates = [];
+    const portVals = [];
+    const benchVals = [];
+    for (let i = 0; i < returns.length; i += 1) {
+        const item = returns[i];
+        if (benchByDate.has(item.date)) {
+            alignedDates.push(item.date);
+            portVals.push(item.value);
+            benchVals.push(benchByDate.get(item.date));
+        }
+    }
+    if (alignedDates.length < 2) {
+        return { beta: null, alpha: null, infoRatio: null };
+    }
+    const rfDaily = _resolveDailyRf(alignedDates, rfEntries);
+    const portExcess = portVals.map((v, i) => v - rfDaily[i]);
+    const benchExcess = benchVals.map((v, i) => v - rfDaily[i]);
+    const portStats = _sampleStats(portExcess);
+    const benchStats = _sampleStats(benchExcess);
+    let covSum = 0;
+    for (let i = 0; i < alignedDates.length; i += 1) {
+        covSum += (portExcess[i] - portStats.mean) * (benchExcess[i] - benchStats.mean);
+    }
+    const cov = covSum / (alignedDates.length - 1);
+    const beta = benchStats.sampleVar > 0 ? cov / benchStats.sampleVar : null;
+    const alpha =
+        beta !== null
+            ? portStats.mean * TRADING_DAYS_PER_YEAR -
+              beta * benchStats.mean * TRADING_DAYS_PER_YEAR
+            : null;
+    const active = portVals.map((v, i) => v - benchVals[i]);
+    const activeStats = _sampleStats(active);
+    const trackingError = Math.sqrt(activeStats.sampleVar) * SQRT_TRADING_DAYS;
+    const infoRatio =
+        trackingError > 1e-12 ? (activeStats.mean * TRADING_DAYS_PER_YEAR) / trackingError : null;
+    return { beta, alpha, infoRatio };
+}
+
+function _computeSeriesRatios(returns, benchReturns, rfEntries) {
+    const dates = returns.map((r) => r.date);
+    const rfDaily = _resolveDailyRf(dates, rfEntries);
+    const excessDaily = returns.map((r, i) => r.value - rfDaily[i]);
+    const excessStats = _sampleStats(excessDaily);
+    const excessReturn = excessStats.mean * TRADING_DAYS_PER_YEAR;
+    const excessStd = Math.sqrt(excessStats.sampleVar);
+    const sharpe = excessStd > 0 ? excessReturn / (excessStd * SQRT_TRADING_DAYS) : null;
+
+    let downsideSq = 0;
+    for (let i = 0; i < excessDaily.length; i += 1) {
+        const neg = Math.min(excessDaily[i], 0);
+        downsideSq += neg * neg;
+    }
+    const downsideDev = Math.sqrt(downsideSq / excessDaily.length);
+    const sortino = downsideDev > 0 ? excessReturn / (downsideDev * SQRT_TRADING_DAYS) : null;
+    const psr = _computePsr(excessDaily);
+    const { beta, alpha, infoRatio } = _computeRelativeMetrics(returns, benchReturns, rfEntries);
+    return { sharpe, sortino, psr, beta, alpha, infoRatio };
+}
+
+function _fmtRatio(value, formatFn) {
+    return value !== null && Number.isFinite(value) ? formatFn(value) : 'N/A';
+}
+
+function _fmtSignedPercent(value) {
+    const pct = value * 100;
+    return `${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%`;
+}
+
+export function buildRatioTextFromSeries(
+    seriesMap,
+    rfEntries = null,
+    benchmarkKey = BENCHMARK_SERIES_KEY
+) {
+    if (!seriesMap || typeof seriesMap !== 'object') {
+        return null;
+    }
+    const weekdayReturns = {};
+    for (const [name, points] of Object.entries(seriesMap)) {
+        weekdayReturns[name] = _computeWeekdayDailyReturns(points);
+    }
+    const benchReturns = weekdayReturns[benchmarkKey];
+    const orderedNames = _orderSeriesNames(Object.keys(weekdayReturns));
+    const rows = [];
+    for (const name of orderedNames) {
+        const returns = weekdayReturns[name];
+        if (returns.length < 2) {
+            continue;
+        }
+        const m = _computeSeriesRatios(returns, benchReturns, rfEntries);
+        rows.push([
+            name,
+            _fmtRatio(m.sharpe, (v) => v.toFixed(3)),
+            _fmtRatio(m.sortino, (v) => v.toFixed(3)),
+            _fmtRatio(m.psr, (v) => `${(v * 100).toFixed(1)}%`),
+            _fmtRatio(m.beta, (v) => v.toFixed(2)),
+            _fmtRatio(m.alpha, _fmtSignedPercent),
+            _fmtRatio(m.infoRatio, (v) => v.toFixed(3)),
+        ]);
+    }
+    if (rows.length === 0) {
+        return null;
+    }
+    const table = renderAsciiTable({
+        title: 'RISK RATIOS',
+        headers: ['Series', 'Sharpe', 'Sortino', 'PSR(>0)', 'Beta', 'Alpha', 'Info Ratio'],
+        rows,
+        alignments: ['left', 'right', 'right', 'right', 'right', 'right', 'right'],
+    });
+    const rfNote =
+        Array.isArray(rfEntries) && rfEntries.length > 0
+            ? `historical ^IRX risk-free rate (avg ${(_mean(rfEntries.map((r) => r.rate)) * 100).toFixed(2)}%, latest ${(rfEntries[rfEntries.length - 1].rate * 100).toFixed(2)}%)`
+            : `${(DEFAULT_RISK_FREE_RATE * 100).toFixed(1)}% risk-free rate`;
+    const indent = '  ';
+    const notes = [
+        `${indent}Note: Weekday daily returns, ${rfNote}, ${benchmarkKey} benchmark.`,
+        `${indent}Higher values indicate better risk-adjusted returns.`,
+        '',
+        `${indent}- Sharpe: (Return - Risk-Free) / Volatility (Std. Dev. of weekday excess returns)`,
+        `${indent}- Sortino: (Return - Risk-Free) / Full-Sample Downside Semi-Deviation vs. r_f(t)/252`,
+        `${indent}- PSR(>0): Probabilistic Sharpe Ratio P(true Sharpe > 0) adjusted for skew, kurtosis & N`,
+        `${indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. ${benchmarkKey}`,
+        `${indent}- Info Ratio: Annualized active return vs. ${benchmarkKey} / Tracking Error`,
+    ];
+    return `\n${table}\n\n${notes.join('\n')}\n`;
+}
+
 export async function getRatioText() {
+    const liveSeries = await _getLivePerformanceSeries();
+    if (liveSeries) {
+        const rfEntries = await _loadRfDailyRates();
+        const liveText = buildRatioTextFromSeries(liveSeries, rfEntries);
+        if (liveText) {
+            return liveText;
+        }
+    }
     try {
         const response = await fetch('../data/output/ratios.txt');
         if (!response.ok) {
