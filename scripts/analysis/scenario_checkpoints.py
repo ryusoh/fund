@@ -17,6 +17,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
+
 ANALYSIS_DIR = Path(__file__).resolve().parents[2] / "data" / "analysis"
 _QUARTER_END_MONTH_DAYS: tuple[tuple[int, int], ...] = (
     (3, 31),
@@ -40,7 +42,18 @@ def _positive_float(value: Any) -> float | None:
     return val if math.isfinite(val) and val > 0 else None
 
 
-def _extract_valid_scenarios(config: dict[str, Any]) -> list[dict[str, Any]]:
+def _scenario_terminal_eps(scenario: dict[str, Any], eps: float, horizon: int) -> float:
+    projected = resolve_scenario_eps_at_time(
+        eps, scenario.get("growth"), float(horizon), float(horizon)
+    )
+    if projected is not None:
+        return projected
+    return eps * (1.0 + float(scenario["growth"]["epsCagr"])) ** horizon
+
+
+def _extract_valid_scenarios(
+    config: dict[str, Any], *, eps: float = 1.0, horizon: int = 5
+) -> list[dict[str, Any]]:
     raw_scenarios = config.get("scenarios")
     if not isinstance(raw_scenarios, list):
         return []
@@ -64,7 +77,7 @@ def _extract_valid_scenarios(config: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         scenarios.append(scenario)
 
-    scenarios.sort(key=lambda s: float(s["growth"]["epsCagr"]))
+    scenarios.sort(key=lambda s: _scenario_terminal_eps(s, max(eps, 1e-6), horizon))
     return scenarios
 
 
@@ -141,12 +154,14 @@ def _build_scenario_proposals(
     existing_ids: set[str],
 ) -> list[dict[str, Any]]:
     proposals = []
-    g = float(scenario["growth"]["epsCagr"])
+    growth = scenario["growth"]
+    g = float(growth["epsCagr"])
     prob = sum(float(s.get("prob") or 0) for s in scenarios[idx:]) / total_prob
     sid = str(scenario.get("id") or scenario.get("name") or f"s{idx}")
     for t in range(1, horizon + 1):
         year = as_of.year + t
-        checkpoint = round(eps * (1 + g) ** t, 2)
+        projected = resolve_scenario_eps_at_time(eps, growth, float(t), float(horizon))
+        checkpoint = round(projected if projected is not None else eps * (1 + g) ** t, 2)
         pred_id = f"checkpoint:{symbol}:fy{year}:{sid}"
         if pred_id in existing_ids:
             continue
@@ -189,13 +204,16 @@ def _build_quarterly_proposals(
     quarters: int,
     as_of: date,
     existing_ids: set[str],
+    horizon: int = 5,
 ) -> list[dict[str, Any]]:
     proposals = []
-    g = float(scenario["growth"]["epsCagr"])
+    growth = scenario["growth"]
+    g = float(growth["epsCagr"])
     prob = sum(float(s.get("prob") or 0) for s in scenarios[idx:]) / total_prob
     sid = str(scenario.get("id") or scenario.get("name") or f"s{idx}")
     for step, (year, q_num, q_end) in enumerate(_upcoming_quarter_ends(as_of, quarters), start=1):
-        checkpoint = round(eps * (1 + g) ** (step / 4.0), 2)
+        projected = resolve_scenario_eps_at_time(eps, growth, step / 4.0, float(horizon))
+        checkpoint = round(projected if projected is not None else eps * (1 + g) ** (step / 4.0), 2)
         pred_id = f"checkpoint:{symbol}:q{q_num}fy{year}:{sid}"
         if pred_id in existing_ids:
             continue
@@ -233,7 +251,7 @@ def build_checkpoints(
     """Build annual EPS checkpoints above the worst-case scenario."""
     symbol, eps, horizon = _extract_config_params(config)
 
-    scenarios = _extract_valid_scenarios(config)
+    scenarios = _extract_valid_scenarios(config, eps=eps, horizon=horizon)
     if eps <= 0 or not scenarios:
         return []
 
@@ -262,8 +280,8 @@ def build_quarterly_checkpoints(
     refresh: bool = False,
 ) -> list[dict[str, Any]]:
     """Build upcoming quarterly TTM EPS path checkpoints above the worst-case scenario."""
-    symbol, eps, _horizon = _extract_config_params(config)
-    scenarios = _extract_valid_scenarios(config)
+    symbol, eps, horizon = _extract_config_params(config)
+    scenarios = _extract_valid_scenarios(config, eps=eps, horizon=horizon)
     if eps <= 0 or not scenarios or quarters <= 0:
         return []
 
@@ -277,7 +295,16 @@ def build_quarterly_checkpoints(
     for idx, scenario in enumerate(scenarios[1:], start=1):
         proposals.extend(
             _build_quarterly_proposals(
-                scenario, idx, scenarios, total_prob, eps, symbol, quarters, as_of, existing_ids
+                scenario,
+                idx,
+                scenarios,
+                total_prob,
+                eps,
+                symbol,
+                quarters,
+                as_of,
+                existing_ids,
+                horizon=horizon,
             )
         )
     return proposals

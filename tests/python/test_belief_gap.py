@@ -607,3 +607,71 @@ def test_scenario_consensus_gap_triggers_pass_and_skip() -> None:
     thin_cfg["market"]["consensus"] = {"fy1": {"epsAvg": 1.68, "analysts": 4}}
     assert belief_gap.evaluate_scenario_consensus_gap(thin_cfg)["status"] == "SKIP"
     assert belief_gap.evaluate_scenario_consensus_gap(_make_config())["status"] == "SKIP"
+
+
+def test_two_stage_growth_valuation_inversion_and_consensus_gap() -> None:
+    cfg = _make_config(price=220.0, eps=4.0, horizon=5)
+    cfg["scenarios"][1]["growth"] = {
+        "epsCagr": 0.10,
+        "nearTermCagr": 0.30,
+        "nearTermYears": 2,
+    }
+    # Year-2 EPS = 4 * 1.3^2 = 6.76; terminal EPS = 6.76 * 1.1^3 = 8.99756
+    assert belief_gap.resolve_scenario_eps_at_time(
+        4.0, cfg["scenarios"][1]["growth"], 2.0, 5.0
+    ) == pytest.approx(6.76)
+    assert belief_gap.resolve_scenario_eps_at_time(
+        4.0, cfg["scenarios"][1]["growth"], 5.0, 5.0
+    ) == pytest.approx(4.0 * (1.3**2) * (1.1**3))
+
+    # Consensus aligned with Stage-1 (30% YoY, FY+1 $6.76) passes cleanly
+    cfg["market"]["consensus"] = {
+        "fy0": {"epsAvg": 5.20, "analysts": 20},
+        "fy1": {"epsAvg": 6.76, "analysts": 20},
+    }
+    res = belief_gap.evaluate_scenario_consensus_gap(cfg)
+    assert res["status"] == "PASS"
+    assert "2-stage +30.0%x2y->+10.0%" in res["detail"]
+
+    # Price inversion recovers Stage-2 fade rate when P0 == V_buy
+    rep = belief_gap.analyze_ticker_gap("TEST", {"TEST": cfg}, {}, {}, as_of=date(2026, 12, 21))
+    v_buy = rep["valuation"]["bands"]["buy"]
+    cfg_at_buy = _make_config(price=v_buy, eps=4.0, horizon=5)
+    cfg_at_buy["scenarios"][1]["growth"] = dict(cfg["scenarios"][1]["growth"])
+    rep_at_buy = belief_gap.analyze_ticker_gap(
+        "TEST", {"TEST": cfg_at_buy}, {}, {}, as_of=date(2026, 12, 21)
+    )
+    assert rep_at_buy["priceInversions"][0]["impliedBaseEpsCagr"] == pytest.approx(0.10, abs=1e-4)
+    assert rep_at_buy["priceInversions"][0]["impliedBaseExitPe"] == pytest.approx(20.0, abs=1e-4)
+
+
+def test_terminal_peg_consistency_compounder_low_fcf_and_dividend_etf() -> None:
+    # 1. Over-penalized high-conversion compounder warns
+    harsh = _make_config(price=100.0, eps=4.0)
+    harsh["scenarios"][1]["growth"]["epsCagr"] = 0.18
+    harsh["scenarios"][1]["valuation"]["exitPe"] = 14.0
+    harsh["market"]["fcfConversion"] = 0.92
+    harsh["market"]["sbcAdjustedFcfPerShare"] = 3.60
+    harsh["market"]["historicalMultiples"] = {"peP25": 20.0}
+    res_harsh = belief_gap.evaluate_terminal_peg(harsh)
+    assert res_harsh["status"] == "WARN"
+    assert "over-penalization" in res_harsh["detail"]
+
+    # 2. Rich multiple on low-conversion earnings warns
+    rich_low_fcf = _make_config(price=100.0, eps=4.0)
+    rich_low_fcf["scenarios"][1]["growth"]["epsCagr"] = 0.10
+    rich_low_fcf["scenarios"][1]["valuation"]["exitPe"] = 32.0
+    rich_low_fcf["market"]["fcfConversion"] = 0.52
+    rich_low_fcf["market"]["sbcAdjustedFcfPerShare"] = 2.00
+    res_rich = belief_gap.evaluate_terminal_peg(rich_low_fcf)
+    assert res_rich["status"] == "WARN"
+    assert "low-conversion" in res_rich["detail"]
+
+    # 3. Dividend-paying broad ETF (5% EPS + 1.6% div = 6.6% PEGY denominator) passes at 20x
+    etf = _make_config(price=140.0, eps=10.0)
+    etf["scenarios"][1]["growth"]["epsCagr"] = 0.05
+    etf["scenarios"][1]["valuation"]["exitPe"] = 20.0
+    etf["market"]["dividendYield"] = 1.6
+    res_etf = belief_gap.evaluate_terminal_peg(etf)
+    assert res_etf["status"] == "PASS"
+    assert res_etf["metrics"]["terminalPeg"] == pytest.approx(20.0 / 6.6, abs=0.02)

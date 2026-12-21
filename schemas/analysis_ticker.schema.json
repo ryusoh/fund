@@ -264,7 +264,10 @@
                     "additionalProperties": true,
                     "properties": {
                         "epsCagr": { "type": "number" },
-                        "epsCagrSigma": { "type": ["number", "null"] }
+                        "epsCagrSigma": { "type": ["number", "null"] },
+                        "nearTermCagr": { "type": ["number", "null"] },
+                        "nearTermYears": { "type": ["number", "null"] },
+                        "nearTermCagrSigma": { "type": ["number", "null"] }
                     }
                 },
                 "valuation": {

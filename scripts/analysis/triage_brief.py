@@ -17,9 +17,10 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis.belief_gap import analyze_portfolio_gaps
+from scripts.analysis.belief_gap import analyze_portfolio_gaps, load_analysis_universe
 from scripts.analysis.calibration_report import build_calibration_report
 from scripts.analysis.investment_lessons import DEFAULT_LESSONS_PATH, load_lessons
+from scripts.analysis.parameter_proposals import propose_ticker_parameters
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
 from scripts.analysis.risk_alerts import evaluate_all_alerts
 
@@ -103,6 +104,35 @@ def _read_latest_price_shock(analysis_dir: Path, sym: str) -> dict[str, Any] | N
         return None
 
 
+def _read_parameter_proposal_summary(
+    sym: str, analysis_dir: Path, root_data_dir: Path, today: datetime.date
+) -> dict[str, Any] | None:
+    try:
+        configs, fund_prices, _ = load_analysis_universe(
+            analysis_dir,
+            fund_file=root_data_dir / "fund_data.json",
+            holdings_file=root_data_dir / "holdings_details.json",
+        )
+        if sym not in configs:
+            return None
+        prop = propose_ticker_parameters(
+            sym, configs, fund_prices, analysis_dir=analysis_dir, as_of=today, snapshot_only=True
+        )
+    except (OSError, KeyError, ValueError, json.JSONDecodeError):
+        return None
+    cur_v = prop.get("currentValuation") or {}
+    prop_v = prop.get("proposedValuation") or {}
+    return {
+        "driftDetected": bool(prop.get("driftDetected")),
+        "driftReasons": list(prop.get("driftReasons") or []),
+        "horizonCurrent": prop["horizon"]["current"],
+        "horizonProposed": prop["horizon"]["proposed"],
+        "currentZone": cur_v.get("zone"),
+        "proposedZone": prop_v.get("zone"),
+        "expectedCagrDelta": prop.get("expectedCagrDelta"),
+    }
+
+
 def build_ticker_triage_packet(
     ticker: str,
     alerts: list[dict[str, Any]],
@@ -139,6 +169,9 @@ def build_ticker_triage_packet(
     latest_shock = _read_latest_price_shock(analysis_dir, sym)
     if latest_shock is not None:
         market_signals["latestPriceShock"] = latest_shock
+    param_prop = _read_parameter_proposal_summary(sym, analysis_dir, root_data_dir, today)
+    if param_prop is not None:
+        market_signals["parameterProposal"] = param_prop
 
     snapshot_block: dict[str, Any] = {
         "zone": val.get("zone"),
@@ -337,6 +370,14 @@ def format_triage_markdown(brief: dict[str, Any]) -> str:
             )
         if signal_bits:
             lines.append(f"- **Catalysts & Insider Signals:** {', '.join(signal_bits)}")
+        pprop = snap.get("parameterProposal")
+        if isinstance(pprop, dict) and pprop.get("driftDetected"):
+            reasons_txt = ", ".join(pprop.get("driftReasons") or []) or "drift"
+            lines.append(
+                f"- **Parameter Proposal (read-only):** `{reasons_txt}` "
+                f"(zone `{pprop.get('currentZone') or 'n/a'}` -> `{pprop.get('proposedZone') or 'n/a'}`, "
+                f"ΔE[CAGR] `{_fmt_pct(pprop.get('expectedCagrDelta'), signed=True)}`)"
+            )
         if pkt["activeLessons"]:
             lines.append("- **Active Lessons:**")
             for lesson in pkt["activeLessons"]:

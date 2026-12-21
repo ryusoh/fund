@@ -47,6 +47,13 @@ CONSENSUS_DISPERSION_THRESHOLD = 0.30
 CONSENSUS_MIN_ANALYSTS = 5
 SCENARIO_CONSENSUS_LEVEL_GAP = 0.20
 SCENARIO_CONSENSUS_YOY_GAP = 0.15
+H_MODEL_ERP = 0.045
+H_MODEL_HIGH_VOL_PREMIUM = 0.01
+H_MODEL_HIGH_VOL_THRESHOLD = 0.50
+H_MODEL_HALF_LIFE_YEARS = 4.0
+TERMINAL_PEG_MIN_COMPOUNDER = 1.0
+TERMINAL_PEG_MAX_LOW_FCF = 2.5
+TERMINAL_PEG_MAX_GENERAL = 3.5
 
 
 def _load_json(path: Path) -> Any:
@@ -302,6 +309,49 @@ def _scenario_inputs_valid(prob: float | None, cagr: float | None, exit_pe: floa
     return 0 <= prob <= 1 and exit_pe > 0
 
 
+def extract_two_stage_growth(
+    growth: dict[str, Any] | None, horizon: float
+) -> tuple[float | None, float | None]:
+    """Return validated (nearTermCagr, nearTermYears) when active for horizon."""
+    if not isinstance(growth, dict) or horizon <= 0:
+        return None, None
+    near_cagr = _to_finite(growth.get("nearTermCagr"))
+    near_years = _to_positive_finite(growth.get("nearTermYears"))
+    if near_cagr is None or near_years is None or near_years >= horizon or 1.0 + near_cagr <= 0:
+        return None, None
+    return near_cagr, near_years
+
+
+def resolve_scenario_eps_at_time(
+    eps: float,
+    growth: dict[str, Any] | None,
+    elapsed_years: float,
+    horizon: float,
+    *,
+    dg: float = 0.0,
+) -> float | None:
+    """Project EPS at elapsed_years using 1-stage or 2-stage scenario growth."""
+    if not isinstance(growth, dict) or eps <= 0 or elapsed_years < 0 or horizon <= 0:
+        return None
+    fade_cagr = _to_finite(growth.get("epsCagr"))
+    if fade_cagr is None or 1.0 + fade_cagr + dg <= 0:
+        return None
+    near_cagr, near_years = extract_two_stage_growth(growth, horizon)
+    if near_cagr is not None and near_years is not None:
+        if 1.0 + near_cagr + dg <= 0:
+            return None
+        stage1_years = min(elapsed_years, near_years)
+        stage2_years = max(0.0, elapsed_years - near_years)
+        val = (
+            eps
+            * ((1.0 + near_cagr + dg) ** stage1_years)
+            * ((1.0 + fade_cagr + dg) ** stage2_years)
+        )
+    else:
+        val = eps * ((1.0 + fade_cagr + dg) ** elapsed_years)
+    return float(val) if math.isfinite(val) and val > 0 else None
+
+
 def _parse_single_outcome(
     scenario: dict[str, Any],
     eps: float,
@@ -316,21 +366,26 @@ def _parse_single_outcome(
     if not _scenario_inputs_valid(prob, cagr, exit_pe):
         return None
     assert prob is not None and cagr is not None and exit_pe is not None
-    adj_cagr = cagr + dg
-    tv = (
-        eps * ((1 + adj_cagr) ** horizon) * exit_pe * ((1 + div_rate) ** horizon)
-        if 1 + adj_cagr > 0
-        else 0.0
+    growth_dict = (
+        _dict(scenario, "growth") if isinstance(scenario.get("growth"), dict) else {"epsCagr": cagr}
     )
+    terminal_eps = resolve_scenario_eps_at_time(eps, growth_dict, horizon, horizon, dg=dg)
+    if terminal_eps is None:
+        return None
+    tv = terminal_eps * exit_pe * ((1 + div_rate) ** horizon)
     if not math.isfinite(tv) or tv <= 0:
         return None
+    near_cagr, near_years = extract_two_stage_growth(growth_dict, horizon)
     mult = tv / price
     sid = str(scenario.get("id") or scenario.get("name") or "scenario")
     return {
         "id": sid,
         "name": str(scenario.get("name") or sid),
         "prob": prob,
-        "epsCagr": adj_cagr,
+        "epsCagr": cagr + dg,
+        "nearTermCagr": (near_cagr + dg) if near_cagr is not None else None,
+        "nearTermYears": near_years,
+        "terminalEps": terminal_eps,
         "exitPe": exit_pe,
         "terminalTotalValue": tv,
         "multiple": mult,
@@ -498,12 +553,18 @@ def _find_role_outcome(outcomes: list[dict[str, Any]], role: str) -> dict[str, A
 
 def _extract_scenario_cagrs(config: dict[str, Any]) -> list[float]:
     cagrs: list[float] = []
+    horizon = _positive_or(_dict(_dict(config, "model"), "preferences").get("horizon"), 5.0)
     for scenario in _active_scenarios(config):
         growth = scenario.get("growth")
         raw = growth.get("epsCagr") if isinstance(growth, dict) else scenario.get("epsCagr")
         cagr = _to_finite(raw)
         if cagr is not None:
             cagrs.append(cagr)
+        near_cagr, _ = extract_two_stage_growth(
+            growth if isinstance(growth, dict) else None, horizon
+        )
+        if near_cagr is not None:
+            cagrs.append(near_cagr)
     return cagrs
 
 
@@ -562,12 +623,18 @@ def _solve_base_inversion(
     eps = float(inputs["eps"])
     horizon = float(inputs["horizon"])
     div_rate = float(inputs["divRate"])
-    g_star = (tv_base_star / (eps * base["exitPe"] * ((1 + div_rate) ** horizon))) ** (
-        1 / horizon
-    ) - 1
-    pe_star = tv_base_star / (
-        eps * ((1 + base["epsCagr"]) ** horizon) * ((1 + div_rate) ** horizon)
-    )
+    div_factor = (1.0 + div_rate) ** horizon
+    near_cagr = base.get("nearTermCagr")
+    near_years = base.get("nearTermYears")
+    if near_cagr is not None and near_years is not None and 0 < near_years < horizon:
+        stage1_factor = (1.0 + float(near_cagr)) ** float(near_years)
+        rem_years = horizon - float(near_years)
+        g_star = (tv_base_star / (eps * stage1_factor * base["exitPe"] * div_factor)) ** (
+            1.0 / rem_years
+        ) - 1.0
+    else:
+        g_star = (tv_base_star / (eps * base["exitPe"] * div_factor)) ** (1.0 / horizon) - 1.0
+    pe_star = tv_base_star / (float(base["terminalEps"]) * div_factor)
     return float(g_star), float(pe_star), base
 
 
@@ -829,12 +896,22 @@ def _check_consensus_revision_flag(config: dict[str, Any]) -> dict[str, Any] | N
     }
 
 
-def _extract_base_eps_cagr(config: dict[str, Any]) -> float | None:
+def _extract_base_growth(config: dict[str, Any]) -> dict[str, Any] | None:
     for scen in _active_scenarios(config):
         if str(scen.get("id") or "").strip().lower() == "base":
-            cagr = _to_finite(_dict(scen, "growth").get("epsCagr"))
-            return cagr if cagr is not None and cagr > -1.0 else None
+            growth = _dict(scen, "growth")
+            cagr = _to_finite(growth.get("epsCagr"))
+            if cagr is not None and cagr > -1.0:
+                return growth
     return None
+
+
+def _format_base_growth_label(
+    base_cagr: float, near_cagr: float | None, near_years: float | None
+) -> str:
+    if near_cagr is not None and near_years is not None:
+        return f"2-stage {near_cagr:+.1%}x{near_years:g}y->{base_cagr:+.1%}"
+    return f"{base_cagr:+.1%}"
 
 
 def evaluate_scenario_consensus_gap(
@@ -843,7 +920,7 @@ def evaluate_scenario_consensus_gap(
     eps: float | None = None,
     horizon: float | None = None,
 ) -> dict[str, Any]:
-    """Compare Base epsCagr against basis-matched FY+1 consensus (n >= 5)."""
+    """Compare Base growth path (1-stage or 2-stage) against basis-matched FY+1 consensus (n >= 5)."""
     market = _dict(config, "market")
     prefs = _dict(_dict(config, "model"), "preferences")
     eff_eps = _to_positive_finite(eps)
@@ -851,12 +928,13 @@ def evaluate_scenario_consensus_gap(
         eff_eps = _to_positive_finite(_dict(prefs, "overrides").get("eps")) or _to_positive_finite(
             market.get("eps")
         )
-    base_cagr = _extract_base_eps_cagr(config)
+    base_growth = _extract_base_growth(config)
+    base_cagr = _to_finite(base_growth.get("epsCagr")) if base_growth else None
     consensus = _dict(market, "consensus")
     fy1 = _dict(consensus, "fy1")
     fy1_eps = _to_positive_finite(fy1.get("epsAvg"))
     n1 = _to_finite(fy1.get("analysts"))
-    if eff_eps is None or base_cagr is None or fy1_eps is None:
+    if eff_eps is None or base_growth is None or base_cagr is None or fy1_eps is None:
         return {
             "status": "SKIP",
             "detail": "missing Base epsCagr, EPS, or FY+1 consensus",
@@ -873,23 +951,30 @@ def evaluate_scenario_consensus_gap(
     h = float(
         horizon if horizon is not None else (_to_positive_finite(prefs.get("horizon")) or 5.0)
     )
-    y2_eps = eff_eps * ((1.0 + base_cagr) ** 2)
+    y2_eps = resolve_scenario_eps_at_time(eff_eps, base_growth, 2.0, h)
+    term_eps = resolve_scenario_eps_at_time(eff_eps, base_growth, h, h)
+    if y2_eps is None or term_eps is None:
+        return {"status": "SKIP", "detail": "unable to project Base EPS path", "flag": None}
+
     level_gap = fy1_eps / y2_eps - 1.0
     fy0_eps = _to_positive_finite(_dict(consensus, "fy0").get("epsAvg"))
     fy1_yoy = (fy1_eps / fy0_eps - 1.0) if fy0_eps is not None else _to_finite(fy1.get("epsGrowth"))
-    yoy_gap = (fy1_yoy - base_cagr) if fy1_yoy is not None else None
-    fade_cagr = (
-        ((eff_eps * ((1.0 + base_cagr) ** h)) / fy1_eps) ** (1.0 / (h - 2.0)) - 1.0
-        if h > 2.0
-        else None
+    near_cagr, near_years = extract_two_stage_growth(base_growth, h)
+    yoy_ref = (
+        near_cagr
+        if (near_cagr is not None and near_years is not None and near_years >= 1.0)
+        else base_cagr
     )
+    yoy_gap = (fy1_yoy - yoy_ref) if fy1_yoy is not None else None
+    fade_cagr = ((term_eps / fy1_eps) ** (1.0 / (h - 2.0)) - 1.0) if h > 2.0 else None
 
     yoy_txt = f"{fy1_yoy:+.1%} YoY, " if fy1_yoy is not None else ""
     fade_txt = (
         f"; implied Y3-{int(round(h))} fade {fade_cagr:+.1%}/yr" if fade_cagr is not None else ""
     )
+    stage_txt = _format_base_growth_label(base_cagr, near_cagr, near_years)
     detail = (
-        f"FY+1 ${fy1_eps:.2f} ({yoy_txt}n={int(n1)}) vs Base {base_cagr:+.1%} "
+        f"FY+1 ${fy1_eps:.2f} ({yoy_txt}n={int(n1)}) vs Base {stage_txt} "
         f"(Y2 ${y2_eps:.2f}, {level_gap:+.1%}{fade_txt})"
     )
     triggered = abs(level_gap) > SCENARIO_CONSENSUS_LEVEL_GAP or (
@@ -949,14 +1034,13 @@ def _check_driver_drift_flags(
     eps = inputs["eps"]
     if outcomes is None or eps is None or eps <= 0:
         return []
-    horizon = float(inputs["horizon"])
     flags: list[dict[str, Any]] = []
     for o in outcomes:
         drv = o.get("drivers")
         drv_eps = _to_positive_finite(drv.get("derivedEps")) if isinstance(drv, dict) else None
         if drv_eps is None:
             continue
-        model_eps = eps * ((1 + o["epsCagr"]) ** horizon)
+        model_eps = float(o["terminalEps"])
         drift = model_eps / drv_eps - 1.0
         if abs(drift) > DRIVER_DRIFT_REL_THRESHOLD:
             flags.append(
@@ -1090,6 +1174,129 @@ def _check_exit_pe_history_flag(
     }
 
 
+def _resolve_owner_fcf_quality(config: dict[str, Any]) -> tuple[float, str]:
+    market = _dict(config, "market")
+    prefs = _dict(_dict(config, "model"), "preferences")
+    eff_eps = _resolve_effective_eps(_dict(prefs, "overrides"), market)
+    sbc_fcf = _to_finite(market.get("sbcAdjustedFcfPerShare"))
+    fcf_conv = _to_finite(market.get("fcfConversion"))
+    candidates: list[tuple[float, str]] = []
+    if sbc_fcf is not None and eff_eps is not None and eff_eps > 0:
+        candidates.append((sbc_fcf / eff_eps, "sbc_fcf_ratio"))
+    if fcf_conv is not None:
+        candidates.append((fcf_conv, "fcf_conversion"))
+    if not candidates:
+        return 0.80, "assumed_default"
+    raw_q, source = min(candidates, key=lambda item: item[0])
+    return min(0.95, max(0.50, raw_q)), source
+
+
+def _classify_terminal_peg_issue(
+    *,
+    fade_cagr: float,
+    exit_pe: float,
+    terminal_peg: float,
+    q_fcf: float,
+    band_low: float,
+    band_high: float,
+    pe_p25: float | None,
+) -> str | None:
+    if (
+        fade_cagr >= 0.12
+        and q_fcf >= 0.80
+        and terminal_peg < TERMINAL_PEG_MIN_COMPOUNDER
+        and exit_pe < band_low
+        and (pe_p25 is None or exit_pe < pe_p25)
+    ):
+        return (
+            f"possible compounder over-penalization: Base exitPe {exit_pe:.1f}x "
+            f"(terminal PEG {terminal_peg:.2f}) below H-model band {band_low:.1f}x-{band_high:.1f}x"
+        )
+    if q_fcf < 0.70 and terminal_peg > TERMINAL_PEG_MAX_LOW_FCF and exit_pe > band_high:
+        return (
+            f"rich terminal multiple on low-conversion earnings (q_fcf={q_fcf:.0%}): "
+            f"Base exitPe {exit_pe:.1f}x (terminal PEG {terminal_peg:.2f}) > "
+            f"H-model band {band_low:.1f}x-{band_high:.1f}x"
+        )
+    if terminal_peg > TERMINAL_PEG_MAX_GENERAL and exit_pe > band_high:
+        return (
+            f"Base exitPe {exit_pe:.1f}x implies terminal PEG {terminal_peg:.2f} "
+            f"(> {TERMINAL_PEG_MAX_GENERAL:.1f}) above H-model band {band_low:.1f}x-{band_high:.1f}x"
+        )
+    return None
+
+
+def evaluate_terminal_peg(config: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate Base exitPe against Stage-2 fade growth (Terminal PEG) & H-model FCF band."""
+    base_scen = next(
+        (s for s in _active_scenarios(config) if str(s.get("id") or "").strip().lower() == "base"),
+        None,
+    )
+    if base_scen is None:
+        return {"status": "SKIP", "detail": "missing active Base scenario", "flag": None}
+    fade_cagr = _nested_float(base_scen, "growth", "epsCagr")
+    exit_pe = _nested_float(base_scen, "valuation", "exitPe")
+    if fade_cagr is None or exit_pe is None or exit_pe <= 0:
+        return {"status": "SKIP", "detail": "missing Base epsCagr or exitPe", "flag": None}
+
+    prefs = _dict(_dict(config, "model"), "preferences")
+    market = _dict(config, "market")
+    risk = _dict(config, "risk")
+    r_rf = _finite_or(prefs.get("riskFreeRate"), DEFAULT_RISK_FREE_RATE)
+    div_rate = _resolve_dividend_rate(market)
+    vol = _resolve_volatility(_dict(prefs, "overrides"), risk, market)
+    vol_premium = (
+        H_MODEL_HIGH_VOL_PREMIUM if (vol is not None and vol > H_MODEL_HIGH_VOL_THRESHOLD) else 0.0
+    )
+    cost_of_equity = max(0.075, r_rf + H_MODEL_ERP + vol_premium)
+    g_perp = min(0.045, max(0.02, 0.40 * fade_cagr))
+    spread = max(0.035, cost_of_equity - g_perp)
+    q_fcf, q_source = _resolve_owner_fcf_quality(config)
+    warranted_pe = (q_fcf / spread) * (
+        (1.0 + g_perp) + H_MODEL_HALF_LIFE_YEARS * max(0.0, fade_cagr - g_perp)
+    )
+    band_low, band_high = 0.75 * warranted_pe, 1.25 * warranted_pe
+    # Lynch PEGY denominator: include dividend yield so dividend-paying ETFs/stalwarts aren't penalized
+    terminal_peg = exit_pe / (100.0 * max(fade_cagr + div_rate, 0.02))
+    pe_p25 = _to_positive_finite(_dict(market, "historicalMultiples").get("peP25"))
+    issue = _classify_terminal_peg_issue(
+        fade_cagr=fade_cagr,
+        exit_pe=exit_pe,
+        terminal_peg=terminal_peg,
+        q_fcf=q_fcf,
+        band_low=band_low,
+        band_high=band_high,
+        pe_p25=pe_p25,
+    )
+    metrics = {
+        "fadeEpsCagr": fade_cagr,
+        "baseExitPe": exit_pe,
+        "terminalPeg": round(terminal_peg, 3),
+        "ownerFcfQuality": round(q_fcf, 3),
+        "ownerFcfSource": q_source,
+        "warrantedExitPe": round(warranted_pe, 2),
+        "warrantedExitPeBand": [round(band_low, 2), round(band_high, 2)],
+    }
+    if issue is not None:
+        return {
+            "status": "WARN",
+            "detail": issue,
+            "metrics": metrics,
+            "flag": {"code": "TERMINAL_PEG_CONSISTENCY", "detail": issue, **metrics},
+        }
+    summary = (
+        f"Base exitPe {exit_pe:.1f}x (terminal PEG {terminal_peg:.2f}) "
+        f"vs H-model {warranted_pe:.1f}x [{band_low:.1f}x-{band_high:.1f}x, q_fcf={q_fcf:.0%}]"
+    )
+    return {"status": "PASS", "detail": summary, "metrics": metrics, "flag": None}
+
+
+def _check_terminal_peg_flag(config: dict[str, Any]) -> dict[str, Any] | None:
+    res = evaluate_terminal_peg(config)
+    flag = res.get("flag")
+    return flag if isinstance(flag, dict) else None
+
+
 def _check_hygiene_flags(
     config: dict[str, Any],
     inputs: dict[str, Any],
@@ -1110,6 +1317,7 @@ def _check_hygiene_flags(
         _check_fcf_eps_flag(config, inputs),
         _check_dilution_flag(config),
         _check_exit_pe_history_flag(config, outcomes),
+        _check_terminal_peg_flag(config),
         _check_screener_valuation_conflict_flag(sym, valuation, screener_scores),
         _check_consensus_revision_flag(config),
         _check_consensus_dispersion_flag(config),
@@ -1365,6 +1573,7 @@ def analyze_ticker_gap(
         screener_scores=screener_scores,
     )
     scen_eig, driver_eig = _rank_eig_sensitivities(outcomes, valuation, float(inputs["horizon"]))
+    terminal_peg_eval = evaluate_terminal_peg(config)
     return {
         "symbol": sym,
         "name": str(config.get("name") or sym),
@@ -1382,6 +1591,7 @@ def analyze_ticker_gap(
         "gate1Reasons": gate1_reasons,
         "valuation": valuation,
         "horizonSensitivity": horizon_sensitivity,
+        "terminalPegAnchor": terminal_peg_eval.get("metrics"),
         "hygieneFlags": hygiene_flags,
         "priceInversions": price_inversions,
         "kellyInversion": kelly_inversion,
@@ -1582,6 +1792,15 @@ def format_ticker_report(report: dict[str, Any]) -> str:
                 for row in hs
             ]
             lines.append(f"Horizon Sensitivity: {' | '.join(hs_bits)}")
+        tpeg = report.get("terminalPegAnchor")
+        if isinstance(tpeg, dict):
+            band = tpeg.get("warrantedExitPeBand") or [0.0, 0.0]
+            lines.append(
+                f"Terminal PEG Anchor: Base {tpeg['baseExitPe']:.1f}x "
+                f"(PEG {tpeg['terminalPeg']:.2f} on {tpeg['fadeEpsCagr']:.1%} fade) | "
+                f"H-model {tpeg['warrantedExitPe']:.1f}x "
+                f"[{band[0]:.1f}x-{band[1]:.1f}x, q_fcf={tpeg['ownerFcfQuality']:.0%}]"
+            )
     consensus = report.get("consensus")
     if isinstance(consensus, dict) and (consensus.get("fy0") or consensus.get("fy1")):
         c_parts: list[str] = []

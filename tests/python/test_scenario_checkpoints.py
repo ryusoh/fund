@@ -223,3 +223,37 @@ def test_refresh_replaces_unresolved_checkpoints_and_keeps_resolved_and_custom(
     assert (
         len(updated["predictions"]) == 5
     )  # 1 custom + 1 resolved + 3 refreshed (2028 base, 2027-2028 bull)
+
+
+def test_two_stage_annual_and_quarterly_checkpoints() -> None:
+    cfg = {
+        "symbol": "GROW",
+        "market": {"eps": 4.0},
+        "model": {"preferences": {"horizon": 4}},
+        "scenarios": [
+            {"id": "bear", "prob": 0.25, "growth": {"epsCagr": 0.0}},
+            {
+                "id": "base",
+                "prob": 0.55,
+                "growth": {"epsCagr": 0.10, "nearTermCagr": 0.30, "nearTermYears": 2},
+            },
+            {
+                "id": "bull",
+                "prob": 0.20,
+                "growth": {"epsCagr": 0.20, "nearTermCagr": 0.40, "nearTermYears": 2},
+            },
+        ],
+        "predictions": [],
+    }
+    annual = build_checkpoints(cfg, date(2026, 1, 1))
+    by_id = {p["id"]: p for p in annual}
+    # Base Y1 = 4*1.3 = 5.20, Y2 = 4*1.3^2 = 6.76, Y3 = 6.76*1.1 = 7.44
+    assert by_id["checkpoint:GROW:fy2027:base"]["modeled_value"] == pytest.approx(5.20)
+    assert by_id["checkpoint:GROW:fy2028:base"]["modeled_value"] == pytest.approx(6.76)
+    assert by_id["checkpoint:GROW:fy2029:base"]["modeled_value"] == pytest.approx(7.44)
+
+    quarterly = build_quarterly_checkpoints(cfg, date(2026, 1, 1), quarters=2)
+    q_by_id = {p["id"]: p for p in quarterly}
+    assert q_by_id["checkpoint:GROW:q1fy2026:base"]["modeled_value"] == pytest.approx(
+        round(4.0 * (1.3**0.25), 2)
+    )

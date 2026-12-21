@@ -1,0 +1,397 @@
+"""Tests for read-only parameter proposal engine (scripts/analysis/parameter_proposals.py)."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scripts.analysis import parameter_proposals
+
+
+def _make_ticker_config(
+    symbol: str = "ANET",
+    *,
+    price: float = 200.0,
+    eps: float = 4.0,
+    horizon: int = 5,
+    max_weight: float = 0.25,
+    tip: float = 0.85,
+    vol: float = 0.55,
+    macro_prefix: str = "ai_capex",
+    probs: tuple[float, float, float] = (0.20, 0.55, 0.25),
+    cagrs: tuple[float, float, float] = (0.25, 0.15, 0.05),
+    exit_pes: tuple[float, float, float] = (45.0, 32.0, 20.0),
+    fy1_eps: float | None = 6.20,
+    analysts: int = 20,
+    dispersion: float = 0.15,
+    rev90: float = 0.10,
+    fcf_conv: float = 0.85,
+    sbc_fcf: float = 3.50,
+    stability: float = 75.0,
+    derived_eps: float | None = None,
+    eps_sigma: float | None = None,
+    near_sigma: float | None = None,
+    exit_pe_sigma: float | None = None,
+) -> dict[str, Any]:
+    bull_g: dict[str, Any] = {"epsCagr": cagrs[0], "epsCagrSigma": eps_sigma}
+    base_g: dict[str, Any] = {"epsCagr": cagrs[1], "epsCagrSigma": eps_sigma}
+    bear_g: dict[str, Any] = {"epsCagr": cagrs[2], "epsCagrSigma": eps_sigma}
+    if near_sigma is not None:
+        base_g["nearTermCagr"] = 0.20
+        base_g["nearTermYears"] = 2.0
+        base_g["nearTermCagrSigma"] = near_sigma
+
+    base_scen: dict[str, Any] = {
+        "id": "base",
+        "name": "Base",
+        "prob": probs[1],
+        "macroState": f"{macro_prefix}_normal",
+        "growth": base_g,
+        "valuation": {"exitPe": exit_pes[1], "exitPeSigma": exit_pe_sigma},
+    }
+    if derived_eps is not None:
+        base_scen["drivers"] = {"horizonYears": horizon, "derivedEps": derived_eps}
+
+    market: dict[str, Any] = {
+        "price": price,
+        "eps": eps,
+        "forwardEps": fy1_eps,
+        "dividendYield": 0.0,
+        "volatility": vol,
+        "fcfConversion": fcf_conv,
+        "sbcAdjustedFcfPerShare": sbc_fcf,
+        "fundamentalStability": stability,
+        "historicalMultiples": {
+            "peP25": 25.0,
+            "peMedian": 35.0,
+            "peP75": 45.0,
+            "peP90": 55.0,
+        },
+    }
+    if fy1_eps is not None:
+        market["consensus"] = {
+            "fy0": {"epsAvg": eps * 1.15, "analysts": analysts},
+            "fy1": {
+                "epsAvg": fy1_eps,
+                "analysts": analysts,
+                "epsDispersionPct": dispersion,
+                "rev90dPct": rev90,
+            },
+        }
+    return {
+        "symbol": symbol,
+        "name": f"{symbol} Corp",
+        "market": market,
+        "risk": {"volatility": vol},
+        "position": {"shares": 10.0, "constraints": {"maxWeight": max_weight}},
+        "model": {
+            "preferences": {
+                "horizon": horizon,
+                "targetCagr": 0.12,
+                "benchmark": {"value": 0.065},
+                "kellyScale": 0.5,
+                "overrides": {},
+            }
+        },
+        "belief_state": {"thesis_intact_probability": tip, "as_of": "2026-12-20"},
+        "scenarios": [
+            {
+                "id": "bull",
+                "name": "Bull",
+                "prob": probs[0],
+                "macroState": f"{macro_prefix}_boom",
+                "growth": bull_g,
+                "valuation": {"exitPe": exit_pes[0], "exitPeSigma": exit_pe_sigma},
+            },
+            base_scen,
+            {
+                "id": "bear",
+                "name": "Bear",
+                "prob": probs[2],
+                "macroState": f"{macro_prefix}_bust",
+                "growth": bear_g,
+                "valuation": {"exitPe": exit_pes[2], "exitPeSigma": exit_pe_sigma},
+            },
+        ],
+        "predictions": [],
+        "decision_journal": [],
+    }
+
+
+def test_horizon_stage1_driver_reconcile_and_bear_preservation(tmp_path: Path) -> None:
+    cfg = _make_ticker_config(
+        "ANET",
+        price=200.0,
+        eps=4.0,
+        horizon=5,
+        vol=0.55,
+        derived_eps=8.0,
+        fy1_eps=6.40,
+    )
+    peer = _make_ticker_config("PEER", horizon=10, vol=0.35, probs=(0.25, 0.55, 0.20))
+    configs = {"ANET": cfg, "PEER": peer}
+    raw_before = json.dumps(cfg, sort_keys=True)
+
+    prop = parameter_proposals.propose_ticker_parameters(
+        "ANET",
+        configs,
+        {"ANET": 200.0},
+        analysis_dir=tmp_path,
+        policy={"positionCaps": {"coreMinIntactProb": 0.80, "discountMinIntactProb": 0.50}},
+        as_of=date(2026, 12, 21),
+    )
+
+    # Read-only guarantee
+    assert json.dumps(cfg, sort_keys=True) == raw_before
+    assert prop["diagnosticOnly"] is True
+
+    # High-vol core_compounder extends 5y -> 7y
+    assert prop["horizon"]["current"] == 5
+    assert prop["horizon"]["proposed"] == 7
+    assert prop["horizon"]["changed"] is True
+
+    by_id = {s["id"]: s for s in prop["scenarios"]}
+    # Base gets Stage-1 Street anchor & driver-reconciled Stage-2 fade
+    assert by_id["base"]["nearTermCagr"]["proposed"] is not None
+    assert by_id["base"]["nearTermCagr"]["years"] == 2.0
+    assert by_id["base"]["epsCagr"]["source"] == "driver_reconciled_fade"
+    # Bear is NEVER inflated by bullish Street consensus
+    assert by_id["bear"]["nearTermCagr"]["proposed"] is None
+    assert by_id["bear"]["nearTermCagr"]["source"] == "bear_preserved"
+    assert prop["driftDetected"] is True
+    assert prop["currentValuation"] is not None
+    assert prop["proposedValuation"] is not None
+
+    rendered = parameter_proposals.format_proposal_report(prop)
+    assert "ANET — Parameter Proposal Card" in rendered
+    assert "Counterfactual:" in rendered
+
+
+def test_cyclical_horizon_shortening_and_low_stability_damping(tmp_path: Path) -> None:
+    cfg = _make_ticker_config(
+        "CLS",
+        horizon=9,
+        max_weight=0.15,
+        tip=0.70,
+        vol=0.75,
+        stability=30.0,
+        fy1_eps=8.50,
+    )
+    prop = parameter_proposals.propose_ticker_parameters(
+        "CLS",
+        {"CLS": cfg},
+        {"CLS": 200.0},
+        analysis_dir=tmp_path,
+        policy={},
+        as_of=date(2026, 12, 21),
+    )
+    assert prop["horizon"]["tier"] == "cyclical_or_discount"
+    assert prop["horizon"]["proposed"] == 5
+    assert prop["horizon"]["changed"] is True
+
+
+def test_policy_macro_regimes_and_evidence_checkpoint_log_odds_tilt(tmp_path: Path) -> None:
+    cfg = _make_ticker_config("GOOD", horizon=10, vol=0.30, fy1_eps=None)
+    cfg["predictions"] = [
+        {"id": "p1", "probability": 0.50, "resolved": True, "outcome": True},
+        {"id": "p2", "probability": 0.40, "resolved": True, "outcome": True},
+    ]
+    evid_lines = [
+        json.dumps(
+            {
+                "date": "2026-12-01",
+                "claim": "Strong cloud acceleration",
+                "source_url": "https://sec.gov/10q-a",
+                "direction": "bullish",
+                "strength": 0.9,
+                "independenceGroup": "q3-cloud",
+                "valid_to": None,
+            }
+        ),
+        json.dumps(
+            {
+                "date": "2026-12-05",
+                "claim": "Customer capex raised",
+                "source_url": "https://sec.gov/10q-b",
+                "direction": "bullish",
+                "strength": 0.85,
+                "independenceGroup": "cust-capex",
+                "valid_to": None,
+            }
+        ),
+        json.dumps(
+            {
+                "date": "2026-12-10",
+                "claim": "Margin expansion confirmed",
+                "source_url": "https://sec.gov/10q-c",
+                "direction": "bullish",
+                "strength": 0.85,
+                "independenceGroup": "margin",
+                "valid_to": None,
+            }
+        ),
+    ]
+    (tmp_path / "GOOD.evidence.jsonl").write_text("\n".join(evid_lines) + "\n", encoding="utf-8")
+
+    policy = {
+        "macroRegimes": {"ai_capex": {"bull": 0.25, "base": 0.55, "bear": 0.20}},
+        "positionCaps": {"coreMinIntactProb": 0.80, "discountMinIntactProb": 0.50},
+    }
+    prop = parameter_proposals.propose_ticker_parameters(
+        "GOOD",
+        {"GOOD": cfg},
+        {"GOOD": 200.0},
+        analysis_dir=tmp_path,
+        policy=policy,
+        as_of=date(2026, 12, 21),
+    )
+    probs = prop["probabilities"]
+    assert probs["macroSource"] == "policy.macroRegimes.ai_capex"
+    assert probs["signals"]["logOddsTilt"] > 0.2
+    assert probs["proposed"]["bull"] > probs["current"]["bull"]
+    assert probs["proposed"]["bear"] >= probs["bearFloor"]
+    assert sum(probs["proposed"].values()) == pytest.approx(1.0, abs=1e-6)
+    assert probs["changed"] is True
+
+
+def test_bayesian_posteriors_and_terminal_peg_reanchor(tmp_path: Path) -> None:
+    # Over-rich exit P/E on low FCF triggers TERMINAL_PEG_CONSISTENCY -> reanchor
+    cfg = _make_ticker_config(
+        "BAYES",
+        horizon=10,
+        vol=0.35,
+        cagrs=(0.18, 0.10, 0.02),
+        exit_pes=(55.0, 40.0, 22.0),
+        fcf_conv=0.55,
+        sbc_fcf=2.0,
+        eps_sigma=0.04,
+        near_sigma=0.05,
+        exit_pe_sigma=3.0,
+    )
+    evid_rows = [
+        {
+            "date": "2026-12-10",
+            "claim": "Base fade estimate",
+            "source_url": "https://sec.gov/10k",
+            "direction": "bullish",
+            "strength": 0.8,
+            "parameter": "epsCagr",
+            "estimate": 0.14,
+            "standardError": 0.02,
+            "scenarioId": "base",
+            "independenceGroup": "g-fade",
+            "valid_to": None,
+        },
+        {
+            "date": "2026-12-10",
+            "claim": "Stage 1 estimate",
+            "source_url": "https://sec.gov/10k",
+            "direction": "bullish",
+            "strength": 0.8,
+            "parameter": "nearTermCagr",
+            "estimate": 0.28,
+            "standardError": 0.03,
+            "scenarioId": "base",
+            "independenceGroup": "g-near",
+            "valid_to": None,
+        },
+        {
+            "date": "2026-12-10",
+            "claim": "Conflict exit PE",
+            "source_url": "https://sec.gov/10k",
+            "direction": "bearish",
+            "strength": 0.8,
+            "parameter": "exitPe",
+            "estimate": 10.0,
+            "standardError": 1.0,
+            "scenarioId": "base",
+            "independenceGroup": "g-pe-conflict",
+            "valid_to": None,
+        },
+    ]
+    (tmp_path / "BAYES.evidence.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in evid_rows) + "\n", encoding="utf-8"
+    )
+
+    prop = parameter_proposals.propose_ticker_parameters(
+        "BAYES",
+        {"BAYES": cfg},
+        {"BAYES": 200.0},
+        analysis_dir=tmp_path,
+        policy={},
+        as_of=date(2026, 12, 21),
+    )
+    by_id = {s["id"]: s for s in prop["scenarios"]}
+    assert by_id["base"]["epsCagr"]["source"] == "bayesian_posterior"
+    assert by_id["base"]["epsCagr"]["proposed"] > 0.10
+    assert by_id["base"]["nearTermCagr"]["source"] == "bayesian_posterior"
+    assert by_id["base"]["nearTermCagr"]["proposed"] > 0.20
+    assert prop["terminalPegStatus"] == "WARN"
+    assert by_id["base"]["exitPe"]["source"] == "terminal_peg_reanchor"
+    assert by_id["base"]["exitPe"]["proposed"] < 40.0
+    assert len(prop["bayesianConflicts"]) == 1
+    assert any("POSTERIOR_CONFLICT" in r for r in prop["driftReasons"])
+
+
+def test_cli_all_ticker_json_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    (analysis_dir / "ANET.json").write_text(
+        json.dumps(_make_ticker_config("ANET", horizon=5)), encoding="utf-8"
+    )
+    (analysis_dir / "DEAD.json").write_text(
+        json.dumps(_make_ticker_config("DEAD", eps=-2.0, max_weight=0.0, fy1_eps=None)),
+        encoding="utf-8",
+    )
+    (tmp_path / "fund_data.json").write_text(
+        json.dumps({"ANET": 200.0, "DEAD": 50.0}), encoding="utf-8"
+    )
+    (tmp_path / "holdings_details.json").write_text(
+        json.dumps({"ANET": {"shares": 10}}), encoding="utf-8"
+    )
+    (analysis_dir / "watchlist.json").write_text(
+        json.dumps({"tickers": ["DEAD"]}), encoding="utf-8"
+    )
+
+    # --all text table
+    assert parameter_proposals.main(["--all", "--analysis-dir", str(analysis_dir)]) == 0
+    out_all = capsys.readouterr().out
+    assert "ANET" in out_all
+    assert "DEAD" in out_all
+
+    # --ticker JSON
+    assert (
+        parameter_proposals.main(
+            [
+                "--ticker",
+                "ANET",
+                "--analysis-dir",
+                str(analysis_dir),
+                "--json",
+                "--as-of",
+                "2026-12-21",
+            ]
+        )
+        == 0
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["symbol"] == "ANET"
+    assert payload["diagnosticOnly"] is True
+
+    # Retired/negative EPS ticker produces no drift
+    assert (
+        parameter_proposals.main(
+            ["--ticker", "DEAD", "--analysis-dir", str(analysis_dir), "--json"]
+        )
+        == 0
+    )
+    dead_payload = json.loads(capsys.readouterr().out)
+    assert dead_payload["driftDetected"] is False
+
+    # Invalid date & unknown ticker
+    assert parameter_proposals.main(["--all", "--as-of", "not-a-date"]) == 2
+    assert parameter_proposals.main(["--ticker", "NOPE", "--analysis-dir", str(analysis_dir)]) == 1

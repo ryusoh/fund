@@ -156,6 +156,7 @@ shrink the anchor):
    `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
    `PROVENANCE_PRIVACY_GUARD`). Explicitly justify or resolve any calibration
    `WARN` gates (`PROB_SKEW_GUARD`, `EXIT_PE_ANCHOR_DRIFT`,
+   `TERMINAL_PEG_CONSISTENCY`, `HORIZON_TIER_ALIGNMENT`,
    `TAIL_TRIPLE_COUNT`, `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`,
    `DRIVER_HORIZON_IMPLICIT`, `SCENARIO_EVIDENCE_DIRECTION`,
    `SCENARIO_CONSENSUS_GAP`, `SCENARIO_EDIT_SHOCK`,
@@ -221,8 +222,12 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
    twice (and check `drivers.horizonYears` explicitly when `DRIVER_EPS_DRIFT`
    passes), then run both:
     - `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` (Step
-      0A: expectations inversion, Kelly sizing inversion, EIG driver sensitivities,
-      and hygiene flags).
+      0A: expectations inversion, Kelly sizing inversion, Terminal-PEG anchor,
+      EIG driver sensitivities, and hygiene flags).
+    - `venv/bin/python -m scripts.analysis.parameter_proposals --ticker <TICKER>`
+      (Step 0A-prop: read-only candidate proposal card for tier-aligned horizon,
+      2-stage `nearTermCagr`/`nearTermYears`, fade `epsCagr`, Terminal-PEG
+      `exitPe`, Macro x Execution `prob`, and guarded Bayesian posteriors).
     - `venv/bin/python -m scripts.analysis.anki_prior --ticker <TICKER>` (Step
       0B: offline `金融` deck prior brief, failing open cleanly if `~/dev/anki`
       exports are absent). Surfaces **Consolidated** hubs

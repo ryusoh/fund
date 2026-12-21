@@ -276,3 +276,26 @@ def test_triage_brief_includes_latest_price_shock_and_omits_when_missing(tmp_pat
     assert "Catalysts & Insider Signals:" in md
     assert "[2σ+ SHOCK]" in md
     assert "$" not in md
+
+
+def test_triage_brief_surfaces_parameter_proposal_when_drift_detected(tmp_path: Path) -> None:
+    analysis_dir, root_data, lessons_path = _setup_triage_repo(tmp_path)
+    cfg = json.loads((analysis_dir / "ANET.json").read_text(encoding="utf-8"))
+    cfg["belief_state"]["thesis_intact_probability"] = 0.85
+    cfg["position"]["constraints"]["maxWeight"] = 0.25
+    cfg["model"]["preferences"]["horizon"] = 5
+    (analysis_dir / "ANET.json").write_text(json.dumps(cfg), encoding="utf-8")
+
+    brief = triage_brief.build_triage_brief(
+        ticker="ANET",
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data,
+        lessons_path=lessons_path,
+    )
+    pprop = brief["packets"][0]["snapshot"]["parameterProposal"]
+    assert pprop["driftDetected"] is True
+    assert pprop["horizonCurrent"] == 5
+    assert pprop["horizonProposed"] in (7, 10)
+    md = triage_brief.format_triage_markdown(brief)
+    assert "Parameter Proposal (read-only):" in md
+    assert "$" not in md

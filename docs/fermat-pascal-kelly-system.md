@@ -568,20 +568,32 @@ Full mathematical derivations and `/grill-me` decisions live in
 
 - **Expectations & Kelly Inverter (`scripts/analysis/belief_gap.py`,
   `make belief-gap`):** Read-only, zero-network CLI matching `lab.js` localhost
-  parity (`--ticker`, `--all`, `--snapshot-only`, `--json`, `--eps`):
+  parity (`--ticker`, `--all`, `--snapshot-only`, `--json`, `--eps`) with full
+  1-stage and 2-stage (`nearTermCagr` / `nearTermYears`) support:
     1. _Step 0 (Hygiene):_ Flags `FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
        `EV_MC_DISTORTION`, `FCF_EPS_DIVERGENCE`, `HIGH_DILUTION`,
-       `EXIT_PE_ABOVE_HISTORY`, `JOURNAL_ACTION_CONFLICT`, and `CAP_BREACH`.
+       `EXIT_PE_ABOVE_HISTORY`, `TERMINAL_PEG_CONSISTENCY` (Lynch PEGY +
+       Fuller–Hsia H-model FCF-adjusted exit-P/E band), `JOURNAL_ACTION_CONFLICT`,
+       and `CAP_BREACH`.
     2. _Step 1A (Price-vs-Value Inversion):_ Dual-anchor (`V_buy` primary,
-       `V_fair` secondary) exact market-implied `p_bear*`, `g_base*`, uniform
-       `Δg*`, and `exitPe_base*`.
+       `V_fair` secondary) exact market-implied `p_bear*`, `g_base*` (inverting
+       Stage-2 fade when 2-stage is active), uniform `Δg*`, and `exitPe_base*`.
     3. _Step 1B (Revealed-Preference GH-7 Kelly Inversion):_ Solves implied
        volatility `σ*`, uniform growth shift `Δg_kelly*`, and counterfactual
        `½K(forwardEps)`.
     4. _Step 2 (EIG Ranking & Structural Diagnostics):_ Ranks scenario parameters
        and `drivers` by log elasticity to prioritize epistemic foraging in
-       `/thesis-update <SYM> gap`, and reports `horizonSensitivity` (`T = 3, 5, 10`)
-       plus `persistentBearBrbBound` (bear-regime BRB drawdown bound).
+       `/thesis-update <SYM> gap`, and reports `horizonSensitivity` (`T = 3, 5, 10`),
+       `terminalPegAnchor`, plus `persistentBearBrbBound` (bear-regime BRB drawdown bound).
+- **Read-Only Parameter Proposal Engine (`scripts/analysis/parameter_proposals.py`,
+  `make parameter-proposals`):** Synthesizes tier-aligned `horizon` proposals,
+  Stage-1 (`nearTermCagr` / `nearTermYears`) Street-anchored proposals (preserving
+  conservative Bear downside), driver-reconciled Stage-2 fade rates,
+  Terminal-PEG / H-model exit-P/E checks, `macroRegimes`/peer-median ×
+  evidence/checkpoint log-odds probability tilts (with Bear tail floors), and
+  `parameter_posteriors.py` (`epsCagr`, `exitPe`, `nearTermCagr`) updates into a
+  read-only counterfactual diff surfaced in `triage_brief.py` and `/thesis-update`.
+  Never auto-mutates configs or `risk_policy.json`.
 
 For anchor rate $r \in \{r_{\text{tgt}}, r_{\text{bench}}\}$, define required terminal wealth $TV^{\ast}(r) = P_0 (1 + r)^T$, non-bear wealth $TV_{\text{non-bear}} = \frac{\sum_{i \neq \text{bear}} p_i TV_{i,T}}{1 - p_{\text{bear}}}$, and required base wealth $TV_{\text{base}}^{\ast}(r) = \frac{TV^{\ast}(r) - \sum_{i \neq \text{base}} p_i TV_{i,T}}{p_{\text{base}}}$ (flagging `UNMODELED_LEFT_TAIL` if $TV^{\ast}(r) < \min_i TV_{i,T}$ and `UNMODELED_RIGHT_TAIL` if $TV^{\ast}(r) > \max_i TV_{i,T}$):
 
@@ -664,9 +676,10 @@ $$
       `modeled_value`/`unit`, and supporting opt-in `--apply` persistence;
       `kelly-tier-b-design.md`, Design 4).
     - `scripts/analysis/parameter_posteriors.py` computes guarded, read-only
-      Gaussian parameter diagnostics from explicit same-unit estimates and
-      standard errors, with correlated-evidence caps, conflict review, and
-      disclosed variance floors. It cannot modify scenarios, verdicts, or sizing.
+      Gaussian parameter diagnostics over `epsCagr`, `exitPe`, and `nearTermCagr`
+      from explicit same-unit estimates and standard errors, with
+      correlated-evidence caps, conflict review, and disclosed variance floors.
+      It cannot modify scenarios, verdicts, or sizing.
     - `scripts/analysis/rolling_origin_evaluation.py` evaluates frozen origins in
       `docs/research/parameter-evaluations.json` at historical cutoffs. Resolved
       records score baseline, diagnostic, and eligible posterior errors and

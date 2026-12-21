@@ -769,7 +769,7 @@ def ensure_structure(symbol: str, config: dict) -> dict:
             'epsCagrSigma': eps_cagr_sigma,
         }
         if isinstance(growth_raw, dict):
-            for opt_key in ('nearTermCagr', 'nearTermYears'):
+            for opt_key in ('nearTermCagr', 'nearTermYears', 'nearTermCagrSigma'):
                 opt_val = growth_raw.get(opt_key)
                 if _is_finite_number(opt_val):
                     growth_entry[opt_key] = float(opt_val)

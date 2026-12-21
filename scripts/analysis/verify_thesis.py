@@ -23,7 +23,9 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import (
     _active_scenarios,
     evaluate_scenario_consensus_gap,
+    evaluate_terminal_peg,
     load_analysis_universe,
+    resolve_scenario_eps_at_time,
 )
 from scripts.analysis.calibration_report import _effective_eps, compute_brier_summary
 from scripts.analysis.provenance import (
@@ -495,13 +497,14 @@ def _check_single_driver_block(
 
     derived_eps = _positive_float(drivers.get("derivedEps"))
     checks.extend(_check_driver_arithmetic(scen_id, drivers, derived_eps))
-    cagr = _finite_float((scen.get("growth") or {}).get("epsCagr"))
+    growth = _as_dict(scen.get("growth"))
+    cagr = _finite_float(growth.get("epsCagr"))
     horizon = _positive_float(drivers.get("horizonYears")) or default_horizon
     if derived_eps is None or cagr is None or eff_eps is None:
         return checks
 
-    scenario_eps = eff_eps * ((1.0 + cagr) ** horizon)
-    if scenario_eps <= 0:
+    scenario_eps = resolve_scenario_eps_at_time(eff_eps, growth, horizon, default_horizon)
+    if scenario_eps is None or scenario_eps <= 0:
         return checks
     drift = (derived_eps - scenario_eps) / scenario_eps
     detail = (
@@ -599,8 +602,8 @@ def check_holding_checkpoints(
 
 def _scenario_signature(
     config: dict[str, Any],
-) -> list[tuple[str, float | None, float | None, float | None]]:
-    sig: list[tuple[str, float | None, float | None, float | None]] = []
+) -> list[tuple[str, float | None, float | None, float | None, float | None, float | None]]:
+    sig: list[tuple[str, float | None, float | None, float | None, float | None, float | None]] = []
     for scen in config.get("scenarios") or []:
         if not isinstance(scen, dict):
             continue
@@ -614,6 +617,8 @@ def _scenario_signature(
                 _finite_float(scen.get("prob")),
                 _finite_float(growth.get("epsCagr")),
                 _finite_float(val.get("exitPe")),
+                _finite_float(growth.get("nearTermCagr")),
+                _finite_float(growth.get("nearTermYears")),
             )
         )
     return sig
@@ -663,32 +668,39 @@ def _extract_sec_confidence(rec: dict[str, Any]) -> float | None:
 
 def _checkpoint_expected_map(
     config: dict[str, Any],
-) -> tuple[dict[str, float], dict[str, float]]:
-    """Return cumulative scenario probabilities and epsCagr keyed by scenario id."""
-    valid: list[tuple[str, float, float]] = []
+) -> tuple[dict[str, float], dict[str, dict[str, Any]]]:
+    """Return cumulative scenario probabilities and growth dicts keyed by scenario id."""
+    prefs = (config.get("model") or {}).get("preferences") or {}
+    horizon = _positive_float(prefs.get("horizon")) or 5.0
+    valid: list[tuple[str, float, float, dict[str, Any]]] = []
     for idx, scen in enumerate(_active_scenarios(config)):
         prob, g, _ = _extract_scenario_nums(scen)
         if prob is None or g is None or g <= -1.0:
             continue
+        growth = _as_dict(scen.get("growth")) or {"epsCagr": g}
+        term_mult = resolve_scenario_eps_at_time(1.0, growth, horizon, horizon)
+        sort_key = float(term_mult) if term_mult is not None else float((1.0 + g) ** horizon)
         sid = str(scen.get("id") or scen.get("name") or f"s{idx}")
-        valid.append((sid, prob, g))
+        valid.append((sid, prob, sort_key, growth))
     valid.sort(key=lambda item: item[2])
     total_p = sum(item[1] for item in valid)
     if total_p <= 0:
         return {}, {}
     cum_probs = {
-        sid: sum(item[1] for item in valid[i:]) / total_p for i, (sid, _, _) in enumerate(valid)
+        sid: sum(item[1] for item in valid[i:]) / total_p for i, (sid, _, _, _) in enumerate(valid)
     }
-    cagrs = {sid: g for sid, _, g in valid}
-    return cum_probs, cagrs
+    growths = {sid: growth for sid, _, _, growth in valid}
+    return cum_probs, growths
 
 
 def check_checkpoint_scenario_parity(config: dict[str, Any]) -> dict[str, Any]:
     """Warn when unresolved annual checkpoint:* entries drift from live scenarios."""
-    cum_probs, cagrs = _checkpoint_expected_map(config)
+    cum_probs, growths = _checkpoint_expected_map(config)
     if not cum_probs:
         return _make_check("CHECKPOINT_SCENARIO_PARITY", "SKIP", "WARN", "no valid scenarios")
     eff_eps = _effective_eps(config)
+    prefs = (config.get("model") or {}).get("preferences") or {}
+    horizon = _positive_float(prefs.get("horizon")) or 5.0
     grouped: dict[str, list[tuple[int, dict[str, Any]]]] = {}
     for pred in config.get("predictions") or []:
         if not isinstance(pred, dict) or pred.get("resolved") is True:
@@ -719,10 +731,11 @@ def check_checkpoint_scenario_parity(config: dict[str, Any]) -> dict[str, Any]:
             issues.append(f"{sid} prob={bad_p} vs live {exp_p:.2f}")
         y1_val = _positive_float(items[0][1].get("modeled_value"))
         if eff_eps is not None and y1_val is not None:
-            exp_y1 = eff_eps * (1.0 + cagrs[sid])
-            drift = y1_val / exp_y1 - 1.0 if exp_y1 > 0 else 0.0
-            if abs(drift) > CHECKPOINT_EPS_DRIFT_TOL:
-                issues.append(f"{sid} Y1 ${y1_val:.2f} vs live ${exp_y1:.2f} ({drift:+.1%})")
+            exp_y1 = resolve_scenario_eps_at_time(eff_eps, growths[sid], 1.0, horizon)
+            if exp_y1 is not None and exp_y1 > 0:
+                drift = y1_val / exp_y1 - 1.0
+                if abs(drift) > CHECKPOINT_EPS_DRIFT_TOL:
+                    issues.append(f"{sid} Y1 ${y1_val:.2f} vs live ${exp_y1:.2f} ({drift:+.1%})")
     if issues:
         return _make_check("CHECKPOINT_SCENARIO_PARITY", "WARN", "WARN", "; ".join(issues))
     return _make_check(
@@ -1273,6 +1286,66 @@ def check_scenario_consensus_gap(config: dict[str, Any]) -> dict[str, Any]:
     return _make_check("SCENARIO_CONSENSUS_GAP", res["status"], "WARN", res["detail"])
 
 
+def check_terminal_peg_consistency(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when Base exitPe diverges materially from its Terminal-PEG / H-model FCF band."""
+    res = evaluate_terminal_peg(config)
+    return _make_check("TERMINAL_PEG_CONSISTENCY", res["status"], "WARN", res["detail"])
+
+
+def _infer_horizon_tier(config: dict[str, Any], policy: dict[str, Any] | None) -> str | None:
+    if not _active_scenarios(config):
+        return None
+    constraints = _as_dict(_as_dict(config.get("position")).get("constraints"))
+    max_w = _finite_float(constraints.get("maxWeight"))
+    if max_w is not None and max_w <= 0:
+        return None
+    caps_cfg = _as_dict((policy or {}).get("positionCaps"))
+    core_min = _finite_float(caps_cfg.get("coreMinIntactProb")) or 0.80
+    disc_min = _finite_float(caps_cfg.get("discountMinIntactProb")) or 0.50
+    tip = _finite_float(_as_dict(config.get("belief_state")).get("thesis_intact_probability"))
+    if max_w is not None and max_w >= 0.30 - 1e-9:
+        return "broad_etf"
+    if tip is not None and tip >= core_min - 1e-9 and (max_w is None or max_w >= 0.20 - 1e-9):
+        return "core_compounder"
+    if tip is not None and tip >= disc_min - 1e-9:
+        return "cyclical_or_discount"
+    return "probation_watchlist"
+
+
+def check_horizon_tier_alignment(
+    config: dict[str, Any], policy: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Warn when valuation horizon mismatches the ticker's moat/cap tier."""
+    tier = _infer_horizon_tier(config, policy)
+    if tier is None:
+        return _make_check("HORIZON_TIER_ALIGNMENT", "SKIP", "WARN", "retired or inactive ticker")
+    prefs = _as_dict(_as_dict(config.get("model")).get("preferences"))
+    horizon = _positive_float(prefs.get("horizon"))
+    if horizon is None:
+        return _make_check("HORIZON_TIER_ALIGNMENT", "SKIP", "WARN", "missing model horizon")
+    if tier in ("core_compounder", "broad_etf"):
+        if horizon < 7.0 - 1e-9:
+            return _make_check(
+                "HORIZON_TIER_ALIGNMENT",
+                "WARN",
+                "WARN",
+                f"{tier} uses {horizon:g}y horizon (recommended 7-10y to avoid 5y multiple-compression cliff)",
+            )
+        return _make_check(
+            "HORIZON_TIER_ALIGNMENT", "PASS", "WARN", f"{tier} horizon {horizon:g}y within 7-10y"
+        )
+    if horizon > 7.0 + 1e-9:
+        return _make_check(
+            "HORIZON_TIER_ALIGNMENT",
+            "WARN",
+            "WARN",
+            f"{tier} uses {horizon:g}y horizon (recommended 5-7y for cyclical/probation visibility)",
+        )
+    return _make_check(
+        "HORIZON_TIER_ALIGNMENT", "PASS", "WARN", f"{tier} horizon {horizon:g}y within 3-7y"
+    )
+
+
 def _load_git_ref_before(
     rel_path: str,
     *,
@@ -1716,6 +1789,8 @@ def verify_ticker(
         ),
         check_prob_skew_guard(config),
         check_exit_pe_anchor_drift(config),
+        check_terminal_peg_consistency(config),
+        check_horizon_tier_alignment(config, current_policy),
         check_tail_triple_count(config),
         check_bear_floor_optimism(config),
         check_override_eps_staleness(config),

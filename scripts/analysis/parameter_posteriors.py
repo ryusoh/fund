@@ -24,10 +24,11 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 ANALYSIS_DIR = ROOT / "data" / "analysis"
 OUTPUT_DIR = ROOT / ".agents" / "state" / "parameter_posteriors"
-PARAMETERS = ("epsCagr", "exitPe")
+PARAMETERS = ("epsCagr", "exitPe", "nearTermCagr")
 PARAMETER_PATHS = {
     "epsCagr": ("growth", "epsCagr", "epsCagrSigma"),
     "exitPe": ("valuation", "exitPe", "exitPeSigma"),
+    "nearTermCagr": ("growth", "nearTermCagr", "nearTermCagrSigma"),
 }
 CONFLICT_Z_THRESHOLD = 3.0
 VALID_DIRECTIONS = frozenset({"bullish", "bearish", "neutral"})
@@ -414,7 +415,9 @@ def build_report(
 def _parse_sigma_floor(raw: str) -> tuple[str, float]:
     parameter, separator, raw_value = raw.partition("=")
     if not separator or parameter not in PARAMETERS:
-        raise argparse.ArgumentTypeError("expected epsCagr=VALUE or exitPe=VALUE")
+        raise argparse.ArgumentTypeError(
+            "expected epsCagr=VALUE, exitPe=VALUE, or nearTermCagr=VALUE"
+        )
     value = _finite_float(float(raw_value)) if raw_value else None
     if value is None or value < 0:
         raise argparse.ArgumentTypeError("sigma floor must be a finite non-negative number")

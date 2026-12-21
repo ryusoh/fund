@@ -1132,3 +1132,51 @@ def test_checkpoint_parity_circular_evidence_pe_bounds_shock_and_verdict(tmp_pat
         "TEST", edit_cfg, base_cfg, verdict_log=log_path, use_git_diff=True
     )
     assert hit["status"] == "PASS"
+
+
+def test_two_stage_driver_checkpoint_terminal_peg_and_horizon_tier_checks() -> None:
+    # 1. Two-stage driver EPS reconciliation & checkpoint Y1 parity
+    cfg = _base_config()
+    cfg["market"]["eps"] = 4.0
+    cfg["model"]["preferences"]["horizon"] = 5
+    cfg["scenarios"][1]["growth"] = {
+        "epsCagr": 0.10,
+        "nearTermCagr": 0.30,
+        "nearTermYears": 2,
+    }
+    # Terminal EPS = 4 * 1.3^2 * 1.1^3 = 8.99756
+    cfg["scenarios"][1]["drivers"] = {"horizonYears": 5, "derivedEps": 9.00, "falsifiers": []}
+    drv_checks = {c["gate"]: c for c in verify_thesis.check_driver_reconciliation(cfg)}
+    assert drv_checks["DRIVER_EPS_DRIFT"]["status"] == "PASS"
+
+    cfg["predictions"] = [
+        {
+            "id": "checkpoint:TEST:fy2027:base",
+            "probability": 0.85,
+            "resolved": False,
+            "modeled_value": 5.20,
+        }
+    ]
+    chk_parity = verify_thesis.check_checkpoint_scenario_parity(cfg)
+    assert chk_parity["status"] == "PASS"
+
+    # 2. HORIZON_TIER_ALIGNMENT for core_compounder (5y warns, 7y passes) and cyclical (9y warns)
+    policy = {"positionCaps": {"coreMinIntactProb": 0.80, "discountMinIntactProb": 0.50}}
+    cfg["belief_state"] = {"thesis_intact_probability": 0.85}
+    cfg["position"] = {"constraints": {"maxWeight": 0.25}}
+    assert verify_thesis.check_horizon_tier_alignment(cfg, policy)["status"] == "WARN"
+    cfg["model"]["preferences"]["horizon"] = 7
+    assert verify_thesis.check_horizon_tier_alignment(cfg, policy)["status"] == "PASS"
+
+    cyc = _base_config()
+    cyc["belief_state"] = {"thesis_intact_probability": 0.65}
+    cyc["position"] = {"constraints": {"maxWeight": 0.15}}
+    cyc["model"]["preferences"]["horizon"] = 9
+    assert verify_thesis.check_horizon_tier_alignment(cyc, policy)["status"] == "WARN"
+
+    # 3. TERMINAL_PEG_CONSISTENCY gate
+    cfg["scenarios"][1]["growth"]["epsCagr"] = 0.10
+    cfg["scenarios"][1]["valuation"]["exitPe"] = 35.0
+    cfg["market"]["fcfConversion"] = 0.50
+    cfg["market"]["sbcAdjustedFcfPerShare"] = 1.80
+    assert verify_thesis.check_terminal_peg_consistency(cfg)["status"] == "WARN"

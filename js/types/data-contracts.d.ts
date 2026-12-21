@@ -84,6 +84,9 @@ export interface AnalysisScenario {
     growth: {
         epsCagr: number;
         epsCagrSigma?: number | null;
+        nearTermCagr?: number | null;
+        nearTermYears?: number | null;
+        nearTermCagrSigma?: number | null;
         [key: string]: unknown;
     };
     valuation: {

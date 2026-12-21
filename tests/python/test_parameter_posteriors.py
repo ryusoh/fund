@@ -371,3 +371,21 @@ def test_cli_rejects_output_outside_gitignored_state(
 def test_cli_rejects_invalid_sigma_floor_arguments(raw_floor: str) -> None:
     with pytest.raises(SystemExit):
         main(["--ticker", "X", "--sigma-floor", raw_floor])
+
+
+def test_near_term_cagr_bayesian_update() -> None:
+    cfg = _config()
+    cfg["scenarios"][0]["growth"]["nearTermCagr"] = 0.20
+    cfg["scenarios"][0]["growth"]["nearTermYears"] = 2
+    cfg["scenarios"][0]["growth"]["nearTermCagrSigma"] = 0.05
+    rec = _evidence(
+        parameter="nearTermCagr",
+        estimate=0.30,
+        standardError=0.05,
+        independenceGroup="fy27-guide",
+    )
+    report = build_report(cfg, _rows(rec), sigma_floors={"nearTermCagr": 0.02})
+    res = _result(report, parameter="nearTermCagr")
+    assert res["status"] == "UPDATED"
+    assert res["posterior"]["mean"] == pytest.approx(0.25, abs=1e-6)
+    assert res["posterior"]["sigma"] == pytest.approx(0.05 / (2**0.5), abs=1e-6)
