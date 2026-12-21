@@ -505,3 +505,20 @@ def test_first_principles_cjk_prose_high_degree_low_pr() -> None:
     assert [h["guid"] for h in brief["firstPrinciples"]] == ["fp_cjk"]
     assert brief["firstPrinciples"][0]["centralityPct"] >= 0.75
     assert brief["firstPrinciples"][0]["pagerankPct"] < 0.75
+
+
+def test_bm25_index_matches_score_groups() -> None:
+    docs = [
+        {"guid": "d1", "text": "Optical networking SerDes PAM4 transceiver"},
+        {"guid": "d2", "text": "高速光通信与光模块功耗"},
+        {"guid": "d3", "text": "Merchant silicon Ethernet switch ASIC"},
+        {"guid": "d4", "text": "Costco warehouse club membership flywheel"},
+    ]
+    groups: list[dict[str, Any]] = [
+        {"id": "g1", "kind": "domain", "text": "optical networking switch"},
+        {"id": "g2", "kind": "domain", "text": "光模块 功耗", "minMatch": 1, "minFraction": 0.0},
+        {"id": "g3", "kind": "domain", "text": "nonexistentterm"},
+        {"id": "g4", "kind": "domain", "text": ""},
+    ]
+    index = anki_prior.build_bm25_index(docs)
+    assert anki_prior.score_groups_indexed(index, groups) == anki_prior.score_groups(docs, groups)

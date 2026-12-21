@@ -29,10 +29,12 @@ from scripts.analysis.anki_prior import (
     _centrality_percentiles,
     _default_anki_root,
     _pagerank_percentiles,
+    build_bm25_index,
     classify_bucket,
     load_config,
     load_corpus,
     score_groups,
+    score_groups_indexed,
     tokenize,
 )
 from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
@@ -299,7 +301,7 @@ def load_known_tickers(
     return {t for t in known if t and t not in FINANCIAL_ACRONYM_STOPLIST}
 
 
-AliasMatcher = tuple[re.Pattern[str] | None, str | None]
+AliasMatcher = tuple[re.Pattern[str] | None, str | None, str | None]
 
 
 def _compile_alias_patterns(local_config: dict[str, Any]) -> dict[str, list[AliasMatcher]]:
@@ -318,28 +320,32 @@ def _compile_alias_patterns(local_config: dict[str, Any]) -> dict[str, list[Alia
             if len(cleaned) < 2:
                 continue
             if cleaned.isascii():
-                flags = (
-                    0
-                    if (len(cleaned) <= 4 and any(c.isupper() for c in cleaned))
-                    else re.IGNORECASE
-                )
+                case_sensitive = len(cleaned) <= 4 and any(c.isupper() for c in cleaned)
+                flags = 0 if case_sensitive else re.IGNORECASE
                 pattern = re.compile(
                     rf"(?<![A-Za-z0-9]){re.escape(cleaned)}(?![A-Za-z0-9])",
                     flags,
                 )
-                matchers.append((pattern, None))
+                if case_sensitive:
+                    matchers.append((pattern, None, cleaned))
+                else:
+                    matchers.append((pattern, cleaned.lower(), None))
             else:
-                matchers.append((None, cleaned.lower()))
+                matchers.append((None, cleaned.lower(), None))
         if matchers:
             out[str(sym).strip().upper()] = matchers
     return out
 
 
 def _matches_any_alias(raw_text: str, lowered: str, matchers: list[AliasMatcher]) -> bool:
-    for pattern, cjk_lower in matchers:
-        if pattern is not None and pattern.search(raw_text):
-            return True
-        if cjk_lower is not None and cjk_lower in lowered:
+    for pattern, needle_lower, needle_exact in matchers:
+        if pattern is None:
+            if needle_lower is not None and needle_lower in lowered:
+                return True
+        elif needle_exact is not None:
+            if needle_exact in raw_text and pattern.search(raw_text):
+                return True
+        elif needle_lower is not None and needle_lower in lowered and pattern.search(raw_text):
             return True
     return False
 
@@ -792,6 +798,15 @@ _LEGAL_ENTITY_SUFFIXES: frozenset[str] = frozenset(
 )
 
 
+def _name_ascii_needles(company_name: str | None) -> tuple[str, ...]:
+    if not company_name:
+        return ()
+    core_ascii = [
+        tok for tok in tokenize(company_name) if tok.isascii() and tok not in _LEGAL_ENTITY_SUFFIXES
+    ]
+    return tuple(core_ascii[:2])
+
+
 def _company_name_matchers(
     company_name: str | None,
 ) -> tuple[re.Pattern[str] | None, list[str]]:
@@ -947,19 +962,31 @@ def _doc_matches_ticker(
     industry_re: re.Pattern[str] | None = None,
     name_cap_re: re.Pattern[str] | None = None,
     name_requires_context: bool = False,
+    sym_needles: tuple[str, ...] = (),
+    name_needles: tuple[str, ...] = (),
 ) -> bool:
     if name_cap_re is not None:
-        name_hit = bool(name_cap_re.search(raw_text)) and (
-            not name_requires_context or _has_finance_or_industry_context(lowered, industry_re)
+        name_hit = (
+            (not name_needles or name_needles[0] in lowered)
+            and bool(name_cap_re.search(raw_text))
+            and (
+                not name_requires_context or _has_finance_or_industry_context(lowered, industry_re)
+            )
         )
     else:
-        name_hit = name_ascii_re is not None and bool(name_ascii_re.search(lowered))
+        name_hit = (
+            name_ascii_re is not None
+            and (not name_needles or all(tok in lowered for tok in name_needles))
+            and bool(name_ascii_re.search(lowered))
+        )
     if (
         _matches_any_alias(raw_text, lowered, alias_matchers)
         or name_hit
         or any(term in lowered for term in name_cjk_terms)
     ):
         return True
+    if sym_needles and not any(s in raw_text for s in sym_needles):
+        return False
     if not sym_pattern.search(raw_text):
         return False
     if is_tracked_or_curated:
@@ -979,6 +1006,42 @@ def _doc_matches_ticker(
     return True
 
 
+def build_corpus_search_index(
+    corpus: dict[str, Any], local_config: dict[str, Any]
+) -> dict[str, Any]:
+    """Precompute reusable text, regex, centrality, and BM25 structures for one corpus."""
+    docs = [d for d in (corpus.get("docs") or []) if isinstance(d, dict)]
+    raw_texts = [f"{d.get('text') or ''} {' '.join(d.get('tags') or [])}" for d in docs]
+    lower_texts = [t.lower() for t in raw_texts]
+    pagerank_map = corpus.get("pagerank") or {}
+    excluded_by_sym, verified_by_sym = _all_guid_overrides(local_config)
+    return {
+        "docs": docs,
+        "rawTexts": raw_texts,
+        "lowerTexts": lower_texts,
+        "bm25Index": build_bm25_index(docs),
+        "percentiles": _pagerank_percentiles(pagerank_map),
+        "centrality": _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {}),
+        "aliasesBySym": _compile_alias_patterns(local_config),
+        "excludedBySym": excluded_by_sym,
+        "verifiedBySym": verified_by_sym,
+        "singleWordGuards": {},
+    }
+
+
+def _resolve_single_word_guard(
+    company_name: str | None,
+    docs: list[Any],
+    search_index: dict[str, Any] | None,
+) -> tuple[re.Pattern[str] | None, bool]:
+    if search_index is None:
+        return _single_word_name_guard(company_name, docs)
+    guards: dict[str | None, tuple[re.Pattern[str] | None, bool]] = search_index["singleWordGuards"]
+    if company_name not in guards:
+        guards[company_name] = _single_word_name_guard(company_name, docs)
+    return guards[company_name]
+
+
 def find_direct_ticker_guids(
     symbol: str,
     corpus: dict[str, Any],
@@ -988,43 +1051,56 @@ def find_direct_ticker_guids(
     percentiles: dict[str, float] | None = None,
     is_tracked_or_curated: bool = True,
     context_terms: list[str] | None = None,
+    search_index: dict[str, Any] | None = None,
 ) -> tuple[set[str], int, int, float]:
     """Return (direct_guids, total_notes, consolidated_notes, max_pagerank_pct) for one ticker."""
     sym = symbol.strip().upper()
     canonical_sym = SHARE_CLASS_CANONICAL.get(sym, sym)
-    all_aliases = _compile_alias_patterns(local_config)
+    if search_index is not None:
+        all_aliases = search_index["aliasesBySym"]
+        excluded_by_sym = search_index["excludedBySym"]
+        verified_by_sym = search_index["verifiedBySym"]
+        docs = search_index["docs"]
+        raw_texts = search_index["rawTexts"]
+        lower_texts = search_index["lowerTexts"]
+        pct_map = percentiles if percentiles is not None else search_index["percentiles"]
+    else:
+        all_aliases = _compile_alias_patterns(local_config)
+        excluded_by_sym, verified_by_sym = _all_guid_overrides(local_config)
+        docs = [d for d in (corpus.get("docs") or []) if isinstance(d, dict)]
+        raw_texts = [f"{d.get('text') or ''} {' '.join(d.get('tags') or [])}" for d in docs]
+        lower_texts = [t.lower() for t in raw_texts]
+        pct_map = (
+            percentiles
+            if percentiles is not None
+            else _pagerank_percentiles(corpus.get("pagerank") or {})
+        )
+
     alias_terms = list(all_aliases.get(sym) or [])
     if canonical_sym != sym:
         alias_terms.extend(all_aliases.get(canonical_sym) or [])
-    excluded_by_sym, verified_by_sym = _all_guid_overrides(local_config)
     excluded = excluded_by_sym.get(sym, set()) | excluded_by_sym.get(canonical_sym, set())
     verified = verified_by_sym.get(sym, set()) | verified_by_sym.get(canonical_sym, set())
     has_alias_override = bool(alias_terms)
-    docs = corpus.get("docs") or []
     name_ascii_re, name_cjk_terms = _company_name_matchers(company_name)
-    name_cap_re, name_requires_context = _single_word_name_guard(company_name, docs)
+    name_needles = _name_ascii_needles(company_name)
+    name_cap_re, name_requires_context = _resolve_single_word_guard(
+        company_name, docs, search_index
+    )
     industry_re = _compile_context_regex(context_terms)
-    sym_alts = "|".join(re.escape(s) for s in sorted({sym, canonical_sym}))
+    sym_needles = tuple(sorted({sym, canonical_sym}))
+    sym_alts = "|".join(re.escape(s) for s in sym_needles)
     sym_pattern = re.compile(rf"(?<![A-Z0-9])(?:{sym_alts})(?![A-Z0-9])")
     stats_map = corpus.get("stats") or {}
-    pct_map = (
-        percentiles
-        if percentiles is not None
-        else _pagerank_percentiles(corpus.get("pagerank") or {})
-    )
 
     direct_guids: set[str] = set()
     consolidated_notes = 0
     max_pr = 0.0
 
-    for doc in docs:
-        if not isinstance(doc, dict):
-            continue
+    for doc, raw_text, lowered in zip(docs, raw_texts, lower_texts, strict=True):
         guid = str(doc.get("guid") or "")
         if guid in excluded:
             continue
-        raw_text = f"{doc.get('text') or ''} {' '.join(doc.get('tags') or [])}"
-        lowered = raw_text.lower()
         if guid not in verified and not _doc_matches_ticker(
             raw_text,
             lowered,
@@ -1037,6 +1113,8 @@ def find_direct_ticker_guids(
             industry_re=industry_re,
             name_cap_re=name_cap_re,
             name_requires_context=name_requires_context,
+            sym_needles=sym_needles,
+            name_needles=name_needles,
         ):
             continue
         direct_guids.add(guid)
@@ -1095,11 +1173,15 @@ def _bm25_domain_fallback_guids(
     min_match: int | None = None,
     min_fraction: float | None = None,
     min_bm25: float = 0.0,
+    docs: list[dict[str, Any]] | None = None,
+    bm25_index: dict[str, Any] | None = None,
 ) -> set[str]:
     """Bounded BM25 fallback over yfinance industry/sector or summary technical terms."""
     cleaned = [t.strip() for t in terms if isinstance(t, str) and t.strip()]
-    docs = [d for d in (corpus.get("docs") or []) if isinstance(d, dict)]
-    if not cleaned or not docs:
+    doc_list = (
+        docs if docs is not None else [d for d in (corpus.get("docs") or []) if isinstance(d, dict)]
+    )
+    if not cleaned or not doc_list:
         return set()
 
     stats_map = corpus.get("stats") or {}
@@ -1108,12 +1190,16 @@ def _bm25_domain_fallback_guids(
         group["minMatch"] = min_match
     if min_fraction is not None:
         group["minFraction"] = min_fraction
-    raw_scores = score_groups(docs, [group])[0]
+    raw_scores = (
+        score_groups_indexed(bm25_index, [group])[0]
+        if bm25_index is not None
+        else score_groups(doc_list, [group])[0]
+    )
     scored: list[tuple[float, str]] = []
     for idx, bm25_score in raw_scores.items():
         if bm25_score < min_bm25:
             continue
-        guid = str(docs[idx].get("guid") or "")
+        guid = str(doc_list[idx].get("guid") or "")
         if classify_bucket(stats_map.get(guid)) not in ("consolidated", "intermediate"):
             continue
         weight = bm25_score * (0.25 + 0.75 * centrality.get(guid, 0.0))
@@ -1133,6 +1219,7 @@ def score_ticker_competence(
     summary_terms: list[str] | None = None,
     company_name: str | None = None,
     is_tracked_or_curated: bool = True,
+    search_index: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Score Circle-of-Competence DD effort (WARM / PARTIAL / COLD) for one ticker."""
     if not corpus:
@@ -1148,9 +1235,17 @@ def score_ticker_competence(
             "neighborhood": {},
         }
 
-    pagerank_map = corpus.get("pagerank") or {}
-    percentiles = _pagerank_percentiles(pagerank_map)
-    centrality = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
+    if search_index is not None:
+        percentiles = search_index["percentiles"]
+        centrality = search_index["centrality"]
+        idx_docs: list[dict[str, Any]] | None = search_index["docs"]
+        bm25_index: dict[str, Any] | None = search_index["bm25Index"]
+    else:
+        pagerank_map = corpus.get("pagerank") or {}
+        percentiles = _pagerank_percentiles(pagerank_map)
+        centrality = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
+        idx_docs = None
+        bm25_index = None
     direct_guids, total_notes, consolidated_notes, max_pr = find_direct_ticker_guids(
         symbol,
         corpus,
@@ -1159,14 +1254,25 @@ def score_ticker_competence(
         percentiles=percentiles,
         is_tracked_or_curated=is_tracked_or_curated,
         context_terms=industry_terms,
+        search_index=search_index,
     )
 
     fallback_terms = [*(industry_terms or []), *(domain_keywords or [])]
-    bm25_guids = _bm25_domain_fallback_guids(corpus, centrality, fallback_terms)
+    bm25_guids = _bm25_domain_fallback_guids(
+        corpus, centrality, fallback_terms, docs=idx_docs, bm25_index=bm25_index
+    )
     if summary_terms:
-        bm25_floor = min(8.0, math.log(max(2, len(corpus.get("docs") or ()))))
+        doc_count = len(idx_docs) if idx_docs is not None else len(corpus.get("docs") or ())
+        bm25_floor = min(8.0, math.log(max(2, doc_count)))
         bm25_guids |= _bm25_domain_fallback_guids(
-            corpus, centrality, summary_terms, min_match=1, min_fraction=0.0, min_bm25=bm25_floor
+            corpus,
+            centrality,
+            summary_terms,
+            min_match=1,
+            min_fraction=0.0,
+            min_bm25=bm25_floor,
+            docs=idx_docs,
+            bm25_index=bm25_index,
         )
 
     if direct_guids:

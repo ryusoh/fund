@@ -1345,3 +1345,57 @@ def test_extract_summary_tech_terms_and_bm25_blending() -> None:
     assert "g1" in res["neighborhood"]
     assert "g2" not in res["neighborhood"]
     assert res["graphScore"] > 0.0
+
+
+def test_corpus_search_index_matches_unindexed_scoring() -> None:
+    docs = [
+        {"guid": "g1", "text": "Broadcom AVGO custom ASIC Tomahawk 5G", "tags": ["semi"]},
+        {"guid": "g2", "text": "Progressive combined ratio insurance moat", "tags": []},
+        {"guid": "g3", "text": "progressive overload in strength training", "tags": []},
+        {"guid": "g4", "text": "开市客 Costco membership flywheel", "tags": ["retail"]},
+        {"guid": "g5", "text": "carbon silicon SiC wafer-level burn-in", "tags": []},
+        {"guid": "g6", "text": "basic sic erp acronym noise", "tags": []},
+    ]
+    corpus: dict[str, Any] = {
+        "docs": docs,
+        "pagerank": {d["guid"]: 0.2 + 0.1 * i for i, d in enumerate(docs)},
+        "adjacency": {"g1": ["g5"], "g5": ["g1"]},
+        "stats": {d["guid"]: [5, 0, 240] for d in docs},
+    }
+    local_config = {
+        "aliases": {
+            "AVGO": ["Broadcom", "博通"],
+            "AEHR": ["SiC", "wafer-level"],
+            "COST": ["开市客"],
+        }
+    }
+    index = anki_screener_seed.build_corpus_search_index(corpus, local_config)
+    cases = [
+        ("AVGO", "Broadcom Inc.", ["Semiconductors"], ["ASIC"], ["5G"], True),
+        ("PGR", "The Progressive Corporation", ["Insurance"], [], [], False),
+        ("AEHR", "Aehr Test Systems", ["Semiconductors"], [], ["wafer-level"], True),
+        ("COST", "Costco Wholesale Corporation", ["Retail"], [], [], True),
+    ]
+    for sym, name, ind, kws, sum_terms, tracked in cases:
+        expected = anki_screener_seed.score_ticker_competence(
+            sym,
+            corpus,
+            local_config,
+            industry_terms=ind,
+            domain_keywords=kws,
+            summary_terms=sum_terms,
+            company_name=name,
+            is_tracked_or_curated=tracked,
+        )
+        actual = anki_screener_seed.score_ticker_competence(
+            sym,
+            corpus,
+            local_config,
+            industry_terms=ind,
+            domain_keywords=kws,
+            summary_terms=sum_terms,
+            company_name=name,
+            is_tracked_or_curated=tracked,
+            search_index=index,
+        )
+        assert actual == expected

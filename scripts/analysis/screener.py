@@ -37,6 +37,7 @@ from scripts.analysis.anki_prior import (
     _pagerank_percentiles,
 )
 from scripts.analysis.anki_screener_seed import (
+    build_corpus_search_index,
     build_peer_graph_centroid,
     compute_holding_overlap,
     find_direct_ticker_guids,
@@ -532,15 +533,21 @@ def _build_bucket_and_industry_centroids(
     entries: dict[str, dict[str, Any]],
     infos: dict[str, dict[str, Any]],
     anki_ctx: dict[str, Any],
+    *,
+    search_index: dict[str, Any] | None = None,
 ) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
     corpus = anki_ctx.get("corpus")
     if not (anki_ctx.get("available") and isinstance(corpus, dict)):
         return {}, {}
 
     local_config = anki_ctx.get("localConfig") or {}
-    pagerank_map = corpus.get("pagerank") or {}
-    percentiles = _pagerank_percentiles(pagerank_map)
-    centrality = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
+    if search_index is not None:
+        percentiles = search_index["percentiles"]
+        centrality = search_index["centrality"]
+    else:
+        pagerank_map = corpus.get("pagerank") or {}
+        percentiles = _pagerank_percentiles(pagerank_map)
+        centrality = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
 
     direct_by_sym = {
         sym: find_direct_ticker_guids(
@@ -549,6 +556,7 @@ def _build_bucket_and_industry_centroids(
             local_config,
             company_name=(infos.get(sym) or {}).get("shortName"),
             percentiles=percentiles,
+            search_index=search_index,
         )[0]
         for sym in entries
     }
@@ -737,18 +745,23 @@ def run_screener(
     )
     errors = [*market_errors, *errors]
 
+    search_index: dict[str, Any] | None = None
     holding_neighborhoods: dict[str, dict[str, float]] = {}
     if anki_ctx.get("available"):
+        corpus = anki_ctx.get("corpus")
+        if isinstance(corpus, dict):
+            search_index = build_corpus_search_index(corpus, anki_ctx.get("localConfig") or {})
         for hsym in sorted(held_syms):
             h_comp = score_ticker_competence(
                 hsym,
-                anki_ctx.get("corpus"),
+                corpus,
                 anki_ctx.get("localConfig") or {},
+                search_index=search_index,
             )
             holding_neighborhoods[hsym] = h_comp.get("neighborhood") or {}
 
     bucket_centroids, industry_centroids = _build_bucket_and_industry_centroids(
-        entries, infos, anki_ctx
+        entries, infos, anki_ctx, search_index=search_index
     )
     competence_fallback = (
         {} if anki_ctx.get("available") else _load_competence_snapshot(competence_in_path)
@@ -786,6 +799,7 @@ def run_screener(
             summary_terms=_extract_summary_tech_terms(info),
             company_name=metrics.get("shortName"),
             is_tracked_or_curated=is_tracked,
+            search_index=search_index,
         )
         if not anki_ctx.get("available") and sym in competence_fallback:
             competence["graphScore"] = competence_fallback[sym]["graphScore"]

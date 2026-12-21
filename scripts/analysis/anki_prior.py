@@ -363,6 +363,70 @@ def _score_group(
     return scores
 
 
+def build_bm25_index(docs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Pre-tokenize docs into an inverted index for fast repeated BM25 queries."""
+    lengths: list[int] = []
+    postings: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    for idx, doc in enumerate(docs):
+        counts = Counter(tokenize(doc["text"]))
+        lengths.append(sum(counts.values()))
+        for term, tf in counts.items():
+            postings[term].append((idx, tf))
+    total = len(docs)
+    avg_len = (sum(lengths) / total) if total else 1.0
+    return {
+        "total": total,
+        "lengths": lengths,
+        "avgLen": avg_len or 1.0,
+        "postings": dict(postings),
+    }
+
+
+def _score_group_indexed(
+    terms: list[str],
+    min_match: int,
+    min_fraction: float,
+    index: dict[str, Any],
+) -> dict[int, float]:
+    if not terms:
+        return {}
+    total = int(index["total"])
+    lengths: list[int] = index["lengths"]
+    avg_len = float(index["avgLen"])
+    postings: dict[str, list[tuple[int, int]]] = index["postings"]
+    need = min(len(terms), max(min_match, math.ceil(len(terms) * min_fraction)))
+    doc_hits: dict[int, list[tuple[float, int]]] = defaultdict(list)
+    for term in terms:
+        plist = postings.get(term)
+        if not plist:
+            continue
+        df = len(plist)
+        idf = math.log((total - df + 0.5) / (df + 0.5) + 1.0)
+        for idx, tf in plist:
+            doc_hits[idx].append((idf, tf))
+    scores: dict[int, float] = {}
+    for idx in sorted(doc_hits):
+        hits = doc_hits[idx]
+        if len(hits) >= need:
+            scores[idx] = sum(_bm25_term_score(tf, idf, lengths[idx], avg_len) for idf, tf in hits)
+    return scores
+
+
+def score_groups_indexed(
+    index: dict[str, Any], groups: list[dict[str, Any]]
+) -> list[dict[int, float]]:
+    """Score BM25 groups using a precomputed build_bm25_index() structure."""
+    return [
+        _score_group_indexed(
+            sorted(set(tokenize(g["text"]))),
+            int(g.get("minMatch", MIN_TERM_MATCH)),
+            float(g.get("minFraction", MIN_MATCH_FRACTION)),
+            index,
+        )
+        for g in groups
+    ]
+
+
 def score_groups(
     docs: list[dict[str, Any]], groups: list[dict[str, Any]]
 ) -> list[dict[int, float]]:
