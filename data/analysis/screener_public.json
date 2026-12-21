@@ -1,52 +1,29 @@
 {
   "schemaVersion": "1.0.0",
-  "generatedAt": "2026-12-21T05:08:30.038191+00:00",
-  "candidateCount": 64,
+  "generatedAt": "2026-12-21T16:43:17.684717+00:00",
+  "candidateCount": 65,
   "candidates": [
     {
       "symbol": "TSM",
       "name": "Taiwan Semiconductor Manufactur",
       "source": "cur+mkt",
       "themeBucket": "ai_networking_silicon",
-      "trackingStatus": "NEW",
+      "trackingStatus": "WATCHLIST",
       "screenBucket": "FAT_PITCH",
       "ddTier": "WARM",
       "graphScore": 35.7,
       "qualityScore": 92.7,
-      "valuationScore": 95.0,
-      "compositeScore": 93.7,
+      "valuationScore": 95.1,
+      "compositeScore": 93.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 355.06,
-        "forwardPE": 15.157615,
+        "price": 354.62,
+        "forwardPE": 15.138831,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.57961,
         "revenueGrowth": 0.509,
-        "drawdownFrom52wHigh": -0.2716
-      }
-    },
-    {
-      "symbol": "NFLX",
-      "name": "Netflix, Inc.",
-      "source": "market",
-      "themeBucket": "market_screen",
-      "trackingStatus": "NEW",
-      "screenBucket": "FAT_PITCH",
-      "ddTier": "WARM",
-      "graphScore": 43.8,
-      "qualityScore": 88.8,
-      "valuationScore": 90.6,
-      "compositeScore": 89.6,
-      "disqualifiers": [],
-      "metrics": {
-        "price": 61.53,
-        "forwardPE": 16.37538,
-        "enterpriseToEbitda": 16.417,
-        "fcfYield": 0.0972,
-        "operatingMargins": 0.31296,
-        "revenueGrowth": 0.118,
-        "drawdownFrom52wHigh": -0.4352
+        "drawdownFrom52wHigh": -0.2725
       }
     },
     {
@@ -59,17 +36,40 @@
       "ddTier": "WARM",
       "graphScore": 48.4,
       "qualityScore": 94.6,
-      "valuationScore": 82.3,
-      "compositeScore": 89.1,
+      "valuationScore": 86.7,
+      "compositeScore": 91.0,
       "disqualifiers": [],
       "metrics": {
-        "price": 1434.43,
-        "forwardPE": 22.407974,
+        "price": 1387.32,
+        "forwardPE": 21.672043,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.38551998,
         "revenueGrowth": 0.552,
-        "drawdownFrom52wHigh": -0.2828
+        "drawdownFrom52wHigh": -0.3063
+      }
+    },
+    {
+      "symbol": "NFLX",
+      "name": "Netflix, Inc.",
+      "source": "market",
+      "themeBucket": "market_screen",
+      "trackingStatus": "NEW",
+      "screenBucket": "FAT_PITCH",
+      "ddTier": "WARM",
+      "graphScore": 43.8,
+      "qualityScore": 88.8,
+      "valuationScore": 90.3,
+      "compositeScore": 89.5,
+      "disqualifiers": [],
+      "metrics": {
+        "price": 62.675,
+        "forwardPE": 16.680107,
+        "enterpriseToEbitda": 16.417,
+        "fcfYield": 0.0972,
+        "operatingMargins": 0.31296,
+        "revenueGrowth": 0.118,
+        "drawdownFrom52wHigh": -0.4247
       }
     },
     {
@@ -80,19 +80,19 @@
       "trackingStatus": "HELD",
       "screenBucket": "FAT_PITCH",
       "ddTier": "WARM",
-      "graphScore": 79.7,
+      "graphScore": 79.5,
       "qualityScore": 95.1,
       "valuationScore": 79.9,
       "compositeScore": 88.3,
       "disqualifiers": [],
       "metrics": {
-        "price": 141.22,
-        "forwardPE": 8.495749,
+        "price": 141.395,
+        "forwardPE": 8.506277,
         "enterpriseToEbitda": 13.775,
         "fcfYield": 0.0231,
         "operatingMargins": 0.66082,
         "revenueGrowth": 1.032,
-        "drawdownFrom52wHigh": -0.4197
+        "drawdownFrom52wHigh": -0.419
       }
     },
     {
@@ -109,13 +109,13 @@
       "compositeScore": 85.0,
       "disqualifiers": [],
       "metrics": {
-        "price": 87.51,
-        "forwardPE": 6.9374146,
+        "price": 87.655,
+        "forwardPE": 6.9489098,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.23221001,
         "revenueGrowth": 0.001,
-        "drawdownFrom52wHigh": -0.3019
+        "drawdownFrom52wHigh": -0.3008
       }
     },
     {
@@ -132,13 +132,36 @@
       "compositeScore": 83.5,
       "disqualifiers": [],
       "metrics": {
-        "price": 157.66,
-        "forwardPE": 9.790545,
+        "price": 157.22,
+        "forwardPE": 9.763222,
         "enterpriseToEbitda": 12.253,
         "fcfYield": 0.1069,
         "operatingMargins": 0.21486,
         "revenueGrowth": 0.134,
-        "drawdownFrom52wHigh": -0.4141
+        "drawdownFrom52wHigh": -0.4158
+      }
+    },
+    {
+      "symbol": "LRCX",
+      "name": "Lam Research Corporation",
+      "source": "market",
+      "themeBucket": "market_screen",
+      "trackingStatus": "NEW",
+      "screenBucket": "FAT_PITCH",
+      "ddTier": "WARM",
+      "graphScore": 39.6,
+      "qualityScore": 95.3,
+      "valuationScore": 65.1,
+      "compositeScore": 81.7,
+      "disqualifiers": [],
+      "metrics": {
+        "price": 187.4,
+        "forwardPE": 15.270037,
+        "enterpriseToEbitda": 23.982,
+        "fcfYield": 0.0187,
+        "operatingMargins": 0.36951,
+        "revenueGrowth": 0.544,
+        "drawdownFrom52wHigh": -0.5726
       }
     },
     {
@@ -155,36 +178,13 @@
       "compositeScore": 81.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 43.4,
-        "forwardPE": 9.69117,
+        "price": 44.65,
+        "forwardPE": 9.970293,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.32157,
         "revenueGrowth": 0.075,
-        "drawdownFrom52wHigh": -0.4737
-      }
-    },
-    {
-      "symbol": "LRCX",
-      "name": "Lam Research Corporation",
-      "source": "market",
-      "themeBucket": "market_screen",
-      "trackingStatus": "NEW",
-      "screenBucket": "FAT_PITCH",
-      "ddTier": "WARM",
-      "graphScore": 38.8,
-      "qualityScore": 95.3,
-      "valuationScore": 64.3,
-      "compositeScore": 81.3,
-      "disqualifiers": [],
-      "metrics": {
-        "price": 197.18,
-        "forwardPE": 16.066946,
-        "enterpriseToEbitda": 23.982,
-        "fcfYield": 0.0187,
-        "operatingMargins": 0.36951,
-        "revenueGrowth": 0.544,
-        "drawdownFrom52wHigh": -0.5503
+        "drawdownFrom52wHigh": -0.4586
       }
     },
     {
@@ -197,17 +197,17 @@
       "ddTier": "WARM",
       "graphScore": 42.7,
       "qualityScore": 69.2,
-      "valuationScore": 95.4,
-      "compositeScore": 81.0,
+      "valuationScore": 94.9,
+      "compositeScore": 80.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 49.01,
-        "forwardPE": 17.324142,
+        "price": 49.62,
+        "forwardPE": 17.539766,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.17915002,
         "revenueGrowth": 0.098,
-        "drawdownFrom52wHigh": -0.3191
+        "drawdownFrom52wHigh": -0.3106
       }
     },
     {
@@ -224,13 +224,13 @@
       "compositeScore": 78.7,
       "disqualifiers": [],
       "metrics": {
-        "price": 243.8,
-        "forwardPE": 10.93051,
+        "price": 241.335,
+        "forwardPE": 10.819995,
         "enterpriseToEbitda": 16.349,
         "fcfYield": 0.0289,
         "operatingMargins": 0.08319,
         "revenueGrowth": 0.825,
-        "drawdownFrom52wHigh": -0.4857
+        "drawdownFrom52wHigh": -0.4909
       }
     },
     {
@@ -241,19 +241,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "FAT_PITCH",
       "ddTier": "WARM",
-      "graphScore": 35.6,
+      "graphScore": 35.7,
       "qualityScore": 83.6,
       "valuationScore": 64.5,
       "compositeScore": 75.0,
       "disqualifiers": [],
       "metrics": {
-        "price": 328.26,
-        "forwardPE": 13.238773,
+        "price": 311.25,
+        "forwardPE": 12.552757,
         "enterpriseToEbitda": 21.508,
         "fcfYield": 0.0093,
         "operatingMargins": 0.32944,
         "revenueGrowth": 0.531,
-        "drawdownFrom52wHigh": -0.5562
+        "drawdownFrom52wHigh": -0.5792
       }
     },
     {
@@ -266,40 +266,17 @@
       "ddTier": "WARM",
       "graphScore": 92.7,
       "qualityScore": 75.0,
-      "valuationScore": 62.0,
-      "compositeScore": 69.2,
+      "valuationScore": 60.6,
+      "compositeScore": 68.5,
       "disqualifiers": [],
       "metrics": {
-        "price": 278.61,
-        "forwardPE": 18.093449,
+        "price": 287.11,
+        "forwardPE": 18.645454,
         "enterpriseToEbitda": 17.942,
         "fcfYield": -0.0003,
         "operatingMargins": 0.33321,
         "revenueGrowth": 0.247,
-        "drawdownFrom52wHigh": -0.3112
-      }
-    },
-    {
-      "symbol": "GOOGL",
-      "name": "Alphabet Inc.",
-      "source": "market",
-      "themeBucket": "market_screen",
-      "trackingStatus": "NEW",
-      "screenBucket": "FAT_PITCH",
-      "ddTier": "WARM",
-      "graphScore": 92.7,
-      "qualityScore": 75.0,
-      "valuationScore": 61.4,
-      "compositeScore": 68.9,
-      "disqualifiers": [],
-      "metrics": {
-        "price": 282.49,
-        "forwardPE": 18.345425,
-        "enterpriseToEbitda": 18.199,
-        "fcfYield": -0.0003,
-        "operatingMargins": 0.33321,
-        "revenueGrowth": 0.247,
-        "drawdownFrom52wHigh": -0.3087
+        "drawdownFrom52wHigh": -0.2902
       }
     },
     {
@@ -310,19 +287,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "FAT_PITCH",
       "ddTier": "WARM",
-      "graphScore": 40.0,
+      "graphScore": 39.8,
       "qualityScore": 65.5,
-      "valuationScore": 62.9,
-      "compositeScore": 64.3,
+      "valuationScore": 61.2,
+      "compositeScore": 63.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 276.58,
-        "forwardPE": 20.86009,
+        "price": 281.76,
+        "forwardPE": 21.250776,
         "enterpriseToEbitda": 19.127,
         "fcfYield": 0.0388,
         "operatingMargins": 0.18383,
         "revenueGrowth": 0.047,
-        "drawdownFrom52wHigh": -0.1681
+        "drawdownFrom52wHigh": -0.1525
       }
     },
     {
@@ -333,19 +310,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "FAT_PITCH",
       "ddTier": "PARTIAL",
-      "graphScore": 33.8,
+      "graphScore": 34.0,
       "qualityScore": 93.2,
       "valuationScore": 98.4,
       "compositeScore": 95.5,
       "disqualifiers": [],
       "metrics": {
-        "price": 806.37,
-        "forwardPE": 3.913576,
+        "price": 795.1,
+        "forwardPE": 3.8538487,
         "enterpriseToEbitda": 5.4,
         "fcfYield": 0.0562,
         "operatingMargins": 0.79695,
         "revenueGrowth": 3.663,
-        "drawdownFrom52wHigh": -0.3575
+        "drawdownFrom52wHigh": -0.3665
       }
     },
     {
@@ -362,13 +339,13 @@
       "compositeScore": 88.4,
       "disqualifiers": [],
       "metrics": {
-        "price": 9.41,
-        "forwardPE": 3.1556613,
+        "price": 9.69,
+        "forwardPE": 3.2495599,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.16503,
         "revenueGrowth": 0.586,
-        "drawdownFrom52wHigh": -0.6357
+        "drawdownFrom52wHigh": -0.6249
       }
     },
     {
@@ -381,17 +358,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 31.0,
       "qualityScore": 85.3,
-      "valuationScore": 90.1,
-      "compositeScore": 87.5,
+      "valuationScore": 88.9,
+      "compositeScore": 86.9,
       "disqualifiers": [],
       "metrics": {
-        "price": 74.02,
-        "forwardPE": 15.371197,
+        "price": 75.16,
+        "forwardPE": 15.607934,
         "enterpriseToEbitda": 6.798,
         "fcfYield": 0.0472,
         "operatingMargins": 0.42099997,
         "revenueGrowth": 0.183,
-        "drawdownFrom52wHigh": -0.2501
+        "drawdownFrom52wHigh": -0.2386
       }
     },
     {
@@ -402,42 +379,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "FAT_PITCH",
       "ddTier": "PARTIAL",
-      "graphScore": 31.2,
+      "graphScore": 31.0,
       "qualityScore": 84.4,
-      "valuationScore": 88.2,
-      "compositeScore": 86.1,
+      "valuationScore": 87.1,
+      "compositeScore": 85.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 129.81,
-        "forwardPE": 11.724688,
+        "price": 131.89,
+        "forwardPE": 11.912558,
         "enterpriseToEbitda": 5.591,
         "fcfYield": 0.0687,
         "operatingMargins": 0.25877002,
         "revenueGrowth": 0.293,
-        "drawdownFrom52wHigh": -0.1586
-      }
-    },
-    {
-      "symbol": "SAP",
-      "name": "SAP  SE",
-      "source": "market",
-      "themeBucket": "market_screen",
-      "trackingStatus": "NEW",
-      "screenBucket": "FAT_PITCH",
-      "ddTier": "PARTIAL",
-      "graphScore": 34.6,
-      "qualityScore": 91.5,
-      "valuationScore": 74.3,
-      "compositeScore": 83.8,
-      "disqualifiers": [],
-      "metrics": {
-        "price": 199.82,
-        "forwardPE": 21.089827,
-        "enterpriseToEbitda": null,
-        "fcfYield": null,
-        "operatingMargins": 0.29121,
-        "revenueGrowth": 0.132,
-        "drawdownFrom52wHigh": -0.2191
+        "drawdownFrom52wHigh": -0.1451
       }
     },
     {
@@ -454,13 +408,13 @@
       "compositeScore": 83.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 365.1,
-        "forwardPE": 9.197604,
+        "price": 359.03,
+        "forwardPE": 9.044688,
         "enterpriseToEbitda": 21.59,
         "fcfYield": 0.02,
         "operatingMargins": 0.40884998,
         "revenueGrowth": 0.555,
-        "drawdownFrom52wHigh": -0.5436
+        "drawdownFrom52wHigh": -0.5511
       }
     },
     {
@@ -477,13 +431,13 @@
       "compositeScore": 83.2,
       "disqualifiers": [],
       "metrics": {
-        "price": 38.49,
-        "forwardPE": 10.958192,
+        "price": 38.375,
+        "forwardPE": 10.92545,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.50778997,
         "revenueGrowth": 0.056,
-        "drawdownFrom52wHigh": -0.4001
+        "drawdownFrom52wHigh": -0.4019
       }
     },
     {
@@ -494,19 +448,42 @@
       "trackingStatus": "NEW",
       "screenBucket": "FAT_PITCH",
       "ddTier": "PARTIAL",
-      "graphScore": 31.7,
+      "graphScore": 31.1,
       "qualityScore": 73.9,
       "valuationScore": 94.4,
       "compositeScore": 83.1,
       "disqualifiers": [],
       "metrics": {
-        "price": 222.15,
-        "forwardPE": 14.182129,
+        "price": 222.12,
+        "forwardPE": 14.180214,
         "enterpriseToEbitda": 10.286,
         "fcfYield": 0.0678,
         "operatingMargins": 0.16476,
         "revenueGrowth": 0.037,
-        "drawdownFrom52wHigh": -0.2368
+        "drawdownFrom52wHigh": -0.2369
+      }
+    },
+    {
+      "symbol": "SAP",
+      "name": "SAP  SE",
+      "source": "market",
+      "themeBucket": "market_screen",
+      "trackingStatus": "NEW",
+      "screenBucket": "FAT_PITCH",
+      "ddTier": "PARTIAL",
+      "graphScore": 34.6,
+      "qualityScore": 91.5,
+      "valuationScore": 71.4,
+      "compositeScore": 82.5,
+      "disqualifiers": [],
+      "metrics": {
+        "price": 203.28,
+        "forwardPE": 21.45501,
+        "enterpriseToEbitda": null,
+        "fcfYield": null,
+        "operatingMargins": 0.29121,
+        "revenueGrowth": 0.132,
+        "drawdownFrom52wHigh": -0.2056
       }
     },
     {
@@ -517,42 +494,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "FAT_PITCH",
       "ddTier": "PARTIAL",
-      "graphScore": 31.7,
+      "graphScore": 31.5,
       "qualityScore": 74.8,
-      "valuationScore": 87.0,
-      "compositeScore": 80.3,
+      "valuationScore": 85.6,
+      "compositeScore": 79.7,
       "disqualifiers": [],
       "metrics": {
-        "price": 93.62,
-        "forwardPE": 8.216779,
+        "price": 95.41,
+        "forwardPE": 8.373882,
         "enterpriseToEbitda": 4.572,
         "fcfYield": 0.094,
         "operatingMargins": 0.1525,
         "revenueGrowth": 0.362,
-        "drawdownFrom52wHigh": -0.144
-      }
-    },
-    {
-      "symbol": "TTE",
-      "name": "TotalEnergies SE",
-      "source": "market",
-      "themeBucket": "market_screen",
-      "trackingStatus": "NEW",
-      "screenBucket": "FAT_PITCH",
-      "ddTier": "PARTIAL",
-      "graphScore": 28.9,
-      "qualityScore": 71.9,
-      "valuationScore": 87.4,
-      "compositeScore": 78.9,
-      "disqualifiers": [],
-      "metrics": {
-        "price": 81.58,
-        "forwardPE": 6.701783,
-        "enterpriseToEbitda": 4.313,
-        "fcfYield": 0.0667,
-        "operatingMargins": 0.16996,
-        "revenueGrowth": 0.411,
-        "drawdownFrom52wHigh": -0.1483
+        "drawdownFrom52wHigh": -0.1276
       }
     },
     {
@@ -569,13 +523,36 @@
       "compositeScore": 78.2,
       "disqualifiers": [],
       "metrics": {
-        "price": 168.85,
-        "forwardPE": 13.905096,
+        "price": 162.75,
+        "forwardPE": 13.40275,
         "enterpriseToEbitda": 17.795,
         "fcfYield": 0.0482,
         "operatingMargins": 0.20849001,
         "revenueGrowth": -0.084,
-        "drawdownFrom52wHigh": -0.3504
+        "drawdownFrom52wHigh": -0.3738
+      }
+    },
+    {
+      "symbol": "TTE",
+      "name": "TotalEnergies SE",
+      "source": "market",
+      "themeBucket": "market_screen",
+      "trackingStatus": "NEW",
+      "screenBucket": "FAT_PITCH",
+      "ddTier": "PARTIAL",
+      "graphScore": 28.3,
+      "qualityScore": 71.9,
+      "valuationScore": 85.8,
+      "compositeScore": 78.2,
+      "disqualifiers": [],
+      "metrics": {
+        "price": 83.41,
+        "forwardPE": 6.8521175,
+        "enterpriseToEbitda": 4.313,
+        "fcfYield": 0.0667,
+        "operatingMargins": 0.16996,
+        "revenueGrowth": 0.411,
+        "drawdownFrom52wHigh": -0.1292
       }
     },
     {
@@ -588,17 +565,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 31.1,
       "qualityScore": 74.3,
-      "valuationScore": 80.2,
-      "compositeScore": 77.0,
+      "valuationScore": 80.8,
+      "compositeScore": 77.2,
       "disqualifiers": [],
       "metrics": {
-        "price": 226.08,
-        "forwardPE": 14.186614,
+        "price": 224.35,
+        "forwardPE": 14.078056,
         "enterpriseToEbitda": 8.935,
         "fcfYield": 0.0949,
         "operatingMargins": 0.16365999,
         "revenueGrowth": 0.03,
-        "drawdownFrom52wHigh": -0.062
+        "drawdownFrom52wHigh": -0.0692
       }
     },
     {
@@ -609,19 +586,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "FAT_PITCH",
       "ddTier": "PARTIAL",
-      "graphScore": 31.7,
+      "graphScore": 31.5,
       "qualityScore": 70.0,
-      "valuationScore": 83.0,
-      "compositeScore": 75.8,
+      "valuationScore": 82.5,
+      "compositeScore": 75.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 154.31,
-        "forwardPE": 12.666986,
+        "price": 155.64,
+        "forwardPE": 12.776164,
         "enterpriseToEbitda": 8.444,
         "fcfYield": 0.043,
         "operatingMargins": 0.12875,
         "revenueGrowth": 0.326,
-        "drawdownFrom52wHigh": -0.1814
+        "drawdownFrom52wHigh": -0.1743
       }
     },
     {
@@ -634,17 +611,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 32.6,
       "qualityScore": 74.6,
-      "valuationScore": 71.0,
-      "compositeScore": 73.0,
+      "valuationScore": 72.1,
+      "compositeScore": 73.5,
       "disqualifiers": [],
       "metrics": {
-        "price": 148.82,
-        "forwardPE": 14.962875,
+        "price": 146.72,
+        "forwardPE": 14.751734,
         "enterpriseToEbitda": 13.332,
         "fcfYield": 0.0351,
         "operatingMargins": 0.33983,
         "revenueGrowth": 0.047,
-        "drawdownFrom52wHigh": -0.127
+        "drawdownFrom52wHigh": -0.1393
       }
     },
     {
@@ -657,17 +634,40 @@
       "ddTier": "PARTIAL",
       "graphScore": 28.4,
       "qualityScore": 65.1,
-      "valuationScore": 68.2,
-      "compositeScore": 66.5,
+      "valuationScore": 67.7,
+      "compositeScore": 66.3,
       "disqualifiers": [],
       "metrics": {
-        "price": 173.3,
-        "forwardPE": 15.399886,
+        "price": 174.21,
+        "forwardPE": 15.480751,
         "enterpriseToEbitda": 13.864,
         "fcfYield": 0.0191,
         "operatingMargins": 0.25803,
         "revenueGrowth": 0.067,
-        "drawdownFrom52wHigh": -0.1853
+        "drawdownFrom52wHigh": -0.181
+      }
+    },
+    {
+      "symbol": "RIO",
+      "name": "Rio Tinto Plc",
+      "source": "market",
+      "themeBucket": "market_screen",
+      "trackingStatus": "NEW",
+      "screenBucket": "FAT_PITCH",
+      "ddTier": "N/A",
+      "graphScore": 0.0,
+      "qualityScore": 70.4,
+      "valuationScore": 85.4,
+      "compositeScore": 77.2,
+      "disqualifiers": [],
+      "metrics": {
+        "price": 77.55,
+        "forwardPE": 9.736616,
+        "enterpriseToEbitda": 6.297,
+        "fcfYield": 0.0249,
+        "operatingMargins": 0.26689,
+        "revenueGrowth": 0.155,
+        "drawdownFrom52wHigh": -0.3112
       }
     },
     {
@@ -680,40 +680,40 @@
       "ddTier": "WARM",
       "graphScore": 83.8,
       "qualityScore": 93.5,
-      "valuationScore": 50.1,
-      "compositeScore": 74.0,
+      "valuationScore": 49.9,
+      "compositeScore": 73.9,
       "disqualifiers": [],
       "metrics": {
-        "price": 391.05,
-        "forwardPE": 12.743156,
+        "price": 392.315,
+        "forwardPE": 12.784379,
         "enterpriseToEbitda": 29.735,
         "fcfYield": 0.0175,
         "operatingMargins": 0.51745,
         "revenueGrowth": 0.967,
-        "drawdownFrom52wHigh": -0.21
+        "drawdownFrom52wHigh": -0.2074
       }
     },
     {
-      "symbol": "SONY",
-      "name": "Sony Group Corporation",
+      "symbol": "GOOGL",
+      "name": "Alphabet Inc.",
       "source": "market",
       "themeBucket": "market_screen",
       "trackingStatus": "NEW",
       "screenBucket": "QUALITY_WATCH",
       "ddTier": "WARM",
-      "graphScore": 42.5,
-      "qualityScore": 76.3,
-      "valuationScore": 55.7,
-      "compositeScore": 67.0,
+      "graphScore": 92.7,
+      "qualityScore": 75.0,
+      "valuationScore": 59.7,
+      "compositeScore": 68.1,
       "disqualifiers": [],
       "metrics": {
-        "price": 25.47,
-        "forwardPE": 21.40336,
-        "enterpriseToEbitda": null,
-        "fcfYield": null,
-        "operatingMargins": 0.15024,
-        "revenueGrowth": 0.103,
-        "drawdownFrom52wHigh": -0.111
+        "price": 291.43,
+        "forwardPE": 18.932499,
+        "enterpriseToEbitda": 18.199,
+        "fcfYield": -0.0003,
+        "operatingMargins": 0.33321,
+        "revenueGrowth": 0.247,
+        "drawdownFrom52wHigh": -0.2868
       }
     },
     {
@@ -726,17 +726,63 @@
       "ddTier": "WARM",
       "graphScore": 35.3,
       "qualityScore": 77.9,
-      "valuationScore": 49.0,
-      "compositeScore": 64.9,
+      "valuationScore": 49.5,
+      "compositeScore": 65.1,
       "disqualifiers": [],
       "metrics": {
-        "price": 175.2,
-        "forwardPE": 20.217197,
+        "price": 170.905,
+        "forwardPE": 19.721575,
         "enterpriseToEbitda": 49.217,
         "fcfYield": 0.0101,
         "operatingMargins": 0.17999001,
         "revenueGrowth": 0.521,
-        "drawdownFrom52wHigh": -0.4689
+        "drawdownFrom52wHigh": -0.4819
+      }
+    },
+    {
+      "symbol": "SONY",
+      "name": "Sony Group Corporation",
+      "source": "market",
+      "themeBucket": "market_screen",
+      "trackingStatus": "NEW",
+      "screenBucket": "QUALITY_WATCH",
+      "ddTier": "WARM",
+      "graphScore": 42.4,
+      "qualityScore": 76.3,
+      "valuationScore": 50.7,
+      "compositeScore": 64.8,
+      "disqualifiers": [],
+      "metrics": {
+        "price": 26.135,
+        "forwardPE": 21.962185,
+        "enterpriseToEbitda": null,
+        "fcfYield": null,
+        "operatingMargins": 0.15024,
+        "revenueGrowth": 0.103,
+        "drawdownFrom52wHigh": -0.0878
+      }
+    },
+    {
+      "symbol": "AMD",
+      "name": "Advanced Micro Devices, Inc.",
+      "source": "curated",
+      "themeBucket": "ai_networking_silicon",
+      "trackingStatus": "NEW",
+      "screenBucket": "QUALITY_WATCH",
+      "ddTier": "WARM",
+      "graphScore": 68.2,
+      "qualityScore": 87.5,
+      "valuationScore": 36.1,
+      "compositeScore": 64.4,
+      "disqualifiers": [],
+      "metrics": {
+        "price": 496.145,
+        "forwardPE": 28.125113,
+        "enterpriseToEbitda": 74.893,
+        "fcfYield": 0.0088,
+        "operatingMargins": 0.17820999,
+        "revenueGrowth": 0.447,
+        "drawdownFrom52wHigh": -0.2466
       }
     },
     {
@@ -749,17 +795,17 @@
       "ddTier": "WARM",
       "graphScore": 55.9,
       "qualityScore": 90.3,
-      "valuationScore": 32.7,
+      "valuationScore": 32.8,
       "compositeScore": 64.4,
       "disqualifiers": [],
       "metrics": {
-        "price": 130.97,
-        "forwardPE": 21.65026,
+        "price": 130.93,
+        "forwardPE": 21.643648,
         "enterpriseToEbitda": 25.699,
         "fcfYield": 0.0196,
         "operatingMargins": 0.27172002,
         "revenueGrowth": 0.244,
-        "drawdownFrom52wHigh": -0.0102
+        "drawdownFrom52wHigh": -0.0105
       }
     },
     {
@@ -772,40 +818,17 @@
       "ddTier": "WARM",
       "graphScore": 44.5,
       "qualityScore": 76.3,
-      "valuationScore": 48.5,
-      "compositeScore": 63.8,
+      "valuationScore": 46.2,
+      "compositeScore": 62.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 712.46,
-        "forwardPE": 20.036572,
+        "price": 729.33,
+        "forwardPE": 20.51101,
         "enterpriseToEbitda": 15.953,
         "fcfYield": 0.0091,
         "operatingMargins": 0.37777,
         "revenueGrowth": 0.261,
-        "drawdownFrom52wHigh": -0.0864
-      }
-    },
-    {
-      "symbol": "AMD",
-      "name": "Advanced Micro Devices, Inc.",
-      "source": "curated",
-      "themeBucket": "ai_networking_silicon",
-      "trackingStatus": "NEW",
-      "screenBucket": "QUALITY_WATCH",
-      "ddTier": "WARM",
-      "graphScore": 68.3,
-      "qualityScore": 87.5,
-      "valuationScore": 33.0,
-      "compositeScore": 63.0,
-      "disqualifiers": [],
-      "metrics": {
-        "price": 512.84,
-        "forwardPE": 29.071508,
-        "enterpriseToEbitda": 74.893,
-        "fcfYield": 0.0088,
-        "operatingMargins": 0.17820999,
-        "revenueGrowth": 0.447,
-        "drawdownFrom52wHigh": -0.2212
+        "drawdownFrom52wHigh": -0.0647
       }
     },
     {
@@ -818,17 +841,17 @@
       "ddTier": "WARM",
       "graphScore": 78.8,
       "qualityScore": 69.9,
-      "valuationScore": 54.3,
-      "compositeScore": 62.9,
+      "valuationScore": 52.0,
+      "compositeScore": 61.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 452.15,
-        "forwardPE": 18.68098,
+        "price": 464.08,
+        "forwardPE": 19.17388,
         "enterpriseToEbitda": 16.662,
         "fcfYield": 0.0009,
         "operatingMargins": 0.47104,
         "revenueGrowth": 0.188,
-        "drawdownFrom52wHigh": -0.1914
+        "drawdownFrom52wHigh": -0.17
       }
     },
     {
@@ -841,17 +864,17 @@
       "ddTier": "WARM",
       "graphScore": 63.2,
       "qualityScore": 66.4,
-      "valuationScore": 48.7,
-      "compositeScore": 58.4,
+      "valuationScore": 49.1,
+      "compositeScore": 58.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 691.19,
-        "forwardPE": 17.238424,
+        "price": 677.655,
+        "forwardPE": 16.90086,
         "enterpriseToEbitda": 54.022,
         "fcfYield": 0.0023,
         "operatingMargins": 0.23354,
         "revenueGrowth": 1.365,
-        "drawdownFrom52wHigh": -0.3953
+        "drawdownFrom52wHigh": -0.4071
       }
     },
     {
@@ -864,17 +887,17 @@
       "ddTier": "WARM",
       "graphScore": 64.8,
       "qualityScore": 75.3,
-      "valuationScore": 24.5,
-      "compositeScore": 52.4,
+      "valuationScore": 25.3,
+      "compositeScore": 52.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 1041.02,
-        "forwardPE": 41.533993,
+        "price": 1030.81,
+        "forwardPE": 41.126644,
         "enterpriseToEbitda": 31.024,
         "fcfYield": 0.0441,
         "operatingMargins": 0.03748,
         "revenueGrowth": 0.126,
-        "drawdownFrom52wHigh": -0.0736
+        "drawdownFrom52wHigh": -0.0826
       }
     },
     {
@@ -891,13 +914,13 @@
       "compositeScore": 77.0,
       "disqualifiers": [],
       "metrics": {
-        "price": 817.66,
-        "forwardPE": 30.94235,
+        "price": 816.025,
+        "forwardPE": 30.88048,
         "enterpriseToEbitda": 40.609,
         "fcfYield": 0.1078,
         "operatingMargins": 0.08218,
         "revenueGrowth": 0.268,
-        "drawdownFrom52wHigh": -0.3163
+        "drawdownFrom52wHigh": -0.3177
       }
     },
     {
@@ -908,19 +931,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "QUALITY_WATCH",
       "ddTier": "PARTIAL",
-      "graphScore": 33.3,
+      "graphScore": 33.1,
       "qualityScore": 82.0,
-      "valuationScore": 52.6,
+      "valuationScore": 52.7,
       "compositeScore": 68.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 576.17,
-        "forwardPE": 25.252207,
+        "price": 575.63,
+        "forwardPE": 25.22854,
         "enterpriseToEbitda": -2.04,
         "fcfYield": null,
         "operatingMargins": 0.26602,
         "revenueGrowth": 0.112,
-        "drawdownFrom52wHigh": -0.0348
+        "drawdownFrom52wHigh": -0.0357
       }
     },
     {
@@ -931,19 +954,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "QUALITY_WATCH",
       "ddTier": "PARTIAL",
-      "graphScore": 34.4,
+      "graphScore": 34.6,
       "qualityScore": 75.5,
-      "valuationScore": 58.8,
-      "compositeScore": 68.0,
+      "valuationScore": 58.0,
+      "compositeScore": 67.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 461.33,
-        "forwardPE": 22.866623,
+        "price": 464.96,
+        "forwardPE": 23.046549,
         "enterpriseToEbitda": 17.892,
         "fcfYield": 0.0402,
         "operatingMargins": 0.44092998,
         "revenueGrowth": 0.068,
-        "drawdownFrom52wHigh": -0.117
+        "drawdownFrom52wHigh": -0.1101
       }
     },
     {
@@ -956,17 +979,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 27.9,
       "qualityScore": 72.8,
-      "valuationScore": 57.1,
-      "compositeScore": 65.7,
+      "valuationScore": 54.5,
+      "compositeScore": 64.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 57.47,
-        "forwardPE": 17.228456,
+        "price": 58.26,
+        "forwardPE": 17.465284,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.33117,
         "revenueGrowth": -0.012,
-        "drawdownFrom52wHigh": -0.0693
+        "drawdownFrom52wHigh": -0.0565
       }
     },
     {
@@ -979,17 +1002,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 31.6,
       "qualityScore": 76.9,
-      "valuationScore": 46.9,
-      "compositeScore": 63.4,
+      "valuationScore": 47.7,
+      "compositeScore": 63.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 174.28,
-        "forwardPE": 23.427029,
+        "price": 172.8599,
+        "forwardPE": 23.236137,
         "enterpriseToEbitda": 17.079,
         "fcfYield": 0.0295,
         "operatingMargins": 0.24885,
         "revenueGrowth": 0.04,
-        "drawdownFrom52wHigh": -0.0222
+        "drawdownFrom52wHigh": -0.0302
       }
     },
     {
@@ -1000,19 +1023,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "QUALITY_WATCH",
       "ddTier": "PARTIAL",
-      "graphScore": 28.7,
+      "graphScore": 28.6,
       "qualityScore": 65.6,
-      "valuationScore": 56.5,
-      "compositeScore": 61.5,
+      "valuationScore": 58.3,
+      "compositeScore": 62.3,
       "disqualifiers": [],
       "metrics": {
-        "price": 140.01,
-        "forwardPE": 24.570616,
+        "price": 137.41,
+        "forwardPE": 24.114338,
         "enterpriseToEbitda": 18.096,
         "fcfYield": 0.0277,
         "operatingMargins": 0.12026,
         "revenueGrowth": 0.055,
-        "drawdownFrom52wHigh": -0.1764
+        "drawdownFrom52wHigh": -0.1917
       }
     },
     {
@@ -1025,17 +1048,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 31.8,
       "qualityScore": 69.8,
-      "valuationScore": 50.0,
-      "compositeScore": 60.9,
+      "valuationScore": 50.6,
+      "compositeScore": 61.2,
       "disqualifiers": [],
       "metrics": {
-        "price": 475.54,
-        "forwardPE": 18.884132,
+        "price": 472.6,
+        "forwardPE": 18.767382,
         "enterpriseToEbitda": 16.903,
         "fcfYield": 0.0248,
         "operatingMargins": 0.34120998,
         "revenueGrowth": 0.085,
-        "drawdownFrom52wHigh": -0.0266
+        "drawdownFrom52wHigh": -0.0326
       }
     },
     {
@@ -1048,17 +1071,17 @@
       "ddTier": "COLD",
       "graphScore": 0.0,
       "qualityScore": 73.0,
-      "valuationScore": 59.4,
-      "compositeScore": 66.9,
+      "valuationScore": 59.9,
+      "compositeScore": 67.1,
       "disqualifiers": [],
       "metrics": {
-        "price": 281.92,
-        "forwardPE": 19.507336,
+        "price": 280.445,
+        "forwardPE": 19.405273,
         "enterpriseToEbitda": 14.725,
         "fcfYield": 0.0259,
         "operatingMargins": 0.4075,
         "revenueGrowth": 0.153,
-        "drawdownFrom52wHigh": -0.1078
+        "drawdownFrom52wHigh": -0.1125
       }
     },
     {
@@ -1069,19 +1092,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "PASS",
       "ddTier": "WARM",
-      "graphScore": 43.1,
+      "graphScore": 43.3,
       "qualityScore": 50.4,
       "valuationScore": 100.0,
       "compositeScore": 72.7,
       "disqualifiers": [],
       "metrics": {
-        "price": 83.64,
-        "forwardPE": 9.218533,
+        "price": 85.27,
+        "forwardPE": 9.398186,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.06678,
         "revenueGrowth": 0.096,
-        "drawdownFrom52wHigh": -0.5382
+        "drawdownFrom52wHigh": -0.5292
       }
     },
     {
@@ -1094,17 +1117,17 @@
       "ddTier": "WARM",
       "graphScore": 43.8,
       "qualityScore": 44.5,
-      "valuationScore": 89.0,
-      "compositeScore": 64.5,
+      "valuationScore": 88.7,
+      "compositeScore": 64.4,
       "disqualifiers": [],
       "metrics": {
-        "price": 26.27,
-        "forwardPE": 6.2311,
+        "price": 26.33,
+        "forwardPE": 6.245332,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.0068800002,
         "revenueGrowth": 0.035,
-        "drawdownFrom52wHigh": -0.2341
+        "drawdownFrom52wHigh": -0.2324
       }
     },
     {
@@ -1115,19 +1138,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "PASS",
       "ddTier": "WARM",
-      "graphScore": 36.7,
+      "graphScore": 36.5,
       "qualityScore": 59.4,
-      "valuationScore": 68.2,
-      "compositeScore": 63.4,
+      "valuationScore": 68.0,
+      "compositeScore": 63.3,
       "disqualifiers": [],
       "metrics": {
-        "price": 571.11,
-        "forwardPE": 17.74192,
+        "price": 577.26,
+        "forwardPE": 17.932976,
         "enterpriseToEbitda": 17.666,
         "fcfYield": 0.0133,
         "operatingMargins": 0.18761,
         "revenueGrowth": 0.173,
-        "drawdownFrom52wHigh": -0.468
+        "drawdownFrom52wHigh": -0.4622
       }
     },
     {
@@ -1138,19 +1161,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "PASS",
       "ddTier": "WARM",
-      "graphScore": 35.6,
+      "graphScore": 35.8,
       "qualityScore": 61.4,
-      "valuationScore": 52.5,
-      "compositeScore": 57.4,
+      "valuationScore": 53.1,
+      "compositeScore": 57.7,
       "disqualifiers": [],
       "metrics": {
-        "price": 111.62,
-        "forwardPE": 24.5254,
+        "price": 108.98,
+        "forwardPE": 23.945333,
         "enterpriseToEbitda": 23.168,
         "fcfYield": 0.0084,
         "operatingMargins": 0.16767,
         "revenueGrowth": 0.184,
-        "drawdownFrom52wHigh": -0.5893
+        "drawdownFrom52wHigh": -0.599
       }
     },
     {
@@ -1163,17 +1186,17 @@
       "ddTier": "WARM",
       "graphScore": 35.5,
       "qualityScore": 52.1,
-      "valuationScore": 39.2,
-      "compositeScore": 46.3,
+      "valuationScore": 38.0,
+      "compositeScore": 45.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 264.38,
-        "forwardPE": 24.185486,
+        "price": 267.55,
+        "forwardPE": 24.475475,
         "enterpriseToEbitda": 16.598,
         "fcfYield": -0.0114,
         "operatingMargins": 0.13087,
         "revenueGrowth": 0.121,
-        "drawdownFrom52wHigh": -0.0795
+        "drawdownFrom52wHigh": -0.0684
       }
     },
     {
@@ -1186,17 +1209,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 33.2,
       "qualityScore": 63.4,
-      "valuationScore": 95.8,
-      "compositeScore": 78.0,
+      "valuationScore": 94.4,
+      "compositeScore": 77.4,
       "disqualifiers": [],
       "metrics": {
-        "price": 164.96,
-        "forwardPE": 11.597741,
+        "price": 168.83,
+        "forwardPE": 11.869826,
         "enterpriseToEbitda": 8.147,
         "fcfYield": 0.0568,
         "operatingMargins": 0.22726,
         "revenueGrowth": 0.074,
-        "drawdownFrom52wHigh": -0.266
+        "drawdownFrom52wHigh": -0.2488
       }
     },
     {
@@ -1209,17 +1232,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 33.0,
       "qualityScore": 64.8,
-      "valuationScore": 93.3,
-      "compositeScore": 77.6,
+      "valuationScore": 91.4,
+      "compositeScore": 76.8,
       "disqualifiers": [],
       "metrics": {
-        "price": 30.04,
-        "forwardPE": 9.867077,
+        "price": 30.49,
+        "forwardPE": 10.014885,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.2215,
         "revenueGrowth": 0.075,
-        "drawdownFrom52wHigh": -0.2597
+        "drawdownFrom52wHigh": -0.2486
       }
     },
     {
@@ -1232,17 +1255,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 30.6,
       "qualityScore": 60.0,
-      "valuationScore": 97.1,
-      "compositeScore": 76.7,
+      "valuationScore": 96.6,
+      "compositeScore": 76.5,
       "disqualifiers": [],
       "metrics": {
-        "price": 78.01,
-        "forwardPE": 16.464163,
+        "price": 79.03,
+        "forwardPE": 16.679434,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.21823,
         "revenueGrowth": -0.029,
-        "drawdownFrom52wHigh": -0.49
+        "drawdownFrom52wHigh": -0.4833
       }
     },
     {
@@ -1255,17 +1278,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 31.1,
       "qualityScore": 50.7,
-      "valuationScore": 92.4,
-      "compositeScore": 69.5,
+      "valuationScore": 92.8,
+      "compositeScore": 69.6,
       "disqualifiers": [],
       "metrics": {
-        "price": 347.28,
-        "forwardPE": 14.686517,
+        "price": 344.74,
+        "forwardPE": 14.579099,
         "enterpriseToEbitda": 12.608,
         "fcfYield": 0.0727,
         "operatingMargins": 0.058530003,
         "revenueGrowth": -0.004,
-        "drawdownFrom52wHigh": -0.2477
+        "drawdownFrom52wHigh": -0.2532
       }
     },
     {
@@ -1278,17 +1301,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 28.4,
       "qualityScore": 57.2,
-      "valuationScore": 78.1,
-      "compositeScore": 66.6,
+      "valuationScore": 79.4,
+      "compositeScore": 67.2,
       "disqualifiers": [],
       "metrics": {
-        "price": 139.37,
-        "forwardPE": 16.291647,
+        "price": 137.14,
+        "forwardPE": 16.030972,
         "enterpriseToEbitda": 12.041,
         "fcfYield": 0.0392,
         "operatingMargins": 0.16046,
         "revenueGrowth": 0.056,
-        "drawdownFrom52wHigh": -0.1873
+        "drawdownFrom52wHigh": -0.2003
       }
     },
     {
@@ -1301,17 +1324,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 26.0,
       "qualityScore": 60.4,
-      "valuationScore": 71.6,
-      "compositeScore": 65.4,
+      "valuationScore": 71.0,
+      "compositeScore": 65.2,
       "disqualifiers": [],
       "metrics": {
-        "price": 63.89,
-        "forwardPE": 16.516418,
+        "price": 64.115,
+        "forwardPE": 16.574583,
         "enterpriseToEbitda": null,
         "fcfYield": null,
         "operatingMargins": 0.20030001,
         "revenueGrowth": 0.005,
-        "drawdownFrom52wHigh": -0.1479
+        "drawdownFrom52wHigh": -0.1449
       }
     },
     {
@@ -1322,19 +1345,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "PASS",
       "ddTier": "PARTIAL",
-      "graphScore": 10.9,
+      "graphScore": 10.8,
       "qualityScore": 63.6,
-      "valuationScore": 66.3,
-      "compositeScore": 64.8,
+      "valuationScore": 65.1,
+      "compositeScore": 64.3,
       "disqualifiers": [],
       "metrics": {
-        "price": 601.16,
-        "forwardPE": 18.034483,
+        "price": 608.73,
+        "forwardPE": 18.261578,
         "enterpriseToEbitda": 15.562,
         "fcfYield": 0.0368,
         "operatingMargins": 0.108260006,
         "revenueGrowth": 0.113,
-        "drawdownFrom52wHigh": -0.1313
+        "drawdownFrom52wHigh": -0.1203
       }
     },
     {
@@ -1345,19 +1368,19 @@
       "trackingStatus": "NEW",
       "screenBucket": "PASS",
       "ddTier": "PARTIAL",
-      "graphScore": 24.5,
+      "graphScore": 24.4,
       "qualityScore": 53.0,
-      "valuationScore": 62.6,
-      "compositeScore": 57.3,
+      "valuationScore": 63.9,
+      "compositeScore": 57.9,
       "disqualifiers": [],
       "metrics": {
-        "price": 332.2,
-        "forwardPE": 21.20654,
+        "price": 327.485,
+        "forwardPE": 20.905548,
         "enterpriseToEbitda": 15.806,
         "fcfYield": 0.0296,
         "operatingMargins": 0.11919,
         "revenueGrowth": 0.049,
-        "drawdownFrom52wHigh": -0.1645
+        "drawdownFrom52wHigh": -0.1764
       }
     },
     {
@@ -1370,17 +1393,17 @@
       "ddTier": "PARTIAL",
       "graphScore": 9.6,
       "qualityScore": 64.1,
-      "valuationScore": 30.4,
-      "compositeScore": 48.9,
+      "valuationScore": 31.4,
+      "compositeScore": 49.4,
       "disqualifiers": [],
       "metrics": {
-        "price": 93.38,
-        "forwardPE": 26.426008,
+        "price": 92.48,
+        "forwardPE": 26.171314,
         "enterpriseToEbitda": 24.636,
         "fcfYield": 0.0101,
         "operatingMargins": 0.32172,
         "revenueGrowth": 0.074,
-        "drawdownFrom52wHigh": -0.0714
+        "drawdownFrom52wHigh": -0.0804
       }
     },
     {
@@ -1393,23 +1416,23 @@
       "ddTier": "PARTIAL",
       "graphScore": 30.8,
       "qualityScore": 48.2,
-      "valuationScore": 48.8,
-      "compositeScore": 48.5,
+      "valuationScore": 48.4,
+      "compositeScore": 48.3,
       "disqualifiers": [],
       "metrics": {
-        "price": 1456.64,
-        "forwardPE": 27.502066,
+        "price": 1474.88,
+        "forwardPE": 27.846445,
         "enterpriseToEbitda": 20.968,
         "fcfYield": -0.0311,
         "operatingMargins": 0.07422,
         "revenueGrowth": 0.451,
-        "drawdownFrom52wHigh": -0.378
+        "drawdownFrom52wHigh": -0.3702
       }
     },
     {
       "symbol": "ORCL",
       "name": "Oracle Corporation",
-      "source": "cur+mkt",
+      "source": "curated",
       "themeBucket": "hyperscale_cloud",
       "trackingStatus": "NEW",
       "screenBucket": "REJECT",
@@ -1422,13 +1445,13 @@
         "HIGH_LEVERAGE"
       ],
       "metrics": {
-        "price": 120.46,
-        "forwardPE": 11.098714,
+        "price": 121.29,
+        "forwardPE": 11.175187,
         "enterpriseToEbitda": 13.535,
         "fcfYield": -0.1003,
         "operatingMargins": 0.35271,
         "revenueGrowth": 0.376,
-        "drawdownFrom52wHigh": -0.5186
+        "drawdownFrom52wHigh": -0.5153
       }
     },
     {
@@ -1441,19 +1464,19 @@
       "ddTier": "WARM",
       "graphScore": 35.6,
       "qualityScore": 55.7,
-      "valuationScore": 46.4,
-      "compositeScore": 51.5,
+      "valuationScore": 47.2,
+      "compositeScore": 51.9,
       "disqualifiers": [
         "NEG_OCF"
       ],
       "metrics": {
-        "price": 293.34,
-        "forwardPE": 18.57978,
+        "price": 281.63,
+        "forwardPE": 17.838085,
         "enterpriseToEbitda": 36.515,
         "fcfYield": -0.0278,
         "operatingMargins": 0.14109999,
         "revenueGrowth": 0.499,
-        "drawdownFrom52wHigh": -0.3333
+        "drawdownFrom52wHigh": -0.3599
       }
     },
     {
@@ -1464,21 +1487,21 @@
       "trackingStatus": "NEW",
       "screenBucket": "REJECT",
       "ddTier": "PARTIAL",
-      "graphScore": 33.1,
+      "graphScore": 33.0,
       "qualityScore": 44.3,
-      "valuationScore": 69.2,
+      "valuationScore": 69.1,
       "compositeScore": 55.5,
       "disqualifiers": [
         "HIGH_LEVERAGE"
       ],
       "metrics": {
-        "price": 50.11,
-        "forwardPE": 9.426561,
+        "price": 50.17,
+        "forwardPE": 9.437848,
         "enterpriseToEbitda": 7.675,
         "fcfYield": 0.04,
         "operatingMargins": 0.23365,
         "revenueGrowth": 0.015,
-        "drawdownFrom52wHigh": -0.0304
+        "drawdownFrom52wHigh": -0.0292
       }
     }
   ]
