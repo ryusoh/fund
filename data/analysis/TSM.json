@@ -3,7 +3,7 @@
     "name": "Taiwan Semiconductor Manufacturing Company Limited",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T13:57:20.516917+00:00",
+        "asOf": "2026-12-21T17:15:51.498680+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -29,15 +29,15 @@
     },
     "market": {
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-21T13:57:18.377846+00:00",
-        "price": 355.06,
+        "marketDataUpdatedAt": "2026-12-21T17:15:45.437650+00:00",
+        "price": 354.3989,
         "eps": 15.34,
         "forwardEps": 23.4245,
-        "pe": 23.146,
-        "forwardPe": 15.1576,
+        "pe": 23.1029,
+        "forwardPe": 15.1294,
         "pegRatio": 0.66,
         "beta": 1.236,
-        "marketCap": 1841509040128.0,
+        "marketCap": 1838080327680.0,
         "enterpriseValue": 11830172844032.0,
         "ebitda": 3600238510080.0,
         "dividendYield": 1.13,
@@ -85,10 +85,27 @@
                 "revAnalysts": 40
             }
         },
-        "evToEbitda": 3.2859
+        "evToEbitda": 3.2859,
+        "insiderActivity": {
+            "asOf": "2026-12-21",
+            "buys90d": 26,
+            "sells90d": 0,
+            "netShares90d": 1377.0,
+            "clusterBuys90d": 25,
+            "clusterBuySignal": true,
+            "buys365d": 26,
+            "sells365d": 0,
+            "netShares365d": 1377.0,
+            "form144Count90d": 0,
+            "form144Shares90d": 0.0,
+            "form144Value90d": 0.0,
+            "form144Count365d": 0,
+            "form144Shares365d": 0.0,
+            "form144Value365d": 0.0
+        }
     },
     "risk": {
-        "volatility": 0.474,
+        "volatility": 0.4738,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -157,12 +174,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1583,
-        "expectedMultiple": 2.0846,
+        "expectedCagr": 0.1587,
+        "expectedMultiple": 2.0885,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.397,
-            "scaledKelly": 0.1985
+            "fullKelly": 0.3992,
+            "scaledKelly": 0.1996
         }
     },
     "belief_state": {

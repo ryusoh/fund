@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T11:12:37.657530+00:00",
+        "asOf": "2026-12-21T17:15:45.243629+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,22 +29,22 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.512,
-        "forwardPe": 6.9374,
+        "pe": 9.513,
+        "forwardPe": 6.9382,
         "beta": -0.114,
-        "marketCap": 124561432576.0,
-        "enterpriseValue": 57341811383.17,
-        "ebitda": 15695342356.42,
+        "marketCap": 124575653888.0,
+        "enterpriseValue": 57248564865.03,
+        "ebitda": 15720435392.59,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-21T11:12:29.761159+00:00",
-        "evToEbitda": 3.6534,
+        "marketDataUpdatedAt": "2026-12-21T17:15:41.704057+00:00",
+        "evToEbitda": 3.6417,
         "eps": 9.2,
-        "price": 87.51,
+        "price": 87.52,
         "fiftyDayAverage": 83.0188,
         "twoHundredDayAverage": 87.7368,
-        "averageVolume": 6931254.0,
+        "averageVolume": 6938085.0,
         "averageDailyVolume10Day": 8185900.0,
         "pegRatio": 0.37,
         "dividendYield": 0.0,
@@ -59,15 +59,15 @@
             "fcf": 35.3
         },
         "historicalMultiples": {
-            "peMedian": 40.61,
-            "peP25": 37.12,
-            "peP75": 49.42,
+            "peMedian": 40.47,
+            "peP25": 37.08,
+            "peP75": 48.89,
             "peP90": 72.43,
             "sampleCount": 105,
-            "currentPePercentile": 0.238
+            "currentPePercentile": 0.257
         },
         "insiderActivity": {
-            "asOf": "2026-12-18",
+            "asOf": "2026-12-21",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -75,13 +75,19 @@
             "clusterBuySignal": false,
             "buys365d": 0,
             "sells365d": 3,
-            "netShares365d": -3798.0
+            "netShares365d": -3798.0,
+            "form144Count90d": 1,
+            "form144Shares90d": 950000.0,
+            "form144Value90d": 83087000.0,
+            "form144Count365d": 4,
+            "form144Shares365d": 953798.0,
+            "form144Value365d": 83436138.58
         },
         "consensus": {
             "fy0": {
-                "epsAvg": 10.7279,
-                "epsLow": 10.1516,
-                "epsHigh": 11.9277,
+                "epsAvg": 10.7451,
+                "epsLow": 10.1678,
+                "epsHigh": 11.9467,
                 "epsDispersionPct": 0.1656,
                 "analysts": 28,
                 "epsGrowth": -0.0064,
@@ -91,14 +97,14 @@
                 "down30d": 2,
                 "up7d": 22,
                 "down7d": 2,
-                "revAvg": 67114119091.8,
+                "revAvg": 67221418249.73,
                 "revGrowth": 0.0418,
                 "revAnalysts": 30
             },
             "fy1": {
-                "epsAvg": 12.5668,
-                "epsLow": 9.242,
-                "epsHigh": 14.5657,
+                "epsAvg": 12.5869,
+                "epsLow": 9.2568,
+                "epsHigh": 14.589,
                 "epsDispersionPct": 0.4236,
                 "analysts": 30,
                 "epsGrowth": 0.1714,
@@ -108,14 +114,14 @@
                 "down30d": 5,
                 "up7d": 20,
                 "down7d": 5,
-                "revAvg": 72038192515.74,
+                "revAvg": 72153364069.81,
                 "revGrowth": 0.0734,
                 "revAnalysts": 34
             }
         }
     },
     "risk": {
-        "volatility": 0.3567,
+        "volatility": 0.3559,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -183,11 +189,11 @@
     ],
     "derived": {
         "expectedCagr": 0.1468,
-        "expectedMultiple": 1.984,
+        "expectedMultiple": 1.9837,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.6694,
-            "scaledKelly": 0.3347
+            "fullKelly": 0.6723,
+            "scaledKelly": 0.3361
         }
     },
     "belief_state": {

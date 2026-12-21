@@ -1,23 +1,15 @@
 {
-  "generatedAt": "2026-12-18T14:26:52.287908+00:00",
-  "asOf": "2026-12-18",
+  "generatedAt": "2026-12-21T17:15:56.284770+00:00",
+  "asOf": "2026-12-21",
   "consecutiveEdgarErrors": {},
   "alerts": [
     {
       "id": "CAP_BREACH:ANET",
-      "severity": "CRITICAL",
+      "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 30.5% breaches cap (OVERVALUED)",
-      "detail": "weight 30.5% exceeds cap 25% + deadband 2.5% (zone: OVERVALUED)"
-    },
-    {
-      "id": "ZONE:ANET:OVERVALUED",
-      "severity": "CRITICAL",
-      "category": "valuation",
-      "ticker": "ANET",
-      "title": "ANET in OVERVALUED zone (held 30.5%)",
-      "detail": "weight 30.5%, E[CAGR] 3.8% below risk-free floor"
+      "title": "ANET weight 30.9% breaches cap (FAIR)",
+      "detail": "weight 30.9% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
@@ -33,39 +25,15 @@
       "category": "sizing",
       "ticker": "ANET",
       "title": "ANET cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 14.2% (25% x -57%) > 10%+2%"
+      "detail": "bear NAV hit 13.5% (25% x -54%) > 10%+2%"
     },
     {
-      "id": "FILING:PDD:2026-12-09:6-K",
-      "severity": "WARN",
-      "category": "event",
-      "ticker": "PDD",
-      "title": "PDD unreviewed 6-K (2026-12-09)",
-      "detail": "6-K filed 2026-12-09: https://www.sec.gov/Archives/edgar/data/1737806/000110465926135944/tm2631562d1_6k.htm"
-    },
-    {
-      "id": "FILING:PDD:2026-12-18:6-K",
-      "severity": "WARN",
-      "category": "event",
-      "ticker": "PDD",
-      "title": "PDD unreviewed 6-K (2026-12-18)",
-      "detail": "6-K filed 2026-12-18: https://www.sec.gov/Archives/edgar/data/1737806/000110465926138825/tm2632309d1_6k.htm"
-    },
-    {
-      "id": "PRICE_SHOCK:ANET",
-      "severity": "WARN",
-      "category": "market",
-      "ticker": "ANET",
-      "title": "ANET 2σ+ move (+15.9%, +2.0σ)",
-      "detail": "2026-12-07 -> 2026-12-14: +15.88% (z=+2.05); check thesis vs noise"
-    },
-    {
-      "id": "PRICE_SHOCK:CBRS",
-      "severity": "WARN",
-      "category": "market",
-      "ticker": "CBRS",
-      "title": "CBRS 2σ+ move (+34.4%, +2.3σ)",
-      "detail": "2026-12-07 -> 2026-12-14: +34.37% (z=+2.34); check thesis vs noise"
+      "id": "INSIDER_CLUSTER:TSM",
+      "severity": "OPPORTUNITY",
+      "category": "insider",
+      "ticker": "TSM",
+      "title": "TSM Form 4 cluster buy (25 insiders / 90d)",
+      "detail": "buys90d=26, sells90d=0 (asOf 2026-12-21)"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
@@ -73,15 +41,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 6.9%, E[CAGR] 18.7%, Geo 14.4%"
-    },
-    {
-      "id": "ZONE:VT:DEEP_VALUE",
-      "severity": "OPPORTUNITY",
-      "category": "valuation",
-      "ticker": "VT",
-      "title": "VT entered DEEP_VALUE zone",
-      "detail": "weight 26.7%, E[CAGR] 13.9%, Geo 13.2%"
+      "detail": "weight 6.9%, E[CAGR] 20.3%, Geo 14.7%"
     }
   ]
 }

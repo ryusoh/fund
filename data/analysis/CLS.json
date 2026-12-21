@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T11:11:49.375636+00:00",
+        "asOf": "2026-12-21T17:15:22.472306+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,22 +31,22 @@
         }
     },
     "market": {
-        "price": 243.8,
-        "eps": 11.99,
+        "price": 240.665,
+        "eps": 10.6,
         "forwardEps": 22.3045,
-        "pe": 20.3336,
-        "forwardPe": 10.9305,
+        "pe": 22.7042,
+        "forwardPe": 10.79,
         "pegRatio": 0.32,
         "beta": 1.412,
-        "marketCap": 30746058752.0,
+        "marketCap": 30350696448.0,
         "enterpriseValue": 27814057984.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-21T11:11:42.597508+00:00",
+        "marketDataUpdatedAt": "2026-12-21T17:15:11.085015+00:00",
         "fiftyDayAverage": 246.7836,
         "twoHundredDayAverage": 319.8693,
-        "averageVolume": 3004229.0,
+        "averageVolume": 3020169.0,
         "averageDailyVolume10Day": 2803340.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
@@ -60,15 +60,15 @@
             "fcf": null
         },
         "historicalMultiples": {
-            "peMedian": 41.8,
-            "peP25": 32.29,
-            "peP75": 48.71,
+            "peMedian": 41.18,
+            "peP25": 31.93,
+            "peP75": 48.36,
             "peP90": 52.87,
-            "sampleCount": 94,
-            "currentPePercentile": 0.085
+            "sampleCount": 95,
+            "currentPePercentile": 0.095
         },
         "insiderActivity": {
-            "asOf": "2026-12-18",
+            "asOf": "2026-12-21",
             "buys90d": 0,
             "sells90d": 9,
             "netShares90d": -43514.0,
@@ -76,7 +76,13 @@
             "clusterBuySignal": false,
             "buys365d": 0,
             "sells365d": 15,
-            "netShares365d": -67010.0
+            "netShares365d": -67010.0,
+            "form144Count90d": 1,
+            "form144Shares90d": 20118.0,
+            "form144Value90d": 7242480.0,
+            "form144Count365d": 15,
+            "form144Shares365d": 775261.0,
+            "form144Value365d": 254850140.26
         },
         "consensus": {
             "fy0": {
@@ -116,7 +122,7 @@
         }
     },
     "risk": {
-        "volatility": 0.8128,
+        "volatility": 0.8114,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -238,8 +244,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0934,
-        "expectedMultiple": 1.5626,
+        "expectedCagr": 0.0962,
+        "expectedMultiple": 1.5829,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,

@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T11:11:32.051287+00:00",
+        "asOf": "2026-12-21T17:15:00.834178+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,27 +29,27 @@
     },
     "market": {
         "forwardEps": 6.0657,
-        "pe": 58.9062,
-        "forwardPe": 37.2915,
+        "pe": 61.3164,
+        "forwardPe": 37.7053,
         "beta": 1.601,
-        "marketCap": 285781622784.0,
+        "marketCap": 288952778752.0,
         "enterpriseValue": 271422603264.0,
         "ebitda": 5304200192.0,
         "currency": "USD",
-        "fiftyTwoWeekHigh": 229.68,
+        "fiftyTwoWeekHigh": 231.2695,
         "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2026-12-21T11:10:47.367719+00:00",
+        "marketDataUpdatedAt": "2026-12-21T17:14:51.560856+00:00",
         "evToEbitda": 51.1713,
-        "eps": 3.84,
-        "price": 226.2,
+        "eps": 3.73,
+        "price": 228.71,
         "fiftyDayAverage": 187.4318,
         "twoHundredDayAverage": 173.9447,
-        "averageVolume": 7338946.0,
+        "averageVolume": 7376096.0,
         "averageDailyVolume10Day": 7889350.0,
         "pegRatio": 1.36,
         "dividendYield": 0.0,
         "nextEarningsDate": "2026-11-03",
-        "consensusEpsCagr2y": 0.5796,
+        "consensusEpsCagr2y": 0.6262,
         "fcfPerShare": 2.9281,
         "sbcAdjustedFcfPerShare": 2.615,
         "fcfConversion": 1.1017,
@@ -62,21 +62,27 @@
         "historicalMultiples": {
             "peMedian": 52.89,
             "peP25": 47.16,
-            "peP75": 57.06,
+            "peP75": 57.57,
             "peP90": 61.99,
             "sampleCount": 105,
-            "currentPePercentile": 0.81
+            "currentPePercentile": 0.867
         },
         "insiderActivity": {
-            "asOf": "2026-12-18",
+            "asOf": "2026-12-21",
             "buys90d": 0,
-            "sells90d": 121,
-            "netShares90d": -2297471.0,
+            "sells90d": 132,
+            "netShares90d": -2302471.0,
             "clusterBuys90d": 0,
             "clusterBuySignal": false,
             "buys365d": 0,
-            "sells365d": 121,
-            "netShares365d": -2297471.0
+            "sells365d": 132,
+            "netShares365d": -2302471.0,
+            "form144Count90d": 15,
+            "form144Shares90d": 3087862.0,
+            "form144Value90d": 595741974.04,
+            "form144Count365d": 15,
+            "form144Shares365d": 3087862.0,
+            "form144Value365d": 595741974.04
         },
         "consensus": {
             "fy0": {
@@ -254,15 +260,15 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0778,
-        "expectedMultiple": 1.6895,
+        "expectedCagr": 0.0716,
+        "expectedMultiple": 1.6231,
         "fairValueRange": [
             100.0,
             130.0
         ],
         "kelly": {
-            "fullKelly": 0.0005,
-            "scaledKelly": 0.0003
+            "fullKelly": 0.0,
+            "scaledKelly": 0.0
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",

@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-18T14:26:12.021939+00:00",
+        "asOf": "2026-12-21T17:14:51.393634+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 55.01,
-        "eps": -0.23,
+        "price": 56.9,
+        "eps": -0.24,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 32.6954,
+        "forwardPe": 33.8187,
         "beta": 3.361,
-        "marketCap": 1804041472.0,
+        "marketCap": 1866023680.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-18T14:26:05.224226+00:00",
+        "marketDataUpdatedAt": "2026-12-21T17:14:41.503764+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1708943488.0,
+        "enterpriseValue": 1775516928.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 56.098,
-        "twoHundredDayAverage": 77.6744,
-        "averageVolume": 2525319.0,
-        "averageDailyVolume10Day": 1613210.0,
+        "fiftyDayAverage": 55.4946,
+        "twoHundredDayAverage": 77.7571,
+        "averageVolume": 2520958.0,
+        "averageDailyVolume10Day": 1640970.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -150.6473,
+        "evToEbitda": -156.5159,
         "nextEarningsDate": "2026-11-02",
         "fcfPerShare": -0.1753,
         "sbcAdjustedFcfPerShare": -0.3957,
@@ -61,15 +61,15 @@
             "fcf": 0.0
         },
         "historicalMultiples": {
-            "peMedian": 33.74,
-            "peP25": 16.85,
+            "peMedian": 33.83,
+            "peP25": 17.62,
             "peP75": 89.69,
             "peP90": 122.51,
             "sampleCount": 105,
             "currentPePercentile": 0.714
         },
         "insiderActivity": {
-            "asOf": "2026-12-18",
+            "asOf": "2026-12-21",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -77,7 +77,13 @@
             "clusterBuySignal": false,
             "buys365d": 0,
             "sells365d": 0,
-            "netShares365d": 0.0
+            "netShares365d": 0.0,
+            "form144Count90d": 0,
+            "form144Shares90d": 0.0,
+            "form144Value90d": 0.0,
+            "form144Count365d": 15,
+            "form144Shares365d": 157539.0,
+            "form144Value365d": 19170466.76
         },
         "consensusEpsCagr2y": 0.8799,
         "consensus": {
@@ -180,8 +186,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0653,
-        "expectedMultiple": 1.3718,
+        "expectedCagr": 0.0581,
+        "expectedMultiple": 1.3262,
         "fairValueRange": [
             45.0,
             50.0
