@@ -120,6 +120,48 @@ describe('loadPEData', () => {
         // Portfolio PE = (100 * 110) / (100 * 110 / 23.1) = 23.1
         expect(data.portfolio_pe).toEqual([15, 16, 23.1]);
     });
+
+    it('scales trailing and forward ^GSPC benchmark P/E from live benchmark quotes', async () => {
+        const mockPEData = {
+            dates: ['2026-12-17', '2026-12-18'],
+            portfolio_pe: [17, 17.27],
+            ticker_pe: {},
+            ticker_weights: {},
+            benchmark_pe: { '^GSPC': [21.12, 21.82] },
+            forward_pe: {
+                portfolio_forward_pe: 14.11,
+                target_date: '2027-12-19',
+                benchmark_forward_pe: { '^GSPC': 16.98 },
+            },
+        };
+
+        jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            fetchRealTimeData: jest.fn().mockResolvedValue({
+                date: '2026-12-21',
+                pe: 17.5,
+                forwardPe: 14.3,
+                tickerPEs: {},
+                tickerWeights: {},
+            }),
+            fetchRealtimeBenchmarks: jest.fn().mockResolvedValue({
+                '^GSPC': { price: 6060, prevClose: 6000, date: '2026-12-21' },
+            }),
+        }));
+
+        mockGlobalFetch().mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve(mockPEData),
+        });
+
+        const peModule = await import('../../../../../js/transactions/chart/renderers/pe.js');
+        const data = await peModule.loadPEData();
+
+        expect(data.dates).toEqual(['2026-12-17', '2026-12-18', '2026-12-21']);
+        // 21.82 * (6060 / 6000) = 22.0382 -> 22.04
+        expect(data.benchmark_pe['^GSPC']).toEqual([21.12, 21.82, 22.04]);
+        // 16.98 * (6060 / 6000) = 17.1498 -> 17.15
+        expect(data.forward_pe.benchmark_forward_pe['^GSPC']).toBe(17.15);
+    });
 });
 
 describe('buildPESeries', () => {
@@ -237,9 +279,11 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         if (typeof document !== 'undefined') {
             jest.spyOn(document, 'getElementById').mockReturnValue(null);
             jest.spyOn(window, 'getComputedStyle').mockReturnValue(
-                /** @type {CSSStyleDeclaration} */ ({
-                    getPropertyValue: () => '#fff',
-                })
+                /** @type {CSSStyleDeclaration} */ (
+                    /** @type {unknown} */ ({
+                        getPropertyValue: () => '#fff',
+                    })
+                )
             );
         }
     });
@@ -257,10 +301,12 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         };
 
         jest.spyOn(global, 'fetch').mockImplementation(() =>
-            Promise.resolve({
-                ok: true,
-                json: () => Promise.resolve(peData),
-            })
+            Promise.resolve(
+                /** @type {Response} */ ({
+                    ok: true,
+                    json: () => Promise.resolve(peData),
+                })
+            )
         );
 
         // Filter out all data
@@ -268,7 +314,9 @@ describe('drawPEChart GSPC benchmark visibility', () => {
 
         const emptyStateEl = { style: {} };
         if (typeof document !== 'undefined') {
-            jest.spyOn(document, 'getElementById').mockReturnValue(emptyStateEl);
+            jest.spyOn(document, 'getElementById').mockReturnValue(
+                /** @type {HTMLElement} */ (/** @type {unknown} */ (emptyStateEl))
+            );
         }
 
         const ctx = createMockCtx();
@@ -296,10 +344,12 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         };
 
         jest.spyOn(global, 'fetch').mockImplementation(() =>
-            Promise.resolve({
-                ok: true,
-                json: () => Promise.resolve(peData),
-            })
+            Promise.resolve(
+                /** @type {Response} */ ({
+                    ok: true,
+                    json: () => Promise.resolve(peData),
+                })
+            )
         );
 
         mockTransactionState.chartDateRange = { from: null, to: null };
@@ -340,10 +390,12 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         // priming the cache by calling loadPEData first.
         // Mock fetch to return our data and call drawPEChart twice.
         jest.spyOn(global, 'fetch').mockImplementation(() =>
-            Promise.resolve({
-                ok: true,
-                json: () => Promise.resolve(peData),
-            })
+            Promise.resolve(
+                /** @type {Response} */ ({
+                    ok: true,
+                    json: () => Promise.resolve(peData),
+                })
+            )
         );
 
         const ctx = createMockCtx();
@@ -383,10 +435,12 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         };
 
         jest.spyOn(global, 'fetch').mockImplementation(() =>
-            Promise.resolve({
-                ok: true,
-                json: () => Promise.resolve(peData),
-            })
+            Promise.resolve(
+                /** @type {Response} */ ({
+                    ok: true,
+                    json: () => Promise.resolve(peData),
+                })
+            )
         );
 
         const ctx = createMockCtx();
@@ -415,15 +469,15 @@ describe('drawPEChart GSPC benchmark visibility', () => {
         // Since the mock already ran, we verify the state was restored after
         expect(mockTransactionState.chartVisibility['^GSPC']).toBe(false); // restored to original
 
-        // Replace updateLegend with a spy that captures visibility at call time
+        let capturedGSPCVisibility;
         jest.mocked(updateLegend).mockImplementation(() => {
             // Capture the visibility state at the moment of the call
-            updateLegend._capturedGSPCVisibility = mockTransactionState.chartVisibility['^GSPC'];
+            capturedGSPCVisibility = mockTransactionState.chartVisibility['^GSPC'];
         });
 
         // Run drawPEChart again to capture visibility during updateLegend call
         peModule.drawPEChart(ctx, chartManager, 0);
-        expect(updateLegend._capturedGSPCVisibility).toBe(true);
+        expect(capturedGSPCVisibility).toBe(true);
 
         // And after the call, it should be restored back to false
         expect(mockTransactionState.chartVisibility['^GSPC']).toBe(false);

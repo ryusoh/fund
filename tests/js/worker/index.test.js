@@ -625,3 +625,107 @@ describe('error handling', () => {
         expect(json.detail).not.toContain(env.ALPACA_API_SECRET);
     });
 });
+
+// ---------------------------------------------------------------------------
+// /quotes endpoint (benchmark indices via Yahoo Finance)
+// ---------------------------------------------------------------------------
+
+describe('/quotes endpoint', () => {
+    const makeQuotesReq = (symbols = '^GSPC,000001.SS', origin = 'https://fund.lyeutsaon.com') =>
+        new Request(`https://api.lyeutsaon.com/quotes?symbols=${encodeURIComponent(symbols)}`, {
+            headers: { Origin: origin },
+        });
+
+    it('returns price, prevClose, exchange-local date, and marketTime from Yahoo', async () => {
+        mockFetch.mockResolvedValueOnce(
+            yahooOk([
+                {
+                    symbol: '^GSPC',
+                    regularMarketPrice: 6060,
+                    regularMarketPreviousClose: 6000,
+                    regularMarketTime: Math.floor(Date.parse('2026-12-21T18:00:00Z') / 1000),
+                    exchangeTimezoneName: 'America/New_York',
+                },
+                {
+                    symbol: '000001.SS',
+                    regularMarketPrice: 3434,
+                    regularMarketPreviousClose: 3400,
+                    regularMarketTime: Math.floor(Date.parse('2026-12-21T07:00:00Z') / 1000),
+                    exchangeTimezoneName: 'Asia/Shanghai',
+                },
+            ])
+        );
+
+        const ctx = makeCtx();
+        const res = await worker.fetch(makeQuotesReq(), makeEnv(), ctx);
+        expect(res.status).toBe(200);
+        expect(res.headers.get('X-Cache')).toBe('MISS');
+        const body = await res.json();
+        expect(body['^GSPC']).toEqual({
+            price: 6060,
+            prevClose: 6000,
+            date: '2026-12-21',
+            marketTime: Math.floor(Date.parse('2026-12-21T18:00:00Z') / 1000),
+        });
+        expect(body['000001.SS']).toEqual({
+            price: 3434,
+            prevClose: 3400,
+            date: '2026-12-21',
+            marketTime: Math.floor(Date.parse('2026-12-21T07:00:00Z') / 1000),
+        });
+        expect(ctx.waitUntil).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns cached quotes on KV HIT without calling fetch', async () => {
+        const cached = {
+            '^GSPC': { price: 6000, prevClose: 5950, date: '2026-12-21', marketTime: 1700000000 },
+        };
+        const res = await worker.fetch(
+            makeQuotesReq('^GSPC'),
+            makeEnv({ cacheGet: cached }),
+            makeCtx()
+        );
+        expect(res.status).toBe(200);
+        expect(res.headers.get('X-Cache')).toBe('HIT');
+        expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('backfills missing quote from LKG and falls back to stale on Yahoo error', async () => {
+        const lkg = {
+            '^GSPC': { price: 5990, prevClose: 5950, date: '2026-12-18', marketTime: 1700000000 },
+            '000001.SS': {
+                price: 3400,
+                prevClose: 3390,
+                date: '2026-12-18',
+                marketTime: 1700000000,
+            },
+        };
+        mockFetch.mockResolvedValueOnce(
+            yahooOk([
+                {
+                    symbol: '^GSPC',
+                    regularMarketPrice: 6060,
+                    regularMarketPreviousClose: 6000,
+                    regularMarketTime: Math.floor(Date.parse('2026-12-21T18:00:00Z') / 1000),
+                    exchangeTimezoneName: 'America/New_York',
+                },
+            ])
+        );
+        const partialRes = await worker.fetch(makeQuotesReq(), makeEnv({ lkgGet: lkg }), makeCtx());
+        expect(partialRes.status).toBe(200);
+        const partialBody = await partialRes.json();
+        expect(partialBody['^GSPC'].price).toBe(6060);
+        expect(partialBody['000001.SS'].price).toBe(3400);
+
+        mockFetch.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Error' });
+        const staleRes = await worker.fetch(makeQuotesReq(), makeEnv({ lkgGet: lkg }), makeCtx());
+        expect(staleRes.status).toBe(200);
+        expect(staleRes.headers.get('X-Cache')).toBe('STALE');
+    });
+
+    it('returns 502 when Yahoo fails and no LKG cache exists', async () => {
+        mockFetch.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Error' });
+        const res = await worker.fetch(makeQuotesReq('^GSPC'), makeEnv(), makeCtx());
+        expect(res.status).toBe(502);
+    });
+});

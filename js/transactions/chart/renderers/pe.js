@@ -18,7 +18,7 @@ import { updateCrosshairUI, updateLegend, drawCrosshairOverlay } from '../intera
 import { drawAxes, drawMountainFill, drawEndValue } from '../core.js';
 import { getChartColors, createTimeInterpolator, clampTime, parseLocalDate } from '../helpers.js';
 
-import { fetchRealTimeData } from '../../realtimeData.js';
+import { fetchRealTimeData, fetchRealtimeBenchmarks } from '../../realtimeData.js';
 
 // Data cache
 let peDataCache = null;
@@ -101,11 +101,6 @@ function _scaleRealtimePeToHistoricalBasis(data, realtime) {
     };
 }
 
-/**
- * Load PE ratio data from the backend JSON and merge real-time data if available.
- * @returns {Promise<Object|null>}
- */
-
 function _updateSingleTickerMap(dataMap, realtimeMap, idx, isAppend) {
     const keys = Object.keys(dataMap || {});
     for (let k = 0; k < keys.length; k += 1) {
@@ -180,14 +175,90 @@ function _mergeRealtimeData(data, scaledRealtime) {
     _updateForwardPE(data, scaledRealtime);
 }
 
+const scaledBenchmarkForwardPeData = new WeakSet();
+
+function _findLastBenchmarkPeBefore(dates, bmkArr, targetDate) {
+    for (let i = Math.min(dates.length, bmkArr.length) - 1; i >= 0; i -= 1) {
+        const val = bmkArr[i];
+        if (dates[i] < targetDate && Number.isFinite(val) && val > 0) {
+            return val;
+        }
+    }
+    return null;
+}
+
+function _isValidBenchmarkQuote(quote) {
+    return Boolean(
+        quote &&
+        quote.price > 0 &&
+        quote.prevClose > 0 &&
+        typeof quote.date === 'string' &&
+        quote.date
+    );
+}
+
+function _scaleForwardBenchmarkPe(data, quote, scale) {
+    const fwdMap = data.forward_pe?.benchmark_forward_pe;
+    const lastDate = data.dates[data.dates.length - 1];
+    if (
+        fwdMap &&
+        Number.isFinite(fwdMap['^GSPC']) &&
+        fwdMap['^GSPC'] > 0 &&
+        lastDate <= quote.date &&
+        !scaledBenchmarkForwardPeData.has(data)
+    ) {
+        fwdMap['^GSPC'] = Number((fwdMap['^GSPC'] * scale).toFixed(2));
+        scaledBenchmarkForwardPeData.add(data);
+    }
+}
+
+function _mergeRealtimeBenchmarkPe(data, benchmarkQuotes) {
+    const quote = benchmarkQuotes?.['^GSPC'];
+    if (
+        !data ||
+        !Array.isArray(data.dates) ||
+        data.dates.length === 0 ||
+        !_isValidBenchmarkQuote(quote)
+    ) {
+        return;
+    }
+
+    const scale = quote.price / quote.prevClose;
+    const bmkArr = data.benchmark_pe?.['^GSPC'];
+    const targetIdx = data.dates.indexOf(quote.date);
+    if (Array.isArray(bmkArr) && targetIdx >= 0) {
+        const basePe = _findLastBenchmarkPeBefore(data.dates, bmkArr, quote.date);
+        if (basePe !== null) {
+            while (bmkArr.length < targetIdx) {
+                bmkArr.push(null);
+            }
+            bmkArr[targetIdx] = Number((basePe * scale).toFixed(2));
+        }
+    }
+
+    _scaleForwardBenchmarkPe(data, quote, scale);
+}
+
+/**
+ * Load PE ratio data from the backend JSON and merge real-time data if available.
+ * @returns {Promise<Object|null>}
+ */
 export async function loadPEData() {
     try {
-        const [response, realtime] = await Promise.all([
+        const benchmarksPromise =
+            typeof fetchRealtimeBenchmarks === 'function'
+                ? fetchRealtimeBenchmarks().catch((err) => {
+                      logger.warn('Real-time benchmark PE quote fetch failed:', err);
+                      return null;
+                  })
+                : Promise.resolve(null);
+        const [response, realtime, benchmarkQuotes] = await Promise.all([
             fetch('../data/output/figures/pe_ratio.json').catch(() => null),
             fetchRealTimeData().catch((err) => {
                 logger.warn('Real-time PE data fetch failed:', err);
                 return null;
             }),
+            benchmarksPromise,
         ]);
 
         let data = null;
@@ -200,6 +271,7 @@ export async function loadPEData() {
         const scaledRealtime = _scaleRealtimePeToHistoricalBasis(data, realtime);
 
         _mergeRealtimeData(data, scaledRealtime);
+        _mergeRealtimeBenchmarkPe(data, benchmarkQuotes);
 
         if (!data) {
             // eslint-disable-next-line no-console

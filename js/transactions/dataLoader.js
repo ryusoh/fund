@@ -418,7 +418,7 @@ export async function loadTransactionData() {
     return parseCSV(csvText);
 }
 
-import { fetchRealTimeData } from './realtimeData.js';
+import { fetchRealTimeData, fetchRealtimeBenchmarks } from './realtimeData.js';
 import {
     transactionState,
     setHistoricalPrices,
@@ -885,6 +885,54 @@ export async function _estimateRealtimePerformance(seriesMap, realtime) {
     }
 }
 
+/**
+ * Merge live benchmark quotes into performance_series using each index's own
+ * exchange-local quote date and regularMarketPreviousClose baseline so
+ * multi-timezone indices (^HSI, ^N225, ^SSEC) never double-count or shift dates.
+ * @param {Record<string, Array<{ date: string, value: number }>>} seriesMap
+ * @param {Record<string, { price: number, prevClose: number | null, date: string | null }> | null} benchmarkQuotes
+ * @returns {boolean} True when any benchmark series was appended or updated.
+ */
+export function _mergeRealtimeBenchmarks(seriesMap, benchmarkQuotes) {
+    if (!seriesMap || !benchmarkQuotes || typeof benchmarkQuotes !== 'object') {
+        return false;
+    }
+    let updated = false;
+    for (const [symbol, quote] of Object.entries(benchmarkQuotes)) {
+        const series = seriesMap[symbol];
+        if (
+            !Array.isArray(series) ||
+            series.length === 0 ||
+            !quote ||
+            !(quote.price > 0) ||
+            !(quote.prevClose > 0) ||
+            typeof quote.date !== 'string' ||
+            !quote.date
+        ) {
+            continue;
+        }
+        const lastPoint = series[series.length - 1];
+        if (!lastPoint || quote.date < lastPoint.date) {
+            continue;
+        }
+        const basePoint = _findLastPointBefore(series, quote.date);
+        if (!basePoint || !(basePoint.value > 0)) {
+            continue;
+        }
+        const nextValue = basePoint.value * (quote.price / quote.prevClose);
+        if (lastPoint.date === quote.date) {
+            if (lastPoint.value !== nextValue) {
+                lastPoint.value = nextValue;
+                updated = true;
+            }
+        } else {
+            series.push({ date: quote.date, value: nextValue });
+            updated = true;
+        }
+    }
+    return updated;
+}
+
 export async function loadPerformanceSeries() {
     try {
         const response = await fetch('../data/output/performance_series.json');
@@ -897,26 +945,40 @@ export async function loadPerformanceSeries() {
         const payload = await response.json();
         const seriesMap = _parsePerformancePayload(payload);
 
-        // Merge today's estimated ^LZ point in the background so the initial
-        // performance chart renders immediately without blocking on the Worker.
-        fetchRealTimeData()
-            .catch((error) => {
+        // Merge today's estimated ^LZ point and live benchmark points in the
+        // background so the initial performance chart renders immediately
+        // without blocking on the Worker.
+        const benchmarksPromise =
+            typeof fetchRealtimeBenchmarks === 'function'
+                ? fetchRealtimeBenchmarks().catch((error) => {
+                      logger.warn('Benchmark quote fetch failed:', error);
+                      return null;
+                  })
+                : Promise.resolve(null);
+        Promise.all([
+            fetchRealTimeData().catch((error) => {
                 logger.warn('Data loading failed:', error);
                 return null;
-            })
-            .then(async (realtime) => {
-                if (!realtime) {
-                    return;
+            }),
+            benchmarksPromise,
+        ])
+            .then(async ([realtime, benchmarkQuotes]) => {
+                let updated = false;
+                if (realtime) {
+                    const beforeLen = Array.isArray(seriesMap['^LZ']) ? seriesMap['^LZ'].length : 0;
+                    const beforeLast =
+                        beforeLen > 0 ? seriesMap['^LZ'][beforeLen - 1]?.value : null;
+                    await _estimateRealtimePerformance(seriesMap, realtime);
+                    const afterLen = Array.isArray(seriesMap['^LZ']) ? seriesMap['^LZ'].length : 0;
+                    const afterLast = afterLen > 0 ? seriesMap['^LZ'][afterLen - 1]?.value : null;
+                    if (afterLen !== beforeLen || afterLast !== beforeLast) {
+                        updated = true;
+                    }
                 }
-                const beforeLen = Array.isArray(seriesMap['^LZ']) ? seriesMap['^LZ'].length : 0;
-                const beforeLast = beforeLen > 0 ? seriesMap['^LZ'][beforeLen - 1]?.value : null;
-                await _estimateRealtimePerformance(seriesMap, realtime);
-                const afterLen = Array.isArray(seriesMap['^LZ']) ? seriesMap['^LZ'].length : 0;
-                const afterLast = afterLen > 0 ? seriesMap['^LZ'][afterLen - 1]?.value : null;
-                if (
-                    (afterLen !== beforeLen || afterLast !== beforeLast) &&
-                    typeof document !== 'undefined'
-                ) {
+                if (benchmarkQuotes && _mergeRealtimeBenchmarks(seriesMap, benchmarkQuotes)) {
+                    updated = true;
+                }
+                if (updated && typeof document !== 'undefined') {
                     document.dispatchEvent(new CustomEvent('performanceRealtimeUpdated'));
                 }
             })

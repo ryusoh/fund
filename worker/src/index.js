@@ -196,7 +196,24 @@ async function getYahooCrumb(env) {
     return result;
 }
 
-function _resolveYahooPrice(quote) {
+function _formatDateInTimeZone(unixSeconds, timeZone) {
+    if (!Number.isFinite(unixSeconds) || unixSeconds <= 0) {
+        return null;
+    }
+    const ms = unixSeconds * 1000;
+    try {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: timeZone || 'America/New_York',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(new Date(ms));
+    } catch {
+        return new Date(ms).toISOString().slice(0, 10);
+    }
+}
+
+function _resolveYahooQuote(quote) {
     if (!quote) {
         return null;
     }
@@ -216,7 +233,23 @@ function _resolveYahooPrice(quote) {
         }
     }
 
-    return bestPrice;
+    if (bestPrice === null) {
+        return null;
+    }
+
+    const prevClose = quote.regularMarketPreviousClose ?? quote.chartPreviousClose ?? null;
+    const date = _formatDateInTimeZone(bestTime, quote.exchangeTimezoneName);
+
+    return {
+        price: bestPrice,
+        prevClose: Number.isFinite(prevClose) && prevClose > 0 ? prevClose : null,
+        date,
+        marketTime: bestTime || null,
+    };
+}
+
+function _resolveYahooPrice(quote) {
+    return _resolveYahooQuote(quote)?.price ?? null;
 }
 
 function _parseYahooPrices(results) {
@@ -230,7 +263,18 @@ function _parseYahooPrices(results) {
     return prices;
 }
 
-async function fetchFromYahoo(symbols, env) {
+function _parseYahooQuotes(results) {
+    const quotes = {};
+    for (const quote of results) {
+        const resolved = _resolveYahooQuote(quote);
+        if (quote?.symbol && resolved) {
+            quotes[quote.symbol] = resolved;
+        }
+    }
+    return quotes;
+}
+
+async function _fetchYahooRawQuotes(symbols, env) {
     const { crumb, cookie } = await getYahooCrumb(env);
     const url = `https://query2.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbols.join(','))}&crumb=${encodeURIComponent(crumb)}`;
     const response = await fetch(url, {
@@ -249,7 +293,17 @@ async function fetchFromYahoo(symbols, env) {
     if (results.length === 0) {
         throw new Error('Yahoo Finance returned no results');
     }
+    return results;
+}
+
+async function fetchFromYahoo(symbols, env) {
+    const results = await _fetchYahooRawQuotes(symbols, env);
     return _parseYahooPrices(results);
+}
+
+async function fetchYahooQuotes(symbols, env) {
+    const results = await _fetchYahooRawQuotes(symbols, env);
+    return _parseYahooQuotes(results);
 }
 
 async function _resolvePricesFallback(env, missingFromAlpaca, prices) {
@@ -306,7 +360,7 @@ function _validateRequest(request, origin, url) {
     if (request.method !== 'GET') {
         return jsonResponse({ error: 'Method not allowed' }, 405, origin);
     }
-    if (url.pathname !== '/prices') {
+    if (url.pathname !== '/prices' && url.pathname !== '/quotes') {
         return jsonResponse({ error: 'Not found' }, 404, origin);
     }
     const symbolsParam = url.searchParams.get('symbols');
@@ -397,6 +451,55 @@ function _updateCache(ctx, env, cacheKey, prices, ttl) {
     );
 }
 
+async function _backfillQuotesFromLkg(quotes, symbols, env, cacheKey) {
+    let complete = symbols.every((s) => quotes[s]?.price > 0);
+    if (!complete) {
+        const lkg = await env.PRICE_CACHE.get(`${cacheKey}:lkg`, { type: 'json' });
+        if (lkg) {
+            quotes = { ...quotes };
+            for (const s of symbols) {
+                if (!(quotes[s]?.price > 0) && lkg[s]?.price > 0) {
+                    quotes[s] = lkg[s];
+                }
+            }
+            complete = symbols.every((s) => quotes[s]?.price > 0);
+        }
+    }
+    return { quotes, complete };
+}
+
+async function _handleQuotesRequest(symbols, env, ctx, ttl, origin) {
+    const cacheKey = `quotes:${symbols.sort().join(',')}`;
+    const cached = await env.PRICE_CACHE.get(cacheKey, { type: 'json' });
+    if (cached) {
+        return jsonResponse(cached, 200, origin, { 'X-Cache': 'HIT' });
+    }
+
+    let resolved;
+    try {
+        resolved = await fetchYahooQuotes(symbols, env);
+    } catch (err) {
+        const safeMsg = scrubSecrets(err.message || String(err), [
+            env.ALPACA_API_KEY,
+            env.ALPACA_API_SECRET,
+        ]);
+        // eslint-disable-next-line no-console
+        console.error('Error fetching quotes from Yahoo:', safeMsg);
+        return _handleFetchError(
+            { error: 'Failed to fetch quotes', detail: safeMsg },
+            env,
+            cacheKey,
+            origin
+        );
+    }
+
+    const { quotes, complete } = await _backfillQuotesFromLkg(resolved, symbols, env, cacheKey);
+    if (complete) {
+        _updateCache(ctx, env, cacheKey, quotes, ttl);
+    }
+    return jsonResponse(quotes, 200, origin, { 'X-Cache': 'MISS' });
+}
+
 export default {
     async fetch(request, env, ctx) {
         const origin = request.headers.get('Origin') ?? '';
@@ -420,9 +523,14 @@ export default {
         }
         const symbols = parsed.symbols;
 
-        const cacheKey = `prices:${symbols.sort().join(',')}`;
         const session = getTradingSession();
         const ttl = TTL[session];
+
+        if (url.pathname === '/quotes') {
+            return _handleQuotesRequest(symbols, env, ctx, ttl, origin);
+        }
+
+        const cacheKey = `prices:${symbols.sort().join(',')}`;
 
         // 1. Try KV cache
         const cached = await env.PRICE_CACHE.get(cacheKey, { type: 'json' });

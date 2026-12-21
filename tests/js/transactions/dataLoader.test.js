@@ -1660,5 +1660,37 @@ describe('dataLoader real-time integration', () => {
                 jest.useRealTimers();
             }
         });
+
+        it('_mergeRealtimeBenchmarks updates same-date forward-filled points, appends new dates, and skips stale quotes', async () => {
+            await loadModule();
+            const { _mergeRealtimeBenchmarks } =
+                await import('../../../js/transactions/dataLoader.js');
+            const seriesMap = {
+                '^GSPC': [{ date: '2026-12-18', value: 2.0 }],
+                '^N225': [
+                    { date: '2026-12-17', value: 2.5 },
+                    { date: '2026-12-18', value: 2.5 },
+                ],
+                '^HSI': [{ date: '2026-12-18', value: 0.9 }],
+                '^SSEC': [{ date: '2026-12-18', value: 1.2 }],
+            };
+
+            const changed = _mergeRealtimeBenchmarks(seriesMap, {
+                '^GSPC': { price: 6060, prevClose: 6000, date: '2026-12-21' },
+                '^N225': { price: 39390, prevClose: 39000, date: '2026-12-18' },
+                '^HSI': { price: 19000, prevClose: 18800, date: '2026-12-17' }, // stale holiday
+                '^SSEC': { price: 3400, prevClose: null, date: '2026-12-21' }, // missing prevClose
+            });
+
+            expect(changed).toBe(true);
+            expect(seriesMap['^GSPC']).toEqual([
+                { date: '2026-12-18', value: 2.0 },
+                { date: '2026-12-21', value: 2.02 },
+            ]);
+            // Same-date Asian update anchors on 2026-12-17, not forward-filled 2026-12-18
+            expect(seriesMap['^N225'][1].value).toBeCloseTo(2.525, 6);
+            expect(seriesMap['^HSI']).toEqual([{ date: '2026-12-18', value: 0.9 }]);
+            expect(seriesMap['^SSEC']).toEqual([{ date: '2026-12-18', value: 1.2 }]);
+        });
     });
 });

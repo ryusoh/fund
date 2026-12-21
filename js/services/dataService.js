@@ -43,6 +43,51 @@ async function fetchJSON(url, { cacheBust = false } = {}) {
     return response.json();
 }
 
+export const BENCHMARK_SYMBOLS = ['^GSPC', '^IXIC', '^DJI', '^N225', '^HSI', '^SSEC'];
+const BENCHMARK_YAHOO_ALIASES = {
+    '^SSEC': '000001.SS',
+};
+
+/**
+ * Fetches live benchmark index quotes ({ price, prevClose, date, marketTime })
+ * from the Cloudflare Worker /quotes endpoint. Skipped on localhost.
+ * @param {string[]} [symbols]
+ * @returns {Promise<Record<string, { price: number, prevClose: number | null, date: string | null, marketTime: number | null }> | null>}
+ */
+export async function fetchBenchmarkQuotes(symbols = BENCHMARK_SYMBOLS) {
+    const isLocal = typeof window === 'undefined' || isLocalhost(window.location.hostname);
+    if (isLocal || !Array.isArray(symbols) || symbols.length === 0) {
+        return null;
+    }
+    const yahooToCanonical = new Map();
+    const yahooSymbols = symbols.map((symbol) => {
+        const yahooSymbol = BENCHMARK_YAHOO_ALIASES[symbol] || symbol;
+        yahooToCanonical.set(yahooSymbol, symbol);
+        return yahooSymbol;
+    });
+    try {
+        const payload = await fetchJSON(
+            `${CF_WORKER_URL}/quotes?symbols=${encodeURIComponent(yahooSymbols.join(','))}`,
+            { cacheBust: true }
+        );
+        if (!payload || typeof payload !== 'object') {
+            return null;
+        }
+        /** @type {Record<string, { price: number, prevClose: number | null, date: string | null, marketTime: number | null }>} */
+        const quotes = {};
+        for (const [yahooSymbol, quote] of Object.entries(payload)) {
+            const canonical = yahooToCanonical.get(yahooSymbol) || yahooSymbol;
+            if (quote && typeof quote === 'object' && quote.price > 0) {
+                quotes[canonical] = quote;
+            }
+        }
+        return Object.keys(quotes).length > 0 ? quotes : null;
+    } catch (err) {
+        logger.warn('Benchmark quotes unavailable from Cloudflare Worker:', err);
+        return null;
+    }
+}
+
 export async function fetchPortfolioData() {
     /** @type {import('@js/types/data-contracts').HoldingsDetailsPayload} */
     const holdingsDetails = await fetchJSON(HOLDINGS_DETAILS_URL);
@@ -662,7 +707,7 @@ function updateTableAndPrepareChartData(
             totalPortfolioValueUSD > 0 ? (holding.currentValue / totalPortfolioValueUSD) * 100 : 0;
         chartData.labels.push(holding.ticker);
         chartData.datasets[0].data.push(allocationPercentage);
-        const baseColor = getBlueColorForSlice(index, sortedHoldings.length);
+        const baseColor = getBlueColorForSlice(index);
         const sliceAlpha =
             typeof window !== 'undefined' &&
             window.pieChartGlassEffect &&

@@ -2,6 +2,7 @@ import { logger } from '@utils/logger.js';
 import { getEffectiveTradingDate, getNyDate, isTradingDay } from '@utils/date.js';
 import {
     fetchPortfolioData,
+    fetchBenchmarkQuotes,
     fetchMarketRatiosForTickers,
     _calculateDynamicPeValues,
 } from '@services/dataService.js';
@@ -113,6 +114,26 @@ function _processHoldings(tickers, holdings, prices, marketRatiosByTicker) {
 }
 
 let inFlightRealTimeData = null;
+let inFlightRealtimeBenchmarks = null;
+
+/**
+ * Fetches live benchmark index quotes shared across terminal charts
+ * (performance family and S&P 500 P/E overlay).
+ * @returns {Promise<Record<string, { price: number, prevClose: number | null, date: string | null, marketTime: number | null }> | null>}
+ */
+export function fetchRealtimeBenchmarks() {
+    if (!inFlightRealtimeBenchmarks) {
+        inFlightRealtimeBenchmarks = fetchBenchmarkQuotes()
+            .catch((err) => {
+                logger.warn('Failed to fetch realtime benchmark quotes:', err);
+                return null;
+            })
+            .finally(() => {
+                inFlightRealtimeBenchmarks = null;
+            });
+    }
+    return inFlightRealtimeBenchmarks;
+}
 
 /**
  * Fetches real-time data and calculates the current portfolio state.
