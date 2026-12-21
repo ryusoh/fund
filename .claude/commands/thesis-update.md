@@ -122,8 +122,9 @@ shrink the anchor):
     - Apply belief/scenario edits, then run:
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
       (prefix `SEC_USER_AGENT="<Name> <email>"` when refreshing SEC XBRL
-      fundamentals such as `pitEps`, `fcfPerShare`, or `netShareChange3y`,
-      otherwise `fetch_xbrl_fundamentals` skips XBRL refresh).
+      fundamentals such as `fcfPerShare`, `netShareChange3y`,
+      `fundamentalStability`, or `historicalMultiples`; `market.eps` always comes
+      from Yahoo `trailingEps` rather than XBRL `pitEps`).
       Always pass `--ticker` so only this ticker refreshes (leave full
       refreshes to the nightly bot; if an unscoped run happens, commit
       incidental refreshes separately as `chore(data)`).
@@ -208,8 +209,10 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
 1. **Deterministic Step 0 (`belief_gap.py` + `anki_prior.py`):** Refresh market
    data first via
    `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` if
-   `marketDataUpdatedAt` is stale so dated journal/thesis snapshots are written
-   once, then run both:
+   `marketDataUpdatedAt` is stale or `market.price` lags `data/fund_data.json`
+   **before** drafting dated journal/thesis snapshots so numbers aren't written
+   twice (and check `drivers.horizonYears` explicitly when `DRIVER_EPS_DRIFT`
+   passes), then run both:
     - `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` (Step
       0A: expectations inversion, Kelly sizing inversion, EIG driver sensitivities,
       and hygiene flags).

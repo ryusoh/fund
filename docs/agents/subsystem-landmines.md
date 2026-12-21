@@ -120,6 +120,13 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   `venv/bin/python -m scripts.analysis.filings_adapter`; `ingest` a new ticker
   before `list`/`verify`; `verify` confidence is numeric-anchored, so confirm
   claims by reading the cited section.
+- **`sync_configs.py` `market.eps` vs. XBRL & `fund_data.json` shape** —
+  `SEC_USER_AGENT` enables `_apply_xbrl_fundamentals()` for `fcfPerShare`,
+  `sbcAdjustedFcfPerShare`, `fcfConversion`, `netShareChange3y`,
+  `fundamentalStability`, and `historicalMultiples` — **not** `market.eps`,
+  which always comes from Yahoo `trailingEps` (fallback `price / pe` via
+  `derive_market_eps`). `data/fund_data.json` is a flat `{ticker: close_price}`
+  map (shares live in `data/holdings_details.json` / `data/analysis/<TICKER>.json`).
 - **`yfinance` ADR currency split** — `ticker.info["forwardEps"]` is returned in
   the trading currency (`USD` for ADRs like `PDD`), whereas
   `earnings_estimate`, `revenue_estimate`, and `eps_trend` report in the
