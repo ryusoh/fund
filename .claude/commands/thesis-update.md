@@ -150,13 +150,16 @@ shrink the anchor):
 
 1. **Deterministic gate (`verify_thesis.py`):** Run
    `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --json`
-   and resolve any hard failures (`DRIVER_EPS_DRIFT`,
-   `HOLDING_CHECKPOINT_COVERAGE`, `SCENARIO_EDIT_EVIDENCE`, `SEC_CONFIRM_GATE`,
+   and resolve any hard failures (`SCENARIO_MONOTONICITY`, `DRIVER_EPS_DRIFT`,
+   `DRIVER_ARITHMETIC`, `HOLDING_CHECKPOINT_COVERAGE`,
+   `SCENARIO_EDIT_EVIDENCE` (non-circular), `SEC_CONFIRM_GATE`,
    `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
    `PROVENANCE_PRIVACY_GUARD`). Explicitly justify or resolve any calibration
    `WARN` gates (`PROB_SKEW_GUARD`, `EXIT_PE_ANCHOR_DRIFT`,
-   `TAIL_TRIPLE_COUNT`, `BEAR_FLOOR_OPTIMISM`, `SCENARIO_CONSENSUS_GAP`,
-   `SCENARIO_EDIT_SHOCK`) during the Blind Checker pass. When
+   `TAIL_TRIPLE_COUNT`, `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`,
+   `DRIVER_HORIZON_IMPLICIT`, `SCENARIO_EVIDENCE_DIRECTION`,
+   `SCENARIO_CONSENSUS_GAP`, `SCENARIO_EDIT_SHOCK`,
+   `CHECKER_VERDICT_RECORDED`) during the Blind Checker pass. When
    `SCENARIO_CONSENSUS_GAP` fires, either propose a concrete `prob` / `epsCagr`
    / `exitPe` diff (and run Blind Checker) or explicitly justify the implied
    Year 3–5 fade in `decision_journal` — never pass silently with "no changes".

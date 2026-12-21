@@ -729,11 +729,17 @@ $$
       enforces the public-repo privacy guard.
     - `scripts/analysis/verify_thesis.py` (`make verify-thesis`, `check` /
       `record` / `stats`) enforces deterministic thesis-update invariants
-      (`SCENARIO_PROB_SUM`, `THESIS_MD_SCENARIO_PARITY`, `DRIVER_EPS_DRIFT`,
+      (`SCENARIO_PROB_SUM`, `SCENARIO_MONOTONICITY`,
+      `THESIS_MD_SCENARIO_PARITY`, `DRIVER_EPS_DRIFT`, `DRIVER_ARITHMETIC`,
       `DRIVER_FALSIFIER_MISSING`, `HOLDING_CHECKPOINT_COVERAGE`,
-      `SCENARIO_EDIT_EVIDENCE`, `SEC_CONFIRM_GATE`, `RISK_POLICY_IMMUTABLE`,
-      `POSITION_CAP_IMMUTABLE`, `PROVENANCE_PRIVACY_GUARD`, and
-      `CALIBRATION_OVERCONFIDENCE`) and logs Blind Checker verdicts
+      `SCENARIO_EDIT_EVIDENCE` (rejecting circular-only internal sources),
+      `SEC_CONFIRM_GATE`, `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
+      `PROVENANCE_PRIVACY_GUARD`, and `WARN` gates including
+      `CALIBRATION_OVERCONFIDENCE`, `CHECKPOINT_SCENARIO_PARITY`,
+      `DRIVER_HORIZON_IMPLICIT`, `SCENARIO_EVIDENCE_DIRECTION`,
+      `SCENARIO_CONSENSUS_GAP`, `EXIT_PE_ANCHOR_DRIFT` upper/lower bounds,
+      rolling 7-day `SCENARIO_EDIT_SHOCK`, and local
+      `CHECKER_VERDICT_RECORDED`) and logs Blind Checker verdicts
       (`PASS`/`REVISE`/`REJECT`) locally in gitignored
       `.agents/state/checker_verdicts.jsonl`.
     - `scripts/analysis/screener.py` (`make screen`, `make screen-market`,
