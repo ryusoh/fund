@@ -429,6 +429,16 @@
             "notes": "Tests the bullwhip / acceptance-conversion risk alongside $3,209.8M inventory ($874.3M evaluation) and $11.4B purchase commitments. Q3 10-Q Note 3 confirmed $1,715.0M acceptance recognition and $1,688.6M new deferrals (+27.5% YoY); Q4 tests whether the year-end balance stays above $5,372.4M as management guided."
         },
         {
+            "id": "anet-esun-scaleup-pilots-2027",
+            "claim": "By the Q4 FY2027 earnings release, Arista confirms commercial/pilot Etherlink SU-144 (ESUN) scale-up design wins converting toward 2028 production orders with FY2027 non-GAAP GM maintained >= 62%",
+            "target_date": "2028-02-29",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tracks the open-Ethernet scale-up call option currently held in Bull (not capitalized into Base). Arista excludes scale-up from FY2027 guidance (UBS Dec 1, Wells Fargo Dec 7, 2026), targeting H2 2027 pilots and 2028+ production against NVLink Fusion, UALink, and ODM/white-box alternatives (e.g., Celestica DS6010)."
+        },
+        {
             "id": "checkpoint:ANET:fy2027:base",
             "claim": "FY2027 EPS >= 4.29 (base-path checkpoint)",
             "target_date": "2027-12-31",
