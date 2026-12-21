@@ -89,9 +89,13 @@ Present:
    before comparing fixed-fiscal-year driver CAGR against the engine's rolling
    five-year `epsCagr`. On annual or major scenario revisions, run
    `venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker <TICKER> --apply --refresh`
-   to refresh unresolved EPS checkpoints (`checkpoint:<SYM>:fy<YYYY>:<sid>`), and
-   optionally record `modeled_value`, `actual_value`, and `unit` on resolved
-   numeric predictions for `make calibration-report`. When proposing `prob`,
+   to refresh unresolved EPS checkpoints (`checkpoint:<SYM>:fy<YYYY>:<sid>`).
+   When anchoring `nearTermCagr` to vendor FY+1 consensus, inspect the generated
+   checkpoint fiscal-year labels before claiming a scenario reaches that FY:
+   near year-end, engine Year 2 can map to FY+2. Document any level-versus-label
+   lag in thesis §8.2 and `decision_journal`. Optionally record `modeled_value`,
+   `actual_value`, and `unit` on resolved numeric predictions for
+   `make calibration-report`. When proposing `prob`,
    `epsCagr`, or `exitPe` changes, compare side-by-side against `VT`
    (`20/60/20`, `8%/5%/2%`, `25x/20x/15x`) and 1–2 held peers, and reconcile
    `Base epsCagr` against basis-matched `consensusEpsCagr2y` (Years 1–2 vs.

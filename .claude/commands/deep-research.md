@@ -68,7 +68,11 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    (keeps ticker research separate from engineering docs at `docs/research/`).
    Sections: executive summary, baseline vs. new evidence, red-team case,
    claim-by-claim evidence with anchors, open questions / unverified claims,
-   and action items. Commit findings before updating `docs/thesis/<TICKER>.md`
+   and action items. Define every `[S#]` citation label and use compact
+   reference links instead of raw URLs in wide claim-source tables; spell out
+   currency codes where adjacent `$` tokens could form false inline math. Run
+   `make check-md FILES="docs/research/tickers/<topic>.md"` before downstream
+   thesis/config edits. Commit findings before updating `docs/thesis/<TICKER>.md`
    or `data/analysis/*.json`. When updating `data/analysis/<TICKER>.json`
    afterwards, set `decision_journal[].artifact_path` to the committed
    `docs/research/tickers/<topic>.md` path and optionally log the local
