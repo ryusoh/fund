@@ -1,0 +1,458 @@
+{
+    "symbol": "MRVL",
+    "name": "Marvell Technology, Inc.",
+    "meta": {
+        "schemaVersion": "1.1.0",
+        "asOf": "2026-12-21T16:55:42.248757+00:00",
+        "timezone": "UTC",
+        "source": "watchlist-add"
+    },
+    "model": {
+        "version": "1.0.0",
+        "engine": {
+            "type": "fermat-pascal-kelly",
+            "useMonteCarlo": false,
+            "paths": 10000,
+            "useBayesianUpdate": false
+        },
+        "preferences": {
+            "horizon": 5,
+            "benchmark": {
+                "type": "annualReturn",
+                "value": 0.065,
+                "name": "SP500"
+            },
+            "kellyScale": 0.5,
+            "targetCagr": 0.12,
+            "overrides": {
+                "eps": 3.65,
+                "epsAsOf": "2026-12-22"
+            }
+        }
+    },
+    "market": {
+        "currency": "USD",
+        "price": 171.34,
+        "eps": 1.59,
+        "forwardEps": 8.6659,
+        "pe": 107.761,
+        "forwardPe": 19.7718,
+        "pegRatio": 20.33,
+        "beta": 2.396,
+        "marketCap": 154084130816.0,
+        "enterpriseValue": 155234942976.0,
+        "ebitda": 3154099968.0,
+        "dividendYield": 0.14,
+        "fiftyDayAverage": 179.6462,
+        "twoHundredDayAverage": 195.358,
+        "averageVolume": 26584734.0,
+        "averageDailyVolume10Day": 23391210.0,
+        "fiftyTwoWeekHigh": 329.88,
+        "fiftyTwoWeekLow": 70.69,
+        "marketDataUpdatedAt": "2026-12-21T16:55:14.020811+00:00",
+        "nextEarningsDate": "2026-12-01",
+        "consensusEpsCagr2y": 1.3742,
+        "consensus": {
+            "fy0": {
+                "epsAvg": 4.3438,
+                "epsLow": 4.21,
+                "epsHigh": 4.6543,
+                "epsDispersionPct": 0.1023,
+                "analysts": 33,
+                "epsGrowth": 0.5295,
+                "rev30dPct": 0.0284,
+                "rev90dPct": 0.0301,
+                "up30d": 31,
+                "down30d": 0,
+                "up7d": 31,
+                "down7d": 0,
+                "revAvg": 12203452520.0,
+                "revGrowth": 0.4892,
+                "revAnalysts": 39
+            },
+            "fy1": {
+                "epsAvg": 8.6659,
+                "epsLow": 7.35,
+                "epsHigh": 9.17,
+                "epsDispersionPct": 0.21,
+                "analysts": 37,
+                "epsGrowth": 0.995,
+                "rev30dPct": 0.179,
+                "rev90dPct": 0.2818,
+                "up30d": 32,
+                "down30d": 0,
+                "up7d": 31,
+                "down7d": 0,
+                "revAvg": 21980137900.0,
+                "revGrowth": 0.8011,
+                "revAnalysts": 33
+            }
+        },
+        "evToEbitda": 49.2169,
+        "insiderActivity": {
+            "asOf": "2026-12-22",
+            "buys90d": 0,
+            "sells90d": 8,
+            "netShares90d": -57285.0,
+            "clusterBuys90d": 0,
+            "clusterBuySignal": false,
+            "buys365d": 0,
+            "sells365d": 13,
+            "netShares365d": -101298.0,
+            "form144Count90d": 7,
+            "form144Shares90d": 51310.0,
+            "form144Value90d": 9606626.33,
+            "form144Count365d": 15,
+            "form144Shares365d": 324633.0,
+            "form144Value365d": 84762641.68
+        },
+        "fcfPerShare": 1.6056,
+        "sbcAdjustedFcfPerShare": 0.9263,
+        "fcfConversion": 0.523,
+        "netShareChange3y": 0.0071,
+        "fundamentalStability": {
+            "revenue": 62.6,
+            "netIncome": 0.0,
+            "fcf": 55.9
+        },
+        "historicalMultiples": {
+            "peMedian": 57.62,
+            "peP25": 31.21,
+            "peP75": 79.53,
+            "peP90": 91.47,
+            "sampleCount": 55,
+            "currentPePercentile": 0.982
+        }
+    },
+    "risk": {
+        "estimateSource": "historical",
+        "correlations": null,
+        "volatility": 0.8948
+    },
+    "position": {
+        "shares": 0,
+        "currentWeight": 0.0,
+        "targetWeight": 0.0,
+        "maxKellyWeight": 0.0,
+        "portfolioId": null,
+        "constraints": {
+            "minWeight": 0.0,
+            "maxWeight": 0.05
+        }
+    },
+    "scenarios": [
+        {
+            "id": "bull",
+            "name": "Bull – Custom AI & Optics Operating Leverage",
+            "prob": 0.2,
+            "macroState": "ai_capex_boom",
+            "growth": {
+                "epsCagr": 0.45,
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.65,
+                "nearTermYears": 2.0
+            },
+            "valuation": {
+                "exitPe": 30.0,
+                "exitPeSigma": null
+            },
+            "notes": "Custom silicon and scale-up/scale-out optics exceed the current FY2028 outlook, Celestial/XConn/Lumentum execute, and operating leverage produces durable per-share economics despite warrants and SBC. Two years of 65% EPS growth exceed the dated analyst-high region, followed by 45% annual growth and a 30x terminal P/E requiring still-exceptional terminal growth and returns."
+        },
+        {
+            "id": "base",
+            "name": "Base – FY2028 Ramp Then Per-Share Normalization",
+            "prob": 0.55,
+            "macroState": "ai_capex_normal",
+            "growth": {
+                "epsCagr": 0.18,
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.540849258804,
+                "nearTermYears": 2.0
+            },
+            "valuation": {
+                "exitPe": 22.0,
+                "exitPeSigma": null
+            },
+            "notes": "The exact two-year EPS CAGR reaches dated FY2028 vendor consensus from sourced trailing non-GAAP EPS, followed by a deliberate 18% annual fade as customer programs normalize and warrants, SBC, acquisition dilution, and supply commitments constrain per-share owner earnings. Interconnect/custom execution remains sound, supporting a 22x terminal P/E without extrapolating S-4 projections."
+        },
+        {
+            "id": "bear",
+            "name": "Bear – Customer Economics & Cycle Digestion",
+            "prob": 0.25,
+            "macroState": "ai_capex_bust",
+            "growth": {
+                "epsCagr": -0.05,
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.35,
+                "nearTermYears": 2.0
+            },
+            "valuation": {
+                "exitPe": 14.0,
+                "exitPeSigma": null
+            },
+            "notes": "Near-term demand remains strong, but customer programs, pricing, or integration disappoint after capacity is committed. Warrant revenue reductions, recurring SBC, acquisition dilution, customer concentration, and supply commitments compress per-share economics; EPS declines 5% annually after 35% near-term growth, and a 14x terminal P/E reflects lower quality and cyclical normalization without embedding an extreme catastrophe."
+        }
+    ],
+    "derived": {
+        "expectedCagr": 0.1706,
+        "expectedMultiple": 2.1982,
+        "fairValueRange": null,
+        "kelly": {
+            "fullKelly": 0.0669,
+            "scaledKelly": 0.0334
+        }
+    },
+    "belief_state": {
+        "probability": 0.6,
+        "confidence": 0.7,
+        "evidence_for": [
+            "FY2026 revenue was US$8.1946bn with data center at US$6.1003bn / 74%; gross margin was 51.0%, operating margin 16.1%, and FCF US$1.3964bn [FY2026 10-K].",
+            "Q3 FY2027 revenue reached US$3.1552bn, +52.1% YoY, with data center US$2.6504bn, +75%; Q4 revenue guidance is US$3.900bn ±5% [Q3 FY2027 10-Q and earnings exhibit].",
+            "Management raised FY2028 revenue guidance to more than US$22bn and said non-GAAP EPS should approach US$9, supporting substantial near-term operating leverage if execution matches the outlook [Q3 FY2027 official transcript].",
+            "Custom silicon, SerDes/DSP, optics, switching, and storage IP create design-in and qualification advantages; Celestial/XConn and the proposed Lumentum transaction add real interconnect optionality [FY2026 10-K; Q3 FY2027 10-Q; transaction S-4/deck].",
+            "Q3 cash was US$3.9220bn against US$4.9647bn debt, while TTM OCF was US$2.3935bn and TTM FCF US$1.8153bn, providing liquidity for the ramp [FY2026 10-K; Q3 FY2027 10-Q]."
+        ],
+        "evidence_against": [
+            "The Q3 FY2027 customer warrant covers 59.0m shares at US$206.58 with US$8.1bn grant-date fair value; vesting is tied primarily to customer revenue milestones and recognized as a reduction of revenue [Q3 FY2027 10-Q].",
+            "TTM SBC was US$976.2m; acquisitions, NVIDIA convertible preferred stock, customer warrants, and the proposed all-stock Lumentum transaction create substantial potential dilution despite buybacks [FY2026 10-K; Q3 FY2027 10-Q; S-4].",
+            "Customer A was 22% of Q3 revenue, distributor A 46%, and four customers 72% of gross AR, creating customer and channel concentration [Q3 FY2027 10-Q].",
+            "Q3 foundry/test/assembly commitments were US$12.0912bn versus US$2.6658bn at FY2026 year-end; commitments and inventory amplify downside if customer programs normalize [FY2026 10-K; Q3 FY2027 10-Q].",
+            "Broadcom has superior current scale, margins, cash generation, and lower dated forward P/E, making it a potentially better core risk-adjusted alternative [issuer annual filings and dated vendor snapshot].",
+            "FY2026 GAAP EPS includes the automotive Ethernet divestiture gain, while non-GAAP EPS excludes recurring SBC; neither basis alone represents owner earnings [FY2026 10-K; Q3 FY2027 earnings exhibit]."
+        ],
+        "open_questions": [
+            "What revenue, margin, and fully diluted per-share economics attach to each customer-warrant tranche, and how will ASU 2025-04 change presentation?",
+            "How much of the US$12.0912bn foundry/test/assembly commitment is covered by firm customer orders versus exposed to delays or cancellation?",
+            "Can Celestial AI, XConn, and Lumentum produce attractive incremental ROIC without materially greater dilution or manufacturing underperformance?",
+            "What normalized FCF and SBC-adjusted FCF will accompany FY2028 non-GAAP EPS near management's outlook?",
+            "What customer identities, program durations, second-source arrangements, and pricing terms sit behind the customer/distributor concentrations?"
+        ],
+        "as_of": "2026-12-22T00:00:00Z",
+        "thesis_intact_probability": 0.72
+    },
+    "reviewed_filings": [
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000011/mrvl-20260131.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "FY2026 10-K: business, annual financials, divestiture gain, end-market reclassification, customer concentration, revenue policy, SBC/dilution, commitments, segment, legal and indemnity footnotes. Core claims adapter-confirmed; direct-read exceptions documented in the dossier."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Q3 FY2027 10-Q: quarterly and nine-month statements, concentration, customer warrant, NVIDIA preferred, Celestial/XConn, factoring, inventory and purchase commitments. SEC plugin full-statement parsing was unavailable; XBRL/direct reads supplied coverage."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133339/tm2630963d1_ex99-1.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Q3 FY2027 earnings Exhibit 99.1: GAAP/non-GAAP results, Q4 guidance, and trailing EPS bridge inputs."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133817/tm2630233d7_425.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Official proofread Q3 transcript: FY2028 revenue/EPS outlook and management commentary; forward statements remain commitments rather than achieved results."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133358/tm2630233-1_s4.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Lumentum S-4: merger terms, termination fees, standalone/combined projections and synergies. Projections are unaudited, not public guidance or targets, and are not used as the Base case."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000014/q127_8kx522026ex-991.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Q1 FY2027 earnings Exhibit 99.1: Q1 results and Q2 guidance used to assess the May-June 2026 price shock."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000026/mrvl-20261111.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "November 12 8-K: routine board appointments; not treated as an explanation for the November 9-16 share-price decline."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1835632/000162828026078397/mrvl-20261210.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "December 10 8-K: routine US$0.06 quarterly dividend declaration with no scenario change."
+        }
+    ],
+    "predictions": [
+        {
+            "id": "mrvl-q4-fy27-guidance",
+            "claim": "Q4 FY2027 official revenue is US$3.705-4.095bn AND non-GAAP EPS is US$1.38-1.56",
+            "target_date": "2027-03-15",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests the Q3 FY2027 official Q4 revenue and non-GAAP EPS guidance ranges; resolves from the Q4 earnings release."
+        },
+        {
+            "id": "mrvl-fy28-revenue-eps",
+            "claim": "FY2028 official revenue is at least US$22bn AND non-GAAP EPS is at least US$8.50",
+            "target_date": "2028-03-31",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests management's more-than-US$22bn revenue and approaching-US$9 non-GAAP EPS FY2028 outlook without requiring the full US$9."
+        },
+        {
+            "id": "mrvl-scale-up-optics-fy28",
+            "claim": "Official FY2028 disclosures confirm scale-up optics revenue exceeded US$1bn annualized run rate by fiscal year-end",
+            "target_date": "2028-03-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests a key Bull/Base interconnect adoption driver using official disclosures rather than transaction-deck projections."
+        },
+        {
+            "id": "mrvl-lumentum-close-2027",
+            "claim": "The Lumentum transaction officially closes by December 31, 2027",
+            "target_date": "2027-12-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests transaction completion risk separately from post-close integration and synergies."
+        },
+        {
+            "id": "mrvl-lumentum-cost-synergies",
+            "claim": "If Lumentum closes by March 31, 2028, official disclosures within four quarters after close confirm at least US$1bn annualized run-rate cost synergies",
+            "target_date": "2029-03-31",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Conditional test of the official transaction target; if the closing condition is not met, mark not applicable rather than counting a hit or miss."
+        },
+        {
+            "id": "checkpoint:MRVL:fy2027:base",
+            "claim": "FY2027 EPS >= 5.62 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 5.62,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2028:base",
+            "claim": "FY2028 EPS >= 8.67 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 8.67,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2029:base",
+            "claim": "FY2029 EPS >= 10.23 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.23,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2030:base",
+            "claim": "FY2030 EPS >= 12.07 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.07,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2031:base",
+            "claim": "FY2031 EPS >= 14.24 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 14.24,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2027:bull",
+            "claim": "FY2027 EPS >= 6.02 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 6.02,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2028:bull",
+            "claim": "FY2028 EPS >= 9.94 (bull-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 9.94,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2029:bull",
+            "claim": "FY2029 EPS >= 14.41 (bull-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 14.41,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2030:bull",
+            "claim": "FY2030 EPS >= 20.89 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 20.89,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:MRVL:fy2031:bull",
+            "claim": "FY2031 EPS >= 30.29 (bull-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 30.29,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        }
+    ],
+    "decision_journal": [
+        {
+            "date": "2026-12-22",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Initial zero-share watchlist onboarding from docs/research/tickers/mrvl-initial-thesis.md. Stage 0 passed on an understandable fabless data-infrastructure semiconductor business with custom silicon, interconnect and networking IP, alongside customer concentration, warrants, acquisition and cyclicality risks. FY2026 10-K and Q3 FY2027 10-Q footnotes, official earnings materials, Lumentum S-4/deck, AVGO/CRDO peers and price shocks were reviewed with source-only local independent confirmation; no subagent used. Set overrides.eps=US$3.65 from trailing non-GAAP EPS: FY2026 US$2.84 minus prior nine-month US$2.05 plus current nine-month US$2.86. This deliberately excludes recurring SBC and is not owner earnings; trailing GAAP EPS is US$1.60 and FY2026 includes the automotive Ethernet gain. Vendor forward EPS is not substituted. Set thesis_intact_probability=0.72 from explicit primary-source review, independently of legacy probability=0.60 and confidence=0.70. Base reaches dated FY2028 consensus then fades to 18%; Bear allows 35% near-term growth before -5% annual decline. Static EV/TTM FCF and EV/(FCF-SBC) cross-checks are approximately 85.5x and 185.0x, arguing against aggressive terminal multiples. Actual synced outputs at price US$171.34: Zone BUY, expectedMultiple 2.1982x, expectedCagr 17.06% (geometric 10.11%), V_buy US$213.71, V_fair US$274.90, fullKelly 6.69%, scaledKelly 3.34%, and recommended weight 3.3%, below the 5.0% cap. market.eps remains vendor GAAP US$1.59 while effective model EPS is the sourced US$3.65 override; dividendYield=0.14 is percent, raw-close price basis is verified, and history EPS is point-in-time certified. Market data refreshed 2026-12-21, but upstream nextEarningsDate remains stale at 2026-12-01. Triaged EPS_OVERRIDE_DRIFT (+129.6%) as an intentional dated trailing non-GAAP basis and rejected FWD_EPS_DIVERGENCE (+137.4%) because forward substitution double-counts the ramp. FCF_EPS_DIVERGENCE (FCF/NI 52%, SBC-adjusted FCF/EPS 25%) is a genuine quality warning addressed by the cash-flow cross-check, while STREET_REVISION_SHIFT does not authorize automatic upside changes. SCENARIO_CONSENSUS_GAP is explicit: Base reaches FY2028 consensus at Year 2, then fades to 18% because the 54.08% near-term CAGR is not a durable Years 3-5 assumption after warrants/SBC, integration and cyclicality. EXIT_PE_ANCHOR_DRIFT is accepted because Bull 30x deliberately de-rates and historical GAAP multiples are distorted by trough/negative earnings; TAIL_TRIPLE_COUNT was resolved by source-only independent review through a documented calibration correction from initial 20%/50%/30% weights to repository-standard 20%/55%/25%; Bear growth and exit assumptions remain unchanged and this is not new fundamental evidence or an attempt to create a BUY result. JOURNAL_ACTION_CONFLICT is explicit because watchlist-add mandates zero shares and the model BUY zone is not an executed trade; no cap/Kelly breach occurred. Generated checkpoints label Base FY2027 US$5.62 and FY2028 US$8.67; FY2028 matches the vendor FY2028 consensus level with no level-versus-label lag. Year 1 differs from the lower FY2027 vendor estimate because of smooth CAGR interpolation, which is monitored rather than relabeled. Next internal review follows anticipated Q4/FY2027 results on 2027-03-15; this is not an announced earnings date.",
+            "alternatives_rejected": [
+                "Use FY2026 GAAP EPS US$3.07 or substitute vendor FY2028 forward EPS US$8.66589 (rejected: GAAP contains a large divestiture gain, while forward substitution would double-count the modeled near-term consensus ramp).",
+                "Treat non-GAAP EPS as owner earnings and ignore SBC/customer warrants (rejected: TTM SBC is recurring and warrant vesting reduces revenue with potential share dilution).",
+                "Linearly extrapolate current growth or underwrite the S-4's US$79.3bn standalone / US$115.0bn combined FY2031 revenue projections (rejected: unaudited projections are explicitly not guidance and execution, concentration and cycle risks require a stage-two fade).",
+                "Erase unproved custom/optics and acquisition upside (rejected: asymmetric-evidence control preserves a credible Bull while keeping terminal multiples bounded)."
+            ],
+            "expected_outcomes": {
+                "custom_ai_optics_operating_leverage": 0.2,
+                "fy2028_ramp_then_per_share_normalization": 0.55,
+                "customer_economics_cycle_digestion": 0.25
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/research/tickers/mrvl-initial-thesis.md"
+        }
+    ]
+}

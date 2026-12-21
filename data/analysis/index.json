@@ -31,6 +31,12 @@
             "historyPath": "../data/analysis/GOOG.history.json"
         },
         {
+            "symbol": "MRVL",
+            "name": "Marvell Technology, Inc.",
+            "path": "../data/analysis/MRVL.json",
+            "historyPath": "../data/analysis/MRVL.history.json"
+        },
+        {
             "symbol": "NVDA",
             "name": "NVIDIA Corporation",
             "path": "../data/analysis/NVDA.json",
