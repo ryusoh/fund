@@ -71,6 +71,7 @@ module.exports = [
             // `npx eslint --prune-suppressions` to shrink the baseline.
             complexity: ['error', { max: 20 }],
             'no-unreachable': 'error',
+            'no-dupe-keys': 'error',
             'no-constant-binary-expression': 'error',
             'no-eval': 'error',
             'no-implied-eval': 'error',
