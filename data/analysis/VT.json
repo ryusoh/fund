@@ -143,113 +143,113 @@
         },
         {
             "id": "checkpoint:VT:fy2027:base",
-            "claim": "FY2027 EPS >= 8.42 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 10.59 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 8.42,
+            "modeled_value": 10.59,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:VT:fy2028:base",
-            "claim": "FY2028 EPS >= 8.84 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 11.12 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 8.84,
+            "modeled_value": 11.12,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:VT:fy2029:base",
-            "claim": "FY2029 EPS >= 9.28 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 11.67 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 9.28,
+            "modeled_value": 11.67,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:VT:fy2030:base",
-            "claim": "FY2030 EPS >= 9.75 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 12.26 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 9.75,
+            "modeled_value": 12.26,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:VT:fy2031:base",
-            "claim": "FY2031 EPS >= 10.24 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 12.87 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.24,
+            "modeled_value": 12.87,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:VT:fy2027:bull",
-            "claim": "FY2027 EPS >= 8.66 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 10.89 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 8.66,
+            "modeled_value": 10.89,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:VT:fy2028:bull",
-            "claim": "FY2028 EPS >= 9.35 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 11.76 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 9.35,
+            "modeled_value": 11.76,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:VT:fy2029:bull",
-            "claim": "FY2029 EPS >= 10.1 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 12.7 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.1,
+            "modeled_value": 12.7,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:VT:fy2030:bull",
-            "claim": "FY2030 EPS >= 10.91 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 13.72 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.91,
+            "modeled_value": 13.72,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:VT:fy2031:bull",
-            "claim": "FY2031 EPS >= 11.78 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 14.82 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.78,
+            "modeled_value": 14.82,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-09 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         }
     ],
     "decision_journal": [

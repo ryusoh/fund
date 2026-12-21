@@ -21,6 +21,7 @@ from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import (
+    _active_scenarios,
     evaluate_scenario_consensus_gap,
     load_analysis_universe,
 )
@@ -38,14 +39,20 @@ DEFAULT_RISK_POLICY_PATH = DEFAULT_ANALYSIS_DIR / "risk_policy.json"
 DEFAULT_VERDICT_LOG = ROOT / ".agents" / "state" / "checker_verdicts.jsonl"
 
 DEFAULT_DRIFT_THRESHOLD = 0.05
+DEFAULT_DRIVER_ARITH_THRESHOLD = 0.02
 DEFAULT_SEC_CONFIRM_THRESHOLD = 0.60
 DEFAULT_BIAS_WARN_THRESHOLD = 0.15
 DEFAULT_LOOSENESS_MIN_RUNS = 5
+DEFAULT_SHOCK_LOOKBACK_DAYS = 7
+CHECKPOINT_PROB_DRIFT_TOL = 0.01
+CHECKPOINT_EPS_DRIFT_TOL = 0.10
 
 VALID_VERDICTS = frozenset({"PASS", "REVISE", "REJECT"})
 VALID_DIRECTIONS = frozenset({"bullish", "bearish", "neutral"})
 NONE_GATE_TOKENS = frozenset({"none", "n/a", "na", "-"})
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+ANNUAL_CHECKPOINT_RE = re.compile(r"^checkpoint:([^:]+):fy(\d{4}):([^:]+)$")
+CIRCULAR_SOURCE_RE = re.compile(r"(data/analysis/[^/\s]+\.json\b|\bdecision_journal\b)", re.I)
 SAFE_GIT_REF_RE = re.compile(r"^[A-Za-z0-9._/^~@-]+$")
 SEC_CONFIRM_RE = re.compile(
     r"(?:confirm(?:ed)?\s*pass|verify)[^\d]{0,16}(\d+(?:\.\d+)?)\s*(%?)",
@@ -305,6 +312,76 @@ def check_thesis_md_scenario_parity(
     )
 
 
+def check_scenario_monotonicity(config: dict[str, Any]) -> dict[str, Any]:
+    """Verify active scenarios have valid domains and Bear <= Base <= Bull ordering."""
+    active = _active_scenarios(config)
+    if not active:
+        return _make_check("SCENARIO_MONOTONICITY", "SKIP", "HARD", "no active scenarios")
+    issues: list[str] = []
+    for idx, scen in enumerate(active):
+        sid = str(scen.get("id") or idx)
+        _, g, pe = _extract_scenario_nums(scen)
+        if g is None or g <= -1.0:
+            issues.append(f"{sid}.epsCagr invalid ({g!r})")
+        if pe is None or pe <= 0.0:
+            issues.append(f"{sid}.exitPe invalid ({pe!r})")
+    smap = _scenario_map(config)
+    ordered = [smap[k] for k in ("bear", "base", "bull") if k in smap]
+    for prev_s, next_s in zip(ordered, ordered[1:], strict=False):
+        prev_id, next_id = str(prev_s.get("id")), str(next_s.get("id"))
+        _, pg, ppe = _extract_scenario_nums(prev_s)
+        _, ng, npe = _extract_scenario_nums(next_s)
+        if pg is not None and ng is not None and ng < pg - 1e-9:
+            issues.append(f"{prev_id}.epsCagr {pg:+.1%} > {next_id}.epsCagr {ng:+.1%}")
+        if ppe is not None and npe is not None and npe < ppe - 1e-9:
+            issues.append(f"{prev_id}.exitPe {ppe:.1f}x > {next_id}.exitPe {npe:.1f}x")
+    if issues:
+        return _make_check("SCENARIO_MONOTONICITY", "FAIL", "HARD", "; ".join(issues))
+    return _make_check("SCENARIO_MONOTONICITY", "PASS", "HARD", "Bear <= Base <= Bull verified")
+
+
+def _check_driver_arithmetic(
+    scen_id: str,
+    drivers: dict[str, Any],
+    derived_eps: float | None,
+) -> list[dict[str, Any]]:
+    checks: list[dict[str, Any]] = []
+    if _positive_float(drivers.get("horizonYears")) is None:
+        checks.append(
+            _make_check(
+                "DRIVER_HORIZON_IMPLICIT",
+                "WARN",
+                "WARN",
+                f"[{scen_id}] drivers.horizonYears omitted (defaults to model horizon)",
+            )
+        )
+    rev_build = drivers.get("revenueBuild")
+    net_margin = _finite_float(drivers.get("netMargin"))
+    shares_m = _positive_float(drivers.get("sharesM"))
+    if (
+        isinstance(rev_build, list)
+        and rev_build
+        and net_margin is not None
+        and shares_m is not None
+        and derived_eps is not None
+    ):
+        vals = [_finite_float(leg.get("valueB")) for leg in rev_build if isinstance(leg, dict)]
+        if vals and all(v is not None for v in vals):
+            total_b = sum(v for v in vals if v is not None)
+            recomp = (total_b * net_margin) / (shares_m / 1000.0)
+            drift = (derived_eps - recomp) / recomp if recomp > 0 else 0.0
+            status = "FAIL" if abs(drift) > DEFAULT_DRIVER_ARITH_THRESHOLD else "PASS"
+            checks.append(
+                _make_check(
+                    "DRIVER_ARITHMETIC",
+                    status,
+                    "HARD",
+                    f"[{scen_id}] derivedEps={derived_eps:.2f} vs recomputed={recomp:.2f} ({drift:+.1%})",
+                )
+            )
+    return checks
+
+
 def _check_single_driver_block(
     scen: dict[str, Any],
     preds_by_id: dict[str, dict[str, Any]],
@@ -329,6 +406,7 @@ def _check_single_driver_block(
         )
 
     derived_eps = _positive_float(drivers.get("derivedEps"))
+    checks.extend(_check_driver_arithmetic(scen_id, drivers, derived_eps))
     cagr = _finite_float((scen.get("growth") or {}).get("epsCagr"))
     horizon = _positive_float(drivers.get("horizonYears")) or default_horizon
     if derived_eps is None or cagr is None or eff_eps is None:
@@ -495,6 +573,75 @@ def _extract_sec_confidence(rec: dict[str, Any]) -> float | None:
     return best
 
 
+def _checkpoint_expected_map(
+    config: dict[str, Any],
+) -> tuple[dict[str, float], dict[str, float]]:
+    """Return cumulative scenario probabilities and epsCagr keyed by scenario id."""
+    valid: list[tuple[str, float, float]] = []
+    for idx, scen in enumerate(_active_scenarios(config)):
+        prob, g, _ = _extract_scenario_nums(scen)
+        if prob is None or g is None or g <= -1.0:
+            continue
+        sid = str(scen.get("id") or scen.get("name") or f"s{idx}")
+        valid.append((sid, prob, g))
+    valid.sort(key=lambda item: item[2])
+    total_p = sum(item[1] for item in valid)
+    if total_p <= 0:
+        return {}, {}
+    cum_probs = {
+        sid: sum(item[1] for item in valid[i:]) / total_p for i, (sid, _, _) in enumerate(valid)
+    }
+    cagrs = {sid: g for sid, _, g in valid}
+    return cum_probs, cagrs
+
+
+def check_checkpoint_scenario_parity(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when unresolved annual checkpoint:* entries drift from live scenarios."""
+    cum_probs, cagrs = _checkpoint_expected_map(config)
+    if not cum_probs:
+        return _make_check("CHECKPOINT_SCENARIO_PARITY", "SKIP", "WARN", "no valid scenarios")
+    eff_eps = _effective_eps(config)
+    grouped: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    for pred in config.get("predictions") or []:
+        if not isinstance(pred, dict) or pred.get("resolved") is True:
+            continue
+        match = ANNUAL_CHECKPOINT_RE.match(str(pred.get("id") or ""))
+        if not match:
+            continue
+        grouped.setdefault(match.group(3), []).append((int(match.group(2)), pred))
+    if not grouped:
+        return _make_check(
+            "CHECKPOINT_SCENARIO_PARITY", "SKIP", "WARN", "no active annual checkpoints"
+        )
+    issues: list[str] = []
+    for sid, items in sorted(grouped.items()):
+        if sid not in cum_probs:
+            continue
+        items.sort(key=lambda pair: pair[0])
+        exp_p = cum_probs[sid]
+        bad_p = sorted(
+            {
+                float(p["probability"])
+                for _, p in items
+                if _finite_float(p.get("probability")) is not None
+                and abs(float(p["probability"]) - exp_p) > CHECKPOINT_PROB_DRIFT_TOL
+            }
+        )
+        if bad_p:
+            issues.append(f"{sid} prob={bad_p} vs live {exp_p:.2f}")
+        y1_val = _positive_float(items[0][1].get("modeled_value"))
+        if eff_eps is not None and y1_val is not None:
+            exp_y1 = eff_eps * (1.0 + cagrs[sid])
+            drift = y1_val / exp_y1 - 1.0 if exp_y1 > 0 else 0.0
+            if abs(drift) > CHECKPOINT_EPS_DRIFT_TOL:
+                issues.append(f"{sid} Y1 ${y1_val:.2f} vs live ${exp_y1:.2f} ({drift:+.1%})")
+    if issues:
+        return _make_check("CHECKPOINT_SCENARIO_PARITY", "WARN", "WARN", "; ".join(issues))
+    return _make_check(
+        "CHECKPOINT_SCENARIO_PARITY", "PASS", "WARN", "active checkpoints match live scenarios"
+    )
+
+
 def _find_new_evidence_records(
     current_evidence: list[dict[str, Any]],
     baseline_evidence: list[dict[str, Any]] | None,
@@ -554,6 +701,11 @@ def _append_sec_confirm_check(
     sec_check = _check_new_sec_confirm_records(records, sec_confirm_threshold)
     if sec_check is not None:
         checks.append(sec_check)
+
+
+def _is_circular_evidence(rec: dict[str, Any]) -> bool:
+    src = str(rec.get("source_url") or "")
+    return bool(CIRCULAR_SOURCE_RE.search(src))
 
 
 def check_scenario_edit_evidence(
@@ -616,14 +768,34 @@ def check_scenario_edit_evidence(
             )
         ]
 
+    non_circular = [r for r in new_active if not _is_circular_evidence(r)]
+    if not non_circular:
+        return [
+            _make_check(
+                "SCENARIO_EDIT_EVIDENCE",
+                "FAIL",
+                "HARD",
+                "scenario edits cite only circular internal sources (data/analysis/*.json or decision_journal)",
+            )
+        ]
+
     checks = [
         _make_check(
             "SCENARIO_EDIT_EVIDENCE",
             "PASS",
             "HARD",
-            f"scenario edits backed by {len(new_active)} new active evidence record(s)",
+            f"scenario edits backed by {len(non_circular)} non-circular active evidence record(s)",
         )
     ]
+    if all(str(r.get("direction") or "").strip().lower() == "neutral" for r in non_circular):
+        checks.append(
+            _make_check(
+                "SCENARIO_EVIDENCE_DIRECTION",
+                "WARN",
+                "WARN",
+                "scenario edits backed only by neutral-direction evidence",
+            )
+        )
     _append_sec_confirm_check(checks, new_active, sec_confirm_threshold)
     return checks
 
@@ -894,12 +1066,15 @@ def check_exit_pe_anchor_drift(config: dict[str, Any]) -> dict[str, Any]:
     market = _as_dict(config.get("market"))
     smap = _scenario_map(config)
     _, _, bull_pe = _extract_scenario_nums(smap.get("bull"))
+    _, _, base_pe = _extract_scenario_nums(smap.get("base"))
     _, _, bear_pe = _extract_scenario_nums(smap.get("bear"))
     price = _positive_float(market.get("price"))
     eff_eps = _effective_market_eps(market, config)
     curr_pe = (price / eff_eps) if (price is not None and eff_eps is not None) else None
     hm = _as_dict(market.get("historicalMultiples"))
     hist_p25 = _positive_float(hm.get("peP25"))
+    hist_p75 = _positive_float(hm.get("peP75"))
+    hist_p90 = _positive_float(hm.get("peP90"))
     ev = _finite_float(market.get("enterpriseValue"))
     mc = _positive_float(market.get("marketCap"))
     ev_mc = (ev / mc) if (ev is not None and mc is not None) else None
@@ -913,6 +1088,13 @@ def check_exit_pe_anchor_drift(config: dict[str, Any]) -> dict[str, Any]:
     ):
         p25_note = f" & P25 {hist_p25:.1f}x" if hist_p25 is not None else ""
         issues.append(f"Bull exitPe {bull_pe:.1f}x < curr {curr_pe:.1f}x{p25_note}")
+    ceiling = (
+        hist_p90 if hist_p90 is not None else (1.25 * hist_p75 if hist_p75 is not None else None)
+    )
+    if base_pe is not None and ceiling is not None and base_pe > ceiling:
+        issues.append(f"Base exitPe {base_pe:.1f}x > hist ceiling {ceiling:.1f}x")
+    if bull_pe is not None and hist_p90 is not None and bull_pe > 1.5 * hist_p90:
+        issues.append(f"Bull exitPe {bull_pe:.1f}x > 1.5x P90 ({1.5 * hist_p90:.1f}x)")
     if (
         ev_mc is not None
         and ev_mc < 0.75
@@ -1003,24 +1185,96 @@ def check_scenario_consensus_gap(config: dict[str, Any]) -> dict[str, Any]:
     return _make_check("SCENARIO_CONSENSUS_GAP", res["status"], "WARN", res["detail"])
 
 
+def _load_git_ref_before(
+    rel_path: str,
+    *,
+    days: int = DEFAULT_SHOCK_LOOKBACK_DAYS,
+    repo_root: Path = ROOT,
+) -> str | None:
+    clean_rel = Path(rel_path).as_posix().lstrip("/")
+    if not clean_rel or clean_rel.startswith("-") or ".." in Path(clean_rel).parts:
+        return None
+    proc = subprocess.run(
+        ["git", "rev-list", "-1", f"--before={days} days ago", "HEAD", "--", clean_rel],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    sha = proc.stdout.strip()
+    return sha if proc.returncode == 0 and sha else None
+
+
 def check_scenario_edit_shock(
     config: dict[str, Any],
     baseline_config: dict[str, Any] | None = None,
+    *,
+    rolling_baseline_config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Warn when a single edit shifts scenario prob/epsCagr/exitPe sharply vs baseline."""
-    if baseline_config is None:
+    """Warn when single-edit or rolling 7d edits shift prob/epsCagr/exitPe sharply."""
+    if baseline_config is None and rolling_baseline_config is None:
         return _make_check(
             "SCENARIO_EDIT_SHOCK", "SKIP", "WARN", "no baseline config available for edit shock"
         )
     curr_map = _scenario_map(config)
-    base_map = _scenario_map(baseline_config)
     issues: list[str] = []
-    for sid in ("bull", "base", "bear"):
-        if sid in curr_map and sid in base_map:
-            issues.extend(_scenario_diff_issues(curr_map[sid], base_map[sid], sid))
+    if baseline_config is not None:
+        base_map = _scenario_map(baseline_config)
+        for sid in ("bull", "base", "bear"):
+            if sid in curr_map and sid in base_map:
+                issues.extend(_scenario_diff_issues(curr_map[sid], base_map[sid], sid))
+    if rolling_baseline_config is not None and not issues:
+        roll_map = _scenario_map(rolling_baseline_config)
+        for sid in ("bull", "base", "bear"):
+            if sid in curr_map and sid in roll_map:
+                issues.extend(
+                    f"7d:{item}"
+                    for item in _scenario_diff_issues(curr_map[sid], roll_map[sid], sid)
+                )
     if issues:
         return _make_check("SCENARIO_EDIT_SHOCK", "WARN", "WARN", "; ".join(issues))
     return _make_check("SCENARIO_EDIT_SHOCK", "PASS", "WARN", "scenario edits within shock bounds")
+
+
+def check_checker_verdict_recorded(
+    ticker: str,
+    config: dict[str, Any],
+    baseline_config: dict[str, Any] | None,
+    *,
+    verdict_log: Path = DEFAULT_VERDICT_LOG,
+    use_git_diff: bool = False,
+) -> dict[str, Any]:
+    """Warn locally when scenario edits lack a recent Blind Checker PASS verdict."""
+    if not use_git_diff or baseline_config is None or not verdict_log.is_file():
+        return _make_check("CHECKER_VERDICT_RECORDED", "SKIP", "WARN", "no local verdict log check")
+    if _scenario_signature(config) == _scenario_signature(baseline_config):
+        return _make_check("CHECKER_VERDICT_RECORDED", "PASS", "WARN", "no scenario edits")
+    sym = ticker.upper()
+    cutoff = datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=1)
+    for raw in verdict_log.read_text(encoding="utf-8").splitlines():
+        try:
+            obj = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if (
+            isinstance(obj, dict)
+            and str(obj.get("ticker") or "").upper() == sym
+            and str(obj.get("verdict") or "").upper() == "PASS"
+        ):
+            v_day = _parse_iso_day(obj.get("timestamp") or obj.get("date"))
+            if v_day is not None and v_day >= cutoff:
+                return _make_check(
+                    "CHECKER_VERDICT_RECORDED",
+                    "PASS",
+                    "WARN",
+                    f"PASS verdict on {v_day.isoformat()}",
+                )
+    return _make_check(
+        "CHECKER_VERDICT_RECORDED",
+        "WARN",
+        "WARN",
+        f"scenario edited without a local Blind Checker PASS verdict since {cutoff.isoformat()}",
+    )
 
 
 def _parse_iso_day(value: Any) -> datetime.date | None:
@@ -1330,12 +1584,26 @@ def verify_ticker(
         baseline_risk_policy=baseline_risk_policy,
     )
 
+    rolling_base_cfg: dict[str, Any] | None = None
+    if use_git_diff:
+        try:
+            rel_cfg = (
+                analysis_dir.resolve().relative_to(repo_root.resolve()) / f"{sym}.json"
+            ).as_posix()
+            sha_7d = _load_git_ref_before(rel_cfg, repo_root=repo_root)
+            if sha_7d is not None:
+                rolling_base_cfg = _load_git_json(rel_cfg, sha_7d, repo_root=repo_root)
+        except ValueError:
+            rolling_base_cfg = None
+
     is_held = sym in holdings
     checks: list[dict[str, Any]] = [
         check_scenario_prob_sum(config),
+        check_scenario_monotonicity(config),
         check_thesis_md_scenario_parity(sym, config, repo_root=repo_root),
         *check_driver_reconciliation(config, drift_threshold=drift_threshold),
         check_holding_checkpoints(sym, config, is_held=is_held),
+        check_checkpoint_scenario_parity(config),
         *check_scenario_edit_evidence(
             config,
             current_evidence,
@@ -1364,7 +1632,10 @@ def verify_ticker(
         check_override_eps_staleness(config),
         *check_eps_adjustments(config),
         check_scenario_consensus_gap(config),
-        check_scenario_edit_shock(config, baseline_config=base_cfg),
+        check_scenario_edit_shock(
+            config, baseline_config=base_cfg, rolling_baseline_config=rolling_base_cfg
+        ),
+        check_checker_verdict_recorded(sym, config, base_cfg, use_git_diff=use_git_diff),
     ]
 
     hard_failures = [c["gate"] for c in checks if c["status"] == "FAIL"]

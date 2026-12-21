@@ -278,111 +278,111 @@
             "id": "checkpoint:GOOG:fy2027:base",
             "claim": "FY2027 EPS >= 11.75 (base-path checkpoint)",
             "target_date": "2027-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 11.75,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2028:base",
             "claim": "FY2028 EPS >= 12.92 (base-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 12.92,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2029:base",
             "claim": "FY2029 EPS >= 14.22 (base-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 14.22,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2030:base",
             "claim": "FY2030 EPS >= 15.64 (base-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 15.64,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2031:base",
             "claim": "FY2031 EPS >= 17.2 (base-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 17.2,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2032:base",
             "claim": "FY2032 EPS >= 18.92 (base-path checkpoint)",
             "target_date": "2032-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 18.92,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2033:base",
             "claim": "FY2033 EPS >= 20.81 (base-path checkpoint)",
             "target_date": "2033-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 20.81,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2034:base",
             "claim": "FY2034 EPS >= 22.89 (base-path checkpoint)",
             "target_date": "2034-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 22.89,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2035:base",
             "claim": "FY2035 EPS >= 25.18 (base-path checkpoint)",
             "target_date": "2035-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 25.18,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2036:base",
             "claim": "FY2036 EPS >= 27.7 (base-path checkpoint)",
             "target_date": "2036-12-31",
-            "probability": 0.8,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
             "modeled_value": 27.7,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:GOOG:fy2027:bull",
@@ -393,7 +393,7 @@
             "outcome": null,
             "modeled_value": 12.18,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2028:bull",
@@ -404,7 +404,7 @@
             "outcome": null,
             "modeled_value": 13.88,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2029:bull",
@@ -415,7 +415,7 @@
             "outcome": null,
             "modeled_value": 15.82,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2030:bull",
@@ -426,7 +426,7 @@
             "outcome": null,
             "modeled_value": 18.04,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2031:bull",
@@ -437,7 +437,7 @@
             "outcome": null,
             "modeled_value": 20.56,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2032:bull",
@@ -448,7 +448,7 @@
             "outcome": null,
             "modeled_value": 23.44,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2033:bull",
@@ -459,7 +459,7 @@
             "outcome": null,
             "modeled_value": 26.72,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2034:bull",
@@ -470,7 +470,7 @@
             "outcome": null,
             "modeled_value": 30.47,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2035:bull",
@@ -481,7 +481,7 @@
             "outcome": null,
             "modeled_value": 34.73,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:GOOG:fy2036:bull",
@@ -492,7 +492,7 @@
             "outcome": null,
             "modeled_value": 39.59,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         }
     ],
     "decision_journal": [

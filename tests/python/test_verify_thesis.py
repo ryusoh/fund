@@ -66,6 +66,7 @@ def _active_evidence(
     *,
     source_url: str = "https://investors.example.com/q3",
     claim: str = "Quarterly operating metrics confirmed.",
+    direction: str = "neutral",
     confirm_confidence: float | None = None,
     valid_to: str | None = None,
 ) -> dict[str, Any]:
@@ -73,7 +74,7 @@ def _active_evidence(
         "date": "2026-12-09",
         "claim": claim,
         "source_url": source_url,
-        "direction": "neutral",
+        "direction": direction,
         "strength": 0.7,
         "valid_to": valid_to,
     }
@@ -107,7 +108,11 @@ def test_scenario_prob_sum_variants() -> None:
 def test_driver_reconciliation_drift_and_falsifiers() -> None:
     # eps=4.0, base_cagr=0.15, horizon=5 -> scenEPS = 4.0 * 1.15^5 = 8.0454
     cfg_ok = _base_config(
-        drivers={"derivedEps": 8.05, "falsifiers": ["checkpoint:TEST:fy2027:base"]}
+        drivers={
+            "derivedEps": 8.05,
+            "horizonYears": 5,
+            "falsifiers": ["checkpoint:TEST:fy2027:base"],
+        }
     )
     checks_ok = verify_thesis.check_driver_reconciliation(cfg_ok)
     assert [c["status"] for c in checks_ok] == ["PASS"]
@@ -177,10 +182,10 @@ def test_scenario_edit_evidence_and_sec_confirm_gate() -> None:
     assert no_evid[0]["gate"] == "SCENARIO_EDIT_EVIDENCE"
     assert no_evid[0]["status"] == "FAIL"
 
-    # Non-SEC new active evidence passes.
+    # Non-SEC new active directional evidence passes without neutral warning.
     with_ir = verify_thesis.check_scenario_edit_evidence(
         edited_cfg,
-        [*base_evid, _active_evidence(claim="IR deck update")],
+        [*base_evid, _active_evidence(claim="IR deck update", direction="bullish")],
         baseline_config=base_cfg,
         baseline_evidence=base_evid,
     )
@@ -190,7 +195,10 @@ def test_scenario_edit_evidence_and_sec_confirm_gate() -> None:
     sec_url = "https://www.sec.gov/Archives/edgar/data/123/10q.htm"
     sec_ok = verify_thesis.check_scenario_edit_evidence(
         edited_cfg,
-        [*base_evid, _active_evidence(source_url=sec_url, confirm_confidence=0.80)],
+        [
+            *base_evid,
+            _active_evidence(source_url=sec_url, direction="bullish", confirm_confidence=0.80),
+        ],
         baseline_config=base_cfg,
         baseline_evidence=base_evid,
     )
@@ -202,7 +210,10 @@ def test_scenario_edit_evidence_and_sec_confirm_gate() -> None:
     # SEC evidence with confirm_confidence < 0.60 fails.
     sec_low = verify_thesis.check_scenario_edit_evidence(
         edited_cfg,
-        [*base_evid, _active_evidence(source_url=sec_url, confirm_confidence=0.45)],
+        [
+            *base_evid,
+            _active_evidence(source_url=sec_url, direction="bullish", confirm_confidence=0.45),
+        ],
         baseline_config=base_cfg,
         baseline_evidence=base_evid,
     )
@@ -214,7 +225,11 @@ def test_scenario_edit_evidence_and_sec_confirm_gate() -> None:
         edited_cfg,
         [
             *base_evid,
-            _active_evidence(source_url=sec_url, claim="10-Q Note 3 [confirm pass 80%]"),
+            _active_evidence(
+                source_url=sec_url,
+                direction="bullish",
+                claim="10-Q Note 3 [confirm pass 80%]",
+            ),
         ],
         baseline_config=base_cfg,
         baseline_evidence=base_evid,
@@ -224,7 +239,12 @@ def test_scenario_edit_evidence_and_sec_confirm_gate() -> None:
     # SEC evidence missing confirmation fails.
     sec_missing = verify_thesis.check_scenario_edit_evidence(
         edited_cfg,
-        [*base_evid, _active_evidence(source_url=sec_url, claim="Unverified 10-Q number")],
+        [
+            *base_evid,
+            _active_evidence(
+                source_url=sec_url, direction="bullish", claim="Unverified 10-Q number"
+            ),
+        ],
         baseline_config=base_cfg,
         baseline_evidence=base_evid,
     )
@@ -947,3 +967,131 @@ def test_scenario_consensus_gap_gate() -> None:
     assert warn["status"] == "WARN"
     assert warn["severity"] == "WARN"
     assert "implied Y3-5 fade" in warn["detail"]
+
+
+def test_scenario_monotonicity_and_driver_arithmetic() -> None:
+    ok_cfg = _base_config()
+    assert verify_thesis.check_scenario_monotonicity(ok_cfg)["status"] == "PASS"
+
+    inv_cfg = _base_config()
+    inv_cfg["scenarios"][2]["growth"]["epsCagr"] = 0.20  # Bear > Base
+    inv_cfg["scenarios"][1]["valuation"]["exitPe"] = 50.0  # Base > Bull
+    res_inv = verify_thesis.check_scenario_monotonicity(inv_cfg)
+    assert res_inv["status"] == "FAIL"
+    assert "bear.epsCagr" in res_inv["detail"]
+    assert "base.exitPe" in res_inv["detail"]
+
+    # Driver arithmetic mismatch + missing horizonYears WARN
+    drv_cfg = _base_config()
+    drv_cfg["scenarios"][1]["drivers"] = {
+        "revenueBuild": [{"id": "a", "valueB": 10.0}],
+        "netMargin": 0.20,
+        "sharesM": 1000.0,
+        "derivedEps": 3.00,  # recomputed = 2.00
+    }
+    drv_checks = {c["gate"]: c for c in verify_thesis.check_driver_reconciliation(drv_cfg)}
+    assert drv_checks["DRIVER_ARITHMETIC"]["status"] == "FAIL"
+    assert drv_checks["DRIVER_HORIZON_IMPLICIT"]["status"] == "WARN"
+
+    # Exact arithmetic + explicit horizonYears -> PASS, no implicit WARN
+    drv_cfg["scenarios"][1]["drivers"]["derivedEps"] = 2.00
+    drv_cfg["scenarios"][1]["drivers"]["horizonYears"] = 5.0
+    drv_checks_ok = {c["gate"]: c for c in verify_thesis.check_driver_reconciliation(drv_cfg)}
+    assert drv_checks_ok["DRIVER_ARITHMETIC"]["status"] == "PASS"
+    assert "DRIVER_HORIZON_IMPLICIT" not in drv_checks_ok
+
+
+def test_checkpoint_parity_circular_evidence_pe_bounds_shock_and_verdict(tmp_path: Path) -> None:
+    # 1. CHECKPOINT_SCENARIO_PARITY (_base_config: bull=0.35, base=0.50 -> cum=0.85; cagr=0.15 -> Y1=4.60)
+    cfg = _base_config()
+    cfg["market"] = {"eps": 4.0, "price": 100.0}
+    cfg["predictions"] = [
+        {
+            "id": "checkpoint:TEST:fy2027:base",
+            "probability": 0.70,  # live base+bull = 0.85
+            "modeled_value": 3.00,  # live = 4.0 * 1.15 = 4.60
+            "resolved": False,
+        }
+    ]
+    cp_warn = verify_thesis.check_checkpoint_scenario_parity(cfg)
+    assert cp_warn["status"] == "WARN"
+    assert "base prob=" in cp_warn["detail"]
+    assert "base Y1" in cp_warn["detail"]
+
+    cfg["predictions"][0]["probability"] = 0.85
+    cfg["predictions"][0]["modeled_value"] = 4.60
+    assert verify_thesis.check_checkpoint_scenario_parity(cfg)["status"] == "PASS"
+
+    # 2. SCENARIO_EDIT_EVIDENCE rejects circular-only evidence & warns on neutral-only
+    base_cfg = _base_config()
+    edit_cfg = _base_config(prob_bull=0.35, prob_base=0.45)
+    circ_ev = [
+        _active_evidence(
+            source_url="data/analysis/TEST.json decision_journal",
+            direction="bullish",
+            claim="self",
+        )
+    ]
+    circ_res = {
+        c["gate"]: c
+        for c in verify_thesis.check_scenario_edit_evidence(
+            edit_cfg, circ_ev, baseline_config=base_cfg, baseline_evidence=[]
+        )
+    }
+    assert circ_res["SCENARIO_EDIT_EVIDENCE"]["status"] == "FAIL"
+    assert "circular" in circ_res["SCENARIO_EDIT_EVIDENCE"]["detail"]
+
+    neut_ev = [
+        _active_evidence(
+            source_url="https://example.com/report",
+            direction="neutral",
+            claim="neutral",
+        )
+    ]
+    neut_res = {
+        c["gate"]: c
+        for c in verify_thesis.check_scenario_edit_evidence(
+            edit_cfg, neut_ev, baseline_config=base_cfg, baseline_evidence=[]
+        )
+    }
+    assert neut_res["SCENARIO_EDIT_EVIDENCE"]["status"] == "PASS"
+    assert neut_res["SCENARIO_EVIDENCE_DIRECTION"]["status"] == "WARN"
+
+    # 3. EXIT_PE_ANCHOR_DRIFT upper bounds
+    pe_cfg = _base_config()
+    pe_cfg["market"] = {
+        "price": 100.0,
+        "eps": 4.0,
+        "historicalMultiples": {"peP25": 15.0, "peP90": 30.0},
+    }
+    pe_cfg["scenarios"][1]["valuation"]["exitPe"] = 35.0
+    pe_cfg["scenarios"][0]["valuation"]["exitPe"] = 60.0
+    pe_warn = verify_thesis.check_exit_pe_anchor_drift(pe_cfg)
+    assert pe_warn["status"] == "WARN"
+    assert "Base exitPe" in pe_warn["detail"]
+    assert "Bull exitPe" in pe_warn["detail"]
+
+    # 4. Rolling 7d SCENARIO_EDIT_SHOCK
+    roll_base = _base_config(prob_bull=0.40, prob_base=0.45)
+    head_base = _base_config(prob_bull=0.33, prob_base=0.47)
+    curr_edit = _base_config(prob_bull=0.25, prob_base=0.50)
+    shock = verify_thesis.check_scenario_edit_shock(
+        curr_edit, head_base, rolling_baseline_config=roll_base
+    )
+    assert shock["status"] == "WARN"
+    assert "7d:bull.prob" in shock["detail"]
+
+    # 5. CHECKER_VERDICT_RECORDED (local log present)
+    log_path = tmp_path / "verdicts.jsonl"
+    log_path.write_text("", encoding="utf-8")
+    miss = verify_thesis.check_checker_verdict_recorded(
+        "TEST", edit_cfg, base_cfg, verdict_log=log_path, use_git_diff=True
+    )
+    assert miss["status"] == "WARN"
+    verify_thesis.record_checker_verdict(
+        log_path, ticker="TEST", verdict="PASS", failed_gates=[], notes="ok"
+    )
+    hit = verify_thesis.check_checker_verdict_recorded(
+        "TEST", edit_cfg, base_cfg, verdict_log=log_path, use_git_diff=True
+    )
+    assert hit["status"] == "PASS"
