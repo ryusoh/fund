@@ -141,6 +141,23 @@ def test_check_enforces_naming_categories_and_readme_coverage(tmp_path: Path) ->
     assert 'docs/README.md: living doc is not indexed: docs/data/bad_name.md' in errors
 
 
+def test_check_rejects_thesis_ticker_subdirs_and_jekyll_relics(tmp_path: Path) -> None:
+    _init_repo(tmp_path)
+    _write(tmp_path, 'docs/thesis/GOOG/GOOG-base-evidence.md')
+    _write(tmp_path, 'docs/thesis/industry/ai-networking.md')
+    _write(tmp_path, 'docs/thesis/ANET.md', '---\n---\n\n{% raw %}\n# ANET\n{% endraw %}\n')
+
+    errors = doc_structure.check(tmp_path)
+
+    assert (
+        'docs/thesis/GOOG/GOOG-base-evidence.md: '
+        'unexpected thesis subdirectory: GOOG (use data/analysis/*.evidence.jsonl)'
+    ) in errors
+    assert 'docs/thesis/ANET.md: empty YAML front matter (legacy Jekyll relic)' in errors
+    assert 'docs/thesis/ANET.md: Liquid raw/endraw tag (legacy Jekyll relic)' in errors
+    assert not any('industry/ai-networking.md' in error for error in errors)
+
+
 def test_check_requires_index_and_allows_named_readmes(tmp_path: Path) -> None:
     subprocess.run(['git', 'init', '-q'], cwd=tmp_path, check=True)
     _write(tmp_path, 'docs/data/README.md', '# Data\n')

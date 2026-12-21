@@ -24,6 +24,9 @@ CATEGORY_DIRS = frozenset({'agents', 'data', 'frontend', 'operations', 'research
 LIVING_CATEGORY_DIRS = CATEGORY_DIRS - {'research', 'thesis'}
 KEBAB_MD_RE = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*\.md$')
 THESIS_MD_RE = re.compile(r'^[A-Z0-9][A-Za-z0-9.-]*\.md$')
+THESIS_ALLOWED_SUBDIRS = frozenset({'industry'})
+LIQUID_RAW_TAG_RE = re.compile(r'\{%-?\s*(?:raw|endraw)\s*-?%\}')
+EMPTY_FRONTMATTER_RE = re.compile(r'\A---\r?\n---\r?\n')
 DOC_PATH_RE = re.compile(r'(?<![\w/-])(docs/[A-Za-z0-9_./-]+\.md)\b')
 LINK_RE = re.compile(r'(?P<prefix>!?\[[^\]]*\]\()(?P<target>[^)\s]+)(?P<suffix>(?:\s+[^)]*)?\))')
 EXTERNAL_MARKDOWN_LINK_RE = re.compile(r'!?\[[^\]]*\]\(https?://[^)]+\)')
@@ -108,8 +111,20 @@ def _doc_path_error(relative: str) -> str | None:
     name = path.name
     if name == 'README.md':
         return None
-    if category == 'thesis' and (THESIS_MD_RE.fullmatch(name) or KEBAB_MD_RE.fullmatch(name)):
-        return None
+    if category == 'thesis':
+        if len(path.parts) > 3 and path.parts[2] not in THESIS_ALLOWED_SUBDIRS:
+            return f'unexpected thesis subdirectory: {path.parts[2]} (use data/analysis/*.evidence.jsonl)'
+        if len(path.parts) == 3 and THESIS_MD_RE.fullmatch(name):
+            return None
+        if (
+            len(path.parts) == 4
+            and path.parts[2] in THESIS_ALLOWED_SUBDIRS
+            and KEBAB_MD_RE.fullmatch(name)
+        ):
+            return None
+        if len(path.parts) == 3:
+            return 'thesis filename must be uppercase ticker .md'
+        return 'industry thesis filename must be lowercase kebab-case'
     if not KEBAB_MD_RE.fullmatch(name):
         return 'filename must be lowercase kebab-case (README.md and thesis tickers excepted)'
     return None
@@ -138,6 +153,11 @@ def _reference_errors(root: Path, corpus: dict[str, str]) -> list[str]:
             continue
         if FILE_MARKDOWN_LINK_RE.search(text):
             errors.append(f'{relative}: machine-specific file:// links are not portable')
+        if relative.startswith('docs/'):
+            if EMPTY_FRONTMATTER_RE.search(text):
+                errors.append(f'{relative}: empty YAML front matter (legacy Jekyll relic)')
+            if LIQUID_RAW_TAG_RE.search(text):
+                errors.append(f'{relative}: Liquid raw/endraw tag (legacy Jekyll relic)')
         for match in LINK_RE.finditer(text):
             target = match.group('target')
             path = _local_link_path(root / relative, target)
