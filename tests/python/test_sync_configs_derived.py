@@ -308,19 +308,46 @@ def test_all_retired_scenarios_return_no_derived_metrics():
     assert config["derived"]["kelly"] == {"fullKelly": None, "scaledKelly": None}
 
 
-@pytest.mark.parametrize("symbol", ["GOOG", "ANET", "PDD", "VT", "AEHR"])
-def test_gh7_matches_gh80_on_live_active_profiles(symbol):
-    config = json.loads((ROOT / "data" / "analysis" / f"{symbol}.json").read_text())
-    scenario_returns = _scenario_returns(config)
-    sigma = (
-        config["model"]["preferences"]
-        .get("overrides", {})
-        .get("volatility", config["risk"]["volatility"])
-    )
-    risk_free_rate = config["model"]["preferences"].get("riskFreeRate", 0.04)
-    expected = _reference_gh_kelly(scenario_returns, sigma, 80, risk_free_rate=risk_free_rate)
-    actual = sync_configs.solve_gh7_kelly(scenario_returns, sigma, risk_free_rate=risk_free_rate)
-    assert actual == pytest.approx(expected, abs=0.0001)
+def _live_active_symbols() -> list[str]:
+    index_data = json.loads((ROOT / "data" / "analysis" / "index.json").read_text(encoding="utf-8"))
+    symbols: list[str] = []
+    for entry in index_data.get("tickers", []):
+        sym = str(entry.get("symbol") or "").upper() if isinstance(entry, dict) else ""
+        if not sym:
+            continue
+        cfg = json.loads((ROOT / "data" / "analysis" / f"{sym}.json").read_text(encoding="utf-8"))
+        active = [
+            s
+            for s in cfg.get("scenarios", [])
+            if not str(s.get("name") or "").upper().startswith("RETIRED")
+        ]
+        eff_eps = (
+            (cfg.get("model", {}).get("preferences", {}).get("overrides") or {}).get("eps")
+            or cfg.get("market", {}).get("eps")
+            or 0
+        )
+        if active and float(eff_eps) > 0:
+            symbols.append(sym)
+    return sorted(symbols)
+
+
+def test_gh7_matches_gh80_on_live_active_profiles():
+    symbols = _live_active_symbols()
+    assert len(symbols) >= 4
+    for symbol in symbols:
+        config = json.loads((ROOT / "data" / "analysis" / f"{symbol}.json").read_text())
+        scenario_returns = _scenario_returns(config)
+        sigma = (
+            config["model"]["preferences"]
+            .get("overrides", {})
+            .get("volatility", config["risk"]["volatility"])
+        )
+        risk_free_rate = config["model"]["preferences"].get("riskFreeRate", 0.04)
+        expected = _reference_gh_kelly(scenario_returns, sigma, 80, risk_free_rate=risk_free_rate)
+        actual = sync_configs.solve_gh7_kelly(
+            scenario_returns, sigma, risk_free_rate=risk_free_rate
+        )
+        assert actual == pytest.approx(expected, abs=0.0001), symbol
 
 
 def test_unknown_dividend_unit_is_rejected_and_missing_value_passes_through():
@@ -424,7 +451,8 @@ def test_main_derives_vt_eps_when_metadata_omits_it(tmp_path, monkeypatch):
     (data_dir / "holdings_details.json").write_text(
         json.dumps({"VT": {"shares": "1.0"}}), encoding="utf-8"
     )
-    config = json.loads((ROOT / "data" / "analysis" / "VT.json").read_text(encoding="utf-8"))
+    config = _config()
+    config["symbol"] = "VT"
     config["market"].update({"price": 144.96, "pe": 18.0755, "eps": 6.22, "dividendYield": 1.56})
     (analysis_dir / "VT.json").write_text(json.dumps(config), encoding="utf-8")
 
