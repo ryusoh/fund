@@ -61,16 +61,18 @@ describe('snapshots.js', () => {
                 GBP: false, // this one is hidden
                 JPY: true,
             };
-            jest.mocked(buildFxChartSeries).mockReturnValue([
-                { key: 'EUR', quote: 'EUR', data: [{ value: 0.8 }, { value: 0.95 }] },
-                { key: 'GBP', quote: 'GBP', data: [{ value: 0.7 }] },
-                { key: 'JPY', quote: 'JPY', data: [{ value: 110 }] },
-                /** @type {{ key: string; base: string; quote: string; label: string; color: any; data: { date: Date; value: any; }[]; }} */ ({
-                    key: 'CAD',
-                    quote: 'CAD',
-                    data: [],
-                }), // empty data should be skipped
-            ]);
+            jest.mocked(buildFxChartSeries).mockReturnValue(
+                /** @type {any} */ ([
+                    { key: 'EUR', quote: 'EUR', data: [{ value: 0.8 }, { value: 0.95 }] },
+                    { key: 'GBP', quote: 'GBP', data: [{ value: 0.7 }] },
+                    { key: 'JPY', quote: 'JPY', data: [{ value: 110 }] },
+                    {
+                        key: 'CAD',
+                        quote: 'CAD',
+                        data: [],
+                    }, // empty data should be skipped
+                ])
+            );
 
             // Act
             const result = getFxSnapshotLine();
@@ -172,6 +174,7 @@ describe('getPESnapshotLine', () => {
                     const dateObj = new Date(dates[i]);
                     if ((!from || dateObj >= from) && (!to || dateObj <= to)) {
                         result.push({
+                            date: dateObj,
                             pe: portfolioPEs[i],
                             tickerPEs: tickerPEs ? tickerPEs[dates[i]] : null,
                             tickerWeights: weights ? weights[dates[i]] : null,
@@ -243,6 +246,7 @@ describe('getContributionSummaryText', () => {
     let transactionState;
     let mergeDividendsIntoContribution;
     let loadHistoricalPrices;
+    let ensurePerformanceSeries;
 
     beforeEach(async () => {
         jest.resetModules();
@@ -257,11 +261,11 @@ describe('getContributionSummaryText', () => {
             loadGeographySnapshotData: jest.fn(),
             loadMarketcapSnapshotData: jest.fn(),
             loadHistoricalPrices: jest.fn(async () => ({ AAPL: { '2023-01-01': 100 } })),
+            ensurePerformanceSeries: jest.fn(async () => ({})),
         }));
 
         jest.mock('../../../../js/transactions/chart/data/contribution.js', () => ({
             buildFilteredBalanceSeries: jest.fn(() => []),
-            buildFilteredBalanceSeries: jest.fn(),
             buildContributionSeriesFromTransactions: jest.fn(),
             getContributionSeriesForTransactions: jest.fn(),
             mergeDividendsIntoContribution: jest.fn(),
@@ -295,8 +299,6 @@ describe('getContributionSummaryText', () => {
             hasActiveTransactionFilters: jest.fn(() => false),
             formatCurrency: jest.fn((val) => `$${val.toFixed(2)}`),
             convertValueToCurrency: jest.fn((val) => val),
-            convertBetweenCurrencies: jest.fn(),
-            formatCurrencyInline: jest.fn(),
         }));
 
         const yieldModule = await import('../../../../js/transactions/chart/renderers/yield.js');
@@ -318,6 +320,7 @@ describe('getContributionSummaryText', () => {
 
         const dataLoaderModule = await import('../../../../js/transactions/dataLoader.js');
         loadHistoricalPrices = dataLoaderModule.loadHistoricalPrices;
+        ensurePerformanceSeries = dataLoaderModule.ensurePerformanceSeries;
     });
 
     it('subtracts dividends from the contribution value', async () => {
@@ -439,6 +442,79 @@ describe('getContributionSummaryText', () => {
         expect(loadHistoricalPrices).toHaveBeenCalledWith([{ security: 'AAPL' }]);
         expect(buildFilteredBalanceSeries).toHaveBeenCalledWith([{ security: 'AAPL' }], {}, []);
         expect(text).toContain('Contribution');
+    });
+
+    it('lazy-loads performanceSeries and appends TWRR when unfiltered', async () => {
+        hasActiveTransactionFilters.mockReturnValue(false);
+        transactionState.chartDateRange = { from: '2023-01-01', to: '2023-12-31' };
+        transactionState.selectedCurrency = 'USD';
+        transactionState.portfolioSeries = [
+            { date: '2023-01-01', value: 1000 },
+            { date: '2023-12-31', value: 1200 },
+        ];
+        buildContributionSeriesFromTransactions.mockReturnValue([
+            { tradeDate: '2023-01-01', amount: 1000 },
+            { tradeDate: '2023-12-31', amount: 1000 },
+        ]);
+        loadYieldData.mockResolvedValue([]);
+        mergeDividendsIntoContribution.mockImplementation((series) => series);
+        ensurePerformanceSeries.mockResolvedValue({
+            '^LZ': [
+                { date: '2022-12-31', value: 80 },
+                { date: '2023-01-01', value: 100 },
+                { date: '2023-12-31', value: 125 },
+            ],
+        });
+
+        const text = await getContributionSummaryText();
+
+        expect(ensurePerformanceSeries).toHaveBeenCalledTimes(1);
+        expect(text).toContain('Value: +$200.00 (ROI: +20.00%; TWRR: +25.00%)');
+    });
+
+    it('skips ensurePerformanceSeries and omits TWRR when filters are active', async () => {
+        hasActiveTransactionFilters.mockReturnValue(true);
+        transactionState.chartDateRange = { from: '2023-01-01', to: '2023-12-31' };
+        transactionState.selectedCurrency = 'USD';
+        transactionState.filteredTransactions = [{ security: 'AAPL' }];
+        buildContributionSeriesFromTransactions.mockReturnValue([
+            { tradeDate: '2023-01-01', amount: 1000 },
+            { tradeDate: '2023-12-31', amount: 1000 },
+        ]);
+        buildFilteredBalanceSeries.mockReturnValue([
+            { date: '2023-01-01', value: 1000 },
+            { date: '2023-12-31', value: 1150 },
+        ]);
+        loadYieldData.mockResolvedValue([]);
+        mergeDividendsIntoContribution.mockImplementation((series) => series);
+
+        const text = await getContributionSummaryText();
+
+        expect(ensurePerformanceSeries).not.toHaveBeenCalled();
+        expect(text).toContain('Value: +$150.00 (ROI: +15.00%)');
+        expect(text).not.toContain('TWRR:');
+    });
+
+    it('omits TWRR cleanly when ensurePerformanceSeries fails', async () => {
+        hasActiveTransactionFilters.mockReturnValue(false);
+        transactionState.chartDateRange = { from: null, to: null };
+        transactionState.selectedCurrency = 'USD';
+        transactionState.portfolioSeries = [
+            { date: '2023-01-01', value: 1000 },
+            { date: '2023-12-31', value: 1100 },
+        ];
+        buildContributionSeriesFromTransactions.mockReturnValue([
+            { tradeDate: '2023-01-01', amount: 1000 },
+            { tradeDate: '2023-12-31', amount: 1000 },
+        ]);
+        loadYieldData.mockResolvedValue([]);
+        mergeDividendsIntoContribution.mockImplementation((series) => series);
+        ensurePerformanceSeries.mockRejectedValue(new Error('network error'));
+
+        const text = await getContributionSummaryText();
+
+        expect(text).toContain('Value: +$100.00 (ROI: +10.00%)');
+        expect(text).not.toContain('TWRR:');
     });
 });
 
@@ -566,8 +642,8 @@ describe('getRollingSnapshotLine coverage', () => {
     it('calculates 1Y rolling return correctly', () => {
         const line = getRollingSnapshotLine();
         expect(line).toContain('1Y Rolling Return (base USD):');
-        expect(line).toContain('^LZ 0%');
-        expect(line).toContain('AAPL 0%');
+        expect(line).toContain('^LZ +10.00%');
+        expect(line).toContain('AAPL +20.00%');
         // ^LZ is sorted first
         expect(line.indexOf('^LZ')).toBeLessThan(line.indexOf('AAPL'));
     });
@@ -634,7 +710,7 @@ describe('formatPerformanceSnapshots coverage', () => {
         ).getVolatilitySnapshotLine;
 
         global.transactionState.chartVisibility = { A: false };
-        await getFxSnapshotLine([{ key: 'A' }]);
+        await getFxSnapshotLine();
 
         global.transactionState.performanceSeries = {
             A: [],
@@ -715,7 +791,7 @@ describe('getDrawdownSnapshotLine coverage gaps', () => {
     });
 
     it('hits _getPortfolioSeriesForDrawdown line 162/165 (fallback array)', () => {
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         // bypass mocked filter
         const originalMock = utils.hasActiveTransactionFilters;
         utils.hasActiveTransactionFilters = jest.fn(() => false);
@@ -730,7 +806,7 @@ describe('getDrawdownSnapshotLine coverage gaps', () => {
     });
 
     it('hits _getPortfolioSeriesForDrawdown fallback to portfolioSeries', () => {
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         const originalMock = utils.hasActiveTransactionFilters;
         utils.hasActiveTransactionFilters = jest.fn(() => false);
 
@@ -744,7 +820,7 @@ describe('getDrawdownSnapshotLine coverage gaps', () => {
     });
 
     it('hits filters path empty rawBalanceSeries', () => {
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         const originalMock = utils.hasActiveTransactionFilters;
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
@@ -760,7 +836,7 @@ describe('getDrawdownSnapshotLine coverage gaps', () => {
     });
 
     it('hits filters path mapped conversion', () => {
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         const originalMock = utils.hasActiveTransactionFilters;
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
@@ -862,7 +938,7 @@ describe('getDrawdownSnapshotLine more coverage', () => {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
         global.buildFilteredBalanceSeries = jest.fn(() => [{ date: 'invalid', value: 100 }]);
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
         const result = getDrawdownSnapshotLine({ isAbsolute: true });
@@ -873,7 +949,7 @@ describe('getDrawdownSnapshotLine more coverage', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
         transactionState.selectedCurrency = 'EUR';
@@ -891,7 +967,7 @@ describe('getDrawdownSnapshotLine more coverage', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
         transactionState.selectedCurrency = 'USD';
@@ -910,7 +986,7 @@ describe('getDrawdownSnapshotLine more coverage', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
         transactionState.selectedCurrency = 'USD';
@@ -952,7 +1028,7 @@ describe('getDrawdownSnapshotLine remaining coverage', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         const originalMock = utils.hasActiveTransactionFilters;
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
@@ -972,7 +1048,7 @@ describe('getDrawdownSnapshotLine remaining coverage', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         const originalMock = utils.hasActiveTransactionFilters;
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
@@ -990,7 +1066,7 @@ describe('getDrawdownSnapshotLine remaining coverage', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         const originalMock = utils.hasActiveTransactionFilters;
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
@@ -1026,7 +1102,7 @@ describe('getDrawdownSnapshotLine remaining coverage', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         const originalMock = utils.hasActiveTransactionFilters;
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
@@ -1067,7 +1143,7 @@ describe('getDrawdownSnapshotLine remaining coverage 2', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
         transactionState.selectedCurrency = 'USD';
@@ -1083,7 +1159,7 @@ describe('getDrawdownSnapshotLine remaining coverage 2', () => {
         const {
             getDrawdownSnapshotLine,
         } = require('../../../../js/transactions/terminal/snapshots.js');
-        const utils = require('../../../../js/transactions/utils.js');
+        const utils = /** @type {any} */ (require('../../../../js/transactions/utils.js'));
         utils.hasActiveTransactionFilters = jest.fn(() => true);
         transactionState.activeFilterTerm = 'test';
         transactionState.selectedCurrency = 'EUR';

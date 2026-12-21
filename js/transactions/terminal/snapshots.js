@@ -19,6 +19,7 @@ import {
     loadGeographySnapshotData,
     loadMarketcapSnapshotData,
     loadHistoricalPrices,
+    ensurePerformanceSeries,
 } from '../dataLoader.js'; // Adjust path if needed
 import {
     formatCurrency as formatValueWithCurrency,
@@ -480,17 +481,15 @@ function _normalizePerformancePointsForSnapshot(
     return normalizedPoints;
 }
 
-function _calculateSeriesPerformance(
-    key,
+function _computeSeriesPercentChange(
     rawPoints,
     sourceCurrency,
     selectedCurrency,
     filterFrom,
-    filterTo,
-    showAllSeries
+    filterTo
 ) {
-    if (rawPoints.length === 0) {
-        return showAllSeries ? `${key} –` : null;
+    if (!Array.isArray(rawPoints) || rawPoints.length === 0) {
+        return null;
     }
 
     const normalizedPoints = _normalizePerformancePointsForSnapshot(
@@ -502,17 +501,39 @@ function _calculateSeriesPerformance(
     );
 
     if (normalizedPoints.length === 0) {
-        return showAllSeries ? `${key} –` : null;
+        return null;
     }
 
     const startValue = normalizedPoints[0].value;
     const endValue = normalizedPoints[normalizedPoints.length - 1].value;
 
     if (!Number.isFinite(startValue) || Math.abs(startValue) < 1e-9 || !Number.isFinite(endValue)) {
+        return null;
+    }
+
+    return (endValue / startValue - 1) * 100;
+}
+
+function _calculateSeriesPerformance(
+    key,
+    rawPoints,
+    sourceCurrency,
+    selectedCurrency,
+    filterFrom,
+    filterTo,
+    showAllSeries
+) {
+    const percentChange = _computeSeriesPercentChange(
+        rawPoints,
+        sourceCurrency,
+        selectedCurrency,
+        filterFrom,
+        filterTo
+    );
+    if (percentChange === null) {
         return showAllSeries ? `${key} –` : null;
     }
 
-    const percentChange = (endValue / startValue - 1) * 100;
     return `${key} ${formatPercentInline(percentChange)}`;
 }
 
@@ -1376,8 +1397,39 @@ async function buildContributionChartSummary(dateRange = transactionState.chartD
     return { contributionSummary, balanceSummary };
 }
 
+async function _getPortfolioTwrrPercent(dateRange) {
+    if (hasActiveTransactionFilters()) {
+        return null;
+    }
+    let loadedSeries = null;
+    try {
+        loadedSeries = await ensurePerformanceSeries();
+    } catch {
+        loadedSeries = null;
+    }
+    const performanceSeries =
+        loadedSeries && Object.keys(loadedSeries).length > 0
+            ? loadedSeries
+            : transactionState.performanceSeries || {};
+    const rawPoints = Array.isArray(performanceSeries['^LZ']) ? performanceSeries['^LZ'] : [];
+    const selectedCurrency = transactionState.selectedCurrency || 'USD';
+    const sourceCurrency = PERFORMANCE_SERIES_CURRENCY['^LZ'] || 'USD';
+    const filterFrom = parseDateSafe(dateRange?.from);
+    const filterTo = parseDateSafe(dateRange?.to);
+    return _computeSeriesPercentChange(
+        rawPoints,
+        sourceCurrency,
+        selectedCurrency,
+        filterFrom,
+        filterTo
+    );
+}
+
 export async function getContributionSummaryText(dateRange = transactionState.chartDateRange) {
-    const { contributionSummary, balanceSummary } = await buildContributionChartSummary(dateRange);
+    const [{ contributionSummary, balanceSummary }, twrrPercent] = await Promise.all([
+        buildContributionChartSummary(dateRange),
+        _getPortfolioTwrrPercent(dateRange),
+    ]);
     const blocks = [
         formatSummaryBlock('Contribution', contributionSummary, dateRange, {
             formatValue: formatWithSelectedCurrency,
@@ -1387,6 +1439,7 @@ export async function getContributionSummaryText(dateRange = transactionState.ch
         }),
         formatAppreciationBlock(balanceSummary, contributionSummary, {
             formatValue: formatWithSelectedCurrency,
+            twrrPercent,
         }),
     ].filter(Boolean);
     if (blocks.length === 0) {

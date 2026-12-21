@@ -148,7 +148,7 @@ describe('formatPercentage', () => {
     });
 
     it('should handle non-numeric input gracefully', () => {
-        expect(formatting.formatPercentage('abc')).toBe('0.00%');
+        expect(formatting.formatPercentage(/** @type {any} */ ('abc'))).toBe('0.00%');
     });
 });
 
@@ -180,7 +180,7 @@ describe('compactNumber', () => {
     });
 
     it('should handle non-numeric input', () => {
-        expect(formatting.compactNumber('abc')).toBe('0');
+        expect(formatting.compactNumber(/** @type {any} */ ('abc'))).toBe('0');
     });
 
     it('should handle large numbers', () => {
@@ -194,7 +194,7 @@ describe('toFixed', () => {
     });
 
     it('should handle non-numeric input', () => {
-        expect(formatting.toFixed('abc', 2)).toBe('');
+        expect(formatting.toFixed(/** @type {any} */ ('abc'), 2)).toBe('');
     });
 });
 
@@ -448,14 +448,14 @@ describe('formatCurrency – warnings and fallbacks', () => {
     });
 
     it('warns & falls back to $ when rate missing and no USD symbol provided', () => {
-        const localSymbols = {}; // no USD symbol
+        const localSymbols = /** @type {Record<string, string>} */ ({}); // no USD symbol
         const result = formatting.formatCurrency(1, 'EUR', rates, localSymbols);
         expect(warnSpy).toHaveBeenCalled();
         expect(result).toBe('$1.00');
     });
 
     it('handles NaN (non-string) input by returning $0.00 with fallback symbol', () => {
-        const localSymbols = {}; // ensure fallback to '$'
+        const localSymbols = /** @type {Record<string, string>} */ ({}); // ensure fallback to '$'
         expect(formatting.formatCurrency(NaN, 'ZZZ', rates, localSymbols)).toBe('$0.00');
     });
 });
@@ -497,8 +497,33 @@ describe('formatSummaryBlock and formatAppreciationBlock', () => {
             formatValue: formatter,
         });
         // Appreciation = balance netChange (75) - contribution netChange (50) = 25
-        // Percentage = 25 / contribution endValue (150) = 16.67%
-        expect(result).toContain('Value: +¥25.00 (+16.67%)');
+        // ROI = 25 / contribution endValue (150) = 16.67%
+        expect(result).toContain('Value: +¥25.00 (ROI: +16.67%)');
+    });
+
+    it('formats ROI and TWRR together on one line when twrrPercent is provided', () => {
+        const result = formatting.formatAppreciationBlock(summary, otherSummary, {
+            formatValue: formatter,
+            twrrPercent: 24.5,
+        });
+        expect(result).toContain('Value: +¥25.00 (ROI: +16.67%; TWRR: +24.50%)');
+    });
+
+    it('formats negative TWRR alongside ROI', () => {
+        const result = formatting.formatAppreciationBlock(summary, otherSummary, {
+            formatValue: formatter,
+            twrrPercent: -5.25,
+        });
+        expect(result).toContain('Value: +¥25.00 (ROI: +16.67%; TWRR: -5.25%)');
+    });
+
+    it('omits TWRR when twrrPercent is not finite', () => {
+        const result = formatting.formatAppreciationBlock(summary, otherSummary, {
+            formatValue: formatter,
+            twrrPercent: NaN,
+        });
+        expect(result).toContain('Value: +¥25.00 (ROI: +16.67%)');
+        expect(result).not.toContain('TWRR');
     });
 
     it('calculates appreciation percentage relative to contribution end value', () => {
@@ -522,8 +547,8 @@ describe('formatSummaryBlock and formatAppreciationBlock', () => {
             formatValue: formatter,
         });
         // Appreciation = 700000 - 400000 = 300000
-        // Percentage = 300000 / 800000 = 37.5%
-        expect(result).toContain('Value: +¥300000.00 (+37.50%)');
+        // ROI = 300000 / 800000 = 37.5%
+        expect(result).toContain('Value: +¥300000.00 (ROI: +37.50%)');
     });
 
     it('handles negative appreciation percentage', () => {
@@ -547,8 +572,8 @@ describe('formatSummaryBlock and formatAppreciationBlock', () => {
             formatValue: formatter,
         });
         // Appreciation = 20 - 50 = -30
-        // Percentage = -30 / 150 = -20%
-        expect(result).toContain('Value: ¥-30.00 (-20.00%)');
+        // ROI = -30 / 150 = -20%
+        expect(result).toContain('Value: ¥-30.00 (ROI: -20.00%)');
     });
 
     it('omits percentage when contribution end value is zero', () => {
@@ -574,6 +599,31 @@ describe('formatSummaryBlock and formatAppreciationBlock', () => {
         // Should not include percentage when contribution end value is 0
         expect(result).toContain('Value: +¥100.00');
         expect(result).not.toMatch(/\(\+?\-?\d+\.\d+%\)/);
+    });
+
+    it('includes TWRR alone when contribution end value is zero', () => {
+        const balanceSummary = {
+            hasData: true,
+            startValue: 0,
+            endValue: 100,
+            netChange: 100,
+            startDate: new Date(2024, 0, 1),
+            endDate: new Date(2024, 11, 31),
+        };
+        const contributionSummary = {
+            hasData: true,
+            startValue: 0,
+            endValue: 0,
+            netChange: 0,
+            startDate: new Date(2024, 0, 1),
+            endDate: new Date(2024, 11, 31),
+        };
+        const result = formatting.formatAppreciationBlock(balanceSummary, contributionSummary, {
+            formatValue: formatter,
+            twrrPercent: 12.34,
+        });
+        expect(result).toContain('Value: +¥100.00 (TWRR: +12.34%)');
+        expect(result).not.toContain('ROI:');
     });
 
     it('returns placeholder text when there is no data', () => {
@@ -644,7 +694,9 @@ describe('formatSummaryBlock and formatAppreciationBlock', () => {
 
     it('returns empty string for formatSummaryDateSuffix when given non-Date object', () => {
         expect(formatting.formatSummaryDateSuffix(null, '2024-01-01')).toBe('');
-        expect(formatting.formatSummaryDateSuffix('2024-01-01', '2024-01-01')).toBe('');
+        expect(
+            formatting.formatSummaryDateSuffix(/** @type {any} */ ('2024-01-01'), '2024-01-01')
+        ).toBe('');
     });
 
     it('returns correct suffix when actualDate differs from targetDateStr', () => {

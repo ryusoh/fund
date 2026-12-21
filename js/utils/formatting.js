@@ -459,13 +459,13 @@ export function formatSummaryBlock(
 /**
  * @param {any} balanceSummary
  * @param {any} contributionSummary
- * @param {any} [options]
+ * @param {{ formatValue?: (value: any) => string, twrrPercent?: number | null }} [options]
  * @returns {string}
  */
 export function formatAppreciationBlock(
     balanceSummary,
     contributionSummary,
-    { formatValue } = /** @type {{ formatValue?: (value: any) => string }} */ ({})
+    { formatValue, twrrPercent } = {}
 ) {
     if (!balanceSummary?.hasData || !contributionSummary?.hasData) {
         return '';
@@ -477,9 +477,10 @@ export function formatAppreciationBlock(
         return '';
     }
     const changeText = formatCurrencyChange(valueAdded, formatValueFn);
-    const percentageText = calculateAppreciationPercentage(
+    const percentageText = formatAppreciationMetrics(
         valueAdded,
-        contributionSummary.endValue
+        contributionSummary.endValue,
+        twrrPercent
     );
 
     return [
@@ -490,17 +491,30 @@ export function formatAppreciationBlock(
 }
 
 /**
- * @param {number} valueAdded
- * @param {number} endValue
+ * @param {number} value
  * @returns {string}
  */
-function calculateAppreciationPercentage(valueAdded, endValue) {
+function formatSignedPercent(value) {
+    const sign = value > 0 ? '+' : '';
+    return `${sign}${value.toFixed(2)}%`;
+}
+
+/**
+ * @param {number} valueAdded
+ * @param {number} endValue
+ * @param {number | null | undefined} twrrPercent
+ * @returns {string}
+ */
+function formatAppreciationMetrics(valueAdded, endValue, twrrPercent) {
+    const parts = [];
     if (Number.isFinite(endValue) && endValue !== 0) {
-        const percentage = (valueAdded / endValue) * 100;
-        const sign = percentage > 0 ? '+' : '';
-        return ` (${sign}${percentage.toFixed(2)}%)`;
+        const roi = (valueAdded / endValue) * 100;
+        parts.push(`ROI: ${formatSignedPercent(roi)}`);
     }
-    return '';
+    if (typeof twrrPercent === 'number' && Number.isFinite(twrrPercent)) {
+        parts.push(`TWRR: ${formatSignedPercent(twrrPercent)}`);
+    }
+    return parts.length > 0 ? ` (${parts.join('; ')})` : '';
 }
 
 export const __formattingTestables = {
