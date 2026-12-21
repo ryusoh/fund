@@ -110,8 +110,6 @@ coverage through that workflow:
   `WATCH` decision-journal entry with a review date.
 - `data/analysis/<TICKER>.evidence.jsonl`, seeded with confirmed, append-only
   evidence records and valid citation locators.
-- Optional scenario evidence documents or an inbox only when they contain real
-  material; do not create empty files for symmetry.
 - EPS or price overrides only when justified by the existing schema and sourced
   calculations. Do not infer thesis-intact probability from confidence, legacy
   probability, or scenario probabilities.

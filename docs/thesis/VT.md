@@ -367,11 +367,11 @@ Fund-specific valuation notes (durable):
 
 ## 8. Evidence Log & Updates
 
+Machine-readable records: `data/analysis/VT.evidence.jsonl`.
+
 ### 8.1 Log index
 
-- Bull evidence file: `docs/thesis/VT/VT-bull-evidence.md`
-- Base evidence file: `docs/thesis/VT/VT-base-evidence.md`
-- Bear evidence file: `docs/thesis/VT/VT-bear-evidence.md`
+- Confirmed primary evidence JSONL: `data/analysis/VT.evidence.jsonl`
 
 ### 8.2 High-level update entries (reverse chronological)
 

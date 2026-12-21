@@ -94,7 +94,7 @@ def test_check_accepts_valid_structure_and_ignores_external_urls(tmp_path: Path)
         'docs/missing-history.md\nA required fund-repo `file://` link is historical prose.\n',
     )
     _write(tmp_path, 'docs/thesis/GOOG.md')
-    _write(tmp_path, 'docs/thesis/GOOG/GOOG-base-evidence.md')
+    _write(tmp_path, 'docs/thesis/industry/ai-networking.md')
     _write(tmp_path, 'AGENTS.md', 'docs/research/task.md\n')
     _write(tmp_path, '.agents/skills/sibling-repo-sync/SKILL.md', 'docs/gotchas.md\n')
     _write(tmp_path, 'tests/python/test_example.py', 'MISSING = "docs/missing-fixture.md"\n')

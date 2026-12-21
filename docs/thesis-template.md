@@ -200,7 +200,7 @@ This section documents how I choose the JSON `scenarios` block and why.
 - My interpretation:
     - {{Why this evidence increases Bull plausibility}}
 - Links / files:
-    - {{docs/thesis/{{TICKER}}/{{TICKER}}-bull-evidence.md or external URLs}}
+    - `data/analysis/{{TICKER}}.evidence.jsonl` or research dossier / external URLs
 
 ---
 
@@ -240,7 +240,7 @@ This section documents how I choose the JSON `scenarios` block and why.
 - My interpretation:
     - {{Why Base is my anchor scenario right now}}
 - Links / files:
-    - {{docs/thesis/{{TICKER}}/{{TICKER}}-base-evidence.md or external URLs}}
+    - `data/analysis/{{TICKER}}.evidence.jsonl` or research dossier / external URLs
 
 ---
 
@@ -280,7 +280,7 @@ This section documents how I choose the JSON `scenarios` block and why.
 - My interpretation:
     - {{Why Bear probability is non-trivial; what would move it higher}}
 - Links / files:
-    - {{docs/thesis/{{TICKER}}/{{TICKER}}-bear-evidence.md or external URLs}}
+    - `data/analysis/{{TICKER}}.evidence.jsonl` or research dossier / external URLs
 
 #### 4.4.5 Tail risks beyond modeled Bear
 
@@ -361,13 +361,12 @@ This section documents how I choose the JSON `scenarios` block and why.
 ## 8. Evidence Log & Updates
 
 Append-only log of new information and how it affects Bull/Base/Bear.
-Detailed notes can live in separate files under `docs/thesis/{{TICKER}}/`.
+Machine-readable records live in `data/analysis/{{TICKER}}.evidence.jsonl`; dated research dossiers live under `docs/research/tickers/`.
 
 ### 8.1 Log index
 
-- Bull evidence file: `docs/thesis/{{TICKER}}/{{TICKER}}-bull-evidence.md`
-- Base evidence file: `docs/thesis/{{TICKER}}/{{TICKER}}-base-evidence.md`
-- Bear evidence file: `docs/thesis/{{TICKER}}/{{TICKER}}-bear-evidence.md`
+- Confirmed primary evidence JSONL: `data/analysis/{{TICKER}}.evidence.jsonl`
+- Research dossiers: `docs/research/tickers/{{ticker}}-*.md`
 
 ### 8.2 High-level update entries (reverse chronological)
 

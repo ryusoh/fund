@@ -209,7 +209,7 @@ This section documents how I choose the JSON `scenarios` block and why.
     - Massive cash generation (RMB 85.1B 9M 2026 OCF) with zero debt gives ample capacity to initiate buybacks whenever management chooses.
 - Links / files:
     - `docs/research/tickers/pdd-2026q3-earnings.md`
-    - `docs/thesis/PDD/PDD-bull-evidence.md`
+    - `data/analysis/PDD.evidence.jsonl`
 
 ---
 
@@ -248,7 +248,7 @@ This section documents how I choose the JSON `scenarios` block and why.
     - 9M 2026 revenue grew +6.2% YoY with GAAP operating profit +17.3% YoY and OCF +2.8% YoY, while 9M net income fell -7.4% YoY on non-operating losses and higher ETR.
 - Links / files:
     - `docs/research/tickers/pdd-2026q3-earnings.md`
-    - `docs/thesis/PDD/PDD-base-evidence.md`
+    - `data/analysis/PDD.evidence.jsonl`
 
 ---
 
@@ -287,7 +287,7 @@ This section documents how I choose the JSON `scenarios` block and why.
     - Q3 2026 Transaction Services plunged -11.7% YoY; FY2025 Non-PRC pre-tax profit swung to -RMB 6.12B loss; Nov 17 EC DSA Art. 35 preliminary breach notice; Cayman HoldCo held RMB 45.99M cash vs RMB 232.57B in VIE at YE2025.
 - Links / files:
     - `docs/research/tickers/pdd-2026q3-earnings.md`
-    - `docs/thesis/PDD/PDD-bear-evidence.md`
+    - `data/analysis/PDD.evidence.jsonl`
 
 #### 4.4.5 Tail risks beyond modeled Bear
 
@@ -381,13 +381,12 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 ## 8. Evidence Log & Updates
 
 Append-only log of new information and how it affects Bull/Base/Bear.
-Detailed notes can live in separate files under `docs/thesis/PDD/`.
+Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 
 ### 8.1 Log index
 
-- Bull evidence file: `docs/thesis/PDD/PDD-bull-evidence.md`
-- Base evidence file: `docs/thesis/PDD/PDD-base-evidence.md`
-- Bear evidence file: `docs/thesis/PDD/PDD-bear-evidence.md`
+- Confirmed primary evidence JSONL: `data/analysis/PDD.evidence.jsonl`
+- Q3 2026 earnings dossier: `docs/research/tickers/pdd-2026q3-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
 

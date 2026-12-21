@@ -259,7 +259,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 - My interpretation:
     - The Bull case requires durable ex-TPU Cloud economics and FCF recovery, not merely another strong revenue quarter.
 - Links / files:
-    - `docs/thesis/GOOG/GOOG-bull-evidence.md`
+    - `data/analysis/GOOG.evidence.jsonl`
     - `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ---
@@ -310,7 +310,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 - My interpretation:
     - This remains the anchor scenario, with operating resilience offset by lower per-share compounding.
 - Links / files:
-    - `docs/thesis/GOOG/GOOG-base-evidence.md`
+    - `data/analysis/GOOG.evidence.jsonl`
     - `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ---
@@ -359,7 +359,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 - My interpretation:
     - The Bear case now includes both moat erosion and the risk that strong headline growth produces weak incremental per-share returns.
 - Links / files:
-    - `docs/thesis/GOOG/GOOG-bear-evidence.md`
+    - `data/analysis/GOOG.evidence.jsonl`
     - `docs/research/tickers/goog-q3-2026-earnings.md`
 
 #### 4.4.5 Tail risks beyond modeled Bear
@@ -469,13 +469,12 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 ## 8. Evidence Log & Updates
 
 Append-only log of new information and how it affects Bull/Base/Bear.
-Detailed notes can live in separate files under `docs/thesis/GOOG/`.
+Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 
 ### 8.1 Log index
 
-- Bull evidence file: `docs/thesis/GOOG/GOOG-bull-evidence.md`
-- Base evidence file: `docs/thesis/GOOG/GOOG-base-evidence.md`
-- Bear evidence file: `docs/thesis/GOOG/GOOG-bear-evidence.md`
+- Confirmed primary evidence JSONL: `data/analysis/GOOG.evidence.jsonl`
+- Q3 2026 earnings dossier: `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
 

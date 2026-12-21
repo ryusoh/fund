@@ -255,7 +255,7 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
     - Trend of AI clusters moving from InfiniBand toward Ethernet.
     - Growing ecosystem focus on Ethernet-based “scale-up” and “scale-across” fabrics (e.g., large two-tier Clos topologies) for 50k–100k+ GPU/XPUs clusters and cross-datacenter AI complexes.
 - Links / files:
-    - `docs/thesis/ANET/ANET-bull-evidence.md`
+    - `data/analysis/ANET.evidence.jsonl`
 
 ---
 
@@ -324,7 +324,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 - Industry / macro:
     - DC/AI networking forecasts with multiple strong vendors.
 - Links / files:
-    - `docs/thesis/ANET/ANET-base-evidence.md`
+    - `data/analysis/ANET.evidence.jsonl`
 
 ---
 
@@ -369,7 +369,10 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 - Industry / macro:
     - Rapid NVDA/ODM share gains, DC capex slowdown.
 - Links / files:
-    - `docs/thesis/ANET/ANET-bear-evidence.md`
+    - `data/analysis/ANET.evidence.jsonl`
+    - §8.1 below (archived 2026-10-28 red-team pass and 2026-11-04 Q3 reconciliation)
+    - `docs/research/tickers/anet-deep-research-2026-10.md`
+    - `docs/research/tickers/anet-q3-2026-deep-research.md`
 
 #### 4.4.5 Tail risks beyond modeled Bear
 
@@ -484,13 +487,27 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 ## 8. Evidence Log & Updates
 
 Append-only log of new information and how it affects Bull/Base/Bear.
-Detailed notes live under `docs/thesis/ANET/`.
+Machine-readable records: `data/analysis/ANET.evidence.jsonl`.
 
-### 8.1 Log index
+### 8.1 Consolidated bear evidence (folded from retired `ANET-bear-evidence.md`)
 
-- Bull evidence file: `docs/thesis/ANET/ANET-bull-evidence.md`
-- Base evidence file: `docs/thesis/ANET/ANET-base-evidence.md`
-- Bear evidence file: `docs/thesis/ANET/ANET-bear-evidence.md`
+- **2026-10-28 – First red-team pass** (source: `docs/research/tickers/anet-deep-research-2026-10.md`, multi-agent red-team subagent + independent confirm pass, 12/12 claims verified; ranked by thesis-killing potential):
+    1. **Position sizing vs. own model:** Expected CAGR ~8.0% vs 12% hurdle; fair value $100–130 vs price ~$177; scaled Kelly ~3% vs ~26% actual weight (~9–13× model-justified size). October drawdown (−18% from 2026-10-09 high of $216.74, below 50-day average) attributed to AI-infrastructure-financing fears (risk carried at 0.1 the week before). Falsifier: Q3 print (2026-11-03) below ~$3.3B guide or GAAP GM below 62% (`anet-q3-fy26-print` / `anet-fy26-gm-guide`).
+    2. **Spectrum-X IS Ethernet:** NVIDIA Spectrum-X Ethernet grew 2.6× YoY (CFO Kress, NVDA Q2 FY27 call, 2026-08-26, primary transcript). NVIDIA networking was ~$31B in FY2026 (>3× Arista's total revenue; Ethernet alone >$10B annualized as of Nov 2025). NVLink Fusion opened to third-party XPUs (incl. AWS Trainium); Meta/Microsoft/Oracle named as Spectrum-X adopters. Falsifier: Dell'Oro/IDC 2026 share showing Spectrum-X ahead of EtherLink in AI back-end builds; a named neocloud standardizing end-to-end on Spectrum-X.
+    3. **Live margin erosion:** GAAP GM 62.9% in Q2'26 vs 65.2% YoY (non-GAAP 63.4% vs 65.6%) on large-customer discount mix; FY guide 62–64% includes memory/silicon cost inflation (10-Q escalated supply-risk language from memory-only to memory and silicon with pass-through timing mismatches). Driver build holds 39% net margin flat to 2030. Steelman: non-GAAP op-margin target was raised to 48–49% (opex leverage offsetting GM pressure so far).
+    4. **Rising concentration with exit ramps:** Top-2 = 42% of FY2025 revenue, up from 35% (`anet-top2-cust-conc-fy25` resolved FALSE). Meta extended Broadcom custom silicon through 2029 (multi-GW); Microsoft SONiC added 800GbE; white-box growing ~18.5% CAGR (Quanta/Celestica ToR). Steelman: concentration rose because anchors grew fastest; custom accelerators still need merchant-silicon Ethernet fabrics. Falsifier: FY2026 10-K top-2 ≥45% or no third ≥10% customer (`anet-third-10pct-customer-fy26`).
+    5. **Acceptance clauses + 3× purchase commitments (bullwhip):** Product deferrals +$600M QoQ on customer acceptance clauses; ~$9.7B purchase commitments (~3× YoY, memory secured into 2027). The $12.6B guide is a supply-delivery forecast, not booked demand. Falsifier: deferred-revenue growth stalls/reverses while inventory/commitments climb; acceptance-timing miss.
+    6. **Unaudited AI IR constructs:** Arista never discloses AI revenue in SEC filings; the ≥$3.5B AI-fabrics goal exists only in earnings calls. $45B 2030 TAM is secondary-sourced; $15–20B scale-across TAM is management's figure. Falsifier: FY2026 call reports AI fabrics <$3.5B or drops the goal (`anet-ai-fabrics-fy26`).
+    7. **Credit-financed AI capex cycle:** AI-related debt issuance forecast to roughly double to ~$570B in 2026; OpenAI credit deterioration and capex-freeze signals hit Oracle hard in 2026. At ~35× forward earnings with 42% two-customer concentration and $9.7B locked supply, Arista is high-beta to AI credit. Falsifier: any top-4 hyperscaler guides 2027 capex flat/down (Jan–Feb 2027 calls) or widening neocloud credit spreads; kills bear if all four guide double-digit 2027 capex growth with named Ethernet expansions.
+- **2026-11-04 – Q3 FY2026 reconciliation** (source: `docs/research/tickers/anet-q3-2026-deep-research.md`, SEC Exhibit 99.1, official decks/webcast captions, independent confirm pass):
+    - **Near-term bear branch failed:** Revenue $3,657.6M beat ~$3.3B guide by 10.8%; GAAP/non-GAAP GM 63.6%/64.0%; FY2026 guide ~$13.3B, FY2027 opened at ~$18.5B (`anet-q3-fy26-print` resolved TRUE).
+    - **Bullwhip watch triggered, bear not confirmed:** Inventory +26.6% QoQ to $3,209.8M and purchase commitments +17.5% to $11.4B while deferred revenue slipped 0.4% to $6,839.5M (still +27.3% vs FY2025 year-end; no acceptance miss).
+    - **Margin pressure persists:** GM recovered sequentially but remained down YoY (Q3'25 GAAP/non-GAAP 64.6%/65.2%); FY2027 non-GAAP GM guide stays 62–64%.
+    - **Concentration unresolved:** Management expects 3–4 10% customers conditional on shipments through Dec 31; wait for FY2026 10-K.
+    - **AI evidence strengthened without proving share:** FY2027 targets ~$7B AI fabrics and ~$2B campus; scale-up has no material FY2027 revenue (2028+); independent EtherLink vs Spectrum-X share evidence remains absent.
+    - **Capital-return assumption falsified:** Zero 9M repurchases; replaced 1–2%/yr share shrink with approximately flat diluted shares.
+    - **Scenario response:** Retained 0.35/0.50/0.15 at the time; escalate bear toward 0.25 only on another product-deferral decline plus rising inventory/commitments, acceptance miss/reserve, FY2027 guide cut, or confirmed hyperscaler share loss.
+- **Process notes (as of 2026-10-28):** The former `ANET-bear-evidence.md` was an empty stub until 2026-10-28 (predating red-team review, 0.10 bear weight was an assertion rather than evidence-weighted); prediction track record at that time was 0-for-2 resolved, both bear-direction.
 
 ### 8.2 High-level update entries (reverse chronological)
 
@@ -608,7 +625,7 @@ Detailed notes live under `docs/thesis/ANET/`.
     - Derived block recomputed (lab.js engine: trailing EPS $3.17, price $177.24, horizon 5): expectedMultiple 1.469, expectedCagr **8.0%** (stored 7.28% was stale — old weights on refreshed market data would have read 9.29%), weighted exit P/E 30.3x. Kelly ≈ unchanged (full 6% / scaled 3%).
     - New predictions registered: `anet-q3-fy26-print` (Q3 ≥ $3.3B, resolves ~2026-11-03) and `anet-fy26-gm-guide` (FY26 GM inside 62–64%).
 - Action:
-    - **HOLD.** The ~26% position vs ~3% scaled Kelly is now explicitly documented in the decision journal as a discretionary override with kill conditions, not silently carried. Bear evidence file (`ANET-bear-evidence.md`) populated — it was an empty stub.
+    - **HOLD.** The ~26% position vs ~3% scaled Kelly is now explicitly documented in the decision journal as a discretionary override with kill conditions, not silently carried. Red-team bear evidence populated (folded into §8.1 on 2026-12-21 when ticker subdirectories were retired).
 - TODO:
     - Q3 print 2026-11-03 after close: revenue vs ~$3.3B, GAAP GM vs 62–64% guide, deferred-revenue trajectory, purchase commitments, 4th FY raise?, third ≥10% customer language → reconcile against decision-journal expected outcomes (review date 2026-11-04).
     - Get third-party AI-Ethernet share data (Dell'Oro/Crehan/IDC) for Spectrum-X vs EtherLink in 2026 builds.

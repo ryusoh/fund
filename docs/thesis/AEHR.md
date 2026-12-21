@@ -150,7 +150,7 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
-- `docs/thesis/AEHR/AEHR-bull-evidence.md`; Q1 findings doc §Claim-by-claim breakdown.
+- `data/analysis/AEHR.evidence.jsonl`; §8.1 below (initial Bull seed); Q1 findings doc §Claim-by-claim breakdown.
 
 ---
 
@@ -174,7 +174,7 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 #### 4.3.4 Evidence & supporting material (Base)
 
-- `docs/thesis/AEHR/AEHR-base-evidence.md`; Q1 findings doc §Baseline vs. new evidence and §Red-team case.
+- `data/analysis/AEHR.evidence.jsonl`; §8.1 below (initial Base seed); Q1 findings doc §Baseline vs. new evidence and §Red-team case.
 
 ---
 
@@ -194,7 +194,7 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 #### 4.4.3 Evidence & supporting material (Bear)
 
-- `docs/thesis/AEHR/AEHR-bear-evidence.md`; Q1 findings doc §Red-team case.
+- `data/analysis/AEHR.evidence.jsonl`; §8.1 below (initial Bear seed); Q1 findings doc §Red-team case.
 
 #### 4.4.4 Tail risks beyond modeled Bear
 
@@ -257,13 +257,37 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 ## 8. Evidence Log & Updates
 
-Append-only log. Machine-readable records: `data/analysis/AEHR.evidence.jsonl`. Detailed notes: `docs/thesis/AEHR/`.
+Append-only log. Machine-readable records: `data/analysis/AEHR.evidence.jsonl`.
 
-### 8.1 Log index
+### 8.1 Initial scenario evidence seed (2026-10-12, folded from retired `docs/thesis/AEHR/`)
 
-- Bull evidence file: `docs/thesis/AEHR/AEHR-bull-evidence.md`
-- Base evidence file: `docs/thesis/AEHR/AEHR-base-evidence.md`
-- Bear evidence file: `docs/thesis/AEHR/AEHR-bear-evidence.md`
+Source: `docs/research/tickers/aehr-initial-thesis.md` (2026-10-12).
+
+- **Bull seed:**
+    - Backlog $80.6M at FYE2026 vs $15.2M prior (5.3×); record Q4 bookings $60.7M; effective backlog $100.6M. [Q4 FY2026 release, 2026-07-14](https://www.aehr.com/2026/07/aehr-test-systems-reports-fiscal-2026-fourth-quarter-and-full-year-financial-results-with-record-quarterly-bookings-and-100-million-effective-backlog/)
+    - FY2027 guidance $130–150M revenue, 18–22% non-GAAP net margin. [same release]
+    - AI order cadence: $41M Sonoma follow-on (2026-04-16); ~$22M AI WLBI follow-on (~2026-08-12); ~$6M Sonoma follow-on for a second AI processor with CY2027 OSAT ramp (2026-10-07). [aehr.com newsroom](https://www.aehr.com/2026/10/aehr-receives-follow-on-sonoma-production-orders-for-lead-hyperscale-customer-s-next-generation-ai-processor/)
+    - WLBI benchmark with "a major supplier of AI accelerators, CPUs, and network processors" exceeded expectations; pilot interest expressed. [Q4 FY2026 release]
+    - Diversification: top customer 67.3% → 26.3% (FY2024→FY2026); three customers >10%. [10-K FY2026, Item 1](https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm) — confirm-pass verified.
+    - Silicon photonics: new "global leader in networking" customer (2026-03-31) plus follow-on orders Jun/Jul/Aug 2026.
+    - SiC demand recovering: 17.2% SiC attach in Q1 2026 EV inverters; 800V vehicles +21% YoY. [PCIM/TrendForce, 2026-07-29](https://news.pcim.mesago.com/sic-vs-gan-in-2026-and-beyond-a-947d5edd20f5b5a7f22b8fbecd6f9ec3/)
+    - Cash $116.4M, no debt. [10-K FY2026, Item 8] — confirm-pass verified.
+- **Base seed:**
+    - FY2026 revenue $50.0M (GAAP EPS −$0.23) with mix rotated: wafer-level 63% vs 98% in FY2024; package-level (Incal) 37%. [10-K FY2026](https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm) — confirm-pass verified.
+    - FY2027 guide is backed by booked orders ($100.6M effective backlog), so "meets guide then decelerates" is the modal path, not a stretch.
+    - SiC overcapacity expected to persist until 2027–2028 (Yole: ~50% substrate utilization 2025); recovery is a slow leg, not a 2026 driver. [PCIM, 2026-07-29](https://news.pcim.mesago.com/sic-vs-gan-in-2026-and-beyond-a-947d5edd20f5b5a7f22b8fbecd6f9ec3/)
+    - Growth stays concentrated: AI exposure currently rides on one lead hyperscale customer (identity undisclosed).
+    - Gross margin recovery expected with volume but not to the FY2024 49.1% peak near-term (tariffs, mix, new subcontractor ramp).
+    - Management expects "a return to profitability in fiscal 2027" (goodwill-impairment assessment language). [10-K FY2026, Item 7]
+- **Bear seed:**
+    - Valuation pre-pays the bull case: ~90× guided FY2027 non-GAAP EPS, ~55× trailing P/S, +244.8% over 52 weeks, beta 3.48, 16% short interest. [stockanalysis.com, 2026-10-12](https://stockanalysis.com/stocks/aehr/statistics/)
+    - Backlog is cancellable: "most customer purchase orders are subject to cancellation or rescheduling … with limited penalties, and … backlog at any particular date is not necessarily indicative of actual sales." [10-K FY2026, Item 1A] — confirm-pass verified (backlog figures).
+    - Category risk stated by the company: decreasing device failure rates or a shift to sampling (vs 100% burn-in) reduce demand. [10-K FY2026, Item 1A]
+    - Two consecutive GAAP-loss years (FY2025 −$0.13, FY2026 −$0.23); revenue fell in both years; gross margin 49.1% → 35.3%. [10-K FY2026]
+    - Cash is dilution-funded: +$97.2M FY2026 financing from ATM sales ($25.89 → $73.87); $100M shelf fully utilized; new S-3 filed Aug 2026 (terms unverified). [10-K FY2026, Note 10]
+    - SiC glut could persist past 2028; Chinese substrate price war (~$400/6-inch) pressures the whole chain. [PCIM/Yole, 2026-07-29]
+    - History shows speed of reversal: EV/power revenue fell from 92% to 17% of total in two years.
+    - Governance watch: severance paid "due to the passing of an officer" (unnamed); securities class action stayed pending Lucid litigation; CEO ~40k-share sale Aug 2026 (Form 4, secondary source — unverified).
 
 ### 8.2 High-level update entries (reverse chronological)
 

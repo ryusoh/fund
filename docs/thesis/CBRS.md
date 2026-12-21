@@ -140,7 +140,7 @@ Valuation-relevant context (as of 2026-10-23; Q2 2026 10-Q fundamentals):
 
 #### 4.2.3 Evidence & supporting material (Bull)
 
-- `docs/thesis/CBRS/CBRS-bull-evidence.md`; findings doc §2 (RPO, guidance), §3 (OpenAI/AWS/AMD).
+- `data/analysis/CBRS.evidence.jsonl`; §8.1 below (folded Bull evidence); findings doc §2 (RPO, guidance), §3 (OpenAI/AWS/AMD).
 
 ---
 
@@ -158,7 +158,7 @@ Valuation-relevant context (as of 2026-10-23; Q2 2026 10-Q fundamentals):
 
 #### 4.3.3 Evidence & supporting material (Base)
 
-- `docs/thesis/CBRS/CBRS-base-evidence.md`; findings doc §2, §4.
+- `data/analysis/CBRS.evidence.jsonl`; §8.1 below (folded Base evidence); findings doc §2, §4.
 
 ---
 
@@ -176,7 +176,7 @@ Valuation-relevant context (as of 2026-10-23; Q2 2026 10-Q fundamentals):
 
 #### 4.4.3 Evidence & supporting material (Bear)
 
-- `docs/thesis/CBRS/CBRS-bear-evidence.md`; findings doc §3 (entanglement), §5 (overhang).
+- `data/analysis/CBRS.evidence.jsonl`; §8.1 below (folded Bear evidence); findings doc §3 (entanglement), §5 (overhang).
 
 #### 4.4.4 Tail risks beyond modeled Bear
 
@@ -236,13 +236,30 @@ A new long thesis—not merely a lower price—is required before re-engagement.
 
 ## 8. Evidence Log & Updates
 
-Append-only log. Machine-readable records: `data/analysis/CBRS.evidence.jsonl`. Detailed notes: `docs/thesis/CBRS/`.
+Append-only log. Machine-readable records: `data/analysis/CBRS.evidence.jsonl`.
 
-### 8.1 Log index
+### 8.1 Consolidated scenario evidence (folded from retired `docs/thesis/CBRS/`)
 
-- Bull evidence file: `docs/thesis/CBRS/CBRS-bull-evidence.md`
-- Base evidence file: `docs/thesis/CBRS/CBRS-base-evidence.md`
-- Bear evidence file: `docs/thesis/CBRS/CBRS-bear-evidence.md`
+- **Bull evidence (2026-10-14 seed + 2026-11-13 Q3 positives):**
+    - RPO **$25.4B** at 2026-06-30 (from $24.6B at 2025-12-31), ~22% recognizable within 24 months, 43% in months 25–48. [Q2 2026 10-Q, fil_0001628280-26-056357] — confirm-pass verified @ 0.80.
+    - OpenAI MRA (signed Dec 2025, [announced 2026-01-14](https://openai.com/index/cerebras-partnership/)): 750MW committed 2026–2028, incremental 1.25GW option to 2.0GW by end-2030; "valued at more than $20 billion" per S-1 — verbatim-confirmed.
+    - AWS Commercial Agreement (June 2026): multi-year lease with exclusivity and minimum manufacturing-capacity guarantees; filings disclose Trainium3/CS-3 workload partitioning without a role split (official AWS PR describes Trainium prefill + CS-3 decode); Bedrock integration targeted Q1 2027. AMD disaggregated-inference partnership (up to 5× throughput, production Q4 2026).
+    - Revenue $510.0M FY2025 (+76%); Q2 2026 $180.1M (+74% YoY); FY2026 core guide raised to $880–890M; CFO Komin: plan to "more than triple revenue in 2027." Core (non-GAAP) net loss only **$(6.9)M** in Q2 2026 excluding $377M IPO SBC and warrant amortization.
+    - Supply-chain wedge (verbatim Q2'26 release): no HBM, CoWoS, or 3nm. CS-4 announced 2026-08-18 (3× WSE-3 Turbo, Nexus rack; claims up to 30× GPU-based solutions); CS-5/CS-6 roadmap targets doubling token speed YoY.
+    - Liquidity at 2026-06-30: $7.4B cash+restricted + $1.2B securities + undrawn $850M revolver — confirm-pass verified @ 0.80. New cloud customers: Cognition, Lovable, Block, Figma, AlphaSense, GSK, CrowdStrike; EU capacity end-2026 → 200MW by 2027.
+    - **2026-11-13 Q3 positives (preserved after thesis closure):** Q3 core revenue **$230.873M** (vs $214–216M guide), core cloud **$144.914M** (+272% YoY), core GM **41.0%**; Q4 core guide **$310–330M / 47–49% GM**; FY2026 core guide **$940–960M / 42–44% GM**; RPO **$26.1B** (33% first 24m, 44% months 25–48), OpenAI Q3 arrangement revenue **$72.4M**; Oracle/Microsoft agreements and 700 gross MW contracted for end-2027 delivery. The prior bull case is retired because the on-schedule OpenAI 750MW premise was falsified [Findings `6fa19047`].
+- **Base evidence (2026-10-14 seed + 2026-11-13 invalidation):**
+    - Revenue trajectory: $24.6M (2022) → $78.7M (2023) → $290.3M (2024) → $510.0M (2025, +76%); H1 2026 $373.5M (+84%). FY2025 GAAP NI +$237.8M included a one-time $363.3M forward-contract-liability extinguishment gain; non-GAAP net loss $(75.7)M.
+    - Q2 2026 mix: cloud $126.0M vs hardware $54.1M (70% services). Concentration: G42 85% (FY2024) → MBZUAI 62% / G42 24% (FY2025) → Q2 2026 A 34% / B 32% / C 10% (A = MBZUAI, D = G42, ASC 850 related parties).
+    - CFIUS resolved (G42 equity purchase withdrawal granted 2025-03-27; G42 option and May 2024 pricing/volume agreement terminated). Warrant amortization is a multi-year contra-revenue drag through Oct 2031 ($44.3M in Q2 2026). IPO: 34.5M Class A @ $185 (2026-05-15), net ~$6.2B; S&P DJI fast-track index entry effective 2026-05-25 (index identity SECONDARY).
+    - **2026-11-13 invalidation:** Q3 10-Q disclosed delivered OpenAI capacity below the MRA-contemplated quantity before excused-delay adjustments (delays potentially through part of 2027). Credits began Oct 1; delays shorten affected tranche term day-for-day; uncured shortfall 90 days post-milestone triggers either-party termination election (<5% 2026 terminable-capacity figure is a forecast, not a cap). Former base scenario retained only as historical record [Findings `6fa19047`].
+- **Bear evidence (2026-10-14 seed + 2026-11-13 Q3 miss):**
+    - SemiAnalysis report (early Oct 2026): OpenAI "Ultrafast" mode claimed to run on Nvidia GPUs rather than Cerebras (~20% drawdown week of 2026-09-28, partially reversed on Sam Altman X post 2026-10-02) [SECONDARY, **unverified at original source**].
+    - OpenAI entanglement: anchor customer + **$918.2M lender** (6% WC loan; accelerates on MRA termination other than OpenAI's material breach) + warrant holder (up to 33,445,026 Class N shares @ $0.00001; 10,033,508 exercised Jul 2026). MRA termination rights on missed tranche/SLA delivery; RPO excludes ≤1yr contracts and pass-through power costs beyond initial 250MW.
+    - Receivables concentration: two customers = 76% of AR at 2026-06-30. Uncommenced data-center leases: ~$1.5B Q2 2026 + $753.4M Q3 2026 (mismatch with consumption contracts + liquidated damages).
+    - Governance/controls: material weaknesses in ICFR; disclosure controls "not effective" at 2026-06-30; $531.2M unrecognized comp on CEO/CTO performance shares; Class B ~95% of votes. Insiders: 46 Forms 4 in first 4 months post-IPO with zero open-market buys (~1.29M shares sold at $161–$250; CEO Feldman 237,559 sh 2026-08-21 via 10b5-1; CTO ~726,540 sh).
+    - Lockup expiry ~2026-11-09: up to ~171.1M shares releasable vs 103.2M Class A outstanding [424B4]. Pre-Q3 price $146.62 (2026-10-12, −21% vs $185 IPO; 52wk range $145.75–$385.00; post-Q1 −18%, post-Q2 −12–14%). TSMC sole-source foundry (PO basis); revocable UAE export licenses (D:1/D:4). Law-firm investigation announced 2026-07-21 [SECONDARY].
+    - **2026-11-13 Q3 miss:** Kill trigger fired on disclosed OpenAI capacity-delivery shortfall (no tranche/full-MRA termination or loan default disclosed). 9M OCF **$(388.894)M**, capex **$1,046.059M**, simple FCF **$(1,434.953)M**; uncommenced leases rose to **~$8.5B** undiscounted. Q3 named revenue shares: MBZUAI **38%**, OpenAI **34%**, G42 **7%**; two customers **80%** of AR. OpenAI loan principal **$829.082M** after **$175.489M** cumulative non-cash credits (no cash payments). Core net income **$29.823M** vs core operating loss **$(33.108)M**; disclosure controls remained ineffective (no material misstatement disclosed). Transcript-only claims remain **UNVERIFIED** [Findings `6fa19047`].
 
 ### 8.2 High-level update entries (reverse chronological)
 

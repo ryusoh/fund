@@ -55,8 +55,7 @@ non-operating marks, SBC/dilution, and off-balance-sheet obligations, and check
 triaging sharp post-print moves against the ticker's historical reaction
 function.
 Refresh market data first via `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` when `market.marketDataUpdatedAt` is stale or lags `data/fund_data.json` so dated §8.2 / `decision_journal` snapshots aren't written twice (re-run after editing `scenarios` or `overrides.eps` in Step 3).
-Pull new material from the user prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`,
-or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases). When `filings ingest` is skipped/disabled, query `https://data.sec.gov/submissions/CIK<cik10>.json` directly with `User-Agent` (`market.insiderActivity` already filters Form 4 to open-market `P`/`S` trades and tracks Form 144 notices separately — inspect the full 90d/365d window rather than only the newest filings before reconciling counts):
+Pull new material from the user prompt or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases). When `filings ingest` is skipped/disabled, query `https://data.sec.gov/submissions/CIK<cik10>.json` directly with `User-Agent` (`market.insiderActivity` already filters Form 4 to open-market `P`/`S` trades and tracks Form 144 notices separately — inspect the full 90d/365d window rather than only the newest filings before reconciling counts):
 
 ```bash
 venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K,10-Q  # or 20-F,6-K / 8-K

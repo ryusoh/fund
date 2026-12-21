@@ -47,9 +47,9 @@ Not individually indexed here (not required by `docs-check`), separated into
 
 - `docs/thesis/` — **living current state**: one canonical thesis per tracked
   ticker (`<TICKER>.md`, edited in-place and verified against
-  `data/analysis/<TICKER>.json` by `scripts/analysis/verify_thesis.py`),
-  scenario evidence logs (`<TICKER>/<TICKER>-{base,bear,bull}-evidence.md`,
-  `<TICKER>-inbox.md`), and `docs/thesis/industry/` sector notes.
+  `data/analysis/<TICKER>.json` by `scripts/analysis/verify_thesis.py`) and
+  `docs/thesis/industry/` sector notes. Machine-readable evidence logs live in
+  `data/analysis/<TICKER>.evidence.jsonl`.
 - `docs/research/` — **immutable point-in-time archive**: dated earnings
   reviews and deep-research dossiers (`docs/research/tickers/`), rejected or
   superseded designs, and archived work-order history.
