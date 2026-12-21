@@ -171,6 +171,29 @@ def test_horizon_stage1_driver_reconcile_and_bear_preservation(tmp_path: Path) -
     assert "Counterfactual:" in rendered
 
 
+def test_proposed_terminal_peg_warning_surfaced_on_fade_drop(tmp_path: Path) -> None:
+    cfg = _make_ticker_config(
+        "DROP",
+        price=200.0,
+        eps=4.0,
+        horizon=5,
+        cagrs=(0.25, 0.14, -0.05),
+        exit_pes=(24.0, 17.0, 12.0),
+        fy1_eps=8.50,
+        fcf_conv=0.70,
+        sbc_fcf=2.80,
+        derived_eps=7.50,
+    )
+    prop = parameter_proposals.propose_ticker_parameters(
+        "DROP", {"DROP": cfg}, {"DROP": 200.0}, analysis_dir=tmp_path, policy={}
+    )
+    assert prop["terminalPegStatus"] == "PASS"
+    assert prop["proposedValuation"] is not None
+    assert prop["proposedValuation"]["terminalPegStatus"] == "WARN"
+    assert "PROPOSED_TPEG_WARN" in prop["driftReasons"]
+    assert "! Proposed Terminal PEG warning:" in parameter_proposals.format_proposal_report(prop)
+
+
 def test_cyclical_horizon_shortening_and_low_stability_damping(tmp_path: Path) -> None:
     cfg = _make_ticker_config(
         "CLS",
@@ -434,6 +457,8 @@ def test_interactive_review_accept_refuse_invalid_and_quit(tmp_path: Path) -> No
     assert result == {"accepted": ["ANET"], "refused": ["CLS"], "remaining": ["GOOG"]}
     assert any("Please enter 'y'" in line for line in logs)
     assert any("sync_configs --ticker ANET" in line for line in logs)
+    assert any("test_doc_math_parity.py" in line for line in logs)
+    assert any("THESIS_MD_SCENARIO_PARITY" in line for line in logs)
 
     # ANET persisted its proposed horizon & 2-stage fields
     updated_anet = json.loads((analysis_dir / "ANET.json").read_text(encoding="utf-8"))

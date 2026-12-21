@@ -1297,6 +1297,27 @@ def _check_terminal_peg_flag(config: dict[str, Any]) -> dict[str, Any] | None:
     return flag if isinstance(flag, dict) else None
 
 
+def infer_position_tier(config: dict[str, Any], policy: dict[str, Any] | None = None) -> str | None:
+    """Classify an active ticker into its risk_policy positionCaps tier."""
+    if not _active_scenarios(config):
+        return None
+    constraints = _dict(_dict(config, "position"), "constraints")
+    max_w = _to_finite(constraints.get("maxWeight"))
+    if max_w is not None and max_w <= 0:
+        return None
+    caps_cfg = _dict(policy, "positionCaps")
+    core_min = _to_finite(caps_cfg.get("coreMinIntactProb")) or 0.80
+    disc_min = _to_finite(caps_cfg.get("discountMinIntactProb")) or 0.50
+    tip = _to_finite(_dict(config, "belief_state").get("thesis_intact_probability"))
+    if max_w is not None and max_w >= 0.30 - 1e-9:
+        return "broad_etf"
+    if tip is not None and tip >= core_min - 1e-9 and (max_w is None or max_w >= 0.20 - 1e-9):
+        return "core_compounder"
+    if tip is not None and tip >= disc_min - 1e-9:
+        return "cyclical_or_discount"
+    return "probation_watchlist"
+
+
 def _check_hygiene_flags(
     config: dict[str, Any],
     inputs: dict[str, Any],

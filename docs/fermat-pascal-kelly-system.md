@@ -585,15 +585,19 @@ Full mathematical derivations and `/grill-me` decisions live in
        and `drivers` by log elasticity to prioritize epistemic foraging in
        `/thesis-update <SYM> gap`, and reports `horizonSensitivity` (`T = 3, 5, 10`),
        `terminalPegAnchor`, plus `persistentBearBrbBound` (bear-regime BRB drawdown bound).
-- **Read-Only Parameter Proposal Engine (`scripts/analysis/parameter_proposals.py`,
-  `make parameter-proposals`):** Synthesizes tier-aligned `horizon` proposals,
-  Stage-1 (`nearTermCagr` / `nearTermYears`) Street-anchored proposals (preserving
-  conservative Bear downside), driver-reconciled Stage-2 fade rates,
-  Terminal-PEG / H-model exit-P/E checks, `macroRegimes`/peer-median ×
-  evidence/checkpoint log-odds probability tilts (with Bear tail floors), and
+- **Parameter Proposal Engine (`scripts/analysis/parameter_proposals.py`,
+  `make parameter-proposals` / `make parameter-proposals-review`):** Synthesizes
+  tier-aligned `horizon` proposals, Stage-1 (`nearTermCagr` / `nearTermYears`)
+  Street-anchored proposals (preserving conservative Bear downside),
+  driver-reconciled Stage-2 fade rates, Terminal-PEG / H-model exit-P/E checks
+  (including proposed-state `PROPOSED_TPEG_WARN` flags), `macroRegimes`/peer-median
+  × evidence/checkpoint log-odds probability tilts (with Bear tail floors), and
   `parameter_posteriors.py` (`epsCagr`, `exitPe`, `nearTermCagr`) updates into a
-  read-only counterfactual diff surfaced in `triage_brief.py` and `/thesis-update`.
-  Never auto-mutates configs or `risk_policy.json`.
+  counterfactual diff surfaced in `triage_brief.py` and `/thesis-update`. Read-only
+  by default; opt-in `--interactive` (`y`/`n`/`q`) writes accepted fields to
+  `data/analysis/<SYM>.json` only (reconcile `docs/thesis/<SYM>.md` and
+  checkpoints afterward so `THESIS_MD_SCENARIO_PARITY` / `test_doc_math_parity.py`
+  stay green). Never auto-mutates configs or `risk_policy.json`.
 
 For anchor rate $r \in \{r_{\text{tgt}}, r_{\text{bench}}\}$, define required terminal wealth $TV^{\ast}(r) = P_0 (1 + r)^T$, non-bear wealth $TV_{\text{non-bear}} = \frac{\sum_{i \neq \text{bear}} p_i TV_{i,T}}{1 - p_{\text{bear}}}$, and required base wealth $TV_{\text{base}}^{\ast}(r) = \frac{TV^{\ast}(r) - \sum_{i \neq \text{base}} p_i TV_{i,T}}{p_{\text{base}}}$ (flagging `UNMODELED_LEFT_TAIL` if $TV^{\ast}(r) < \min_i TV_{i,T}$ and `UNMODELED_RIGHT_TAIL` if $TV^{\ast}(r) > \max_i TV_{i,T}$):
 

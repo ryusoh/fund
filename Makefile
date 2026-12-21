@@ -71,7 +71,7 @@ help:
 	@echo "  check-js      Scoped JS eslint --fix, whitelist tsc, and test-type check (FILES='js/... tests/js/...')"
 	@echo "  check-py      Scoped Python format, ruff fix, mypy, and bandit (FILES='scripts/... tests/...')"
 	@echo "  check-md      Scoped Markdown format, box/LaTeX fix, markdownlint, and docs-check (FILES='docs/...')"
-	@echo "  analysis CLIs verify-thesis | lessons | price-shocks | passed-tickers | xbrl-fundamentals | insider-activity | audit-gates | triage-brief | decision-attribution | portfolio-kelly | risk-alerts | factor-attribution | calibration-report | belief-gap | parameter-proposals | provenance"
+	@echo "  analysis CLIs verify-thesis | lessons | price-shocks | passed-tickers | xbrl-fundamentals | insider-activity | audit-gates | triage-brief | decision-attribution | portfolio-kelly | risk-alerts | factor-attribution | calibration-report | belief-gap | parameter-proposals | parameter-proposals-review | provenance"
 	@echo "  test-tz       JS suite under UTC− and UTC+ zones (fires TZ regression tests)"
 	@echo "  verify        Lint, type, sec, and tests"
 	@echo "  mutate-js     Scoped JS mutation test (MUTATE=path; manual/scheduled only)"

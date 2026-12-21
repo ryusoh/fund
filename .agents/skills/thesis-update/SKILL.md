@@ -225,9 +225,11 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
       0A: expectations inversion, Kelly sizing inversion, Terminal-PEG anchor,
       EIG driver sensitivities, and hygiene flags).
     - `venv/bin/python -m scripts.analysis.parameter_proposals --ticker <TICKER>`
-      (Step 0A-prop: read-only candidate proposal card for tier-aligned horizon,
-      2-stage `nearTermCagr`/`nearTermYears`, fade `epsCagr`, Terminal-PEG
-      `exitPe`, Macro x Execution `prob`, and guarded Bayesian posteriors).
+      (Step 0A-prop: read-only candidate proposal card; `--interactive` lets
+      the user accept/refuse with `y`/`n`/`q` and writes `data/analysis/<SYM>.json`
+      only — after an accepted run, run `verify_thesis --ticker <TICKER>` first
+      to reconcile `THESIS_MD_SCENARIO_PARITY`, `CHECKPOINT_SCENARIO_PARITY`, and
+      any `TERMINAL_PEG_CONSISTENCY` warning).
     - `venv/bin/python -m scripts.analysis.anki_prior --ticker <TICKER>` (Step
       0B: offline `金融` deck prior brief, failing open cleanly if `~/dev/anki`
       exports are absent). Surfaces **Consolidated** hubs

@@ -1,9 +1,11 @@
-"""Read-only research-to-parameter proposal engine (scripts/analysis/parameter_proposals.py).
+"""Research-to-parameter proposal engine (scripts/analysis/parameter_proposals.py).
 
 Synthesizes deterministic, evidence-backed candidate proposals for scenario
 parameters (horizon, 2-stage nearTermCagr/nearTermYears, fade epsCagr, exitPe,
-and Macro x Execution scenario probabilities) without ever mutating author-owned
-configs or risk_policy.json.
+and Macro x Execution scenario probabilities). Read-only by default; pass
+``--interactive`` to review drifted proposals with y/n/q prompts and persist
+explicitly accepted edits to ``data/analysis/<SYM>.json`` (never mutates
+``risk_policy.json`` or ``docs/thesis/*.md`` automatically).
 
 All outputs are privacy-safe (rates, multiples, probabilities, and ratios only;
 zero dollar balances or share counts).
@@ -36,6 +38,7 @@ from scripts.analysis.belief_gap import (
     _to_positive_finite,
     evaluate_terminal_peg,
     extract_two_stage_growth,
+    infer_position_tier,
     load_analysis_universe,
 )
 from scripts.analysis.parameter_posteriors import (
@@ -89,33 +92,13 @@ def _clamp(value: float, lo: float, hi: float) -> float:
     return min(hi, max(lo, value))
 
 
-def _infer_tier(config: dict[str, Any], policy: dict[str, Any]) -> str | None:
-    if not _active_scenarios(config):
-        return None
-    constraints = _dict(_dict(config, "position"), "constraints")
-    max_w = _to_finite(constraints.get("maxWeight"))
-    if max_w is not None and max_w <= 0:
-        return None
-    caps = _dict(policy, "positionCaps")
-    core_min = _to_finite(caps.get("coreMinIntactProb")) or 0.80
-    disc_min = _to_finite(caps.get("discountMinIntactProb")) or 0.50
-    tip = _to_finite(_dict(config, "belief_state").get("thesis_intact_probability"))
-    if max_w is not None and max_w >= 0.30 - 1e-9:
-        return "broad_etf"
-    if tip is not None and tip >= core_min - 1e-9 and (max_w is None or max_w >= 0.20 - 1e-9):
-        return "core_compounder"
-    if tip is not None and tip >= disc_min - 1e-9:
-        return "cyclical_or_discount"
-    return "probation_watchlist"
-
-
 def _propose_horizon(
     config: dict[str, Any],
     inputs: dict[str, Any],
     policy: dict[str, Any],
 ) -> dict[str, Any]:
     current = int(round(float(inputs["horizon"])))
-    tier = _infer_tier(config, policy)
+    tier = infer_position_tier(config, policy)
     vol = inputs.get("volatility")
     if tier in ("core_compounder", "broad_etf"):
         band = [7, 10]
@@ -377,7 +360,7 @@ def _propose_probabilities(
         k: round(float(_to_finite((smap.get(k) or {}).get("prob")) or 0.0), 4)
         for k in ("bull", "base", "bear")
     }
-    tier = _infer_tier(config, policy)
+    tier = infer_position_tier(config, policy)
     bear_floor = BEAR_PROB_FLOOR_ETF if tier == "broad_etf" else BEAR_PROB_FLOOR_STOCK
     macro_base, macro_source = _resolve_macro_base_probs(sym, config, configs, policy)
     tilt, signal_detail = _compute_evidence_and_checkpoint_tilt(config, evidence_path, as_of)
@@ -686,6 +669,7 @@ def _evaluate_counterfactual(
     if outs is None:
         return None
     summary = _compute_valuation_summary(outs, cf_inputs)
+    cf_tpeg = evaluate_terminal_peg(cf_cfg)
     return {
         "zone": summary["zone"],
         "expectedCagr": round(summary["expectedCagr"], 4),
@@ -695,6 +679,8 @@ def _evaluate_counterfactual(
         "scaledKelly": (
             round(summary["scaledKelly"], 4) if summary["scaledKelly"] is not None else None
         ),
+        "terminalPegStatus": cf_tpeg.get("status"),
+        "terminalPegDetail": cf_tpeg.get("detail") if cf_tpeg.get("status") == "WARN" else None,
     }
 
 
@@ -793,6 +779,8 @@ def propose_ticker_parameters(
             drift_reasons.append(f"BAYESIAN_POSTERIOR(n={len(posteriors)})")
         if posterior_conflicts:
             drift_reasons.append(f"POSTERIOR_CONFLICT(n={len(posterior_conflicts)})")
+        if proposed_val and proposed_val.get("terminalPegStatus") == "WARN":
+            drift_reasons.append("PROPOSED_TPEG_WARN")
         if zone_changed and proposed_val:
             drift_reasons.append(f"ZONE_SHIFT({current_val['zone']}->{proposed_val['zone']})")
         elif cagr_delta is not None and abs(cagr_delta) >= PROPOSAL_CAGR_DRIFT_TRIGGER:
@@ -908,6 +896,8 @@ def format_proposal_report(proposal: dict[str, Any]) -> str:
             f"{prop_v['zone']} ({_fmt_pct(prop_v['expectedCagr'])}, ½K {_fmt_pct(prop_v['scaledKelly'])}) "
             f"[ΔE[CAGR] {_fmt_pct(proposal['expectedCagrDelta'], signed=True)}]"
         )
+        if prop_v.get("terminalPegDetail"):
+            lines.append(f"  ! Proposed Terminal PEG warning: {prop_v['terminalPegDetail']}")
     return "\n".join(lines)
 
 
@@ -982,9 +972,11 @@ def _prompt_decision(
 def _format_followup_command(accepted: list[str]) -> str:
     parts = [
         f"venv/bin/python -m scripts.analysis.sync_configs --ticker {sym}"
+        f" && venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker {sym} --apply --refresh"
         f" && venv/bin/python -m scripts.analysis.verify_thesis --ticker {sym}"
         for sym in accepted
     ]
+    parts.append("venv/bin/pytest tests/python/test_doc_math_parity.py -q")
     return " && ".join(parts)
 
 
@@ -1036,7 +1028,11 @@ def run_interactive_review(
         + (f" | Unreviewed: {', '.join(remaining)}" if remaining else "")
     )
     if accepted:
-        output_fn("Next (sync derived metrics, verify parity & update thesis docs/evidence):")
+        output_fn(
+            "Reminder: accepted edits update data/analysis/<SYM>.json only; "
+            "reconcile docs/thesis/<SYM>.md before committing so THESIS_MD_SCENARIO_PARITY stays green."
+        )
+        output_fn("Next (sync derived metrics, refresh checkpoints, verify parity):")
         output_fn(f"  {_format_followup_command(accepted)}")
     return {"accepted": accepted, "refused": refused, "remaining": remaining}
 

@@ -24,6 +24,7 @@ from scripts.analysis.belief_gap import (
     _active_scenarios,
     evaluate_scenario_consensus_gap,
     evaluate_terminal_peg,
+    infer_position_tier,
     load_analysis_universe,
     resolve_scenario_eps_at_time,
 )
@@ -1292,31 +1293,11 @@ def check_terminal_peg_consistency(config: dict[str, Any]) -> dict[str, Any]:
     return _make_check("TERMINAL_PEG_CONSISTENCY", res["status"], "WARN", res["detail"])
 
 
-def _infer_horizon_tier(config: dict[str, Any], policy: dict[str, Any] | None) -> str | None:
-    if not _active_scenarios(config):
-        return None
-    constraints = _as_dict(_as_dict(config.get("position")).get("constraints"))
-    max_w = _finite_float(constraints.get("maxWeight"))
-    if max_w is not None and max_w <= 0:
-        return None
-    caps_cfg = _as_dict((policy or {}).get("positionCaps"))
-    core_min = _finite_float(caps_cfg.get("coreMinIntactProb")) or 0.80
-    disc_min = _finite_float(caps_cfg.get("discountMinIntactProb")) or 0.50
-    tip = _finite_float(_as_dict(config.get("belief_state")).get("thesis_intact_probability"))
-    if max_w is not None and max_w >= 0.30 - 1e-9:
-        return "broad_etf"
-    if tip is not None and tip >= core_min - 1e-9 and (max_w is None or max_w >= 0.20 - 1e-9):
-        return "core_compounder"
-    if tip is not None and tip >= disc_min - 1e-9:
-        return "cyclical_or_discount"
-    return "probation_watchlist"
-
-
 def check_horizon_tier_alignment(
     config: dict[str, Any], policy: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """Warn when valuation horizon mismatches the ticker's moat/cap tier."""
-    tier = _infer_horizon_tier(config, policy)
+    tier = infer_position_tier(config, policy)
     if tier is None:
         return _make_check("HORIZON_TIER_ALIGNMENT", "SKIP", "WARN", "retired or inactive ticker")
     prefs = _as_dict(_as_dict(config.get("model")).get("preferences"))
