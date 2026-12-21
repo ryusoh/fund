@@ -6,7 +6,7 @@
 # PDD – Investment Thesis
 
 - **Ticker / Name**: PDD – PDD Holdings Inc.
-- **Date**: 2026-12-14 (initiated 2025-11-15)
+- **Date**: 2026-12-21 (initiated 2025-11-15)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (global equity proxy)
 - **Target CAGR (Hurdle)**: 12%
@@ -96,6 +96,7 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
 
 - Management quality:
     - Founder-driven culture (Colin Huang), now delegated to professional management (Co-CEOs Lei Chen and Jiazhen Zhao) with strong operational execution, though financial disclosure remains opaque (single-segment reporting under ASU 2023-07 with no Pinduoduo vs. Temu split, GMV, or quarterly capex line).
+    - No named CFO; finance function is headed by a VP of Finance. On December 9, 2026 (Form 6-K `0001104659-26-135944`), PDD announced VP of Finance Jun Liu (in role since January 2022; Director of Finance 2017–2021) resigned for personal reasons effective December 31, 2026, succeeded internally by Financial Director Jiong Li (CPA, formerly KPMG Advisory China).
     - Management communication has been candid and conservative (repeatedly warning on profit fluctuations during strategic investment cycles).
 - Capital allocation:
     - Exclusively retention- and reinvestment-biased:
@@ -104,7 +105,7 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
     - Structural cash-trapping constraints (FY2025 Form 20-F): Cayman parent holds minimal cash directly, a large share of cash and long-term financial investments sits inside the VIE, substantial net assets are legally restricted under PRC law, no subsidiaries paid dividends to Cayman parent in 2023–2025, and onshore repatriations face SAFE procedures plus up to 10% PRC dividend withholding tax.
 - Alignment:
     - Significant insider ownership (Colin Huang, Tencent, PDD Partnership).
-    - Governance relies on Cayman Foreign Private Issuer exemptions and PDD Partnership board-nomination rights; management explicitly discloses no cash management policy and no present plan to pay dividends — warranting a persistent governance and capital-return discount until policy changes.
+    - Governance relies on Cayman Foreign Private Issuer exemptions and PDD Partnership board-nomination rights; management explicitly discloses no cash management policy and no present plan to pay dividends — warranting a persistent governance and capital-return discount until policy changes. The December 18, 2026 AGM (Form 6-K `0001104659-26-138825`, 99.7% voting power represented) re-elected all five directors with zero capital-return resolution, though minority opposition reached 12.07% against Haifeng Lin and 7.47% against Jiazhen Zhao (vs. 3.34% against independent director Anthony Kam Ping Leung).
 
 ---
 
@@ -394,6 +395,21 @@ Detailed notes can live in separate files under `docs/thesis/PDD/`.
 - Bear evidence file: `docs/thesis/PDD/PDD-bear-evidence.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-21 – Dec 2026 Form 6-K Filings (VP Finance Transition & AGM Results) + Form 144 Check
+
+- Dated market & portfolio snapshot: `$87.51` (`fund_data.json`, refreshed `trailingEps $9.20`), `BUY` zone post-Dec 14 calibration (`E[CAGR] 13.09%`, `Geo 11.26%`, `V_buy $91.87`, `V_fair $118.17`, `½K 28.3%`), held weight `17.9%` vs. human-owned `15.0%` `maxWeight` cap (`CAP_BREACH +2.9%`, `JOURNAL_ACTION_CONFLICT`).
+- Primary SEC EDGAR filings verified verbatim (triggers `FILING:PDD:2026-12-09:6-K` & `FILING:PDD:2026-12-18:6-K`, plus unflagged `2026-12-11` Form 144):
+    - **2026-12-09 Form 6-K (`0001104659-26-135944`):** VP of Finance Jun Liu resigned for personal reasons effective December 31, 2026 (in role since Jan 2022; Director of Finance 2017–2021 per FY2025 20-F Item 6.A). Succeeded internally by Financial Director Jiong Li (CPA, ex-KPMG Advisory China), effective the same date. Signals internal finance continuity ahead of the FY2026 audit cycle, though PDD still lacks a named CFO.
+    - **2026-12-18 Form 6-K (`0001104659-26-138825`):** 2026 virtual AGM results (`5,675,324,668` votes = `99.7%` of total outstanding voting power as of Nov 24 record date). All five ordinary resolutions re-electing directors passed (`Lei Chen 94.60% For / 5.28% Against`, `Jiazhen Zhao 92.34% / 7.47%`, `Anthony Kam Ping Leung 96.47% / 3.34%`, `Haifeng Lin 87.74% / 12.07%`, `George Yong-Boon Yeo 93.15% / 5.93%`) with **zero buyback or dividend resolution**, confirming the Nov 24 AGM notice.
+    - **2026-12-11 Form 144 (`0002155119-26-000002`):** Unflagged founder-affiliate filing by Walnut Street Investment, Ltd. (`10% Stockholder`, BVI entity tied to founder Zheng Huang's family trust via Steam Water Limited per FY2025 20-F Item 6.E, holding 1,134.9M Class A shares). Notice of proposed sale of `950,000` ADSs (`3,800,000` Class A founder's shares acquired `2018-03-05`; `$83.09M` at `$87.46` Dec 10 close; `~0.067%` of `5,693.6M` ordinary shares; intent only, not confirmed execution). Falls outside the Form 4 / director-RSU `insiderActivity` feed (`3` director RSU sales totaling `3,798` ADSs over 365d).
+- Hygiene flags & basis status:
+    - `FWD_EPS_DIVERGENCE` (`$12.61` vs. `$9.20`, `+37.1%`), `EV_MC_DISTORTION` (`0.46×`), and `FCF_EPS_DIVERGENCE` (`9%`) remain resolved per the 2026-12-01 basis audit (FY2027E Non-GAAP consensus rollover and CNY/USD cross-currency distortion; active lessons `[PORTFOLIO/earnings-basis]` and `[PORTFOLIO/fx-currency]` respected — no override to vendor `forwardEps`, no EV/EBITDA or FCF/EV screen reliance).
+    - `pdd-temu-profitability-2026` (`target_date: 2026-12-31`, `p = 0.15`) remains unresolved ahead of target date / FY2026 20-F Note 15.
+- Scenario & thesis impact:
+    - **Neutral** (mild governance/capital-return conservatism reinforcement). Scenarios (`20/55/25`, `14%/8%/0%`, `15×/12×/8.5×`), `thesis_intact_probability` (`0.55`), and `position.constraints.maxWeight` (`0.15`, human-owned) all unchanged.
+- Action:
+    - **HOLD** (0 shares changed; **flag `CAP_BREACH` `17.9%` vs. `15.0%` cap** as a portfolio-policy trim candidate to `≤15.0%` for human review). Next scheduled review remains `2027-03-31` (Q4 2026 earnings) or earlier on a final EC DSA Art. 35 order.
 
 #### 2026-12-14 – Scenario Calibration Audit (Ex-Cash Parity & Falsifier Alignment)
 
