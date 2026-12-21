@@ -117,7 +117,7 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.25
+    - `growth.epsCagr`: 0.25 (2-stage: `nearTermCagr` `0.5817` × `2.0y` → `0.25` fade)
     - `valuation.exitPe`: 24
 
 #### 4.2.1 Narrative (world description)
@@ -146,7 +146,7 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.14
+    - `growth.epsCagr`: -0.0383 (2-stage: `nearTermCagr` `0.4717` × `2.0y` → `-0.0383` digestion fade to `$16.76` FY31 normalized EPS)
     - `valuation.exitPe`: 17
 
 #### 4.3.1 Narrative (world description)
@@ -161,7 +161,7 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`0.14`): Reflects genuine 2027 scaling off the `$8.70` 4Q-trailing base followed by post-peak cycle digestion rather than extrapolating 90% YoY growth linearly for five years.
+- EPS CAGR rationale (`-0.0383`): Stage-2 post-2027 digestion fade after `+47.2%/yr` Stage-1 ramp (`$8.70` → `$18.84` Y2), landing exactly on `$16.76` FY31 normalized Operating EPS (`~14.0%` blended 5Y CAGR; `17x` reflects normalized trough-cycle EMS/JDM multiple).
 - Exit PE rationale (`17`): Modest premium over legacy commodity EMS bands (`10x–15x`) for HPS/JDM engineering mix, while staying below `VT`/`GOOG`/`NVDA` (`20x`) given `85%` customer concentration and capital intensity.
 
 #### 4.3.4 Evidence & supporting material (Base)

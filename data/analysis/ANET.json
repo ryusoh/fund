@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T05:38:50.459527+00:00",
+        "asOf": "2026-12-21T11:11:32.051287+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 229.68,
         "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2026-12-21T05:38:43.496550+00:00",
+        "marketDataUpdatedAt": "2026-12-21T11:10:47.367719+00:00",
         "evToEbitda": 51.1713,
         "eps": 3.84,
         "price": 226.2,
@@ -140,11 +140,11 @@
             "growth": {
                 "epsCagr": 0.25,
                 "epsCagrSigma": null,
-                "nearTermCagr": 0.3918,
+                "nearTermCagr": 0.3301,
                 "nearTermYears": 2.0
             },
             "valuation": {
-                "exitPe": 49.2,
+                "exitPe": 48.0,
                 "exitPeSigma": null
             },
             "notes": "Ethernet becomes default AI fabric; Arista is leading AI Ethernet vendor with strong AI share, solid classic DC growth, and accelerating campus; margins stay best-in-class."
@@ -155,13 +155,13 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.0521,
+                "epsCagr": 0.0883,
                 "epsCagrSigma": null,
                 "nearTermCagr": 0.2301,
                 "nearTermYears": 2.0
             },
             "valuation": {
-                "exitPe": 32.8,
+                "exitPe": 32.0,
                 "exitPeSigma": null
             },
             "notes": "AI networking is large but shared among ANET/NVDA/Cisco/ODMs; classic DC grows ~10–12%; campus grows mid-teens; margins normalize slightly below peak but remain strong.",
@@ -224,6 +224,7 @@
                 "netMargin": 0.39,
                 "sharesM": 1280.0,
                 "derivedEps": 7.49,
+                "horizonYears": 5.0,
                 "falsifiers": [
                     "anet-ai-fabrics-fy26",
                     "anet-campus-fy26",
@@ -246,22 +247,22 @@
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 20.5,
+                "exitPe": 20.0,
                 "exitPeSigma": null
             },
             "notes": "Hyperscaler capex slows after AI boom; NVDA/white-box/in-house designs take share; campus penetration disappoints; Arista becomes a slow-growing cyclical with some margin compression."
         }
     ],
     "derived": {
-        "expectedCagr": 0.0383,
-        "expectedMultiple": 1.2066,
+        "expectedCagr": 0.0778,
+        "expectedMultiple": 1.6895,
         "fairValueRange": [
             100.0,
             130.0
         ],
         "kelly": {
-            "fullKelly": 0.0,
-            "scaledKelly": 0.0
+            "fullKelly": 0.0005,
+            "scaledKelly": 0.0003
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
@@ -444,111 +445,155 @@
         },
         {
             "id": "checkpoint:ANET:fy2027:base",
-            "claim": "FY2027 EPS >= 4.42 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 4.72 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 4.42,
+            "modeled_value": 4.72,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:ANET:fy2028:base",
-            "claim": "FY2028 EPS >= 5.08 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 5.81 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 5.08,
+            "modeled_value": 5.81,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:ANET:fy2029:base",
-            "claim": "FY2029 EPS >= 5.84 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 6.32 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 5.84,
+            "modeled_value": 6.32,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:ANET:fy2030:base",
-            "claim": "FY2030 EPS >= 6.72 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 6.88 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 6.72,
+            "modeled_value": 6.88,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:ANET:fy2031:base",
-            "claim": "FY2031 EPS >= 7.72 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 7.49 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 7.72,
+            "modeled_value": 7.49,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2032:base",
+            "claim": "FY2032 EPS >= 8.15 (base-path checkpoint)",
+            "target_date": "2032-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 8.15,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2033:base",
+            "claim": "FY2033 EPS >= 8.87 (base-path checkpoint)",
+            "target_date": "2033-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 8.87,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:ANET:fy2027:bull",
-            "claim": "FY2027 EPS >= 4.8 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 5.11 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 4.8,
+            "modeled_value": 5.11,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:ANET:fy2028:bull",
-            "claim": "FY2028 EPS >= 6.0 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 6.79 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 6.0,
+            "modeled_value": 6.79,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:ANET:fy2029:bull",
-            "claim": "FY2029 EPS >= 7.5 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 8.49 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 7.5,
+            "modeled_value": 8.49,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:ANET:fy2030:bull",
-            "claim": "FY2030 EPS >= 9.38 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 10.61 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 9.38,
+            "modeled_value": 10.61,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:ANET:fy2031:bull",
-            "claim": "FY2031 EPS >= 11.72 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 13.27 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.72,
+            "modeled_value": 13.27,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2032:bull",
+            "claim": "FY2032 EPS >= 16.59 (bull-path checkpoint)",
+            "target_date": "2032-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 16.59,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:ANET:fy2033:bull",
+            "claim": "FY2033 EPS >= 20.73 (bull-path checkpoint)",
+            "target_date": "2033-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 20.73,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         }

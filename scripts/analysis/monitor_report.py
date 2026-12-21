@@ -15,8 +15,15 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from scripts.analysis.belief_gap import (
+    _active_scenarios,
+    evaluate_terminal_peg,
+    extract_two_stage_growth,
+)
 from scripts.analysis.calibration_report import compute_brier_summary
+from scripts.analysis.parameter_proposals import propose_ticker_parameters
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
+from scripts.analysis.verify_thesis import check_thesis_md_scenario_parity
 
 DEFAULT_FRESHNESS_SLAS: dict[str, int] = {
     "TWRR": 5,
@@ -569,6 +576,131 @@ def build_calibration_pulse(
     }
 
 
+def _format_probs_compact(config: dict[str, Any]) -> str:
+    smap = {str(s.get("id") or "").lower(): s for s in _active_scenarios(config)}
+    parts: list[str] = []
+    for sid in ("bull", "base", "bear"):
+        prob = (smap.get(sid) or {}).get("prob")
+        if isinstance(prob, (int, float)) and not isinstance(prob, bool):
+            parts.append(f"{round(float(prob) * 100)}")
+        else:
+            return "n/a"
+    return "/".join(parts)
+
+
+def _format_base_path_compact(base_scen: dict[str, Any], horizon: float) -> str:
+    raw_growth = base_scen.get("growth")
+    growth: dict[str, Any] = raw_growth if isinstance(raw_growth, dict) else {}
+    fade = growth.get("epsCagr")
+    if not isinstance(fade, (int, float)) or isinstance(fade, bool):
+        return "n/a"
+    near_cagr, near_years = extract_two_stage_growth(growth, horizon)
+    if near_cagr is not None and near_years is not None:
+        return f"{near_cagr:+.1%}×{near_years:g}y → {float(fade):+.1%}"
+    return f"{float(fade):+.1%}"
+
+
+def _build_single_parameter_row(
+    sym: str,
+    cfg: dict[str, Any],
+    configs: dict[str, dict[str, Any]],
+    policy: dict[str, Any],
+    analysis_dir: Path,
+    as_of: datetime.date,
+    current_weight: float,
+    repo_root: Path | None,
+) -> dict[str, Any] | None:
+    active = _active_scenarios(cfg)
+    if not active:
+        return None
+    smap = {str(s.get("id") or "").lower(): s for s in active}
+    base_scen = smap.get("base")
+    if base_scen is None:
+        return None
+    prefs = ((cfg.get("model") or {}).get("preferences")) or {}
+    horizon_raw = prefs.get("horizon")
+    horizon = (
+        float(horizon_raw) if isinstance(horizon_raw, (int, float)) and horizon_raw > 0 else 5.0
+    )
+    tpeg_eval = evaluate_terminal_peg(cfg)
+    metrics = tpeg_eval.get("metrics") or {}
+    flags: list[str] = []
+    if tpeg_eval.get("status") == "WARN":
+        flags.append("TERMINAL_PEG")
+    if repo_root is not None and (repo_root / "docs" / "thesis" / f"{sym}.md").is_file():
+        md_check = check_thesis_md_scenario_parity(sym, cfg, repo_root=repo_root)
+        if md_check.get("status") == "FAIL":
+            flags.append("MD_DRIFT")
+    try:
+        prop = propose_ticker_parameters(
+            sym,
+            configs,
+            {},
+            analysis_dir=analysis_dir,
+            policy=policy,
+            as_of=as_of,
+            snapshot_only=True,
+        )
+        for reason in prop.get("driftReasons") or []:
+            if reason == "TERMINAL_PEG_REANCHOR":
+                continue
+            flags.append(str(reason))
+    except (KeyError, ValueError, OSError):
+        pass
+    dedup_flags = list(dict.fromkeys(flags))
+    return {
+        "symbol": sym,
+        "currentWeight": current_weight,
+        "horizon": int(round(horizon)),
+        "probs": _format_probs_compact(cfg),
+        "basePath": _format_base_path_compact(base_scen, horizon),
+        "baseExitPe": metrics.get("baseExitPe"),
+        "terminalPeg": metrics.get("terminalPeg"),
+        "terminalPegWarn": tpeg_eval.get("status") == "WARN",
+        "warrantedBand": metrics.get("warrantedExitPeBand"),
+        "flags": dedup_flags,
+    }
+
+
+def build_parameter_rows(
+    reports: list[dict[str, Any]],
+    configs: dict[str, dict[str, Any]],
+    policy: dict[str, Any],
+    analysis_dir: Path,
+    as_of: datetime.date,
+    *,
+    repo_root: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Build privacy-safe per-ticker scenario parameter and proposal-drift rows."""
+    weights = {
+        str(r.get("symbol") or "").upper(): float(r.get("currentWeight") or 0.0) for r in reports
+    }
+    inferred_root = repo_root
+    if inferred_root is None and len(analysis_dir.parents) >= 2:
+        inferred_root = analysis_dir.parents[1]
+    rows: list[dict[str, Any]] = []
+    for sym in sorted(
+        configs,
+        key=lambda s: (-weights.get(s.upper(), 0.0), s.upper()),
+    ):
+        cfg = configs.get(sym)
+        if not isinstance(cfg, dict):
+            continue
+        row = _build_single_parameter_row(
+            sym.upper(),
+            cfg,
+            configs,
+            policy,
+            analysis_dir,
+            as_of,
+            weights.get(sym.upper(), 0.0),
+            inferred_root,
+        )
+        if row is not None:
+            rows.append(row)
+    return rows
+
+
 def build_daily_snapshot(
     *,
     reports: list[dict[str, Any]],
@@ -591,6 +723,7 @@ def build_daily_snapshot(
             performance_series, root_data_dir / "output" / "ratios.txt"
         ),
         "universe": build_universe_rows(reports, configs, analysis_dir),
+        "parameters": build_parameter_rows(reports, configs, policy, analysis_dir, as_of),
         "riskBudget": build_risk_budget_summary(
             reports, policy, sector_allocations, ticker_metadata, historical_prices
         ),
@@ -797,12 +930,47 @@ def _render_calibration_and_freshness_lines(
     return lines
 
 
+def _render_parameter_lines(rows: list[dict[str, Any]]) -> list[str]:
+    if not rows:
+        return []
+    flagged = sum(1 for r in rows if r.get("flags"))
+    lines = [
+        "<details>",
+        f"<summary>Scenario Parameters &amp; Proposal Drift ({len(rows)} tickers, {flagged} flagged)</summary>",
+        "",
+        "| Ticker | H | Probs (B/Ba/Be) | Base Path (S1 → Fade) | Exit P/E (Term PEG) | H-Model Band | Drift / Parity |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for r in rows:
+        sym = r["symbol"] if r["currentWeight"] > 0 else f"{r['symbol']} (WL)"
+        pe = r.get("baseExitPe")
+        peg = r.get("terminalPeg")
+        if isinstance(pe, (int, float)) and isinstance(peg, (int, float)):
+            bang = "!" if r.get("terminalPegWarn") else ""
+            pe_str = f"`{pe:.1f}x` (`{peg:.2f}{bang}`)"
+        else:
+            pe_str = "n/a"
+        band = r.get("warrantedBand")
+        if isinstance(band, list) and len(band) == 2:
+            band_str = f"`{band[0]:.1f}x–{band[1]:.1f}x`"
+        else:
+            band_str = "n/a"
+        drift = ", ".join(r.get("flags") or []) or "—"
+        lines.append(
+            f"| `{sym}` | `{r['horizon']}y` | `{r['probs']}` | `{r['basePath']}` | "
+            f"{pe_str} | {band_str} | {drift} |"
+        )
+    lines.extend(["", "</details>", ""])
+    return lines
+
+
 def render_daily_snapshot_markdown(snapshot: dict[str, Any]) -> str:
     """Render all daily report sections as clean, privacy-safe Markdown."""
     sections: list[str] = []
     sections.extend(_render_performance_lines(snapshot.get("performance") or {}))
     sections.extend(_render_catalyst_lines(snapshot.get("catalysts") or []))
     sections.extend(_render_universe_lines(snapshot.get("universe") or []))
+    sections.extend(_render_parameter_lines(snapshot.get("parameters") or []))
     sections.extend(_render_risk_budget_lines(snapshot.get("riskBudget") or {}))
     sections.extend(_render_screener_lines(snapshot.get("screener") or []))
     sections.extend(

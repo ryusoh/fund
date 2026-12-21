@@ -206,7 +206,7 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.25
+    - `growth.epsCagr`: 0.25 (2-stage: `nearTermCagr` `0.3301` × `2.0y` → `0.25` fade on `7y` horizon)
     - `valuation.exitPe`: 48
 
 #### 4.2.1 Narrative (world description)
@@ -263,7 +263,7 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.15
+    - `growth.epsCagr`: 0.0883 (2-stage: `nearTermCagr` `0.2301` × `2.0y` → `0.0883` fade on `7y` horizon; hits `$7.49` driver target at Y5)
     - `valuation.exitPe`: 32
 
 #### 4.3.1 Narrative (world description)

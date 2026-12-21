@@ -122,7 +122,7 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.22
+    - `growth.epsCagr`: 0.22 (2-stage: `nearTermCagr` `0.365` × `2.0y` → `0.22` fade)
     - `valuation.exitPe`: 28
 
 #### 4.2.1 Narrative (world description)
@@ -151,7 +151,7 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.12
+    - `growth.epsCagr`: 0.0296 (2-stage: `nearTermCagr` `0.265` × `2.0y` → `0.0296` fade to `$14.60` Y5 driver EPS)
     - `valuation.exitPe`: 20
 
 #### 4.3.1 Narrative (world description)
@@ -167,7 +167,7 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`0.12`): Explicitly models post-peak normalization from `$362B` TTM revenue and `66.9%` operating margin as custom silicon takes inference share.
+- EPS CAGR rationale (`0.0296`): Stage-2 post-Rubin normalization fade after `+26.5%/yr` Stage-1 ramp (`$8.36` → `$13.38` Y2), landing exactly on `$14.60` Y5 driver EPS (`~11.8%` blended 5Y CAGR) as custom silicon takes inference share.
 - Exit PE rationale (`20`): Mature mega-cap semiconductor/systems multiple reflecting moderated EPS compounding, capital-intensive leasing, and lingering governance/antitrust discounts.
 
 #### 4.3.4 Evidence & supporting material (Base)

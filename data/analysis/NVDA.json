@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-18T14:26:45.090833+00:00",
+        "asOf": "2026-12-21T11:12:04.284380+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 137.77,
-        "eps": 9.31,
+        "price": 141.22,
+        "eps": 9.54,
         "forwardEps": 16.6224,
-        "pe": 14.7981,
-        "forwardPe": 8.2882,
+        "pe": 14.8029,
+        "forwardPe": 8.4957,
         "pegRatio": 0.15,
         "beta": 2.318,
-        "marketCap": 3306480205824.0,
-        "enterpriseValue": 3268461985792.0,
+        "marketCap": 3389279961088.0,
+        "enterpriseValue": 3351262003200.0,
         "ebitda": 243280003072.0,
         "dividendYield": 0.73,
         "currency": "USD",
-        "fiftyDayAverage": 175.9236,
-        "twoHundredDayAverage": 199.1405,
-        "averageVolume": 221778720.0,
-        "averageDailyVolume10Day": 294161020.0,
+        "fiftyDayAverage": 174.1384,
+        "twoHundredDayAverage": 198.9299,
+        "averageVolume": 224278453.0,
+        "averageDailyVolume10Day": 297754090.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 118.25,
-        "marketDataUpdatedAt": "2026-12-18T14:26:38.812376+00:00",
-        "evToEbitda": 13.435,
+        "marketDataUpdatedAt": "2026-12-21T11:12:02.500327+00:00",
+        "evToEbitda": 13.7753,
         "nextEarningsDate": "2026-11-17",
         "consensusEpsCagr2y": 0.9883,
         "netShareChange3y": -0.0074,
@@ -116,7 +116,7 @@
         }
     },
     "risk": {
-        "volatility": 0.5496,
+        "volatility": 0.5487,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -238,12 +238,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1869,
-        "expectedMultiple": 2.3549,
+        "expectedCagr": 0.2031,
+        "expectedMultiple": 2.5208,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.3379,
-            "scaledKelly": 0.1689
+            "fullKelly": 0.359,
+            "scaledKelly": 0.1795
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
@@ -365,113 +365,113 @@
         },
         {
             "id": "checkpoint:NVDA:fy2027:base",
-            "claim": "FY2027 EPS >= 9.36 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 10.58 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 9.36,
+            "modeled_value": 10.58,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2028:base",
-            "claim": "FY2028 EPS >= 10.49 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 13.38 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.49,
+            "modeled_value": 13.38,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2029:base",
-            "claim": "FY2029 EPS >= 11.75 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 13.77 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.75,
+            "modeled_value": 13.77,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2030:base",
-            "claim": "FY2030 EPS >= 13.15 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 14.18 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.15,
+            "modeled_value": 14.18,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2031:base",
-            "claim": "FY2031 EPS >= 14.73 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 14.6 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.73,
+            "modeled_value": 14.6,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2027:bull",
-            "claim": "FY2027 EPS >= 10.2 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 11.41 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.2,
+            "modeled_value": 11.41,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:NVDA:fy2028:bull",
-            "claim": "FY2028 EPS >= 12.44 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 15.58 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.44,
+            "modeled_value": 15.58,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:NVDA:fy2029:bull",
-            "claim": "FY2029 EPS >= 15.18 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 19.0 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 15.18,
+            "modeled_value": 19.0,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:NVDA:fy2030:bull",
-            "claim": "FY2030 EPS >= 18.52 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 23.18 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 18.52,
+            "modeled_value": 23.18,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:NVDA:fy2031:bull",
-            "claim": "FY2031 EPS >= 22.59 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 28.28 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 22.59,
+            "modeled_value": 28.28,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         }
     ],
     "decision_journal": [

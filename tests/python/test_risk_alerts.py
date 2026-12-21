@@ -824,3 +824,80 @@ def test_daily_snapshot_renders_all_sections_and_preserves_privacy(tmp_path: Pat
     assert "`TSM`" in body
     assert "Calibration & Pipeline Health" in body
     assert "$" not in body
+
+
+def test_parameter_table_renders_two_stage_tpeg_and_md_drift(tmp_path: Path) -> None:
+    from scripts.analysis import monitor_report
+
+    analysis_dir = tmp_path / "data" / "analysis"
+    thesis_dir = tmp_path / "docs" / "thesis"
+    analysis_dir.mkdir(parents=True)
+    thesis_dir.mkdir(parents=True)
+    # Thesis doc still says epsCagr 0.15 while JSON has 0.0883 -> MD_DRIFT
+    (thesis_dir / "ANET.md").write_text(
+        "### 4.2 Bull Case\n- `prob`: 0.20\n- `growth.epsCagr`: 0.25\n- `valuation.exitPe`: 48\n"
+        "### 4.3 Base Case\n- `prob`: 0.55\n- `growth.epsCagr`: 0.15\n- `valuation.exitPe`: 32\n"
+        "### 4.4 Bear Case\n- `prob`: 0.25\n- `growth.epsCagr`: 0.05\n- `valuation.exitPe`: 20\n",
+        encoding="utf-8",
+    )
+    configs = {
+        "ANET": {
+            "symbol": "ANET",
+            "market": {
+                "price": 220.0,
+                "eps": 3.84,
+                "fcfConversion": 0.68,
+                "sbcAdjustedFcfPerShare": 2.60,
+                "volatility": 0.55,
+            },
+            "risk": {"volatility": 0.55},
+            "position": {"shares": 10.0, "constraints": {"maxWeight": 0.25}},
+            "model": {"preferences": {"horizon": 7, "targetCagr": 0.12}},
+            "belief_state": {"thesis_intact_probability": 0.80, "as_of": "2026-12-21"},
+            "scenarios": [
+                {
+                    "id": "bull",
+                    "name": "Bull",
+                    "prob": 0.20,
+                    "macroState": "ai_capex_boom",
+                    "growth": {"epsCagr": 0.25, "nearTermCagr": 0.33, "nearTermYears": 2.0},
+                    "valuation": {"exitPe": 48.0},
+                },
+                {
+                    "id": "base",
+                    "name": "Base",
+                    "prob": 0.55,
+                    "macroState": "ai_capex_normal",
+                    "growth": {"epsCagr": 0.0883, "nearTermCagr": 0.23, "nearTermYears": 2.0},
+                    "valuation": {"exitPe": 32.0},
+                },
+                {
+                    "id": "bear",
+                    "name": "Bear",
+                    "prob": 0.25,
+                    "macroState": "ai_capex_bust",
+                    "growth": {"epsCagr": 0.05},
+                    "valuation": {"exitPe": 20.0},
+                },
+            ],
+        }
+    }
+    rows = monitor_report.build_parameter_rows(
+        [{"symbol": "ANET", "currentWeight": 0.30}],
+        configs,
+        _base_policy(),
+        analysis_dir,
+        datetime.date(2026, 12, 21),
+    )
+    assert len(rows) == 1
+    assert rows[0]["horizon"] == 7
+    assert rows[0]["probs"] == "20/55/25"
+    assert "+23.0%×2y → +8.8%" in rows[0]["basePath"]
+    assert "MD_DRIFT" in rows[0]["flags"]
+    assert "TERMINAL_PEG" in rows[0]["flags"]
+
+    md = monitor_report.render_daily_snapshot_markdown({"parameters": rows})
+    assert "Scenario Parameters &amp; Proposal Drift (1 tickers, 1 flagged)" in md
+    assert "`32.0x` (`3.62!`)" in md
+    assert "MD_DRIFT" in md
+    assert "$" not in md

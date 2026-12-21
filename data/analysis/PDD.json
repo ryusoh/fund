@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T05:52:33.264770+00:00",
+        "asOf": "2026-12-21T11:12:37.657530+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -38,7 +38,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-21T05:52:26.008956+00:00",
+        "marketDataUpdatedAt": "2026-12-21T11:12:29.761159+00:00",
         "evToEbitda": 3.6534,
         "eps": 9.2,
         "price": 87.51,
@@ -182,12 +182,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1309,
-        "expectedMultiple": 1.8502,
+        "expectedCagr": 0.1468,
+        "expectedMultiple": 1.984,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.5662,
-            "scaledKelly": 0.2831
+            "fullKelly": 0.6694,
+            "scaledKelly": 0.3347
         }
     },
     "belief_state": {
@@ -270,113 +270,113 @@
         },
         {
             "id": "checkpoint:PDD:fy2027:base",
-            "claim": "FY2027 EPS >= 9.8 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 10.34 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 9.8,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:PDD:fy2028:base",
-            "claim": "FY2028 EPS >= 10.58 (base-path checkpoint)",
-            "target_date": "2028-12-31",
-            "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 10.58,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:PDD:fy2029:base",
-            "claim": "FY2029 EPS >= 11.43 (base-path checkpoint)",
-            "target_date": "2029-12-31",
-            "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 11.43,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:PDD:fy2030:base",
-            "claim": "FY2030 EPS >= 12.34 (base-path checkpoint)",
-            "target_date": "2030-12-31",
-            "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 12.34,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:PDD:fy2031:base",
-            "claim": "FY2031 EPS >= 13.33 (base-path checkpoint)",
-            "target_date": "2031-12-31",
-            "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 13.33,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:PDD:fy2027:bull",
-            "claim": "FY2027 EPS >= 10.34 (bull-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 10.34,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2028:base",
+            "claim": "FY2028 EPS >= 11.63 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 11.63,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2029:base",
+            "claim": "FY2029 EPS >= 12.56 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.56,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2030:base",
+            "claim": "FY2030 EPS >= 13.57 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 13.57,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2031:base",
+            "claim": "FY2031 EPS >= 14.65 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 14.65,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:PDD:fy2027:bull",
+            "claim": "FY2027 EPS >= 10.9 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.9,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2028:bull",
-            "claim": "FY2028 EPS >= 11.79 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 12.91 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.79,
+            "modeled_value": 12.91,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2029:bull",
-            "claim": "FY2029 EPS >= 13.44 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 14.71 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.44,
+            "modeled_value": 14.71,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2030:bull",
-            "claim": "FY2030 EPS >= 15.32 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 16.77 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 15.32,
+            "modeled_value": 16.77,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2031:bull",
-            "claim": "FY2031 EPS >= 17.46 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 19.12 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 17.46,
+            "modeled_value": 19.12,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-14 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
         }
     ],
     "decision_journal": [
