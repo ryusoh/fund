@@ -1,3 +1,4 @@
+import fs from 'fs';
 import {
     getCagrText,
     getAnnualReturnText,
@@ -204,6 +205,59 @@ describe('static stats', () => {
             expect(
                 buildRatioTextFromSeries({ '^LZ': [{ date: '2024-01-01', value: 1 }] })
             ).toBeNull();
+        });
+    });
+
+    describe('parity with Python-generated output files', () => {
+        const parseTableRows = (text) =>
+            text
+                .split('\n')
+                .filter((line) => line.startsWith('| ') && !line.includes('Series'))
+                .filter((line) => !line.includes('Year') && !line.includes('Period'))
+                .filter((line) => !line.includes('Years'))
+                .map((line) =>
+                    line
+                        .slice(1, -1)
+                        .split('|')
+                        .map((cell) => cell.trim().replace(/^-0\.00%$/, '+0.00%'))
+                )
+                .filter((cells) => cells.length > 1);
+
+        const loadParityFixtures = () => {
+            const seriesMap = JSON.parse(
+                fs.readFileSync('data/output/performance_series.json', 'utf8')
+            );
+            const rfLines = fs
+                .readFileSync('data/rf_daily_rates.csv', 'utf8')
+                .trim()
+                .split(/\r?\n/)
+                .slice(1);
+            const rfEntries = rfLines
+                .map((line) => {
+                    const [date, rate] = line.split(',');
+                    return { date: date.trim(), rate: Number(rate) };
+                })
+                .filter((entry) => entry.date && Number.isFinite(entry.rate));
+            return { seriesMap, rfEntries };
+        };
+
+        it('matches cagr.txt, annual_returns.txt, and ratios.txt row-for-row', () => {
+            const { seriesMap, rfEntries } = loadParityFixtures();
+
+            const cagrExpected = fs.readFileSync('data/output/cagr.txt', 'utf8');
+            expect(parseTableRows(buildCagrTextFromSeries(seriesMap))).toEqual(
+                parseTableRows(cagrExpected)
+            );
+
+            const returnsExpected = fs.readFileSync('data/output/annual_returns.txt', 'utf8');
+            expect(parseTableRows(buildAnnualReturnTextFromSeries(seriesMap))).toEqual(
+                parseTableRows(returnsExpected)
+            );
+
+            const ratiosExpected = fs.readFileSync('data/output/ratios.txt', 'utf8');
+            expect(parseTableRows(buildRatioTextFromSeries(seriesMap, rfEntries))).toEqual(
+                parseTableRows(ratiosExpected)
+            );
         });
     });
 });
