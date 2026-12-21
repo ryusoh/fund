@@ -261,7 +261,7 @@ describe('drawCompositionChart', () => {
 
         const ctx = { canvas: { offsetWidth: 800, offsetHeight: 600 } };
         const chartManager = {};
-        await drawCompositionChart(ctx, chartManager, 0);
+        await drawCompositionChart(ctx, chartManager);
 
         expect(chartLayouts.composition).toBeNull();
     });
@@ -276,7 +276,9 @@ describe('drawCompositionChart', () => {
             fill: jest.fn(),
             stroke: jest.fn(),
         };
-        jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(layerCtxStub);
+        jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+            /** @type {any} */ (layerCtxStub)
+        );
         mockCtx.drawImage = jest.fn();
         mockCtx.getTransform = () => ({ a: 2 });
 
@@ -311,7 +313,9 @@ describe('drawCompositionChart', () => {
             fill: jest.fn(),
             stroke: jest.fn(),
         };
-        jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(layerCtxStub);
+        jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+            /** @type {any} */ (layerCtxStub)
+        );
         mockCtx.drawImage = jest.fn();
         mockCtx.getTransform = () => ({ a: 2 });
 
@@ -356,7 +360,9 @@ describe('drawCompositionChart', () => {
             fill: jest.fn(),
             stroke: jest.fn(),
         };
-        jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(layerCtxStub);
+        jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+            /** @type {any} */ (layerCtxStub)
+        );
         mockCtx.drawImage = jest.fn();
         mockCtx.getTransform = () => ({ a: 2 });
 
@@ -373,6 +379,109 @@ describe('drawCompositionChart', () => {
         expect(mockCtx.drawImage).toHaveBeenCalledTimes(2);
         expect(mockState.chartLayouts.compositionAbs).toBeDefined();
         expect(mockState.chartLayouts.composition).toBeNull();
+    });
+
+    it('invalidates the static layer cache when realtime composition mutates data in place', async () => {
+        const layerCtxStub = {
+            scale: jest.fn(),
+            beginPath: jest.fn(),
+            moveTo: jest.fn(),
+            lineTo: jest.fn(),
+            closePath: jest.fn(),
+            fill: jest.fn(),
+            stroke: jest.fn(),
+        };
+        jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+            /** @type {any} */ (layerCtxStub)
+        );
+        mockCtx.drawImage = jest.fn();
+        mockCtx.getTransform = () => ({ a: 2 });
+
+        const sharedData = {
+            dates: ['2023-01-01', '2023-01-02'],
+            total_values: [1000, 2000],
+            composition: { AAPL: [100, 100] },
+        };
+        /** @type {((data?: any) => void) | null} */
+        let capturedOnRealtimeUpdate = null;
+        const { loadCompositionSnapshotData } =
+            await import('../../../../../js/transactions/dataLoader.js');
+        jest.mocked(loadCompositionSnapshotData).mockImplementation(async (options) => {
+            capturedOnRealtimeUpdate = options?.onRealtimeUpdate || null;
+            return sharedData;
+        });
+
+        const coreModule = await import('../../../../../js/transactions/chart/core.js');
+        const { drawCompositionAbsoluteChart } =
+            await import('../../../../../js/transactions/chart/renderers/composition.js');
+
+        mockChartManager.update = jest.fn(() => {
+            drawCompositionAbsoluteChart(mockCtx, mockChartManager);
+        });
+
+        drawCompositionAbsoluteChart(mockCtx, mockChartManager);
+        await new Promise(process.nextTick);
+        expect(coreModule.drawAxes).toHaveBeenCalledTimes(1);
+        expect(mockState.chartLayouts.compositionAbs.dates).toHaveLength(2);
+
+        // Mutate the cached payload in place the way scheduleRealtimeSnapshotMerge does.
+        sharedData.dates.push('2023-01-03');
+        sharedData.total_values.push(2500);
+        sharedData.composition.AAPL.push(100);
+        if (capturedOnRealtimeUpdate) {
+            capturedOnRealtimeUpdate();
+        }
+        await new Promise(process.nextTick);
+
+        expect(coreModule.drawAxes).toHaveBeenCalledTimes(2);
+        expect(mockState.chartLayouts.compositionAbs.dates).toEqual([
+            '2023-01-01',
+            '2023-01-02',
+            '2023-01-03',
+        ]);
+        expect(mockState.chartLayouts.compositionAbs.stackMaxValue).toBe(2500);
+    });
+
+    it('invalidates the static layer cache when realtime FX mutates in place', async () => {
+        const layerCtxStub = {
+            scale: jest.fn(),
+            beginPath: jest.fn(),
+            moveTo: jest.fn(),
+            lineTo: jest.fn(),
+            closePath: jest.fn(),
+            fill: jest.fn(),
+            stroke: jest.fn(),
+        };
+        jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+            /** @type {any} */ (layerCtxStub)
+        );
+        mockCtx.drawImage = jest.fn();
+        mockCtx.getTransform = () => ({ a: 2 });
+
+        const fxEntry = {
+            map: new Map([['2023-01-02', 7]]),
+            sorted: [{ date: '2023-01-02', ts: Date.parse('2023-01-02') }],
+        };
+        mockState.transactionState.selectedCurrency = 'CNY';
+        mockState.transactionState.fxRatesByCurrency = { CNY: fxEntry };
+
+        const coreModule = await import('../../../../../js/transactions/chart/core.js');
+        const { drawCompositionAbsoluteChart } =
+            await import('../../../../../js/transactions/chart/renderers/composition.js');
+
+        drawCompositionAbsoluteChart(mockCtx, mockChartManager);
+        await new Promise(process.nextTick);
+        expect(coreModule.drawAxes).toHaveBeenCalledTimes(1);
+
+        // Mutate fxRatesByCurrency in place the way mergeRealtimeIntoFxRates does.
+        const { clearFxRateCache } = await import('../../../../../js/transactions/utils.js');
+        fxEntry.map.set('2023-01-02', 7.2);
+        clearFxRateCache();
+        drawCompositionAbsoluteChart(mockCtx, mockChartManager);
+        await new Promise(process.nextTick);
+
+        expect(coreModule.drawAxes).toHaveBeenCalledTimes(2);
+        expect(mockState.chartLayouts.compositionAbs.stackMaxValue).toBe(14400);
     });
 
     it('bails out and clears the layout when the plot area has no size', async () => {

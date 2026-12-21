@@ -172,6 +172,23 @@ function resolveChartMetrics(canvas) {
     };
 }
 
+function buildDataFingerprint(data, valueMode, selectedCurrency) {
+    const dates = Array.isArray(data?.dates) ? data.dates : [];
+    const lastIdx = dates.length - 1;
+    const lastDate = lastIdx >= 0 ? dates[lastIdx] : '';
+    const totalValues = Array.isArray(data?.total_values) ? data.total_values : [];
+    const lastTotal = lastIdx >= 0 ? (totalValues[lastIdx] ?? '') : '';
+    let fxStamp = '';
+    if (valueMode === 'absolute' && selectedCurrency !== 'USD') {
+        const fxEntry = transactionState.fxRatesByCurrency?.[selectedCurrency];
+        if (fxEntry?.sorted?.length && fxEntry?.map) {
+            const lastFxDate = fxEntry.sorted[fxEntry.sorted.length - 1].date;
+            fxStamp = `${lastFxDate}:${fxEntry.map.get(lastFxDate) ?? ''}`;
+        }
+    }
+    return `${dates.length}:${lastDate}:${lastTotal}:${fxStamp}`;
+}
+
 function buildStaticCacheKey(
     valueMode,
     selectedCurrency,
@@ -180,7 +197,8 @@ function buildStaticCacheKey(
     explicitTickerFilters,
     canvasWidth,
     canvasHeight,
-    dpr
+    dpr,
+    dataFingerprint
 ) {
     return [
         valueMode,
@@ -192,6 +210,7 @@ function buildStaticCacheKey(
         canvasWidth,
         canvasHeight,
         dpr,
+        dataFingerprint,
     ].join('|');
 }
 
@@ -648,7 +667,8 @@ function renderCompositionChartWithMode(ctx, chartManager, data, options = {}) {
         explicitTickerFilters,
         canvasWidth,
         canvasHeight,
-        dpr
+        dpr,
+        buildDataFingerprint(data, valueMode, selectedCurrency)
     );
     const cachedLayer = findMatchingCompositionLayer(staticCacheKey, data);
     if (cachedLayer) {
@@ -847,7 +867,10 @@ function drawCompositionChartLoader(ctx, chartManager, valueMode) {
     compositionDataLoading = true;
     loadCompositionSnapshotData({
         realtime: false,
-        onRealtimeUpdate: () => chartManager.update(),
+        onRealtimeUpdate: () => {
+            compositionStaticLayerCache = null;
+            chartManager.update();
+        },
     })
         .then((data) => {
             if (!data) {
