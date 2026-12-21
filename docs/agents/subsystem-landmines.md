@@ -149,10 +149,12 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   `~/dev/anki/data/cloudflare/` are private R2 data — never transcribe them into
   git-tracked `fund` docs, code, tests, or `data/`. Keep local aliases, caches,
   and staged card JSONLs under gitignored `.agents/state/`. `graph_data.json`
-  quantizes directed PageRank to `1e-06` and under-links long CJK prose
-  fronts, while unbounded 2-hop BFS hits super-hubs; `anki_prior.py` /
-  `anki_screener_seed.py` use composite centrality `max(PR_pct, deg_pct)` and
-  degree-dampened bounded hops (re-check live with `make anki-diag`). In
+  computes per-deck directed PageRank (`tol=1e-12`, rounded to `1e-10`), though
+  more than half of `金融` notes sit on the zero-in-degree teleportation floor
+  and long CJK prose fronts stay under-linked, while unbounded 2-hop BFS hits
+  super-hubs; `anki_prior.py` / `anki_screener_seed.py` use composite centrality
+  `max(PR_pct, deg_pct)` and degree-dampened bounded hops (re-check live with
+  `make anki-diag`). In
   `screener.py`, `yfinance` corrupts `enterpriseValue` when
   `financialCurrency != currency` and `yfinance.screen()` returns 5-letter OTC
   `*F` duplicates; `make anki-competence` exports derived per-ticker
