@@ -247,7 +247,7 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
 - AI build-out and networking intensity are very large.
 - Arista is already winning fast-port and AI share.
 - Campus is a big market; single-digit share is enough for multi-billion revenue.
-- Combined, revenue and margin assumptions support EPS CAGR around 28% (matching the JSON bull scenario).
+- Combined, revenue and margin assumptions support EPS CAGR around 25% (matching the JSON bull scenario).
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
@@ -308,7 +308,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 | Services (PCS/subscriptions)          | FY26 estimate × 1.15⁴ | $1.7634B × 1.15⁴ | **$3.1B**    | 9M'26 actual $1,295.8M + flat-Q4 assumption $467.6M (Q3 SEC Ex-99.1); estimate, not guidance                                             |
 
 - **Derived**: revenue $24.585B (FY2030) × net margin 39% ÷ 1,280M diluted shares (Q4'26 guide; approximately flat) = **EPS ~$7.49**.
-- **Reconciliation**: ~22.2% EPS CAGR from actual FY2025 EPS of **$2.75** — above the scenario's `epsCagr` 0.18. Q3 passed the first revenue/margin reconciliation, but the scenario stays at 0.18: this driver CAGR is FY2025→FY2030, not the engine's rolling-five-year CAGR, and the build still embeds unproven terminal AI share and management's FY2027 targets. The gap remains documented upside rather than being silently capitalized into the scenario.
+- **Reconciliation**: ~22.2% EPS CAGR from actual FY2025 EPS of **$2.75** — above the scenario's `epsCagr` 0.15. Q3 passed the first revenue/margin reconciliation, and the FY2030 driver output ($7.49) aligns numerically with the current 5-year rolling base path ($3.73 × 1.15⁵ = $7.50) — however, that alignment is a horizon coincidence (FY2030 is ~4y away from Dec 2026 vs rolling 5y reaching late FY2031), and the build still embeds unproven terminal AI share and management's FY2027 targets. Roll the driver build forward to FY2031 upon FY2026 10-K publication (Feb 2027).
 - **Falsification drivers** (registered as dated predictions, swept by `prediction_sweeper.py`): `anet-ai-fabrics-fy26` (≥$3.5B), `anet-campus-fy26` (≥$1.25B), `anet-fy26-revenue-guide` (≥$12.6B), `anet-third-10pct-customer-fy26`, `anet-fy27-revenue-guide` (≥$18.5B), `anet-fy27-ai-fabrics` (≥$7B), `anet-fy27-campus` (≥$2B).
 
 #### 4.3.3 Why these numbers are reasonable
@@ -317,7 +317,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
     - AI tailwind, but competitive.
     - Campus accretive, not explosive.
     - Some pricing pressure but margins remain above peers.
-- This yields EPS CAGR around 18% (matching the JSON base scenario).
+- This yields EPS CAGR around 15% (matching the JSON base scenario).
 
 #### 4.3.4 Evidence & supporting material (Base)
 
@@ -363,7 +363,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 
 - Networking history includes long capex hangovers and price wars.
 - Customer concentration makes share loss from a few large decisions hurt.
-- EPS CAGR around 8% (matching the JSON bear scenario) reflects sluggish revenue and some margin compression.
+- EPS CAGR around 5% (matching the JSON bear scenario) reflects sluggish revenue and some margin compression.
 
 #### 4.4.4 Evidence & supporting material (Bear)
 
@@ -385,12 +385,12 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 ## 5. Quantitative Summary & Model Check
 
 - Expected annualized return (CAGR): live value in `derived.expectedCagr` (`data/analysis/ANET.json`, auto-recomputed by `sync_configs` from refreshed price, EPS and scenario parameters).
-- Expected exit multiple: ~30x probability-weighted across 38x / 28x / 20x (a function of scenario parameters only — does not drift with price; the 5-year expected price multiple lives in `derived.expectedMultiple`)
-- Fair value range today: ~100–130 USD per share (base-case band; a scenario-parameter output, not a market-data echo)
+- Expected exit multiple: ~32.2x probability-weighted across 48x / 32x / 20x (a function of scenario parameters only — does not drift with price; the 5-year expected price multiple lives in `derived.expectedMultiple`)
+- Fair value range today: ~100–130 USD per share (historical thesis band; live `V_buy` / `V_fair` are computed dynamically by the engine in `belief_gap.py` and the analysis lab)
 
 - Kelly outputs:
-    - Full Kelly weight: live value in `derived.kelly.fullKelly` (recently mid single digits).
-    - Scaled Kelly weight (× kellyScale = 0.5): live value in `derived.kelly.scaledKelly` (recently ~2.5–3.5%).
+    - Full Kelly weight: live value in `derived.kelly.fullKelly`.
+    - Scaled Kelly weight (× kellyScale = 0.5): live value in `derived.kelly.scaledKelly`.
 
 ### 5.1 Interpretation vs benchmark and hurdle
 
@@ -399,7 +399,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 
 - Commentary:
     - Compare the live `derived.expectedCagr` against the 6.5% benchmark and 12% hurdle after every market-data refresh; do not carry a pre-earnings expected return forward after new actuals.
-    - Upside depends on some combination of: (a) the bull outcome (“AI Ethernet champion”) being realised or getting repriced sooner, and/or (b) the market sustaining a structurally higher exit multiple than the probability-weighted ~30x we are using here.
+    - Upside depends on some combination of: (a) the bull outcome (“AI Ethernet champion”) being realised or getting repriced sooner, and/or (b) the market sustaining a structurally higher exit multiple than the probability-weighted ~32.2x we are using here.
     - Downside in the bear case remains meaningful (slower growth plus multiple compression toward ~20x); going materially above live scaled-Kelly sizing is a discretionary conviction call rather than what the math alone recommends.
 
 ---
@@ -497,12 +497,27 @@ Detailed notes live under `docs/thesis/ANET/`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-21 – FEP belief-gap audit: OVERVALUED + CAP_BREACH (`30.9%` vs `0.0%` ½K), Unanchored Sizing Drift
+
+- What happened:
+    - Ran `/thesis-update ANET gap` (`belief_gap --ticker ANET`, `risk_alerts`, `portfolio_kelly`) at **$226.20** (`data/fund_data.json`; Friday `sync_configs` **$219.67** on `2026-12-18`), following a `+15.88%` (`+2.05σ`) weekly jump (`2026-12-07 → 2026-12-14`) alongside `CBRS` (`+34.4%`), `AEHR` (`+22.9%`), and `CLS` (`+18.3%`).
+    - **Zone & Sizing:** `OVERVALUED` (`E[CAGR] 3.23%`, `Geo -0.14%`, `V_buy $150.44`, `V_fair $193.51`, `Rec wt 0.0%`, `½K 0.0%`) at **30.9%** weight — tripping **`CAP_BREACH`** (`> 25.0% + 2.5%`), **`CAP_POLICY_DRIFT`** (even the `25%` human-owned cap implies `14.2%–14.5%` bear NAV hit at `-56.7%` to `-57.9%` vs `$95.21` bear terminal, breaching `risk_policy.json` `10% + 2%`; max weight `≤ 17.3%–20.7%` at `$226.20`), and **`JOURNAL_ACTION_CONFLICT`** (`HOLD` vs `+30.9%` sizing gap). Portfolio `ai_capex` cluster stands at **55.8%** (near `60%` warn cap; `-33.9%` vs Base in `ai_capex_bust`), and Joint BRB (capped) allocates **0.0% ANET / 15.0% NVDA / 30.0% VT / 35.5% CASH**.
+    - **Step 0 hygiene triage & 4-quarter SEC operating-EPS bridge:**
+        - `FWD_EPS_DIVERGENCE` (`$6.07` vs `$3.73`, `+62.6%`): Q3 10-Q Note 6 (`s_0002_c18`) confirms TTM GAAP diluted EPS **$3.73** (`Q4'25 $0.75 + 9M'26 $2.98`); MD&A (`s_0003_c04`) confirms 9M'26 `Other` income jumped to **$144.1M** (`$135.8M` Q3) from strategic-investment gains (`~$0.09/sh` after-tax at `19.1%` ETR → **operating GAAP EPS `~$3.64`**). Counterfactuals at `$226.20`: TTM Non-GAAP `$3.91` (`RICH`, `4.20%`, `½K 0.0%`), FY2026E `$4.38` (`FAIR`, `6.60%`, `½K 0.0%`), FY2027E `forwardEps` `$6.07` (`BUY`, `13.79%`, `½K 8.0%` — rejected: double-counts `~13m` growth and trips `FCF_EPS_DIVERGENCE` at `43%` SBC-adj FCF/EPS).
+        - `STREET_REVISION_SHIFT` (`FY+1 +17.5% 90d, 28↑/0↓ 30d`): Reflects Q3'26 print repricing (`~$18.5B` FY27 guide), not new Dec 2026 revisions (`FY+1 30d = +0.48%`, `FY0 30d = -0.01%`).
+        - **Implied market expectations** (on `$3.73` GAAP vs `20/55/25`, `25/15/5%`, `48/32/20x`): `V_buy` (`12%`) requires `p_bear* -33.9%`, `g_base* 32.2%`, or `exitPe* 64.4x`; `V_fair` (`6.5%`) requires `p_bear* 5.2%`, `g_base* 21.9%`, or `exitPe* 42.9x`; `σ* = n/a` and `Δg_kelly* = +27.2%/yr`.
+    - **External catalysts & insider check (Dec 2026):** No new Arista 8-K/10-K/10-Q. At Wells Fargo TMT Summit (`2026-12-07`), CFO reiterated FY2027 `38–40%` / `~$18.5B` guide, `$7B` AI fabrics, `62–64%` GM, `~49%` op margin (scale-up excluded from 2027). Broadcom Q4 FY2026 (`2026-12-09`) reported `$35.44B` revenue (`+97% YoY`), `$22.3B` AI semi (`+245% YoY`), fastest-ever Tomahawk 6 (`100T`) ramp, and `$125B` FY2027 AI guide — reinforcing broad AI-Ethernet beta. Form 4 `90d 0B/121S` (`-2,297,471` sh) reflects scheduled Rule 10b5-1 sales (Bechtolsheim trust 300k sh Dec 3 + 300k sh Dec 15 under Feb 20, 2026 plan, `>178M` sh retained; COO Todd Nightingale 1,250 sh mid-Dec under Sep 11, 2026 plan).
+- Impact on scenarios:
+    - **Bull `0.20` / Base `0.55` / Bear `0.25`, EPS CAGRs (`25%/15%/5%`), exit P/Es (`48x/32x/20x`), Base `drivers`, and `thesis_intact_probability` (`0.80`) unchanged.** Gap regime classified as **Unanchored Sizing Drift**. Reconciled stale prose in §4.2.3, §4.3.2a, §4.3.3, §4.4.3, and §5 to match `ANET.json` (`32.2x` weighted exit P/E).
+- Action:
+    - **TRIM (governance recommendation logged, `shares_changed: 0`, pending user execution).** Every defensible EPS basis yields `½K = 0.0%` at `$226.20` while weight breaches both `maxWeight` (`25%`) and `risk_policy` bear-NAV-loss budget (`10% + 2%`). User decision required on trim size and whether to lower human-owned `maxWeight` (`CAP_POLICY_DRIFT`). Scheduled review remains `2027-02-15`.
+
 #### 2026-12-14 – Scenario calibration audit & Base driver drift reconciliation
 
 - What happened:
     - Cross-sectional audit (`verify_thesis.py`) flagged `DRIVER_EPS_DRIFT` (`-12.2%`, `driverEPS $7.49` vs `18%` CAGR `$8.53`), `PROB_SKEW_GUARD` (`35/50/15` bull-skew), and `EXIT_PE_ANCHOR_DRIFT` (`Bull 38x` well below current `50.8x` and historical P25 `47.2x`).
 - Impact on scenarios:
-    - Aligned scenarios to Bull `0.25` (`25%` / `48x`), Base `0.55` (`15%` / `32x`, reconciling with existing `$7.49` `derivedEps` to `-0.1%` drift), and Bear `0.20` (`5%` / `20x`).
+    - Aligned scenarios to Bull `0.25` (`25%` / `48x`), Base `0.55` (`15%` / `32x`, reconciling with existing `$7.49` `derivedEps` to `-0.1%` drift), and Bear `0.20` (`5%` / `20x`). Follow-on recalibration (`f57bf8020`) shifted Bull `0.25 → 0.20` and Bear `0.20 → 0.25` to match live §4.2–4.4 and `ANET.json`.
 
 #### 2026-12-14 – Cross-ticker read-through from CLS onboarding (Dell'Oro 3Q 2026 & 1.6T HPS/scale-up competition)
 

@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-18T14:26:18.398182+00:00",
+        "asOf": "2026-12-21T05:38:50.459527+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,27 +29,27 @@
     },
     "market": {
         "forwardEps": 6.0657,
-        "pe": 58.8928,
-        "forwardPe": 36.2149,
+        "pe": 58.9062,
+        "forwardPe": 37.2915,
         "beta": 1.601,
-        "marketCap": 277531590656.0,
-        "enterpriseValue": 263172587520.0,
+        "marketCap": 285781622784.0,
+        "enterpriseValue": 271422603264.0,
         "ebitda": 5304200192.0,
         "currency": "USD",
-        "fiftyTwoWeekHigh": 219.97,
+        "fiftyTwoWeekHigh": 229.68,
         "fiftyTwoWeekLow": 115.42,
-        "marketDataUpdatedAt": "2026-12-18T14:26:12.254899+00:00",
-        "evToEbitda": 49.6159,
-        "eps": 3.73,
-        "price": 219.67,
-        "fiftyDayAverage": 187.1272,
-        "twoHundredDayAverage": 173.5106,
-        "averageVolume": 7212236.0,
-        "averageDailyVolume10Day": 6977650.0,
+        "marketDataUpdatedAt": "2026-12-21T05:38:43.496550+00:00",
+        "evToEbitda": 51.1713,
+        "eps": 3.84,
+        "price": 226.2,
+        "fiftyDayAverage": 187.4318,
+        "twoHundredDayAverage": 173.9447,
+        "averageVolume": 7338946.0,
+        "averageDailyVolume10Day": 7889350.0,
         "pegRatio": 1.36,
         "dividendYield": 0.0,
         "nextEarningsDate": "2026-11-03",
-        "consensusEpsCagr2y": 0.6262,
+        "consensusEpsCagr2y": 0.5796,
         "fcfPerShare": 2.9281,
         "sbcAdjustedFcfPerShare": 2.615,
         "fcfConversion": 1.1017,
@@ -116,7 +116,7 @@
         }
     },
     "risk": {
-        "volatility": 0.6034,
+        "volatility": 0.602,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -250,7 +250,7 @@
     ],
     "derived": {
         "expectedCagr": 0.0383,
-        "expectedMultiple": 1.2069,
+        "expectedMultiple": 1.2066,
         "fairValueRange": [
             100.0,
             130.0
@@ -271,7 +271,8 @@
             "Supply planning supports the raised outlook: non-cancellable purchase commitments were $11.4B, of which $9.3B is expected within 12 months; management reports long-term silicon, PCB and memory agreements [Q3 10-Q; official call captions].",
             "AI breadth and ecosystem: EtherLink exceeded 100 cumulative customers by Q2'26; AMD, Arm, Broadcom, d-Matrix, Meta, Microsoft and Qualcomm are named partners in open rack-scale architectures [Q2'26 call; Q3'26 SEC Ex-99.1 p1].",
             "EOS NetDL software stickiness demonstrated across top tier-1 cloud titans.",
-            "Ultra Ethernet Consortium (UEC) standardization solidifies multi-vendor Ethernet fabric traction."
+            "Ultra Ethernet Consortium (UEC) standardization solidifies multi-vendor Ethernet fabric traction.",
+            "Ecosystem demand corroborated (Dec 2026): at Wells Fargo TMT Summit (2026-12-07), CFO reiterated FY2027 38-40% growth (~$18.5B), ~$7B AI fabrics, 62-64% GM, and ~49% op margin (scale-up excluded from 2027); Broadcom Q4 FY2026 (2026-12-09) reported AI semi revenue $22.3B (+245% YoY), fastest-ever Tomahawk 6 (100T) ramp, and $125B FY2027 AI outlook, reinforcing high-speed Ethernet AI fabric adoption."
         ],
         "evidence_against": [
             "Customer concentration ROSE: top-2 end customers 42% of FY2025 revenue (16% + 26%), up from 35% in FY2024 — management expects at least three and perhaps four 10% customers in FY2026, but this remains shipment-dependent and unconfirmed until the 10-K [10-K s_0003_c09; Q3'26 captions 1488-1509].",
@@ -281,7 +282,8 @@
             "Guidance remains supply-constrained with about two quarters of visibility; not every FY2027 order has been placed, so supply execution remains a direct revenue risk [Q3'26 official call captions].",
             "Bullwhip exposure increased: Q3 inventory rose 26.6% QoQ to $3,209.8M and purchase commitments rose 17.5% to $11.4B, while deferred revenue slipped 0.4% to $6,839.5M; evaluation inventory reached $874.3M versus $403.7M at FY2025 year-end [Q3'26 SEC Ex-99.1 p5; Q3 10-Q; confirm pass 80%].",
             "Anchor customers are building exit ramps: Meta extended its Broadcom custom-silicon partnership through 2029; Microsoft-authored SONiC added 800GbE; white-box market growing ~18.5% CAGR (secondary estimate).",
-            "Capital-return pause: zero buybacks in 9M 2026 versus $983.0M in the prior-year period; diluted-share assumptions should remain flat rather than assume 1-2% annual shrinkage [Q3'26 SEC Ex-99.1 pp3,6]."
+            "Capital-return pause: zero buybacks in 9M 2026 versus $983.0M in the prior-year period; diluted-share assumptions should remain flat rather than assume 1-2% annual shrinkage [Q3'26 SEC Ex-99.1 pp3,6].",
+            "Quality-of-earnings and insider signals: Q3 10-Q MD&A confirms $144.1M 9M'26 Other income ($135.8M Q3) largely from non-operating strategic-investment gains (after-tax ~$0.09/sh at 19.1% ETR), while 9M SBC totaled $379.4M ($1.7B unamortized) and Form 4 shows zero open-market insider buys (90d 0B/121S, net -2,297,471 sh, including scheduled 10b5-1 sales)."
         ],
         "open_questions": [
             "How much of the $8.6B RPO converts on schedule, and how do evaluation inventory and $9.3B near-term purchase commitments convert into cash without acceptance delays?",
@@ -290,7 +292,7 @@
             "What do third-party share data (Dell'Oro/Crehan/IDC) show for exact Spectrum-X vs EtherLink port and revenue share percentages in 2026–2027 AI back-end builds after adjusting for Arista's deferred revenue, and how does Meta split Vera Rubin networking between Spectrum-X and EtherLink?",
             "Does the FY2026 10-K disclose a third >=10% customer (prediction anet-third-10pct-customer-fy26)?"
         ],
-        "as_of": "2026-12-14T00:00:00Z",
+        "as_of": "2026-12-21T00:00:00Z",
         "thesis_intact_probability": 0.8
     },
     "reviewed_filings": [
@@ -666,6 +668,25 @@
                 "shared_ai_ethernet_winner": 0.55,
                 "ai_ethernet_champion": 0.25,
                 "capex_hangover_odm_bite": 0.2
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/ANET.md"
+        },
+        {
+            "date": "2026-12-21",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "situation": "FEP Belief-Gap audit (/thesis-update ANET gap) — Regime: Unanchored Sizing Drift (logged governance TRIM recommendation pending user execution; no trade executed). At $226.20 static_fund_data ($219.67 Friday sync 2026-12-18; +15.88% / +2.05σ week of 2026-12-07->12-14 alongside CBRS +34.4%, AEHR +22.9%, CLS +18.3% on Broadcom Q4 FY26 Tomahawk 6 / $125B FY27 AI guide and JPMorgan Analyst Focus List $270 PT), ANET sits in OVERVALUED (E[CAGR] 3.23%, Geo -0.14%, V_buy $150.44, V_fair $193.51, ½K 0.0%, Rec wt 0.0%) and weighs 30.9% (CAP_BREACH vs 25.0% cap + 2.5% deadband). 4-quarter SEC operating-EPS bridge confirms Q4'25 $0.75 + 9M'26 $2.98 = $3.73 TTM GAAP diluted EPS (Q3 10-Q Note 6 s_0002_c18), and stripping $144.1M 9M'26 Other income (strategic-investment gains, MD&A s_0003_c04; ~$0.09/sh after-tax at 19.1% ETR) puts operating GAAP EPS at ~$3.64. Counterfactuals at $226.20: TTM Non-GAAP $3.91 -> RICH (4.20%, ½K 0.0%); FY26E $4.38 -> FAIR (6.60%, ½K 0.0%); FY27E forwardEps $6.07 -> BUY (13.79%, ½K 8.0%, but double-counts ~13m growth and triggers FCF_EPS_DIVERGENCE at 43% SBC-adj FCF/EPS). Implied expectations vs 20/55/25 (25/15/5%, 48/32/20x): V_buy requires p_bear* -33.9%, g_base* 32.2%, or exitPe* 64.4x; V_fair requires p_bear* 5.2%, g_base* 21.9%, or exitPe* 42.9x; σ* n/a (E[CAGR] < 6.5% benchmark) and Δg_kelly* +27.2%/yr. CAP_POLICY_DRIFT flagged for human sign-off: even the 25% cap bears 14.2%-14.5% NAV loss in Bear (-56.7% to -57.9% vs $95.21 terminal), breaching risk_policy 10%+2% budget (maxW <=17.3%-20.7% at $226.20). Joint BRB (capped) allocates 0.0% ANET, 15.0% NVDA, 30.0% VT, 35.5% CASH (ai_capex cluster currently 55.8%, -33.9% vs Base in ai_capex_bust). Form 4 90d 0B/121S (-2.30M sh) verified as scheduled 10b5-1 sales (Bechtolsheim trust Feb 2026 plan, Nightingale Sep 2026 plan). Scenarios (0.20/0.55/0.25) and thesis_intact_probability (0.80) unchanged; human-owned maxWeight (0.25) untouched.",
+            "alternatives_rejected": [
+                "Set overrides.eps = $6.07 (FY2027E forwardEps) to move ANET from OVERVALUED to BUY (rejected: double-counts ~13 months of growth in a rolling 5y model, triggers FCF_EPS_DIVERGENCE at 43% SBC-adj FCF/EPS, and still yields only 8.0% ½K vs 30.9% held).",
+                "Raise scenario EPS CAGRs or exit P/Es after Broadcom Q4 FY26 Tomahawk 6 ramp and Wells Fargo TMT Summit (rejected: Wells Fargo reiterated existing Q3 guidance with scale-up excluded from 2027, and FY+1 30d consensus revision is only +0.48%; no new primary Arista filing).",
+                "Silently lower position.constraints.maxWeight from 0.25 to ~0.17 to clear CAP_POLICY_DRIFT (rejected: risk_policy.json and maxWeight are human-owned; surfaced for human sign-off instead).",
+                "Keep action as HOLD while OVERVALUED and CAP_BREACH persist (rejected: every defensible EPS basis yields ½K = 0.0% and E[CAGR] trails the 6.5% benchmark; logging TRIM with shares_changed=0 aligns journal posture with risk gates pending user execution)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered and FY2027 ~$18.5B outlook holds; multiple compresses or grows into price while sizing remains governed by TRIM plan": 0.55,
+                "AI-fabric beat-and-raise / scale-up inflection pulls FY2028+ earnings forward enough to justify >40x forward-free valuation": 0.25,
+                "Capex digestion, ODM/Spectrum-X share bite, or bullwhip triggers >35-55% drawdown against concentrated 30.9% weight": 0.2
             },
             "review_date": "2027-02-15",
             "artifact_path": "docs/thesis/ANET.md"
