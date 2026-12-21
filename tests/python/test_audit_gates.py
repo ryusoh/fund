@@ -76,9 +76,27 @@ def _setup_audit_repo(
         "model": {"preferences": {"horizon": 5, "kellyScale": kelly_scale}},
         "market": {"eps": 5.0},
         "scenarios": [
-            {"id": "bull", "name": "Bull", "prob": 0.3, "growth": {"epsCagr": 0.2}},
-            {"id": "base", "name": "Base", "prob": 0.5, "growth": {"epsCagr": 0.1}},
-            {"id": "bear", "name": "Bear", "prob": 0.2, "growth": {"epsCagr": 0.0}},
+            {
+                "id": "bull",
+                "name": "Bull",
+                "prob": 0.3,
+                "growth": {"epsCagr": 0.2},
+                "valuation": {"exitPe": 25.0},
+            },
+            {
+                "id": "base",
+                "name": "Base",
+                "prob": 0.5,
+                "growth": {"epsCagr": 0.1},
+                "valuation": {"exitPe": 20.0},
+            },
+            {
+                "id": "bear",
+                "name": "Bear",
+                "prob": 0.2,
+                "growth": {"epsCagr": 0.0},
+                "valuation": {"exitPe": 15.0},
+            },
         ],
         "predictions": preds,
         "decision_journal": [
