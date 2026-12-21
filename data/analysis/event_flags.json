@@ -1,27 +1,6 @@
 {
-  "generatedAt": "2026-12-21T14:51:42.834887+00:00",
+  "generatedAt": "2026-12-21T14:57:32.980116+00:00",
   "flags": [
-    {
-      "ticker": "TSM",
-      "kind": "filing",
-      "form": "6-K",
-      "date": "2026-12-17",
-      "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000878/a20261217.htm"
-    },
-    {
-      "ticker": "TSM",
-      "kind": "filing",
-      "form": "6-K",
-      "date": "2026-12-16",
-      "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000876/tsmcazagm20261216.htm"
-    },
-    {
-      "ticker": "TSM",
-      "kind": "filing",
-      "form": "6-K",
-      "date": "2026-12-10",
-      "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000870/tsm-revenue20261210.htm"
-    },
     {
       "ticker": "VT",
       "kind": "review-date",

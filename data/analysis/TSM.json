@@ -213,9 +213,19 @@
             "note": "Q3 2026 official transcript: FY2026 growth and CapEx, overseas dilution, N2/A14 roadmap, AI-demand and capital-efficiency commentary."
         },
         {
-            "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000878/",
+            "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000878/a20261217.htm",
             "reviewed_date": "2026-12-21",
-            "note": "6-K filed 2026-12-17: estimated US$22.6bn Texas 2nm fab capital expenditure."
+            "note": "6-K filed 2026-12-17: Texas 2nm fab with estimated total project capital expenditure of US$22.6bn; already reflected in overseas-dilution, FCF-conversion, and incremental-ROIC risk, so no scenario change."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000876/tsmcazagm20261216.htm",
+            "reviewed_date": "2026-12-21",
+            "note": "6-K filed 2026-12-16: TSMC Arizona shareholder resolutions elected directors and left the board unchanged; routine subsidiary governance with no thesis impact."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000870/tsm-revenue20261210.htm",
+            "reviewed_date": "2026-12-21",
+            "note": "6-K filed 2026-12-10: November revenue NT$561.907bn (-4.3% MoM, +63.5% YoY) and January-November revenue NT$5,047.524bn (+45.3% YoY); existing demand evidence retained with no scenario change."
         }
     ],
     "predictions": [
