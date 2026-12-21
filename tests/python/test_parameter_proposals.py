@@ -194,6 +194,44 @@ def test_proposed_terminal_peg_warning_surfaced_on_fade_drop(tmp_path: Path) -> 
     assert "! Proposed Terminal PEG warning:" in parameter_proposals.format_proposal_report(prop)
 
 
+def test_bull_stage1_idempotent_and_high_peg_never_reanchors_upward(tmp_path: Path) -> None:
+    cfg = _make_ticker_config(
+        "IDEMP",
+        price=200.0,
+        eps=8.0,
+        horizon=5,
+        cagrs=(0.25, 0.03, -0.05),
+        exit_pes=(28.0, 20.0, 15.0),
+        fy1_eps=16.0,
+        fcf_conv=0.85,
+        sbc_fcf=7.0,
+        derived_eps=14.60,
+    )
+    # High AI-peak historical multiples must NOT push exitPe upward on a rich Terminal PEG WARN
+    cfg["market"]["historicalMultiples"] = {
+        "peP25": 32.0,
+        "peMedian": 44.0,
+        "peP75": 51.0,
+        "peP90": 55.0,
+    }
+    cfg["scenarios"][0]["growth"]["nearTermCagr"] = 0.365
+    cfg["scenarios"][0]["growth"]["nearTermYears"] = 2.0
+    cfg["scenarios"][1]["growth"]["nearTermCagr"] = 0.265
+    cfg["scenarios"][1]["growth"]["nearTermYears"] = 2.0
+
+    prop = parameter_proposals.propose_ticker_parameters(
+        "IDEMP", {"IDEMP": cfg}, {"IDEMP": 200.0}, analysis_dir=tmp_path, policy={}
+    )
+    by_id = {s["id"]: s for s in prop["scenarios"]}
+    assert by_id["bull"]["nearTermCagr"]["proposed"] == pytest.approx(0.365)
+    assert by_id["bull"]["nearTermCagr"]["source"] == "existing_two_stage"
+    assert by_id["base"]["nearTermCagr"]["proposed"] == pytest.approx(0.265)
+    assert prop["terminalPegStatus"] == "WARN"
+    assert by_id["base"]["exitPe"]["proposed"] < 20.0
+    assert by_id["bull"]["exitPe"]["proposed"] < 28.0
+    assert by_id["bear"]["exitPe"]["proposed"] < 15.0
+
+
 def test_cyclical_horizon_shortening_and_low_stability_damping(tmp_path: Path) -> None:
     cfg = _make_ticker_config(
         "CLS",

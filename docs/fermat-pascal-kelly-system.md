@@ -655,9 +655,10 @@ $$
       against `data/analysis/risk_policy.json`, persists state-diffed
       `data/analysis/alerts.json`, and — together with
       `scripts/analysis/monitor_report.py` (which renders the daily
-      performance strip, 14-day catalyst calendar, tracked universe board, risk
-      budget/correlation telemetry, top `NEW` `FAT_PITCH` screener highlights,
-      and calibration/pipeline health table) — keeps the rolling GitHub Issue
+      performance strip, 14-day catalyst calendar, tracked universe board,
+      scenario parameters &amp; proposal-drift table (including `MD_DRIFT` and
+      Terminal PEG flags), risk budget/correlation telemetry, top `NEW`
+      `FAT_PITCH` screener highlights, and calibration/pipeline health table) — keeps the rolling GitHub Issue
       (`[Monitor] Active Portfolio & Pipeline Alerts`, label `monitor`) open
       and refreshed daily via `.github/workflows/analysis-sync.yml` (with
       edge-triggered comments on transitions),

@@ -476,13 +476,33 @@ def _propose_exit_pe_map(
     pe_p25 = _to_positive_finite(hm.get("peP25"))
     pe_p90 = _to_positive_finite(hm.get("peP90"))
 
+    band_raw = tpeg_metrics.get("warrantedExitPeBand")
+    band_low = (
+        _to_positive_finite(band_raw[0])
+        if isinstance(band_raw, list) and len(band_raw) == 2
+        else None
+    )
+    band_high = (
+        _to_positive_finite(band_raw[1])
+        if isinstance(band_raw, list) and len(band_raw) == 2
+        else None
+    )
+
     anchor_pe = warranted
-    if warranted is not None and pe_med is not None:
+    if band_high is not None and base_pe > band_high:
+        # Too rich vs. H-model: never blend upward toward an AI-peak historical median.
+        candidates = [c for c in (warranted, pe_med) if c is not None]
+        anchor_pe = min(candidates) if candidates else None
+    elif band_low is not None and base_pe < band_low:
+        # Over-penalized compounder: never blend downward below warranted / P25.
+        candidates = [c for c in (warranted, pe_p25) if c is not None]
+        anchor_pe = max(candidates) if candidates else None
+    elif warranted is not None and pe_med is not None:
         anchor_pe = 0.5 * warranted + 0.5 * pe_med
     elif pe_med is not None:
         anchor_pe = pe_med
     if anchor_pe is not None:
-        if pe_p25 is not None:
+        if pe_p25 is not None and not (band_high is not None and base_pe > band_high):
             anchor_pe = max(anchor_pe, 0.5 * pe_p25)
         if pe_p90 is not None:
             anchor_pe = min(anchor_pe, pe_p90)
@@ -507,6 +527,10 @@ def _propose_exit_pe_map(
         if tpeg_warn and anchor_pe is not None and base_pe > 0:
             ratio = cur_pe / base_pe
             moved = 0.5 * cur_pe + 0.5 * (anchor_pe * ratio)
+            if band_high is not None and base_pe > band_high:
+                moved = min(moved, cur_pe)
+            elif band_low is not None and base_pe < band_low:
+                moved = max(moved, cur_pe)
             out[sid] = {
                 "current": cur_pe,
                 "proposed": round(moved, 1),
@@ -556,6 +580,11 @@ def _build_scenario_proposals(
                 scen_near = round(_clamp(mean_n, STAGE1_MIN_CAGR, STAGE1_MAX_CAGR), 4)
                 scen_ny = cur_ny if cur_ny is not None else STAGE1_DEFAULT_YEARS
                 scen_stage1_src = "bayesian_posterior"
+        elif cur_near is not None and cur_ny is not None:
+            # Preserve existing per-scenario Stage-1 so repeated runs stay idempotent.
+            scen_near = round(cur_near, 4)
+            scen_ny = cur_ny
+            scen_stage1_src = "existing_two_stage"
         elif base_near is not None and base_ny is not None:
             if sid == "bear":
                 # Never inflate Bear Stage-1 from bullish Street consensus; keep Bear conservative
