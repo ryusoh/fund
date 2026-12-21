@@ -138,7 +138,9 @@
             "macroState": "china_stimulus",
             "growth": {
                 "epsCagr": 0.14,
-                "epsCagrSigma": null
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.1844,
+                "nearTermYears": 2.0
             },
             "valuation": {
                 "exitPe": 15.0,
@@ -153,7 +155,9 @@
             "macroState": "china_normal",
             "growth": {
                 "epsCagr": 0.08,
-                "epsCagrSigma": null
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.1244,
+                "nearTermYears": 2.0
             },
             "valuation": {
                 "exitPe": 12.0,

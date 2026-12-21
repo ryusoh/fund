@@ -16,7 +16,7 @@
             "useBayesianUpdate": false
         },
         "preferences": {
-            "horizon": 5,
+            "horizon": 7,
             "benchmark": {
                 "type": "annualReturn",
                 "value": 0.065,
@@ -139,10 +139,12 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.25,
-                "epsCagrSigma": null
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.3918,
+                "nearTermYears": 2.0
             },
             "valuation": {
-                "exitPe": 48.0,
+                "exitPe": 49.2,
                 "exitPeSigma": null
             },
             "notes": "Ethernet becomes default AI fabric; Arista is leading AI Ethernet vendor with strong AI share, solid classic DC growth, and accelerating campus; margins stay best-in-class."
@@ -153,11 +155,13 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.15,
-                "epsCagrSigma": null
+                "epsCagr": 0.0521,
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.2301,
+                "nearTermYears": 2.0
             },
             "valuation": {
-                "exitPe": 32.0,
+                "exitPe": 32.8,
                 "exitPeSigma": null
             },
             "notes": "AI networking is large but shared among ANET/NVDA/Cisco/ODMs; classic DC grows ~10–12%; campus grows mid-teens; margins normalize slightly below peak but remain strong.",
@@ -242,7 +246,7 @@
                 "epsCagrSigma": null
             },
             "valuation": {
-                "exitPe": 20.0,
+                "exitPe": 20.5,
                 "exitPeSigma": null
             },
             "notes": "Hyperscaler capex slows after AI boom; NVDA/white-box/in-house designs take share; campus penetration disappoints; Arista becomes a slow-growing cyclical with some margin compression."

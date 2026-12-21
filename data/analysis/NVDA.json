@@ -139,7 +139,9 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.22,
-                "epsCagrSigma": null
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.365,
+                "nearTermYears": 2.0
             },
             "valuation": {
                 "exitPe": 28.0,
@@ -153,8 +155,10 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.12,
-                "epsCagrSigma": null
+                "epsCagr": 0.0296,
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.265,
+                "nearTermYears": 2.0
             },
             "valuation": {
                 "exitPe": 20.0,
