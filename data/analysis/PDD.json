@@ -217,6 +217,18 @@
         "as_of": "2026-12-21T05:51:44Z",
         "thesis_intact_probability": 0.55
     },
+    "reviewed_filings": [
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1737806/000110465926135944/tm2631562d1_6k.htm",
+            "reviewed_date": "2026-12-21",
+            "note": "Reviewed Dec 9 Form 6-K in the Dec 21 thesis update: VP Finance Jun Liu resigned for personal reasons effective Dec 31; internal CPA successor Jiong Li preserves finance continuity. Neutral thesis impact; scenarios unchanged."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1737806/000110465926138825/tm2632309d1_6k.htm",
+            "reviewed_date": "2026-12-21",
+            "note": "Reviewed Dec 18 Form 6-K in the Dec 21 thesis update: AGM passed five routine director re-elections with no buyback or dividend resolution. Neutral thesis impact with mild governance/capital-return conservatism reinforcement; scenarios unchanged."
+        }
+    ],
     "predictions": [
         {
             "id": "pdd-temu-profitability-2026",
