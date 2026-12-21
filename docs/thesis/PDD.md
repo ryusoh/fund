@@ -1,8 +1,3 @@
----
----
-
-{% raw %}
-
 # PDD – Investment Thesis
 
 - **Ticker / Name**: PDD – PDD Holdings Inc.
@@ -490,5 +485,3 @@ Detailed notes can live in separate files under `docs/thesis/PDD/`.
     - Read the verbatim Q3 2026 earnings call transcript once available to resolve quarantined call Q&A items (Q3 2026 Form 6-K `0001104659-26-130116` confirmed 100% parity on EDGAR on 2026-12-01).
     - Re-audit FY2026 Form 20-F (Note 15 Non-PRC PBT, HNTE renewal, Cayman/VIE cash split, and full cash-flow capex line) upon release in spring 2027.
     - Track EU DSA Article 35 enforcement milestones and Q4 2026 Transaction Services / S&M elasticity against registered falsifier predictions.
-
-{% endraw %}

@@ -1,8 +1,3 @@
----
----
-
-{% raw %}
-
 # AI Data Center Networking – Industry Thesis
 
 - **Domain**: Cloud & AI Data Center Interconnect Infrastructure
@@ -124,5 +119,3 @@ To detect thesis shifts early, track these primary indicators:
 - **Customer Concentration Dilution**: Whether non-cloud-titan (enterprise, campus, neocloud) revenue grows to >65% of Arista revenue.
 - **UEC 1.0/2.0 Silicon Shipments**: Volume commercialization of UEC-compliant NICs and switches from 2026 onwards.
 - **Optical Architecture Seam**: Adoption rate of 1.6T transceivers and commercial viability of LPO/CPO in volume production.
-
-{% endraw %}

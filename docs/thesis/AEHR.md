@@ -1,8 +1,3 @@
----
----
-
-{% raw %}
-
 # AEHR – Investment Thesis
 
 - **Ticker / Name**: AEHR – Aehr Test Systems
@@ -357,5 +352,3 @@ Append-only log. Machine-readable records: `data/analysis/AEHR.evidence.jsonl`. 
     - Track FY2027 concentration and inventory conversion in subsequent filings.
     - Consider authoring `docs/thesis/industry/semiconductor-test.md` if a second test-chain name joins coverage.
     - ~~Fix vendored XBRL value extraction~~ — done 2026-10-13: XBRL statements return values and the FY2026 figures were cross-checked against the 10-K XBRL (see initial findings doc §Filings-layer evaluation).
-
-{% endraw %}

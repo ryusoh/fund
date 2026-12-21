@@ -1,8 +1,3 @@
----
----
-
-{% raw %}
-
 # NVDA – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: NVDA – NVIDIA Corporation
@@ -327,5 +322,3 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
     - Whether the `2026-12-10` overseas regional-cloud retained-ownership leasing overhaul forces management to revise its pre-leasing `2026-11-17` FY28 outlook (`~75% YoY` revenue growth, `72%–73%` GM).
 - Planned research:
     - Audit FY27 10-K ICFR remediation and leasing disclosures on filing (`2027-03-05` review window); cross-ticker `ai_capex` cluster (`5f35abceb`) and `ANET` `>$21B` citation audit completed `2026-12-11`.
-
-{% endraw %}

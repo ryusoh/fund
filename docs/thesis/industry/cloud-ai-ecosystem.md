@@ -1,8 +1,3 @@
----
----
-
-{% raw %}
-
 # Cloud AI & Hyperscale Infrastructure – Industry Thesis
 
 - **Domain**: Hyperscale Cloud, Custom Silicon, and Foundation Model Infrastructure
@@ -65,5 +60,3 @@ Key pillars defining the ecosystem:
 2. **Upstream Supply-Chain Cash-Conversion Strain**: Celestica's Q3 2026 `$4.51B` inventory (`+106%` in 9M), `$700.8M` off-balance-sheet sold A/R, `$1.5B–$2.0B` 2027 CapEx, and explicit `"net use of cash in 2027"` guidance mirror downstream hyperscaler capex/inventory intensity (e.g., Alphabet's `$13.3B` TPU-heavy inventory and negative FCF), serving as an early cyclical barometer for hardware digestion risk.
 3. **Margin Cannibalization**: AI search summaries and generative inference carry higher marginal compute cost than traditional indexed retrieval, creating transitional margin friction before token unit costs decline.
 4. **Concentration Safeguard**: VT (Global Market Index) provides the essential uncorrelated or lower-beta anchor against concentrated AI infrastructure bets.
-
-{% endraw %}

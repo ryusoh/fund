@@ -1,8 +1,3 @@
----
----
-
-{% raw %}
-
 # ANET Bear Evidence Log
 
 - _Store red-team findings, variant risks, and disconfirming evidence here._
@@ -132,5 +127,3 @@ official Q3/2027 decks and official webcast captions; independent confirm pass).
 - Prediction track record at time of writing: 0-for-2 resolved, both bear-direction
   (concentration rose; AI revenue disclosure never came). All pending predictions
   resolve on the FY2026 print/10-K window.
-
-{% endraw %}

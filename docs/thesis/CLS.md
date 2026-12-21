@@ -1,8 +1,3 @@
----
----
-
-{% raw %}
-
 # CLS – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: CLS – Celestica Inc.
@@ -327,5 +322,3 @@ Detailed evidence stream is maintained in `data/analysis/CLS.evidence.jsonl`; re
 - Planned research:
     - Audit FY2026 Form 10-K (expected late Feb 2027) for YE2026 sold A/R (`Note 4`), A/P days, inventory deposits (`Note 7`), and A/R customer concentration (`Note 21`).
     - Track cross-ticker read-throughs against `ANET`, `NVDA`, and `GOOG` in subsequent scheduled reviews.
-
-{% endraw %}

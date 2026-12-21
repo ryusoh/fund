@@ -1,8 +1,3 @@
----
----
-
-{% raw %}
-
 # CBRS – Investment Thesis
 
 - **Ticker / Name**: CBRS – Cerebras Systems (Nasdaq; wafer-scale AI inference)
@@ -357,5 +352,3 @@ Append-only log. Machine-readable records: `data/analysis/CBRS.evidence.jsonl`. 
 - Planned research:
     - Re-underwrite only after tranche-level delivery/credit/cancellation and cash-flow evidence arrives; obtain the official Q3 supplemental deck/captions and original SemiAnalysis report.
     - Preserve this document as the closed-thesis record. Any future long candidate should be authored as a new thesis rather than silently changing the retired probabilities.
-
-{% endraw %}
