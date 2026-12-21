@@ -955,7 +955,7 @@ export async function loadPerformanceSeries() {
                       return null;
                   })
                 : Promise.resolve(null);
-        Promise.all([
+        performanceRealtimePromise = Promise.all([
             fetchRealTimeData().catch((error) => {
                 logger.warn('Data loading failed:', error);
                 return null;
@@ -992,6 +992,17 @@ export async function loadPerformanceSeries() {
 }
 
 let performanceSeriesPromise = null;
+let performanceRealtimePromise = null;
+
+/**
+ * Resolves once the background realtime ^LZ and benchmark merge for
+ * performance_series completes (no-op if not started yet).
+ */
+export async function whenPerformanceRealtimeReady() {
+    if (performanceRealtimePromise) {
+        await performanceRealtimePromise;
+    }
+}
 
 /**
  * Lazily fetch the performance series and store it. The performance chart and

@@ -2,14 +2,22 @@ import {
     getCagrText,
     getAnnualReturnText,
     getRatioText,
+    buildCagrTextFromSeries,
+    buildAnnualReturnTextFromSeries,
 } from '../../../../../js/transactions/terminal/stats/static.js';
 import { mockGlobalFetch } from '@tests/helpers/mockGlobalFetch.js';
 import { logger } from '../../../../../js/utils/logger.js';
+import { transactionState } from '../../../../../js/transactions/state.js';
 
 jest.mock('../../../../../js/utils/logger.js', () => ({
     logger: {
         warn: jest.fn(),
     },
+}));
+
+jest.mock('../../../../../js/transactions/dataLoader.js', () => ({
+    ensurePerformanceSeries: jest.fn().mockResolvedValue({}),
+    whenPerformanceRealtimeReady: jest.fn().mockResolvedValue(undefined),
 }));
 
 describe('static stats', () => {
@@ -19,6 +27,7 @@ describe('static stats', () => {
         originalFetch = global.fetch;
         mockGlobalFetch();
         jest.clearAllMocks();
+        transactionState.performanceSeries = {};
     });
 
     afterEach(() => {
@@ -28,7 +37,7 @@ describe('static stats', () => {
     describe('getCagrText', () => {
         it('returns text when fetch is successful', async () => {
             jest.mocked(global.fetch).mockResolvedValueOnce(
-                /** @type {Response | Promise<Response>} */ ({
+                /** @type {any} */ ({
                     ok: true,
                     text: jest.fn().mockResolvedValue('CAGR: 10%'),
                 })
@@ -39,9 +48,7 @@ describe('static stats', () => {
         });
 
         it('returns error message when fetch is not ok', async () => {
-            jest.mocked(global.fetch).mockResolvedValueOnce(
-                /** @type {Response | Promise<Response>} */ ({ ok: false })
-            );
+            jest.mocked(global.fetch).mockResolvedValueOnce(/** @type {any} */ ({ ok: false }));
             const result = await getCagrText();
             expect(result).toBe('Error loading CAGR data.');
         });
@@ -57,7 +64,7 @@ describe('static stats', () => {
     describe('getAnnualReturnText', () => {
         it('returns text when fetch is successful', async () => {
             jest.mocked(global.fetch).mockResolvedValueOnce(
-                /** @type {Response | Promise<Response>} */ ({
+                /** @type {any} */ ({
                     ok: true,
                     text: jest.fn().mockResolvedValue('Annual Return: 15%'),
                 })
@@ -68,9 +75,7 @@ describe('static stats', () => {
         });
 
         it('returns error message when fetch is not ok', async () => {
-            jest.mocked(global.fetch).mockResolvedValueOnce(
-                /** @type {Response | Promise<Response>} */ ({ ok: false })
-            );
+            jest.mocked(global.fetch).mockResolvedValueOnce(/** @type {any} */ ({ ok: false }));
             const result = await getAnnualReturnText();
             expect(result).toBe('Error loading annual returns.');
         });
@@ -86,7 +91,7 @@ describe('static stats', () => {
     describe('getRatioText', () => {
         it('returns text when fetch is successful', async () => {
             jest.mocked(global.fetch).mockResolvedValueOnce(
-                /** @type {Response | Promise<Response>} */ ({
+                /** @type {any} */ ({
                     ok: true,
                     text: jest.fn().mockResolvedValue('Sharpe: 1.5'),
                 })
@@ -97,9 +102,7 @@ describe('static stats', () => {
         });
 
         it('returns error message when fetch is not ok', async () => {
-            jest.mocked(global.fetch).mockResolvedValueOnce(
-                /** @type {Response | Promise<Response>} */ ({ ok: false })
-            );
+            jest.mocked(global.fetch).mockResolvedValueOnce(/** @type {any} */ ({ ok: false }));
             const result = await getRatioText();
             expect(result).toBe('Error loading Sharpe and Sortino ratios.');
         });
@@ -109,6 +112,59 @@ describe('static stats', () => {
             const result = await getRatioText();
             expect(logger.warn).toHaveBeenCalled();
             expect(result).toBe('Error loading Sharpe and Sortino ratios.');
+        });
+    });
+
+    describe('live performanceSeries stats', () => {
+        it('computes live CAGR text from performanceSeries without fetching cagr.txt', async () => {
+            transactionState.performanceSeries = {
+                '^LZ': [
+                    { date: '2024-01-01', value: 1.0 },
+                    { date: '2025-01-01', value: 1.21 },
+                ],
+                '^GSPC': [
+                    { date: '2024-01-01', value: 1.0 },
+                    { date: '2025-01-01', value: 1.1 },
+                ],
+            };
+
+            const result = await getCagrText();
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(result).toContain('PERFORMANCE CAGR (2024-01-01 → 2025-01-01');
+            expect(result).toContain('^LZ');
+            expect(result).toContain('21.00%');
+            expect(result).toContain('^GSPC');
+            expect(result).toContain('10.00%');
+        });
+
+        it('computes live annual returns across multiple years without fetching annual_returns.txt', async () => {
+            transactionState.performanceSeries = {
+                '^LZ': [
+                    { date: '2024-06-01', value: 1.0 },
+                    { date: '2024-12-31', value: 1.1 },
+                    { date: '2025-06-30', value: 1.21 },
+                ],
+                '^GSPC': [
+                    { date: '2024-06-01', value: 1.0 },
+                    { date: '2024-12-31', value: 1.05 },
+                    { date: '2025-06-30', value: 1.155 },
+                ],
+            };
+
+            const result = await getAnnualReturnText();
+            expect(global.fetch).not.toHaveBeenCalled();
+            expect(result).toContain('ANNUAL RETURNS');
+            expect(result).toContain('2024');
+            expect(result).toContain('2025');
+            expect(result).toContain('10.00%');
+            expect(result).toContain('5.00%');
+        });
+
+        it('returns null from builders when series data is insufficient', () => {
+            expect(
+                buildCagrTextFromSeries({ '^LZ': [{ date: '2024-01-01', value: 1 }] })
+            ).toBeNull();
+            expect(buildAnnualReturnTextFromSeries({})).toBeNull();
         });
     });
 });
