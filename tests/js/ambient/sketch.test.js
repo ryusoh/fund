@@ -1,8 +1,5 @@
 import { requireScript } from '@tests/helpers/requireScript.js';
 /* global performance, KeyboardEvent */
-/**
- * @jest-environment jsdom
- */
 
 describe('Sketch coverage', () => {
     let Sketch;

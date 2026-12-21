@@ -1,7 +1,4 @@
 import { requireScript } from '@tests/helpers/requireScript.js';
-/**
- * @jest-environment jsdom
- */
 
 describe('Image Fallback Loader', () => {
     let originalConsoleWarn;

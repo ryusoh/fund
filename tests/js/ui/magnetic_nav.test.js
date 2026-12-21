@@ -1,7 +1,3 @@
-/**
- * @jest-environment jsdom
- */
-
 import { initMagneticNav } from '../../../js/ui/magnetic_nav.js';
 
 describe('Magnetic Nav', () => {

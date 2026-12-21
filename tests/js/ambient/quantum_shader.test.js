@@ -1,7 +1,4 @@
 import { requireScript } from '@tests/helpers/requireScript.js';
-/**
- * @jest-environment jsdom
- */
 
 describe('quantum_shader coverage', () => {
     let originalConsoleError;

@@ -1,7 +1,3 @@
-/**
- * @jest-environment jsdom
- */
-
 import { jest } from '@jest/globals';
 import { getEffectiveTradingDate, getNyDate, toLocalIsoDate } from '@utils/date.js';
 

@@ -59,6 +59,8 @@ also_copy = [
   "package.json",
   ".github/",
   "data/",
+  "js/",
+  "schemas/",
 ]
 # These four test files patch os.environ.get globally; mutmut's trampoline reads
 # MUTANT_UNDER_TEST through os.environ.get at call time and crashes with

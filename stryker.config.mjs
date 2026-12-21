@@ -8,12 +8,23 @@ export default {
     // Jest config is read from package.json (jsdom env, moduleNameMapper
     // vendor mocks). TZ=UTC must be set by the caller (make mutate-js does),
     // matching `npm test`.
-    // coverageAnalysis 'perTest' is NOT usable here: six test files pin
-    // `@jest-environment jsdom` via docblock, which overrides the config-level
-    // environment, and plain jsdom cannot report coverage to Stryker (initial
-    // dry run fails with "Missing coverage results"). 'off' runs the full
-    // suite per mutant (~3s each) — fine for diff-scoped weekly runs.
-    coverageAnalysis: 'off',
+    // coverageAnalysis 'perTest' requires Jest tests to run under Stryker's
+    // wrapped testEnvironment. Redundant `@jest-environment jsdom` docblocks
+    // were removed (jsdom is the default in package.json); the remaining
+    // docblock-pinned `@jest-environment node` suites and the raw-source
+    // cursor timing test are excluded here so Stryker can collect per-test
+    // coverage without touching unrelated unit tests.
+    coverageAnalysis: 'perTest',
+    jest: {
+        config: {
+            testPathIgnorePatterns: [
+                '/node_modules/',
+                '<rootDir>/tests/js/cursor/cursor_init_timing.test.js',
+                '<rootDir>/tests/js/transactions/chart/coreMountainFill.test.js',
+                '<rootDir>/tests/js/worker/index.test.js',
+            ],
+        },
+    },
     reporters: ['clear-text', 'progress', 'html', 'json'],
     htmlReporter: { fileName: 'reports/mutation/mutation.html' },
     jsonReporter: { fileName: 'reports/mutation/mutation.json' },

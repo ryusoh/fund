@@ -14,6 +14,22 @@ def test_mutation_workflow_pins_supported_python_runtime() -> None:
     assert "python-version: '3.x'" not in workflow
 
 
+def test_mutation_workflow_splits_js_and_py_with_line_scoping() -> None:
+    """JS and Python run in separate jobs and JS uses changed-line scoping."""
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    assert "mutation-js:" in workflow
+    assert "mutation-py:" in workflow
+    assert "scripts/mutation_diff_scope.py" in workflow
+
+
+def test_mutmut_also_copy_includes_cross_language_and_schema_dirs() -> None:
+    """Parity and schema tests read js/ and schemas/ relative to the sandbox root."""
+    config = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+    also_copy = config["tool"]["mutmut"]["also_copy"]
+    assert "js/" in also_copy
+    assert "schemas/" in also_copy
+
+
 def test_mutmut_pytest_args_exclude_sandbox_incompatible_tests() -> None:
     """mutmut runs pytest inside mutants/ without .git or full repo root files."""
     config = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
