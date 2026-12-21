@@ -415,7 +415,7 @@ export function initTerminal({
         promptDiv.appendChild(promptSpan);
         promptDiv.appendChild(document.createTextNode(command));
         outputContainer.appendChild(promptDiv);
-        requestFadeUpdate();
+        requestFadeUpdate(outputContainer);
 
         await executeCommand(command, {
             appendMessage,
@@ -432,15 +432,15 @@ export function initTerminal({
     }
 
     async function processEnterKey(input) {
-        if (input.value.trim()) {
-            const command = input.value.trim();
+        const command = input.value.trim();
+        resetAutocompleteState();
+        if (command) {
             pushCommandHistory(command);
             resetHistoryIndex();
-            await processCommand(command);
             input.value = '';
+            await processCommand(command);
         }
-        resetAutocompleteState();
-        requestFadeUpdate();
+        requestFadeUpdate(outputContainer);
     }
 
     function processArrowUp(e, input) {
@@ -450,7 +450,7 @@ export function initTerminal({
             input.value = transactionState.commandHistory[transactionState.historyIndex];
         }
         resetAutocompleteState();
-        requestFadeUpdate();
+        requestFadeUpdate(outputContainer);
     }
 
     function processArrowDown(e, input) {
@@ -463,7 +463,7 @@ export function initTerminal({
             input.value = '';
         }
         resetAutocompleteState();
-        requestFadeUpdate();
+        requestFadeUpdate(outputContainer);
     }
 
     function processArrowLeftRight(e, input, direction) {
@@ -475,7 +475,7 @@ export function initTerminal({
             cycleCurrency(direction);
         }
         resetAutocompleteState();
-        requestFadeUpdate();
+        requestFadeUpdate(outputContainer);
     }
 
     async function handleTerminalInput(e) {
@@ -526,7 +526,7 @@ export function initTerminal({
         if (!outputContainer) {
             return;
         }
-        const detail = event.detail || {};
+        const detail = /** @type {CustomEvent} */ (event).detail || {};
         const { count } = detail;
         const searchTerm = typeof detail.searchTerm === 'string' ? detail.searchTerm.trim() : '';
         if (count === 0 && searchTerm) {

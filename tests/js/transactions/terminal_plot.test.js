@@ -3,7 +3,10 @@ import { jest } from '@jest/globals';
 
 jest.mock('../../../js/transactions/dataLoader.js', () => {
     const actual = jest.requireActual('../../../js/transactions/dataLoader.js');
-    return { ...actual, ensurePerformanceSeries: jest.fn() };
+    return {
+        .../** @type {Record<string, any>} */ (actual),
+        ensurePerformanceSeries: jest.fn(),
+    };
 });
 
 // Mock zoom
@@ -17,7 +20,7 @@ jest.mock('../../../js/transactions/zoom.js', () => ({
 jest.mock('../../../js/transactions/terminalStats.js', () => {
     const original = jest.requireActual('../../../js/transactions/terminalStats.js');
     return {
-        ...original,
+        .../** @type {Record<string, any>} */ (original),
         getStatsText: jest.fn(),
         getDynamicStatsText: jest.fn(),
     };
@@ -69,6 +72,9 @@ function setupDom({ tableVisible = false } = {}) {
     `;
 }
 
+/**
+ * @param {{ tableVisible?: boolean; chartManager?: any; setupState?: (state: any) => void }} [options]
+ */
 function initTerminalSession({
     tableVisible = false,
     chartManager: providedChartManager = null,
@@ -106,7 +112,7 @@ function initTerminalSession({
     );
 
     const submitCommand = async (command) => {
-        const input = document.getElementById('terminalInput');
+        const input = /** @type {HTMLInputElement} */ (document.getElementById('terminalInput'));
         input.value = command;
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -332,7 +338,11 @@ describe('plot command date range handling', () => {
 
         await session.submitCommand('plot balance');
 
-        // While the load is pending: feedback, but no summary built from empty state
+        // While the load is pending: input cleared, feedback shown, no empty-state summary
+        const terminalInput = /** @type {HTMLInputElement} */ (
+            document.getElementById('terminalInput')
+        );
+        expect(terminalInput.value).toBe('');
         const outputWhilePending = document.getElementById('terminalOutput').textContent;
         expect(outputWhilePending).toContain('Loading portfolio data');
         expect(outputWhilePending).not.toContain('(no data for selected range)');
@@ -370,10 +380,16 @@ describe('plot command date range handling', () => {
                 finishPerf = resolve;
             })
         );
-        dataLoader.ensurePerformanceSeries.mockReturnValue(Promise.resolve());
+        /** @type {jest.Mock} */ (dataLoader.ensurePerformanceSeries).mockReturnValue(
+            Promise.resolve()
+        );
 
         await session.submitCommand('plot performance');
 
+        const terminalInput = /** @type {HTMLInputElement} */ (
+            document.getElementById('terminalInput')
+        );
+        expect(terminalInput.value).toBe('');
         const pending = document.getElementById('terminalOutput').textContent;
         expect(pending).toContain('Loading performance data');
         expect(pending).not.toContain('Showing performance chart');

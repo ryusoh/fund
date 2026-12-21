@@ -59,7 +59,7 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
 
 ## Layout & Routing
 
-- `js/` (`pages/`, `ui/`, `charts/`, `config.js`, `vendor/`), `css/`,
+- `js/` (`pages/`, `transactions/`, `ui/`, `charts/`, `config.js`, `vendor/`), `css/`,
   `<page>/index.html` (`terminal/`, `position/`, `calendar/`), `worker/`
 - `scripts/` (pipeline + `scripts/agents/`), `bin/` (`fund`, `portfolio`,
   `holdings`, `update-all`), `schemas/`, `data/`, `tests/{js,python}/`

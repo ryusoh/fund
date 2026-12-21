@@ -12,7 +12,7 @@ jest.mock('../../../js/transactions/zoom.js', () => ({
 jest.mock('../../../js/transactions/terminalStats.js', () => {
     const original = jest.requireActual('../../../js/transactions/terminalStats.js');
     return {
-        ...original,
+        .../** @type {Record<string, any>} */ (original),
         getStatsText: jest.fn(),
         getDynamicStatsText: jest.fn(),
     };
@@ -85,6 +85,9 @@ function setupDom({ tableVisible = false } = {}) {
     `;
 }
 
+/**
+ * @param {{ tableVisible?: boolean; chartManager?: any; setupState?: (state: any) => void }} [options]
+ */
 function initTerminalSession({
     tableVisible = false,
     chartManager: providedChartManager = null,
@@ -122,7 +125,7 @@ function initTerminalSession({
     );
 
     const submitCommand = async (command) => {
-        const input = document.getElementById('terminalInput');
+        const input = /** @type {HTMLInputElement} */ (document.getElementById('terminalInput'));
         input.value = command;
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -138,6 +141,10 @@ function initTerminalSession({
     };
 }
 
+/**
+ * @param {string} command
+ * @param {{ tableVisible?: boolean; chartManager?: any; setupState?: (state: any) => void }} [options]
+ */
 async function runCommand(
     command,
     { tableVisible = false, chartManager: providedChartManager = null, setupState } = {}
@@ -269,6 +276,28 @@ describe('allstock command clears ticker filters', () => {
         expect(transactionState.compositionFilterTickers).toEqual([]);
         expect(transactionState.compositionAssetClassFilter).toBeNull();
     });
+
+    it('preserves remaining non-ticker filter text in terminal input', async () => {
+        const session = initTerminalSession(
+            /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
+                chartManager: chartManagerMock,
+                setupState: (state) => {
+                    state.activeFilterTerm = 'stock: ANET type:buy';
+                    state.compositionFilterTickers = ['ANET'];
+                    state.compositionAssetClassFilter = 'stock';
+                    state.activeChart = 'composition';
+                },
+            })
+        );
+
+        await session.submitCommand('allstock');
+
+        const terminalInput = /** @type {HTMLInputElement} */ (
+            document.getElementById('terminalInput')
+        );
+        expect(terminalInput.value).toBe('type:buy');
+        expect(session.filterAndSort).toHaveBeenCalledWith('type:buy');
+    });
 });
 
 describe('Regression: DrawdownAbs Filter Commands', () => {
@@ -279,10 +308,10 @@ describe('Regression: DrawdownAbs Filter Commands', () => {
 
     test('filter command in drawdownAbs mode should process and clear input', async () => {
         // This test verifies that commands are processed correctly in drawdownAbs mode
-        // Previously, a require() error would cause commands to stick in the input
+        // Previously, a require() error threw inside command execution
         const chartManagerMock = { update: jest.fn(), redraw: jest.fn() };
 
-        initTerminalSession(
+        const session = initTerminalSession(
             /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
                 tableVisible: true,
                 chartManager: chartManagerMock,
@@ -302,20 +331,20 @@ describe('Regression: DrawdownAbs Filter Commands', () => {
         document.getElementById('runningAmountSection').classList.remove('is-hidden');
 
         // Submit a filter command - should process without error
-        const input = document.getElementById('terminalInput');
+        const input = /** @type {HTMLInputElement} */ (document.getElementById('terminalInput'));
         input.value = 'AAA';
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await new Promise((resolve) => setTimeout(resolve, 50));
 
-        // Key assertion: input should be cleared if command processed successfully
-        // If require() error occurred, input would still contain 'AAA'
+        // Input clears immediately on Enter; verify the handler actually ran
         expect(input.value).toBe('');
+        expect(session.filterAndSort).toHaveBeenCalledWith('AAA');
     });
 
     test('sequential filter commands should all process in drawdownAbs mode', async () => {
         const chartManagerMock = { update: jest.fn(), redraw: jest.fn() };
 
-        initTerminalSession(
+        const session = initTerminalSession(
             /** @type {{ tableVisible?: boolean; chartManager?: any; }} */ ({
                 tableVisible: true,
                 chartManager: chartManagerMock,
@@ -333,19 +362,24 @@ describe('Regression: DrawdownAbs Filter Commands', () => {
         );
 
         document.getElementById('runningAmountSection').classList.remove('is-hidden');
-        const input = document.getElementById('terminalInput');
+        const input = /** @type {HTMLInputElement} */ (document.getElementById('terminalInput'));
 
         // First command
         input.value = 'AAA';
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(input.value).toBe('');
+        expect(session.filterAndSort).toHaveBeenCalledWith('AAA');
 
         // Second command (this was failing before the fix)
         input.value = '2025';
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(input.value).toBe('');
+        expect(chartManagerMock.update).toHaveBeenCalled();
+        expect(document.getElementById('terminalOutput').textContent).toContain(
+            'Applied date filter'
+        );
     });
 });
 
