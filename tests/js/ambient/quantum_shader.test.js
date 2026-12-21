@@ -332,6 +332,175 @@ describe('quantum_shader coverage', () => {
         ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
     });
 
+    it('pauses rendering when hidden and recovers from WebGL context loss', async () => {
+        const renderSpies = [];
+        const setSizeSpies = [];
+        let lostState = false;
+
+        const mockVector2 = class {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+            }
+            set(x, y) {
+                this.x = x;
+                this.y = y;
+            }
+            copy(v) {
+                this.x = v.x;
+                this.y = v.y;
+            }
+            lerp(v, alpha) {
+                this.x += (v.x - this.x) * alpha;
+                this.y += (v.y - this.y) * alpha;
+            }
+        };
+
+        const mockThree = {
+            WebGLRenderer: class {
+                constructor() {
+                    this.domElement = document.createElement('canvas');
+                    this.renderSpy = jest.fn();
+                    this.setSizeSpy = jest.fn();
+                    renderSpies.push(this.renderSpy);
+                    setSizeSpies.push(this.setSizeSpy);
+                }
+                getContext() {
+                    return { isContextLost: () => lostState };
+                }
+                setSize(...args) {
+                    this.setSizeSpy(...args);
+                }
+                setPixelRatio() {}
+                setClearColor() {}
+                render(...args) {
+                    this.renderSpy(...args);
+                }
+            },
+            Scene: class {
+                constructor() {
+                    this.background = null;
+                }
+                add() {}
+            },
+            PerspectiveCamera: class {
+                constructor() {
+                    this.position = Object.assign(new mockVector2(0, 0), { z: 0 });
+                }
+                lookAt() {}
+                updateProjectionMatrix() {}
+            },
+            Color: class {
+                setHex() {}
+            },
+            Vector2: mockVector2,
+            Vector3: class {
+                constructor(x, y, z) {
+                    this.x = x;
+                    this.y = y;
+                    this.z = z;
+                }
+            },
+            BufferGeometry: class {
+                setAttribute() {}
+            },
+            BufferAttribute: class {},
+            PlaneGeometry: class {},
+            RingGeometry: class {},
+            ShaderMaterial: class {
+                constructor(opts) {
+                    this.uniforms = opts.uniforms;
+                }
+            },
+            Mesh: class {
+                constructor() {
+                    this.rotation = { x: 0, y: 0, z: 0 };
+                    this.position = { x: 0, y: 0, z: 0 };
+                }
+            },
+            Points: class {
+                constructor() {
+                    this.rotation = { x: 0, y: 0, z: 0 };
+                    this.position = { x: 0, y: 0, z: 0 };
+                }
+            },
+            Group: class {
+                constructor() {
+                    this.rotation = { x: 0, y: 0, z: 0 };
+                    this.position = { x: 0, y: 0, z: 0 };
+                }
+                add() {}
+            },
+            DoubleSide: 2,
+            AdditiveBlending: 2,
+        };
+
+        jest.mock('../../../js/vendor/three.module.js', () => mockThree, { virtual: true });
+        Object.defineProperty(document, 'readyState', {
+            get() {
+                return 'complete';
+            },
+            configurable: true,
+        });
+
+        let hidden = true;
+        Object.defineProperty(document, 'hidden', {
+            get() {
+                return hidden;
+            },
+            configurable: true,
+        });
+
+        requireScript('@js/ambient/quantum_shader.js');
+        await new Promise((resolve) => setTimeout(resolve, 30));
+
+        expect(renderSpies[0]).not.toHaveBeenCalled();
+        expect(renderSpies[1]).not.toHaveBeenCalled();
+
+        hidden = false;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        expect(renderSpies[0]).toHaveBeenCalled();
+        expect(renderSpies[1]).toHaveBeenCalled();
+
+        const waveCanvas = document.querySelector('.quantum-wave-canvas');
+        const bgCanvas = document.querySelector('.quantum-background-canvas');
+
+        const waveLost = new Event('webglcontextlost', { cancelable: true });
+        const bgLost = new Event('webglcontextlost', { cancelable: true });
+        lostState = true;
+        waveCanvas.dispatchEvent(waveLost);
+        bgCanvas.dispatchEvent(bgLost);
+        expect(waveLost.defaultPrevented).toBe(true);
+        expect(bgLost.defaultPrevented).toBe(true);
+
+        renderSpies[0].mockClear();
+        renderSpies[1].mockClear();
+        setSizeSpies[0].mockClear();
+        setSizeSpies[1].mockClear();
+        window.dispatchEvent(new Event('resize'));
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        expect(renderSpies[0]).not.toHaveBeenCalled();
+        expect(renderSpies[1]).not.toHaveBeenCalled();
+        expect(setSizeSpies[0]).not.toHaveBeenCalled();
+        expect(setSizeSpies[1]).not.toHaveBeenCalled();
+
+        lostState = false;
+        waveCanvas.dispatchEvent(new Event('webglcontextrestored'));
+        bgCanvas.dispatchEvent(new Event('webglcontextrestored'));
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        expect(setSizeSpies[0]).toHaveBeenCalled();
+        expect(setSizeSpies[1]).toHaveBeenCalled();
+        expect(renderSpies[0]).toHaveBeenCalled();
+        expect(renderSpies[1]).toHaveBeenCalled();
+
+        Object.defineProperty(document, 'hidden', {
+            get() {
+                return false;
+            },
+            configurable: true,
+        });
+    });
+
     it('covers the else branch for document.readyState', () => {
         Object.defineProperty(document, 'readyState', {
             get() {

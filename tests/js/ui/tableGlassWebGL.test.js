@@ -81,7 +81,7 @@ describe('TableGlassWebGL', () => {
 
     test('handles compile error gracefully', () => {
         jest.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(function () {
-            return {
+            return /** @type {any} */ ({
                 createShader: jest.fn(() => ({})),
                 shaderSource: jest.fn(),
                 compileShader: jest.fn(),
@@ -105,7 +105,7 @@ describe('TableGlassWebGL', () => {
                 FRAGMENT_SHADER: 35632,
                 COMPILE_STATUS: 35713,
                 LINK_STATUS: 35714,
-            };
+            });
         });
 
         const webgl = new TableGlassWebGL(mockParentEffect);
@@ -115,7 +115,7 @@ describe('TableGlassWebGL', () => {
 
     test('handles link error gracefully', () => {
         jest.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(function () {
-            return {
+            return /** @type {any} */ ({
                 createShader: jest.fn(() => ({})),
                 shaderSource: jest.fn(),
                 compileShader: jest.fn(),
@@ -129,7 +129,7 @@ describe('TableGlassWebGL', () => {
                 FRAGMENT_SHADER: 35632,
                 COMPILE_STATUS: 35713,
                 LINK_STATUS: 35714,
-            };
+            });
         });
 
         const webgl = new TableGlassWebGL(mockParentEffect);
@@ -305,5 +305,70 @@ describe('TableGlassWebGL', () => {
 
         expect(webgl.canvas.parentNode).toBeNull();
         expect(mockLoseContext).toHaveBeenCalled();
+    });
+
+    test('prevents default on webglcontextlost, skips draw/resize, and recovers on restore', () => {
+        mockParentEffect.width = 800;
+        mockParentEffect.height = 600;
+        mockParentEffect.dpr = 2;
+        const webgl = new TableGlassWebGL(mockParentEffect);
+        const removeSpy = jest.spyOn(webgl.canvas, 'removeEventListener');
+
+        const lostEvent = new Event('webglcontextlost', { cancelable: true });
+        webgl.canvas.dispatchEvent(lostEvent);
+        expect(lostEvent.defaultPrevented).toBe(true);
+        expect(webgl._contextLost).toBe(true);
+
+        jest.mocked(webgl.gl.clear).mockClear();
+        jest.mocked(webgl.gl.viewport).mockClear();
+        webgl.resize(500, 400, 1);
+        webgl.draw(
+            { spotlightAlpha: 1, hoveredRowIndex: 0, pointerSmoothed: { x: 0, y: 0 } },
+            { rowHoverEffect: { enabled: true } },
+            500,
+            400,
+            1,
+            [{ top: 0, height: 20, left: 0, width: 100 }]
+        );
+        expect(webgl.gl.viewport).not.toHaveBeenCalled();
+        expect(webgl.gl.clear).not.toHaveBeenCalled();
+
+        webgl.canvas.dispatchEvent(new Event('webglcontextrestored'));
+        expect(webgl._contextLost).toBe(false);
+        expect(webgl.gl.viewport).toHaveBeenCalledWith(0, 0, 1600, 1200);
+
+        webgl.dispose();
+        expect(removeSpy).toHaveBeenCalledWith('webglcontextlost', webgl._handleContextLost);
+        expect(removeSpy).toHaveBeenCalledWith(
+            'webglcontextrestored',
+            webgl._handleContextRestored
+        );
+    });
+
+    test('skips initGL when WebGL context is already lost on creation', () => {
+        jest.mocked(HTMLCanvasElement.prototype.getContext).mockImplementationOnce(
+            () =>
+                /** @type {any} */ ({
+                    isContextLost: jest.fn(() => true),
+                    createShader: jest.fn(),
+                })
+        );
+        const webgl = new TableGlassWebGL(mockParentEffect);
+        expect(webgl._contextLost).toBe(true);
+        expect(webgl.program).toBeUndefined();
+    });
+
+    test('ignores webglcontextrestored after dispose or while context remains lost', () => {
+        const webgl = new TableGlassWebGL(mockParentEffect);
+        const initSpy = jest.spyOn(webgl, 'initGL');
+
+        webgl.gl.isContextLost = jest.fn(() => true);
+        webgl.canvas.dispatchEvent(new Event('webglcontextrestored'));
+        expect(initSpy).not.toHaveBeenCalled();
+
+        webgl.gl.isContextLost = jest.fn(() => false);
+        webgl.dispose();
+        webgl.canvas.dispatchEvent(new Event('webglcontextrestored'));
+        expect(initSpy).not.toHaveBeenCalled();
     });
 });

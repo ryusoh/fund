@@ -302,7 +302,36 @@ export class TableGlassWebGL {
             return;
         }
 
-        this.initGL();
+        this._contextLost = false;
+        this._disposed = false;
+        this._handleContextLost = (event) => {
+            if (event && typeof event.preventDefault === 'function') {
+                event.preventDefault();
+            }
+            this._contextLost = true;
+            this.program = null;
+            this.uniforms = undefined;
+        };
+        this._handleContextRestored = () => {
+            if (this._disposed || this._isContextLost()) {
+                return;
+            }
+            this.initGL();
+            if (this.program && this.uniforms) {
+                this._contextLost = false;
+                if (this.parent?.width && this.parent?.height && this.parent?.dpr) {
+                    this.resize(this.parent.width, this.parent.height, this.parent.dpr);
+                }
+            }
+        };
+
+        if (this._isContextLost()) {
+            this._contextLost = true;
+        } else {
+            this.initGL();
+        }
+        this.canvas.addEventListener('webglcontextlost', this._handleContextLost);
+        this.canvas.addEventListener('webglcontextrestored', this._handleContextRestored);
 
         // Append to parent container
         if (this.parent._scrollable) {
@@ -332,10 +361,19 @@ export class TableGlassWebGL {
         }
     }
 
+    _isContextLost() {
+        return !this.gl || (typeof this.gl.isContextLost === 'function' && this.gl.isContextLost());
+    }
+
     initGL() {
         const gl = this.gl;
         const vs = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SRC);
         const fs = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SRC);
+        if (!vs || !fs) {
+            this.program = null;
+            this.uniforms = undefined;
+            return;
+        }
 
         this.program = gl.createProgram();
         gl.attachShader(this.program, vs);
@@ -344,6 +382,8 @@ export class TableGlassWebGL {
 
         if (!gl.getProgramParameter(this.program, gl.LINK_STATUS)) {
             logger.error('WebGL Program Error:', gl.getProgramInfoLog(this.program));
+            this.program = null;
+            this.uniforms = undefined;
             return;
         }
 
@@ -380,7 +420,7 @@ export class TableGlassWebGL {
     }
 
     resize(width, height, dpr) {
-        if (!this.gl) {
+        if (!this.gl || this._contextLost || this._isContextLost()) {
             return;
         }
         this.canvas.style.width = `${width}px`;
@@ -449,7 +489,16 @@ export class TableGlassWebGL {
     }
 
     draw(state, options, width, height, dpr, rows) {
-        if (!this.gl || !options.rowHoverEffect?.enabled || !rows || rows.length === 0) {
+        if (
+            !this.gl ||
+            this._contextLost ||
+            this._isContextLost() ||
+            !this.program ||
+            !this.uniforms ||
+            !options.rowHoverEffect?.enabled ||
+            !rows ||
+            rows.length === 0
+        ) {
             return;
         }
 
@@ -471,6 +520,18 @@ export class TableGlassWebGL {
     }
 
     dispose() {
+        this._disposed = true;
+        if (this.canvas) {
+            if (this._handleContextLost) {
+                this.canvas.removeEventListener('webglcontextlost', this._handleContextLost);
+            }
+            if (this._handleContextRestored) {
+                this.canvas.removeEventListener(
+                    'webglcontextrestored',
+                    this._handleContextRestored
+                );
+            }
+        }
         if (this.canvas && this.canvas.parentNode) {
             this.canvas.parentNode.removeChild(this.canvas);
         }

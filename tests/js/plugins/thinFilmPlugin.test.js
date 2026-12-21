@@ -55,12 +55,15 @@ describe('thinFilmPlugin', () => {
             height: 0,
             style: {},
             getContext: jest.fn(() => mockGL),
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
             parentElement: null,
         });
 
         const mockCanvas = {
             parentElement: {
                 appendChild: jest.fn(),
+                removeChild: jest.fn(),
                 style: {},
                 children: [],
             },
@@ -622,5 +625,101 @@ describe('thinFilmPlugin', () => {
         // We expect filmNoise to take a turbulence parameter: filmNoise(vec2, float)
         expect(shaderCode).toMatch(/float\s+filmNoise\s*\(\s*vec2\s+\w+,\s*float\s+\w+\s*\)/);
         expect(shaderCode).toMatch(/filmNoise\s*\(\s*noisePos,\s*trailFlow\s*\)/);
+    });
+
+    describe('WebGL context loss recovery', () => {
+        it('should prevent default, skip drawing while lost, and restore on webglcontextrestored', () => {
+            chart.hoveredSliceIndex = 0;
+            thinFilmPlugin.afterDatasetsDraw(chart);
+            expect(mockGL.drawArrays).toHaveBeenCalledTimes(1);
+
+            const lostCall = mockOverlay.addEventListener.mock.calls.find(
+                (c) => c[0] === 'webglcontextlost'
+            );
+            const restoredCall = mockOverlay.addEventListener.mock.calls.find(
+                (c) => c[0] === 'webglcontextrestored'
+            );
+            expect(lostCall).toBeTruthy();
+            expect(restoredCall).toBeTruthy();
+
+            const event = { preventDefault: jest.fn() };
+            lostCall[1](event);
+            expect(event.preventDefault).toHaveBeenCalled();
+
+            mockGL.drawArrays.mockClear();
+            thinFilmPlugin.afterDatasetsDraw(chart);
+            expect(mockGL.drawArrays).not.toHaveBeenCalled();
+
+            restoredCall[1]();
+            thinFilmPlugin.afterDatasetsDraw(chart);
+            expect(mockGL.drawArrays).toHaveBeenCalledTimes(1);
+        });
+
+        it('should skip drawing when gl.isContextLost returns true', () => {
+            chart.hoveredSliceIndex = 0;
+            mockGL.isContextLost = jest.fn(() => true);
+            thinFilmPlugin.afterDatasetsDraw(chart);
+            expect(mockGL.drawArrays).not.toHaveBeenCalled();
+            expect(chart._thinFilmState).toBeUndefined();
+        });
+
+        it('should handle shader compilation failure without throwing out of afterDatasetsDraw', () => {
+            chart.hoveredSliceIndex = 0;
+            mockGL.getShaderParameter = jest.fn(() => false);
+            mockGL.getShaderInfoLog = jest.fn(() => 'context lost');
+            mockGL.deleteShader = jest.fn();
+
+            expect(() => thinFilmPlugin.afterDatasetsDraw(chart)).not.toThrow();
+            expect(chart._thinFilmState).toBeUndefined();
+        });
+
+        it('should handle restore failure or unavailable context gracefully', () => {
+            chart.hoveredSliceIndex = 0;
+            thinFilmPlugin.afterDatasetsDraw(chart);
+
+            const lostCall = mockOverlay.addEventListener.mock.calls.find(
+                (c) => c[0] === 'webglcontextlost'
+            );
+            const restoredCall = mockOverlay.addEventListener.mock.calls.find(
+                (c) => c[0] === 'webglcontextrestored'
+            );
+
+            lostCall[1]({ preventDefault: jest.fn() });
+
+            mockOverlay.getContext.mockReturnValueOnce(null);
+            restoredCall[1]();
+            expect(chart._thinFilmState.contextLost).toBe(true);
+
+            mockGL.getShaderParameter = jest.fn(() => false);
+            mockGL.getShaderInfoLog = jest.fn(() => 'restore compile fail');
+            mockGL.deleteShader = jest.fn();
+            restoredCall[1]();
+            expect(chart._thinFilmState.contextLost).toBe(true);
+        });
+
+        it('should remove listeners and ignore restore after afterDestroy', () => {
+            chart.hoveredSliceIndex = 0;
+            thinFilmPlugin.afterDatasetsDraw(chart);
+
+            const state = chart._thinFilmState;
+            const restoredCall = mockOverlay.addEventListener.mock.calls.find(
+                (c) => c[0] === 'webglcontextrestored'
+            );
+            state.overlay.parentElement = { removeChild: jest.fn() };
+
+            thinFilmPlugin.afterDestroy(chart);
+            expect(mockOverlay.removeEventListener).toHaveBeenCalledWith(
+                'webglcontextlost',
+                state.onContextLost
+            );
+            expect(mockOverlay.removeEventListener).toHaveBeenCalledWith(
+                'webglcontextrestored',
+                state.onContextRestored
+            );
+
+            const createProgramCalls = mockGL.createProgram.mock.calls.length;
+            restoredCall[1]();
+            expect(mockGL.createProgram.mock.calls.length).toBe(createProgramCalls);
+        });
     });
 });

@@ -418,6 +418,10 @@ function createProgram(gl, vertSrc, fragSrc) {
     return program;
 }
 
+function isContextLost(gl) {
+    return Boolean(gl && typeof gl.isContextLost === 'function' && gl.isContextLost());
+}
+
 function initGL(canvas) {
     const gl = canvas.getContext('webgl', {
         alpha: true,
@@ -425,7 +429,7 @@ function initGL(canvas) {
         antialias: false,
         preserveDrawingBuffer: false,
     });
-    if (!gl) {
+    if (!gl || isContextLost(gl)) {
         return null;
     }
 
@@ -503,7 +507,12 @@ function ensureOverlay(chart) {
     }
     parent.appendChild(overlay);
 
-    const glState = initGL(overlay);
+    let glState = null;
+    try {
+        glState = initGL(overlay);
+    } catch (error) {
+        logger.warn('Thin-film plugin: failed to initialize WebGL', error);
+    }
     if (!glState) {
         parent.removeChild(overlay);
         logger.warn('Thin-film plugin: WebGL not available');
@@ -514,7 +523,48 @@ function ensureOverlay(chart) {
         overlay,
         ...glState,
         startTime: window.performance.now(),
+        lastFrameTime: 0,
+        contextLost: false,
+        disposed: false,
+        onContextLost: null,
+        onContextRestored: null,
     };
+
+    const onContextLost = (event) => {
+        if (event && typeof event.preventDefault === 'function') {
+            event.preventDefault();
+        }
+        state.contextLost = true;
+        state.program = null;
+        state.uniforms = null;
+    };
+    const onContextRestored = () => {
+        if (state.disposed) {
+            return;
+        }
+        try {
+            const restored = initGL(overlay);
+            if (!restored) {
+                state.contextLost = true;
+                return;
+            }
+            state.gl = restored.gl;
+            state.program = restored.program;
+            state.uniforms = restored.uniforms;
+            state.contextLost = false;
+            state.lastFrameTime = 0;
+        } catch (error) {
+            logger.warn('Thin-film plugin: failed to restore WebGL context', error);
+            state.contextLost = true;
+        }
+    };
+    state.onContextLost = onContextLost;
+    state.onContextRestored = onContextRestored;
+    if (typeof overlay.addEventListener === 'function') {
+        overlay.addEventListener('webglcontextlost', onContextLost);
+        overlay.addEventListener('webglcontextrestored', onContextRestored);
+    }
+
     chart._thinFilmState = state;
     return state;
 }
@@ -708,7 +758,7 @@ export const thinFilmPlugin = {
         }
 
         const state = ensureOverlay(chart);
-        if (!state) {
+        if (!state || state.contextLost || !state.program || isContextLost(state.gl)) {
             return;
         }
 
@@ -786,8 +836,21 @@ export const thinFilmPlugin = {
 
     afterDestroy(chart) {
         if (chart._thinFilmState) {
-            const { gl, overlay } = chart._thinFilmState;
-            const ext = gl.getExtension('WEBGL_lose_context');
+            const state = chart._thinFilmState;
+            const { gl, overlay, onContextLost, onContextRestored } = state;
+            state.disposed = true;
+            if (typeof overlay.removeEventListener === 'function') {
+                if (onContextLost) {
+                    overlay.removeEventListener('webglcontextlost', onContextLost);
+                }
+                if (onContextRestored) {
+                    overlay.removeEventListener('webglcontextrestored', onContextRestored);
+                }
+            }
+            const ext =
+                gl && typeof gl.getExtension === 'function'
+                    ? gl.getExtension('WEBGL_lose_context')
+                    : null;
             if (ext) {
                 ext.loseContext();
             }

@@ -52,6 +52,7 @@ export class TableGlassEffect {
 
         // Merge defaults with provided options
         // If options has threeD, it overrides PIE_CHART_GLASS_EFFECT.threeD
+        /** @type {any} */
         this.options = {
             ...PIE_CHART_GLASS_EFFECT,
             ...options,
@@ -528,6 +529,11 @@ export class TableGlassEffect {
     startLoop() {
         let lastDrawn = -Infinity;
         const loop = (time) => {
+            if (typeof document !== 'undefined' && document.hidden) {
+                this.state.lastTime = 0;
+                this.animationFrame = requestAnimationFrame(loop);
+                return;
+            }
             // The glass motion (reflection sweep, trails, iridescence) is slow;
             // on phones a 30fps cadence is visually indistinguishable and halves
             // the per-frame cost of compositing this pane.
@@ -955,8 +961,9 @@ export class TableGlassEffect {
             // Add some jitter/offset
             const flicker = 0.5 + 0.5 * Math.sin(this.state.phase * 10 + p.flickerOffset);
 
-            this.ctx.fillStyle = electric.colors?.primary || 'rgba(255, 255, 255, 0.8)';
-            this.ctx.shadowColor = this.ctx.fillStyle;
+            const particleColor = electric.colors?.primary || 'rgba(255, 255, 255, 0.8)';
+            this.ctx.fillStyle = particleColor;
+            this.ctx.shadowColor = particleColor;
             this.ctx.shadowBlur = 3 * flicker; // Reduced blur
 
             this.ctx.beginPath();

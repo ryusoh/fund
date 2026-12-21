@@ -10,12 +10,14 @@ describe('TableGlassEffect', () => {
         // Mock DOM elements
         container = document.createElement('div');
         container.className = 'table-responsive-container';
-        container.getBoundingClientRect = jest.fn(() => ({
-            width: 800,
-            height: 400,
-            top: 0,
-            left: 0,
-        }));
+        container.getBoundingClientRect = /** @type {any} */ (
+            jest.fn(() => ({
+                width: 800,
+                height: 400,
+                top: 0,
+                left: 0,
+            }))
+        );
         // Mock layout properties
         Object.defineProperties(container, {
             clientWidth: { value: 800, configurable: true },
@@ -77,14 +79,16 @@ describe('TableGlassEffect', () => {
             value: 400,
         });
         // Mock canvas getBoundingClientRect to allow relative calc
-        HTMLCanvasElement.prototype.getBoundingClientRect = jest.fn(() => ({
-            width: 800,
-            height: 400,
-            top: 0,
-            left: 0,
-        }));
+        HTMLCanvasElement.prototype.getBoundingClientRect = /** @type {any} */ (
+            jest.fn(() => ({
+                width: 800,
+                height: 400,
+                top: 0,
+                left: 0,
+            }))
+        );
 
-        HTMLCanvasElement.prototype.getContext = jest.fn(() => mockCtx);
+        HTMLCanvasElement.prototype.getContext = /** @type {any} */ (jest.fn(() => mockCtx));
         // Mock RAF
         originalRequestAnimationFrame = window.requestAnimationFrame;
         originalCancelAnimationFrame = window.cancelAnimationFrame;
@@ -92,10 +96,12 @@ describe('TableGlassEffect', () => {
         window.cancelAnimationFrame = jest.fn((id) => clearTimeout(id));
 
         // Mock ResizeObserver
-        global.ResizeObserver = class ResizeObserver {
-            observe() {}
-            disconnect() {}
-        };
+        global.ResizeObserver = /** @type {any} */ (
+            class ResizeObserver {
+                observe() {}
+                disconnect() {}
+            }
+        );
 
         // Mock elementFromPoint for hover detection
         document.elementFromPoint = jest.fn(() => null);
@@ -297,18 +303,22 @@ describe('TableGlassEffect', () => {
         });
 
         // Mock getBoundingClientRect for the container and canvas
-        HTMLCanvasElement.prototype.getBoundingClientRect = jest.fn(() => ({
-            width: 800,
-            height: 400,
-            top: 0,
-            left: 0,
-        }));
+        HTMLCanvasElement.prototype.getBoundingClientRect = /** @type {any} */ (
+            jest.fn(() => ({
+                width: 800,
+                height: 400,
+                top: 0,
+                left: 0,
+            }))
+        );
 
         // Mock row element
         const tbody = container.querySelector('tbody');
         const row1 = document.createElement('tr');
         // Initial state: row is at top 100
-        row1.getBoundingClientRect = jest.fn(() => ({ top: 100, height: 50, left: 0, width: 800 }));
+        row1.getBoundingClientRect = /** @type {any} */ (
+            jest.fn(() => ({ top: 100, height: 50, left: 0, width: 800 }))
+        );
         tbody.innerHTML = '';
         tbody.appendChild(row1);
 
@@ -318,12 +328,14 @@ describe('TableGlassEffect', () => {
             configurable: true,
         });
         const originalGetComputedStyle = window.getComputedStyle;
-        window.getComputedStyle = jest.fn((el) => {
-            if (el === effect.container) {
-                return { overflow: 'auto', overflowY: 'auto' };
-            }
-            return originalGetComputedStyle(el);
-        });
+        window.getComputedStyle = /** @type {any} */ (
+            jest.fn((el) => {
+                if (el === effect.container) {
+                    return { overflow: 'auto', overflowY: 'auto' };
+                }
+                return originalGetComputedStyle(el);
+            })
+        );
 
         effect.resize(); // Populates effect.rows
 
@@ -331,7 +343,7 @@ describe('TableGlassEffect', () => {
 
         // Simulate mouse move over the row
         jest.mocked(document.elementFromPoint).mockReturnValue(
-            /** @type {Element} */ ({
+            /** @type {any} */ ({
                 closest: jest.fn().mockReturnValue(row1),
             })
         );
@@ -341,7 +353,9 @@ describe('TableGlassEffect', () => {
         expect(effect.rows[0].top).toBe(100);
 
         // Simulate scroll: row moves up to top: 50
-        row1.getBoundingClientRect = jest.fn(() => ({ top: 50, height: 50, left: 0, width: 800 }));
+        row1.getBoundingClientRect = /** @type {any} */ (
+            jest.fn(() => ({ top: 50, height: 50, left: 0, width: 800 }))
+        );
 
         // If row moved up to 50, the mouse at clientY 125 is now below the row!
         // It hits another element (or null)
@@ -528,7 +542,7 @@ describe('TableGlassEffect', () => {
         expect(effect.state.hoveredRowIndex).toBe(-1);
 
         jest.mocked(document.elementFromPoint).mockReturnValue(
-            /** @type {Element} */ ({ closest: () => null })
+            /** @type {any} */ ({ closest: () => null })
         );
         effect.handleMouseMove({ clientX: 0, clientY: 0 });
         expect(effect.state.hoveredRowIndex).toBe(-1);
@@ -591,12 +605,14 @@ describe('TableGlassEffect', () => {
         // Assume default getComputedStyle is returning '' for overflow, so we can't easily mock window.getComputedStyle without affecting everything.
         // Instead, mock it for this specific element.
         const originalGetComputedStyle = window.getComputedStyle;
-        window.getComputedStyle = jest.fn((el) => {
-            if (el === effect.container) {
-                return { overflow: 'auto', overflowY: 'auto' };
-            }
-            return originalGetComputedStyle(el);
-        });
+        window.getComputedStyle = /** @type {any} */ (
+            jest.fn((el) => {
+                if (el === effect.container) {
+                    return { overflow: 'auto', overflowY: 'auto' };
+                }
+                return originalGetComputedStyle(el);
+            })
+        );
 
         effect.resize();
 
@@ -604,12 +620,14 @@ describe('TableGlassEffect', () => {
         expect(effect.canvas.style.position).toBe('sticky');
 
         // Reset and trigger toggle
-        window.getComputedStyle = jest.fn((el) => {
-            if (el === effect.container) {
-                return { overflow: 'hidden', overflowY: 'hidden' };
-            }
-            return originalGetComputedStyle(el);
-        });
+        window.getComputedStyle = /** @type {any} */ (
+            jest.fn((el) => {
+                if (el === effect.container) {
+                    return { overflow: 'hidden', overflowY: 'hidden' };
+                }
+                return originalGetComputedStyle(el);
+            })
+        );
 
         effect.resize();
         expect(effect._scrollable).toBe(false);
@@ -659,7 +677,7 @@ describe('TableGlassEffect', () => {
 
         // Mock elementFromPoint to return this row when queried
         jest.mocked(document.elementFromPoint).mockReturnValue(
-            /** @type {Element} */ ({
+            /** @type {any} */ ({
                 closest: jest.fn().mockReturnValue(row1),
             })
         );
@@ -725,7 +743,7 @@ describe('TableGlassEffect', () => {
 
             // Mock a WebGL context to capture the uniform assignments
             const mockUniform1f = jest.fn();
-            effect.webglLayer.gl = /** @type {WebGLRenderingContext} */ ({
+            effect.webglLayer.gl = /** @type {any} */ ({
                 clearColor: jest.fn(),
                 clear: jest.fn(),
                 useProgram: jest.fn(),
@@ -736,7 +754,7 @@ describe('TableGlassEffect', () => {
                 TRIANGLES: 4,
             });
             effect.webglLayer.program = {};
-            effect.webglLayer.uniforms = {
+            effect.webglLayer.uniforms = /** @type {any} */ ({
                 resolution: 'u_res',
                 pointer: 'u_ptr',
                 time: 'u_time',
@@ -749,7 +767,7 @@ describe('TableGlassEffect', () => {
                 oilBlueMixFactor: 'u_oil_blue',
                 spotlightAlpha: 'u_spotlight_alpha',
                 pointerVelocity: 'u_velocity',
-            };
+            });
 
             effect.state.pointer = { x: 0, y: -0.375 };
             effect.state.hoveredRowIndex = 0;
@@ -792,7 +810,7 @@ describe('TableGlassEffect', () => {
             const mockDrawArrays = jest.fn();
             const mockUseProgram = jest.fn();
 
-            effect.webglLayer.gl = /** @type {WebGLRenderingContext} */ ({
+            effect.webglLayer.gl = /** @type {any} */ ({
                 clearColor: jest.fn(),
                 clear: mockClear,
                 useProgram: mockUseProgram,
@@ -888,7 +906,7 @@ describe('TableGlassEffect', () => {
 
             testCases.forEach((el) => {
                 jest.mocked(document.elementFromPoint).mockReturnValue(
-                    /** @type {Element} */ ({
+                    /** @type {any} */ ({
                         closest: jest.fn().mockReturnValue(el),
                     })
                 );
@@ -939,7 +957,7 @@ describe('TableGlassEffect', () => {
             });
 
             const mockUniform1f = jest.fn();
-            effect.webglLayer.gl = /** @type {WebGLRenderingContext} */ ({
+            effect.webglLayer.gl = /** @type {any} */ ({
                 clearColor: jest.fn(),
                 clear: jest.fn(),
                 useProgram: jest.fn(),
@@ -950,7 +968,7 @@ describe('TableGlassEffect', () => {
                 TRIANGLES: 4,
             });
             effect.webglLayer.program = {};
-            effect.webglLayer.uniforms = {
+            effect.webglLayer.uniforms = /** @type {any} */ ({
                 resolution: 'u_res',
                 pointer: 'u_ptr',
                 time: 'u_time',
@@ -963,7 +981,7 @@ describe('TableGlassEffect', () => {
                 oilBoostMultiplier: 'u_oil_boost',
                 oilBlueMixFactor: 'u_oil_blue',
                 spotlightAlpha: 'u_spot_alpha',
-            };
+            });
 
             effect.state.pointerVelocity = 3.5;
             effect.state.hoveredRowIndex = 0;
@@ -1009,12 +1027,14 @@ describe('TableGlassEffect', () => {
             };
 
             const originalGetContext = HTMLCanvasElement.prototype.getContext;
-            HTMLCanvasElement.prototype.getContext = jest.fn((ctxType) => {
-                if (ctxType === 'webgl') {
-                    return glMock;
-                }
-                return originalGetContext(ctxType);
-            });
+            HTMLCanvasElement.prototype.getContext = /** @type {any} */ (
+                jest.fn((ctxType) => {
+                    if (ctxType === 'webgl') {
+                        return glMock;
+                    }
+                    return originalGetContext(ctxType);
+                })
+            );
 
             const effect = new TableGlassEffect('.table-responsive-container', {
                 rowHoverEffect: { enabled: true },
@@ -1129,7 +1149,7 @@ describe('TableGlassEffect', () => {
 
             const row1 = container.querySelector('tr');
             jest.mocked(document.elementFromPoint).mockReturnValue(
-                /** @type {Element} */ ({
+                /** @type {any} */ ({
                     closest: jest.fn().mockReturnValue(row1),
                 })
             );
@@ -1174,7 +1194,7 @@ describe('TableGlassEffect', () => {
             expect(effect.rows[0].element).toBe(row);
 
             jest.mocked(document.elementFromPoint).mockReturnValue(
-                /** @type {Element} */ ({
+                /** @type {any} */ ({
                     closest: jest.fn().mockReturnValue(row),
                 })
             );
@@ -1237,7 +1257,7 @@ describe('TableGlassEffect', () => {
             const moveSpy = jest.spyOn(effect, 'handleMouseMove');
 
             // Dispatch touchstart event
-            const touchStartEvt = new Event('touchstart');
+            const touchStartEvt = /** @type {any} */ (new Event('touchstart'));
             Object.defineProperty(touchStartEvt, 'touches', {
                 value: [{ clientX: 200, clientY: 100 }],
             });
@@ -1246,7 +1266,7 @@ describe('TableGlassEffect', () => {
             expect(moveSpy).toHaveBeenCalledWith(touchStartEvt.touches[0]);
 
             // Dispatch touchmove event
-            const touchMoveEvt = new Event('touchmove');
+            const touchMoveEvt = /** @type {any} */ (new Event('touchmove'));
             Object.defineProperty(touchMoveEvt, 'touches', {
                 value: [{ clientX: 300, clientY: 150 }],
             });
@@ -1460,13 +1480,15 @@ describe('TableGlassEffect', () => {
 
             // Capture ResizeObserver callbacks so we can trigger them manually
             resizeCallbacks = [];
-            global.ResizeObserver = class {
-                constructor(cb) {
-                    resizeCallbacks.push(cb);
+            global.ResizeObserver = /** @type {any} */ (
+                class {
+                    constructor(cb) {
+                        resizeCallbacks.push(cb);
+                    }
+                    observe() {}
+                    disconnect() {}
                 }
-                observe() {}
-                disconnect() {}
-            };
+            );
         });
 
         let mutationCallbacks;
@@ -1474,13 +1496,15 @@ describe('TableGlassEffect', () => {
         beforeEach(() => {
             mutationCallbacks = [];
             const OrigMO = global.MutationObserver;
-            global.MutationObserver = class {
-                constructor(cb) {
-                    mutationCallbacks.push(cb);
+            global.MutationObserver = /** @type {any} */ (
+                class {
+                    constructor(cb) {
+                        mutationCallbacks.push(cb);
+                    }
+                    observe() {}
+                    disconnect() {}
                 }
-                observe() {}
-                disconnect() {}
-            };
+            );
             // Preserve original for other tests if needed
             global._OrigMutationObserver = OrigMO;
         });
@@ -1667,6 +1691,35 @@ describe('TableGlassEffect', () => {
         expect(updateSpy).toHaveBeenCalled();
         expect(drawSpy).toHaveBeenCalled();
 
+        updateSpy.mockRestore();
+        drawSpy.mockRestore();
+        jest.useRealTimers();
+        effect.dispose();
+    });
+
+    test('startLoop pauses updates and resets lastTime while document.hidden is true', () => {
+        jest.useFakeTimers();
+        const updateSpy = jest
+            .spyOn(TableGlassEffect.prototype, 'update')
+            .mockImplementation(() => {});
+        const drawSpy = jest.spyOn(TableGlassEffect.prototype, 'draw').mockImplementation(() => {});
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+
+        const effect = new TableGlassEffect('.table-responsive-container');
+        effect.state.lastTime = 1234;
+        effect.dispose();
+        jest.clearAllTimers();
+        updateSpy.mockClear();
+        drawSpy.mockClear();
+
+        effect.startLoop();
+        jest.runOnlyPendingTimers();
+
+        expect(effect.state.lastTime).toBe(0);
+        expect(updateSpy).not.toHaveBeenCalled();
+        expect(drawSpy).not.toHaveBeenCalled();
+
+        Object.defineProperty(document, 'hidden', { value: false, configurable: true });
         updateSpy.mockRestore();
         drawSpy.mockRestore();
         jest.useRealTimers();

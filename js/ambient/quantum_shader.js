@@ -464,6 +464,24 @@ function createBackgroundLayer(THREE) {
     return { scene, camera, particles, material };
 }
 
+function isRendererContextLost(renderer) {
+    const gl = typeof renderer?.getContext === 'function' ? renderer.getContext() : null;
+    return Boolean(gl && typeof gl.isContextLost === 'function' && gl.isContextLost());
+}
+
+function bindContextRecovery(canvas, onLost, onRestored) {
+    if (!canvas || typeof canvas.addEventListener !== 'function') {
+        return;
+    }
+    canvas.addEventListener('webglcontextlost', (event) => {
+        if (event && typeof event.preventDefault === 'function') {
+            event.preventDefault();
+        }
+        onLost();
+    });
+    canvas.addEventListener('webglcontextrestored', onRestored);
+}
+
 function hideQuantumWidget(container) {
     container.classList.add('is-offline');
     container.hidden = true;
@@ -526,9 +544,55 @@ function init() {
                     ? window.performance.now()
                     : Date.now();
             let lastTime = nowMs;
+            let waveContextLost = isRendererContextLost(renderer);
+            let backgroundContextLost = isRendererContextLost(backgroundRenderer);
+
+            const resize = () => {
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+                if (!backgroundContextLost && !isRendererContextLost(backgroundRenderer)) {
+                    backgroundRenderer.setSize(width, height, false);
+                    backgroundCamera.aspect = width / Math.max(1, height);
+                    backgroundCamera.updateProjectionMatrix();
+                }
+
+                if (!waveContextLost && !isRendererContextLost(renderer)) {
+                    const rect = container.getBoundingClientRect();
+                    const aspect = rect.width / Math.max(1, rect.height);
+                    renderer.setSize(Math.max(1, rect.width), Math.max(1, rect.height), false);
+                    waveCamera.aspect = aspect || 1;
+                    waveCamera.updateProjectionMatrix();
+                }
+            };
+
+            bindContextRecovery(
+                renderer.domElement,
+                () => {
+                    waveContextLost = true;
+                },
+                () => {
+                    waveContextLost = false;
+                    resize();
+                }
+            );
+            bindContextRecovery(
+                backgroundRenderer.domElement,
+                () => {
+                    backgroundContextLost = true;
+                },
+                () => {
+                    backgroundContextLost = false;
+                    resize();
+                }
+            );
 
             const render = (now) => {
-                const delta = now - lastTime;
+                if (typeof document !== 'undefined' && document.hidden) {
+                    lastTime = now;
+                    requestAnimationFrame(render);
+                    return;
+                }
+                const delta = Math.min(Math.max(now - lastTime, 0), 100);
                 lastTime = now;
                 const timeSeconds = now * 0.001;
                 uniforms.time.value = timeSeconds;
@@ -570,26 +634,16 @@ function init() {
                 backgroundCamera.position.z = 7.5 + Math.cos(timeSeconds * 0.08) * 0.6;
                 backgroundCamera.lookAt(0, 0, 0);
 
-                backgroundRenderer.render(backgroundScene, backgroundCamera);
-                renderer.render(waveScene, waveCamera);
+                if (!backgroundContextLost && !isRendererContextLost(backgroundRenderer)) {
+                    backgroundRenderer.render(backgroundScene, backgroundCamera);
+                }
+                if (!waveContextLost && !isRendererContextLost(renderer)) {
+                    renderer.render(waveScene, waveCamera);
+                }
                 requestAnimationFrame(render);
             };
 
             requestAnimationFrame(render);
-
-            const resize = () => {
-                const width = window.innerWidth;
-                const height = window.innerHeight;
-                backgroundRenderer.setSize(width, height, false);
-                backgroundCamera.aspect = width / Math.max(1, height);
-                backgroundCamera.updateProjectionMatrix();
-
-                const rect = container.getBoundingClientRect();
-                const aspect = rect.width / Math.max(1, rect.height);
-                renderer.setSize(Math.max(1, rect.width), Math.max(1, rect.height), false);
-                waveCamera.aspect = aspect || 1;
-                waveCamera.updateProjectionMatrix();
-            };
 
             if (typeof window !== 'undefined' && typeof window.ResizeObserver === 'function') {
                 const resizeObserver = new window.ResizeObserver(resize);
