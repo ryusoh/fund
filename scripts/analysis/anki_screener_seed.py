@@ -1385,6 +1385,8 @@ def _diagnose_holdings(
     corpus: dict[str, Any],
     local_config: dict[str, Any],
     pct_map: dict[str, float],
+    *,
+    search_index: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, float]]]:
     raw = load_config(holdings_path)
     held_syms = sorted(str(k).upper() for k in raw)
@@ -1392,7 +1394,7 @@ def _diagnose_holdings(
     holding_nbs: dict[str, dict[str, float]] = {}
     for sym in held_syms:
         sym_only = find_direct_ticker_guids(sym, corpus, {}, percentiles=pct_map)[1]
-        comp = score_ticker_competence(sym, corpus, local_config)
+        comp = score_ticker_competence(sym, corpus, local_config, search_index=search_index)
         nb = comp.get("neighborhood") or {}
         holding_nbs[sym] = nb
         rows.append(
@@ -1417,6 +1419,8 @@ def _diagnose_buckets(
     pct_map: dict[str, float],
     cent_map: dict[str, float],
     holding_nbs: dict[str, dict[str, float]],
+    *,
+    search_index: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     raw = load_config(universe_path)
     raw_buckets = raw.get("buckets")
@@ -1432,7 +1436,9 @@ def _diagnose_buckets(
             continue
         syms = [str(s).strip().upper() for s in (bdata.get("tickers") or []) if str(s).strip()]
         peer_direct = {
-            sym: find_direct_ticker_guids(sym, corpus, local_config, percentiles=pct_map)[0]
+            sym: find_direct_ticker_guids(
+                sym, corpus, local_config, percentiles=pct_map, search_index=search_index
+            )[0]
             for sym in syms
         }
         centroid = build_peer_graph_centroid(peer_direct, corpus, cent_map)
@@ -1440,7 +1446,11 @@ def _diagnose_buckets(
         ticker_rows: list[dict[str, Any]] = []
         for sym in syms:
             comp = score_ticker_competence(
-                sym, corpus, local_config, peer_centroid_guids=centroid or None
+                sym,
+                corpus,
+                local_config,
+                peer_centroid_guids=centroid or None,
+                search_index=search_index,
             )
             ov_tag, max_ov, _ = compute_holding_overlap(
                 comp.get("neighborhood") or {}, holding_nbs, exclude_symbol=sym
@@ -1487,16 +1497,24 @@ def run_anki_diagnostic(
         return {"available": False, "reason": f"Anki exports not found under {root}"}
 
     local_config = load_config(config_path)
-    pagerank_map = corpus.get("pagerank") or {}
-    pct_map = _pagerank_percentiles(pagerank_map)
-    cent_map = _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {})
-    holding_rows, holding_nbs = _diagnose_holdings(holdings_path, corpus, local_config, pct_map)
+    search_index = build_corpus_search_index(corpus, local_config)
+    pct_map = search_index["percentiles"]
+    cent_map = search_index["centrality"]
+    holding_rows, holding_nbs = _diagnose_holdings(
+        holdings_path, corpus, local_config, pct_map, search_index=search_index
+    )
     return {
         "available": True,
         "corpusHealth": _diagnose_corpus_health(corpus, pct_map, cent_map),
         "holdings": holding_rows,
         "buckets": _diagnose_buckets(
-            universe_path, corpus, local_config, pct_map, cent_map, holding_nbs
+            universe_path,
+            corpus,
+            local_config,
+            pct_map,
+            cent_map,
+            holding_nbs,
+            search_index=search_index,
         ),
     }
 
