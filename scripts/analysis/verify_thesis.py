@@ -20,7 +20,10 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis.belief_gap import load_analysis_universe
+from scripts.analysis.belief_gap import (
+    evaluate_scenario_consensus_gap,
+    load_analysis_universe,
+)
 from scripts.analysis.calibration_report import _effective_eps, compute_brier_summary
 from scripts.analysis.provenance import (
     scan_forbidden_keys,
@@ -994,6 +997,12 @@ def _scenario_diff_issues(curr: dict[str, Any], base: dict[str, Any], sid: str) 
     return out
 
 
+def check_scenario_consensus_gap(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when Base epsCagr materially diverges from basis-matched FY+1 consensus."""
+    res = evaluate_scenario_consensus_gap(config, eps=_effective_eps(config))
+    return _make_check("SCENARIO_CONSENSUS_GAP", res["status"], "WARN", res["detail"])
+
+
 def check_scenario_edit_shock(
     config: dict[str, Any],
     baseline_config: dict[str, Any] | None = None,
@@ -1354,6 +1363,7 @@ def verify_ticker(
         check_bear_floor_optimism(config),
         check_override_eps_staleness(config),
         *check_eps_adjustments(config),
+        check_scenario_consensus_gap(config),
         check_scenario_edit_shock(config, baseline_config=base_cfg),
     ]
 

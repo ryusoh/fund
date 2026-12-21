@@ -570,3 +570,40 @@ def test_street_consensus_flags_and_report_line() -> None:
     formatted = belief_gap.format_ticker_report(rep)
     assert "Street Consensus: FY0 EPS $11.00 n=12 90d=+15.0% revG=+12.0%" in formatted
     assert "FY+1 EPS $14.00 n=10 90d=-2.0% revG=+18.0%" in formatted
+
+
+def test_scenario_consensus_gap_triggers_pass_and_skip() -> None:
+    # 1. Trigger on YoY growth gap (+38.6% vs +15.0%) & compute Y3-5 fade
+    cfg = _make_config(price=220.0, eps=3.84)
+    cfg["scenarios"][1]["growth"]["epsCagr"] = 0.15
+    cfg["market"]["consensus"] = {
+        "fy0": {"epsAvg": 4.38, "analysts": 29},
+        "fy1": {"epsAvg": 6.07, "analysts": 30, "epsGrowth": 0.386},
+    }
+    res = belief_gap.evaluate_scenario_consensus_gap(cfg)
+    assert res["status"] == "WARN"
+    assert res["flag"] is not None
+    assert res["flag"]["code"] == "SCENARIO_CONSENSUS_GAP"
+    assert res["flag"]["impliedFadeCagr"] == pytest.approx(((3.84 * 1.15**5) / 6.07) ** (1 / 3) - 1)
+    assert "implied Y3-5 fade" in res["detail"]
+
+    # Surfaces inside analyze_ticker_gap hygieneFlags
+    rep = belief_gap.analyze_ticker_gap("TEST", {"TEST": cfg}, {}, {}, as_of=date(2026, 12, 21))
+    assert "SCENARIO_CONSENSUS_GAP" in {f["code"] for f in rep["hygieneFlags"]}
+
+    # 2. PASS when both level gap <= 20% and YoY gap <= 15pp
+    calm_cfg = _make_config(price=275.0, eps=10.68)
+    calm_cfg["scenarios"][1]["growth"]["epsCagr"] = 0.10
+    calm_cfg["market"]["consensus"] = {
+        "fy0": {"epsAvg": 12.87, "analysts": 6},
+        "fy1": {"epsAvg": 15.41, "analysts": 25},
+    }
+    calm = belief_gap.evaluate_scenario_consensus_gap(calm_cfg)
+    assert calm["status"] == "PASS"
+    assert calm["flag"] is None
+
+    # 3. SKIP on thin coverage (n < 5) or missing consensus
+    thin_cfg = _make_config(price=55.0, eps=0.90)
+    thin_cfg["market"]["consensus"] = {"fy1": {"epsAvg": 1.68, "analysts": 4}}
+    assert belief_gap.evaluate_scenario_consensus_gap(thin_cfg)["status"] == "SKIP"
+    assert belief_gap.evaluate_scenario_consensus_gap(_make_config())["status"] == "SKIP"

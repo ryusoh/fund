@@ -156,8 +156,11 @@ shrink the anchor):
    `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
    `PROVENANCE_PRIVACY_GUARD`). Explicitly justify or resolve any calibration
    `WARN` gates (`PROB_SKEW_GUARD`, `EXIT_PE_ANCHOR_DRIFT`,
-   `TAIL_TRIPLE_COUNT`, `BEAR_FLOOR_OPTIMISM`, `SCENARIO_EDIT_SHOCK`) during
-   the Blind Checker pass.
+   `TAIL_TRIPLE_COUNT`, `BEAR_FLOOR_OPTIMISM`, `SCENARIO_CONSENSUS_GAP`,
+   `SCENARIO_EDIT_SHOCK`) during the Blind Checker pass. When
+   `SCENARIO_CONSENSUS_GAP` fires, either propose a concrete `prob` / `epsCagr`
+   / `exitPe` diff (and run Blind Checker) or explicitly justify the implied
+   Year 3–5 fade in `decision_journal` — never pass silently with "no changes".
 2. **Blind Checker subagent:** Whenever the update touches `scenarios`,
    `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`,
    launch a fresh-context **Blind Checker** subagent (`research` or read-only
@@ -230,8 +233,9 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
       `--query "<中文关键词>"` when English `open_questions` come back
       `UNCOVERED` against Chinese cards.
 
-    Triage Step 0A hygiene flags (`FWD_EPS_DIVERGENCE`, `DRIVER_SCENARIO_DRIFT`,
-    `EV_MC_DISTORTION`, `CAP_BREACH`, `JOURNAL_ACTION_CONFLICT`) against the
+    Triage Step 0A hygiene flags (`FWD_EPS_DIVERGENCE`, `SCENARIO_CONSENSUS_GAP`,
+    `DRIVER_SCENARIO_DRIFT`, `EV_MC_DISTORTION`, `CAP_BREACH`,
+    `JOURNAL_ACTION_CONFLICT`) against the
     latest 10-Q/10-K/20-F/6-K via `filings_adapter` (or EDGAR for 6-K exhibits)
     before searching external narratives. Use
     `belief_gap --ticker <TICKER> --eps <VAL>` to test counterfactual EPS bases

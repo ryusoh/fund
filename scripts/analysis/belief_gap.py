@@ -44,6 +44,9 @@ BELIEF_STALE_DAYS = 30
 PREDICTION_DUE_WARN_DAYS = 30
 CONSENSUS_REV_SHIFT_THRESHOLD = 0.10
 CONSENSUS_DISPERSION_THRESHOLD = 0.30
+CONSENSUS_MIN_ANALYSTS = 5
+SCENARIO_CONSENSUS_LEVEL_GAP = 0.20
+SCENARIO_CONSENSUS_YOY_GAP = 0.15
 
 
 def _load_json(path: Path) -> Any:
@@ -826,6 +829,99 @@ def _check_consensus_revision_flag(config: dict[str, Any]) -> dict[str, Any] | N
     }
 
 
+def _extract_base_eps_cagr(config: dict[str, Any]) -> float | None:
+    for scen in _active_scenarios(config):
+        if str(scen.get("id") or "").strip().lower() == "base":
+            cagr = _to_finite(_dict(scen, "growth").get("epsCagr"))
+            return cagr if cagr is not None and cagr > -1.0 else None
+    return None
+
+
+def evaluate_scenario_consensus_gap(
+    config: dict[str, Any],
+    *,
+    eps: float | None = None,
+    horizon: float | None = None,
+) -> dict[str, Any]:
+    """Compare Base epsCagr against basis-matched FY+1 consensus (n >= 5)."""
+    market = _dict(config, "market")
+    prefs = _dict(_dict(config, "model"), "preferences")
+    eff_eps = _to_positive_finite(eps)
+    if eff_eps is None:
+        eff_eps = _to_positive_finite(_dict(prefs, "overrides").get("eps")) or _to_positive_finite(
+            market.get("eps")
+        )
+    base_cagr = _extract_base_eps_cagr(config)
+    consensus = _dict(market, "consensus")
+    fy1 = _dict(consensus, "fy1")
+    fy1_eps = _to_positive_finite(fy1.get("epsAvg"))
+    n1 = _to_finite(fy1.get("analysts"))
+    if eff_eps is None or base_cagr is None or fy1_eps is None:
+        return {
+            "status": "SKIP",
+            "detail": "missing Base epsCagr, EPS, or FY+1 consensus",
+            "flag": None,
+        }
+    if n1 is None or n1 < CONSENSUS_MIN_ANALYSTS:
+        n_txt = f"n={int(n1)}" if n1 is not None else "n=0"
+        return {
+            "status": "SKIP",
+            "detail": f"FY+1 analyst coverage too thin ({n_txt} < {CONSENSUS_MIN_ANALYSTS})",
+            "flag": None,
+        }
+
+    h = float(
+        horizon if horizon is not None else (_to_positive_finite(prefs.get("horizon")) or 5.0)
+    )
+    y2_eps = eff_eps * ((1.0 + base_cagr) ** 2)
+    level_gap = fy1_eps / y2_eps - 1.0
+    fy0_eps = _to_positive_finite(_dict(consensus, "fy0").get("epsAvg"))
+    fy1_yoy = (fy1_eps / fy0_eps - 1.0) if fy0_eps is not None else _to_finite(fy1.get("epsGrowth"))
+    yoy_gap = (fy1_yoy - base_cagr) if fy1_yoy is not None else None
+    fade_cagr = (
+        ((eff_eps * ((1.0 + base_cagr) ** h)) / fy1_eps) ** (1.0 / (h - 2.0)) - 1.0
+        if h > 2.0
+        else None
+    )
+
+    yoy_txt = f"{fy1_yoy:+.1%} YoY, " if fy1_yoy is not None else ""
+    fade_txt = (
+        f"; implied Y3-{int(round(h))} fade {fade_cagr:+.1%}/yr" if fade_cagr is not None else ""
+    )
+    detail = (
+        f"FY+1 ${fy1_eps:.2f} ({yoy_txt}n={int(n1)}) vs Base {base_cagr:+.1%} "
+        f"(Y2 ${y2_eps:.2f}, {level_gap:+.1%}{fade_txt})"
+    )
+    triggered = abs(level_gap) > SCENARIO_CONSENSUS_LEVEL_GAP or (
+        yoy_gap is not None and abs(yoy_gap) > SCENARIO_CONSENSUS_YOY_GAP
+    )
+    if not triggered:
+        return {"status": "PASS", "detail": detail, "flag": None}
+    return {
+        "status": "WARN",
+        "detail": detail,
+        "flag": {
+            "code": "SCENARIO_CONSENSUS_GAP",
+            "detail": detail,
+            "fy1Eps": fy1_eps,
+            "baseY2Eps": y2_eps,
+            "levelGap": level_gap,
+            "fy1Yoy": fy1_yoy,
+            "impliedFadeCagr": fade_cagr,
+        },
+    }
+
+
+def _check_scenario_consensus_gap_flag(
+    config: dict[str, Any], inputs: dict[str, Any]
+) -> dict[str, Any] | None:
+    res = evaluate_scenario_consensus_gap(
+        config, eps=inputs.get("eps"), horizon=float(inputs["horizon"])
+    )
+    flag = res.get("flag")
+    return flag if isinstance(flag, dict) else None
+
+
 def _check_consensus_dispersion_flag(config: dict[str, Any]) -> dict[str, Any] | None:
     consensus = _dict(_dict(config, "market"), "consensus")
     hits: list[str] = []
@@ -1017,6 +1113,7 @@ def _check_hygiene_flags(
         _check_screener_valuation_conflict_flag(sym, valuation, screener_scores),
         _check_consensus_revision_flag(config),
         _check_consensus_dispersion_flag(config),
+        _check_scenario_consensus_gap_flag(config, inputs),
     ):
         if maybe_flag is not None:
             flags.append(maybe_flag)

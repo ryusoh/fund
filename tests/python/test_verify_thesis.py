@@ -913,3 +913,37 @@ def test_eps_adjustments_reconciliation_and_carry_forward() -> None:
     assert res_bad["EPS_ADJUSTMENTS_CARRY_FORWARD"]["status"] == "WARN"
     assert "fact_status=gap" in res_bad["EPS_ADJUSTMENTS_CARRY_FORWARD"]["detail"]
     assert "pre-filing" in res_bad["EPS_ADJUSTMENTS_CARRY_FORWARD"]["detail"]
+
+
+def test_scenario_consensus_gap_gate() -> None:
+    # Missing consensus -> SKIP
+    skip = verify_thesis.check_scenario_consensus_gap(_base_config())
+    assert skip["gate"] == "SCENARIO_CONSENSUS_GAP"
+    assert skip["status"] == "SKIP"
+
+    # Within bounds -> PASS
+    calm_cfg = _base_config()
+    calm_cfg["market"] = {
+        "eps": 10.68,
+        "consensus": {
+            "fy0": {"epsAvg": 12.87, "analysts": 6},
+            "fy1": {"epsAvg": 15.41, "analysts": 25},
+        },
+    }
+    calm_cfg["scenarios"][1]["growth"]["epsCagr"] = 0.10
+    assert verify_thesis.check_scenario_consensus_gap(calm_cfg)["status"] == "PASS"
+
+    # Large FY+1 divergence -> WARN
+    hot_cfg = _base_config()
+    hot_cfg["market"] = {
+        "eps": 8.36,
+        "consensus": {
+            "fy0": {"epsAvg": 9.65, "analysts": 53},
+            "fy1": {"epsAvg": 16.62, "analysts": 56},
+        },
+    }
+    hot_cfg["scenarios"][1]["growth"]["epsCagr"] = 0.12
+    warn = verify_thesis.check_scenario_consensus_gap(hot_cfg)
+    assert warn["status"] == "WARN"
+    assert warn["severity"] == "WARN"
+    assert "implied Y3-5 fade" in warn["detail"]
