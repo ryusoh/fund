@@ -605,6 +605,43 @@ def test_thesis_md_scenario_parity_formats_and_drift(tmp_path: Path) -> None:
     res_inline = verify_thesis.check_thesis_md_scenario_parity("TEST", cfg, repo_root=tmp_path)
     assert res_inline["status"] == "PASS"
 
+    # Rationale-label parity catches stale prose numbers (both backticked decimals and %/x).
+    thesis_md.write_text(
+        "\n".join(
+            [
+                "### 4.2 Bull Case",
+                "- `prob`: 0.35",
+                "- `growth.epsCagr`: 0.25",
+                "- `valuation.exitPe`: 35",
+                "#### 4.2.3 Why these numbers are reasonable",
+                "- EPS CAGR rationale (`0.20`): stale",
+                "- Exit PE rationale (`30`): stale",
+                "### 4.3 Base Case",
+                "- EPS CAGR rationale (15%): fresh",
+                "- Exit PE rationale (25×): fresh",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    res_rat = verify_thesis.check_thesis_md_rationale_parity("TEST", cfg, repo_root=tmp_path)
+    assert res_rat["status"] == "WARN"
+    assert "[bull].epsCagr rationale=0.2 != json=0.25" in res_rat["detail"]
+    assert "[bull].exitPe rationale=30 != json=35" in res_rat["detail"]
+    assert "[base]" not in res_rat["detail"]
+    thesis_md.write_text(
+        "### 4.2 Bull Case\n- EPS CAGR rationale (25%): ok\n- Exit PE rationale (35x): ok\n",
+        encoding="utf-8",
+    )
+    assert (
+        verify_thesis.check_thesis_md_rationale_parity("TEST", cfg, repo_root=tmp_path)["status"]
+        == "PASS"
+    )
+    thesis_md.write_text("### 4.2 Bull Case\n- no labels\n", encoding="utf-8")
+    assert (
+        verify_thesis.check_thesis_md_rationale_parity("TEST", cfg, repo_root=tmp_path)["status"]
+        == "SKIP"
+    )
+
     # Bullet-list format (ANET/GOOG/PDD/VT style) passes; later #### prose does not overwrite
     thesis_md.write_text(
         "\n".join(

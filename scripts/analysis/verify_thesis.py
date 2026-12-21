@@ -68,6 +68,10 @@ THESIS_FIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("epsCagr", re.compile(r"`growth\.epsCagr`\s*:\s*(-?\d+(?:\.\d+)?)")),
     ("exitPe", re.compile(r"`valuation\.exitPe`\s*:\s*(-?\d+(?:\.\d+)?)")),
 )
+THESIS_RATIONALE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("epsCagr", re.compile(r"EPS CAGR rationale\s*\(\s*`?(-?\d+(?:\.\d+)?)(%)?`?\s*\)", re.I)),
+    ("exitPe", re.compile(r"Exit PE rationale\s*\(\s*`?(-?\d+(?:\.\d+)?)[x×]?`?\s*\)", re.I)),
+)
 
 
 def _finite_float(value: Any) -> float | None:
@@ -261,6 +265,90 @@ def _compare_md_scenario(
                 f"[{sid}].{field_name} md={md_fields[field_name]:g} != json={json_val:g}"
             )
     return mismatches
+
+
+def parse_thesis_md_rationales(raw_md: str) -> dict[str, dict[str, float]]:
+    """Extract EPS CAGR / Exit PE rationale labels from thesis Markdown prose."""
+    parsed: dict[str, dict[str, float]] = {}
+    current_id: str | None = None
+    for line in raw_md.splitlines():
+        heading = THESIS_SCENARIO_HEADING_RE.match(line)
+        if heading:
+            current_id = heading.group(1).lower()
+            parsed.setdefault(current_id, {})
+            continue
+        if MD_SECTION_BREAK_RE.match(line):
+            current_id = None
+            continue
+        if current_id is None:
+            continue
+        bucket = parsed[current_id]
+        for field_name, pattern in THESIS_RATIONALE_PATTERNS:
+            if field_name in bucket:
+                continue
+            match = pattern.search(line)
+            if match:
+                val = float(match.group(1))
+                if field_name == "epsCagr" and match.group(2) == "%":
+                    val /= 100.0
+                bucket[field_name] = val
+    return parsed
+
+
+def check_thesis_md_rationale_parity(
+    ticker: str,
+    config: dict[str, Any],
+    *,
+    repo_root: Path = ROOT,
+) -> dict[str, Any]:
+    """Warn when scenario rationale labels in docs/thesis/<SYM>.md drift from JSON."""
+    sym = ticker.upper()
+    thesis_path = repo_root / "docs" / "thesis" / f"{sym}.md"
+    if not thesis_path.is_file():
+        return _make_check(
+            "THESIS_MD_RATIONALE_PARITY",
+            "SKIP",
+            "WARN",
+            f"no docs/thesis/{sym}.md present",
+        )
+    rationales = parse_thesis_md_rationales(thesis_path.read_text(encoding="utf-8"))
+    if not any(rationales.values()):
+        return _make_check(
+            "THESIS_MD_RATIONALE_PARITY",
+            "SKIP",
+            "WARN",
+            "no rationale labels found",
+        )
+    json_by_id = {
+        str(scen.get("id") or "").strip().lower(): scen
+        for scen in (config.get("scenarios") or [])
+        if isinstance(scen, dict) and scen.get("id")
+    }
+    mismatches: list[str] = []
+    for sid, labels in rationales.items():
+        scen = json_by_id.get(sid)
+        if not scen:
+            continue
+        raw_growth = scen.get("growth")
+        raw_val = scen.get("valuation")
+        growth: dict[str, Any] = raw_growth if isinstance(raw_growth, dict) else {}
+        val: dict[str, Any] = raw_val if isinstance(raw_val, dict) else {}
+        expected = {
+            "epsCagr": _finite_float(growth.get("epsCagr")),
+            "exitPe": _finite_float(val.get("exitPe")),
+        }
+        for field_name, md_val in labels.items():
+            json_val = expected[field_name]
+            if json_val is not None and abs(md_val - json_val) > 1e-4:
+                mismatches.append(f"[{sid}].{field_name} rationale={md_val:g} != json={json_val:g}")
+    if mismatches:
+        return _make_check("THESIS_MD_RATIONALE_PARITY", "WARN", "WARN", "; ".join(mismatches))
+    return _make_check(
+        "THESIS_MD_RATIONALE_PARITY",
+        "PASS",
+        "WARN",
+        f"rationale labels match docs/thesis/{sym}.md",
+    )
 
 
 def check_thesis_md_scenario_parity(
@@ -1601,6 +1689,7 @@ def verify_ticker(
         check_scenario_prob_sum(config),
         check_scenario_monotonicity(config),
         check_thesis_md_scenario_parity(sym, config, repo_root=repo_root),
+        check_thesis_md_rationale_parity(sym, config, repo_root=repo_root),
         *check_driver_reconciliation(config, drift_threshold=drift_threshold),
         check_holding_checkpoints(sym, config, is_held=is_held),
         check_checkpoint_scenario_parity(config),

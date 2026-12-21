@@ -55,9 +55,9 @@ non-operating marks, SBC/dilution, and off-balance-sheet obligations, and check
 `venv/bin/python -m scripts.analysis.price_shocks --ticker <TICKER>` when
 triaging sharp post-print moves against the ticker's historical reaction
 function.
-Refresh market data first via `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` when `marketDataUpdatedAt` is stale or lags `data/fund_data.json` so dated §8.2 / `decision_journal` snapshots aren't written twice (re-run after editing `scenarios` or `overrides.eps` in Step 3).
+Refresh market data first via `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` when `market.marketDataUpdatedAt` is stale or lags `data/fund_data.json` so dated §8.2 / `decision_journal` snapshots aren't written twice (re-run after editing `scenarios` or `overrides.eps` in Step 3).
 Pull new material from the user prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`,
-or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases). When `filings ingest` is skipped/disabled, query `https://data.sec.gov/submissions/CIK<cik10>.json` directly with `User-Agent` (`market.insiderActivity` now summarizes both Form 4 trades and Form 144 notices separately):
+or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases). When `filings ingest` is skipped/disabled, query `https://data.sec.gov/submissions/CIK<cik10>.json` directly with `User-Agent` (`market.insiderActivity` already filters Form 4 to open-market `P`/`S` trades and tracks Form 144 notices separately — inspect the full 90d/365d window rather than only the newest filings before reconciling counts):
 
 ```bash
 venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K,10-Q  # or 20-F,6-K / 8-K
@@ -65,7 +65,7 @@ venv/bin/python -m scripts.analysis.filings_adapter list --ticker <TICKER>
 venv/bin/python -m scripts.analysis.filings_adapter sections --ticker <TICKER> --doc <DOC> [--all | --filter "<TOPIC>"]
 venv/bin/python -m scripts.analysis.filings_adapter read --ticker <TICKER> --doc <DOC> --ref <REF>
 venv/bin/python -m scripts.analysis.filings_adapter candidates --ticker <TICKER>
-venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <TICKER> --claim "<EXACT CLAIM TEXT>"
+venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <TICKER> --doc <DOC> --claim "<EXACT CLAIM TEXT>"  # --doc required for 10-Q/8-K; defaults to latest annual report
 ```
 
 **Targeted external corroboration:** When the subject company's own filing cannot disambiguate a key driver (e.g., customer concentration, hyperscaler capex, or pricing power), cross-check customers', suppliers', or direct competitors' primary filings before finalizing the scenario update.
