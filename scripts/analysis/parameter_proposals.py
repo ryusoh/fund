@@ -17,6 +17,7 @@ import json
 import math
 import statistics
 import sys
+from collections.abc import Callable
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -617,6 +618,50 @@ def _build_scenario_proposals(
     return proposed_list
 
 
+def _apply_proposal_fields(
+    config: dict[str, Any],
+    proposed_horizon: int,
+    scenario_proposals: list[dict[str, Any]],
+) -> bool:
+    """Apply proposed horizon and scenario fields in-place; return True if any value changed."""
+    changed = False
+    prefs = config.setdefault("model", {}).setdefault("preferences", {})
+    if prefs.get("horizon") != proposed_horizon:
+        prefs["horizon"] = proposed_horizon
+        changed = True
+    prop_by_id = {p["id"]: p for p in scenario_proposals}
+    for scen in config.get("scenarios") or []:
+        if not isinstance(scen, dict):
+            continue
+        sid = str(scen.get("id") or "").lower()
+        prop = prop_by_id.get(sid)
+        if prop is None:
+            continue
+        if scen.get("prob") != prop["prob"]["proposed"]:
+            scen["prob"] = prop["prob"]["proposed"]
+            changed = True
+        growth = scen.setdefault("growth", {})
+        if growth.get("epsCagr") != prop["epsCagr"]["proposed"]:
+            growth["epsCagr"] = prop["epsCagr"]["proposed"]
+            changed = True
+        nt_prop = prop["nearTermCagr"]["proposed"]
+        nt_years = prop["nearTermCagr"]["years"]
+        if nt_prop is not None and nt_years is not None:
+            if growth.get("nearTermCagr") != nt_prop or growth.get("nearTermYears") != nt_years:
+                growth["nearTermCagr"] = nt_prop
+                growth["nearTermYears"] = nt_years
+                changed = True
+        elif "nearTermCagr" in growth or "nearTermYears" in growth:
+            growth.pop("nearTermCagr", None)
+            growth.pop("nearTermYears", None)
+            changed = True
+        val = scen.setdefault("valuation", {})
+        if val.get("exitPe") != prop["exitPe"]["proposed"]:
+            val["exitPe"] = prop["exitPe"]["proposed"]
+            changed = True
+    return changed
+
+
 def _evaluate_counterfactual(
     config: dict[str, Any],
     price: float | None,
@@ -626,29 +671,7 @@ def _evaluate_counterfactual(
     if price is None or price <= 0 or not scenario_proposals:
         return None
     cf_cfg = copy.deepcopy(config)
-    prefs = cf_cfg.setdefault("model", {}).setdefault("preferences", {})
-    prefs["horizon"] = proposed_horizon
-    prop_by_id = {p["id"]: p for p in scenario_proposals}
-    for scen in cf_cfg.get("scenarios") or []:
-        if not isinstance(scen, dict):
-            continue
-        sid = str(scen.get("id") or "").lower()
-        prop = prop_by_id.get(sid)
-        if prop is None:
-            continue
-        scen["prob"] = prop["prob"]["proposed"]
-        growth = scen.setdefault("growth", {})
-        growth["epsCagr"] = prop["epsCagr"]["proposed"]
-        if (
-            prop["nearTermCagr"]["proposed"] is not None
-            and prop["nearTermCagr"]["years"] is not None
-        ):
-            growth["nearTermCagr"] = prop["nearTermCagr"]["proposed"]
-            growth["nearTermYears"] = prop["nearTermCagr"]["years"]
-        else:
-            growth.pop("nearTermCagr", None)
-            growth.pop("nearTermYears", None)
-        scen.setdefault("valuation", {})["exitPe"] = prop["exitPe"]["proposed"]
+    _apply_proposal_fields(cf_cfg, proposed_horizon, scenario_proposals)
 
     cf_inputs = _extract_model_inputs(cf_cfg, price)
     if cf_inputs["eps"] is None or cf_inputs["eps"] <= 0:
@@ -911,6 +934,113 @@ def format_universe_summary(proposals: list[dict[str, Any]]) -> str:
     return "\n".join(rows)
 
 
+def apply_proposal_to_config(
+    proposal: dict[str, Any], analysis_dir: Path = DEFAULT_DATA_DIR
+) -> bool:
+    """Persist an explicitly accepted proposal to <analysis_dir>/<SYM>.json."""
+    sym = str(proposal["symbol"]).upper()
+    config_path = analysis_dir / f"{sym}.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(f"Expected JSON object in {config_path}")
+    changed = _apply_proposal_fields(
+        config,
+        int(proposal["horizon"]["proposed"]),
+        list(proposal.get("scenarios") or []),
+    )
+    if changed:
+        config_path.write_text(
+            json.dumps(config, indent=4, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+    return changed
+
+
+def _prompt_decision(
+    symbol: str,
+    *,
+    input_fn: Callable[[str], str] | None = None,
+    output_fn: Callable[[str], None] = print,
+) -> str:
+    """Prompt the user until they answer y/n/q for a single proposal."""
+    reader = input if input_fn is None else input_fn
+    while True:
+        try:
+            raw = reader(f"Apply proposal for {symbol}? [y/n/q]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            output_fn("")
+            return "q"
+        if raw in ("y", "yes"):
+            return "y"
+        if raw in ("", "n", "no"):
+            return "n"
+        if raw in ("q", "quit"):
+            return "q"
+        output_fn("Please enter 'y' (accept), 'n' (refuse/skip), or 'q' (quit).")
+
+
+def _format_followup_command(accepted: list[str]) -> str:
+    parts = [
+        f"venv/bin/python -m scripts.analysis.sync_configs --ticker {sym}"
+        f" && venv/bin/python -m scripts.analysis.verify_thesis --ticker {sym}"
+        for sym in accepted
+    ]
+    return " && ".join(parts)
+
+
+def run_interactive_review(
+    proposals: list[dict[str, Any]],
+    *,
+    analysis_dir: Path = DEFAULT_DATA_DIR,
+    input_fn: Callable[[str], str] | None = None,
+    output_fn: Callable[[str], None] = print,
+) -> dict[str, list[str]]:
+    """Step through drifted proposals one by one with y/n/q confirmation."""
+    actionable = [p for p in proposals if p.get("driftDetected")]
+    skipped_clean = len(proposals) - len(actionable)
+    if not actionable:
+        output_fn("No actionable parameter proposals detected.")
+        return {"accepted": [], "refused": [], "remaining": []}
+
+    output_fn(
+        f"Reviewing {len(actionable)} parameter proposal(s)"
+        + (f" ({skipped_clean} unchanged ticker(s) skipped)." if skipped_clean else ".")
+    )
+    accepted: list[str] = []
+    refused: list[str] = []
+    remaining: list[str] = []
+
+    for idx, prop in enumerate(actionable, start=1):
+        sym = str(prop["symbol"]).upper()
+        output_fn("")
+        output_fn(f"[{idx}/{len(actionable)}]")
+        output_fn(format_proposal_report(prop).replace("(read-only)", "(interactive)"))
+        decision = _prompt_decision(sym, input_fn=input_fn, output_fn=output_fn)
+        if decision == "q":
+            remaining = [str(item["symbol"]).upper() for item in actionable[idx - 1 :]]
+            output_fn("Stopped review.")
+            break
+        if decision == "y":
+            wrote = apply_proposal_to_config(prop, analysis_dir=analysis_dir)
+            accepted.append(sym)
+            status_txt = "Updated" if wrote else "No field changes needed for"
+            output_fn(f"{status_txt} {analysis_dir / f'{sym}.json'}.")
+        else:
+            refused.append(sym)
+            output_fn(f"Refused {sym} (no changes written).")
+
+    output_fn("")
+    output_fn(
+        f"Summary — Accepted: {', '.join(accepted) or 'none'} | "
+        f"Refused: {', '.join(refused) or 'none'}"
+        + (f" | Unreviewed: {', '.join(remaining)}" if remaining else "")
+    )
+    if accepted:
+        output_fn("Next (sync derived metrics, verify parity & update thesis docs/evidence):")
+        output_fn(f"  {_format_followup_command(accepted)}")
+    return {"accepted": accepted, "refused": refused, "remaining": remaining}
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
@@ -920,11 +1050,19 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--snapshot-only", action="store_true")
     parser.add_argument("--as-of", type=str, default=None)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Prompt y/n/q for each drifted proposal and write accepted changes to <SYM>.json.",
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
+    if args.interactive and args.json:
+        sys.stderr.write("Error: --interactive cannot be combined with --json\n")
+        return 2
     as_of_date = _parse_iso_day(args.as_of) if args.as_of else None
     if args.as_of and as_of_date is None:
         sys.stderr.write(f"Error: invalid --as-of date: {args.as_of}\n")
@@ -934,6 +1072,9 @@ def main(argv: list[str] | None = None) -> int:
         proposals = propose_universe_parameters(
             args.analysis_dir, as_of=as_of_date, snapshot_only=args.snapshot_only
         )
+        if args.interactive:
+            run_interactive_review(proposals, analysis_dir=args.analysis_dir)
+            return 0
         print(json.dumps(proposals, indent=2) if args.json else format_universe_summary(proposals))
         return 0
 
@@ -950,6 +1091,9 @@ def main(argv: list[str] | None = None) -> int:
         as_of=as_of_date,
         snapshot_only=args.snapshot_only,
     )
+    if args.interactive:
+        run_interactive_review([proposal], analysis_dir=args.analysis_dir)
+        return 0
     print(json.dumps(proposal, indent=2) if args.json else format_proposal_report(proposal))
     return 0
 

@@ -395,3 +395,95 @@ def test_cli_all_ticker_json_and_errors(tmp_path: Path, capsys: pytest.CaptureFi
     # Invalid date & unknown ticker
     assert parameter_proposals.main(["--all", "--as-of", "not-a-date"]) == 2
     assert parameter_proposals.main(["--ticker", "NOPE", "--analysis-dir", str(analysis_dir)]) == 1
+    assert parameter_proposals.main(["--all", "--interactive", "--json"]) == 2
+
+
+def test_interactive_review_accept_refuse_invalid_and_quit(tmp_path: Path) -> None:
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    anet_cfg = _make_ticker_config("ANET", price=200.0, eps=4.0, horizon=5, fy1_eps=6.40)
+    cls_cfg = _make_ticker_config(
+        "CLS", price=200.0, eps=8.0, horizon=5, max_weight=0.15, tip=0.70, fy1_eps=18.0
+    )
+    goog_cfg = _make_ticker_config(
+        "GOOG", price=200.0, eps=10.0, horizon=10, max_weight=0.25, tip=0.85, fy1_eps=18.0
+    )
+    (analysis_dir / "ANET.json").write_text(json.dumps(anet_cfg), encoding="utf-8")
+    (analysis_dir / "CLS.json").write_text(json.dumps(cls_cfg), encoding="utf-8")
+    (analysis_dir / "GOOG.json").write_text(json.dumps(goog_cfg), encoding="utf-8")
+
+    configs = {"ANET": anet_cfg, "CLS": cls_cfg, "GOOG": goog_cfg}
+    prices = {"ANET": 200.0, "CLS": 200.0, "GOOG": 200.0}
+    proposals = [
+        parameter_proposals.propose_ticker_parameters(
+            sym, configs, prices, analysis_dir=analysis_dir, policy={}, as_of=date(2026, 12, 21)
+        )
+        for sym in ("ANET", "CLS", "GOOG")
+    ]
+    assert all(p["driftDetected"] for p in proposals)
+
+    # Invalid input re-prompts, then 'y' accepts ANET, 'n' refuses CLS, 'q' quits before GOOG
+    answers = iter(["maybe", "y", "n", "q"])
+    logs: list[str] = []
+    result = parameter_proposals.run_interactive_review(
+        proposals,
+        analysis_dir=analysis_dir,
+        input_fn=lambda _prompt: next(answers),
+        output_fn=logs.append,
+    )
+    assert result == {"accepted": ["ANET"], "refused": ["CLS"], "remaining": ["GOOG"]}
+    assert any("Please enter 'y'" in line for line in logs)
+    assert any("sync_configs --ticker ANET" in line for line in logs)
+
+    # ANET persisted its proposed horizon & 2-stage fields
+    updated_anet = json.loads((analysis_dir / "ANET.json").read_text(encoding="utf-8"))
+    anet_prop = proposals[0]
+    assert updated_anet["model"]["preferences"]["horizon"] == anet_prop["horizon"]["proposed"]
+    base_scen = next(s for s in updated_anet["scenarios"] if s["id"] == "base")
+    assert base_scen["growth"]["nearTermCagr"] is not None
+    assert base_scen["growth"]["nearTermYears"] == 2.0
+
+    # CLS and GOOG remained untouched
+    assert json.loads((analysis_dir / "CLS.json").read_text(encoding="utf-8")) == cls_cfg
+    assert json.loads((analysis_dir / "GOOG.json").read_text(encoding="utf-8")) == goog_cfg
+
+
+def test_interactive_cli_eof_and_no_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    dead_cfg = _make_ticker_config("DEAD", eps=-2.0, max_weight=0.0, fy1_eps=None)
+    anet_cfg = _make_ticker_config("ANET", price=200.0, eps=4.0, horizon=5, fy1_eps=6.40)
+    (analysis_dir / "DEAD.json").write_text(json.dumps(dead_cfg), encoding="utf-8")
+    (analysis_dir / "ANET.json").write_text(json.dumps(anet_cfg), encoding="utf-8")
+    (tmp_path / "fund_data.json").write_text(
+        json.dumps({"DEAD": 50.0, "ANET": 200.0}), encoding="utf-8"
+    )
+    (tmp_path / "holdings_details.json").write_text(
+        json.dumps({"ANET": {"shares": 10}}), encoding="utf-8"
+    )
+    (analysis_dir / "watchlist.json").write_text(
+        json.dumps({"tickers": ["DEAD"]}), encoding="utf-8"
+    )
+
+    # No-drift ticker exits cleanly
+    assert (
+        parameter_proposals.main(
+            ["--ticker", "DEAD", "--interactive", "--analysis-dir", str(analysis_dir)]
+        )
+        == 0
+    )
+    assert "No actionable parameter proposals detected." in capsys.readouterr().out
+
+    # EOF acts as quit without modifying files
+    def _raise_eof(_prompt: str) -> str:
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", _raise_eof)
+    assert (
+        parameter_proposals.main(["--all", "--interactive", "--analysis-dir", str(analysis_dir)])
+        == 0
+    )
+    assert "Stopped review." in capsys.readouterr().out
+    assert json.loads((analysis_dir / "ANET.json").read_text(encoding="utf-8")) == anet_cfg

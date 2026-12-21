@@ -17,7 +17,7 @@ else
 endif
 PIP := $(PY) -m pip
 
-.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check schema-types schema-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-js check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test _js-all-tests vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check chart-crosshair-check chart-mobile-check chart-data-fixtures ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap parameter-proposals portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons price-shocks passed-tickers xbrl-fundamentals insider-activity audit-gates triage-brief decision-attribution provenance screen screen-market screen-public screen-refresh anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
+.PHONY: help install-dev hooks precommit precommit-fix perms check-perms lint depcheck design-check docs-check schema-types schema-check fmt fmt-check lint-fix markdownlint-fix type sec test test-js test-py check-js check-py check-md test-tz verify sync-check thinking-check bot-pr-check js-lint js-test _js-all-tests vendor-fetch vendor-verify vendor-clean verify-calendar-build serve screenshot smoke analysis-layout-check chart-crosshair-check chart-mobile-check chart-data-fixtures ensure-playwright fund fix check completion update-hooks twrr-refresh twrr-validate reconcile-holdings deploy-worker ci-parity mutate-js mutate-py mutate-ratchet-update images belief-gap parameter-proposals parameter-proposals-review portfolio-kelly factor-attribution risk-alerts calibration-report verify-thesis lessons price-shocks passed-tickers xbrl-fundamentals insider-activity audit-gates triage-brief decision-attribution provenance screen screen-market screen-public screen-refresh anki-diag prune-sync-caches _fmt-black _fmt-prettier _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff _pytest
 
 PYTHON_BIN := $(PY)
 NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),npx --yes $(1))
@@ -552,6 +552,9 @@ belief-gap:
 
 parameter-proposals:
 	$(PY) -m scripts.analysis.parameter_proposals --all
+
+parameter-proposals-review:
+	$(PY) -m scripts.analysis.parameter_proposals --all --interactive
 
 portfolio-kelly:
 	$(PY) -m scripts.analysis.portfolio_kelly
