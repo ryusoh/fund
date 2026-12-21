@@ -209,7 +209,12 @@ export interface AnalysisTickerPayload {
         open_questions: string[];
         [key: string]: unknown;
     };
-    reviewed_filings?: Record<string, unknown>[];
+    reviewed_filings?: Array<{
+        url: string;
+        reviewed_date: string;
+        note?: string;
+        [key: string]: unknown;
+    }>;
     predictions: Record<string, unknown>[];
     decision_journal: Record<string, unknown>[];
     [key: string]: unknown;

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import jsonschema  # type: ignore[import-untyped]
+
 from scripts.agents.generate_schema_types import main as gen_main
 from scripts.agents.generate_schema_types import render_declarations
 from scripts.agents.validate_data_schemas import (
@@ -32,6 +34,30 @@ def test_validate_file_reports_missing_required_field(tmp_path: Path) -> None:
     errors = validate_file(schema_path, bad_json)
     assert errors
     assert "name" in errors[0] or "path" in errors[0]
+
+
+def test_reviewed_filings_require_dated_exact_sec_document_urls() -> None:
+    schema = json.loads(
+        (DEFAULT_SCHEMAS_DIR / "analysis_ticker.schema.json").read_text(encoding="utf-8")
+    )
+    validator = jsonschema.Draft202012Validator(schema["properties"]["reviewed_filings"])
+    sec_document = (
+        "https://www.sec.gov/Archives/edgar/data/1046179/" "000104617926000878/a20261217.htm"
+    )
+    valid = [
+        {"url": sec_document, "reviewed_date": "2026-12-21"},
+        {"url": "https://pr.tsmc.com/english/news/3361", "reviewed_date": "2026-12-21"},
+    ]
+    assert list(validator.iter_errors(valid)) == []
+
+    directory_url = sec_document.rsplit("/", 1)[0] + "/"
+    directory_errors = list(
+        validator.iter_errors([{"url": directory_url, "reviewed_date": "2026-12-21"}])
+    )
+    assert directory_errors
+
+    undated_errors = list(validator.iter_errors([{"url": sec_document}]))
+    assert any("reviewed_date" in error.message for error in undated_errors)
 
 
 def test_generated_data_contracts_are_up_to_date(tmp_path: Path) -> None:
