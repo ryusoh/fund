@@ -1,10 +1,11 @@
-"""SEC EDGAR Form 4 insider open-market activity aggregator.
+"""SEC EDGAR Form 4 and Form 144 insider activity aggregator.
 
 Parses Form 4 XML filings (filtering open-market purchases ``P`` and sales ``S``,
-excluding awards/grants/tax withholdings), summarizes 90-day and 365-day net
-share flows, and detects 90-day multi-insider cluster buying. Live EDGAR fetches
-are strictly fail-open when ``SEC_USER_AGENT`` is unset or for non-reporting
-tickers such as ``VT``.
+excluding awards/grants/tax withholdings) and Form 144 XML notices of proposed
+sales (tracked separately because Form 144 reflects intent rather than executed
+trades). Summarizes 90-day and 365-day flows and detects 90-day multi-insider
+cluster buying. Live EDGAR fetches are strictly fail-open when
+``SEC_USER_AGENT`` is unset or for non-reporting tickers such as ``VT``.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ EDGAR_SKIP_TICKERS: frozenset[str] = frozenset({"VT"})
 OPEN_MARKET_CODES: frozenset[str] = frozenset({"P", "S"})
 _UNSAFE_XML_RE = re.compile(r"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 _MAX_FORM4_FETCH = 25
+_MAX_FORM144_FETCH = 15
 
 
 def _resolve_workspace(override: Path | None = None) -> Path:
@@ -70,10 +72,27 @@ def _parse_positive_float(raw: str) -> float | None:
 def _parse_iso_day(raw: str) -> date | None:
     if not raw:
         return None
+    text = raw.strip()
     try:
-        return date.fromisoformat(raw.strip()[:10])
+        return date.fromisoformat(text[:10])
     except ValueError:
-        return None
+        pass
+    parts = text[:10].split("/")
+    if len(parts) == 3 and all(p.isdigit() for p in parts):
+        try:
+            return date(int(parts[2]), int(parts[0]), int(parts[1]))
+        except ValueError:
+            return None
+    return None
+
+
+def _child_text_any_ns(elem: ET.Element, *path: str) -> str:
+    cur: ET.Element | None = elem
+    for tag in path:
+        if cur is None:
+            return ""
+        cur = cur.find(f"{{*}}{tag}")
+    return (cur.text or "").strip() if cur is not None and cur.text else ""
 
 
 def parse_form4_xml(xml_text: str) -> list[dict[str, Any]]:
@@ -115,10 +134,60 @@ def parse_form4_xml(xml_text: str) -> list[dict[str, Any]]:
     return transactions
 
 
+def parse_form144_xml(xml_text: str, *, filing_date: str = "") -> list[dict[str, Any]]:
+    """Parse proposed-sale notices from a Form 144 XML document."""
+    if not isinstance(xml_text, str) or not xml_text.strip():
+        return []
+    if _UNSAFE_XML_RE.search(xml_text):
+        raise ValueError("Rejected unsafe XML containing DOCTYPE or ENTITY declaration")
+
+    # Safe: _UNSAFE_XML_RE rejects DOCTYPE and ENTITY declarations above.
+    root = ET.fromstring(xml_text)  # nosec B314
+    reporter = (
+        _child_text_any_ns(
+            root,
+            "formData",
+            "issuerInfo",
+            "nameOfPersonForWhoseAccountTheSecuritiesAreToBeSold",
+        )
+        or "UNKNOWN"
+    )
+    relationship = _child_text_any_ns(
+        root, "formData", "issuerInfo", "relationshipsToIssuer", "relationshipToIssuer"
+    )
+    raw_notice_date = (
+        _child_text_any_ns(root, "formData", "noticeSignature", "noticeDate") or filing_date
+    )
+    notice_day = _parse_iso_day(raw_notice_date)
+    if notice_day is None:
+        return []
+
+    notices: list[dict[str, Any]] = []
+    for sec in root.findall(".//{*}securitiesInformation"):
+        shares = _parse_positive_float(_child_text_any_ns(sec, "noOfUnitsSold"))
+        if shares is None:
+            continue
+        market_value = _parse_positive_float(_child_text_any_ns(sec, "aggregateMarketValue"))
+        approx_day = _parse_iso_day(_child_text_any_ns(sec, "approxSaleDate"))
+        notices.append(
+            {
+                "reporterName": reporter,
+                "relationship": relationship,
+                "noticeDate": (approx_day or notice_day).isoformat(),
+                "shares": round(shares, 4),
+                "marketValue": round(market_value, 2) if market_value is not None else 0.0,
+            }
+        )
+    return notices
+
+
 def summarize_form4_transactions(
-    transactions: list[dict[str, Any]], *, as_of: date | None = None
+    transactions: list[dict[str, Any]],
+    *,
+    as_of: date | None = None,
+    form144_notices: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Summarize 90-day and 365-day open-market Form 4 buys, sells, and cluster buys."""
+    """Summarize 90-day and 365-day Form 4 open-market activity and Form 144 notices."""
     ref_day = as_of or date.today()
     cutoff_90 = ref_day - timedelta(days=90)
     cutoff_365 = ref_day - timedelta(days=365)
@@ -159,6 +228,30 @@ def summarize_form4_transactions(
                 sells_90 += 1
             net_90 += signed_shares
 
+    f144_count_90 = 0
+    f144_shares_90 = 0.0
+    f144_value_90 = 0.0
+    f144_count_365 = 0
+    f144_shares_365 = 0.0
+    f144_value_365 = 0.0
+
+    for notice in form144_notices or []:
+        if not isinstance(notice, dict):
+            continue
+        n_day = _parse_iso_day(str(notice.get("noticeDate") or ""))
+        n_shares = _parse_positive_float(str(notice.get("shares") or ""))
+        if n_day is None or n_shares is None or n_day > ref_day:
+            continue
+        n_value = _parse_positive_float(str(notice.get("marketValue") or "")) or 0.0
+        if n_day >= cutoff_365:
+            f144_count_365 += 1
+            f144_shares_365 += n_shares
+            f144_value_365 += n_value
+        if n_day >= cutoff_90:
+            f144_count_90 += 1
+            f144_shares_90 += n_shares
+            f144_value_90 += n_value
+
     cluster_count = len(buy_reporters_90)
     return {
         "asOf": ref_day.isoformat(),
@@ -170,6 +263,12 @@ def summarize_form4_transactions(
         "buys365d": buys_365,
         "sells365d": sells_365,
         "netShares365d": round(net_365, 2),
+        "form144Count90d": f144_count_90,
+        "form144Shares90d": round(f144_shares_90, 2),
+        "form144Value90d": round(f144_value_90, 2),
+        "form144Count365d": f144_count_365,
+        "form144Shares365d": round(f144_shares_365, 2),
+        "form144Value365d": round(f144_value_365, 2),
     }
 
 
@@ -181,12 +280,13 @@ def _raw_form4_doc(primary_doc: str) -> str:
     return primary_doc
 
 
-async def _fetch_recent_form4_transactions(
+async def _fetch_recent_insider_filings(
     ticker: str, workspace: Path, *, days: int, as_of: date
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     downloader = SecDownloader(workspace)
     cutoff = as_of - timedelta(days=days)
     all_tx: list[dict[str, Any]] = []
+    all_144: list[dict[str, Any]] = []
     try:
         normalized = downloader.normalize_ticker(ticker)
         cik, _name, cik10 = await downloader.resolve_company(normalized)
@@ -197,9 +297,15 @@ async def _fetch_recent_form4_transactions(
         accessions = recent.get("accessionNumber") or []
         docs = recent.get("primaryDocument") or []
 
-        fetched = 0
+        fetched_4 = 0
+        fetched_144 = 0
         for form, fdate_str, acc, doc in zip(forms, dates, accessions, docs, strict=False):
-            if str(form).strip().upper() != "4":
+            form_u = str(form).strip().upper()
+            if form_u == "4" and fetched_4 >= _MAX_FORM4_FETCH:
+                continue
+            if form_u == "144" and fetched_144 >= _MAX_FORM144_FETCH:
+                continue
+            if form_u not in {"4", "144"}:
                 continue
             fdate = _parse_iso_day(str(fdate_str or ""))
             if fdate is None or fdate < cutoff:
@@ -211,15 +317,20 @@ async def _fetch_recent_form4_transactions(
             url = f"{EDGAR_ARCHIVES_BASE}/{int(cik)}/{acc_clean}/{raw_doc}"
             try:
                 raw_bytes = await downloader.fetch_file_bytes(url)
-                all_tx.extend(parse_form4_xml(raw_bytes.decode("utf-8", errors="replace")))
+                decoded = raw_bytes.decode("utf-8", errors="replace")
+                if form_u == "4":
+                    all_tx.extend(parse_form4_xml(decoded))
+                    fetched_4 += 1
+                else:
+                    all_144.extend(parse_form144_xml(decoded, filing_date=fdate.isoformat()))
+                    fetched_144 += 1
             except Exception:  # noqa: BLE001 — skip malformed individual XMLs
                 continue
-            fetched += 1
-            if fetched >= _MAX_FORM4_FETCH:
+            if fetched_4 >= _MAX_FORM4_FETCH and fetched_144 >= _MAX_FORM144_FETCH:
                 break
     finally:
         await downloader.close()
-    return all_tx
+    return all_tx, all_144
 
 
 def fetch_insider_activity(
@@ -229,7 +340,7 @@ def fetch_insider_activity(
     as_of: date | None = None,
     workspace: Path | None = None,
 ) -> dict[str, Any] | None:
-    """Fail-open SEC Form 4 insider open-market summary for one ticker."""
+    """Fail-open SEC Form 4 and Form 144 insider activity summary for one ticker."""
     sym = ticker.strip().upper()
     if not sym or sym in EDGAR_SKIP_TICKERS:
         return None
@@ -238,24 +349,33 @@ def fetch_insider_activity(
     ref_day = as_of or date.today()
     try:
         ws = _resolve_workspace(workspace)
-        txs = asyncio.run(
-            _fetch_recent_form4_transactions(sym, ws, days=max(days, 90), as_of=ref_day)
+        txs, notices_144 = asyncio.run(
+            _fetch_recent_insider_filings(sym, ws, days=max(days, 90), as_of=ref_day)
         )
     except Exception:  # noqa: BLE001 — fail-open for offline/CI resilience
         return None
-    return summarize_form4_transactions(txs, as_of=ref_day)
+    return summarize_form4_transactions(txs, as_of=ref_day, form144_notices=notices_144)
 
 
 def format_markdown(ticker: str, summary: dict[str, Any]) -> str:
-    """Render Form 4 insider-activity summary as concise Markdown."""
+    """Render Form 4 and Form 144 insider-activity summary as concise Markdown."""
     cluster = "YES" if summary.get("clusterBuySignal") else "no"
-    return (
-        f"### {ticker.upper()} Form 4 Open-Market Insider Activity (as of {summary['asOf']})\n\n"
-        f"- **90d:** {summary['buys90d']} buy(s), {summary['sells90d']} sell(s), "
+    out = (
+        f"### {ticker.upper()} Insider Activity (as of {summary['asOf']})\n\n"
+        f"- **Form 4 (90d):** {summary['buys90d']} buy(s), {summary['sells90d']} sell(s), "
         f"net `{summary['netShares90d']:+,.0f}` shares, cluster buys={summary['clusterBuys90d']} (`{cluster}`)\n"
-        f"- **365d:** {summary['buys365d']} buy(s), {summary['sells365d']} sell(s), "
+        f"- **Form 4 (365d):** {summary['buys365d']} buy(s), {summary['sells365d']} sell(s), "
         f"net `{summary['netShares365d']:+,.0f}` shares\n"
     )
+    if summary.get("form144Count365d", 0) or summary.get("form144Count90d", 0):
+        out += (
+            f"- **Form 144 notices (intent only):** "
+            f"90d {summary.get('form144Count90d', 0)} (`{summary.get('form144Shares90d', 0):,.0f}` sh, "
+            f"${summary.get('form144Value90d', 0):,.0f}) | "
+            f"365d {summary.get('form144Count365d', 0)} (`{summary.get('form144Shares365d', 0):,.0f}` sh, "
+            f"${summary.get('form144Value365d', 0):,.0f})\n"
+        )
+    return out
 
 
 def _build_parser() -> argparse.ArgumentParser:

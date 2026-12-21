@@ -787,6 +787,8 @@ def verify_claim_against_filing(
         confidence = 0.60
     if claim_numbers and not numbers_anchored:
         confidence = min(confidence, 0.60)
+    if distinctive_terms and term_coverage < 0.50 and not has_exact:
+        confidence = min(confidence, 0.40)
 
     return {
         "verified": total_matches > 0,

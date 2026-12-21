@@ -321,6 +321,12 @@ def format_triage_markdown(brief: dict[str, Any]) -> str:
                 f"Form 4 90d `{insider.get('buys90d', 0)}B/{insider.get('sells90d', 0)}S` "
                 f"(net `{insider.get('netShares90d', 0):+,.0f}` sh)"
             )
+            if insider.get("form144Count90d", 0) > 0:
+                val_m = float(insider.get("form144Value90d") or 0.0) / 1e6
+                signal_bits.append(
+                    f"Form 144 90d `{insider['form144Count90d']}` notice(s) "
+                    f"(`{insider.get('form144Shares90d', 0):,.0f}` sh, `${val_m:.1f}M`)"
+                )
         shock = snap.get("latestPriceShock")
         if isinstance(shock, dict):
             z_val = shock.get("zScore")

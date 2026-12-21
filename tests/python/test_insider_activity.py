@@ -104,3 +104,63 @@ def test_fetch_insider_activity_fail_open_without_ua(
     payload = json.loads(capsys.readouterr().out)
     assert payload["symbol"] == "NVDA"
     assert payload["available"] is False
+
+
+def test_parse_form144_xml_handles_namespace_dates_and_xxe() -> None:
+    xml_doc = """<?xml version="1.0" encoding="UTF-8"?>
+    <edgarSubmission xmlns="http://www.sec.gov/edgar/ownership">
+      <formData>
+        <issuerInfo>
+          <nameOfPersonForWhoseAccountTheSecuritiesAreToBeSold>Walnut Street Investment, Ltd.</nameOfPersonForWhoseAccountTheSecuritiesAreToBeSold>
+          <relationshipsToIssuer><relationshipToIssuer>10% Stockholder</relationshipToIssuer></relationshipsToIssuer>
+        </issuerInfo>
+        <securitiesInformation>
+          <noOfUnitsSold>950000</noOfUnitsSold>
+          <aggregateMarketValue>83087000.00</aggregateMarketValue>
+          <approxSaleDate>12/11/2026</approxSaleDate>
+        </securitiesInformation>
+        <noticeSignature><noticeDate>12/11/2026</noticeDate></noticeSignature>
+      </formData>
+    </edgarSubmission>
+    """
+    parsed = insider_activity.parse_form144_xml(xml_doc)
+    assert len(parsed) == 1
+    assert parsed[0]["reporterName"] == "Walnut Street Investment, Ltd."
+    assert parsed[0]["relationship"] == "10% Stockholder"
+    assert parsed[0]["noticeDate"] == "2026-12-11"
+    assert parsed[0]["shares"] == pytest.approx(950000.0)
+    assert parsed[0]["marketValue"] == pytest.approx(83087000.0)
+
+    with pytest.raises(ValueError, match="Unsafe|DOCTYPE|ENTITY|unsafe"):
+        insider_activity.parse_form144_xml("<!DOCTYPE foo><edgarSubmission/>")
+
+
+def test_summarize_tracks_form144_separately_from_form4() -> None:
+    txs = [
+        {
+            "reporterName": "Director A",
+            "transactionDate": "2026-11-15",
+            "transactionCode": "S",
+            "shares": 1000,
+        }
+    ]
+    notices = [
+        {"noticeDate": "2026-12-11", "shares": 950000, "marketValue": 83087000.0},
+        {"noticeDate": "2026-03-30", "shares": 2000, "marketValue": 200000.0},
+        {"noticeDate": "2024-01-01", "shares": 50000, "marketValue": 4000000.0},
+    ]
+    summary = insider_activity.summarize_form4_transactions(
+        txs, as_of=date(2026, 12, 21), form144_notices=notices
+    )
+    assert summary["sells90d"] == 1
+    assert summary["netShares90d"] == pytest.approx(-1000.0)
+    assert summary["form144Count90d"] == 1
+    assert summary["form144Shares90d"] == pytest.approx(950000.0)
+    assert summary["form144Value90d"] == pytest.approx(83087000.0)
+    assert summary["form144Count365d"] == 2
+    assert summary["form144Shares365d"] == pytest.approx(952000.0)
+    assert summary["form144Value365d"] == pytest.approx(83287000.0)
+
+    md = insider_activity.format_markdown("PDD", summary)
+    assert "Form 144 notices" in md
+    assert "950,000" in md

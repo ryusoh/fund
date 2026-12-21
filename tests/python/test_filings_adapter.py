@@ -248,20 +248,37 @@ def test_verify_claim_against_filing() -> None:
     assert len(res["evidence_spans"]) == 1
     assert res["evidence_spans"][0]["section_ref"] == "s_0002_c06"
 
-    # Partial matches (no exact phrase)
+    # Partial matches (no exact phrase, anchored distinctive terms)
     mock_service.search_document.return_value = {
         "total_matches": 2,
         "matches": [
             {
                 "section": {"ref": "s_1", "title": "Some Topic"},
                 "is_exact_phrase": False,
-                "evidence": {"matched_text": "foo", "context": "bar"},
+                "evidence": {"matched_text": "some topic", "context": "Some topic discussed."},
             }
         ],
     }
     res_partial = verify_claim_against_filing(mock_service, "ANET", "some topic query")
     assert res_partial["verified"] is True
     assert res_partial["confidence"] == 0.60
+    assert res_partial["term_coverage"] >= 0.50
+
+    # Partial matches with unanchored boilerplate (< 50% distinctive terms)
+    mock_service.search_document.return_value = {
+        "total_matches": 2,
+        "matches": [
+            {
+                "section": {"ref": "s_1", "title": "Boilerplate"},
+                "is_exact_phrase": False,
+                "evidence": {"matched_text": "foo", "context": "bar"},
+            }
+        ],
+    }
+    res_unanchored = verify_claim_against_filing(mock_service, "ANET", "some topic query")
+    assert res_unanchored["verified"] is True
+    assert res_unanchored["confidence"] == 0.40
+    assert res_unanchored["term_coverage"] == 0.0
 
     # No matches found
     mock_service.search_document.return_value = {"total_matches": 0, "matches": []}
@@ -311,11 +328,13 @@ def test_verify_reranks_numeric_span_first() -> None:
 
 def test_verify_caps_confidence_when_numbers_unanchored() -> None:
     matches = [
-        _span(f"s_{i}", f"Topic {i}", "Backlog is discussed in general terms.") for i in range(6)
+        _span(f"s_{i}", f"Topic {i}", "Backlog in million dollar terms discussed in May.")
+        for i in range(6)
     ]
     res = _verify_with_matches(matches, total=6)
     assert res["verified"] is True
     assert res["numbers_anchored"] is False
+    assert res["term_coverage"] >= 0.50
     assert res["confidence"] == 0.60  # would be 0.80 on count alone
 
 
@@ -382,6 +401,7 @@ def test_cli_verify_prints_unanchored_warning(monkeypatch, capsys) -> None:
         )
         main()
     out = capsys.readouterr().out
+    assert "confidence: 40%" in out
     assert "Warning: term_coverage=" in out
     assert "walnut" in out
     assert "colin" in out
