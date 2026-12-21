@@ -106,11 +106,15 @@ def _group(brief: dict[str, Any], group_id: str) -> dict[str, Any]:
 
 
 def test_tokenize_ascii_cjk_and_stopwords() -> None:
-    tokens = anki_prior.tokenize("The Zorblax-9 a 光模块 和 x")
+    tokens = anki_prior.tokenize("The Zorblax-9 a 光模块 和 x [CLS] bare CLS [SEP] Celestica")
     assert "zorblax-9" in tokens
     assert "the" not in tokens and "a" not in tokens
     assert "光模" in tokens and "模块" in tokens
     assert "和" in tokens
+    assert "cls" not in tokens
+    assert "sep" not in tokens
+    assert "celestica" in tokens
+    assert "cls" in anki_prior.tokenize("CLS Q3 revenue")
 
 
 @pytest.mark.parametrize(

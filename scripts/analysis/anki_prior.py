@@ -45,6 +45,7 @@ SEED_HITS_FOR_BLANKET = 3
 FIRST_PRINCIPLES_MIN_PR_PCT = 0.75
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
+_ML_SPECIAL_TOKEN_RE = re.compile(r"\[(?:CLS|SEP|PAD|MASK|UNK|BOS|EOS)\]")
 _ASCII_RE = re.compile(r"[a-z0-9][a-z0-9_+.-]*[a-z0-9]|[a-z0-9]")
 _CJK_RUN_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]+")
 _STOPWORDS = frozenset(
@@ -80,7 +81,12 @@ def _plain_text(raw: str) -> str:
 
 def tokenize(text: str) -> list[str]:
     """ASCII word tokens plus CJK bigrams (isolated CJK characters as unigrams)."""
-    lowered = text.lower()
+    special_tokens = _ML_SPECIAL_TOKEN_RE.findall(text)
+    cleaned = _ML_SPECIAL_TOKEN_RE.sub(" ", text)
+    if special_tokens:
+        for tok in {t[1:-1] for t in special_tokens}:
+            cleaned = re.sub(rf"\b{re.escape(tok)}\b", " ", cleaned)
+    lowered = cleaned.lower()
     tokens = [
         t
         for t in _ASCII_RE.findall(lowered)
@@ -104,7 +110,7 @@ def _source_paths(anki_root: Path) -> dict[str, Path]:
 
 
 def _cache_key(paths: dict[str, Path]) -> str:
-    parts = ["v2"]
+    parts = ["v4"]
     for name in sorted(paths):
         path = paths[name]
         if path.is_file():

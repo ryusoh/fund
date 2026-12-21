@@ -138,13 +138,13 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 #### 4.2.2 Key assumptions
 
 - Revenue / volume: AI factory demand clears `$203B` FY28 supply commitments cleanly; Data Center compounds mid-to-high teens through FY32.
-- Margin structure: Gross margin stabilizes at `70%–73%`; operating leverage and buybacks drive `20%` 5-year EPS CAGR (`~$20.80` FY32 EPS).
+- Margin structure: Gross margin stabilizes at `70%–73%`; operating leverage and buybacks drive `22%` 5-year EPS CAGR (`~$22.59` FY32 EPS).
 - Capital allocation: Retained-ownership overseas leasing earns attractive risk-adjusted returns without starving buybacks (`$227.3B` authorization).
 
 #### 4.2.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`0.20`): A meaningful deceleration from Q3's `+103% YoY` pace, reflecting `$362B` starting revenue scale while compounding Vera Rubin/Feynman and networking attach.
-- Exit PE rationale (`24`): Above Base (`18x`) for a clean-governance compounder, yet below peak 30–35x multiples given `$360B+` starting scale and capital-intensive commitments.
+- EPS CAGR rationale (`0.22`): A meaningful deceleration from Q3's `+103% YoY` pace, reflecting `$362B` starting revenue scale while compounding Vera Rubin/Feynman and networking attach.
+- Exit PE rationale (`28`): Above Base (`20x`) for a clean-governance compounder, yet below peak 30–35x multiples given `$360B+` starting scale and capital-intensive commitments.
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
@@ -162,18 +162,18 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 #### 4.3.1 Narrative (world description)
 
 - Near-term Vera Rubin ramp delivers strong Q4 FY27 / FY28 revenue, followed by steady deceleration as hyperscalers shift inference workloads to custom ASICs (Broadcom XPUs, Google external TPUs, AWS Trainium) and AMD MI400.
-- Regulatory settlements (fines/compliance monitorship) and the overseas retained-ownership leasing transition impose ongoing friction and keep a persistent governance/regulatory multiple discount (`18x`).
+- Regulatory settlements (fines/compliance monitorship) and the overseas retained-ownership leasing transition impose ongoing friction and keep a persistent governance/regulatory multiple discount (`20x`).
 
 #### 4.3.2 Key assumptions
 
-- Revenue / volume (`drivers` block in `NVDA.json`): Over 5 years from FY27E (`$423B` implied by `$293.7B` 9M + `$130B` Q4 guide), Hyperscale grows `+6%` CAGR (`$220B` → `$294.41B`), ACIE/sovereign grows `+11%` CAGR (`$170B` → `$286.46B`, moderated by leasing/neocloud credit discipline), and Edge/Graphics grows `+9%` CAGR (`$33B` → `$50.77B`) = `$631.64B` FY32 revenue.
-- Margin structure: Gross margin normalizes to `~64%–66%`, yielding `45%` net margin (`$284.2B` net income ÷ `23,150M` diluted shares = **`$12.28` FY32 EPS**, matching `8.36 × 1.08^5 = $12.28` within `0.04%`).
+- Revenue / volume (`drivers` block in `NVDA.json`): Over 5 years from FY27E (`$423B` implied by `$293.7B` 9M + `$130B` Q4 guide), Hyperscale grows `+10%` CAGR (`$220B` → `$354.31B`), ACIE/sovereign grows `+14%` CAGR (`$170B` → `$327.32B`, moderated by leasing/neocloud credit discipline), and Edge/Graphics grows `+10%` CAGR (`$33B` → `$53.15B`) = `$734.78B` FY32 revenue.
+- Margin structure: Gross margin normalizes to `~64%–66%`, yielding `46%` net margin (`$338.0B` net income ÷ `23,150M` diluted shares = **`$14.60` FY32 EPS**, matching `8.36 × 1.12^5 = $14.73` within `-0.9%`).
 - Capital allocation: Cash flow splits between `$390B` supply/lease commitments, overseas leasing CapEx, and disciplined share repurchases.
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`0.08`): Explicitly models post-peak normalization from `$362B` TTM revenue and `66.9%` operating margin as custom silicon takes inference share.
-- Exit PE rationale (`18`): Mature mega-cap semiconductor/systems multiple reflecting slower single-digit EPS compounding, capital-intensive leasing, and lingering governance/antitrust discounts.
+- EPS CAGR rationale (`0.12`): Explicitly models post-peak normalization from `$362B` TTM revenue and `66.9%` operating margin as custom silicon takes inference share.
+- Exit PE rationale (`20`): Mature mega-cap semiconductor/systems multiple reflecting moderated EPS compounding, capital-intensive leasing, and lingering governance/antitrust discounts.
 
 #### 4.3.4 Evidence & supporting material (Base)
 
@@ -196,13 +196,13 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 #### 4.4.2 Key assumptions
 
 - Revenue / volume: Revenue plateaus/contracts toward `~$310B–$340B` by FY32 after a digestion air-pocket.
-- Margin structure: Gross margin compresses toward `~58%–62%` on underutilization, commitment penalties, leasing depreciation, and custom-ASIC competition; Operating EPS contracts `-10%` CAGR to `~$4.94` by FY32.
+- Margin structure: Gross margin compresses toward `~58%–62%` on underutilization, commitment penalties, leasing depreciation, and custom-ASIC competition; Operating EPS contracts `-5%` CAGR to `~$6.47` by FY32.
 - Capital allocation: Buybacks pause to preserve liquidity against debt maturities (`$32.37B`), lease obligations, and credit-support calls.
 
 #### 4.4.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`-0.10`): Starting from `$8.36` at `66.9%` operating margins, negative operating leverage plus margin normalization easily shrinks EPS by ~41% over 5 years without assuming AI disappears.
-- Exit PE rationale (`12`): Cyclical, capital-intensive hardware vendor exiting a capex bust with legal/governance scars historically trades at 10x–13x earnings.
+- EPS CAGR rationale (`-0.05`): Starting from `$8.36` at `66.9%` operating margins, negative operating leverage plus margin normalization shrinks EPS by ~22.6% over 5 years without assuming AI disappears.
+- Exit PE rationale (`15`): Cyclical, capital-intensive hardware vendor exiting a capex bust with legal/governance scars re-rates toward a trough-to-low-band multiple without triple-counting tail risk.
 
 #### 4.4.4 Evidence & supporting material (Bear)
 
