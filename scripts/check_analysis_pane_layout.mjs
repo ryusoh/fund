@@ -1,10 +1,11 @@
 /**
- * Deterministic viewport-fit gate for the 2-view analysis decision pane.
+ * Deterministic viewport-fit gate for ticker analysis decision charts.
  *
- * Drives the Decision Board (`analysis`) and every tracked ticker's Decision
- * Chart at the minimum desktop viewport (1280×580 — the terminal CSS floors
- * the pane at its 320px design minimum) in headless Chromium and fails if any
- * active view overflows `.analysis-stage` or fails to render.
+ * Checks the portfolio Decision Board's terminal-text rendering, then drives
+ * every tracked ticker's Decision Chart at the minimum desktop viewport
+ * (1280×580 — the terminal CSS floors the pane at its 320px design minimum) in
+ * headless Chromium and fails if any active chart overflows `.analysis-stage`
+ * or fails to render.
  *
  * Usage:
  *   node scripts/check_analysis_pane_layout.mjs [--port N]
@@ -59,14 +60,12 @@ async function measureStage(page) {
         if (!stage) {
             return null;
         }
-        const boardRows = document.querySelectorAll('.decision-board .board-row').length;
         const canvas = document.querySelector('#decisionChartCanvas');
         const note = document.querySelector('#decisionChartNote');
         return {
             section: visible ? visible.dataset.analysisSection : null,
             client: stage.clientHeight,
             scroll: stage.scrollHeight,
-            boardRows,
             canvasWidth: canvas ? canvas.width : 0,
             canvasHeight: canvas ? canvas.height : 0,
             noteVisible: Boolean(note && !note.classList.contains('is-hidden')),
@@ -110,35 +109,31 @@ async function main() {
         const results = [];
         const visit = async (label, cmd, expectedSection) => {
             await runCommand(page, cmd);
-            if (expectedSection === 'board') {
-                await page.waitForSelector('.decision-board .board-row', { timeout: 15000 });
-            } else {
-                // Gate 1 tickers render a text summary instead of a chart; the
-                // view is ready when either one is painted/visible.
-                await page.waitForFunction(
-                    () => {
-                        const section = document.querySelector(
-                            '[data-analysis-section="ticker"]:not(.is-hidden)'
-                        );
-                        if (!section) {
-                            return false;
-                        }
-                        const canvas = section.querySelector('#decisionChartCanvas');
-                        const note = section.querySelector('#decisionChartNote');
-                        const canvasShown = Boolean(
-                            canvas && !canvas.closest('.is-hidden') && canvas.width > 0
-                        );
-                        const noteShown = Boolean(
-                            note &&
-                            !note.classList.contains('is-hidden') &&
-                            note.textContent.trim().length > 0
-                        );
-                        return canvasShown || noteShown;
-                    },
-                    undefined,
-                    { timeout: 15000 }
-                );
-            }
+            // Gate 1 tickers render a text summary instead of a chart; the
+            // view is ready when either one is painted/visible.
+            await page.waitForFunction(
+                () => {
+                    const section = document.querySelector(
+                        '[data-analysis-section="ticker"]:not(.is-hidden)'
+                    );
+                    if (!section) {
+                        return false;
+                    }
+                    const canvas = section.querySelector('#decisionChartCanvas');
+                    const note = section.querySelector('#decisionChartNote');
+                    const canvasShown = Boolean(
+                        canvas && !canvas.closest('.is-hidden') && canvas.width > 0
+                    );
+                    const noteShown = Boolean(
+                        note &&
+                        !note.classList.contains('is-hidden') &&
+                        note.textContent.trim().length > 0
+                    );
+                    return canvasShown || noteShown;
+                },
+                undefined,
+                { timeout: 15000 }
+            );
             await sleep(250);
             const m = await measureStage(page);
             if (!m) {
@@ -149,11 +144,7 @@ async function main() {
                     `expected section '${expectedSection}' after '${cmd}', got '${m.section}'`
                 );
             }
-            if (expectedSection === 'board') {
-                if (m.boardRows < 7) {
-                    throw new Error(`board did not render completely after '${cmd}'`);
-                }
-            } else if (m.noteVisible) {
+            if (m.noteVisible) {
                 if (!(m.noteChars > 0)) {
                     throw new Error(`decision summary is empty after '${cmd}'`);
                 }
@@ -192,7 +183,56 @@ async function main() {
             throw new Error("expected #analysisSection to stay hidden after 'p val cbrs'");
         }
 
-        await visit('board', 'plot valuation', 'board');
+        await runCommand(page, 'plot valuation');
+        await page.waitForFunction(
+            () => {
+                const out = document.querySelector('#terminalOutput');
+                return Boolean(
+                    out &&
+                    out.textContent.includes('| TICKER') &&
+                    out.textContent.includes('PROBS / FLAGS') &&
+                    out.textContent.includes('Residual Target Cash')
+                );
+            },
+            undefined,
+            { timeout: 15000 }
+        );
+        const boardLayout = await page.evaluate(() => {
+            const sec = document.querySelector('#analysisSection');
+            const output = document.querySelector('#terminalOutput');
+            const pre = Array.from(output.querySelectorAll('pre')).find((el) =>
+                el.textContent.includes('| TICKER')
+            );
+            if (!pre) {
+                return { hidden: false, aligned: false, fits: false };
+            }
+            const tableLines = pre.textContent.split('\n').filter((line) => /^[+|]/.test(line));
+            const aligned = new Set(tableLines.map((line) => line.length)).size === 1;
+            const probe = document.createElement('pre');
+            probe.textContent = tableLines[0];
+            probe.style.cssText =
+                'position:absolute;visibility:hidden;margin:0;padding:0;white-space:pre;';
+            output.appendChild(probe);
+            const tableWidth = probe.getBoundingClientRect().width;
+            probe.remove();
+            const style = getComputedStyle(output);
+            const available =
+                output.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            return {
+                hidden: Boolean(sec && sec.classList.contains('is-hidden')),
+                aligned,
+                fits: tableWidth <= available + 1,
+            };
+        });
+        if (!boardLayout.hidden) {
+            throw new Error("expected #analysisSection to stay hidden after 'plot valuation'");
+        }
+        if (!boardLayout.aligned || !boardLayout.fits) {
+            throw new Error(
+                `portfolio ASCII table is misaligned or too wide: ${JSON.stringify(boardLayout)}`
+            );
+        }
+
         await visit('goog-2y', 'plot valuation goog', 'ticker');
         await visit('goog-all', 'plot valuation goog all', 'ticker');
         await visit('anet-2y', 'p val anet', 'ticker');

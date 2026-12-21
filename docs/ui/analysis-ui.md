@@ -1,8 +1,9 @@
 # Terminal Valuation UI (`plot valuation`)
 
-Canonical specification of the valuation pane (`#analysisSection`) inside
-`/terminal/`, covering `js/transactions/terminal/handlers/analysis.js`,
-`js/pages/analysis/lab.js`, and `js/pages/analysis/decisionChart.js`.
+Canonical specification of valuation terminal output and the ticker chart pane
+(`#analysisSection`) inside `/terminal/`, covering
+`js/transactions/terminal/handlers/analysis.js`, `js/pages/analysis/lab.js`, and
+`js/pages/analysis/decisionChart.js`.
 
 For the underlying scenario math, GH-7 Kelly sizing, and 3-Gate verdict rules,
 see [docs/fermat-pascal-kelly-system.md](../fermat-pascal-kelly-system.md). For
@@ -15,13 +16,16 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
 ## 1. Command Grammar & Pane Lifecycle
 
 - **Commands (`js/transactions/terminal/handlers/analysis.js`):**
-    - `plot valuation` (alias `p val`) — opens or toggles the Portfolio Decision
-      Board (`PORT`) and prints a compact portfolio summary + budget line
-      (`Σw_curr`, `Σw_rec`, `Residual Target Cash`) to `#terminalOutput`.
+    - `plot valuation` (alias `p val`) — prints the full Portfolio Decision
+      Board (`PORT`) as a dynamically sized monospace table in
+      `#terminalOutput`, including per-ticker warning details and the budget
+      line (`Σw_curr`, `Σw_rec`, `Residual Target Cash`). It does not reveal a
+      portfolio pane; repeating the command reprints the table. If a ticker
+      chart is open, the command hides it.
     - `plot valuation <TICKER> [all]` (alias `p val <TICKER> [all]`) — opens or
       toggles that ticker's Decision Chart (`2y` forward cone by default; `all`
       for full horizon $T$) and prints the ticker's decision snapshot line.
-- **Contextual shortcuts while `#analysisSection` is visible
+- **Contextual shortcuts while a ticker chart in `#analysisSection` is visible
   (`handleActiveValuationShortcut`):**
     - `<TICKER> [all]` switches directly to that ticker's Decision Chart.
     - `all` expands the currently active ticker chart to its full horizon $T$.
@@ -48,8 +52,9 @@ none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
 - **Lazy loading & pane exclusivity:**
     - `handlers/analysis.js` lazy-loads `@pages/analysis/lab.js` on first use,
       initializes `#analysisSection`, and registers tracked symbols with
-      `autocomplete.js` (`setAnalysisAutocompleteSymbols`).
-    - All terminal pane switches (`#runningAmountSection`, `#analysisSection`,
+      `autocomplete.js` (`setAnalysisAutocompleteSymbols`). Portfolio-only
+      output leaves the section hidden.
+    - Ticker terminal pane switches (`#runningAmountSection`, `#analysisSection`,
       `.table-responsive-container`) route through `showOnlyTerminalPane()` /
       `hideAllTerminalPanes()` in `js/transactions/paneVisibility.js` (gated by
       structural invariant tests in `tests/js/transactions/paneVisibility.test.js`),
@@ -63,8 +68,9 @@ none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
 - **Pane shell & viewport gate:** `#analysisSection` lives inside `.chart-card`
   (`320px–480px` desktop height; `DESIGN.md`). `checkPaneViewportFit()` and
   `make analysis-layout-check` (`scripts/check_analysis_pane_layout.mjs`) gate
-  `scrollHeight - clientHeight <= 1px` across both views at `1280×580` (`320px`
-  pane floor).
+  `scrollHeight - clientHeight <= 1px` across ticker chart views at `1280×580`
+  (`320px` pane floor). The same check verifies that the portfolio table prints
+  to the terminal while `#analysisSection` stays hidden.
 - **Liquid glass & tokens:** Inherits `/terminal/` `.chart-card` glass
   (`docs/ui/liquid-glass.md`); colors read dynamically from `css/terminal/base.css`
   custom properties (`--text-color`, `--muted-text`, `--primary-color`,
@@ -82,16 +88,22 @@ none` at the 768px breakpoint), so `#decisionChartCanvas` shares the plot
 
 ## 3. Portfolio Decision Board (`PORT`)
 
-Rendered in `#decisionBoard` (`role="table"`), sorted by action urgency
-(`EXIT` / `AVOID` broken $\to$ `SELL` $\to$ `TRIM` $\to$ `STRONG BUY` / `ADD` /
-`BUY · INITIATE` $\to$ `HOLD` $\to$ `WATCH` / `PASS`):
+Printed to `#terminalOutput` using the rows and totals from
+`buildBoardSnapshot()`. The table uses ASCII `+`/`-`/`|` borders without a
+redundant title. Column widths grow to fit their contents up to a character
+budget measured from `#terminalOutput`'s available pixel width and the actual
+monospace font's measured character width; wider content wraps within cells so
+the border stays inside the terminal. Terminal scrollback provides vertical
+scaling as the tracked universe grows. There is no portfolio chart/pane or fixed
+row-count viewport.
 
-- **Columns:** `TICKER` | `VERDICT` (with hover title carrying full
-  `verdictDisplay`) | `VALUATION` (log-scaled spark track across
-  `[0.85 * strongBuy .. 1.15 * sell]` + signed directional trigger `%`) | `MEAN`
-  (`expectedCagr`) | `SIZING` (`mini-bullet` bar scaled to
-  `max(w_max * 1.25, w_curr * 1.15, 0.10)` with `w_curr → w_rec` readout, or
-  `Kelly n/a`) | `PROBS / FLAGS` (`Bull/Base/Bear · c<Conf>%` + `⚑` badge).
+- **Columns:** `TICKER` | `VERDICT` | `VALUATION` (zone + directional trigger,
+  price, and signed distance) | `MEAN` (`expectedCagr`) | `SIZING`
+  (`w_curr → w_rec`, or current weight + `Kelly n/a`) | `PROBS / FLAGS`
+  (`Bull/Base/Bear · c<Conf>%` + `⚑` badge).
+- **Warning details:** Tickers with warnings add a post-table `Flags <TICKER>:`
+  line listing the exact filing, review, prediction, confidence, or market-data
+  warnings. Board-wide warnings appear after the budget line.
 - **Live price & weight normalization (`js/pages/analysis/lab.js`):**
     - Reads freshest `fetchRealTimeData()` (localhost reads static
       `data/fund_data.json`; production queries the Worker with fallback; offline

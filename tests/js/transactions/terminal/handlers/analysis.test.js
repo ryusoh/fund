@@ -2,12 +2,40 @@ jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
     initAnalysisPane: jest.fn(async () => {}),
     showDecisionBoard: jest.fn(() => ({
         rows: [
-            { symbol: 'CBRS', decision: { verdictDisplay: 'AVOID · THESIS BROKEN' } },
-            { symbol: 'GOOG', decision: { verdictDisplay: 'ADD (+5.3% to cap)' } },
+            {
+                symbol: 'CBRS',
+                config: { metrics: { expectedCagr: null } },
+                decision: {
+                    verdictLabel: 'AVOID · THESIS BROKEN',
+                    currentWeight: 0,
+                    targetWeight: 0,
+                    kellyUnavailable: true,
+                    scenarioSplit: '',
+                    confidencePct: null,
+                    tickerWarnings: [],
+                },
+            },
+            {
+                symbol: 'GOOG',
+                config: { metrics: { expectedCagr: 0.137 } },
+                decision: {
+                    verdictDisplay: 'ADD (+5.3% to cap)',
+                    verdictLabel: 'ADD',
+                    zone: 'BUY',
+                    nextTrigger: { label: 'Buy <', price: 300, distancePct: -0.02 },
+                    currentWeight: 0.2,
+                    targetWeight: 0.253,
+                    scenarioSplit: '20/60/20',
+                    confidencePct: 80,
+                    hasTickerFlag: true,
+                    tickerWarnings: ['8-K 2026-11-05'],
+                },
+            },
         ],
         totalCurrentWeight: 1.0,
         totalRecommendedWeight: 0.689,
         residualTargetCash: 0.311,
+        warnings: ['FLAGS STALE'],
     })),
     showTickerDecision: jest.fn(),
     getTickerDecisionSnapshot: jest.fn(),
@@ -24,6 +52,10 @@ const PLOT_HANDLER_PATH = '../../../../../js/transactions/terminal/handlers/plot
 const TRANSACTION_HANDLER_PATH = '../../../../../js/transactions/terminal/handlers/transaction.js';
 const UI_PATH = '../../../../../js/transactions/ui.js';
 const AUTOCOMPLETE_PATH = '../../../../../js/transactions/terminal/autocomplete.js';
+
+function tickerSnapshot(text) {
+    return /** @type {any} */ ({ text });
+}
 
 function paneHtml() {
     return (
@@ -66,16 +98,16 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('2y');
     });
 
-    it('opens the Decision Board via plot valuation, hides other panes, and seeds ticker autocomplete', async () => {
+    it('prints the full Decision Board as terminal text without revealing a portfolio pane', async () => {
         await handlePlotCommand(['valuation'], { appendMessage });
         const section = document.getElementById('analysisSection');
-        expect(section.classList.contains('is-hidden')).toBe(false);
+        expect(section.classList.contains('is-hidden')).toBe(true);
         expect(
             document.querySelector('.table-responsive-container').classList.contains('is-hidden')
-        ).toBe(true);
+        ).toBe(false);
         expect(
             document.getElementById('runningAmountSection').classList.contains('is-hidden')
-        ).toBe(true);
+        ).toBe(false);
         expect(labModule.initAnalysisPane).toHaveBeenCalledWith(section);
         expect(labModule.showDecisionBoard).toHaveBeenCalledTimes(1);
         expect(getAnalysisAutocompleteSymbols()).toEqual([
@@ -86,53 +118,116 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
             'PDD',
             'VT',
         ]);
-        expect(appendMessage).toHaveBeenCalledWith(expect.stringContaining('PORT Decision Board'));
-        expect(appendMessage).toHaveBeenCalledWith(
-            expect.stringContaining('Residual Target Cash 31.1%')
-        );
-        expect(appendMessage).toHaveBeenCalledWith(
-            expect.stringContaining(
-                'Usage: plot valuation | plot valuation <TICKER> [all] (alias: p val)'
-            )
+        const output = appendMessage.mock.calls[0][0];
+        expect(output).toMatch(/^\+[-+]+\+\n\| TICKER/);
+        expect(output).not.toContain('PORT Decision Board');
+        expect(output).toContain('VERDICT');
+        expect(output).toContain('VALUATION');
+        expect(output).toContain('CBRS');
+        expect(output).toContain('Kelly n/a');
+        expect(output).toContain('GOOG');
+        expect(output).toContain('ADD');
+        expect(output).toContain('Buy <');
+        expect(output).toContain('$300.0');
+        expect(output).toContain('(-2.0%)');
+        expect(output).toContain('20.0%→25.3%');
+        expect(output).toContain('20/60/20');
+        expect(output).toContain('c80%');
+        expect(output).toContain('⚑');
+        expect(output).toContain('Flags GOOG: 8-K 2026-11-05');
+        expect(output).toContain('Residual Target Cash 31.1%');
+        expect(output).toContain('Warnings: FLAGS STALE');
+        expect(output).toContain(
+            'Usage: plot valuation | plot valuation <TICKER> [all] (alias: p val)'
         );
     });
 
-    it('toggles the board closed when invoked again on the board, and switches back from ticker to board', async () => {
+    it('keeps every ticker visible in terminal scrollback as the watchlist grows', async () => {
+        const rows = Array.from({ length: 30 }, (_, index) => ({
+            symbol: `W${String(index + 1).padStart(2, '0')}`,
+            config: { metrics: { expectedCagr: 0.06 } },
+            decision: {
+                verdictLabel: 'WATCH',
+                zone: 'FAIR',
+                currentWeight: 0,
+                targetWeight: 0,
+                scenarioSplit: '20/60/20',
+                confidencePct: 70,
+                tickerWarnings: [],
+            },
+        }));
+        jest.mocked(labModule.showDecisionBoard).mockReturnValueOnce(
+            /** @type {any} */ ({
+                rows,
+                totalCurrentWeight: 0,
+                totalRecommendedWeight: 0,
+                residualTargetCash: 1,
+                warnings: [],
+            })
+        );
+
+        await handlePlotCommand(['valuation'], { appendMessage });
+
+        const output = appendMessage.mock.calls[0][0];
+        rows.forEach((row) => expect(output).toContain(row.symbol));
+        expect(output.split('\n')).toHaveLength(36);
+        const tableLines = output.split('\n').filter((line) => /^[+|]/.test(line));
+        expect(new Set(tableLines.map((line) => line.length)).size).toBe(1);
+        expect(tableLines[0].length).toBeLessThanOrEqual(100);
+        expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
+            true
+        );
+    });
+
+    it('reports an empty portfolio board without opening the analysis pane', async () => {
+        jest.mocked(labModule.showDecisionBoard).mockReturnValueOnce(
+            /** @type {any} */ ({ rows: [] })
+        );
+
+        await handlePlotCommand(['valuation'], { appendMessage });
+
+        expect(appendMessage).toHaveBeenCalledWith(
+            'No valuation tickers loaded.\nUsage: plot valuation | plot valuation <TICKER> [all] (alias: p val)'
+        );
+        expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
+            true
+        );
+    });
+
+    it('reprints the board on repeat and hides an open ticker chart when switching to portfolio text', async () => {
         await handlePlotCommand(['val'], { appendMessage });
         const section = document.getElementById('analysisSection');
-        expect(section.classList.contains('is-hidden')).toBe(false);
+        expect(section.classList.contains('is-hidden')).toBe(true);
 
-        // Repeat on board -> toggles hidden
         await handlePlotCommand(['valuation'], { appendMessage });
         expect(section.classList.contains('is-hidden')).toBe(true);
-        expect(appendMessage).toHaveBeenLastCalledWith('Hidden valuation board.');
+        expect(appendMessage).toHaveBeenLastCalledWith(expect.stringContaining('PROBS / FLAGS'));
 
-        // Re-open on ticker, then `p val` returns to board instead of closing
-        jest.mocked(labModule.showTickerDecision).mockReturnValue({
-            text: 'GOOG: ADD · Mean 13.7%',
-        });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(
+            tickerSnapshot('GOOG: ADD · Mean 13.7%')
+        );
         await handlePlotCommand(['val', 'goog'], { appendMessage });
         expect(section.classList.contains('is-hidden')).toBe(false);
         jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue({ symbol: 'GOOG' });
 
         await handlePlotCommand(['val'], { appendMessage });
-        expect(section.classList.contains('is-hidden')).toBe(false);
-        expect(labModule.showDecisionBoard).toHaveBeenCalledTimes(2);
+        expect(section.classList.contains('is-hidden')).toBe(true);
+        expect(labModule.showDecisionBoard).toHaveBeenCalledTimes(3);
     });
 
     it('initializes the pane only once across invocations', async () => {
-        jest.mocked(labModule.showTickerDecision).mockReturnValue({
-            text: 'GOOG: ADD · Mean 13.7%',
-        });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(
+            tickerSnapshot('GOOG: ADD · Mean 13.7%')
+        );
         await handleAnalysisCommand([], { appendMessage });
         await handleAnalysisCommand(['goog'], { appendMessage });
         expect(labModule.initAnalysisPane).toHaveBeenCalledTimes(1);
     });
 
     it('opens a single ticker in 2y/all modes and toggles closed on repeat with identical ticker+horizon', async () => {
-        jest.mocked(labModule.showTickerDecision).mockReturnValue({
-            text: 'GOOG: ADD (+5.3% to cap) · Mean 13.7% · Fair > $306.2 (+11.4%)',
-        });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(
+            tickerSnapshot('GOOG: ADD (+5.3% to cap) · Mean 13.7% · Fair > $306.2 (+11.4%)')
+        );
 
         await handlePlotCommand(['val', 'goog'], { appendMessage });
         const section = document.getElementById('analysisSection');
@@ -181,16 +276,16 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(await handleActiveValuationShortcut('anet', [], { appendMessage })).toBe(false);
         expect(await handleActiveValuationShortcut('all', [], { appendMessage })).toBe(false);
 
-        // Open board via plot valuation
+        // Portfolio text leaves no active pane, so contextual shortcuts stay inactive.
         await handlePlotCommand(['valuation'], { appendMessage });
-
-        // `all` on the board does not intercept (only applies on a ticker chart)
         expect(await handleActiveValuationShortcut('all', [], { appendMessage })).toBe(false);
+        expect(await handleActiveValuationShortcut('anet', [], { appendMessage })).toBe(false);
 
-        // Typing `anet` switches to ANET valuation chart
-        jest.mocked(labModule.showTickerDecision).mockReturnValue({
-            text: 'ANET: TRIM (-25.3%) · Mean 11.5% · Buy < $174.0 (-2.2%)',
-        });
+        // Open a ticker chart; typing another ticker switches the active chart.
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(
+            tickerSnapshot('ANET: TRIM (-25.3%) · Mean 11.5% · Buy < $174.0 (-2.2%)')
+        );
+        await handlePlotCommand(['valuation', 'goog'], { appendMessage });
         expect(await handleActiveValuationShortcut('anet', [], { appendMessage })).toBe(true);
         expect(labModule.showTickerDecision).toHaveBeenCalledWith('ANET', { horizonMode: '2y' });
 
@@ -232,17 +327,17 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         const analysisSection = document.getElementById('analysisSection');
         const plotSection = document.getElementById('runningAmountSection');
         const tableContainer = document.querySelector('.table-responsive-container');
-        expect(analysisSection.classList.contains('is-hidden')).toBe(false);
-        expect(tableContainer.classList.contains('is-hidden')).toBe(true);
+        expect(analysisSection.classList.contains('is-hidden')).toBe(true);
+        expect(tableContainer.classList.contains('is-hidden')).toBe(false);
 
         await handleTransactionCommand([], txContext);
         expect(analysisSection.classList.contains('is-hidden')).toBe(true);
-        expect(plotSection.classList.contains('is-hidden')).toBe(true);
-        expect(tableContainer.classList.contains('is-hidden')).toBe(false);
+        expect(plotSection.classList.contains('is-hidden')).toBe(false);
+        expect(tableContainer.classList.contains('is-hidden')).toBe(true);
 
-        jest.mocked(labModule.showTickerDecision).mockReturnValue({
-            text: 'GOOG: ADD · Mean 13.7%',
-        });
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(
+            tickerSnapshot('GOOG: ADD · Mean 13.7%')
+        );
         await handlePlotCommand(['valuation', 'goog'], { appendMessage });
         expect(analysisSection.classList.contains('is-hidden')).toBe(false);
         expect(tableContainer.classList.contains('is-hidden')).toBe(true);
@@ -274,10 +369,9 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
     });
 
     it('opens a per-ticker valuation chart for the mobile carousel without terminal output', async () => {
-        jest.mocked(labModule.showTickerDecision).mockReturnValueOnce({
-            symbol: 'GOOG',
-            text: 'GOOG: HOLD',
-        });
+        jest.mocked(labModule.showTickerDecision).mockReturnValueOnce(
+            /** @type {any} */ ({ symbol: 'GOOG', text: 'GOOG: HOLD' })
+        );
 
         const snapshot = await openTickerValuation('GOOG');
 
@@ -293,11 +387,13 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
     });
 
     it('treats Gate 1 (thesis broken) tickers like a stats command without opening the pane', async () => {
-        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce({
-            symbol: 'CBRS',
-            gate1Broken: true,
-            text: 'CBRS: AVOID · THESIS BROKEN · Mean n/a · n/a\nGate 1 THESIS BROKEN (thesis-intact p 15%)',
-        });
+        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce(
+            /** @type {any} */ ({
+                symbol: 'CBRS',
+                gate1Broken: true,
+                text: 'CBRS: AVOID · THESIS BROKEN · Mean n/a · n/a\nGate 1 THESIS BROKEN (thesis-intact p 15%)',
+            })
+        );
 
         await handlePlotCommand(['val', 'cbrs'], { appendMessage });
 
@@ -314,17 +410,19 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
             expect.stringContaining('CBRS: AVOID · THESIS BROKEN')
         );
 
-        // With the Decision Board open, `cbrs` shortcut prints summary without disturbing the board
+        // Repeating the explicit Gate 1 command remains text-only after portfolio output.
         await handlePlotCommand(['val'], { appendMessage });
-        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce({
-            symbol: 'CBRS',
-            gate1Broken: true,
-            text: 'CBRS: AVOID · THESIS BROKEN · Mean n/a · n/a\nGate 1 THESIS BROKEN (thesis-intact p 15%)',
-        });
-        expect(await handleActiveValuationShortcut('cbrs', [], { appendMessage })).toBe(true);
+        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce(
+            /** @type {any} */ ({
+                symbol: 'CBRS',
+                gate1Broken: true,
+                text: 'CBRS: AVOID · THESIS BROKEN · Mean n/a · n/a\nGate 1 THESIS BROKEN (thesis-intact p 15%)',
+            })
+        );
+        await handlePlotCommand(['val', 'cbrs'], { appendMessage });
         expect(labModule.showTickerDecision).not.toHaveBeenCalled();
         expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
-            false
+            true
         );
         expect(appendMessage).toHaveBeenLastCalledWith(
             expect.stringContaining('Gate 1 THESIS BROKEN')

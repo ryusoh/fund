@@ -39,10 +39,11 @@ that subsystem.
 
 See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
 
-- The terminal `plot valuation` (`p val`) command has a 2-view toggle grammar
-  (`plot valuation` → Decision Board; `plot valuation <ticker> [all]` → Decision
-  Chart; repeat to hide; while open, `<ticker>` switches tickers and `all`
-  expands the active ticker's time span).
+- The terminal `plot valuation` (`p val`) command prints the portfolio Decision
+  Board as terminal text without revealing a portfolio pane;
+  `plot valuation <ticker> [all]` opens the Decision Chart (repeat to hide;
+  while open, `<ticker>` switches tickers and `all` expands the active ticker's
+  time span).
 - Mobile appends one per-ticker Decision Chart per tracked non-broken symbol
   after the 19 plot charts (no board), Gate 1 tickers excluded. Gate 1 "thesis
   broken" renders as a summary-text pane view (no chart) plus a snapshot-text

@@ -181,10 +181,11 @@ Generated artifacts (`data/analysis/index.json`, `<SYM>.json`,
 `<SYM>.history.json`, `event_flags.json`, and `screener_public.json`) are
 consumed client-side with zero backend compute: `js/pages/analysis/decision.js`
 executes valuation, GH-7/BRB Kelly, and 3-Gate verdicts;
-`js/pages/analysis/decisionChart.js` renders the `/terminal/` `plot valuation`
-Decision Board and Chart (UI layout spec in
-[docs/ui/analysis-ui.md](ui/analysis-ui.md)); and `js/pages/analysis/lab.js`
-powers interactive belief-gap scenario testing.
+`js/transactions/terminal/handlers/analysis.js` prints the `/terminal/` `plot
+valuation` Portfolio Decision Board as a terminal text table, while
+`js/pages/analysis/decisionChart.js` renders per-ticker Decision Charts (UI
+layout spec in [docs/ui/analysis-ui.md](ui/analysis-ui.md)); and
+`js/pages/analysis/lab.js` powers interactive belief-gap scenario testing.
 
 Every new `scripts/analysis/*.py` module should wire its execution path on first
 landing: nightly refresh (`sync_configs.py` / `analysis-sync.yml`), periodic

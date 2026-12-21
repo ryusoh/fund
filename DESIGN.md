@@ -134,7 +134,7 @@ All semantic color tokens originate in `css/terminal/base.css` and are mirrored 
 
 - **Primary UI & Data (`JetBrains Mono`):** Self-hosted WOFF2 (`100`, `400`, `800` + italics) loaded in `css/base.css` and `css/terminal/base.css`, falling back to Apple/system sans (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`).
 - **Numeric alignment:** Use `font-variant-numeric: tabular-nums` on every financial figure, percentage, and decision-board column so values align vertically during live refreshes.
-- **Hierarchy:** `16px` bold uppercase gold titles (`1px` tracking) for pane headers; `12px` (`line-height: 1.5`) for terminal and analysis body text; `10px`–`11px` compact rows for transaction tables and the 6-row Decision Board; uppercase `0.75em` (`0.08em` tracking) muted headers on `/position/` tables.
+- **Hierarchy:** `16px` bold uppercase gold titles (`1px` tracking) for pane headers; `12px` (`line-height: 1.5`) for terminal and analysis body text; `10px`–`11px` compact rows for transaction tables; uppercase `0.75em` (`0.08em` tracking) muted headers on `/position/` tables.
 - **Icons:** Embedded Font Awesome 4.7.0 subset (`FundIcons` base64 WOFF) to avoid external icon font requests.
 
 ## Layout
@@ -172,7 +172,7 @@ Depth is conveyed through **translucent glass layering and optical refraction**,
 
 - **Navigation & Currency Docks (`.nav-container`, `#currencyToggleContainer`):** Fixed `top: 16px` horizontal pill bars (`right: var(--dock-inset)` nav, `left: var(--dock-inset)` currency, `3px` padding, `6px` radius, `30px × 30px` icon buttons with `4px` active radius) matching the shared cross-site dock layout. The `--dock-inset` gutter (`20px`) is defined once in `css/container.css`; content panes reference it rather than repeating literals.
 - **Terminal Pane (`.terminal`):** `16px` radius, `16px` padding, `270px` scrollable output history (`170px` mobile), green bold prompt prefix (`.prompt-user`), transparent borderless mono input (`.terminal-input`).
-- **Chart Card & Analysis Pane (`.chart-card`, `.analysis-pane`):** `18px` radius, `22px 24px 26px` padding, flex column layout (`min-height: 0` on children so canvases never overflow the `320px` desktop floor). Houses two analysis views only: 6-row Portfolio Decision Board and single-ticker Decision Chart (`docs/ui/analysis-ui.md`).
+- **Chart Card & Analysis Pane (`.chart-card`, `.analysis-pane`):** `18px` radius, `22px 24px 26px` padding, flex column layout (`min-height: 0` on children so canvases never overflow the `320px` desktop floor). The analysis pane houses the single-ticker Decision Chart; the Portfolio Decision Board is terminal text (`docs/ui/analysis-ui.md`).
 - **Terminal Canvas Charts (`#runningAmountCanvas`, `#decisionChartCanvas`):**
     - **Fills & depth:** Derive area/band fills from deep low-luminance bases (`COMPOSITION_CHART_COLORS` or `~0.55×`-darkened `css/terminal/base.css` semantic tokens) at `0.26–0.50` alpha — never faint `< 0.15` washes of bright badge hexes.
     - **Frame & edge clamping:** Stroke a `1px` `rgba(128, 128, 128, 0.5)` 4-sided outer plot rectangle around `(plotLeft, plotTop, plotWidth, plotHeight)` and clamp band/area polygons edge-to-edge (`plotLeft` → `plotRight`) so sparse weekly dates never leave an unfilled sliver against the border.

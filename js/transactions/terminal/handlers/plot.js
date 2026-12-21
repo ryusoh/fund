@@ -84,7 +84,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
             '  plot concentration   - Show portfolio concentration (HHI) chart\n' +
             '  plot pe              - Show weighted average P/E ratio chart\n' +
             '  plot fx              - Show FX rate chart for the selected base currency\n' +
-            '  plot valuation (val) - Show portfolio valuation board or ticker chart\n\n' +
+            '  plot valuation (val) - Print portfolio table or show ticker chart\n\n' +
             'Usage: plot <subcommand> or p <subcommand>\n' +
             '  balance       [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  performance   [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
@@ -142,7 +142,9 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
     };
 
     const getExistingChartRange = () => {
-        const current = transactionState.chartDateRange || {};
+        const current = /** @type {{ from?: string | null, to?: string | null }} */ (
+            transactionState.chartDateRange || {}
+        );
         return { from: current.from || null, to: current.to || null };
     };
 
