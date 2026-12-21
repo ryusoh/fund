@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import {
     computeIsoCagrBands,
     computeMetrics,
@@ -13,7 +11,6 @@ import {
     computeBrbDrawdownBound,
 } from '../../../../js/pages/analysis/decision.js';
 
-const ROOT = path.resolve(process.cwd());
 const SNAPSHOT_NOW_MS = Date.parse('2026-11-20T18:00:00Z');
 const FLAGS_GENERATED_AT = '2026-10-23T14:12:37.136441+00:00';
 const SNAPSHOT_FLAGS = [
@@ -30,13 +27,195 @@ const SNAPSHOT_FLAGS = [
     },
 ];
 
-function loadLiveConfig(symbol) {
-    const filePath = path.join(ROOT, 'data', 'analysis', `${symbol}.json`);
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+// Fully self-contained 2026-11-20 snapshot bases so live data/analysis/*.json
+// updates never break frozen unit-test assertions.
+const SNAPSHOT_BASE_CONFIGS = {
+    GOOG: {
+        symbol: 'GOOG',
+        name: 'Alphabet',
+        market: { price: 274.99, eps: 19.15, dividendYield: 0.32 },
+        risk: { volatility: 0.33 },
+        position: { constraints: { maxWeight: 0.25 } },
+        model: {
+            preferences: {
+                horizon: 10,
+                benchmark: { type: 'annualReturn', value: 0.065, name: 'SP500' },
+                targetCagr: 0.12,
+                kellyScale: 0.5,
+                overrides: {},
+            },
+        },
+        belief_state: {
+            thesis_intact_probability: 0.85,
+            confidence: 0.8,
+            probability: 0.5,
+        },
+        scenarios: [
+            { prob: 0.2, growth: { epsCagr: 0.14 }, valuation: { exitPe: 25.0 } },
+            { prob: 0.6, growth: { epsCagr: 0.08 }, valuation: { exitPe: 20.0 } },
+            { prob: 0.2, growth: { epsCagr: 0.02 }, valuation: { exitPe: 15.0 } },
+        ],
+        predictions: [
+            {
+                id: 'goog-cloud-margin-fy25',
+                claim: 'Google Cloud reports annual operating margin > 12% in FY2025/2026',
+                target_date: '2026-11-15',
+                probability: 0.8,
+                resolved: true,
+                outcome: true,
+                resolved_date: '2026-11-17',
+            },
+        ],
+        decision_journal: [{ date: '2026-10-29', action: 'HOLD', review_date: '2026-11-30' }],
+    },
+    ANET: {
+        symbol: 'ANET',
+        name: 'Arista Networks',
+        market: { price: 170.99, eps: 3.73, dividendYield: 0 },
+        risk: { volatility: 0.58 },
+        position: { constraints: { maxWeight: 0.25 } },
+        model: {
+            preferences: {
+                horizon: 5,
+                benchmark: { type: 'annualReturn', value: 0.065, name: 'SP500' },
+                targetCagr: 0.12,
+                kellyScale: 0.5,
+                overrides: {},
+            },
+        },
+        belief_state: {
+            thesis_intact_probability: 0.8,
+            confidence: 0.75,
+            probability: 0.35,
+        },
+        scenarios: [
+            { prob: 0.35, growth: { epsCagr: 0.28 }, valuation: { exitPe: 38.0 } },
+            { prob: 0.5, growth: { epsCagr: 0.18 }, valuation: { exitPe: 28.0 } },
+            { prob: 0.15, growth: { epsCagr: 0.08 }, valuation: { exitPe: 20.0 } },
+        ],
+        predictions: [],
+        decision_journal: [{ date: '2026-10-29', action: 'HOLD', review_date: '2026-12-31' }],
+    },
+    PDD: {
+        symbol: 'PDD',
+        name: 'PDD Holdings',
+        market: { price: 85.56, eps: 9.07, dividendYield: 0 },
+        risk: { volatility: 0.35 },
+        position: { constraints: { maxWeight: 0.15 } },
+        model: {
+            preferences: {
+                horizon: 5,
+                benchmark: { type: 'annualReturn', value: 0.065, name: 'SP500' },
+                targetCagr: 0.12,
+                kellyScale: 0.5,
+                overrides: {},
+            },
+        },
+        belief_state: {
+            thesis_intact_probability: 0.55,
+            confidence: 0.65,
+            probability: 0.5,
+        },
+        scenarios: [
+            { prob: 0.15, growth: { epsCagr: 0.14 }, valuation: { exitPe: 14.0 } },
+            { prob: 0.5, growth: { epsCagr: 0.07 }, valuation: { exitPe: 10.5 } },
+            { prob: 0.35, growth: { epsCagr: -0.02 }, valuation: { exitPe: 7.0 } },
+        ],
+        predictions: [],
+        decision_journal: [{ date: '2026-10-29', action: 'HOLD', review_date: '2026-12-31' }],
+    },
+    VT: {
+        symbol: 'VT',
+        name: 'Vanguard Total World Index Fund',
+        market: { price: 144.96, eps: 8.0197, pe: 18.0755, dividendYield: 1.56 },
+        risk: { volatility: 0.15 },
+        position: { constraints: { maxWeight: 0.3 } },
+        model: {
+            preferences: {
+                horizon: 5,
+                benchmark: { type: 'annualReturn', value: 0.05, name: 'SP500' },
+                targetCagr: 0.08,
+                kellyScale: 0.5,
+                overrides: {},
+            },
+        },
+        belief_state: {
+            thesis_intact_probability: 0.95,
+            confidence: 0.9,
+            probability: 0.5,
+        },
+        scenarios: [
+            { prob: 0.2, growth: { epsCagr: 0.08 }, valuation: { exitPe: 25.0 } },
+            { prob: 0.6, growth: { epsCagr: 0.05 }, valuation: { exitPe: 20.0 } },
+            { prob: 0.2, growth: { epsCagr: 0.02 }, valuation: { exitPe: 15.0 } },
+        ],
+        predictions: [],
+        decision_journal: [{ date: '2026-11-23', action: 'HOLD', review_date: '2026-12-31' }],
+    },
+    AEHR: {
+        symbol: 'AEHR',
+        name: 'Aehr Test Systems',
+        market: { price: 40.92, eps: -0.23, dividendYield: 0 },
+        risk: { volatility: 1.31 },
+        position: { constraints: { maxWeight: 0.05 } },
+        model: {
+            preferences: {
+                horizon: 5,
+                benchmark: { type: 'annualReturn', value: 0.065, name: 'SP500' },
+                targetCagr: 0.12,
+                kellyScale: 0.5,
+                overrides: { eps: 0.895 },
+            },
+        },
+        belief_state: {
+            thesis_intact_probability: 0.6,
+            confidence: 0.6,
+            probability: 0.5,
+        },
+        scenarios: [
+            { prob: 0.25, growth: { epsCagr: 0.35 }, valuation: { exitPe: 45.0 } },
+            { prob: 0.5, growth: { epsCagr: 0.2 }, valuation: { exitPe: 30.0 } },
+            { prob: 0.25, growth: { epsCagr: 0.05 }, valuation: { exitPe: 20.0 } },
+        ],
+        predictions: [],
+        decision_journal: [{ date: '2026-10-29', action: 'WATCH', review_date: '2026-11-03' }],
+    },
+    CBRS: {
+        symbol: 'CBRS',
+        name: 'Cerebras Systems',
+        market: { price: 91.25, eps: -5.17, dividendYield: 0 },
+        risk: { volatility: 1.13 },
+        position: { constraints: { maxWeight: 0 } },
+        model: {
+            preferences: {
+                horizon: 5,
+                benchmark: { type: 'annualReturn', value: 0.065, name: 'SP500' },
+                targetCagr: 0.12,
+                kellyScale: 0.5,
+                overrides: {},
+            },
+        },
+        belief_state: {
+            thesis_intact_probability: 0.05,
+            confidence: 0.9,
+            probability: 0.01,
+        },
+        scenarios: [
+            { prob: 0.25, growth: { epsCagr: 0.52 }, valuation: { exitPe: 40.0 } },
+            { prob: 0.4, growth: { epsCagr: 0.27 }, valuation: { exitPe: 30.0 } },
+            { prob: 0.35, growth: { epsCagr: -0.1 }, valuation: { exitPe: 18.0 } },
+        ],
+        predictions: [],
+        decision_journal: [{ date: '2026-11-23', action: 'CLOSE_LONG', review_date: '2027-03-31' }],
+    },
+};
+
+function cloneFixtureConfig(symbol) {
+    return JSON.parse(JSON.stringify(SNAPSHOT_BASE_CONFIGS[symbol]));
 }
 
 function buildSnapshotConfig(symbol, overrides = {}) {
-    const cfg = loadLiveConfig(symbol);
+    const cfg = cloneFixtureConfig(symbol);
     return {
         ...cfg,
         market: {
@@ -70,7 +249,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('GOOG', {
                 market: { price: 274.99, eps: 19.15, dividendYield: 0.32 },
                 risk: { volatility: 0.33 },
-                preferences: { overrides: {} },
+                preferences: { horizon: 10, overrides: {} },
                 scenarios: [
                     { prob: 0.2, growth: { epsCagr: 0.14 }, valuation: { exitPe: 25.0 } },
                     { prob: 0.6, growth: { epsCagr: 0.08 }, valuation: { exitPe: 20.0 } },
@@ -84,7 +263,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('ANET', {
                 market: { price: 170.99, eps: 3.73, dividendYield: 0 },
                 risk: { volatility: 0.58 },
-                preferences: { overrides: {} },
+                preferences: { horizon: 5, overrides: {} },
                 scenarios: [
                     { prob: 0.35, growth: { epsCagr: 0.28 }, valuation: { exitPe: 38.0 } },
                     { prob: 0.5, growth: { epsCagr: 0.18 }, valuation: { exitPe: 28.0 } },
@@ -97,7 +276,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('PDD', {
                 market: { price: 85.56, eps: 9.07, dividendYield: 0 },
                 risk: { volatility: 0.35 },
-                preferences: { overrides: {} },
+                preferences: { horizon: 5, overrides: {} },
                 scenarios: [
                     { prob: 0.15, growth: { epsCagr: 0.14 }, valuation: { exitPe: 14.0 } },
                     { prob: 0.5, growth: { epsCagr: 0.07 }, valuation: { exitPe: 10.5 } },
@@ -110,7 +289,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('VT', {
                 market: { price: 144.96, eps: 8.0197, pe: 18.0755, dividendYield: 1.56 },
                 risk: { volatility: 0.15 },
-                preferences: { overrides: {} },
+                preferences: { horizon: 5, overrides: {} },
                 scenarios: [
                     { prob: 0.2, growth: { epsCagr: 0.08 }, valuation: { exitPe: 25.0 } },
                     { prob: 0.6, growth: { epsCagr: 0.05 }, valuation: { exitPe: 20.0 } },
@@ -123,7 +302,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('AEHR', {
                 market: { price: 40.92, eps: -0.23, dividendYield: 0 },
                 risk: { volatility: 1.31 },
-                preferences: { overrides: { eps: 0.895 } },
+                preferences: { horizon: 5, overrides: { eps: 0.895 } },
                 scenarios: [
                     { prob: 0.25, growth: { epsCagr: 0.35 }, valuation: { exitPe: 45.0 } },
                     { prob: 0.5, growth: { epsCagr: 0.2 }, valuation: { exitPe: 30.0 } },
@@ -136,7 +315,7 @@ function makeSnapshotPortfolio() {
             config: buildSnapshotConfig('CBRS', {
                 market: { price: 91.25, eps: -5.17, dividendYield: 0 },
                 risk: { volatility: 1.13 },
-                preferences: { overrides: {} },
+                preferences: { horizon: 5, overrides: {} },
                 scenarios: [
                     { prob: 0.25, growth: { epsCagr: 0.52 }, valuation: { exitPe: 40.0 } },
                     { prob: 0.4, growth: { epsCagr: 0.27 }, valuation: { exitPe: 30.0 } },
@@ -556,13 +735,13 @@ describe('decision engine (WO3)', () => {
     });
 
     it('sorts decision_journal ascending by ISO date to resolve latest entry', () => {
-        const goog = loadLiveConfig('GOOG');
-        const latest = getLatestJournalEntry(goog.decision_journal);
-        const maxDate = [...goog.decision_journal]
-            .map((e) => e.date)
-            .sort()
-            .slice(-1)[0];
-        expect(latest.date).toBe(maxDate);
+        const journal = [
+            { date: '2026-10-29', review_date: '2026-11-30' },
+            { date: '2026-12-14', review_date: '2027-02-15' },
+            { date: '2026-09-29', review_date: '2026-12-15' },
+        ];
+        const latest = getLatestJournalEntry(journal);
+        expect(latest.date).toBe('2026-12-14');
         expect(latest.review_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
         const outOfOrder = [
