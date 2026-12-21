@@ -1488,25 +1488,52 @@ describe('dataLoader real-time integration', () => {
                 },
             };
 
-            mergeRealtimeIntoFxRates(fxRatesByCurrency, {
+            const appended = mergeRealtimeIntoFxRates(fxRatesByCurrency, {
                 date: '2026-12-09',
                 fxRates: { cny: 7.25, INVALID: -1 },
             });
+            expect(appended).not.toBe(fxRatesByCurrency);
             expect(fxRatesByCurrency.CNY.map.get('2026-12-09')).toBe(7.25);
             expect(fxRatesByCurrency.CNY.sorted).toHaveLength(2);
 
-            mergeRealtimeIntoFxRates(fxRatesByCurrency, {
+            const updated = mergeRealtimeIntoFxRates(appended, {
                 date: '2026-12-09',
                 fxRates: { CNY: 7.3 },
             });
+            expect(updated).not.toBe(appended);
             expect(fxRatesByCurrency.CNY.map.get('2026-12-09')).toBe(7.3);
             expect(fxRatesByCurrency.CNY.sorted).toHaveLength(2);
 
-            mergeRealtimeIntoFxRates(fxRatesByCurrency, {
+            const unchanged = mergeRealtimeIntoFxRates(updated, {
                 date: '2026-12-08',
                 fxRates: { CNY: 7.0 },
             });
+            expect(unchanged).toBe(updated);
             expect(fxRatesByCurrency.CNY.map.get('2026-12-08')).toBe(7.2);
+        });
+
+        it('mergeRealtimeIntoFxRates clears fxRateCache so lookups see the realtime rate', async () => {
+            await loadModule();
+            const stateModule = await import('../../../js/transactions/state.js');
+            const utilsModule = await import('../../../js/transactions/utils.js');
+            const fxRatesByCurrency = {
+                CNY: {
+                    map: new Map([['2026-12-08', 7.0]]),
+                    sorted: [{ date: '2026-12-08', ts: Date.parse('2026-12-08') }],
+                },
+            };
+            stateModule.setFxRatesByCurrency(fxRatesByCurrency);
+
+            // Prime fxRateCache with the prior-day fallback rate for 2026-12-09.
+            expect(utilsModule.convertValueToCurrency(100, '2026-12-09', 'CNY')).toBe(700);
+
+            const merged = mergeRealtimeIntoFxRates(fxRatesByCurrency, {
+                date: '2026-12-09',
+                fxRates: { CNY: 7.25 },
+            });
+            expect(merged).not.toBe(fxRatesByCurrency);
+            stateModule.setFxRatesByCurrency(merged);
+            expect(utilsModule.convertValueToCurrency(100, '2026-12-09', 'CNY')).toBe(725);
         });
 
         it('_estimateRealtimePerformance updates same-date ^LZ point using prior close baseline', async () => {

@@ -311,9 +311,14 @@ async function loadTransactions() {
                     updated = true;
                 }
                 if (realtime.fxRates && transactionState.fxRatesByCurrency) {
-                    mergeRealtimeIntoFxRates(transactionState.fxRatesByCurrency, realtime);
-                    setFxRatesByCurrency(transactionState.fxRatesByCurrency);
-                    updated = true;
+                    const mergedFx = mergeRealtimeIntoFxRates(
+                        transactionState.fxRatesByCurrency,
+                        realtime
+                    );
+                    if (mergedFx !== transactionState.fxRatesByCurrency) {
+                        setFxRatesByCurrency(mergedFx);
+                        updated = true;
+                    }
                 }
                 if (updated && chartManager && transactionState.activeChart) {
                     chartManager.update();

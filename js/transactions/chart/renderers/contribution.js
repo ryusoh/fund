@@ -70,6 +70,9 @@ export function __resetContributionPipelineCache() {
 function buildPipelineCacheKey(options) {
     const { drawdownMode = false } = options;
     const { chartVisibility } = transactionState;
+    const yieldData = getCachedYieldData();
+    const yieldDataLength = Array.isArray(yieldData) ? yieldData.length : 0;
+    const yieldDataLast = yieldDataLength > 0 ? yieldData[yieldDataLength - 1] : null;
     return {
         filteredTransactions: transactionState.filteredTransactions,
         allTransactions: transactionState.allTransactions,
@@ -92,7 +95,9 @@ function buildPipelineCacheKey(options) {
         showSell: chartVisibility?.sell !== false,
         historicalPrices: transactionState.historicalPrices,
         splitHistory: transactionState.splitHistory,
-        yieldData: getCachedYieldData(),
+        yieldData,
+        yieldDataLength,
+        yieldDataLast,
     };
 }
 
@@ -110,6 +115,7 @@ function pipelineCacheKeysMatch(a, b) {
         'historicalPrices',
         'splitHistory',
         'yieldData',
+        'yieldDataLast',
         'chartDateRange',
     ];
     for (const key of refs) {
@@ -127,6 +133,7 @@ function pipelineCacheKeysMatch(a, b) {
         'showAppreciation',
         'showBuy',
         'showSell',
+        'yieldDataLength',
     ];
     for (const key of primitives) {
         if (a[key] !== b[key]) {
@@ -1387,8 +1394,8 @@ function renderContributionPipeline(ctx, chartManager, timestamp, pipeline, draw
         resolveContributionPanelGeometry(ctx.canvas);
 
     // Remove debug object
-    if (window.DEBUG_CHART) {
-        delete window.DEBUG_CHART;
+    if (/** @type {any} */ (window).DEBUG_CHART) {
+        delete (/** @type {any} */ (window).DEBUG_CHART);
     }
 
     const xScale = (t) =>

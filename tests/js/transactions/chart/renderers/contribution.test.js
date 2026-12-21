@@ -147,7 +147,7 @@ jest.mock('../../../../../js/transactions/chart/renderers/yield.js', () => {
 jest.mock('../../../../../js/transactions/chart/helpers.js', () => {
     const actual = jest.requireActual('../../../../../js/transactions/chart/helpers.js');
     return {
-        ...actual,
+        .../** @type {Record<string, any>} */ (actual),
         getChartColors: jest.fn(() => ({
             contribution: '#00ffff',
             portfolio: '#ff00ff',
@@ -165,7 +165,7 @@ jest.mock('../../../../../js/transactions/chart/helpers.js', () => {
                     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
                 }
             }
-            return new Date(value);
+            return new Date(/** @type {any} */ (value));
         }),
     };
 });
@@ -220,7 +220,7 @@ describe('Contribution Chart Renderer Cache', () => {
         };
 
         document.body.innerHTML = '<div id="runningAmountEmpty"></div>';
-        window.getComputedStyle = jest.fn(() => ({}));
+        window.getComputedStyle = /** @type {any} */ (jest.fn(() => ({})));
     });
 
     it('reuses the cached pipeline on a second frame with identical state', async () => {
@@ -271,6 +271,26 @@ describe('Contribution Chart Renderer Cache', () => {
 
         await drawContributionChart(mockCtx, mockChartManager, 32);
         expect(computeAppreciationSeries).toHaveBeenCalledTimes(2);
+    });
+
+    it('recomputes the pipeline when cached yieldData is mutated in place', async () => {
+        const yieldModule = await import('../../../../../js/transactions/chart/renderers/yield.js');
+        const yieldData = yieldModule.getCachedYieldData();
+
+        await drawContributionChart(mockCtx, mockChartManager, 0);
+        expect(mergeDividendsIntoContribution).toHaveBeenCalledTimes(1);
+
+        // Mutate yieldData in place the way mergeRealtimeIntoYieldData does.
+        yieldData.push({
+            date: '2024-02-01',
+            forward_yield: 1.5,
+            market_value: 1000,
+            daily_dividend: 0,
+            daily_dividends_by_ticker: {},
+        });
+        await drawContributionChart(mockCtx, mockChartManager, 16);
+        expect(mergeDividendsIntoContribution).toHaveBeenCalledTimes(2);
+        yieldData.length = 0;
     });
 
     it('routes filtered views through the shared price loader', async () => {

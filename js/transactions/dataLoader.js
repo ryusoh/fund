@@ -949,6 +949,8 @@ export function ensurePerformanceSeries() {
 
 /**
  * Merge today's realtime FX rates into fxRatesByCurrency (in-place on each currency map/sorted).
+ * Clears the FX lookup cache and returns a new top-level map reference when any rate changes
+ * so memoized derived series (getCachedSeriesData) recompute for non-USD currencies.
  * @param {Record<string, {map: Map<string, number>, sorted: Array<{date: string, ts: number}>}>} fxRatesByCurrency
  * @param {{date?: string, fxRates?: Record<string, number>} | null} realtime
  */
@@ -960,6 +962,7 @@ export function mergeRealtimeIntoFxRates(fxRatesByCurrency, realtime) {
     if (!Number.isFinite(ts)) {
         return fxRatesByCurrency;
     }
+    let mutated = false;
     for (const [rawCode, rawRate] of Object.entries(realtime.fxRates)) {
         const code = rawCode.toUpperCase();
         const rate = Number(rawRate);
@@ -971,10 +974,18 @@ export function mergeRealtimeIntoFxRates(fxRatesByCurrency, realtime) {
         if (lastSorted && lastSorted.date > realtime.date) {
             continue;
         }
-        if (!entry.map.has(realtime.date)) {
+        const isNewDate = !entry.map.has(realtime.date);
+        if (isNewDate) {
             entry.sorted.push({ date: realtime.date, ts });
         }
-        entry.map.set(realtime.date, rate);
+        if (isNewDate || entry.map.get(realtime.date) !== rate) {
+            entry.map.set(realtime.date, rate);
+            mutated = true;
+        }
+    }
+    if (mutated) {
+        clearFxRateCache();
+        return { ...fxRatesByCurrency };
     }
     return fxRatesByCurrency;
 }
