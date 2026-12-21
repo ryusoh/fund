@@ -81,7 +81,11 @@ sections are demoted, and a claim containing numerals is capped at 0.60 unless a
 matched span actually contains one of its numbers (`numbers_anchored` field).
 Because `verify` displays only the top-2 ranked spans, split multi-section
 claims into atomic single-section `--claim` queries to confirm numeric anchoring
-cleanly. Treat it as coarse grounding, not proof.
+cleanly. `verify` also ranks by distinctive-term overlap (ignoring generic
+corporate/date tokens) and returns `term_coverage`, `matched_terms`, and
+`missing_terms` — printing a `Warning:` line in CLI output whenever any
+distinctive term is absent from the top-5 spans or numerals are unanchored.
+Treat it as coarse grounding, not proof.
 
 ## Known gaps (found in the 2026-10-12 AEHR appliance test)
 
@@ -106,3 +110,7 @@ cleanly. Treat it as coarse grounding, not proof.
   downloads `EX-99*` HTML exhibits (including Exhibit 99.1 earnings releases),
   and `verify` falls back to searching cached exhibit HTML when the 8-K cover
   sheet returns 0 matches.
+- `sections --filter` matches section **titles** only (not body text). When
+  `6-K` ingest is disabled/skipped or checking `Form 144` 10%-stockholder
+  notices (`scripts/analysis/insider_activity.py` parses Form 4 only), query
+  `https://data.sec.gov/submissions/CIK<cik10>.json` directly.

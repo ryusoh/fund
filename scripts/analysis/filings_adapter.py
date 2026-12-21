@@ -611,11 +611,65 @@ def _extract_clean_search_keywords(text: str) -> str:
 
 
 _CLAIM_NUMBER_RE = re.compile(r"\d+(?:\.\d+)?%?")
+_GENERIC_CLAIM_TERMS: frozenset[str] = frozenset(
+    {
+        "ltd",
+        "inc",
+        "corp",
+        "llc",
+        "plc",
+        "company",
+        "limited",
+        "holdings",
+        "group",
+        "since",
+        "from",
+        "about",
+        "over",
+        "under",
+        "more",
+        "less",
+        "than",
+        "with",
+        "that",
+        "this",
+        "january",
+        "february",
+        "march",
+        "april",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+    }
+)
 
 
 def _extract_claim_numbers(claim: str) -> list[str]:
     """Extract numeric tokens from a claim (e.g. "80.6", "70%", "2026")."""
     return _CLAIM_NUMBER_RE.findall(claim)
+
+
+def _extract_distinctive_terms(query: str) -> list[str]:
+    """Return deduplicated non-numeric, non-boilerplate tokens from a search query."""
+    seen: set[str] = set()
+    terms: list[str] = []
+    for raw in query.split():
+        cleaned = raw.strip(".,;:()[]{}\"'").lower()
+        if len(cleaned) < 3 or cleaned.isdigit() or cleaned in _GENERIC_CLAIM_TERMS:
+            continue
+        if cleaned not in seen:
+            seen.add(cleaned)
+            terms.append(cleaned)
+    return terms
+
+
+def _term_overlap(text: str, terms: list[str]) -> int:
+    lowered = text.lower()
+    return sum(1 for t in terms if t in lowered)
 
 
 def _match_text_blob(match: dict[str, Any]) -> str:
@@ -666,15 +720,19 @@ def verify_claim_against_filing(
             citation = {"document_id": target_doc_id, "fallback": "raw_html"}
 
     claim_numbers = _extract_claim_numbers(claim)
+    distinctive_terms = _extract_distinctive_terms(query)
     pool = matches[:10]
 
     # Re-rank the raw BM25 order for display: spans containing the claim's
-    # numbers first, exact phrases next, cover-page sections demoted. Without
-    # this, boilerplate-heavy fragments crowd out the load-bearing paragraph.
-    def rank_key(m: dict[str, Any]) -> tuple[int, int, int]:
+    # numbers first, then distinctive term overlap, exact phrases next, and
+    # cover-page sections demoted. Without this, boilerplate-heavy fragments
+    # crowd out the load-bearing paragraph.
+    def rank_key(m: dict[str, Any]) -> tuple[int, int, int, int]:
         title = str(m.get("section", {}).get("title") or "")
+        blob = _match_text_blob(m)
         return (
-            _numeric_overlap(_match_text_blob(m), claim_numbers),
+            _numeric_overlap(blob, claim_numbers),
+            _term_overlap(blob, distinctive_terms),
             1 if m.get("is_exact_phrase") else 0,
             0 if "cover" in title.lower() else 1,
         )
@@ -689,6 +747,19 @@ def verify_claim_against_filing(
         numbers_anchored = any(
             _numeric_overlap(_match_text_blob(m), claim_numbers) > 0 for m in pool
         )
+
+    matched_terms: list[str] = []
+    missing_terms: list[str] = []
+    if distinctive_terms:
+        combined_blob = " ".join(_match_text_blob(m) for m in ranked[:5]).lower()
+        for t in distinctive_terms:
+            if t in combined_blob:
+                matched_terms.append(t)
+            else:
+                missing_terms.append(t)
+    term_coverage = (
+        round(len(matched_terms) / len(distinctive_terms), 2) if distinctive_terms else 1.0
+    )
 
     evidence_spans: list[dict[str, Any]] = []
     has_exact = False
@@ -723,6 +794,9 @@ def verify_claim_against_filing(
         "query": query,
         "total_matches": total_matches,
         "numbers_anchored": numbers_anchored,
+        "term_coverage": term_coverage,
+        "matched_terms": matched_terms,
+        "missing_terms": missing_terms,
         "document_id": target_doc_id,
         "evidence_spans": evidence_spans,
         "citation": citation,
@@ -952,6 +1026,15 @@ def main() -> None:
         )
         print(f"Query terms: {res['query']}")
         print(f"Matches count: {res['total_matches']}")
+        if res.get("verified") and (
+            not res.get("numbers_anchored", True) or res.get("missing_terms")
+        ):
+            missing = ", ".join(res.get("missing_terms", [])) or "none"
+            num_note = "ok" if res.get("numbers_anchored", True) else "UNANCHORED"
+            print(
+                f"Warning: term_coverage={res.get('term_coverage', 1.0):.0%}, "
+                f"numbers={num_note}, missing_terms=[{missing}]"
+            )
         for span in res.get("evidence_spans", [])[:2]:
             print(f"  - [{span.get('section_ref')}] {span.get('section_title')}:")
             print(f'    "{span.get("context")}"')

@@ -54,8 +54,9 @@ non-operating marks, SBC/dilution, and off-balance-sheet obligations, and check
 `venv/bin/python -m scripts.analysis.price_shocks --ticker <TICKER>` when
 triaging sharp post-print moves against the ticker's historical reaction
 function.
+Refresh market data first via `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` when `marketDataUpdatedAt` is stale or lags `data/fund_data.json` so dated §8.2 / `decision_journal` snapshots aren't written twice (re-run after editing `scenarios` or `overrides.eps` in Step 3).
 Pull new material from the user prompt, `docs/thesis/<TICKER>/<TICKER>-inbox.md`,
-or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases):
+or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases). When `filings ingest` is skipped/disabled (or for Form 144 10%-stockholder notices — `market.insiderActivity` parses Form 4 only), query `https://data.sec.gov/submissions/CIK<cik10>.json` directly with `User-Agent`:
 
 ```bash
 venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker <TICKER> --forms 10-K,10-Q  # or 20-F,6-K / 8-K
@@ -119,7 +120,7 @@ shrink the anchor):
       session references via
       `venv/bin/python -m scripts.analysis.provenance record --ticker <TICKER> --date <YYYY-MM-DD> --provider <PROVIDER> --session-id <ID> --artifact-path <DOCS_PATH>`
       into gitignored `.agents/state/session_index.json`.
-    - Apply belief/scenario edits, then run:
+    - If `scenarios`, `drivers`, or `overrides.eps` changed, re-run
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
       (prefix `SEC_USER_AGENT="<Name> <email>"` when refreshing SEC XBRL
       fundamentals such as `fcfPerShare`, `netShareChange3y`,

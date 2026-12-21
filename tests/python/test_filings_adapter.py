@@ -329,6 +329,62 @@ def test_verify_non_numeric_claim_unchanged() -> None:
     res = verify_claim_against_filing(mock_service, "ANET", "demand softness in electric vehicles")
     assert res["confidence"] == 0.80
     assert res["numbers_anchored"] is True
+    assert res["term_coverage"] == 0.5
+    assert res["missing_terms"] == ["electric", "vehicles"]
+
+
+def test_verify_reranks_distinctive_terms_and_flags_boilerplate() -> None:
+    mock_service = MagicMock()
+    mock_service.list_documents.return_value = {
+        "documents": [{"document_id": "doc1", "document_type": "annual_report"}]
+    }
+    mock_service.search_document.return_value = {
+        "total_matches": 6,
+        "matches": [
+            _span("s_law", "Foreign Investment Law", "The Foreign Investment Law applies."),
+            _span(
+                "s_owner",
+                "Principal Shareholders",
+                "Walnut Street Investment, Ltd. is controlled by Steam Water Limited and Zheng Huang.",
+            ),
+        ],
+    }
+    res = verify_claim_against_filing(
+        mock_service,
+        "PDD",
+        "Walnut Street Investment, Ltd. Steam Water Limited Zheng Huang",
+    )
+    assert res["evidence_spans"][0]["section_ref"] == "s_owner"
+    assert res["term_coverage"] == 1.0
+    assert res["missing_terms"] == []
+
+
+def test_cli_verify_prints_unanchored_warning(monkeypatch, capsys) -> None:
+    mock_service = MagicMock()
+    mock_service.list_documents.return_value = {
+        "documents": [{"document_id": "doc1", "document_type": "annual_report"}]
+    }
+    mock_service.search_document.return_value = {
+        "total_matches": 5,
+        "matches": [_span("s_law", "Foreign Investment Law", "Investment limited clause.")],
+    }
+    with patch("scripts.analysis.filings_adapter.build_filings_service", return_value=mock_service):
+        monkeypatch.setattr(
+            "sys.argv",
+            [
+                "filings_adapter",
+                "verify",
+                "--ticker",
+                "PDD",
+                "--claim",
+                "Walnut Street Investment, Ltd. Colin Huang",
+            ],
+        )
+        main()
+    out = capsys.readouterr().out
+    assert "Warning: term_coverage=" in out
+    assert "walnut" in out
+    assert "colin" in out
 
 
 def test_extract_evidence_candidates() -> None:
