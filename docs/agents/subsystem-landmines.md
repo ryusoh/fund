@@ -161,4 +161,11 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   `graphScore`/`ddTier` to `data/analysis/anki_competence.json`, and
   `make screen-public` merges them into `data/analysis/screener_public.json`
   (while `test_committed_screener_public_privacy_and_hygiene` blocks raw Anki
-  note counts, tags, overlap, and Anki-only seeds).
+  note counts, tags, overlap, and Anki-only seeds). Always pass
+  `build_corpus_search_index()` into per-ticker scoring/diagnostic loops (never
+  call unindexed `score_groups()` or unprefiltered `(?<![A-Za-z0-9])`
+  lookbehind regexes across all docs per ticker — that turns a ~15s
+  `make screen-refresh` into 5+ minutes of CPU). `load_corpus()` ungzip+JSON is
+  now the main floor (~8s) and writes `anki_prior_cache.json.gz` non-atomically
+  (so pass `cache_path=None` in read-only parity probes). Passing `out_path=None`
+  to `run_screener()` suppresses both seed and `DEFAULT_COMPETENCE_PATH` writes.

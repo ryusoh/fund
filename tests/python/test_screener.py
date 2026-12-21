@@ -1399,3 +1399,54 @@ def test_corpus_search_index_matches_unindexed_scoring() -> None:
             search_index=index,
         )
         assert actual == expected
+
+
+def test_run_screener_out_path_none_skips_default_competence_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    comp_default = tmp_path / "anki_competence.json"
+    monkeypatch.setattr(screener, "DEFAULT_COMPETENCE_PATH", comp_default)
+    monkeypatch.setattr(
+        screener,
+        "load_or_build_anki_context",
+        lambda **_kwargs: {
+            "available": True,
+            "corpus": {
+                "docs": [{"guid": "g1", "text": "AVGO networking", "tags": []}],
+                "pagerank": {"g1": 0.9},
+                "adjacency": {},
+                "stats": {"g1": [5, 0, 240]},
+            },
+            "localConfig": {},
+            "seeds": {},
+        },
+    )
+    universe_path = tmp_path / "universe.json"
+    universe_path.write_text(
+        json.dumps({"buckets": {"net": {"tickers": ["AVGO"]}}}), encoding="utf-8"
+    )
+    cache_path = tmp_path / "cache.json"
+    cache_path.write_text(
+        json.dumps(
+            {
+                "AVGO": {
+                    "fetchedAt": "2026-12-08T12:00:00+00:00",
+                    "info": {"shortName": "Broadcom", "currentPrice": 150.0},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    payload = screener.run_screener(
+        universe_path=universe_path,
+        holdings_path=tmp_path / "missing_holdings.json",
+        watchlist_path=tmp_path / "missing_watchlist.json",
+        cache_path=cache_path,
+        out_path=None,
+        competence_out_path=None,
+        offline=True,
+        use_anki=True,
+        now_utc=datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc),
+    )
+    assert payload["candidateCount"] == 1
+    assert not comp_default.exists()

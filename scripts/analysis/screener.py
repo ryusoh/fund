@@ -884,6 +884,7 @@ def run_screener(
     resolved_competence_out = competence_out_path
     if (
         resolved_competence_out is None
+        and out_path is not None
         and anki_root is None
         and anki_ctx.get("available")
         and not cli_tickers
