@@ -28,6 +28,12 @@ that subsystem.
   Layout measurements during the initial render return 0 — measure on reveal
   (e.g. `ResizeObserver`), as `alignDayChangeStacks` in
   `js/services/dataService.js` does.
+- **WebGL contexts & background `rAF` loops** (`thinFilmPlugin.js`,
+  `tableGlassWebGL.js`, `quantum_shader.js`) → `docs/ui/liquid-glass.md`
+  (Gotcha #8). Every WebGL module must handle `webglcontextlost`
+  (`preventDefault()`), `webglcontextrestored`, and `isContextLost()`, and
+  remove listeners before teardown `loseContext()`; gated by
+  `tests/js/ui/webglContextGuard.test.js`.
 
 ## Analysis Decision Chart & Portfolio Math
 

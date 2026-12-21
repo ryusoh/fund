@@ -14,10 +14,11 @@ any `*GlassEffect*` / `*Refraction*` code so you don't re-derive them.
 
 ## Scope
 
-These effects are **terminal-page only**. They are wired up in
-`js/pages/terminal/index.js` (`glassTargets`) against three selectors:
-`.terminal`, `.chart-card`, `.table-responsive-container`. Do not let them leak
-to other pages.
+`TableGlassEffect` (`tableGlassEffect.js`) is wired up on four `terminal/index.html`
+selectors in `js/pages/terminal/index.js` (`glassTargets`: `.terminal`, `.chart-card`,
+`#analysisSection`, `.table-responsive-container`) and on `position/index.html`'s
+`.table-responsive-container`. Do not let terminal-specific options (e.g.
+`TERMINAL_GLASS_MAGNIFICATION`) leak to other pages.
 
 ## What CSS alone can and can't do (read before "just do it in CSS")
 
@@ -101,6 +102,21 @@ borderWidth: 0` (`updateTableAndPrepareChartData` in `dataService.js`) and style
    Pinned by: `should keep dataset arc borders transparent…` (dataService.test.js),
    `should overdraw the inner/outer arc rings…` (allocationChartManager.test.js),
    `should draw a radial divider line at each slice seam…` (customArcBordersPlugin.test.js).
+
+8. **Every WebGL surface must handle context loss/restoration and pause while hidden.**
+   Backgrounded Chrome tabs evict WebGL contexts (`CONTEXT_LOST_WEBGL`). Every
+   non-vendor module creating a WebGL context (`thinFilmPlugin.js`,
+   `tableGlassWebGL.js`, `quantum_shader.js`) must listen for `webglcontextlost`
+   with `event.preventDefault()`, rebuild or resize on `webglcontextrestored`,
+   guard draws/resizes with `isContextLost()`, never throw out of a Chart.js
+   hook on shader/program failure, and remove listeners before calling
+   `WEBGL_lose_context.loseContext()` during teardown. Continuous `rAF` loops
+   (`TableGlassEffect.startLoop`, `glass3dPlugin`, `waveAnimationPlugin`,
+   `quantum_shader`) must skip work and reset `lastTime` while `document.hidden`
+   is true.
+   Pinned by: `tests/js/ui/webglContextGuard.test.js` plus the context-loss
+   tests in `thinFilmPlugin.test.js`, `tableGlassWebGL.test.js`,
+   `tableGlassEffect.test.js`, and `quantum_shader.test.js`.
 
 ## How to change it safely
 
