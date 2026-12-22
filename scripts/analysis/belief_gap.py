@@ -1150,12 +1150,23 @@ def _check_driver_drift_flags(
     if outcomes is None or eps is None or eps <= 0:
         return []
     flags: list[dict[str, Any]] = []
+    model_horizon = float(inputs["horizon"])
     for o in outcomes:
         drv = o.get("drivers")
-        drv_eps = _to_positive_finite(drv.get("derivedEps")) if isinstance(drv, dict) else None
+        if not isinstance(drv, dict):
+            continue
+        drv_eps = _to_positive_finite(drv.get("derivedEps"))
         if drv_eps is None:
             continue
-        model_eps = float(o["terminalEps"])
+        driver_horizon = _to_positive_finite(drv.get("horizonYears")) or model_horizon
+        growth = {
+            "epsCagr": o["epsCagr"],
+            "nearTermCagr": o.get("nearTermCagr"),
+            "nearTermYears": o.get("nearTermYears"),
+        }
+        model_eps = resolve_scenario_eps_at_time(float(eps), growth, driver_horizon, model_horizon)
+        if model_eps is None:
+            continue
         drift = model_eps / drv_eps - 1.0
         if abs(drift) > DRIVER_DRIFT_REL_THRESHOLD:
             flags.append(
@@ -1163,7 +1174,7 @@ def _check_driver_drift_flags(
                     "code": "DRIVER_SCENARIO_DRIFT",
                     "scenarioId": o["id"],
                     "detail": (
-                        f"{o['id']} scenario terminal EPS ${model_eps:.2f} vs "
+                        f"{o['id']} scenario EPS ${model_eps:.2f} at {driver_horizon:g}y vs "
                         f"drivers.derivedEps ${drv_eps:.2f} ({drift:+.1%})"
                     ),
                 }

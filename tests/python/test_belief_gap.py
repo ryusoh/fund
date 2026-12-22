@@ -303,6 +303,24 @@ def test_hygiene_flags_and_eig_sensitivities() -> None:
     assert math.isclose(drv[0]["revenueShare"], 0.70, rel_tol=1e-6)
 
 
+def test_driver_drift_uses_explicit_horizon_and_two_stage_growth() -> None:
+    cfg = _make_config(horizon=7, with_drivers=True)
+    base = cfg["scenarios"][1]
+    base["growth"].update({"epsCagr": 0.0883, "nearTermCagr": 0.2301, "nearTermYears": 2.0})
+    base["drivers"]["horizonYears"] = 5.0
+    driver_eps = 5.0 * (1.2301**2) * (1.0883**3)
+    base["drivers"]["derivedEps"] = driver_eps
+
+    aligned = belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {}, as_of=date(2026, 11, 29))
+    assert "DRIVER_SCENARIO_DRIFT" not in {f["code"] for f in aligned["hygieneFlags"]}
+
+    base["drivers"]["derivedEps"] = driver_eps * 1.20
+    drifted = belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {}, as_of=date(2026, 11, 29))
+    flag = next(f for f in drifted["hygieneFlags"] if f["code"] == "DRIVER_SCENARIO_DRIFT")
+    assert "at 5y" in flag["detail"]
+    assert f"${driver_eps:.2f}" in flag["detail"]
+
+
 def test_price_source_parity_and_snapshot_only(tmp_path: Path) -> None:
     analysis_dir = tmp_path / "analysis"
     analysis_dir.mkdir()

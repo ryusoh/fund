@@ -368,6 +368,10 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
    `.agents/state/`; git-tracked `fund` files (`docs/thesis/`,
    `decision_journal`, `*.evidence.jsonl`) must cite **only public primary
    sources** — never copy private card text, tags, counts, or `guid`s into git.
+   A filing re-review with no novel fact belongs in `reviewed_filings[]` and
+   `decision_journal`, not a duplicate `strength >= 0.50` evidence row; reserve
+   evidence rows for new or superseding observations so
+   `UNABSORBED_EVIDENCE_INERTIA` measures genuine evidence inertia.
     - **Model missed evidence / basis drift / uncompiled prior:** Patch
       `scenarios`, `drivers`, `overrides.eps`, `exitPe`, or
       `thesis_intact_probability` in `data/analysis/<TICKER>.json`, update
