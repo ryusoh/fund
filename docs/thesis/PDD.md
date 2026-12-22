@@ -1,7 +1,7 @@
 # PDD – Investment Thesis
 
 - **Ticker / Name**: PDD – PDD Holdings Inc.
-- **Date**: 2026-12-22 (initiated 2025-11-15)
+- **Date**: 2026-12-23 (initiated 2025-11-15)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (global equity proxy)
 - **Target CAGR (Hurdle)**: 12%
@@ -392,6 +392,17 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 - Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-23 – FEP Belief Gap Audit (`/thesis-update PDD gap`)
+
+- **Trigger & filing status:** Zero new SEC EDGAR filings since the Dec 18, 2026 AGM Form 6-K (`0001104659-26-138825`). Scenarios (`13/59/28`, `14%/8.6%/0.7%`, `14.4×/11.4×/8.5×`), `thesis_intact_probability` (`0.60`), and human-owned `maxWeight` (`0.15`) remain unchanged from the 2026-12-22 conjugate posterior update.
+- **Dated live vs. static valuation split:** `PDD.json` synced to `$89.02` (`FAIR` zone: `E[CAGR] 11.93%`, `Geo 10.23%`, `V_buy $88.76`, `V_fair $114.17`, `0.35×K 17.17%`, `fullK 49.07%`, `Rec wt 15.0%` capped), sitting `+$0.26` above `V_buy`, while `belief_gap` reads static `fund_data.json` `$87.74` (`BUY`: `E[CAGR] 12.26%`, `0.35×K 18.0%`). At `$89.02`, market-implied `V_buy` (`12.0%` hurdle) parameters match our model (`p_bear* 27.6%` vs. `28.0%`, `g_base* 8.8%` vs. `8.6%`, `exitPe* 11.5×` vs. `11.4×`, `Δg* +0.1%`, `ln(P0/V) +0.3%`); `V_fair` (`6.5%`) still implies distress (`p_bear* 60.4%`, `g_base* -5.9%`, `exitPe* 7.4×`). `Prior Sensitivity` (`p_bear ±10pp`, `g_base ±3pp`): `E[CAGR] 9.0%–15.4%`, `scaledK 9.1%–26.5%` **`[FRAGILE]`**.
+- **FY2025 Form 20-F footnote audit & `H-model` jump:**
+    - **Note 8 (`s_0023_c49`, Other Non-current Assets):** Of FY2025 `RMB 104.72B` (`RMB 115.75B` Q3 2026), `RMB 70.30B` is long-term time deposits/HTM debt securities plus `RMB 32.15B` AFS government bonds (`RMB 1.87B` equity-method LP funds) — liquid fixed income, though `RMB 61.37B` sits inside the VIE vs. `RMB 0` at Cayman parent (`s_0003_c16`).
+    - **Note 4 (`Short-term Investments`) & Note 11 (`Fair Value`):** YE2025 ST investments (`RMB 313.41B`) include **`RMB 66.03B` (`$6.68/ADS` at `6.7045` FX; `21.1%` of ST investments, `14.5%` of Q3 `Cash+ST`) in Level 1 marked-to-market equity securities** (cost `RMB 47.24B`, net unrealized gain `RMB 18.79B` / `$1.90/ADS` — the primary driver of FY2025's `RMB 10.41B` fair-value gain), alongside `RMB 6.86B` loan investments and `RMB 14.65B` lent HTM debt (`RMB 155.6M` collateral).
+    - **Cash Flows (`s_0023_c17`) + Q3 2026 6-K:** Exact TTM SBC is `RMB 6,064M` (`$0.61/ADS`). TTM SBC-adjusted FCF/NI is `110.6%` ex-office purchases (`106.0%` incl. `~RMB 5.33B` capex proxy); FY2025 ex-working-capital / ex-FV-gain owner cash earnings net of `RMB 2.12B` cash lease-liability payments are **`RMB 87.18B` (`89.1%` of NI; `RMB 88.37B / 90.3%` incl. all non-WC non-cash items less SBC/capex/lease)**. The `H-model` jump (`12.3× → 19.6× [14.7×–24.5×]`) stems from `belief_gap` defaulting `q_fcf = 80%` when XBRL FCF fields are absent, not a fundamental change; zero payout, `RMB 125.92B` Note 18 restricted net assets (`s_0023_c69`), and 3-year `RMB 100B` `新拼姆` reinvestment justify retaining `Base 11.4×` (near the `50%`-haircut `H-model` of `12.3×`).
+- **Ex-cash SOTP, dilution & Steel-Man bottom-up check:** At `$89.02` (`1,474.25M` diluted ADS, `FX 6.7045`), `Cash+ST` is `RMB 455.38B` (`$46.07/ADS`; **`$39.39/ADS` ex-equity**; unencumbered `$40.66/ADS` net of leases and `$4.92/ADS` merchant-payable float gap, **`$33.98/ADS` ex-equity**). Using actual **TTM ETR `21.48%`**, core TTM ex-interest NOPAT (`$8.32/ADS`) trades at `5.16×` (`Cash+ST`, `h=0%`), `5.96×` (`ex-equity`, `h=0%`), `5.81×` (`unenc.`, `h=0%`), `6.61×` (`unenc. ex-equity`, `h=0%`), `7.93×–8.66×` (`h=50%`), and `9.87×–10.09×` (`h=85%`). FY2025 Note 14/17 disclose a `3.0%/yr` evergreen SBC cap and `125M` ordinary shares (`31.25M` ADSs, `~2.1%`) issued to the depositary bank in 2025 (`78.48M` escrowed/excluded; realized `netShareChange3y +0.96%`). Starting effective EPS `$9.07` (stale-FX TTM GAAP) carries conservative lag vs. Street FY2026E (`$10.74`, `+18.4%`; rev `$67.21B`, `22` up / `2` down in 30d) and FY2027E (`$12.58` Non-GAAP, `~$11.97` GAAP vs. `Base Y2 $11.47`, `4%` gap; wide `42.4%` spread). `OM +8.5%` / `TS +3.0%` at normalized `24.0%` GAAP NM (incl. net interest income) and `+0.6%/yr` SBC dilution (`~1,519M` ADS) → `Y5 rev $89.64B`, `Y5 EPS $14.16` (flat shares `$14.59`; vs. `Base $14.69`). `EXIT_PE_BELOW_P25` (`11.4×` vs. `37.1×`) and `PROB_SKEW_GUARD` (`13% vs. 28%`) reflect hyper-growth-era history vs. zero-payout China ADR regulatory/tax/VIE left-tail risk (capital-returning JD trades `~5.7×–6.3×` fwd P/E).
+- **Action & sizing tension:** **HOLD** (`0` shares changed; `17.7%` at `$87.74` / `17.95%` at `$89.02` vs. human-owned `15.0%` `maxWeight` cap = **`CAP_BREACH +2.7%` to `+2.95%`**, human-reviewed trim candidate to `≤15.0%`, even though uncapped `0.35×K` at `$89.02` is `17.2%`). Next review: `2027-03-31` (Q4 2026 earnings), monitoring `pdd-temu-profitability-2026` due `2026-12-31` and any final EC DSA Art. 35 order.
 
 #### 2026-12-22 – Structural & Bayesian Posterior Update (13/59/28, 14%/8.6%/0.7%, 14.4×/11.4×/8.5×)
 

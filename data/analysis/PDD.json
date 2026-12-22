@@ -223,7 +223,7 @@
             "How will Stage 3 Xinpinmu 1P/self-operated expansion and rural logistics subsidies affect consolidated gross margin, inventory balances, and overseas fulfillment unit economics?",
             "What threshold of balance-sheet cash will trigger an inaugural buyback or dividend policy?"
         ],
-        "as_of": "2026-12-22T09:30:00Z",
+        "as_of": "2026-12-22T16:05:00Z",
         "thesis_intact_probability": 0.6
     },
     "reviewed_filings": [
@@ -556,6 +556,24 @@
             "alternatives_rejected": [
                 "Keep prior sigmas null and leave scenarios untouched despite new primary evidence (rejected: parameter_posteriors.py skips all rows without prior sigmas and numerical evidence fields, causing false status-quo neutrality).",
                 "Raise Bull probability or terminal multiple (rejected: Dec 18 AGM passed zero capital return and Stage 3 commits RMB 100B over 3 years to Xinpinmu 1P reinvestment alongside continued HK dual-listing deferral)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.59,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "capital return + Temu stabilization re-rating": 0.13
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "FEP Belief Gap Audit (/thesis-update PDD gap) with zero new SEC filings since the Dec 18 AGM Form 6-K (0001104659-26-138825) and no scenario/probability changes to the Dec 22 conjugate posterior update (13/59/28, 14%/8.6%/0.7%, 14.4x/11.4x/8.5x, thesis_intact 0.60). Live vs static price split: PDD.json synced to $89.02 (FAIR zone: E[CAGR] 11.93%, Geo 10.23%, V_buy $88.76, V_fair $114.17, 0.35xK 17.2% [exact 17.17%], fullK 49.1% [exact 49.07%], Rec wt 15.0% capped), crossing V_buy by +$0.26, while belief_gap defaults to static fund_data.json $87.74 (BUY: E[CAGR] 12.26%, 0.35xK 18.0%). At $89.02, market-implied V_buy (12.0%) parameters sit virtually on top of our model (p_bear* 27.6% vs 28.0%, g_base* 8.8% vs 8.6%, exitPe* 11.5x vs 11.4x, delta_g* +0.1%, ln(P0/V) +0.3%), whereas V_fair (6.5%) still implies severe distress (p_bear* 60.4%, g_base* -5.9%, exitPe* 7.4x). Completed primary FY2025 20-F footnote audit: (1) Note 8 (s_0023_c49): RMB 70.30B of RMB 104.72B FY25 Other non-current assets is long-term time deposits/HTM debt securities plus RMB 32.15B AFS government bonds (RMB 1.87B equity-method LP funds; RMB 61.37B sits in VIE vs RMB 0 at Cayman parent); (2) Note 4 (Short-term Investments) & Note 11 (Fair Value): inside YE25 ST investments (RMB 313.41B), RMB 66.03B ($6.68/ADS at 6.7045 FX; 21.1% of ST inv, 14.5% of Q3 Cash+ST) is Level 1 marked-to-market equity securities (cost RMB 47.24B, net unrealized gain RMB 18.79B / $1.90/ADS, main source of FY25's RMB 10.41B fair-value gain), alongside RMB 6.86B loan investments and RMB 14.65B HTM debt lent out (RMB 155.6M collateral); (3) Cash Flows (s_0023_c17) + Q3 2026 6-K: exact TTM SBC is RMB 6,064M ($0.61/ADS), TTM SBC-adjusted FCF/NI is 110.6% excl. office buys (106.0% incl. ~RMB 5.33B capex proxy), and FY25 ex-WC/ex-FV-gain owner cash earnings net of RMB 2.12B cash lease-liability payments are RMB 87.18B (89.1% of NI; RMB 88.37B / 90.3% incl. all non-WC non-cash items less SBC/capex/lease), explaining why H-model rose to 19.6x [14.7x-24.5x] under the new assumed_default q_fcf=80% — though 0% payout + VIE/Note 18 restricted net assets (RMB 125.92B) + RMB 100B Xinpinmu reinvestment justify retaining Base 11.4x (~12.3x H-model at q_fcf=0.50 governance haircut); (4) Ex-cash SOTP at $89.02 (1,474.25M diluted ADS, FX 6.7045): Cash+ST RMB 455.38B ($46.07/ADS), ex-equity Cash+ST $39.39/ADS, unencumbered Cash+ST (less leases & $4.92/ADS merchant-payable float gap) $40.66/ADS ($33.98/ADS ex-equity); using actual TTM ETR of 21.48% (not prior-FY 18.5%), core ex-interest NOPAT is $8.32/ADS -> 5.16x (Cash+ST h=0%), 5.96x (ex-equity h=0%), 5.81x (unenc h=0%), 6.61x (unenc ex-equity h=0%), 7.93x-8.66x (h=50%), and 9.87x-10.09x (h=85%); (5) Dilution & starting-EPS buffer: FY25 20-F Note 14/17 disclose 3.0%/yr evergreen SBC cap and 125M ordinary shares (31.25M ADSs, ~2.1%) issued to depositary bank in 2025 (78.48M escrowed/excluded; realized netShareChange3y +0.96%). Steel-Man Bull/Street bottom-up check: starting effective EPS $9.07 (stale-FX TTM GAAP) lags FY26E $10.74 (+18.4%; rev $67.21B, 22 up / 2 down in 30d) and FY27E $12.58 Non-GAAP (+38.7%; ~$11.97 GAAP vs Base Y2 $11.47, 4% gap; wide 42.4% spread $9.26-$14.59); OM +8.5% / TS +3.0% at normalized 24.0% GAAP NM (incl. net interest income) and +0.6%/yr SBC dilution (~1,519M ADS) yields Y5 rev $89.64B and Y5 EPS $14.16 (flat shares $14.59; vs Base $14.69). EXIT_PE_BELOW_P25 WARN (11.4x vs 37.1x) is explained by P25 reflecting 2018-2022 hyper-growth vs current zero-payout China ADR regime (JD ~5.7x-6.3x fwd P/E), and PROB_SKEW_GUARD (13%/59%/28%) reflects asymmetric regulatory/tax/VIE left-tail risk. Sizing classification: policy CAP_BREACH relative to human-owned maxWeight 15.0% (w_curr 17.7% at $87.74 / 17.95% at $89.02, +2.7pp to +2.95pp over cap; Prior Sensitivity [FRAGILE] 9.0%-15.4% / scaledK 9.1%-26.5%) even though uncapped 0.35xK at $89.02 is 17.2%. Keep HOLD with explicit human-reviewed trim candidate to <=15.0%.",
+            "alternatives_rejected": [
+                "Re-edit scenario parameters or add unverified Pinduoduo/Temu margin splits inside drivers 1 day after the Dec 22 posterior update with zero new filings (rejected: single-segment reporting precludes fabricated segment margins; avoid noisy valuationHistory churn).",
+                "Raise position.constraints.maxWeight above 15.0% to clear CAP_BREACH (rejected: maxWeight is human-owned; cyclical_or_discount tier matches thesis_intact_probability 0.60).",
+                "Override overrides.eps to vendor forwardEps $12.61 or rely on assumed_default q_fcf=80% H-model 19.6x (rejected: FY27E Non-GAAP rollover per Dec 1 basis audit and 0% payout/VIE trapping warrant haircut)."
             ],
             "expected_outcomes": {
                 "domestic cash cow resilience offsets breakeven Temu": 0.59,
