@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T17:15:41.528233+00:00",
+        "asOf": "2026-12-22T15:09:55.143656+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 141.15,
-        "eps": 9.54,
+        "price": 135.68,
+        "eps": 9.31,
         "forwardEps": 16.6224,
-        "pe": 14.7956,
-        "forwardPe": 8.4915,
+        "pe": 14.5736,
+        "forwardPe": 8.1625,
         "pegRatio": 0.15,
         "beta": 2.318,
-        "marketCap": 3387599880192.0,
-        "enterpriseValue": 3351262003200.0,
+        "marketCap": 3256319737856.0,
+        "enterpriseValue": 3356542107648.0,
         "ebitda": 243280003072.0,
         "dividendYield": 0.73,
         "currency": "USD",
-        "fiftyDayAverage": 174.1384,
-        "twoHundredDayAverage": 198.9299,
-        "averageVolume": 226095474.0,
-        "averageDailyVolume10Day": 297754090.0,
+        "fiftyDayAverage": 172.3816,
+        "twoHundredDayAverage": 198.748,
+        "averageVolume": 228369676.0,
+        "averageDailyVolume10Day": 288614490.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 118.25,
-        "marketDataUpdatedAt": "2026-12-21T17:15:32.158070+00:00",
-        "evToEbitda": 13.7753,
+        "marketDataUpdatedAt": "2026-12-22T15:09:50.143239+00:00",
+        "evToEbitda": 13.797,
         "nextEarningsDate": "2026-11-17",
         "consensusEpsCagr2y": 0.9883,
         "netShareChange3y": -0.0074,
@@ -122,7 +122,7 @@
         }
     },
     "risk": {
-        "volatility": 0.5485,
+        "volatility": 0.5489,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -144,9 +144,9 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.22,
+                "epsCagr": 0.2,
                 "epsCagrSigma": 0.05,
-                "nearTermCagr": 0.365,
+                "nearTermCagr": 0.41,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.07
             },
@@ -154,7 +154,7 @@
                 "exitPe": 28.0,
                 "exitPeSigma": 4.0
             },
-            "notes": "DOJ/SEC/Commerce/Taiwan export-control reviews resolve without crippling product bans or leadership removal; ICFR material weaknesses remediated cleanly; Vera Rubin and Rubin Ultra sustain 70%+ gross margins while CUDA + NVLink + Spectrum-X + Groq/Hugging Face defend hyperscale, sovereign, and enterprise AI share. Operating EPS compounds toward ~$22.59 by FY2032."
+            "notes": "DOJ/SEC/Commerce/Taiwan export-control reviews resolve without crippling product bans or leadership removal; ICFR material weaknesses remediated cleanly; Vera Rubin and Rubin Ultra sustain 70%+ gross margins while CUDA + NVLink + Spectrum-X + Groq/Hugging Face defend hyperscale, sovereign, and enterprise AI share. Stage-1 tracks Street FY28 consensus pace (+41.0%/yr from $8.36 TTM -> $16.62 Y2) then compounds +20.0%/yr to ~$28.72 by Y5 (~FY2032)."
         },
         {
             "id": "base",
@@ -162,9 +162,9 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.0296,
+                "epsCagr": 0.123,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": 0.265,
+                "nearTermCagr": 0.315,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.06
             },
@@ -172,53 +172,53 @@
                 "exitPe": 20.0,
                 "exitPeSigma": 3.0
             },
-            "notes": "Near-term Vera Rubin ramp meets Q4 FY27 outlook, then multi-year growth decelerates as custom ASICs (Broadcom XPUs, Google external TPUs, AWS Trainium) and AMD MI400 capture inference workloads and rack-scale BOM + overseas retained-ownership leasing compress gross margins toward ~64-66% (46% net margin). Persistent regulatory/ICFR governance overhang caps exit multiple at 20x.",
+            "notes": "Clean-sheet FY27->FY28->FY32 segment build separates operating demand from legal/governance tail risk: FY28E reaches $623.0B (+47% YoY, -$103B vs Street $725.8B to absorb overseas retained-ownership leasing deferrals and neocloud credit tightening, without assuming customer boycotts), then decelerates on custom ASICs (Broadcom XPUs, Google TPU, AWS Trainium) and AMD MI450/Helios. GM fades ~400-500 bps below Q4'27 trough to ~67% (48% net margin after 9% OpEx and 17% tax). Persistent regulatory/ICFR overhang caps exit multiple at 20x (~38% below historical P25 32.3x) while DOJ/ICFR/$118B guarantee tail sits in Bear prob (25%, immediate -5%/15x matching ai_capex peers) and 15% cap.",
             "drivers": {
                 "revenueBuild": [
                     {
                         "id": "dc-hyperscale",
                         "label": "Data Center – Hyperscale (CSPs & major consumer internet)",
-                        "formula": "fy27EstB * (1 + cagr)^5",
+                        "formula": "fy28EstB * (1 + cagr)^4",
                         "inputs": {
-                            "fy27EstB": 220.0,
-                            "cagr": 0.1
+                            "fy28EstB": 330.0,
+                            "cagr": 0.11
                         },
-                        "valueB": 354.31,
+                        "valueB": 500.96,
                         "sources": [
-                            "Q3 FY27 Ex. 99.2 Hyperscale $60.1B (+71% YoY) scaled for Q4 FY27 guide ($130B total); +10% 5Y CAGR reflects custom-ASIC inference sharing"
+                            "FY27E ~$220B (Q3 FY27 Ex. 99.2 Hyperscale $60.1B +71% YoY scaled for Q4 $130B guide) -> FY28E $330B (+50% YoY Rubin ramp); +11% 4Y CAGR reflects custom-ASIC inference sharing"
                         ]
                     },
                     {
                         "id": "dc-acie-sovereign",
                         "label": "Data Center – ACIE (AI clouds, industrial, enterprise & sovereign)",
-                        "formula": "fy27EstB * (1 + cagr)^5",
+                        "formula": "fy28EstB * (1 + cagr)^4",
                         "inputs": {
-                            "fy27EstB": 170.0,
+                            "fy28EstB": 255.0,
                             "cagr": 0.14
                         },
-                        "valueB": 327.32,
+                        "valueB": 430.68,
                         "sources": [
-                            "Q3 FY27 Ex. 99.2 ACIE $47.5B (+195% YoY) scaled for Q4 FY27 guide; +14% 5Y CAGR reflects overseas retained-ownership leasing friction and neocloud credit tightening"
+                            "FY27E ~$170B (Q3 FY27 Ex. 99.2 ACIE $47.5B +195% YoY scaled for Q4 guide) -> FY28E $255B (+50% YoY vs Street implied ~$358B total gap -$103B: illustrative ~$27B-$46B overseas retained-ownership leasing deferral caveat plus ~$57B-$76B neocloud credit tightening & conservatism; note direct-HQ Taiwan 26.2% is ODM-heavy, not end-deployment geo); +14% 4Y CAGR"
                         ]
                     },
                     {
                         "id": "edge-graphics",
                         "label": "Edge Computing & Graphics (PC, workstations, robotics, auto)",
-                        "formula": "fy27EstB * (1 + cagr)^5",
+                        "formula": "fy28EstB * (1 + cagr)^4",
                         "inputs": {
-                            "fy27EstB": 33.0,
+                            "fy28EstB": 38.0,
                             "cagr": 0.1
                         },
-                        "valueB": 53.15,
+                        "valueB": 55.64,
                         "sources": [
-                            "Q3 FY27 Ex. 99.2 Edge Computing $8.2B (+42% YoY) and Note 13 Graphics $9.87B; +10% 5Y CAGR across physical AI and workstation cycles"
+                            "FY27E ~$33.7B (Q3 FY27 Ex. 99.2 Edge Computing $8.2B +42% YoY and Note 13 Graphics $9.87B) -> FY28E $38B (+13% YoY); +10% 4Y CAGR across physical AI and workstation cycles"
                         ]
                     }
                 ],
-                "derivedRevenueB": 734.78,
-                "netMargin": 0.46,
+                "derivedRevenueB": 987.28,
+                "netMargin": 0.48,
                 "sharesM": 23150.0,
-                "derivedEps": 14.6,
+                "derivedEps": 20.47,
                 "horizonYears": 5.0,
                 "falsifiers": [
                     "nvda-fy28-gm-floor",
@@ -226,7 +226,7 @@
                     "nvda-dc-growth-fy28",
                     "nvda-no-material-doj-monitor-2027"
                 ],
-                "asOf": "2026-12-14"
+                "asOf": "2026-12-22"
             }
         },
         {
@@ -242,16 +242,16 @@
                 "exitPe": 15.0,
                 "exitPeSigma": 2.5
             },
-            "notes": "AI capex digestion hits against $390B supply commitments ($203B due FY28), $74B uncommenced 20-year leases, and $118B guarantees (incl. $105B OpenAI/SB Energy credit backstop); gross margin cracks below 62% under custom-ASIC pricing pressure and overseas retained-ownership leasing; DOJ/BIS/SEC enforcement, material export-control fines/monitorship, or ICFR/restatement shock triggers cyclical de-rating to 15x depressed EPS (~$6.47)."
+            "notes": "AI capex digestion hits against $390B supply commitments ($203B due FY28), $74B uncommenced 20-year leases, and $118B guarantees (incl. $105B OpenAI/SB Energy credit backstop); gross margin cracks below 62% under custom-ASIC pricing pressure and overseas retained-ownership leasing; DOJ/BIS/SEC enforcement, material export-control fines/monitorship, or ICFR/restatement shock triggers cyclical de-rating to 15x depressed EPS (~$6.47). Kept at 25% prob (aligned with ai_capex peers and clearing TAIL_TRIPLE_COUNT) while retaining harsh immediate Y1 -5% decline."
         }
     ],
     "derived": {
-        "expectedCagr": 0.2032,
-        "expectedMultiple": 2.522,
+        "expectedCagr": 0.2568,
+        "expectedMultiple": 3.136,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.3596,
-            "scaledKelly": 0.1259
+            "fullKelly": 0.5299,
+            "scaledKelly": 0.1855
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
@@ -285,7 +285,7 @@
             "HSR/EU/DOJ antitrust disposition of the pending $11.9B Hugging Face acquisition and DOJ scrutiny of the $17B Groq license/acqui-hire.",
             "Whether the Dec 10 overseas regional-cloud retained-ownership leasing overhaul forces management to revise its pre-leasing Nov 17 FY28 outlook (~75% YoY revenue growth, 72%-73% GM)."
         ],
-        "as_of": "2026-12-14T00:00:00Z",
+        "as_of": "2026-12-22T00:00:00Z",
         "thesis_intact_probability": 0.65
     },
     "reviewed_filings": [
@@ -373,113 +373,113 @@
         },
         {
             "id": "checkpoint:NVDA:fy2027:base",
-            "claim": "FY2027 EPS >= 10.58 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 10.99 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.58,
+            "modeled_value": 10.99,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2028:base",
-            "claim": "FY2028 EPS >= 13.38 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 14.46 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.38,
+            "modeled_value": 14.46,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2029:base",
-            "claim": "FY2029 EPS >= 13.77 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 16.23 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.77,
+            "modeled_value": 16.23,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2030:base",
-            "claim": "FY2030 EPS >= 14.18 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 18.23 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.18,
+            "modeled_value": 18.23,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2031:base",
-            "claim": "FY2031 EPS >= 14.6 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 20.47 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.6,
+            "modeled_value": 20.47,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:NVDA:fy2027:bull",
-            "claim": "FY2027 EPS >= 11.41 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 11.79 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.41,
+            "modeled_value": 11.79,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         },
         {
             "id": "checkpoint:NVDA:fy2028:bull",
-            "claim": "FY2028 EPS >= 15.58 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 16.62 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 15.58,
+            "modeled_value": 16.62,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         },
         {
             "id": "checkpoint:NVDA:fy2029:bull",
-            "claim": "FY2029 EPS >= 19.0 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 19.94 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.0,
+            "modeled_value": 19.94,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         },
         {
             "id": "checkpoint:NVDA:fy2030:bull",
-            "claim": "FY2030 EPS >= 23.18 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 23.93 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 23.18,
+            "modeled_value": 23.93,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         },
         {
             "id": "checkpoint:NVDA:fy2031:bull",
-            "claim": "FY2031 EPS >= 28.28 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 28.72 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 28.28,
+            "modeled_value": 28.72,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         }
     ],
     "decision_journal": [
@@ -531,6 +531,25 @@
                 "dc_normalization_share_shift": 0.55,
                 "capex_digestion_enforcement": 0.25,
                 "governance_cleared_dominance": 0.2
+            },
+            "review_date": "2027-03-05",
+            "artifact_path": "docs/thesis/NVDA.md"
+        },
+        {
+            "date": "2026-12-22",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Clean-sheet FY27->FY28->FY32 re-underwrite correcting prior double-count where Base FY32E revenue ($734.78B) equaled Street FY28 consensus ($725.82B) and crushed Y3-Y5 fade to +2.96%/yr (PEG 5.42 WARN). Separated operating demand (FY28E $623.0B = -$103B vs Street: illustrative ~$27B-$46B overseas retained-ownership leasing deferral plus ~$57B-$76B neocloud credit tightening/timing/conservatism; FY32E $987.28B at 48% NM / 23.15B sh = $20.47 EPS; Base 31.5%x2y->12.3% matching rolling Q4 FY28-Q3 FY29 Y2 $14.37/$14.46) from governance/legal/guarantee tail risk (kept in 20x exitPe vs 32.3x P25, Bear 25% prob aligned with ai_capex peers at harsh immediate -5%/15x clearing TAIL_TRIPLE_COUNT, and untouched 15% maxWeight cap). Bull updated to 41.0%x2y->20.0% / 28x (aligning Stage-1 with TTM->FY28 Street pace $16.62 and fixing stale $22.59 note). Guidance calibration (8q SANDBAGGER 1.035x) remains Stage-1 diagnostic only. Existing starter position remains HOLD pending Q4 FY27 print, FY27 10-K ICFR/DOJ/leasing milestones, and ai_capex cluster warn limit (55.59% live vs 60% warn).",
+            "alternatives_rejected": [
+                "Retain prior Base ($734.78B FY32E, 26.5%x2y->2.96% fade / $14.60 EPS) (rejected: assumed 5 years to reach 1-year Street FY28 / Nov 17 pre-leasing revenue, double-counted governance scandal into customer demand, and triggered TERMINAL_PEG_CONSISTENCY PEG 5.42 WARN).",
+                "Extrapolate Street FY28 $725.8B / 55.2% implied net margin directly into Base (rejected: ignores Dec 10 overseas retained-ownership leasing deferrals, custom-ASIC pricing fade toward ~67% GM, and neocloud credit tightening).",
+                "Increase position cap above 15% maxWeight or add immediately solely on DEEP_VALUE output (rejected: active NDCA grand jury / DOJ / BIS / Taiwan export-control probes, ICFR material weaknesses, and ai_capex cluster concentration require clean FY27 10-K first)."
+            ],
+            "expected_outcomes": {
+                "Base - FY28 $623B post-leasing ramp, fade to $20.47 EPS / 20x (governance discount)": 0.55,
+                "Bear - Capex digestion, $668B commitment/guarantee leverage & enforcement shock (-5% / 15x)": 0.25,
+                "Bull - Governance cleared, Rubin sustains 70%+ GM (41%x2y->20% / 28x)": 0.2
             },
             "review_date": "2027-03-05",
             "artifact_path": "docs/thesis/NVDA.md"

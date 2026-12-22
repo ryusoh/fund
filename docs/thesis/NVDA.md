@@ -122,7 +122,7 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.22 (2-stage: `nearTermCagr` `0.365` × `2.0y` → `0.22` fade)
+    - `growth.epsCagr`: 0.20 (2-stage: `nearTermCagr` `0.41` × `2.0y` → `0.20` fade)
     - `valuation.exitPe`: 28
 
 #### 4.2.1 Narrative (world description)
@@ -132,13 +132,13 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 #### 4.2.2 Key assumptions
 
-- Revenue / volume: AI factory demand clears `$203B` FY28 supply commitments cleanly; Data Center compounds mid-to-high teens through FY32.
-- Margin structure: Gross margin stabilizes at `70%–73%`; operating leverage and buybacks drive `22%` 5-year EPS CAGR (`~$22.59` FY32 EPS).
+- Revenue / volume: AI factory demand clears `$203B` FY28 supply commitments cleanly; Stage-1 tracks Street FY28 consensus annualized pace from TTM (`+41.0%/yr` → `$16.62` Y2), then Data Center compounds high-teens through FY32.
+- Margin structure: Gross margin stabilizes at `70%–73%`; operating leverage and buybacks drive `20.0%` Stage-2 EPS CAGR (`~$28.72` Y5 EPS, correcting the prior stale `~$22.59` single-stage note).
 - Capital allocation: Retained-ownership overseas leasing earns attractive risk-adjusted returns without starving buybacks (`$227.3B` authorization).
 
 #### 4.2.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`0.22`): A meaningful deceleration from Q3's `+103% YoY` pace, reflecting `$362B` starting revenue scale while compounding Vera Rubin/Feynman and networking attach.
+- EPS CAGR rationale (`0.20`): Stage-1 (`+41.0% × 2y`) matches TTM-to-FY28 consensus pace before decelerating to `+20.0%/yr` in Years 3–5 given `$362B` TTM revenue scale.
 - Exit PE rationale (`28`): Above Base (`20x`) for a clean-governance compounder, yet below peak 30–35x multiples given `$360B+` starting scale and capital-intensive commitments.
 
 #### 4.2.4 Evidence & supporting material (Bull)
@@ -151,28 +151,29 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.0296 (2-stage: `nearTermCagr` `0.265` × `2.0y` → `0.0296` fade to `$14.60` Y5 driver EPS)
+    - `growth.epsCagr`: 0.123 (2-stage: `nearTermCagr` `0.315` × `2.0y` → `0.123` fade to `$20.47` Y5 driver EPS)
     - `valuation.exitPe`: 20
 
 #### 4.3.1 Narrative (world description)
 
-- Near-term Vera Rubin ramp delivers strong Q4 FY27 / FY28 revenue, followed by steady deceleration as hyperscalers shift inference workloads to custom ASICs (Broadcom XPUs, Google external TPUs, AWS Trainium) and AMD MI400.
-- Regulatory settlements (fines/compliance monitorship) and the overseas retained-ownership leasing transition impose ongoing friction and keep a persistent governance/regulatory multiple discount (`20x`).
+- Clean-sheet re-underwrite separating operating demand from legal/governance tail risk: customers do not boycott CUDA/Vera Rubin over leadership/ICFR headlines, so FY28 grows strongly even after applying a **`-$103B` haircut vs Street FY28 (`$725.8B`)** — combining an illustrative **`~$27B–$46B`** overseas retained-ownership leasing deferral haircut (qualitative scenario assumption, since Note 13 geo mix reports direct customer HQ and Taiwan `26.2%` is ODM-heavy rather than end-deployment location) plus **`~$57B–$76B`** for neocloud credit tightening, timing, and conservatism — followed by steady deceleration as hyperscalers shift inference workloads to custom ASICs (Broadcom XPUs, Google external TPUs, AWS Trainium) and AMD MI450/Helios.
+- Regulatory settlements (fines/compliance monitorship) and the overseas leasing transition impose ongoing capital-intensity friction and keep a persistent governance/regulatory multiple discount (`20x`, ~38% below historical P25 `32.3x`), while binary DOJ/ICFR/guarantee tail risk sits explicitly in Bear (`25%`, immediate Y1 `-5%` / `15x`) and the `15%` cap.
 
 #### 4.3.2 Key assumptions
 
-- Revenue / volume (`drivers` block in `NVDA.json`): Over 5 years from FY27E (`$423B` implied by `$293.7B` 9M + `$130B` Q4 guide), Hyperscale grows `+10%` CAGR (`$220B` → `$354.31B`), ACIE/sovereign grows `+14%` CAGR (`$170B` → `$327.32B`, moderated by leasing/neocloud credit discipline), and Edge/Graphics grows `+10%` CAGR (`$33B` → `$53.15B`) = `$734.78B` FY32 revenue.
-- Margin structure: Gross margin normalizes to `~64%–66%`, yielding `46%` net margin (`$338.0B` net income ÷ `23,150M` diluted shares = **`$14.60` FY32 EPS**, matching `8.36 × 1.12^5 = $14.73` within `-0.9%`).
+- Revenue / volume (`drivers` block in `NVDA.json`, `FY27E → FY28E → FY32E`): Starting from FY27E (`~$423.7B` implied by `$293.7B` 9M + `$130B` Q4 guide), **FY28E reaches `$623.0B` (`+47% YoY`, `-$103B` below Street FY28 `$725.8B`)** — Hyperscale `$330B` (`+50%`), ACIE/sovereign `$255B` (`+50%`, absorbing overseas leasing deferrals & neocloud discipline), Edge/Graphics `$38B` (`+13%`). Over the next 4 years (FY28E → FY32E), Hyperscale compounds `+11%` (`$500.96B`), ACIE `+14%` (`$430.68B`), and Edge/Graphics `+10%` (`$55.64B`) = **`$987.28B` FY32E revenue**.
+- Margin structure: Gross margin normalizes `~400–500 bps` below Q4 FY27's `71%–72%` trough to `~67%` (`9%` OpEx, `17%` tax → **`48%` net margin**; `$473.9B` net income ÷ `23,150M` diluted shares = **`$20.47` FY32E EPS**).
+- Rolling-quarter alignment & margin glidepath: Because `Year 0` (`$8.36` TTM `Q4 FY26–Q3 FY27`) trails FY27 (`~$9.59E`, `~54.7%` Operating NM) by ~3 months, intermediate Base glidepath assumes FY28E `$623.0B` at `~50.8%` NM (`~70%` GM, `8.5%` OpEx, `17%` tax ÷ `23.9B` sh = **`$13.24` EPS**) and FY29E `$698.8B` at `~50.0%` NM (`~69%` GM, `8.8%` OpEx, `17%` tax ÷ `23.7B` sh = **`$14.74` EPS**) fading to FY32E **`48.0%` NM**. Blended rolling `Q4 FY28–Q3 FY29` (`1/4 × $13.24 + 3/4 × $14.74 ≈ $14.37`) matches engine `Y2` (`$14.46` at `+31.5%/yr × 2y`).
 - Capital allocation: Cash flow splits between `$390B` supply/lease commitments, overseas leasing CapEx, and disciplined share repurchases.
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`0.0296`): Stage-2 post-Rubin normalization fade after `+26.5%/yr` Stage-1 ramp (`$8.36` → `$13.38` Y2), landing exactly on `$14.60` Y5 driver EPS (`~11.8%` blended 5Y CAGR) as custom silicon takes inference share.
-- Exit PE rationale (`20`): Mature mega-cap semiconductor/systems multiple reflecting moderated EPS compounding, capital-intensive leasing, and lingering governance/antitrust discounts.
+- EPS CAGR rationale (`0.123`): Stage-2 post-Rubin normalization fade (`+12.3%/yr`) after `+31.5%/yr` Stage-1 ramp (`$8.36` → `$14.46` Y2), landing on `$20.47` Y5 driver EPS (`~19.6%` blended 5Y CAGR) and resolving the prior `PEG 5.42` distortion (`1.53` terminal PEG vs H-model `21.7x [16.3x–27.1x]`). Note: H-model uses default `q_fcf=80%`, above 9M FY27's growth-depressed `69.2%` actual FCF conversion (`nvda-fcf-conversion-fy28` tracks `>= 65%`), so `20.0x` stays conservative relative to both the band and historical P25 (`32.3x`).
+- Exit PE rationale (`20`): Mature mega-cap semiconductor/systems multiple sitting inside the H-model band while carrying a persistent ~38% discount to NVDA's `32.3x` historical P25 for lingering governance, antitrust, and leasing capital intensity.
 
 #### 4.3.4 Evidence & supporting material (Base)
 
-- Q4 FY27 GM step-down (`71%–72%`), Broadcom `$125B` FY27 AI guidance, Dec 10 House Intelligence leasing overhaul, and Q3 10-Q commitment/ICFR disclosures (`docs/research/tickers/nvda-initial-thesis.md`).
+- Q3 FY27 10-Q / Ex. 99.2 geo mix (US `62.9%`, Taiwan `26.2%`, China `9.5%`, Other `1.4%`), Q4 FY27 guide (`$130B`, `71%–72%` GM, `$10.7B` Non-GAAP OpEx, `17%` tax), Broadcom `$125B` FY27 AI guidance, Dec 10 House Intelligence leasing overhaul, and Q3 10-Q commitment/ICFR disclosures (`docs/research/tickers/nvda-initial-thesis.md`).
 
 ---
 
@@ -196,7 +197,7 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 #### 4.4.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`-0.05`): Starting from `$8.36` at `66.9%` operating margins, negative operating leverage plus margin normalization shrinks EPS by ~22.6% over 5 years without assuming AI disappears.
+- EPS CAGR rationale (`-0.05`): Starting from `$8.36` at `66.9%` operating margins, negative operating leverage plus margin normalization shrinks EPS by ~22.6% over 5 years without assuming AI disappears. Keeping `p_bear = 0.25` aligns with `20/55/25` `ai_capex` peers (`GOOG`, `ANET`, `AVGO`, `TSM`) and clears `TAIL_TRIPLE_COUNT` while still imposing an immediate `-5%` Y1 decline below guided FY27E.
 - Exit PE rationale (`15`): Cyclical, capital-intensive hardware vendor exiting a capex bust with legal/governance scars re-rates toward a trough-to-low-band multiple without triple-counting tail risk.
 
 #### 4.4.4 Evidence & supporting material (Bear)
@@ -267,6 +268,18 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
 - Initial research dossier: [nvda-initial-thesis.md](../research/tickers/nvda-initial-thesis.md)
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-22 – Clean-sheet FY27→FY28→FY32 re-underwrite (removing governance double-count)
+
+- What happened:
+    - Audit of `SCENARIO_CONSENSUS_GAP` and `TERMINAL_PEG_CONSISTENCY` (`PEG 5.42 WARN`) revealed the prior `2026-12-14` Base model assumed 5 years (`FY32E $734.78B`) to reach 1-year Street FY28 revenue (`$725.82B`) and Nov 17 pre-leasing outlook (`~+75% YoY ≈ $741B`), crushing Y3–Y5 fade to `+2.96%/yr` and double-counting governance headlines inside customer demand.
+    - Rebuilt Base bottom-up from primary Q3 FY27 Ex. 99.2 segments and Q4 FY27 guide (`$130B`, `71.0%–72.0%` GM, `$10.7B` Non-GAAP OpEx, `17%` tax → `~$9.59` FY27E EPS). FY28E `$623.0B` applies a `-$103B` haircut vs Street `$725.8B`: an illustrative `~$27B–$46B` overseas regional-cloud leasing deferral assumption (caveat: Note 13 geo mix US `62.9%` / Taiwan `26.2%` / China `9.5%` / Other `1.4%` is direct customer HQ — ODM-heavy Taiwan is not end-deployment geo) plus `~$57B–$76B` for neocloud credit tightening, timing, and conservatism.
+- Impact on scenarios:
+    - **Base (`0.55`):** `31.5% × 2y → 12.3%` / `20x` (`FY28E $623.0B` → `FY32E $987.28B` @ `48%` NM / `23,150M` shares = `$20.47` EPS; `Y2 $14.46` aligns with rolling `Q4 FY28–Q3 FY29` `$14.37`; H-model `PASS` at `PEG 1.53` vs `21.7x [16.3x–27.1x]`). Note: checkpoint label `fy2028` maps to engine `Y2` (~3-month TTM lag behind Jan FY end), and `q_fcf=80%` exceeds 9M actual `69.2%`.
+    - **Bull (`0.20`):** `41.0% × 2y → 20.0%` / `28x` (aligns Stage-1 with TTM→FY28 Street pace `$16.62`, Y5 `~$28.72`; fixes stale `~$22.59` prose note).
+    - **Bear (`0.25`):** `-5%` / `15x` (aligned with `20/55/25` `ai_capex` peers to clear `TAIL_TRIPLE_COUNT` while retaining immediate Y1 `-5%` severity for DOJ/ICFR/`$118B` guarantee tail risk). `maxWeight` remains `15%` untouched; live `ai_capex` cluster (`ANET + GOOG + NVDA`) sits near the `60%` warn limit.
+- Action:
+    - **`HOLD`** (starter position unchanged pending Q4 FY27 print and FY27 10-K ICFR/DOJ/leasing milestones; next formal review `2027-03-05`).
 
 #### 2026-12-14 – Scenario calibration audit against cross-sectional anchors
 
