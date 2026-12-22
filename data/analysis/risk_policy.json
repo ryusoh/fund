@@ -62,5 +62,10 @@
         "minMonths": 24,
         "warnTHac": -1.5,
         "modelName": "Buffett-6 (FKP)"
+    },
+    "macroRegimes": {
+        "ai_capex": { "bull": 0.2, "base": 0.55, "bear": 0.25 },
+        "china": { "bull": 0.15, "base": 0.55, "bear": 0.3 },
+        "global": { "bull": 0.2, "base": 0.6, "bear": 0.2 }
     }
 }

@@ -30,6 +30,11 @@ PARAMETER_PATHS = {
     "exitPe": ("valuation", "exitPe", "exitPeSigma"),
     "nearTermCagr": ("growth", "nearTermCagr", "nearTermCagrSigma"),
 }
+PARAMETER_DECIMALS = {
+    "epsCagr": 4,
+    "nearTermCagr": 4,
+    "exitPe": 2,
+}
 CONFLICT_Z_THRESHOLD = 3.0
 VALID_DIRECTIONS = frozenset({"bullish", "bearish", "neutral"})
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -443,6 +448,104 @@ def _collect_floors(items: Sequence[tuple[str, float]]) -> dict[str, float]:
     return floors
 
 
+def _round_posterior(parameter: str, value: float) -> float:
+    return round(value, PARAMETER_DECIMALS[parameter])
+
+
+def _validate_incorporated_date(raw: str | None) -> str:
+    stamp = date.today().isoformat() if raw is None else raw
+    if not ISO_DATE_RE.fullmatch(stamp):
+        raise ValueError(f"Invalid --incorporated-at date: {stamp!r}")
+    date.fromisoformat(stamp)
+    return stamp
+
+
+def _collect_accepted_updates(
+    report: dict[str, Any],
+) -> tuple[dict[tuple[str, str], tuple[float, float]], set[int]]:
+    updates: dict[tuple[str, str], tuple[float, float]] = {}
+    accepted_lines: set[int] = set()
+    for item in report.get("results") or []:
+        if item.get("status") not in ("UPDATED", "UPDATED_WITH_CONFLICTS"):
+            continue
+        posterior = item.get("posterior")
+        if not isinstance(posterior, dict):
+            continue
+        mean = _finite_float(posterior.get("mean"))
+        sigma = _positive_float(posterior.get("sigma"))
+        if mean is None or sigma is None:
+            continue
+        sid = str(item["scenarioId"])
+        param = str(item["parameter"])
+        updates[(sid, param)] = (_round_posterior(param, mean), _round_posterior(param, sigma))
+        for group in item.get("independenceGroups") or []:
+            if group.get("status") != "ACCEPTED":
+                continue
+            for ev in group.get("evidence") or []:
+                line_no = ev.get("line")
+                if isinstance(line_no, int):
+                    accepted_lines.add(line_no)
+    return updates, accepted_lines
+
+
+def _stamp_evidence_lines(evidence_path: Path, accepted_lines: set[int], stamp: str) -> None:
+    if not accepted_lines or not evidence_path.is_file():
+        return
+    raw_lines = evidence_path.read_text(encoding="utf-8").splitlines()
+    out_lines: list[str] = []
+    for idx, line in enumerate(raw_lines, start=1):
+        if idx in accepted_lines and line.strip():
+            obj = json.loads(line)
+            if isinstance(obj, dict):
+                obj["incorporated_at"] = stamp
+                out_lines.append(json.dumps(obj, ensure_ascii=False))
+                continue
+        out_lines.append(line)
+    evidence_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+
+
+def apply_report_to_files(
+    report: dict[str, Any],
+    config_path: Path,
+    evidence_path: Path,
+    *,
+    incorporated_at: str | None = None,
+) -> dict[str, Any]:
+    """Atomically apply accepted Bayesian posteriors to config and stamp accepted evidence rows."""
+    stamp = _validate_incorporated_date(incorporated_at)
+    updates, accepted_lines = _collect_accepted_updates(report)
+    applied_params: list[str] = []
+    if updates:
+        config = json.loads(config_path.read_text(encoding="utf-8"))
+        if not isinstance(config, dict):
+            raise ValueError(f"Expected JSON object in {config_path}")
+        for scen in config.get("scenarios") or []:
+            if not isinstance(scen, dict):
+                continue
+            sid = str(scen.get("id") or "")
+            for param in PARAMETERS:
+                val = updates.get((sid, param))
+                if val is None:
+                    continue
+                section, mean_field, sigma_field = PARAMETER_PATHS[param]
+                bucket = scen.setdefault(section, {})
+                bucket[mean_field], bucket[sigma_field] = val
+                applied_params.append(f"{sid}.{param}")
+        if applied_params:
+            config_path.write_text(
+                json.dumps(config, indent=4, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+    if applied_params and accepted_lines:
+        _stamp_evidence_lines(evidence_path, accepted_lines, stamp)
+    return {
+        "applied": bool(applied_params),
+        "incorporatedAt": stamp,
+        "appliedParameters": applied_params,
+        "incorporatedLines": sorted(accepted_lines) if applied_params else [],
+    }
+
+
 def _resolve_output(path: Path) -> Path:
     output_root = OUTPUT_DIR.resolve()
     candidate = path if path.is_absolute() else ROOT / path
@@ -474,6 +577,17 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help=f"Write JSON under gitignored {OUTPUT_DIR} instead of stdout.",
     )
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Write accepted posterior means/sigmas to <TICKER>.json and stamp incorporated_at on accepted evidence rows.",
+    )
+    parser.add_argument(
+        "--incorporated-at",
+        type=str,
+        default=None,
+        help="ISO date YYYY-MM-DD stamped onto accepted evidence rows with --apply (default: today).",
+    )
     args = parser.parse_args(argv)
 
     ticker = args.ticker.upper()
@@ -502,6 +616,15 @@ def main(argv: list[str] | None = None) -> int:
         evidence_sha256=hashlib.sha256(evidence_raw).hexdigest(),
         parse_diagnostics=parse_diagnostics,
     )
+    if args.apply:
+        try:
+            apply_summary = apply_report_to_files(
+                report, config_path, evidence_path, incorporated_at=args.incorporated_at
+            )
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            parser.error(str(exc))
+        report["diagnosticOnly"] = False
+        report["applySummary"] = apply_summary
     serialized = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if output_path is not None:
         output_path.parent.mkdir(parents=True, exist_ok=True)

@@ -72,6 +72,19 @@
                 "portfolioAvgWarn": { "type": "number" },
                 "portfolioAvgCritical": { "type": "number" }
             }
+        },
+        "macroRegimes": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "object",
+                "required": ["bull", "base", "bear"],
+                "additionalProperties": false,
+                "properties": {
+                    "bull": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "base": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "bear": { "type": "number", "minimum": 0, "maximum": 1 }
+                }
+            }
         }
     },
     "$defs": {

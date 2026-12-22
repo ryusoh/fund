@@ -1096,6 +1096,11 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Prompt y/n/q for each drifted proposal and write accepted changes to <SYM>.json.",
     )
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Apply proposed parameters to <SYM>.json without interactive prompts (requires --ticker).",
+    )
     return parser
 
 
@@ -1103,6 +1108,12 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if args.interactive and args.json:
         sys.stderr.write("Error: --interactive cannot be combined with --json\n")
+        return 2
+    if args.apply and args.interactive:
+        sys.stderr.write("Error: --apply cannot be combined with --interactive\n")
+        return 2
+    if args.apply and args.all:
+        sys.stderr.write("Error: --apply requires --ticker (cannot be combined with --all)\n")
         return 2
     as_of_date = _parse_iso_day(args.as_of) if args.as_of else None
     if args.as_of and as_of_date is None:
@@ -1134,6 +1145,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.interactive:
         run_interactive_review([proposal], analysis_dir=args.analysis_dir)
+        return 0
+    if args.apply:
+        wrote = (
+            apply_proposal_to_config(proposal, analysis_dir=args.analysis_dir)
+            if proposal.get("driftDetected")
+            else False
+        )
+        if args.json:
+            proposal["applied"] = wrote
+            print(json.dumps(proposal, indent=2))
+        else:
+            label = "(applied)" if wrote else "(no-op)"
+            print(format_proposal_report(proposal).replace("(read-only)", label))
+            if wrote:
+                print(f"Next: {_format_followup_command([sym])}")
         return 0
     print(json.dumps(proposal, indent=2) if args.json else format_proposal_report(proposal))
     return 0

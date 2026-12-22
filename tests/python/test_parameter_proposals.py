@@ -621,3 +621,52 @@ def test_prob_tilt_threshold_and_suppressed_raw_tilt_visibility(tmp_path: Path) 
     assert p1["suppressed"] is True
     card = parameter_proposals.format_proposal_report(prop_1pp)
     assert "raw_tilt=" in card
+
+
+def test_cli_apply_non_interactive_and_flag_guards(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    dead_cfg = _make_ticker_config("DEAD", eps=-2.0, max_weight=0.0, fy1_eps=None)
+    anet_cfg = _make_ticker_config("ANET", price=200.0, eps=4.0, horizon=5, fy1_eps=6.40)
+    (analysis_dir / "DEAD.json").write_text(json.dumps(dead_cfg), encoding="utf-8")
+    (analysis_dir / "ANET.json").write_text(json.dumps(anet_cfg), encoding="utf-8")
+    (tmp_path / "fund_data.json").write_text(
+        json.dumps({"DEAD": 50.0, "ANET": 200.0}), encoding="utf-8"
+    )
+    (tmp_path / "holdings_details.json").write_text(
+        json.dumps({"ANET": {"shares": 10}}), encoding="utf-8"
+    )
+    (analysis_dir / "watchlist.json").write_text(
+        json.dumps({"tickers": ["DEAD"]}), encoding="utf-8"
+    )
+
+    assert parameter_proposals.main(["--all", "--apply", "--analysis-dir", str(analysis_dir)]) == 2
+    assert (
+        parameter_proposals.main(
+            ["--ticker", "ANET", "--apply", "--interactive", "--analysis-dir", str(analysis_dir)]
+        )
+        == 2
+    )
+    capsys.readouterr()
+
+    assert (
+        parameter_proposals.main(
+            ["--ticker", "DEAD", "--apply", "--json", "--analysis-dir", str(analysis_dir)]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["applied"] is False
+
+    assert (
+        parameter_proposals.main(
+            ["--ticker", "ANET", "--apply", "--analysis-dir", str(analysis_dir)]
+        )
+        == 0
+    )
+    txt = capsys.readouterr().out
+    assert "(applied)" in txt
+    assert "sync_configs --ticker ANET" in txt
+    updated = json.loads((analysis_dir / "ANET.json").read_text(encoding="utf-8"))
+    assert updated["model"]["preferences"]["horizon"] == 7

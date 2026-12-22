@@ -431,6 +431,11 @@ export interface RiskPolicyPayload {
         portfolioAvgCritical?: number;
         [key: string]: unknown;
     };
+    macroRegimes?: Record<string, {
+        bull: number;
+        base: number;
+        bear: number;
+    }>;
     [key: string]: unknown;
 }
 

@@ -404,3 +404,68 @@ def test_invalid_incorporated_at_is_skipped() -> None:
     res = _result(report)
     assert res["status"] == "NO_VALID_EVIDENCE"
     assert any(d["reason"] == "INVALID_INCORPORATED_AT" for d in report["diagnostics"])
+
+
+def test_apply_updates_config_and_stamps_only_accepted_evidence(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    cfg_path = analysis_dir / "X.json"
+    ev_path = analysis_dir / "X.evidence.jsonl"
+    cfg_path.write_text(json.dumps(_config()), encoding="utf-8")
+    accepted_obs = _evidence(estimate=0.25, standardError=0.05, independenceGroup="acc")
+    conflict_obs = _evidence(estimate=0.80, standardError=0.02, independenceGroup="con")
+    ev_path.write_text(
+        json.dumps(accepted_obs) + "\n" + json.dumps(conflict_obs) + "\n",
+        encoding="utf-8",
+    )
+
+    rc = main(
+        [
+            "--ticker",
+            "X",
+            "--analysis-dir",
+            str(analysis_dir),
+            "--sigma-floor",
+            "epsCagr=0.01",
+            "--apply",
+            "--incorporated-at",
+            "2026-12-22",
+        ]
+    )
+    assert rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["diagnosticOnly"] is False
+    assert out["applySummary"] == {
+        "applied": True,
+        "incorporatedAt": "2026-12-22",
+        "appliedParameters": ["base.epsCagr"],
+        "incorporatedLines": [1],
+    }
+    updated_cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    assert updated_cfg["scenarios"][0]["growth"]["epsCagr"] == pytest.approx(0.2, abs=1e-6)
+    assert updated_cfg["scenarios"][0]["growth"]["epsCagrSigma"] == pytest.approx(0.0354, abs=1e-4)
+
+    lines = [json.loads(line) for line in ev_path.read_text(encoding="utf-8").splitlines()]
+    assert lines[0]["incorporated_at"] == "2026-12-22"
+    assert "incorporated_at" not in lines[1]
+
+    # Second run sees line 1 as ALREADY_INCORPORATED and does not re-apply
+    rc2 = main(
+        [
+            "--ticker",
+            "X",
+            "--analysis-dir",
+            str(analysis_dir),
+            "--sigma-floor",
+            "epsCagr=0.01",
+            "--apply",
+            "--incorporated-at",
+            "2026-12-23",
+        ]
+    )
+    assert rc2 == 0
+    out2 = json.loads(capsys.readouterr().out)
+    assert out2["applySummary"]["applied"] is False
+    assert any(d["reason"] == "ALREADY_INCORPORATED" for d in out2["diagnostics"])

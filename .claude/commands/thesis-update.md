@@ -69,7 +69,7 @@ triaging sharp post-print moves against the ticker's historical reaction
 function.
 Encode substantive new primary evidence as deep-linked numerical observations
 (`scenarioId`, `parameter`, `estimate`, `standardError`, `independenceGroup`),
-run `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02`,
+run `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02 --apply`,
 and derive any probability shift from outside-view base rates **before** seeing
 price. **Phase B (Market Comparison & Sizing):** only _after_ forming the
 fundamental posterior, run
@@ -195,9 +195,10 @@ shrink the anchor):
    carry prior sigmas (`epsCagrSigma`, `nearTermCagrSigma`, `exitPeSigma`), log
    deep-linked numerical observations (`scenarioId`, `parameter`, `estimate`,
    `standardError`, `independenceGroup`), run
-   `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02`,
-   adopt the posterior into `<TICKER>.json`, and stamp absorbed rows with
-   `"incorporated_at": "<YYYY-MM-DD>"` so future runs do not double-count them.
+   `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02 --apply`
+   to write accepted posteriors directly to `<TICKER>.json` and stamp
+   `"incorporated_at": "<YYYY-MM-DD>"` onto accepted rows so future runs do not
+   double-count them.
 
 ### 4. Deterministic Gate & Blind Checker Pass
 
@@ -290,10 +291,10 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
       0A: expectations inversion, Kelly sizing inversion, Terminal-PEG anchor,
       EIG driver sensitivities, and hygiene flags).
     - `venv/bin/python -m scripts.analysis.parameter_proposals --ticker <TICKER>`
-      (Step 0A-prop: read-only candidate proposal card; `--interactive` lets
-      the user accept/refuse with `y`/`n`/`q` and writes `data/analysis/<SYM>.json`
-      only — after an accepted run, run `verify_thesis --ticker <TICKER>` first
-      to reconcile `THESIS_MD_SCENARIO_PARITY`, `CHECKPOINT_SCENARIO_PARITY`, and
+      (Step 0A-prop: read-only candidate proposal card; `--apply --ticker <TICKER>`
+      applies non-interactively to `<SYM>.json` for human `git diff` review, and
+      `--interactive` prompts `y`/`n`/`q` — after an accepted run, run
+      `verify_thesis --ticker <TICKER>` first to reconcile `THESIS_MD_SCENARIO_PARITY`, `CHECKPOINT_SCENARIO_PARITY`, and
       any `TERMINAL_PEG_CONSISTENCY` warning).
     - `venv/bin/python -m scripts.analysis.anki_prior --ticker <TICKER>` (Step
       0B: offline `金融` deck prior brief, failing open cleanly if `~/dev/anki`
