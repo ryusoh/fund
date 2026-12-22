@@ -82,6 +82,15 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   `docs/frontend/terminal-data-readiness.md`. Commands run before
   `loadTransactions()` settles; output that reads `transactionState` must await
   `whenTransactionDataReady()` or it prints "(no data)".
+- **Terminal text wrapping (`js/transactions/terminal/textWrap.js`)** —
+  Terminal handlers live under `js/transactions/terminal/` (not `js/terminal/`).
+  Reuse `measureTerminalChars()` and `wrapTerminalText()` (exact minimum-line-count,
+  minimum-cubic-raggedness DP with hanging indents; callers: `help.js`, `stats.js`,
+  `plot.js`, `stats/static.js` notes, and `analysis.js` board sizing) rather than
+  adding ad-hoc line wrappers or hard-wrapped prose. Do **not** wrap centrally inside
+  `appendMessage()` (`js/transactions/terminal.js`): `screenerSummary.js` emits
+  borderless space-aligned table rows and `geography_summary.txt` mixes aligned
+  columns with `█` bars, which prose wrapping would break.
 - **Perf measurement** → `make latency` (`scripts/probe_latency.mjs`). The local
   dev server (`make serve`, `scripts/dev_server.py`) sends
   `Cache-Control: no-store` (bare `python -m http.server` omits it, causing
