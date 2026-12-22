@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T17:15:10.830435+00:00",
+        "asOf": "2026-12-22T15:19:27.702369+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -28,29 +28,29 @@
         }
     },
     "market": {
-        "price": 138.325,
+        "price": 129.52,
         "eps": -5.17,
         "forwardEps": 1.8685,
         "pe": null,
-        "forwardPe": 74.0292,
+        "forwardPe": 69.3169,
         "beta": null,
-        "marketCap": 33613438976.0,
+        "marketCap": 31473797120.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-21T17:15:01.018636+00:00",
+        "marketDataUpdatedAt": "2026-12-22T15:19:18.724936+00:00",
         "pegRatio": null,
-        "enterpriseValue": 28722282496.0,
+        "enterpriseValue": 28445257728.0,
         "ebitda": -661307008.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 110.1716,
-        "twoHundredDayAverage": 177.2738,
-        "averageVolume": 11386088.0,
-        "averageDailyVolume10Day": 9428190.0,
+        "fiftyDayAverage": 109.7158,
+        "twoHundredDayAverage": 177.0392,
+        "averageVolume": 11413761.0,
+        "averageDailyVolume10Day": 9366000.0,
         "fiftyTwoWeekHigh": 386.34,
         "fiftyTwoWeekLow": 77.84,
-        "evToEbitda": -43.4326,
+        "evToEbitda": -43.0137,
         "nextEarningsDate": "2026-11-12",
         "insiderActivity": {
-            "asOf": "2026-12-21",
+            "asOf": "2026-12-22",
             "buys90d": 0,
             "sells90d": 155,
             "netShares90d": -1138647.0,
@@ -102,7 +102,7 @@
         }
     },
     "risk": {
-        "volatility": 1.198,
+        "volatility": 1.1981,
         "estimateSource": "historical",
         "correlations": null
     },
