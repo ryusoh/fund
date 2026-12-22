@@ -82,8 +82,10 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    claim-source tables; spell out currency codes where adjacent `$` tokens could
    form false inline math. Run
    `make check-md FILES="docs/research/tickers/<topic>.md"` before downstream
-   thesis/config edits. Commit findings before updating `docs/thesis/<TICKER>.md`
-   or `data/analysis/*.json`. When updating `data/analysis/<TICKER>.json`
+   thesis/config edits. For high-density quantitative dossiers, optionally invoke
+   `/research-visuals` to add 1–2 IEEE figures under
+   `docs/research/tickers/visuals/`. Commit findings before updating
+   `docs/thesis/<TICKER>.md` or `data/analysis/*.json`. When updating `data/analysis/<TICKER>.json`
    afterwards, set `decision_journal[].artifact_path` to the committed
    `docs/research/tickers/<topic>.md` path and optionally log the local
    session via `venv/bin/python -m scripts.analysis.provenance record`.

@@ -152,6 +152,11 @@ shrink the anchor):
       still reflects pre-earnings market inputs.
 2. **`docs/thesis/<TICKER>.md`:** edit the specific numbered sections (e.g.
    §4.2, §8.2 dated log) and link `docs/thesis/industry/` docs when relevant.
+   When the update creates or cites a new dated dossier under
+   `docs/research/tickers/` with material financial shifts, invoke
+   `/research-visuals` for `docs/research/tickers/visuals/` and link to it from
+   §8.2 (update `docs/thesis/industry/visuals/` only on structural value-chain
+   shifts; never embed live/dated numeric PNGs inside `docs/thesis/<TICKER>.md`).
 3. **`data/analysis/<TICKER>.evidence.jsonl`:** append one JSON line with
    date, direction, strength, citation locator, optional `"confirm_confidence"`
    (`0`–`1`, required `>= 0.60` for SEC claims), `valid_from` (defaults to

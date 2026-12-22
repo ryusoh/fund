@@ -66,8 +66,10 @@ layout or dark `DESIGN.md` styling (`#05070d` ground, `#f0b90b` accent,
 - **Grayscale & colorblind safety:** Never distinguish series by color alone.
   Pair high-contrast fills/strokes (e.g., `#1a365d` vs. `#e5e9f0`) with SVG
   `<pattern>` diagonal hatching, distinct dash styles (solid / dashed /
-  dotted), or unique markers (`○`, `×`, `□`, `△`). Add thin white text halos
-  (`paint-order: stroke`) when placing labels over hatching.
+  dotted), or unique markers (`○`, `×`, `□`, `△`). Reserve hatching strictly for
+  semantically distinct series that match the legend (never alternate row fills
+  decoratively). Add thin white text halos (`paint-order: stroke`) when placing
+  labels over hatching.
 - **Axes & chrome:** Pure `#FFFFFF` ground, boxed `0.75 pt` black axes, short
   inward ticks on opposite spines, optional faint dotted grid (`#d1d5db`,
   `0.45 pt`). No card boxes, drop shadows, gradients, pills, or dual axes.
@@ -84,16 +86,18 @@ layout or dark `DESIGN.md` styling (`#05070d` ground, `#f0b90b` accent,
 
 If Chromium is missing, run `make ensure-playwright` first. Write the HTML to
 `scratch/research-visuals/<slug>.html` with `html, body` sized in `in` (e.g.,
-`width: 7.16in; height: 2.75in`), then render (use `3.125` for 300 DPI color/gray
-or `6.25` for 600 DPI B&W line art):
+`width: 7.16in; height: 2.75in`), leaving `>= 40 px` right margin inside any
+plot box carrying outside bar labels. Render with the repo helper (checks
+viewport overflow and prints exact pixels, KB, and effective DPI):
 
 ```sh
-node -e "const path=require('path'),{chromium}=require('playwright');(async()=>{const b=await chromium.launch(),c=await b.newContext({deviceScaleFactor:3.125}),p=await c.newPage();await p.setViewportSize({width:688,height:264});await p.goto('file://'+path.resolve('scratch/research-visuals/<slug>.html'),{waitUntil:'load'});await p.screenshot({path:'docs/research/tickers/visuals/<slug>.png',fullPage:false});await b.close();})()"
+node scripts/render_research_visual.mjs scratch/research-visuals/<slug>.html docs/research/tickers/visuals/<slug>.png --dpi 300
 ```
 
-Adjust viewport `width`/`height` (`inches × 96`, rounded up) and `min-height: 0`
-on flex/grid containers holding `<svg>` so legends and `(a)`/`(b)` labels never
-clip.
+Pass `--dpi 600` for pure B&W line art, `--width-in 3.5` for single-column IEEE
+figures, or a `.pdf` output path for embedded-font vector PDF. Keep
+`min-height: 0` on flex/grid containers holding `<svg>` so legends and
+`(a)`/`(b)` labels never clip.
 
 ## Mandatory visual audit loop
 
