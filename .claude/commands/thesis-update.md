@@ -193,12 +193,16 @@ shrink the anchor):
    `/research-visuals` for `docs/research/tickers/visuals/` and link to it from
    §8.2 (update `docs/thesis/industry/visuals/` only on structural value-chain
    shifts; never embed live/dated numeric PNGs inside `docs/thesis/<TICKER>.md`).
-3. **`data/analysis/<TICKER>.evidence.jsonl`:** append one JSON line with
-   date, direction, strength, citation locator, optional `"confirm_confidence"`
-   (`0`–`1`, required `>= 0.60` for SEC claims), `valid_from` (defaults to
-   record date), and `valid_to` (`null` while active; set `valid_to` when
-   later evidence supersedes a record so history stays append-only), and keep
-   a trailing newline at EOF (`end-of-file-fixer` / `test_evidence_jsonl.py`).
+3. **`data/analysis/<TICKER>.evidence.jsonl`:** append one JSON line per primary
+   filing/source (never bundle two filings under one `source_url` or embed
+   forward inferences inside SEC `confirm_confidence`) with date, direction,
+   strength, citation locator, optional `"confirm_confidence"` (`0`–`1`, required
+   `>= 0.60` for SEC claims), `valid_from` (defaults to record date), and
+   `valid_to` (`null` while active; set `valid_to` when later evidence
+   supersedes a record so history stays append-only), and keep a trailing
+   newline at EOF (`end-of-file-fixer` / `test_evidence_jsonl.py`). Verify
+   management non-GAAP ROIC/`EBIAT` numerators against tax and SBC lines (and
+   invested-capital deductions against provisions/taxes payable) before citing.
    When new evidence shifts growth or valuation expectations, ensure scenarios
    carry prior sigmas (`epsCagrSigma`, `nearTermCagrSigma`, `exitPeSigma`), log
    deep-linked numerical observations (`scenarioId`, `parameter`, `estimate`,
@@ -280,7 +284,7 @@ audit uncovers a repeatable modeling trap, record a structured rule in
 `data/analysis/lessons.jsonl`:
 
 ```bash
-venv/bin/python -m scripts.analysis.investment_lessons record --date <YYYY-MM-DD> --ticker <TICKER|PORTFOLIO> --regime <SLUG> --failure-mode "<WHAT_FAILED>" --rule "<FUTURE_CONSTRAINT>" --source-ref "<DOCS_OR_EVIDENCE_REF>"
+venv/bin/python -m scripts.analysis.investment_lessons record --date <YYYY-MM-DD> --ticker <TICKER|PORTFOLIO> --regime <SLUG> --failure-mode '<WHAT_FAILED>' --rule '<FUTURE_CONSTRAINT>' --source-ref '<DOCS_OR_EVIDENCE_REF>'
 ```
 
 ### 5. Verify & hand off
