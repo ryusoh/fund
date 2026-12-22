@@ -715,7 +715,7 @@ $$
       owner-earnings `sbcAdjustedFcfPerShare = (OCF - CapEx - SBC) / dilutedShares`,
       `fcfConversion = FCF / Net Income`, 3Y diluted share-count CAGR
       (`netShareChange3y`), 0–100 `fundamentalStability`
-      ($\operatorname{clamp}(100(1 - \sigma/\lvert\mu\rvert), 0, 100)$ across
+      ($\mathrm{clamp}(100(1 - \sigma/\lvert\mu\rvert), 0, 100)$ across
       Revenue, Net Income, and FCF), and step-held historical P/E quantile bands
       (`peMedian`, `peP25`, `peP75`, `peP90`, `currentPePercentile`) for
       `sync_configs.py` and `belief_gap.py` (`FCF_EPS_DIVERGENCE`: `FCF/NI < 70%`

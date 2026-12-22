@@ -204,3 +204,43 @@ def test_inline_math_glued_to_hyphen_or_alnum_is_flagged(tmp_path: Path) -> None
     ok = 'The excess over $r_f$ variant, high $\\Pi$ conviction, and $T$-year horizon.\n'
     _, ok_violations = check_text(ok, Path('ok.md'))
     assert ok_violations == []
+
+
+def test_operatorname_in_inline_and_display_math_becomes_mathrm(tmp_path: Path) -> None:
+    """\\operatorname and \\operatorname* inside math are rewritten to \\mathrm; code is ignored."""
+    raw = (
+        'Score $\\operatorname{clamp}(100(1 - \\sigma/\\lvert\\mu\\rvert), 0, 100)$.\n'
+        'Also `\\operatorname{ignored}` and\n'
+        '\n'
+        '```latex\n'
+        '$\\operatorname{fenced}(x)$\n'
+        '```\n'
+        '\n'
+        '$$\n'
+        'x^{\\ast} = \\operatorname*{arg\\,max} f(x) + \\operatorname {clip}(x)\n'
+        '$$\n'
+    )
+    fixed, violations = check_text(raw, Path('op.md'))
+    assert [v.code for v in violations] == ['operatorname-in-math', 'operatorname-in-math']
+    assert fixed == (
+        'Score $\\mathrm{clamp}(100(1 - \\sigma/\\lvert\\mu\\rvert), 0, 100)$.\n'
+        'Also `\\operatorname{ignored}` and\n'
+        '\n'
+        '```latex\n'
+        '$\\operatorname{fenced}(x)$\n'
+        '```\n'
+        '\n'
+        '$$\n'
+        'x^{\\ast} = \\mathrm{arg\\,max} f(x) + \\mathrm{clip}(x)\n'
+        '$$\n'
+    )
+    refixed, second_violations = check_text(fixed, Path('op.md'))
+    assert second_violations == []
+    assert refixed == fixed
+
+    md = tmp_path / 'op.md'
+    md.write_text('Value $\\operatorname{clamp}(x, 0, 1)$.\n', encoding='utf-8')
+    assert main([str(md)]) == 1
+    assert main(['--fix', str(md)]) == 0
+    assert main([str(md)]) == 0
+    assert md.read_text(encoding='utf-8') == 'Value $\\mathrm{clamp}(x, 0, 1)$.\n'
