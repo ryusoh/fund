@@ -36,6 +36,10 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   checkouts.
 - This skill exists in all four repos with perspective flipped to the home
   repo; sync improvements to this skill back to the other three copies.
+- **`research-visuals` (all 4 repos):** IEEE-default HTML/SVG renderer lives
+  solely at `~/dev/fund/scripts/render_research_visual.mjs` (no `playwright`
+  devDep in any sibling); all three siblings call it locally for interactive
+  doc figures.
 
 ## Sibling repo profiles
 
@@ -66,7 +70,11 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   generated files drift (its formatter canonicalizes them, and `sync-check`
   fails on the difference). Its `ship` skill is a
   single `master` flow (`make check` + `make test`, asks before push). No
-  screenshot/smoke/serve targets.
+  screenshot/smoke/serve targets. `tools/__tests__/test_mobile_invariants.py`
+  guards `viewport-fit=cover` and `/assets/fonts/syne-latin.woff2` preload
+  across `index.html`, `about/index.html`,
+  `scripts/templates/portfolio-shell.html`, and `p1`–`p6/index.html` (generated
+  via `make sync-pages`).
 - **`~/dev/anki`** — JS + Python Anki addons; no `.pre-commit-config.yaml`. CI
   gate: `make precommit SKIP=1` (`fmt-check lint typecheck-js quality-py check
 sync-check thinking-check bot-pr-check`, with `lint` including `design-check`);
@@ -89,6 +97,10 @@ sync-check thinking-check bot-pr-check`, with `lint` including `design-check`);
   `from tools import doc_structure` — mypy maps the same file twice under
   different module names). Durable guidance:
   `AGENTS.md`, `docs/lint-and-quality.md`, `docs/gotchas.md`.
+  `tools/test_mobile_invariants.py` guards `viewport-fit=cover` across
+  `index.html`, `graph/index.html`, and `terminal/index.html` plus
+  `JetBrainsMono-Regular.woff2` preload on `terminal/index.html` (`index.html`
+  omits preload; `graph/` uses `JetBrainsMono-Medium.ttf`).
 - **`~/dev/networking`** — JS + Python; no `.pre-commit-config.yaml`. CI gate:
   `make precommit` (on macOS: `make precommit-docker`, because raw-socket
   tests fail on host; host `make test-py`/`lint`/`thinking-check` need
@@ -113,7 +125,8 @@ sync-check thinking-check bot-pr-check`, with `lint` including `design-check`);
   `ci.yml` already rejects empty PRs. `ship` uses
   `<primary-branch>`/`<branch_name>` placeholders and asks before push.
   Generated outputs: `coverage/`, `adblock/dist/`, `nas_proxy/out/`,
-  `.claude/commands/`, command logs.
+  `.claude/commands/`, command logs. No HTML entrypoints, no `visual-ui.md`, and
+  single-agent `research-agent` (local courseware search).
 
 ## Process
 
