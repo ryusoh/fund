@@ -344,20 +344,22 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         });
     }
 
-    // Which pane the gesture started on: pinch resizes the plot timeline, so it
-    // is ignored on the valuation pane (a two-finger gesture there has no target).
+    // Which pane the gesture started on. The plot pane owns stepped timeline
+    // zoom; the valuation canvas handles its own continuous pinch and pan.
     let gestureSource = 'plot';
 
     function handleTouchStart(e) {
         const pinchDistance = getPinchDistance(e.touches);
         if (pinchDistance !== null) {
             cancelLongPress();
+            suppressSwipe = true;
+            isDraggingSwipe = false;
             if (gestureSource !== 'plot') {
+                pinchStartDistance = null;
                 return;
             }
             pinchStartDistance = pinchDistance > 0 ? pinchDistance : null;
             pinchHandled = false;
-            suppressSwipe = true;
             return;
         }
         if (suppressSwipe) {
@@ -408,6 +410,12 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     }
 
     function handleTouchMove(e) {
+        if (e.defaultPrevented && gestureSource !== 'plot') {
+            cancelLongPress();
+            suppressSwipe = true;
+            isDraggingSwipe = false;
+            return;
+        }
         if (pinchStartDistance === null) {
             handleSingleTouchMove(e);
             return;
@@ -440,11 +448,21 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
 
     function handleTouchEnd(e) {
         cancelLongPress();
+        const remainingTouches = e.touches || [];
+        if (e.defaultPrevented && gestureSource !== 'plot') {
+            longPressTriggered = false;
+            isDraggingSwipe = false;
+            pinchStartDistance = null;
+            if (remainingTouches.length === 0) {
+                suppressSwipe = false;
+                pinchHandled = false;
+            }
+            return;
+        }
         if (longPressTriggered) {
             longPressTriggered = false;
             return;
         }
-        const remainingTouches = e.touches || [];
         if (suppressSwipe) {
             if (remainingTouches.length < 2) {
                 pinchStartDistance = null;

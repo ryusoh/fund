@@ -200,6 +200,77 @@ describe('mobileControls', () => {
             expect(setActiveChart).toHaveBeenLastCalledWith('beta');
             expect(chartManager.update).toHaveBeenCalledTimes(1);
         });
+
+        test('valuation pinch suppresses carousel navigation and resets after touchend', async () => {
+            const controller = initMobileControls({
+                chartManager: { update: jest.fn() },
+                openValuation: jest.fn().mockResolvedValue({ symbol: 'GOOG' }),
+            });
+            controller.setValuationCharts([{ symbol: 'GOOG' }]);
+            controller.switchToChart(19);
+            await flushMicrotasks();
+            const analysis = document.getElementById('analysisSection');
+            const dispatch = (type, touches, changedTouches = touches) => {
+                const event = /** @type {any} */ (
+                    new Event(type, { bubbles: true, cancelable: true })
+                );
+                event.touches = touches;
+                event.changedTouches = changedTouches;
+                analysis.dispatchEvent(event);
+            };
+
+            dispatch('touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            dispatch('touchmove', [
+                { clientX: 50, clientY: 100 },
+                { clientX: 250, clientY: 100 },
+            ]);
+            dispatch('touchend', [], [{ clientX: 200, clientY: 100 }]);
+            await flushMicrotasks();
+            expect(controller.getCurrentChart().key).toBe('valuation:GOOG');
+
+            swipe(analysis, { fromX: 90, toX: 160 });
+            await flushMicrotasks();
+            expect(controller.getCurrentChart().key).toBe('beta');
+        });
+
+        test('valuation pan events consumed by the canvas never become carousel swipes', async () => {
+            const controller = initMobileControls({
+                chartManager: { update: jest.fn() },
+                openValuation: jest.fn().mockResolvedValue({ symbol: 'GOOG' }),
+            });
+            controller.setValuationCharts([{ symbol: 'GOOG' }]);
+            controller.switchToChart(19);
+            await flushMicrotasks();
+            const analysis = document.getElementById('analysisSection');
+            const canvas = document.createElement('canvas');
+            canvas.id = 'decisionChartCanvas';
+            analysis.appendChild(canvas);
+            canvas.addEventListener('touchmove', (event) => event.preventDefault(), {
+                passive: false,
+            });
+            canvas.addEventListener('touchend', (event) => event.preventDefault(), {
+                passive: false,
+            });
+            const dispatch = (type, touches, changedTouches = touches) => {
+                const event = /** @type {any} */ (
+                    new Event(type, { bubbles: true, cancelable: true })
+                );
+                event.touches = touches;
+                event.changedTouches = changedTouches;
+                canvas.dispatchEvent(event);
+            };
+
+            dispatch('touchstart', [{ clientX: 200, clientY: 100 }]);
+            dispatch('touchmove', [{ clientX: 100, clientY: 102 }]);
+            dispatch('touchend', [], [{ clientX: 100, clientY: 102 }]);
+            await flushMicrotasks();
+
+            expect(controller.getCurrentChart().key).toBe('valuation:GOOG');
+            expect(setActiveChart).not.toHaveBeenCalledWith('beta');
+        });
     });
 
     describe('lazy chart data', () => {

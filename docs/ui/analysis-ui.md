@@ -44,9 +44,15 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       `handlers/analysis.js`) and calls `setValuationCharts(symbols)` so the
       first valuation swipe does not stall on a fetch; entries are replaced, not
       duplicated, when the symbol list is re-registered.
-    - Swiping on `#analysisSection` navigates the carousel; two-finger pinch is
-      ignored there. On the plot pane, pinch/spread cycles `chartDateRange`
-      through the 3-step ladder: all-time (`{ from: null, to: null }`) ↔ default
+    - Swiping on `#analysisSection` navigates the carousel when the valuation
+      canvas is at its default 1× viewport. On `#decisionChartCanvas`,
+      pinch/spread continuously zooms the past/future window from 1× to 4×
+      around the gesture midpoint; once zoomed, a horizontal one-finger drag
+      pans within the available timeline and consumes the gesture so it cannot
+      switch charts. Pinching back to 1× re-centers the chart and restores swipe
+      navigation. Switching ticker or horizon resets the viewport. On the plot
+      pane, pinch/spread cycles `chartDateRange` through the 3-step ladder:
+      all-time (`{ from: null, to: null }`) ↔ default
       (`INITIAL_CHART_DATE_RANGE`) ↔ YTD (`${year}-01-01` to `null`), one step
       per gesture; boundary gestures are no-ops, and custom ranges spread to YTD
       and pinch to all-time.

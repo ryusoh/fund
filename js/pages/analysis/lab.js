@@ -32,6 +32,7 @@ const state = {
     activeSymbol: 'PORT',
     activeSection: 'board',
     horizonMode: '2y',
+    chartViewport: { scale: 1, offsetRatio: 0 },
     eventFlags: null,
     riskPolicy: null,
     portfolioTotalValue: 0,
@@ -637,6 +638,7 @@ function currentChartPayload() {
         decision: config.decision,
         metrics: config.metrics,
         horizonMode: state.horizonMode,
+        viewport: state.chartViewport,
     };
 }
 
@@ -705,6 +707,7 @@ function renderTickerDecision(config, snapshot) {
             decision: config.decision,
             metrics: config.metrics,
             horizonMode: state.horizonMode,
+            viewport: state.chartViewport,
         },
         PANE_CHART_COLORS
     );
@@ -712,6 +715,9 @@ function renderTickerDecision(config, snapshot) {
         detachChartInteractions = attachDecisionChartInteractions(decisionChartCanvas, () => ({
             payload: currentChartPayload(),
             colors: PANE_CHART_COLORS,
+            onViewportChange: (viewport) => {
+                state.chartViewport = viewport;
+            },
         }));
     }
 }
@@ -798,6 +804,7 @@ export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
     }
     state.activeSymbol = config.symbol;
     state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
+    state.chartViewport = { scale: 1, offsetRatio: 0 };
     toggleSectionVisibility('ticker');
     const snapshot = buildConfigSnapshot(config);
     renderTickerDecision(config, snapshot);

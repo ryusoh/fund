@@ -553,6 +553,42 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(lab.showTickerDecision('UNKNOWN')).toBeNull();
     });
 
+    it('stores valuation touch viewport changes and resets them when the ticker or horizon changes', async () => {
+        const { root } = await setupLab();
+        lab.showTickerDecision('GOOG');
+        const canvas = root.querySelector('#decisionChartCanvas');
+        const origRaf = global.requestAnimationFrame;
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 1;
+        };
+        const dispatchPinch = (type, touches) => {
+            const event = /** @type {any} */ (new Event(type, { cancelable: true }));
+            event.touches = touches;
+            canvas.dispatchEvent(event);
+        };
+
+        try {
+            dispatchPinch('touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            dispatchPinch('touchmove', [
+                { clientX: 50, clientY: 100 },
+                { clientX: 250, clientY: 100 },
+            ]);
+            expect(lab.__analysisLabTesting.state.chartViewport.scale).toBe(2);
+
+            lab.showTickerDecision('GOOG', { horizonMode: 'full' });
+            expect(lab.__analysisLabTesting.state.chartViewport).toEqual({
+                scale: 1,
+                offsetRatio: 0,
+            });
+        } finally {
+            global.requestAnimationFrame = origRaf;
+        }
+    });
+
     it('shows the summary text instead of a chart for a Gate 1 ticker, and restores the chart after', async () => {
         const { root } = await setupLab();
         const note = root.querySelector('#decisionChartNote');

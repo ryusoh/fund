@@ -59,6 +59,7 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
             currentPathXs = [];
         }),
         closePath: jest.fn(),
+        clip: jest.fn(),
         moveTo: jest.fn((x) => {
             if (Number.isFinite(x)) {
                 currentPathXs.push(x);
@@ -1005,6 +1006,141 @@ describe('decisionChart (WO4)', () => {
         expect(xAxisOpsFull.length).toBeGreaterThanOrEqual(4);
         for (let i = 1; i < xAxisOpsFull.length; i++) {
             expect(xAxisOpsFull[i][2] - xAxisOpsFull[i - 1][2]).toBeGreaterThanOrEqual(40);
+        }
+    });
+
+    it('zooms around the viewport transform, clamps panning, and preserves crosshair time inversion', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const history = loadJson('data/analysis/GOOG.history.json');
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
+        const baseArgs = {
+            config: goog,
+            history,
+            decision,
+            metrics,
+            horizonMode: '2y',
+            width: 672,
+            height: 226,
+        };
+        const base = buildDecisionChartGeometry(baseArgs);
+        const zoomed = buildDecisionChartGeometry({
+            ...baseArgs,
+            viewport: { scale: 2, offsetRatio: -0.25 },
+        });
+        const sampleTime = Date.parse('2026-05-20T00:00:00Z');
+        const expectedX =
+            base.plotLeft +
+            (base.xPastScale(sampleTime) - base.plotLeft) * 2 -
+            base.plotWidth * 0.25;
+
+        expect(zoomed.xPastScale(sampleTime)).toBeCloseTo(expectedX, 6);
+        expect(zoomed.minPastMs).toBeGreaterThan(base.minPastMs);
+        expect(zoomed.maxFutureMs).toBeLessThan(base.maxFutureMs);
+        expect(zoomed.futureCurves[0].t).toBe(0);
+        expect(zoomed.futureCurves[zoomed.futureCurves.length - 1].t).toBeLessThan(2);
+
+        const pointerX = zoomed.xToday + (zoomed.plotRight - zoomed.xToday) * 0.5;
+        const hit = resolveCrosshairHit(pointerX, zoomed);
+        expect(hit.side).toBe('future');
+        expect(hit.yearsAhead).toBeCloseTo(zoomed.invertXFuture(pointerX), 6);
+
+        const pastOnly = buildDecisionChartGeometry({
+            ...baseArgs,
+            viewport: { scale: 2, offsetRatio: 99 },
+        });
+        expect(pastOnly.viewport.offsetRatio).toBe(0);
+        expect(pastOnly.xToday).toBe(pastOnly.plotRight);
+        expect(pastOnly.maxFutureMs).toBe(pastOnly.todayMs);
+        expect(pastOnly.futureCurves).toEqual([]);
+        expect(pastOnly.scenarioRays).toEqual([]);
+
+        const futureOnlyCanvas = makeStubCanvas(672, 226);
+        const futureOnly = renderDecisionChart(futureOnlyCanvas, {
+            ...baseArgs,
+            viewport: { scale: 2, offsetRatio: -99 },
+        });
+        expect(futureOnly.viewport.offsetRatio).toBe(-1);
+        expect(futureOnly.xToday).toBe(futureOnly.plotLeft);
+        expect(futureOnly.minPastMs).toBe(futureOnly.todayMs);
+        expect(futureOnly.pastPoints).toEqual([]);
+        expect(futureOnly.futureCurves.length).toBeGreaterThan(0);
+        expect(futureOnlyCanvas.ctx.clip).toHaveBeenCalled();
+    });
+
+    it('handles continuous valuation pinch and horizontal pan without hijacking default single-touch gestures', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const history = loadJson('data/analysis/GOOG.history.json');
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
+        const canvas = makeStubCanvas(672, 226);
+        let activeViewport = { scale: 1, offsetRatio: 0 };
+        const onViewportChange = jest.fn((next) => {
+            activeViewport = next;
+        });
+        const origRaf = global.requestAnimationFrame;
+        global.requestAnimationFrame = (cb) => {
+            cb(0);
+            return 1;
+        };
+        const emitTouch = (type, touches) => {
+            let defaultPrevented = false;
+            const event = {
+                touches,
+                preventDefault: () => {
+                    defaultPrevented = true;
+                },
+            };
+            Array.from(canvas.listeners.get(type) || []).forEach((listener) => listener(event));
+            return defaultPrevented;
+        };
+
+        try {
+            const detach = attachDecisionChartInteractions(canvas, () => ({
+                payload: {
+                    config: goog,
+                    history,
+                    decision,
+                    metrics,
+                    horizonMode: '2y',
+                    viewport: activeViewport,
+                },
+                colors: {},
+                onViewportChange,
+            }));
+            expect(
+                emitTouch('touchstart', [
+                    { clientX: 100, clientY: 100 },
+                    { clientX: 200, clientY: 100 },
+                ])
+            ).toBe(true);
+            expect(
+                emitTouch('touchmove', [
+                    { clientX: 50, clientY: 100 },
+                    { clientX: 250, clientY: 100 },
+                ])
+            ).toBe(true);
+            expect(activeViewport.scale).toBe(2);
+            expect(onViewportChange).toHaveBeenLastCalledWith(activeViewport);
+
+            emitTouch('touchend', []);
+            emitTouch('touchstart', [{ clientX: 400, clientY: 100 }]);
+            const offsetBeforePan = activeViewport.offsetRatio;
+            expect(emitTouch('touchmove', [{ clientX: 350, clientY: 102 }])).toBe(true);
+            expect(activeViewport.scale).toBe(2);
+            expect(activeViewport.offsetRatio).toBeLessThan(offsetBeforePan);
+            emitTouch('touchend', []);
+
+            activeViewport = { scale: 1, offsetRatio: 0 };
+            expect(emitTouch('touchstart', [{ clientX: 300, clientY: 100 }])).toBe(false);
+            expect(emitTouch('touchmove', [{ clientX: 200, clientY: 100 }])).toBe(false);
+            detach();
+            expect(canvas.listeners.get('touchstart').size).toBe(0);
+            expect(canvas.listeners.get('touchmove').size).toBe(0);
+            expect(canvas.listeners.get('touchend').size).toBe(0);
+            expect(canvas.listeners.get('touchcancel').size).toBe(0);
+        } finally {
+            global.requestAnimationFrame = origRaf;
         }
     });
 
