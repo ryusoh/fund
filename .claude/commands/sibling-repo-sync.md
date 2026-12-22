@@ -9,11 +9,16 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
 ## Shared sibling traits vs. fund-only quirks
 
 - **All three siblings** generate `.claude/{commands,rules,settings.json}`
-  (plus `.claude/agents/` in `anki`) from `.agents/` via `tools/sync_commands.py`
-  with a naive `content.split("---", 2)` parser for skills — omit `---`
-  horizontal rules in skill bodies (anki also expects single-line
-  `description`/`argument-hint` frontmatter), and all four repos enforce
-  `AGENTS.md <= 10,000` bytes in their doc-tool reference tests.
+  from `.agents/` via `tools/sync_commands.py` (no `.claude/agents/` in any
+  sibling today) with a naive `content.split("---", 2)` parser for skills — omit
+  `---` horizontal rules in skill bodies (anki also expects single-line
+  `description`/`argument-hint` frontmatter). All four repos enforce
+  `AGENTS.md <= 10,000` bytes in their doc-tool reference tests (fund:
+  `<= 20,000` bytes) AND run `validate_harness` (`tools/validate_harness.py` in
+  siblings; `scripts/agents/validate_harness.py` in fund) inside
+  `make sync-check` to enforce a combined `AGENTS.md` + `.agents/rules/*.md`
+  cap of `16,384` bytes, skill frontmatter/`$ARGUMENTS`, script/module refs, and
+  optional `.agents/hooks.json` schema.
 - **Fund-only (absent in all siblings):** `.husky/pre-push`
   fast-forward/deletion guard, `.github/workflows/commit-lint.yml` +
   `scripts/agents/check_commit_message.py` (keep commit-title guidance generic
@@ -48,7 +53,9 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   `/Users/lz/dev/.venv`, wired into a pre-push hook `pytest -q || [ $? -eq 5 ]`,
   unwired in Makefile; mypy requires `--explicit-package-bases` on `tools/`
   because `tools/` lacks `__init__.py` and collides with legacy
-  `scripts/sync_commands.py`; no `pyproject.toml` or black hook). Default branch:
+  `scripts/sync_commands.py` — note `.agents/hooks.json` still calls that
+  legacy path; no `pyproject.toml` or black hook, so `ruff format` defaults to
+  88-col). Default branch:
   **`master`**. CI gate: `make precommit-fix` (runs `.pre-commit-config.yaml`
   hooks with `--hook-stage manual` while CI runs the default `pre-commit` stage,
   so local hooks need `stages: [pre-commit, manual]`; also runs `sync-check`,
@@ -76,7 +83,7 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   via `make sync-pages`).
 - **`~/dev/anki`** — JS + Python Anki addons; no `.pre-commit-config.yaml`. CI
   gate: `make precommit SKIP=1` (`fmt-check lint typecheck-js quality-py check
-sync-check thinking-check bot-pr-check`, with `lint` including `design-check`);
+sync-check docs-check thinking-check bot-pr-check`, with `lint` including `design-check`);
   `precommit-fix` with `YOLO=1`/`MSG=` runs `git add -A`. Aliases via
   `package.json` `imports` (`#js/*`, `#ui/*`). Addon dirs are real Python
   packages (`__init__.py` present — import-linter works). Has a generated
@@ -100,6 +107,8 @@ sync-check thinking-check bot-pr-check`, with `lint` including `design-check`);
   `index.html`, `graph/index.html`, and `terminal/index.html` plus
   `JetBrainsMono-Regular.woff2` preload on `terminal/index.html` (`index.html`
   omits preload; `graph/` uses `JetBrainsMono-Medium.ttf`).
+  `tools/gate_guard.py` implements `snapshot`/`check` only (no `record`
+  subcommand or `gate_telemetry.jsonl`). No `bin/` or `scripts/` directories.
 - **`~/dev/networking`** — JS + Python; no `.pre-commit-config.yaml`. CI gate:
   `make precommit` (on macOS: `make precommit-docker`, because raw-socket
   tests fail on host; host `make test-py`/`lint`/`thinking-check` need
@@ -124,8 +133,11 @@ sync-check thinking-check bot-pr-check`, with `lint` including `design-check`);
   `ci.yml` already rejects empty PRs. `ship` uses
   `<primary-branch>`/`<branch_name>` placeholders and asks before push.
   Generated outputs: `coverage/`, `adblock/dist/`, `nas_proxy/out/`,
-  `.claude/commands/`, command logs. No HTML entrypoints, no `visual-ui.md`, and
-  single-agent `research-agent` (local courseware search).
+  `.claude/commands/`, command logs. No `.agents/hooks.json` (hooks live in
+  `.agents/settings.json`), `xenon` excludes `tools/`, and `tools/` lacks
+  `__init__.py` (`mypy --explicit-package-bases` required). No HTML entrypoints,
+  no `visual-ui.md`, and single-agent `research-agent` (local courseware
+  search).
 
 ## Process
 
