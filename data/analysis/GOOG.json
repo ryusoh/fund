@@ -625,21 +625,6 @@
     ],
     "decision_journal": [
         {
-            "date": "2026-10-29",
-            "action": "HOLD",
-            "shares_changed": 0,
-            "situation": "Q3 Search and Cloud growth remained strong, but negative FCF, zero YTD repurchases, and dilution required lower EPS-growth assumptions and a ten-year model horizon aligned with the thesis.",
-            "alternatives_rejected": [
-                "Add on headline Cloud growth (rejected: ex-TPU economics and FCF returns remain unproven).",
-                "Trim on negative FCF alone (rejected: operating income and Search/Cloud growth remain strong and no thesis-kill trigger fired)."
-            ],
-            "expected_outcomes": {
-                "operating resilience offsets capital intensity": 0.55,
-                "prolonged cash deficit and dilution lower per-share returns": 0.45
-            },
-            "review_date": "2026-11-30"
-        },
-        {
             "date": "2026-09-29",
             "action": "HOLD",
             "shares_changed": 0,
@@ -653,6 +638,21 @@
                 "regulatory remedy disruption": 0.35
             },
             "review_date": "2026-12-15"
+        },
+        {
+            "date": "2026-10-29",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Q3 Search and Cloud growth remained strong, but negative FCF, zero YTD repurchases, and dilution required lower EPS-growth assumptions and a ten-year model horizon aligned with the thesis.",
+            "alternatives_rejected": [
+                "Add on headline Cloud growth (rejected: ex-TPU economics and FCF returns remain unproven).",
+                "Trim on negative FCF alone (rejected: operating income and Search/Cloud growth remain strong and no thesis-kill trigger fired)."
+            ],
+            "expected_outcomes": {
+                "operating resilience offsets capital intensity": 0.55,
+                "prolonged cash deficit and dilution lower per-share returns": 0.45
+            },
+            "review_date": "2026-11-30"
         },
         {
             "date": "2026-11-23",
