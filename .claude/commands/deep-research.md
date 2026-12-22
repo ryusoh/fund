@@ -22,6 +22,11 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    on valuation multiples (if clearly outside circle of competence or
    structurally unattractive, stop and log via `passed_tickers record`).
 1. **Parallel read-only fan-out (4 subagents):**
+   Give each subagent a distinct angle, time frame, and source scope with a
+   budget of **at most 8–12 web searches or tool steps**; if a worker hits its
+   budget, it must return partial verified findings plus remaining gaps rather
+   than looping. If most subagents finish and one track stalls, cancel the
+   stalled worker and move on to synthesis (note the gap in open questions).
     - **Filings:** query SEC filings via
       `venv/bin/python -m scripts.analysis.filings_adapter` (`ingest` first
       for new tickers — `docs/data/filings-adapter.md`). Extract financials, risk
