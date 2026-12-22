@@ -126,7 +126,11 @@ Present:
    Years 3–5 fade). **Anti-anchoring on probabilities:** derive `prob` from an
    outside-view base rate (business durability, balance-sheet/cycle volatility,
    customer/governance/geopolitical tail risk) _before_ inspecting price or Kelly
-   outputs — never inherit `20/55/25` by default. On each quarterly review, add
+   outputs — never inherit `20/55/25` by default. Price `prob` as the **union
+   (`OR`)** of paths reaching that terminal-value bucket (never stack unrelated
+   `AND` conditions into `Bull`; verify each sub-path hits the target TV), and
+   when reframing `Bull`, reallocate against `Base` rather than trimming an
+   unmitigated `Bear` tail. On each quarterly review, add
    1–2 crisp binary next-quarter predictions (so manual calibration resolves
    within 12 months rather than waiting on multi-year checkpoints) and evaluate
    sizing against `belief_gap`'s `Prior Sensitivity` range (`p_bear ±10pp`,
