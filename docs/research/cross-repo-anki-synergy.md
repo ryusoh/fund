@@ -47,7 +47,7 @@ python3 tools/research/anki_generator.py --count 5 --deck "金融"
 LLM reads candidates → authors cards → research/anki_cards.jsonl
     ({chunk_id, front, back, tags, citation, external_sources?})
 python3 tools/research/anki_card_validator.py research/anki_cards.jsonl
-python3 tools/research/anki_density_gate.py --cards ...
+~/dev/networking/venv/bin/python ~/dev/networking/tools/research/anki_density_gate.py --cards ...
 python3 tools/research/anki_generator.py --import --deck "金融"
     → re-validates, content-hash dedup, AnkiConnect addNotes
 ```

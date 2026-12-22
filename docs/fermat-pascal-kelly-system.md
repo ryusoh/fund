@@ -779,7 +779,11 @@ $$
       `stats screen`). Ranks candidates on Munger QMJ quality, valuation,
       inversion disqualifiers, `0–100` bounded degree-dampened 1–2 hop
       composite-centrality graph familiarity (`HOP1_MAX_NODES = 25`,
-      `HOP2_MAX_NODES = 50`, `graphScore`, `firstPrinciplesHits`), share-class
+      `HOP2_MAX_NODES = 50`, `graphScore`, `firstPrinciplesHits`; `direct_mass`
+      applies monotonic stub floor `STUB_FLOOR = 0.5` up to
+      `STUB_FULL_WEIGHT_TOKENS = 20` unique non-stopword tokens and
+      `1 / sqrt(mention_count)` dampening across share-class-canonicalized
+      tickers), share-class
       parity (`SHARE_CLASS_CANONICAL`), `WARM` /
       `PARTIAL` / `COLD` DD effort tiers, and L2-normalized cosine holding-hub
       overlap (`ORTHOGONAL` / `CORRELATED:<SYM>`,

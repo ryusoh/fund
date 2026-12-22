@@ -181,7 +181,9 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   `make screen-public` merges them into `data/analysis/screener_public.json`
   (while `test_committed_screener_public_privacy_and_hygiene` blocks raw Anki
   note counts, tags, overlap, and Anki-only seeds). Always pass
-  `build_corpus_search_index()` into per-ticker scoring/diagnostic loops (never
+  `build_corpus_search_index(..., known_tickers=load_known_tickers())` into
+  per-ticker scoring/diagnostic loops (omitting `known_tickers` undercounts
+  bare SEC-listed tickers in `mentionCounts`; never
   call unindexed `score_groups()` or unprefiltered `(?<![A-Za-z0-9])`
   lookbehind regexes across all docs per ticker — that turns a ~15s
   `make screen-refresh` into 5+ minutes of CPU). `load_corpus()` ungzip+JSON is

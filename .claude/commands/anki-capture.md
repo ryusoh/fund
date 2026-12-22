@@ -131,11 +131,16 @@ enforced by `anki_card_validator.py`:
 
 ## Density metric debugging
 
-`anki_density.py` scores
-`0.4·compression + 0.2·MTLD + 0.2·concept + 0.2·domain`. On `enrich` flags:
+`anki_density.py` (`METRIC_VERSION = 2`) scores
+`0.4·compression + 0.2·MTLD + 0.2·concept + 0.2·domain`, and
+`anki_density_gate.py` enforces `--min-tokens` (default `10`). On `enrich`
+flags:
 
-- MTLD (lexical diversity) is usually the binding constraint for Chinese; cut
-  repeated words rather than adding prose.
+- Both `d_comp` (clamped compressed-to-raw ratio) and `MTLD` penalize
+  repetition; cut repeated phrasing rather than padding prose.
+- `d_concept` runs on case- and symbol-preserving raw tokens (acronyms,
+  mixed-case identifiers, digits, math/LaTeX).
+- Cards below `--min-tokens` fail even if short-text `d_comp` is near `1.0`.
 - `file://` citation links lower MTLD, so leave headroom before step 4 and
   re-run steps 2–3 after adding citations.
 - Inspect per-component scores with:
