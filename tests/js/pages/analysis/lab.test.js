@@ -386,6 +386,7 @@ describe('analysis lab 2-view controller (WO5)', () => {
         }));
         jest.doMock('../../../../js/transactions/state.js', () => ({
             getSelectedCurrency: () => mockSelectedCurrency,
+            getShowChartLabels: () => true,
             whenTransactionDataReady: mockWhenReady,
         }));
         jest.doMock('../../../../js/transactions/utils.js', () => ({
@@ -409,40 +410,44 @@ describe('analysis lab 2-view controller (WO5)', () => {
         const holdingsPayload = cloneJson(FIXTURE_HOLDINGS);
         const flagsPayload = cloneJson(FIXTURE_FLAGS);
 
-        global.fetch = jest.fn(async (urlStr) => {
-            const url = String(urlStr);
-            if (url.includes('index.json')) {
-                return { ok: true, json: async () => cloneJson(indexPayload) };
-            }
-            if (url.includes('holdings_details.json')) {
-                return { ok: true, json: async () => cloneJson(holdingsPayload) };
-            }
-            if (url.includes('event_flags.json')) {
-                return { ok: true, json: async () => cloneJson(flagsPayload) };
-            }
-            for (const entry of indexPayload.tickers) {
-                const sym = entry.symbol;
-                const cfg = FIXTURE_CONFIGS[sym];
-                if (url.includes(`${sym}.history.json`)) {
-                    return {
-                        ok: true,
-                        json: async () => makeFixtureHistory(sym, cfg.market.price),
-                    };
+        global.fetch = /** @type {any} */ (
+            jest.fn(async (urlStr) => {
+                const url = String(urlStr);
+                if (url.includes('index.json')) {
+                    return { ok: true, json: async () => cloneJson(indexPayload) };
                 }
-                if (url.includes(`${sym}.json`)) {
-                    return { ok: true, json: async () => cloneJson(cfg) };
+                if (url.includes('holdings_details.json')) {
+                    return { ok: true, json: async () => cloneJson(holdingsPayload) };
                 }
-            }
-            return { ok: false, status: 404 };
-        });
+                if (url.includes('event_flags.json')) {
+                    return { ok: true, json: async () => cloneJson(flagsPayload) };
+                }
+                for (const entry of indexPayload.tickers) {
+                    const sym = entry.symbol;
+                    const cfg = FIXTURE_CONFIGS[sym];
+                    if (url.includes(`${sym}.history.json`)) {
+                        return {
+                            ok: true,
+                            json: async () => makeFixtureHistory(sym, cfg.market.price),
+                        };
+                    }
+                    if (url.includes(`${sym}.json`)) {
+                        return { ok: true, json: async () => cloneJson(cfg) };
+                    }
+                }
+                return { ok: false, status: 404 };
+            })
+        );
 
-        HTMLCanvasElement.prototype.getContext = jest.fn(() => mockCtx);
-        HTMLCanvasElement.prototype.getBoundingClientRect = jest.fn(() => ({
-            left: 0,
-            top: 0,
-            width: 672,
-            height: 192,
-        }));
+        HTMLCanvasElement.prototype.getContext = /** @type {any} */ (jest.fn(() => mockCtx));
+        HTMLCanvasElement.prototype.getBoundingClientRect = /** @type {any} */ (
+            jest.fn(() => ({
+                left: 0,
+                top: 0,
+                width: 672,
+                height: 192,
+            }))
+        );
 
         document.body.innerHTML = '<section id="analysisSection" class="analysis-pane"></section>';
         lab = await import('../../../../js/pages/analysis/lab.js');

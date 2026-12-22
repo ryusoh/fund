@@ -12,7 +12,7 @@ import {
     formatCurrency as formatInSelectedCurrency,
     formatCurrencyCompact as formatCompactInSelectedCurrency,
 } from '../../transactions/utils.js';
-import { getSelectedCurrency } from '../../transactions/state.js';
+import { getSelectedCurrency, getShowChartLabels } from '../../transactions/state.js';
 
 import {
     drawEndValue,
@@ -1299,6 +1299,10 @@ function paintCurvesAndRays(ctx, geometry, colors) {
         );
     });
 
+    if (!getShowChartLabels()) {
+        return;
+    }
+
     const axisPadding = { left: geometry.plotLeft, top: geometry.plotTop };
     const plotWidth = plotRight - geometry.plotLeft;
     const plotHeight = plotBottom - plotTop;
@@ -1431,6 +1435,9 @@ function drawPricePill(ctx, text, boxLeft, centerY, textWidth, fontSize, font, c
 }
 
 function paintTodayPriceTags(ctx, geometry, colors) {
+    if (!getShowChartLabels()) {
+        return;
+    }
     const { bandToday, todayPrice, yScale, plotLeft, plotRight, plotTop, plotBottom, xToday } =
         geometry;
     if (!bandToday && !isFinitePositive(todayPrice)) {
@@ -1803,8 +1810,15 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         updateCrosshairUI(null, null);
     };
 
+    const onLabelsChanged = () => {
+        redraw(activeHit);
+    };
+
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerleave', onPointerLeave);
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('chartLabelsChanged', onLabelsChanged);
+    }
 
     let resizeObserver = null;
     if (typeof ResizeObserver === 'function') {
@@ -1821,6 +1835,9 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         }
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerleave', onPointerLeave);
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+            document.removeEventListener('chartLabelsChanged', onLabelsChanged);
+        }
         if (resizeObserver) {
             resizeObserver.disconnect();
             resizeObserver = null;

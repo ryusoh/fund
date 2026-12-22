@@ -164,7 +164,7 @@ export async function handleResetCommand(
     filterAndSort('');
     const result =
         'Reset filters and date ranges. All views hidden. Use `table`, `plot`, or `performance` to view data.';
-    requestFadeUpdate();
+    requestFadeUpdate(document.getElementById('terminalOutput'));
     appendMessage(result);
 }
 
@@ -195,7 +195,7 @@ export function handleClearCommand(
     }
     filterAndSort('');
     hideAllTerminalPanes();
-    requestFadeUpdate();
+    requestFadeUpdate(document.getElementById('terminalOutput'));
 }
 
 export async function handleZoomCommand(args, { appendMessage }) {
@@ -229,6 +229,13 @@ export function handleLabelCommand(args, { appendMessage, chartManager }) {
     const result = `Chart labels are now ${transactionState.showChartLabels ? 'visible' : 'hidden'}.`;
     if (chartManager && typeof chartManager.redraw === 'function') {
         chartManager.redraw();
+    }
+    if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+        document.dispatchEvent(
+            new CustomEvent('chartLabelsChanged', {
+                detail: { visible: transactionState.showChartLabels },
+            })
+        );
     }
     appendMessage(result);
 }

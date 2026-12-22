@@ -1,9 +1,16 @@
 import {
+    getShowChartLabels,
     setActiveChart,
     setChartDateRange,
+    setShowChartLabels,
     transactionState,
     whenTransactionDataReady,
 } from '@js/transactions/state.js';
+import {
+    clearCrosshairOverlay,
+    crosshairState,
+    updateCrosshairUI,
+} from '@js/transactions/chart/interaction.js';
 import { adjustMobilePanels } from '@js/transactions/layout.js';
 import { updateContextYearFromRange } from '@js/transactions/terminal/dateUtils.js';
 import { showOnlyTerminalPane } from '@js/transactions/paneVisibility.js';
@@ -33,6 +40,9 @@ const ALL_CHARTS = [
     { key: 'volatility', label: 'Volatility' },
     { key: 'beta', label: 'Beta' },
 ];
+
+const LONG_PRESS_DELAY_MS = 500;
+const LONG_PRESS_MOVE_SLOP_PX = 10;
 
 async function openValuationView(symbol) {
     const { openTickerValuation } = await import('@js/transactions/terminal/handlers/analysis.js');
@@ -227,6 +237,59 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     let pinchHandled = false;
     let suppressSwipe = false;
     let isDraggingSwipe = false;
+    let longPressTimer = null;
+    let longPressTriggered = false;
+
+    function cancelLongPress() {
+        if (longPressTimer !== null) {
+            clearTimeout(longPressTimer);
+            longPressTimer = null;
+        }
+    }
+
+    function clearActiveCrosshair() {
+        crosshairState.active = false;
+        crosshairState.dragging = false;
+        crosshairState.hoverTime = null;
+        crosshairState.hoverY = null;
+        crosshairState.rangeStart = null;
+        crosshairState.rangeEnd = null;
+        crosshairState.pointerId = null;
+        clearCrosshairOverlay();
+        updateCrosshairUI(null, null);
+    }
+
+    function toggleChartLabels(source) {
+        const nextVisible = !getShowChartLabels();
+        setShowChartLabels(nextVisible);
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(10);
+        }
+        if (source === 'plot') {
+            clearActiveCrosshair();
+            if (typeof chartManager.redraw === 'function') {
+                chartManager.redraw();
+            } else if (typeof chartManager.update === 'function') {
+                chartManager.update();
+            }
+        }
+        if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+            document.dispatchEvent(
+                new CustomEvent('chartLabelsChanged', { detail: { visible: nextVisible } })
+            );
+        }
+    }
+
+    function startLongPress(source) {
+        cancelLongPress();
+        longPressTriggered = false;
+        longPressTimer = setTimeout(() => {
+            longPressTimer = null;
+            longPressTriggered = true;
+            isDraggingSwipe = false;
+            toggleChartLabels(source);
+        }, LONG_PRESS_DELAY_MS);
+    }
 
     function getPinchDistance(touches) {
         if (!touches || touches.length < 2) {
@@ -288,6 +351,7 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     function handleTouchStart(e) {
         const pinchDistance = getPinchDistance(e.touches);
         if (pinchDistance !== null) {
+            cancelLongPress();
             if (gestureSource !== 'plot') {
                 return;
             }
@@ -305,38 +369,50 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         touchStartY = touch.clientY;
         touchStartTime = Date.now();
         isDraggingSwipe = false;
+        startLongPress(gestureSource);
+    }
+
+    function handleSingleTouchMove(e) {
+        if (suppressSwipe || longPressTriggered) {
+            return;
+        }
+        const touch = (e.touches && e.touches[0]) || null;
+        if (!touch) {
+            return;
+        }
+        const deltaX = touch.clientX - touchStartX;
+        const deltaY = touch.clientY - touchStartY;
+        if (Math.hypot(deltaX, deltaY) > LONG_PRESS_MOVE_SLOP_PX) {
+            cancelLongPress();
+        }
+        if (prefersReducedMotion()) {
+            return;
+        }
+        if (!isDraggingSwipe) {
+            if (Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+                isDraggingSwipe = true;
+                cancelSurfaceAnimation();
+            } else {
+                return;
+            }
+        }
+        const surface = getSwipeSurface(gestureSource);
+        if (surface && surface.style) {
+            surface.style.transition = 'none';
+            surface.style.willChange = 'transform, opacity';
+            surface.style.transform = `translate3d(${(deltaX * 0.35).toFixed(1)}px, 0, 0)`;
+            surface.style.opacity = String(
+                Math.max(0.7, 1 - Math.min(0.3, Math.abs(deltaX) / 320))
+            );
+        }
     }
 
     function handleTouchMove(e) {
         if (pinchStartDistance === null) {
-            if (suppressSwipe || prefersReducedMotion()) {
-                return;
-            }
-            const touch = (e.touches && e.touches[0]) || null;
-            if (!touch) {
-                return;
-            }
-            const deltaX = touch.clientX - touchStartX;
-            const deltaY = touch.clientY - touchStartY;
-            if (!isDraggingSwipe) {
-                if (Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
-                    isDraggingSwipe = true;
-                    cancelSurfaceAnimation();
-                } else {
-                    return;
-                }
-            }
-            const surface = getSwipeSurface(gestureSource);
-            if (surface && surface.style) {
-                surface.style.transition = 'none';
-                surface.style.willChange = 'transform, opacity';
-                surface.style.transform = `translate3d(${(deltaX * 0.35).toFixed(1)}px, 0, 0)`;
-                surface.style.opacity = String(
-                    Math.max(0.7, 1 - Math.min(0.3, Math.abs(deltaX) / 320))
-                );
-            }
+            handleSingleTouchMove(e);
             return;
         }
+        cancelLongPress();
         const pinchDistance = getPinchDistance(e.touches);
         if (pinchDistance === null) {
             return;
@@ -363,6 +439,11 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     }
 
     function handleTouchEnd(e) {
+        cancelLongPress();
+        if (longPressTriggered) {
+            longPressTriggered = false;
+            return;
+        }
         const remainingTouches = e.touches || [];
         if (suppressSwipe) {
             if (remainingTouches.length < 2) {
@@ -397,6 +478,8 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     }
 
     function handleTouchCancel() {
+        cancelLongPress();
+        longPressTriggered = false;
         pinchStartDistance = null;
         pinchHandled = false;
         suppressSwipe = false;

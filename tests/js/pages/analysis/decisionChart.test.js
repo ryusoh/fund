@@ -12,6 +12,7 @@ import {
 } from '../../../../js/pages/analysis/decisionChart.js';
 import { generateYearBasedTicks } from '../../../../js/transactions/chart/core.js';
 import { setCrosshairExternalUpdate } from '../../../../js/transactions/chart/interaction.js';
+import { setShowChartLabels } from '../../../../js/transactions/state.js';
 import { computeMetrics, evaluateTickerDecision } from '../../../../js/pages/analysis/decision.js';
 
 const ROOT = path.resolve(process.cwd());
@@ -1004,6 +1005,56 @@ describe('decisionChart (WO4)', () => {
         expect(xAxisOpsFull.length).toBeGreaterThanOrEqual(4);
         for (let i = 1; i < xAxisOpsFull.length; i++) {
             expect(xAxisOpsFull[i][2] - xAxisOpsFull[i - 1][2]).toBeGreaterThanOrEqual(40);
+        }
+    });
+
+    it('hides dark-box end labels and price pills when showChartLabels is false and redraws on chartLabelsChanged', () => {
+        const goog = loadJson('data/analysis/GOOG.json');
+        const history = loadJson('data/analysis/GOOG.history.json');
+        const metrics = computeMetrics(goog);
+        const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
+        const payload = { config: goog, history, decision, metrics, horizonMode: '2y' };
+
+        try {
+            const visibleCanvas = makeStubCanvas(672, 240);
+            setShowChartLabels(true);
+            renderDecisionChart(visibleCanvas, payload, {});
+            const visibleBoxes = visibleCanvas.ops.filter((op) => op[0] === 'roundRect');
+            expect(visibleBoxes.length).toBeGreaterThan(0);
+
+            const hiddenCanvas = makeStubCanvas(672, 240);
+            setShowChartLabels(false);
+            renderDecisionChart(hiddenCanvas, payload, {});
+            const hiddenBoxes = hiddenCanvas.ops.filter((op) => op[0] === 'roundRect');
+            expect(hiddenBoxes.length).toBe(0);
+
+            const interactiveCanvas = makeStubCanvas(672, 240);
+            const detach = attachDecisionChartInteractions(interactiveCanvas, () => ({
+                payload,
+                colors: {},
+            }));
+            document.dispatchEvent(
+                new CustomEvent('chartLabelsChanged', { detail: { visible: false } })
+            );
+            expect(interactiveCanvas.ops.filter((op) => op[0] === 'roundRect').length).toBe(0);
+
+            interactiveCanvas.ops.length = 0;
+            setShowChartLabels(true);
+            document.dispatchEvent(
+                new CustomEvent('chartLabelsChanged', { detail: { visible: true } })
+            );
+            expect(
+                interactiveCanvas.ops.filter((op) => op[0] === 'roundRect').length
+            ).toBeGreaterThan(0);
+
+            interactiveCanvas.ops.length = 0;
+            detach();
+            document.dispatchEvent(
+                new CustomEvent('chartLabelsChanged', { detail: { visible: false } })
+            );
+            expect(interactiveCanvas.ops.length).toBe(0);
+        } finally {
+            setShowChartLabels(true);
         }
     });
 });

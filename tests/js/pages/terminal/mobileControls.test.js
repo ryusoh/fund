@@ -2,6 +2,17 @@
 
 const mockTransactionState = {
     chartDateRange: { from: '2024-01-01', to: null },
+    showChartLabels: true,
+};
+
+const mockCrosshairState = {
+    active: false,
+    dragging: false,
+    hoverTime: null,
+    hoverY: null,
+    rangeStart: null,
+    rangeEnd: null,
+    pointerId: null,
 };
 
 jest.mock('../../../../js/transactions/state.js', () => ({
@@ -10,8 +21,18 @@ jest.mock('../../../../js/transactions/state.js', () => ({
     setChartDateRange: jest.fn((range) => {
         mockTransactionState.chartDateRange = range;
     }),
+    getShowChartLabels: jest.fn(() => mockTransactionState.showChartLabels !== false),
+    setShowChartLabels: jest.fn((enabled) => {
+        mockTransactionState.showChartLabels = enabled !== false;
+    }),
     whenTransactionDataReady: jest.fn(() => Promise.resolve()),
     whenPerformanceDataReady: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('../../../../js/transactions/chart/interaction.js', () => ({
+    crosshairState: mockCrosshairState,
+    clearCrosshairOverlay: jest.fn(),
+    updateCrosshairUI: jest.fn(),
 }));
 
 jest.mock('../../../../js/transactions/dataLoader.js', () => ({
@@ -62,6 +83,14 @@ describe('mobileControls', () => {
         jest.resetModules();
         jest.clearAllMocks();
         mockTransactionState.chartDateRange = { from: '2024-01-01', to: null };
+        mockTransactionState.showChartLabels = true;
+        mockCrosshairState.active = false;
+        mockCrosshairState.dragging = false;
+        mockCrosshairState.hoverTime = null;
+        mockCrosshairState.hoverY = null;
+        mockCrosshairState.rangeStart = null;
+        mockCrosshairState.rangeEnd = null;
+        mockCrosshairState.pointerId = null;
         setupDom();
         initMobileControls =
             require('../../../../js/pages/terminal/mobileControls.js').initMobileControls;
@@ -544,6 +573,148 @@ describe('mobileControls', () => {
 
             global.requestAnimationFrame = origRaf;
             jest.useRealTimers();
+        });
+    });
+
+    describe('long-press chart label toggle', () => {
+        function dispatchTouch(target, type, touches, changedTouches = touches) {
+            const event = /** @type {any} */ (new Event(type, { bubbles: true, cancelable: true }));
+            event.touches = touches;
+            event.changedTouches = changedTouches;
+            target.dispatchEvent(event);
+            return event;
+        }
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        test('long-press on plot chart toggles labels, clears crosshair, redraws, and suppresses swipe', () => {
+            jest.useFakeTimers();
+            const section = document.getElementById('runningAmountSection');
+            const chartManager = { update: jest.fn(), redraw: jest.fn() };
+            const { setShowChartLabels } = require('../../../../js/transactions/state.js');
+            const {
+                clearCrosshairOverlay,
+                updateCrosshairUI,
+            } = require('../../../../js/transactions/chart/interaction.js');
+            const labelEvents = [];
+            const onLabelsChanged = (event) => labelEvents.push(event.detail);
+            document.addEventListener('chartLabelsChanged', onLabelsChanged);
+
+            const origVibrate = navigator.vibrate;
+            navigator.vibrate = jest.fn();
+
+            mockCrosshairState.active = true;
+            mockCrosshairState.dragging = true;
+            mockCrosshairState.hoverTime = 123;
+            mockCrosshairState.hoverY = 45;
+            mockCrosshairState.rangeStart = 100;
+            mockCrosshairState.rangeEnd = 200;
+            mockCrosshairState.pointerId = 1;
+
+            initMobileControls({ chartManager });
+
+            dispatchTouch(section, 'touchstart', [{ clientX: 120, clientY: 120 }]);
+            jest.advanceTimersByTime(499);
+            expect(setShowChartLabels).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(1);
+            expect(setShowChartLabels).toHaveBeenCalledWith(false);
+            expect(mockTransactionState.showChartLabels).toBe(false);
+            expect(navigator.vibrate).toHaveBeenCalledWith(10);
+            expect(mockCrosshairState.active).toBe(false);
+            expect(mockCrosshairState.dragging).toBe(false);
+            expect(mockCrosshairState.rangeStart).toBeNull();
+            expect(mockCrosshairState.rangeEnd).toBeNull();
+            expect(clearCrosshairOverlay).toHaveBeenCalledTimes(1);
+            expect(updateCrosshairUI).toHaveBeenCalledWith(null, null);
+            expect(chartManager.redraw).toHaveBeenCalledTimes(1);
+            expect(chartManager.update).not.toHaveBeenCalled();
+            expect(labelEvents).toEqual([{ visible: false }]);
+
+            // Lifting after a slight drift must not switch charts
+            dispatchTouch(section, 'touchmove', [{ clientX: 180, clientY: 120 }]);
+            dispatchTouch(section, 'touchend', [], [{ clientX: 180, clientY: 120 }]);
+            expect(setActiveChart).not.toHaveBeenCalled();
+
+            // Second long-press restores labels
+            dispatchTouch(section, 'touchstart', [{ clientX: 120, clientY: 120 }]);
+            jest.advanceTimersByTime(500);
+            expect(setShowChartLabels).toHaveBeenLastCalledWith(true);
+            expect(labelEvents).toEqual([{ visible: false }, { visible: true }]);
+
+            navigator.vibrate = origVibrate;
+            document.removeEventListener('chartLabelsChanged', onLabelsChanged);
+        });
+
+        test('long-press falls back to chartManager.update when redraw is absent', () => {
+            jest.useFakeTimers();
+            const section = document.getElementById('runningAmountSection');
+            const chartManager = { update: jest.fn() };
+            initMobileControls({ chartManager });
+
+            dispatchTouch(section, 'touchstart', [{ clientX: 120, clientY: 120 }]);
+            jest.advanceTimersByTime(500);
+
+            expect(chartManager.update).toHaveBeenCalledTimes(1);
+        });
+
+        test('long-press on valuation pane toggles labels and notifies listeners without plot redraw', () => {
+            jest.useFakeTimers();
+            const analysis = document.getElementById('analysisSection');
+            const chartManager = { update: jest.fn(), redraw: jest.fn() };
+            const labelEvents = [];
+            const onLabelsChanged = (event) => labelEvents.push(event.detail);
+            document.addEventListener('chartLabelsChanged', onLabelsChanged);
+
+            initMobileControls({ chartManager });
+
+            dispatchTouch(analysis, 'touchstart', [{ clientX: 100, clientY: 100 }]);
+            jest.advanceTimersByTime(500);
+
+            expect(mockTransactionState.showChartLabels).toBe(false);
+            expect(labelEvents).toEqual([{ visible: false }]);
+            expect(chartManager.redraw).not.toHaveBeenCalled();
+            expect(chartManager.update).not.toHaveBeenCalled();
+
+            document.removeEventListener('chartLabelsChanged', onLabelsChanged);
+        });
+
+        test('cancels long-press on movement, short tap, touchcancel, or pinch', () => {
+            jest.useFakeTimers();
+            const section = document.getElementById('runningAmountSection');
+            const chartManager = { update: jest.fn(), redraw: jest.fn() };
+            const { setShowChartLabels } = require('../../../../js/transactions/state.js');
+            initMobileControls({ chartManager });
+
+            // Move past slop cancels
+            dispatchTouch(section, 'touchstart', [{ clientX: 100, clientY: 100 }]);
+            dispatchTouch(section, 'touchmove', [{ clientX: 112, clientY: 100 }]);
+            jest.advanceTimersByTime(600);
+            expect(setShowChartLabels).not.toHaveBeenCalled();
+
+            // Short tap cancels
+            dispatchTouch(section, 'touchstart', [{ clientX: 100, clientY: 100 }]);
+            jest.advanceTimersByTime(250);
+            dispatchTouch(section, 'touchend', [], [{ clientX: 100, clientY: 100 }]);
+            jest.advanceTimersByTime(400);
+            expect(setShowChartLabels).not.toHaveBeenCalled();
+
+            // touchcancel cancels
+            dispatchTouch(section, 'touchstart', [{ clientX: 100, clientY: 100 }]);
+            dispatchTouch(section, 'touchcancel', []);
+            jest.advanceTimersByTime(600);
+            expect(setShowChartLabels).not.toHaveBeenCalled();
+
+            // Two-finger pinch cancels
+            dispatchTouch(section, 'touchstart', [{ clientX: 100, clientY: 100 }]);
+            dispatchTouch(section, 'touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            jest.advanceTimersByTime(600);
+            expect(setShowChartLabels).not.toHaveBeenCalled();
         });
     });
 });
