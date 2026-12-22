@@ -65,7 +65,7 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 ### 2.2 Unit economics & returns
 
 - QMJ Quality Scorecard (Frazzini–Kabiller–Pedersen; anchor for `exitPe` and bear-case durability):
-    - **Profitability & cash conversion:** Headline margins rose sharply (`8.5%` Q3 Non-GAAP OPM, `8.9%` CCS margin vs. `2.2%–3.6%` non-IFRS OPM in 2019–2022), **but cash conversion deteriorated sharply**: FY2026 FCF guidance was cut 23% (`$600M` → `$460M`), Q3 OCF (`$389.7M`) leaned on expanding off-balance-sheet sold A/R from `$nil` to **`$700.8M`** (`$1,297.5M` sold in Q3 under A/R + SFPs), inventories surged `+106%` to **`$4,509.7M`** (`12.4%` deposit coverage), A/P stretched `+170%` to **`$5,040.6M`**, and FY2027 guides to **negative FCF (`net use of cash`)** on `$1.5B–$2.0B` CapEx.
+    - **Profitability & cash conversion:** Headline margins and capital efficiency rose sharply (`8.5%` Q3 Non-GAAP OPM, `8.9%` CCS margin vs. `2.2%–3.6%` non-IFRS OPM in 2019–2022; headline `'Non-GAAP adjusted ROIC'` reported in `Oct 27, 2026` 8-K Ex. 99.1 expanded from `20.7%` FY23 → `27.2%` FY24 → `37.1%` FY25 → **`56.7%` annualized 9M 2026** / `64.7%` Q3'26, though note the numerator labeled `'EBIAT'` is **pre-tax and ex-SBC** — taxing at ~`20%` puts 9M'26 near `~45.4%` — and Q3 ending Net Invested Capital `$3,220.4M` deducts `$7,682.3M` of A/P, accrued/other liabilities, provisions, and income taxes payable), **but cash conversion deteriorated sharply** (trailing XBRL `FCF/NI` `44%`): FY2026 FCF guidance was cut 23% (`$600M` → `$460M`), Q3 OCF (`$389.7M`) leaned on expanding off-balance-sheet sold A/R from `$nil` to **`$700.8M`** (`$1,297.5M` sold in Q3 under A/R + SFPs; adding back `$700.8M` sold A/R drops Q3 exit after-tax ROIC to `~40–41%`), inventories surged `+106%` to **`$4,509.7M`** (`12.4%` deposit coverage), A/P stretched `+170%` to **`$5,040.6M`**, and FY2027 guides to **negative FCF (`net use of cash`)** on `$1.5B–$2.0B` CapEx.
     - **Profitability growth:** Exceptional recent trajectory (`+82.5%` YoY Q3 revenue, `CCS` `+102%` YoY), though rising CapEx depreciation (`$2.5B–$3.0B` cumulative 2026–2027 CapEx vs. `$586.0M` YE25 net PP&E) and contractual price-downs create operating-leverage sensitivity.
     - **Safety:** Strong post-offering liquidity (**`$3,961.3M` cash** vs. `$735.6M` Term Loans principal and `$88.0M` finance leases / `$212.3M` operating leases; `$1,739.3M` undrawn revolver), offset by `85%` top-10 customer concentration, `59%` Thailand manufacturing concentration, and high equity beta/volatility.
     - **Payout & dilution discipline:** Reversed 2025 buybacks in August 2026 by issuing `11,129,031` shares (`$3,391.3M` net, `+9.7%` share expansion to `126.11M`), alongside `$373.6M` 9M SBC cash withholding settlements; newly authorized Nov 2026 NCIB (`3,132,127` shares) is constrained in 2027 by negative FCF.
@@ -117,56 +117,56 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.25 (2-stage: `nearTermCagr` `0.5817` × `2.0y` → `0.25` fade)
-    - `valuation.exitPe`: 24
+    - `growth.epsCagr`: 0.11 (2-stage: `nearTermCagr` `0.65` × `2.0y` → `0.11` fade to `$32.39` FY31 normalized EPS)
+    - `valuation.exitPe`: 22
 
 #### 4.2.1 Narrative (world description)
 
-- Hyperscaler AI infrastructure capex remains elevated through 2028–2031; Celestica delivers the FY2027 `$40.0B` / `9.0%` adjusted operating margin ramp cleanly across Google TPU, OpenAI `Jalapeño`, AMD `Helios`, and `1.6T/3.2T` HPS Ethernet switches.
+- Hyperscaler AI infrastructure capex remains elevated through 2028–2031 (corroborated by Broadcom's `$22.3B` Q4 FY26 AI semi revenue `+245% YoY` and long-term Google TPU supply agreement through 2031); Celestica delivers the FY2027 `$40.0B+` / `9.0%` adjusted operating margin ramp cleanly across Google TPU, OpenAI `Jalapeño`, AMD `Helios`, and `1.6T/3.2T` HPS Ethernet switches.
 - Facility expansions in Texas and Thailand reach high utilization, CapEx normalizes below `3%` of revenue in 2028+, and organic FCF inflects strongly positive, enabling meaningful NCIB buybacks.
 
 #### 4.2.2 Key assumptions
 
-- Revenue / volume: Revenue scales to `$40B` in FY27 and compounds mid-single-digits thereafter (`~$48B–$50B` by FY31).
-- Margin structure: High HPS/JDM mix defends `~8.5%–9.0%` adjusted operating margins (`~7.0%` post-SBC/post-tax net margin), compounding normalized Operating EPS at `25%`/yr (`~$26.55` in FY31).
+- Revenue / volume: Revenue scales past `$40B` in FY27 (`$42.55B` sandbagger-calibrated) and compounds ~`9%`/yr thereafter (`~$60B` by FY31).
+- Margin structure: High HPS/JDM mix defends `~8.5%` post-SBC operating margin (`~6.8%` post-SBC net margin at `~20%` ETR) on `126.1M` shares, reaching **`~$32.39` FY31 normalized Operating EPS** (`+30.0%` 5Y blended CAGR from `$8.70`).
 - Capital allocation: Cash hoard (`$3.96B`) funds 2027 working capital cleanly without new equity issuance; 2028+ FCF funds share repurchases.
 
 #### 4.2.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`0.25`): Compounding `25%`/yr from `$8.70` reaches `$26.55` in FY31 — only modestly above management's `$21.50` FY27 Non-GAAP target once SBC and post-2027 deceleration are factored in.
-- Exit PE rationale (`24`): Credits a hybrid HPS/JDM AI-networking re-rating if 2028+ FCF inflects strongly positive, while remaining well below `ANET`'s branded EOS multiple (`48x`) and Yahoo's 94-week AI-peak P25 (`32.3x`).
+- EPS CAGR rationale (`0.11`): After a `+65%/yr` Stage-1 ramp (`$8.70` → `$23.69` Y2), Stage-2 fades to `+11%/yr` through FY31 (`$32.39`, ~`1.5x` FY27 Non-GAAP `$21.50` over four years), fixing the accidental `$42.51` inflation created by the Dec 22 two-stage migration.
+- Exit PE rationale (`22`): Credits a hybrid HPS/JDM AI-networking re-rating if elevated post-tax ROIC (`~45.4%` 9M'26 ann.; `~40–41%` Q3 exit unfactored) and positive 2028+ FCF prove durable, while remaining below `ANET` Base (`30x`) and Yahoo's 95-week AI-peak P25 (`31.9x`).
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
-- `Dell'Oro 3Q 2026` `#1`-tied AI Ethernet switch rank, FY2027 `$40.0B` / `$21.50` outlook (`Oct 26, 2026` 8-K Ex. 99.1), and named OpenAI `Jalapeño` / AMD `Helios` / Broadcom TH6 programs (`docs/research/tickers/cls-initial-thesis.md`).
+- `Dell'Oro 3Q 2026` `#1`-tied AI Ethernet switch rank, FY2027 `$40.0B` / `$21.50` outlook (`Oct 26, 2026` 8-K Ex. 99.1), `Oct 27, 2026` 8-K Ex. 99.1 (`56.7%` headline pre-tax/ex-SBC 9M'26 ROIC), Broadcom Q4 FY26 `8-K Ex. 99.1` (`$22.3B` AI semi `+245% YoY`, Q1 FY27 `$26.0B` guide) & Apr 6, 2026 `8-K` (Google TPU agreement through 2031), and named OpenAI `Jalapeño` / AMD `Helios` / Broadcom TH6 programs (`docs/research/tickers/cls-initial-thesis.md`).
 
 ---
 
-### 4.3 Base Case – 2027 Ramp Moderates, Capex Digestion & EMS Margin Normalization
+### 4.3 Base Case – $40B FY27 Ramp Followed by Moderate Post-2027 Growth & Margin Normalization
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: -0.0383 (2-stage: `nearTermCagr` `0.4717` × `2.0y` → `-0.0383` digestion fade to `$16.76` FY31 normalized EPS)
-    - `valuation.exitPe`: 17
+    - `growth.epsCagr`: 0.0513 (2-stage: `nearTermCagr` `0.5` × `2.0y` → `0.0513` fade to `$22.74` FY31 normalized EPS)
+    - `valuation.exitPe`: 15
 
 #### 4.3.1 Narrative (world description)
 
-- Near-term AI switching and custom-rack programs ramp strongly into 2027 (reaching `$33B–$36B` plateau) before hyperscaler digestion, multi-sourcing (`Foxconn`, `Quanta`, `Accton`), `NVIDIA Spectrum-X` competition, and scheduled price-downs moderate growth and normalize operating margins.
+- Near-term AI switching and custom-rack programs ramp into the FY2027 `$40.0B` outlook before decelerating sharply to **`+5.4%/yr`** post-FY27 as hyperscaler digestion, multi-sourcing (`Foxconn`, `Quanta`, `Inventec`, `Accton`), `NVIDIA Spectrum-X` competition, and scheduled price-downs moderate growth and normalize operating margins.
 
 #### 4.3.2 Key assumptions
 
-- Revenue / volume: Base `drivers.revenueBuild` models FY26E `$21.0B` → FY31E **`$35.53B`** (`CCS Networking $11.6B` @ `+10.6%` → `$19.20B`; `CCS Compute & Storage $5.8B` @ `+14.7%` → `$11.51B`; `ATS $3.6B` @ `+6.0%` → `$4.82B`).
-- Margin structure: Rising D&A (`~$450M+`), price-downs, and Thailand tax-holiday expirations (2027–2029) settle post-SBC operating margin near `7.5%` (`5.95%` net margin at `~20.7%` ETR) on `126.1M` shares = **`$16.76` `derivedEps`** (matching `$8.70 × 1.14^5 = $16.75`, `+0.1%` drift).
+- Revenue / volume: Clean-sheet Base `drivers.revenueBuild` models FY26E `$21.0B` → FY31E **`$49.45B`** (`1.23x` Street FY+1 `$40.27B`): `CCS Networking $11.6B` @ `+17.5%` → **`$25.98B`** (`52.5%` share); `CCS Compute & Storage $5.8B` @ `+26.0%` → **`$18.42B`** (`37.2%` share); `ATS $3.6B` @ `+7.0%` → **`$5.05B`** (`10.2%` share).
+- Margin structure: Rising D&A (`~$450M+`), price-downs, and Thailand tax-holiday expirations (2027–2029) compress post-SBC operating margin toward `~7.39%` (`~-110 bps` vs. FY27 `~8.5%` post-SBC OPM implied; **`5.8%` post-SBC net margin** at `~21.5%` ETR, `~-76 bps` vs. FY27 `~6.56%` post-SBC net margin implied) on `126.1M` shares = **`$22.74` `derivedEps`** (`0.0%` drift; `+21.2%` 5Y blended CAGR from `$8.70`, `+1.4%/yr` vs. FY27 Non-GAAP `$21.50`).
 - Capital allocation: `$3.96B` cash absorbs 2027 negative FCF (`net use of cash`), leaving modest post-2028 FCF for NCIB offset of SBC.
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (`-0.0383`): Stage-2 post-2027 digestion fade after `+47.2%/yr` Stage-1 ramp (`$8.70` → `$18.84` Y2), landing exactly on `$16.76` FY31 normalized Operating EPS (`~14.0%` blended 5Y CAGR; `17x` reflects normalized trough-cycle EMS/JDM multiple).
-- Exit PE rationale (`17`): Modest premium over legacy commodity EMS bands (`10x–15x`) for HPS/JDM engineering mix, while staying below `VT`/`GOOG`/`NVDA` (`20x`) given `85%` customer concentration and capital intensity.
+- EPS CAGR rationale (`0.0513`): Stage-2 post-2027 growth fades to `+5.13%/yr` after a `+50.0%/yr` Stage-1 ramp (`$8.70` → `$19.57` Y2 `FY2028` label, conservatively below FY27 Non-GAAP `$21.50` / FY+1 Street `$21.78` for SBC and execution haircut; note checkpoint year-label lag since FY2026 ends in 9 days while TTM `overrides.eps` ends Q3 2026). Clears `REV_HORIZON_INVERSION` (`1.23x` FY+1 Street) without assuming hyper-growth persists past 2027.
+- Exit PE rationale (`15`): Terminal PEG `2.92` (`< 3.5`). Reflects a disciplined hardware/JDM discount below `VT`/`GOOG`/`NVDA` (`20x`) and `TSM` (`22x`) given `85%` customer concentration and capital intensity (`-53%` vs. Yahoo's 95-week AI-peak P25 `31.9x`, which spans <2 years of AI re-rating). Trailing `q_fcf = 50%` (`FCF/NI = 44%`) depresses the mechanical H-model band (`5.8x–9.6x`) due to peak-buildout growth CapEx and is not applied mechanically to avoid double-penalizing steady-state FY31 valuation.
 
 #### 4.3.4 Evidence & supporting material (Base)
 
-- Q3 2026 10-Q Note 3 (`CCS` `$4.87B`, `ATS` `$0.96B`), FY26 `$21.0B` outlook, `$1.5B–$2.0B` 2027 CapEx / net use of cash warning, and Thailand 2027–2029 tax-holiday expiration (`docs/research/tickers/cls-initial-thesis.md`).
+- Q3 2026 10-Q Note 3 (`CCS` `$4.87B`, `ATS` `$0.96B`), FY26 `$21.0B` / FY27 `$40.0B` outlook, `$1.5B–$2.0B` 2027 CapEx / net use of cash warning, Thailand 2027–2029 tax-holiday expiration, Broadcom Q4 FY26 `8-K Ex. 99.1` & Apr 6 `8-K` Google TPU pact through 2031, and `Oct 27, 2026` 8-K Ex. 99.1 ROIC table (`docs/research/tickers/cls-initial-thesis.md`).
 
 ---
 
@@ -175,7 +175,7 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 - JSON mapping:
     - `prob`: 0.25
     - `growth.epsCagr`: -0.05
-    - `valuation.exitPe`: 12
+    - `valuation.exitPe`: 11
 
 #### 4.4.1 Narrative (world description)
 
@@ -183,14 +183,14 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 
 #### 4.4.2 Key assumptions
 
-- Revenue / volume: Revenue stagnates or retreats toward `$18B–$22B` as custom compute programs multi-source and switching slows.
+- Revenue / volume: Revenue stagnates or retreats toward `$18B–$24B` as custom compute programs multi-source and switching slows.
 - Margin structure: Unabsorbed fixed D&A, inventory write-downs, and price concessions compress operating margin back toward `~4.5%–5.0%`, cutting Operating EPS `-5%`/yr (`~$6.73` by FY31).
 - Capital allocation: Working-capital unwind (`A/P` normalization + A/R factoring withdrawal) consumes cash reserves; buybacks remain suspended.
 
 #### 4.4.3 Why these numbers are reasonable
 
 - EPS CAGR rationale (`-0.05`): Consistent with historical EMS cyclical down-cycles amplified by new fixed PP&E depreciation without triple-counting an extreme left tail alongside Bear probability and multiple compression.
-- Exit PE rationale (`12`): Low-band EMS/JDM cyclical multiple (`7.7x–12x` historical trough band).
+- Exit PE rationale (`11`): Low-band EMS/JDM cyclical multiple (`7.7x–12x` historical trough band).
 
 #### 4.4.4 Evidence & supporting material (Bear)
 
@@ -278,6 +278,21 @@ Detailed evidence stream is maintained in `data/analysis/CLS.evidence.jsonl`; re
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-22 – Clean-Sheet Gap Audit & Re-Underwriting (`/thesis-update CLS gap`)
+
+- What happened:
+    - Step 0 `verify_thesis` fired 5 under-crediting/anchor-inertia warnings (`REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `SCENARIO_CONSENSUS_GAP`, `EXIT_PE_BELOW_P25`, `TERMINAL_PEG_CONSISTENCY`), plus two internal contradictions from the Dec 22 two-stage migration: Bull accidentally compounded to `$42.51` (vs. `$26.55` prose, inflating Bull to `54%` of expected wealth!) and Base `epsCagr` turned `-3.83%` (vs. `14%` prose) with FY31 revenue `$35.53B` sitting `0.88x` below Street FY+1 `$40.27B` (`19` analysts).
+    - Escalated automatically to Clean-Sheet Zero-Base Re-Underwriting (`"reanchor": true`). Audited previously unlogged **Oct 27, 2026 Investor & Analyst Day 8-K Ex. 99.1** (`tm2628147d1_ex99-1.htm`): headline pre-tax/ex-SBC `'Non-GAAP adjusted ROIC'` expanded `20.7%` (FY23) → `27.2%` (FY24) → `37.1%` (FY25) → **`56.7%` annualized (9M 2026; `64.7%` Q3)** on `$3,220.4M` ending Net Invested Capital (post-tax `~45.4%` 9M'26 ann.; `~40–41%` Q3 exit after adding back `$700.8M` sold A/R; `$7,682.3M` deduction includes A/P, accrued/other, provisions, and income taxes payable). Added separate primary ecosystem filings: **Broadcom Q4 FY26 8-K Ex. 99.1** (`$22.3B` AI semi `+245% YoY`, Q1 FY27 `$26.0B` guide) and **Broadcom Apr 6, 2026 8-K** (Google TPU & networking supply pact through up to 2031; non-exclusive to CLS).
+    - Refreshed via `sync_configs --ticker CLS` (`$224.60`, `sigma = 81.28%`, `dividendYield = 0.0%`; SEC XBRL now populates trailing `FCF/NI = 44%`, `SBC-adj FCF/EPS = 45%`). Post-sync outputs: **`Zone: FAIR`**, `expectedMultiple = 1.5525x`, `expectedCagr = 9.20%` (`Geo = 3.74%`), `V_buy = $197.85`, `V_fair = $254.50`, `fullKelly = 1.07%`, `scaledKelly (0.35×K) = 0.37%` (`w_curr = 0.0%`, `Δ -0.4%`). Prior sensitivity (`p_bear ±10pp`, `g_base ±3pp`): `E[CAGR] 6.2%–12.5%`, `scaledK 0.0%–2.2% [ROBUST]`.
+    - Market-implied expectations at `$224.60`: `V_buy (12.0%)` requires `p_bear* = 12.1%` (vs. `25%`), `g_base* = 13.3%` (vs. `5.1%`), or `exitPe* = 18.8x` (vs. `15.0x`); `V_fair (6.5%)` implies `p_bear* = 36.2%`, `g_base* = -3.2%`, or `exitPe* = 11.7x`.
+- Impact on scenarios:
+    - **Bull (`0.20`):** `+65%/yr × 2y` → `+11.0%/yr × 3y` = **`$32.39`** (`~$60B` × `6.8%` post-SBC net margin; fixed phantom `$42.51`), `exitPe = 22x`.
+    - **Base (`0.55`):** Bottom-up FY31E **`$49.45B`** (`1.23x` Street FY+1 `$40.27B`, `+5.4%/yr` post-FY27: Networking `$25.98B`, Compute & Storage `$18.42B`, ATS `$5.05B`) × `5.8%` post-SBC net margin (`~7.39%` post-SBC OPM at `21.5%` ETR; `~-110 bps` OPM / `~-76 bps` net margin vs. FY27 post-SBC guide implied) ÷ `126.1M` = **`$22.74`** (`0.0%` drift; `+50.0%/yr × 2y` to `$19.57` Y2 → `+5.13%/yr × 3y`), `exitPe = 15x` (`Terminal PEG 2.92`). Checkpoint label lag noted: engine `FY2027` (`$13.05`, `p=0.75`) transitions off Q4'25–Q3'26 TTM `$8.70` while `FY2026` ends in 9 days (treat `FY2028` label `$19.57` as post-SBC FY2027 run-rate, not literal `FY2027` calibration).
+    - **Bear (`0.25`):** `-5.0%/yr` (`$6.73`), `exitPe = 11x` (re-centered inside `7.7x–12x` EMS/JDM cyclical trough band alongside the `22x/15x/11x` clean-sheet reset). Unchanged: `overrides.eps = $8.70`, `thesis_intact_probability = 0.72`, `maxWeight = 0.05`. Expected wealth share rebalanced from `Bull 54% / Base 41%` to **`Base 54% / Bull 41% / Bear 5%`**.
+    - Added 2 crisp binary Q4'26 predictions (`cls-q4-26-rev-eps-beat` `p=0.72`, `cls-fy27-guide-affirmed-q4` `p=0.75`, due `2027-02-15`) and refreshed 10 checkpoints.
+- Action:
+    - `WATCH` (`0` shares; below `12%` Gate 2 hurdle); next review after Q4/FY2026 results (`2027-02-05`).
+
 #### 2026-12-21 – FEP Gap Audit (`/thesis-update CLS gap`)
 
 - What happened:
@@ -316,7 +331,7 @@ Detailed evidence stream is maintained in `data/analysis/CLS.evidence.jsonl`; re
 ## 9. Open Questions / Research To-Do
 
 - Unresolved uncertainties:
-    - **Quarantined transcript-only claims (`UNVERIFIED`):** Exact OpenAI `Jalapeño` dual-rack 128-accelerator architecture, explicit 2028 positive-FCF return target, and customer-level 2027 `$40B` revenue attribution pending primary SEC/official IR confirmation.
+    - **Transcript-only claims awaiting SEC 10-K/10-Q disclosure:** Exact OpenAI `Jalapeño` dual-rack 128-accelerator architecture, customer-level 2027 `$40B` revenue attribution, and formalization of the Oct 27 call commentary targeting positive FCF return in 2028 (now corroborated across multiple call transcripts, still absent from 10-Q/8-K filings).
     - Identities and contractual protections of the `35%`, `17%`, and `14%` CCS customers, and extent of Google TPU v7/8th-gen multi-sourcing to Foxconn, Quanta, and Inventec.
     - Effective tax-rate trajectory as Thailand income tax holidays expire across 2027–2029.
 - Planned research:
