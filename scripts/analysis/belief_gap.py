@@ -2058,9 +2058,11 @@ def format_ticker_report(report: dict[str, Any]) -> str:
         detail_txt = f" [{', '.join(details)}]" if details else ""
         val_raw = report.get("valuation")
         val = val_raw if isinstance(val_raw, dict) else {}
+        bands_raw = val.get("bands")
+        bands = bands_raw if isinstance(bands_raw, dict) else {}
         anchors: list[str] = []
-        v_buy = _to_positive_finite(val.get("vBuy"))
-        v_fair = _to_positive_finite(val.get("vFair"))
+        v_buy = _to_positive_finite(bands.get("buy"))
+        v_fair = _to_positive_finite(bands.get("fair"))
         if v_buy is not None:
             anchors.append(f"V_buy {_fmt_price(v_buy)}")
         if v_fair is not None:

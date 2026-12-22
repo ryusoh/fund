@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T17:34:35.201645+00:00",
+        "asOf": "2026-12-22T17:49:56.539022+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,19 +29,19 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.8765,
-        "forwardPe": 7.1015,
+        "pe": 9.8627,
+        "forwardPe": 7.0916,
         "beta": -0.114,
-        "marketCap": 127507996672.0,
-        "enterpriseValue": 60193982823.18,
+        "marketCap": 127329935360.0,
+        "enterpriseValue": 60015921511.18,
         "ebitda": 15717382424.86,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-22T17:34:17.917436+00:00",
-        "evToEbitda": 3.8298,
+        "marketDataUpdatedAt": "2026-12-22T17:49:39.243609+00:00",
+        "evToEbitda": 3.8184,
         "eps": 9.07,
-        "price": 89.5801,
+        "price": 89.455,
         "fiftyDayAverage": 83.1466,
         "twoHundredDayAverage": 87.6656,
         "averageVolume": 6914553.0,
@@ -115,11 +115,19 @@
                 "revAvg": 72139351614.88,
                 "revGrowth": 0.0734,
                 "revAnalysts": 34
+            },
+            "priceTarget": {
+                "mean": 113.8,
+                "analysts": 33,
+                "currency": "USD",
+                "low": 84.73,
+                "median": 112.03,
+                "high": 151.54
             }
         }
     },
     "risk": {
-        "volatility": 0.3559,
+        "volatility": 0.3558,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -188,12 +196,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1238,
-        "expectedMultiple": 1.7927,
+        "expectedCagr": 0.1241,
+        "expectedMultiple": 1.7952,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.5143,
-            "scaledKelly": 0.18
+            "fullKelly": 0.517,
+            "scaledKelly": 0.1809
         }
     },
     "belief_state": {

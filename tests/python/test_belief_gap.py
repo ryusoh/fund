@@ -936,3 +936,4 @@ def test_street_price_target_renders_read_only_context_line() -> None:
     )
     text = belief_gap.format_ticker_report(pt_rep)
     assert "Street 12m PT (read-only): $114.65 [$84.83-$151.69, n=38, +27.4% vs spot]" in text
+    assert "| vs V_buy " in text and " / V_fair " in text
