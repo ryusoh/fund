@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T17:49:56.539022+00:00",
+        "asOf": "2026-12-22T18:08:16.968317+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,19 +29,19 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.8627,
-        "forwardPe": 7.0916,
+        "pe": 9.8512,
+        "forwardPe": 7.0833,
         "beta": -0.114,
-        "marketCap": 127329935360.0,
-        "enterpriseValue": 60015921511.18,
+        "marketCap": 127180472320.0,
+        "enterpriseValue": 59866458471.18,
         "ebitda": 15717382424.86,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-22T17:49:39.243609+00:00",
-        "evToEbitda": 3.8184,
+        "marketDataUpdatedAt": "2026-12-22T18:07:50.556204+00:00",
+        "evToEbitda": 3.8089,
         "eps": 9.07,
-        "price": 89.455,
+        "price": 89.35,
         "fiftyDayAverage": 83.1466,
         "twoHundredDayAverage": 87.6656,
         "averageVolume": 6914553.0,
@@ -127,7 +127,7 @@
         }
     },
     "risk": {
-        "volatility": 0.3558,
+        "volatility": 0.3557,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -149,7 +149,7 @@
             "prob": 0.17,
             "macroState": "china_stimulus",
             "growth": {
-                "epsCagr": 0.14,
+                "epsCagr": 0.15,
                 "epsCagrSigma": 0.04,
                 "nearTermCagr": 0.1844,
                 "nearTermYears": 2.0,
@@ -159,7 +159,7 @@
                 "exitPe": 14.4,
                 "exitPeSigma": 1.92
             },
-            "notes": "Two OR paths (not conjunctive AND) reach the ~$271 FY2031 outcome bucket: (A) Growth re-acceleration ($0 dividend required) where domestic Pinduoduo sustains low-double-digit profit growth and Temu/Xinpinmu adapt post-tariff (near breakeven/modestly profitable) to drive ~16%-18% EPS CAGR at ~14x; OR (B) ~12%+ growth paired with Cayman-funded buybacks/dividends unlocking h -> 0.85+ and ~15.2x-17.0x headline exit P/E (note: Base 2-stage path 12.44%x2y + 8.6%x3y @ 14.4x = ~$211.50 upper Base, not $271). Exit P/E 14.4x reflects FY2025 20-F Note 18 PRC dividend restrictions and 3-year RMB 100B Xinpinmu reinvestment."
+            "notes": "Two OR paths (not conjunctive AND) reach the ~$279 FY2031 outcome bucket: (A) the author's three-business ladder compounds at the high end of the 12%-15% operating-profit range as domestic Pinduoduo gains share, Temu reaches its assumed 2027 breakeven and 2028-2030 payback ramp, and Xinpinmu losses remain controlled, driving ~15% EPS CAGR at ~14x with $0 dividend required; OR (B) ~12%+ growth paired with Cayman-funded buybacks/dividends unlocking h -> 0.85+ and ~15.2x-17.0x headline exit P/E (note: Base 2-stage path 13.5%x2y + 12.0%x3y @ 14.4x = ~$236.38 upper Base, not $279). Exit P/E 14.4x reflects FY2025 20-F Note 18 PRC dividend restrictions and 3-year RMB 100B Xinpinmu reinvestment; Temu timing, cumulative RMB 100B investment recovery by 2030, and average annual US$5B 2028-2030 profit are unverified author underwriting assumptions, not company guidance."
         },
         {
             "id": "base",
@@ -167,9 +167,9 @@
             "prob": 0.55,
             "macroState": "china_normal",
             "growth": {
-                "epsCagr": 0.086,
+                "epsCagr": 0.12,
                 "epsCagrSigma": 0.0203,
-                "nearTermCagr": 0.1244,
+                "nearTermCagr": 0.135,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.04
             },
@@ -177,7 +177,7 @@
                 "exitPe": 11.4,
                 "exitPeSigma": 1.56
             },
-            "notes": "Domestic value e-commerce remains a durable, share-gaining cash cow (Decree No. 810 tax-reporting trough validated by Q3 Online Marketing +12.1% YoY; sat out 2025 instant-retail subsidy war), supporting posterior 8.6% fade EPS CAGR (exact 8.57%) net of Stage 3 Xinpinmu 1P reinvestment drag. Temu hovers near breakeven under US/EU customs and DSA friction; posterior 11.4x exit P/E (exact 11.41x) aligns with H-model parity and reflects Dec 18 zero-return AGM plus HK dual-listing deferral."
+            "notes": "Author three-business-ladder underwriting: domestic Pinduoduo compounds 5%-7% (1-2pp annual share gains toward ~40% contributing 3%-5%, plus ~2% industry growth); Temu is assumed to reach breakeven in 2027 after roughly RMB 100B cumulative investment and recover that investment by 2030 with average annual profit of US$5B in 2028-2030 (low early, high later), contributing roughly 5% to revenue growth and 7% to profit growth; Xinpinmu receives a five-year private-label/self-operated investment window before material profit contribution. These are author estimates, not company guidance or verified segment disclosures; semi-managed revenue-gross-to-net mix shifts can break reported comparability, and the SHEIN margin analogy remains unverified. Consolidated author range is 10%-12% revenue and 12%-15% operating-profit growth; Base adopts 13.5% near-term and 12.0% fade EPS CAGR (low end after tax, dilution, Xinpinmu drag, and no buyback), replacing the prior 12.44%/8.6% path as a genuine thesis change rather than a calibration restatement. Posterior 11.4x exit P/E, 17%/55%/28% probabilities, and thesis_intact_probability 0.60 remain unchanged."
         },
         {
             "id": "bear",
@@ -196,12 +196,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1241,
-        "expectedMultiple": 1.7952,
+        "expectedCagr": 0.1408,
+        "expectedMultiple": 1.9323,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.517,
-            "scaledKelly": 0.1809
+            "fullKelly": 0.6319,
+            "scaledKelly": 0.2212
         }
     },
     "belief_state": {
@@ -229,9 +229,11 @@
             "What final penalty and structural remediation will the European Commission impose under DSA Article 35?",
             "Will FY2026 20-F Cash Flows confirm the ~RMB 5B Xiong'an/Shanghai office purchases behind the +386% YTD PP&E/software jump (RMB 1.31B to RMB 6.35B), and what drove the RMB 9.50B 9M 2026 Other loss?",
             "How will Stage 3 Xinpinmu 1P/self-operated expansion and rural logistics subsidies affect consolidated gross margin, inventory balances, and overseas fulfillment unit economics?",
+            "Can the Temu research assumptions be corroborated: roughly RMB 100B cumulative investment, 2027 breakeven, average annual US$5B profit in 2028-2030, and full payback by 2030?",
+            "Does domestic Pinduoduo actually sustain 1-2pp annual market-share gains toward ~40%, and does Xinpinmu establish repeatable private-label unit economics within five years?",
             "What threshold of balance-sheet cash will trigger an inaugural buyback or dividend policy?"
         ],
-        "as_of": "2026-12-22T16:05:00Z",
+        "as_of": "2026-12-22T18:10:00Z",
         "thesis_intact_probability": 0.6
     },
     "reviewed_filings": [
@@ -329,56 +331,56 @@
         },
         {
             "id": "checkpoint:PDD:fy2027:base",
-            "claim": "FY2027 EPS >= 10.2 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 10.29 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.2,
+            "modeled_value": 10.29,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2028:base",
-            "claim": "FY2028 EPS >= 11.47 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 11.68 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.47,
+            "modeled_value": 11.68,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2029:base",
-            "claim": "FY2029 EPS >= 12.45 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 13.09 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.45,
+            "modeled_value": 13.09,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2030:base",
-            "claim": "FY2030 EPS >= 13.52 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 14.66 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.52,
+            "modeled_value": 14.66,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2031:base",
-            "claim": "FY2031 EPS >= 14.69 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 16.42 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.69,
+            "modeled_value": 16.42,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
@@ -406,34 +408,34 @@
         },
         {
             "id": "checkpoint:PDD:fy2029:bull",
-            "claim": "FY2029 EPS >= 14.5 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 14.63 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.17,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.5,
+            "modeled_value": 14.63,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-23 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2030:bull",
-            "claim": "FY2030 EPS >= 16.54 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 16.83 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.17,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 16.54,
+            "modeled_value": 16.83,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-23 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2031:bull",
-            "claim": "FY2031 EPS >= 18.85 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 19.35 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.17,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 18.85,
+            "modeled_value": 19.35,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-23 from scenario 'bull'"
         }
@@ -606,6 +608,25 @@
                 "domestic cash cow resilience offsets breakeven Temu": 0.55,
                 "regulatory/tariff & cash-black-box value trap": 0.28,
                 "growth re-acceleration OR capital return unlocks ~$271 TV": 0.17
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Author raw-note three-business-ladder re-underwriting: domestic Pinduoduo annual share gains of 1-2pp toward ~40% contribute 3%-5% growth plus ~2% industry growth (5%-7% total); Temu is assumed to reach 2027 breakeven after roughly RMB 100B cumulative investment, then earn average annual US$5B in 2028-2030 (low early, high later) and recover the investment by 2030 (~5% revenue / ~7% profit growth contribution); Xinpinmu receives a five-year private-label investment window before material profit. From estimated domestic main-site operating profit of US$19B-20B, consolidated author ranges are 10%-12% revenue and 12%-15% operating-profit growth. Base near-term/fade EPS CAGR moves 12.44%/8.6% -> 13.5%/12.0% (low-end conversion after tax, dilution, Xinpinmu drag, and no buyback), Bull fade moves 14% -> 15%; probabilities 17%/55%/28%, exit P/Es 14.4x/11.4x/8.5x, Bear growth 0.7%, thesis_intact 0.60, and human-owned maxWeight 0.15 remain unchanged. Bull FY2031 TV is ~$278.65 (~$279); Base FY2031 EPS is ~$16.42 ($187.14 at 11.4x; $236.38 at Bull 14.4x). Refreshed checkpoints: Base FY2027-2031 $10.29/$11.68/$13.09/$14.66/$16.42; Bull $10.74/$12.72/$14.63/$16.83/$19.35. Cross-holding sanity check: Base 12% exceeds VT 5% and GOOG 10% but remains below ANET 15%; Bull 15% matches GOOG and stays below ANET 24%, while PDD retains much lower exit multiples and a 28% Bear tail. Phase B post-sync PDD.json at $89.35: E[CAGR] 14.08%, expectedMultiple 1.9323x, 0.35xK 22.12%; static_fund_data belief_gap at $87.74: BUY, E[CAGR] 14.50%, Geo 12.45%, V_buy $97.97, V_fair $126.01, 0.35xK 23.2%, Rec wt 15.0% capped, Prior Sensitivity E[CAGR] 11.5%-18.0% / scaledK 14.8%-32.4% [FRAGILE]. At static price, market-implied V_buy requires p_bear* 42.0% vs 28%, g_base* 5.0% vs 12%, or exitPe* 9.4x vs 11.4x. parameter_proposals suggested macro-tilted probabilities 14%/55%/31% and H-model exit P/Es 30.6x/24.3x/18.1x (Base PEG 0.95 vs H-model 26.9x [20.2x-33.6x, assumed q_fcf=80%]); both rejected because no new filing resolves Bear risk, and Dec 18 zero-return AGM plus FY2025 20-F Note 18 PRC dividend restrictions and RMB 100B Xinpinmu reinvestment continue to warrant a deep governance/cash haircut. Raw-note Temu dates/amounts, domestic share path, US$19B-20B starting profit, and SHEIN margin analogy are explicitly unverified author assumptions rather than company guidance or reported segment disclosures; no fabricated drivers block was added under monolithic single-segment reporting. Existing CAP_BREACH (17.7% vs 15.0%) remains a human-reviewed trim candidate.",
+            "alternatives_rejected": [
+                "Keep Base 12.44%/8.6% after the explicit author three-business-ladder update (rejected: stale fade omitted Temu's assumed 2028-2030 profit-recovery layer and domestic 5%-7% compounding framework).",
+                "Apply parameter_proposals H-model exit P/Es or macro probability tilt (rejected: assumed_default q_fcf=80% over-credits cash conversion for a zero-payout VIE, and no new Bear-risk resolution justifies changing 17%/55%/28%).",
+                "Promote Temu research estimates, SHEIN margins, or domestic share estimates into verified segment drivers (rejected: no new primary segment disclosure; retained as labeled author assumptions and open research questions).",
+                "Raise position.constraints.maxWeight above 15% (rejected: human-owned risk boundary remains untouched despite higher expected CAGR)."
+            ],
+            "expected_outcomes": {
+                "three-business ladder executes with domestic share gains and Temu payback": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "high-end three-business execution OR capital return unlocks ~$279 TV": 0.17
             },
             "review_date": "2027-03-31"
         }

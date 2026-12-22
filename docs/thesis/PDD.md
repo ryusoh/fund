@@ -23,8 +23,9 @@
 ### 1.1 What the company does
 
 - Core business / segments:
-    - Pinduoduo (China domestic value e-commerce): social, gamified, ultra-low-price marketplace focused on lower-tier cities, groceries, and C2M (factory-to-consumer) model.
-    - Temu (global cross-border e-commerce): “global dollar store” app exporting low-priced goods from Chinese/Asian manufacturers to >80 overseas markets (US, EU, LatAm, SEA, etc.), plus smaller “Other” initiatives (agri supply chain, ecosystem funds).
+    - Pinduoduo (China domestic value e-commerce): social, gamified, ultra-low-price marketplace focused on lower-tier cities, groceries, and C2M (factory-to-consumer) model; the current cash engine and share-gain compounding base.
+    - Temu (global cross-border e-commerce): “global dollar store” app exporting low-priced goods from Chinese/Asian manufacturers to >80 overseas markets (US, EU, LatAm, SEA, etc.); the middle growth layer, shifting from full-managed to semi-managed/local fulfillment.
+    - Xinpinmu (`新拼姆`, supply-chain and private-label/self-operated initiative): the long-duration third layer, with smaller “Other” initiatives (agri supply chain, ecosystem funds) around it.
 - Geography / customer concentration:
     - Revenue today still predominantly China (Pinduoduo).
     - Temu rapidly increasing contribution from US, Europe and other overseas markets.
@@ -38,9 +39,11 @@
     - High-growth value e-commerce compounder with global option (Temu), but with elevated geopolitical and execution risk.
 - My edge / variant perception vs market:
     - Market heavily discounts Temu’s long-term potential and overweights near-term tariff/competition fear.
+    - I see a **progressive three-business ladder** rather than a single mature marketplace: domestic share gains fund the present, Temu supplies the middle-term profit-recovery layer, and Xinpinmu creates a long-duration private-label option.
     - I see:
         - Structural dominance in China’s value segment (Pinduoduo) with still-under-monetized traffic.
-        - A real, though risky, call option on Temu becoming a global low-price marketplace at scale.
+        - A real, though risky, path for Temu to move from investment to cumulative-payback harvesting at global scale.
+        - A five-year Xinpinmu underwriting window: if PDD translates its supply-chain density into repeatable online private-label economics, the long-term ceiling is an online Costco-style retailer rather than only an advertising marketplace.
         - Balance sheet strength (large net cash, high ROE) providing downside cushion not fully reflected in the multiple.
 
 ### 1.3 Current valuation snapshot
@@ -60,6 +63,7 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
     - Brand and habit for “cheapest deals” in China’s value-conscious segment.
     - C2M supply chain integration connecting manufacturers directly to consumers.
     - Strong product and growth execution (viral gamification, social commerce, high app engagement).
+    - **Operating compounding over price-war compounding:** subsidies alone are not treated as a durable moat. The long-term advantage is the accumulation of merchant density, logistics coordination, demand data, product selection, and disciplined execution, which can raise share and profit together rather than buying unprofitable GMV.
 - Moat durability:
     - Likely durable in China’s value segment over 5–10 years due to:
         - Deep supplier relationships and data on demand.
@@ -80,6 +84,7 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
     - Temu:
         - Currently negative unit economics (shipping, subsidies, marketing).
         - Goal is to move towards breakeven via higher repeat purchase, better logistics, and higher merchant monetization.
+        - **Author underwriting, not company guidance:** roughly RMB 100B cumulative investment through a 2027 breakeven, followed by average annual profit of US$5B in 2028–2030 (low early, high later) and cumulative payback by 2030. The SHEIN comparison supports investigating structurally attractive cross-border margins, but no verified SHEIN segment accounts establish that Temu’s margin will exceed the domestic main site’s.
 - Returns on capital:
     - Historically very high ROE and ROIC in domestic business (light capex, high margin), with the 9M 2026 `+386% YTD` jump in net PP&E and software (`+RMB 5.05B`) aligning with reported outright cash office-building purchases in Xiong'an and Shanghai (Lujiazui DBS Tower ~RMB 3.3B, Hongqiao T5 ~RMB 1.3B; pending FY2026 20-F cash-flow audit). Management's March 2026 Stage 3 RMB 100B 3-year supply-chain and private-label (`新拼姆`) push introduces potential 1P/inventory complexity.
     - Strong domestic capital-allocation discipline: scaled back Duoduo Grocery early when ROI disappointed (focusing on next-day pickup) and sat out the 2025 China instant-retail / food-delivery subsidy war.
@@ -133,6 +138,13 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
     - Fintech/merchant services (lending, payments, insurance).
     - Further offline or omni-channel initiatives in agriculture and community group-buy.
 
+#### Three-business operating ladder (author underwriting, 2026-12-23)
+
+- **Domestic main site — present compounding base:** Annual market-share gains of `1–2pp` toward an eventual `~40%` share are estimated to contribute `3%–5%` growth; adding roughly `2%` industry growth produces a `5%–7%` long-term main-site growth range. This depends on operating quality, not an assumption that price wars can permanently buy share.
+- **Temu — middle-term profit-recovery layer:** The research assumption is roughly `RMB 100B` of cumulative investment, `2027` breakeven, then average annual profit of `US$5B` in `2028–2030`, low early and high later, recovering the earlier investment by `2030`. This layer is estimated to add roughly `5%` to revenue growth and `7%` to profit growth, while semi-managed substitution for full-managed fulfillment changes gross-versus-net revenue comparability.
+- **Xinpinmu — long-duration private-label option:** Allow five years of supply-chain and self-operated brand development before requiring material profit. Costco, Walmart, ALDI, and Pangdonglai demonstrate the strategic value of private labels in retail generally, but they do not prove PDD can reproduce that model online; successful execution would be a slow, operationally intensive path toward an online Costco rather than a near-term earnings input.
+- **Consolidated bridge:** Starting from the author's estimated `US$19B–20B` domestic main-site operating profit, the three layers support `10%–12%` revenue growth and `12%–15%` operating-profit growth over a sustained period. These are underwriting ranges, not reported segment figures or company guidance; the model converts them conservatively into Base near-term/fade EPS growth of `13.5% / 12.0%`, after tax, dilution, Xinpinmu drag, and no buyback support.
+
 ### 3.2 Risk map and thesis killers
 
 - Structural risks:
@@ -178,14 +190,14 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 - JSON mapping:
     - `prob`: 0.17
-    - `growth.epsCagr`: 0.14
+    - `growth.epsCagr`: 0.15
     - `valuation.exitPe`: 14.4
 
 #### 4.2.1 Narrative (world description)
 
-- Two **`OR` paths** (not conjunctive `AND`) reach the `~$271` FY2031 terminal-value bucket:
-    - **Path A (growth re-acceleration, `$0` dividend required):** Pinduoduo cements domestic value-segment leadership (low-double-digit profit growth, disciplined S&M, HNTE continuity) while Temu/Xinpinmu stabilize near breakeven or modestly profitable post-tariff, lifting consolidated EPS CAGR toward `~16%–18%` at `~14×`.
-    - **Path B (`~12%+` growth + capital-return unlock):** Growth stays solid and management initiates Cayman-funded buybacks or dividends over the 5-year horizon, re-rating cash credit `h → 0.85+` toward `~15.2×–17.0×` headline exit P/E to clear `$271` _(note: Base 2-stage path `12.44%×2y + 8.6%×3y` @ `14.4×` = `~$211.50` upper Base, not `$271`)_.
+- Two **`OR` paths** (not conjunctive `AND`) reach the `~$279` FY2031 terminal-value bucket:
+    - **Path A (three-business execution, `$0` dividend required):** Pinduoduo compounds through domestic share gains, Temu achieves the author's 2027 breakeven and 2028–2030 payback ramp, and Xinpinmu losses remain controlled, lifting consolidated EPS CAGR to the top of the author's range at `~15%` and `~14×`.
+    - **Path B (`~12%+` growth + capital-return unlock):** Growth stays solid and management initiates Cayman-funded buybacks or dividends over the 5-year horizon, re-rating cash credit `h → 0.85+` toward `~15.2×–17.0×` headline exit P/E to clear `$279` _(note: Base 2-stage path `13.5%×2y + 12.0%×3y` @ `14.4×` = `~$236.38` upper Base, not `$279`)_.
 
 #### 4.2.2 Key assumptions
 
@@ -198,8 +210,8 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 #### 4.2.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (14%):
-    - Under **Path A**, low-double-digit-to-mid-teens operating profit growth and HNTE continuity reach `~$271` without buybacks; under **Path B**, `~12%+` EPS growth paired with buyback accretion and cash re-rating (`~15.2×–17.0×` headline P/E) reaches the same outcome bucket.
+- EPS CAGR rationale (15%):
+    - Under **Path A**, the high end of the author's `12%–15%` operating-profit range, HNTE continuity, and controlled Xinpinmu losses reach `~$279` without buybacks; under **Path B**, `~12%+` EPS growth paired with buyback accretion and cash re-rating (`~15.2×–17.0×` headline P/E) reaches the same outcome bucket.
 - Exit PE rationale (14.4×):
     - Reflects ~10.4× ex-cash operating P/E plus haircutted net cash credit; posterior moderated from 15× to 14.4× (`14.39×` exact) reflecting FY2025 Form 20-F Note 18 PRC dividend restrictions and 3-year RMB 100B `新拼姆` reinvestment.
 
@@ -214,32 +226,34 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 ---
 
-### 4.3 Base Case – Resilient Domestic Cash Cow, Breakeven Temu, Haircutted Cash Anchor
+### 4.3 Base Case – Three-Business Ladder, Temu Payback, Haircutted Cash Anchor
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.086
+    - `growth.epsCagr`: 0.12
     - `valuation.exitPe`: 11.4
 
 #### 4.3.1 Narrative (world description)
 
-- Pinduoduo remains China's most efficient value-commerce platform, taking incremental share in a sluggish macro and sustaining high-single-digit domestic earnings growth.
-- Temu survives US/EU customs reforms via semi-managed local fulfillment, but higher tariffs, handling fees, and DSA compliance keep international economics near breakeven rather than a major profit engine.
-- Effective tax rate drifts slightly higher (high teens to ~20%–21%) and capital return remains absent or token, capping valuation re-rating near peer China internet multiples plus haircutted net-cash backing.
+- Pinduoduo remains China's most efficient value-commerce platform, taking incremental share in a sluggish macro and compounding the domestic main site at `5%–7%` through share gains plus industry growth.
+- Temu survives US/EU customs reforms via semi-managed local fulfillment and follows the author's assumed path from `2027` breakeven to `2028–2030` cumulative payback, becoming a meaningful middle-term profit contributor rather than remaining permanently near breakeven.
+- Xinpinmu receives a five-year investment window before material profit is required. Effective tax rate drifts slightly higher (high teens to ~20%–21%) and capital return remains absent or token, capping valuation re-rating near peer China internet multiples plus haircutted net-cash backing.
 
 #### 4.3.2 Key assumptions
 
 - Revenue / volume:
-    - Consolidated revenue CAGR mid-to-high single digits (domestic MSD–HSD offsetting choppy flat-to-LSD international contribution).
+    - Consolidated revenue compounds at `10%–12%`: domestic main-site `5%–7%` plus Temu's estimated `~5%` group growth contribution. Reported growth can diverge as semi-managed fulfillment changes gross-versus-net revenue recognition.
 - Margin structure:
-    - Consolidated operating margin holds in the low-to-mid 20s, fluctuating with seasonal promotions and merchant-support cycles.
+    - Consolidated operating profit compounds at `12%–15%`, with Temu moving from loss to a `US$5B` average annual profit contribution in `2028–2030`; Xinpinmu remains an investment drag before its five-year proof point.
+    - The possibility of Temu margins exceeding domestic main-site margins is upside supported only by an unverified SHEIN analogy, not a separately modeled fact.
 - Capital allocation:
     - Cash continues accumulating onshore/in VIE with minimal or very late capital return.
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (8.6%):
-    - Conjugate posterior (`8.0% ± 3.0%` prior updated with Decree No. 810 domestic ad recovery and `新拼姆` 1P reinvestment drag -> `8.57% ± 2.03%`, adopted `8.6%`) net of higher ETR, modest capex/depreciation step-up, lower deposit yields, and minimal buyback support.
+- EPS CAGR rationale (12%):
+    - Base adopts the low end of the author's `12%–15%` operating-profit range after higher ETR, modest capex/depreciation, SBC dilution, Xinpinmu reinvestment, lower deposit yields, and zero buyback support. Near-term EPS growth is `13.5%` (range midpoint), fading to `12.0%` thereafter. This replaces the prior `12.44% / 8.6%` path as a **genuine author thesis change**: the earlier fade underweighted the explicit domestic-share → Temu-payback → Xinpinmu-option ladder. It is not a backward calibration correction, so no valuation restatement is required.
+    - Cross-holding sanity check: Base `12%` exceeds `VT 5%` and `GOOG 10%` but stays below `ANET 15%`; Bull `15%` matches `GOOG 15%` and remains below `ANET 24%`. PDD retains a much lower `11.4×` Base exit P/E and `28%` Bear weight, so the growth upgrade does not relax its regulatory, VIE, or capital-return discount.
 - Exit PE rationale (11.4×):
     - Conjugate posterior (`12.0× ± 2.0×` prior updated with Dec 18 zero-return AGM [shared governance event, do not triple-weight], 3-year RMB 100B reinvestment commitment, and HK dual-listing deferral -> `11.41× ± 1.56×`, adopted `11.4×`), aligned near H-model parity (`12.3×`) and ~8× ex-cash operating P/E plus heavily haircutted net-cash credit.
 
@@ -354,6 +368,10 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
     - Temu:
         - App download ranks, active users, GMV trend by region (via third-party data if PDD doesn’t disclose).
         - User retention and repeat order behavior (any disclosed metrics or proxies).
+        - Evidence against the author's milestones: cumulative investment approaching `RMB 100B`, `2027` breakeven, average `US$5B` annual profit in `2028–2030`, and full payback by `2030`; reconcile full-managed to semi-managed mix before comparing reported revenue.
+    - Xinpinmu:
+        - Private-label repeat purchase, SKU productivity, return rates, inventory turns, obsolescence, working-capital intensity, and gross margin after fulfillment.
+        - A five-year proof window before material profit is required; earlier margin or inventory deterioration remains a warning rather than being excused as “long-term investment.”
 - Financials:
     - Consolidated revenue growth rate and trend.
     - Operating margin and its drivers (marketing, logistics, subsidies).
@@ -391,6 +409,17 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 - Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-23 – Three-Business Ladder Re-Underwriting (Base `12.44%/8.6% → 13.5%/12.0%`; Bull `14% → 15%`)
+
+- **Classification & key insight:** **Bullish on long-duration business quality, without relaxing risk discounts.** The Costco-style holding-period analogy shifts the central question from quarterly price action to whether PDD can keep strengthening its competitive advantage through a progressive operating ladder: domestic main-site share gains → Temu investment recovery → Xinpinmu private-label optionality.
+- **Domestic main site:** Author underwriting assumes annual share gains of `1–2pp` toward `~40%`, contributing `3%–5%` growth, plus roughly `2%` industry growth for a `5%–7%` main-site range. The moat is framed as accumulated operating quality rather than an unsustainable price war.
+- **Temu:** Research assumptions are roughly `RMB 100B` cumulative investment, `2027` breakeven, average annual `US$5B` profit in `2028–2030` (low early, high later), and full payback by `2030`; estimated contribution is `~5%` to revenue growth and `~7%` to profit growth. Full-managed to semi-managed substitution can change revenue recognition, while the SHEIN margin analogy remains unverified.
+- **Xinpinmu:** A five-year investment window is allowed before material profit. Offline retailers validate private label as a strategic retail model, but not PDD's ability to execute it online; successful execution is long-duration upside, not a current profit input.
+- **Scenario impact:** Starting from the author's estimated `US$19B–20B` domestic main-site operating profit and consolidated `10%–12%` revenue / `12%–15%` operating-profit ranges, Base near-term/fade EPS growth moves `12.44% / 8.6% → 13.5% / 12.0%`, and Bull fade EPS growth moves `14% → 15%`. Bull's FY2031 TV bucket becomes `~$279`; Base at Bull's `14.4×` is `~$236.38`. Probabilities (`17% / 55% / 28%`), exit P/Es (`14.4× / 11.4× / 8.5×`), `thesis_intact_probability = 0.60`, Bear growth (`0.7%`), and human-owned `maxWeight = 0.15` are unchanged. This is a genuine author thesis change, not a historical calibration restatement.
+- **Checkpoints & Phase B:** Refreshed Base FY2027–FY2031 EPS checkpoints to `$10.29 / $11.68 / $13.09 / $14.66 / $16.42` and Bull to `$10.74 / $12.72 / $14.63 / $16.83 / $19.35`. Post-sync `PDD.json` at `$89.35` shows `E[CAGR] 14.08%` and `0.35×K 22.12%`; static `$87.74` `belief_gap` shows `BUY`, `E[CAGR] 14.50%`, `V_buy $97.97`, and `0.35×K 23.2%`. The proposal to lift Base exit P/E to `24.3×` was rejected because its `H-model 26.9×` uses assumed `q_fcf = 80%`, while zero payout, VIE restrictions, and Xinpinmu reinvestment still justify the `11.4×` haircut.
+- **Evidence boundary:** These are explicit author/raw-note underwriting assumptions, not company guidance, reported Pinduoduo/Temu segment economics, or verified SHEIN accounts. No new SEC filing is being promoted as support; the evidence log records the modeling judgment without `confirm_confidence`.
+- **Action:** **HOLD** (`0` shares changed; existing human-owned `15.0%` cap discipline remains). Next review: `2027-03-31`, with Temu payback assumptions and Xinpinmu unit economics added to the research queue.
 
 #### 2026-12-23 – Bull OR-path probability reframing (`13/59/28 → 17/55/28`)
 
@@ -529,6 +558,8 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
     - Final penalty and structural compliance remedies under the European Commission's Nov 17 DSA Article 35 proceeding.
     - Confirm the ~RMB 5B Xiong'an/Shanghai office purchases in FY2026 20-F Cash Flows (explaining the +386% YTD jump in net PP&E and software from RMB 1.31B to RMB 6.35B) and composition of the RMB 9.50B 9M 2026 `Other loss, net`.
     - Impact of Stage 3 `新拼姆` 1P/self-operated expansion and rural logistics subsidies on consolidated gross margin, inventory balances, and overseas fulfillment unit economics.
+    - Corroborate the Temu research assumptions: roughly RMB 100B cumulative investment, 2027 breakeven, average annual US$5B profit in 2028–2030, full payback by 2030, and the claimed margin comparison with SHEIN.
+    - Verify whether domestic Pinduoduo sustains 1–2pp annual market-share gains toward ~40%, and whether Xinpinmu establishes repeatable online private-label unit economics within five years.
     - What internal cash threshold or governance change, if any, will trigger an inaugural share repurchase or dividend program.
 - Planned research:
     - Read the verbatim Q3 2026 earnings call transcript once available to resolve quarantined call Q&A items (Q3 2026 Form 6-K `0001104659-26-130116` confirmed 100% parity on EDGAR on 2026-12-01).
