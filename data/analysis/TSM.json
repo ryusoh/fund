@@ -439,5 +439,46 @@
             "review_date": "2027-01-22",
             "artifact_path": "docs/research/tickers/tsm-initial-thesis.md"
         }
+    ],
+    "guidance_history": [
+        {
+            "fiscalYear": 2022,
+            "period": "FY",
+            "initialGuideGrowth": 0.28,
+            "actualGrowth": 0.335,
+            "actualRevB": 75.88,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm",
+            "notes": "Jan 2022 call USD guide 'high-20s' (28% midpoint) vs 33.5% actual USD growth ($75.88B)."
+        },
+        {
+            "fiscalYear": 2024,
+            "period": "FY",
+            "initialGuideGrowth": 0.225,
+            "actualGrowth": 0.3,
+            "actualRevB": 90.08,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm",
+            "notes": "Jan 18, 2024 call USD guide 'low-to-mid 20s' (22.5% midpoint) vs 30.0% actual USD growth ($90.08B vs $69.30B FY23). FY2023 omitted because no initial numerical % guide was given in Jan 2023."
+        },
+        {
+            "fiscalYear": 2025,
+            "period": "FY",
+            "initialGuideGrowth": 0.25,
+            "actualGrowth": 0.359,
+            "actualRevB": 122.42,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm",
+            "notes": "Jan 16, 2025 call USD guide 'close to mid-20s' (25%) vs 35.9% actual USD growth ($122.42B)."
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "FY",
+            "initialGuideGrowth": 0.3,
+            "actualGrowth": 0.44,
+            "status": "raised_guide",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000870/tsm-revenue20261210.htm",
+            "notes": "Jan 15, 2026 call USD guide ~30%, successively raised to ~44%; weight 0.5 until FY2026 20-F actual."
+        }
     ]
 }

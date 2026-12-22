@@ -535,5 +535,88 @@
             "review_date": "2027-03-05",
             "artifact_path": "docs/thesis/NVDA.md"
         }
+    ],
+    "guidance_history": [
+        {
+            "fiscalYear": 2025,
+            "period": "Q",
+            "fiscalQuarter": 4,
+            "initialGuideRevB": 37.5,
+            "actualRevB": 39.33,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 1,
+            "initialGuideRevB": 43.0,
+            "actualRevB": 44.06,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 2,
+            "initialGuideRevB": 45.0,
+            "actualRevB": 46.74,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 3,
+            "initialGuideRevB": 54.0,
+            "actualRevB": 57.01,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 4,
+            "initialGuideRevB": 65.0,
+            "actualRevB": 68.13,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000021/nvda-20260125.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 1,
+            "initialGuideRevB": 78.0,
+            "actualRevB": 81.62,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 2,
+            "initialGuideRevB": 91.0,
+            "actualRevB": 96.22,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 3,
+            "initialGuideRevB": 108.0,
+            "actualRevB": 115.84,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 4,
+            "initialGuideRevB": 130.0,
+            "actualRevB": null,
+            "status": "open",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27cfocommentary.htm"
+        }
     ]
 }

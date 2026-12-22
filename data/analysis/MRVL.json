@@ -457,5 +457,79 @@
             "review_date": "2027-03-15",
             "artifact_path": "docs/research/tickers/mrvl-initial-thesis.md"
         }
+    ],
+    "guidance_history": [
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 1,
+            "initialGuideRevB": 1.875,
+            "actualRevB": 1.895,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000011/mrvl-20260131.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 2,
+            "initialGuideRevB": 2.0,
+            "actualRevB": 2.006,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000011/mrvl-20260131.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 3,
+            "initialGuideRevB": 2.06,
+            "actualRevB": 2.075,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000011/mrvl-20260131.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 4,
+            "initialGuideRevB": 2.2,
+            "actualRevB": 2.219,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000011/mrvl-20260131.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 1,
+            "initialGuideRevB": 2.4,
+            "actualRevB": 2.418,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000014/q127_8kx522026ex-991.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 2,
+            "initialGuideRevB": 2.7,
+            "actualRevB": 2.739,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 3,
+            "initialGuideRevB": 3.15,
+            "actualRevB": 3.155,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 4,
+            "initialGuideRevB": 3.9,
+            "actualRevB": null,
+            "status": "open",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm"
+        }
     ]
 }

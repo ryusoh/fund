@@ -138,6 +138,11 @@ Present:
    `retracted`, `unverified`). Never backfill later outcomes into earlier
    quarters, distinguish _"not discussed"_ from _"transcript unavailable"_, and
    register falsifiable commitments in `predictions[]` and `*.evidence.jsonl`.
+5. **Guidance realization (`guidance_history[]`):** On Q4/FY prints (for annual
+   guiders) or quarterly prints (for `period: "Q"` guiders), flip the resolved
+   row from `open`/`raised_guide` to `actual` with primary deep-link
+   `sourceUrl` and append the next period's initial guide as `open` (verify via
+   `venv/bin/python -m scripts.analysis.guidance_calibration --ticker <TICKER>`).
 
 ### 3. Apply surgical patches
 

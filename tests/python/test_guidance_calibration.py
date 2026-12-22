@@ -214,3 +214,114 @@ def test_cli_modes_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     assert len(all_parsed) == 1 and all_parsed[0]["symbol"] == "ANET"
 
     assert gc.main(["--ticker", "MISSING", "--data-dir", str(data_dir)]) == 1
+
+
+def test_quarterly_cadence_sorting_default_window_and_rev_only_formatting() -> None:
+    # 10 resolved quarters inserted out of order -> auto window keeps trailing 8
+    raw_rows: list[dict[str, Any]] = (
+        [
+            {
+                "fiscalYear": 2025,
+                "fiscalQuarter": q,
+                "initialGuideRevB": 20.0 + q,
+                "actualRevB": (20.0 + q) * 1.05,
+                "status": "actual",
+            }
+            for q in (4, 2, 1, 3)
+        ]
+        + [
+            {
+                "fiscalYear": 2026,
+                "period": "Q",
+                "fiscalQuarter": q,
+                "initialGuideRevB": 30.0 + q,
+                "actualRevB": (30.0 + q) * 1.05,
+                "status": "actual",
+            }
+            for q in (3, 1, 4, 2)
+        ]
+        + [
+            {
+                "fiscalYear": 2024,
+                "period": "Q",
+                "fiscalQuarter": q,
+                "initialGuideRevB": 15.0 + q,
+                "actualRevB": (15.0 + q) * 1.05,
+                "status": "actual",
+            }
+            for q in (3, 4)
+        ]
+    )
+    # Add open rev-only guide and invalid quarterly/period rows
+    raw_rows.extend(
+        [
+            {
+                "fiscalYear": 2027,
+                "period": "Q",
+                "fiscalQuarter": 1,
+                "initialGuideRevB": 40.0,
+                "status": "open",
+            },
+            # Invalid rows ignored cleanly
+            {
+                "fiscalYear": 2025,
+                "period": "Q",
+                "fiscalQuarter": 0,
+                "initialGuideRevB": 10.0,
+                "actualRevB": 11.0,
+            },
+            {
+                "fiscalYear": 2025,
+                "period": "Q",
+                "fiscalQuarter": 5,
+                "initialGuideRevB": 10.0,
+                "actualRevB": 11.0,
+            },
+            {
+                "fiscalYear": 2025,
+                "period": "Q",
+                "fiscalQuarter": True,
+                "initialGuideRevB": 10.0,
+                "actualRevB": 11.0,
+            },
+            {"fiscalYear": 2025, "period": "Q", "initialGuideRevB": 10.0, "actualRevB": 11.0},
+            {"fiscalYear": 2025, "period": "M", "initialGuideRevB": 10.0, "actualRevB": 11.0},
+            {"fiscalYear": 2025, "period": "Q", "fiscalQuarter": 1, "status": "actual"},
+        ]
+    )
+
+    cal = gc.evaluate_guidance_calibration({"symbol": "QTR", "guidance_history": raw_rows})
+    assert cal is not None
+    assert cal["cadence"] == "Q"
+    assert cal["windowYears"] == gc.DEFAULT_QUARTERLY_WINDOW
+    assert cal["sampleCount"] == 8
+    assert cal["periods"] == [
+        "Q1 FY2025",
+        "Q2 FY2025",
+        "Q3 FY2025",
+        "Q4 FY2025",
+        "Q1 FY2026",
+        "Q2 FY2026",
+        "Q3 FY2026",
+        "Q4 FY2026",
+    ]
+    assert cal["meanGrowthBeat"] is None
+    assert cal["regime"] == "SANDBAGGER"
+
+    open_g = cal["openGuide"]
+    assert open_g is not None
+    assert open_g["periodLabel"] == "Q1 FY2027"
+    assert open_g["initialGuideGrowth"] is None
+    assert open_g["adjustedGrowth"] is None
+    assert open_g["initialGuideRevB"] == pytest.approx(40.0)
+    assert open_g["adjustedRevB"] == pytest.approx(40.0 * cal["shrunkRatio"], abs=1e-2)
+
+    brief = gc.format_guidance_brief_line(cal)
+    assert "(8q, SANDBAGGER)" in brief
+    assert "Q1 FY2027 guide $40.00B -> adj $" in brief
+    assert "[Stage-1 only]" in brief
+
+    report = gc.format_guidance_report(cal)
+    assert "(window=8q, k=3)" in report
+    assert "Q4 FY2026 [actual, w=1.0]: guide $34.00B -> $35.70B" in report
+    assert "Open Q1 FY2027: guide $40.00B -> $" in report

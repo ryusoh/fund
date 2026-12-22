@@ -265,11 +265,20 @@
     "$defs": {
         "GuidanceHistoryItem": {
             "type": "object",
-            "required": ["fiscalYear", "initialGuideGrowth"],
+            "required": ["fiscalYear"],
             "additionalProperties": true,
             "properties": {
                 "fiscalYear": { "type": "integer" },
-                "initialGuideGrowth": { "type": "number" },
+                "period": {
+                    "type": "string",
+                    "enum": ["FY", "Q"]
+                },
+                "fiscalQuarter": {
+                    "type": ["integer", "null"],
+                    "minimum": 1,
+                    "maximum": 4
+                },
+                "initialGuideGrowth": { "type": ["number", "null"] },
                 "actualGrowth": { "type": ["number", "null"] },
                 "initialGuideRevB": { "type": ["number", "null"] },
                 "actualRevB": { "type": ["number", "null"] },

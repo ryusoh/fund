@@ -356,5 +356,51 @@
             "review_date": "2027-01-31",
             "artifact_path": "docs/thesis/AEHR.md"
         }
+    ],
+    "guidance_history": [
+        {
+            "fiscalYear": 2023,
+            "period": "FY",
+            "initialGuideGrowth": null,
+            "actualGrowth": null,
+            "initialGuideRevB": 0.065,
+            "actualRevB": 0.065,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+            "notes": "FY2023 initial guide $60M-$70M ($65M midpoint, Jul 2022) vs $65.0M actual."
+        },
+        {
+            "fiscalYear": 2024,
+            "period": "FY",
+            "initialGuideGrowth": 0.538,
+            "actualGrowth": 0.018,
+            "initialGuideRevB": 0.1,
+            "actualRevB": 0.0662,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+            "notes": "FY2024 initial guide >=$100M (Jul 2023); cut to >=$65M (Mar 2024); actual $66.2M (EV/SiC slowdown)."
+        },
+        {
+            "fiscalYear": 2025,
+            "period": "FY",
+            "initialGuideGrowth": 0.057,
+            "actualGrowth": -0.109,
+            "initialGuideRevB": 0.07,
+            "actualRevB": 0.059,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm",
+            "notes": "FY2025 initial guide >=$70M (Jul 2024); withdrawn Apr 2025; actual $59.0M."
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "FY",
+            "initialGuideGrowth": 1.8,
+            "actualGrowth": null,
+            "initialGuideRevB": 0.14,
+            "actualRevB": null,
+            "status": "open",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426009385/aehr_ex991.htm",
+            "notes": "FY2027 initial guide $130M-$150M ($140M midpoint, Jul 2026); lifted to $150M (Nov 2026). FY2026 had no initial guide (withdrawn Jul 2025)."
+        }
     ]
 }

@@ -471,5 +471,88 @@
             "review_date": "2027-03-15",
             "artifact_path": "docs/research/tickers/avgo-initial-thesis.md"
         }
+    ],
+    "guidance_history": [
+        {
+            "fiscalYear": 2025,
+            "period": "Q",
+            "fiscalQuarter": 1,
+            "initialGuideRevB": 14.6,
+            "actualRevB": 14.92,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000119312525199281/d58273d8k.htm"
+        },
+        {
+            "fiscalYear": 2025,
+            "period": "Q",
+            "fiscalQuarter": 2,
+            "initialGuideRevB": 14.9,
+            "actualRevB": 15.0,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000119312525199281/d58273d8k.htm"
+        },
+        {
+            "fiscalYear": 2025,
+            "period": "Q",
+            "fiscalQuarter": 3,
+            "initialGuideRevB": 15.8,
+            "actualRevB": 15.95,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000119312525199281/d58273d8k.htm"
+        },
+        {
+            "fiscalYear": 2025,
+            "period": "Q",
+            "fiscalQuarter": 4,
+            "initialGuideRevB": 17.4,
+            "actualRevB": 18.02,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 1,
+            "initialGuideRevB": 19.1,
+            "actualRevB": 19.31,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 2,
+            "initialGuideRevB": 22.0,
+            "actualRevB": 22.2,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 3,
+            "initialGuideRevB": 29.4,
+            "actualRevB": 29.59,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm"
+        },
+        {
+            "fiscalYear": 2026,
+            "period": "Q",
+            "fiscalQuarter": 4,
+            "initialGuideRevB": 34.8,
+            "actualRevB": 35.4,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm"
+        },
+        {
+            "fiscalYear": 2027,
+            "period": "Q",
+            "fiscalQuarter": 1,
+            "initialGuideRevB": 38.7,
+            "actualRevB": null,
+            "status": "open",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm"
+        }
     ]
 }

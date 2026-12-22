@@ -61,7 +61,9 @@ export interface AnalysisIndexPayload {
 
 export interface GuidanceHistoryItem {
     fiscalYear: number;
-    initialGuideGrowth: number;
+    period?: "FY" | "Q";
+    fiscalQuarter?: number | null;
+    initialGuideGrowth?: number | null;
     actualGrowth?: number | null;
     initialGuideRevB?: number | null;
     actualRevB?: number | null;
