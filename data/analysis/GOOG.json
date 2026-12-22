@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T17:15:31.983255+00:00",
+        "asOf": "2026-12-22T09:59:27.535558+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -32,20 +32,20 @@
     },
     "market": {
         "forwardEps": 15.3984,
-        "pe": 14.7456,
-        "forwardPe": 18.5584,
+        "pe": 14.7508,
+        "forwardPe": 18.5649,
         "beta": 1.197,
-        "marketCap": 3513256247296.0,
-        "enterpriseValue": 3328487456768.0,
+        "marketCap": 3514485702656.0,
+        "enterpriseValue": 3417741721600.0,
         "ebitda": 185515999232.0,
         "dividendYield": 0.32,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 255.825,
-        "marketDataUpdatedAt": "2026-12-21T17:15:22.756178+00:00",
-        "evToEbitda": 17.9418,
+        "marketDataUpdatedAt": "2026-12-22T09:58:59.500346+00:00",
+        "evToEbitda": 18.4229,
         "eps": 19.38,
-        "price": 285.77,
+        "price": 285.87,
         "fiftyDayAverage": 294.4418,
         "twoHundredDayAverage": 331.6975,
         "averageVolume": 23041400.0,
@@ -71,7 +71,7 @@
             "currentPePercentile": 0.076
         },
         "insiderActivity": {
-            "asOf": "2026-12-21",
+            "asOf": "2026-12-22",
             "buys90d": 0,
             "sells90d": 3,
             "netShares90d": -464.0,
@@ -106,20 +106,20 @@
                 "revAnalysts": 51
             },
             "fy1": {
-                "epsAvg": 15.3984,
-                "epsLow": 13.13,
+                "epsAvg": 15.4664,
+                "epsLow": 13.73,
                 "epsHigh": 18.2837,
-                "epsDispersionPct": 0.3347,
+                "epsDispersionPct": 0.2944,
                 "analysts": 25,
-                "epsGrowth": 0.1965,
-                "rev30dPct": -0.001,
-                "rev90dPct": 0.0217,
+                "epsGrowth": 0.2018,
+                "rev30dPct": 0.0033,
+                "rev90dPct": 0.0262,
                 "up30d": 8,
                 "down30d": 11,
                 "up7d": 0,
                 "down7d": 2,
-                "revAvg": 638170834920.0,
-                "revGrowth": 0.2773,
+                "revAvg": 638976287750.0,
+                "revGrowth": 0.2789,
                 "revAnalysts": 53
             }
         }
@@ -183,8 +183,8 @@
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": 0.02,
-                "epsCagrSigma": 0.03
+                "epsCagr": 0.0128,
+                "epsCagrSigma": 0.024
             },
             "valuation": {
                 "exitPe": 15.0,
@@ -194,12 +194,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0801,
-        "expectedMultiple": 2.161,
+        "expectedCagr": 0.0795,
+        "expectedMultiple": 2.1482,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2018,
-            "scaledKelly": 0.0706
+            "fullKelly": 0.1878,
+            "scaledKelly": 0.0657
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",
@@ -216,16 +216,17 @@
             "Q3 2026 FCF was negative $9.065 billion and YTD FCF was negative $4.804 billion as 9M capex reached $131.953 billion; Q3 depreciation rose 49.153% YoY to $8.369 billion while PP&E not yet in service climbed to $145.270 billion at Sept 30 (from $122.814 billion Q2 and $78.592 billion YE25).",
             "Off-balance-sheet obligations escalated in the Q3 10-Q: $924.4 billion material purchase commitments ($802.1 billion >1yr for infra/supply/energy), $130.5 billion uncommenced data-center/energy leases (up $45.3 billion QoQ), and $13.308 billion inventory (up 5.46x YTD, primarily TPU hardware and devices).",
             "YTD repurchases were zero versus $39.810 billion in the prior-year period while Q3 diluted shares increased 1.352% YoY; 2026 financing includes $42.9 billion common issuance ($20.5 billion public, $10.0 billion Berkshire private placement, $12.4 billion Q3 ATM), $19.0 billion 6.25% mandatory convertible preferred stock (43.6M-54.5M common shares on May 15, 2029 conversion), $125.102 billion long-term debt at Sept 30, plus €6 billion (Nov 5) and C$6 billion (Nov 24) senior notes.",
-            "TTM GAAP diluted EPS ($19.15) is distorted by $129.584 billion of pre-tax net equity-securities gains ($127.282 billion in 9M 2026) versus $10.68 of SEC-verified TTM normalized operating EPS."
+            "TTM GAAP diluted EPS ($19.15 as of Q3 2026 10-Q) is distorted by $129.584 billion of pre-tax net equity-securities gains ($127.282 billion in 9M 2026) versus $10.68 of SEC-verified TTM normalized operating EPS.",
+            "Q3 2026 10-Q Note 3/Note 10 contingent infrastructure exposures reached $101.903 billion gross maximum notional (with potential scenario overlap across Crux AI, data-center, and power backstops): $48.012 billion credit derivatives backstopping third-party data-center leases and energy costs (from $16.940 billion YE25, terms up to 15 years), $21.091 billion equity-derivative contingent funding commitments (from $0 YE25, through 2030), up to $10.0 billion Crux AI JV backstops, $16.2 billion power-equipment procurement guarantees (through Jan 2049), and $6.6 billion maximum potential TPU hardware/embedded-software repurchase guarantees — offset against small current balance-sheet fair-value liabilities ($606M credit derivatives, $445M equity derivatives vs $579M asset; power/TPU guarantees FV not material). Liquid cash and marketable debt ($174.714 billion vs $125.102 billion LT debt, +$49.612 billion liquid net cash before $19.0 billion preferred and Nov €6B/C$6B notes) are distinct from $225.614 billion of concentrated equity securities ($90.384 billion marketable incl. $75.2 billion restricted SpaceX shares + $135.230 billion non-marketable incl. $79.574 billion net upward marks, against $27.833 billion non-current DTL). Separately, on Dec 16, 2026, the FTC announced a record $1.0 billion COPPA settlement mandating a 'Google Search Web mode' AI off-switch for K-12 schools and Family Link under-13 accounts."
         ],
         "open_questions": [
             "What are revenue, inference cost, and contribution profit per AI Search query relative to traditional Search?",
-            "What are ex-TPU Cloud growth, TPU-system hardware margins, and conversion/write-down risk on the $13.308 billion inventory balance?",
+            "What are ex-TPU Cloud growth, TPU-system hardware margins, and conversion/write-down risk on the $13.308 billion inventory balance (with $6.6 billion maximum potential TPU repurchase guarantees now confirmed in Note 10)?",
             "How do upstream TPU ODM capacity/inventory strain (Celestica Q3 2026 inventory $4.51B, $1.5B-$2.0B 2027 CapEx, and projected 2027 net use of cash alongside Foxconn/Quanta/Inventec multi-sourcing) affect Google's TPU unit economics and delivery cadence?",
             "Can TTM FCF recover as $145.270 billion of assets not yet in service enter depreciation and $924.4 billion of purchase commitments plus $130.5 billion of uncommenced leases come due?",
-            "Will FY2027 operating EPS grow toward Street consensus (~$14.90-$15.30) after higher depreciation, senior-note interest expense, and $1.192 billion annualized preferred dividends?"
+            "Will FY2027 normalized operating EPS scale toward FY2027 Street consensus after higher depreciation, senior-note interest expense, and $1.192 billion annualized preferred dividends?"
         ],
-        "as_of": "2026-12-14T10:20:00Z",
+        "as_of": "2026-12-22T09:54:00Z",
         "thesis_intact_probability": 0.85
     },
     "reviewed_filings": [
@@ -285,6 +286,16 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Tests whether Q4 operating cash flow offsets YTD negative $4.804B FCF or capex keeps full-year FCF negative."
+        },
+        {
+            "id": "goog-cloud-opm-q4-fy26",
+            "claim": "Q4 2026 Google Cloud operating margin remains >= 30% despite rising depreciation and TPU-system hardware mix",
+            "target_date": "2027-02-15",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests whether Q3 2026 Cloud 36.2% operating margin holds above 30% as $145.270B assets not yet in service enter depreciation and TPU-system sales scale."
         },
         {
             "id": "checkpoint:GOOG:fy2027:base",
@@ -584,6 +595,25 @@
                 "Cloud RPO monetization accelerates ex-TPU economics and FCF recovers faster than modeled, shifting expectations toward Bull": 0.15
             },
             "review_date": "2027-02-15"
+        },
+        {
+            "date": "2026-12-22",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "situation": "FEP Belief-Gap audit (/thesis-update GOOG gap) — Regime: Unanchored Sizing Drift (logged governance TRIM recommendation pending user execution; no trade executed). Following Blind Checker v1 REVISE, applied structured Bayesian posterior on Q3 2026 10-Q Note 3/10 contingent infrastructure backstops ($101.903B gross max notional, potential overlap; estimate=0.0, SE=0.04), shifting bear.epsCagr 0.02 -> 0.0128 (epsCagrSigma 0.03 -> 0.024) while leaving Bull/Base, probs (20%/55%/25%), overrides.eps ($10.68), thesis_intact_probability (0.85), and human-owned maxWeight (0.25) unchanged (current FV liabilities small: $606M credit / $445M equity vs $579M asset, power/TPU FV not material; Dec 16 FTC $1.0B COPPA settlement ~0.6% of ex-equity EBT, immaterial to 10y compounding). Post-posterior at $285.80 static_fund_data ($285.87 live sync 2026-12-22): Zone FAIR, E[CAGR] 7.95% (Geo 6.17%), V_buy $197.73, V_fair $327.15, expectedMultiple 2.1482, yet weight 18.2% vs 6.6% recommended (0.35xK = 6.57%, fullKelly = 18.78%; Δ +11.6% sizing gap; Prior Sensitivity 5.8%-10.6% / scaledK 0.0%-15.4% [FRAGILE]; AI Capex cluster 56.0% near 60% warn threshold). Implied expectations vs 20%/55%/25% (Bull 19.06%x2y->14.0%, 25x; Base 15.06%x2y->10.0%, 20x; Bear 1.28%, 15x): V_buy requires p_bear* -23.1%, g_base* 18.3%, or exitPe* 35.9x; V_fair requires p_bear* 38.7%, g_base* 6.5%, or exitPe* 15.5x; sizing inversion requires σ* 21.0% (vs 34.2% vol) or Δg_kelly* +4.2%/yr. Step 0A hygiene triage: EPS_OVERRIDE_DRIFT ($10.68 vs $19.38 GAAP, -44.9%) strips $129.584B pre-tax equity-securities marks; FWD_EPS_DIVERGENCE ($15.40 forwardEps, +44.2%; FY+1 consensus $15.47, n=25, spread 29.4%) reflects late-year FY27 rollover already credited via two-stage Base +15.06%x2y->+10.0% (checkpoint level-vs-label lag: Y1 $12.29 maps to FY2027, Y2 $14.14 to FY2028); FCF_EPS_DIVERGENCE (55% FCF/NI, 37% SBC-adj FCF/EPS) reflects peak AI capex; STREET_DISPERSION_WIDE persists on FY0 (62.8%, $11.26-$19.35, n=6). Balance-sheet separation (Q3 2026 10-Q Note 3): liquid cash & marketable debt $174.714B ($56.334B cash/equiv + $118.380B debt securities) vs $125.102B LT debt = +$49.612B liquid net cash (before $19.0B mandatory convertible preferred and Nov €6B+C$6B notes), distinct from $225.614B concentrated equity securities ($90.384B marketable incl. $75.2B restricted SpaceX shares + $135.230B non-marketable incl. $128.169B measurement-alternative primarily one private company with $79.574B net upward marks over $48.595B cost; against $27.833B non-current DTL) that are pro-cyclical in an AI-capex bust. Counterfactuals at $285.80: FY26E $11.20 -> FAIR (8.46%, 0.35xK 8.0%); $11.50 -> FAIR (8.75%, 0.35xK 8.8%); SOTP crediting $225.614B equity portfolio less 21% full-value tax ($178.235B / $14.41/sh on 12.368B diluted shares; $271.39 op price; eq. EPS $11.25) -> FAIR (8.51%, 0.35xK 8.1%); less actual $27.833B DTL ($197.781B / $15.99/sh; $269.81 op price; eq. EPS $11.31) -> FAIR (8.57%, 0.35xK 8.3%); FY27E $15.40 -> BUY (12.0%, 0.35xK 17.8%, rejected as double-counting). Zero parameter proposal drift (ΔE[CAGR] +0.0%).",
+            "alternatives_rejected": [
+                "Keep journal action as HOLD while sizing gap stands at +11.6% (rejected: triggers JOURNAL_ACTION_CONFLICT; logging TRIM with shares_changed=0 aligns journal posture with risk gates pending user execution).",
+                "Substitute Street FY2027E forwardEps ($15.40) into overrides.eps to justify the 18.2% weight (rejected: double-counts near-term growth in a 10y model already carrying two-stage +15.06%x2y Base growth and ignores unverified depreciation/interest/preferred-dividend drag).",
+                "Leave bear.epsCagr untouched or raise Bull/Base CAGRs/lower volatility (34.2%) to match current weight (rejected: $101.903B gross max contingent backstops/guarantees with +$49.612B liquid net cash warrant a modest Bayesian Bear tail adjustment rather than parameter bending to fit sizing).",
+                "Recommend a full exit on negative FCF, contingent backstops, or the $1.0B FTC COPPA fine (rejected: FAIR 7.95% E[CAGR], $560.8B Cloud RPO, +$49.612B liquid net cash with small FV liabilities on backstops, and 0.85 thesis_intact_probability support trimming toward ~6.6%-7% [0.35xK] rather than exiting)."
+            ],
+            "expected_outcomes": {
+                "Core Search/Cloud resilience holds and Q4 2026 Cloud OPM stays >= 30%, while position is gradually trimmed toward ~6.6%-7% (0.35xK)": 0.6,
+                "Rising depreciation on $145.3B assets entering service, contingent backstop activation, or AI Search monetization drag compresses operating EPS or FCF recovery": 0.25,
+                "Cloud RPO monetization accelerates ex-TPU economics and FCF recovers faster than modeled, pulling intrinsic value toward Bull": 0.15
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/GOOG.md"
         }
     ]
 }

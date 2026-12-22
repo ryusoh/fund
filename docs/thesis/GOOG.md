@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-14 (Base EPS CAGR recalibration 8% → 10% on Cloud RPO & Search resilience)
+- **Last updated**: 2026-12-22 (FEP belief-gap audit: Unanchored Sizing Drift, Bear posterior `0.02 → 0.0128` on Note 3/10 backstops, FTC COPPA settlement; governance TRIM flagged)
 - **Time Horizon**: 10 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -211,6 +211,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 - JSON mapping:
     - `prob`: 0.20
     - `growth.epsCagr`: 0.14
+    - `growth.nearTermCagr`: 0.1906 (`nearTermYears`: 2.0)
     - `valuation.exitPe`: 25
 
 #### 4.2.1 Narrative (world description)
@@ -269,6 +270,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 - JSON mapping:
     - `prob`: 0.55
     - `growth.epsCagr`: 0.10
+    - `growth.nearTermCagr`: 0.1506 (`nearTermYears`: 2.0)
     - `valuation.exitPe`: 20
 
 #### 4.3.1 Narrative (world description)
@@ -319,7 +321,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: 0.02
+    - `growth.epsCagr`: 0.0128
     - `valuation.exitPe`: 15
 
 #### 4.4.1 Narrative (world description)
@@ -345,8 +347,8 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 #### 4.4.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (2%):
-    - Revenue ~5–6% + margin compression + net dilution → ~2% EPS CAGR.
+- EPS CAGR rationale (1.28%):
+    - Revenue ~5–6% + margin compression + net dilution + correlated AI-capex contingent backstop/guarantee tail risk (Bayesian posterior update from 2.0%) → ~1.28% EPS CAGR.
 - Exit PE rationale (15x):
     - Reflects a capital-intensive, low-growth business with structural headwinds and higher regulatory/disruption risk.
 
@@ -477,6 +479,19 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 - Q3 2026 earnings dossier: `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-22 – FEP belief-gap audit: Unanchored Sizing Drift, Q3 10-Q backstops & FTC COPPA settlement
+
+- What happened:
+    - **FEP belief-gap audit (`$285.80` static / `$285.87` live sync) — Regime: Unanchored Sizing Drift.** Following a fresh-context Blind Checker `REVISE` review, applied a structured Bayesian posterior update (`parameter_posteriors --apply`, `estimate = 0.0`, `SE = 0.04`) on Q3 2026 10-Q Note 3/10 contingent infrastructure backstops (`$101.903B` gross max notional), shifting Bear **`epsCagr` `0.02 → 0.0128`** (`epsCagrSigma` `0.03 → 0.024`). Post-posterior clean engine outputs remain in **`FAIR`**: `E[CAGR] = 7.95%` (`Geo 6.17%`), `V_buy = $197.73`, `V_fair = $327.15`, `expectedMultiple = 2.1482`, and `0.35×K = 6.6%` (`fullKelly = 18.78%`, `scaledKelly = 6.57%`) vs **`18.2%`** portfolio weight (**`+11.6%` sizing gap**; `Prior Sensitivity 5.8%–10.6%` / `scaledK 0.0%–15.4%` [FRAGILE]; `AI Capex` cluster `56.0%` near `60%` warn threshold). Implied expectations vs `20% / 55% / 25%` (`19.06%×2y→14.0%`, `15.06%×2y→10.0%`, `1.28%`; `25x / 20x / 15x`): `V_buy` requires `p_bear* = -23.1%`, `g_base* = 18.3%`, or `exitPe* = 35.9x`; `V_fair` requires `p_bear* = 38.7%`, `g_base* = 6.5%`, or `exitPe* = 15.5x`; sizing inversion requires `σ* = 21.0%` (vs `34.2%` vol) or `Δg_kelly* = +4.2%/yr`.
+    - **Step 0A hygiene triage & counterfactuals:** `EPS_OVERRIDE_DRIFT` (`$10.68` vs `$19.38` GAAP, `-44.9%`) intentionally strips `$129.584B` pre-tax equity-securities marks; `FWD_EPS_DIVERGENCE` (`$15.40` `forwardEps`, `+44.2%`; refreshed FY+1 consensus `$15.47`, `n=25`, spread `29.4%`) reflects late-year FY2027 rollover already credited via the two-stage `nearTermCagr +15.06%×2y → +10.0%` path (**checkpoint level-vs-label lag:** engine Year 1 `$12.29` maps to `FY2027` and Year 2 `$14.14` maps to `FY2028`); `FCF_EPS_DIVERGENCE` (`55%` FCF/NI, `37%` SBC-adj FCF/EPS) reflects peak AI capex; `STREET_DISPERSION_WIDE` persists on FY0 (`62.8%`, `$11.26–$19.35`, `n=6`). Counterfactuals at `$285.80`: FY26E `$11.20` → `8.46%` `E[CAGR]` / `8.0%` `0.35×K`; `$11.50` → `8.75%` / `8.8%`; SOTP crediting `$225.614B` equity portfolio less 21% full-value tax (`$178.235B` / `$14.41/sh` on `12.368B` Q3 diluted shares, `$271.39` op price, eq. EPS `$11.25`) → `8.51%` / `8.1%`, or less actual `$27.833B` DTL (`$197.781B` / `$15.99/sh`, `$269.81` op price, eq. EPS `$11.31`) → `8.57%` / `8.3%`; FY27E `$15.40` → `12.0%` / `17.8%` (rejected as double-counting).
+    - **Q3 2026 Form 10-Q Note 3 & Note 10 contingent infrastructure exposures & liquid-vs-equity separation ([goog-20260930.htm](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm)):** Gross maximum notionals reached **`$101.903B`** (with potential scenario overlap across Crux AI, data-center, and power backstops): **`$48.012B`** credit derivatives backstopping third-party data-center leases and energy costs (from `$16.940B` YE25, terms up to 15 years), **`$21.091B`** equity-derivative contingent funding commitments (from `$0` YE25, through 2030), up to **`$10.0B`** Crux AI JV backstop commitments, **`$16.2B`** power-equipment procurement guarantees (through Jan 2049), and **`$6.6B`** maximum potential TPU hardware/embedded-software repurchase guarantees. Current balance-sheet fair-value liabilities remain small (`$606M` credit derivatives, `$445M` equity derivatives vs `$579M` asset; power/TPU guarantees FV not material). Separate **liquid cash & marketable debt** totaled **`$174.714B`** (`$56.334B` cash/equiv + `$118.380B` debt securities) vs `$125.102B` LT debt (**`+$49.612B` liquid net cash** before `$19.0B` mandatory convertible preferred and Nov `€6B`/`C$6B` notes), distinct from **`$225.614B` concentrated equity securities** (`$90.384B` marketable incl. `$75.2B` restricted SpaceX shares + `$135.230B` non-marketable incl. `$128.169B` measurement-alternative primarily one private company with `$79.574B` net upward marks over `$48.595B` cost; against `$27.833B` non-current DTL), which are pro-cyclical in an AI-capex bust.
+    - **FTC COPPA settlement ([2026-12-16 FTC release](https://www.ftc.gov/news-events/news/press-releases/2026/12/ftc-will-require-google-pay-record-1-billion-settle-charges-it-violated-childrens-privacy-law)):** Record **`$1.0B`** civil penalty over default-on Gemini AI features for children under 13, mandating a `"Google Search Web mode"` AI off-switch for K-12 schools and Family Link under-13 accounts and deletion of improperly collected child data. Immaterial financially (`~0.6%` of TTM ex-equity EBT) to 10-year EPS compounding, but confirms ongoing consumer-AI regulatory compliance friction.
+- Impact on scenarios and valuation:
+    - **Bear `epsCagr` updated `0.02 → 0.0128` (`epsCagrSigma` `0.03 → 0.024`) via `parameter_posteriors --apply`;** Bull (`19.06%×2y→14.0%`, `25x`), Base (`15.06%×2y→10.0%`, `20x`), Bear `exitPe` (`15x`), scenario probabilities (`0.20 / 0.55 / 0.25`), `overrides.eps` (`$10.68`), `thesis_intact_probability` (`0.85`), and human-owned `maxWeight` (`0.25`) unchanged. `parameter_proposals --ticker GOOG` confirmed zero drift (`ΔE[CAGR] = +0.0%`).
+- Action & predictions:
+    - **TRIM** logged in `decision_journal` (`shares_changed = 0`, **governance TRIM recommendation pending user execution; no trade executed**, trimming toward `~6.6%–7%` / `0.35×K`), clearing `JOURNAL_ACTION_CONFLICT`.
+    - Added binary Q4 falsifier `goog-cloud-opm-q4-fy26` (Q4 2026 Google Cloud operating margin `>= 30%`, `p = 0.65`, due **`2027-02-15`**). Next review remains **`2027-02-15`**.
 
 #### 2026-12-14 – Base EPS CAGR recalibration (8% → 10%)
 
