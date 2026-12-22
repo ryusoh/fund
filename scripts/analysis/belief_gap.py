@@ -1303,11 +1303,23 @@ def _check_exit_pe_history_flag(
 def _resolve_owner_fcf_quality(config: dict[str, Any]) -> tuple[float, str]:
     market = _dict(config, "market")
     prefs = _dict(_dict(config, "model"), "preferences")
-    eff_eps = _resolve_effective_eps(_dict(prefs, "overrides"), market)
+    overrides = _dict(prefs, "overrides")
+    eff_eps = _resolve_effective_eps(overrides, market)
+    fcf_ps = _to_finite(market.get("fcfPerShare"))
     sbc_fcf = _to_finite(market.get("sbcAdjustedFcfPerShare"))
     fcf_conv = _to_finite(market.get("fcfConversion"))
+    has_eps_override = overrides.get("eps") not in (None, "")
     candidates: list[tuple[float, str]] = []
-    if sbc_fcf is not None and eff_eps is not None and eff_eps > 0:
+    if (
+        not has_eps_override
+        and fcf_ps is not None
+        and fcf_ps > 0
+        and fcf_conv is not None
+        and fcf_conv > 0
+        and sbc_fcf is not None
+    ):
+        candidates.append(((sbc_fcf / fcf_ps) * fcf_conv, "sbc_fcf_conversion"))
+    elif sbc_fcf is not None and eff_eps is not None and eff_eps > 0:
         candidates.append((sbc_fcf / eff_eps, "sbc_fcf_ratio"))
     if fcf_conv is not None:
         candidates.append((fcf_conv, "fcf_conversion"))

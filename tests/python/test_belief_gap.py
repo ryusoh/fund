@@ -828,3 +828,34 @@ def test_main_rejects_invalid_price_flag(
     rc = belief_gap.main(["--ticker", "GOOG", "--data-dir", str(tmp_path), "--price", bad_price])
     assert rc == 2
     assert "invalid --price value" in capsys.readouterr().err
+
+
+def test_owner_fcf_quality_avoids_annual_vs_ttm_period_mismatch() -> None:
+    # Fast-growing compounder with stale FY annual FCF/sh ($2.93, SBC-adj $2.62, FCF/NI=1.10)
+    # versus higher current TTM EPS ($3.84): same-period conversion is ~98% (capped at 0.95),
+    # not 2.62 / 3.84 = 68%.
+    cfg = _make_config(price=200.0, eps=3.84)
+    cfg["market"]["fcfPerShare"] = 2.9281
+    cfg["market"]["sbcAdjustedFcfPerShare"] = 2.6150
+    cfg["market"]["fcfConversion"] = 1.1017
+    q_val, q_src = belief_gap._resolve_owner_fcf_quality(cfg)
+    assert q_src == "sbc_fcf_conversion"
+    assert q_val == pytest.approx(0.95)
+
+    # Explicit overrides.eps keeps sbc_fcf_ratio active so inflated EPS overrides are penalized.
+    ov_cfg = _make_config(price=200.0, eps=3.84)
+    ov_cfg["market"]["fcfPerShare"] = 2.9281
+    ov_cfg["market"]["sbcAdjustedFcfPerShare"] = 2.6150
+    ov_cfg["market"]["fcfConversion"] = 1.1017
+    ov_cfg["model"]["preferences"]["overrides"]["eps"] = 6.07
+    ov_q, ov_src = belief_gap._resolve_owner_fcf_quality(ov_cfg)
+    assert ov_src == "sbc_fcf_ratio"
+    assert ov_q == pytest.approx(0.50)
+
+    # Legacy fixture without fcfPerShare falls back to sbc_fcf_ratio unchanged.
+    legacy_cfg = _make_config(price=200.0, eps=5.0)
+    legacy_cfg["market"]["sbcAdjustedFcfPerShare"] = 3.0
+    legacy_cfg["market"]["fcfConversion"] = 0.90
+    leg_q, leg_src = belief_gap._resolve_owner_fcf_quality(legacy_cfg)
+    assert leg_src == "sbc_fcf_ratio"
+    assert leg_q == pytest.approx(0.60)

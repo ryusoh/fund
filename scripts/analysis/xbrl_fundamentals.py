@@ -39,7 +39,11 @@ REVENUE_CONCEPTS: tuple[str, ...] = (
 )
 NET_INCOME_CONCEPTS: tuple[str, ...] = ("NetIncomeLoss",)
 OCF_CONCEPTS: tuple[str, ...] = ("NetCashProvidedByUsedInOperatingActivities",)
-CAPEX_CONCEPTS: tuple[str, ...] = ("PaymentsToAcquirePropertyPlantAndEquipment",)
+CAPEX_CONCEPTS: tuple[str, ...] = (
+    "PaymentsToAcquirePropertyPlantAndEquipment",
+    "PaymentsToAcquireProductiveAssets",
+    "PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets",
+)
 SBC_CONCEPTS: tuple[str, ...] = (
     "ShareBasedCompensation",
     "AllocatedShareBasedCompensationExpense",
@@ -334,16 +338,144 @@ def _stability_score(values: list[float]) -> float | None:
     return round(max(0.0, min(100.0, raw_score)), 1)
 
 
+def _concept_unit_entries(
+    us_gaap: dict[str, Any], concept: str, unit_keys: tuple[str, ...]
+) -> list[dict[str, Any]]:
+    block = us_gaap.get(concept)
+    if not isinstance(block, dict):
+        return []
+    units = block.get("units") or {}
+    if not isinstance(units, dict):
+        return []
+    for unit_key in unit_keys:
+        entries = units.get(unit_key)
+        if isinstance(entries, list) and entries:
+            return [item for item in entries if isinstance(item, dict)]
+    return []
+
+
+def _extract_period_series_merged(
+    companyfacts: dict[str, Any],
+    concepts: tuple[str, ...],
+    unit_keys: tuple[str, ...],
+    *,
+    allowed_forms: frozenset[str],
+    min_days: int,
+    max_days: int,
+    key_by_start_end: bool = False,
+) -> list[dict[str, Any]]:
+    us_gaap = (companyfacts.get("facts") or {}).get("us-gaap") or {}
+    if not isinstance(us_gaap, dict):
+        return []
+    merged: dict[tuple[str, str], dict[str, Any]] = {}
+    for concept in concepts:
+        entries = _concept_unit_entries(us_gaap, concept, unit_keys)
+        if not entries:
+            continue
+        parsed = _parse_period_entries(
+            entries,
+            allowed_forms=allowed_forms,
+            min_days=min_days,
+            max_days=max_days,
+            key_by_start_end=key_by_start_end,
+        )
+        for row in parsed:
+            key = (row["start"], row["end"]) if key_by_start_end else ("", row["end"])
+            merged.setdefault(key, row)
+    return sorted(merged.values(), key=lambda row: (row["end"], row["_spanDays"]))
+
+
 def _extract_annual_series(
     companyfacts: dict[str, Any],
     concepts: tuple[str, ...],
     unit_keys: tuple[str, ...],
 ) -> list[dict[str, Any]]:
-    entries = _fact_entries(companyfacts, concepts, unit_keys)
-    if not entries:
-        return []
-    parsed = _parse_period_entries(entries, allowed_forms=ANNUAL_FORMS, min_days=350, max_days=380)
+    parsed = _extract_period_series_merged(
+        companyfacts,
+        concepts,
+        unit_keys,
+        allowed_forms=ANNUAL_FORMS,
+        min_days=350,
+        max_days=380,
+    )
     return parsed[-10:]
+
+
+def _build_ytd_ttm_flow_map(
+    annuals: list[dict[str, Any]],
+    ytd_rows: list[dict[str, Any]],
+    *,
+    abs_value: bool = False,
+) -> dict[str, float]:
+    def _norm(val: Any) -> float:
+        num = float(val)
+        return abs(num) if abs_value else num
+
+    by_end: dict[str, float] = {ann["end"]: _norm(ann["val"]) for ann in annuals}
+    for curr in ytd_rows:
+        ann_prev = next(
+            (
+                ann
+                for ann in reversed(annuals)
+                if abs((curr["_startDate"] - ann["_endDate"]).days - 1) <= 5
+            ),
+            None,
+        )
+        if ann_prev is None:
+            continue
+        ytd_prev = next(
+            (
+                row
+                for row in ytd_rows
+                if abs((row["_startDate"] - ann_prev["_startDate"]).days) <= 5
+                and abs(row["_spanDays"] - curr["_spanDays"]) <= 10
+            ),
+            None,
+        )
+        if ytd_prev is None:
+            continue
+        by_end[curr["end"]] = _norm(ann_prev["val"]) + _norm(curr["val"]) - _norm(ytd_prev["val"])
+    return by_end
+
+
+def _extract_latest_shares_map(companyfacts: dict[str, Any]) -> dict[str, float]:
+    rows = _extract_period_series_merged(
+        companyfacts,
+        SHARES_CONCEPTS,
+        ("shares",),
+        allowed_forms=QUARTERLY_FORMS,
+        min_days=75,
+        max_days=380,
+        key_by_start_end=True,
+    )
+    by_end: dict[str, tuple[int, float]] = {}
+    for row in rows:
+        end_key = str(row["end"])
+        span = int(row["_spanDays"])
+        val = float(row["val"])
+        prev = by_end.get(end_key)
+        if prev is None or span > prev[0]:
+            by_end[end_key] = (span, val)
+    return {end_key: val for end_key, (_span, val) in by_end.items()}
+
+
+def _extract_ttm_flow_map(
+    companyfacts: dict[str, Any],
+    concepts: tuple[str, ...],
+    annuals: list[dict[str, Any]],
+    *,
+    abs_value: bool = False,
+) -> dict[str, float]:
+    ytd_rows = _extract_period_series_merged(
+        companyfacts,
+        concepts,
+        ("USD",),
+        allowed_forms=QUARTERLY_FORMS,
+        min_days=75,
+        max_days=290,
+        key_by_start_end=True,
+    )
+    return _build_ytd_ttm_flow_map(annuals, ytd_rows, abs_value=abs_value)
 
 
 def _rescale_share_unit_outlier(val: float, median_val: float) -> float:
@@ -377,7 +509,7 @@ def _compute_share_cagr_3y(shares_series: list[dict[str, Any]]) -> float | None:
 
 
 def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
-    """Extract FCF/share, SBC-adjusted FCF/share, FCF conversion, dilution, and stability."""
+    """Extract TTM FCF / SBC-adjusted FCF / FCF conversion, annual stability, and dilution."""
     rev_rows = _extract_annual_series(companyfacts, REVENUE_CONCEPTS, ("USD",))
     ni_rows = _extract_annual_series(companyfacts, NET_INCOME_CONCEPTS, ("USD",))
     ocf_rows = _extract_annual_series(companyfacts, OCF_CONCEPTS, ("USD",))
@@ -387,28 +519,29 @@ def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
 
     ocf_by_end = {row["end"]: row["val"] for row in ocf_rows}
     capex_by_end = {row["end"]: abs(row["val"]) for row in capex_rows}
-    sbc_by_end = {row["end"]: abs(row["val"]) for row in sbc_rows}
-    ni_by_end = {row["end"]: row["val"] for row in ni_rows}
-    shares_by_end = {row["end"]: row["val"] for row in shares_rows}
-
     fcf_ends = sorted(set(ocf_by_end) & set(capex_by_end))
     fcf_values = [ocf_by_end[end] - capex_by_end[end] for end in fcf_ends]
 
+    ocf_ttm = _extract_ttm_flow_map(companyfacts, OCF_CONCEPTS, ocf_rows)
+    capex_ttm = _extract_ttm_flow_map(companyfacts, CAPEX_CONCEPTS, capex_rows, abs_value=True)
+    sbc_ttm = _extract_ttm_flow_map(companyfacts, SBC_CONCEPTS, sbc_rows, abs_value=True)
+    ni_ttm = _extract_ttm_flow_map(companyfacts, NET_INCOME_CONCEPTS, ni_rows)
+    shares_map = _extract_latest_shares_map(companyfacts)
+
+    ttm_fcf_ends = sorted(set(ocf_ttm) & set(capex_ttm))
     fcf_per_share: float | None = None
     sbc_adj_fcf_per_share: float | None = None
     fcf_conversion: float | None = None
 
-    if fcf_ends:
-        latest_end = fcf_ends[-1]
-        latest_fcf = ocf_by_end[latest_end] - capex_by_end[latest_end]
-        latest_shares = shares_by_end.get(latest_end)
+    if ttm_fcf_ends:
+        latest_end = ttm_fcf_ends[-1]
+        latest_fcf = ocf_ttm[latest_end] - capex_ttm[latest_end]
+        latest_shares = shares_map.get(latest_end)
         if latest_shares is not None and latest_shares > 0:
             fcf_per_share = round(latest_fcf / latest_shares, 4)
-            if latest_end in sbc_by_end:
-                sbc_adj_fcf_per_share = round(
-                    (latest_fcf - sbc_by_end[latest_end]) / latest_shares, 4
-                )
-        latest_ni = ni_by_end.get(latest_end)
+            if latest_end in sbc_ttm:
+                sbc_adj_fcf_per_share = round((latest_fcf - sbc_ttm[latest_end]) / latest_shares, 4)
+        latest_ni = ni_ttm.get(latest_end)
         if latest_ni is not None and latest_ni > 0:
             fcf_conversion = round(latest_fcf / latest_ni, 4)
 

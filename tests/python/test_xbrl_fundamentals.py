@@ -379,3 +379,100 @@ def test_compute_share_cagr_3y_normalizes_xbrl_unit_scale_outlier() -> None:
     ]
     expected = round((5_929_576_000.0 / 5_761_291_000.0) ** (1.0 / 3.0) - 1.0, 4)
     assert xbrl_fundamentals._compute_share_cagr_3y(series) == pytest.approx(expected, abs=1e-4)
+
+
+def test_extract_fundamentals_merges_capex_concepts_and_computes_ttm() -> None:
+    # Simulates a filer that tagged FY2022-2023 + 10-Q CapEx as PP&E and FY2024-2025 10-K
+    # CapEx as ProductiveAssets, plus 9M'25 / 9M'26 YTD rows in 10-Q.
+    def _row(form: str, start: str, end: str, filed: str, val: float) -> dict[str, Any]:
+        return {"form": form, "start": start, "end": end, "filed": filed, "val": val}
+
+    facts = {
+        "facts": {
+            "us-gaap": {
+                "RevenueFromContractWithCustomerExcludingAssessedTax": {
+                    "units": {
+                        "USD": [
+                            _row("10-K", "2023-01-01", "2023-12-31", "2024-02-20", 1000.0),
+                            _row("10-K", "2024-01-01", "2024-12-31", "2025-02-20", 1200.0),
+                            _row("10-K", "2025-01-01", "2025-12-31", "2026-02-17", 1500.0),
+                        ]
+                    }
+                },
+                "NetIncomeLoss": {
+                    "units": {
+                        "USD": [
+                            _row("10-K", "2023-01-01", "2023-12-31", "2024-02-20", 200.0),
+                            _row("10-K", "2024-01-01", "2024-12-31", "2025-02-20", 250.0),
+                            _row("10-K", "2025-01-01", "2025-12-31", "2026-02-17", 350.0),
+                            _row("10-Q", "2025-01-01", "2025-09-30", "2025-11-05", 255.0),
+                            _row("10-Q", "2026-01-01", "2026-09-30", "2026-11-04", 380.0),
+                            # Standalone Q3 row must not be mistaken for a YTD row
+                            _row("10-Q", "2026-07-01", "2026-09-30", "2026-11-04", 150.0),
+                        ]
+                    }
+                },
+                "NetCashProvidedByUsedInOperatingActivities": {
+                    "units": {
+                        "USD": [
+                            _row("10-K", "2023-01-01", "2023-12-31", "2024-02-20", 260.0),
+                            _row("10-K", "2024-01-01", "2024-12-31", "2025-02-20", 370.0),
+                            _row("10-K", "2025-01-01", "2025-12-31", "2026-02-17", 440.0),
+                            _row("10-Q", "2025-01-01", "2025-09-30", "2025-11-05", 310.0),
+                            _row("10-Q", "2026-01-01", "2026-09-30", "2026-11-04", 400.0),
+                        ]
+                    }
+                },
+                "PaymentsToAcquirePropertyPlantAndEquipment": {
+                    "units": {
+                        "USD": [
+                            _row("10-K", "2023-01-01", "2023-12-31", "2024-02-20", 20.0),
+                            _row("10-Q", "2025-01-01", "2025-09-30", "2025-11-05", 10.0),
+                            _row("10-Q", "2026-01-01", "2026-09-30", "2026-11-04", 20.0),
+                        ]
+                    }
+                },
+                "PaymentsToAcquireProductiveAssets": {
+                    "units": {
+                        "USD": [
+                            # Overlapping 2023 with different value should keep higher-priority PP&E
+                            _row("10-K", "2023-01-01", "2023-12-31", "2025-02-20", 99.0),
+                            _row("10-K", "2024-01-01", "2024-12-31", "2025-02-20", 15.0),
+                            _row("10-K", "2025-01-01", "2025-12-31", "2026-02-17", 15.0),
+                        ]
+                    }
+                },
+                "ShareBasedCompensation": {
+                    "units": {
+                        "USD": [
+                            _row("10-K", "2025-01-01", "2025-12-31", "2026-02-17", 44.0),
+                            _row("10-Q", "2025-01-01", "2025-09-30", "2025-11-05", 30.0),
+                            _row("10-Q", "2026-01-01", "2026-09-30", "2026-11-04", 38.0),
+                        ]
+                    }
+                },
+                "WeightedAverageNumberOfDilutedSharesOutstanding": {
+                    "units": {
+                        "shares": [
+                            _row("10-K", "2023-01-01", "2023-12-31", "2024-02-20", 100.0),
+                            _row("10-K", "2024-01-01", "2024-12-31", "2025-02-20", 100.0),
+                            _row("10-K", "2025-01-01", "2025-12-31", "2026-02-17", 100.0),
+                            # Single-quarter row (102) and longer YTD row (100) for same end date
+                            _row("10-Q", "2026-07-01", "2026-09-30", "2026-11-04", 102.0),
+                            _row("10-Q", "2026-01-01", "2026-09-30", "2026-11-04", 100.0),
+                        ]
+                    }
+                },
+            }
+        }
+    }
+    res = xbrl_fundamentals.extract_annual_fundamentals(facts)
+    # TTM OCF = 440 + 400 - 310 = 530; TTM CapEx = 15 + 20 - 10 = 25 => TTM FCF = 505
+    # TTM SBC = 44 + 38 - 30 = 52 => TTM SBC-adj FCF = 453
+    # TTM NI = 350 + 380 - 255 = 475
+    # Shares = 100 (YTD preferred over standalone Q3 102)
+    assert res["fcfPerShare"] == pytest.approx(5.05, abs=1e-4)
+    assert res["sbcAdjustedFcfPerShare"] == pytest.approx(4.53, abs=1e-4)
+    assert res["fcfConversion"] == pytest.approx(505.0 / 475.0, abs=1e-4)
+    # Stability still uses annual FCF across all 3 years: [260-20=240, 370-15=355, 440-15=425]
+    assert res["fundamentalStability"]["fcf"] is not None
