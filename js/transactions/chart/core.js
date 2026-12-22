@@ -50,9 +50,8 @@ export function computePercentTickInfo(yMin, yMax) {
 
     for (let retry = 0; retry < maxRetries; retry++) {
         result = generatePercentTicksForSpacing(minValue, maxValue, tickSpacing);
-        const viewTicks = result.ticks.filter(
-            (t) => t >= minValue - tickSpacing * 0.25 && t <= maxValue + tickSpacing * 0.25
-        );
+        const eps = tickSpacing * 1e-6;
+        const viewTicks = result.ticks.filter((t) => t >= minValue - eps && t <= maxValue + eps);
 
         if (viewTicks.length >= minRequiredTicks) {
             break;
@@ -137,10 +136,9 @@ function generateTickSequence(yMin, yMax, initialTickSpacing, maxTicks) {
             ticks.push(rounded);
         }
 
-        // Filter to view range with slight buffer
-        const viewTicks = ticks.filter(
-            (tick) => tick >= yMin - tickSpacing * 0.25 && tick <= yMax + tickSpacing * 0.25
-        );
+        // Filter to view range (tiny FP tolerance so exact boundary ticks are kept)
+        const eps = tickSpacing * 1e-6;
+        const viewTicks = ticks.filter((tick) => tick >= yMin - eps && tick <= yMax + eps);
 
         if (viewTicks.length >= minRequiredTicks) {
             finalTicks = viewTicks;
@@ -161,10 +159,8 @@ function generateTickSequence(yMin, yMax, initialTickSpacing, maxTicks) {
 export function generateConcreteTicks(yMin, yMax, isPerformanceChart, currency, options = {}) {
     if (isPerformanceChart) {
         const percentTickInfo = computePercentTickInfo(yMin, yMax);
-        const margin = percentTickInfo.tickSpacing * 0.25;
-        return percentTickInfo.ticks.filter(
-            (tick) => tick >= yMin - margin && tick <= yMax + margin
-        );
+        const eps = percentTickInfo.tickSpacing * 1e-6;
+        return percentTickInfo.ticks.filter((tick) => tick >= yMin - eps && tick <= yMax + eps);
     }
 
     // maxTicks: compact panes (e.g. the volume subpane) ask for fewer, larger
@@ -541,6 +537,7 @@ export function _renderYAxisSection(
     yScale,
     padding,
     plotWidth,
+    plotHeight,
     isMobile,
     monoFont,
     yMin,
@@ -549,7 +546,24 @@ export function _renderYAxisSection(
     yLabelFormatter
 ) {
     const fontSize = isMobile ? 9 : 11;
-    const selectedTicks = selectYAxisTicks(ticks, yScale, fontSize, isMobile, yMin, yMax, avoidY);
+    const hasPlotBounds = Number.isFinite(plotHeight) && plotHeight >= 0;
+    const minPixelY = padding.top - 0.5;
+    const maxPixelY = padding.top + plotHeight + 0.5;
+    const boundedTicks = hasPlotBounds
+        ? ticks.filter((value) => {
+              const y = yScale(value);
+              return Number.isFinite(y) && y >= minPixelY && y <= maxPixelY;
+          })
+        : ticks;
+    const selectedTicks = selectYAxisTicks(
+        boundedTicks,
+        yScale,
+        fontSize,
+        isMobile,
+        yMin,
+        yMax,
+        avoidY
+    );
     renderYAxis(
         ctx,
         selectedTicks,
@@ -601,6 +615,7 @@ export function drawAxes(
             yScale,
             padding,
             plotWidth,
+            plotHeight,
             isMobile,
             monoFont,
             yMin,

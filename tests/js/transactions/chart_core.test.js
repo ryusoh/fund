@@ -130,7 +130,7 @@ describe('createChartManager', () => {
                 removeEventListener: jest.fn(),
             })),
         };
-        jest.spyOn(document, 'getElementById').mockReturnValue(mockCanvas);
+        jest.spyOn(document, 'getElementById').mockReturnValue(/** @type {any} */ (mockCanvas));
 
         const renderAndCheck = async (type, mockFn, isDrawdownAbs = false) => {
             transactionState.activeChart = type;
@@ -191,7 +191,7 @@ describe('createChartManager', () => {
                 removeEventListener: jest.fn(),
             })),
         };
-        jest.spyOn(document, 'getElementById').mockReturnValue(mockCanvas);
+        jest.spyOn(document, 'getElementById').mockReturnValue(/** @type {any} */ (mockCanvas));
 
         /** @type {any} */
         let rafCallback;
@@ -221,7 +221,7 @@ describe('createChartManager', () => {
                 removeEventListener: jest.fn(),
             })),
         };
-        jest.spyOn(document, 'getElementById').mockReturnValue(mockCanvas);
+        jest.spyOn(document, 'getElementById').mockReturnValue(/** @type {any} */ (mockCanvas));
 
         /** @type {any} */
         let rafCallback;
@@ -288,15 +288,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -345,15 +349,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -402,15 +410,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -459,15 +471,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -516,15 +532,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -573,15 +593,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -630,15 +654,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -687,15 +715,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -744,15 +776,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -801,15 +837,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -858,15 +898,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -915,15 +959,19 @@ describe('createChartManager', () => {
         };
 
         // Let's create a mock that returns an empty object instead of null to prevent undefined errors
-        jest.spyOn(document, 'getElementById').mockImplementation((id) => {
-            if (id === 'runningAmountEmpty') {
-                return { style: { display: '' } };
-            }
-            if (id === 'contributionTimeline') {
-                return { innerHTML: '', style: {} };
-            }
-            return mockCanvas;
-        });
+        jest.spyOn(document, 'getElementById').mockImplementation(
+            /** @type {any} */ (
+                (id) => {
+                    if (id === 'runningAmountEmpty') {
+                        return { style: { display: '' } };
+                    }
+                    if (id === 'contributionTimeline') {
+                        return { innerHTML: '', style: {} };
+                    }
+                    return mockCanvas;
+                }
+            )
+        );
 
         manager.redraw();
 
@@ -1017,6 +1065,24 @@ describe('Minimum Tick Count Verification', () => {
         // We just check if the raw ticks count is sufficient and covers the value
         expect(info.ticks.length).toBeGreaterThanOrEqual(5);
     });
+
+    test.each([
+        ['perf 1..100', 1, 100, true],
+        ['perf -1..87', -1, 87, true],
+        ['val 2..100', 2, 100, false],
+        ['val -180k..180k', -180000, 180000, false],
+        ['val 1.05..2.5', 1.05, 2.5, false],
+    ])(
+        'generateConcreteTicks keeps ticks within [yMin, yMax] for %s',
+        (_label, yMin, yMax, isPct) => {
+            const ticks = generateConcreteTicks(yMin, yMax, isPct, 'USD');
+            expect(ticks.length).toBeGreaterThan(0);
+            for (const tick of ticks) {
+                expect(tick).toBeGreaterThanOrEqual(yMin);
+                expect(tick).toBeLessThanOrEqual(yMax);
+            }
+        }
+    );
 });
 
 describe('Filtered Balance Series Fallback Price Mechanism', () => {
@@ -1346,6 +1412,63 @@ describe('drawAxes Y-Axis Label Clipping Prevention', () => {
         // The y for yMax (100) would be padding.top (50), halfTextHeight ~= 5.5
         // So y - halfTextHeight = 50 - 5.5 = 44.5, which is > 2, so should use 'middle'
         expect(textBaselineValues.every((baseline) => baseline === 'middle')).toBe(true);
+    });
+
+    test('never draws y-axis gridlines or labels outside [padding.top, padding.top + plotHeight] on mobile or desktop', () => {
+        const padding = { top: 20, right: 20, bottom: 40, left: 60 };
+        const plotWidth = 300;
+        const plotHeight = 200;
+        const minTime = Date.now() - 86400000;
+        const maxTime = Date.now();
+        const yMin = 0;
+        const yMax = 100;
+        const xScale = (time) =>
+            padding.left + ((time - minTime) / (maxTime - minTime)) * plotWidth;
+        // Intentionally offset the scale to simulate a mismatched/non-linear scale
+        const oversizedYScale = (value) =>
+            padding.top + plotHeight - ((value - yMin) / (yMax - yMin)) * plotHeight + 12;
+
+        const originalInnerWidth = window.innerWidth;
+        try {
+            for (const width of [390, 1280]) {
+                window.innerWidth = width;
+                mockCtx.moveTo.mockClear();
+                mockCtx.lineTo.mockClear();
+                mockCtx.fillText.mockClear();
+
+                const result = drawAxes(
+                    mockCtx,
+                    padding,
+                    plotWidth,
+                    plotHeight,
+                    minTime,
+                    maxTime,
+                    yMin,
+                    yMax,
+                    xScale,
+                    oversizedYScale,
+                    (value) => `${value}`,
+                    false,
+                    { drawXAxis: false, drawYAxis: true }
+                );
+
+                expect(result.selectedTicks.length).toBeGreaterThan(0);
+                for (const [, y] of mockCtx.moveTo.mock.calls) {
+                    expect(y).toBeGreaterThanOrEqual(padding.top - 0.5);
+                    expect(y).toBeLessThanOrEqual(padding.top + plotHeight + 0.5);
+                }
+                for (const [, , y] of mockCtx.fillText.mock.calls) {
+                    expect(y).toBeGreaterThanOrEqual(padding.top - 0.5);
+                    expect(y).toBeLessThanOrEqual(padding.top + plotHeight + 0.5);
+                }
+                for (const tick of result.selectedTicks) {
+                    expect(tick.y).toBeGreaterThanOrEqual(padding.top - 0.5);
+                    expect(tick.y).toBeLessThanOrEqual(padding.top + plotHeight + 0.5);
+                }
+            }
+        } finally {
+            window.innerWidth = originalInnerWidth;
+        }
     });
 });
 
