@@ -231,9 +231,13 @@
             "How will Stage 3 Xinpinmu 1P/self-operated expansion and rural logistics subsidies affect consolidated gross margin, inventory balances, and overseas fulfillment unit economics?",
             "Can the Temu research assumptions be corroborated: roughly RMB 100B cumulative investment, 2027 breakeven, average annual US$5B profit in 2028-2030, and full payback by 2030?",
             "Does domestic Pinduoduo actually sustain 1-2pp annual market-share gains toward ~40%, and does Xinpinmu establish repeatable private-label unit economics within five years?",
+            "Can Duoduo Grocery's raw-research claims of RMB 350B annual GMV, category leadership, and >30% 2026 growth be corroborated, and can its traffic benefit coexist with positive contribution margin after fulfillment?",
+            "Did low-ROI smart-coupon contraction and reallocation to impressions drive Q3/Q4 domestic ad growth, and is any Q4 overseas ad recovery independently observable rather than inferred from DSA remediation?",
+            "Can Temu's US$78B/US$100B/US$120B 2025-2027 GMV path, 70%/20%/10% semi-/full-managed/POP mix target, and merchant ad/return burdens be corroborated beyond the single European merchant sample?",
+            "Will Xinpinmu launch domestically by 2027 Q2/Q3, is the current brand/white-label mix really 45%/55%, and what caused the poor Bemuno trials in Canada and Japan?",
             "What threshold of balance-sheet cash will trigger an inaugural buyback or dividend policy?"
         ],
-        "as_of": "2026-12-22T18:10:00Z",
+        "as_of": "2026-12-23T02:19:51+08:00",
         "thesis_intact_probability": 0.6
     },
     "reviewed_filings": [
@@ -307,7 +311,7 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether domestic ad monetization sustains HSD+ growth after Q3 2026's +12.1% YoY."
+            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether domestic ad monetization sustains HSD+ growth after Q3 2026's +12.1% YoY. The 2026-12-23 raw-research central estimate is ~+10%, with an unverified hypothesis that smart-coupon contraction and overseas ad recovery help; the registered >=8% threshold and model-assigned p=0.65 are unchanged."
         },
         {
             "id": "pdd-q4-2026-gaap-opm-floor",
@@ -318,6 +322,36 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether Q3 2026's 28.8% GAAP OPM / S&M discipline holds through Q4 peak promotion spend."
+        },
+        {
+            "id": "pdd-q4-2026-operating-profit-growth",
+            "claim": "PDD Q4 2026 GAAP operating profit grows >= 20.0% YoY",
+            "target_date": "2027-03-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Raw research on 2026-12-23 estimates ~20% YoY growth on ~10% Online Marketing growth and lower marketing expense. The >=20% threshold and p=0.60 are model-assigned calibration choices, not company guidance; the separate >=22% GAAP OPM forecast remains active."
+        },
+        {
+            "id": "pdd-temu-breakeven-2027",
+            "claim": "Temu achieves annual EBITDA breakeven across major developed markets in FY2027",
+            "target_date": "2027-12-31",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Raw research says 2026 remains loss-making, 2027 reaches breakeven, 2028 begins profit contribution, and 2030 recovers cumulative investment since 2022. Probability p=0.55 is model-assigned rather than user-supplied or company guidance. Single-segment opacity requires resolution from explicit management disclosure or a clearly labeled FY2027 20-F Non-PRC proxy."
+        },
+        {
+            "id": "pdd-xinpinmu-domestic-launch-2027",
+            "claim": "PDD commercially launches Xinpinmu self-operated/private-label retail in mainland China by 2027-09-30",
+            "target_date": "2027-09-30",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Raw research gives a 2027 Q2/Q3 domestic launch window and positions self-operation as the long-term domestic/overseas focus. Probability p=0.55 is model-assigned; poor Bemuno tests in Canada and Japan are explicit execution counter-evidence. A limited test without commercial availability does not resolve this as true."
         },
         {
             "id": "pdd-q4-2026-gm-xinpinmu-floor",
@@ -622,6 +656,25 @@
                 "Apply parameter_proposals H-model exit P/Es or macro probability tilt (rejected: assumed_default q_fcf=80% over-credits cash conversion for a zero-payout VIE, and no new Bear-risk resolution justifies changing 17%/55%/28%).",
                 "Promote Temu research estimates, SHEIN margins, or domestic share estimates into verified segment drivers (rejected: no new primary segment disclosure; retained as labeled author assumptions and open research questions).",
                 "Raise position.constraints.maxWeight above 15% (rejected: human-owned risk boundary remains untouched despite higher expected CAGR)."
+            ],
+            "expected_outcomes": {
+                "three-business ladder executes with domestic share gains and Temu payback": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "high-end three-business execution OR capital return unlocks ~$279 TV": 0.17
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Operating-research update without another valuation uplift after the same-day three-business-ladder re-underwriting. Added Duoduo Grocery as a traffic-frequency feeder rather than a profit engine (raw claims: category leadership, ~RMB 350B annual GMV, >30% 2026 growth); standard-product subsidies as a trust/habit flywheel with diminishing acquisition efficiency and gradual-exit conditions; and the unverified hypothesis that low-ROI smart-coupon contraction shifted Q3 merchant budgets to impressions. Raw Q4 central estimates are ~10% Online Marketing growth and ~20% GAAP operating-profit growth. EC primary evidence verifies only the Oct 26 five-part DSA risk-assessment action plan, four-month implementation and independent audit—not an ad suspension/restoration; Nov 17 Art. 35 preliminary findings remain active. Temu raw targets are US$78B/US$100B/US$120B GMV in 2025/2026/2027, FY2027 developed-market breakeven and 70%/20%/10% semi-/full-managed/POP mix. A single European merchant's ~12% ad budget, 45%/55% paid/natural orders, Y1/Y2 fulfillment economics and 16% normal returns are directional only; semi-managed shifts inventory, returns and ad costs to merchants. Xinpinmu receives a raw 2027 Q2/Q3 domestic launch checkpoint, while poor Bemuno Canada/Japan trials remain direct execution counter-evidence. Added model-assigned forecasts pdd-q4-2026-operating-profit-growth (>=20%, p=0.60), pdd-temu-breakeven-2027 (p=0.55), and pdd-xinpinmu-domestic-launch-2027 (by 2027-09-30, p=0.55); retained Q4 Online Marketing >=8% at p=0.65 with ~10% raw central estimate. Scenarios 17%/55%/28%, EPS CAGRs 15%/12%/0.7%, Base nearTermCagr 13.5%, exit P/Es 14.4x/11.4x/8.5x, thesis_intact_probability 0.60 and human-owned maxWeight 0.15 are unchanged.",
+            "alternatives_rejected": [
+                "Raise growth, scenario probabilities, or exit P/Es again on undisclosed research targets and a single merchant sample (rejected: the prior same-day update already capitalized the three-business ladder; these observations need company-level corroboration).",
+                "Treat the EC's acceptance of Temu's DSA action plan as proof that advertising was restored or Article 35 risk was resolved (rejected: the official release covers risk-assessment remediation only, and the separate preliminary findings remain active).",
+                "Ignore Bemuno's poor trials, Duoduo Grocery's fulfillment economics, or semi-managed merchants' inventory/return/ad burdens (rejected: these are direct two-sided tests of private-label execution and sustainable Temu monetization).",
+                "Raise position.constraints.maxWeight above 15% (rejected: human-owned risk boundary remains untouched)."
             ],
             "expected_outcomes": {
                 "three-business ladder executes with domestic share gains and Temu payback": 0.55,

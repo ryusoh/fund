@@ -25,7 +25,8 @@
 - Core business / segments:
     - Pinduoduo (China domestic value e-commerce): social, gamified, ultra-low-price marketplace focused on lower-tier cities, groceries, and C2M (factory-to-consumer) model; the current cash engine and share-gain compounding base.
     - Temu (global cross-border e-commerce): “global dollar store” app exporting low-priced goods from Chinese/Asian manufacturers to >80 overseas markets (US, EU, LatAm, SEA, etc.); the middle growth layer, shifting from full-managed to semi-managed/local fulfillment.
-    - Xinpinmu (`新拼姆`, supply-chain and private-label/self-operated initiative): the long-duration third layer, with smaller “Other” initiatives (agri supply chain, ecosystem funds) around it.
+    - Duoduo Grocery (community group-buy): a peripheral demand-frequency and main-site traffic feeder rather than the core profit engine. Raw research claims category leadership after Meituan's exit, roughly `RMB 350B` annual GMV and `>30%` 2026 GMV growth, but low-margin groceries/staples plus time-sensitive fulfillment make near-term profit visibility poor; no earnings contribution is underwritten.
+    - Xinpinmu (`新拼姆`, supply-chain and private-label/self-operated initiative): the long-duration third layer and prospective domestic/overseas strategic focus, with smaller “Other” initiatives (agri supply chain, ecosystem funds) around it. Raw research reports poor early Bemuno self-operated tests in Canada and Japan, a direct execution counterweight to the online-Costco option.
 - Geography / customer concentration:
     - Revenue today still predominantly China (Pinduoduo).
     - Temu rapidly increasing contribution from US, Europe and other overseas markets.
@@ -64,6 +65,7 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
     - C2M supply chain integration connecting manufacturers directly to consumers.
     - Strong product and growth execution (viral gamification, social commerce, high app engagement).
     - **Operating compounding over price-war compounding:** subsidies alone are not treated as a durable moat. The long-term advantage is the accumulation of merchant density, logistics coordination, demand data, product selection, and disciplined execution, which can raise share and profit together rather than buying unprofitable GMV.
+    - **Standard-product subsidy → trust → habit flywheel:** branded, standardized goods have low quality/specification ambiguity, so subsidies can efficiently induce Alibaba/JD-loyal users to try PDD and then build trust through repeated satisfactory transactions. The strategic objective is cross-category frequency and retention, not permanent price leadership. The flywheel weakens as incremental spending per newly acquired user rises; an eventual exit requires users to approach the author's roughly `1B` potential ceiling, high purchase frequency in unsubsidized/non-standard goods, and a gradual rather than abrupt subsidy withdrawal.
 - Moat durability:
     - Likely durable in China’s value segment over 5–10 years due to:
         - Deep supplier relationships and data on demand.
@@ -85,6 +87,9 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
         - Currently negative unit economics (shipping, subsidies, marketing).
         - Goal is to move towards breakeven via higher repeat purchase, better logistics, and higher merchant monetization.
         - **Author underwriting, not company guidance:** roughly RMB 100B cumulative investment through a 2027 breakeven, followed by average annual profit of US$5B in 2028–2030 (low early, high later) and cumulative payback by 2030. The SHEIN comparison supports investigating structurally attractive cross-border margins, but no verified SHEIN segment accounts establish that Temu’s margin will exceed the domestic main site’s.
+        - **Merchant economics are not platform economics:** one raw-research merchant allocates roughly `12%` of semi-managed GMV to advertising (potentially `12.5%` in 2027), with paid orders at `45%` versus `55%` natural. Semi-managed fulfillment can raise delivery speed and price realization, but shifts inventory, returns, and customer-acquisition costs to merchants; rising merchant ad load is not automatically sustainable platform take-rate expansion.
+    - Duoduo Grocery:
+        - Treat GMV/share gains as traffic and retention benefits until contribution profit after picking, time-sensitive fulfillment, spoilage, and subsidies is demonstrated. Low gross-margin food/staples economics mean category leadership alone does not establish value creation.
 - Returns on capital:
     - Historically very high ROE and ROIC in domestic business (light capex, high margin), with the 9M 2026 `+386% YTD` jump in net PP&E and software (`+RMB 5.05B`) aligning with reported outright cash office-building purchases in Xiong'an and Shanghai (Lujiazui DBS Tower ~RMB 3.3B, Hongqiao T5 ~RMB 1.3B; pending FY2026 20-F cash-flow audit). Management's March 2026 Stage 3 RMB 100B 3-year supply-chain and private-label (`新拼姆`) push introduces potential 1P/inventory complexity.
     - Strong domestic capital-allocation discipline: scaled back Duoduo Grocery early when ROI disappointed (focusing on next-day pickup) and sat out the 2025 China instant-retail / food-delivery subsidy war.
@@ -145,6 +150,15 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
 - **Xinpinmu — long-duration private-label option:** Allow five years of supply-chain and self-operated brand development before requiring material profit. Costco, Walmart, ALDI, and Pangdonglai demonstrate the strategic value of private labels in retail generally, but they do not prove PDD can reproduce that model online; successful execution would be a slow, operationally intensive path toward an online Costco rather than a near-term earnings input.
 - **Consolidated bridge:** Starting from the author's estimated `US$19B–20B` domestic main-site operating profit, the three layers support `10%–12%` revenue growth and `12%–15%` operating-profit growth over a sustained period. These are underwriting ranges, not reported segment figures or company guidance; the model converts them conservatively into Base near-term/fade EPS growth of `13.5% / 12.0%`, after tax, dilution, Xinpinmu drag, and no buyback support.
 
+#### Operating-research detail (raw notes, 2026-12-23; unverified unless stated)
+
+- **Domestic advertising mechanism:** The author's interpretation is that Q3's stronger advertising growth reflected reallocation away from low-ROI smart coupons toward impressions, not a deliberate take-rate increase: merchants set an overall ROI target and the platform allocates among coupons and exposure. This is a hypothesis to test against Q4 disclosure, not a company-confirmed mechanism.
+- **Q4 2026 setup:** Raw research estimates Europe at `35%–40%` of overseas activity and attributes an overseas advertising recovery to Temu's DSA remediation, producing a central estimate of roughly `+10%` consolidated Online Marketing growth, lower marketing expense, and roughly `+20%` YoY operating-profit growth. The [European Commission's October 26 release](https://digital-strategy.ec.europa.eu/en/news/commission-accepts-temus-corrective-measures-terminate-breach-digital-services-act) verifies acceptance of a five-measure risk-assessment action plan, four-month implementation, an interim assessment through November 30, and an independent audit. It does **not** verify that an advertising system was suspended or restored, and the separate November 17 Article 35 preliminary breach findings remain active.
+- **Temu scale and fulfillment path:** Raw research gives GMV of roughly `US$78B` in 2025, `US$100B` in 2026, and a `US$120B` 2027 target; 2026 remains loss-making, 2027 is the breakeven target, 2028 begins profit contribution, and 2030 is the cumulative-payback objective. Next year's core Europe/US mix is estimated at `70%` semi-managed, `20%` full-managed, and `10%` POP. These remain targets rather than company guidance, and current priority is still GMV/market development rather than tight cost harvesting.
+- **Single-merchant European sample — directional only:** Small-parcel full-managed mix moved `22% → 9%`, ocean-freight full-managed `12% → 17%`, and semi-managed `59% → 69%`. Y1 local-stock delivery takes roughly `1–3 days` and supports prices around `85%` of Amazon; Y2 consolidated-air fulfillment takes `7–14 days` and supports roughly `80%`. Y1 carries overseas inventory/markdown risk; Y2 avoids that inventory but normal returns of roughly `16%` (some categories `>30%`) may be liquidated near `€2/kg`. This is one merchant's experience, not a Temu-wide mix or return-rate estimate.
+- **Price and assortment differentiation:** The same sample prices mid/high-end Temu apparel near `80%` of Amazon and basic T-shirts near `60%`, with assortment overlap falling from an initial `70%–80%` to roughly `27%`. Faster Temu price convergence, different customer cohorts, and platform-specific product development would support durability, but the sample cannot establish repeat purchase or market-wide pricing power.
+- **Xinpinmu sequencing:** Raw research gives a domestic launch window of `2027 Q2/Q3`, with brands near `45%` and white-label goods near `55%` of the current mix. Self-operation may bypass brand/platform conflicts in selected categories and becomes the main long-term experiment domestically and overseas. The failed early Bemuno tests mean no private-label profit is recognized before assortment, inventory, returns, and repeat-purchase economics are proven.
+
 ### 3.2 Risk map and thesis killers
 
 - Structural risks:
@@ -153,7 +167,9 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
     - EU Digital Services Act (DSA) enforcement: €200M fine under DSA Art. 34 (May 28, 2026) followed by Nov 17, 2026 preliminary breach findings under DSA Art. 35 carrying fine exposure up to 6% of worldwide annual turnover and structural compliance mandates.
     - Structural competition from Alibaba/JD/Douyin domestically and Amazon/Shein/TikTok Shop globally.
 - Financial risks:
-    - Temu losses persist under local-to-local warehousing (after FY2025 Non-PRC pre-tax loss and elevated DTA valuation allowance), while Stage 3 `新拼姆` 1P/self-operated expansion adds inventory and execution risk amid overseas merchant-supply scarcity vs. Amazon.
+    - Temu losses persist under local-to-local warehousing (after FY2025 Non-PRC pre-tax loss and elevated DTA valuation allowance), while Stage 3 `新拼姆` 1P/self-operated expansion adds inventory and execution risk amid overseas merchant-supply scarcity vs. Amazon. Poor Bemuno trials in Canada and Japan are direct raw-research evidence against assuming private-label execution competence.
+    - Semi-managed migration can improve delivery and price realization while transferring inventory, returns, and advertising burdens to merchants; excessive ad load or unsellable Y1/Y2 inventory could weaken merchant supply even if near-term platform monetization rises.
+    - Duoduo Grocery's reported scale/share gains may remain economically peripheral if low grocery gross margins and fulfillment costs keep contribution profit negative.
     - Tightening domestic S&M-to-growth trade-off forcing either subsidy re-escalation or stalled consolidated top-line growth.
     - PRC tax-rate cliff: both core PRC entities (`Shanghai Xunmeng` and `Walnut Street Shanghai`) hold preferential 15% HNTE tax rates expiring in 2026.
     - Unhedged FX exposure on offshore/onshore cash balances and volatile non-operating investment marks.
@@ -324,6 +340,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 - Commentary:
     - Under the calibrated 5-year three-state scenarios (Bull 17% / Base 55% / Bear 28%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
     - Risk comes primarily from exogenous trade/regulatory policy, tax-rate renewal, and governance/capital-allocation opacity rather than financial leverage.
+    - **Author's long-term EPS floor:** require forward P/E below `15×`, probability above `50%` of five-year EPS CAGR of at least `7%`, and probability above `95%` that FY2031 EPS exceeds today's level; EPS and per-share FCF are expected to remain close over time. The existing scenarios satisfy the first two conditions, while all three modeled EPS paths are non-negative and unmodeled tail risks prevent treating the last threshold as a mathematically verified probability. This is a portfolio guardrail, not a reason to change growth, probabilities, or exit multiples.
 
 ---
 
@@ -365,12 +382,19 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
         - Active buyers and purchase frequency.
         - GMV growth and category mix.
         - Take rate and merchant adoption metrics.
+        - Separate advertising growth into paid impressions, coupon allocation, and any disclosed take-rate change; test whether smart-coupon contraction really explains Q3/Q4 strength.
+        - Track branded-standard-product subsidy efficiency through new-customer spend, repeat frequency in unsubsidized/non-standard categories, and progress toward a gradual subsidy exit.
+    - Duoduo Grocery:
+        - GMV growth/share only alongside contribution margin after fulfillment, spoilage, and subsidies; test whether its main-site traffic benefit justifies continued losses.
     - Temu:
         - App download ranks, active users, GMV trend by region (via third-party data if PDD doesn’t disclose).
         - User retention and repeat order behavior (any disclosed metrics or proxies).
-        - Evidence against the author's milestones: cumulative investment approaching `RMB 100B`, `2027` breakeven, average `US$5B` annual profit in `2028–2030`, and full payback by `2030`; reconcile full-managed to semi-managed mix before comparing reported revenue.
+        - Raw-research checkpoints: `US$100B` 2026 GMV, `US$120B` 2027 target, 2027 developed-market breakeven, average `US$5B` annual profit in `2028–2030`, and full payback by `2030`; reconcile full-managed to semi-managed mix before comparing reported revenue.
+        - Track semi-/full-managed/POP mix against the raw `70%/20%/10%` core-market checkpoint, merchant ad budget versus the single-sample `~12%` of GMV, paid/natural orders, Y1/Y2 delivery times, inventory markdowns, returns, and merchant attrition.
+        - Separate verified DSA remediation milestones from the unverified claim that European advertising systems were suspended and restored.
     - Xinpinmu:
         - Private-label repeat purchase, SKU productivity, return rates, inventory turns, obsolescence, working-capital intensity, and gross margin after fulfillment.
+        - Verify the raw `2027 Q2/Q3` domestic launch window and whether Bemuno's Canada/Japan weaknesses are corrected before expanding categories or countries.
         - A five-year proof window before material profit is required; earlier margin or inventory deterioration remains a warning rather than being excused as “long-term investment.”
 - Financials:
     - Consolidated revenue growth rate and trend.
@@ -409,6 +433,16 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 - Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-23 – Operating Research: Grocery, Temu Merchant Economics & Xinpinmu Launch
+
+- **Classification & key insight:** **Base / operationally informative, no additional valuation uplift.** The research sharpens how the existing three-business ladder could work, but one-merchant observations and undisclosed research targets cannot be capitalized as company-wide economics immediately after the prior growth re-underwriting.
+- **Domestic engine:** Duoduo Grocery is explicitly peripheral to profit but potentially valuable for purchase frequency and main-site traffic; raw claims of category leadership, roughly `RMB 350B` annual GMV, and `>30%` 2026 growth remain unverified. Standard-product subsidies are framed as a trust/habit acquisition flywheel for Alibaba/JD-loyal users, with rising incremental acquisition cost and explicit exit conditions rather than a permanent price war. Q3 ad strength is hypothesized to reflect low-ROI smart-coupon contraction and budget reallocation to impressions, not a deliberate take-rate increase.
+- **Q4 2026 checkpoints:** Raw central estimates are roughly `+10%` Online Marketing growth, continued S&M restraint, and `+20%` YoY operating-profit growth. The EC's October 26 acceptance of Temu's five-part DSA risk-assessment action plan is officially verified, including four-month implementation and independent audit; an advertising suspension/restoration is not verified, and November 17 Article 35 preliminary findings remain unresolved.
+- **Temu execution path:** Raw targets are `US$78B / US$100B / US$120B` GMV in 2025/2026/2027, 2027 developed-market breakeven, 2028 profit contribution, and 2030 cumulative payback; next year's core-market mix is estimated at `70%` semi-managed / `20%` full-managed / `10%` POP. A single merchant's `~12%` ad budget, `45%/55%` paid/natural orders, Y1/Y2 delivery and price realization, and changing fulfillment mix explain the mechanism but are not Temu-wide facts. Semi-managed shifts inventory, returns, and ad costs to merchants; Y1 stock risk and Y2 returns (`~16%` normal, some categories `>30%`, possible `€2/kg` liquidation) are explicit counter-evidence to effortless margin expansion.
+- **Xinpinmu:** The new strategic focus is self-operation in selected categories where brand/platform conflict limits branded supply, with raw brand/white-label mix near `45%/55%` and a domestic `2027 Q2/Q3` launch window. Poor Bemuno tests in Canada and Japan are retained as direct execution disconfirmation; five-year optionality does not justify near-term profit credit.
+- **Scenario & calibration impact:** Bull/Base/Bear probabilities (`17%/55%/28%`), EPS CAGRs (`15%/12%/0.7%`), Base near-term growth (`13.5%`), exit P/Es (`14.4×/11.4×/8.5×`), `thesis_intact_probability = 0.60`, and human-owned `maxWeight = 0.15` are unchanged. Added model-assigned binary forecasts for Q4 GAAP operating-profit growth `>=20%` (`p = 0.60`), FY2027 Temu developed-market EBITDA breakeven (`p = 0.55`), and domestic Xinpinmu launch by `2027-09-30` (`p = 0.55`); retained the Q4 Online Marketing `>=8%` forecast (`p = 0.65`) while noting the raw `~10%` central estimate. The author's `>=7%` five-year EPS CAGR with `>50%` probability and higher-FY2031-EPS guardrails are compatible with the current scenario structure.
+- **Action:** **HOLD** (`0` shares changed; human-owned `15%` cap unchanged). Next review: `2027-03-31`, with Q4 ad/profit realization, Temu 2027 breakeven evidence, merchant economics, and Xinpinmu launch/inventory KPIs as the research queue.
 
 #### 2026-12-23 – Three-Business Ladder Re-Underwriting (Base `12.44%/8.6% → 13.5%/12.0%`; Bull `14% → 15%`)
 
@@ -560,6 +594,10 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
     - Impact of Stage 3 `新拼姆` 1P/self-operated expansion and rural logistics subsidies on consolidated gross margin, inventory balances, and overseas fulfillment unit economics.
     - Corroborate the Temu research assumptions: roughly RMB 100B cumulative investment, 2027 breakeven, average annual US$5B profit in 2028–2030, full payback by 2030, and the claimed margin comparison with SHEIN.
     - Verify whether domestic Pinduoduo sustains 1–2pp annual market-share gains toward ~40%, and whether Xinpinmu establishes repeatable online private-label unit economics within five years.
+    - Verify Duoduo Grocery's claimed `RMB 350B` annual GMV, category leadership, `>30%` 2026 growth, and whether its traffic benefit can eventually coexist with positive contribution margin after fulfillment.
+    - Test whether low-ROI smart-coupon contraction and reallocation to impressions explain domestic Q3/Q4 ad growth, and whether any Q4 overseas ad recovery is independently observable rather than inferred from DSA remediation.
+    - Corroborate Temu's `US$78B / US$100B / US$120B` GMV path, core-market `70%/20%/10%` semi-/full-managed/POP target, and merchant-level ad/return burdens beyond the single European sample.
+    - Verify Xinpinmu's `2027 Q2/Q3` domestic launch, current `45%/55%` brand/white-label mix, and the causes/remediation of poor Bemuno trials in Canada and Japan.
     - What internal cash threshold or governance change, if any, will trigger an inaugural share repurchase or dividend program.
 - Planned research:
     - Read the verbatim Q3 2026 earnings call transcript once available to resolve quarantined call Q&A items (Q3 2026 Form 6-K `0001104659-26-130116` confirmed 100% parity on EDGAR on 2026-12-01).
