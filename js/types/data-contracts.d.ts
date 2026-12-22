@@ -59,6 +59,18 @@ export interface AnalysisIndexPayload {
     [key: string]: unknown;
 }
 
+export interface GuidanceHistoryItem {
+    fiscalYear: number;
+    initialGuideGrowth: number;
+    actualGrowth?: number | null;
+    initialGuideRevB?: number | null;
+    actualRevB?: number | null;
+    status?: "actual" | "raised_guide" | "open";
+    sourceUrl?: string | null;
+    notes?: string | null;
+    [key: string]: unknown;
+}
+
 export interface EpsAdjustment {
     id: string;
     item: string;
@@ -217,6 +229,7 @@ export interface AnalysisTickerPayload {
     }>;
     predictions: Record<string, unknown>[];
     decision_journal: Record<string, unknown>[];
+    guidance_history?: GuidanceHistoryItem[];
     [key: string]: unknown;
 }
 

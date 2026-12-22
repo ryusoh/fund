@@ -17,6 +17,10 @@ from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
+from scripts.analysis.guidance_calibration import (
+    evaluate_guidance_calibration,
+    format_guidance_brief_line,
+)
 from scripts.analysis.kelly_math import (
     DEFAULT_DRAWDOWN_TOLERANCE,
     DEFAULT_MAX_DRAWDOWN,
@@ -1739,6 +1743,7 @@ def analyze_ticker_gap(
     )
     scen_eig, driver_eig = _rank_eig_sensitivities(outcomes, valuation, float(inputs["horizon"]))
     terminal_peg_eval = evaluate_terminal_peg(config)
+    guidance_cal = evaluate_guidance_calibration(config)
     return {
         "symbol": sym,
         "name": str(config.get("name") or sym),
@@ -1748,6 +1753,7 @@ def analyze_ticker_gap(
         "effectiveEps": inputs["eps"],
         "forwardEps": inputs["forwardEps"],
         "consensus": _dict(_dict(config, "market"), "consensus") or None,
+        "guidanceCalibration": guidance_cal,
         "horizon": inputs["horizon"],
         "kellyScale": inputs["kellyScale"],
         "currentWeight": w_curr,
@@ -2005,6 +2011,9 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             c_parts.append(f"{label} EPS {eps_s}{n_s}{rev_s}{rg_s}")
         if c_parts:
             lines.append(f"Street Consensus: {' | '.join(c_parts)}")
+    guidance_cal = report.get("guidanceCalibration")
+    if isinstance(guidance_cal, dict):
+        lines.append(format_guidance_brief_line(guidance_cal))
     lines.extend(_format_hygiene_lines(report["hygieneFlags"], kelly_label=kelly_label))
     lines.extend(_format_inversion_lines(report, kelly_label=kelly_label))
     lines.extend(_format_epistemic_lines(report))

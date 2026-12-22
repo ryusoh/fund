@@ -843,5 +843,57 @@
             "review_date": "2027-02-15",
             "artifact_path": "docs/thesis/ANET.md"
         }
+    ],
+    "guidance_history": [
+        {
+            "fiscalYear": 2023,
+            "initialGuideGrowth": 0.25,
+            "actualGrowth": 0.338,
+            "initialGuideRevB": 5.4766,
+            "actualRevB": 5.8602,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000013/anet-20251231.htm",
+            "notes": "Initial FY2023 revenue growth guide ~25% vs realized 33.8% ($5.8602B)."
+        },
+        {
+            "fiscalYear": 2024,
+            "initialGuideGrowth": 0.11,
+            "actualGrowth": 0.195,
+            "initialGuideRevB": 6.5048,
+            "actualRevB": 7.0031,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000013/anet-20251231.htm",
+            "notes": "Initial FY2024 revenue growth guide 10-12% (11% midpoint) vs realized 19.5% ($7.0031B)."
+        },
+        {
+            "fiscalYear": 2025,
+            "initialGuideGrowth": 0.16,
+            "actualGrowth": 0.286,
+            "initialGuideRevB": 8.1236,
+            "actualRevB": 9.0057,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000013/anet-20251231.htm",
+            "notes": "Initial FY2025 revenue growth guide 15-17% (16% midpoint) vs realized 28.6% ($9.0057B)."
+        },
+        {
+            "fiscalYear": 2026,
+            "initialGuideGrowth": 0.25,
+            "actualGrowth": 0.48,
+            "initialGuideRevB": 11.2571,
+            "actualRevB": 13.3,
+            "status": "raised_guide",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm",
+            "notes": "Initial FY2026 guide ~25% vs fourth-raised Q3'26 full-year guide ~$13.3B (~48%); weight 0.5 until FY2026 10-K actual."
+        },
+        {
+            "fiscalYear": 2027,
+            "initialGuideGrowth": 0.39,
+            "actualGrowth": null,
+            "initialGuideRevB": 18.5,
+            "actualRevB": null,
+            "status": "open",
+            "sourceUrl": "https://s21.q4cdn.com/861911615/files/doc_financials/2026/q3/Arista_Supplemental_Presentation_2027_Outlook.pdf",
+            "notes": "Initial FY2027 outlook 38-40% growth (~$18.5B, 39% midpoint) from Arista 2027 Outlook presentation p15."
+        }
     ]
 }

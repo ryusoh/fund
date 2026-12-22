@@ -256,9 +256,31 @@
         "decision_journal": {
             "type": "array",
             "items": { "type": "object" }
+        },
+        "guidance_history": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/GuidanceHistoryItem" }
         }
     },
     "$defs": {
+        "GuidanceHistoryItem": {
+            "type": "object",
+            "required": ["fiscalYear", "initialGuideGrowth"],
+            "additionalProperties": true,
+            "properties": {
+                "fiscalYear": { "type": "integer" },
+                "initialGuideGrowth": { "type": "number" },
+                "actualGrowth": { "type": ["number", "null"] },
+                "initialGuideRevB": { "type": ["number", "null"] },
+                "actualRevB": { "type": ["number", "null"] },
+                "status": {
+                    "type": "string",
+                    "enum": ["actual", "raised_guide", "open"]
+                },
+                "sourceUrl": { "type": ["string", "null"] },
+                "notes": { "type": ["string", "null"] }
+            }
+        },
         "EpsAdjustment": {
             "type": "object",
             "required": ["id", "item", "period", "direction", "adjust", "fact_status"],

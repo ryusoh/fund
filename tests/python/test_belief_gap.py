@@ -859,3 +859,43 @@ def test_owner_fcf_quality_avoids_annual_vs_ttm_period_mismatch() -> None:
     leg_q, leg_src = belief_gap._resolve_owner_fcf_quality(legacy_cfg)
     assert leg_src == "sbc_fcf_ratio"
     assert leg_q == pytest.approx(0.60)
+
+
+def test_guidance_calibration_surfaces_in_belief_gap_report() -> None:
+    cfg = _make_config(symbol="GDT", price=100.0, eps=5.0)
+    base_rep = belief_gap.analyze_ticker_gap("GDT", {"GDT": cfg}, {}, {}, as_of=date(2026, 12, 22))
+    assert base_rep["guidanceCalibration"] is None
+    assert "Guidance Realization" not in belief_gap.format_ticker_report(base_rep)
+
+    cfg["guidance_history"] = [
+        {
+            "fiscalYear": 2024,
+            "initialGuideGrowth": 0.11,
+            "actualGrowth": 0.195,
+            "status": "actual",
+        },
+        {
+            "fiscalYear": 2025,
+            "initialGuideGrowth": 0.16,
+            "actualGrowth": 0.286,
+            "status": "actual",
+        },
+        {
+            "fiscalYear": 2026,
+            "initialGuideGrowth": 0.25,
+            "actualGrowth": 0.48,
+            "status": "raised_guide",
+        },
+        {
+            "fiscalYear": 2027,
+            "initialGuideGrowth": 0.39,
+            "actualGrowth": None,
+            "status": "open",
+        },
+    ]
+    rep = belief_gap.analyze_ticker_gap("GDT", {"GDT": cfg}, {}, {}, as_of=date(2026, 12, 22))
+    assert rep["guidanceCalibration"] is not None
+    assert rep["guidanceCalibration"]["regime"] == "SANDBAGGER"
+    text = belief_gap.format_ticker_report(rep)
+    assert "Guidance Realization (3y, SANDBAGGER):" in text
+    assert "FY2027 guide +39.0%" in text
