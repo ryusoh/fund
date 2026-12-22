@@ -1722,6 +1722,7 @@ def analyze_ticker_gap(
         "forwardEps": inputs["forwardEps"],
         "consensus": _dict(_dict(config, "market"), "consensus") or None,
         "horizon": inputs["horizon"],
+        "kellyScale": inputs["kellyScale"],
         "currentWeight": w_curr,
         "maxWeight": inputs["maxWeight"],
         "deadband": inputs["deadband"],
@@ -1806,7 +1807,16 @@ def _fmt_price(val: float | None) -> str:
     return f"${val:.2f}" if val is not None else "n/a"
 
 
-def _format_hygiene_lines(hygiene_flags: list[dict[str, Any]]) -> list[str]:
+def format_kelly_scale_label(kelly_scale: float | None) -> str:
+    """Format Kelly fraction label dynamically (``½K`` for 0.5, else ``<scale>×K``)."""
+    if kelly_scale is None or abs(kelly_scale - 0.5) < 1e-6:
+        return "½K"
+    return f"{kelly_scale:g}×K"
+
+
+def _format_hygiene_lines(
+    hygiene_flags: list[dict[str, Any]], *, kelly_label: str = "½K"
+) -> list[str]:
     lines = ["Step 0 — Hygiene & Basis Flags:"]
     if not hygiene_flags:
         return [*lines, "  - None"]
@@ -1816,7 +1826,7 @@ def _format_hygiene_lines(hygiene_flags: list[dict[str, Any]]) -> list[str]:
             extra = (
                 f" -> cf V_buy {_fmt_price(flag['counterfactualBuyPrice'])}, "
                 f"E[CAGR] {_fmt_pct(flag['counterfactualExpectedCagr'])}, "
-                f"½K {_fmt_pct(flag['counterfactualScaledKelly'])}"
+                f"{kelly_label} {_fmt_pct(flag['counterfactualScaledKelly'])}"
             )
         lines.append(f"  - [{flag['code']}] {flag['detail']}{extra}")
     return lines
@@ -1836,7 +1846,7 @@ def _format_price_inversion_line(inv: dict[str, Any]) -> str:
     )
 
 
-def _format_kelly_lines(kelly: dict[str, Any] | None) -> list[str]:
+def _format_kelly_lines(kelly: dict[str, Any] | None, *, kelly_label: str = "½K") -> list[str]:
     if not kelly or not (kelly["triggered"] or kelly.get("forwardEpsHalfKelly") is not None):
         return []
     return [
@@ -1844,19 +1854,19 @@ def _format_kelly_lines(kelly: dict[str, Any] | None) -> list[str]:
         (
             f"  - w_curr {kelly['currentWeight']:.1%} vs w_rec {_fmt_pct(kelly['recommendedWeight'])} "
             f"(Δ {_fmt_pct(kelly['weightDelta'], signed=True)}) | "
-            f"½K(fwdEps) {_fmt_pct(kelly['forwardEpsHalfKelly'])} | "
+            f"{kelly_label}(fwdEps) {_fmt_pct(kelly['forwardEpsHalfKelly'])} | "
             f"σ* {_fmt_pct(kelly['impliedVolatility'])} (vs {_fmt_pct(kelly['modelVolatility'])}) | "
             f"Δg_kelly* {_fmt_pct(kelly['impliedKellyGrowthShift'], signed=True)}"
         ),
     ]
 
 
-def _format_inversion_lines(report: dict[str, Any]) -> list[str]:
+def _format_inversion_lines(report: dict[str, Any], *, kelly_label: str = "½K") -> list[str]:
     lines: list[str] = []
     if report["priceInversions"]:
         lines.append("Step 1A — Market-Implied Expectations:")
         lines.extend(_format_price_inversion_line(inv) for inv in report["priceInversions"])
-    lines.extend(_format_kelly_lines(report.get("kellyInversion")))
+    lines.extend(_format_kelly_lines(report.get("kellyInversion"), kelly_label=kelly_label))
     return lines
 
 
@@ -1896,6 +1906,7 @@ def _format_epistemic_lines(report: dict[str, Any]) -> list[str]:
 
 def format_ticker_report(report: dict[str, Any]) -> str:
     """Format a concise deterministic FEP brief for chat/terminal consumption."""
+    kelly_label = format_kelly_scale_label(report.get("kellyScale"))
     lines = [
         f"=== {report['symbol']} ({report['name']}) — FEP Belief Gap Brief [{report['asOf']}] ===",
         (
@@ -1921,7 +1932,7 @@ def format_ticker_report(report: dict[str, Any]) -> str:
         lines.append(
             f"Zone: {val['zone']} | E[CAGR] {val['expectedCagr']:.2%} (Geo {val['geometricCagr']:.2%}) | "
             f"V_buy {_fmt_price(val['bands']['buy'])} | V_fair {_fmt_price(val['bands']['fair'])} | "
-            f"Rec wt {_fmt_pct(val['recommendedWeight'])} (½K {_fmt_pct(val['scaledKelly'])})"
+            f"Rec wt {_fmt_pct(val['recommendedWeight'])} ({kelly_label} {_fmt_pct(val['scaledKelly'])})"
             f"{brb_bit}"
         )
         hs = report.get("horizonSensitivity") or []
@@ -1967,8 +1978,8 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             c_parts.append(f"{label} EPS {eps_s}{n_s}{rev_s}{rg_s}")
         if c_parts:
             lines.append(f"Street Consensus: {' | '.join(c_parts)}")
-    lines.extend(_format_hygiene_lines(report["hygieneFlags"]))
-    lines.extend(_format_inversion_lines(report))
+    lines.extend(_format_hygiene_lines(report["hygieneFlags"], kelly_label=kelly_label))
+    lines.extend(_format_inversion_lines(report, kelly_label=kelly_label))
     lines.extend(_format_epistemic_lines(report))
     return "\n".join(lines)
 

@@ -706,3 +706,18 @@ def test_prior_sensitivity_grid_and_format() -> None:
     assert ps["scaledKellyRange"][0] <= ps["scaledKellyRange"][1]
     text = belief_gap.format_ticker_report(rep)
     assert "Prior Sensitivity (p_bear ±10pp, g_base ±3pp):" in text
+
+
+def test_dynamic_kelly_scale_label() -> None:
+    assert belief_gap.format_kelly_scale_label(None) == "½K"
+    assert belief_gap.format_kelly_scale_label(0.5) == "½K"
+    assert belief_gap.format_kelly_scale_label(0.35) == "0.35×K"
+
+    config = _make_config(price=100.0, eps=5.0)
+    config["model"]["preferences"]["kellyScale"] = 0.35
+    config["market"]["forwardEps"] = 8.0
+    sym = str(config.get("symbol") or "TST").upper()
+    rep = belief_gap.analyze_ticker_gap(sym, {sym: config}, {}, {}, as_of=date(2026, 12, 22))
+    text = belief_gap.format_ticker_report(rep)
+    assert "0.35×K" in text
+    assert "½K" not in text

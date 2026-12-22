@@ -38,6 +38,7 @@ from scripts.analysis.belief_gap import (
     _to_positive_finite,
     evaluate_terminal_peg,
     extract_two_stage_growth,
+    format_kelly_scale_label,
     infer_position_tier,
     load_analysis_universe,
 )
@@ -708,6 +709,7 @@ def _evaluate_counterfactual(
         "scaledKelly": (
             round(summary["scaledKelly"], 4) if summary["scaledKelly"] is not None else None
         ),
+        "kellyScale": round(float(cf_inputs["kellyScale"]), 4),
         "terminalPegStatus": cf_tpeg.get("status"),
         "terminalPegDetail": cf_tpeg.get("detail") if cf_tpeg.get("status") == "WARN" else None,
     }
@@ -737,6 +739,7 @@ def _current_valuation_snapshot(
         "scaledKelly": (
             round(summary["scaledKelly"], 4) if summary["scaledKelly"] is not None else None
         ),
+        "kellyScale": round(float(inputs["kellyScale"]), 4),
     }
 
 
@@ -920,9 +923,11 @@ def format_proposal_report(proposal: dict[str, Any]) -> str:
             f"({sc['exitPe']['source']})"
         )
     if cur_v and prop_v:
+        cur_k_lbl = format_kelly_scale_label(cur_v.get("kellyScale"))
+        prop_k_lbl = format_kelly_scale_label(prop_v.get("kellyScale"))
         lines.append(
-            f"Counterfactual: {cur_v['zone']} ({_fmt_pct(cur_v['expectedCagr'])}, ½K {_fmt_pct(cur_v['scaledKelly'])}) -> "
-            f"{prop_v['zone']} ({_fmt_pct(prop_v['expectedCagr'])}, ½K {_fmt_pct(prop_v['scaledKelly'])}) "
+            f"Counterfactual: {cur_v['zone']} ({_fmt_pct(cur_v['expectedCagr'])}, {cur_k_lbl} {_fmt_pct(cur_v['scaledKelly'])}) -> "
+            f"{prop_v['zone']} ({_fmt_pct(prop_v['expectedCagr'])}, {prop_k_lbl} {_fmt_pct(prop_v['scaledKelly'])}) "
             f"[ΔE[CAGR] {_fmt_pct(proposal['expectedCagrDelta'], signed=True)}]"
         )
         if prop_v.get("terminalPegDetail"):

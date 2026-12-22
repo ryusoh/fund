@@ -1483,14 +1483,24 @@ function formatSnapshotScenarios(metrics, dec, formatPrice) {
     return `${header}: ${items.join(' | ')}`;
 }
 
+function formatKellyScaleLabel(kellyScale) {
+    const scale = isFiniteNumber(kellyScale) ? kellyScale : 0.5;
+    if (Math.abs(scale - 0.5) < 1e-6) {
+        return '½K';
+    }
+    return `${Number(scale.toFixed(2))}×K`;
+}
+
 function formatHalfKellySummary(metrics) {
+    const scale = isFiniteNumber(metrics?.kellyScale) ? metrics.kellyScale : 0.5;
+    const label = formatKellyScaleLabel(scale);
     if (isFiniteNumber(metrics?.fullKelly) && metrics.fullKelly >= 1 - 1e-6) {
-        return '½K ≥50% (cap)';
+        return `${label} ≥${Math.round(scale * 100)}% (cap)`;
     }
     if (isFiniteNumber(metrics?.scaledKelly)) {
-        return `½K ${(metrics.scaledKelly * 100).toFixed(0)}%`;
+        return `${label} ${(metrics.scaledKelly * 100).toFixed(0)}%`;
     }
-    return '½K n/a';
+    return `${label} n/a`;
 }
 
 function formatCalibrationSummary(calibration) {

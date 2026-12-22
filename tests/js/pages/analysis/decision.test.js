@@ -562,6 +562,45 @@ describe('decision engine (WO3)', () => {
         expect(board.rows[board.rows.length - 1].decision.currentWeight).toBe(0);
     });
 
+    it('formats Kelly scale label dynamically when kellyScale != 0.5', () => {
+        const { config, weight } = makeSnapshotPortfolio().GOOG;
+        const metrics = computeMetrics(config);
+        const decision = evaluateTickerDecision(
+            config,
+            metrics,
+            /** @type {{ currentWeight?: number; eventFlags?: any[]; flagsGeneratedAt?: any; nowMs?: number; }} */ ({
+                currentWeight: weight,
+                eventFlags: SNAPSHOT_FLAGS,
+                flagsGeneratedAt: FLAGS_GENERATED_AT,
+                nowMs: SNAPSHOT_NOW_MS,
+            })
+        );
+        const snapScaled = buildDecisionSnapshot(config, decision, {
+            ...metrics,
+            kellyScale: 0.35,
+            fullKelly: 0.54,
+            scaledKelly: 0.189,
+        });
+        expect(snapScaled.text).toContain('0.35×K 19%');
+        expect(snapScaled.text).not.toContain('½K');
+
+        const snapCapped = buildDecisionSnapshot(config, decision, {
+            ...metrics,
+            kellyScale: 0.35,
+            fullKelly: 1.0,
+            scaledKelly: 0.35,
+        });
+        expect(snapCapped.text).toContain('0.35×K ≥35% (cap)');
+
+        const snapHalf = buildDecisionSnapshot(config, decision, {
+            ...metrics,
+            kellyScale: 0.5,
+            fullKelly: 1.0,
+            scaledKelly: 0.5,
+        });
+        expect(snapHalf.text).toContain('½K ≥50% (cap)');
+    });
+
     it('downgrades Deep Value to BUY when synthetic price clears strongBuy but Geo < targetCagr', () => {
         const aehrAtDeepPrice = buildSnapshotConfig('AEHR', {
             market: { price: 38.0, eps: -0.23, dividendYield: 0 },
