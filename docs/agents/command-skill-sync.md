@@ -46,7 +46,11 @@ For each `.agents/skills/<name>/SKILL.md` it writes `.claude/commands/<name>.md`
 `make sync-check` (part of `make verify`) regenerates `.claude/commands/`,
 `.claude/agents/`, `.claude/rules/`, and `.claude/settings.json` and compares a
 content hash before/after. If the sync was not a no-op, the check fails with
-the exact remedy — so the generated copy can never silently go stale.
+the exact remedy — so the generated copy can never silently go stale. It then
+runs `python3 -m scripts.agents.validate_harness` to enforce the always-on byte
+cap (`AGENTS.md` + `.agents/rules/*.md`), skill frontmatter invariants,
+`scripts/` / `.agents/` references in harness markdown, and `.agents/hooks.json`
+schema.
 
 ## Tests & schema validation
 

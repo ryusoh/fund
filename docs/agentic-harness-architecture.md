@@ -222,7 +222,7 @@ graph TD
         MutationTesting["Mutation Testing Ratchet<br/>(StrykerJS + Mutmut)"]
         SchemaGate["Data Contracts<br/>(schemas/*.schema.json -> .d.ts)"]
         SecurityAST["AST Security & CVE Gates<br/>(ESLint + Ruff S + Bandit + pip/npm-audit)"]
-        DocTruth["Doc-Truth & Context Budget<br/>(AGENTS.md <= 20KB + Make targets)"]
+        DocTruth["Doc-Truth & Context Budget<br/>(AGENTS.md <= 20KB, always-on <= 16KB)"]
     end
 
     subgraph CI_Composite["3. Composite CI Gates"]
@@ -252,9 +252,10 @@ graph TD
     - Rejects stray bot artifacts (`pr_body.txt`, `pr_description.txt`, scratch files).
     - Enforces complexity ratchet integrity on `eslint-suppressions.json` (rejects new suppressions / count increases; lane-restricted to Architect `refactor` commits).
 
-#### 3. Gate Guard Idempotency & Telemetry (`scripts/agents/gate_guard.py`)
+#### 3. Gate Guard Idempotency & Completion Markers (`scripts/agents/gate_guard.py`, `scripts/agents/runmark.py`)
 
-- **Purpose**: Prevents unattended or interactive sessions from wasting runs against an untouched worktree (`snapshot` / `check`), and logs compact gate outcomes (`record`) to gitignored `.agents/state/gate_telemetry.jsonl` for `/retro` friction analysis.
+- **Gate Guard (`gate_guard.py`)**: Prevents unattended or interactive sessions from wasting runs against an untouched worktree (`snapshot` / `check`), and exposes `record` to log compact gate outcomes to gitignored `.agents/state/gate_telemetry.jsonl` for `/retro` friction analysis (CLI-only; not yet auto-wired into `Makefile`).
+- **Completion Markers (`runmark.py`)**: Reusable helper that atomically writes `.runmark.json` (`tmp` + `os.replace`) with `config_hash` / `inputs_hash` identity checks (`is_complete`) and human-readable invalidation reasons (`why_not`).
 
 #### 4. Complexity Ratchet (Xenon + ESLint Bulk Suppressions)
 
@@ -264,7 +265,7 @@ graph TD
 
 #### 5. Mutation Testing Ratchet (`make mutate-js`, `make mutate-py`)
 
-- **Tools**: StrykerJS (`.stryker.config.json`) and Mutmut.
+- **Tools**: StrykerJS (`stryker.config.mjs`) and Mutmut.
 - **Principle**: Coverage only proves code _ran_; mutation testing proves tests _assert_. Mutants injected into code must be killed by failing tests.
 
 #### 6. Dependency Architecture & Boundary Gate (`make depcheck`)
@@ -287,6 +288,7 @@ graph TD
 #### 9. Doc-Truth, Context-Budget, and Toolchain Parity Gates
 
 - **Context Budget & Command Truth (`tests/python/test_doc_tool_references.py`)**: Enforces `AGENTS.md <= 20,000` bytes (preventing harness auto-load truncation; verbose landmines live in `docs/agents/subsystem-landmines.md`) and verifies every backticked `` `make <target>` `` in agent docs and skills exists in `Makefile`.
+- **Static Harness Validation (`scripts/agents/validate_harness.py`, run in `make sync-check`)**: Enforces the combined always-on byte cap (`AGENTS.md` + `.agents/rules/*.md <= 16,384` bytes), canonical skill frontmatter and `{{args}}` invariants, `scripts/`/`.agents/` references inside always-on markdown and skills, and `.agents/hooks.json` command-hook schema.
 - **Toolchain Parity (`tests/python/test_ci_parity.py`)**: Verifies `.python-version` (`3.12`) and `.nvmrc` (`24`) match `.github/workflows/ci.yml`.
 
 ---
@@ -302,26 +304,31 @@ graph TD
 
     subgraph Compilation_Pipeline["Autonomous Compilation Pipeline"]
         SyncScript["scripts/sync_commands.py<br/>(Compilation Engine)"]
+        ValidateHarness["scripts/agents/validate_harness.py<br/>(Budget, Refs & Hooks Schema)"]
         TestSkills["tests/python/test_skills.py<br/>(Skill & Subagent Validator)"]
     end
 
     subgraph Targets["Generated Targets & Discovery"]
         ClaudeCommands[".claude/commands/<name>.md<br/>(Claude Slash Commands)"]
         ClaudeAgents[".claude/agents/<role>.md<br/>(Claude Subagents)"]
+        ClaudeConfig[".claude/rules/ & .claude/settings.json<br/>(Mirrored Rules & Settings)"]
         ClaudeSymlink[".claude/skills<br/>(Symlinked to ../.agents/skills)"]
     end
 
     subgraph CI_Gate["CI Freshness Verification"]
-        SyncCheck["make sync-check<br/>(Fails if .claude/commands or .claude/agents is stale)"]
+        SyncCheck["make sync-check<br/>(Fails if .claude/ is stale or validate_harness fails)"]
     end
 
     SkillSource --> SyncScript --> ClaudeCommands
     AgentSource --> SyncScript --> ClaudeAgents
+    SyncScript --> ClaudeConfig
     SkillSource --> ClaudeSymlink
     SkillSource --> TestSkills
     AgentSource --> TestSkills
     ClaudeCommands --> SyncCheck
     ClaudeAgents --> SyncCheck
+    ClaudeConfig --> SyncCheck
+    ValidateHarness --> SyncCheck
 ```
 
 ### Canonical Read-Only Subagents (`.agents/agents/`)
@@ -336,17 +343,17 @@ Three strictly read-only roles (`disallowedTools: Edit, Write`) provide isolated
 
 ### Canonical Skills Registry
 
-| Skill Name                   | Invocation                | Role & Operational Workflow                                                                                                             |
-| :--------------------------- | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------- |
-| **`action-items`**           | `/action-items`           | Compiles a research/findings document into mechanical, anchor-verified work orders for downstream execution.                            |
-| **`implement-action-items`** | `/implement-action-items` | Executes work orders sequentially; validates Find anchors, executes target changes, verifies with scoped commands, and commits locally. |
-| **`tdd`**                    | `/tdd`                    | Test-Driven Development red-green-refactor loop; generates failing tests first, implements minimal code, verifies, and refactors.       |
-| **`ship`**                   | `/ship`                   | Final verification gate; runs full CI suite, squash-merges branch, deletes worktrees, and pushes to remote with user authorization.     |
-| **`research`**               | `/research`               | Primary source research investigation against authoritative literature and specifications; emits cited findings doc.                    |
-| **`retro`**                  | `/retro`                  | Retrospective compounding loop; turns session friction into durable repository rules, gates, and skill improvements.                    |
-| **`diagnosing-bugs`**        | `/diagnosing-bugs`        | Structured diagnosis loop for hard bugs and performance regressions; generates minimal reproductions before patching.                   |
-| **`sibling-repo-sync`**      | `/sibling-repo-sync`      | Propagates harness, tooling, and gate improvements across the four sibling repositories with perspective-flipped adaptations.           |
-| **`sync-commands`**          | `/sync-commands`          | Compiles `.agents/skills/` into `.claude/commands/` and validates symlink integrity.                                                    |
+| Skill Name                   | Invocation                | Role & Operational Workflow                                                                                                                                                                          |
+| :--------------------------- | :------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`action-items`**           | `/action-items`           | Compiles a research/findings document into mechanical, anchor-verified work orders for downstream execution.                                                                                         |
+| **`implement-action-items`** | `/implement-action-items` | Executes work orders sequentially; validates Find anchors, executes target changes, verifies with scoped commands, and commits locally.                                                              |
+| **`tdd`**                    | `/tdd`                    | Test-Driven Development red-green-refactor loop; generates failing tests first, implements minimal code, verifies, and refactors.                                                                    |
+| **`ship`**                   | `/ship`                   | Final verification gate; runs full CI suite, squash-merges branch, deletes worktrees, and pushes to remote with user authorization.                                                                  |
+| **`research`**               | `/research`               | Primary source research investigation against authoritative literature and specifications; emits cited findings doc.                                                                                 |
+| **`retro`**                  | `/retro`                  | Retrospective compounding loop; separates `INV` vs `DOM` friction, applies `helped`/`hurt`/`no observed effect`/`confounded` attribution, and turns non-confounded lessons into durable rules/gates. |
+| **`diagnosing-bugs`**        | `/diagnosing-bugs`        | Structured diagnosis loop for hard bugs and performance regressions; generates minimal reproductions before patching.                                                                                |
+| **`sibling-repo-sync`**      | `/sibling-repo-sync`      | Propagates harness, tooling, and gate improvements across the four sibling repositories with perspective-flipped adaptations.                                                                        |
+| **`sync-commands`**          | `/sync-commands`          | Compiles `.agents/skills/` into `.claude/commands/` and validates symlink integrity.                                                                                                                 |
 
 ---
 
@@ -478,7 +485,7 @@ graph TD
 | make depcheck                        | Verify JS modular dependency boundaries          |
 | make schema-check                    | Validate data/*.json schemas & .d.ts freshness   |
 | make schema-types                    | Regenerate js/types/data-contracts.d.ts          |
-| make sync-check                      | Check generated Claude commands & agents         |
+| make sync-check                      | Check .claude/ sync + run validate_harness       |
 | make mutate-js / mutate-py           | Run Stryker / Mutmut mutation test ratchets      |
 | /action-items <doc>                  | Compile findings doc into tagged work orders     |
 | /implement-action-items <doc>        | Execute work orders sequentially with commits    |
