@@ -2041,6 +2041,32 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             c_parts.append(f"{label} EPS {eps_s}{n_s}{rev_s}{rg_s}")
         if c_parts:
             lines.append(f"Street Consensus: {' | '.join(c_parts)}")
+    pt = consensus.get("priceTarget") if isinstance(consensus, dict) else None
+    pt_mean = _to_positive_finite(pt.get("mean")) if isinstance(pt, dict) else None
+    if isinstance(pt, dict) and pt_mean is not None:
+        pt_low = _to_positive_finite(pt.get("low"))
+        pt_high = _to_positive_finite(pt.get("high"))
+        pt_n = pt.get("analysts")
+        spot = _to_positive_finite(report.get("price"))
+        details: list[str] = []
+        if pt_low is not None and pt_high is not None:
+            details.append(f"{_fmt_price(pt_low)}-{_fmt_price(pt_high)}")
+        if isinstance(pt_n, (int, float)):
+            details.append(f"n={int(pt_n)}")
+        if spot is not None:
+            details.append(f"{(pt_mean / spot - 1.0):+.1%} vs spot")
+        detail_txt = f" [{', '.join(details)}]" if details else ""
+        val_raw = report.get("valuation")
+        val = val_raw if isinstance(val_raw, dict) else {}
+        anchors: list[str] = []
+        v_buy = _to_positive_finite(val.get("vBuy"))
+        v_fair = _to_positive_finite(val.get("vFair"))
+        if v_buy is not None:
+            anchors.append(f"V_buy {_fmt_price(v_buy)}")
+        if v_fair is not None:
+            anchors.append(f"V_fair {_fmt_price(v_fair)}")
+        anchor_txt = f" | vs {' / '.join(anchors)}" if anchors else ""
+        lines.append(f"Street 12m PT (read-only): {_fmt_price(pt_mean)}{detail_txt}{anchor_txt}")
     guidance_cal = report.get("guidanceCalibration")
     if isinstance(guidance_cal, dict):
         lines.append(format_guidance_brief_line(guidance_cal))

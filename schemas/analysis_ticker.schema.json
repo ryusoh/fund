@@ -112,7 +112,8 @@
                     "additionalProperties": true,
                     "properties": {
                         "fy0": { "type": "object", "additionalProperties": true },
-                        "fy1": { "type": "object", "additionalProperties": true }
+                        "fy1": { "type": "object", "additionalProperties": true },
+                        "priceTarget": { "type": "object", "additionalProperties": true }
                     }
                 },
                 "fcfPerShare": { "type": ["number", "null"] },

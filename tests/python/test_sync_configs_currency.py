@@ -308,6 +308,40 @@ class TestConsensusExtraction:
 
         assert sync_configs._extract_yfinance_consensus(BrokenTicker(), "USD") == {}
 
+    def test_extract_price_target_validates_analysts_and_currency(self):
+        from scripts.analysis import sync_configs
+
+        info = {
+            "currency": "USD",
+            "numberOfAnalystOpinions": 38,
+            "targetLowPrice": 84.83,
+            "targetMeanPrice": 114.65,
+            "targetMedianPrice": 114.0,
+            "targetHighPrice": 151.69,
+        }
+        pt = sync_configs._extract_yfinance_price_target(info, "USD", {})
+        assert pt == {
+            "mean": 114.65,
+            "low": 84.83,
+            "median": 114.0,
+            "high": 151.69,
+            "analysts": 38,
+            "currency": "USD",
+        }
+        assert (
+            sync_configs._extract_yfinance_price_target(
+                {"numberOfAnalystOpinions": 2, "targetMeanPrice": 100.0}, "USD", {}
+            )
+            is None
+        )
+        assert (
+            sync_configs._extract_yfinance_price_target(
+                {"numberOfAnalystOpinions": 10, "targetMeanPrice": 0.0}, "USD", {}
+            )
+            is None
+        )
+        assert sync_configs._extract_yfinance_price_target(None, "USD", {}) is None
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

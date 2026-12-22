@@ -920,3 +920,19 @@ def test_ex_cash_sotp_surfaces_only_when_ev_below_75pct_market_cap() -> None:
     assert sotp["corePriceAt50"] == pytest.approx(73.5, abs=1e-2)
     assert sotp["corePriceAt85"] == pytest.approx(54.95, abs=1e-2)
     assert "Ex-Cash SOTP (EV/MC 0.47x):" in belief_gap.format_ticker_report(cash_rep)
+
+
+def test_street_price_target_renders_read_only_context_line() -> None:
+    cfg = _make_config(symbol="PTD", price=90.0)
+    base_rep = belief_gap.analyze_ticker_gap("PTD", {"PTD": cfg}, {}, {}, as_of=date(2026, 12, 22))
+    assert "Street 12m PT (read-only):" not in belief_gap.format_ticker_report(base_rep)
+
+    cfg["market"]["consensus"] = {
+        "priceTarget": {"mean": 114.65, "low": 84.83, "high": 151.69, "analysts": 38}
+    }
+    pt_rep = belief_gap.analyze_ticker_gap("PTD", {"PTD": cfg}, {}, {}, as_of=date(2026, 12, 22))
+    assert pt_rep["valuation"]["expectedCagr"] == pytest.approx(
+        base_rep["valuation"]["expectedCagr"], abs=1e-9
+    )
+    text = belief_gap.format_ticker_report(pt_rep)
+    assert "Street 12m PT (read-only): $114.65 [$84.83-$151.69, n=38, +27.4% vs spot]" in text

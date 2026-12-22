@@ -173,6 +173,7 @@ export interface AnalysisTickerPayload {
         consensus?: {
             fy0?: Record<string, unknown>;
             fy1?: Record<string, unknown>;
+            priceTarget?: Record<string, unknown>;
             [key: string]: unknown;
         } | null;
         fcfPerShare?: number | null;

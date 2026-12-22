@@ -399,12 +399,54 @@ def _build_consensus_period(
     return out
 
 
+def _extract_yfinance_price_target(
+    info: dict[str, Any] | None,
+    trading_currency: str,
+    fx_rates_cache: dict[str, dict[str, float]],
+) -> dict[str, Any] | None:
+    """Extract read-only 12m Street price target summary from yfinance info."""
+    if not isinstance(info, dict):
+        return None
+    analysts = _to_int_opt(info.get("numberOfAnalystOpinions"))
+    if analysts is None or analysts < 3:
+        return None
+    src_curr = str(info.get("currency") or trading_currency).strip().upper()
+    mean = _convert_consensus_amount(
+        _to_finite_opt(info.get("targetMeanPrice")), src_curr, trading_currency, fx_rates_cache
+    )
+    if mean is None or mean <= 0:
+        return None
+    low = _convert_consensus_amount(
+        _to_finite_opt(info.get("targetLowPrice")), src_curr, trading_currency, fx_rates_cache
+    )
+    median = _convert_consensus_amount(
+        _to_finite_opt(info.get("targetMedianPrice")), src_curr, trading_currency, fx_rates_cache
+    )
+    high = _convert_consensus_amount(
+        _to_finite_opt(info.get("targetHighPrice")), src_curr, trading_currency, fx_rates_cache
+    )
+    payload: dict[str, Any] = {
+        "mean": round(mean, 2),
+        "analysts": analysts,
+        "currency": trading_currency.upper(),
+    }
+    if low is not None and low > 0:
+        payload["low"] = round(low, 2)
+    if median is not None and median > 0:
+        payload["median"] = round(median, 2)
+    if high is not None and high > 0:
+        payload["high"] = round(high, 2)
+    return payload
+
+
 def _extract_yfinance_consensus(
     ticker: Any,
     trading_currency: str,
     fallback_currency: str | None = None,
+    *,
+    info: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Fetch FY0/FY+1 consensus EPS, revenue, and revision trends, failing open."""
+    """Fetch FY0/FY+1 consensus EPS, revenue, revision trends, and read-only 12m PT."""
     tables: dict[str, Any] = {}
     for attr in ("earnings_estimate", "revenue_estimate", "eps_trend", "eps_revisions"):
         try:
@@ -420,6 +462,9 @@ def _extract_yfinance_consensus(
         )
         if entry:
             consensus[out_key] = entry
+    price_target = _extract_yfinance_price_target(info, trading_currency, fx_rates_cache)
+    if price_target:
+        consensus["priceTarget"] = price_target
     return consensus
 
 
@@ -545,6 +590,7 @@ def fetch_market_metadata(
         ticker,
         trading_curr_str,
         fallback_currency=CURRENCY_CONVERSION_TICKERS.get(symbol_upper),
+        info=info if isinstance(info, dict) else None,
     )
     if consensus_payload:
         result_metadata['consensus'] = consensus_payload
