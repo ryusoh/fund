@@ -54,9 +54,8 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   `/Users/lz/dev/.venv`, wired into a pre-push hook `pytest -q || [ $? -eq 5 ]`,
   unwired in Makefile; mypy requires `--explicit-package-bases` on `tools/`
   because `tools/` lacks `__init__.py` and collides with legacy
-  `scripts/sync_commands.py` — note `.agents/hooks.json` still calls that
-  legacy path; no `pyproject.toml` or black hook, so `ruff format` defaults to
-  88-col). Default branch:
+  `scripts/sync_commands.py`; no `pyproject.toml` or black hook, so
+  `ruff format` defaults to 88-col). Default branch:
   **`master`**. CI gate: `make precommit-fix` (runs `.pre-commit-config.yaml`
   hooks with `--hook-stage manual` while CI runs the default `pre-commit` stage,
   so local hooks need `stages: [pre-commit, manual]`; also runs `sync-check`,
