@@ -208,12 +208,14 @@ shrink the anchor):
    `stats` to guard against rubber-stamping):
 
 ```bash
-venv/bin/python -m scripts.analysis.verify_thesis record --ticker <TICKER> --verdict <PASS|REVISE|REJECT> [--failed-gates "<GATES>"] --notes "<SUMMARY>"  # omit --failed-gates on PASS
+venv/bin/python -m scripts.analysis.verify_thesis record --ticker <TICKER> --verdict <PASS|REVISE|REJECT> [--failed-gates "<GATES>"] --notes "<SUMMARY>" [--cue "<PATTERN>"] [--lesson "<TRANSFERABLE_CHECK>"] [--evidence "<CONTRAST>"] [--confidence <high|medium|low>]  # omit --failed-gates on PASS
 venv/bin/python -m scripts.analysis.verify_thesis stats
+venv/bin/python -m scripts.analysis.verify_thesis lessons  # retrieve prior reusable cue/lesson entries
 ```
 
-Resolve any `REVISE` or `REJECT` findings and re-run `verify_thesis` before
-handing off. 4. **Investment lesson capture:** Whenever (a) a prediction resolves wrong with
+When logging `--cue`/`--lesson`, capture the general pattern (not ticker-specific
+facts) so later updates can retrieve it cleanly. Resolve any `REVISE` or `REJECT`
+findings and re-run `verify_thesis` before handing off. 4. **Investment lesson capture:** Whenever (a) a prediction resolves wrong with
 `|p - outcome| >= 0.65`, (b) a position is trimmed or exited, or (c) a `gap`
 audit uncovers a repeatable modeling trap, record a structured rule in
 `data/analysis/lessons.jsonl`:

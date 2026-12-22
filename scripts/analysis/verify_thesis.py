@@ -1880,6 +1880,13 @@ def _normalize_gate_name(raw: Any) -> str | None:
     return name
 
 
+VALID_LESSON_CONFIDENCE = frozenset({"high", "medium", "low"})
+
+
+def _clean_optional_text(value: str | None) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
 def record_checker_verdict(
     log_path: Path = DEFAULT_VERDICT_LOG,
     *,
@@ -1887,6 +1894,10 @@ def record_checker_verdict(
     verdict: str,
     failed_gates: list[str] | tuple[str, ...] = (),
     notes: str | None = None,
+    cue: str | None = None,
+    lesson: str | None = None,
+    evidence: str | None = None,
+    confidence: str | None = None,
     timestamp: str | None = None,
 ) -> dict[str, Any]:
     """Append a Blind Checker verdict record to local gitignored JSONL telemetry."""
@@ -1896,6 +1907,14 @@ def record_checker_verdict(
     clean_ticker = ticker.strip().upper()
     if not clean_ticker:
         raise ValueError("ticker must be non-empty")
+    clean_confidence = _clean_optional_text(confidence)
+    if clean_confidence is not None:
+        clean_confidence = clean_confidence.lower()
+        if clean_confidence not in VALID_LESSON_CONFIDENCE:
+            raise ValueError(
+                f"Invalid confidence {confidence!r}; "
+                f"expected one of {sorted(VALID_LESSON_CONFIDENCE)}"
+            )
 
     clean_gates = [
         g for raw in failed_gates if raw and (g := _normalize_gate_name(raw)) is not None
@@ -1906,12 +1925,58 @@ def record_checker_verdict(
         "ticker": clean_ticker,
         "verdict": clean_verdict,
         "failed_gates": clean_gates,
-        "notes": notes.strip() if isinstance(notes, str) and notes.strip() else None,
+        "notes": _clean_optional_text(notes),
     }
+    for key, raw_val in (
+        ("cue", _clean_optional_text(cue)),
+        ("lesson", _clean_optional_text(lesson)),
+        ("evidence", _clean_optional_text(evidence)),
+        ("confidence", clean_confidence),
+    ):
+        if raw_val is not None:
+            entry[key] = raw_val
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with log_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return entry
+
+
+def list_checker_lessons(
+    log_path: Path = DEFAULT_VERDICT_LOG,
+    *,
+    ticker: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return verdict entries that carry a reusable ``lesson`` field."""
+    if not log_path.is_file():
+        return []
+    target = ticker.strip().upper() if ticker else None
+    out: list[dict[str, Any]] = []
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        try:
+            obj = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        if target and str(obj.get("ticker") or "").upper() != target:
+            continue
+        if not _clean_optional_text(obj.get("lesson")):
+            continue
+        item: dict[str, Any] = {
+            "timestamp": obj.get("timestamp"),
+            "ticker": str(obj.get("ticker") or "").upper(),
+            "verdict": str(obj.get("verdict") or "").upper(),
+            "lesson": str(obj["lesson"]).strip(),
+        }
+        for key in ("cue", "evidence", "confidence"):
+            val = _clean_optional_text(obj.get(key))
+            if val is not None:
+                item[key] = val
+        out.append(item)
+    return out
 
 
 def compute_verdict_stats(
@@ -2029,12 +2094,44 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Comma-separated gate names that failed or triggered revision.",
     )
     rec_p.add_argument("--notes", type=str, default=None)
+    rec_p.add_argument(
+        "--cue",
+        type=str,
+        default=None,
+        help="Reusable situation pattern (no ticker-specific facts).",
+    )
+    rec_p.add_argument(
+        "--lesson",
+        type=str,
+        default=None,
+        help="Transferable check or constraint derived from this verdict.",
+    )
+    rec_p.add_argument(
+        "--evidence",
+        type=str,
+        default=None,
+        help="Observed contrast supporting the lesson.",
+    )
+    rec_p.add_argument(
+        "--confidence",
+        type=str,
+        default=None,
+        choices=sorted(VALID_LESSON_CONFIDENCE),
+        help="Confidence level for the recorded lesson.",
+    )
     rec_p.add_argument("--log-path", type=Path, default=DEFAULT_VERDICT_LOG)
 
     st_p = sub.add_parser("stats", help="Summarize recorded Blind Checker rejection rates.")
     st_p.add_argument("--ticker", type=str, default=None)
     st_p.add_argument("--log-path", type=Path, default=DEFAULT_VERDICT_LOG)
     st_p.add_argument("--json", action="store_true")
+
+    ls_p = sub.add_parser(
+        "lessons", help="List reusable cue/lesson entries from verdict telemetry."
+    )
+    ls_p.add_argument("--ticker", type=str, default=None)
+    ls_p.add_argument("--log-path", type=Path, default=DEFAULT_VERDICT_LOG)
+    ls_p.add_argument("--json", action="store_true")
 
     return parser
 
@@ -2088,6 +2185,10 @@ def main(argv: list[str] | None = None) -> int:
                 verdict=args.verdict,
                 failed_gates=gates,
                 notes=args.notes,
+                cue=args.cue,
+                lesson=args.lesson,
+                evidence=args.evidence,
+                confidence=args.confidence,
             )
         except ValueError as exc:
             sys.stderr.write(f"Error: {exc}\n")
@@ -2101,6 +2202,22 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(stats, indent=2, ensure_ascii=False))
         else:
             print(format_verdict_stats(stats), end="")
+        return 0
+
+    if args.command == "lessons":
+        lessons = list_checker_lessons(args.log_path, ticker=args.ticker)
+        if args.json:
+            print(json.dumps(lessons, indent=2, ensure_ascii=False))
+        elif not lessons:
+            print("No reusable checker lessons recorded.")
+        else:
+            for item in lessons:
+                cue_part = f" [cue: {item['cue']}]" if item.get("cue") else ""
+                conf_part = f" ({item['confidence']})" if item.get("confidence") else ""
+                print(
+                    f"- [{item['ticker']} {item['verdict']}]{conf_part}{cue_part}: "
+                    f"{item['lesson']}"
+                )
         return 0
 
     return _handle_check(args)

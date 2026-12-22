@@ -18,12 +18,20 @@ Work through these steps:
    gate failures.
    If `$ARGUMENTS` is non-empty, focus the retrospective there.
 
-2. **Map each friction point to a principle and a durable artifact.** Use
+2. **Map each friction point to a lens, principle, and durable artifact.** Use
    `docs/research/ai-native-repo-structure.md` as the framework (e.g. §2 fast scoped
    verification, §7B knowledge capture, §11 edit precision, §15 cache-stable
-   context, §17 the compounding loop). For each, name the artifact that would
-   have prevented it: a knowledge doc under `docs/`, a line in `AGENTS.md`, a
-   `Makefile` target, a test / lint / CI gate, or a script/skill.
+   context, §17 the compounding loop). First separate the failure lens so you fix
+   the right layer:
+    - **`INV` (procedure / mechanics):** tool errors, retries, verification,
+      scripts, hooks, or output paths → fix in `Makefile`, `scripts/agents/`, or
+      a lint/CI gate.
+    - **`DOM` (practitioner knowledge):** artifact contracts, analytical moves,
+      required consistency checks, or decision rules → fix in `docs/` or the
+      relevant domain skill (`thesis-update`, `watchlist-add`, etc.).
+      For each item, name the artifact that would have prevented it: a knowledge
+      doc under `docs/`, a line in `AGENTS.md`, a `Makefile` target, a test / lint
+      / CI gate, or a script/skill.
 
 3. **Check what already exists first.** Read the relevant `AGENTS.md` section,
    `Makefile`, `docs/`, and skills before adding anything, so you patch real
@@ -44,17 +52,30 @@ Work through these steps:
    green, and summarize what you changed and exactly how it pays off next time.
    Do not commit unless explicitly asked.
 
-7. **Distill the session into a skill delta (ACE step).** Ask: "what did this
-   session teach about _how_ to do X?" If the answer generalizes beyond this
-   task, edit the existing `.agents/skills/*/SKILL.md` or `AGENTS.md` it
-   belongs to rather than spawning a near-duplicate skill. Every line in an
-   auto-loaded file is paid for in every session, so a line earns its place
-   only if it is a repo/environment fact a capable model can't infer, a user
-   preference, or cheaper than rediscovery. Write it as the fact or goal
-   ("`data/` is pipeline output — regenerate it"), not a new prohibition or an
-   incident story (dates and PR numbers belong in commit messages and docs).
-   When the section you touch already covers the point, merge or replace
-   instead of appending. Run `make sync-check` after any skill edit.
+7. **Distill the session into a skill delta (ACE step).** Separate _what each
+   edit did_ from _what generalizes_:
+    - Tag each harness/workflow edit tried this session with a causal verdict:
+      `helped`, `hurt`, `no observed effect`, or `confounded`. Prefer
+      `confounded` whenever multiple edits changed together or a single run is
+      all that stands behind the difference — never invent attribution.
+    - Emit at most **one** transferable lesson, and only if non-`confounded`
+      evidence supports it (otherwise write `NO_ENTRY`):
+        - `cue`: the reusable shape of situation that triggers it (not this task's facts)
+        - `lesson`: the checkable operation, naming the component it updates
+        - `evidence`: the observed edit/execution contrast
+        - `confidence`: `high` | `medium` | `low`
+    - Keep ticker-specific or one-off matter facts out of durable skills and
+      rules — they are wrong anchors for future tasks.
+    - Edit the existing `.agents/skills/*/SKILL.md` or `AGENTS.md` it belongs to
+      rather than spawning a near-duplicate skill. Every line in an auto-loaded
+      file is paid for in every session (checked by `validate_harness` in
+      `make sync-check`), so a line earns its place only if it is a
+      repo/environment fact a capable model can't infer, a user preference, or
+      cheaper than rediscovery. Write it as the fact or goal ("`data/` is
+      pipeline output — regenerate it"), not a new prohibition or an incident
+      story (dates and PR numbers belong in commit messages and docs). When the
+      section you touch already covers the point, merge or replace instead of
+      appending. Run `make sync-check` after any skill edit.
 
 Guiding test (§17A): _a correction given today should be impossible to need next
 month_ — because it now lives in the repo, not in this conversation.

@@ -344,6 +344,7 @@ sync-check:
 		echo "sync-check FAIL: generated .claude/ files were stale and have been regenerated — commit the updated files (python3 scripts/sync_commands.py)."; \
 		exit 1; \
 	fi
+	@$(PY) -m scripts.agents.validate_harness
 
 # Stream-of-consciousness gate (AGENTS.md non-negotiable #9): deterministic
 # scan of all tracked Python/JS/TS/CSS sources for thinking-out-loud comments

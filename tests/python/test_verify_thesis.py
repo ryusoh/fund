@@ -366,6 +366,60 @@ def test_verdict_telemetry_and_looseness_warning(tmp_path: Path) -> None:
     assert all_stats["failedGateCounts"] == {"DRIVER_EPS_DRIFT": 1, "SEC_CONFIRM_GATE": 1}
 
 
+def test_checker_verdict_lessons_fields_and_cli(tmp_path: Path, capsys) -> None:
+    log_path = tmp_path / "checker_verdicts.jsonl"
+    with pytest.raises(ValueError, match="Invalid confidence"):
+        verify_thesis.record_checker_verdict(
+            log_path,
+            ticker="NVDA",
+            verdict="PASS",
+            confidence="certain",
+        )
+
+    verify_thesis.record_checker_verdict(log_path, ticker="NVDA", verdict="PASS", notes="plain")
+    exit_code = verify_thesis.main(
+        [
+            "record",
+            "--ticker",
+            "MRVL",
+            "--verdict",
+            "REVISE",
+            "--failed-gates",
+            "TAIL_TRIPLE_COUNT",
+            "--cue",
+            "When modeling supply-disruption tail risk across multiple parameters",
+            "--lesson",
+            "Price the tail event in one scenario or probability, not both",
+            "--evidence",
+            "Initial draft triple-counted downside across p_bear, margin, and exit PE",
+            "--confidence",
+            "high",
+            "--log-path",
+            str(log_path),
+        ]
+    )
+    assert exit_code == 0
+    recorded = json.loads(capsys.readouterr().out)
+    assert recorded["confidence"] == "high"
+
+    lessons = verify_thesis.list_checker_lessons(log_path)
+    assert len(lessons) == 1
+    assert lessons[0]["ticker"] == "MRVL"
+    assert lessons[0]["confidence"] == "high"
+    assert verify_thesis.list_checker_lessons(log_path, ticker="NVDA") == []
+
+    assert verify_thesis.main(["lessons", "--log-path", str(log_path)]) == 0
+    text_out = capsys.readouterr().out
+    assert "MRVL REVISE" in text_out
+    assert "Price the tail event" in text_out
+
+    assert verify_thesis.main(["lessons", "--ticker", "NVDA", "--log-path", str(log_path)]) == 0
+    assert "No reusable checker lessons recorded." in capsys.readouterr().out
+
+    assert verify_thesis.main(["lessons", "--json", "--log-path", str(log_path)]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["cue"].startswith("When modeling")
+
+
 def _setup_synthetic_repo(tmp_path: Path) -> tuple[Path, Path]:
     root_data = tmp_path / "data"
     analysis_dir = root_data / "analysis"
