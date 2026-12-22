@@ -194,6 +194,10 @@ describe('autocomplete.js', () => {
             autocompleteCommand(input);
             expect(input.value).toBe('p val ANET all ');
 
+            input.value = 'p val ANET d';
+            autocompleteCommand(input);
+            expect(input.value).toBe('p val ANET default ');
+
             input.value = 'an go';
             autocompleteCommand(input);
             expect(autocompleteState.matches).toEqual([]);
@@ -210,6 +214,10 @@ describe('autocomplete.js', () => {
             input.value = 'anet a';
             autocompleteCommand(input);
             expect(input.value).toBe('ANET all ');
+
+            input.value = 'anet d';
+            autocompleteCommand(input);
+            expect(input.value).toBe('ANET default ');
 
             document.body.innerHTML = '';
         });

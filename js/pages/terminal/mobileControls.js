@@ -35,7 +35,7 @@ const ALL_CHARTS = [
 
 async function openValuationView(symbol) {
     const { openTickerValuation } = await import('@js/transactions/terminal/handlers/analysis.js');
-    return openTickerValuation(symbol, { horizonMode: '2y' });
+    return openTickerValuation(symbol);
 }
 
 /**

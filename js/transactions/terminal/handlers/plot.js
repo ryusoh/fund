@@ -99,7 +99,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
             '  rolling       [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  beta          [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  yield         [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  valuation     [<TICKER>] [all] (alias: val)';
+            '  valuation     [<TICKER>] [all|default] (alias: val)';
         appendMessage(result);
         return;
     }

@@ -138,7 +138,7 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(output).toContain('Residual Target Cash 31.1%');
         expect(output).toContain('Warnings: FLAGS STALE');
         expect(output).toContain(
-            'Usage: plot valuation | plot valuation <TICKER> [all] (alias: p val)'
+            'Usage: plot valuation | plot valuation <TICKER> [all|default] (alias: p val)'
         );
     });
 
@@ -187,7 +187,7 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         await handlePlotCommand(['valuation'], { appendMessage });
 
         expect(appendMessage).toHaveBeenCalledWith(
-            'No valuation tickers loaded.\nUsage: plot valuation | plot valuation <TICKER> [all] (alias: p val)'
+            'No valuation tickers loaded.\nUsage: plot valuation | plot valuation <TICKER> [all|default] (alias: p val)'
         );
         expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
             true
@@ -249,6 +249,56 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         await handlePlotCommand(['val', 'goog', 'all'], { appendMessage });
         expect(section.classList.contains('is-hidden')).toBe(true);
         expect(appendMessage).toHaveBeenLastCalledWith('Hidden GOOG valuation chart.');
+
+        // Reopening from closed resets to 2y even if lab still holds 'full'
+        await handlePlotCommand(['val', 'goog'], { appendMessage });
+        expect(section.classList.contains('is-hidden')).toBe(false);
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('GOOG', {
+            horizonMode: '2y',
+        });
+
+        // Explicit `default` flag switches back to 2y while open in 'full'
+        jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('full');
+        await handlePlotCommand(['val', 'goog', 'DEFAULT'], { appendMessage });
+        expect(section.classList.contains('is-hidden')).toBe(false);
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('GOOG', {
+            horizonMode: '2y',
+        });
+    });
+
+    it('preserves full horizon across ticker switches while open and resets when reopened from closed', async () => {
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(
+            tickerSnapshot('ANET: TRIM · Mean 11.5%')
+        );
+
+        await handlePlotCommand(['val', 'goog', 'all'], { appendMessage });
+        jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue({ symbol: 'GOOG' });
+        jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('full');
+
+        // Switching tickers via `plot valuation <TICKER>` keeps `full`
+        await handlePlotCommand(['val', 'anet'], { appendMessage });
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('ANET', {
+            horizonMode: 'full',
+        });
+
+        // Switching tickers via contextual shortcut keeps `full`
+        jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue({ symbol: 'ANET' });
+        expect(await handleActiveValuationShortcut('goog', [], { appendMessage })).toBe(true);
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('GOOG', {
+            horizonMode: 'full',
+        });
+
+        // Repeating the same ticker with no flag in `full` toggles hidden
+        jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue({ symbol: 'GOOG' });
+        await handlePlotCommand(['val', 'goog'], { appendMessage });
+        const section = document.getElementById('analysisSection');
+        expect(section.classList.contains('is-hidden')).toBe(true);
+
+        // Opening fresh from closed resets back to `2y`
+        await handlePlotCommand(['val', 'anet'], { appendMessage });
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('ANET', {
+            horizonMode: '2y',
+        });
     });
 
     it('rejects unknown symbols (including retired close) and invalid horizon flags', async () => {
@@ -293,6 +343,12 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue({ symbol: 'ANET' });
         expect(await handleActiveValuationShortcut('all', [], { appendMessage })).toBe(true);
         expect(labModule.showTickerDecision).toHaveBeenCalledWith('ANET', { horizonMode: 'full' });
+
+        // Typing `default` switches back to 2y
+        expect(await handleActiveValuationShortcut('default', [], { appendMessage })).toBe(true);
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('ANET', {
+            horizonMode: '2y',
+        });
 
         // Unknown word while open falls through
         expect(await handleActiveValuationShortcut('zzzz', [], { appendMessage })).toBe(false);
@@ -369,10 +425,12 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
     });
 
     it('opens a per-ticker valuation chart for the mobile carousel without terminal output', async () => {
-        jest.mocked(labModule.showTickerDecision).mockReturnValueOnce(
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(
             /** @type {any} */ ({ symbol: 'GOOG', text: 'GOOG: HOLD' })
         );
 
+        // Entering from closed resets to 2y even if lab previously held 'full'
+        jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('full');
         const snapshot = await openTickerValuation('GOOG');
 
         expect(snapshot).toEqual({ symbol: 'GOOG', text: 'GOOG: HOLD' });
@@ -384,6 +442,18 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
             document.getElementById('runningAmountSection').classList.contains('is-hidden')
         ).toBe(true);
         expect(appendMessage).not.toHaveBeenCalled();
+
+        // Swiping to another ticker while already visible preserves 'full'
+        await openTickerValuation('ANET');
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('ANET', {
+            horizonMode: 'full',
+        });
+
+        // Explicit horizonMode overrides the preserved mode
+        await openTickerValuation('PDD', { horizonMode: '2y' });
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('PDD', {
+            horizonMode: '2y',
+        });
     });
 
     it('treats Gate 1 (thesis broken) tickers like a stats command without opening the pane', async () => {

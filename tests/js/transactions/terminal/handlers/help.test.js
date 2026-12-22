@@ -18,6 +18,7 @@ describe('handleHelpCommand', () => {
         expect(appendMessage).toHaveBeenCalledWith(expect.stringContaining('plot (p)'));
         expect(appendMessage).toHaveBeenCalledWith(expect.stringContaining('valuation (val)'));
         expect(appendMessage).toHaveBeenCalledWith(expect.stringContaining('p val GOOG all'));
+        expect(appendMessage).toHaveBeenCalledWith(expect.stringContaining('p val GOOG default'));
         expect(appendMessage).not.toHaveBeenCalledWith(expect.stringContaining('an <TICKER>'));
         expect(appendMessage).not.toHaveBeenCalledWith(expect.stringContaining('an close'));
         expect(appendMessage).not.toHaveBeenCalledWith(expect.stringContaining('Monte Carlo'));

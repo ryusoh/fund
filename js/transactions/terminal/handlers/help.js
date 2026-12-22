@@ -22,7 +22,7 @@ export function handleHelpCommand(args, { appendMessage }) {
             '                                 plot composition abs 2023, plot sectors, plot sectors abs,\n' +
             '                                 plot geography, plot geography abs, plot marketcap,\n' +
             '                                 plot marketcap abs, plot concentration, plot pe, plot fx,\n' +
-            '                                 plot valuation, p val GOOG, p val GOOG all\n' +
+            '                                 plot valuation, p val GOOG, p val GOOG all, p val GOOG default\n' +
             '  transaction (t)    - Toggle the transaction table visibility\n' +
             '  zoom (z)           - Toggle terminal zoom (expand to take over chart area)\n' +
             '  summary            - Show summary of the currently active chart\n' +

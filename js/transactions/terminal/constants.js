@@ -78,4 +78,4 @@ export const PLOT_SUBCOMMANDS = [
 
 export const HELP_SUBCOMMANDS = ['filter'];
 
-export const VALUATION_HORIZON_FLAGS = ['all'];
+export const VALUATION_HORIZON_FLAGS = ['all', 'default'];

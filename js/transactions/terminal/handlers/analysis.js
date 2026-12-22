@@ -13,7 +13,28 @@ function loadLabModule() {
     return labModulePromise;
 }
 
-const USAGE_LINE = 'Usage: plot valuation | plot valuation <TICKER> [all] (alias: p val)';
+const USAGE_LINE = 'Usage: plot valuation | plot valuation <TICKER> [all|default] (alias: p val)';
+
+function parseHorizonFlag(flag) {
+    if (flag === 'all') {
+        return 'full';
+    }
+    if (flag === 'default') {
+        return '2y';
+    }
+    return null;
+}
+
+function resolveHorizonMode(lab, flag, isPaneVisible) {
+    const explicit = parseHorizonFlag(flag);
+    if (explicit) {
+        return explicit;
+    }
+    if (isPaneVisible && typeof lab.getActiveAnalysisHorizonMode === 'function') {
+        return lab.getActiveAnalysisHorizonMode() === 'full' ? 'full' : '2y';
+    }
+    return '2y';
+}
 
 async function initPane(lab) {
     const section = document.getElementById('analysisSection');
@@ -55,14 +76,19 @@ export async function prewarmAnalysis() {
  * Per-ticker Decision Chart for the mobile carousel: reveals the pane and
  * renders the chart without printing a terminal snapshot. Returns the snapshot,
  * or null when the pane or symbol is unavailable.
+ * @param {string} symbol
+ * @param {{ horizonMode?: '2y' | 'full' }} [options]
  */
-export async function openTickerValuation(symbol, { horizonMode = '2y' } = {}) {
+export async function openTickerValuation(symbol, { horizonMode } = {}) {
     const lab = await loadLabModule();
+    const wasVisible = Boolean(getVisibleAnalysisSection());
     const section = await openAnalysisPane(lab);
     if (!section) {
         return null;
     }
-    return lab.showTickerDecision(symbol, { horizonMode });
+    const explicitHorizon = horizonMode === 'full' || horizonMode === '2y' ? horizonMode : null;
+    const resolvedHorizon = explicitHorizon || resolveHorizonMode(lab, '', wasVisible);
+    return lab.showTickerDecision(symbol, { horizonMode: resolvedHorizon });
 }
 
 function formatBoardPercent(value) {
@@ -233,9 +259,10 @@ async function handleBoardSubcommand(lab, appendMessage) {
     appendMessage(formatBoardMessage(board));
 }
 
-async function handleTickerSubcommand(lab, rawSymbol, horizonMode, appendMessage) {
+async function handleTickerSubcommand(lab, rawSymbol, flag, appendMessage) {
     const symbol = rawSymbol.toUpperCase();
     const visibleSection = getVisibleAnalysisSection();
+    const horizonMode = resolveHorizonMode(lab, flag, Boolean(visibleSection));
     const activeCfg = visibleSection ? lab.getActiveAnalysisConfig() : null;
     const activeHorizon =
         typeof lab.getActiveAnalysisHorizonMode === 'function'
@@ -289,12 +316,15 @@ export async function handleActiveValuationShortcut(cmdLower, args, { appendMess
     }
 
     const lab = await loadLabModule();
-    if (cmdLower === 'all' && args.length === 0) {
+    const shortcutHorizon = parseHorizonFlag(cmdLower);
+    if (shortcutHorizon && args.length === 0) {
         const activeCfg = lab.getActiveAnalysisConfig();
         if (!activeCfg?.symbol) {
             return false;
         }
-        const snapshot = lab.showTickerDecision(activeCfg.symbol, { horizonMode: 'full' });
+        const snapshot = lab.showTickerDecision(activeCfg.symbol, {
+            horizonMode: shortcutHorizon,
+        });
         if (snapshot) {
             appendMessage(snapshot.text);
         }
@@ -306,19 +336,18 @@ export async function handleActiveValuationShortcut(cmdLower, args, { appendMess
         return false;
     }
     const flag = args[0] ? String(args[0]).trim().toLowerCase() : '';
-    if (flag && flag !== 'all') {
+    if (flag && !parseHorizonFlag(flag)) {
         appendMessage(`Unknown valuation option: ${args[0]}\n${USAGE_LINE}`);
         return true;
     }
-    const horizonMode = flag === 'all' ? 'full' : '2y';
-    await handleTickerSubcommand(lab, upper, horizonMode, appendMessage);
+    await handleTickerSubcommand(lab, upper, flag, appendMessage);
     return true;
 }
 
 export async function handleAnalysisCommand(args, { appendMessage }) {
     const first = args[0] ? String(args[0]).trim() : '';
     const flag = args[1] ? String(args[1]).trim().toLowerCase() : '';
-    if (first && flag && flag !== 'all') {
+    if (first && flag && !parseHorizonFlag(flag)) {
         appendMessage(`Unknown valuation option: ${args[1]}\n${USAGE_LINE}`);
         return;
     }
@@ -329,6 +358,5 @@ export async function handleAnalysisCommand(args, { appendMessage }) {
         return;
     }
 
-    const horizonMode = flag === 'all' ? 'full' : '2y';
-    await handleTickerSubcommand(lab, first, horizonMode, appendMessage);
+    await handleTickerSubcommand(lab, first, flag, appendMessage);
 }

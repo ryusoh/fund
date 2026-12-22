@@ -22,13 +22,18 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       line (`Σw_curr`, `Σw_rec`, `Residual Target Cash`). It does not reveal a
       portfolio pane; repeating the command reprints the table. If a ticker
       chart is open, the command hides it.
-    - `plot valuation <TICKER> [all]` (alias `p val <TICKER> [all]`) — opens or
-      toggles that ticker's Decision Chart (`2y` forward cone by default; `all`
-      for full horizon $T$) and prints the ticker's decision snapshot line.
+    - `plot valuation <TICKER> [all|default]` (alias `p val <TICKER> [all|default]`) —
+      opens or toggles that ticker's Decision Chart (`2y` forward cone by
+      default; `all` for full horizon $T$; `default` to return to `2y`) and
+      prints the ticker's decision snapshot line. While the pane stays open,
+      switching tickers without an explicit flag preserves the current horizon;
+      reopening from closed resets to `2y`.
 - **Contextual shortcuts while a ticker chart in `#analysisSection` is visible
   (`handleActiveValuationShortcut`):**
-    - `<TICKER> [all]` switches directly to that ticker's Decision Chart.
-    - `all` expands the currently active ticker chart to its full horizon $T$.
+    - `<TICKER> [all|default]` switches directly to that ticker's Decision Chart
+      (preserving the current horizon when omitted).
+    - `all` expands the currently active ticker chart to its full horizon $T$;
+      `default` switches it back to the `2y` default window.
 - **Mobile carousel (chart-first layout, below `768px`):**
     - `js/pages/terminal/mobileControls.js` appends one per-ticker Decision
       Chart per tracked symbol **after** the 19 plot charts, in
@@ -42,8 +47,10 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
     - Swiping on `#analysisSection` navigates the carousel; two-finger pinch is
       ignored there (pinch only resizes the plot timeline).
     - A valuation entry sets `activeChart = null` and reveals
-      `#analysisSection` via `openTickerValuation()` (`horizonMode: '2y'`), i.e.
-      no terminal snapshot is printed. Gate 1 (thesis broken) tickers are
+      `#analysisSection` via `openTickerValuation()` (resetting to `2y` when
+      entering from a plot chart and preserving the active horizon when swiping
+      between valuation charts), i.e. no terminal snapshot is printed. Gate 1
+      (thesis broken) tickers are
       **excluded from the carousel** — no forward valuation to chart, and their
       summary text is a desktop/terminal surface.
     - The mobile pane fills the same flex slot as the plot card (`max-height:
@@ -185,7 +192,7 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
       entirely. The detail line is
       `Gate 1 THESIS BROKEN (<reasons>, thesis-intact p N%)`. A broken thesis has
       no forward terminal value left, so a corridor would render empty.
-- **Right side (Future — `2y` default or full horizon `T` via `all`):**
+- **Right side (Future — `2y` default via `default` or full horizon `T` via `all`):**
     - Plots dashed iso-CAGR entry-value curves $V(r, t) = E[TV_T]/(1 + r)^{T - t}$
       and three scenario total-return account-value rays $V_i(t) = P_0(1 + r_i)^t$
       over a shaded Bear–Bull envelope (`Scenario range (3 states)`), with
