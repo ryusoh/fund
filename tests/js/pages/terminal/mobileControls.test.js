@@ -1,8 +1,15 @@
 /* global jest */
 
+const mockTransactionState = {
+    chartDateRange: { from: '2024-01-01', to: null },
+};
+
 jest.mock('../../../../js/transactions/state.js', () => ({
+    transactionState: mockTransactionState,
     setActiveChart: jest.fn(),
-    setChartDateRange: jest.fn(),
+    setChartDateRange: jest.fn((range) => {
+        mockTransactionState.chartDateRange = range;
+    }),
     whenTransactionDataReady: jest.fn(() => Promise.resolve()),
     whenPerformanceDataReady: jest.fn(() => Promise.resolve()),
 }));
@@ -54,6 +61,7 @@ describe('mobileControls', () => {
     beforeEach(() => {
         jest.resetModules();
         jest.clearAllMocks();
+        mockTransactionState.chartDateRange = { from: '2024-01-01', to: null };
         setupDom();
         initMobileControls =
             require('../../../../js/pages/terminal/mobileControls.js').initMobileControls;
@@ -274,11 +282,12 @@ describe('mobileControls', () => {
             expect(adjustMobilePanels).toHaveBeenCalled();
         });
 
-        test('spreading fingers restores the default timeline once per gesture', async () => {
+        test('spreading fingers from default switches to YTD once per gesture', async () => {
             const chartManager = { update: jest.fn() };
             initMobileControls({ chartManager });
             const section = document.getElementById('runningAmountSection');
             const { setChartDateRange } = require('../../../../js/transactions/state.js');
+            const ytdRange = { from: `${new Date().getFullYear()}-01-01`, to: null };
 
             dispatchTouch(section, 'touchstart', [
                 { clientX: 100, clientY: 100 },
@@ -295,8 +304,124 @@ describe('mobileControls', () => {
             await flushChartUpdate();
 
             expect(setChartDateRange).toHaveBeenCalledTimes(1);
+            expect(setChartDateRange).toHaveBeenCalledWith(ytdRange);
+            expect(chartManager.update).toHaveBeenCalledTimes(1);
+        });
+
+        test('pinching fingers from YTD switches back to default timeline', async () => {
+            const chartManager = { update: jest.fn() };
+            initMobileControls({ chartManager });
+            const section = document.getElementById('runningAmountSection');
+            const { setChartDateRange } = require('../../../../js/transactions/state.js');
+            mockTransactionState.chartDateRange = {
+                from: `${new Date().getFullYear()}-01-01`,
+                to: null,
+            };
+
+            dispatchTouch(section, 'touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            dispatchTouch(section, 'touchmove', [
+                { clientX: 120, clientY: 100 },
+                { clientX: 180, clientY: 100 },
+            ]);
+            await flushChartUpdate();
+
+            expect(setChartDateRange).toHaveBeenCalledTimes(1);
             expect(setChartDateRange).toHaveBeenCalledWith({ from: '2024-01-01', to: null });
             expect(chartManager.update).toHaveBeenCalledTimes(1);
+        });
+
+        test('spreading from all-time restores default timeline', async () => {
+            const chartManager = { update: jest.fn() };
+            initMobileControls({ chartManager });
+            const section = document.getElementById('runningAmountSection');
+            const { setChartDateRange } = require('../../../../js/transactions/state.js');
+            mockTransactionState.chartDateRange = { from: null, to: null };
+
+            dispatchTouch(section, 'touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            dispatchTouch(section, 'touchmove', [
+                { clientX: 80, clientY: 100 },
+                { clientX: 220, clientY: 100 },
+            ]);
+            await flushChartUpdate();
+
+            expect(setChartDateRange).toHaveBeenCalledTimes(1);
+            expect(setChartDateRange).toHaveBeenCalledWith({ from: '2024-01-01', to: null });
+            expect(chartManager.update).toHaveBeenCalledTimes(1);
+        });
+
+        test('pinching at all-time and spreading at YTD are no-ops', async () => {
+            const chartManager = { update: jest.fn() };
+            initMobileControls({ chartManager });
+            const section = document.getElementById('runningAmountSection');
+            const { setChartDateRange } = require('../../../../js/transactions/state.js');
+
+            mockTransactionState.chartDateRange = { from: null, to: null };
+            dispatchTouch(section, 'touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            dispatchTouch(section, 'touchmove', [
+                { clientX: 120, clientY: 100 },
+                { clientX: 180, clientY: 100 },
+            ]);
+            dispatchTouch(section, 'touchend', []);
+
+            mockTransactionState.chartDateRange = {
+                from: `${new Date().getFullYear()}-01-01`,
+                to: null,
+            };
+            dispatchTouch(section, 'touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            dispatchTouch(section, 'touchmove', [
+                { clientX: 80, clientY: 100 },
+                { clientX: 220, clientY: 100 },
+            ]);
+            await flushChartUpdate();
+
+            expect(setChartDateRange).not.toHaveBeenCalled();
+            expect(chartManager.update).not.toHaveBeenCalled();
+        });
+
+        test('custom ranges spread to YTD and pinch to all-time', async () => {
+            const chartManager = { update: jest.fn() };
+            initMobileControls({ chartManager });
+            const section = document.getElementById('runningAmountSection');
+            const { setChartDateRange } = require('../../../../js/transactions/state.js');
+            const ytdRange = { from: `${new Date().getFullYear()}-01-01`, to: null };
+
+            mockTransactionState.chartDateRange = { from: '2025-01-01', to: '2025-12-31' };
+            dispatchTouch(section, 'touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            dispatchTouch(section, 'touchmove', [
+                { clientX: 80, clientY: 100 },
+                { clientX: 220, clientY: 100 },
+            ]);
+            dispatchTouch(section, 'touchend', []);
+
+            mockTransactionState.chartDateRange = { from: '2025-01-01', to: '2025-12-31' };
+            dispatchTouch(section, 'touchstart', [
+                { clientX: 100, clientY: 100 },
+                { clientX: 200, clientY: 100 },
+            ]);
+            dispatchTouch(section, 'touchmove', [
+                { clientX: 120, clientY: 100 },
+                { clientX: 180, clientY: 100 },
+            ]);
+            await flushChartUpdate();
+
+            expect(setChartDateRange).toHaveBeenNthCalledWith(1, ytdRange);
+            expect(setChartDateRange).toHaveBeenNthCalledWith(2, { from: null, to: null });
+            expect(chartManager.update).toHaveBeenCalledTimes(2);
         });
 
         test('small and completed pinch gestures do not switch charts', async () => {

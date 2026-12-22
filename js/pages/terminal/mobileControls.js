@@ -1,6 +1,7 @@
 import {
     setActiveChart,
     setChartDateRange,
+    transactionState,
     whenTransactionDataReady,
 } from '@js/transactions/state.js';
 import { adjustMobilePanels } from '@js/transactions/layout.js';
@@ -237,6 +238,40 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         );
     }
 
+    function getYtdDateRange() {
+        return { from: `${new Date().getFullYear()}-01-01`, to: null };
+    }
+
+    function isSameDateRange(a, b) {
+        return (a?.from || null) === (b?.from || null) && (a?.to || null) === (b?.to || null);
+    }
+
+    function resolvePinchTimelineRange(direction) {
+        const current = transactionState.chartDateRange;
+        const ytd = getYtdDateRange();
+        const isAllTime = !current?.from && !current?.to;
+        const isDefault = isSameDateRange(current, INITIAL_CHART_DATE_RANGE);
+        const isYtd = isSameDateRange(current, ytd);
+
+        if (direction === 'in') {
+            if (isYtd) {
+                return null;
+            }
+            if (isDefault) {
+                return ytd;
+            }
+            return isAllTime ? INITIAL_CHART_DATE_RANGE : ytd;
+        }
+
+        if (isAllTime) {
+            return null;
+        }
+        if (isYtd && !isDefault) {
+            return INITIAL_CHART_DATE_RANGE;
+        }
+        return { from: null, to: null };
+    }
+
     function setTimelineRange(range) {
         setChartDateRange(range);
         updateContextYearFromRange(range);
@@ -314,10 +349,16 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
         const scale = pinchDistance / pinchStartDistance;
         if (scale >= 1.2) {
             pinchHandled = true;
-            setTimelineRange(INITIAL_CHART_DATE_RANGE);
+            const nextRange = resolvePinchTimelineRange('in');
+            if (nextRange) {
+                setTimelineRange(nextRange);
+            }
         } else if (scale <= 0.8) {
             pinchHandled = true;
-            setTimelineRange({ from: null, to: null });
+            const nextRange = resolvePinchTimelineRange('out');
+            if (nextRange) {
+                setTimelineRange(nextRange);
+            }
         }
     }
 
