@@ -1,0 +1,471 @@
+{
+    "symbol": "AVGO",
+    "name": "Broadcom Inc.",
+    "meta": {
+        "schemaVersion": "1.1.0",
+        "asOf": "2026-12-22T01:36:43.300453+00:00",
+        "timezone": "UTC",
+        "source": "watchlist-add"
+    },
+    "model": {
+        "version": "1.0.0",
+        "engine": {
+            "type": "fermat-pascal-kelly",
+            "useMonteCarlo": false,
+            "paths": 10000,
+            "useBayesianUpdate": false
+        },
+        "preferences": {
+            "horizon": 5,
+            "benchmark": {
+                "type": "annualReturn",
+                "value": 0.065,
+                "name": "SP500"
+            },
+            "kellyScale": 0.5,
+            "targetCagr": 0.12,
+            "overrides": {
+                "eps": 11.72,
+                "epsAsOf": "2026-12-22"
+            }
+        }
+    },
+    "market": {
+        "currency": "USD",
+        "price": 399.79,
+        "eps": 9.36,
+        "forwardEps": 30.6871,
+        "pe": 42.7126,
+        "forwardPe": 13.028,
+        "pegRatio": 0.95,
+        "beta": 1.503,
+        "marketCap": 1912585977856.0,
+        "enterpriseValue": 1941359820800.0,
+        "ebitda": 63881998336.0,
+        "dividendYield": 0.74,
+        "fiftyDayAverage": 334.775,
+        "twoHundredDayAverage": 368.2433,
+        "averageVolume": 28925177.0,
+        "averageDailyVolume10Day": 45110040.0,
+        "fiftyTwoWeekHigh": 495.0,
+        "fiftyTwoWeekLow": 278.0,
+        "marketDataUpdatedAt": "2026-12-22T01:36:22.269598+00:00",
+        "nextEarningsDate": "2027-03-03",
+        "consensusEpsCagr2y": 1.6184,
+        "consensus": {
+            "fy0": {
+                "epsAvg": 19.7517,
+                "epsLow": 11.35,
+                "epsHigh": 12.38,
+                "epsDispersionPct": 0.0521,
+                "analysts": 0,
+                "epsGrowth": 0.6853,
+                "rev30dPct": 0.0184,
+                "rev90dPct": 0.0203,
+                "up30d": 1,
+                "down30d": 3,
+                "up7d": 1,
+                "down7d": 1,
+                "revAvg": 179121678000.0,
+                "revGrowth": 0.6814,
+                "revAnalysts": 38
+            },
+            "fy1": {
+                "epsAvg": 30.8086,
+                "epsLow": 24.71,
+                "epsHigh": 34.12,
+                "epsDispersionPct": 0.3054,
+                "analysts": 49,
+                "epsGrowth": 0.5598,
+                "rev30dPct": 0.01,
+                "rev90dPct": 0.017,
+                "up30d": 2,
+                "down30d": 3,
+                "up7d": 1,
+                "down7d": 1,
+                "revAvg": 280282375050.0,
+                "revGrowth": 0.5648,
+                "revAnalysts": 48
+            }
+        },
+        "evToEbitda": 30.3898,
+        "insiderActivity": {
+            "asOf": "2026-12-22",
+            "buys90d": 0,
+            "sells90d": 49,
+            "netShares90d": -1403996.0,
+            "clusterBuys90d": 0,
+            "clusterBuySignal": false,
+            "buys365d": 1,
+            "sells365d": 103,
+            "netShares365d": -2151881.0,
+            "form144Count90d": 9,
+            "form144Shares90d": 1580596.0,
+            "form144Value90d": 563840586.86,
+            "form144Count365d": 15,
+            "form144Shares365d": 1999296.0,
+            "form144Value365d": 724358772.85
+        },
+        "fcfPerShare": 9.2732,
+        "sbcAdjustedFcfPerShare": 7.5677,
+        "netShareChange3y": 0.0456,
+        "fundamentalStability": {
+            "revenue": 32.0,
+            "netIncome": 12.4,
+            "fcf": 33.0
+        },
+        "historicalMultiples": {
+            "peMedian": 82.61,
+            "peP25": 65.24,
+            "peP75": 103.83,
+            "peP90": 158.83,
+            "sampleCount": 104,
+            "currentPePercentile": 0.135
+        }
+    },
+    "risk": {
+        "estimateSource": "historical",
+        "correlations": null,
+        "volatility": 0.4968
+    },
+    "position": {
+        "shares": 0,
+        "currentWeight": 0.0,
+        "targetWeight": 0.0,
+        "maxKellyWeight": 0.0,
+        "portfolioId": null,
+        "constraints": {
+            "minWeight": 0.0,
+            "maxWeight": 0.05
+        }
+    },
+    "scenarios": [
+        {
+            "id": "bull",
+            "name": "Bull – Custom XPU & Ethernet Franchise Scale",
+            "prob": 0.2,
+            "macroState": "ai_capex_boom",
+            "growth": {
+                "epsCagr": 0.18,
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.65,
+                "nearTermYears": 2.0
+            },
+            "valuation": {
+                "exitPe": 26.0,
+                "exitPeSigma": null
+            },
+            "notes": "Two years of 65% non-GAAP EPS growth exceed FY2028 consensus as custom XPUs scale across four-plus hyperscalers and frontier labs, Tomahawk 6 / Jericho 4 / scale-up Ethernet ramp cleanly, operating leverage offsets pass-through rack gross margin dilution, SPE/RVG financing clears without credit losses, and VMware VCF sustains low-double-digit ARR expansion post-TFC normalization; 18% Years 3-5 fade and 26x exit P/E reflect durable high-ROIC leadership tempered by multi-trillion scale and hardware mix."
+        },
+        {
+            "id": "base",
+            "name": "Base – Backlog Ramp Then Hardware-Mix Normalization",
+            "prob": 0.55,
+            "macroState": "ai_capex_normal",
+            "growth": {
+                "epsCagr": 0.1,
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.5,
+                "nearTermYears": 2.0
+            },
+            "valuation": {
+                "exitPe": 20.0,
+                "exitPeSigma": null
+            },
+            "notes": "Strong two-year 50% non-GAAP EPS growth captures most of the committed RPO ramp while applying a modest haircut to FY2028 consensus for rack pass-through gross margin dilution, Singapore global minimum tax, and post-TFC software deceleration; Years 3-5 fade to 10% as custom-silicon dual-sourcing and AI capex normalization temper growth, while VMware cash flows, networking silicon dominance, and buybacks support a 20x exit P/E bounded by SBC, leverage, and off-balance-sheet RVG credit exposure."
+        },
+        {
+            "id": "bear",
+            "name": "Bear – AI Digestion, Margin Compression & Credit Friction",
+            "prob": 0.25,
+            "macroState": "ai_capex_bust",
+            "growth": {
+                "epsCagr": -0.05,
+                "epsCagrSigma": null,
+                "nearTermCagr": 0.2,
+                "nearTermYears": 2.0
+            },
+            "valuation": {
+                "exitPe": 15.0,
+                "exitPeSigma": null
+            },
+            "notes": "Near-term backlog supports 20% annualized two-year EPS growth before hyperscaler capex digestion collides with FY2028 unconditional supply commitments, rack BOM pass-through and customer dual-sourcing push gross margins lower, Infrastructure Software stalls post-TFC pull-forward amid EU remedies/churn, and partial vendor-financing RVG/loan reserves weigh on owner earnings; -5% Years 3-5 EPS fade and 15x exit P/E reflect cyclical hardware re-rating without assuming an extreme catastrophic wipeout."
+        }
+    ],
+    "derived": {
+        "expectedCagr": 0.131,
+        "expectedMultiple": 1.8503,
+        "fairValueRange": null,
+        "kelly": {
+            "fullKelly": 0.221,
+            "scaledKelly": 0.1105
+        }
+    },
+    "belief_state": {
+        "probability": 0.65,
+        "confidence": 0.7,
+        "evidence_for": [
+            "FY2026 total revenue rose 66.7% YoY to US$106,531m with Semiconductor Solutions US$74,897m (+103.2%) and Infrastructure Software US$31,634m (+17.0%); GAAP operating income reached US$54,742m (+114.8%) [FY2026 10-K].",
+            "Q4 FY2026 revenue reached US$35,442m (+96.7% YoY) with AI semiconductor revenue US$22.3bn (+245% YoY) and Non-GAAP operating income US$23,551m (66.45% margin); Q1 FY2027 guidance is approximately US$38.7bn revenue, US$26.0bn AI semiconductor revenue, and approximately 66% Non-GAAP operating margin [Q4 FY2026 8-K Ex. 99.1].",
+            "Remaining performance obligations jumped 459% YoY to approximately US$186.0bn (~35% expected in 12 months), backed by multi-year Google TPU/supply-assurance, Anthropic ~3.5 GW, Meta 2nm MTIA, and Apple custom-ASIC agreements through 2029-2031 [FY2026 10-K Note 3; 2026 Form 8-Ks].",
+            "FY2026 operating cash flow was US$47,239m and CapEx US$1,958m, yielding US$45,281m FCF (42.5% margin) and US$36,953m SBC-adjusted FCF (34.7% margin); Board raised the quarterly dividend 11% to US$0.72/share and authorized a US$20bn share repurchase program through December 31, 2027 [FY2026 10-K; Q4 FY2026 8-K Ex. 99.1].",
+            "Tomahawk 6 (102.4T) and Jericho 4 are shipping in volume, Tomahawk 6-Davisson 102.4T CPO is announced, and CEO Hock Tan's 2025 PSU award aligns leadership through FY2030 on AI revenue milestones [Broadcom product releases; 2025-09-09 Form 8-K]."
+        ],
+        "evidence_against": [
+            "Off-balance-sheet AI-rack vendor financing expanded sharply in H2 FY2026: US$43bn Oct 2026 unconsolidated SPE RVG cap (plus US$5.5bn swap guarantee, US$1.5bn SPE loan, and up to US$42bn lessee convertible notes solely to fund lease payments), US$29bn June 2026 leasing RVG cap (US$1.5bn committed at FYE26), and US$15.7bn secured delayed-draw customer term loan commitment [FY2026 10-K Note 14; 2026-10-27 Form 8-K].",
+            "Unconditional enforceable purchase commitments surged 988x YoY to US$130,471m at November 1, 2026, including US$27,318m in FY2027 and US$96,499m concentrated in FY2028 alone, creating cyclical inventory and operating-deleverage exposure [FY2026 10-K Note 14].",
+            "Direct sales to one semiconductor distributor rose to 49% of FY2026 total revenue (32% FY2025, 28% FY2024) and one customer represented 68% of net trade accounts receivable (44% FY2025) as AR jumped 178.7% to US$19,910m even after US$6,042m non-recourse factoring [FY2026 10-K Notes 5 & 13].",
+            "Consolidated Non-GAAP gross margin fell 366 bps YoY in FY2026 (78.65% to 74.99%) and 535 bps YoY in Q4 FY2026 (77.93% to 72.58%) as custom XPU/system mix expanded [Q4 FY2026 8-K Ex. 99.1].",
+            "Removing termination-for-convenience (TFC) provisions for the majority of new software contracts in Q3 FY2026 pulled forward upfront software license revenue (+38.5% to US$10,803m) and Contract Assets (+48.2% to US$13,223m) while Contract Liabilities declined 7.1% to US$12,093m; EU antitrust probe Case AT.40924 (T-280/26 R interim relief dismissed) and CISPE Case T-503/25 remain active [FY2026 10-K Notes 3 & MD&A; EU General Court].",
+            "Recurring GAAP SBC was US$8,328m (actual FY2026 vested RSU market value US$25,217m; Q2 FY2027 grant cycle resets), Singapore global minimum tax added US$3,351m (+6.4 pts ETR; US$3,358m payable), CEO Hock Tan is age 75 without a written employment contract, and 58.4% of revenue ships to Taiwan, Singapore, and China/HK with TSMC supplying the vast majority of wafers [FY2026 10-K Notes 5, 11, 12, 13 & Item 1A]."
+        ],
+        "open_questions": [
+            "What are the true underlying counterparty credit profiles, collateral recovery rates, and loss-given-default waterfalls across the US$72bn RVGs, US$15.7bn customer loan, and US$42bn lessee convertible-note backstop?",
+            "How much of FY2028's US$96.5bn unconditional purchase commitments are covered by firm take-or-pay contracts with investment-grade hyperscalers versus frontier AI labs?",
+            "What is underlying organic Infrastructure Software ARR growth once the remaining 51% of legacy TFC contracts finish converting, and will DG COMP issue remedies in Case AT.40924?",
+            "How rapidly do Google TPU v8/v9 dual-sourcing (MediaTek) and customer-owned tooling (COT) architectures compress Broadcom's custom-silicon gross margins?",
+            "Where will normalized FY2027-FY2028 FCF conversion settle after working-capital absorption, higher CapEx, the Q2 FY2027 RSU grant reset, and Singapore global minimum tax cash payments?"
+        ],
+        "as_of": "2026-12-22T00:00:00Z",
+        "thesis_intact_probability": 0.78
+    },
+    "reviewed_filings": [
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "FY2026 10-K: Item 1 business gate, audited FY24-FY26 statements, and 4-point footnote audit covering TFC software removal, US$186.0bn RPO, SBC/amortization, US$130.5bn purchase commitments, Note 14 AI-rack RVGs/loans/convertible notes, Singapore global minimum tax, debt maturities, and 49%/68% concentration."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-20261209.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Q4 FY2026 Form 8-K cover sheet: earnings release filing and Item 8.01 dividend increase declaration."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Q4 FY2026 Exhibit 99.1: GAAP/Non-GAAP results and bridges, US$22.3bn Q4 AI semi revenue, Q1 FY2027 guidance (~US$38.7bn rev, US$26.0bn AI, ~66% NG OPM), US$0.72 dividend, and US$20bn buyback authorization."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000119312526434271/d148323d8k.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "October 27, 2026 Form 8-K Item 2.03: off-balance-sheet SPV AI-rack residual value backstop (up to US$43bn undiscounted RVG cap disclosed in FY2026 10-K Note 14)."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000080/avgo-20260802.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Q3 FY2026 Form 10-Q: quarterly baseline, segment gross margin trend, and start of software TFC removal."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000119312526295589/d84378d8k.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "July 6, 2026 Form 8-K Item 8.01: expanded Apple custom ASIC long-term collaboration through 2031."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000119312526144028/d87999d8k.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "April 6, 2026 Form 8-K Item 8.01: Google TPU and networking supply-assurance LTA through 2031 plus expanded Anthropic ~3.5 GW TPU compute collaboration."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000119312526140574/d109450d8k.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "April 2, 2026 Form 8-K Item 5.02: CFO transition from Kirsten Spears to Amie Thuener (ex-Alphabet VP/CAO), effective June 12, 2026."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000119312525199281/d58273d8k.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "September 9, 2025 Form 8-K Item 5.02: Hock Tan FY2030 PSU extension award tied to FY2028-FY2030 four-quarter AI revenue milestones (US$60bn/90bn/105bn/120bn)."
+        }
+    ],
+    "predictions": [
+        {
+            "id": "avgo-q1-fy27-guide",
+            "claim": "Q1 FY2027 official revenue is at least US$38.0bn AND AI semiconductor revenue is at least US$25.5bn AND Non-GAAP operating income margin is at least 65.0%",
+            "target_date": "2027-03-15",
+            "probability": 0.78,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests the Q4 FY2026 official Q1 FY2027 guidance (~US$38.7bn rev, US$26.0bn AI semi, ~66% Non-GAAP OPM); resolves from Q1 FY2027 Form 8-K Exhibit 99.1."
+        },
+        {
+            "id": "avgo-ng-gm-sub-68-fy27",
+            "claim": "Official consolidated Non-GAAP gross margin falls below 68.0% in at least one fiscal quarter of FY2027",
+            "target_date": "2027-12-20",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests pass-through AI rack/XPU gross margin compression as system shipments ramp from zero SPE deployments at Nov 1, 2026; resolves from Q1-Q4 FY2027 Form 8-K Exhibit 99.1 reconciliations."
+        },
+        {
+            "id": "avgo-sw-growth-decel-sub-10-fy27",
+            "claim": "Infrastructure Software YoY revenue growth decelerates below 10.0% in at least one quarter of H2 FY2027 (Q3 or Q4 FY2027)",
+            "target_date": "2027-12-20",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests post-TFC normalization once Broadcom laps Q3 FY2026 termination-for-convenience removal; resolves from Q3 FY2027 10-Q and Q4 FY2027 8-K/10-K segment disclosures."
+        },
+        {
+            "id": "avgo-fcf-margin-sub-38-fy27",
+            "claim": "Full-year FY2027 Free Cash Flow margin (FCF / Total revenue) is below 38.0%",
+            "target_date": "2027-12-20",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests working-capital absorption (AR/inventory/prepayments), rising CapEx, and Singapore global minimum tax cash payments vs FY2026's 42.5% FCF margin; resolves from FY2027 10-K/8-K."
+        },
+        {
+            "id": "avgo-eu-vmware-formal-action-2027",
+            "claim": "The European Commission issues formal antitrust proceedings, a Statement of Objections, or interim measures in Case AT.40924 (or the EU General Court rules favorably on CISPE Case T-503/25 admissibility/merits) by December 31, 2027",
+            "target_date": "2027-12-31",
+            "probability": 0.4,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests European antitrust enforcement risk around VMware VCF bundling and VCSP partner terminations; resolves from EC press releases or EU General Court docket."
+        },
+        {
+            "id": "avgo-rvg-or-loan-stress-fy28",
+            "claim": "By FY2028 Form 10-K filing, Broadcom discloses >US$2.0bn drawn on its US$15.7bn customer loan or US$42bn lessee convertible-note facility, OR >US$1.0bn RVG/swap loss accrual, OR an S&P/Moody's credit downgrade or negative outlook citing vendor-financing exposure",
+            "target_date": "2028-12-20",
+            "probability": 0.35,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests counterparty credit stress as off-balance-sheet RVGs peak at US$28bn (Q3 FY2027) and US$40bn (Q2 FY2028); resolves from FY2027-FY2028 Note 14 and rating-agency releases."
+        },
+        {
+            "id": "checkpoint:AVGO:fy2027:base",
+            "claim": "FY2027 EPS >= 17.58 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 17.58,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2028:base",
+            "claim": "FY2028 EPS >= 26.37 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 26.37,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2029:base",
+            "claim": "FY2029 EPS >= 29.01 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 29.01,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2030:base",
+            "claim": "FY2030 EPS >= 31.91 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 31.91,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2031:base",
+            "claim": "FY2031 EPS >= 35.1 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 35.1,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2027:bull",
+            "claim": "FY2027 EPS >= 19.34 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 19.34,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2028:bull",
+            "claim": "FY2028 EPS >= 31.91 (bull-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 31.91,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2029:bull",
+            "claim": "FY2029 EPS >= 37.65 (bull-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 37.65,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2030:bull",
+            "claim": "FY2030 EPS >= 44.43 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 44.43,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        },
+        {
+            "id": "checkpoint:AVGO:fy2031:bull",
+            "claim": "FY2031 EPS >= 52.43 (bull-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 52.43,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+        }
+    ],
+    "decision_journal": [
+        {
+            "date": "2026-12-22",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Initial zero-share watchlist onboarding from docs/research/tickers/avgo-initial-thesis.md. Stage 0 passed on an understandable dual-engine semiconductor and infrastructure software business (custom AI XPUs/racks, Ethernet switching, wireless/optical/storage, and VMware VCF/mainframe/security) alongside concentration, rack margin-dilution, supply-commitment, off-BS vendor-financing, and software TFC risks. FY2026 10-K 4-point footnote audit, Q4 FY2026 8-K/Ex. 99.1, Q3 10-Q, material 2025-2026 8-Ks, NVDA/MRVL/ANET peer comparison, price-shock reaction function, adversarial red team, and fresh-context Confirm Pass (15/15 atomic SEC claims >= 60% via filings_adapter verify) completed. Non-SEC call recaps (US$125bn FY27 AI guide, ~75/25 mix, ~71% Q1 GM guide, >90% VCF conversion) and press rumors are quarantined UNVERIFIED. Set overrides.eps=US$11.72 (sourced FY2026 Non-GAAP diluted EPS vs vendor GAAP US$9.36; avoids US$7.95bn intangible-amortization distortion and Yahoo's rolled-over FY2028 forwardEps US$30.69 trap) and thesis_intact_probability=0.78 independently of legacy probability=0.65 and confidence=0.70. Static secondary checks at US$399.79 (EV US$1,941.4bn): EV/EBITDA 30.4x, EV/FY26 FCF 42.9x, EV/(FCF-GAAP SBC) 52.5x, EV/(FCF-vested RSU MV) 96.8x. Actual synced outputs (marketDataUpdatedAt 2026-12-22T01:36:22Z; nextEarningsDate 2027-03-03; vol 49.68%; dividendYield 0.74%): Zone BUY, expectedMultiple 1.8503x, expectedCagr 13.10% (Geo 9.18%), V_buy US$419.74, V_fair US$539.91, fullKelly 22.10%, scaledKelly 11.05%, recommended weight 5.0% (capped by maxWeight 5.0% probation_watchlist). BRB(30%,5%)=22.1%. Triaged flags: EPS_OVERRIDE_DRIFT (+25.2%) intentional FY26 Non-GAAP basis; FWD_EPS_DIVERGENCE (+161.8%, cf V_buy US$1,099.03) rejected because FY2028 substitution double-counts the ramp; FCF_EPS_DIVERGENCE (SBC-adj FCF/EPS=64.6%) and HIGH_DILUTION (netShareChange3y +4.56%/yr, driven by FY24 VMware issuance + SBC) are real quality flags captured via H-model q_fcf=65% and bounded 26x/20x/15x exits; STREET_DISPERSION_WIDE (FY2028 spread 30.5%, US$24.71-34.12, n=49); EXIT_PE_ANCHOR_DRIFT WARN (Bull 26.0x < curr 34.1x & GAAP P25 65.2x) accepted because historical GAAP multiples (median 82.6x, P90 158.8x) are distorted by post-VMware amortization/depressed GAAP EPS rather than sustainable Non-GAAP terminal multiples; JOURNAL_ACTION_CONFLICT intentional (zero-share watchlist-add plus ~56% existing ai_capex cluster exposure and 0.81 60d ANET correlation). Insider telemetry: 90d 0B/49S (-1.40M sh, 9 Form 144s), 365d 1B/103S (-2.15M sh). Generated checkpoints match fiscal-year labels with zero lag: Base FY2027 US$17.58 (smooth interpolation vs FY2027 consensus US$19.75) and FY2028 US$26.37 (~14.4% haircut vs FY2028 consensus US$30.81); Bull FY2027 US$19.34 and FY2028 US$31.91. Next review: 2027-03-15 post-Q1 FY2027 results.",
+            "alternatives_rejected": [
+                "Use FY2026 GAAP EPS US$9.31 or substitute Yahoo forwardEps US$30.69 (rejected: GAAP EPS is depressed by US$7.95bn acquisition intangible amortization that steps down sharply FY27-FY31, while vendor forwardEps has rolled over to FY2028 consensus and would double-count the modeled two-year ramp).",
+                "Extrapolate Q4 FY2026 AI growth or model Broadcom as a pure-play high-margin software compounder (rejected: Non-GAAP GM already compressed 535 bps YoY to 72.58%, H2 software growth benefited from Q3 TFC removal pull-forward, and US$130.5bn supply commitments plus US$72bn capped RVGs require a Stage-2 fade and bounded exit multiple).",
+                "Initiate an immediate position before reviewing ai_capex cluster exposure (rejected: watchlist-add mandates zero shares, existing ai_capex holdings already represent ~56% of NAV vs 60% warn cap, and 60d return correlation with ANET is 0.81)."
+            ],
+            "expected_outcomes": {
+                "custom_xpu_ethernet_scale": 0.2,
+                "backlog_ramp_then_mix_normalization": 0.55,
+                "ai_digestion_margin_credit_friction": 0.25
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/research/tickers/avgo-initial-thesis.md"
+        }
+    ]
+}

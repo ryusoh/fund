@@ -13,6 +13,12 @@
             "historyPath": "../data/analysis/ANET.history.json"
         },
         {
+            "symbol": "AVGO",
+            "name": "Broadcom Inc.",
+            "path": "../data/analysis/AVGO.json",
+            "historyPath": "../data/analysis/AVGO.history.json"
+        },
+        {
             "symbol": "CBRS",
             "name": "Cerebras Systems",
             "path": "../data/analysis/CBRS.json",
