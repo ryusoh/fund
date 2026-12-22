@@ -520,7 +520,12 @@ def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
     ocf_by_end = {row["end"]: row["val"] for row in ocf_rows}
     capex_by_end = {row["end"]: abs(row["val"]) for row in capex_rows}
     fcf_ends = sorted(set(ocf_by_end) & set(capex_by_end))
-    fcf_values = [ocf_by_end[end] - capex_by_end[end] for end in fcf_ends]
+    latest_annual_ocf_end = max(ocf_by_end) if ocf_by_end else None
+    fcf_values = (
+        [ocf_by_end[end] - capex_by_end[end] for end in fcf_ends]
+        if fcf_ends and fcf_ends[-1] == latest_annual_ocf_end
+        else []
+    )
 
     ocf_ttm = _extract_ttm_flow_map(companyfacts, OCF_CONCEPTS, ocf_rows)
     capex_ttm = _extract_ttm_flow_map(companyfacts, CAPEX_CONCEPTS, capex_rows, abs_value=True)
@@ -533,12 +538,14 @@ def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
     fcf_per_share: float | None = None
     sbc_adj_fcf_per_share: float | None = None
     fcf_conversion: float | None = None
+    ttm_shares: float | None = None
 
     if ttm_fcf_ends and ttm_fcf_ends[-1] == latest_ocf_end:
         latest_end = ttm_fcf_ends[-1]
         latest_fcf = ocf_ttm[latest_end] - capex_ttm[latest_end]
         latest_shares = shares_map.get(latest_end)
         if latest_shares is not None and latest_shares > 0:
+            ttm_shares = latest_shares
             fcf_per_share = round(latest_fcf / latest_shares, 4)
             if latest_end in sbc_ttm:
                 sbc_adj_fcf_per_share = round((latest_fcf - sbc_ttm[latest_end]) / latest_shares, 4)
@@ -550,6 +557,7 @@ def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
         "fcfPerShare": fcf_per_share,
         "sbcAdjustedFcfPerShare": sbc_adj_fcf_per_share,
         "fcfConversion": fcf_conversion,
+        "ttmShares": ttm_shares,
         "netShareChange3y": _compute_share_cagr_3y(shares_rows),
         "fundamentalStability": {
             "revenue": _stability_score([row["val"] for row in rev_rows]),

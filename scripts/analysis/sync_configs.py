@@ -1518,7 +1518,28 @@ def _apply_xbrl_fundamentals(
     if not isinstance(xbrl_bundle, dict):
         return False
     changed = False
+    share_unit_mismatch = False
+    ttm_shares = xbrl_bundle.get("ttmShares")
+    mc = market.get("marketCap")
+    px = market.get("price")
+    if (
+        _is_finite_number(ttm_shares)
+        and _is_finite_number(mc)
+        and _is_finite_number(px)
+        and float(ttm_shares) > 0
+        and float(mc) > 0
+        and float(px) > 0
+    ):
+        traded_shares = float(mc) / float(px)
+        ratio = float(ttm_shares) / traded_shares
+        share_unit_mismatch = ratio > 1.5 or ratio < 0.67
+
     for key in ("fcfPerShare", "sbcAdjustedFcfPerShare", "fcfConversion", "netShareChange3y"):
+        if share_unit_mismatch and key in ("fcfPerShare", "sbcAdjustedFcfPerShare"):
+            if key in market:
+                del market[key]
+                changed = True
+            continue
         val = xbrl_bundle.get(key)
         if _is_finite_number(val):
             rounded = maybe_round(float(val))

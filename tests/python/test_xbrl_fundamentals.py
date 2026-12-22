@@ -522,3 +522,4 @@ def test_extract_annual_fundamentals_skips_stale_capex_fcf() -> None:
     assert res["fcfPerShare"] is None
     assert res["sbcAdjustedFcfPerShare"] is None
     assert res["fcfConversion"] is None
+    assert res["fundamentalStability"]["fcf"] is None

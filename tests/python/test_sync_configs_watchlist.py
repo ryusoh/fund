@@ -158,6 +158,27 @@ class TestMainWatchlistIntegration:
         assert "sbcAdjustedFcfPerShare" not in market
         assert "fcfConversion" not in market
 
+        adr_market: dict = {
+            "marketCap": 1000.0,
+            "price": 10.0,  # 100 traded ADSs
+            "fcfPerShare": 2.5,
+            "sbcAdjustedFcfPerShare": 2.0,
+        }
+        adr_changed = sync_configs._apply_xbrl_fundamentals(
+            adr_market,
+            hist["prices"],
+            {
+                "ttmShares": 400.0,  # 4:1 ordinary shares vs ADSs
+                "fcfPerShare": 2.5,
+                "sbcAdjustedFcfPerShare": 2.0,
+                "fcfConversion": 0.95,
+            },
+        )
+        assert adr_changed is True
+        assert "fcfPerShare" not in adr_market
+        assert "sbcAdjustedFcfPerShare" not in adr_market
+        assert adr_market["fcfConversion"] == 0.95
+
     def test_main_merges_insider_activity_fail_open(self, sandbox, monkeypatch):
         (sandbox / "watchlist.json").write_text(json.dumps({"tickers": ["AEHR"]}), encoding="utf-8")
         sample_insider = {
