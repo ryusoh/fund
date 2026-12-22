@@ -174,19 +174,18 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 ---
 
-### 4.2 Bull Case – Domestic Compounder + Temu Stabilization + Capital Return Unlock
+### 4.2 Bull Case – Growth Re-Acceleration OR Capital Return Unlock
 
 - JSON mapping:
-    - `prob`: 0.13
+    - `prob`: 0.17
     - `growth.epsCagr`: 0.14
     - `valuation.exitPe`: 14.4
 
 #### 4.2.1 Narrative (world description)
 
-- Pinduoduo cements domestic value-segment leadership, growing ad monetization and operating profit at high-single to low-double digits while keeping disciplined S&M ratios.
-- Core PRC entities renew 15% HNTE preferential tax rates, stabilizing effective tax rates in the mid-to-high teens.
-- Temu successfully adapts to US/EU local-to-local fulfillment, resolves EU DSA Article 35 without crippling fines, and reaches modest sustainable profitability.
-- Management initiates meaningful shareholder capital return (buybacks or dividends), partially narrowing the China ADR / VIE governance discount.
+- Two **`OR` paths** (not conjunctive `AND`) reach the `~$271` FY2031 terminal-value bucket:
+    - **Path A (growth re-acceleration, `$0` dividend required):** Pinduoduo cements domestic value-segment leadership (low-double-digit profit growth, disciplined S&M, HNTE continuity) while Temu/Xinpinmu stabilize near breakeven or modestly profitable post-tariff, lifting consolidated EPS CAGR toward `~16%–18%` at `~14×`.
+    - **Path B (`~12%+` growth + capital-return unlock):** Growth stays solid and management initiates Cayman-funded buybacks or dividends over the 5-year horizon, re-rating cash credit `h → 0.85+` toward `~15.2×–17.0×` headline exit P/E to clear `$271` _(note: Base 2-stage path `12.44%×2y + 8.6%×3y` @ `14.4×` = `~$211.50` upper Base, not `$271`)_.
 
 #### 4.2.2 Key assumptions
 
@@ -195,12 +194,12 @@ This section documents how I choose the JSON `scenarios` block and why.
 - Margin structure:
     - Consolidated operating margin stabilizes in the mid-to-high 20s as S&M discipline holds and Temu moves past peak compliance/fulfillment drag.
 - Capital allocation:
-    - Management begins deploying a portion of annual OCF into buybacks or dividends, reducing share count and establishing a payout track record.
+    - **Path A:** Retains cash with `$0` dividend/buyback while reinvesting in domestic ads/Temu/Xinpinmu growth; **Path B:** deploys a portion of annual OCF into Cayman-funded buybacks or dividends to unlock cash credit.
 
 #### 4.2.3 Why these numbers are reasonable
 
 - EPS CAGR rationale (14%):
-    - Low-double-digit operating profit growth plus modest buyback accretion and HNTE tax continuity supports mid-teens EPS growth over 5 years.
+    - Under **Path A**, low-double-digit-to-mid-teens operating profit growth and HNTE continuity reach `~$271` without buybacks; under **Path B**, `~12%+` EPS growth paired with buyback accretion and cash re-rating (`~15.2×–17.0×` headline P/E) reaches the same outcome bucket.
 - Exit PE rationale (14.4×):
     - Reflects ~10.4× ex-cash operating P/E plus haircutted net cash credit; posterior moderated from 15× to 14.4× (`14.39×` exact) reflecting FY2025 Form 20-F Note 18 PRC dividend restrictions and 3-year RMB 100B `新拼姆` reinvestment.
 
@@ -218,7 +217,7 @@ This section documents how I choose the JSON `scenarios` block and why.
 ### 4.3 Base Case – Resilient Domestic Cash Cow, Breakeven Temu, Haircutted Cash Anchor
 
 - JSON mapping:
-    - `prob`: 0.59
+    - `prob`: 0.55
     - `growth.epsCagr`: 0.086
     - `valuation.exitPe`: 11.4
 
@@ -309,7 +308,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 - Target (hurdle) CAGR: 12%
 
 - Commentary:
-    - Under the calibrated 5-year three-state scenarios (Bull 13% / Base 59% / Bear 28%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
+    - Under the calibrated 5-year three-state scenarios (Bull 17% / Base 55% / Bear 28%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
     - Risk comes primarily from exogenous trade/regulatory policy, tax-rate renewal, and governance/capital-allocation opacity rather than financial leverage.
 
 ---
@@ -392,6 +391,12 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 - Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-23 – Bull OR-path probability reframing (`13/59/28 → 17/55/28`)
+
+- **What changed:** Corrected a conjunctive-`AND` framing error in `Bull` (`13%` previously required HNTE renewal **AND** Temu profitability **AND** capital return simultaneously; note registered FY26/2026 falsifiers are `0.60 / 0.15 / 0.15`, `1.35%` 1-yr joint). Reframed `Bull` around two `OR` paths to `~$271` FY2031 TV — **Path A** (growth re-acceleration `~16%–18%`, `$0` dividend required) **OR Path B** (`~12%+` growth + Cayman buybacks/dividends unlocking `h → 0.85+` at `~15.2×–17.0×` headline exit P/E; Base 2-stage path `12.44%×2y + 8.6%×3y` @ `14.4×` = `~$211.50` upper Base). Reallocated strictly between `Bull` and `Base` to **`17% / 55% / 28%`**, keeping `Bear` untouched at `28%` (zero Bear-risk filings resolved vs `china` macro prior `30%`; `PROB_SKEW_GUARD` `11%` stays an intentional `WARN`; EPS CAGRs, exit P/Es, `thesis_intact_probability = 0.60`, and human-owned `maxWeight = 0.15` untouched).
+- **Caveat on Temu tracking:** Monolithic single-segment reporting leaves Temu unseparated; FY2025 Form 20-F Note 15 recorded `-RMB 6.12B` Non-PRC pre-tax loss, so `pdd-temu-profitability-2026` stays open at `15%` ahead of `2026-12-31` and FY2026 20-F audit. FY0 `rev30dPct` also flipped to `-0.23%`.
+- **Impact:** Weighted `E[TV_Y5]` lifts `$156.43 → $160.59`. Action remains **`HOLD`** (`CAP_BREACH` trim discipline vs `15.0%` cap stands).
 
 #### 2026-12-23 – FEP Belief Gap Audit (`/thesis-update PDD gap`)
 

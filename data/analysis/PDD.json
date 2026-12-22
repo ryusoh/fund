@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T16:04:21.790757+00:00",
+        "asOf": "2026-12-22T17:34:35.201645+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,24 +29,24 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.8148,
-        "forwardPe": 7.0571,
+        "pe": 9.8765,
+        "forwardPe": 7.1015,
         "beta": -0.114,
-        "marketCap": 126710751232.0,
-        "enterpriseValue": 59396737383.18,
+        "marketCap": 127507996672.0,
+        "enterpriseValue": 60193982823.18,
         "ebitda": 15717382424.86,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-22T16:03:58.481246+00:00",
-        "evToEbitda": 3.779,
+        "marketDataUpdatedAt": "2026-12-22T17:34:17.917436+00:00",
+        "evToEbitda": 3.8298,
         "eps": 9.07,
-        "price": 89.02,
+        "price": 89.5801,
         "fiftyDayAverage": 83.1466,
         "twoHundredDayAverage": 87.6656,
         "averageVolume": 6914553.0,
         "averageDailyVolume10Day": 7889560.0,
-        "pegRatio": 0.37,
+        "pegRatio": 0.38,
         "dividendYield": 0.0,
         "nextEarningsDate": "2026-11-19",
         "consensusEpsCagr2y": 0.3908,
@@ -89,7 +89,7 @@
                 "epsDispersionPct": 0.1656,
                 "analysts": 28,
                 "epsGrowth": -0.0064,
-                "rev30dPct": 0.0522,
+                "rev30dPct": -0.0023,
                 "rev90dPct": 0.0487,
                 "up30d": 22,
                 "down30d": 2,
@@ -106,8 +106,8 @@
                 "epsDispersionPct": 0.4236,
                 "analysts": 30,
                 "epsGrowth": 0.1714,
-                "rev30dPct": 0.0214,
-                "rev90dPct": 0.0129,
+                "rev30dPct": 0.0015,
+                "rev90dPct": 0.0201,
                 "up30d": 20,
                 "down30d": 5,
                 "up7d": 20,
@@ -119,7 +119,7 @@
         }
     },
     "risk": {
-        "volatility": 0.3556,
+        "volatility": 0.3559,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -138,7 +138,7 @@
         {
             "id": "bull",
             "name": "Bull",
-            "prob": 0.13,
+            "prob": 0.17,
             "macroState": "china_stimulus",
             "growth": {
                 "epsCagr": 0.14,
@@ -151,12 +151,12 @@
                 "exitPe": 14.4,
                 "exitPeSigma": 1.92
             },
-            "notes": "Domestic Pinduoduo sustains high-single to low-double-digit profit growth with HNTE tax renewal, Temu stabilizes post-tariff via local-to-local fulfillment at modest profitability, and management initiates meaningful capital return (buybacks or dividends) to narrow the governance discount. Posterior exit P/E moderated from 15.0x to 14.4x (exact 14.39x) reflecting FY2025 20-F Note 18 PRC dividend restrictions and 3-year RMB 100B Xinpinmu reinvestment."
+            "notes": "Two OR paths (not conjunctive AND) reach the ~$271 FY2031 outcome bucket: (A) Growth re-acceleration ($0 dividend required) where domestic Pinduoduo sustains low-double-digit profit growth and Temu/Xinpinmu adapt post-tariff (near breakeven/modestly profitable) to drive ~16%-18% EPS CAGR at ~14x; OR (B) ~12%+ growth paired with Cayman-funded buybacks/dividends unlocking h -> 0.85+ and ~15.2x-17.0x headline exit P/E (note: Base 2-stage path 12.44%x2y + 8.6%x3y @ 14.4x = ~$211.50 upper Base, not $271). Exit P/E 14.4x reflects FY2025 20-F Note 18 PRC dividend restrictions and 3-year RMB 100B Xinpinmu reinvestment."
         },
         {
             "id": "base",
             "name": "Base",
-            "prob": 0.59,
+            "prob": 0.55,
             "macroState": "china_normal",
             "growth": {
                 "epsCagr": 0.086,
@@ -188,12 +188,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1193,
-        "expectedMultiple": 1.7572,
+        "expectedCagr": 0.1238,
+        "expectedMultiple": 1.7927,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.4907,
-            "scaledKelly": 0.1717
+            "fullKelly": 0.5143,
+            "scaledKelly": 0.18
         }
     },
     "belief_state": {
@@ -328,7 +328,7 @@
             "outcome": null,
             "modeled_value": 10.2,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2028:base",
@@ -339,7 +339,7 @@
             "outcome": null,
             "modeled_value": 11.47,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2029:base",
@@ -350,7 +350,7 @@
             "outcome": null,
             "modeled_value": 12.45,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2030:base",
@@ -361,7 +361,7 @@
             "outcome": null,
             "modeled_value": 13.52,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2031:base",
@@ -372,62 +372,62 @@
             "outcome": null,
             "modeled_value": 14.69,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2027:bull",
             "claim": "FY2027 EPS >= 10.74 (bull-path checkpoint)",
             "target_date": "2027-12-31",
-            "probability": 0.13,
+            "probability": 0.17,
             "resolved": false,
             "outcome": null,
             "modeled_value": 10.74,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2028:bull",
             "claim": "FY2028 EPS >= 12.72 (bull-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.13,
+            "probability": 0.17,
             "resolved": false,
             "outcome": null,
             "modeled_value": 12.72,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2029:bull",
             "claim": "FY2029 EPS >= 14.5 (bull-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.13,
+            "probability": 0.17,
             "resolved": false,
             "outcome": null,
             "modeled_value": 14.5,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2030:bull",
             "claim": "FY2030 EPS >= 16.54 (bull-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.13,
+            "probability": 0.17,
             "resolved": false,
             "outcome": null,
             "modeled_value": 16.54,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2031:bull",
             "claim": "FY2031 EPS >= 18.85 (bull-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.13,
+            "probability": 0.17,
             "resolved": false,
             "outcome": null,
             "modeled_value": 18.85,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-23 from scenario 'bull'"
         }
     ],
     "decision_journal": [
@@ -579,6 +579,25 @@
                 "domestic cash cow resilience offsets breakeven Temu": 0.59,
                 "regulatory/tariff & cash-black-box value trap": 0.28,
                 "capital return + Temu stabilization re-rating": 0.13
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Fixed conjunctive-AND framing error in Bull scenario: prior 13%/59%/28% prose required HNTE renewal AND Temu profitability AND capital return simultaneously (Dec 22 posterior moved Bull 15%->13%; note registered FY26/2026 falsifiers are 0.60/0.15/0.15, joint 1.35% 1-yr), understating 5-year P(Bull) for the ~$271 FY2031 outcome bucket. Reframed Bull as two OR paths — (A) growth re-acceleration (~16%-18% EPS CAGR, $0 dividend required) OR (B) ~12%+ growth + Cayman buybacks/dividends unlocking h->0.85+ and ~15.2x-17.0x headline exit P/E (Base 2-stage 12.44%x2y + 8.6%x3y @ 14.4x = ~$211.50 upper Base, not $271). Reallocated strictly between Bull and Base to 17%/55%/28% (keeping Bear untouched at 28% with zero Bear risk resolved vs china macro prior 30%, intentional PROB_SKEW_GUARD 11% WARN; EPS CAGRs/exit P/Es 14%/8.6%/0.7%, 14.4x/11.4x/8.5x, thesis_intact 0.60, maxWeight 0.15 untouched), lifting E[TV_Y5] $156.43 -> $160.59. Note: monolithic reporting leaves Temu unseparated (FY2025 20-F Note 15 Non-PRC PBT was -RMB 6.12B; pdd-temu-profitability-2026 remains open at 15% ahead of 2026-12-31), and FY0 rev30dPct flipped to -0.23%. Position remains HOLD with human-owned 15% maxWeight CAP_BREACH (~18.0% vs 15.0% cap) trim discipline.",
+            "alternatives_rejected": [
+                "Keep conjunctive 13%/59%/28% (rejected: under-counts union probability P(A OR B) for reaching ~$271 TV over 5 years).",
+                "Trim Bear 28%->25% (rejected: zero Bear-risk filings resolved since Dec 18 AGM; china macro prior is 30% Bear).",
+                "Jump Bull to 25%-30% (rejected: Base 2-stage @ 14.4x lands ~$211.50 upper Base rather than ~$271, and FY25 Note 15 Non-PRC PBT loss -RMB 6.12B keeps execution risk real).",
+                "Raise maxWeight above 15% (rejected: human-owned risk cap remains untouched)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "growth re-acceleration OR capital return unlocks ~$271 TV": 0.17
             },
             "review_date": "2027-03-31"
         }
