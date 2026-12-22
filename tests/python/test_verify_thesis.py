@@ -518,15 +518,12 @@ def test_cli_check_record_and_stats(tmp_path: Path, capsys: pytest.CaptureFixtur
 def test_live_repo_read_only_smoke() -> None:
     report = verify_thesis.verify_universe(use_git_diff=False)
     assert report["tickerCount"] >= 4
-    # Live volatility and justified asymmetric tail priors can legitimately activate BEAR_FLOOR_OPTIMISM and PROB_SKEW_GUARD as WARNs.
-    cal_gates = {
-        "TAIL_TRIPLE_COUNT",
-        "SCENARIO_EDIT_SHOCK",
-    }
+    # Calibration WARNs (TAIL_TRIPLE_COUNT, SCENARIO_EDIT_SHOCK, REV_HORIZON_INVERSION,
+    # BASE_UNDER_GUIDE_CHECK, EXIT_PE_BELOW_P25) are audited by the Blind Checker rather
+    # than acting as hidden CI blockers that incentivize defending stale anchors.
     for item in report["tickers"]:
         assert item["passed"] is True
         assert item["hardFailures"] == []
-        assert not (cal_gates & set(item["warnings"]))
         parity = next(c for c in item["checks"] if c["gate"] == "THESIS_MD_SCENARIO_PARITY")
         assert parity["status"] == "PASS"
 
@@ -1435,3 +1432,134 @@ def test_prior_sigma_coverage_and_unabsorbed_evidence_inertia() -> None:
         )["status"]
         == "PASS"
     )
+
+
+def test_under_crediting_gates_rev_horizon_guide_and_exit_pe() -> None:
+    # 1. REV_HORIZON_INVERSION
+    inv_cfg: dict[str, Any] = {
+        "market": {"consensus": {"fy1": {"revAvg": 725.82e9, "revAnalysts": 58}}},
+        "scenarios": [
+            {"id": "base", "drivers": {"derivedRevenueB": 734.78, "horizonYears": 5.0}},
+        ],
+    }
+    res_warn = verify_thesis.check_rev_horizon_inversion(inv_cfg)
+    assert res_warn["status"] == "WARN"
+    assert "1.01x" in res_warn["detail"]
+
+    ok_cfg: dict[str, Any] = {
+        "market": {"consensus": {"fy1": {"revAvg": 725.82e9, "revAnalysts": 58}}},
+        "scenarios": [
+            {"id": "base", "drivers": {"derivedRevenueB": 987.28, "horizonYears": 5.0}},
+        ],
+    }
+    assert verify_thesis.check_rev_horizon_inversion(ok_cfg)["status"] == "PASS"
+
+    thin_cfg: dict[str, Any] = {
+        "market": {"consensus": {"fy1": {"revAvg": 100e9, "revAnalysts": 2}}},
+        "scenarios": [{"id": "base", "drivers": {"derivedRevenueB": 100.0, "horizonYears": 5.0}}],
+    }
+    assert verify_thesis.check_rev_horizon_inversion(thin_cfg)["status"] == "SKIP"
+    assert verify_thesis.check_rev_horizon_inversion({"scenarios": []})["status"] == "SKIP"
+
+    # 2. BASE_UNDER_GUIDE_CHECK
+    guide_base: dict[str, Any] = {
+        "symbol": "TST",
+        "guidance_history": [
+            {
+                "fiscalYear": 2024,
+                "initialGuideGrowth": 0.10,
+                "actualGrowth": 0.20,
+                "status": "actual",
+            },
+            {
+                "fiscalYear": 2025,
+                "initialGuideGrowth": 0.15,
+                "actualGrowth": 0.25,
+                "status": "actual",
+            },
+            {
+                "fiscalYear": 2026,
+                "initialGuideGrowth": 0.20,
+                "actualGrowth": 0.30,
+                "status": "actual",
+            },
+            {"fiscalYear": 2027, "initialGuideGrowth": 0.39, "status": "open"},
+        ],
+        "scenarios": [{"id": "base", "growth": {"nearTermCagr": 0.25, "epsCagr": 0.15}}],
+    }
+    g_warn = verify_thesis.check_base_under_guide(guide_base)
+    assert g_warn["status"] == "WARN"
+    assert "+25.0%" in g_warn["detail"] and "+39.0%" in g_warn["detail"]
+
+    guide_pass = dict(
+        guide_base, scenarios=[{"id": "base", "growth": {"nearTermCagr": 0.38, "epsCagr": 0.15}}]
+    )
+    assert verify_thesis.check_base_under_guide(guide_pass)["status"] == "PASS"
+
+    # OVER_PROMISER skips floor warning
+    over_prom: dict[str, Any] = {
+        "symbol": "OPR",
+        "guidance_history": [
+            {
+                "fiscalYear": yr,
+                "initialGuideGrowth": 0.50,
+                "actualGrowth": 0.10,
+                "status": "actual",
+            }
+            for yr in (2023, 2024, 2025)
+        ]
+        + [{"fiscalYear": 2027, "initialGuideGrowth": 1.80, "status": "open"}],
+        "scenarios": [{"id": "base", "growth": {"epsCagr": 0.20}}],
+    }
+    assert verify_thesis.check_base_under_guide(over_prom)["status"] == "SKIP"
+    assert verify_thesis.check_base_under_guide({"scenarios": []})["status"] == "SKIP"
+    assert (
+        verify_thesis.check_base_under_guide(
+            {
+                "symbol": "QTR",
+                "guidance_history": [
+                    {
+                        "fiscalYear": 2026,
+                        "period": "Q",
+                        "fiscalQuarter": 1,
+                        "initialGuideRevB": 10.0,
+                        "actualRevB": 11.0,
+                        "status": "actual",
+                    }
+                ],
+                "scenarios": [{"id": "base", "growth": {"epsCagr": 0.10}}],
+            }
+        )["status"]
+        == "SKIP"
+    )
+    assert (
+        verify_thesis.check_base_under_guide(
+            dict(
+                guide_base,
+                guidance_history=guide_base["guidance_history"][:-1],
+            )
+        )["status"]
+        == "SKIP"
+    )
+    assert verify_thesis.check_base_under_guide(dict(guide_base, scenarios=[]))["status"] == "SKIP"
+
+    # 3. EXIT_PE_BELOW_P25
+    pe_warn_cfg: dict[str, Any] = {
+        "market": {"historicalMultiples": {"peP25": 32.3, "sampleCount": 105}},
+        "scenarios": [{"id": "base", "valuation": {"exitPe": 20.0}}],
+    }
+    pe_res = verify_thesis.check_exit_pe_below_p25(pe_warn_cfg)
+    assert pe_res["status"] == "WARN"
+    assert "38%" in pe_res["detail"]
+
+    pe_pass_cfg: dict[str, Any] = {
+        "market": {"historicalMultiples": {"peP25": 21.0, "sampleCount": 105}},
+        "scenarios": [{"id": "base", "valuation": {"exitPe": 20.0}}],
+    }
+    assert verify_thesis.check_exit_pe_below_p25(pe_pass_cfg)["status"] == "PASS"
+
+    pe_skip_cfg: dict[str, Any] = {
+        "market": {"historicalMultiples": {"peP25": 32.3, "sampleCount": 12}},
+        "scenarios": [{"id": "base", "valuation": {"exitPe": 20.0}}],
+    }
+    assert verify_thesis.check_exit_pe_below_p25(pe_skip_cfg)["status"] == "SKIP"

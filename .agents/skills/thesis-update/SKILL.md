@@ -218,23 +218,27 @@ shrink the anchor):
    `SCENARIO_EDIT_EVIDENCE` (non-circular), `SEC_CONFIRM_GATE`,
    `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
    `PROVENANCE_PRIVACY_GUARD`). Explicitly justify or resolve any calibration
-   `WARN` gates (`PROB_SKEW_GUARD`, `EXIT_PE_ANCHOR_DRIFT`,
-   `TERMINAL_PEG_CONSISTENCY`, `HORIZON_TIER_ALIGNMENT`,
-   `TAIL_TRIPLE_COUNT`, `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`,
+   `WARN` gates (`PROB_SKEW_GUARD`, `EXIT_PE_ANCHOR_DRIFT`, `EXIT_PE_BELOW_P25`,
+   `TERMINAL_PEG_CONSISTENCY`, `REV_HORIZON_INVERSION`,
+   `BASE_UNDER_GUIDE_CHECK`, `HORIZON_TIER_ALIGNMENT`, `TAIL_TRIPLE_COUNT`,
+   `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`,
    `DRIVER_HORIZON_IMPLICIT`, `SCENARIO_EVIDENCE_DIRECTION`,
    `SCENARIO_CONSENSUS_GAP`, `SCENARIO_EDIT_SHOCK`, `PRIOR_SIGMA_MISSING`,
    `UNABSORBED_EVIDENCE_INERTIA`, `CHECKER_VERDICT_RECORDED`) during the Blind
-   Checker pass. When `SCENARIO_CONSENSUS_GAP` fires, either propose a concrete
-   `prob` / `epsCagr` / `exitPe` diff (and run Blind Checker) or explicitly
-   justify the implied Year 3–5 fade in `decision_journal` — never pass
-   silently with "no changes".
+   Checker pass. When any under-crediting gate (`SCENARIO_CONSENSUS_GAP`,
+   `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, or
+   `TERMINAL_PEG_CONSISTENCY`) fires, **auto-escalate to Clean-Sheet Zero-Base
+   Re-Underwriting** (hide old `epsCagr`/`exitPe` numbers first) rather than
+   writing a prose defense of the existing anchor — keeping the old anchor
+   requires fresh primary-source refutation **and** a Blind Checker `PASS`
+   explicitly auditing under-crediting.
 2. **Blind Checker subagent:** Whenever **(a)** the update touches `scenarios`,
    `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`, OR
-   **(b)** `UNABSORBED_EVIDENCE_INERTIA` fires (new `strength >= 0.50` evidence
-   or a new research dossier with zero parameter movement — explicitly auditing
-   for price-anchoring / false-neutrality bias), launch a fresh-context **Blind
-   Checker** subagent (`research` or read-only subagent) with **zero maker
-   reasoning prose** — pass only:
+   **(b)** any inertia/under-crediting gate fires (`UNABSORBED_EVIDENCE_INERTIA`,
+   `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, or
+   `SCENARIO_CONSENSUS_GAP` with zero parameter movement), launch a fresh-context
+   **Blind Checker** subagent (`research` or read-only subagent) with **zero
+   maker reasoning prose** — pass only:
     - `git diff data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
       (for brand-new untracked files such as `/watchlist-add`, pass the full file
       contents or `git diff --no-index /dev/null <file>`)
@@ -293,7 +297,10 @@ Ask the user for acknowledgement before staging/committing, and suggest
 
 Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
 (`DEEP_VALUE`, `OVERVALUED`, `|w_curr - w_rec| >> deadband`, or a `HOLD` /
-`WATCH` journal conflict). Keep the run single-agent inline by default:
+`WATCH` journal conflict). Pull at least one fresh primary earnings-call
+transcript / IR PDF / peer filing and run `guidance_calibration --ticker <TICKER>`
+before concluding "no change" — do **not** defend an arbitrary prior from local
+JSON alone:
 
 1. **Deterministic Step 0 (`belief_gap.py` + `anki_prior.py`):** Refresh market
    data first via
@@ -341,15 +348,16 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
    Anchor the search on the inverted expectations (`p_bear*`, `g_base*`, `Δg*`,
    `exitPe*`, `σ*`, `½K(fwdEps)`) and prioritize inline checks by
    `driverSensitivity × PriorFragility` (uncovered drivers and fragile/lapsed
-   `金融` hubs first). **Steel-Man Market / Street:** before classifying a gap
-   as `Unanchored Sizing Drift`, decompose what segment revenue, margin, or
-   CapEx-ROI assumptions produce FY+1 consensus and justify `w_curr`, explicitly
-   stating which assumptions you accept vs. reject. Inspect `filings_adapter`,
-   `industry_thesis` peer/customer disclosures, and primary IR/regulatory
-   sources since `belief_state.as_of`, applying precision-weighted inertia
-   (overturning a high-PageRank, consolidated prior requires direct
-   primary-source falsification at `verify >= 0.60`). Classify the gap into
-   one of four regimes:
+   `金融` hubs first). **Steel-Man Bull / Market / Street first:** before
+   evaluating downside risks or classifying a gap as `Unanchored Sizing Drift`,
+   decompose what segment revenue, margin, guidance beat-rate
+   (`guidance_calibration.py`), or CapEx-ROI assumptions produce FY+1 consensus
+   and justify `w_curr`, explicitly stating which assumptions you accept vs.
+   reject. Inspect `filings_adapter`, `industry_thesis` peer/customer
+   disclosures, and primary IR/regulatory sources since `belief_state.as_of`;
+   weight verified bottom-up priors (`drivers.revenueBuild`) over unverified
+   top-down Day-1 guesses — never grant inertia to an arbitrary initial anchor.
+   Classify the gap into one of four regimes:
     - **Uncompiled Prior (Projection Loss):** Consolidated `金融` mechanisms
       explain `w_curr` and pass primary-source verification (`>= 0.60`), but
       `<TICKER>.json` omitted them → compile into `scenarios`, `drivers`,
@@ -363,7 +371,9 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
       `decision_journal`.
     - **Unanchored Sizing Drift:** Neither `金融` priors nor primary filings
       justify `σ*` / `Δg_kelly*` → flag governance `TRIM` / cap override without
-      bending scenario parameters.
+      bending scenario parameters solely to chase price (still fix broken
+      anchors flagged by `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, or
+      `EXIT_PE_BELOW_P25`).
 
     If `UNMODELED_LEFT_TAIL` or `UNMODELED_RIGHT_TAIL` fires or evidence spans
     multiple un-ingested filings or peers, **ask the user before escalating** to
@@ -397,14 +407,21 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
 
 ## Clean-sheet / zero-base re-underwriting mode
 
-Use instead of incremental `parameter_posteriors` micro-updates when there is a
-large consensus/conviction gap, on an annual rebuild, or when a holding lacks a
-bottom-up `drivers` block (without `drivers`, `parameter_proposals` echoes old
-authored anchors as `Drift: none`):
+Use **automatically** (instead of incremental `parameter_posteriors`
+micro-updates) whenever **any** of `SCENARIO_CONSENSUS_GAP`,
+`REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`,
+`TERMINAL_PEG_CONSISTENCY`, or `UNABSORBED_EVIDENCE_INERTIA` fires, on an
+annual rebuild, or when a holding lacks a bottom-up `drivers` block (without
+`drivers`, `parameter_proposals` echoes old authored anchors as `Drift: none`):
 
+0. **Steel-Man Bull / Alpha Check first:** Before reviewing downside risks, list
+   every public signal that could make the old model too low (guidance beat rate
+   from `guidance_calibration.py`, open FY guide, FY+1 Street rev/margin,
+   historical P25–median P/E band, and backlog/TAM optionality).
 1. **Hide old top-down anchors** and build a bottom-up segment `drivers` block
    (`revenueBuild`, `derivedRevenueB`, `netMargin`, `sharesM`, `derivedEps`,
-   `horizonYears`, `falsifiers`) directly from primary 10-Q/10-K disclosures.
+   `horizonYears`, `falsifiers`) directly from primary 10-Q/10-K/transcript
+   disclosures.
 2. **Reconcile Stage 1 (`nearTermCagr`) and Stage 2 (`epsCagr`)** against both
    the driver build and basis-matched FY+1 Street consensus (documenting any
    checkpoint year-label lag).

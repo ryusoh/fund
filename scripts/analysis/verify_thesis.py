@@ -29,6 +29,7 @@ from scripts.analysis.belief_gap import (
     resolve_scenario_eps_at_time,
 )
 from scripts.analysis.calibration_report import _effective_eps, compute_brier_summary
+from scripts.analysis.guidance_calibration import evaluate_guidance_calibration
 from scripts.analysis.provenance import (
     find_social_source_url,
     is_bare_homepage_url,
@@ -1411,6 +1412,128 @@ def check_terminal_peg_consistency(config: dict[str, Any]) -> dict[str, Any]:
     return _make_check("TERMINAL_PEG_CONSISTENCY", res["status"], "WARN", res["detail"])
 
 
+def check_rev_horizon_inversion(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when multi-year Base derivedRevenueB sits <= 1.15x Street FY+1 revenue consensus."""
+    smap = _scenario_map(config)
+    base = _as_dict(smap.get("base"))
+    drivers = _as_dict(base.get("drivers"))
+    derived_rev_b = _positive_float(drivers.get("derivedRevenueB"))
+    horizon = _positive_float(drivers.get("horizonYears"))
+    fy1 = _as_dict(_as_dict(_as_dict(config.get("market")).get("consensus")).get("fy1"))
+    fy1_rev = _positive_float(fy1.get("revAvg"))
+    rev_analysts = _finite_float(fy1.get("revAnalysts"))
+    if derived_rev_b is None or horizon is None or horizon < 3.0 or fy1_rev is None:
+        return _make_check(
+            "REV_HORIZON_INVERSION",
+            "SKIP",
+            "WARN",
+            "missing Base drivers.derivedRevenueB (>=3y) or FY+1 revenue consensus",
+        )
+    if rev_analysts is not None and rev_analysts < 3:
+        return _make_check(
+            "REV_HORIZON_INVERSION",
+            "SKIP",
+            "WARN",
+            f"insufficient FY+1 revenue analysts (n={int(rev_analysts)} < 3)",
+        )
+    fy1_rev_b = fy1_rev / 1e9
+    ratio = derived_rev_b / fy1_rev_b
+    if ratio <= 1.15:
+        return _make_check(
+            "REV_HORIZON_INVERSION",
+            "WARN",
+            "WARN",
+            (
+                f"Base {horizon:g}y derivedRevenueB ${derived_rev_b:.1f}B is {ratio:.2f}x "
+                f"Street FY+1 ${fy1_rev_b:.1f}B (<= 1.15x) — audit for double-counted drag"
+            ),
+        )
+    return _make_check(
+        "REV_HORIZON_INVERSION",
+        "PASS",
+        "WARN",
+        f"Base {horizon:g}y derivedRevenueB ${derived_rev_b:.1f}B is {ratio:.2f}x Street FY+1 ${fy1_rev_b:.1f}B",
+    )
+
+
+def check_base_under_guide(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when Base Stage-1 growth sits below an annual open guide (excluding OVER_PROMISER)."""
+    cal = evaluate_guidance_calibration(config)
+    if cal is None or cal.get("cadence") != "FY":
+        return _make_check(
+            "BASE_UNDER_GUIDE_CHECK", "SKIP", "WARN", "no annual FY guidance_history[] calibration"
+        )
+    open_g = _as_dict(cal.get("openGuide"))
+    init_g = _finite_float(open_g.get("initialGuideGrowth"))
+    adj_g = _finite_float(open_g.get("adjustedGrowth"))
+    if init_g is None:
+        return _make_check("BASE_UNDER_GUIDE_CHECK", "SKIP", "WARN", "no open annual growth guide")
+    if cal.get("regime") == "OVER_PROMISER":
+        return _make_check(
+            "BASE_UNDER_GUIDE_CHECK",
+            "SKIP",
+            "WARN",
+            f"regime=OVER_PROMISER ({cal.get('shrunkRatio', 1.0):.3f}x); initial guide not treated as floor",
+        )
+    base = _as_dict(_scenario_map(config).get("base"))
+    growth = _as_dict(base.get("growth"))
+    stage1 = _finite_float(growth.get("nearTermCagr"))
+    if stage1 is None:
+        stage1 = _finite_float(growth.get("epsCagr"))
+    if stage1 is None:
+        return _make_check("BASE_UNDER_GUIDE_CHECK", "SKIP", "WARN", "missing Base growth rate")
+    label = open_g.get("periodLabel") or f"FY{open_g.get('fiscalYear')}"
+    if stage1 < init_g - 0.02:
+        adj_txt = f" (calibrated {adj_g:+.1%})" if adj_g is not None else ""
+        return _make_check(
+            "BASE_UNDER_GUIDE_CHECK",
+            "WARN",
+            "WARN",
+            (
+                f"Base Stage-1 {stage1:+.1%} sits below open {label} guide "
+                f"{init_g:+.1%}{adj_txt} — audit for under-crediting"
+            ),
+        )
+    return _make_check(
+        "BASE_UNDER_GUIDE_CHECK",
+        "PASS",
+        "WARN",
+        f"Base Stage-1 {stage1:+.1%} vs open {label} guide {init_g:+.1%}",
+    )
+
+
+def check_exit_pe_below_p25(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when Base exitPe sits >10% below historical 25th-percentile P/E (n >= 24)."""
+    hm = _as_dict(_as_dict(config.get("market")).get("historicalMultiples"))
+    pe_p25 = _positive_float(hm.get("peP25"))
+    samples = _finite_float(hm.get("sampleCount"))
+    _, _, base_pe = _extract_scenario_nums(_scenario_map(config).get("base"))
+    if pe_p25 is None or base_pe is None or (samples is not None and samples < 24):
+        return _make_check(
+            "EXIT_PE_BELOW_P25",
+            "SKIP",
+            "WARN",
+            "missing Base exitPe or historicalMultiples.peP25 (n >= 24)",
+        )
+    if base_pe < pe_p25 * 0.90:
+        disc = (pe_p25 - base_pe) / pe_p25
+        return _make_check(
+            "EXIT_PE_BELOW_P25",
+            "WARN",
+            "WARN",
+            (
+                f"Base exitPe {base_pe:.1f}x sits {disc:.0%} below historical P25 "
+                f"{pe_p25:.1f}x — confirm structural decay or governance discount"
+            ),
+        )
+    return _make_check(
+        "EXIT_PE_BELOW_P25",
+        "PASS",
+        "WARN",
+        f"Base exitPe {base_pe:.1f}x vs historical P25 {pe_p25:.1f}x",
+    )
+
+
 def check_horizon_tier_alignment(
     config: dict[str, Any], policy: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -2008,7 +2131,10 @@ def verify_ticker(
         ),
         check_prob_skew_guard(config),
         check_exit_pe_anchor_drift(config),
+        check_exit_pe_below_p25(config),
         check_terminal_peg_consistency(config),
+        check_rev_horizon_inversion(config),
+        check_base_under_guide(config),
         check_horizon_tier_alignment(config, current_policy),
         check_tail_triple_count(config),
         check_bear_floor_optimism(config),
