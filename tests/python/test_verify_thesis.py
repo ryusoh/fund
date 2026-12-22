@@ -1563,3 +1563,27 @@ def test_under_crediting_gates_rev_horizon_guide_and_exit_pe() -> None:
         "scenarios": [{"id": "base", "valuation": {"exitPe": 20.0}}],
     }
     assert verify_thesis.check_exit_pe_below_p25(pe_skip_cfg)["status"] == "SKIP"
+
+
+def test_decision_journal_integrity_checks_duplicates_and_order() -> None:
+    assert verify_thesis.check_decision_journal_integrity({})["status"] == "SKIP"
+    ok_cfg: dict[str, Any] = {
+        "decision_journal": [
+            {"date": "2026-12-11", "action": "BUY", "situation": "init"},
+            {"date": "2026-12-14", "action": "HOLD", "situation": "audit"},
+            {"date": "2026-12-22", "action": "HOLD", "situation": "reanchor"},
+        ]
+    }
+    assert verify_thesis.check_decision_journal_integrity(ok_cfg)["status"] == "PASS"
+
+    dup_cfg: dict[str, Any] = {
+        "decision_journal": [
+            {"date": "2026-12-22", "action": "HOLD", "situation": "reanchor"},
+            {"date": "2026-12-14", "action": "HOLD", "situation": "audit"},
+            {"date": "2026-12-22", "action": "HOLD", "situation": "reanchor"},
+            "not-a-dict",
+        ]
+    }
+    res = verify_thesis.check_decision_journal_integrity(dup_cfg)
+    assert res["status"] == "WARN"
+    assert "duplicate" in res["detail"] and "out-of-order" in res["detail"]

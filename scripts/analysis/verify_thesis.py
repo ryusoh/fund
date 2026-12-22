@@ -1534,6 +1534,45 @@ def check_exit_pe_below_p25(config: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def check_decision_journal_integrity(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn on duplicate or non-chronological decision_journal[] entries."""
+    journal = config.get("decision_journal")
+    if not isinstance(journal, list) or not journal:
+        return _make_check("DECISION_JOURNAL_INTEGRITY", "SKIP", "WARN", "no decision_journal[]")
+    seen: set[tuple[str, str, str]] = set()
+    dups: list[int] = []
+    out_of_order: list[str] = []
+    prev_day: datetime.date | None = None
+    for idx, entry in enumerate(journal):
+        if not isinstance(entry, dict):
+            continue
+        date_s = str(entry.get("date") or "").strip()
+        action_s = str(entry.get("action") or "").strip().upper()
+        sit_s = str(entry.get("situation") or "").strip()
+        key = (date_s, action_s, sit_s)
+        if key in seen:
+            dups.append(idx)
+        seen.add(key)
+        cur_day = _parse_iso_day(date_s)
+        if cur_day is not None:
+            if prev_day is not None and cur_day < prev_day:
+                out_of_order.append(f"[{idx}]{date_s}<{prev_day.isoformat()}")
+            prev_day = cur_day
+    issues: list[str] = []
+    if dups:
+        issues.append(f"duplicate entry index(es): {','.join(str(i) for i in dups)}")
+    if out_of_order:
+        issues.append(f"out-of-order date(s): {','.join(out_of_order)}")
+    if issues:
+        return _make_check("DECISION_JOURNAL_INTEGRITY", "WARN", "WARN", "; ".join(issues))
+    return _make_check(
+        "DECISION_JOURNAL_INTEGRITY",
+        "PASS",
+        "WARN",
+        f"{len(journal)} unique chronological decision_journal entry(ies)",
+    )
+
+
 def check_horizon_tier_alignment(
     config: dict[str, Any], policy: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -2152,6 +2191,7 @@ def verify_ticker(
             baseline_evidence=base_evid,
         ),
         check_checker_verdict_recorded(sym, config, base_cfg, use_git_diff=use_git_diff),
+        check_decision_journal_integrity(config),
     ]
 
     hard_failures = [c["gate"] for c in checks if c["status"] == "FAIL"]

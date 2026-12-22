@@ -301,16 +301,23 @@ transcript / IR PDF / peer filing and run `guidance_calibration --ticker <TICKER
 before concluding "no change" — do **not** defend an arbitrary prior from local
 JSON alone:
 
-1. **Deterministic Step 0 (`belief_gap.py` + `anki_prior.py`):** Refresh market
-   data first via
-   `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` if
-   `marketDataUpdatedAt` is stale or `market.price` lags `data/fund_data.json`
-   **before** drafting dated journal/thesis snapshots so numbers aren't written
-   twice (and check `drivers.horizonYears` explicitly when `DRIVER_EPS_DRIFT`
-   passes), then run both:
+1. **Deterministic Step 0 (`belief_gap.py` + `verify_thesis.py` + `anki_prior.py`):**
+   If `marketDataUpdatedAt` is stale or `market.price` lags `data/fund_data.json`,
+   refresh first via
+   `source .agents/state/sec_user_agent.sh && venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
+   (omitting `source` when that gitignored file is absent skips XBRL
+   fundamentals) **before** drafting dated snapshots so numbers aren't written
+   twice (and check `drivers.horizonYears` when `DRIVER_EPS_DRIFT` passes). Then
+   run:
     - `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` (Step
       0A: expectations inversion, Kelly sizing inversion, Terminal-PEG anchor,
-      EIG driver sensitivities, and hygiene flags).
+      guidance realization line, EIG driver sensitivities, and hygiene flags).
+    - `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --json`
+      (Step 0A-gates: surfaces `REV_HORIZON_INVERSION`,
+      `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, and
+      `DECISION_JOURNAL_INTEGRITY` up front, before drafting).
+    - `venv/bin/python -m scripts.analysis.guidance_calibration --ticker <TICKER>`
+      (when reviewing FY/Q beat-rate history and open-guide adjustment).
     - `venv/bin/python -m scripts.analysis.parameter_proposals --ticker <TICKER>`
       (Step 0A-prop: read-only candidate proposal card; `--apply --ticker <TICKER>`
       applies non-interactively to `<SYM>.json` for human `git diff` review, and
@@ -329,7 +336,8 @@ JSON alone:
       `--query "<中文关键词>"` when English `open_questions` come back
       `UNCOVERED` against Chinese cards.
 
-    Triage Step 0A hygiene flags (`FWD_EPS_DIVERGENCE`, `SCENARIO_CONSENSUS_GAP`,
+    Triage Step 0A/0A-gates flags (`FWD_EPS_DIVERGENCE`, `SCENARIO_CONSENSUS_GAP`,
+    `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`,
     `DRIVER_SCENARIO_DRIFT`, `EV_MC_DISTORTION`, `CAP_BREACH`,
     `JOURNAL_ACTION_CONFLICT`) against the
     latest 10-Q/10-K/20-F/6-K via `filings_adapter` (or EDGAR for 6-K exhibits)
