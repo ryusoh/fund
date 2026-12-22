@@ -1,8 +1,10 @@
 """Post-Mortem & Calibration Scorecard CLI (scripts/analysis/calibration_report.py).
 
-Read-only, zero-network diagnostic reporting portfolio and per-ticker Brier scores,
-Brier Skill Score vs. naive 0.25 coin-flip baseline, probability-bucket calibration,
-numeric forecast errors (modeled_value vs. actual_value), scenario driver falsifier
+Read-only, zero-network diagnostic reporting portfolio and per-ticker Brier scores
+over independent manual predictions (excluding auto-derived ``checkpoint:*``
+echoes by default, surfaced separately via ``checkpointSummary``), Brier Skill
+Score vs. naive 0.25 coin-flip baseline, probability-bucket calibration, numeric
+forecast errors (modeled_value vs. actual_value), scenario driver falsifier
 coverage, and missing scenario EPS checkpoints on held positions.
 """
 

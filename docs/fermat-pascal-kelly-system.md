@@ -585,6 +585,8 @@ Full mathematical derivations and `/grill-me` decisions live in
     4. _Step 2 (EIG Ranking & Structural Diagnostics):_ Ranks scenario parameters
        and `drivers` by log elasticity to prioritize epistemic foraging in
        `/thesis-update <SYM> gap`, and reports `horizonSensitivity` (`T = 3, 5, 10`),
+       `priorSensitivity` (3×3 `p_bear ±10pp` × `g_base ±3pp` band with
+       `FRAGILE`/`ROBUST` `scaledKelly` spread flag at `15pp`),
        `terminalPegAnchor`, plus `persistentBearBrbBound` (bear-regime BRB drawdown bound).
 - **Parameter Proposal Engine (`scripts/analysis/parameter_proposals.py`,
   `make parameter-proposals` / `make parameter-proposals-review`):** Synthesizes
@@ -681,6 +683,10 @@ $$
       reports portfolio and per-ticker Brier scores, Brier Skill Score, mean
       bias, probability-bucket hit rates, numeric forecast `%` errors, scenario
       driver falsifier reconciliation, and missing `checkpoint:*` holdings.
+      `compute_brier_summary` excludes auto-derived `checkpoint:*` rows by
+      default (surfaced separately under `checkpointSummary`) so headline
+      calibration and `CALIBRATION_ROT` reflect independent manual forecasts
+      only.
     - `scripts/analysis/scenario_checkpoints.py` proposes dated annual and
       quarterly (`--quarterly`) EPS-checkpoint predictions from scenario configs
       (honoring `overrides.eps` ahead of `market.eps`, populating
@@ -732,6 +738,8 @@ $$
     - `scripts/analysis/audit_gates.py` (`make audit-gates`) performs the
       read-only quarterly gate-recalibration audit (trailing 12M Ken French `RF`
       vs. `DEFAULT_RISK_FREE_RATE`, `CALIBRATION_ROT` vs. `kellyScale`,
+      `lowSampleKellyAdvisories` while manual `N` is below `minResolved`,
+      `scenarioProbMonoculture` across active non-retired scenario vectors,
       `decision_journal[]` directional forward-return hit rates, and static
       `verify_thesis` + Blind Checker telemetry health), scheduled quarterly via
       `.github/workflows/quarterly-audit.yml` onto `[Monitor] Active Portfolio & Pipeline Alerts`.
