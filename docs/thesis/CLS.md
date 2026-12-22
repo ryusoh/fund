@@ -11,7 +11,7 @@
 - **Model Settings**
     - Engine: fermat-pascal-kelly
     - Monte Carlo: false, paths: 0
-    - Kelly scale: 0.5
+    - Kelly scale: 0.35
 
 - **Position**
     - Watchlist: 0 shares (tracked via `data/analysis/watchlist.json`); live portfolio data is pipeline-owned — see `data/analysis/CLS.json`.

@@ -10,7 +10,7 @@
 - **Model Settings**
     - Engine: fermat-pascal-v1
     - Monte Carlo: false, paths: 0
-    - Kelly scale: 0.5
+    - Kelly scale: 0.35
 
 - **Position**
     - Live shares / portfolio weight: pipeline-owned — see `data/analysis/ANET.json` (`position` block, synced from holdings by `sync_configs`) and the analysis lab. Do not hand-copy numbers here.
@@ -390,7 +390,7 @@ Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drive
 
 - Kelly outputs:
     - Full Kelly weight: live value in `derived.kelly.fullKelly`.
-    - Scaled Kelly weight (× kellyScale = 0.5): live value in `derived.kelly.scaledKelly`.
+    - Scaled Kelly weight (× kellyScale = 0.35): live value in `derived.kelly.scaledKelly`.
 
 ### 5.1 Interpretation vs benchmark and hurdle
 

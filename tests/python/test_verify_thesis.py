@@ -518,9 +518,8 @@ def test_cli_check_record_and_stats(tmp_path: Path, capsys: pytest.CaptureFixtur
 def test_live_repo_read_only_smoke() -> None:
     report = verify_thesis.verify_universe(use_git_diff=False)
     assert report["tickerCount"] >= 4
-    # Live volatility can legitimately activate BEAR_FLOOR_OPTIMISM as a WARN.
+    # Live volatility and justified asymmetric tail priors can legitimately activate BEAR_FLOOR_OPTIMISM and PROB_SKEW_GUARD as WARNs.
     cal_gates = {
-        "PROB_SKEW_GUARD",
         "TAIL_TRIPLE_COUNT",
         "SCENARIO_EDIT_SHOCK",
     }

@@ -11,7 +11,7 @@
 - **Model Settings**
     - Engine: fermat-pascal-kelly
     - Monte Carlo: false, paths: 10,000
-    - Kelly scale: 0.5
+    - Kelly scale: 0.35
 
 - **Position**
     - Research tracking only: 0 shares; the long thesis closed on 2026-11-13. Watchlist registration is retained solely for evidence/prediction history, not as an active entry candidate.

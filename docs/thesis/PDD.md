@@ -1,7 +1,7 @@
 # PDD – Investment Thesis
 
 - **Ticker / Name**: PDD – PDD Holdings Inc.
-- **Date**: 2026-12-21 (initiated 2025-11-15)
+- **Date**: 2026-12-22 (initiated 2025-11-15)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (global equity proxy)
 - **Target CAGR (Hurdle)**: 12%
@@ -9,7 +9,7 @@
 - **Model Settings**
     - Engine: fermat-pascal-kelly
     - Monte Carlo: false, paths: 10000
-    - Kelly scale: 0.5
+    - Kelly scale: 0.35
 
 - **Position**
     - Live shares / portfolio weight: pipeline-owned — see `data/analysis/PDD.json` (`position` block, synced from holdings by `sync_configs`). Do not hand-copy numbers here.
@@ -175,7 +175,7 @@ This section documents how I choose the JSON `scenarios` block and why.
 ### 4.2 Bull Case – Domestic Compounder + Temu Stabilization + Capital Return Unlock
 
 - JSON mapping:
-    - `prob`: 0.20
+    - `prob`: 0.15
     - `growth.epsCagr`: 0.14
     - `valuation.exitPe`: 15
 
@@ -255,7 +255,7 @@ This section documents how I choose the JSON `scenarios` block and why.
 ### 4.4 Bear Case – Regulatory Pincer, Top-Line Stagnation, Deep Cash-Haircut Floor
 
 - JSON mapping:
-    - `prob`: 0.25
+    - `prob`: 0.30
     - `growth.epsCagr`: 0.00
     - `valuation.exitPe`: 8.5
 
@@ -307,7 +307,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 - Target (hurdle) CAGR: 12%
 
 - Commentary:
-    - Under the calibrated 5-year three-state scenarios (Bull 20% / Base 55% / Bear 25%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
+    - Under the calibrated 5-year three-state scenarios (Bull 15% / Base 55% / Bear 30%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
     - Risk comes primarily from exogenous trade/regulatory policy, tax-rate renewal, and governance/capital-allocation opacity rather than financial leverage.
 
 ---
@@ -389,6 +389,21 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 - Q3 2026 earnings dossier: `docs/research/tickers/pdd-2026q3-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-22 – Base-Rate Probability Calibration (15/55/30) & 0.35× Kelly Haircut
+
+- Dated market & portfolio snapshot: `$87.74` (`static_fund_data`, refreshed `trailingEps $9.07`), `BUY` zone (`E[CAGR] 12.89%`, `Geo 10.77%`, `V_buy $91.29`, `V_fair $117.42`, `0.35×` Kelly `18.8%` / `fullK 53.8%`, `Rec wt 15.0%` capped), `BRB(30%,5%) 34.9%`, held weight `17.7%` vs. human-owned `15.0%` `maxWeight` cap (`CAP_BREACH +2.7%`, `JOURNAL_ACTION_CONFLICT`). `Prior Sensitivity` (`p_bear ±10pp`, `g_base ±3pp`): `E[CAGR] 10.0%–16.3%`, `scaledK 10.6%–28.2%` **`[FRAGILE]`**. Market-implied `V_buy` (`12.0%` hurdle): `p_bear* 35.2%` (vs. `30%`), `g_base* 5.6%` (vs. `8.0%`), `exitPe* 11.2×`.
+- Outside-view base-rate calibration (breaking the `20/55/25` template monoculture):
+    - **Bull `0.20 → 0.15`:** requires _joint_ 15% HNTE renewal (`60%`), Temu post-tariff stabilization (`15%` 2026 breakeven call), and inaugural capital return (`25%`, further constrained after the Dec 18 virtual AGM Form 6-K `0001104659-26-138825` passed zero buyback/dividend resolution with `99.7%` voting power).
+    - **Base held at `0.55`:** anchored by resilient domestic Pinduoduo ad monetization (`+12.1% YoY` Online Marketing in Q3, `28.8%` GAAP OPM).
+    - **Bear `0.25 → 0.30`:** reflects China VIE/cash-trapping governance opacity, active EC DSA Art. 35 breach notice, permanent US/EU de minimis abolition (Q3 `Transaction Services -11.7% YoY`, FY2025 Non-PRC PBT `-RMB 6.12B`), and expiring 2026 15% PRC HNTE certificates — distinctly heavier left tail than `GOOG` (`25%`) or `VT` (`20%`).
+    - Dec 14 ex-cash parity `epsCagr` (`14% / 8% / 0%`), `nearTermCagr` (`18.44% / 12.44%`), and `exitPe` (`15× / 12× / 8.5×`) remain unchanged (`TAIL_TRIPLE_COUNT` stays `PASS` with `bear.epsCagr = 0%`). `PROB_SKEW_GUARD` `WARN` (`p_bull = 15%` vs. `p_bear = 30%`, `|Δ| = 15%`) is intentional and justified by asymmetric regulatory/tax/VIE left-tail risk.
+- Calibration & sizing updates:
+    - Lowered `model.preferences.kellyScale` `0.50 → 0.35` (matching `risk_policy.json` `recommendedKellyScale` while manual resolved `N = 7 < 10`).
+    - Refreshed `checkpoint:PDD:fy2027..2031` (`base` `0.75 → 0.70`, `bull` `0.20 → 0.15`).
+    - Added 2 binary Q4 2026 micro-forecasts (`target_date: 2027-03-31`): `pdd-q4-2026-online-mktg-growth` (`>= +8.0% YoY`, `p = 0.65`) and `pdd-q4-2026-gaap-opm-floor` (`>= 22.0%`, `p = 0.60`).
+- Action:
+    - **HOLD** (`0` shares changed; `17.7%` vs. `15.0%` cap remains a human-reviewed trim candidate to `≤15.0%`). `thesis_intact_probability` (`0.55`) and `position.constraints.maxWeight` (`0.15`) unchanged. Next review: `2027-03-31` (Q4 2026 earnings) or earlier on a final EC DSA Art. 35 order.
 
 #### 2026-12-21 – Dec 2026 Form 6-K Filings (VP Finance Transition & AGM Results) + Form 144 Check
 

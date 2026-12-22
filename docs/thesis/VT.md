@@ -9,7 +9,7 @@
 - **Model Settings**
     - Engine: fermat-pascal-kelly
     - Monte Carlo: true, paths: 10000
-    - Kelly scale: 0.5
+    - Kelly scale: 0.35
 
 - **Position**
     - Live shares / portfolio weight: pipeline-owned — see `data/analysis/VT.json` (`position` block, synced from holdings by `sync_configs`). Do not hand-copy numbers here.
@@ -278,7 +278,7 @@ Fund-specific valuation notes (durable):
 
 - Kelly outputs:
     - Full Kelly weight: ≈ 0.60 (rough ballpark for VT as a single asset vs cash, given modest excess return and vol).
-    - Scaled Kelly weight (× kellyScale = 0.5): ≈ 0.30
+    - Scaled Kelly weight (× kellyScale = 0.35): ≈ 0.21
 
 ### 5.1 Interpretation vs benchmark and hurdle
 

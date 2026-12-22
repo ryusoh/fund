@@ -11,7 +11,7 @@
 - **Model Settings**
     - Engine: fermat-pascal-kelly
     - Monte Carlo: false, paths: 0
-    - Kelly scale: 0.5
+    - Kelly scale: 0.35
 
 - **Position**
     - Live shares / portfolio weight: pipeline-owned — see `data/analysis/NVDA.json` (`position` block, synced from holdings by `sync_configs`) and the analysis lab. Do not hand-copy numbers here.

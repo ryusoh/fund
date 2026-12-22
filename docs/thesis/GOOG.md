@@ -11,7 +11,7 @@
 - **Model Settings**
     - Engine: fermat-pascal-kelly
     - Monte Carlo: false, paths: 10000
-    - Kelly scale: 0.5
+    - Kelly scale: 0.35
 
 - **Position**
     - Live shares / portfolio weight: pipeline-owned — see `data/analysis/GOOG.json` (`position` block, synced from holdings by `sync_configs`). Do not hand-copy numbers here.

@@ -22,7 +22,7 @@
                 "value": 0.065,
                 "name": "SP500"
             },
-            "kellyScale": 0.5,
+            "kellyScale": 0.35,
             "targetCagr": 0.12,
             "overrides": {
                 "eps": 10.68,
@@ -197,7 +197,7 @@
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.2018,
-            "scaledKelly": 0.1009
+            "scaledKelly": 0.0706
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

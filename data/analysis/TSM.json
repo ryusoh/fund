@@ -22,7 +22,7 @@
                 "value": 0.065,
                 "name": "SP500"
             },
-            "kellyScale": 0.5,
+            "kellyScale": 0.35,
             "targetCagr": 0.12,
             "overrides": {}
         }
@@ -179,7 +179,7 @@
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.3992,
-            "scaledKelly": 0.1996
+            "scaledKelly": 0.1397
         }
     },
     "belief_state": {

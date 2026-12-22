@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T17:15:45.243629+00:00",
+        "asOf": "2026-12-22T08:56:50.025739+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -22,26 +22,26 @@
                 "value": 0.065,
                 "name": "SP500"
             },
-            "kellyScale": 0.5,
+            "kellyScale": 0.35,
             "targetCagr": 0.12,
             "overrides": {}
         }
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.513,
-        "forwardPe": 6.9382,
+        "pe": 9.6737,
+        "forwardPe": 6.9556,
         "beta": -0.114,
-        "marketCap": 124575653888.0,
-        "enterpriseValue": 57248564865.03,
+        "marketCap": 124888801280.0,
+        "enterpriseValue": 57561712257.03,
         "ebitda": 15720435392.59,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-21T17:15:41.704057+00:00",
-        "evToEbitda": 3.6417,
-        "eps": 9.2,
-        "price": 87.52,
+        "marketDataUpdatedAt": "2026-12-22T08:56:29.738788+00:00",
+        "evToEbitda": 3.6616,
+        "eps": 9.07,
+        "price": 87.74,
         "fiftyDayAverage": 83.0188,
         "twoHundredDayAverage": 87.7368,
         "averageVolume": 6938085.0,
@@ -49,7 +49,7 @@
         "pegRatio": 0.37,
         "dividendYield": 0.0,
         "nextEarningsDate": "2026-11-19",
-        "consensusEpsCagr2y": 0.3711,
+        "consensusEpsCagr2y": 0.3908,
         "fcfPerShare": 0.9049,
         "sbcAdjustedFcfPerShare": 0.7887,
         "netShareChange3y": 0.0096,
@@ -60,14 +60,14 @@
         },
         "historicalMultiples": {
             "peMedian": 40.47,
-            "peP25": 37.08,
+            "peP25": 37.12,
             "peP75": 48.89,
             "peP90": 72.43,
             "sampleCount": 105,
-            "currentPePercentile": 0.257
+            "currentPePercentile": 0.267
         },
         "insiderActivity": {
-            "asOf": "2026-12-21",
+            "asOf": "2026-12-22",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -140,7 +140,7 @@
         {
             "id": "bull",
             "name": "Bull",
-            "prob": 0.2,
+            "prob": 0.15,
             "macroState": "china_stimulus",
             "growth": {
                 "epsCagr": 0.14,
@@ -174,7 +174,7 @@
         {
             "id": "bear",
             "name": "Bear",
-            "prob": 0.25,
+            "prob": 0.3,
             "macroState": "china_deflation",
             "growth": {
                 "epsCagr": 0.0,
@@ -188,12 +188,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1468,
-        "expectedMultiple": 1.9837,
+        "expectedCagr": 0.1289,
+        "expectedMultiple": 1.8336,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.6723,
-            "scaledKelly": 0.3361
+            "fullKelly": 0.5378,
+            "scaledKelly": 0.1882
         }
     },
     "belief_state": {
@@ -287,114 +287,134 @@
             "notes": "Falsifier #5 from Q3 2026 deep research: both Shanghai Xunmeng and Walnut Street Shanghai 15% HNTE certificates expire in 2026 (RMB 9.60B FY25 benefit)."
         },
         {
-            "id": "checkpoint:PDD:fy2027:base",
-            "claim": "FY2027 EPS >= 10.34 (base-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.75,
+            "id": "pdd-q4-2026-online-mktg-growth",
+            "claim": "PDD Q4 2026 Online Marketing & others revenue grows >= +8.0% YoY",
+            "target_date": "2027-03-31",
+            "probability": 0.65,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.34,
+            "resolved_date": null,
+            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether domestic ad monetization sustains HSD+ growth after Q3 2026's +12.1% YoY."
+        },
+        {
+            "id": "pdd-q4-2026-gaap-opm-floor",
+            "claim": "PDD Q4 2026 GAAP operating margin stays >= 22.0% despite seasonal promotions",
+            "target_date": "2027-03-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether Q3 2026's 28.8% GAAP OPM / S&M discipline holds through Q4 peak promotion spend."
+        },
+        {
+            "id": "checkpoint:PDD:fy2027:base",
+            "claim": "FY2027 EPS >= 10.2 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.2,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2028:base",
-            "claim": "FY2028 EPS >= 11.63 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 11.47 (base-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.75,
+            "probability": 0.7,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.63,
+            "modeled_value": 11.47,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2029:base",
-            "claim": "FY2029 EPS >= 12.56 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 12.38 (base-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.75,
+            "probability": 0.7,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.56,
+            "modeled_value": 12.38,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2030:base",
-            "claim": "FY2030 EPS >= 13.57 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 13.38 (base-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.75,
+            "probability": 0.7,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.57,
+            "modeled_value": 13.38,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2031:base",
-            "claim": "FY2031 EPS >= 14.65 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 14.45 (base-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.75,
+            "probability": 0.7,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.65,
+            "modeled_value": 14.45,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
         },
         {
             "id": "checkpoint:PDD:fy2027:bull",
-            "claim": "FY2027 EPS >= 10.9 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 10.74 (bull-path checkpoint)",
             "target_date": "2027-12-31",
-            "probability": 0.2,
+            "probability": 0.15,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.9,
+            "modeled_value": 10.74,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2028:bull",
-            "claim": "FY2028 EPS >= 12.91 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 12.72 (bull-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.2,
+            "probability": 0.15,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.91,
+            "modeled_value": 12.72,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2029:bull",
-            "claim": "FY2029 EPS >= 14.71 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 14.5 (bull-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.2,
+            "probability": 0.15,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.71,
+            "modeled_value": 14.5,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2030:bull",
-            "claim": "FY2030 EPS >= 16.77 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 16.54 (bull-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.2,
+            "probability": 0.15,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 16.77,
+            "modeled_value": 16.54,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         },
         {
             "id": "checkpoint:PDD:fy2031:bull",
-            "claim": "FY2031 EPS >= 19.12 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 18.85 (bull-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.2,
+            "probability": 0.15,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.12,
+            "modeled_value": 18.85,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
         }
     ],
     "decision_journal": [
@@ -492,6 +512,25 @@
                 "domestic cash cow resilience offsets breakeven Temu": 0.55,
                 "regulatory/tariff & cash-black-box value trap": 0.25,
                 "capital return + Temu stabilization re-rating": 0.2
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-22",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Outside-view base-rate scenario probability update (20/55/25 -> 15/55/30) and portfolio-wide kellyScale haircut (0.50 -> 0.35 matching risk_policy.json recommendedKellyScale while manual resolved N=7 < 10). Kept Dec 14 ex-cash parity epsCagr (14%/8%/0%), nearTermCagr (18.44%/12.44%), exitPe (15x/12x/8.5x), thesis_intact_probability (0.55), and human-owned maxWeight (0.15) unchanged. Rationale: Bull (0.20 -> 0.15) requires joint HNTE renewal (60%), Temu post-tariff stabilization (15% 2026 breakeven), and inaugural capital return (25%, constrained after Dec 18 AGM Form 6-K 0001104659-26-138825 passed zero buyback/dividend resolution with 99.7% voting power). Bear (0.25 -> 0.30) reflects China VIE governance opacity, active EU DSA Art. 35 breach notice, permanent US/EU de minimis abolition (Q3 Transaction Services -11.7% YoY, FY25 Non-PRC PBT -RMB 6.12B), and expiring 15% PRC HNTE certificates. Base stays 0.55 on resilient domestic ad monetization (+12.1% YoY Online Marketing in Q3, 28.8% GAAP OPM). Dated post-sync snapshot at $87.74 static_fund_data (refreshed trailingEps $9.07): BUY zone (E[CAGR] 12.89%, Geo 10.77%, V_buy $91.29, V_fair $117.42, 0.35x Kelly 18.8%, fullK 53.8%, Rec wt 15.0% capped), BRB(30%,5%) 34.9%. Prior Sensitivity (p_bear +/-10pp, g_base +/-3pp): E[CAGR] 10.0%-16.3%, scaledK 10.6%-28.2% [FRAGILE]. Market-implied V_buy: p_bear* 35.2% (vs 30%), g_base* 5.6% (vs 8.0%), exitPe* 11.2x. Portfolio weight 17.7% vs 15.0% cap (CAP_BREACH +2.7%, JOURNAL_ACTION_CONFLICT). Intentional PROB_SKEW_GUARD WARN (p_bull=15% vs p_bear=30%, |delta|=15% > 10%) justified by asymmetric regulatory/tax/VIE left-tail risk and active falsifier odds. Added 2 Q4 2026 binary micro-forecasts (pdd-q4-2026-online-mktg-growth p=0.65, pdd-q4-2026-gaap-opm-floor p=0.60, due 2027-03-31) to accelerate manual calibration. Active hygiene flags FWD_EPS_DIVERGENCE ($12.61 vs $9.07, +39.1%), EV_MC_DISTORTION (0.46x), and FCF_EPS_DIVERGENCE (9%) remain per Dec 1 basis audit ([PORTFOLIO/earnings-basis], [PORTFOLIO/fx-currency]).",
+            "alternatives_rejected": [
+                "Keep 20/55/25 template monoculture (rejected: failed to differentiate PDD's VIE/DSA/customs/HNTE left-tail risk from mature monopolies like GOOG and contradicted active falsifier odds).",
+                "Revert to pre-Dec 14 15/50/35 with -2% Bear growth and 7x exit P/E (rejected: triple-counts cash/tariff discounts and implies negative operating equity value against ~$67.5B net cash).",
+                "Raise position.constraints.maxWeight above 15.0% (rejected: maxWeight is human-owned; 17.7% weight stays a human-reviewed trim candidate to <=15.0%).",
+                "Override model.preferences.overrides.eps to vendor forwardEps $12.61 (rejected: FY27E Non-GAAP consensus rollover per Dec 1 basis audit and PORTFOLIO/earnings-basis lesson)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.3,
+                "capital return + Temu stabilization re-rating": 0.15
             },
             "review_date": "2027-03-31"
         }
