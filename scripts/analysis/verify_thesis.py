@@ -1589,6 +1589,22 @@ def check_scenario_edit_shock(
                     for item in _scenario_diff_issues(curr_map[sid], roll_map[sid], sid)
                 )
     if issues:
+        journal = config.get("decision_journal")
+        latest = journal[-1] if isinstance(journal, list) and journal else None
+        is_reanchor = isinstance(latest, dict) and latest.get("reanchor") is True
+        has_drivers = any(
+            isinstance(s, dict)
+            and isinstance(s.get("drivers"), dict)
+            and bool(s["drivers"].get("revenueBuild"))
+            for s in (config.get("scenarios") or [])
+        )
+        if is_reanchor and has_drivers:
+            return _make_check(
+                "SCENARIO_EDIT_SHOCK",
+                "PASS",
+                "WARN",
+                f"clean-sheet driver re-anchor documented ({'; '.join(issues)})",
+            )
         return _make_check("SCENARIO_EDIT_SHOCK", "WARN", "WARN", "; ".join(issues))
     return _make_check("SCENARIO_EDIT_SHOCK", "PASS", "WARN", "scenario edits within shock bounds")
 

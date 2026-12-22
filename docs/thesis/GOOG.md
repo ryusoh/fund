@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-22 (FEP belief-gap audit: Unanchored Sizing Drift, Bear posterior `0.02 → 0.0128` on Note 3/10 backstops, FTC COPPA settlement; governance TRIM flagged)
+- **Last updated**: 2026-12-22 (Clean-sheet bottom-up drivers rebuild: Base `nearTermCagr` `15.06% → 20.0%`, Bull `19.06%/14% → 26.0%/15%`; modest TRIM toward `~9%–11%`)
 - **Time Horizon**: 10 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -210,8 +210,8 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.14
-    - `growth.nearTermCagr`: 0.1906 (`nearTermYears`: 2.0)
+    - `growth.epsCagr`: 0.15
+    - `growth.nearTermCagr`: 0.26 (`nearTermYears`: 2.0)
     - `valuation.exitPe`: 25
 
 #### 4.2.1 Narrative (world description)
@@ -245,8 +245,8 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 #### 4.2.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (14%):
-    - Revenue ~11–12% CAGR, modest margin expansion, and roughly 1–1.5% annual share reduction → ~14% EPS CAGR.
+- EPS CAGR rationale (15%):
+    - Revenue ~13–15% CAGR on `$560.8B` Cloud RPO acceleration (`~31%` 5y Cloud CAGR), durable Search/YouTube monetization, Waymo turning profitable, and renewed buybacks → ~15% long-term EPS CAGR (26% × 2y Stage 1).
 - Exit PE rationale (25x):
     - Wide-moat, double-digit grower with diversified AI/cloud/ads streams; 25x is consistent with premium large-cap tech in strong regimes.
 
@@ -270,7 +270,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 - JSON mapping:
     - `prob`: 0.55
     - `growth.epsCagr`: 0.10
-    - `growth.nearTermCagr`: 0.1506 (`nearTermYears`: 2.0)
+    - `growth.nearTermCagr`: 0.20 (`nearTermYears`: 2.0)
     - `valuation.exitPe`: 20
 
 #### 4.3.1 Narrative (world description)
@@ -299,7 +299,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 #### 4.3.3 Why these numbers are reasonable
 
 - EPS CAGR rationale (10%):
-    - Revenue ~9–10% + resilient Services/Cloud operating margins + roughly flat share count = ~10% EPS CAGR off the `$10.68` operating EPS base after rising AI infrastructure depreciation and financing costs.
+    - Clean-sheet FY2026E → FY2031E 6-leg bottom-up build (`$929.81B` rev: Search `$364.65B`, YouTube `$72.47B`, Network `$28.05B`, Subs/Plat/Dev `$91.84B`, Cloud `$362.04B` at 26% 5y CAGR, Other Bets `$10.76B`; `32.2%` OPM / `26.42%` net margin; `12.0B` shares → `$20.47` FY31E EPS) reconciles `20% × 2y` Stage 1 (`$15.38` Year 2) into `10%` Stage 2 fade (`$20.47` Year 5, `0.0%` drift).
 - Exit PE rationale (20x):
     - Reasonable multiple for a mega-cap with ~10% EPS growth, a strong moat, and substantial but more capital-intensive infrastructure.
 
@@ -479,6 +479,29 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 - Q3 2026 earnings dossier: `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-22 (Rebuild) – Clean-sheet bottom-up drivers model & Street FY27E steel-man
+
+- What happened:
+    - **Clean-sheet zero-base bottom-up `drivers` rebuild (`reanchor: true`):** Replacing the prior top-down anchor (where `parameter_proposals` echoed `authored_fade` as `Drift: none`), built a 6-leg FY2026E → FY2031E Base segment model directly from [Q3 2026 Form 10-Q Note 2 & Note 15](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm):
+
+        | Segment                   |    FY26E Base |     5y CAGR |          FY31E | Anchor                                                            |
+        | ------------------------- | ------------: | ----------: | -------------: | ----------------------------------------------------------------- |
+        | Google Search & other     |     `$254.0B` |      `7.5%` |     `$364.65B` | 9M'26 `$187.020B` (`+15.8% YoY`)                                  |
+        | YouTube ads               |      `$45.0B` |     `10.0%` |      `$72.47B` | 9M'26 `$32.145B` (`+10.9% YoY`)                                   |
+        | Google Network            |      `$29.5B` |     `-1.0%` |      `$28.05B` | 9M'26 `$21.729B` (`-1.1% YoY`)                                    |
+        | Subs, platforms & devices |      `$54.5B` |     `11.0%` |      `$91.84B` | 9M'26 `$39.585B` (`+14.9% YoY`)                                   |
+        | Google Cloud              |     `$114.0B` |     `26.0%` |     `$362.04B` | Q3 `$30.709B` (`+102.6%`), `$560.8B` RPO (`>55%` in 24m)          |
+        | Other Bets (Waymo, etc.)  |       `$2.0B` |     `40.0%` |      `$10.76B` | 9M'26 `$1.165B`                                                   |
+        | **Total**                 | **`$499.0B`** | **`13.3%`** | **`$929.81B`** | **`32.2%` OPM / `26.42%` net margin / `12.0B` sh → `$20.47` EPS** |
+
+    - **Street FY2027E Steel-Man:** Street's `$639.0B` (`+27.9%`) FY27E revenue is credibly explained by `Services +10–11%` (`~$422B`) + `Cloud +85%` (`~$211B`, supported by `>$308B` 24-month RPO). However, Street's `$15.47` FY27E EPS (`~30%` net margin / `~36.5%` OPM) appears aggressive vs Q3'26 `31.8%` OPM and rising depreciation on `$145.3B` assets not yet in service; our clean-sheet Base reaches `$15.38` in Year 2 (`FY2028`) and `$20.47` in Year 5 (`FY2031`).
+    - **Post-rebuild valuation & SOTP (`$285.80` static_fund_data):** Zone **`FAIR`**, **`E[CAGR] = 9.20%`** (`Geo 7.05%`, up from `7.95%`), `V_buy = $221.88`, `V_fair = $367.11` (up from `$327.15`), `expectedMultiple = 2.4106`, `fullKelly = 26.28%`, **`0.35×K = 9.2%`** (up from `6.6%`; `Δ +9.0%` vs `18.2%` held; `Prior Sensitivity 7.1%–11.8%` / `scaledK 1.8%–18.3%` [FRAGILE]; `AI Capex` cluster `56.0%`). Read-only SOTP `--price` counterfactuals: 21% full-value tax (`$271.39`) → **`9.77%` / `10.8%` `0.35×K`**; actual `$27.833B` DTL (`$269.81`) → **`9.83%` / `11.0%` `0.35×K`**. `parameter_proposals` now reports `driver_reconciled_fade` (`Drift: none`). (Note: `belief_gap`'s `DRIVER_SCENARIO_DRIFT` compares 10y terminal EPS `$32.97` to 5y driver EPS `$20.47`; horizon-aligned `verify_thesis` `DRIVER_EPS_DRIFT` is `0.0%`.)
+- Impact on scenarios and valuation:
+    - Re-anchored **Base `nearTermCagr` `0.1506 → 0.20`** (`epsCagr 0.10` unchanged) and **Bull `nearTermCagr` `0.1906 → 0.26` / `epsCagr 0.14 → 0.15`**. Bear (`0.0128`, `σ 0.024`, `15x`), probs (`0.20 / 0.55 / 0.25`), exit P/Es (`25x / 20x / 15x`), `overrides.eps` (`$10.68`), `thesis_intact_probability` (`0.85`), and human-owned `maxWeight` (`0.25`) unchanged.
+- Action & predictions:
+    - **TRIM** (`reanchor: true`, `shares_changed = 0`, governance target raised from `~6.6%` to **`~9%–11%`**, modest trim vs `18.2%` held pending user execution).
+    - Refreshed FY2027–FY2036 Base/Bull checkpoints (`FY2031` Base `$20.47`, Bull `$25.79`) and added `goog-cloud-rev-fy27` (`>= $175B`, `p = 0.70`, due **`2028-02-15`**). Next review remains **`2027-02-15`**.
 
 #### 2026-12-22 – FEP belief-gap audit: Unanchored Sizing Drift, Q3 10-Q backstops & FTC COPPA settlement
 

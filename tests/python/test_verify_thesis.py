@@ -1167,6 +1167,26 @@ def test_checkpoint_parity_circular_evidence_pe_bounds_shock_and_verdict(tmp_pat
     assert shock["status"] == "WARN"
     assert "7d:bull.prob" in shock["detail"]
 
+    # 4b. Clean-sheet reanchor exemption requires both reanchor=True and a drivers.revenueBuild block
+    reanchor_no_drv = _base_config(prob_bull=0.25, prob_base=0.50)
+    reanchor_no_drv["decision_journal"] = [{"action": "HOLD", "reanchor": True}]
+    assert (
+        verify_thesis.check_scenario_edit_shock(
+            reanchor_no_drv, head_base, rolling_baseline_config=roll_base
+        )["status"]
+        == "WARN"
+    )
+    reanchor_with_drv = _base_config(prob_bull=0.25, prob_base=0.50)
+    reanchor_with_drv["decision_journal"] = [{"action": "HOLD", "reanchor": True}]
+    reanchor_with_drv["scenarios"][1]["drivers"] = {
+        "revenueBuild": [{"id": "core", "valueB": 100.0}],
+    }
+    reanchor_ok = verify_thesis.check_scenario_edit_shock(
+        reanchor_with_drv, head_base, rolling_baseline_config=roll_base
+    )
+    assert reanchor_ok["status"] == "PASS"
+    assert "clean-sheet driver re-anchor documented" in reanchor_ok["detail"]
+
     # 5. CHECKER_VERDICT_RECORDED (local log present)
     log_path = tmp_path / "verdicts.jsonl"
     log_path.write_text("", encoding="utf-8")

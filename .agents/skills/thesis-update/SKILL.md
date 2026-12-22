@@ -238,9 +238,15 @@ shrink the anchor):
       outputs
     - `filings_adapter verify` spans for any SEC claims
     - `data/analysis/risk_policy.json`
-    - **Asymmetric-evidence check:** Costs and headwinds are easier to document
-      than future payoffs; verify the update neither zeros out unproved future
-      payoffs nor linearly extrapolates near-term spending.
+    - **Two-sided evidence & under-crediting check:** Audit **both** failure
+      modes equally:
+        - _Downside check:_ omitted liabilities, dilution, over-optimism, or
+          linear extrapolation of peak spending.
+        - _Alpha / under-crediting check:_ verify the model is not structurally
+          too conservative by double-penalizing peak CapEx (stale TTM EPS +
+          trailing `q_fcf` multiple penalty + Bear haircut), ignoring contracted
+          backlog/RPO or operating leverage vs. Street consensus, or omitting
+          SOTP optionality.
 
     If a fresh read-only subagent is unavailable or disallowed by the runtime,
     perform the same review locally from only those inputs. Record the limitation
@@ -330,12 +336,15 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
    Anchor the search on the inverted expectations (`p_bear*`, `g_base*`, `Δg*`,
    `exitPe*`, `σ*`, `½K(fwdEps)`) and prioritize inline checks by
    `driverSensitivity × PriorFragility` (uncovered drivers and fragile/lapsed
-   `金融` hubs first). Inspect `filings_adapter`, `industry_thesis`
-   peer/customer disclosures, and primary IR/regulatory sources since
-   `belief_state.as_of`, applying precision-weighted inertia (overturning a
-   high-PageRank, consolidated prior requires direct primary-source
-   falsification at `verify >= 0.60`). Classify the gap into one of four
-   regimes:
+   `金融` hubs first). **Steel-Man Market / Street:** before classifying a gap
+   as `Unanchored Sizing Drift`, decompose what segment revenue, margin, or
+   CapEx-ROI assumptions produce FY+1 consensus and justify `w_curr`, explicitly
+   stating which assumptions you accept vs. reject. Inspect `filings_adapter`,
+   `industry_thesis` peer/customer disclosures, and primary IR/regulatory
+   sources since `belief_state.as_of`, applying precision-weighted inertia
+   (overturning a high-PageRank, consolidated prior requires direct
+   primary-source falsification at `verify >= 0.60`). Classify the gap into
+   one of four regimes:
     - **Uncompiled Prior (Projection Loss):** Consolidated `金融` mechanisms
       explain `w_curr` and pass primary-source verification (`>= 0.60`), but
       `<TICKER>.json` omitted them → compile into `scenarios`, `drivers`,
@@ -376,3 +385,22 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
       suspends cards and tags `superseded`) + importing a fresh `ivl = 0`
       replacement card; for non-falsifying Basic card refinements, stage an
       explicit `"note_id"` update via `--update`.
+
+## Clean-sheet / zero-base re-underwriting mode
+
+Use instead of incremental `parameter_posteriors` micro-updates when there is a
+large consensus/conviction gap, on an annual rebuild, or when a holding lacks a
+bottom-up `drivers` block (without `drivers`, `parameter_proposals` echoes old
+authored anchors as `Drift: none`):
+
+1. **Hide old top-down anchors** and build a bottom-up segment `drivers` block
+   (`revenueBuild`, `derivedRevenueB`, `netMargin`, `sharesM`, `derivedEps`,
+   `horizonYears`, `falsifiers`) directly from primary 10-Q/10-K disclosures.
+2. **Reconcile Stage 1 (`nearTermCagr`) and Stage 2 (`epsCagr`)** against both
+   the driver build and basis-matched FY+1 Street consensus (documenting any
+   checkpoint year-label lag).
+3. **Set `"reanchor": true`** on the `decision_journal` entry so
+   `SCENARIO_EDIT_SHOCK` records the clean-sheet `drivers`-backed rebuild as
+   `PASS` rather than penalizing large justified recalibrations.
+4. Run `scenario_checkpoints --ticker <TICKER> --apply --refresh`,
+   `sync_configs --ticker <TICKER>`, and the two-sided Blind Checker pass.
