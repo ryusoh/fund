@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis.belief_gap import load_analysis_universe
+from scripts.analysis.belief_gap import load_analysis_universe, resolve_scenario_eps_at_time
 from scripts.analysis.prediction_sweeper import scan_predictions
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -215,13 +215,23 @@ def audit_driver_reconciliation(ticker: str, config: dict[str, Any]) -> list[dic
                 open_ids.append(fid)
 
         derived_eps = _finite_float(drivers.get("derivedEps"))
-        cagr = _finite_float((scen.get("growth") or {}).get("epsCagr"))
+        driver_horizon = _finite_float(drivers.get("horizonYears"))
+        eff_horizon = (
+            driver_horizon if (driver_horizon is not None and driver_horizon > 0) else horizon
+        )
         scenario_eps: float | None = None
         eps_drift_pct: float | None = None
-        if eff_eps is not None and cagr is not None and horizon > 0:
-            scenario_eps = round(eff_eps * ((1.0 + cagr) ** horizon), 4)
-            if derived_eps is not None and scenario_eps > 0:
-                eps_drift_pct = round((derived_eps - scenario_eps) / scenario_eps, 4)
+        if eff_eps is not None and eff_horizon > 0:
+            raw_scen_eps = resolve_scenario_eps_at_time(
+                eff_eps,
+                scen.get("growth"),
+                eff_horizon,
+                horizon,
+            )
+            if raw_scen_eps is not None:
+                scenario_eps = round(raw_scen_eps, 4)
+                if derived_eps is not None and scenario_eps > 0:
+                    eps_drift_pct = round((derived_eps - scenario_eps) / scenario_eps, 4)
 
         rows.append(
             {

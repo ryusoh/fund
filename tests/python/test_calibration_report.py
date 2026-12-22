@@ -295,3 +295,27 @@ def test_checkpoints_excluded_from_headline_calibration(tmp_path: Path) -> None:
     text = calibration_report.format_calibration_report(report)
     assert "Portfolio (manual): resolved=1" in text
     assert "Auto checkpoints (excluded from Brier): total=2 | resolved=2" in text
+
+
+def test_audit_driver_reconciliation_handles_two_stage_and_driver_horizon() -> None:
+    cfg = {
+        "model": {"preferences": {"horizon": 7.0, "overrides": {"eps": 8.70}}},
+        "scenarios": [
+            {
+                "id": "base",
+                "growth": {"nearTermCagr": 0.50, "nearTermYears": 2.0, "epsCagr": 0.0513},
+                "drivers": {
+                    "derivedEps": 22.74,
+                    "horizonYears": 5.0,
+                    "asOf": "2026-12-22",
+                    "falsifiers": [],
+                },
+            }
+        ],
+        "predictions": [],
+    }
+    rows = calibration_report.audit_driver_reconciliation("CLS", cfg)
+    assert len(rows) == 1
+    expected = 8.70 * (1.50**2) * (1.0513**3)
+    assert rows[0]["scenarioEps"] == pytest.approx(expected, abs=1e-3)
+    assert rows[0]["epsDriftPct"] == pytest.approx(0.0, abs=1e-3)
