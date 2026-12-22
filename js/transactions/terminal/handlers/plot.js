@@ -34,6 +34,7 @@ import { toggleZoom, getZoomState } from '../../zoom.js';
 import { PLOT_SUBCOMMANDS, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { handleAnalysisCommand } from './analysis.js';
 import { showOnlyTerminalPane } from '../../paneVisibility.js';
+import { wrapTerminalText } from '../textWrap.js';
 const TWRR_MESSAGE =
     'TWRR (Time-Weighted Rate of Return) describes how efficiently the portfolio has grown regardless of when money moved in or out. It focuses purely on investment performance, so the result is not distorted by the size or timing of deposits and withdrawals.\n' +
     '\n' +
@@ -100,7 +101,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
             '  beta          [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  yield         [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             `  valuation     [<TICKER>] [${VALUATION_HORIZON_FLAGS.join('|')}] (alias: val)`;
-        appendMessage(result);
+        appendMessage(wrapTerminalText(result));
         return;
     }
 
@@ -278,7 +279,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: 'performance chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing performance chart for ${formatDateRange(dRange)}.\n\n${TWRR_MESSAGE}`,
+                    `Showing performance chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(TWRR_MESSAGE)}`,
                 getSnap: async () => getPerformanceSnapshotLine({ includeHidden: true }),
                 appendSnapDoubleNewline: true,
             },
@@ -310,7 +311,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: '1-Year rolling returns chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing 1-Year rolling returns chart for ${formatDateRange(dRange)}.\n\n${ROLLING_EXPLANATION}`,
+                    `Showing 1-Year rolling returns chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(ROLLING_EXPLANATION)}`,
                 getSnap: async () => getRollingSnapshotLine(),
                 appendSnapDoubleNewline: true,
             },
@@ -319,7 +320,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: '90-Day annualized rolling volatility chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing 90-Day annualized rolling volatility chart for ${formatDateRange(dRange)}.\n\n${VOLATILITY_EXPLANATION}`,
+                    `Showing 90-Day annualized rolling volatility chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(VOLATILITY_EXPLANATION)}`,
                 getSnap: async () => getVolatilitySnapshotLine(),
                 appendSnapDoubleNewline: true,
             },
@@ -328,7 +329,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: 'portfolio beta chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing 6-Month rolling portfolio beta chart for ${formatDateRange(dRange)}.\n\n${BETA_EXPLANATION}`,
+                    `Showing 6-Month rolling portfolio beta chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(BETA_EXPLANATION)}`,
                 getSnap: async () => await getBetaSnapshotLine(),
                 appendSnapDoubleNewline: true,
             },
@@ -337,7 +338,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
                 hiddenName: 'dividend yield and income chart.',
                 getSummary: async () => null,
                 getBaseMsg: (dRange) =>
-                    `Showing dividend yield and income chart for ${formatDateRange(dRange)}.\n\n${YIELD_EXPLANATION}`,
+                    `Showing dividend yield and income chart for ${formatDateRange(dRange)}.\n\n${wrapTerminalText(YIELD_EXPLANATION)}`,
                 getSnap: async () => await getYieldSnapshotLine(),
                 appendSnapDoubleNewline: true,
             },

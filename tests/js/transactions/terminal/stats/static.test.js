@@ -192,7 +192,9 @@ describe('static stats', () => {
             expect(global.fetch).toHaveBeenCalledWith('../data/rf_daily_rates.csv');
             expect(result).toContain('RISK RATIOS');
             expect(result).toContain('PSR(>0)');
-            expect(result).toContain('historical ^IRX risk-free rate (avg 4.10%, latest 4.20%)');
+            expect(result.replace(/\s+/g, ' ')).toContain(
+                'historical ^IRX risk-free rate (avg 4.10%, latest 4.20%)'
+            );
             expect(result).toContain('^LZ');
             expect(result).toContain('^GSPC');
         });

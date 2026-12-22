@@ -2,6 +2,7 @@ import { logger } from '../../../utils/logger.js';
 import { transactionState } from '../../state.js';
 import { ensurePerformanceSeries, whenPerformanceRealtimeReady } from '../../dataLoader.js';
 import { renderAsciiTable } from './formatting.js';
+import { wrapTerminalText } from '../textWrap.js';
 
 function _parseIsoUtcMs(dateStr) {
     if (typeof dateStr !== 'string') {
@@ -484,7 +485,7 @@ export function buildRatioTextFromSeries(
         `${indent}- Beta & Alpha: CAPM slope and annualized excess alpha vs. ${benchmarkKey}`,
         `${indent}- Info Ratio: Annualized active return vs. ${benchmarkKey} / Tracking Error`,
     ];
-    return `\n${table}\n\n${notes.join('\n')}\n`;
+    return `\n${table}\n\n${wrapTerminalText(notes.join('\n'))}\n`;
 }
 
 export async function getRatioText() {

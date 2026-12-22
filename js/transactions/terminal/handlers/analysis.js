@@ -1,8 +1,8 @@
-/* global getComputedStyle */
 import { setAnalysisAutocompleteSymbols } from '../autocomplete.js';
 import { VALUATION_HORIZON_FLAG_MAP, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { updateCrosshairUI } from '../../chart/interaction.js';
 import { showOnlyTerminalPane } from '../../paneVisibility.js';
+import { DEFAULT_TERMINAL_CHARS, measureTerminalChars } from '../textWrap.js';
 
 let labModulePromise = null;
 let paneInitialized = false;
@@ -122,27 +122,12 @@ function formatBoardProbabilities(decision) {
 
 const BOARD_HEADERS = ['TICKER', 'VERDICT', 'VALUATION', 'MEAN', 'SIZING', 'PROBS / FLAGS'];
 const BOARD_BORDER_CHARS = BOARD_HEADERS.length * 3 + 1;
-const DEFAULT_BOARD_CHARS = 100;
 
 function measureTerminalBoardChars() {
-    const output = document.getElementById('terminalOutput');
-    if (!output) {
-        return DEFAULT_BOARD_CHARS;
-    }
-    const probe = document.createElement('pre');
-    probe.textContent = '0'.repeat(100);
-    probe.style.cssText = 'position:absolute;visibility:hidden;margin:0;padding:0;white-space:pre;';
-    output.appendChild(probe);
-    const probeWidth = probe.getBoundingClientRect().width;
-    probe.remove();
-    if (!(probeWidth > 0)) {
-        return DEFAULT_BOARD_CHARS;
-    }
-    const style = getComputedStyle(output);
-    const horizontalPadding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-    const availablePx = output.clientWidth - horizontalPadding;
-    const charWidth = probeWidth / 100;
-    return Math.max(BOARD_BORDER_CHARS + 1, Math.floor(availablePx / charWidth) - 1);
+    return measureTerminalChars({
+        fallback: DEFAULT_TERMINAL_CHARS,
+        minChars: BOARD_BORDER_CHARS + 1,
+    });
 }
 
 function fitBoardColumnWidths(rows, maxChars) {

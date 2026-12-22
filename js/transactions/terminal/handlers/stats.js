@@ -16,6 +16,7 @@ import { getGeographySummaryText } from './geographySummary.js';
 import { getLookthroughSummaryText } from './lookthroughSummary.js';
 import { getScreenerSummaryText } from './screenerSummary.js';
 import { STATS_SUBCOMMANDS } from '../constants.js';
+import { wrapTerminalText } from '../textWrap.js';
 
 const STATS_DISPATCH = {
     transactions: () => getStatsText(transactionState.selectedCurrency || 'USD'),
@@ -53,7 +54,7 @@ export async function handleStatsCommand(args, { appendMessage }) {
             '  stats screen        - Show weekly public Munger quality & fat-pitch screen\n' +
             '  stats lookthrough   - Show look-through holding-company earnings & FCF\n' +
             '\nUsage: stats <subcommand> or s <subcommand>';
-        appendMessage(result);
+        appendMessage(wrapTerminalText(result));
         return;
     }
 

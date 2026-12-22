@@ -1,4 +1,5 @@
 import { HELP_SUBCOMMANDS } from '../constants.js';
+import { wrapTerminalText } from '../textWrap.js';
 
 export function handleHelpCommand(args, { appendMessage }) {
     if (args.length === 0) {
@@ -7,22 +8,12 @@ export function handleHelpCommand(args, { appendMessage }) {
             'Available commands:\n' +
             '  stats (s)          - Statistics commands\n' +
             '                       Use "stats" or "s" for subcommands\n' +
-            '                       Subcommands: transactions, holdings, financial, technical, duration,\n' +
-            '                                    lifespan, concentration, cagr, return, ratio, geography,\n' +
-            '                                    screen\n' +
+            '                       Subcommands: transactions, holdings, financial, technical, duration, lifespan, concentration, cagr, return, ratio, geography, screen\n' +
             '                       Examples: stats lifespan, s cagr, stats concentration, s screen\n' +
             '  plot (p)           - Chart commands\n' +
             '                       Use "plot" or "p" for subcommands\n' +
-            '                       Subcommands: balance, performance, drawdown, rolling, volatility, beta, yield,\n' +
-            '                                    composition, composition-abs, sectors, sectors-abs, geography,\n' +
-            '                                    geography-abs, marketcap, marketcap-abs, concentration, pe, fx,\n' +
-            '                                    valuation (val)\n' +
-            '                       Examples: plot balance, p performance, plot drawdown, plot rolling,\n' +
-            '                                 plot volatility, plot beta, plot yield, plot composition 2023,\n' +
-            '                                 plot composition abs 2023, plot sectors, plot sectors abs,\n' +
-            '                                 plot geography, plot geography abs, plot marketcap,\n' +
-            '                                 plot marketcap abs, plot concentration, plot pe, plot fx,\n' +
-            '                                 plot valuation, p val GOOG, p val GOOG all, p val GOOG default\n' +
+            '                       Subcommands: balance, performance, drawdown, rolling, volatility, beta, yield, composition, composition-abs, sectors, sectors-abs, geography, geography-abs, marketcap, marketcap-abs, concentration, pe, fx, valuation (val)\n' +
+            '                       Examples: plot balance, p performance, plot drawdown, plot rolling, plot volatility, plot beta, plot yield, plot composition 2023, plot composition abs 2023, plot sectors, plot sectors abs, plot geography, plot geography abs, plot marketcap, plot marketcap abs, plot concentration, plot pe, plot fx, plot valuation, p val GOOG, p val GOOG all, p val GOOG default\n' +
             '  transaction (t)    - Toggle the transaction table visibility\n' +
             '  zoom (z)           - Toggle terminal zoom (expand to take over chart area)\n' +
             '  summary            - Show summary of the currently active chart\n' +
@@ -34,7 +25,7 @@ export function handleHelpCommand(args, { appendMessage }) {
             'Hint: Press Tab to auto-complete command names and subcommands\n\n' +
             'Any other input is treated as a filter for the transaction table\n' +
             "When a chart is active, you can use simplified date commands like '2023', '2023q1', 'from:2023q2' (or 'f:2023q2'), '2022:2023'";
-        appendMessage(result);
+        appendMessage(wrapTerminalText(result));
     } else {
         const subcommand = args[0].toLowerCase();
         let result = '';
@@ -47,6 +38,6 @@ export function handleHelpCommand(args, { appendMessage }) {
                 result = `Unknown help subcommand: ${subcommand}\nAvailable: ${HELP_SUBCOMMANDS.join(', ')}`;
                 break;
         }
-        appendMessage(result);
+        appendMessage(wrapTerminalText(result));
     }
 }
