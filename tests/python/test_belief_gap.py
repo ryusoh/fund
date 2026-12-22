@@ -899,3 +899,24 @@ def test_guidance_calibration_surfaces_in_belief_gap_report() -> None:
     text = belief_gap.format_ticker_report(rep)
     assert "Guidance Realization (3y, SANDBAGGER):" in text
     assert "FY2027 guide +39.0%" in text
+
+
+def test_ex_cash_sotp_surfaces_only_when_ev_below_75pct_market_cap() -> None:
+    normal_cfg = _make_config(symbol="NRM", price=100.0, ev=980.0, mc=1000.0)
+    normal_rep = belief_gap.analyze_ticker_gap(
+        "NRM", {"NRM": normal_cfg}, {}, {}, as_of=date(2026, 12, 22)
+    )
+    assert normal_rep["exCashSotp"] is None
+    assert "Ex-Cash SOTP" not in belief_gap.format_ticker_report(normal_rep)
+
+    cash_cfg = _make_config(symbol="CSH", price=100.0, ev=470.0, mc=1000.0)
+    cash_rep = belief_gap.analyze_ticker_gap(
+        "CSH", {"CSH": cash_cfg}, {}, {}, as_of=date(2026, 12, 22)
+    )
+    sotp = cash_rep["exCashSotp"]
+    assert sotp is not None
+    assert sotp["evToMarketCap"] == pytest.approx(0.47, abs=1e-4)
+    assert sotp["netCashPerShare"] == pytest.approx(53.0, abs=1e-2)
+    assert sotp["corePriceAt50"] == pytest.approx(73.5, abs=1e-2)
+    assert sotp["corePriceAt85"] == pytest.approx(54.95, abs=1e-2)
+    assert "Ex-Cash SOTP (EV/MC 0.47x):" in belief_gap.format_ticker_report(cash_rep)

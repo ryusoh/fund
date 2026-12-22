@@ -529,11 +529,12 @@ def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
     shares_map = _extract_latest_shares_map(companyfacts)
 
     ttm_fcf_ends = sorted(set(ocf_ttm) & set(capex_ttm))
+    latest_ocf_end = max(ocf_ttm) if ocf_ttm else None
     fcf_per_share: float | None = None
     sbc_adj_fcf_per_share: float | None = None
     fcf_conversion: float | None = None
 
-    if ttm_fcf_ends:
+    if ttm_fcf_ends and ttm_fcf_ends[-1] == latest_ocf_end:
         latest_end = ttm_fcf_ends[-1]
         latest_fcf = ocf_ttm[latest_end] - capex_ttm[latest_end]
         latest_shares = shares_map.get(latest_end)

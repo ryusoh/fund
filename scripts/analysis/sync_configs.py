@@ -1525,6 +1525,9 @@ def _apply_xbrl_fundamentals(
             if market.get(key) != rounded:
                 market[key] = rounded
                 changed = True
+        elif key != "netShareChange3y" and key in xbrl_bundle and key in market:
+            del market[key]
+            changed = True
 
     stability = xbrl_bundle.get("fundamentalStability")
     if isinstance(stability, dict) and any(v is not None for v in stability.values()):

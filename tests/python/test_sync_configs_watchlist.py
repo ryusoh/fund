@@ -144,6 +144,20 @@ class TestMainWatchlistIntegration:
         assert market["fcfPerShare"] == 4.25
         assert market["historicalMultiples"]["sampleCount"] == 4
 
+        cleared = sync_configs._apply_xbrl_fundamentals(
+            market,
+            hist["prices"],
+            {
+                "fcfPerShare": None,
+                "sbcAdjustedFcfPerShare": None,
+                "fcfConversion": None,
+            },
+        )
+        assert cleared is True
+        assert "fcfPerShare" not in market
+        assert "sbcAdjustedFcfPerShare" not in market
+        assert "fcfConversion" not in market
+
     def test_main_merges_insider_activity_fail_open(self, sandbox, monkeypatch):
         (sandbox / "watchlist.json").write_text(json.dumps({"tickers": ["AEHR"]}), encoding="utf-8")
         sample_insider = {

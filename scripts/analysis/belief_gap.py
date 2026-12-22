@@ -1744,6 +1744,7 @@ def analyze_ticker_gap(
     scen_eig, driver_eig = _rank_eig_sensitivities(outcomes, valuation, float(inputs["horizon"]))
     terminal_peg_eval = evaluate_terminal_peg(config)
     guidance_cal = evaluate_guidance_calibration(config)
+    ex_cash_sotp = _compute_ex_cash_sotp(config, price)
     return {
         "symbol": sym,
         "name": str(config.get("name") or sym),
@@ -1754,6 +1755,7 @@ def analyze_ticker_gap(
         "forwardEps": inputs["forwardEps"],
         "consensus": _dict(_dict(config, "market"), "consensus") or None,
         "guidanceCalibration": guidance_cal,
+        "exCashSotp": ex_cash_sotp,
         "horizon": inputs["horizon"],
         "kellyScale": inputs["kellyScale"],
         "currentWeight": w_curr,
@@ -1834,6 +1836,24 @@ def _fmt_pct(val: float | None, signed: bool = False) -> str:
     if val is None:
         return "n/a"
     return f"{val:+.1%}" if signed else f"{val:.1%}"
+
+
+def _compute_ex_cash_sotp(config: dict[str, Any], price: float | None) -> dict[str, Any] | None:
+    """Return ex-cash SOTP sensitivity when EV / MarketCap < 0.75x."""
+    market = _dict(config, "market")
+    ev = _to_positive_finite(market.get("enterpriseValue"))
+    mc = _to_positive_finite(market.get("marketCap"))
+    if ev is None or mc is None or price is None or price <= 0 or ev >= 0.75 * mc:
+        return None
+    net_cash_frac = (mc - ev) / mc
+    net_cash_ps = price * net_cash_frac
+    return {
+        "evToMarketCap": round(ev / mc, 4),
+        "netCashShareOfMc": round(net_cash_frac, 4),
+        "netCashPerShare": round(net_cash_ps, 2),
+        "corePriceAt50": round(price - 0.50 * net_cash_ps, 2),
+        "corePriceAt85": round(price - 0.85 * net_cash_ps, 2),
+    }
 
 
 def _fmt_price(val: float | None) -> str:
@@ -1994,6 +2014,16 @@ def format_ticker_report(report: dict[str, Any]) -> str:
                 f"H-model {tpeg['warrantedExitPe']:.1f}x "
                 f"[{band[0]:.1f}x-{band[1]:.1f}x, q_fcf={tpeg['ownerFcfQuality']:.0%}]"
             )
+    sotp = report.get("exCashSotp")
+    if isinstance(sotp, dict):
+        lines.append(
+            f"Ex-Cash SOTP (EV/MC {sotp['evToMarketCap']:.2f}x): "
+            f"net cash ~{_fmt_price(sotp['netCashPerShare'])}/sh "
+            f"({sotp['netCashShareOfMc']:.0%} of MC) | "
+            f"core price @ h=0.50/0.85 = "
+            f"{_fmt_price(sotp['corePriceAt50'])}/{_fmt_price(sotp['corePriceAt85'])} "
+            f"[use --eps/--price]"
+        )
     consensus = report.get("consensus")
     if isinstance(consensus, dict) and (consensus.get("fy0") or consensus.get("fy1")):
         c_parts: list[str] = []

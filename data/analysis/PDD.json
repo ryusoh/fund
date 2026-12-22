@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T15:20:09.785832+00:00",
+        "asOf": "2026-12-22T16:00:44.407374+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -29,19 +29,19 @@
     },
     "market": {
         "forwardEps": 12.6142,
-        "pe": 9.8666,
-        "forwardPe": 7.0944,
+        "pe": 9.8126,
+        "forwardPe": 7.0555,
         "beta": -0.114,
-        "marketCap": 127379750912.0,
-        "enterpriseValue": 60065737063.18,
+        "marketCap": 126682284032.0,
+        "enterpriseValue": 59368270183.18,
         "ebitda": 15717382424.86,
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-22T15:20:06.158817+00:00",
-        "evToEbitda": 3.8216,
+        "marketDataUpdatedAt": "2026-12-22T16:00:15.474510+00:00",
+        "evToEbitda": 3.7772,
         "eps": 9.07,
-        "price": 89.49,
+        "price": 89.0,
         "fiftyDayAverage": 83.1466,
         "twoHundredDayAverage": 87.6656,
         "averageVolume": 6914553.0,
@@ -50,8 +50,6 @@
         "dividendYield": 0.0,
         "nextEarningsDate": "2026-11-19",
         "consensusEpsCagr2y": 0.3908,
-        "fcfPerShare": 0.9049,
-        "sbcAdjustedFcfPerShare": 0.7887,
         "netShareChange3y": 0.0096,
         "fundamentalStability": {
             "revenue": 8.6,
@@ -67,7 +65,7 @@
             "currentPePercentile": 0.305
         },
         "insiderActivity": {
-            "asOf": "2026-12-22",
+            "asOf": "2026-12-23",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -121,7 +119,7 @@
         }
     },
     "risk": {
-        "volatility": 0.3558,
+        "volatility": 0.3556,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -190,12 +188,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1182,
-        "expectedMultiple": 1.748,
+        "expectedCagr": 0.1194,
+        "expectedMultiple": 1.7576,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.4814,
-            "scaledKelly": 0.1685
+            "fullKelly": 0.491,
+            "scaledKelly": 0.1719
         }
     },
     "belief_state": {

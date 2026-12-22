@@ -476,3 +476,49 @@ def test_extract_fundamentals_merges_capex_concepts_and_computes_ttm() -> None:
     assert res["fcfConversion"] == pytest.approx(505.0 / 475.0, abs=1e-4)
     # Stability still uses annual FCF across all 3 years: [260-20=240, 370-15=355, 440-15=425]
     assert res["fundamentalStability"]["fcf"] is not None
+
+
+def test_extract_annual_fundamentals_skips_stale_capex_fcf() -> None:
+    def _row(form: str, start: str, end: str, filed: str, val: float) -> dict[str, object]:
+        return {"form": form, "start": start, "end": end, "filed": filed, "val": val}
+
+    facts = {
+        "facts": {
+            "us-gaap": {
+                "NetCashProvidedByUsedInOperatingActivities": {
+                    "units": {
+                        "USD": [
+                            _row("20-F", "2020-01-01", "2020-12-31", "2021-04-30", 4000.0),
+                            _row("20-F", "2025-01-01", "2025-12-31", "2026-04-29", 15000.0),
+                        ]
+                    }
+                },
+                "PaymentsToAcquirePropertyPlantAndEquipment": {
+                    "units": {
+                        "USD": [
+                            _row("20-F", "2020-01-01", "2020-12-31", "2021-04-30", 6.0),
+                        ]
+                    }
+                },
+                "NetIncomeLoss": {
+                    "units": {
+                        "USD": [
+                            _row("20-F", "2025-01-01", "2025-12-31", "2026-04-29", 14000.0),
+                        ]
+                    }
+                },
+                "WeightedAverageNumberOfDilutedSharesOutstanding": {
+                    "units": {
+                        "shares": [
+                            _row("20-F", "2020-01-01", "2020-12-31", "2021-04-30", 4000.0),
+                            _row("20-F", "2025-01-01", "2025-12-31", "2026-04-29", 5000.0),
+                        ]
+                    }
+                },
+            }
+        }
+    }
+    res = xbrl_fundamentals.extract_annual_fundamentals(facts)
+    assert res["fcfPerShare"] is None
+    assert res["sbcAdjustedFcfPerShare"] is None
+    assert res["fcfConversion"] is None
