@@ -22,20 +22,9 @@ Key pillars defining the ecosystem:
 
 ## 2. Competitive Positions & Moats
 
-```text
-+-------------------------------------------------------------------------+
-|                        HYPERSCALER CLOUD TIER                           |
-| Alphabet (GCP / TPU / Gemini) · Microsoft (Azure / OpenAI) · AWS · OCI  |
-+------------------------------------+------------------------------------+
-                                     │
-                 ┌───────────────────┴───────────────────┐
-                 ▼                                       ▼
-+--------------------------------+      +--------------------------------+
-|       CUSTOM ACCELERATORS      |      |      SYSTEM INTERCONNECTS      |
-| Google TPU v5p/v6 (Trillium)   |      | Google OCS (Optical Switching) |
-| AWS Trainium 2 · Azure Maia    |      | RoCEv2 Ethernet Fabrics        |
-+--------------------------------+      +--------------------------------+
-```
+![Cloud AI and hyperscale infrastructure value chain](visuals/cloud-ai-ecosystem-chain.png)
+
+_Fig. 1. Hyperscale AI infrastructure value chain from foundry and advanced packaging through accelerators, interconnects, rack/JDM ODMs, and cloud titans, bounded by grid power and cooling constraints with the cyclical CapEx, inventory, and vendor-financing feedback loop._
 
 ### 2.1 Alphabet (Google Cloud / DeepMind)
 

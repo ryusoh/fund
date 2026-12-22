@@ -29,6 +29,10 @@ Yet the drawdown is driven by four real structural and governance shocks rather 
 
 ### Multi-Year Income Statement & Cash Flow Trajectory
 
+![NVIDIA trailing four-quarter EPS bridge and off-balance-sheet obligations](visuals/nvda-eps-commitments.png)
+
+_Fig. 1. NVIDIA earnings quality and off-balance-sheet obligation stack from FY2026 Form 10-K, Q3 FY2027 Form 10-Q, and Exhibits 99.1–99.3. (a) Trailing four-quarter GAAP diluted EPS vs. Operating Non-GAAP EPS (including SBC, stripping USD 30.97B pre-tax equity-securities marks). (b) Total off-balance-sheet commitments and maximum gross guarantees (USD 668B) vs. net liquid cash excluding equity securities (USD 21.1B) as of `2026-10-25`._
+
 Sources: FY2026 Form 10-K (`fil_0001045810-26-000021`), Q3 FY2027 Form 10-Q (`fil_0001045810-26-000101`), and Q4 FY26 / Q3 FY27 SEC Exhibits 99.1/99.2/99.3.
 
 | Metric ($ millions, except EPS)            |  FY2024 |   FY2025 |   FY2026 | 9M FY2026 | 9M FY2027 | Q3 FY2027 |

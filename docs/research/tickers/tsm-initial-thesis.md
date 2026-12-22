@@ -33,6 +33,10 @@ Q3 2026 wafer revenue mix was N2 8%, N3 33%, N5 28%, and N7 10%; technologies at
 
 ### Historical financials
 
+![TSMC FY2023-FY2025 revenue, CapEx, FCF, and Q3 2026 node mix](visuals/tsm-financials-mix.png)
+
+_Fig. 1. TSMC capital-intensity profile and leading-node concentration from the FY2025 Form 20-F and Q3 2026 results [S1][S3]. (a) FY2023–FY2025 consolidated revenue, CapEx, and FCF in TWD billions. (b) Q3 2026 wafer revenue mix by process node (≤7nm = 79%; mature `>7nm` share of 21% is implied remainder)._
+
 NT$bn except per-share figures; FY2025 Form 20-F consolidated statements. FCF here is operating cash flow less cash paid for property, plant and equipment. [S1]
 
 | Metric                           |       2023 |       2024 |       2025 |

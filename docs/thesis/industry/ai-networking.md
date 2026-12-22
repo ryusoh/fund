@@ -21,32 +21,9 @@ The industry is defined by two interlocking structural dynamics:
 
 ## 2. Value Chain & Competitive Landscape
 
-```text
-+-----------------------------------------------------------------------------------+
-|                              SILICON LAYER                                        |
-| Broadcom (Tomahawk 5/6, Jericho 3AI) · Marvell (Teralynx) · Nvidia (Spectrum-4/X) |
-+------------------------------------+----------------------------------------------+
-                                     │
-                                     ▼
-+-------------------------------------------------------------------------------+
-|                       SYSTEMS & NETWORK OS LAYER                              |
-|  Arista Networks (EOS, NetDL) · Cisco (Silicon One/Nexus) · Celestica/Accton  |
-|                     Open-Source NOS: SONiC (Linux Foundation)                 |
-+------------------------------------+------------------------------------------+
-                                     │
-                                     ▼
-+-------------------------------------------------------------------------+
-|                       OPTICAL & INTERCONNECT LAYER                      |
-| InnoLight · Coherent · Lumentum · Broadcom (Optics) · Corning (PM Fiber)|
-+------------------------------------+------------------------------------+
-                                     │
-                                     ▼
-+-------------------------------------------------------------------------+
-|                        DEPLOYMENT & CONSUMPTION                         |
-| Cloud Titans: Meta, Microsoft Azure, Google Cloud (Jupiter/TPU), AWS    |
-| Neoclouds / GPU Clouds: CoreWeave, Lambda Labs, Crusoe, Crusoe Cloud    |
-+-------------------------------------------------------------------------+
-```
+![AI data center networking four-layer stack](visuals/ai-networking-stack.png)
+
+_Fig. 1. Structural value chain of AI data center networking across silicon, systems/network OS, optical interconnects, and deployment tiers. Side annotations indicate back-end scale-out fabric protocols and the 400G-to-1.6T port-speed transition._
 
 ### 2.1 Silicon Layer
 

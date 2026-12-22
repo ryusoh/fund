@@ -37,6 +37,10 @@ Broadcom Inc. is a premier dual-engine infrastructure franchise combining domina
 
 ## 3. Business & Financial Baseline (FY2024–FY2026, Q4 FY2026, Q1 FY2027 Guide)
 
+![Broadcom FY2024-FY2026 segment revenue and FY2027-FY2031 obligations](visuals/avgo-revenue-obligations.png)
+
+_Fig. 1. Broadcom financial baseline and fixed obligations from the FY2026 Form 10-K (Notes 10, 13, and 14) [S1]. (a) Segment revenue composition (`*`FY2024 was 53 weeks). (b) FY2027–FY2031 unconditional purchase commitments vs. principal debt maturities; excludes thereafter amounts (USD 0.3B commitments, USD 38.0B debt)._
+
 All dollars and shares in millions except per-share data. FY2024 was a 53-week fiscal year (including VMware from November 22, 2023); FY2025 and FY2026 were 52-week years. Note that `Total revenue` is the exact FY2026 10-K line-item label [S1].
 
 ### 3.1 Income Statement — GAAP & Non-GAAP

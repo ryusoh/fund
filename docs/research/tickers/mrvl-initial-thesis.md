@@ -35,6 +35,10 @@ This is not a winner-take-all franchise. Broadcom has greater scale and cash gen
 
 ### Historical financials
 
+![Marvell revenue, FCF, SBC, and unconditional commitments jump](visuals/mrvl-ramp-commitments.png)
+
+_Fig. 1. Marvell cash-generation profile and supply-commitment inflection from the FY2026 Form 10-K and Q3 FY2027 Form 10-Q [S1][S2]. (a) Annual revenue and FCF (FY2024–FY2026), FY2026 SBC, and Q3 FY2027 trailing-twelve-month FCF vs. SBC (`*`cash flow only). (b) Unconditional purchase commitments at FY2026 year-end vs. Q3 FY2027._
+
 US$ millions except per-share figures; FY2026 Form 10-K consolidated statements. FCF is operating cash flow less purchases of property and equipment. [S1]
 
 | Metric              |  FY2024 |  FY2025 |  FY2026 |
