@@ -48,6 +48,11 @@ See `docs/ui/analysis-ui.md` and `docs/fermat-pascal-kelly-system.md`:
   after the 19 plot charts (no board), Gate 1 tickers excluded. Gate 1 "thesis
   broken" renders as a summary-text pane view (no chart) plus a snapshot-text
   line; it is not a chart mode.
+- Decision Chart renders dark-box labels in two places — `drawEndValue`
+  (`paintCurvesAndRays`) and `drawPricePill` (`paintTodayPriceTags`) — both
+  gated by `getShowChartLabels()`. Because `no-cross-page-imports` blocks
+  `js/pages/terminal/` from importing `js/pages/analysis/`, cross-pane redraws
+  use `document` `CustomEvent`s (`chartLabelsChanged`, `currencyChangedGlobal`).
 - JS (`js/pages/analysis/decision.js`) and Python
   (`scripts/analysis/sync_configs.py`) must maintain GH-7 quadrature parity for
   Kelly sizing and Total Return compounding; scenario `terminalPrice` stays
