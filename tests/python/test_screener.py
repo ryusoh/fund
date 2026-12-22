@@ -1347,6 +1347,62 @@ def test_extract_summary_tech_terms_and_bm25_blending() -> None:
     assert res["graphScore"] > 0.0
 
 
+def test_direct_mass_applies_stub_floor_and_mention_dampening() -> None:
+    substantive_text = (
+        "AVGO custom ASIC Tomahawk Ethernet SerDes PAM4 optical switch "
+        "networking silicon backlog gross margin recurring software "
+        "VMware VCF hyperscaler capex semiconductor foundry yield"
+    )
+    stub_text = "AVGO chip"
+    multi_ticker_text = f"{substantive_text} NVDA AMD MRVL"
+    stats = {"sub": [5, 0, 240], "stub": [5, 0, 240], "multi": [5, 0, 240]}
+    corpus_sub = {
+        "docs": [{"guid": "sub", "text": substantive_text, "tags": []}],
+        "pagerank": {"sub": 0.5},
+        "adjacency": {},
+        "stats": {"sub": stats["sub"]},
+    }
+    corpus_stub = {
+        "docs": [{"guid": "stub", "text": stub_text, "tags": []}],
+        "pagerank": {"stub": 0.5},
+        "adjacency": {},
+        "stats": {"stub": stats["stub"]},
+    }
+    corpus_multi = {
+        "docs": [{"guid": "multi", "text": multi_ticker_text, "tags": []}],
+        "pagerank": {"multi": 0.5},
+        "adjacency": {},
+        "stats": {"multi": stats["multi"]},
+    }
+    known = {"AVGO", "NVDA", "AMD", "MRVL"}
+
+    sub_res = anki_screener_seed.score_ticker_competence(
+        "AVGO", corpus_sub, {}, known_tickers=known
+    )
+    stub_res = anki_screener_seed.score_ticker_competence(
+        "AVGO", corpus_stub, {}, known_tickers=known
+    )
+    multi_res = anki_screener_seed.score_ticker_competence(
+        "AVGO", corpus_multi, {}, known_tickers=known
+    )
+
+    assert 0.0 < stub_res["graphScore"] < sub_res["graphScore"]
+    assert 0.0 < multi_res["graphScore"] < sub_res["graphScore"]
+    # Canonical share-class pair (GOOG/GOOGL) counts as one company, not two
+    share_class_corpus = {
+        "docs": [{"guid": "g1", "text": f"{substantive_text} GOOG GOOGL", "tags": []}],
+        "pagerank": {"g1": 0.5},
+        "adjacency": {},
+        "stats": {"g1": [5, 0, 240]},
+    }
+    idx = anki_screener_seed.build_corpus_search_index(
+        share_class_corpus, {}, known_tickers={"AVGO", "GOOG", "GOOGL"}
+    )
+    assert idx["mentionCounts"]["g1"] == 2
+    assert anki_screener_seed.STUB_FLOOR <= anki_screener_seed._note_stub_weight("") <= 1.0
+    assert anki_screener_seed._note_stub_weight(substantive_text) == 1.0
+
+
 def test_corpus_search_index_matches_unindexed_scoring() -> None:
     docs = [
         {"guid": "g1", "text": "Broadcom AVGO custom ASIC Tomahawk 5G", "tags": ["semi"]},

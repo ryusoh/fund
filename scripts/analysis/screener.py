@@ -41,6 +41,7 @@ from scripts.analysis.anki_screener_seed import (
     build_peer_graph_centroid,
     compute_holding_overlap,
     find_direct_ticker_guids,
+    load_known_tickers,
     load_or_build_anki_context,
     score_ticker_competence,
 )
@@ -750,7 +751,11 @@ def run_screener(
     if anki_ctx.get("available"):
         corpus = anki_ctx.get("corpus")
         if isinstance(corpus, dict):
-            search_index = build_corpus_search_index(corpus, anki_ctx.get("localConfig") or {})
+            search_index = build_corpus_search_index(
+                corpus,
+                anki_ctx.get("localConfig") or {},
+                known_tickers=load_known_tickers(),
+            )
         for hsym in sorted(held_syms):
             h_comp = score_ticker_competence(
                 hsym,

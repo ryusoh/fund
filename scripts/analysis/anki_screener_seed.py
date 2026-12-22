@@ -255,6 +255,8 @@ MIN_SEED_PAGERANK_PCT = 0.75
 GRAPH_SEED_SCORE_FLOOR = 8.0
 WARM_GRAPH_SCORE_FLOOR = 35.0
 DIRECT_MASS_SATURATION = 800.0
+STUB_FLOOR = 0.5
+STUB_FULL_WEIGHT_TOKENS = 20
 
 SHARE_CLASS_CANONICAL: dict[str, str] = {
     "GOOGL": "GOOG",
@@ -443,6 +445,28 @@ def _populate_hop1_centroid(
     return neighborhood, dict(neighborhood)
 
 
+def _note_stub_weight(text: str) -> float:
+    """Smooth monotonic weight in [STUB_FLOOR, 1.0] from unique non-stopword token count."""
+    unique_tokens = len(set(tokenize(text)))
+    return STUB_FLOOR + (1.0 - STUB_FLOOR) * min(1.0, unique_tokens / STUB_FULL_WEIGHT_TOKENS)
+
+
+def _canonical_ticker_set(syms: set[str]) -> set[str]:
+    return {SHARE_CLASS_CANONICAL.get(s, s) for s in syms}
+
+
+def _direct_note_weight(
+    guid: str,
+    stats_map: dict[str, list[int]],
+    stub_weights: dict[str, float] | None,
+    mention_counts: dict[str, int] | None,
+) -> float:
+    bucket_w = BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(guid)), 0.1)
+    stub_w = float(stub_weights.get(guid, 1.0)) if stub_weights is not None else 1.0
+    mentions = max(1, int(mention_counts.get(guid, 1))) if mention_counts is not None else 1
+    return bucket_w * stub_w / math.sqrt(mentions)
+
+
 def compute_node_neighborhood(
     seed_guids: set[str],
     corpus: dict[str, Any],
@@ -450,6 +474,8 @@ def compute_node_neighborhood(
     *,
     seed_hop: int = 0,
     extra_hop1_guids: set[str] | None = None,
+    stub_weights: dict[str, float] | None = None,
+    mention_counts: dict[str, int] | None = None,
 ) -> tuple[dict[str, float], float, int]:
     """Bounded, degree-dampened centrality propagation across 0, 1, and 2 hops."""
     if not seed_guids and not extra_hop1_guids:
@@ -493,7 +519,7 @@ def compute_node_neighborhood(
     direct_pts = 0.0
     if seed_hop == 0:
         direct_mass = sum(
-            BUCKET_WEIGHTS.get(classify_bucket(stats_map.get(g)), 0.1) for g in seed_guids
+            _direct_note_weight(g, stats_map, stub_weights, mention_counts) for g in seed_guids
         )
         direct_pts = 60.0 * min(1.0, math.log1p(direct_mass) / math.log1p(DIRECT_MASS_SATURATION))
     nb_pts = 30.0 * (1.0 - math.exp(-hop_score / 1.2))
@@ -572,6 +598,8 @@ def extract_anki_seeds(
     )
 
     excluded_by_sym, verified_by_sym = _all_guid_overrides(local_config)
+    stub_weights: dict[str, float] = {}
+    mention_counts: dict[str, int] = {}
 
     for doc in docs:
         if not isinstance(doc, dict):
@@ -585,6 +613,8 @@ def extract_anki_seeds(
                 syms.add(sym)
         if not syms:
             continue
+        stub_weights[guid] = _note_stub_weight(str(doc.get("text") or ""))
+        mention_counts[guid] = len(_canonical_ticker_set(syms))
         bucket = classify_bucket(stats_map.get(guid))
         pr_pct = float(percentiles.get(guid, 0.0))
         bucket_key = f"{bucket}Notes"
@@ -603,7 +633,11 @@ def extract_anki_seeds(
     for sym, row in sorted(tallies.items()):
         pr_pct = round(float(row["maxPagerankPct"]), 4)
         _nb, graph_score, fp_hits = compute_node_neighborhood(
-            seed_guids_by_sym[sym], corpus, centrality
+            seed_guids_by_sym[sym],
+            corpus,
+            centrality,
+            stub_weights=stub_weights,
+            mention_counts=mention_counts,
         )
         qualifies = (
             row["totalNotes"] >= MIN_SEED_NOTES
@@ -1006,15 +1040,50 @@ def _doc_matches_ticker(
     return True
 
 
+def _build_verified_by_guid(verified_by_sym: dict[str, set[str]]) -> dict[str, set[str]]:
+    by_guid: dict[str, set[str]] = defaultdict(set)
+    for sym, guids in verified_by_sym.items():
+        for guid in guids:
+            by_guid[guid].add(sym)
+    return by_guid
+
+
+def _doc_mention_count(
+    doc: dict[str, Any],
+    guid: str,
+    known_tickers: set[str],
+    aliases_by_sym: dict[str, list[AliasMatcher]],
+    verified_by_guid: dict[str, set[str]],
+) -> int:
+    syms = _doc_matched_tickers(doc, known_tickers, aliases_by_sym)
+    if guid in verified_by_guid:
+        syms |= verified_by_guid[guid]
+    return max(1, len(_canonical_ticker_set(syms)))
+
+
 def build_corpus_search_index(
-    corpus: dict[str, Any], local_config: dict[str, Any]
+    corpus: dict[str, Any],
+    local_config: dict[str, Any],
+    *,
+    known_tickers: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Precompute reusable text, regex, centrality, and BM25 structures for one corpus."""
+    """Precompute reusable text, regex, centrality, BM25, and note-weight structures."""
     docs = [d for d in (corpus.get("docs") or []) if isinstance(d, dict)]
     raw_texts = [f"{d.get('text') or ''} {' '.join(d.get('tags') or [])}" for d in docs]
     lower_texts = [t.lower() for t in raw_texts]
     pagerank_map = corpus.get("pagerank") or {}
+    aliases_by_sym = _compile_alias_patterns(local_config)
     excluded_by_sym, verified_by_sym = _all_guid_overrides(local_config)
+    verified_by_guid = _build_verified_by_guid(verified_by_sym)
+    ticker_set = known_tickers if known_tickers is not None else set()
+    stub_weights: dict[str, float] = {}
+    mention_counts: dict[str, int] = {}
+    for doc in docs:
+        guid = str(doc.get("guid") or "")
+        stub_weights[guid] = _note_stub_weight(str(doc.get("text") or ""))
+        mention_counts[guid] = _doc_mention_count(
+            doc, guid, ticker_set, aliases_by_sym, verified_by_guid
+        )
     return {
         "docs": docs,
         "rawTexts": raw_texts,
@@ -1022,9 +1091,11 @@ def build_corpus_search_index(
         "bm25Index": build_bm25_index(docs),
         "percentiles": _pagerank_percentiles(pagerank_map),
         "centrality": _centrality_percentiles(pagerank_map, corpus.get("adjacency") or {}),
-        "aliasesBySym": _compile_alias_patterns(local_config),
+        "aliasesBySym": aliases_by_sym,
         "excludedBySym": excluded_by_sym,
         "verifiedBySym": verified_by_sym,
+        "stubWeights": stub_weights,
+        "mentionCounts": mention_counts,
         "singleWordGuards": {},
     }
 
@@ -1220,6 +1291,7 @@ def score_ticker_competence(
     company_name: str | None = None,
     is_tracked_or_curated: bool = True,
     search_index: dict[str, Any] | None = None,
+    known_tickers: set[str] | None = None,
 ) -> dict[str, Any]:
     """Score Circle-of-Competence DD effort (WARM / PARTIAL / COLD) for one ticker."""
     if not corpus:
@@ -1275,11 +1347,32 @@ def score_ticker_competence(
             bm25_index=bm25_index,
         )
 
+    stub_weights: dict[str, float] | None = None
+    mention_counts: dict[str, int] | None = None
     if direct_guids:
         seed_guids = direct_guids
         seed_hop = 0
         domain_hub_hits = len(bm25_guids)
         extra_hop1 = bm25_guids
+        if search_index is not None:
+            stub_weights = search_index.get("stubWeights")
+            mention_counts = search_index.get("mentionCounts")
+        else:
+            aliases_by_sym = _compile_alias_patterns(local_config)
+            _excl, verified_by_sym = _all_guid_overrides(local_config)
+            verified_by_guid = _build_verified_by_guid(verified_by_sym)
+            ticker_set = known_tickers if known_tickers is not None else set()
+            stub_weights = {}
+            mention_counts = {}
+            for doc in corpus.get("docs") or ():
+                if not isinstance(doc, dict):
+                    continue
+                guid = str(doc.get("guid") or "")
+                if guid in direct_guids:
+                    stub_weights[guid] = _note_stub_weight(str(doc.get("text") or ""))
+                    mention_counts[guid] = _doc_mention_count(
+                        doc, guid, ticker_set, aliases_by_sym, verified_by_guid
+                    )
     elif peer_centroid_guids:
         seed_guids = set(peer_centroid_guids) | bm25_guids
         seed_hop = 1
@@ -1292,7 +1385,13 @@ def score_ticker_competence(
         extra_hop1 = None
 
     neighborhood, graph_score, fp_hits = compute_node_neighborhood(
-        seed_guids, corpus, centrality, seed_hop=seed_hop, extra_hop1_guids=extra_hop1
+        seed_guids,
+        corpus,
+        centrality,
+        seed_hop=seed_hop,
+        extra_hop1_guids=extra_hop1,
+        stub_weights=stub_weights,
+        mention_counts=mention_counts,
     )
     dd_tier = _assign_dd_tier(graph_score)
     return {
@@ -1497,7 +1596,8 @@ def run_anki_diagnostic(
         return {"available": False, "reason": f"Anki exports not found under {root}"}
 
     local_config = load_config(config_path)
-    search_index = build_corpus_search_index(corpus, local_config)
+    known_tickers = load_known_tickers()
+    search_index = build_corpus_search_index(corpus, local_config, known_tickers=known_tickers)
     pct_map = search_index["percentiles"]
     cent_map = search_index["centrality"]
     holding_rows, holding_nbs = _diagnose_holdings(
