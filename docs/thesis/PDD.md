@@ -81,7 +81,8 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
         - Currently negative unit economics (shipping, subsidies, marketing).
         - Goal is to move towards breakeven via higher repeat purchase, better logistics, and higher merchant monetization.
 - Returns on capital:
-    - Historically very high ROE and ROIC in domestic business (light capex, high margin), though net PP&E and software jumped sharply in 9M 2026 without a cash-flow capex breakdown in quarterly Form 6-Ks.
+    - Historically very high ROE and ROIC in domestic business (light capex, high margin), with the 9M 2026 `+386% YTD` jump in net PP&E and software (`+RMB 5.05B`) aligning with reported outright cash office-building purchases in Xiong'an and Shanghai (Lujiazui DBS Tower ~RMB 3.3B, Hongqiao T5 ~RMB 1.3B; pending FY2026 20-F cash-flow audit). Management's March 2026 Stage 3 RMB 100B 3-year supply-chain and private-label (`新拼姆`) push introduces potential 1P/inventory complexity.
+    - Strong domestic capital-allocation discipline: scaled back Duoduo Grocery early when ROI disappointed (focusing on next-day pickup) and sat out the 2025 China instant-retail / food-delivery subsidy war.
     - Returns depressed by Temu overseas losses (FY2025 Form 20-F Note 15 revealed a Non-PRC pre-tax loss swing) and domestic merchant-ecosystem reinvestment.
 - Cyclicality:
     - Value focus makes PDD somewhat counter-cyclical to consumption cycles (benefits from trading down).
@@ -90,9 +91,10 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
 ### 2.3 Management & capital allocation
 
 - Management quality:
-    - Founder-driven culture (Colin Huang), now delegated to professional management (Co-CEOs Lei Chen and Jiazhen Zhao) with strong operational execution, though financial disclosure remains opaque (single-segment reporting under ASU 2023-07 with no Pinduoduo vs. Temu split, GMV, or quarterly capex line).
+    - Founder-driven culture (Colin Huang), now delegated to professional management (**Co-Chairmen & Co-CEOs Lei Chen and Jiazhen Zhao** — Jiazhen Zhao was elevated from Co-CEO to Co-Chairman in December 2025 per FY2025 Form 20-F Item 6.A, concurrent with Jiong Li's appointment as Financial Director) with strong operational execution, though financial disclosure remains opaque (single-segment reporting under ASU 2023-07 with no Pinduoduo vs. Temu split, GMV, or quarterly capex line).
     - No named CFO; finance function is headed by a VP of Finance. On December 9, 2026 (Form 6-K `0001104659-26-135944`), PDD announced VP of Finance Jun Liu (in role since January 2022; Director of Finance 2017–2021) resigned for personal reasons effective December 31, 2026, succeeded internally by Financial Director Jiong Li (CPA, formerly KPMG Advisory China).
-    - Management communication has been candid and conservative (repeatedly warning on profit fluctuations during strategic investment cycles).
+    - Strategic transition: following PRC State Council Decree No. 810 quarterly merchant tax-data reporting (effective June 2025; Jan 2026 RMB 100k Shanghai Changning Tax Bureau penalty on `Shanghai Xunmeng`), management pivoted in March 2026 to a Stage 3 `"Three-Year Rebuild"` / `新拼姆` RMB 100B supply-chain and private-label push alongside domestic compliance investments (Xiong'an/Shanghai offices).
+    - Management communication has been candid and conservative (repeatedly warning on profit fluctuations during strategic investment cycles), though persistently delaying a Hong Kong dual listing (avoiding Temu segment disclosure) reinforces governance friction alongside zero capital return.
 - Capital allocation:
     - Exclusively retention- and reinvestment-biased:
         - Heavy reinvestment in merchant support, supply chain upgrades, and Temu localized fulfillment.
@@ -134,12 +136,12 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
 ### 3.2 Risk map and thesis killers
 
 - Structural risks:
-    - China regulatory risk (platform pricing rules effective April 2026 barring forced lowest-price clauses, data security, merchant governance).
+    - China regulatory risk (platform pricing rules effective April 2026 barring forced lowest-price clauses, State Council Decree No. 810 quarterly merchant tax-compliance reporting effective June 2025, data security, merchant governance).
     - US/EU trade and customs escalation: US indefinite suspension of $800 postal de minimis (`19 CFR 145.31`, effective June 24, 2026); EU abolition of €150 de minimis with €3/item flat duty (effective July 1, 2026) plus €2/item customs handling fee (effective November 1, 2026).
     - EU Digital Services Act (DSA) enforcement: €200M fine under DSA Art. 34 (May 28, 2026) followed by Nov 17, 2026 preliminary breach findings under DSA Art. 35 carrying fine exposure up to 6% of worldwide annual turnover and structural compliance mandates.
     - Structural competition from Alibaba/JD/Douyin domestically and Amazon/Shein/TikTok Shop globally.
 - Financial risks:
-    - Temu losses persist under local-to-local warehousing (after FY2025 Non-PRC pre-tax loss and elevated DTA valuation allowance).
+    - Temu losses persist under local-to-local warehousing (after FY2025 Non-PRC pre-tax loss and elevated DTA valuation allowance), while Stage 3 `新拼姆` 1P/self-operated expansion adds inventory and execution risk amid overseas merchant-supply scarcity vs. Amazon.
     - Tightening domestic S&M-to-growth trade-off forcing either subsidy re-escalation or stalled consolidated top-line growth.
     - PRC tax-rate cliff: both core PRC entities (`Shanghai Xunmeng` and `Walnut Street Shanghai`) hold preferential 15% HNTE tax rates expiring in 2026.
     - Unhedged FX exposure on offshore/onshore cash balances and volatile non-operating investment marks.
@@ -175,9 +177,9 @@ This section documents how I choose the JSON `scenarios` block and why.
 ### 4.2 Bull Case – Domestic Compounder + Temu Stabilization + Capital Return Unlock
 
 - JSON mapping:
-    - `prob`: 0.15
+    - `prob`: 0.13
     - `growth.epsCagr`: 0.14
-    - `valuation.exitPe`: 15
+    - `valuation.exitPe`: 14.4
 
 #### 4.2.1 Narrative (world description)
 
@@ -199,8 +201,8 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 - EPS CAGR rationale (14%):
     - Low-double-digit operating profit growth plus modest buyback accretion and HNTE tax continuity supports mid-teens EPS growth over 5 years.
-- Exit PE rationale (15×):
-    - Reflects ~11× ex-cash operating P/E plus haircutted net cash credit; still discounted relative to global e-commerce peers for China/VIE risk, but re-rated once capital return and Temu stability are proven.
+- Exit PE rationale (14.4×):
+    - Reflects ~10.4× ex-cash operating P/E plus haircutted net cash credit; posterior moderated from 15× to 14.4× (`14.39×` exact) reflecting FY2025 Form 20-F Note 18 PRC dividend restrictions and 3-year RMB 100B `新拼姆` reinvestment.
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
@@ -216,9 +218,9 @@ This section documents how I choose the JSON `scenarios` block and why.
 ### 4.3 Base Case – Resilient Domestic Cash Cow, Breakeven Temu, Haircutted Cash Anchor
 
 - JSON mapping:
-    - `prob`: 0.55
-    - `growth.epsCagr`: 0.08
-    - `valuation.exitPe`: 12
+    - `prob`: 0.59
+    - `growth.epsCagr`: 0.086
+    - `valuation.exitPe`: 11.4
 
 #### 4.3.1 Narrative (world description)
 
@@ -237,10 +239,10 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (8%):
-    - Reflects realistic mature domestic compounding net of higher ETR, modest capex/depreciation step-up, lower deposit yields on cash, and minimal buyback support.
-- Exit PE rationale (12×):
-    - Anchored at ~8–9× ex-cash operating P/E plus heavily haircutted net-cash credit (rather than valuing ~$67.5B net cash at zero).
+- EPS CAGR rationale (8.6%):
+    - Conjugate posterior (`8.0% ± 3.0%` prior updated with Decree No. 810 domestic ad recovery and `新拼姆` 1P reinvestment drag -> `8.57% ± 2.03%`, adopted `8.6%`) net of higher ETR, modest capex/depreciation step-up, lower deposit yields, and minimal buyback support.
+- Exit PE rationale (11.4×):
+    - Conjugate posterior (`12.0× ± 2.0×` prior updated with Dec 18 zero-return AGM [shared governance event, do not triple-weight], 3-year RMB 100B reinvestment commitment, and HK dual-listing deferral -> `11.41× ± 1.56×`, adopted `11.4×`), aligned near H-model parity (`12.3×`) and ~8× ex-cash operating P/E plus heavily haircutted net-cash credit.
 
 #### 4.3.4 Evidence & supporting material (Base)
 
@@ -255,8 +257,8 @@ This section documents how I choose the JSON `scenarios` block and why.
 ### 4.4 Bear Case – Regulatory Pincer, Top-Line Stagnation, Deep Cash-Haircut Floor
 
 - JSON mapping:
-    - `prob`: 0.30
-    - `growth.epsCagr`: 0.00
+    - `prob`: 0.28
+    - `growth.epsCagr`: 0.007
     - `valuation.exitPe`: 8.5
 
 #### 4.4.1 Narrative (world description)
@@ -276,8 +278,8 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 #### 4.4.3 Why these numbers are reasonable
 
-- EPS CAGR rationale (0%):
-    - Captures genuine downside stagnation from margin reversion and an ETR step-up offset by interest income and domestic scale.
+- EPS CAGR rationale (0.7%):
+    - Conjugate posterior (`0.0% ± 3.0%` prior updated with widened `SE = 0.05` pending FY2026 20-F audit of cash Xiong'an/Shanghai office buys and GAAP depreciation drag -> `0.66% ± 2.57%`, adopted `0.7%`), capturing severe margin reversion and ETR step-up offset by interest income and domestic scale.
 - Exit PE rationale (8.5×):
     - Values the operating core at a deep single-digit trough multiple plus heavily haircutted net cash without implying negative operating equity value.
 
@@ -307,7 +309,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 - Target (hurdle) CAGR: 12%
 
 - Commentary:
-    - Under the calibrated 5-year three-state scenarios (Bull 15% / Base 55% / Bear 30%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
+    - Under the calibrated 5-year three-state scenarios (Bull 13% / Base 59% / Bear 28%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
     - Risk comes primarily from exogenous trade/regulatory policy, tax-rate renewal, and governance/capital-allocation opacity rather than financial leverage.
 
 ---
@@ -318,7 +320,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 
 - Target weight range:
     - Normal target: 5–10% of portfolio.
-    - Max allowed (constraints): 15% (`cyclical_or_discount` tier reflecting `thesis_intact_probability = 0.55` VIE/capital-return discount, aligned with `data/analysis/PDD.json` `position.constraints.maxWeight`).
+    - Max allowed (constraints): 15% (`cyclical_or_discount` tier reflecting `thesis_intact_probability = 0.60` VIE/capital-return discount, aligned with `data/analysis/PDD.json` `position.constraints.maxWeight`).
     - Model-justified max (scaled Kelly): pipeline-owned — see `data/analysis/PDD.json` `derived.kelly`.
 - Entry / add rules:
     - Prefer adding only when:
@@ -387,8 +389,24 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 
 - Confirmed primary evidence JSONL: `data/analysis/PDD.evidence.jsonl`
 - Q3 2026 earnings dossier: `docs/research/tickers/pdd-2026q3-earnings.md`
+- Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-22 – Structural & Bayesian Posterior Update (13/59/28, 14%/8.6%/0.7%, 14.4×/11.4×/8.5×)
+
+- Research dossier: `docs/research/tickers/pdd-2026q4-structural-update.md` (100% primary-source / official-disclosure backed; zero third-party blog/social references).
+- Dated post-sync market & portfolio snapshot: `$87.74` (`static_fund_data`, `trailingEps $9.07`), `BUY` zone (`E[CAGR] 12.26%`, `Geo 10.55%`, `V_buy $88.76`, `V_fair $114.17`, `0.35×` Kelly `18.0%` / `fullK 51.4%`, `Rec wt 15.0%` capped), `BRB(30%,5%) 34.6%`, held weight `17.7%` vs. human-owned `15.0%` `maxWeight` cap (`CAP_BREACH +2.7%`, `JOURNAL_ACTION_CONFLICT`). `Prior Sensitivity` (`p_bear ±10pp`, `g_base ±3pp`): `E[CAGR] 9.3%–15.7%`, `scaledK 9.9%–27.3%` **`[FRAGILE]`**. Terminal PEG: Base `11.4×` (`PEG 1.33`) vs. H-model `12.3×` `[9.2×–15.3×, q_fcf=50%]`. Market-implied `V_buy` (`12.0%` hurdle): `p_bear* 29.7%` (vs. `28%`), `g_base* 7.9%` (vs. `8.6%`), `exitPe* 11.2×`.
+- Conjugate Normal-Normal Bayesian posterior update (`scripts/analysis/parameter_posteriors.py`; populated prior sigmas + 5 deep-linked numerical rows in `PDD.evidence.jsonl` lines 11–15, revised per fresh-context Blind Checker review):
+    - **`base.epsCagr` `8.0% ± 3.0% → 8.57% ± 2.03%` (adopted `8.6%`, `σ = 0.0203`):** Official Shanghai Tax Bureau Decree No. 810 notice (Jan 2026 RMB 100k penalty on `Shanghai Xunmeng`) explains the 1H 2026 ad trough (`+2.49%` Q1 / `+3.47%` Q2) before Q3's `+12.13% YoY` snap-back and instant-retail restraint (`+10.0% ± 3.5%`), offset by Stage 3 RMB 100B 3-year `新拼姆` 1P reinvestment drag (`+7.5% ± 4.5%`).
+    - **`bear.epsCagr` `0.0% ± 3.0% → 0.66% ± 2.57%` (adopted `0.7%`, `σ = 0.0257`):** Financial-press reports of cash office acquisitions in Xiong'an and Shanghai (Lujiazui DBS Bank Tower ~RMB 3.3B, Hongqiao T5 ~RMB 1.3B) lower hidden operational capex-burn risk (`+2.5% ± 5.0%`; `SE` widened to `0.05` pending FY2026 20-F cash-flow audit and incremental GAAP depreciation drag).
+    - **`base.exitPe` `12.0× ± 2.0× → 11.41× ± 1.56×` (adopted `11.4×`, `σ = 1.56`) & `bull.exitPe` `15.0× ± 2.5× → 14.39× ± 1.92×` (adopted `14.4×`, `σ = 1.92`):** Dec 18 AGM (`0001104659-26-138825`, zero buyback/dividend resolution; cross-row governance event shared with lines 7–8, do not triple-weight), 3-year RMB 100B `新拼姆` reinvestment, and FY2025 20-F Note 18 PRC dividend restrictions (`s_0023_c69`, `95%` verify; distinct from Jiazhen Zhao's Dec 2025 Co-Chairman elevation in Item 6.A) compress terminal multiples.
+    - **Probabilities `15/55/30 → 13/59/28` & `thesis_intact_probability` `0.55 → 0.60`:** Base `+4pp` on Decree No. 810 recovery validation; Bull `-2pp` on capital-retention commitment; Bear `-2pp` on reduced hidden capex-burn hazard. `thesis_intact_probability` tracks domestic-core survival (`1 - p_bear = 0.72`, up from `0.70`), distinct from near-term capital-return odds or total expected return. `PROB_SKEW_GUARD` `WARN` (`13% vs. 28%`, `|Δ| = 15%`) remains intentional and justified by asymmetric regulatory/tax/VIE left-tail risk.
+- Predictions & checkpoints:
+    - Refreshed `checkpoint:PDD:fy2027..2031` (`base` `p = 0.72`: `10.2 / 11.47 / 12.45 / 13.52 / 14.69`; `bull` `p = 0.13`: `10.74 / 12.72 / 14.5 / 16.54 / 18.85`).
+    - Lowered `pdd-capital-return-by-fy26` (`0.25 → 0.15`) and added `pdd-q4-2026-gm-xinpinmu-floor` (`>= 55.0%` GAAP gross margin, `p = 0.65`, `target_date: 2027-03-31`). Monitor `pdd-temu-profitability-2026` due `2026-12-31`.
+- Action:
+    - **HOLD** (`0` shares changed; `17.7%` vs. human-owned `15.0%` cap remains a trim candidate to `≤15.0%`). Next review: `2027-03-31` (Q4 2026 earnings) or earlier on a final EC DSA Art. 35 order.
 
 #### 2026-12-22 – Base-Rate Probability Calibration (15/55/30) & 0.35× Kelly Haircut
 
@@ -493,7 +511,8 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
     - Whether Q3's -16.6% YoY S&M cut reflects durable domestic operating discipline or temporary Temu ad pullback that reverses during Q4 promotions.
     - Outcome of 2026 HNTE 15% tax renewals for `Shanghai Xunmeng` and `Walnut Street Shanghai` (risk of ETR stepping up toward 22%–25%).
     - Final penalty and structural compliance remedies under the European Commission's Nov 17 DSA Article 35 proceeding.
-    - Purpose of the +386% YTD jump in net PP&E and software (RMB 1.31B → RMB 6.35B) and composition of the RMB 9.50B 9M 2026 `Other loss, net`.
+    - Confirm the ~RMB 5B Xiong'an/Shanghai office purchases in FY2026 20-F Cash Flows (explaining the +386% YTD jump in net PP&E and software from RMB 1.31B to RMB 6.35B) and composition of the RMB 9.50B 9M 2026 `Other loss, net`.
+    - Impact of Stage 3 `新拼姆` 1P/self-operated expansion and rural logistics subsidies on consolidated gross margin, inventory balances, and overseas fulfillment unit economics.
     - What internal cash threshold or governance change, if any, will trigger an inaugural share repurchase or dividend program.
 - Planned research:
     - Read the verbatim Q3 2026 earnings call transcript once available to resolve quarantined call Q&A items (Q3 2026 Form 6-K `0001104659-26-130116` confirmed 100% parity on EDGAR on 2026-12-01).
