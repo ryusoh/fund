@@ -125,9 +125,10 @@ shrink the anchor):
       `venv/bin/python -m scripts.analysis.provenance record --ticker <TICKER> --date <YYYY-MM-DD> --provider <PROVIDER> --session-id <ID> --artifact-path <DOCS_PATH>`
       into gitignored `.agents/state/session_index.json`.
     - For every filing trigger explicitly reviewed during the update, append
-      `{url, reviewed_date, note}` to `reviewed_filings[]` so the event scanner
-      acknowledges that exact filing URL rather than clearing the whole ticker;
-      use the review date and a concise disposition note. Regenerate the derived
+      `{url, reviewed_date, note}` to `reviewed_filings[]`; use the exact primary
+      filing document URL, not an EDGAR accession-directory URL, so the event
+      scanner acknowledges that filing rather than clearing the whole ticker.
+      Use the review date and a concise disposition note. Regenerate the derived
       payload with
       `venv/bin/python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json`
       (prefix `SEC_USER_AGENT="<Name> <email>"` when available), and report any
@@ -191,7 +192,13 @@ shrink the anchor):
     - **Asymmetric-evidence check:** Costs and headwinds are easier to document
       than future payoffs; verify the update neither zeros out unproved future
       payoffs nor linearly extrapolates near-term spending.
-3. **Verdict telemetry:** Record the Blind Checker's verdict (`PASS`,
+
+    If a fresh read-only subagent is unavailable or disallowed by the runtime,
+    perform the same review locally from only those inputs. Record the limitation
+    in the verdict notes and handoff, and do not describe it as a Blind Checker
+    pass.
+
+3. **Verdict telemetry:** Record the review verdict (`PASS`,
    `REVISE`, or `REJECT`) locally in gitignored
    `.agents/state/checker_verdicts.jsonl` (and inspect rejection rates via
    `stats` to guard against rubber-stamping):
@@ -214,7 +221,7 @@ venv/bin/python -m scripts.analysis.investment_lessons record --date <YYYY-MM-DD
 ### 5. Verify & hand off
 
 ```bash
-make check-md FILES="docs/thesis/<TICKER>.md" && npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py tests/python/test_belief_gap.py tests/python/test_evidence_jsonl.py tests/python/test_verify_thesis.py tests/python/test_doc_math_parity.py -q
+make check-md FILES="docs/thesis/<TICKER>.md" && npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py tests/python/test_belief_gap.py tests/python/test_evidence_jsonl.py tests/python/test_data_schemas.py tests/python/test_verify_thesis.py tests/python/test_doc_math_parity.py -q
 ```
 
 Ask the user for acknowledgement before staging/committing, and suggest

@@ -122,10 +122,17 @@ complete `WATCH` onboarding. Do not bend assumptions to justify entry.
 1. Run the ticker-scoped `sync_configs` step specified by `thesis-update`,
    then seed annual EPS checkpoints via
    `venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker <TICKER> --apply`.
-2. Inspect `data/analysis/<TICKER>.json` for populated market and risk data,
+2. Run an early
+   `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --json`
+   before finalizing dated engine-output snapshots in thesis §8.2 and
+   `decision_journal`. Resolve or explicitly justify calibration findings; after
+   any scenario correction, rerun the ticker-scoped sync/checkpoints and only
+   then transcribe the final generated values. Do not refresh market data merely
+   to update stale prose.
+3. Inspect `data/analysis/<TICKER>.json` for populated market and risk data,
    recomputed derived outputs, zero watchlist shares, and timely market data.
    Flag stale or unavailable inputs rather than hiding them.
-3. Confirm generation of `data/analysis/<TICKER>.history.json` and the ticker's
+4. Confirm generation of `data/analysis/<TICKER>.history.json` and the ticker's
    entry in `data/analysis/index.json`.
 
 ### 6. Verify and close
