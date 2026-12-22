@@ -13,7 +13,7 @@ Pillow>=13.0.0
 # Vendored SEC filings toolkit (scripts/vendor/filings)
 httpx
 beautifulsoup4
-edgartools>=5.62.1
+edgartools>=6.7.0
 # TWRR chart generation (scripts/twrr/step07_plot_twrr.py)
 plotly>=7.2.0,<8
 kaleido>=1.5.2,<2
