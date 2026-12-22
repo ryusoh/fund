@@ -1655,6 +1655,7 @@ def analyze_ticker_gap(
     snapshot_only: bool = False,
     as_of: date | None = None,
     eps_override: float | None = None,
+    price_override: float | None = None,
     screener_scores: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Compute full FEP expectations inversion, Kelly surprisal, and EIG brief for one ticker."""
@@ -1666,6 +1667,9 @@ def analyze_ticker_gap(
     config = configs[sym]
     w_curr = _compute_portfolio_weights(configs, fund_prices, holdings, snapshot_only).get(sym, 0.0)
     price, price_source = _resolve_effective_price(config, fund_prices, snapshot_only)
+    if price_override is not None:
+        price = price_override
+        price_source = "counterfactual"
     inputs = _extract_model_inputs(config, price)
     if eps_override is not None:
         inputs["eps"] = eps_override
@@ -2027,6 +2031,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Counterfactual effective EPS for --ticker sensitivity checks (read-only).",
     )
+    parser.add_argument(
+        "--price",
+        type=float,
+        default=None,
+        help="Counterfactual market price for --ticker SOTP/sensitivity checks (read-only).",
+    )
     return parser
 
 
@@ -2039,6 +2049,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.eps is not None and not math.isfinite(args.eps):
         sys.stderr.write(f"Error: invalid --eps value: {args.eps}\n")
+        return 2
+    if args.price is not None and (not math.isfinite(args.price) or args.price <= 0):
+        sys.stderr.write(f"Error: invalid --price value: {args.price}\n")
         return 2
 
     if args.all:
@@ -2062,6 +2075,7 @@ def main(argv: list[str] | None = None) -> int:
         snapshot_only=args.snapshot_only,
         as_of=as_of_date,
         eps_override=args.eps,
+        price_override=args.price,
         screener_scores=screener_scores,
     )
     print(json.dumps(report, indent=2) if args.json else format_ticker_report(report))

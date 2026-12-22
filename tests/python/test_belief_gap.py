@@ -721,3 +721,92 @@ def test_dynamic_kelly_scale_label() -> None:
     text = belief_gap.format_ticker_report(rep)
     assert "0.35×K" in text
     assert "½K" not in text
+
+
+def test_price_override_counterfactual_does_not_perturb_eps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sym = "SOTP"
+    config = {
+        "symbol": sym,
+        "name": "Counterfactual Corp",
+        "market": {
+            "price": 200.0,
+            "eps": 10.0,
+            "forwardEps": 12.0,
+            "fcfPerShare": 6.0,
+            "sbcAdjustedFcfPerShare": 5.0,
+            "fcfConversion": 0.60,
+        },
+        "risk": {"volatility": 0.30},
+        "model": {
+            "preferences": {
+                "horizon": 10,
+                "benchmark": {"value": 0.065},
+                "kellyScale": 0.35,
+                "targetCagr": 0.12,
+            }
+        },
+        "position": {"shares": 10, "constraints": {"maxWeight": 0.25}},
+        "scenarios": [
+            {"id": "bull", "prob": 0.2, "growth": {"epsCagr": 0.14}, "valuation": {"exitPe": 25.0}},
+            {
+                "id": "base",
+                "prob": 0.55,
+                "growth": {"epsCagr": 0.10},
+                "valuation": {"exitPe": 20.0},
+            },
+            {
+                "id": "bear",
+                "prob": 0.25,
+                "growth": {"epsCagr": 0.02},
+                "valuation": {"exitPe": 15.0},
+            },
+        ],
+    }
+    base = belief_gap.analyze_ticker_gap(sym, {sym: config}, {}, {}, as_of=date(2026, 12, 22))
+    cf = belief_gap.analyze_ticker_gap(
+        sym, {sym: config}, {}, {}, as_of=date(2026, 12, 22), price_override=160.0
+    )
+    assert cf["price"] == 160.0
+    assert cf["priceSource"] == "counterfactual"
+    assert cf["valuation"]["expectedCagr"] > base["valuation"]["expectedCagr"]
+    assert cf["valuation"]["recommendedWeight"] > base["valuation"]["recommendedWeight"]
+    assert cf["effectiveEps"] == base["effectiveEps"]
+    assert [(f["code"], f["detail"]) for f in cf["hygieneFlags"]] == [
+        (f["code"], f["detail"]) for f in base["hygieneFlags"]
+    ]
+    cf_fwd = next(f for f in cf["hygieneFlags"] if f["code"] == "FWD_EPS_DIVERGENCE")
+    base_fwd = next(f for f in base["hygieneFlags"] if f["code"] == "FWD_EPS_DIVERGENCE")
+    assert cf_fwd["counterfactualExpectedCagr"] > base_fwd["counterfactualExpectedCagr"]
+
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    (analysis_dir / f"{sym}.json").write_text(json.dumps(config), encoding="utf-8")
+    rc = belief_gap.main(
+        [
+            "--ticker",
+            sym,
+            "--data-dir",
+            str(analysis_dir),
+            "--as-of",
+            "2026-12-22",
+            "--price",
+            "160.0",
+            "--json",
+        ]
+    )
+    assert rc == 0
+    cli_rep = json.loads(capsys.readouterr().out)
+    assert cli_rep["price"] == 160.0
+    assert cli_rep["priceSource"] == "counterfactual"
+    assert cli_rep["valuation"]["expectedCagr"] == cf["valuation"]["expectedCagr"]
+
+
+@pytest.mark.parametrize("bad_price", ["0", "-10", "nan"])
+def test_main_rejects_invalid_price_flag(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], bad_price: str
+) -> None:
+    rc = belief_gap.main(["--ticker", "GOOG", "--data-dir", str(tmp_path), "--price", bad_price])
+    assert rc == 2
+    assert "invalid --price value" in capsys.readouterr().err

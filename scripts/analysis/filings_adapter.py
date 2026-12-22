@@ -966,7 +966,13 @@ def main() -> None:
     ing_p.add_argument("--workspace", default=None)
 
     args = parser.parse_args()
+    try:
+        _run_cli_command(args)
+    except BrokenPipeError:
+        return
 
+
+def _run_cli_command(args: argparse.Namespace) -> None:
     if args.command == "ingest":
         forms = tuple(f.strip() for f in args.forms.split(",") if f.strip())
         ingested = ingest_ticker(args.ticker, forms=forms, workspace_root=args.workspace)

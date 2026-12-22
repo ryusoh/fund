@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 from scripts.analysis.filings_adapter import (
     _extract_clean_search_keywords,
     _infer_fiscal_context,
@@ -855,3 +857,17 @@ def test_large_html_fallback_sections_read_verify(tmp_path: Path) -> None:
     assert verify_res["confidence"] >= 0.60
     assert verify_res["numbers_anchored"] is True
     assert verify_res["citation"]["fallback"] == "raw_html"
+
+
+def test_main_handles_broken_pipe_silently(monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts.analysis import filings_adapter
+
+    monkeypatch.setattr("sys.argv", ["filings_adapter", "list", "--ticker", "GOOG"])
+    monkeypatch.setattr(filings_adapter, "build_filings_service", lambda _ws: MagicMock())
+    monkeypatch.setattr(filings_adapter, "list_ticker_filings", lambda _svc, _t: [])
+    monkeypatch.setattr(
+        "builtins.print",
+        MagicMock(side_effect=BrokenPipeError(32, "Broken pipe")),
+    )
+
+    filings_adapter.main()

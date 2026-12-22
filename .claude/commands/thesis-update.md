@@ -63,7 +63,10 @@ prior sigmas, `belief_state`, `predictions`, `open_questions`), and
 from `data/analysis/lessons.jsonl` first (`venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`).
 When revising EPS, `exitPe`, or bear-case durability from a 10-K/10-Q, audit
 **Notes to Financial Statements (Footnotes)** for accounting policy changes,
-non-operating marks, SBC/dilution, and off-balance-sheet obligations, and check
+non-operating marks, SBC/dilution, and off-balance-sheet obligations; separate
+liquid cash and marketable debt from concentrated/restricted/marked-up equity
+securities (and non-current DTLs), and pair gross contingent notionals with
+balance-sheet fair-value liabilities and overlap caveats. Check
 `venv/bin/python -m scripts.analysis.price_shocks --ticker <TICKER>` when
 triaging sharp post-print moves against the ticker's historical reaction
 function.
@@ -85,7 +88,7 @@ venv/bin/python -m scripts.analysis.filings_adapter list --ticker <TICKER>
 venv/bin/python -m scripts.analysis.filings_adapter sections --ticker <TICKER> --doc <DOC> [--all | --filter "<TOPIC>"]
 venv/bin/python -m scripts.analysis.filings_adapter read --ticker <TICKER> --doc <DOC> --ref <REF>
 venv/bin/python -m scripts.analysis.filings_adapter candidates --ticker <TICKER>
-venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <TICKER> --doc <DOC> --claim "<EXACT CLAIM TEXT>"  # --doc required for 10-Q/8-K; defaults to latest annual report
+venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <TICKER> --doc <DOC> --claim '<EXACT CLAIM TEXT>'  # --doc required for 10-Q/8-K; defaults to latest annual report
 ```
 
 **Targeted external corroboration:** When the subject company's own filing cannot disambiguate a key driver (e.g., customer concentration, hyperscaler capex, or pricing power), cross-check customers', suppliers', or direct competitors' primary filings before finalizing the scenario update.
@@ -249,7 +252,7 @@ shrink the anchor):
    `stats` to guard against rubber-stamping):
 
 ```bash
-venv/bin/python -m scripts.analysis.verify_thesis record --ticker <TICKER> --verdict <PASS|REVISE|REJECT> [--failed-gates "<GATES>"] --notes "<SUMMARY>" [--cue "<PATTERN>"] [--lesson "<TRANSFERABLE_CHECK>"] [--evidence "<CONTRAST>"] [--confidence <high|medium|low>]  # omit --failed-gates on PASS
+venv/bin/python -m scripts.analysis.verify_thesis record --ticker <TICKER> --verdict <PASS|REVISE|REJECT> [--failed-gates "<GATES>"] --notes '<SUMMARY>' [--cue '<PATTERN>'] [--lesson '<TRANSFERABLE_CHECK>'] [--evidence '<CONTRAST>'] [--confidence <high|medium|low>]  # omit --failed-gates on PASS
 venv/bin/python -m scripts.analysis.verify_thesis stats
 venv/bin/python -m scripts.analysis.verify_thesis lessons  # retrieve prior reusable cue/lesson entries
 ```
@@ -313,7 +316,8 @@ Use when `plot valuation` shows a sharp valuation or Kelly sizing divergence
     `JOURNAL_ACTION_CONFLICT`) against the
     latest 10-Q/10-K/20-F/6-K via `filings_adapter` (or EDGAR for 6-K exhibits)
     before searching external narratives. Use
-    `belief_gap --ticker <TICKER> --eps <VAL>` to test counterfactual EPS bases
+    `belief_gap --ticker <TICKER> --eps <VAL> [--price <VAL>]` to test
+    counterfactual EPS or SOTP operating-price bases
     (e.g. spot-FX GAAP for ADRs or TTM Non-GAAP; check whether late-year
     `forwardEps` has rolled to FY+2 consensus, and treat negative
     `FWD_EPS_DIVERGENCE` where `forwardEps << trailing GAAP eps` as a signal of
