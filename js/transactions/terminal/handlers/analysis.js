@@ -1,5 +1,6 @@
 /* global getComputedStyle */
 import { setAnalysisAutocompleteSymbols } from '../autocomplete.js';
+import { VALUATION_HORIZON_FLAG_MAP, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { updateCrosshairUI } from '../../chart/interaction.js';
 import { showOnlyTerminalPane } from '../../paneVisibility.js';
 
@@ -13,16 +14,12 @@ function loadLabModule() {
     return labModulePromise;
 }
 
-const USAGE_LINE = 'Usage: plot valuation | plot valuation <TICKER> [all|default] (alias: p val)';
+const USAGE_LINE = `Usage: plot valuation | plot valuation <TICKER> [${VALUATION_HORIZON_FLAGS.join('|')}] (alias: p val)`;
 
 function parseHorizonFlag(flag) {
-    if (flag === 'all') {
-        return 'full';
-    }
-    if (flag === 'default') {
-        return '2y';
-    }
-    return null;
+    return flag && Object.prototype.hasOwnProperty.call(VALUATION_HORIZON_FLAG_MAP, flag)
+        ? VALUATION_HORIZON_FLAG_MAP[flag]
+        : null;
 }
 
 function resolveHorizonMode(lab, flag, isPaneVisible) {

@@ -31,7 +31,7 @@ import {
 import { ensureFilteredPricesLoaded } from '../../dataLoader.js';
 import { chartNeedsPerformanceSeries, ensureChartData } from '../../chart/dataRequirements.js';
 import { toggleZoom, getZoomState } from '../../zoom.js';
-import { PLOT_SUBCOMMANDS } from '../constants.js';
+import { PLOT_SUBCOMMANDS, VALUATION_HORIZON_FLAGS } from '../constants.js';
 import { handleAnalysisCommand } from './analysis.js';
 import { showOnlyTerminalPane } from '../../paneVisibility.js';
 const TWRR_MESSAGE =
@@ -99,7 +99,7 @@ export async function handlePlotCommand(args, { appendMessage, chartManager }) {
             '  rolling       [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  beta          [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
             '  yield         [year|quarter|qN] | [from <...>] | [<...> to <...>]\n' +
-            '  valuation     [<TICKER>] [all|default] (alias: val)';
+            `  valuation     [<TICKER>] [${VALUATION_HORIZON_FLAGS.join('|')}] (alias: val)`;
         appendMessage(result);
         return;
     }

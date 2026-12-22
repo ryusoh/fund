@@ -78,4 +78,9 @@ export const PLOT_SUBCOMMANDS = [
 
 export const HELP_SUBCOMMANDS = ['filter'];
 
-export const VALUATION_HORIZON_FLAGS = ['all', 'default'];
+export const VALUATION_HORIZON_FLAG_MAP = {
+    all: 'full',
+    default: '2y',
+};
+
+export const VALUATION_HORIZON_FLAGS = Object.keys(VALUATION_HORIZON_FLAG_MAP);
