@@ -30,6 +30,7 @@ describe('Concentration Chart Renderer', () => {
             transactionState: {
                 chartDateRange: { from: null, to: null },
             },
+            getShowChartLabels: jest.fn(() => true),
         }));
         jest.doMock('../../../../../js/transactions/chart/state.js', () => ({
             chartLayouts: {},

@@ -1,4 +1,4 @@
-import { transactionState } from '../../state.js';
+import { getShowChartLabels, transactionState } from '../../state.js';
 import { chartLayouts } from '../state.js';
 import { loadCompositionSnapshotData } from '../../dataLoader.js';
 import { mountainFill, CHART_LINE_WIDTHS } from '../../../config.js';
@@ -373,7 +373,7 @@ function drawConcentrationEndLabel(
     yScale
 ) {
     const lastPoint = series[series.length - 1];
-    const showLabels = transactionState.showChartLabels !== false;
+    const showLabels = getShowChartLabels();
     if (!showLabels || !lastPoint) {
         return;
     }

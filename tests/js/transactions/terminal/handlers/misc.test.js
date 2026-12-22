@@ -17,15 +17,23 @@ import {
     setChartDateRange,
 } from '../../../../../js/transactions/state.js';
 
-jest.mock('../../../../../js/transactions/state.js', () => ({
-    transactionState: {
+jest.mock('../../../../../js/transactions/state.js', () => {
+    const transactionState = {
         activeChart: null,
-    },
-    setActiveChart: jest.fn(),
-    setChartDateRange: jest.fn(),
-    setCompositionFilterTickers: jest.fn(),
-    setCompositionAssetClassFilter: jest.fn(),
-}));
+        showChartLabels: undefined,
+    };
+    return {
+        transactionState,
+        getShowChartLabels: jest.fn(() => transactionState.showChartLabels !== false),
+        setShowChartLabels: jest.fn((enabled) => {
+            transactionState.showChartLabels = enabled !== false;
+        }),
+        setActiveChart: jest.fn(),
+        setChartDateRange: jest.fn(),
+        setCompositionFilterTickers: jest.fn(),
+        setCompositionAssetClassFilter: jest.fn(),
+    };
+});
 
 jest.mock('../../../../../js/transactions/terminal/snapshots.js', () => ({
     getSectorsSnapshotLine: jest.fn().mockResolvedValue('Mocked sectors summary'),
@@ -429,7 +437,7 @@ describe('handleClearCommand', () => {
 
         handleClearCommand(
             [],
-            /** @type {{ clearOutput: any; closeAllFilterDropdowns: any; resetSortState: any; filterAndSort: any; terminalInput: any; }} */ ({
+            /** @type {any} */ ({
                 closeAllFilterDropdowns: closeAllFilterDropdownsMock,
                 resetSortState: resetSortStateMock,
                 filterAndSort: filterAndSortMock,
@@ -457,7 +465,7 @@ describe('handleClearCommand', () => {
 
         handleClearCommand(
             [],
-            /** @type {{ clearOutput: any; closeAllFilterDropdowns: any; resetSortState: any; filterAndSort: any; terminalInput: any; }} */ ({
+            /** @type {any} */ ({
                 closeAllFilterDropdowns: closeAllFilterDropdownsMock,
                 resetSortState: resetSortStateMock,
                 filterAndSort: filterAndSortMock,

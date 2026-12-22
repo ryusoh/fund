@@ -1,9 +1,11 @@
 import {
+    getShowChartLabels,
     transactionState,
     setChartDateRange,
     setActiveChart,
     setCompositionFilterTickers,
     setCompositionAssetClassFilter,
+    setShowChartLabels,
 } from '../../state.js';
 import { updateContextYearFromRange } from '../dateUtils.js';
 import { getDynamicStatsText } from '../../terminalStats.js';
@@ -224,16 +226,16 @@ export async function handleSummaryCommand(args, { appendMessage }) {
 }
 
 export function handleLabelCommand(args, { appendMessage, chartManager }) {
-    const nextState = !(transactionState.showChartLabels === false);
-    transactionState.showChartLabels = !nextState;
-    const result = `Chart labels are now ${transactionState.showChartLabels ? 'visible' : 'hidden'}.`;
+    const nextState = !getShowChartLabels();
+    setShowChartLabels(nextState);
+    const result = `Chart labels are now ${nextState ? 'visible' : 'hidden'}.`;
     if (chartManager && typeof chartManager.redraw === 'function') {
         chartManager.redraw();
     }
     if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
         document.dispatchEvent(
             new CustomEvent('chartLabelsChanged', {
-                detail: { visible: transactionState.showChartLabels },
+                detail: { visible: nextState },
             })
         );
     }

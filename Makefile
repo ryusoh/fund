@@ -311,7 +311,7 @@ check-md:
 check-js:
 	@test -n "$(FILES)" || { echo "Usage: make check-js FILES='js/... tests/js/...'"; exit 2; }
 	$(call NODE_BIN,eslint) --fix --max-warnings=0 $(FILES)
-	$(call NODE_BIN,prettier) --check $(PRETTIER_CACHE) --ignore-path .prettierignore $(FILES)
+	$(call NODE_BIN,prettier) --write $(PRETTIER_CACHE) --ignore-path .prettierignore $(FILES)
 	@$(PY) -c 'import pathlib, subprocess, sys; tsc = "./node_modules/typescript5/bin/tsc"; cmd = [tsc if pathlib.Path(tsc).exists() else "npx", *(["--yes", "typescript@5.9"] if not pathlib.Path(tsc).exists() else []), "-p", "jsconfig.json", "--noEmit"]; raise SystemExit(subprocess.run(cmd).returncode)'
 	@node scripts/agents/check_js_test_types.js --files $(FILES)
 

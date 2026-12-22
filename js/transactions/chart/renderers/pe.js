@@ -1,5 +1,5 @@
 import { logger } from '../../../utils/logger.js';
-import { transactionState } from '../../state.js';
+import { getShowChartLabels, transactionState } from '../../state.js';
 import { chartLayouts } from '../state.js';
 import { mountainFill, CHART_LINE_WIDTHS } from '../../../config.js';
 import { BENCHMARK_GRADIENTS, getChartPadding } from '../config.js';
@@ -1279,7 +1279,7 @@ function _executePEChartDraws(ctx, args) {
     const lineThickness = CHART_LINE_WIDTHS.contribution ?? 2;
 
     const lastPoint = series[series.length - 1];
-    const showLabels = transactionState.showChartLabels !== false;
+    const showLabels = getShowChartLabels();
     const benchmarkRendered = [];
     const labelBounds = [];
     const { chartDateRange } = transactionState;

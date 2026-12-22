@@ -242,6 +242,7 @@ describe('drawPEChart GSPC benchmark visibility', () => {
 
         jest.doMock('../../../../../js/transactions/state.js', () => ({
             transactionState: mockTransactionState,
+            getShowChartLabels: jest.fn(() => mockTransactionState.showChartLabels !== false),
         }));
         jest.doMock('../../../../../js/transactions/chart/state.js', () => ({
             chartLayouts: mockChartLayouts,
@@ -495,6 +496,7 @@ describe('getPESnapshotText', () => {
         };
         jest.mock('../../../../../js/transactions/state.js', () => ({
             transactionState: mockState.transactionState,
+            getShowChartLabels: jest.fn(() => mockState.transactionState.showChartLabels !== false),
         }));
         jest.mock('../../../../../js/transactions/chart/state.js', () => ({
             chartLayouts: mockState.chartLayouts,
