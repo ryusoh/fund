@@ -254,7 +254,12 @@ shrink the anchor):
     - `verify_thesis --ticker <TICKER> --json` output
     - `belief_gap --ticker <TICKER>` and `calibration_report --ticker <TICKER>`
       outputs
-    - `filings_adapter verify` spans for any SEC claims
+    - Claim-level primary SEC text for every material SEC claim in the diff:
+      map each claimed period, value, and basis to a visible supporting excerpt.
+      `filings_adapter verify` spans qualify only when they contain that support;
+      supplement truncated, unrelated, low-coverage, or `UNANCHORED` results with
+      direct filing excerpts. A retrieval `PASS`/confidence score alone is not
+      sufficient, and do not submit raw adapter logs without this coverage check.
     - `data/analysis/risk_policy.json`
     - **Two-sided evidence & under-crediting check:** Audit **both** failure
       modes equally:
