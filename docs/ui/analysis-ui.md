@@ -45,7 +45,11 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       first valuation swipe does not stall on a fetch; entries are replaced, not
       duplicated, when the symbol list is re-registered.
     - Swiping on `#analysisSection` navigates the carousel; two-finger pinch is
-      ignored there (pinch only resizes the plot timeline).
+      ignored there. On the plot pane, pinch/spread cycles `chartDateRange`
+      through the 3-step ladder: all-time (`{ from: null, to: null }`) ↔ default
+      (`INITIAL_CHART_DATE_RANGE`) ↔ YTD (`${year}-01-01` to `null`), one step
+      per gesture; boundary gestures are no-ops, and custom ranges spread to YTD
+      and pinch to all-time.
     - A valuation entry sets `activeChart = null` and reveals
       `#analysisSection` via `openTickerValuation()` (resetting to `2y` when
       entering from a plot chart and preserving the active horizon when swiping
