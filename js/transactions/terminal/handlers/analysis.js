@@ -78,13 +78,13 @@ export async function prewarmAnalysis() {
  */
 export async function openTickerValuation(symbol, { horizonMode } = {}) {
     const lab = await loadLabModule();
-    const wasVisible = Boolean(getVisibleAnalysisSection());
     const section = await openAnalysisPane(lab);
     if (!section) {
         return null;
     }
     const explicitHorizon = horizonMode === 'full' || horizonMode === '2y' ? horizonMode : null;
-    const resolvedHorizon = explicitHorizon || resolveHorizonMode(lab, '', wasVisible);
+    const preservedHorizon = lab.getActiveAnalysisHorizonMode() === 'full' ? 'full' : '2y';
+    const resolvedHorizon = explicitHorizon || preservedHorizon;
     return lab.showTickerDecision(symbol, { horizonMode: resolvedHorizon });
 }
 

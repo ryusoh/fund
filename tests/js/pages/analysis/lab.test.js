@@ -553,7 +553,7 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(lab.showTickerDecision('UNKNOWN')).toBeNull();
     });
 
-    it('stores valuation touch viewport changes and resets them when the ticker or horizon changes', async () => {
+    it('preserves the shared valuation viewport across ticker and horizon changes', async () => {
         const { root } = await setupLab();
         lab.showTickerDecision('GOOG');
         const canvas = root.querySelector('#decisionChartCanvas');
@@ -578,12 +578,13 @@ describe('analysis lab 2-view controller (WO5)', () => {
                 { clientX: 250, clientY: 100 },
             ]);
             expect(lab.__analysisLabTesting.state.chartViewport.scale).toBe(2);
+            const zoomedViewport = { ...lab.__analysisLabTesting.state.chartViewport };
 
             lab.showTickerDecision('GOOG', { horizonMode: 'full' });
-            expect(lab.__analysisLabTesting.state.chartViewport).toEqual({
-                scale: 1,
-                offsetRatio: 0,
-            });
+            expect(lab.__analysisLabTesting.state.chartViewport).toEqual(zoomedViewport);
+
+            lab.showTickerDecision('ANET');
+            expect(lab.__analysisLabTesting.state.chartViewport).toEqual(zoomedViewport);
         } finally {
             global.requestAnimationFrame = origRaf;
         }

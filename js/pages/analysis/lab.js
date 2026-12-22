@@ -804,7 +804,6 @@ export function showTickerDecision(symbol, { horizonMode = '2y' } = {}) {
     }
     state.activeSymbol = config.symbol;
     state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
-    state.chartViewport = { scale: 1, offsetRatio: 0 };
     toggleSectionVisibility('ticker');
     const snapshot = buildConfigSnapshot(config);
     renderTickerDecision(config, snapshot);

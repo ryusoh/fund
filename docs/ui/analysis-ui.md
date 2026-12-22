@@ -50,16 +50,17 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       around the gesture midpoint; once zoomed, a horizontal one-finger drag
       pans within the available timeline and consumes the gesture so it cannot
       switch charts. Pinching back to 1× re-centers the chart and restores swipe
-      navigation. Switching ticker or horizon resets the viewport. On the plot
+      navigation. The zoom/pan viewport is shared by valuation charts and
+      survives ticker, horizon, and plot-chart transitions. On the plot
       pane, pinch/spread cycles `chartDateRange` through the 3-step ladder:
       all-time (`{ from: null, to: null }`) ↔ default
       (`INITIAL_CHART_DATE_RANGE`) ↔ YTD (`${year}-01-01` to `null`), one step
       per gesture; boundary gestures are no-ops, and custom ranges spread to YTD
       and pinch to all-time.
     - A valuation entry sets `activeChart = null` and reveals
-      `#analysisSection` via `openTickerValuation()` (resetting to `2y` when
-      entering from a plot chart and preserving the active horizon when swiping
-      between valuation charts), i.e. no terminal snapshot is printed. Gate 1
+      `#analysisSection` via `openTickerValuation()` (preserving the active
+      horizon across both valuation and plot-chart transitions), i.e. no
+      terminal snapshot is printed. Gate 1
       (thesis broken) tickers are
       **excluded from the carousel** — no forward valuation to chart, and their
       summary text is a desktop/terminal surface.

@@ -429,12 +429,14 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
             /** @type {any} */ ({ symbol: 'GOOG', text: 'GOOG: HOLD' })
         );
 
-        // Entering from closed resets to 2y even if lab previously held 'full'
+        // Entering from a plot chart preserves the valuation horizon.
         jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('full');
         const snapshot = await openTickerValuation('GOOG');
 
         expect(snapshot).toEqual({ symbol: 'GOOG', text: 'GOOG: HOLD' });
-        expect(labModule.showTickerDecision).toHaveBeenCalledWith('GOOG', { horizonMode: '2y' });
+        expect(labModule.showTickerDecision).toHaveBeenCalledWith('GOOG', {
+            horizonMode: 'full',
+        });
         expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
             false
         );
