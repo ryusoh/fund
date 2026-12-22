@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-21T17:15:41.528233+00:00",
+        "asOf": "2026-12-22T15:20:06.002190+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 141.15,
-        "eps": 9.54,
+        "price": 135.7304,
+        "eps": 9.31,
         "forwardEps": 16.6224,
-        "pe": 14.7956,
-        "forwardPe": 8.4915,
+        "pe": 14.579,
+        "forwardPe": 8.1655,
         "pegRatio": 0.15,
         "beta": 2.318,
-        "marketCap": 3387599880192.0,
-        "enterpriseValue": 3351262003200.0,
+        "marketCap": 3257529532416.0,
+        "enterpriseValue": 3356542107648.0,
         "ebitda": 243280003072.0,
         "dividendYield": 0.73,
         "currency": "USD",
-        "fiftyDayAverage": 174.1384,
-        "twoHundredDayAverage": 198.9299,
-        "averageVolume": 226095474.0,
-        "averageDailyVolume10Day": 297754090.0,
+        "fiftyDayAverage": 172.3816,
+        "twoHundredDayAverage": 198.748,
+        "averageVolume": 228369676.0,
+        "averageDailyVolume10Day": 288614490.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 118.25,
-        "marketDataUpdatedAt": "2026-12-21T17:15:32.158070+00:00",
-        "evToEbitda": 13.7753,
+        "marketDataUpdatedAt": "2026-12-22T15:19:55.790719+00:00",
+        "evToEbitda": 13.797,
         "nextEarningsDate": "2026-11-17",
         "consensusEpsCagr2y": 0.9883,
         "netShareChange3y": -0.0074,
@@ -68,7 +68,7 @@
             "currentPePercentile": 0.01
         },
         "insiderActivity": {
-            "asOf": "2026-12-21",
+            "asOf": "2026-12-22",
             "buys90d": 0,
             "sells90d": 19,
             "netShares90d": -68353.0,
@@ -122,7 +122,7 @@
         }
     },
     "risk": {
-        "volatility": 0.5485,
+        "volatility": 0.5489,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -246,12 +246,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.2032,
-        "expectedMultiple": 2.522,
+        "expectedCagr": 0.2127,
+        "expectedMultiple": 2.6227,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.3596,
-            "scaledKelly": 0.1259
+            "fullKelly": 0.3877,
+            "scaledKelly": 0.1357
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

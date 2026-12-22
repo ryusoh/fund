@@ -4,7 +4,7 @@
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T01:36:43.300453+00:00",
+        "asOf": "2026-12-22T15:19:18.550166+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -33,26 +33,26 @@
     },
     "market": {
         "currency": "USD",
-        "price": 399.79,
-        "eps": 9.36,
-        "forwardEps": 30.6871,
-        "pe": 42.7126,
-        "forwardPe": 13.028,
+        "price": 381.57,
+        "eps": 9.31,
+        "forwardEps": 30.8086,
+        "pe": 40.985,
+        "forwardPe": 12.3852,
         "pegRatio": 0.95,
         "beta": 1.503,
-        "marketCap": 1912585977856.0,
+        "marketCap": 1825421918208.0,
         "enterpriseValue": 1941359820800.0,
         "ebitda": 63881998336.0,
         "dividendYield": 0.74,
-        "fiftyDayAverage": 334.775,
-        "twoHundredDayAverage": 368.2433,
-        "averageVolume": 28925177.0,
-        "averageDailyVolume10Day": 45110040.0,
+        "fiftyDayAverage": 335.54,
+        "twoHundredDayAverage": 368.5898,
+        "averageVolume": 29059117.0,
+        "averageDailyVolume10Day": 45758580.0,
         "fiftyTwoWeekHigh": 495.0,
         "fiftyTwoWeekLow": 278.0,
-        "marketDataUpdatedAt": "2026-12-22T01:36:22.269598+00:00",
+        "marketDataUpdatedAt": "2026-12-22T15:19:09.396208+00:00",
         "nextEarningsDate": "2027-03-03",
-        "consensusEpsCagr2y": 1.6184,
+        "consensusEpsCagr2y": 1.6287,
         "consensus": {
             "fy0": {
                 "epsAvg": 19.7517,
@@ -116,18 +116,18 @@
             "fcf": 33.0
         },
         "historicalMultiples": {
-            "peMedian": 82.61,
-            "peP25": 65.24,
-            "peP75": 103.83,
-            "peP90": 158.83,
-            "sampleCount": 104,
-            "currentPePercentile": 0.135
+            "peMedian": 82.41,
+            "peP25": 64.77,
+            "peP75": 103.06,
+            "peP90": 158.79,
+            "sampleCount": 105,
+            "currentPePercentile": 0.048
         }
     },
     "risk": {
         "estimateSource": "historical",
         "correlations": null,
-        "volatility": 0.4968
+        "volatility": 0.4986
     },
     "position": {
         "shares": 0,
@@ -197,12 +197,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.131,
-        "expectedMultiple": 1.8503,
+        "expectedCagr": 0.1416,
+        "expectedMultiple": 1.9386,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.221,
-            "scaledKelly": 0.0774
+            "fullKelly": 0.2581,
+            "scaledKelly": 0.0903
         }
     },
     "belief_state": {

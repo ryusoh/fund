@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-21T17:15:56.284770+00:00",
-  "asOf": "2026-12-21",
+  "generatedAt": "2026-12-22T15:20:21.410315+00:00",
+  "asOf": "2026-12-22",
   "consecutiveEdgarErrors": {},
   "alerts": [
     {
@@ -8,16 +8,16 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 30.9% breaches cap (FAIR)",
-      "detail": "weight 30.9% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
+      "title": "ANET weight 31.1% breaches cap (FAIR)",
+      "detail": "weight 31.1% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
       "severity": "WARN",
       "category": "sizing",
       "ticker": "PDD",
-      "title": "PDD weight 17.9% breaches cap (BUY)",
-      "detail": "weight 17.9% exceeds cap 15% + deadband 1.5% (zone: BUY)"
+      "title": "PDD weight 17.7% breaches cap (BUY)",
+      "detail": "weight 17.7% exceeds cap 15% + deadband 1.5% (zone: BUY)"
     },
     {
       "id": "CAP_POLICY_DRIFT:ANET",
@@ -25,7 +25,7 @@
       "category": "sizing",
       "ticker": "ANET",
       "title": "ANET cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 13.5% (25% x -54%) > 10%+2%"
+      "detail": "bear NAV hit 13.2% (25% x -53%) > 10%+2%"
     },
     {
       "id": "INSIDER_CLUSTER:TSM",
@@ -33,7 +33,7 @@
       "category": "insider",
       "ticker": "TSM",
       "title": "TSM Form 4 cluster buy (25 insiders / 90d)",
-      "detail": "buys90d=26, sells90d=0 (asOf 2026-12-21)"
+      "detail": "buys90d=26, sells90d=0 (asOf 2026-12-22)"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
