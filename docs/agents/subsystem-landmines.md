@@ -16,7 +16,11 @@ that subsystem.
   is static between content changes, and `.chart-overlay` must stay
   filter-free. `make chart-crosshair-check` gates the layer;
   `make chart-mobile-check` gates the swipe activation path (below 768px the
-  terminal is hidden, so `plot`-only loading is bypassed).
+  terminal is hidden, so `plot`-only loading is bypassed). Touch-gesture
+  surfaces also need `-webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;` alongside `touch-action: none` to block
+  mobile long-press selection boxes (`.analysis-pane .decision-note` explicitly
+  keeps `user-select: text`).
 - **Calendar renderer migration** (Cal-Heatmap → DOM/CSS behind a flag) →
   `docs/ui/calendar-renderer-migration.md`, before touching
   `js/pages/calendar/` or `js/ui/cal-heatmap-src/`.

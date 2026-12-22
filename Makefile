@@ -306,7 +306,7 @@ check-md:
 	$(call NODE_BIN,markdownlint-cli2) --fix $(FILES)
 	$(MAKE) docs-check
 
-# Scoped fast JS gate (eslint --fix + prettier --check + whitelist tsc + test-type ratchet):
+# Scoped fast JS gate (eslint --fix + prettier --write + whitelist tsc + test-type ratchet):
 #   make check-js FILES="js/pages/analysis/lab.js tests/js/pages/analysis/lab.test.js"
 check-js:
 	@test -n "$(FILES)" || { echo "Usage: make check-js FILES='js/... tests/js/...'"; exit 2; }
