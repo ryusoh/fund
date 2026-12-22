@@ -34,6 +34,13 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
   substituting vendor `market.forwardEps`.
 - **Primary-source anchor:** verify empirical SEC claims via the confirm pass
   (confidence ≥ 0.60 with primary text spans) before promoting them.
+- **Public primary sources only:** Git-tracked research dossiers,
+  `docs/thesis/<TICKER>.md`, `decision_journal`, and `*.evidence.jsonl` must cite
+  primary filings, official regulatory releases, or corroborated public press
+  deep-links — never social/UGC URLs (`xueqiu.com`, `mp.weixin.qq.com`,
+  `bilibili.com`, `zhihu.com`, `x.com`, `reddit.com`, `substack.com`), user
+  IDs, or author handles (`SOURCE_HYGIENE_GUARD`), and never bare domain
+  homepages on new evidence rows (`EVIDENCE_BARE_HOMEPAGE`).
 - **Human-owned risk boundaries:** `data/analysis/risk_policy.json` and
   `position.constraints.maxWeight` are human-owned and must remain untouched
   during `/thesis-update` (enforced by `scripts/analysis/verify_thesis.py`). When
@@ -169,6 +176,13 @@ shrink the anchor):
    record date), and `valid_to` (`null` while active; set `valid_to` when
    later evidence supersedes a record so history stays append-only), and keep
    a trailing newline at EOF (`end-of-file-fixer` / `test_evidence_jsonl.py`).
+   When new evidence shifts growth or valuation expectations, ensure scenarios
+   carry prior sigmas (`epsCagrSigma`, `nearTermCagrSigma`, `exitPeSigma`), log
+   deep-linked numerical observations (`scenarioId`, `parameter`, `estimate`,
+   `standardError`, `independenceGroup`), run
+   `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02`,
+   adopt the posterior into `<TICKER>.json`, and stamp absorbed rows with
+   `"incorporated_at": "<YYYY-MM-DD>"` so future runs do not double-count them.
 
 ### 4. Deterministic Gate & Blind Checker Pass
 

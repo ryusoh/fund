@@ -1229,3 +1229,94 @@ def test_two_stage_driver_checkpoint_terminal_peg_and_horizon_tier_checks() -> N
     cfg["market"]["fcfConversion"] = 0.50
     cfg["market"]["sbcAdjustedFcfPerShare"] = 1.80
     assert verify_thesis.check_terminal_peg_consistency(cfg)["status"] == "WARN"
+
+
+def test_check_source_hygiene_social_and_bare_homepages(tmp_path: Path) -> None:
+    thesis_dir = tmp_path / "docs" / "thesis"
+    research_dir = tmp_path / "docs" / "research" / "tickers"
+    thesis_dir.mkdir(parents=True)
+    research_dir.mkdir(parents=True)
+    (thesis_dir / "XYZ.md").write_text(
+        "# XYZ\n\nSee https://www.xueqiu.com/12345/67890 for notes.\n", encoding="utf-8"
+    )
+    (research_dir / "xyz-note.md").write_text("# Clean dossier\n", encoding="utf-8")
+
+    cfg = {
+        "symbol": "XYZ",
+        "decision_journal": [
+            {"date": "2026-12-22", "artifact_path": "docs/research/tickers/xyz-note.md"}
+        ],
+    }
+    legacy_row = {
+        "date": "2026-01-01",
+        "claim": "Old note",
+        "source_url": "https://investor.example.com",
+        "direction": "neutral",
+        "strength": 0.5,
+        "valid_to": None,
+    }
+    social_row = {
+        "date": "2026-12-22",
+        "claim": "Community post on mp.weixin.qq.com/s/abc",
+        "source_url": "https://www.xueqiu.com/123/456",
+        "direction": "neutral",
+        "strength": 0.5,
+        "valid_to": None,
+    }
+    social_check, homepage_check = verify_thesis.check_source_hygiene(
+        "XYZ",
+        cfg,
+        [legacy_row, social_row],
+        baseline_evidence=[legacy_row],
+        repo_root=tmp_path,
+    )
+    assert social_check["gate"] == "SOURCE_HYGIENE_GUARD"
+    assert social_check["status"] == "FAIL"
+    assert social_check["severity"] == "HARD"
+    assert "xueqiu.com" in social_check["detail"]
+    assert "docs/thesis/XYZ.md" in social_check["detail"]
+    assert homepage_check["status"] == "PASS"
+
+    # Clean thesis + bare homepage on new structured parameter row -> HARD FAIL
+    (thesis_dir / "XYZ.md").write_text("# XYZ\n\nPrimary filing only.\n", encoding="utf-8")
+    param_bare = {
+        "date": "2026-12-22",
+        "claim": "Structured obs",
+        "source_url": "https://www.chinatax.gov.cn",
+        "direction": "bullish",
+        "strength": 0.6,
+        "parameter": "epsCagr",
+        "valid_to": None,
+    }
+    social_ok, param_hp = verify_thesis.check_source_hygiene(
+        "XYZ",
+        cfg,
+        [legacy_row, param_bare],
+        baseline_evidence=[legacy_row],
+        repo_root=tmp_path,
+    )
+    assert social_ok["status"] == "PASS"
+    assert param_hp["status"] == "FAIL"
+    assert param_hp["severity"] == "HARD"
+
+    # Bare homepage on new non-parameter row -> WARN
+    plain_bare = dict(legacy_row, date="2026-12-22", source_url="https://www.news.cn")
+    _, plain_hp = verify_thesis.check_source_hygiene(
+        "XYZ",
+        cfg,
+        [legacy_row, plain_bare],
+        baseline_evidence=[legacy_row],
+        repo_root=tmp_path,
+    )
+    assert plain_hp["status"] == "WARN"
+    assert plain_hp["severity"] == "WARN"
+
+    # Legacy baseline bare homepage alone -> PASS
+    _, legacy_hp = verify_thesis.check_source_hygiene(
+        "XYZ",
+        cfg,
+        [legacy_row],
+        baseline_evidence=[legacy_row],
+        repo_root=tmp_path,
+    )
+    assert legacy_hp["status"] == "PASS"

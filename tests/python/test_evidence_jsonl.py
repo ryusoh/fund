@@ -6,7 +6,11 @@ import json
 import re
 from pathlib import Path
 
-from scripts.analysis.provenance import scan_forbidden_keys, validate_artifact_path
+from scripts.analysis.provenance import (
+    find_social_source_url,
+    scan_forbidden_keys,
+    validate_artifact_path,
+)
 
 ANALYSIS_DIR = Path(__file__).resolve().parents[2] / "data" / "analysis"
 ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -47,6 +51,14 @@ def test_evidence_jsonl_files_are_strict_jsonl() -> None:
             assert (
                 isinstance(obj.get("source_url"), str) and obj["source_url"].strip()
             ), f"{path.name}:{idx} missing non-empty source_url"
+            social_host = find_social_source_url(obj.get("source_url"))
+            assert (
+                social_host is None
+            ), f"{path.name}:{idx} forbidden social/UGC source_url host: {social_host}"
+            if "incorporated_at" in obj and obj["incorporated_at"] is not None:
+                assert ISO_DATE_RE.match(
+                    str(obj["incorporated_at"])
+                ), f"{path.name}:{idx} invalid incorporated_at: {obj['incorporated_at']!r}"
             forbidden = scan_forbidden_keys(obj)
             assert not forbidden, f"{path.name}:{idx} {forbidden}"
             if "artifact_path" in obj and obj["artifact_path"] is not None:

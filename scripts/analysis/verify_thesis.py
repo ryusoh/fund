@@ -30,7 +30,10 @@ from scripts.analysis.belief_gap import (
 )
 from scripts.analysis.calibration_report import _effective_eps, compute_brier_summary
 from scripts.analysis.provenance import (
+    find_social_source_url,
+    is_bare_homepage_url,
     scan_forbidden_keys,
+    scan_social_source_text,
     validate_artifact_path,
     validate_thesis_commit,
 )
@@ -1006,6 +1009,121 @@ def _collect_journal_provenance_errors(
     return errors
 
 
+def _collect_doc_social_hits(
+    ticker: str,
+    config: dict[str, Any],
+    repo_root: Path,
+) -> list[str]:
+    hits: list[str] = []
+    thesis_path = repo_root / "docs" / "thesis" / f"{ticker.upper()}.md"
+    if thesis_path.is_file():
+        found = scan_social_source_text(thesis_path.read_text(encoding="utf-8"))
+        if found:
+            hits.append(f"docs/thesis/{ticker.upper()}.md: {', '.join(found)}")
+
+    seen_artifacts: set[str] = set()
+    journal = config.get("decision_journal")
+    if isinstance(journal, list):
+        for entry in journal:
+            rel = entry.get("artifact_path") if isinstance(entry, dict) else None
+            if not isinstance(rel, str) or not rel or rel in seen_artifacts:
+                continue
+            seen_artifacts.add(rel)
+            if validate_artifact_path(rel, repo_root=repo_root) is None:
+                found = scan_social_source_text((repo_root / rel).read_text(encoding="utf-8"))
+                if found:
+                    hits.append(f"{rel}: {', '.join(found)}")
+    return hits
+
+
+def _collect_evidence_social_hits(evidence_records: list[dict[str, Any]]) -> list[str]:
+    hits: list[str] = []
+    for idx, rec in enumerate(evidence_records, start=1):
+        host = find_social_source_url(rec.get("source_url"))
+        if host is not None:
+            hits.append(f"evidence[{idx}] source_url host {host!r}")
+        claim_hits = scan_social_source_text(str(rec.get("claim") or ""))
+        if claim_hits:
+            hits.append(f"evidence[{idx}] claim: {', '.join(claim_hits)}")
+    return hits
+
+
+def _check_bare_homepage_urls(
+    evidence_records: list[dict[str, Any]],
+    baseline_evidence: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    candidates = (
+        _find_new_evidence_records(evidence_records, baseline_evidence)
+        if baseline_evidence is not None
+        else [
+            r
+            for r in evidence_records
+            if _is_valid_active_evidence(r) and r.get("parameter") is not None
+        ]
+    )
+    param_hits: list[str] = []
+    plain_hits: list[str] = []
+    for rec in candidates:
+        if not _is_valid_active_evidence(rec):
+            continue
+        url = rec.get("source_url")
+        if is_bare_homepage_url(url):
+            label = f"{url} ({rec.get('date')})"
+            if rec.get("parameter") is not None:
+                param_hits.append(label)
+            else:
+                plain_hits.append(label)
+
+    if param_hits:
+        return _make_check(
+            "EVIDENCE_BARE_HOMEPAGE",
+            "FAIL",
+            "HARD",
+            f"structured parameter evidence uses bare homepage URL(s): {', '.join(param_hits)}",
+        )
+    if plain_hits:
+        return _make_check(
+            "EVIDENCE_BARE_HOMEPAGE",
+            "WARN",
+            "WARN",
+            f"new evidence uses bare homepage URL(s): {', '.join(plain_hits)}",
+        )
+    return _make_check(
+        "EVIDENCE_BARE_HOMEPAGE",
+        "PASS",
+        "WARN",
+        "all new/structured evidence source_urls are deep-links",
+    )
+
+
+def check_source_hygiene(
+    ticker: str,
+    config: dict[str, Any],
+    evidence_records: list[dict[str, Any]],
+    *,
+    baseline_evidence: list[dict[str, Any]] | None = None,
+    repo_root: Path = ROOT,
+) -> list[dict[str, Any]]:
+    """Enforce primary-source hygiene: block social/UGC hosts and bare homepage URLs."""
+    social_hits = _collect_evidence_social_hits(evidence_records)
+    social_hits.extend(_collect_doc_social_hits(ticker, config, repo_root))
+    if social_hits:
+        social_check = _make_check(
+            "SOURCE_HYGIENE_GUARD",
+            "FAIL",
+            "HARD",
+            f"forbidden social/UGC source reference(s): {'; '.join(social_hits)}",
+        )
+    else:
+        social_check = _make_check(
+            "SOURCE_HYGIENE_GUARD",
+            "PASS",
+            "HARD",
+            "zero social/UGC source URLs in evidence, thesis, or linked research docs",
+        )
+    return [social_check, _check_bare_homepage_urls(evidence_records, baseline_evidence)]
+
+
 def check_provenance_privacy(
     config: dict[str, Any],
     evidence_records: list[dict[str, Any]],
@@ -1761,6 +1879,13 @@ def verify_ticker(
             config,
             current_evidence,
             evidence_parse_errors=evid_parse_errors,
+            repo_root=repo_root,
+        ),
+        *check_source_hygiene(
+            sym,
+            config,
+            current_evidence,
+            baseline_evidence=base_evid,
             repo_root=repo_root,
         ),
         check_calibration_overconfidence(

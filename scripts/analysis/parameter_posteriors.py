@@ -127,6 +127,16 @@ def _observation_from_row(
     if not _is_active_evidence(record):
         return None, _skip_diagnostic(row, "INACTIVE_OR_INVALID_EVIDENCE")
 
+    incorporated_at = record.get("incorporated_at")
+    if incorporated_at is not None:
+        if not isinstance(incorporated_at, str) or not ISO_DATE_RE.fullmatch(incorporated_at):
+            return None, _skip_diagnostic(row, "INVALID_INCORPORATED_AT")
+        try:
+            date.fromisoformat(incorporated_at)
+        except ValueError:
+            return None, _skip_diagnostic(row, "INVALID_INCORPORATED_AT")
+        return None, _skip_diagnostic(row, "ALREADY_INCORPORATED")
+
     parameter = record.get("parameter")
     if parameter is None:
         return None, _skip_diagnostic(row, "MISSING_PARAMETER")

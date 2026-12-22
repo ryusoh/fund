@@ -14,6 +14,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
@@ -24,7 +25,60 @@ DEFAULT_SESSION_INDEX = ROOT / ".agents" / "state" / "session_index.json"
 
 COMMIT_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
 FORBIDDEN_PUBLIC_KEYS = frozenset({"session_id", "agent_provider", "resume_hint"})
+FORBIDDEN_SOCIAL_HOSTS = frozenset(
+    {
+        "xueqiu.com",
+        "mp.weixin.qq.com",
+        "weixin.qq.com",
+        "bilibili.com",
+        "zhihu.com",
+        "weibo.com",
+        "xiaohongshu.com",
+        "reddit.com",
+        "twitter.com",
+        "x.com",
+        "substack.com",
+    }
+)
+SOCIAL_HOST_TEXT_RE = re.compile(
+    r"(?:https?://)?(?:[\w-]+\.)?(?:"
+    + "|".join(re.escape(h) for h in sorted(FORBIDDEN_SOCIAL_HOSTS))
+    + r")(?:/|\b)",
+    re.IGNORECASE,
+)
 VALID_PROVIDERS = frozenset({"antigravity", "claude-code", "kimi", "codex"})
+
+
+def find_social_source_url(url: Any) -> str | None:
+    """Return the matched forbidden social/UGC host if url points to one."""
+    if not isinstance(url, str) or not url.strip():
+        return None
+    hostname = (urlparse(url.strip()).hostname or "").lower()
+    for host in FORBIDDEN_SOCIAL_HOSTS:
+        if hostname == host or hostname.endswith(f".{host}"):
+            return host
+    return None
+
+
+def scan_social_source_text(text: str) -> list[str]:
+    """Return sorted unique social/UGC host references found inside prose text."""
+    return sorted({m.lower().rstrip("/") for m in SOCIAL_HOST_TEXT_RE.findall(text)})
+
+
+def is_bare_homepage_url(url: Any) -> bool:
+    """Return True when url is an http(s) origin without a deep-link path, query, or fragment."""
+    if not isinstance(url, str):
+        return False
+    stripped = url.strip()
+    if not stripped.startswith(("http://", "https://")):
+        return False
+    parsed = urlparse(stripped)
+    return (
+        bool(parsed.hostname)
+        and parsed.path.strip("/") == ""
+        and not parsed.query
+        and not parsed.fragment
+    )
 
 
 def validate_artifact_path(path_value: Any, repo_root: Path = ROOT) -> str | None:
@@ -109,6 +163,12 @@ def _validate_evidence_jsonl(path: Path, repo_root: Path) -> list[str]:
             continue
         for hit in scan_forbidden_keys(obj):
             errors.append(f"{path.name}:{idx}: {hit}")
+        if isinstance(obj, dict):
+            social_host = find_social_source_url(obj.get("source_url"))
+            if social_host is not None:
+                errors.append(
+                    f"{path.name}:{idx}: forbidden social/UGC source_url host {social_host!r}"
+                )
         if isinstance(obj, dict) and "artifact_path" in obj and obj["artifact_path"] is not None:
             err = validate_artifact_path(obj["artifact_path"], repo_root=repo_root)
             if err:

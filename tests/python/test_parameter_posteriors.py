@@ -389,3 +389,18 @@ def test_near_term_cagr_bayesian_update() -> None:
     assert res["status"] == "UPDATED"
     assert res["posterior"]["mean"] == pytest.approx(0.25, abs=1e-6)
     assert res["posterior"]["sigma"] == pytest.approx(0.05 / (2**0.5), abs=1e-6)
+
+
+def test_incorporated_at_skips_absorbed_observation() -> None:
+    report = _report([_evidence(incorporated_at="2026-12-22")])
+    res = _result(report)
+    assert res["status"] == "NO_VALID_EVIDENCE"
+    assert res["posterior"] == {"mean": 0.15, "sigma": 0.05}
+    assert any(d["reason"] == "ALREADY_INCORPORATED" for d in report["diagnostics"])
+
+
+def test_invalid_incorporated_at_is_skipped() -> None:
+    report = _report([_evidence(incorporated_at="bad-date")])
+    res = _result(report)
+    assert res["status"] == "NO_VALID_EVIDENCE"
+    assert any(d["reason"] == "INVALID_INCORPORATED_AT" for d in report["diagnostics"])
