@@ -145,13 +145,14 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.22,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.05,
                 "nearTermCagr": 0.365,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.07
             },
             "valuation": {
                 "exitPe": 28.0,
-                "exitPeSigma": null
+                "exitPeSigma": 4.0
             },
             "notes": "DOJ/SEC/Commerce/Taiwan export-control reviews resolve without crippling product bans or leadership removal; ICFR material weaknesses remediated cleanly; Vera Rubin and Rubin Ultra sustain 70%+ gross margins while CUDA + NVLink + Spectrum-X + Groq/Hugging Face defend hyperscale, sovereign, and enterprise AI share. Operating EPS compounds toward ~$22.59 by FY2032."
         },
@@ -162,13 +163,14 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.0296,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.04,
                 "nearTermCagr": 0.265,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 20.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.0
             },
             "notes": "Near-term Vera Rubin ramp meets Q4 FY27 outlook, then multi-year growth decelerates as custom ASICs (Broadcom XPUs, Google external TPUs, AWS Trainium) and AMD MI400 capture inference workloads and rack-scale BOM + overseas retained-ownership leasing compress gross margins toward ~64-66% (46% net margin). Persistent regulatory/ICFR governance overhang caps exit multiple at 20x.",
             "drivers": {
@@ -234,11 +236,11 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": -0.05,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.04
             },
             "valuation": {
                 "exitPe": 15.0,
-                "exitPeSigma": null
+                "exitPeSigma": 2.5
             },
             "notes": "AI capex digestion hits against $390B supply commitments ($203B due FY28), $74B uncommenced 20-year leases, and $118B guarantees (incl. $105B OpenAI/SB Energy credit backstop); gross margin cracks below 62% under custom-ASIC pricing pressure and overseas retained-ownership leasing; DOJ/BIS/SEC enforcement, material export-control fines/monitorship, or ICFR/restatement shock triggers cyclical de-rating to 15x depressed EPS (~$6.47)."
         }

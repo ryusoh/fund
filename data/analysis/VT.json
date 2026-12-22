@@ -65,11 +65,11 @@
             "macroState": "global_expansion",
             "growth": {
                 "epsCagr": 0.08,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.02
             },
             "valuation": {
                 "exitPe": 25.0,
-                "exitPeSigma": null
+                "exitPeSigma": 2.0
             },
             "notes": "Global productivity super-cycle: strong real growth, healthy inflation, high margins, and supportive valuations."
         },
@@ -80,11 +80,11 @@
             "macroState": "global_normal",
             "growth": {
                 "epsCagr": 0.05,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.015
             },
             "valuation": {
                 "exitPe": 20.0,
-                "exitPeSigma": null
+                "exitPeSigma": 1.5
             },
             "notes": "Decent but not heroic global growth: mid-single-digit nominal EPS and modest valuation mean reversion."
         },
@@ -95,11 +95,11 @@
             "macroState": "global_recession",
             "growth": {
                 "epsCagr": 0.02,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.02
             },
             "valuation": {
                 "exitPe": 15.0,
-                "exitPeSigma": null
+                "exitPeSigma": 1.5
             },
             "notes": "Stagnation & de-rating: low nominal growth, margin pressure, and higher risk premiums compress multiples."
         }

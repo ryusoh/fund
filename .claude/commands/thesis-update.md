@@ -50,9 +50,15 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
 
 ## Protocol
 
-### 1. Gather inputs & confirm facts
+### 1. Gather inputs & confirm facts (Phase A: Price-Blind Fundamental Posterior)
 
-Read `docs/thesis/<TICKER>.md` (especially §4.1 baseline `overrides.eps` rationale before treating an `EPS_OVERRIDE_DRIFT` / `FWD_EPS_DIVERGENCE` flag as stale), `data/analysis/<TICKER>.json`, and
+Except in explicit `/thesis-update <TICKER> gap` mode, complete **Phase A before
+inspecting live `market.price`, `derived.expectedCagr`, `V_buy`, or running
+`belief_gap`** so current price does not anchor parameter estimates toward
+false neutrality. Read `docs/thesis/<TICKER>.md` (especially §4.1 baseline
+`overrides.eps` rationale before treating an `EPS_OVERRIDE_DRIFT` /
+`FWD_EPS_DIVERGENCE` flag as stale), `data/analysis/<TICKER>.json` (scenarios,
+prior sigmas, `belief_state`, `predictions`, `open_questions`), and
 `data/analysis/<TICKER>.evidence.jsonl`, and load active cross-ticker lessons
 from `data/analysis/lessons.jsonl` first (`venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`).
 When revising EPS, `exitPe`, or bear-case durability from a 10-K/10-Q, audit
@@ -61,7 +67,16 @@ non-operating marks, SBC/dilution, and off-balance-sheet obligations, and check
 `venv/bin/python -m scripts.analysis.price_shocks --ticker <TICKER>` when
 triaging sharp post-print moves against the ticker's historical reaction
 function.
-Refresh market data first via `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` when `market.marketDataUpdatedAt` is stale or lags `data/fund_data.json` so dated §8.2 / `decision_journal` snapshots aren't written twice (re-run after editing `scenarios` or `overrides.eps` in Step 3).
+Encode substantive new primary evidence as deep-linked numerical observations
+(`scenarioId`, `parameter`, `estimate`, `standardError`, `independenceGroup`),
+run `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02`,
+and derive any probability shift from outside-view base rates **before** seeing
+price. **Phase B (Market Comparison & Sizing):** only _after_ forming the
+fundamental posterior, run
+`venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` and
+`belief_gap --ticker <TICKER>` + `parameter_proposals --ticker <TICKER>` to
+compare updated intrinsic value against live price (re-run `sync_configs` after
+editing `scenarios` or `overrides.eps` in Step 3).
 Pull new material from the user prompt or SEC filings (including `20-F`/`6-K` for foreign private issuers and `8-K` Exhibit 99.1 earnings releases). When `filings ingest` is skipped/disabled, query `https://data.sec.gov/submissions/CIK<cik10>.json` directly with `User-Agent` (`market.insiderActivity` already filters Form 4 to open-market `P`/`S` trades and tracks Form 144 notices separately — inspect the full 90d/365d window rather than only the newest filings before reconciling counts):
 
 ```bash
@@ -197,15 +212,19 @@ shrink the anchor):
    `TERMINAL_PEG_CONSISTENCY`, `HORIZON_TIER_ALIGNMENT`,
    `TAIL_TRIPLE_COUNT`, `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`,
    `DRIVER_HORIZON_IMPLICIT`, `SCENARIO_EVIDENCE_DIRECTION`,
-   `SCENARIO_CONSENSUS_GAP`, `SCENARIO_EDIT_SHOCK`,
-   `CHECKER_VERDICT_RECORDED`) during the Blind Checker pass. When
-   `SCENARIO_CONSENSUS_GAP` fires, either propose a concrete `prob` / `epsCagr`
-   / `exitPe` diff (and run Blind Checker) or explicitly justify the implied
-   Year 3–5 fade in `decision_journal` — never pass silently with "no changes".
-2. **Blind Checker subagent:** Whenever the update touches `scenarios`,
-   `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`,
-   launch a fresh-context **Blind Checker** subagent (`research` or read-only
-   subagent) with **zero maker reasoning prose** — pass only:
+   `SCENARIO_CONSENSUS_GAP`, `SCENARIO_EDIT_SHOCK`, `PRIOR_SIGMA_MISSING`,
+   `UNABSORBED_EVIDENCE_INERTIA`, `CHECKER_VERDICT_RECORDED`) during the Blind
+   Checker pass. When `SCENARIO_CONSENSUS_GAP` fires, either propose a concrete
+   `prob` / `epsCagr` / `exitPe` diff (and run Blind Checker) or explicitly
+   justify the implied Year 3–5 fade in `decision_journal` — never pass
+   silently with "no changes".
+2. **Blind Checker subagent:** Whenever **(a)** the update touches `scenarios`,
+   `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`, OR
+   **(b)** `UNABSORBED_EVIDENCE_INERTIA` fires (new `strength >= 0.50` evidence
+   or a new research dossier with zero parameter movement — explicitly auditing
+   for price-anchoring / false-neutrality bias), launch a fresh-context **Blind
+   Checker** subagent (`research` or read-only subagent) with **zero maker
+   reasoning prose** — pass only:
     - `git diff data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
       (for brand-new untracked files such as `/watchlist-add`, pass the full file
       contents or `git diff --no-index /dev/null <file>`)

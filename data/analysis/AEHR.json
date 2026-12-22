@@ -146,11 +146,11 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.35,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.08
             },
             "valuation": {
                 "exitPe": 45.0,
-                "exitPeSigma": null
+                "exitPeSigma": 6.0
             },
             "notes": "Wafer-level burn-in becomes standard for AI accelerator reliability screening (lead hyperscaler ramps, second AI supplier converts); SiC recovers on 200mm transition and 800V datacenter power; HBM/memory WLBI lands. Revenue ~$500M by FY2031."
         },
@@ -161,11 +161,11 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.2,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 30.0,
-                "exitPeSigma": null
+                "exitPeSigma": 5.0
             },
             "notes": "Revised FY2027 guide ($150M revenue, at least 20% non-GAAP net margin) met on $109.3M effective backlog and a required $39.0M Q2-Q4 quarterly average; AI burn-in grows but stays concentrated in 1-2 hyperscale customers; SiC slow recovery through the 2027-28 correction; growth decelerates to high-teens after FY2027."
         },
@@ -176,11 +176,11 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": -0.05,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 15.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.0
             },
             "notes": "Most customer POs are cancellable/reschedulable with limited penalties; backlog slips or the revised $150M FY2027 guide is cut; lead AI customer insources or qualifies a competitor; device yield improvements cut burn-in intensity; negative cash conversion persists; SiC glut persists past 2028. Re-rating to cyclical multiple."
         }

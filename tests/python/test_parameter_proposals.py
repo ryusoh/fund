@@ -550,3 +550,74 @@ def test_interactive_cli_eof_and_no_drift(
     )
     assert "Stopped review." in capsys.readouterr().out
     assert json.loads((analysis_dir / "ANET.json").read_text(encoding="utf-8")) == anet_cfg
+
+
+def test_prob_tilt_threshold_and_suppressed_raw_tilt_visibility(tmp_path: Path) -> None:
+    analysis_dir = tmp_path / "analysis"
+    analysis_dir.mkdir()
+    cfg = _make_ticker_config(
+        "TST",
+        price=100.0,
+        eps=5.0,
+        probs=(0.20, 0.55, 0.25),
+        fy1_eps=None,
+    )
+    (analysis_dir / "TST.json").write_text(json.dumps(cfg), encoding="utf-8")
+
+    # ~0.18 tilt yields a 2pp shift -> changed=True under 0.02 threshold
+    (analysis_dir / "TST.evidence.jsonl").write_text(
+        json.dumps(
+            {
+                "date": "2026-12-20",
+                "claim": "Bullish catalyst",
+                "source_url": "https://example.com/a",
+                "direction": "bullish",
+                "strength": 0.9,
+                "valid_to": None,
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "date": "2026-12-20",
+                "claim": "Second bullish catalyst",
+                "source_url": "https://example.com/b",
+                "direction": "bullish",
+                "strength": 0.9,
+                "valid_to": None,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    prop_2pp = parameter_proposals.propose_ticker_parameters(
+        "TST", {"TST": cfg}, {}, analysis_dir=analysis_dir, as_of=date(2026, 12, 22)
+    )
+    p2 = prop_2pp["probabilities"]
+    assert p2["changed"] is True
+    assert p2["suppressed"] is False
+    assert p2["proposed"] == p2["rawTilted"]
+
+    # Tiny tilt yields a 1pp shift -> suppressed=True, rawTilted visible in card output
+    (analysis_dir / "TST.evidence.jsonl").write_text(
+        json.dumps(
+            {
+                "date": "2026-12-20",
+                "claim": "Mild bullish note",
+                "source_url": "https://example.com/c",
+                "direction": "bullish",
+                "strength": 0.6,
+                "valid_to": None,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    prop_1pp = parameter_proposals.propose_ticker_parameters(
+        "TST", {"TST": cfg}, {}, analysis_dir=analysis_dir, as_of=date(2026, 12, 22)
+    )
+    p1 = prop_1pp["probabilities"]
+    assert p1["changed"] is False
+    assert p1["suppressed"] is True
+    card = parameter_proposals.format_proposal_report(prop_1pp)
+    assert "raw_tilt=" in card

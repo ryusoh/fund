@@ -148,13 +148,14 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.18,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.05,
                 "nearTermCagr": 0.65,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.07
             },
             "valuation": {
                 "exitPe": 26.0,
-                "exitPeSigma": null
+                "exitPeSigma": 4.0
             },
             "notes": "Two years of 65% non-GAAP EPS growth exceed FY2028 consensus as custom XPUs scale across four-plus hyperscalers and frontier labs, Tomahawk 6 / Jericho 4 / scale-up Ethernet ramp cleanly, operating leverage offsets pass-through rack gross margin dilution, SPE/RVG financing clears without credit losses, and VMware VCF sustains low-double-digit ARR expansion post-TFC normalization; 18% Years 3-5 fade and 26x exit P/E reflect durable high-ROIC leadership tempered by multi-trillion scale and hardware mix."
         },
@@ -165,13 +166,14 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.1,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.04,
                 "nearTermCagr": 0.5,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 20.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.0
             },
             "notes": "Strong two-year 50% non-GAAP EPS growth captures most of the committed RPO ramp while applying a modest haircut to FY2028 consensus for rack pass-through gross margin dilution, Singapore global minimum tax, and post-TFC software deceleration; Years 3-5 fade to 10% as custom-silicon dual-sourcing and AI capex normalization temper growth, while VMware cash flows, networking silicon dominance, and buybacks support a 20x exit P/E bounded by SBC, leverage, and off-balance-sheet RVG credit exposure."
         },
@@ -182,13 +184,14 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": -0.05,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.04,
                 "nearTermCagr": 0.2,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 15.0,
-                "exitPeSigma": null
+                "exitPeSigma": 2.5
             },
             "notes": "Near-term backlog supports 20% annualized two-year EPS growth before hyperscaler capex digestion collides with FY2028 unconditional supply commitments, rack BOM pass-through and customer dual-sourcing push gross margins lower, Infrastructure Software stalls post-TFC pull-forward amid EU remedies/churn, and partial vendor-financing RVG/loan reserves weigh on owner earnings; -5% Years 3-5 EPS fade and 15x exit P/E reflect cyclical hardware re-rating without assuming an extreme catastrophic wipeout."
         }

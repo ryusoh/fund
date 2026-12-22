@@ -148,13 +148,14 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.45,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.08,
                 "nearTermCagr": 0.65,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.1
             },
             "valuation": {
                 "exitPe": 30.0,
-                "exitPeSigma": null
+                "exitPeSigma": 5.0
             },
             "notes": "Custom silicon and scale-up/scale-out optics exceed the current FY2028 outlook, Celestial/XConn/Lumentum execute, and operating leverage produces durable per-share economics despite warrants and SBC. Two years of 65% EPS growth exceed the dated analyst-high region, followed by 45% annual growth and a 30x terminal P/E requiring still-exceptional terminal growth and returns."
         },
@@ -165,13 +166,14 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.18,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.06,
                 "nearTermCagr": 0.540849258804,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.08
             },
             "valuation": {
                 "exitPe": 22.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.5
             },
             "notes": "The exact two-year EPS CAGR reaches dated FY2028 vendor consensus from sourced trailing non-GAAP EPS, followed by a deliberate 18% annual fade as customer programs normalize and warrants, SBC, acquisition dilution, and supply commitments constrain per-share owner earnings. Interconnect/custom execution remains sound, supporting a 22x terminal P/E without extrapolating S-4 projections."
         },
@@ -182,13 +184,14 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": -0.05,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.06,
                 "nearTermCagr": 0.35,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.08
             },
             "valuation": {
                 "exitPe": 14.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.0
             },
             "notes": "Near-term demand remains strong, but customer programs, pricing, or integration disappoint after capacity is committed. Warrant revenue reductions, recurring SBC, acquisition dilution, customer concentration, and supply commitments compress per-share economics; EPS declines 5% annually after 35% near-term growth, and a 14x terminal P/E reflects lower quality and cyclical normalization without embedding an extreme catastrophe."
         }

@@ -125,11 +125,11 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.52,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.08
             },
             "valuation": {
                 "exitPe": 40.0,
-                "exitPeSigma": null
+                "exitPeSigma": 6.0
             },
             "notes": "OpenAI 750MW deploys on schedule and the 1.25GW option is exercised; AWS Bedrock ramp + AMD disaggregation make Cerebras the default fast-decode layer; RPO ($25.4B) converts on schedule. Revenue ~$9B by 2031 at ~25% core net margin -> EPS ~$8; 40x exit for the category-defining inference franchise."
         },
@@ -140,11 +140,11 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.27,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 30.0,
-                "exitPeSigma": null
+                "exitPeSigma": 5.0
             },
             "notes": "The committed 750MW OpenAI tranches and initial AWS lease deliver; the 2GW option lapses; inference pricing erodes as GPU decode improves. Revenue ~$4.5B by 2031 at ~18% core net margin -> EPS ~$3.3; 30x exit as growth normalizes post-2028."
         },
@@ -155,11 +155,11 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": -0.1,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 18.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.0
             },
             "notes": "SemiAnalysis thesis confirmed: OpenAI shifts future decode to Nvidia GPUs; an MRA tranche miss triggers termination rights and WC-loan acceleration; RPO impairs. Fixed-cost data-center leases (~$2.25B signed, not commenced) bite; revenue stalls near $1.5B; re-rating to a sub-scale hardware multiple. EPS ~$0.6 by 2031."
         }

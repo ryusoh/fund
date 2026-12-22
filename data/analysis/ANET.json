@@ -145,13 +145,14 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.25,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.05,
                 "nearTermCagr": 0.3301,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.07
             },
             "valuation": {
                 "exitPe": 48.0,
-                "exitPeSigma": null
+                "exitPeSigma": 5.0
             },
             "notes": "Ethernet becomes default AI fabric; Arista is leading AI Ethernet vendor with strong AI share, solid classic DC growth, and accelerating campus; margins stay best-in-class."
         },
@@ -162,13 +163,14 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.0883,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.04,
                 "nearTermCagr": 0.2301,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 32.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.5
             },
             "notes": "AI networking is large but shared among ANET/NVDA/Cisco/ODMs; classic DC grows ~10–12%; campus grows mid-teens; margins normalize slightly below peak but remain strong.",
             "drivers": {
@@ -250,11 +252,11 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": 0.05,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.04
             },
             "valuation": {
                 "exitPe": 20.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.0
             },
             "notes": "Hyperscaler capex slows after AI boom; NVDA/white-box/in-house designs take share; campus penetration disappoints; Arista becomes a slow-growing cyclical with some margin compression."
         }

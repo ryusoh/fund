@@ -1320,3 +1320,98 @@ def test_check_source_hygiene_social_and_bare_homepages(tmp_path: Path) -> None:
         repo_root=tmp_path,
     )
     assert legacy_hp["status"] == "PASS"
+
+
+def test_prior_sigma_coverage_and_unabsorbed_evidence_inertia() -> None:
+    cfg_missing = {
+        "symbol": "XYZ",
+        "belief_state": {"thesis_intact_probability": 0.6},
+        "scenarios": [
+            {
+                "id": "base",
+                "prob": 1.0,
+                "growth": {"epsCagr": 0.1, "nearTermCagr": 0.15, "epsCagrSigma": 0.03},
+                "valuation": {"exitPe": 20.0, "exitPeSigma": None},
+            }
+        ],
+        "decision_journal": [],
+    }
+    miss_chk = verify_thesis.check_prior_sigma_coverage(cfg_missing)
+    assert miss_chk["gate"] == "PRIOR_SIGMA_MISSING"
+    assert miss_chk["status"] == "WARN"
+    assert "base.exitPeSigma" in miss_chk["detail"]
+    assert "base.nearTermCagrSigma" in miss_chk["detail"]
+
+    cfg_full = {
+        "symbol": "XYZ",
+        "belief_state": {"thesis_intact_probability": 0.6},
+        "scenarios": [
+            {
+                "id": "base",
+                "prob": 1.0,
+                "growth": {
+                    "epsCagr": 0.1,
+                    "nearTermCagr": 0.15,
+                    "epsCagrSigma": 0.03,
+                    "nearTermCagrSigma": 0.04,
+                },
+                "valuation": {"exitPe": 20.0, "exitPeSigma": 2.0},
+            }
+        ],
+        "decision_journal": [],
+    }
+    assert verify_thesis.check_prior_sigma_coverage(cfg_full)["status"] == "PASS"
+
+    # Without baseline -> SKIP
+    assert verify_thesis.check_unabsorbed_evidence_inertia(cfg_full, [])["status"] == "SKIP"
+
+    strong_row = {
+        "date": "2026-12-22",
+        "claim": "Major new finding",
+        "source_url": "https://example.com/filing",
+        "direction": "bullish",
+        "strength": 0.7,
+        "valid_to": None,
+    }
+    # Strong new evidence with zero scenario/TIP movement -> WARN
+    assert (
+        verify_thesis.check_unabsorbed_evidence_inertia(
+            cfg_full, [strong_row], baseline_config=cfg_full, baseline_evidence=[]
+        )["status"]
+        == "WARN"
+    )
+    # New docs/research artifact with zero movement -> WARN
+    cfg_with_dossier = dict(
+        cfg_full,
+        decision_journal=[{"date": "2026-12-22", "artifact_path": "docs/research/tickers/xyz.md"}],
+    )
+    assert (
+        verify_thesis.check_unabsorbed_evidence_inertia(
+            cfg_with_dossier, [], baseline_config=cfg_full, baseline_evidence=[]
+        )["status"]
+        == "WARN"
+    )
+    # Structured numerical likelihood logged -> PASS
+    num_row = dict(strong_row, parameter="epsCagr")
+    assert (
+        verify_thesis.check_unabsorbed_evidence_inertia(
+            cfg_full, [num_row], baseline_config=cfg_full, baseline_evidence=[]
+        )["status"]
+        == "PASS"
+    )
+    # thesis_intact_probability changed -> PASS
+    cfg_tip_changed = dict(cfg_full, belief_state={"thesis_intact_probability": 0.65})
+    assert (
+        verify_thesis.check_unabsorbed_evidence_inertia(
+            cfg_tip_changed, [strong_row], baseline_config=cfg_full, baseline_evidence=[]
+        )["status"]
+        == "PASS"
+    )
+    # Weak new evidence only -> PASS
+    weak_row = dict(strong_row, strength=0.3)
+    assert (
+        verify_thesis.check_unabsorbed_evidence_inertia(
+            cfg_full, [weak_row], baseline_config=cfg_full, baseline_evidence=[]
+        )["status"]
+        == "PASS"
+    )

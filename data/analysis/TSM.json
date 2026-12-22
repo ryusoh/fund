@@ -128,13 +128,14 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.2,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.05,
                 "nearTermCagr": 0.3,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.07
             },
             "valuation": {
                 "exitPe": 28.0,
-                "exitPeSigma": null
+                "exitPeSigma": 4.0
             },
             "notes": "AI/HPC demand remains structurally strong; N2/N2P/A16/A14 and advanced packaging execute on schedule, utilization and yield defend margins, and the elevated capital program earns strong incremental returns. Two years of 30% EPS growth reach approximately the current analyst-high FY2027 region, followed by 20% annual growth and a 28x terminal P/E requiring durable excess returns."
         },
@@ -145,13 +146,14 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.1,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.04,
                 "nearTermCagr": 0.235727646436,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 22.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.0
             },
             "notes": "The exact two-year EPS CAGR reaches FY2027 consensus, followed by a deliberate 10% annual fade as AI/HPC growth normalizes and new-node depreciation plus overseas dilution constrain peak margins. Leading-edge share, through-cycle gross margin of at least 56%, net cash, and modest dilution support a 22x terminal P/E, a modest quality premium to broad-equity anchors."
         },
@@ -162,13 +164,14 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": -0.02,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.04,
                 "nearTermCagr": 0.15,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 15.0,
-                "exitPeSigma": null
+                "exitPeSigma": 2.5
             },
             "notes": "Near-term demand remains firm, but AI orders or leading-edge pricing normalize after capacity is committed. Lower utilization, fixed depreciation, overseas dilution, and customer bargaining compress EPS at 2% annually in Years 3-5 after 15% near-term growth; a 15x terminal P/E reflects a slower, more capital-intensive earnings stream without embedding an extreme supply-interruption tail."
         }

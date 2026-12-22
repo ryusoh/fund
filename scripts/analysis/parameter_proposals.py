@@ -63,6 +63,7 @@ BASE_PROB_MAX = 0.65
 MAX_LOG_ODDS_TILT = 0.60
 EVIDENCE_LOOKBACK_DAYS = 180
 PROPOSAL_CAGR_DRIFT_TRIGGER = 0.025
+PROB_TILT_CHANGE_THRESHOLD = 0.02
 DEFAULT_POSTERIOR_SIGMA_FLOORS: dict[str, float] = {
     "epsCagr": 0.01,
     "nearTermCagr": 0.02,
@@ -366,10 +367,16 @@ def _propose_probabilities(
     macro_base, macro_source = _resolve_macro_base_probs(sym, config, configs, policy)
     tilt, signal_detail = _compute_evidence_and_checkpoint_tilt(config, evidence_path, as_of)
     proposed = _apply_log_odds_tilt(macro_base, tilt, bear_floor=bear_floor)
-    changed = any(abs(proposed[k] - current[k]) >= 0.03 - 1e-9 for k in ("bull", "base", "bear"))
+    changed = any(
+        abs(proposed[k] - current[k]) >= PROB_TILT_CHANGE_THRESHOLD - 1e-9
+        for k in ("bull", "base", "bear")
+    )
+    suppressed = not changed and proposed != current
     return {
         "current": current,
         "proposed": proposed if changed else current,
+        "rawTilted": proposed,
+        "suppressed": suppressed,
         "macroBaseRate": {k: round(v, 4) for k, v in macro_base.items()},
         "macroSource": macro_source,
         "bearFloor": bear_floor,
@@ -889,6 +896,10 @@ def format_proposal_report(proposal: dict[str, Any]) -> str:
     probs = proposal["probabilities"]
     cur_v = proposal.get("currentValuation") or {}
     prop_v = proposal.get("proposedValuation") or {}
+    raw_tilt_suffix = ""
+    if probs.get("suppressed") and isinstance(probs.get("rawTilted"), dict):
+        rt = probs["rawTilted"]
+        raw_tilt_suffix = f", raw_tilt={rt['bull']:.0%}/{rt['base']:.0%}/{rt['bear']:.0%}"
     lines = [
         f"=== {proposal['symbol']} — Parameter Proposal Card [{proposal['asOf']}] (read-only) ===",
         (
@@ -899,7 +910,7 @@ def format_proposal_report(proposal: dict[str, Any]) -> str:
             f"Probs (B/Ba/Be): "
             f"{probs['current']['bull']:.0%}/{probs['current']['base']:.0%}/{probs['current']['bear']:.0%} -> "
             f"{probs['proposed']['bull']:.0%}/{probs['proposed']['base']:.0%}/{probs['proposed']['bear']:.0%} "
-            f"[macro={probs['macroSource']}, tilt={probs['signals']['logOddsTilt']:+.2f}]"
+            f"[macro={probs['macroSource']}, tilt={probs['signals']['logOddsTilt']:+.2f}{raw_tilt_suffix}]"
         ),
     ]
     tpeg = proposal.get("terminalPegAnchor")

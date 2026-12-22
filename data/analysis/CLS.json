@@ -145,13 +145,14 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.25,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.08,
                 "nearTermCagr": 0.5817,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.1
             },
             "valuation": {
                 "exitPe": 24.0,
-                "exitPeSigma": null
+                "exitPeSigma": 4.0
             },
             "notes": "Hyperscaler AI capex sustains multi-year expansion; CLS executes the FY2027 $40.0B / 9.0% adjusted operating margin ramp across Google TPU, OpenAI Jalapeno, AMD Helios, and 1.6T/3.2T Tomahawk HPS switches; FCF inflects strongly positive in 2028+ as CapEx normalizes, compounding normalized Operating EPS toward ~$26.55 by FY2031 at a 24x exit P/E (hybrid HPS/JDM re-rating, below ANET/historical AI-peak P25)."
         },
@@ -162,13 +163,14 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": -0.0383,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.06,
                 "nearTermCagr": 0.4717,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.08
             },
             "valuation": {
                 "exitPe": 17.0,
-                "exitPeSigma": null
+                "exitPeSigma": 3.0
             },
             "notes": "Hyperscaler AI switching and custom compute scale strongly through 2027 before moderating under multi-sourcing (Foxconn, Quanta, Accton), NVIDIA Spectrum-X bundling, contractual price-downs, rising D&A on $2.5B-$3.0B cumulative CapEx, and Thailand 2027-2029 tax-holiday expirations. Revenue reaches ~$35.5B by FY2031 at ~7.5% post-SBC operating margin (~5.95% net margin), compounding normalized Operating EPS at 14%/yr to ~$16.76 at a 17x exit P/E (below VT/GOOG 20x given concentration and capital intensity).",
             "drivers": {
@@ -234,11 +236,11 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": -0.05,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.06
             },
             "valuation": {
                 "exitPe": 12.0,
-                "exitPeSigma": null
+                "exitPeSigma": 2.5
             },
             "notes": "Hyperscaler capex digestion or top-customer in-sourcing/multi-sourcing hits cancellable POs against $4.51B inventory (12.4% deposit-backed), $5.04B stretched A/P, $700.8M off-BS sold A/R, and $450M+ annual D&A; operating margins revert toward ~4.5%-5.0%, compressing Operating EPS at -5%/yr (~$6.73) at a 12x trough-to-low EMS/JDM multiple."
         }

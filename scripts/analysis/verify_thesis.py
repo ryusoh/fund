@@ -1465,6 +1465,103 @@ def _load_git_ref_before(
     return sha if proc.returncode == 0 and sha else None
 
 
+def check_prior_sigma_coverage(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn when any active scenario lacks positive prior uncertainty sigmas."""
+    missing: list[str] = []
+    for scen in _active_scenarios(config):
+        sid = str(scen.get("id") or "?")
+        growth = _as_dict(scen.get("growth"))
+        valuation = _as_dict(scen.get("valuation"))
+        if _positive_float(growth.get("epsCagrSigma")) is None:
+            missing.append(f"{sid}.epsCagrSigma")
+        if _positive_float(valuation.get("exitPeSigma")) is None:
+            missing.append(f"{sid}.exitPeSigma")
+        if (
+            growth.get("nearTermCagr") is not None
+            and _positive_float(growth.get("nearTermCagrSigma")) is None
+        ):
+            missing.append(f"{sid}.nearTermCagrSigma")
+    if missing:
+        return _make_check(
+            "PRIOR_SIGMA_MISSING",
+            "WARN",
+            "WARN",
+            f"missing/non-positive prior sigmas: {', '.join(missing)}",
+        )
+    return _make_check(
+        "PRIOR_SIGMA_MISSING",
+        "PASS",
+        "WARN",
+        "all active scenarios carry positive prior sigmas",
+    )
+
+
+def _has_new_research_artifact(config: dict[str, Any], baseline_config: dict[str, Any]) -> bool:
+    curr_journal = config.get("decision_journal")
+    base_journal = baseline_config.get("decision_journal")
+    if not isinstance(curr_journal, list):
+        return False
+    base_len = len(base_journal) if isinstance(base_journal, list) else 0
+    for entry in curr_journal[base_len:]:
+        rel = entry.get("artifact_path") if isinstance(entry, dict) else None
+        if isinstance(rel, str) and rel.startswith("docs/research/"):
+            return True
+    return False
+
+
+def check_unabsorbed_evidence_inertia(
+    config: dict[str, Any],
+    current_evidence: list[dict[str, Any]],
+    *,
+    baseline_config: dict[str, Any] | None = None,
+    baseline_evidence: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Warn when substantive new evidence or research dossiers leave all parameters unchanged."""
+    if baseline_config is None or baseline_evidence is None:
+        return _make_check(
+            "UNABSORBED_EVIDENCE_INERTIA",
+            "SKIP",
+            "WARN",
+            "no baseline diff available for inertia check",
+        )
+    curr_tip = _as_dict(config.get("belief_state")).get("thesis_intact_probability")
+    base_tip = _as_dict(baseline_config.get("belief_state")).get("thesis_intact_probability")
+    if _scenario_signature(config) != _scenario_signature(baseline_config) or curr_tip != base_tip:
+        return _make_check(
+            "UNABSORBED_EVIDENCE_INERTIA",
+            "PASS",
+            "WARN",
+            "scenario or thesis_intact_probability updated",
+        )
+
+    new_active = [
+        r
+        for r in _find_new_evidence_records(current_evidence, baseline_evidence)
+        if _is_valid_active_evidence(r)
+    ]
+    if any(r.get("parameter") is not None for r in new_active):
+        return _make_check(
+            "UNABSORBED_EVIDENCE_INERTIA",
+            "PASS",
+            "WARN",
+            "structured numerical likelihood logged",
+        )
+    strong_new = any((_finite_float(r.get("strength")) or 0.0) >= 0.50 for r in new_active)
+    if strong_new or _has_new_research_artifact(config, baseline_config):
+        return _make_check(
+            "UNABSORBED_EVIDENCE_INERTIA",
+            "WARN",
+            "WARN",
+            "substantive new evidence/dossier added with zero scenario or thesis_intact_probability updates — run parameter_posteriors or audit for price-anchoring/status-quo bias",
+        )
+    return _make_check(
+        "UNABSORBED_EVIDENCE_INERTIA",
+        "PASS",
+        "WARN",
+        "no unabsorbed substantive evidence",
+    )
+
+
 def check_scenario_edit_shock(
     config: dict[str, Any],
     baseline_config: dict[str, Any] | None = None,
@@ -1904,6 +2001,13 @@ def verify_ticker(
         check_scenario_consensus_gap(config),
         check_scenario_edit_shock(
             config, baseline_config=base_cfg, rolling_baseline_config=rolling_base_cfg
+        ),
+        check_prior_sigma_coverage(config),
+        check_unabsorbed_evidence_inertia(
+            config,
+            current_evidence,
+            baseline_config=base_cfg,
+            baseline_evidence=base_evid,
         ),
         check_checker_verdict_recorded(sym, config, base_cfg, use_git_diff=use_git_diff),
     ]

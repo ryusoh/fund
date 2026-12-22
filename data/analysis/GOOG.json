@@ -148,13 +148,14 @@
             "macroState": "ai_capex_boom",
             "growth": {
                 "epsCagr": 0.14,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.03,
                 "nearTermCagr": 0.1906,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.04
             },
             "valuation": {
                 "exitPe": 25.0,
-                "exitPeSigma": null
+                "exitPeSigma": 2.5
             },
             "notes": "AI powerhouse outcome: Search/YouTube monetization improves, Cloud exceeds 20% growth with ~30% margins, FCF funds renewed buybacks, and optionality contributes meaningfully."
         },
@@ -165,13 +166,14 @@
             "macroState": "ai_capex_normal",
             "growth": {
                 "epsCagr": 0.1,
-                "epsCagrSigma": null,
+                "epsCagrSigma": 0.025,
                 "nearTermCagr": 0.1506,
-                "nearTermYears": 2.0
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.03
             },
             "valuation": {
                 "exitPe": 20.0,
-                "exitPeSigma": null
+                "exitPeSigma": 2.0
             },
             "notes": "Steady compounder: Search/YouTube remain dominant, Cloud monetizes $560.8B RPO off the $10.68 operating EPS base before normalizing, and consolidated EPS compounds ~10% while heavy AI capex limits near-term buybacks."
         },
@@ -182,11 +184,11 @@
             "macroState": "ai_capex_bust",
             "growth": {
                 "epsCagr": 0.02,
-                "epsCagrSigma": null
+                "epsCagrSigma": 0.03
             },
             "valuation": {
                 "exitPe": 15.0,
-                "exitPeSigma": null
+                "exitPeSigma": 2.0
             },
             "notes": "Moat pressure and capital intensity: AI agents erode Search, Cloud slows with margin pressure, persistent capex and dilution weaken per-share compounding, and regulation adds cost."
         }
