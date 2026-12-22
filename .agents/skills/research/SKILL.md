@@ -28,7 +28,9 @@ output location decided below.
 Compile findings into **one Markdown file** with a source citation for each
 claim (URL, file path, or spec section). Structure: the question, the answer,
 then claim-by-claim evidence with citations, and an explicit "open questions /
-what I couldn't verify" section.
+what I couldn't verify" section. For dense quantitative findings or structural
+diagrams, optionally invoke `/research-visuals` (writes IEEE-standard PNGs under
+`docs/research/visuals/`, keeping tables native Markdown).
 
 ## Store
 
