@@ -70,6 +70,16 @@ THESIS_SCENARIO_HEADING_RE = re.compile(
     re.IGNORECASE,
 )
 MD_SECTION_BREAK_RE = re.compile(r"^#{1,3}\s+")
+SEC_CONFIRM_FORWARD_RE = re.compile(
+    r"\b("
+    r"nearTermCagr|epsCagr|exitPe|derivedEps|"
+    r"driver build|bottom-up driver|"
+    r"supports raising|supports lowering|"
+    r"re-?anchor|re-?underwrit\w*|"
+    r"FY\d{2,4}E"
+    r")\b",
+    re.IGNORECASE,
+)
 THESIS_FIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("prob", re.compile(r"`prob`\s*:\s*(-?\d+(?:\.\d+)?)")),
     ("epsCagr", re.compile(r"`growth\.epsCagr`\s*:\s*(-?\d+(?:\.\d+)?)")),
@@ -799,6 +809,28 @@ def _check_new_sec_confirm_records(
     )
 
 
+def _check_sec_confirm_hygiene(new_active: list[dict[str, Any]]) -> dict[str, Any] | None:
+    mixed: list[str] = []
+    for rec in new_active:
+        if not _is_sec_evidence(rec) or _extract_sec_confidence(rec) is None:
+            continue
+        match = SEC_CONFIRM_FORWARD_RE.search(str(rec.get("claim") or ""))
+        if match:
+            mixed.append(f"{rec.get('date')} ({match.group(0)})")
+    if not mixed:
+        return None
+    return _make_check(
+        "SEC_CONFIRM_HYGIENE",
+        "WARN",
+        "WARN",
+        (
+            "SEC confirm_confidence mixes forward modeling inference(s): "
+            + "; ".join(mixed)
+            + " — split filing facts from scenario judgments"
+        ),
+    )
+
+
 def _append_sec_confirm_check(
     checks: list[dict[str, Any]],
     records: list[dict[str, Any]],
@@ -807,6 +839,9 @@ def _append_sec_confirm_check(
     sec_check = _check_new_sec_confirm_records(records, sec_confirm_threshold)
     if sec_check is not None:
         checks.append(sec_check)
+    hygiene_check = _check_sec_confirm_hygiene(records)
+    if hygiene_check is not None:
+        checks.append(hygiene_check)
 
 
 def _is_circular_evidence(rec: dict[str, Any]) -> bool:

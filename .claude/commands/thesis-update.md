@@ -194,8 +194,8 @@ shrink the anchor):
    §8.2 (update `docs/thesis/industry/visuals/` only on structural value-chain
    shifts; never embed live/dated numeric PNGs inside `docs/thesis/<TICKER>.md`).
 3. **`data/analysis/<TICKER>.evidence.jsonl`:** append one JSON line per primary
-   filing/source (never bundle two filings under one `source_url` or embed
-   forward inferences inside SEC `confirm_confidence`) with date, direction,
+   filing/source (one filing per `source_url`; keep forward inferences out of
+   SEC `confirm_confidence`, checked by `SEC_CONFIRM_HYGIENE`) with date, direction,
    strength, citation locator, optional `"confirm_confidence"` (`0`–`1`, required
    `>= 0.60` for SEC claims), `valid_from` (defaults to record date), and
    `valid_to` (`null` while active; set `valid_to` when later evidence
@@ -227,8 +227,10 @@ shrink the anchor):
    `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`,
    `DRIVER_HORIZON_IMPLICIT`, `SCENARIO_EVIDENCE_DIRECTION`,
    `SCENARIO_CONSENSUS_GAP`, `SCENARIO_EDIT_SHOCK`, `PRIOR_SIGMA_MISSING`,
-   `UNABSORBED_EVIDENCE_INERTIA`, `CHECKER_VERDICT_RECORDED`) during the Blind
-   Checker pass. When any under-crediting gate (`SCENARIO_CONSENSUS_GAP`,
+   `SEC_CONFIRM_HYGIENE`, `UNABSORBED_EVIDENCE_INERTIA`,
+   `CHECKER_VERDICT_RECORDED`) during the Blind Checker pass (note: splitting an
+   already-incorporated evidence row vs `HEAD` trips `UNABSORBED_EVIDENCE_INERTIA`
+   as a diff artifact — audit it via Blind Checker rather than lowering `strength`). When any under-crediting gate (`SCENARIO_CONSENSUS_GAP`,
    `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, or
    `TERMINAL_PEG_CONSISTENCY`) fires, **auto-escalate to Clean-Sheet Zero-Base
    Re-Underwriting** (hide old `epsCagr`/`exitPe` numbers first) rather than

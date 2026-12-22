@@ -824,6 +824,27 @@ def test_sec_confirm_gate_on_new_ticker_and_non_scenario_appends() -> None:
         ("SEC_CONFIRM_GATE", "FAIL"),
     ]
 
+    # SEC confirm_confidence mixing forward modeling judgment emits SEC_CONFIRM_HYGIENE WARN
+    mixed_warn = verify_thesis.check_scenario_edit_evidence(
+        base_cfg,
+        [
+            *base_evid,
+            _active_evidence(
+                source_url=sec_url,
+                claim="Q3 revenue rose 10%; bottom-up driver build supports raising nearTermCagr",
+                confirm_confidence=0.80,
+            ),
+        ],
+        baseline_config=base_cfg,
+        baseline_evidence=base_evid,
+    )
+    assert [(c["gate"], c["status"]) for c in mixed_warn] == [
+        ("SCENARIO_EDIT_EVIDENCE", "PASS"),
+        ("SEC_CONFIRM_GATE", "PASS"),
+        ("SEC_CONFIRM_HYGIENE", "WARN"),
+    ]
+    assert "bottom-up driver" in mixed_warn[-1]["detail"]
+
 
 def test_checker_verdict_ignores_none_placeholder_gates(tmp_path: Path) -> None:
     log_path = tmp_path / "verdicts.jsonl"
