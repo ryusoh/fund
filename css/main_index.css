@@ -110,10 +110,16 @@ body.body-main footer a {
     text-decoration: none;
 }
 
-body.body-main footer a:hover,
 body.body-main footer a:focus {
     opacity: 1;
     color: #fff;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    body.body-main footer a:hover {
+        opacity: 1;
+        color: #fff;
+    }
 }
 
 body.body-main footer .mobile-banner {
@@ -185,6 +191,7 @@ footer .fa-github {
     left: 0;
     width: 100vw !important;
     height: 100vh !important;
+    height: 100dvh !important;
     pointer-events: none;
     z-index: 5;
 }

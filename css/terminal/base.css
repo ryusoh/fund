@@ -12,6 +12,7 @@
     --hover-bg: rgba(240, 185, 11, 0.15);
     --transaction-panel-height: 360px;
     --transaction-panel-height-mobile: clamp(240px, calc(100vh - 300px), 360px);
+    --transaction-panel-height-mobile: clamp(240px, calc(100dvh - 300px), 360px);
     --font-family-mono: 'JetBrains Mono', monospace;
     --contribution-line: #b3b3b3;
     --portfolio-line: #7a7a7a;
@@ -152,6 +153,7 @@ body {
     ) !important;
     background-size: cover !important;
     min-height: 100vh;
+    min-height: 100dvh;
     color: var(--text-color);
     font-size: 12px;
     line-height: 1.6;

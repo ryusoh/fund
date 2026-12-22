@@ -112,12 +112,14 @@
     border-radius: 4px;
 }
 
-.container a:hover,
-.nav-container a:hover {
-    color: rgba(200, 200, 200, 0.85);
-    transform: none;
-    text-shadow: none;
-    background-color: transparent;
+@media (hover: hover) and (pointer: fine) {
+    .container a:hover,
+    .nav-container a:hover {
+        color: rgba(200, 200, 200, 0.85);
+        transform: none;
+        text-shadow: none;
+        background-color: transparent;
+    }
 }
 
 /* Active State: Pure White */

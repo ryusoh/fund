@@ -189,10 +189,12 @@ tbody tr:last-child {
     /* Remove border from the last row's cells */
 }
 
-tbody tr:hover {
-    /* Disable CSS hover to let the JS glass effect show through */
-    background-color: transparent;
-    background-image: none;
+@media (hover: hover) and (pointer: fine) {
+    tbody tr:hover {
+        /* Disable CSS hover to let the JS glass effect show through */
+        background-color: transparent;
+        background-image: none;
+    }
 }
 
 #table-footer-summary {

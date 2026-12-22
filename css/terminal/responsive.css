@@ -194,6 +194,7 @@
     .table-responsive-container,
     .chart-card {
         height: max(320px, min(clamp(320px, 50vh, 480px), calc(100vh - 260px)));
+        height: max(320px, min(clamp(320px, 50dvh, 480px), calc(100dvh - 260px)));
     }
 }
 
