@@ -92,7 +92,7 @@ venv/bin/python -m scripts.analysis.filings_adapter candidates --ticker <TICKER>
 venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <TICKER> --doc <DOC> --claim '<EXACT CLAIM TEXT>'  # --doc required for 10-Q/8-K; defaults to latest annual report
 ```
 
-**Targeted external corroboration:** When the subject company's own filing cannot disambiguate a key driver (e.g., customer concentration, hyperscaler capex, or pricing power), cross-check customers', suppliers', or direct competitors' primary filings before finalizing the scenario update.
+**Targeted external corroboration:** When the subject company's own filing cannot disambiguate a key driver (e.g., customer concentration, hyperscaler capex, or pricing power), cross-check customers', suppliers', or direct competitors' primary filings before finalizing the scenario update. Official regulatory/process milestones verify only the stated process; adjacent operational claims (system restoration, revenue/profit recovery) require separate corroboration or an explicit `unverified` label.
 
 ### 2. Synthesize in chat
 
