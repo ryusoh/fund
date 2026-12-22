@@ -20,7 +20,9 @@
  * decision canvas painted **in the same CSS box as the plot charts**, Gate 1
  * (thesis broken) tickers are absent, and the order is holdings first then
  * watchlist (computed from `data/analysis/index.json` + `data/holdings_details.json`,
- * not from the app). `--only` skips this pass.
+ * not from the app). The final valuation view also exercises real CDP pinch, pan,
+ * long-press label toggles, zoom/horizon preservation through a plot-pane trip,
+ * and swipe recovery at 1x. `--only` skips the valuation passes.
  *
  * A chart that paints nothing because a `/data/` request 404ed is reported as
  * SKIP (the stacked-area family reads gitignored `data/output/figures/*.json`
@@ -290,9 +292,16 @@ async function readValuationState(page) {
             }
         }
         let active = null;
+        let viewport = null;
+        let horizon = null;
+        let showLabels = null;
         try {
             const lab = await import('/js/pages/analysis/lab.js');
+            const { transactionState } = await import('/js/transactions/state.js');
             active = lab.getActiveAnalysisConfig()?.symbol || null;
+            viewport = { ...lab.__analysisLabTesting.state.chartViewport };
+            horizon = lab.getActiveAnalysisHorizonMode();
+            showLabels = transactionState.showChartLabels !== false;
         } catch {
             active = null;
         }
@@ -300,6 +309,9 @@ async function readValuationState(page) {
         const box = canvas.getBoundingClientRect();
         return {
             active,
+            viewport,
+            horizon,
+            showLabels,
             painted,
             noteVisible: Boolean(note && !note.classList.contains('is-hidden')),
             noteChars: note ? note.textContent.trim().length : 0,
@@ -309,6 +321,131 @@ async function readValuationState(page) {
             canvasHeight: Math.round(box.height),
         };
     });
+}
+
+/** Dispatch one real touch gesture through Chromium's input pipeline. */
+async function dispatchTouchGesture(page, startPoints, movePoints = null, holdMs = 0) {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: startPoints,
+        });
+        if (holdMs > 0) {
+            await sleep(holdMs);
+        }
+        if (movePoints) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: movePoints,
+            });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+        await cdp.detach();
+    }
+}
+
+/** Exercise valuation interactions and state parity after the real carousel pass. */
+async function checkValuationTouchParity(page, symbol, errors) {
+    errors.length = 0;
+    const failures = [];
+    await page.evaluate(async (ticker) => {
+        const { openTickerValuation } =
+            await import('/js/transactions/terminal/handlers/analysis.js');
+        const { setShowChartLabels } = await import('/js/transactions/state.js');
+        setShowChartLabels(true);
+        await openTickerValuation(ticker, { horizonMode: 'full' });
+    }, symbol);
+    await sleep(150);
+    const canvas = await page.locator('#decisionChartCanvas').boundingBox();
+    if (!canvas) {
+        console.log('FAIL valuation interaction parity — decision canvas has no layout box');
+        return ['decision canvas has no layout box for touch checks'];
+    }
+    const x = canvas.x + canvas.width / 2;
+    const y = canvas.y + canvas.height / 2;
+    const points = (halfWidth) => [
+        { x: x - halfWidth, y, id: 0 },
+        { x: x + halfWidth, y, id: 1 },
+    ];
+
+    await dispatchTouchGesture(page, points(50), points(100));
+    await sleep(150);
+    const zoomed = await readValuationState(page);
+    if (!(zoomed.viewport?.scale > 1)) {
+        failures.push('pinch did not zoom the decision chart');
+    }
+
+    await dispatchTouchGesture(page, [{ x, y, id: 0 }], [{ x: x - 50, y, id: 0 }]);
+    await sleep(150);
+    const panned = await readValuationState(page);
+    if (panned.viewport?.offsetRatio === zoomed.viewport?.offsetRatio) {
+        failures.push('one-finger drag did not pan the zoomed decision chart');
+    }
+
+    await page.evaluate(async () => {
+        const { showOnlyTerminalPane } = await import('/js/transactions/paneVisibility.js');
+        showOnlyTerminalPane('plot');
+    });
+    const plotVisit = await readValuationState(page);
+    if (plotVisit.analysisVisible || plotVisit.plotHidden) {
+        failures.push('plot-pane transition did not switch visible panes');
+    }
+    await page.evaluate(async (ticker) => {
+        const { openTickerValuation } =
+            await import('/js/transactions/terminal/handlers/analysis.js');
+        await openTickerValuation(ticker);
+    }, symbol);
+    await sleep(150);
+    const returned = await readValuationState(page);
+    if (
+        returned.active !== symbol ||
+        returned.horizon !== 'full' ||
+        JSON.stringify(returned.viewport) !== JSON.stringify(panned.viewport)
+    ) {
+        failures.push('zoom/pan viewport or full horizon did not survive the plot-pane trip');
+    }
+
+    await dispatchTouchGesture(page, points(100), points(50));
+    await sleep(150);
+    const reset = await readValuationState(page);
+    if (reset.viewport?.scale !== 1 || reset.viewport?.offsetRatio !== 0) {
+        failures.push('pinch-out did not reset the decision viewport to 1x and centered');
+    }
+
+    await dispatchTouchGesture(page, [{ x, y, id: 0 }], null, 550);
+    const labelsHidden = await readValuationState(page);
+    if (labelsHidden.showLabels !== false) {
+        failures.push('long press did not hide valuation labels');
+    }
+    await dispatchTouchGesture(page, [{ x, y, id: 0 }], null, 550);
+    const labelsRestored = await readValuationState(page);
+    if (labelsRestored.showLabels !== true) {
+        failures.push('second long press did not restore valuation labels');
+    }
+
+    await swipeLeft(page);
+    await sleep(500);
+    const swiped = await readValuationState(page);
+    const activeChart = await readActiveChart(page);
+    if (swiped.analysisVisible || swiped.plotHidden || activeChart !== 'contribution') {
+        failures.push('swipe navigation did not wrap to the first plot chart after reset');
+    }
+    for (const message of errors.filter((text) => !text.includes('Failed to load resource'))) {
+        failures.push(`page error: ${message}`);
+    }
+    const status = failures.length === 0 ? 'PASS' : 'FAIL';
+    console.log(
+        `${status} valuation interaction parity ${JSON.stringify({
+            zoomScale: zoomed.viewport?.scale,
+            preservedViewport: returned.viewport,
+            horizon: returned.horizon,
+            longPressLabels: [labelsHidden.showLabels, labelsRestored.showLabels],
+            swipeTarget: activeChart,
+        })}${failures.length ? ` — ${failures.join('; ')}` : ''}`
+    );
+    return failures;
 }
 
 /** Idle cost of the open chart: full-canvas renders, overlay repaints, CPU share. */
@@ -569,6 +706,12 @@ async function main() {
                     }
                     failures += stepFailures.length;
                 }
+                const interactionFailures = await checkValuationTouchParity(
+                    page,
+                    symbols[symbols.length - 1],
+                    errors
+                );
+                failures += interactionFailures.length;
             }
         }
     } finally {
