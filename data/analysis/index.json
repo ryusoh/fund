@@ -55,6 +55,12 @@
             "historyPath": "../data/analysis/PDD.history.json"
         },
         {
+            "symbol": "PLAB",
+            "name": "Photronics, Inc.",
+            "path": "../data/analysis/PLAB.json",
+            "historyPath": "../data/analysis/PLAB.history.json"
+        },
+        {
             "symbol": "TSM",
             "name": "Taiwan Semiconductor Manufacturing Company Limited",
             "path": "../data/analysis/TSM.json",
