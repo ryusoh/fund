@@ -103,8 +103,9 @@ coverage through that workflow:
   fields (`` `prob`: ``, `` `growth.epsCagr`: ``, `` `valuation.exitPe`: ``). Any
   `drivers` block must align `horizonYears` within `±5%` and register every
   `falsifiers` ID in `predictions[]`.
-- `data/analysis/<TICKER>.json`, including the real company name, model
-  preferences, three sourced scenarios with probabilities summing to 1.0,
+- `data/analysis/<TICKER>.json`, including the real company name, optional
+  `industry_thesis` path when a matching `docs/thesis/industry/*.md` exists,
+  model preferences, three sourced scenarios with probabilities summing to 1.0,
   belief state, open questions, dated falsification predictions, and an initial
   `WATCH` decision-journal entry with a review date.
 - `data/analysis/<TICKER>.evidence.jsonl`, seeded with confirmed, append-only

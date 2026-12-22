@@ -1,6 +1,7 @@
 {
     "symbol": "AVGO",
     "name": "Broadcom Inc.",
+    "industry_thesis": "docs/thesis/industry/ai-networking.md",
     "meta": {
         "schemaVersion": "1.1.0",
         "asOf": "2026-12-22T01:36:43.300453+00:00",

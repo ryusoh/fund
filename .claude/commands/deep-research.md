@@ -38,7 +38,10 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
       `venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`
       as pre-flight so all workers and the red team anchor on exact
       market-implied expectations, EIG driver sensitivities, and active
-      cross-ticker lessons, then audit `data/analysis/<TICKER>.json`,
+      cross-ticker lessons (for pre-onboarding tickers without
+      `data/analysis/<TICKER>.json`, pass `--name "<Company>" --query "<topic>"`
+      to `scripts.analysis.anki_prior` and run `belief_gap` only once
+      `<TICKER>.json` exists), then audit `data/analysis/<TICKER>.json`,
       `*.evidence.jsonl`, and `docs/thesis/**` for prior beliefs, prediction
       track records, and open questions.
     - **Web (primary sources only):** regulatory disclosures, IR decks,
@@ -68,9 +71,11 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    (keeps ticker research separate from engineering docs at `docs/research/`).
    Sections: executive summary, baseline vs. new evidence, red-team case,
    claim-by-claim evidence with anchors, open questions / unverified claims,
-   and action items. Define every `[S#]` citation label and use compact
-   reference links instead of raw URLs in wide claim-source tables; spell out
-   currency codes where adjacent `$` tokens could form false inline math. Run
+   and action items. Define every `[S#]` citation label, separate multi-source
+   citations as `[S1, S2]` rather than adjacent `[S1][S2]` (avoids markdownlint
+   MD052), and use compact reference links instead of raw URLs in wide
+   claim-source tables; spell out currency codes where adjacent `$` tokens could
+   form false inline math. Run
    `make check-md FILES="docs/research/tickers/<topic>.md"` before downstream
    thesis/config edits. Commit findings before updating `docs/thesis/<TICKER>.md`
    or `data/analysis/*.json`. When updating `data/analysis/<TICKER>.json`

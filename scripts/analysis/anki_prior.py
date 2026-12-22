@@ -721,6 +721,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ticker", required=True, help="Ticker symbol to brief.")
     parser.add_argument(
+        "--name",
+        default=None,
+        help="Company name fallback when <TICKER>.json does not exist yet.",
+    )
+    parser.add_argument(
         "--query", action="append", default=None, help="Extra free-text seed group (repeatable)."
     )
     parser.add_argument("--top", type=int, default=5, help="Hits per seed group.")
@@ -748,7 +753,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     symbol = args.ticker.upper()
     ticker_config = _load_json(args.data_dir / f"{symbol}.json")
     if not isinstance(ticker_config, dict):
-        return unavailable_brief(symbol, f"no {symbol}.json under {args.data_dir}")
+        fallback_name = args.name.strip() if isinstance(args.name, str) else ""
+        if _normalize_queries(args.query) or fallback_name:
+            ticker_config = {"symbol": symbol, "name": fallback_name}
+        else:
+            return unavailable_brief(symbol, f"no {symbol}.json under {args.data_dir}")
     anki_root = args.anki_root or _default_anki_root()
     corpus = load_corpus(anki_root, None if args.no_cache else args.cache_path)
     if corpus is None:

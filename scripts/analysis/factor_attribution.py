@@ -218,7 +218,7 @@ def load_portfolio_monthly_returns(perf_path: Path, series_key: str = "^LZ") -> 
     df = pd.DataFrame(points)
     df["date"] = pd.to_datetime(df["date"])
     df = df.set_index("date").sort_index()
-    monthly = df["value"].resample("ME").last().pct_change().dropna()
+    monthly = df["value"].resample("ME").last().pct_change(fill_method=None).dropna()
     monthly.index = pd.Index([idx.strftime("%Y-%m") for idx in monthly.index], name="month")
     monthly.name = series_key
     return monthly

@@ -526,3 +526,24 @@ def test_bm25_index_matches_score_groups() -> None:
     ]
     index = anki_prior.build_bm25_index(docs)
     assert anki_prior.score_groups_indexed(index, groups) == anki_prior.score_groups(docs, groups)
+
+
+def test_main_allows_pre_onboarding_with_name_or_query(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _make_anki_root(tmp_path)
+    base_args = _cli_args(tmp_path, root)
+    base_args[1] = "NEWCO"
+
+    assert anki_prior.main([*base_args, "--name", "Zorblax", "--json"]) == 0
+    by_name = json.loads(capsys.readouterr().out)
+    assert by_name["available"] is True and by_name["symbol"] == "NEWCO"
+    assert _group(by_name, "entity")["covered"] is True
+
+    assert anki_prior.main([*base_args, "--query", "credit", "--json"]) == 0
+    by_query = json.loads(capsys.readouterr().out)
+    assert by_query["available"] is True and _group(by_query, "query")["hits"][0]["guid"] == "g2"
+
+    assert anki_prior.main([*base_args, "--json"]) == 0
+    skipped = json.loads(capsys.readouterr().out)
+    assert skipped["available"] is False and "no NEWCO.json" in skipped["reason"]
