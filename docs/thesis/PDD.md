@@ -63,6 +63,7 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
     - Scale and network effects on both sides (massive user base, dense merchant/manufacturer base).
     - Brand and habit for “cheapest deals” in China’s value-conscious segment.
     - C2M supply chain integration connecting manufacturers directly to consumers.
+    - **Demand aggregation → supply certainty → turnover:** The supplied retail research frames PDD's core mechanism as pooling fragmented consumer demand into order batches large enough for farms and factories to redesign production and fulfillment. Low price alone is not the moat: it must clear the customer's quality threshold and be funded by high turnover, focused selection, direct procurement, and lower distribution uncertainty. Channel-brand trust can reinforce repeat purchase and reduce acquisition friction, but these mechanisms require company-level KPI corroboration.
     - Strong product and growth execution (viral gamification, social commerce, high app engagement).
     - **Operating compounding over price-war compounding:** subsidies alone are not treated as a durable moat. The long-term advantage is the accumulation of merchant density, logistics coordination, demand data, product selection, and disciplined execution, which can raise share and profit together rather than buying unprofitable GMV.
     - **Standard-product subsidy → trust → habit flywheel:** branded, standardized goods have low quality/specification ambiguity, so subsidies can efficiently induce Alibaba/JD-loyal users to try PDD and then build trust through repeated satisfactory transactions. The strategic objective is cross-category frequency and retention, not permanent price leadership. The flywheel weakens as incremental spending per newly acquired user rises; an eventual exit requires users to approach the author's roughly `1B` potential ceiling, high purchase frequency in unsubsidized/non-standard goods, and a gradual rather than abrupt subsidy withdrawal.
@@ -384,6 +385,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
         - Take rate and merchant adoption metrics.
         - Separate advertising growth into paid impressions, coupon allocation, and any disclosed take-rate change; test whether smart-coupon contraction really explains Q3/Q4 strength.
         - Track branded-standard-product subsidy efficiency through new-customer spend, repeat frequency in unsubsidized/non-standard categories, and progress toward a gradual subsidy exit.
+        - Test the demand-aggregation/channel-brand framework through post-subsidy repeat purchase and frequency, quality/return proxies, merchant inventory turns or production predictability, and the trade-off between low markup and turnover; the supplied research provides the mechanism, not verified PDD KPIs.
     - Duoduo Grocery:
         - GMV growth/share only alongside contribution margin after fulfillment, spoilage, and subsidies; test whether its main-site traffic benefit justifies continued losses.
     - Temu:
@@ -433,6 +435,13 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 - Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-23 – Retail Demand Aggregation, Turnover & Channel-Brand Framework
+
+- **Classification & key insight:** **Base / interpretive, no re-rating.** The supplied retail research contributes an operating framework rather than new primary financial evidence: PDD pools fragmented demand into larger, more predictable orders; low price creates durable value only after meeting the customer's quality threshold; and low markup requires high turnover, disciplined selection, direct procurement, and demand-supply matching.
+- **Moat & two-sided implication:** Channel-brand trust can improve repeat purchase and reduce acquisition friction, while Temu and Xinpinmu can be tested as ways to reduce manufacturers' demand and distribution uncertainty. The same framework is a falsifier: subsidy-led cheapness without threshold quality, merchant profitability, inventory turns, or repeat purchase is not a durable moat. The note's cross-retailer comparisons and margin/GMV assertions are not promoted to PDD facts.
+- **Research agenda:** Added explicit monitoring for post-subsidy repeat purchase/frequency, quality/returns, merchant production predictability or inventory turns, and Xinpinmu SKU productivity/direct-procurement economics. These complement—not replace—the existing Q4 earnings, Temu regulatory, tax, cash-repatriation, and capital-return checkpoints.
+- **Scenario & action:** Bull/Base/Bear `17%/55%/28%`, EPS CAGRs `15%/12%/0.7%`, Base near-term growth `13.5%`, exit P/Es `14.4×/11.4×/8.5×`, `thesis_intact_probability = 0.60`, and human-owned `maxWeight = 0.15` are unchanged; no new binary prediction is warranted by an interpretive note. **HOLD** (`0` shares changed). Next review: `2027-03-31`.
 
 #### 2026-12-23 – Operating Research: Grocery, Temu Merchant Economics & Xinpinmu Launch
 
@@ -598,6 +607,7 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
     - Test whether low-ROI smart-coupon contraction and reallocation to impressions explain domestic Q3/Q4 ad growth, and whether any Q4 overseas ad recovery is independently observable rather than inferred from DSA remediation.
     - Corroborate Temu's `US$78B / US$100B / US$120B` GMV path, core-market `70%/20%/10%` semi-/full-managed/POP target, and merchant-level ad/return burdens beyond the single European sample.
     - Verify Xinpinmu's `2027 Q2/Q3` domestic launch, current `45%/55%` brand/white-label mix, and the causes/remediation of poor Bemuno trials in Canada and Japan.
+    - Validate the demand-aggregation/channel-brand framework through post-subsidy repeat purchase, threshold-quality/return outcomes, high inventory turnover, and predictable merchant production without structurally rising acquisition or fulfillment costs.
     - What internal cash threshold or governance change, if any, will trigger an inaugural share repurchase or dividend program.
 - Planned research:
     - Read the verbatim Q3 2026 earnings call transcript once available to resolve quarantined call Q&A items (Q3 2026 Form 6-K `0001104659-26-130116` confirmed 100% parity on EDGAR on 2026-12-01).

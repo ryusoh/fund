@@ -235,9 +235,10 @@
             "Did low-ROI smart-coupon contraction and reallocation to impressions drive Q3/Q4 domestic ad growth, and is any Q4 overseas ad recovery independently observable rather than inferred from DSA remediation?",
             "Can Temu's US$78B/US$100B/US$120B 2025-2027 GMV path, 70%/20%/10% semi-/full-managed/POP mix target, and merchant ad/return burdens be corroborated beyond the single European merchant sample?",
             "Will Xinpinmu launch domestically by 2027 Q2/Q3, is the current brand/white-label mix really 45%/55%, and what caused the poor Bemuno trials in Canada and Japan?",
+            "Can PDD validate the demand-aggregation/channel-brand framework through post-subsidy repeat purchase, threshold-quality/return outcomes, high inventory turnover, and predictable merchant production without structurally rising acquisition or fulfillment costs?",
             "What threshold of balance-sheet cash will trigger an inaugural buyback or dividend policy?"
         ],
-        "as_of": "2026-12-23T02:19:51+08:00",
+        "as_of": "2026-12-23T02:32:44+08:00",
         "thesis_intact_probability": 0.6
     },
     "reviewed_filings": [
@@ -674,6 +675,25 @@
                 "Raise growth, scenario probabilities, or exit P/Es again on undisclosed research targets and a single merchant sample (rejected: the prior same-day update already capitalized the three-business ladder; these observations need company-level corroboration).",
                 "Treat the EC's acceptance of Temu's DSA action plan as proof that advertising was restored or Article 35 risk was resolved (rejected: the official release covers risk-assessment remediation only, and the separate preliminary findings remain active).",
                 "Ignore Bemuno's poor trials, Duoduo Grocery's fulfillment economics, or semi-managed merchants' inventory/return/ad burdens (rejected: these are direct two-sided tests of private-label execution and sustainable Temu monetization).",
+                "Raise position.constraints.maxWeight above 15% (rejected: human-owned risk boundary remains untouched)."
+            ],
+            "expected_outcomes": {
+                "three-business ladder executes with domestic share gains and Temu payback": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "high-end three-business execution OR capital return unlocks ~$279 TV": 0.17
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Retail-framework review of the supplied public research note, with no new primary financial evidence and no valuation change. The note frames PDD's mechanism as pooling fragmented demand into predictable order batches, then using focused selection, direct procurement, high turnover, and channel-brand trust to deliver low prices after clearing threshold quality. Applied to the existing ladder: the domestic moat must show post-subsidy repeat purchase and demand-supply matching; Temu's supplier-value hypothesis is lower demand, distribution, and fulfillment uncertainty; Xinpinmu private label must prove inventory turns, SKU productivity, quality/returns, and repeat purchase before profit credit. Added these KPIs to monitoring and open questions. Cross-retailer comparisons and unverified margin/GMV assertions were not promoted to PDD facts. Scenarios 17%/55%/28%, EPS CAGRs 15%/12%/0.7%, Base nearTermCagr 13.5%, exit P/Es 14.4x/11.4x/8.5x, thesis_intact_probability 0.60, and human-owned maxWeight 0.15 are unchanged. No new binary prediction is warranted by an interpretive framework.",
+            "alternatives_rejected": [
+                "Raise growth, scenario probabilities, or exit P/Es on a conceptual retail framework (rejected: the note supplies no new primary company-level financial observation).",
+                "Treat cheapness, private label, or demand aggregation as a durable moat without threshold quality, high turnover, repeat purchase, and merchant economics (rejected: those KPIs are the falsification tests, not assumed outcomes).",
+                "Import the note's cross-retailer comparisons or margin/GMV assertions as verified PDD evidence (rejected: they remain unverified research claims).",
                 "Raise position.constraints.maxWeight above 15% (rejected: human-owned risk boundary remains untouched)."
             ],
             "expected_outcomes": {
