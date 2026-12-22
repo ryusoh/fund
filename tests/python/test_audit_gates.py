@@ -230,3 +230,77 @@ def test_live_repo_gate_audit_smoke() -> None:
     assert report["riskFreeRate"]["status"] in {"PASS", "WARN", "SKIP"}
     assert report["calibration"]["missingCheckpointHoldings"] == []
     assert "Journal Outcomes" in audit_gates.format_gate_audit(report)
+
+
+def test_monoculture_and_low_sample_kelly_advisories(tmp_path: Path) -> None:
+    root_data = tmp_path / "data"
+    analysis_dir = root_data / "analysis"
+    analysis_dir.mkdir(parents=True)
+    (root_data / "fund_data.json").write_text("{}", encoding="utf-8")
+    (root_data / "holdings_details.json").write_text(
+        json.dumps({"AAA": {"shares": "1"}}), encoding="utf-8"
+    )
+    (analysis_dir / "risk_policy.json").write_text(
+        json.dumps(
+            {
+                "schemaVersion": "1.0.0",
+                "calibration": {
+                    "minResolved": 10,
+                    "minBrierSkillScore": 0.0,
+                    "maxMeanBias": 0.15,
+                    "recommendedKellyScale": 0.35,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    for idx, sym in enumerate(("AAA", "BBB", "CCC", "DDD")):
+        probs = (0.2, 0.55, 0.25) if idx < 3 else (0.2, 0.6, 0.2)
+        (analysis_dir / f"{sym}.json").write_text(
+            json.dumps(
+                {
+                    "symbol": sym,
+                    "model": {"preferences": {"horizon": 5, "kellyScale": 0.5}},
+                    "scenarios": [
+                        {
+                            "id": "bull",
+                            "prob": probs[0],
+                            "growth": {"epsCagr": 0.15},
+                            "valuation": {"exitPe": 25},
+                        },
+                        {
+                            "id": "base",
+                            "prob": probs[1],
+                            "growth": {"epsCagr": 0.08},
+                            "valuation": {"exitPe": 20},
+                        },
+                        {
+                            "id": "bear",
+                            "prob": probs[2],
+                            "growth": {"epsCagr": 0.0},
+                            "valuation": {"exitPe": 15},
+                        },
+                    ],
+                    "predictions": [
+                        {
+                            "id": f"checkpoint:{sym}:fy2027:base",
+                            "resolved": True,
+                            "outcome": True,
+                            "probability": 0.75,
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+    cal = audit_gates.audit_calibration_and_kelly(
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data,
+        policy_path=analysis_dir / "risk_policy.json",
+        as_of=datetime.date(2026, 12, 22),
+    )
+    assert cal["status"] == "WARN"
+    assert cal["portfolio"]["count"] == 0
+    assert cal["scenarioProbMonoculture"]["count"] == 3
+    assert cal["scenarioProbMonoculture"]["total"] == 4
+    assert len(cal["lowSampleKellyAdvisories"]) == 4

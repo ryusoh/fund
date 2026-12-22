@@ -145,6 +145,13 @@ Identify top 5–8 large moves via `venv/bin/python -m scripts.analysis.price_sh
 
 This section documents how I choose the JSON `scenarios` block and why.
 
+> **Base-rate check (anti-anchoring):** Set `prob` from an outside-view base
+> rate (historical margin/cycle volatility, customer concentration, governance
+> or geopolitical tail risk) _before_ checking the live price or Kelly output.
+> Do not default blindly to `20 / 55 / 25`. Check `belief_gap`'s `Prior
+Sensitivity` band (`p_bear ±10pp`, `g_base ±3pp`) rather than sizing off point
+> Kelly decimals.
+
 ### 4.1 Shared baseline assumptions
 
 - Starting EPS: {{market.eps}}

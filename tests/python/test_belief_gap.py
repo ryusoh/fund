@@ -675,3 +675,34 @@ def test_terminal_peg_consistency_compounder_low_fcf_and_dividend_etf() -> None:
     res_etf = belief_gap.evaluate_terminal_peg(etf)
     assert res_etf["status"] == "PASS"
     assert res_etf["metrics"]["terminalPeg"] == pytest.approx(20.0 / 6.6, abs=0.02)
+
+
+def test_prior_sensitivity_grid_and_format() -> None:
+    config = _make_config(price=100.0, eps=5.0)
+    probs = belief_gap._shift_bear_probability(
+        [{"id": "bear", "prob": 0.25}, {"id": "base", "prob": 0.55}, {"id": "bull", "prob": 0.20}],
+        "bear",
+        "base",
+        "bull",
+        0.10,
+    )
+    assert probs["bear"] == pytest.approx(0.35)
+    assert probs["base"] == pytest.approx(0.45)
+    assert sum(probs.values()) == pytest.approx(1.0)
+
+    sym = str(config.get("symbol") or "TST").upper()
+    rep = belief_gap.analyze_ticker_gap(
+        sym,
+        {sym: config},
+        {},
+        {},
+        as_of=date(2026, 12, 22),
+    )
+    ps = rep["priorSensitivity"]
+    assert ps is not None
+    assert len(ps["grid"]) == 9
+    assert ps["expectedCagrRange"][0] < ps["expectedCagrRange"][1]
+    assert ps["scaledKellyRange"] is not None
+    assert ps["scaledKellyRange"][0] <= ps["scaledKellyRange"][1]
+    text = belief_gap.format_ticker_report(rep)
+    assert "Prior Sensitivity (p_bear ±10pp, g_base ±3pp):" in text

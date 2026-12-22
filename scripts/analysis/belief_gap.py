@@ -401,13 +401,24 @@ def _build_scenario_outcomes(
     horizon: float,
     div_rate: float,
     dg: float = 0.0,
+    *,
+    prob_override: dict[str, float] | None = None,
+    base_cagr_delta: float = 0.0,
+    base_id: str | None = None,
 ) -> list[dict[str, Any]] | None:
     active = _active_scenarios(config)
     if not active or eps <= 0 or price <= 0:
         return None
     outcomes: list[dict[str, Any]] = []
     for scenario in active:
-        parsed = _parse_single_outcome(scenario, eps, price, horizon, div_rate, dg)
+        sid = str(scenario.get("id") or scenario.get("name") or "scenario")
+        eff_dg = dg + (base_cagr_delta if base_id is not None and sid == base_id else 0.0)
+        eff_scenario = (
+            {**scenario, "prob": prob_override[sid]}
+            if prob_override is not None and sid in prob_override
+            else scenario
+        )
+        parsed = _parse_single_outcome(eff_scenario, eps, price, horizon, div_rate, eff_dg)
         if parsed is None:
             return None
         outcomes.append(parsed)
@@ -500,6 +511,110 @@ def _compute_valuation_summary(
         "brbDrawdownBound": brb_dd_bound,
         "persistentBearBrbBound": persistent_bear_brb_bound,
         "recommendedWeight": w_rec,
+    }
+
+
+PRIOR_PROB_DELTAS: tuple[float, ...] = (-0.10, 0.0, 0.10)
+PRIOR_BASE_CAGR_DELTAS: tuple[float, ...] = (-0.03, 0.0, 0.03)
+PRIOR_SENSITIVITY_FRAGILE_SPREAD = 0.15
+
+
+def _shift_bear_probability(
+    outcomes: list[dict[str, Any]],
+    bear_id: str,
+    base_id: str,
+    bull_id: str,
+    delta_bear: float,
+) -> dict[str, float]:
+    probs = {o["id"]: float(o["prob"]) for o in outcomes}
+    p_bear_new = min(max(probs[bear_id] + delta_bear, 0.0), 1.0)
+    applied = p_bear_new - probs[bear_id]
+    probs[bear_id] = p_bear_new
+    rem = -applied
+    for target_id in (base_id, bull_id):
+        if target_id == bear_id or abs(rem) <= 1e-12:
+            continue
+        updated = min(max(probs[target_id] + rem, 0.0), 1.0)
+        rem -= updated - probs[target_id]
+        probs[target_id] = updated
+    total = sum(probs.values())
+    if total > 0:
+        probs = {k: v / total for k, v in probs.items()}
+    return probs
+
+
+def _compute_prior_sensitivity(
+    config: dict[str, Any],
+    outcomes: list[dict[str, Any]],
+    inputs: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Compute a 3x3 sensitivity band over p_bear (+/-10pp) and base epsCagr (+/-3pp)."""
+    eps = inputs.get("eps")
+    price = inputs.get("price")
+    if eps is None or price is None or eps <= 0 or price <= 0 or len(outcomes) < 2:
+        return None
+    bear_o = _find_role_outcome(outcomes, "bear")
+    base_o = _find_role_outcome(outcomes, "base")
+    bull_o = _find_role_outcome(outcomes, "bull")
+    horizon = float(inputs["horizon"])
+    div_rate = float(inputs["divRate"])
+    r_rf = float(inputs["riskFreeRate"])
+    kelly_scale = float(inputs["kellyScale"])
+
+    grid: list[dict[str, Any]] = []
+    cagrs: list[float] = []
+    scaled_kellys: list[float] = []
+
+    for dp_bear in PRIOR_PROB_DELTAS:
+        prob_map = _shift_bear_probability(
+            outcomes, bear_o["id"], base_o["id"], bull_o["id"], dp_bear
+        )
+        for dg_base in PRIOR_BASE_CAGR_DELTAS:
+            perturbed = _build_scenario_outcomes(
+                config,
+                float(eps),
+                float(price),
+                horizon,
+                div_rate,
+                prob_override=prob_map,
+                base_cagr_delta=dg_base,
+                base_id=base_o["id"],
+            )
+            if perturbed is None:
+                continue
+            e_tv = float(sum(o["prob"] * o["terminalTotalValue"] for o in perturbed))
+            e_cagr = (e_tv / float(price)) ** (1.0 / horizon) - 1.0
+            kelly_states = [(o["prob"], o["totalReturnCagr"]) for o in perturbed if o["prob"] > 0]
+            resid_sigma = compute_residual_volatility(inputs["volatility"], kelly_states)
+            full_k = solve_gh7_kelly(kelly_states, resid_sigma, r_rf, KELLY_FRACTION_CAP)
+            scaled_k = full_k * kelly_scale if full_k is not None else None
+            cagrs.append(e_cagr)
+            if scaled_k is not None:
+                scaled_kellys.append(scaled_k)
+            grid.append(
+                {
+                    "deltaPBear": dp_bear,
+                    "deltaBaseCagr": dg_base,
+                    "expectedCagr": e_cagr,
+                    "scaledKelly": scaled_k,
+                }
+            )
+
+    if not grid:
+        return None
+    kelly_range: list[float] | None = None
+    fragile = False
+    if scaled_kellys:
+        k_min, k_max = min(scaled_kellys), max(scaled_kellys)
+        kelly_range = [k_min, k_max]
+        fragile = (k_max - k_min) >= PRIOR_SENSITIVITY_FRAGILE_SPREAD
+    return {
+        "probDeltas": list(PRIOR_PROB_DELTAS),
+        "baseCagrDeltas": list(PRIOR_BASE_CAGR_DELTAS),
+        "expectedCagrRange": [min(cagrs), max(cagrs)],
+        "scaledKellyRange": kelly_range,
+        "fragile": fragile,
+        "grid": grid,
     }
 
 
@@ -1561,6 +1676,7 @@ def analyze_ticker_gap(
     valuation: dict[str, Any] | None = None
     price_inversions: list[dict[str, Any]] = []
     horizon_sensitivity: list[dict[str, Any]] = []
+    prior_sensitivity: dict[str, Any] | None = None
     if not gate1_broken and price is not None and inputs["eps"] is not None:
         outcomes = _build_scenario_outcomes(
             config,
@@ -1572,6 +1688,7 @@ def analyze_ticker_gap(
         if outcomes is not None:
             valuation = _compute_valuation_summary(outcomes, inputs)
             horizon_sensitivity = _compute_horizon_sensitivity(config, inputs)
+            prior_sensitivity = _compute_prior_sensitivity(config, outcomes, inputs)
             bands = valuation["bands"]
             price_inversions = [
                 _invert_price_at_anchor(
@@ -1612,6 +1729,7 @@ def analyze_ticker_gap(
         "gate1Reasons": gate1_reasons,
         "valuation": valuation,
         "horizonSensitivity": horizon_sensitivity,
+        "priorSensitivity": prior_sensitivity,
         "terminalPegAnchor": terminal_peg_eval.get("metrics"),
         "hygieneFlags": hygiene_flags,
         "priceInversions": price_inversions,
@@ -1813,6 +1931,16 @@ def format_ticker_report(report: dict[str, Any]) -> str:
                 for row in hs
             ]
             lines.append(f"Horizon Sensitivity: {' | '.join(hs_bits)}")
+        ps = report.get("priorSensitivity")
+        if isinstance(ps, dict) and ps.get("expectedCagrRange"):
+            c_lo, c_hi = ps["expectedCagrRange"]
+            k_range = ps.get("scaledKellyRange")
+            k_bit = f"{k_range[0]:.1%}–{k_range[1]:.1%}" if k_range else "n/a"
+            tag = "FRAGILE" if ps.get("fragile") else "ROBUST"
+            lines.append(
+                f"Prior Sensitivity (p_bear ±10pp, g_base ±3pp): "
+                f"E[CAGR] {c_lo:.1%}–{c_hi:.1%} | scaledK {k_bit} [{tag}]"
+            )
         tpeg = report.get("terminalPegAnchor")
         if isinstance(tpeg, dict):
             band = tpeg.get("warrantedExitPeBand") or [0.0, 0.0]

@@ -156,15 +156,36 @@ def audit_calibration_and_kelly(
     portfolio_rot = "CALIBRATION_ROT:PORTFOLIO" in rot_ids
 
     kelly_mismatches: list[dict[str, Any]] = []
+    low_sample_kelly_advisories: list[dict[str, Any]] = []
+    portfolio_low_sample = bool(cal_report["portfolio"].get("lowSample"))
+    prob_tuple_counts: dict[tuple[float, ...], list[str]] = {}
+
     for sym, cfg in sorted(configs.items()):
         if not isinstance(cfg, dict):
             continue
-        if not (portfolio_rot or f"CALIBRATION_ROT:{sym}" in rot_ids):
-            continue
+        prob_vals: list[float] = []
+        for s in cfg.get("scenarios") or []:
+            if not isinstance(s, dict) or str(s.get("name") or "").upper().startswith("RETIRED"):
+                continue
+            p_val = _finite_float(s.get("prob"))
+            if p_val is not None:
+                prob_vals.append(round(p_val, 4))
+        probs = tuple(prob_vals)
+        if probs:
+            prob_tuple_counts.setdefault(probs, []).append(sym)
         prefs = (cfg.get("model") or {}).get("preferences") or {}
         k_scale = _finite_float(prefs.get("kellyScale"))
-        if k_scale is not None and k_scale > rec_scale + 1e-6:
-            kelly_mismatches.append(
+        if portfolio_rot or f"CALIBRATION_ROT:{sym}" in rot_ids:
+            if k_scale is not None and k_scale > rec_scale + 1e-6:
+                kelly_mismatches.append(
+                    {
+                        "ticker": sym,
+                        "kellyScale": k_scale,
+                        "recommendedKellyScale": rec_scale,
+                    }
+                )
+        elif portfolio_low_sample and k_scale is not None and k_scale > rec_scale + 1e-6:
+            low_sample_kelly_advisories.append(
                 {
                     "ticker": sym,
                     "kellyScale": k_scale,
@@ -172,13 +193,40 @@ def audit_calibration_and_kelly(
                 }
             )
 
+    monoculture: dict[str, Any] | None = None
+    total_with_probs = sum(len(syms) for syms in prob_tuple_counts.values())
+    if total_with_probs >= 3:
+        top_probs, top_syms = max(prob_tuple_counts.items(), key=lambda item: len(item[1]))
+        share = len(top_syms) / total_with_probs
+        if share >= 0.60:
+            monoculture = {
+                "probs": list(top_probs),
+                "count": len(top_syms),
+                "total": total_with_probs,
+                "share": round(share, 4),
+                "tickers": top_syms,
+            }
+
     missing_checkpoints = list(cal_report.get("missingCheckpointHoldings") or [])
-    status = "WARN" if (rot_alerts or kelly_mismatches or missing_checkpoints) else "PASS"
+    status = (
+        "WARN"
+        if (
+            rot_alerts
+            or kelly_mismatches
+            or missing_checkpoints
+            or low_sample_kelly_advisories
+            or monoculture is not None
+        )
+        else "PASS"
+    )
     return {
         "status": status,
         "portfolio": cal_report["portfolio"],
+        "checkpointSummary": cal_report.get("checkpointSummary"),
         "rotAlerts": rot_alerts,
         "kellyScaleMismatches": kelly_mismatches,
+        "lowSampleKellyAdvisories": low_sample_kelly_advisories,
+        "scenarioProbMonoculture": monoculture,
         "missingCheckpointHoldings": missing_checkpoints,
     }
 
@@ -407,11 +455,12 @@ def format_gate_audit(report: dict[str, Any]) -> str:
         f"({'CLEAN' if report['clean'] else 'ATTENTION'}) ===",
         f"1. Risk-Free Rate [{rf['status']}]: {rf['detail']}",
         (
-            f"2. Calibration & Kelly [{cal['status']}]: resolved={port['count']}, "
+            f"2. Calibration & Kelly [{cal['status']}]: resolved={port['count']} (manual), "
             f"Brier={port['brierScore']}, BSS={port['brierSkillScore']}, "
             f"bias={_fmt_pct_or_na(port['meanBias'], signed=True)}, "
             f"rotAlerts={len(cal['rotAlerts'])}, "
             f"kellyMismatches={len(cal['kellyScaleMismatches'])}, "
+            f"lowSampleKelly={len(cal.get('lowSampleKellyAdvisories') or [])}, "
             f"missingCheckpoints={len(cal['missingCheckpointHoldings'])}"
         ),
         (
@@ -431,6 +480,20 @@ def format_gate_audit(report: dict[str, Any]) -> str:
     ]
     for item in vh["failingTickers"]:
         lines.append(f"   - {item['ticker']}: hardFailures={','.join(item['hardFailures'])}")
+    mono = cal.get("scenarioProbMonoculture")
+    if isinstance(mono, dict):
+        prob_str = "/".join(f"{int(round(p * 100))}" for p in mono["probs"])
+        lines.append(
+            f"   - Advisory: scenarioProbMonoculture {mono['count']}/{mono['total']} "
+            f"({mono['share']:.0%}) share {prob_str} ({','.join(mono['tickers'])})"
+        )
+    low_k = cal.get("lowSampleKellyAdvisories") or []
+    if low_k:
+        rec = low_k[0]["recommendedKellyScale"]
+        lines.append(
+            f"   - Advisory: {len(low_k)} tickers run kellyScale > {rec:.2f} "
+            f"while manual resolved N={port['count']} is low-sample"
+        )
     return "\n".join(lines) + "\n"
 
 

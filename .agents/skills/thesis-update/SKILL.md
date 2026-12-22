@@ -99,7 +99,14 @@ Present:
    `epsCagr`, or `exitPe` changes, compare side-by-side against `VT`
    (`20/60/20`, `8%/5%/2%`, `25x/20x/15x`) and 1–2 held peers, and reconcile
    `Base epsCagr` against basis-matched `consensusEpsCagr2y` (Years 1–2 vs.
-   Years 3–5 fade).
+   Years 3–5 fade). **Anti-anchoring on probabilities:** derive `prob` from an
+   outside-view base rate (business durability, balance-sheet/cycle volatility,
+   customer/governance/geopolitical tail risk) _before_ inspecting price or Kelly
+   outputs — never inherit `20/55/25` by default. On each quarterly review, add
+   1–2 crisp binary next-quarter predictions (so manual calibration resolves
+   within 12 months rather than waiting on multi-year checkpoints) and evaluate
+   sizing against `belief_gap`'s `Prior Sensitivity` range (`p_bear ±10pp`,
+   `g_base ±3pp`), not point Kelly decimals.
 4. **Cross-quarter management claim check:** Whenever an earnings call or new
    filing updates prior-quarter commitments, update thesis §2.3's cross-quarter
    claim tracker (`continued`, `strengthened`, `narrowed`, `pivoted`,

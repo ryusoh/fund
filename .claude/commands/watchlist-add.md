@@ -105,9 +105,12 @@ coverage through that workflow:
   `falsifiers` ID in `predictions[]`.
 - `data/analysis/<TICKER>.json`, including the real company name, optional
   `industry_thesis` path when a matching `docs/thesis/industry/*.md` exists,
-  model preferences, three sourced scenarios with probabilities summing to 1.0,
-  belief state, open questions, dated falsification predictions, and an initial
-  `WATCH` decision-journal entry with a review date.
+  model preferences, three sourced scenarios with probabilities summing to 1.0
+  (anchored to an explicit outside-view base rate for tail/cycle risk — do not
+  default blindly to `20/55/25`), belief state, open questions, dated
+  falsification predictions (including 1–2 next-quarter micro-forecasts for
+  faster calibration feedback), and an initial `WATCH` decision-journal entry
+  with a review date.
 - `data/analysis/<TICKER>.evidence.jsonl`, seeded with confirmed, append-only
   evidence records and valid citation locators.
 - EPS or price overrides only when justified by the existing schema and sourced

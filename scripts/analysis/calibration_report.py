@@ -43,11 +43,25 @@ def _finite_float(value: Any) -> float | None:
     return val if math.isfinite(val) else None
 
 
-def _resolved_predictions(predictions: list[Any]) -> list[dict[str, Any]]:
+def is_checkpoint_prediction(pred: Any) -> bool:
+    """Return True for auto-derived checkpoint:* scenario EPS predictions."""
+    return isinstance(pred, dict) and str(pred.get("id") or "").startswith("checkpoint:")
+
+
+def _manual_predictions(predictions: list[Any]) -> list[dict[str, Any]]:
+    return [p for p in predictions if isinstance(p, dict) and not is_checkpoint_prediction(p)]
+
+
+def _resolved_predictions(
+    predictions: list[Any], *, include_checkpoints: bool = True
+) -> list[dict[str, Any]]:
     return [
         p
         for p in predictions
-        if isinstance(p, dict) and p.get("resolved") is True and p.get("outcome") is not None
+        if isinstance(p, dict)
+        and (include_checkpoints or not is_checkpoint_prediction(p))
+        and p.get("resolved") is True
+        and p.get("outcome") is not None
     ]
 
 
@@ -62,9 +76,14 @@ def compute_brier_summary(
     predictions: list[Any],
     *,
     low_n_threshold: int = TICKER_LOW_N_THRESHOLD,
+    include_checkpoints: bool = False,
 ) -> dict[str, Any]:
-    """Compute Brier score, Brier Skill Score, mean bias, and hit rate."""
-    resolved = _resolved_predictions(predictions)
+    """Compute Brier score, Brier Skill Score, mean bias, and hit rate.
+
+    Auto-derived ``checkpoint:*`` predictions are excluded by default so headline
+    calibration reflects genuine independent forecasts rather than scenario echoes.
+    """
+    resolved = _resolved_predictions(predictions, include_checkpoints=include_checkpoints)
     count = len(resolved)
     if count == 0:
         return {
@@ -260,6 +279,7 @@ def build_calibration_report(
 
     symbols = [ticker.upper()] if ticker else sorted(configs)
     all_predictions: list[dict[str, Any]] = []
+    all_checkpoints: list[dict[str, Any]] = []
     per_ticker: list[dict[str, Any]] = []
     numeric_errors: list[dict[str, Any]] = []
     driver_audits: list[dict[str, Any]] = []
@@ -270,26 +290,42 @@ def build_calibration_report(
             continue
         raw_preds = cfg.get("predictions") or []
         preds = [p for p in raw_preds if isinstance(p, dict)]
-        all_predictions.extend(preds)
-        summary = compute_brier_summary(preds, low_n_threshold=TICKER_LOW_N_THRESHOLD)
+        manual_preds = _manual_predictions(preds)
+        ckpt_preds = [p for p in preds if is_checkpoint_prediction(p)]
+        all_predictions.extend(manual_preds)
+        all_checkpoints.extend(ckpt_preds)
+        summary = compute_brier_summary(manual_preds, low_n_threshold=TICKER_LOW_N_THRESHOLD)
         resolved_count = int(summary["count"])
+        ckpt_resolved = len(_resolved_predictions(ckpt_preds, include_checkpoints=True))
         per_ticker.append(
             {
                 "symbol": sym,
-                "totalPredictions": len(preds),
+                "totalPredictions": len(manual_preds),
                 "resolved": resolved_count,
-                "open": len(preds) - resolved_count,
+                "open": len(manual_preds) - resolved_count,
+                "checkpointTotal": len(ckpt_preds),
+                "checkpointResolved": ckpt_resolved,
                 "overdue": overdue_by_ticker.get(sym, 0),
                 **summary,
             }
         )
-        numeric_errors.extend(extract_numeric_forecast_errors(sym, preds))
+        numeric_errors.extend(extract_numeric_forecast_errors(sym, manual_preds))
         driver_audits.extend(audit_driver_reconciliation(sym, cfg))
 
     portfolio_summary = compute_brier_summary(
         all_predictions, low_n_threshold=PORTFOLIO_LOW_N_THRESHOLD
     )
-    buckets = compute_calibration_buckets(_resolved_predictions(all_predictions))
+    checkpoint_summary = {
+        "total": len(all_checkpoints),
+        **compute_brier_summary(
+            all_checkpoints,
+            low_n_threshold=PORTFOLIO_LOW_N_THRESHOLD,
+            include_checkpoints=True,
+        ),
+    }
+    buckets = compute_calibration_buckets(
+        _resolved_predictions(all_predictions, include_checkpoints=False)
+    )
     filtered_holdings = (
         {ticker.upper(): holdings[ticker.upper()]}
         if ticker and ticker.upper() in holdings
@@ -301,6 +337,7 @@ def build_calibration_report(
         "asOf": today.isoformat(),
         "tickerFilter": ticker.upper() if ticker else None,
         "portfolio": portfolio_summary,
+        "checkpointSummary": checkpoint_summary,
         "buckets": buckets,
         "perTicker": per_ticker,
         "numericForecastErrors": numeric_errors,
@@ -327,14 +364,20 @@ def format_calibration_report(report: dict[str, Any]) -> str:
         if port["lowSample"]
         else ""
     )
+    ckpt = report.get("checkpointSummary") or {}
+    ckpt_line = (
+        f"Auto checkpoints (excluded from Brier): total={ckpt.get('total', 0)} | "
+        f"resolved={ckpt.get('count', 0)}"
+    )
     lines = [
         f"=== Calibration & Post-Mortem Report [{report['asOf']}] ===",
         (
-            f"Portfolio: resolved={port['count']} | Brier={_fmt_num(port['brierScore'])} | "
+            f"Portfolio (manual): resolved={port['count']} | Brier={_fmt_num(port['brierScore'])} | "
             f"BSS={_fmt_num(port['brierSkillScore'], '+.3f')} | "
             f"Bias={_fmt_pct(port['meanBias'], signed=True)} | "
             f"HitRate={_fmt_pct(port['hitRate'])}{low_note}"
         ),
+        ckpt_line,
         "",
         "Probability Buckets:",
         f"{'BUCKET':<10} {'N':>4} {'AVG_P':>8} {'ACTUAL':>8} {'BRIER':>8}",

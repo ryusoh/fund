@@ -233,3 +233,65 @@ def test_build_and_cli_roundtrip(tmp_path: Path, capsys: pytest.CaptureFixture[s
         )
         == 2
     )
+
+
+def test_checkpoints_excluded_from_headline_calibration(tmp_path: Path) -> None:
+    root_data = tmp_path / "data"
+    analysis_dir = root_data / "analysis"
+    analysis_dir.mkdir(parents=True)
+    (root_data / "fund_data.json").write_text("{}", encoding="utf-8")
+    (root_data / "holdings_details.json").write_text(
+        json.dumps({"TST": {"shares": "10"}}), encoding="utf-8"
+    )
+    preds = [
+        {
+            "id": "manual-1",
+            "probability": 0.7,
+            "resolved": True,
+            "outcome": True,
+            "target_date": "2026-11-01",
+        },
+        {
+            "id": "checkpoint:TST:fy2026:base",
+            "probability": 0.75,
+            "resolved": True,
+            "outcome": False,
+            "target_date": "2026-12-31",
+        },
+        {
+            "id": "checkpoint:TST:fy2026:bear",
+            "probability": 0.25,
+            "resolved": True,
+            "outcome": True,
+            "target_date": "2026-12-31",
+        },
+    ]
+    (analysis_dir / "TST.json").write_text(
+        json.dumps({"symbol": "TST", "predictions": preds}), encoding="utf-8"
+    )
+
+    summary = calibration_report.compute_brier_summary(preds, low_n_threshold=5)
+    assert summary["count"] == 1
+    assert summary["brierScore"] == pytest.approx(0.09, abs=1e-4)
+    assert (
+        calibration_report.compute_brier_summary(
+            preds, low_n_threshold=5, include_checkpoints=True
+        )["count"]
+        == 3
+    )
+
+    report = calibration_report.build_calibration_report(
+        analysis_dir=analysis_dir,
+        root_data_dir=root_data,
+        as_of=datetime.date(2026, 12, 22),
+    )
+    assert report["portfolio"]["count"] == 1
+    assert report["portfolio"]["brierScore"] == pytest.approx(0.09, abs=1e-4)
+    assert report["checkpointSummary"]["total"] == 2
+    assert report["checkpointSummary"]["count"] == 2
+    assert report["perTicker"][0]["totalPredictions"] == 1
+    assert report["perTicker"][0]["checkpointTotal"] == 2
+    assert report["perTicker"][0]["checkpointResolved"] == 2
+    text = calibration_report.format_calibration_report(report)
+    assert "Portfolio (manual): resolved=1" in text
+    assert "Auto checkpoints (excluded from Brier): total=2 | resolved=2" in text
