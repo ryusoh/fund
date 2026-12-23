@@ -1,4 +1,5 @@
 import { logger } from '@utils/logger.js';
+import { fetchSeriesJson } from './seriesTransport.js';
 
 let sectorsSnapshotPromise = null;
 let geographySnapshotPromise = null;
@@ -451,9 +452,10 @@ function loadBalanceSeriesPayload(currency = 'USD') {
     }
     const promise = (async () => {
         try {
-            const response = await fetch(`../data/output/series/balance_series-${currency}.json`);
-            if (response.ok) {
-                const body = await response.json();
+            const body = await fetchSeriesJson(
+                `../data/output/series/balance_series-${currency}.json`
+            );
+            if (body !== null) {
                 // Tolerate a deployment serving the full map at the slice URL.
                 if (Array.isArray(body)) {
                     return { [currency]: body };
@@ -757,11 +759,11 @@ export async function loadContributionSeries(currency) {
         let payload = null;
         if (currency) {
             try {
-                const slice = await fetch(
+                const slice = await fetchSeriesJson(
                     `../data/output/series/contribution_series-${currency}.json`
                 );
-                if (slice.ok) {
-                    payload = { [currency]: await slice.json() };
+                if (slice !== null) {
+                    payload = { [currency]: slice };
                 }
             } catch (error) {
                 logger.warn(
@@ -935,14 +937,12 @@ export function _mergeRealtimeBenchmarks(seriesMap, benchmarkQuotes) {
 
 export async function loadPerformanceSeries() {
     try {
-        const response = await fetch('../data/output/performance_series.json');
+        const payload = await fetchSeriesJson('../data/output/performance_series.json');
 
-        if (!response.ok) {
+        if (payload === null) {
             logger.warn('performance_series.json not found; performance chart disabled');
             return {};
         }
-
-        const payload = await response.json();
         const seriesMap = _parsePerformancePayload(payload);
 
         // Merge today's estimated ^LZ point and live benchmark points in the
@@ -1065,12 +1065,11 @@ export function mergeRealtimeIntoFxRates(fxRatesByCurrency, realtime) {
 
 export async function loadFxDailyRates() {
     try {
-        const response = await fetch('../data/output/fx_daily_rates.json');
-        if (!response.ok) {
+        const payload = await fetchSeriesJson('../data/output/fx_daily_rates.json');
+        if (payload === null) {
             logger.warn('fx_daily_rates.json not found; currency conversion disabled');
             return null;
         }
-        const payload = await response.json();
         if (!payload || typeof payload !== 'object' || !payload.rates) {
             return null;
         }

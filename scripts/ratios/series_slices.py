@@ -13,6 +13,7 @@ from already-committed monoliths without rerunning the pipeline.
 
 from __future__ import annotations
 
+import gzip
 import json
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,14 @@ SERIES_DIR_NAME = 'series'
 
 # Monolith file stems that carry a per-currency mapping.
 SERIES_STEMS = ('balance_series', 'contribution_series')
+WHOLE_SERIES = ('fx_daily_rates', 'performance_series')
+
+
+def write_compressed_series(source: Path) -> Path:
+    """Create a timestamp-free gzip companion from the exact JSON bytes."""
+    target = source.with_suffix('.json.gz')
+    target.write_bytes(gzip.compress(source.read_bytes(), compresslevel=9, mtime=0))
+    return target
 
 
 def slice_payload(payload: Any) -> dict[str, Any]:
@@ -44,7 +53,7 @@ def write_series_slices(stem: str, payload: Any, output_dir: Path | None = None)
     for currency, entries in slice_payload(payload).items():
         path = target_dir / f'{stem}-{currency}.json'
         path.write_text(json.dumps(entries), encoding='utf-8')
-        written.append(path)
+        written.extend((path, write_compressed_series(path)))
     return written
 
 
@@ -58,6 +67,10 @@ def write_all_slices(output_dir: Path | None = None) -> list[Path]:
             continue
         payload = json.loads(path.read_text(encoding='utf-8'))
         written.extend(write_series_slices(stem, payload, base))
+    for stem in WHOLE_SERIES:
+        path = base / f'{stem}.json'
+        if path.exists():
+            written.append(write_compressed_series(path))
     return written
 
 
