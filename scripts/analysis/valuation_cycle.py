@@ -6,7 +6,7 @@ import argparse
 import json
 import os
 import tempfile
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from scripts.analysis import valuation_fees
@@ -44,12 +44,74 @@ def _save(path: Path, snapshot: Row, *, replace: bool = False) -> Row:
     return _read(path)
 
 
-def _daily(data: Path, state: Path, now: datetime) -> Row:
+def _refresh(data: Path, state: Path, now: datetime) -> Row | None:
+    """Refresh a recent public universe only when no usable market timestamps remain."""
+    if (state / "daily" / f"{now.date()}.json").exists():
+        return None
+    original = json.loads((data / "analysis/screener_public.json").read_text())
+    stamp = datetime.fromisoformat(original["generatedAt"])
+    names = {row["symbol"]: row for row in original["candidates"]}
+    if (
+        stamp.tzinfo is None
+        or not now - timedelta(days=31) <= stamp <= now
+        or not names
+        or len(names) != len(original["candidates"])
+        or any(replay._timely(row, stamp, now) for row in names.values())
+    ):
+        return None
+
+    from scripts.analysis import screener
+
+    with tempfile.TemporaryDirectory(dir=state) as folder:
+        cache = Path(folder) / "quotes.json"
+        payload = screener.run_screener(
+            cli_tickers=",".join(sorted(names)),
+            cache_path=cache,
+            out_path=None,
+            competence_in_path=None,
+            use_anki=False,
+            refresh=True,
+        )
+        screen = screener.build_public_screener_payload(payload)
+        if payload["errors"] or {r["symbol"] for r in screen["candidates"]} != set(names):
+            raise ValueError("Incomplete private market refresh")
+        quotes = json.loads(cache.read_text())
+
+    generated = datetime.fromisoformat(screen["generatedAt"])
+    for candidate in screen["candidates"]:
+        symbol = candidate["symbol"]
+        info = quotes[symbol]["info"]
+        fetched = datetime.fromisoformat(candidate["marketFetchedAt"])
+        market = model._number(info.get("regularMarketTime"))
+        price = model._number(candidate["metrics"]["price"])
+        if (
+            info.get("symbol") != symbol
+            or info.get("currency") != "USD"
+            or price is None
+            or price <= 0
+            or market is None
+            or not now <= fetched <= generated
+            # Provider times use whole seconds. Never accept a mark after generation.
+            or not (generated - timedelta(days=7)).timestamp() <= market <= generated.timestamp()
+            or market > fetched.timestamp() + 1
+        ):
+            raise ValueError(f"Unverified private market quote for {symbol}")
+        candidate["marketTime"] = datetime.fromtimestamp(market, timezone.utc).isoformat()
+        for key in ("themeBucket", "source"):
+            candidate[key] = names[symbol].get(key)
+    screen["privateRefresh"] = {
+        "sourceDigest": replay._hash(original),
+        "sourceDate": original["generatedAt"],
+    }
+    return screen
+
+
+def _daily(data: Path, state: Path, now: datetime, screen: Row | None = None) -> Row:
     path = state / "daily" / f"{now.date()}.json"
     if path.exists():
         return _read(path)
     with tempfile.TemporaryDirectory(dir=state) as folder:
-        raw = _read(replay.capture(data, Path(folder), now))["snapshot"]
+        raw = _read(replay.capture(data, Path(folder), now, screen=screen))["snapshot"]
         generated = datetime.fromisoformat(raw["screen"]["generatedAt"])
         if generated.tzinfo is None or generated > now:
             raise ValueError("Future screen")
@@ -116,6 +178,7 @@ def run(
     now: datetime,
     cost_bps: float,
     provider: outcomes.Provider = outcomes.adjusted,
+    refresh: bool = False,
 ) -> Row:
     if now.tzinfo is None:
         raise ValueError("Expected a timezone-aware clock")
@@ -134,7 +197,15 @@ def run(
     if blocked:
         report["assessment"]["status"] = "incomplete primary outcomes"
     try:
-        daily = _daily(root / "data", state, now)
+        screen = _refresh(root / "data", state, now) if refresh else None
+        if screen is not None:
+            now = datetime.now(timezone.utc)
+            if now.date() != day:
+                raise ValueError("UTC day changed during market refresh")
+            report["asOf"] = now.isoformat()
+        daily = _daily(root / "data", state, now, screen)
+        if source := daily["snapshot"].get("screen", {}).get("privateRefresh"):
+            report["privateRefresh"] = source
     except ValueError as exc:
         report["captureError"] = str(exc)
     else:
@@ -177,7 +248,9 @@ def main() -> None:
     args = parser.parse_args()
     root = replay.ROOT
     state = root / ".agents/state/valuation_learning"
-    report = run(root, state, datetime.now(timezone.utc), args.round_trip_bps)
+    report = run(
+        root, state, datetime.now(timezone.utc), args.round_trip_bps, outcomes.adjusted, True
+    )
     print(json.dumps({k: v for k, v in report.items() if k != "evidence"}, indent=2))
     if report["gaps"] or report.get("captureError"):
         raise SystemExit(1)
