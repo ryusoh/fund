@@ -1,5 +1,6 @@
 """Exercise merge eligibility without sending a live merge request."""
 
+import json
 from unittest.mock import Mock
 
 import pytest
@@ -127,6 +128,7 @@ def test_reviews(monkeypatch, permission):
 def test_fail_closed(monkeypatch, tail):
     if tail[0][0]:
         tail = [tail[0], {"permission": "write", "user": {"id": 1}}, *tail[1:]]
+    tail = [tail[0], [[]], *tail[1:]]
     api = Mock(side_effect=[candidate(), [{"filename": "scripts/job.py"}], *tail])
     monkeypatch.setattr(merge, "gh", api)
     assert not merge.attempt("owner/repo", 8, "base")
@@ -144,8 +146,11 @@ def test_pinned_squash(monkeypatch, merged):
             candidate(),
             [{"filename": "tests/js/a.test.js"}],
             [[]],
+            [[summary()]],
             threads(),
             candidate(),
+            [[]],
+            [[summary()]],
             dict(merged=merged, sha="result"),
         ]
     )
@@ -174,9 +179,124 @@ def test_untrusted_approval_cannot_merge_sensitive_pr(monkeypatch, permission, u
             candidate(),
             [{"filename": "scripts/analysis/model.py"}],
             [[decision("APPROVED")]],
+            [[]],
             {"permission": permission, "user": {"id": uid}},
         ]
     )
     monkeypatch.setattr(merge, "gh", api)
     assert not merge.attempt("owner/repo", 8, "base")
     assert api.call_args.args == ("api", "repos/owner/repo/collaborators/reviewer1/permission")
+
+
+def test_missing_audit_cannot_pass():
+    checks = [row for row in candidate()["statusCheckRollup"] if row["name"] != "audit"]
+    assert not merge.checks_green(checks)
+
+
+def summary(head="abc", status="completed", unresolved=False):
+    payload = {
+        "code_review": {"commit_sha": head, "status": status, "has_unresolved_findings": unresolved}
+    }
+    return {
+        "user": {"id": 199175422, "type": "Bot", "login": "chatgpt-codex-connector[bot]"},
+        "body": '<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 '
+        + json.dumps(payload)
+        + ' -->',
+    }
+
+
+def test_empty_review_set_cannot_approve_low_risk():
+    assert not merge.reviewed([], "abc", 1, "owner/repo")
+
+
+@pytest.mark.parametrize(
+    "comments",
+    [
+        [summary(head="prior")],
+        [summary(status="running")],
+        [summary(unresolved=True)],
+        [summary(unresolved=None)],
+        [summary() | {"body": "<!-- codex-review-state:v1 {} -->"}],
+        [summary() | {"body": "<!-- codex-review-state:v1 broken -->"}],
+        [summary(), summary(status="pending")],
+    ],
+)
+def test_incomplete_codex_evidence_overrides_old_pass(monkeypatch, comments):
+    monkeypatch.setattr(merge, "authorized", lambda *_: True)
+    assert not merge.reviewed([decision("APPROVED")], "abc", 1, "owner/repo", comments)
+
+
+def test_trusted_summary_and_human_fallback(monkeypatch):
+    monkeypatch.setattr(merge, "authorized", lambda *_: True)
+    good = summary()
+    assert merge.reviewed([], "abc", 1, "owner/repo", [good])
+    assert not merge.reviewed([], "abc", 3, "owner/repo", [good])
+    assert merge.reviewed([decision("APPROVED")], "abc", 3, "owner/repo", [good])
+    assert merge.reviewed([decision("APPROVED")], "abc", 1, "owner/repo", [])
+    assert not merge.reviewed([decision("CHANGES_REQUESTED")], "abc", 1, "owner/repo", [good])
+    for key, value in [("id", 1), ("type", "User"), ("login", "other[bot]")]:
+        wrong = good | {"user": good["user"] | {key: value}}
+        assert not merge.reviewed([], "abc", 1, "owner/repo", [wrong])
+
+
+def test_changed_summary_before_merge(monkeypatch):
+    api = Mock(
+        side_effect=[
+            candidate(),
+            [{"filename": "tests/js/a.test.js"}],
+            [[]],
+            [[summary()]],
+            threads(),
+            candidate(),
+            [[]],
+            [[summary(unresolved=True)]],
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, "base")
+    assert api.call_args.args[-1] == "repos/owner/repo/issues/8/comments?per_page=100"
+
+
+def test_refuse_self_approval_and_invalid_state():
+    assert not merge.authorized("Reviewer1/repo", decision("APPROVED")["user"])
+    for payload in ("invalid", "{}", "null"):
+        comment = summary()
+        comment["body"] = comment["body"].split(":v1 ")[0] + ":v1 " + payload + " -->"
+        assert merge.codex_review([comment], "abc") is False
+
+
+def test_later_page_can_block_merge(monkeypatch):
+    reviews = [[decision("APPROVED")]]
+    comments = [[{"user": None, "body": "unrelated"}], [summary(unresolved=True)]]
+    api = Mock(side_effect=[candidate(), [{"filename": "scripts/job.py"}], reviews, comments])
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, "base")
+    assert api.call_args.args == (
+        "api",
+        "--paginate",
+        "--slurp",
+        "repos/owner/repo/issues/8/comments?per_page=100",
+    )
+
+
+@pytest.mark.parametrize(
+    "status,open_findings,expected",
+    [
+        ("completed", None, True),
+        ("running", None, False),
+        ("completed", True, False),
+        ("completed", False, True),
+    ],
+)
+def test_reported_security_review(status, open_findings, expected):
+    comment = summary()
+    security = dict(
+        commit_sha="abc",
+        status=status,
+        has_any_findings=None,
+        has_unresolved_findings=open_findings,
+    )
+    comment["body"] = comment["body"].replace(
+        '{"code_review"', '{"security_review":' + json.dumps(security) + ',"code_review"'
+    )
+    assert merge.codex_review([comment], "abc") is expected
