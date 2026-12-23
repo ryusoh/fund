@@ -4,14 +4,38 @@ on:
     schedule:
         - cron: '13,43 * * * *'
     workflow_dispatch:
+    workflow_run:
+        workflows: ['CI', 'Diff coverage', 'npm-audit', 'PR risk assessment', 'Commit lint']
+        types: [completed]
+    # Enrollment can be the last change. Never check out a pull request here.
+    pull_request_target:
+        branches: [main]
+        types: [edited]
+    issue_comment:
+        types: [created, edited]
 
-concurrency:
-    group: agent-merge
-    cancel-in-progress: false
+permissions: {}
 
 jobs:
     sweep:
-        if: github.ref == 'refs/heads/main'
+        if: >-
+            github.ref == 'refs/heads/main' &&
+            (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+             (github.event_name == 'workflow_run' &&
+              github.event.workflow_run.conclusion == 'success' &&
+              (github.event.workflow_run.event == 'pull_request' ||
+               github.event.workflow_run.event == 'pull_request_review') &&
+              github.event.workflow_run.head_repository.full_name == github.repository) ||
+             (github.event_name == 'pull_request_target' &&
+              github.event.pull_request.user.login == github.repository_owner &&
+              github.event.pull_request.head.repo.full_name == github.repository &&
+              contains(github.event.pull_request.body, '<!-- agent-merge: nonvisual ')) ||
+             (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+              github.event.comment.user.id == 199175422 &&
+              github.event.comment.user.login == 'chatgpt-codex-connector[bot]'))
+        concurrency:
+            group: agent-merge
+            cancel-in-progress: false
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
@@ -23,8 +47,9 @@ jobs:
         steps:
             - uses: actions/checkout@v7
               with:
+                  ref: refs/heads/main
                   persist-credentials: false
-            - name: Check current review, files and CI before squash
+            - name: Check current review, files and CI before every squash
               env:
                   GH_TOKEN: ${{ github.token }}
-              run: python3 -m scripts.agents.auto_merge
+              run: python3 -m scripts.agents.merge_sweep
