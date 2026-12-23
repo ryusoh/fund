@@ -199,3 +199,67 @@ def test_review_history(tmp_path, monkeypatch):
     assert not approved([row("APPROVED")], [row("DISMISSED")])
     assert not approved([row("APPROVED"), row("CHANGES_REQUESTED", 2)])
     assert approved([row("CHANGES_REQUESTED")], [row("APPROVED"), row("COMMENTED")])
+
+
+@pytest.mark.parametrize(
+    "case", ["ok", "missing", "malformed", "duplicate", "wrong", "symlink", "invalid"]
+)
+def test_private_capture_summary(tmp_path, monkeypatch, case):
+    runtime = tmp_path / "scratch/runtime"
+    runtime.mkdir(parents=True)
+    record = dict(
+        tool="screenshot",
+        route="/",
+        failed=False,
+        localFailures=3,
+        consoleErrors=2,
+        exceptions=1,
+        elapsedMs=52,
+        timing={"firstPaintMs": 17.5, "domReadyMs": None},
+        events=["private"],
+    )
+    old = runtime / "screenshot-old.json"
+    old.write_text(json.dumps(record))
+    dest = tmp_path / "abc-home-after.png"
+
+    def run(*args, **kwargs):
+        dest.write_bytes(b"image")
+        new = runtime / "screenshot-new.json"
+        if case == "missing":
+            return
+        if case == "symlink":
+            new.symlink_to(old)
+            return
+        if case == "duplicate":
+            (runtime / "screenshot-second.json").write_text(old.read_text())
+        if case == "wrong":
+            record["route"] = "/calendar/"
+        if case == "invalid":
+            record["exceptions"] = True
+        new.write_text("{" if case == "malformed" else json.dumps(record))
+
+    monkeypatch.setattr(review.subprocess, "run", run)
+    review.capture(tmp_path, "/", 8125, dest)
+    for file in runtime.iterdir():
+        file.unlink()
+    patch = tmp_path / "demo.patch"
+    patch.write_bytes(b"diff")
+    monkeypatch.setattr(review_report.wt, "patch_path", lambda *_: patch)
+    g = GateItem(
+        1, "title", ["index.html"], "test -s index.html", "", screenshots=[dest.name], digest="abc"
+    )
+    html = review_report.report(tmp_path, g).read_text()
+    assert "private" not in html
+    if case == "ok":
+        assert "Local failures 3" in html and "First paint 17.5 ms" in html
+        assert "Console errors 2" in html and "Exceptions 1" in html
+        assert dest.with_suffix(".json").stat().st_mode & 0o077 == 0
+    else:
+        assert "Runtime evidence unavailable" in html
+
+
+def test_exclude_linked_runtime_directory(tmp_path):
+    (tmp_path / "scratch").mkdir()
+    (tmp_path / "scratch/runtime").symlink_to(tmp_path, target_is_directory=True)
+    (tmp_path / "screenshot-existing.json").write_text("{}")
+    assert not review.runtime_files(tmp_path)

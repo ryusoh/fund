@@ -13,6 +13,13 @@ layered checks. Its recommendations below include later implementation notes.
   changes and can require a current approval. [Native Codex review](#native-codex-pr-review-setup)
   checks behavior. The [review policy](parallel-work.md#review-policy-and-reports)
   specifies when a separate evaluator and a human decision are required.
+- **Browser evidence.** Each visual replay keeps its own before and after
+  screenshots. When the browser supplies a fresh matching record, the local
+  handoff report shows failed local requests, console errors, exceptions,
+  elapsed time and available navigation timings beside each image. The
+  harness saves only numeric summaries under the shared Git directory.
+  Missing or ambiguous diagnostics appear as unavailable. A screenshot
+  still requires human inspection.
 - **Complexity and imports.** ESLint and Xenon check complexity.
   Dependency Cruiser checks the JavaScript module boundaries.
 - **Test sensitivity.** [Mutation testing](../../.github/workflows/mutation-testing.yml)
