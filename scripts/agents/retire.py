@@ -53,11 +53,11 @@ def verify(repo: Path, gate: GateItem, commit: str) -> tuple[str, bytes]:
 
 def retire(repo: Path, task: str, commit: str, apply: bool) -> None:
     # Keep history traversal outside the shared writer lock.
-    with registry(repo) as states:
+    with registry(repo, task=task) as states:
         gate = candidate(states[task])
     tip, patch = verify(repo, gate, commit)
     if apply:
-        with registry(repo) as states:
+        with registry(repo, task=task) as states:
             current = candidate(states[task])
             if current != gate:
                 raise ValueError("Handoff changed during verification")
@@ -65,6 +65,7 @@ def retire(repo: Path, task: str, commit: str, apply: bool) -> None:
             if synced_tip(repo) != tip:
                 raise ValueError("Main changed during verification")
             current.status = "SKIPPED"
+            current.commit = commit
             current.notes = f"Externally delivered in {commit}. {current.notes}".rstrip()
 
 

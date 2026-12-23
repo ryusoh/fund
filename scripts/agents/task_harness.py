@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
 import secrets
 import shlex
@@ -13,13 +12,21 @@ import sqlite3
 import subprocess
 import sys
 import time
-from contextlib import closing, contextmanager
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Iterator
 
-from scripts.agents import delivery, isolated, release, review, review_report
+from scripts.agents import (
+    delivery,
+    experiments,
+    feedback,
+    isolated,
+    policy,
+    release,
+    review,
+    review_report,
+)
 from scripts.agents import worktrees as wt
+from scripts.agents.registry import ACTIVE, events, harness_version, registry, snapshot
 from scripts.agents.work_orders import (
     GateItem,
     TaskState,
@@ -29,45 +36,22 @@ from scripts.agents.work_orders import (
 )
 
 LEASE = 3600
-ACTIVE = {"IN_PROGRESS", "REVIEW", "ESCALATED"}
 
 
-@contextmanager
-def registry(repo: Path) -> Iterator[dict[str, TaskState]]:
-    """Read and update the registry under a single cross-process write reservation."""
-    directory = wt.common(repo) / "fund-agents"
-    directory.mkdir(exist_ok=True)
-    with closing(sqlite3.connect(directory / "registry.sqlite3", timeout=15)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            db.execute("CREATE TABLE tasks(name TEXT PRIMARY KEY, payload TEXT NOT NULL)")
-            db.execute("PRAGMA user_version=1")
-        elif version != 1:
-            raise ValueError("Unsupported task database version")
-        states = {}
-        original = dict(db.execute("SELECT name,payload FROM tasks"))
-        for name, raw in original.items():
-            record = json.loads(raw)
-            record["gates"] = [GateItem(**g) for g in record["gates"]]
-            state = TaskState(**record)
-            if state.task_id != name or not state.gates:
-                raise ValueError("Invalid task record")
-            states[name] = state
-        yield states
-        for name, state in states.items():
-            payload = json.dumps(asdict(state))
-            if payload != original.get(name):
-                db.execute("INSERT OR REPLACE INTO tasks VALUES (?,?)", (name, payload))
+def metadata(args: argparse.Namespace) -> dict[str, str]:
+    return {
+        key: getattr(args, key)
+        for key in ("model", "reasoning", "strategy")
+        if getattr(args, key, None)
+    }
 
 
-def completed(repo: Path, task: TaskState) -> set[int]:
+def completed(repo: Path, task: TaskState, required: list[int] | None = None) -> set[int]:
+    """Only accepted changes can supply prerequisites."""
     done = set()
     for g in task.gates:
-        if g.status == "DONE":
+        if g.status == "DONE" and (required is None or g.number in required):
             wt.verify_commit(repo, g, task.base_branch)
-            done.add(g.number)
-        elif g.status == "SKIPPED":
             done.add(g.number)
     return done
 
@@ -126,7 +110,7 @@ def register(states: dict[str, TaskState], args: argparse.Namespace) -> TaskStat
 
 def claim(states: dict[str, TaskState], task: TaskState, args: argparse.Namespace) -> GateItem:
     g = task.gate(args.gate)
-    if problem := blocker(states, g, completed(args.repo, task)):
+    if problem := blocker(states, g, completed(args.repo, task, g.depends)):
         raise ValueError(problem)
     if not args.owner.strip():
         raise ValueError("Owner required")
@@ -143,6 +127,7 @@ def claim(states: dict[str, TaskState], task: TaskState, args: argparse.Namespac
     g.owner = args.owner
     g.notes = g.evidence = g.reviewer = g.verdict = g.approval = g.digest = ""
     g.checker = g.reviewer_image = g.builder_image = g.session = ""
+    g.submitted = 0
     g.attempts = 0
     g.pending_check = ""
     g.risk = -1
@@ -152,14 +137,14 @@ def claim(states: dict[str, TaskState], task: TaskState, args: argparse.Namespac
 
 
 def start(args: argparse.Namespace) -> None:
-    with registry(args.repo) as states:
+    with registry(args.repo, task=args.task, meta=metadata(args)) as states:
         task = states.get(args.task)
         if task is None:
             task = register(states, args)
         elif args.files or args.verify or args.accept:
             raise ValueError("Cannot replace an existing plan")
         candidate = task.gate(args.gate)
-        reason = blocker(states, candidate, completed(args.repo, task))
+        reason = blocker(states, candidate, completed(args.repo, task, candidate.depends))
         if reason and (reason.startswith("Write conflict") or candidate.status in ACTIVE):
             candidate.collisions += 1
         else:
@@ -174,23 +159,28 @@ def setup(args: argparse.Namespace, g: GateItem) -> None:
     try:
         missing = wt.provision(args.repo, g, args.node)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
-        with registry(args.repo) as states:
+        with registry(args.repo, task=args.task, meta=metadata(args)) as states:
             current = states[args.task].gate(args.gate)
             if current.token == g.token and current.status == "IN_PROGRESS":
                 current.status = "FAILED"
                 current.notes = str(exc)
         raise
-    print(json.dumps({**asdict(g), "setup": missing}), flush=True)
+    print(json.dumps({**asdict(g), "setup": missing, "profile": metadata(args)}), flush=True)
 
 
 def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) -> int:
     tasks = [states[args.task]] if args.task else list(states.values())
     rows = []
     for task in tasks:
-        done = completed(repo, task)
-        complete = len(done) == len(task.gates)
+        done = (
+            {g.number for g in task.gates if g.status == "DONE"}
+            if args.command == "status"
+            else completed(repo, task)
+        )
+        resolved = len(done) + sum(g.status == "SKIPPED" for g in task.gates)
+        complete = resolved == len(task.gates)
         if args.command in ("reconcile", "verify-all"):
-            print(f"{task.task_id} {len(done)}/{len(task.gates)} resolved")
+            print(f"{task.task_id} {resolved}/{len(task.gates)} resolved")
             return 0 if complete else 1
         for g in task.gates:
             reason = blocker(states, g, done)
@@ -200,11 +190,24 @@ def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) 
             if args.command == "current" and not reason and g.status == "PENDING":
                 print(json.dumps(row))
                 return 0
+            if args.command == "status" and not args.task and not args.all:
+                row = {
+                    k: row[k]
+                    for k in (
+                        "task",
+                        "number",
+                        "owner",
+                        "status",
+                        "blocked",
+                        "files",
+                        "age_seconds",
+                    )
+                }
             rows.append(row)
         if args.command == "current":
             print(json.dumps({"status": "ALL_GATES_COMPLETED" if complete else "BLOCKED"}))
             return 0 if complete else 1
-    print(json.dumps(rows, indent=2))
+    print(json.dumps(rows))
     return 0
 
 
@@ -215,7 +218,7 @@ def require_lease(g: GateItem, args: argparse.Namespace) -> None:
 
 
 def handoff(args: argparse.Namespace) -> None:
-    with registry(args.repo) as states:
+    with registry(args.repo, task=args.task, meta=metadata(args)) as states:
         g = states[args.task].gate(args.gate)
         require_lease(g, args)
     review.agreed_check(g, args.check)
@@ -228,7 +231,7 @@ def handoff(args: argparse.Namespace) -> None:
         if wt.snapshot(g) != patch:
             raise ValueError("Check changed the patch. Review and rerun the handoff.")
     except (ValueError, OSError, subprocess.SubprocessError):
-        with registry(args.repo) as states:
+        with registry(args.repo, task=args.task, meta=metadata(args)) as states:
             current = states[args.task].gate(args.gate)
             if current.token == g.token:
                 current.failures += 1
@@ -240,7 +243,7 @@ def handoff(args: argparse.Namespace) -> None:
                     attempt=current.failures,
                 )
         raise
-    with registry(args.repo) as states:
+    with registry(args.repo, task=args.task, meta=metadata(args)) as states:
         current = states[args.task].gate(args.gate)
         require_lease(current, args)
         path = wt.patch_path(args.repo, current)
@@ -288,18 +291,10 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
             raise ValueError("Skip needs an unclaimed gate and a reason")
         g.status = "SKIPPED"
         g.notes = args.reason
-    elif op == "outcome":
-        if g.status != "DONE" or any(
-            v is not None and (not math.isfinite(v) or v < 0)
-            for v in (args.minutes, args.cost, args.false_positives)
-        ):
-            raise ValueError("Accepted assignments need nonnegative measurements")
-        g.minutes, g.cost, g.false_positives, g.outcome = (
-            args.minutes,
-            args.cost,
-            args.false_positives,
-            args.result,
-        )
+    elif op == "reopen":
+        if g.status != "SKIPPED" or g.commit or g.branch or not g.files or not g.verification:
+            raise ValueError("Only a deferred, unclaimed order with files and checks can reopen")
+        g.status = "PENDING"
     elif op == "cleanup":
         if g.status != "DONE" or not g.worktree:
             raise ValueError("Only accepted worktrees can be removed")
@@ -337,6 +332,18 @@ def parser() -> argparse.ArgumentParser:
     )
     commands.add_parser("session")
     commands.add_parser("dashboard")
+    experiments.options(commands.add_parser("experiment", help="Compare two pinned workflows"))
+    route = commands.add_parser("route", help="Recommend a workflow for these paths")
+    route.add_argument("--files", nargs="+", required=True)
+    route.add_argument("--limit", type=int, default=3)
+    history = commands.add_parser(
+        "feedback", help="Collect local assignment, delivery and gate observations"
+    )
+    output = history.add_mutually_exclusive_group()
+    output.add_argument("--events", action="store_true")
+    output.add_argument(
+        "--queue", action="store_true", help="List only the pending review decisions"
+    )
     commands.add_parser(
         "delivery", help="Compare local handoffs with branch history without changing approval"
     )
@@ -355,6 +362,7 @@ def parser() -> argparse.ArgumentParser:
         "release",
         "fail",
         "recover",
+        "reopen",
         "skip",
         "handoff",
         "reject",
@@ -381,16 +389,28 @@ def parser() -> argparse.ArgumentParser:
         if name == "merge":
             cmd.add_argument("--pr", type=int, required=True)
             cmd.add_argument("--authorized-head", required=True)
+        if name == "status":
+            cmd.add_argument(
+                "--all", action="store_true", help="Include archived tasks and full records"
+            )
         if name == "outcome":
+            cmd.add_argument("--commit", help="Full SHA required for external deliveries")
             cmd.add_argument("--result", choices=("clean", "reverted", "defect"), required=True)
             cmd.add_argument("--minutes", type=float)
             cmd.add_argument("--cost", type=float)
-            cmd.add_argument("--false-positives", type=int, default=0)
+            cmd.add_argument("--false-positives", type=int)
         if name in ("start", "dispatch"):
             cmd.add_argument("--owner", default="worker-" + secrets.token_hex(4))
+            for field in ("model", "reasoning", "strategy"):
+                cmd.add_argument("--" + field)
             cmd.add_argument("--node", action="store_true", help="Install local Node dependencies")
         if name == "dispatch":
             cmd.add_argument("--limit", type=int, default=3)
+            cmd.add_argument(
+                "--adaptive",
+                action="store_true",
+                help="Use comparable measured outcomes to choose the host profile and concurrency",
+            )
         if name == "start":
             cmd.add_argument("--accept", action="append")
             cmd.add_argument("--files", nargs="+")
@@ -415,18 +435,37 @@ def dispatch(args: argparse.Namespace) -> None:
     """Reserve each ready assignment just before provisioning. A failure strands no later claim."""
     if args.limit < 1:
         raise ValueError("Positive dispatch limit required")
-    with registry(args.repo) as states:
+    if args.adaptive and metadata(args):
+        raise ValueError("Choose explicit settings or adaptive dispatch")
+    with registry(args.repo, task=args.task, meta=metadata(args)) as states:
         task = states.get(args.task) or register(states, args)
         doc = (args.repo / args.doc).resolve()
         if doc != args.repo / task.source_doc:
             raise ValueError("Resume using the registered plan")
+    choice = None
+    if args.adaptive:
+        measured = feedback.summary(args.repo, snapshot(args.repo))
     launched = 0
+    claim_meta = metadata(args)
     for gate in task.gates:
-        with registry(args.repo) as states:
+        with registry(args.repo, task=args.task, meta=claim_meta) as states:
             task = states[args.task]
             g = task.gate(gate.number)
-            if g.status != "PENDING" or blocker(states, g, completed(args.repo, task)):
+            if g.status != "PENDING" or blocker(states, g, completed(args.repo, task, g.depends)):
                 continue
+            if args.adaptive:
+                if choice is None:
+                    choice = policy.route(
+                        measured["assignments"], g.files, harness_version(), args.limit
+                    )
+                    args.limit = choice["limit"]
+                    if choice["profile"]:
+                        for key in ("model", "reasoning", "strategy"):
+                            setattr(args, key, choice["profile"][key])
+                    claim_meta.update(metadata(args))
+                    print(json.dumps(choice), file=sys.stderr)
+                elif max(map(review.risk, g.files)) != choice["risk"]:
+                    continue
             worker = argparse.Namespace(**vars(args), gate=g.number)
             worker.owner = f"{args.owner}-{g.number}"
             g = claim(states, task, worker)
@@ -474,37 +513,57 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(raw)
     args.repo = args.repo.resolve()
     try:
-        if args.command == "dispatch":
+        if args.command == "experiment":
+            print(json.dumps(experiments.execute(args)))
+        elif args.command == "route":
+            states = snapshot(args.repo)
+            measured = feedback.summary(args.repo, states)
+            print(
+                json.dumps(
+                    policy.route(
+                        measured["assignments"], scope(args.files), harness_version(), args.limit
+                    )
+                )
+            )
+        elif args.command == "dispatch":
             dispatch(args)
         elif args.command == "start":
             start(args)
         elif args.command == "merge":
-            with registry(args.repo) as states:
-                task = states[args.task]
-                if task.base_branch != "main":
-                    raise ValueError("Only main is eligible")
+            states = snapshot(args.repo)
+            task = states[args.task]
+            if task.base_branch != "main":
+                raise ValueError("Only main is eligible")
             release.merge(args.repo, states, task.gate(args.gate), args.pr, args.authorized_head)
-        elif args.command in ("dashboard", "delivery"):
-            with registry(args.repo) as states:
-                snapshot = states
-            report = delivery.measure(args.repo, snapshot)
+        elif args.command == "outcome":
+            feedback.observe(args)
+        elif args.command == "feedback" and args.queue:
+            print(json.dumps(policy.queue(snapshot(args.repo, active=True))))
+        elif args.command in ("dashboard", "delivery", "feedback"):
+            states = snapshot(args.repo)
+            report = delivery.measure(args.repo, states)
             if args.command == "delivery":
                 print(json.dumps(report, indent=2))
             else:
-                dashboard = review_report.dashboard(args.repo, snapshot)
-                delivery.save(dashboard.parent, report)
-                print(dashboard)
+                summary = feedback.collect(args.repo, states, report)
+                if args.command == "feedback":
+                    print(json.dumps(events(args.repo) if args.events else summary))
+                else:
+                    dashboard = review_report.dashboard(args.repo, states, summary)
+                    delivery.save(dashboard.parent, report)
+                    print(dashboard)
         elif args.command == "handoff":
             handoff(args)
+        elif args.command == "session":
+            session(args.repo, snapshot(args.repo, active=True))
+        elif args.command in ("current", "status", "reconcile", "verify-all"):
+            states = snapshot(args.repo, active=not getattr(args, "all", False), task=args.task)
+            return inspect(args.repo, states, args)
         else:
-            with registry(args.repo) as states:
-                if args.command == "session":
-                    session(args.repo, states)
-                elif args.command == "init":
+            with registry(args.repo, task=args.task) as states:
+                if args.command == "init":
                     task = register(states, args)
                     print(f"Registered {len(task.gates)} orders for {task.task_id}")
-                elif args.command in ("current", "status", "reconcile", "verify-all"):
-                    return inspect(args.repo, states, args)
                 else:
                     update(states[args.task], args)
     except (

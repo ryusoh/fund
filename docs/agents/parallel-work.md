@@ -143,8 +143,10 @@ A versioned SQLite database in `$(git rev-parse --git-common-dir)/fund-agents/`
 coordinates linked worktrees on one machine. Separate clones require a shared
 human coordinator. Old JSON ledgers remain untouched. Re-register a reviewed
 plan under a new ID to migrate. The old implicit task and `--state-file` CLI
-are retired. Use `bin/agent status [task]` to see owners, paths, age, checks,
-branches, blockers and results.
+are retired. Use `bin/agent status` for compact open plans. Name a task
+to inspect its checks, branches, blockers and results. Add `--all` for
+full records including archived plans. Status reads registry state.
+Use reconciliation to verify accepted commits.
 
 - `current` is advisory. `start` claims one order. `dispatch` and supervised
   `run` can claim multiple ready orders. Each claim checks
@@ -159,8 +161,9 @@ branches, blockers and results.
   Retry with `start`. Preserve earlier worktrees for inspection. A new attempt
   gets its own directory and token. A setup failure is reported as FAILED.
 - Use `bin/agent skip guide 1 --reason 'deferred'` only for an unclaimed
-  order. A skip counts as resolved for dependencies. Check dependent orders
-  for missing prerequisites before skipping.
+  order. A skip closes that order but leaves dependent orders blocked.
+  Only verified, accepted commits supply prerequisites. Reopen an unclaimed,
+  specified deferral with the `reopen` subcommand or revise the plan.
 
 ### Handoff, review and integration
 
@@ -224,7 +227,9 @@ The report embeds the diff and screenshots. Keep it private.
 - `bin/agent dashboard` generates a local HTML summary across registered
   orders. Accepted orders can record `bin/agent outcome guide 1 --result clean --minutes 5 --cost 1.20 --false-positives 0`.
   Use only observed values. Results are `clean`, `defect` or `reverted`.
-  Missing measurements stay unknown. First pass means an accepted order
+  Missing measurements stay unknown. External deliveries recorded as SKIPPED
+  can receive an outcome with the full matching `--commit` without changing
+  acceptance or approval. First pass means an accepted order
   with no recorded failed checks or repair rounds.
 - The PR risk job reads base-branch policy. Codex performs a separate
   behavioral review. Keep human publication control. The optional local
@@ -372,7 +377,9 @@ Review time, cost and post-release outcomes still require observations.
 Full gates share one lock across linked worktrees. If another gate is
 running, the wrapper announces the wait and reports when it acquires the
 lock. Keep the waiting process alive. Each checkout records completed runs
-in `.agents/state/gate_telemetry.jsonl`. Compare `wait_seconds` for contention
+in `.agents/state/gate_telemetry.jsonl`. Default runs also append a common
+event with the same ID and timing under `fund-agents/gates.jsonl` in the
+common Git directory. Compare `wait_seconds` for contention
 and `run_seconds` for gate execution. An uncontended run records zero wait.
 Manual observations and older entries may omit both timings.
 

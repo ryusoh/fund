@@ -59,7 +59,7 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
     elif wt.git(tree, "status", "--porcelain") or wt.ref(tree, "HEAD") != g.base:
         raise ValueError("Inspect existing edits and hand off explicitly before restarting")
     source = isolated.files(tree, g.files)
-    with h.registry(repo) as states:
+    with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
         if current != g:
@@ -84,7 +84,7 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
         or not all(isinstance(v, str) for v in edits.values())
     ):
         raise ValueError("Invalid builder output")
-    with h.registry(repo) as states:
+    with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
         if isolated.files(tree, g.files) != source:
@@ -110,7 +110,7 @@ def check_patch(repo: Path, task: str, g: GateItem) -> None:
     except subprocess.CalledProcessError as exc:
         if not 0 < exc.returncode < 125:
             raise
-        with h.registry(repo) as states:
+        with h.registry(repo, task=task) as states:
             current = states[task].gate(g.number)
             h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
             if current.pending_check != g.pending_check:
@@ -146,7 +146,7 @@ def evaluate(repo: Path, task: str, g: GateItem) -> None:
         session=session,
         reason=answer["reason"],
     )
-    with h.registry(repo) as states:
+    with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         if current.status != "REVIEW" or current.token != g.token:
             raise ValueError("Stale review")
@@ -169,7 +169,7 @@ def drive(args: argparse.Namespace, number: int) -> bool:
     repo = args.repo
     try:
         while True:
-            with h.registry(repo) as states:
+            with h.registry(repo, task=args.task) as states:
                 task = states[args.task]
                 g = task.gate(number)
                 if g.status == "ESCALATED":
@@ -206,13 +206,13 @@ def drive(args: argparse.Namespace, number: int) -> bool:
 
 def batch(args: argparse.Namespace) -> int:
     repo = args.repo
-    with h.registry(repo) as states:
+    with h.registry(repo, task=args.task) as states:
         task = states[args.task]
     selected: list[int] = []
     for order in task.gates:
         if len(selected) >= args.limit:
             break
-        with h.registry(repo) as states:
+        with h.registry(repo, task=args.task) as states:
             task = states[args.task]
             g = task.gate(order.number)
             if (
@@ -222,7 +222,7 @@ def batch(args: argparse.Namespace) -> int:
             ):
                 selected.append(g.number)
                 continue
-            if g.status != "PENDING" or h.blocker(states, g, h.completed(repo, task)):
+            if g.status != "PENDING" or h.blocker(states, g, h.completed(repo, task, g.depends)):
                 continue
             if review.pages(g.files) or g.tag == "visual":
                 raise ValueError("Use supervised visual handoff")
@@ -266,7 +266,7 @@ def execute(argv: list[str]) -> int:
 
             return suite(args.repo, args.builder, args.checker, args.trials)
         args.reviewer = isolated.identity(args.reviewer)
-        with h.registry(args.repo) as states:
+        with h.registry(args.repo, task=args.task) as states:
             task = states[args.task]
         with (wt.common(args.repo) / "fund-agents" / (task.task_id + ".lock")).open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

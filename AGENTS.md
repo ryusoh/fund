@@ -69,28 +69,11 @@ Python pipeline (`data/`). Edit configs/deps as needed.
 6. **Anki R2 privacy:** Never transcribe card fields (`flds`), tags, or private
    deck counts from `~/dev/anki/data/cloudflare/` into git-tracked files.
 
-## Core Commands (`Makefile`)
+## Routing
 
-| Need                      | Command                                                                    |
-| ------------------------- | -------------------------------------------------------------------------- |
-| CI gate (fix, then check) | `make precommit-fix`                                                       |
-| All checks (no hooks)     | `make verify`                                                              |
-| Full lint / auto-fix      | `make lint` / `make fix`                                                   |
-| Full test suite           | `make test` (`make install-dev` for Python+JS setup)                       |
-| Scoped JS check / test    | `make check-js FILES="..."` / `make test-js FILE=...`                      |
-| Scoped Py check / test    | `make check-py FILES="..."` / `make test-py FILE=...`                      |
-| JS strict `tsc`           | `npm run typecheck:js` (never bare `tsc`)                                  |
-| Contracts & structure     | `make schema-check`, `make depcheck`, `make docs-check`, `make sync-check` |
-| Dev server & visual gates | `make serve`, `make screenshot URL=/terminal/`, `make smoke`               |
-
-## Layout & Routing
-
-- `js/` (`pages/`, `transactions/`, `ui/`, `charts/`, `config.js`, `vendor/`), `css/`,
-  `<page>/index.html` (`terminal/`, `position/`, `calendar/`), `worker/`
-- `scripts/` (pipeline + `scripts/agents/`), `bin/` (`fund`, `portfolio`,
-  `holdings`, `update-all`), `schemas/`, `data/`, `tests/{js,python}/`
-- `docs/README.md` (living specs index), `docs/research/` (point-in-time
-  studies), `docs/agents/agentic-quality-gates.md` (gate internals)
+See `docs/agents/feedback.md` for scoped commands, architecture, outcomes,
+review queues and adaptive dispatch. Name a task for full status. Skips never
+satisfy prerequisites. Check `docs/README.md` for subsystem guides.
 
 **Read the matching rule file before deep work in a subsystem:**
 

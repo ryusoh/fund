@@ -215,3 +215,27 @@ def test_gate_timer_separates_contention_from_execution(repo: Path, monkeypatch,
     row = json.loads((repo / gate_guard.DEFAULT_TELEMETRY_REL).read_text())
     assert row["wait_seconds"] == 7.5
     assert row["run_seconds"] == 2.25
+
+
+def test_common_gate_history_survives_checkout_removal(repo):
+    import json
+
+    from scripts.agents.gate_guard import DEFAULT_TELEMETRY_REL, record_gate_telemetry
+
+    linked = repo.parent / "temporary"
+    _git(repo, "worktree", "add", "--detach", str(linked))
+    shared = repo / ".git/fund-agents/gates.jsonl"
+    record_gate_telemetry(repo, "private", "fail", telemetry_path=repo.parent / "private")
+    assert not shared.exists()
+    for _ in range(2):
+        record_gate_telemetry(
+            linked, "test", "pass", "private details", wait_seconds=2, run_seconds=4
+        )
+    local = [json.loads(line) for line in (linked / DEFAULT_TELEMETRY_REL).read_text().splitlines()]
+    (linked / DEFAULT_TELEMETRY_REL).unlink()
+    _git(repo, "worktree", "remove", str(linked))
+    rows = [json.loads(line) for line in shared.read_text().splitlines()]
+    assert len({r["id"] for r in rows}) == 2
+    assert len({r["checkout"] for r in rows}) == 1
+    assert rows == [{k: v for k, v in r.items() if k != "reason"} for r in local]
+    assert "private" not in shared.read_text() and str(linked) not in shared.read_text()
