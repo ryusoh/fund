@@ -364,7 +364,12 @@ flags repeated repairs, escaped defects and reverts. During a retrospective
 turn a reproducible case into a small sanitized input and an independent
 grader. Test the bad case and a known good control before relying on it.
 Review time, cost and post-release outcomes still require observations.
-Full gate results go to `.agents/state/gate_telemetry.jsonl` in each checkout.
+Full gates share one lock across linked worktrees. If another gate is
+running, the wrapper announces the wait and reports when it acquires the
+lock. Keep the waiting process alive. Each checkout records completed runs
+in `.agents/state/gate_telemetry.jsonl`. Compare `wait_seconds` for contention
+and `run_seconds` for gate execution. An uncontended run records zero wait.
+Manual observations and older entries may omit both timings.
 
 #### Comparing host-managed agents on historical tasks
 
