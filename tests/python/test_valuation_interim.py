@@ -114,7 +114,7 @@ def test_issuer_balance_late_scores_and_metric_specific_learning(tmp_path):
     }
     unknown = {1: {"eps": set(), "cash": set()}}
     p = m._plan(
-        item, pair, [win, win | {"quarter": 2}, win | {"observed": "2024-05-01"}], unknown, NOW
+        item, pair, [win, win | {"quarter": 2}, win | {"observed": "2024-05-01"}], unknown, NOW, []
     )
     assert len(p["training"]) == 1
     weights = p["weights"]["eps"]
@@ -173,6 +173,11 @@ def test_first_registration_final_split_and_incomplete_cash(tmp_path, active, mo
     assert scored["margin"]["Q1.eps"]["meanAbsoluteError"]["seasonal"] == pytest.approx(
         0.2 - 15 / 110
     )
+    revised = scored["salesRevisionsScaledByOriginalForecastSales"]["Q1.eps"]["meanAbsoluteError"]
+    assert revised["pace"] == pytest.approx(0.1)
+    assert revised["carry"] == pytest.approx(0.05)
+    assert revised["magnitude"] == revised["ytd"] == 0
+    assert set(scored["margin"]["Q1.eps"]["meanAbsoluteError"]) == set(m.ARMS)
     assert asyncio.run(m.run(tmp_path)) == scored
     monkeypatch.setattr(m, "_utc", lambda: utc("2025-02-02"))
     with pytest.raises(ValueError, match="Future interim"):
@@ -231,3 +236,80 @@ def test_latest_ytd_only_and_no_regression_to_old_quarter(tmp_path, active, monk
     plans = tmp_path / "valuation_interim/plans"
     assert [f.stem for f in plans.glob("*.json")] == [key + "-3"]
     assert asyncio.run(m.run(tmp_path))["registered"] == 1
+
+
+def test_sales_revisions_freeze_only_current_information(tmp_path):
+    _, record = origin(tmp_path)
+    pair = m._disclosure(BASE, facts(), NOW.date())
+    score = {
+        "symbol": "A",
+        "quarter": 1,
+        "observed": "2024-04-30",
+        "errors": {"eps": dict(annual=3, ytd=1, seasonal=1, pace=0, carry=2)},
+    }
+    same_day = score | {"symbol": "B", "observed": "2024-05-01"}
+    other = score | {"symbol": "C", "quarter": 2}
+    unknown = {1: {"eps": set(), "cash": set()}}
+    plan = m._plan(record, pair, [score, same_day, other], unknown, NOW, [])
+    assert plan["sales"] == {"annual": 100, "pace": 150, "carry": 110}
+    eps = plan["forecasts"]["eps"]
+    assert eps["ytd"] == eps["magnitude"] == 2
+    assert eps["pace"] == 3 and eps["carry"] == pytest.approx(1.5)
+    assert eps["revisionEqual"] == pytest.approx(6.5 / 3)
+    cash = plan["forecasts"]["cash"]
+    assert cash["pace"] == 2 and cash["carry"] == pytest.approx(1.5)
+    assert plan["magnitude"]["eps"]["issuers"] == 1
+    assert plan["magnitude"]["cash"]["issuers"] == 0
+    same_day["observed"] = "2024-04-30"
+    learned = m._plan(record, pair, [score, same_day, other], unknown, NOW, [])
+    assert learned["forecasts"]["eps"]["magnitude"] == 3
+    assert learned["forecasts"]["cash"]["magnitude"] == cash["ytd"]
+
+
+def test_absolute_loss_one_issuer_and_missing_bounds():
+    def observation(symbol, pace):
+        return {"symbol": symbol, "errors": {"eps": dict(ytd=1, pace=pace, carry=1)}}
+
+    wins = [observation(s, 0.9) for s in "ABC"]
+    good = m._magnitude(wins, "eps", [])
+    assert good["weights"]["pace"] == 1 and good["worstOmissionGain"] == pytest.approx(0.1)
+    assert m._magnitude(wins + [wins[0]] * 20, "eps", []) == good
+    assert m._magnitude(wins + [observation("D", 10)], "eps", [])["weights"]["ytd"] == 1
+    assert (
+        m._magnitude([observation("A", 0), observation("B", 1)], "eps", [])["weights"]["ytd"] == 1
+    )
+    gap = {"symbol": "D", "plan": "pending", "distance": dict(ytd=0, pace=1, carry=-1)}
+    bounded = m._magnitude(wins, "eps", [gap])
+    assert bounded["missingPlans"] == ["pending"]
+    assert bounded["weights"] == {"ytd": 0, "pace": 0.5, "carry": 0.5}
+    assert bounded["worstOmissionGain"] == pytest.approx(0.1 / 3)
+
+
+def test_legacy_cohorts_excluded_from_matched_comparisons():
+    old = dict(quarter=1, symbol="A", errors={"eps": dict.fromkeys(m.ARMS, 4)})
+    new = dict(quarter=1, symbol="B", errors={"eps": dict.fromkeys(m.PAIRED, 2)})
+    legacy = m._summary([old, new])["Q1.eps"]
+    assert legacy["meanAbsoluteError"] == dict.fromkeys(m.ARMS, 3)
+    revised = m._summary([old, new], paired=True)["Q1.eps"]
+    assert revised["count"] == revised["issuers"] == 1
+    assert revised["meanAbsoluteError"] == dict.fromkeys(m.PAIRED, 2)
+    assert m._magnitude([old, new], "eps", [])["issuers"] == 1
+
+
+def test_overdue_revision_uses_frozen_forecast_distances(tmp_path, active):
+    key, _ = origin(tmp_path)
+    asyncio.run(m.run(tmp_path))
+    state = tmp_path / "valuation_interim"
+    annual = tmp_path / "valuation_forward"
+    origins = m.forward._origins(annual)
+    _, _, _, bounds = m._history(state, annual, origins, utc("2025-09-01"))
+    eps = next(b for b in bounds if b["metric"] == "eps")
+    assert eps["distance"] == pytest.approx({"ytd": 0, "pace": 0.1, "carry": -0.05})
+    path = state / "plans" / f"{key}-1.json"
+    plan = m._read(path)["snapshot"]
+    for forecasts in plan["forecasts"].values():
+        for arm in set(m.PAIRED) - set(m.ARMS):
+            del forecasts[arm]
+    m._save(path, plan, replace=True)
+    _, _, unknown, bounds = m._history(state, annual, origins, utc("2025-09-01"))
+    assert not bounds and unknown[1]["eps"] == {"X"}

@@ -1,7 +1,7 @@
 """Private margin revisions between an annual forecast and its first filing outcome.
 
-Keep the original sales and share projections. Compare the annual margin with
-year-to-date results alone and with last year's remaining months added back.
+Keep the original margin experiment intact. Separately compare updating sales
+with year-to-date growth and carrying forward last year's remaining earnings.
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ from scripts.analysis.valuation_replay import _hash
 METRICS = ("eps", "cash")
 EXPERTS = ("annual", "ytd", "seasonal")
 ARMS = (*EXPERTS, "equal", "blend")
+REVISIONS = ("ytd", "pace", "carry")
+PAIRED = (*ARMS, "pace", "carry", "revisionEqual", "magnitude")
 DAY = timedelta(days=1)
 Unknown = dict[int, dict[str, set[str]]]
 
@@ -142,7 +144,54 @@ def _weights(past: list[Row], metric: str, unknown: set[str]) -> Row:
     return weights
 
 
-def _plan(origin: Row, pair: Row, history: list[Row], unknown: Unknown, now: datetime) -> Row:
+def _magnitude(past: list[Row], metric: str, missing: list[Row]) -> Row:
+    """Choose a convex blend by issuer-balanced absolute loss relative to YTD.
+
+    For an unavailable outcome, the worst possible relative loss is the
+    distance between the two predictions. It is attained when YTD is exact.
+    Remove the most favorable issuer before granting any departure from YTD.
+    """
+    groups: dict[str, list[Row]] = defaultdict(list)
+    for score in past:
+        if "pace" in score["errors"].get(metric, {}):
+            groups[score["symbol"]].append(score["errors"][metric])
+    for gap in missing:
+        groups[gap["symbol"]].append(gap["distance"])
+    best = 0.0
+    weights = {"pace": 0.0, "carry": 0.0, "ytd": 1.0}
+    if len(groups) > 1:
+        for total in range(1, 5):
+            for pace in range(total + 1):
+                pace_weight = pace / 4
+                carry_weight = (total - pace) / 4
+                gains = []
+                for rows in groups.values():
+                    gains.append(
+                        statistics.mean(
+                            abs(r["ytd"])
+                            - abs(
+                                pace_weight * r["pace"]
+                                + carry_weight * r["carry"]
+                                + (1 - total / 4) * r["ytd"]
+                            )
+                            for r in rows
+                        )
+                    )
+                floor = (math.fsum(gains) - max(gains)) / (len(groups) - 1)
+                if floor > best + 1e-12:
+                    best = floor
+                    weights = {"pace": pace_weight, "carry": carry_weight, "ytd": 1 - total / 4}
+    return {
+        "weights": weights,
+        "issuers": len(groups),
+        "worstOmissionGain": best,
+        "missingPlans": [g["plan"] for g in missing],
+    }
+
+
+def _plan(
+    origin: Row, pair: Row, history: list[Row], unknown: Unknown, now: datetime, bounds: list[Row]
+) -> Row:
     p = origin["snapshot"]
     q = pair["quarter"]
     point = p["point"]["adaptive"]
@@ -150,6 +199,11 @@ def _plan(origin: Row, pair: Row, history: list[Row], unknown: Unknown, now: dat
     past = [s for s in history if s["quarter"] == q and s["observed"][:10] < str(now.date())]
     weights = {}
     forecasts = {}
+    magnitude: Row = {}
+    current, prior = pair["current"], pair["prior"]
+    growth = current["revenue"] / prior["revenue"]
+    pace_sales = growth * p["base"]["revenue"]
+    carry_sales = current["revenue"] + p["base"]["revenue"] - prior["revenue"]
     for metric, updates in _margins(p["base"], pair).items():
         if metric not in p["predictions"]:
             continue
@@ -159,6 +213,16 @@ def _plan(origin: Row, pair: Row, history: list[Row], unknown: Unknown, now: dat
         weights[metric] = _weights(past, metric, unknown[q][metric])
         estimates["equal"] = statistics.mean(estimates.values())
         estimates["blend"] = sum(w * estimates[k] for k, w in weights[metric].items())
+        # Apply the YTD margin to sales at the observed growth rate. The
+        # seasonal margin times carry_sales yields YTD plus last year's remainder.
+        estimates["pace"] = updates["ytd"] * pace_sales / point["shares"]
+        estimates["carry"] = updates["seasonal"] * carry_sales / point["shares"]
+        estimates["revisionEqual"] = statistics.mean(estimates[k] for k in REVISIONS)
+        gaps = [b for b in bounds if b["quarter"] == q and b["metric"] == metric]
+        magnitude[metric] = _magnitude(past, metric, gaps)
+        estimates["magnitude"] = math.fsum(
+            w * estimates[k] for k, w in magnitude[metric]["weights"].items()
+        )
         forecasts[metric] = estimates
     return {
         "registeredAt": now.isoformat(),
@@ -169,6 +233,8 @@ def _plan(origin: Row, pair: Row, history: list[Row], unknown: Unknown, now: dat
         "scale": scale,
         "forecasts": forecasts,
         "weights": weights,
+        "magnitude": magnitude,
+        "sales": {"annual": point["revenue"], "pace": pace_sales, "carry": carry_sales},
         "concepts": p["base"]["concepts"],
         "training": [_hash(s) for s in past],
         "boundedIssuers": {k: sorted(v) for k, v in unknown[q].items()},
@@ -204,7 +270,7 @@ def _score(record: Row, outcome: Row, now: datetime) -> Row:
                     else target["cashMargin"] - target["sbcMargin"]
                 )
                 margins[metric] = {
-                    arm: pred / p["scale"] - realized for arm, pred in values.items()
+                    arm: pred / p["scale"] - realized for arm, pred in values.items() if arm in ARMS
                 }
     return {
         "marginErrors": margins,
@@ -219,9 +285,10 @@ def _score(record: Row, outcome: Row, now: datetime) -> Row:
 
 def _history(
     state: Path, annual: Path, origins: Row, now: datetime
-) -> tuple[list[Row], Row, Unknown]:
+) -> tuple[list[Row], Row, Unknown, list[Row]]:
     scores = []
     gaps = {}
+    bounds = []
     unknown: Unknown = {q: {m: set() for m in METRICS} for q in range(1, 4)}
     for path in sorted((state / "plans").glob("*.json")):
         record = _read(path)
@@ -254,13 +321,29 @@ def _history(
             gaps[path.stem] = sorted(missing)
             for metric in missing:
                 unknown[q][metric].add(p["symbol"])
-    return scores, gaps, unknown
+                estimates = p["forecasts"][metric]
+                if "pace" not in estimates:
+                    continue
+                bounds.append(
+                    {
+                        "symbol": p["symbol"],
+                        "plan": record["digest"],
+                        "metric": metric,
+                        "quarter": q,
+                        "distance": {
+                            k: (estimates[k] - estimates["ytd"]) / p["scale"] for k in REVISIONS
+                        },
+                    }
+                )
+    return scores, gaps, unknown, bounds
 
 
-def _summary(scores: list[Row], field: str = "errors") -> Row:
+def _summary(scores: list[Row], field: str = "errors", *, paired: bool = False) -> Row:
     groups: dict[str, dict[str, list[Row]]] = defaultdict(lambda: defaultdict(list))
     for score in scores:
         for metric, errors in score[field].items():
+            if paired and "magnitude" not in errors:
+                continue
             groups[f'Q{score["quarter"]}.{metric}'][score["symbol"]].append(errors)
     return {
         key: {
@@ -270,7 +353,7 @@ def _summary(scores: list[Row], field: str = "errors") -> Row:
                 arm: statistics.mean(
                     statistics.mean(abs(r[arm]) for r in rows) for rows in group.values()
                 )
-                for arm in ARMS
+                for arm in (PAIRED if paired else ARMS)
             },
         }
         for key, group in groups.items()
@@ -331,7 +414,7 @@ async def run(root: Path) -> Row:
     now = _utc()
     if now.date() != today:
         raise ValueError("UTC day changed during collection")
-    scores, gaps, unknown = _history(state, annual, origins, now)
+    scores, gaps, unknown, bounds = _history(state, annual, origins, now)
     for key, pair in pending.items():
         path = state / "plans" / f'{key}-{pair["quarter"]}.json'
         if datetime.fromisoformat(origins[key]["snapshot"]["registeredAt"]) > now:
@@ -339,7 +422,7 @@ async def run(root: Path) -> Row:
         if not any(
             (state / "plans" / f"{key}-{q}.json").exists() for q in range(pair["quarter"], 4)
         ):
-            _save(path, _plan(origins[key], pair, scores, unknown, now))
+            _save(path, _plan(origins[key], pair, scores, unknown, now, bounds))
     report = {
         "asOf": now.isoformat(),
         "researchOnly": True,
@@ -350,6 +433,7 @@ async def run(root: Path) -> Row:
         "scored": len(scores),
         "perShareScaledByForecastSales": _summary(scores),
         "margin": _summary(scores, "marginErrors"),
+        "salesRevisionsScaledByOriginalForecastSales": _summary(scores, paired=True),
     }
     _save(state / "latest.json", report, replace=True)
     return report
