@@ -18,7 +18,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Iterator
 
-from scripts.agents import isolated, release, review, review_report
+from scripts.agents import delivery, isolated, release, review, review_report
 from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import (
     GateItem,
@@ -337,6 +337,9 @@ def parser() -> argparse.ArgumentParser:
     )
     commands.add_parser("session")
     commands.add_parser("dashboard")
+    commands.add_parser(
+        "delivery", help="Compare local handoffs with branch history without changing approval"
+    )
     for name in (
         "dispatch",
         "verdict",
@@ -481,14 +484,22 @@ def main(argv: list[str] | None = None) -> int:
                 if task.base_branch != "main":
                     raise ValueError("Only main is eligible")
             release.merge(args.repo, states, task.gate(args.gate), args.pr, args.authorized_head)
+        elif args.command in ("dashboard", "delivery"):
+            with registry(args.repo) as states:
+                snapshot = states
+            report = delivery.measure(args.repo, snapshot)
+            if args.command == "delivery":
+                print(json.dumps(report, indent=2))
+            else:
+                dashboard = review_report.dashboard(args.repo, snapshot)
+                delivery.save(dashboard.parent, report)
+                print(dashboard)
         elif args.command == "handoff":
             handoff(args)
         else:
             with registry(args.repo) as states:
                 if args.command == "session":
                     session(args.repo, states)
-                elif args.command == "dashboard":
-                    print(review_report.dashboard(args.repo, states))
                 elif args.command == "init":
                     task = register(states, args)
                     print(f"Registered {len(task.gates)} orders for {task.task_id}")

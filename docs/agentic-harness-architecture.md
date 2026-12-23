@@ -42,6 +42,12 @@ govern commits and releases.
 
 **Evaluation.** Repository gates check the submitted code. Offline trials
 and historical replays measure how agents perform on repeated tasks.
+The dashboard saves a private `delivery.json` alongside its HTML report.
+`bin/agent delivery` compares handoffs with local first-parent history.
+It measures wall time from first claim to latest handoff and counts distinct
+commits with identical changes on the submitted paths. Skipped orders can
+supply separate evidence from a surviving worker branch. Matches establish
+patch equivalence only. Acceptance and observed outcomes remain separate.
 Agents report observed failures, repairs and review findings so the team
 can improve both the harness and its tests.
 
