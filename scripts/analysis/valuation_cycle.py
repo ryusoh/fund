@@ -124,6 +124,77 @@ def _daily(data: Path, state: Path, now: datetime, screen: Row | None = None) ->
         return _save(path, raw)
 
 
+def _collect(state: Path, plan: Row, months: int, day: date, provider: outcomes.Provider) -> Row:
+    """Keep both adjusted endpoints from one response, never splice quote vintages."""
+    digest = plan["digest"]
+    folder = state / "pairs" / digest / str(months)
+    observed: Row = {}
+    failures: Row = {}
+
+    def paired(symbol: str, start: date, end: date) -> dict[date, float]:
+        path = folder / (replay._hash({"symbol": symbol}) + ".json")
+        identity = {
+            "symbol": symbol,
+            "planDigest": digest,
+            "months": months,
+            "start": str(start),
+            "end": str(end),
+        }
+        if path.exists():
+            saved = _read(path)
+        else:
+            try:
+                levels = provider(symbol, start, end)
+            except Exception as exc:
+                failures[symbol] = type(exc).__name__
+                return {}
+            values = outcomes._pair(levels, start, end)
+            if values is None or (symbol == "VT" and values[1] == 0):
+                failures[symbol] = "invalid or missing endpoint"
+                return {}
+            saved = _save(path, {**identity, "observed": str(day), "levels": values})
+        row = saved["snapshot"]
+        if (
+            any(row[k] != v for k, v in identity.items())
+            or not end < date.fromisoformat(row["observed"]) <= day
+        ):
+            raise ValueError("Invalid cached pair")
+        a, b = row["levels"]
+        observed[symbol] = {"observed": row["observed"], "digest": saved["digest"]}
+        return {start: a, end: b}
+
+    try:
+        result = outcomes.settle(plan["snapshot"], digest, months, day, paired)
+    except ValueError as error:
+        result = {"status": "incomplete", "reason": str(error)}
+    if result["status"] == "scored":
+        result["pairSources"] = observed
+    elif result["status"] == "incomplete":
+        result.update(verifiedPairs=len(observed), fetchErrors=failures)
+    return result
+
+
+def _verify_sources(row: Row, frozen: Row, day: date) -> None:
+    """Reconstruct each original record from the final immutable outcome."""
+    if "pairSources" not in row:
+        return
+    symbols = set(frozen["rows"]) | {"VT"}
+    if (
+        set(row["pairSources"]) != symbols
+        or set(row["levels"]) != symbols
+        or not row["observed"] <= str(day)
+    ):
+        raise ValueError("Incomplete or future outcome")
+    for symbol, source in row["pairSources"].items():
+        pair = {k: row[k] for k in ("planDigest", "months", "start", "end")}
+        pair.update(symbol=symbol, levels=row["levels"][symbol], observed=source["observed"])
+        if (
+            not row["end"] < source["observed"] <= row["observed"]
+            or replay._hash(pair) != source["digest"]
+        ):
+            raise ValueError("Unverified outcome pair")
+
+
 def _history(state: Path, day: date, provider: outcomes.Provider) -> tuple[list[Row], Row]:
     history = []
     gaps: Row = {}
@@ -137,10 +208,7 @@ def _history(state: Path, day: date, provider: outcomes.Provider) -> tuple[list[
             key = f"{file.stem}-{months}m"
             path = state / "outcomes" / (key + ".json")
             if not path.exists():
-                try:
-                    result = outcomes.settle(frozen, plan["digest"], months, day, provider)
-                except ValueError as error:
-                    result = {"status": "incomplete", "reason": str(error)}
+                result = _collect(state, plan, months, day, provider)
                 if result["status"] != "scored":
                     if result["status"] != "pending":
                         gaps[key] = result
@@ -149,6 +217,7 @@ def _history(state: Path, day: date, provider: outcomes.Provider) -> tuple[list[
             row = _read(path)["snapshot"]
             if row["planDigest"] != plan["digest"] or row["months"] != months:
                 raise ValueError("Outcome linked to wrong plan")
+            _verify_sources(row, frozen, day)
             history.append(row)
     return history, gaps
 

@@ -21,7 +21,7 @@ from pandas.tseries.holiday import (
     sunday_to_monday,
 )
 
-from scripts.analysis.valuation_learning import HORIZONS, Row, evaluate
+from scripts.analysis.valuation_learning import HORIZONS, Row, _number, evaluate
 
 Provider = Callable[[str, date, date], dict[date, float]]
 
@@ -100,8 +100,8 @@ def _session(target: date) -> date:
 
 
 def _pair(levels: dict[date, float], start: date, end: date) -> list[float] | None:
-    a, b = levels.get(start), levels.get(end)
-    if a is None or b is None or not math.isfinite(a) or not math.isfinite(b) or a <= 0 or b < 0:
+    a, b = _number(levels.get(start)), _number(levels.get(end))
+    if a is None or b is None or a <= 0 or b < 0 or not math.isfinite(b / a):
         return None
     return [a, b]
 
