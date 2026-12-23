@@ -256,6 +256,10 @@ def run(
     }
     if blocked:
         report["assessment"]["status"] = "incomplete primary outcomes"
+        report["assessment"]["scenarioOverlay"] = {
+            "status": "incomplete primary outcomes",
+            "livePromotion": False,
+        }
     try:
         screen = _refresh(root / "data", state, now) if refresh else None
         if screen is not None:
@@ -299,6 +303,15 @@ def run(
                     )
                 },
             }
+            if "scenarioOverlay" in frozen:
+                overlay = frozen["scenarioOverlay"]
+                report["plan"]["scenarioOverlay"] = {
+                    "version": overlay["version"],
+                    "size": len(overlay["signals"]),
+                    "themes": sorted({r["theme"] for r in overlay["signals"].values()}),
+                    "overlayShare": overlay["overlayShare"],
+                    "excluded": overlay["excluded"],
+                }
     report["evidence"] = diagnostics(root, day)
     _save(state / "latest.json", report, replace=True)
     return report
