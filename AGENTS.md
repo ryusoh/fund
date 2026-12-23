@@ -28,8 +28,13 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
   changes and visual sign-off.
 - **Draft PRs by default:** Unless the user requests local-only work, the
   coordinating agent commits substantive changes on a branch off `main`,
-  pushes that branch and opens a draft PR after local verification. Include
-  the checks and review evidence. Leave approval and merge to the user.
+  pushes that branch and opens or updates a draft PR after local verification.
+  Include checks and review evidence. Keep private reports local.
+  Fetch the latest base and resolve conflicts automatically on your task
+  branch, preserving both changes. Recheck the result and use an explicit
+  force-with-lease after rebasing. Stop for conflicting intent or unexpected
+  remote edits. Verify the PR head and mergeability, then return its link.
+  Leave approval, merge and deployment to the user.
   Workers hand off locally. For other commits and pushes, wait for a user
   request or follow the invoked workflow (`/implement-action-items`, `/ship`,
   `/tdd`, `/gh-action-rescue`, `/goal`). Trivial doc/config fixes go to
