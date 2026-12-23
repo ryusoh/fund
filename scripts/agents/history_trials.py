@@ -6,11 +6,12 @@ import argparse
 import ast
 import hashlib
 import json
+import math
 import subprocess
 import time
 from pathlib import Path
 
-from scripts.agents import isolated, review
+from scripts.agents import isolated, review, trial_metrics
 from scripts.agents import task_harness as harness
 from scripts.agents import worktrees as wt
 
@@ -170,10 +171,11 @@ def prepare(repo: Path, folder: Path, arm: str) -> None:
     print(folder)
 
 
-def collect(folder: Path, arm: str) -> tuple[dict[str, str], float]:
+def collect(folder: Path, arm: str) -> tuple[dict[str, str], float, dict[str, tuple[int, int]]]:
     if arm == "plain":
-        return isolated.files(folder, list(CHECKS)), (folder / "finished").stat().st_mtime
+        return isolated.files(folder, list(CHECKS)), (folder / "finished").stat().st_mtime, {}
     files = {}
+    attempts = {}
     with harness.registry(folder) as states:
         gates = states["trial"].gates
         for g in gates:
@@ -182,39 +184,85 @@ def collect(folder: Path, arm: str) -> tuple[dict[str, str], float]:
             if g.status != "REVIEW" or review.patch_digest(wt.snapshot(g)) != g.digest:
                 raise ValueError("Expected unchanged handoffs")
             files.update(isolated.files(Path(g.worktree), g.files))
-    return files, float(max(g.submitted for g in gates))
+            attempts[g.files[0]] = (g.repairs, g.failures)
+    return files, float(max(g.submitted for g in gates)), attempts
 
 
-def compare(folder: Path, checker: str) -> list[dict[str, object]]:
-    rows = []
-    for arm in ARMS:
+def compare(
+    folder: Path, checker: str, model: str | None = None, costs: list[float] | None = None
+) -> list[trial_metrics.Row]:
+    rows: list[trial_metrics.Row] = []
+    submissions = []
+    suite = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    for i, arm in enumerate(ARMS):
         d = folder / arm
-        files, submitted = collect(d, arm)
+        files, submitted, counts = collect(d, arm)
+        if set(files) != set(CHECKS) or (arm != "plain" and set(counts) != set(CHECKS)):
+            raise ValueError("Incomplete historical submission")
         start = float((d / "start").read_text())
         end = float((d / "review-end").read_text()) if arm == "team" else submitted
-        if end < submitted or submitted + 1 < start:
+        if (
+            not all(map(math.isfinite, (start, submitted, end)))
+            or end < submitted
+            or submitted + 1 <= start
+        ):
             raise ValueError("Invalid completion time")
-        results = grade(checker, files)
+        cost = costs[i] if costs is not None else None
+        if cost is not None and not 0 <= cost < math.inf:
+            raise ValueError("Invalid trial cost")
+        submissions.append(files)
         rows.append(
             dict(
+                run=folder.name,
                 arm=arm,
-                checks=results,
-                follow_up=follow_up(checker, files),
-                passed=sum(results.values()),
-                build_seconds=round(submitted - start, 1),
-                elapsed_seconds=round(end - start, 1),
+                model=model,
                 checker=checker,
-                suite=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                suite=suite,
+                cost_usd=cost,
+                submission=hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
+                started=start,
+                submitted=submitted,
+                finished=end,
+                build_seconds=round(max(0.0, submitted - start), 1),
+                elapsed_seconds=round(max(0.0, end - start), 1),
+                attempts=(
+                    None
+                    if arm == "plain"
+                    else {
+                        name: dict(
+                            repairs=counts[name][0],
+                            failed_checks=counts[name][1],
+                        )
+                        for name in CHECKS
+                    }
+                ),
             )
         )
+    trial_metrics.freeze(folder / "submissions.json", rows)
+    for row, files in zip(rows, submissions, strict=True):
+        results = grade(checker, files)
+        row.update(
+            checks=results, passed=sum(results.values()), follow_up=follow_up(checker, files)
+        )
+    trial_metrics.freeze(folder / "results.json", rows)
     return rows
+
+
+def experiment(repo: Path, name: str) -> Path:
+    root = repo / "scratch" / "history" / name
+    if not name.isidentifier() or root.resolve() != root:
+        raise ValueError("Use a simple experiment name inside scratch/history")
+    return root
 
 
 def parser() -> argparse.ArgumentParser:
     cli = argparse.ArgumentParser(prog="bin/agent history")
-    cli.add_argument("action", choices=(*ARMS, "compare", "calibrate"))
+    cli.add_argument("action", choices=(*ARMS, "compare", "calibrate", "summarize"))
     cli.add_argument("run", help="Fresh local experiment name")
     cli.add_argument("--checker", help="Local Python 3 image for calibration and comparison")
+    cli.add_argument("--model", help="Host model and configuration identifier for comparison")
+    cli.add_argument("--cost-usd", nargs=3, type=float, metavar=("PLAIN", "SOLO", "TEAM"))
+    cli.add_argument("--include", nargs="+", help="Additional matched experiment names")
     return cli
 
 
@@ -222,9 +270,20 @@ def execute(argv: list[str]) -> int:
     cli = parser()
     args = cli.parse_args(argv)
     repo = Path.cwd().resolve()
-    root = repo / "scratch" / "history" / args.run
-    if not args.run.isidentifier() or root.resolve() != root:
-        cli.error("Use a simple experiment name inside scratch/history")
+    try:
+        root = experiment(repo, args.run)
+    except ValueError as exc:
+        cli.error(str(exc))
+    if args.action != "compare" and (args.model or args.cost_usd):
+        cli.error("Only compare records a model and costs")
+    if args.action != "summarize" and args.include:
+        cli.error("Only summarize accepts additional runs")
+    if args.action == "summarize":
+        groups = [
+            trial_metrics.load(experiment(repo, name)) for name in [args.run, *(args.include or [])]
+        ]
+        print(json.dumps(trial_metrics.report(groups, ARMS, list(CHECKS)), indent=2))
+        return 0
     if args.action in ARMS:
         prepare(repo, root / args.action, args.action)
         return 0
@@ -235,7 +294,6 @@ def execute(argv: list[str]) -> int:
         old, fixed = (grade(checker, sources(repo, version)) for version in (False, True))
         print(json.dumps(dict(old=old, fixed=fixed)))
         return int(any(old.values()) or not all(fixed.values()))
-    rows = compare(root, checker)
+    rows = compare(root, checker, args.model, args.cost_usd)
     print(json.dumps(rows, indent=2))
-    (root / "results.json").write_text(json.dumps(rows, indent=2) + "\n")
     return int(any(r["passed"] != len(CHECKS) for r in rows))
