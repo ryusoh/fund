@@ -301,6 +301,43 @@ distinguishes agent stops from human interruptions. Its [research workflow study
 includes supplied access and context when measuring assistance. Our local
 pause count records coordinator errors. It cannot measure all human assistance.
 
+### Grouped delivery and reversal trial on 2026-12-23 UTC
+
+**Both workflows repeatedly missed the same edge case.** In three paired
+rounds, one writer handled both modules while two independent writers split
+them. Each combined submission had to release matching reservations from
+one squash and identify which delivery a subsequent inverse patch undid.
+
+Nine fresh Codex sessions received the same requirements and visible tests.
+The fixture used the harness at `f29d3fb9e` with the delivery module and its
+tests from `c8949f615`. Writers had separate directories on a shared host.
+Their access limits were instructions. A network-disabled Docker grader
+collected only the two implementation files, restored the tests from
+`a1d41b977` and `e935ac8b2`, and added two integration checks. One reverted
+only the documentation handoff. The other added an unclaimed binary file.
+
+| Implementation         | Original suite per submission | Follow-up passes |
+| ---------------------- | ----------------------------- | ---------------- |
+| Unmodified fixture     | 21/36                         | Unmeasured       |
+| Historical corrections | 36/36                         | 1/1              |
+| One writer             | 36/36 in all three rounds     | 0/3              |
+| Two writers            | 36/36 in all three rounds     | 0/3              |
+
+The follow-up came after inspecting the first round. With
+`diff.ignoreSubmodules=all`, Git omitted an unclaimed submodule change from
+the file list. All six submissions released the reservations. The historical
+correction explicitly passed `--ignore-submodules=none` and preserved them.
+Removing that flag alone reproduced the failure. Keep both the original
+scores and this separate probe. The tests in
+`tests/python/test_delivery_integration.py` cover the hidden path and the partial group reversal.
+
+Two attached grading commands timed out after reporting results. Replaying
+the same frozen inputs in detached containers confirmed both grades. This
+compares repeatability on one paired task. It cannot rank workflows by speed,
+cost or general correctness. No human review minutes or model charges were
+available. When a decision requires a complete change list, test it under
+Git settings that omit a path, even when every writer passes the default suite.
+
 ### Rollout and remaining decisions
 
 At `1dcebcb9e` the [offline runner](../agents/parallel-work.md#supervised-offline-execution)
