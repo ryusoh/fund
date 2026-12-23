@@ -61,7 +61,7 @@ describe('WebGL context-loss recovery guard', () => {
         }
 
         expect(matched.sort()).toEqual([
-            'js/ambient/quantum_shader.js',
+            'js/ambient/quantum_renderer.js',
             'js/plugins/thinFilmPlugin.js',
             'js/ui/tableGlassWebGL.js',
         ]);
