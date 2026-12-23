@@ -1,0 +1,377 @@
+"""Annual filing replay for operating drivers and per-share estimates, research only."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import os
+import statistics
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from scripts.analysis import xbrl_fundamentals as sec
+from scripts.analysis.valuation_replay import _hash
+
+ROOT = Path(__file__).resolve().parents[2]
+Row = dict[str, Any]
+CONCEPTS = {
+    "revenue": sec.REVENUE_CONCEPTS,
+    "income": (
+        "NetIncomeLossAvailableToCommonStockholdersBasic",
+        *sec.NET_INCOME_CONCEPTS,
+        "ProfitLoss",
+    ),
+    "cash": sec.OCF_CONCEPTS,
+    "capex": sec.CAPEX_CONCEPTS,
+    "sbc": sec.SBC_CONCEPTS,
+    "shares": sec.SHARES_CONCEPTS,
+    "eps": ("EarningsPerShareDiluted",),
+}
+SCALES = {"growth": 0.1, "margin": 0.05, "dilution": 0.05, "cashMargin": 0.05, "sbcMargin": 0.02}
+
+
+def _annual(fact: Row, through: date) -> bool:
+    start, end, filed = (sec._parse_iso_day(fact.get(k)) for k in ("start", "end", "filed"))
+    return bool(
+        start
+        and end
+        and filed
+        and 350 <= (end - start).days <= 380
+        and 0 < (filed - end).days <= 180
+        and filed <= through
+        and fact.get("form") in sec.ANNUAL_FORMS
+        and fact.get("accn")
+    )
+
+
+def _comparatives(gaap: Row) -> dict[tuple[str, str, str, str], set[float]]:
+    """Prior-period shares as shown in the later filing, used only to detect basis changes."""
+    result: dict[tuple[str, str, str, str], set[float]] = {}
+    for fact in sec._concept_unit_entries(gaap, CONCEPTS["shares"][0], ("shares",)):
+        value = sec._to_finite(fact.get("val"))
+        if value is not None:
+            key = (
+                str(fact.get("accn")),
+                str(fact.get("filed")),
+                str(fact.get("start")),
+                str(fact.get("end")),
+            )
+            result.setdefault(key, set()).add(value)
+    return result
+
+
+def statements(facts: Row, through: date, splits: list[tuple[date, float]]) -> list[Row]:
+    """Join values only within one accession and fiscal period. Reject ambiguous facts."""
+    gaap = facts.get("facts", {}).get("us-gaap", {})
+    comparisons = _comparatives(gaap)
+    groups: dict[tuple[str, str, str, str], Row] = {}
+    for key, concepts in CONCEPTS.items():
+        unit = {"eps": "USD/shares", "shares": "shares"}.get(key, "USD")
+        for concept in concepts:
+            for fact in sec._concept_unit_entries(gaap, concept, (unit,)):
+                val = sec._to_finite(fact.get("val"))
+                if val is None or not _annual(fact, through):
+                    continue
+                identity = (fact["end"], fact["filed"], fact["accn"], fact["start"])
+                cells = groups.setdefault(identity, {})
+                chosen = cells.setdefault(key, {"concept": concept, "value": val})
+                if chosen["concept"] == concept and chosen["value"] != val:
+                    chosen["value"] = None
+    rows: list[Row] = []
+    seen = set()
+    for (end, filed, accession, start), cells in sorted(groups.items()):
+        if end in seen:
+            continue
+        seen.add(end)
+        if any(
+            k not in cells or cells[k]["value"] is None
+            for k in ("revenue", "shares", "income", "eps")
+        ):
+            continue
+        v = {k: c["value"] for k, c in cells.items()}
+        if v["shares"] <= 0 or v["revenue"] <= 0:
+            continue
+        # Reported income and the diluted EPS numerator can differ. Reject large basis mismatches.
+        if not math.isclose(v["income"] / v["shares"], v["eps"], abs_tol=0.02, rel_tol=0.10):
+            continue
+        cash_margin = None
+        if v.get("cash") is not None and v.get("capex") is not None and v["capex"] >= 0:
+            cash_margin = (v["cash"] - v["capex"]) / v["revenue"]
+        factor = math.prod(m for d, m in splits if date.fromisoformat(filed) < d <= through)
+        prior = rows[-1] if rows else {}
+        comparative = comparisons.get(
+            (accession, filed, prior.get("start", ""), prior.get("end", "")), set()
+        )
+        inconsistent = any(
+            not math.isclose(value * factor, prior["shares"], rel_tol=0.01) for value in comparative
+        )
+        rows.append(
+            dict(
+                comparativeMismatch=inconsistent,
+                start=start,
+                end=end,
+                filed=filed,
+                accession=accession,
+                concepts={k: c["concept"] for k, c in cells.items()},
+                revenue=v["revenue"],
+                shares=v["shares"] * factor,
+                eps=v["eps"] / factor,
+                margin=v["income"] / v["revenue"],
+                cashMargin=cash_margin,
+                sbcMargin=v["sbc"] / v["revenue"] if v.get("sbc") is not None else None,
+            )
+        )
+    return rows
+
+
+def _consecutive(left: Row, right: Row) -> bool:
+    return (
+        left["filed"] < right["filed"]
+        and (date.fromisoformat(right["start"]) - date.fromisoformat(left["end"])).days == 1
+    )
+
+
+def _drivers(prior: Row, current: Row) -> Row:
+    return {
+        "growth": current["revenue"] / prior["revenue"] - 1,
+        "dilution": current["shares"] / prior["shares"] - 1,
+        **{k: current[k] for k in ("margin", "cashMargin", "sbcMargin") if current[k] is not None},
+    }
+
+
+def _project(base: Row, drivers: Row) -> Row:
+    revenue = base["revenue"] * (1 + drivers["growth"])
+    shares = base["shares"] * (1 + drivers["dilution"])
+    return {
+        "drivers": drivers,
+        "revenue": revenue,
+        "shares": shares,
+        "epsProxy": revenue * drivers["margin"] / shares,
+        "ownerCashPerShare": (
+            revenue * (drivers["cashMargin"] - drivers["sbcMargin"]) / shares
+            if "cashMargin" in drivers and "sbcMargin" in drivers
+            else None
+        ),
+    }
+
+
+def _fit(rows: list[Row], settled: list[Row]) -> Row:
+    """Fit a separate trend weight per driver with shrinkage toward the trailing median."""
+    past = [_drivers(a, b) for a, b in zip(rows[:-1], rows[1:], strict=True)]
+    median = {
+        k: statistics.median(item[k] for item in past)
+        for k in SCALES
+        if all(k in item for item in past)
+    }
+    trend = {k: past[-1][k] for k in median}
+    weights = {}
+    for key in median:
+        scale = SCALES[key]
+        # Prior mass of four equally weighted observations. Limit outlier influence.
+        edge = 0.0
+        count = 0
+        for r in settled:
+            if key not in r["median"]["drivers"] or key not in r["actual"]["drivers"]:
+                continue
+            count += 1
+            target = r["actual"]["drivers"][key]
+            edge += max(
+                -1.0,
+                min(
+                    1.0,
+                    (
+                        abs(r["median"]["drivers"][key] - target)
+                        - abs(r["trend"]["drivers"][key] - target)
+                    )
+                    / scale,
+                ),
+            )
+        weights[key] = 0.5 + 0.5 * edge / (4 + count)
+    adaptive = {k: median[k] + weights[k] * (trend[k] - median[k]) for k in weights}
+    last = rows[-1]
+    # The carry-forward baseline keeps its full weight until the adaptive arm beats it.
+    edge = sum(abs(r["epsErrors"]["flat"]) - abs(r["epsErrors"]["adaptive"]) for r in settled)
+    weight = len(settled) / (len(settled) + 4) if len(settled) >= 3 and edge > 0 else 0.0
+    forecast = _project(last, adaptive)
+    return {
+        "adaptiveShare": weight,
+        "guardedEps": last["eps"] + weight * (forecast["epsProxy"] - last["eps"]),
+        "origin": last["filed"],
+        "source": last["accession"],
+        "fiscalEnd": last["end"],
+        "trainingCount": len(settled),
+        "trendWeights": weights,
+        "median": _project(last, median),
+        "trend": _project(last, trend),
+        "adaptive": forecast,
+        "flatEps": last["eps"],
+    }
+
+
+def replay(rows: list[Row]) -> Row:
+    """Issue one-year estimates at filing time. Resolve only at the next annual filing."""
+    settled: list[Row] = []
+    pending = None
+    training_start = 0
+    breaks = []
+    consecutive: list[Row] = []
+    for row in rows:
+        # A discontinuity may reflect a corporate action or a real recapitalization.
+        # Keep earlier results for audit, but never splice incompatible per-share errors.
+        if consecutive and (
+            row.get("comparativeMismatch")
+            or not 2 / 3 <= row["shares"] / consecutive[-1]["shares"] <= 1.5
+        ):
+            breaks.append(row["accession"])
+            training_start = len(settled)
+            consecutive = []
+            pending = None
+        if consecutive and not _consecutive(consecutive[-1], row):
+            consecutive = []
+            pending = None
+        if pending:
+            target = _project(consecutive[-1], _drivers(consecutive[-1], row))
+            target["reportedEps"] = row["eps"]
+            pending.update(actual=target, resolved=row["filed"], resultSource=row["accession"])
+            errors = {
+                m: pending[m]["epsProxy"] - row["eps"] for m in ("median", "trend", "adaptive")
+            }
+            errors["flat"] = pending["flatEps"] - row["eps"]
+            errors["guarded"] = pending["guardedEps"] - row["eps"]
+            pending["epsErrors"] = errors
+            if (
+                target["ownerCashPerShare"] is not None
+                and pending["adaptive"]["ownerCashPerShare"] is not None
+            ):
+                pending["cashErrors"] = {
+                    m: pending[m]["ownerCashPerShare"] - target["ownerCashPerShare"]
+                    for m in ("median", "trend", "adaptive")
+                }
+            settled.append(pending)
+        consecutive.append(row)
+        pending = (
+            _fit(consecutive[-4:], settled[training_start:]) if len(consecutive) >= 4 else None
+        )
+    summary = {}
+    if settled:
+        for metric in ("epsErrors", "cashErrors"):
+            paired = [s for s in settled[training_start:] if metric in s]
+            if not paired:
+                continue
+            summary[metric] = {
+                arm: statistics.mean(abs(s[metric][arm]) for s in paired)
+                for arm in paired[0][metric]
+            }
+    return {
+        "observations": len(rows),
+        "basisBreaks": breaks,
+        "currentBasisPairs": len(settled) - training_start,
+        "cashPairs": sum("cashErrors" in item for item in settled),
+        "resolved": settled,
+        "pending": pending,
+        "meanAbsoluteError": summary,
+    }
+
+
+def research(symbol: str, facts: Row, today: date) -> Row:
+    rows = statements(facts, today, sec._split_events(symbol))
+    result = replay(rows)
+    if rows and (today - date.fromisoformat(rows[-1]["filed"])).days > 400:
+        result["pending"] = None
+        result["status"] = "stale"
+    else:
+        result["status"] = (
+            "available" if result["pending"] else "insufficient consecutive statements"
+        )
+    return {"symbol": symbol, "statements": rows, **result}
+
+
+def _universe(root: Path, today: date, tracked: list[str]) -> tuple[list[str], str | None]:
+    """Supplement the tracked list only with a verified current-month research plan."""
+    path = root / ".agents/state/valuation_learning/plans" / f"{today:%Y-%m}.json"
+    if not path.exists():
+        return tracked, None
+    record = json.loads(path.read_text())
+    plan = record["snapshot"]
+    registered = date.fromisoformat(plan["registeredAt"][:10])
+    digest = _hash(plan)
+    if digest != record["digest"] or not today.replace(day=1) <= registered <= today:
+        raise ValueError("Invalid frozen valuation plan")
+    return tracked + sorted(set(plan["rows"]) - set(tracked)), digest
+
+
+def comparisons(results: Row) -> Row:
+    """Give each issuer one vote on paired errors measured in its current share units."""
+    report = {}
+    for metric, candidate, control in (
+        ("epsErrors", "guarded", "flat"),
+        ("epsErrors", "adaptive", "flat"),
+        ("epsErrors", "adaptive", "median"),
+        ("cashErrors", "adaptive", "median"),
+        ("cashErrors", "adaptive", "trend"),
+    ):
+        votes = {"lower": 0, "higher": 0, "tied": 0}
+        for issuer in results.values():
+            errors = issuer.get("meanAbsoluteError", {}).get(metric)
+            if errors is None:
+                continue
+            left, right = errors[candidate], errors[control]
+            if math.isclose(left, right, abs_tol=1e-12):
+                votes["tied"] += 1
+            elif left < right:
+                votes["lower"] += 1
+            else:
+                votes["higher"] += 1
+        report[f"{metric}.{candidate}.{control}"] = votes
+    return report
+
+
+async def collect(root: Path, today: date) -> Row:
+    if not os.environ.get(sec.SEC_USER_AGENT_ENV, "").strip():
+        raise ValueError("SEC_USER_AGENT required")
+    tickers = json.loads((root / "data/analysis/index.json").read_text())["tickers"]
+    results = {}
+    symbols, digest = _universe(root, today, [item["symbol"] for item in tickers])
+    for symbol in symbols:
+        if symbol in sec.EDGAR_SKIP_TICKERS:
+            continue
+        try:
+            facts = await sec._fetch_companyfacts(symbol, sec._resolve_workspace(None))
+        except Exception as error:
+            unmapped = isinstance(error, RuntimeError) and "not found in the SEC ticker map" in str(
+                error
+            )
+            results[symbol] = {
+                "status": "unmapped" if unmapped else "unavailable",
+                "error": type(error).__name__,
+            }
+            continue
+        results[symbol] = research(symbol, facts, today)
+    return {
+        "asOf": today.isoformat(),
+        "planDigest": digest,
+        "researchOnly": True,
+        "issuers": results,
+        "issuerErrorComparisons": comparisons(results),
+    }
+
+
+def main() -> None:
+    today = datetime.now(timezone.utc).date()
+    report = asyncio.run(collect(ROOT, today))
+    folder = ROOT / ".agents/state/valuation_drivers"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = folder / f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')}.json"
+    with path.open("x") as stream:
+        json.dump(report, stream, allow_nan=False)
+    print(path)
+    for sym, item in report["issuers"].items():
+        print(sym, item["status"], len(item.get("resolved", [])))
+    if any(r["status"] == "unavailable" for r in report["issuers"].values()):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

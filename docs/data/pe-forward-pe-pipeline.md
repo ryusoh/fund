@@ -146,3 +146,61 @@ repair is occasionally warranted. If so: the file is written **compact** with
 ```python
 json.dump(data, f, separators=(",", ":"))   # not indent=2
 ```
+
+## Annual earnings research
+
+Use `source .agents/state/sec_user_agent.sh` with the configured private
+EDGAR identity, then `venv/bin/python -m scripts.analysis.valuation_drivers`.
+This independent research run writes dated private observations below
+`.agents/state/valuation_drivers/`. It leaves the displayed PER, live EPS,
+target multiples and trades unchanged. Unavailable downloads are recorded
+and return a nonzero exit. Review missing and stale names before interpreting
+any summary. Do not treat an old forecast as current after a failed refresh.
+If a current-month shadow plan exists, check its date and digest and add
+its symbols to the tracked universe. Record the digest and identify tickers
+missing from the SEC map separately. Foreign issuers may lack eligible USD
+US-GAAP statements. Per-share estimates refer to the filing share basis.
+
+The model groups USD US-GAAP annual facts from
+[SEC company facts](https://www.sec.gov/search-filings/edgar-application-programming-interfaces)
+by accession and fiscal period. It uses the first annual filing in the
+180 days after year end and rejects incomplete or ambiguous observations.
+Require positive sales and diluted shares. Reject an earnings proxy that
+differs from reported diluted EPS by more than both 10% of the larger
+absolute value and USD 0.02 before split normalization. This is a quality
+screen. It can exclude real differences in numerator definition. Prefer
+income available to common holders, then net income, then profit or loss.
+Missing capex, operating cash or stock compensation disables the affected
+cash forecast while leaving the earnings test available.
+Annual periods must span 350–380 days with no gap between fiscal years.
+Normalize per-share values and diluted shares for documented splits.
+Compare the prior fiscal year's diluted shares with the comparative in
+the next annual filing on the same adjusted basis. A difference above 1%
+or a year-to-year share ratio outside two-thirds through 1.5 starts a new
+history and clears training errors. This conservative screen can also exclude
+legitimate recapitalizations. Keep earlier outcomes for audit and compute
+mean errors only within the latest share basis. Count each issuer once when
+comparing those errors across companies.
+A gap restarts the rolling history. The next forecast needs four consecutive
+filings, including one filed within the last 400 days.
+
+For each of revenue growth, net margin, diluted share growth, free cash
+flow margin and stock compensation as a fraction of sales, compare the
+latest observation with its trailing three-year median. Start halfway
+between the two. Shift toward the more accurate input using bounded
+historical differences in absolute error and four neutral prior observations.
+Evaluate only after the following annual filing becomes available.
+
+The earnings proxy divides projected net income by projected diluted shares.
+Differences from reported diluted EPS include numerator and accounting
+effects. The cash proxy deducts capital spending and stock compensation from
+operating cash flow. Report per-issuer mean absolute errors separately against
+the fixed median and trend controls and, for earnings, last reported EPS.
+A separate guarded EPS estimate retains last reported EPS until the adaptive
+model beats that baseline in mean absolute error over at least three prior
+resolutions. It then weights the adaptive estimate by the number of prior
+resolutions divided by that count plus four. Reassess at each origin.
+Use the same resolved periods per comparison. This retrospective replay uses
+today's tracked universe and the current provider archive. It is subject to
+survivorship and archive revisions. Prospective evidence starts with retained
+dated outputs. Do not infer investment performance from these errors.
