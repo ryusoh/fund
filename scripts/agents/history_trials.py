@@ -277,6 +277,7 @@ def parser() -> argparse.ArgumentParser:
     return cli
 
 
+@isolated.grading()
 def execute(argv: list[str]) -> int:
     cli = parser()
     args = cli.parse_args(argv)

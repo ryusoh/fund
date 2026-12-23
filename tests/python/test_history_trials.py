@@ -130,3 +130,33 @@ def test_grading_requires_completed_checks(tmp_path, monkeypatch, optimized):
     assert trial.follow_up(
         "fixture", {"snippets.py": "def _fallback_char_window_snippets(*args): return ['ABCDEF']"}
     )
+
+
+@pytest.mark.parametrize("action", ["calibrate", "compare"])
+def test_retry_budget_spans_the_entire_history_operation(tmp_path, monkeypatch, action):
+    image = "sha256:" + "a" * 64
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(trial.isolated, "identity", lambda _: image)
+    monkeypatch.setattr(trial, "sources", lambda *_: dict.fromkeys(trial.CHECKS, "pass"))
+    monkeypatch.setattr(trial, "token_hex", lambda _: "fixture")
+    launches = []
+
+    def launch(name, checker, payload, check):
+        assert check and checker == image
+        launches.append(payload)
+        if len(launches) % 2:
+            raise subprocess.TimeoutExpired(["docker", "run"], 120)
+        return b"\nchecks-complete-fixture\n"
+
+    def compare(folder, checker, model, cost):
+        trial.grade(checker, dict.fromkeys(trial.CHECKS, "pass"))
+        pytest.fail("Third timeout must stop grading")
+
+    monkeypatch.setattr(trial, "compare", compare)
+    monkeypatch.setattr(trial.isolated, "_launch", launch)
+    monkeypatch.setattr(trial.isolated, "_removed", lambda name: True)
+    with pytest.raises(subprocess.TimeoutExpired):
+        trial.execute([action, "sample", "--checker", image])
+    assert len(launches) == 5
+    assert launches[0] == launches[1] and launches[2] == launches[3]
+    assert not (tmp_path / "scratch/history/sample/results.json").exists()
