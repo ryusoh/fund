@@ -38,7 +38,7 @@ jobs:
                   # Quote 0 so it stays truthy in the &&/|| expression.
                   fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
                   filter: ${{ github.event_name == 'pull_request' && 'blob:none' || '' }}
-                  ref: ${{ inputs.base || github.sha }}
+                  ref: ${{ inputs.base }}
                   persist-credentials: ${{ !inputs.base }}
                   submodules: 'false'
             - name: Test the reviewed head against the selected main commit
@@ -49,7 +49,7 @@ jobs:
                   REVIEWED: ${{ inputs.head }}
               run: |
                   test "$(git rev-parse HEAD)" = "$BASE"
-                  git fetch --no-tags --unshallow --filter=blob:none origin "$BASE" "$REVIEWED"
+                  git fetch --no-tags --unshallow --filter=blob:none origin "$BASE:refs/remotes/origin/main" "$REVIEWED"
                   git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com merge --no-edit --no-ff "$REVIEWED"
                   test "$(git show -s --format=%P)" = "$BASE $REVIEWED"
 
@@ -200,7 +200,7 @@ jobs:
               uses: actions/checkout@v7
               with:
                   fetch-depth: 1
-                  ref: ${{ inputs.base || github.sha }}
+                  ref: ${{ inputs.base }}
                   persist-credentials: ${{ !inputs.base }}
                   submodules: 'false'
             - name: Test the reviewed head against the selected main commit
@@ -211,7 +211,7 @@ jobs:
                   REVIEWED: ${{ inputs.head }}
               run: |
                   test "$(git rev-parse HEAD)" = "$BASE"
-                  git fetch --no-tags --unshallow --filter=blob:none origin "$BASE" "$REVIEWED"
+                  git fetch --no-tags --unshallow --filter=blob:none origin "$BASE:refs/remotes/origin/main" "$REVIEWED"
                   git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com merge --no-edit --no-ff "$REVIEWED"
                   test "$(git show -s --format=%P)" = "$BASE $REVIEWED"
 
