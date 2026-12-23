@@ -26,7 +26,10 @@ def match(repo: Path, gate: GateItem, tip: str, row: dict[str, Any]) -> str:
     digest = gate.digest
     if gate.checker and row["source"] == "handoff":
         # Failed managed repairs reuse gate.digest for the next builder attempt.
-        digest = patch_digest(wt.patch_path(repo, gate).read_bytes())
+        saved = patch_digest(wt.patch_path(repo, gate).read_bytes())
+        if gate.status != "IN_PROGRESS" and saved != digest:
+            return "unavailable"
+        digest = saved
     if row["source"] == "worker":
         head = wt.ref(repo, "refs/heads/" + gate.branch)
         wt.git(repo, "merge-base", "--is-ancestor", base, head)
@@ -57,16 +60,23 @@ def match(repo: Path, gate: GateItem, tip: str, row: dict[str, Any]) -> str:
     )
     if len(history) > LIMIT:
         return "truncated"
+    # First-parent traversal runs newest first. Keep the nearest later commit
+    # for each delta so an inverse before delivery can never count.
+    later: dict[str, str] = {}
     hits = []
     for line in history:
         stamp, sha = line.split()
         delta = wt.git(repo, "diff", *wt.DIFF, sha + "^", sha, "--", *paths)
-        if delta and patch_digest(delta) == digest:
-            hits.append((sha, int(stamp)))
+        observed = patch_digest(delta)
+        if delta and observed == digest:
+            inverse = wt.git(repo, "diff", *wt.DIFF, sha, sha + "^", "--", *paths)
+            hits.append((sha, int(stamp), later.get(patch_digest(inverse))))
+        later[observed] = sha
     if len(hits) != 1:
         return "ambiguous" if hits else "unmatched"
-    row["commit"], timestamp = hits[0]
+    row["commit"], timestamp, row["reversal"] = hits[0]
     if row["source"] == "handoff":
+        row["predates_handoff"] = timestamp < gate.submitted
         row["handoff_to_commit_seconds"] = elapsed(gate.submitted, timestamp)
     return "exact"
 
@@ -89,6 +99,8 @@ def measure(repo: Path, states: dict[str, TaskState]) -> dict[str, Any]:
                 source=source,
                 match="unsubmitted",
                 commit=None,
+                reversal=None,
+                predates_handoff=None,
                 handoff_to_commit_seconds=None,
                 handoff_seconds=elapsed(g.started, g.submitted) if source == "handoff" else None,
             )
@@ -106,6 +118,7 @@ def measure(repo: Path, states: dict[str, TaskState]) -> dict[str, Any]:
         assignments=rows,
         accepted=sum(r["status"] == "DONE" for r in rows),
         distinct_commits=len({r["commit"] for r in rows if r["commit"]}),
+        distinct_reversals=len({r["reversal"] for r in rows if r["reversal"]}),
         handoffs=sum(r["source"] == "handoff" for r in rows),
         timed_handoffs=len(times),
         median_handoff_seconds=statistics.median(times) if times else None,
