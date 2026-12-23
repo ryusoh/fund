@@ -22,14 +22,18 @@ coordinator compared the final PR delta with the squash, archived the earlier
 patch and manually released its scope. Matching only the branch or PR title
 would have missed those revisions.
 
-The [retirement check](../../scripts/agents/retire.py) handles the narrower
-case where the entire squash still matches the stored patch, the worker
-snapshot and the scoped files on synchronized local and tracking branches.
-It leaves revised submissions like #837 for inspection. Only a single-order
-host task qualifies because skipping an order in a plan could unblock
-dependent work. SKIPPED releases the reservation without counting an
-acceptance or deleting evidence. The [cleanup skill](../../.agents/skills/branch-cleanup/SKILL.md)
-describes the coordinator procedure.
+PR #863 combined a test handoff and a documentation handoff. Comparing
+either worker with the full squash would report drift even though both
+patches landed unchanged. The [retirement check](../../scripts/agents/retire.py)
+now compares each named worker and saved patch with its own part of the
+commit. Disjoint scopes must account for every changed path, including both
+sides of a rename. Any mismatch preserves the whole group for inspection.
+
+Only standalone host assignments on synchronized main qualify. The coordinator
+rechecks the reservations, workers and branch tips before recording all
+releases in one transaction. SKIPPED releases a scope without granting
+approval, satisfying a dependency or deleting evidence. Revised submissions
+like #837 still require inspection. See the [cleanup procedure](../../.agents/skills/branch-cleanup/SKILL.md).
 
 ### Gaps found at `38795d5f6`
 
