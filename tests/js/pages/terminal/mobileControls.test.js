@@ -201,13 +201,17 @@ describe('mobileControls', () => {
             expect(chartManager.update).toHaveBeenCalledTimes(1);
         });
 
-        test('YTD survives a round trip from a plot chart through valuation', async () => {
+        test.each([
+            ['all-time/full', { from: null, to: null }],
+            ['default', { from: '2024-01-01', to: null }],
+            ['YTD', { from: `${new Date().getFullYear()}-01-01`, to: null }],
+            ['custom', { from: '2025-02-03', to: '2025-11-19' }],
+        ])('%s survives a round trip from a plot chart through valuation', async (_name, range) => {
             const chartManager = { update: jest.fn() };
             const openValuation = jest.fn().mockResolvedValue({ symbol: 'GOOG' });
             const controller = initMobileControls({ chartManager, openValuation });
             controller.setValuationCharts([{ symbol: 'GOOG' }]);
-            const ytdRange = { from: `${new Date().getFullYear()}-01-01`, to: null };
-            mockTransactionState.chartDateRange = ytdRange;
+            mockTransactionState.chartDateRange = range;
             const plot = document.getElementById('runningAmountSection');
             const analysis = document.getElementById('analysisSection');
             const { setChartDateRange } = require('../../../../js/transactions/state.js');
@@ -219,13 +223,13 @@ describe('mobileControls', () => {
 
             expect(controller.getCurrentChart().key).toBe('valuation:GOOG');
             expect(openValuation).toHaveBeenCalledWith('GOOG');
-            expect(mockTransactionState.chartDateRange).toEqual(ytdRange);
+            expect(mockTransactionState.chartDateRange).toEqual(range);
 
             swipe(analysis, { fromX: 90, toX: 160 });
             await flushMicrotasks();
 
             expect(controller.getCurrentChart().key).toBe('beta');
-            expect(mockTransactionState.chartDateRange).toEqual(ytdRange);
+            expect(mockTransactionState.chartDateRange).toEqual(range);
             expect(setChartDateRange).not.toHaveBeenCalled();
         });
 

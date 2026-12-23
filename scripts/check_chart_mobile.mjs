@@ -21,8 +21,9 @@
  * (thesis broken) tickers are absent, and the order is holdings first then
  * watchlist (computed from `data/analysis/index.json` + `data/holdings_details.json`,
  * not from the app). The final valuation view also exercises real CDP discrete
- * horizon gestures, long-press label toggles, horizon preservation through a
- * plot-pane trip, and ordinary swipe navigation. `--only` skips valuation passes.
+ * horizon gestures, long-press label toggles at both horizons, all eight plot
+ * range × valuation horizon round trips, and ordinary swipe navigation.
+ * `--only` skips valuation passes.
  *
  * A chart that paints nothing because a `/data/` request 404ed is reported as
  * SKIP (the stacked-area family reads gitignored `data/output/figures/*.json`
@@ -375,38 +376,117 @@ async function dispatchTouchGesture(page, startPoints, movePoints = null, holdMs
     }
 }
 
+/** Every plot range × valuation horizon must survive a real two-way carousel trip. */
+async function checkCrossChartStateMatrix(page, symbol) {
+    const rangeCases = await page.evaluate(async () => {
+        const { INITIAL_CHART_DATE_RANGE } = await import('/js/config.js');
+        return [
+            { name: 'all-time/full', range: { from: null, to: null } },
+            { name: 'default', range: { ...INITIAL_CHART_DATE_RANGE } },
+            { name: 'YTD', range: { from: `${new Date().getFullYear()}-01-01`, to: null } },
+            { name: 'custom', range: { from: '2025-02-03', to: '2025-11-19' } },
+        ];
+    });
+    const failures = [];
+    let passed = 0;
+    const sameRange = (a, b) =>
+        (a?.from || null) === (b?.from || null) && (a?.to || null) === (b?.to || null);
+
+    // Align the real carousel to Balance. Each iteration leaves it there.
+    await swipeLeft(page);
+    await sleep(500);
+    if ((await readActiveChart(page)) !== 'contribution') {
+        failures.push('could not align the state matrix to the Balance chart');
+    }
+
+    for (const { name, range } of rangeCases) {
+        for (const horizon of ['full', '2y']) {
+            const label = `${name} ↔ valuation ${horizon}`;
+            const caseFailures = [];
+            await page.evaluate(
+                async ({ ticker, horizonMode, plotRange }) => {
+                    const { openTickerValuation } =
+                        await import('/js/transactions/terminal/handlers/analysis.js');
+                    const { setActiveChart, setChartDateRange } =
+                        await import('/js/transactions/state.js');
+                    const { updateContextYearFromRange } =
+                        await import('/js/transactions/terminal/dateUtils.js');
+                    const { showOnlyTerminalPane } =
+                        await import('/js/transactions/paneVisibility.js');
+                    await openTickerValuation(ticker, { horizonMode });
+                    setChartDateRange(plotRange);
+                    updateContextYearFromRange(plotRange);
+                    setActiveChart('contribution');
+                    showOnlyTerminalPane('plot');
+                },
+                { ticker: symbol, horizonMode: horizon, plotRange: range }
+            );
+            await sleep(150);
+
+            await swipeRight(page);
+            await sleep(500);
+            const entered = await readValuationState(page);
+            const rangeDuring = await readChartDateRange(page);
+            if (
+                entered.active !== symbol ||
+                entered.horizon !== horizon ||
+                !entered.analysisVisible ||
+                !entered.plotHidden
+            ) {
+                caseFailures.push(
+                    `wrong valuation state after entering: ${JSON.stringify(entered)}`
+                );
+            }
+            if (!sameRange(rangeDuring, range)) {
+                caseFailures.push(`plot range changed on entry: ${JSON.stringify(rangeDuring)}`);
+            }
+
+            await swipeLeft(page);
+            await sleep(500);
+            const activeChart = await readActiveChart(page);
+            const rangeAfter = await readChartDateRange(page);
+            const exited = await readValuationState(page);
+            if (activeChart !== 'contribution' || exited.analysisVisible || exited.plotHidden) {
+                caseFailures.push('did not return to the Balance plot pane');
+            }
+            if (!sameRange(rangeAfter, range)) {
+                caseFailures.push(`plot range changed on return: ${JSON.stringify(rangeAfter)}`);
+            }
+
+            if (caseFailures.length === 0) {
+                passed += 1;
+            } else {
+                failures.push(...caseFailures.map((failure) => `${label}: ${failure}`));
+            }
+            console.log(
+                `${caseFailures.length === 0 ? 'PASS' : 'FAIL'} cross-chart ${label}${
+                    caseFailures.length ? ` — ${caseFailures.join('; ')}` : ''
+                }`
+            );
+        }
+    }
+    return { failures, passed, total: rangeCases.length * 2 };
+}
+
 /** Exercise valuation interactions and state parity after the real carousel pass. */
 async function checkValuationTouchParity(page, symbol, errors) {
     errors.length = 0;
     const failures = [];
-    await page.evaluate(async (ticker) => {
-        const { openTickerValuation } =
-            await import('/js/transactions/terminal/handlers/analysis.js');
+    await page.evaluate(async () => {
         const { setShowChartLabels } = await import('/js/transactions/state.js');
         setShowChartLabels(true);
-        await openTickerValuation(ticker, { horizonMode: '2y' });
-    }, symbol);
-    await sleep(150);
+    });
+    const matrix = await checkCrossChartStateMatrix(page, symbol);
+    failures.push(...matrix.failures);
 
-    // Real YTD round trip: last valuation -> Balance -> last valuation. The
-    // carousel's independent plot and valuation states must not overwrite one another.
-    await swipeLeft(page);
-    await sleep(500);
-    const ytdRange = { from: `${new Date().getFullYear()}-01-01`, to: null };
-    await page.evaluate(async (range) => {
-        const { setChartDateRange } = await import('/js/transactions/state.js');
-        const { updateContextYearFromRange } =
-            await import('/js/transactions/terminal/dateUtils.js');
-        setChartDateRange(range);
-        updateContextYearFromRange(range);
-    }, ytdRange);
+    // The matrix finishes on Balance with valuation at 2y; enter through the
+    // real carousel so the remaining gesture checks start from a known state.
     await swipeRight(page);
     await sleep(500);
-    const enteredFromYtd = await readValuationState(page);
-    if (enteredFromYtd.active !== symbol || enteredFromYtd.horizon !== '2y') {
-        failures.push('swipe from YTD did not open the expected valuation at its own 2y horizon');
+    const initial = await readValuationState(page);
+    if (initial.active !== symbol || initial.horizon !== '2y') {
+        failures.push('did not enter the expected 2y valuation after the state matrix');
     }
-
     const canvas = await page.locator('#decisionChartCanvas').boundingBox();
     if (!canvas) {
         console.log('FAIL valuation interaction parity — decision canvas has no layout box');
@@ -469,19 +549,23 @@ async function checkValuationTouchParity(page, symbol, errors) {
     if (beforeSwipe.horizon !== 'full') {
         failures.push('second pinch did not restore the full horizon');
     }
+    await dispatchTouchGesture(page, [{ x, y, id: 0 }], null, 550);
+    const fullLabelsHidden = await readValuationState(page);
+    if (fullLabelsHidden.showLabels !== false || fullLabelsHidden.horizon !== 'full') {
+        failures.push('long press did not hide labels at full horizon');
+    }
+    await dispatchTouchGesture(page, [{ x, y, id: 0 }], null, 550);
+    const fullLabelsRestored = await readValuationState(page);
+    if (fullLabelsRestored.showLabels !== true || fullLabelsRestored.horizon !== 'full') {
+        failures.push('second long press did not restore labels at full horizon');
+    }
+
     await swipeLeft(page);
     await sleep(500);
     const swiped = await readValuationState(page);
     const activeChart = await readActiveChart(page);
-    const returnedRange = await readChartDateRange(page);
     if (swiped.analysisVisible || swiped.plotHidden || activeChart !== 'contribution') {
         failures.push('ordinary swipe did not wrap to the first plot chart at full horizon');
-    }
-    const ytdPreserved = returnedRange.from === ytdRange.from && returnedRange.to === ytdRange.to;
-    if (!ytdPreserved) {
-        failures.push(
-            `YTD did not survive the valuation round trip: ${JSON.stringify(returnedRange)}`
-        );
     }
     for (const message of errors.filter((text) => !text.includes('Failed to load resource'))) {
         failures.push(`page error: ${message}`);
@@ -489,10 +573,15 @@ async function checkValuationTouchParity(page, symbol, errors) {
     const status = failures.length === 0 ? 'PASS' : 'FAIL';
     console.log(
         `${status} valuation interaction parity ${JSON.stringify({
+            rangeHorizonRoundTrips: `${matrix.passed}/${matrix.total}`,
             horizons: [full.horizon, returned.horizon, twoYear.horizon, beforeSwipe.horizon],
-            longPressLabels: [labelsHidden.showLabels, labelsRestored.showLabels],
+            longPressLabels: [
+                labelsHidden.showLabels,
+                labelsRestored.showLabels,
+                fullLabelsHidden.showLabels,
+                fullLabelsRestored.showLabels,
+            ],
             swipeTarget: activeChart,
-            ytdPreserved,
         })}${failures.length ? ` — ${failures.join('; ')}` : ''}`
     );
     return failures;

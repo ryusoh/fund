@@ -51,8 +51,13 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       continuous zoom or pan state, so ordinary one-finger horizontal swipes on
       `#analysisSection` always navigate the carousel. The active horizon is
       shared by valuation charts and survives ticker and plot-chart
-      transitions. On the plot pane, pinch/spread cycles `chartDateRange`
-      through the 3-step ladder:
+      transitions. Plot and valuation time states are independent across the
+      complete cross-chart matrix: for every plot range (all-time/full,
+      default, YTD, or custom) paired with either valuation horizon (`2y` or
+      `full`), entering valuation preserves both states and returning restores
+      the exact plot range. `make chart-mobile-check` enumerates all eight
+      pairings with real two-way swipes. On the plot pane, pinch/spread cycles
+      `chartDateRange` through the 3-step ladder:
       all-time (`{ from: null, to: null }`) ↔ default
       (`INITIAL_CHART_DATE_RANGE`) ↔ YTD (`${year}-01-01` to `null`), one step
       per gesture; boundary gestures are no-ops, and custom ranges spread to YTD

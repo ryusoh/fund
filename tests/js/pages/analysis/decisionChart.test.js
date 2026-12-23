@@ -1009,69 +1009,63 @@ describe('decisionChart (WO4)', () => {
         }
     });
 
-    it('switches between discrete horizons once per pinch and leaves single-touch swipes alone', () => {
-        const goog = loadJson('data/analysis/GOOG.json');
-        const history = loadJson('data/analysis/GOOG.history.json');
-        const metrics = computeMetrics(goog);
-        const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
-        const canvas = makeStubCanvas(672, 226);
-        let horizonMode = '2y';
-        const onHorizonChange = jest.fn((next) => {
-            horizonMode = next;
-        });
-        const emitTouch = (type, touches) => {
-            let defaultPrevented = false;
-            const event = {
-                touches,
-                preventDefault: () => {
-                    defaultPrevented = true;
-                },
+    it.each([
+        ['2y', 'pinch', 80, 'full', 1],
+        ['2y', 'spread', 120, '2y', 0],
+        ['2y', 'neutral', 100, '2y', 0],
+        ['full', 'pinch', 80, 'full', 0],
+        ['full', 'spread', 120, '2y', 1],
+        ['full', 'neutral', 100, 'full', 0],
+    ])(
+        '%s + %s gesture produces %s with %i horizon callback(s)',
+        (initialHorizon, _gesture, endDistance, expectedHorizon, expectedCallbacks) => {
+            const goog = loadJson('data/analysis/GOOG.json');
+            const history = loadJson('data/analysis/GOOG.history.json');
+            const metrics = computeMetrics(goog);
+            const decision = evaluateTickerDecision(goog, metrics, { nowMs: NOW_MS });
+            const canvas = makeStubCanvas(672, 226);
+            let horizonMode = initialHorizon;
+            const onHorizonChange = jest.fn((next) => {
+                horizonMode = next;
+            });
+            const emitTouch = (type, touches) => {
+                let defaultPrevented = false;
+                const event = {
+                    touches,
+                    preventDefault: () => {
+                        defaultPrevented = true;
+                    },
+                };
+                Array.from(canvas.listeners.get(type) || []).forEach((listener) => listener(event));
+                return defaultPrevented;
             };
-            Array.from(canvas.listeners.get(type) || []).forEach((listener) => listener(event));
-            return defaultPrevented;
-        };
-        const pinch = (start, end) => {
-            emitTouch('touchstart', start);
-            emitTouch('touchmove', end);
-            emitTouch('touchmove', end);
-            emitTouch('touchend', []);
-        };
-        const inward = [
-            { clientX: 100, clientY: 100 },
-            { clientX: 200, clientY: 100 },
-        ];
-        const outward = [
-            { clientX: 50, clientY: 100 },
-            { clientX: 250, clientY: 100 },
-        ];
-        const detach = attachDecisionChartInteractions(canvas, () => ({
-            payload: { config: goog, history, decision, metrics, horizonMode },
-            colors: {},
-            onHorizonChange,
-        }));
+            const points = (distance) => [
+                { clientX: 300 - distance / 2, clientY: 100 },
+                { clientX: 300 + distance / 2, clientY: 100 },
+            ];
+            const detach = attachDecisionChartInteractions(canvas, () => ({
+                payload: { config: goog, history, decision, metrics, horizonMode },
+                colors: {},
+                onHorizonChange,
+            }));
 
-        expect(emitTouch('touchstart', [{ clientX: 300, clientY: 100 }])).toBe(false);
-        expect(emitTouch('touchmove', [{ clientX: 200, clientY: 100 }])).toBe(false);
-        expect(onHorizonChange).not.toHaveBeenCalled();
+            expect(emitTouch('touchstart', [{ clientX: 300, clientY: 100 }])).toBe(false);
+            expect(emitTouch('touchmove', [{ clientX: 200, clientY: 100 }])).toBe(false);
+            expect(emitTouch('touchstart', points(100))).toBe(true);
+            expect(emitTouch('touchmove', points(endDistance))).toBe(true);
+            expect(emitTouch('touchmove', points(endDistance))).toBe(true);
+            expect(emitTouch('touchend', [])).toBe(true);
 
-        pinch(outward, inward);
-        expect(horizonMode).toBe('full');
-        expect(onHorizonChange).toHaveBeenCalledTimes(1);
-        pinch(outward, inward);
-        expect(onHorizonChange).toHaveBeenCalledTimes(1);
+            expect(horizonMode).toBe(expectedHorizon);
+            expect(onHorizonChange).toHaveBeenCalledTimes(expectedCallbacks);
 
-        pinch(inward, outward);
-        expect(horizonMode).toBe('2y');
-        expect(onHorizonChange).toHaveBeenCalledTimes(2);
-        pinch(inward, outward);
-        expect(onHorizonChange).toHaveBeenCalledTimes(2);
-
-        detach();
-        expect(canvas.listeners.get('touchstart').size).toBe(0);
-        expect(canvas.listeners.get('touchmove').size).toBe(0);
-        expect(canvas.listeners.get('touchend').size).toBe(0);
-        expect(canvas.listeners.get('touchcancel').size).toBe(0);
-    });
+            detach();
+            expect(canvas.listeners.get('touchstart').size).toBe(0);
+            expect(canvas.listeners.get('touchmove').size).toBe(0);
+            expect(canvas.listeners.get('touchend').size).toBe(0);
+            expect(canvas.listeners.get('touchcancel').size).toBe(0);
+        }
+    );
 
     it('hides dark-box end labels and price pills when showChartLabels is false and redraws on chartLabelsChanged', () => {
         const goog = loadJson('data/analysis/GOOG.json');
