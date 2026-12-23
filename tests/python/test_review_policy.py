@@ -151,7 +151,14 @@ def test_release_is_opt_in(tmp_path, monkeypatch):
         "check_output",
         lambda cmd, **kw: json.dumps(pr if "view" in cmd else reviews if "api" in cmd else checks),
     )
-    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: merged.append(cmd))
+    execute = subprocess.run
+
+    def run(cmd, **kwargs):
+        if cmd[0] == "git":
+            return execute(cmd, **kwargs)
+        merged.append(cmd)
+
+    monkeypatch.setattr(subprocess, "run", run)
     with pytest.raises(ValueError):
         release.merge(tmp_path, states, g, 3, "different")
     with pytest.raises(ValueError):
@@ -167,7 +174,12 @@ def test_release_is_opt_in(tmp_path, monkeypatch):
     assert not merged
     checks[0]["bucket"] = "pass"
     release.merge(tmp_path, states, g, 3, "head")
-    assert merged == [["gh", "pr", "merge", "3", "--squash", "--match-head-commit", "head"]]
+    pinned = ["gh", "pr", "merge", "3", "--squash", "--match-head-commit", "head"]
+    assert merged == [pinned]
+    message = "Keep the explanation.\n\nagent-authored: Codex"
+    pr["commits"] = [{"oid": "head", "messageBody": message}]
+    release.merge(tmp_path, states, g, 3, "head")
+    assert merged[-1] == [*pinned, "--body=" + message]
 
 
 def test_local_gate_report(tmp_path, monkeypatch):

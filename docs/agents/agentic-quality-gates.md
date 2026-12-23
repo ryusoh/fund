@@ -13,6 +13,13 @@ layered checks. Its recommendations below include later implementation notes.
   changes and can require a current approval. [Native Codex review](#native-codex-pr-review-setup)
   checks behavior. The [review policy](parallel-work.md#review-policy-and-reports)
   specifies when a separate evaluator and a human decision are required.
+- **Squash attribution.** The [scheduled merge](../../scripts/agents/auto_merge.py)
+  and [local release](../../scripts/agents/release.py) preserve the body of
+  a single matching head commit with a Git `Agent-Authored` trailer.
+  Keep this trailer when merging manually too. A squash can change commit
+  metadata while preserving the patch. For historical audits, compare
+  original PR heads with their squashes before classifying authorship.
+  Missing attribution alone cannot establish who wrote a change.
 - **Browser evidence.** Each visual replay keeps its own before and after
   screenshots. When the browser supplies a fresh matching record, the local
   handoff report shows failed local requests, console errors, exceptions,

@@ -136,19 +136,23 @@ def test_fail_closed(monkeypatch, tail):
 
 
 @pytest.mark.parametrize("merged", [True, False])
-def test_pinned_squash(monkeypatch, merged):
+@pytest.mark.parametrize("credited", [True, False])
+def test_pinned_squash(monkeypatch, merged, credited):
+    message = "Preserve the rationale.\n\nAgent-Authored: Codex\nCo-authored-by: Contributor <dev@example.invalid>"
+    pr = candidate()
+    pr["commits"] = [{"oid": "abc", "messageBody": message if credited else "ordinary body"}]
     monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
     monkeypatch.setenv("GITHUB_SHA", "base")
     pulls = [candidate() | {"number": 8}, candidate() | {"number": 9}]
     api = Mock(
         side_effect=[
             pulls,
-            candidate(),
+            pr,
             [{"filename": "tests/js/a.test.js"}],
             [[]],
             [[summary()]],
             threads(),
-            candidate(),
+            pr,
             [[]],
             [[summary()]],
             dict(merged=merged, sha="result"),
@@ -169,7 +173,9 @@ def test_pinned_squash(monkeypatch, merged):
         "merge_method=squash",
         "-f",
         "sha=abc",
+        *(("-f", f"commit_message={message}") if credited else ()),
     )
+    assert "commits" in merge.FIELDS.split(",")
 
 
 @pytest.mark.parametrize("permission,uid", [("read", 1), ("none", 1), ("admin", 2)])
@@ -300,3 +306,23 @@ def test_reported_security_review(status, open_findings, expected):
         '{"code_review"', '{"security_review":' + json.dumps(security) + ',"code_review"'
     )
     assert merge.codex_review([comment], "abc") is expected
+
+
+@pytest.mark.parametrize(
+    "commits",
+    [
+        [],
+        [{"oid": "abc", "messageBody": ""}],
+        [{"oid": "old", "messageBody": "Agent-Authored: Codex"}],
+        [
+            {"oid": "other", "messageBody": "unrelated"},
+            {"oid": "abc", "messageBody": "Agent-Authored: Codex"},
+        ],
+        [{"oid": "abc", "messageBody": "Agent-Authored: Codex\n\nHere is an example."}],
+        [{"oid": "abc", "messageBody": "An Agent-Authored: example"}],
+    ],
+)
+def test_no_squash_override_for_unrelated_messages(commits):
+    from scripts.agents.release import attributed_body
+
+    assert not attributed_body(candidate() | {"commits": commits})
