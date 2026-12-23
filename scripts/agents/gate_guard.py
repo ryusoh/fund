@@ -22,6 +22,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 DEFAULT_TELEMETRY_REL = Path(".agents") / "state" / "gate_telemetry.jsonl"
@@ -63,21 +64,40 @@ def record_gate_telemetry(
     status: str,
     reason: str = "",
     telemetry_path: Path | None = None,
+    *,
+    wait_seconds: float | None = None,
+    run_seconds: float | None = None,
 ) -> Path:
     """Append a compact gate-execution telemetry event to .agents/state/gate_telemetry.jsonl."""
     out_path = telemetry_path or (repo / DEFAULT_TELEMETRY_REL)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     head = _git(repo, "rev-parse", "--short", "HEAD").decode("utf-8", errors="replace").strip()
-    event = {
+    event: dict[str, str | float] = {
         "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "head": head,
         "gate": gate,
         "status": status,
         "reason": reason,
     }
+    if wait_seconds is not None and run_seconds is not None:
+        event.update(wait_seconds=wait_seconds, run_seconds=run_seconds)
     with out_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(event, separators=(",", ":")) + "\n")
     return out_path
+
+
+def acquire_gate(fd: int, target: str) -> float:
+    """Signal contention before sleeping, while keeping the same lock across make."""
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return 0.0
+    except BlockingIOError:
+        started = time.monotonic()
+        print(f"{target} waiting for the shared gate across worktrees", file=sys.stderr, flush=True)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        waited = time.monotonic() - started
+        print(f"{target} acquired the shared gate after {waited:.1f}s", file=sys.stderr, flush=True)
+        return waited
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -114,14 +134,21 @@ def main(argv: list[str] | None = None) -> int:
             .strip()
         )
         with (common / "fund-gate.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            waited = acquire_gate(lock.fileno(), args.target)
+            started = time.monotonic()
             code = subprocess.run(
                 ["make", "_locked-" + args.target],
                 cwd=args.repo,
                 check=False,
                 pass_fds=(lock.fileno(),),
             ).returncode
-            record_gate_telemetry(args.repo, args.target, "pass" if code == 0 else "fail")
+            record_gate_telemetry(
+                args.repo,
+                args.target,
+                "pass" if code == 0 else "fail",
+                wait_seconds=waited,
+                run_seconds=time.monotonic() - started,
+            )
             if args.target == "precommit-fix":
                 from scripts.agents.review_report import local_report
 
