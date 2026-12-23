@@ -1,7 +1,7 @@
 # Jules retirement plan
 
 **Status:** Executed (repository cleanup 2026-11-12)
-**Last updated:** 2026-11-12
+**Last updated:** 2026-12-23
 
 ## Retirement note
 
@@ -26,11 +26,48 @@
   gate in `make bot-pr-check`/CI), `prior_prs`, `gate_guard`, and
   `check_commit_message`. The `bot-pr-rescue` skill was retired on 2026-11-19
   (last Jules PR #768 opened 2026-11-10; no open PRs); its Dependabot and
-  `pr-title` lessons moved to `gh-action-rescue`. The hygiene gate keys on the
-  `google-labs-jules` author and skips every other commit, so it is now
-  inert — reassess it separately.
+  `pr-title` lessons moved to `gh-action-rescue`.
+  The [hygiene gate](../../scripts/agents/check_bot_pr_hygiene.py) still checks
+  commits with a nonempty `Agent-Authored` trailer or a recognized automation
+  identity in the author or coauthor fields. See the
+  [regression tests](../../tests/python/test_check_bot_pr_hygiene.py).
 
-## Context
+## Thirty-day retention of Jules changes
+
+Of 169 eligible PRs, **160 (94.7%)** kept at least three quarters of their
+new source lines after 30 days. Larger changes carry more weight when counted
+by line. Across all 169 PRs, 8,723 of 8,906 lines (97.9%) retained attribution.
+
+| Minimum share of lines retained per PR | PRs meeting threshold |
+| -------------------------------------- | --------------------- |
+| 50%                                    | 166 of 169            |
+| 75%                                    | 160 of 169            |
+| 90%                                    | 151 of 169            |
+| 100%                                   | 126 of 169            |
+
+To reproduce this historical baseline from a complete clone, use the following steps.
+
+1. Walk `git log --first-parent --reverse 6c96ec18f`. Select commits from
+   March through October 2026 by UTC committer time with `google-labs-jules[bot]`
+   as author or in a `Co-authored-by` trailer (241 commits). Keep subjects
+   ending in a parenthesized PR number such as `(#293)` (230 commits).
+2. Run `git diff --find-renames --diff-filter=AM --numstat SHA^ SHA` per commit.
+   Keep paths with additions under `scripts/`, `worker/src/` or `js/` ending in
+   `.py`, `.js`, `.mjs` or `.ts`. Exclude `vendor/` directories.
+3. Count lines attributed to the selected commit by
+   `git blame --first-parent --line-porcelain REV -- PATH` at that commit.
+   Keep PRs with at least one such line (169). Repeat at the last first-parent
+   revision before the history first crosses 30 days after the commit. Count
+   missing paths as zero. Sum across the same paths before dividing for each PR.
+
+A later refactor can erase credit for useful work. Untouched lines can still
+contain bugs. This measure excludes rejected work and deletion-only changes.
+The [current harness](agent-harness-review-design.md) needs a separate cohort
+with a full follow-up window before comparing outcomes.
+
+## Context before retirement (November 2026)
+
+The remaining sections record the original plan.
 
 Jules allows existing sessions to be finished through November 11, 2026. After
 that date, the product becomes read-only until it winds down on December 31, 2026.
