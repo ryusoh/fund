@@ -10,6 +10,7 @@ import math
 import subprocess
 import time
 from pathlib import Path
+from secrets import token_hex
 
 from scripts.agents import isolated, review, trial_metrics
 from scripts.agents import task_harness as harness
@@ -26,6 +27,7 @@ TASKS = [
 CHECKS = {
     'scan.py': '''from scan import tracked_tickers as f
 from pathlib import Path
+from secrets import token_hex
 d=Path("symbols")
 assert f(d)==[]
 d.mkdir()
@@ -98,37 +100,29 @@ def sources(repo: Path, fixed: bool) -> dict[str, str]:
     }
 
 
-def follow_up(checker: str, files: dict[str, str]) -> bool:
-    """Additional review finding, excluded from the prespecified score."""
-    test = "from snippets import _fallback_char_window_snippets as f; print(f('hi ABCDEF rest','ABCDEF',6)==['ABCDEF'])"
+def _completed(checker: str, name: str, source: str, test: str) -> bool:
+    """Require a final receipt, even if an imported module exits successfully."""
+    receipt = "checks-complete-" + token_hex(16)
+    script = test + f"\nprint('\\n{receipt}')\n"
+    # Ignore image-level PYTHONOPTIMIZE so the checks actually run.
+    job = dict(files={name: source}, check=["python3", "-E", "-c", script])
     try:
-        return (
-            isolated.run(
-                checker,
-                dict(files={"snippets.py": files["snippets.py"]}, check=["python3", "-c", test]),
-                True,
-            ).strip()
-            == b"True"
-        )
+        output = isolated.run(checker, job, True)
     except subprocess.CalledProcessError as exc:
         if exc.returncode != 1:
             raise
         return False
+    return output.endswith(f"\n{receipt}\n".encode())
+
+
+def follow_up(checker: str, files: dict[str, str]) -> bool:
+    """Additional review finding, excluded from the prespecified score."""
+    test = "from snippets import _fallback_char_window_snippets as f; assert f('hi ABCDEF rest','ABCDEF',6)==['ABCDEF']"
+    return _completed(checker, "snippets.py", files["snippets.py"], test)
 
 
 def grade(checker: str, files: dict[str, str]) -> dict[str, bool]:
-    scores = {}
-    for name, test in CHECKS.items():
-        try:
-            isolated.run(
-                checker, dict(files={name: files[name]}, check=["python3", "-c", test]), True
-            )
-            scores[name] = True
-        except subprocess.CalledProcessError as exc:
-            if exc.returncode != 1:
-                raise
-            scores[name] = False
-    return scores
+    return {name: _completed(checker, name, files[name], test) for name, test in CHECKS.items()}
 
 
 ARMS = ("plain", "solo", "team")

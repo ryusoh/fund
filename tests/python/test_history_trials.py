@@ -44,6 +44,7 @@ def test_extraction_and_scoring(tmp_path, monkeypatch):
 def test_compare(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(trial.isolated, "identity", lambda name: "tool")
+    monkeypatch.setattr(trial, "token_hex", lambda size: "fixture")
     monkeypatch.setattr(
         trial, "sources", lambda repo, fixed: {name: f"fixed={fixed}\n" for name in trial.CHECKS}
     )
@@ -52,7 +53,7 @@ def test_compare(tmp_path, monkeypatch):
         assert check and image == "tool"
         if "False" in next(iter(job["files"].values())):
             raise subprocess.CalledProcessError(1, "python")
-        return b"True\n"
+        return b"\nchecks-complete-fixture\n"
 
     monkeypatch.setattr(trial.isolated, "run", run)
     opts = ["test", "--checker", "local"]
@@ -103,3 +104,29 @@ def test_compare(tmp_path, monkeypatch):
     (root / "team/review-end").write_text("0")
     with pytest.raises(ValueError):
         trial.compare(root, "tool")
+
+
+@pytest.mark.parametrize("optimized", [True, False])
+def test_grading_requires_completed_checks(tmp_path, monkeypatch, optimized):
+    import os
+    import sys
+
+    def local(image, job, check):
+        assert check
+        for name, source in job["files"].items():
+            (tmp_path / name).write_text(source)
+        return subprocess.check_output(
+            [sys.executable, *job["check"][1:]],
+            cwd=tmp_path,
+            env={**os.environ, "PYTHONOPTIMIZE": str(int(optimized))},
+        )
+
+    monkeypatch.setattr(trial.isolated, "run", local)
+    monkeypatch.setattr(trial, "CHECKS", {"case.py": "import case\nassert case.valid"})
+    for source in ("raise SystemExit(0)", "print('True')\nraise SystemExit(0)", "valid=False"):
+        assert not trial.grade("fixture", {"case.py": source})["case.py"]
+    assert trial.grade("fixture", {"case.py": "print('log')\nvalid=True"})["case.py"]
+    assert not trial.follow_up("fixture", {"snippets.py": "print('True')\nraise SystemExit(0)"})
+    assert trial.follow_up(
+        "fixture", {"snippets.py": "def _fallback_char_window_snippets(*args): return ['ABCDEF']"}
+    )
