@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import socket
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -50,3 +52,32 @@ def _block_outbound_network(
     monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", _guarded_connect_ex)
     monkeypatch.setattr(socket, "create_connection", _guarded_create_connection)
+
+
+@pytest.fixture()
+def sync_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Keep ticker sync tests on local inputs, including weekly history and filings."""
+    from scripts.analysis import sync_configs
+
+    data_dir = tmp_path / "data"
+    analysis = data_dir / "analysis"
+    analysis.mkdir(parents=True)
+    fund = data_dir / "fund_data.json"
+    holdings = data_dir / "holdings_details.json"
+    fund.write_text("{}", encoding="utf-8")
+    holdings.write_text(
+        json.dumps({"VT": {"shares": "100.0", "average_price": "50.0"}}), encoding="utf-8"
+    )
+    monkeypatch.setattr(sync_configs, "FUND_FILE", fund)
+    monkeypatch.setattr(sync_configs, "HOLDINGS_FILE", holdings)
+    monkeypatch.setattr(sync_configs, "ANALYSIS_DIR", analysis)
+    monkeypatch.setattr(sync_configs, "INDEX_FILE", analysis / "index.json")
+    monkeypatch.setattr(sync_configs, "WATCHLIST_FILE", analysis / "watchlist.json")
+    monkeypatch.setattr(sync_configs, "HISTORICAL_PRICES_FILE", data_dir / "prices.json")
+    monkeypatch.setattr(sync_configs, "EPS_CACHE_FILE", data_dir / "eps.json")
+    monkeypatch.setattr(sync_configs, "FX_FILE", data_dir / "fx_data.json")
+    monkeypatch.setattr(sync_configs, "fetch_market_metadata", lambda symbol: {})
+    monkeypatch.setattr(sync_configs, "fetch_xbrl_fundamentals", lambda symbol: None)
+    monkeypatch.setattr(sync_configs, "fetch_insider_activity", lambda symbol: None)
+    monkeypatch.setattr(sync_configs, "yf", None)
+    return analysis
