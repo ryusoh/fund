@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+common=$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)
+root=${SIBLINGS_ROOT:-"$(dirname "$(dirname "$common")")"}
+runner="$root/ryusoh.github.io/.agents/siblings.py"
+if [ ! -f "$runner" ]; then
+    echo "Missing $runner. Clone or update ryusoh.github.io alongside this repo, or set SIBLINGS_ROOT." >&2
+    exit 2
+fi
+exec python3 "$runner" "$root" fund "$here" "$@"

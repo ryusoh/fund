@@ -23,6 +23,24 @@ optional) persist `shares` and `average_price` as `Decimal`-encoded strings in
 The `fund` console script is defined in `pyproject.toml` (`scripts.cli:main`).
 Install locally with `pip install -e .`.
 
+## Sibling checkouts
+
+Keep `fund`, `ryusoh.github.io`, `networking` and `anki` under one directory.
+The optional `./siblings` launcher runs the shared Python 3 tool from
+`ryusoh.github.io`. Set `SIBLINGS_ROOT` to the parent directory to override
+discovery. Run these commands from the repository root.
+
+```sh
+./siblings                        # Git status
+./siblings grep 'sync-check'      # Literal search in tracked files
+./siblings diff                   # Review changes
+./siblings check                  # Run make sync-check in sequence
+./siblings --repo anki --repo fund gate --dry-run
+```
+
+Remove `--dry-run` to run the selected gates one at a time. Fund uses
+`make verify`, which skips pre-commit hooks. CI runs `make precommit-fix`.
+
 ## Add a new CLI subcommand
 
 1. Create `scripts/commands/<name>.py`:
