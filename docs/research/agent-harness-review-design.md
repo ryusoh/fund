@@ -186,6 +186,15 @@ that reuse the same configuration, start time and submission hash.
 Independent attempts can produce identical code. Keep the original pilot
 as a standalone observation.
 
+A comparison completed in a Git checkout also saves its two JSON records
+under `fund-agents/history/<run>` in the shared Git directory. Keep run
+names unique across linked worktrees. Removing the worker checkout leaves
+the scores and submission metadata available to `history summarize` in
+another linked checkout. This archive excludes source files and prompts,
+so it supports recounting results but cannot rerun a grader. It stays local
+to the clone. A partial local run or disagreement with the archive stops
+the summary. Earlier comparisons still need their local records.
+
 Read each count pair as successes and opportunities. For each configuration
 the [report](../../scripts/agents/trial_metrics.py) shows how many individual
 cases passed and how many entire runs passed. Gains and losses compare the
@@ -195,6 +204,14 @@ or reviewer repairs. Ordinary edits have no handoff record, so their
 first-pass rate stays unknown. The repair denominator includes only cases
 that received a repair request and reached grading. Track abandoned trials
 separately to avoid overstating reliability.
+
+For the same set of repetitions, `passed_at_least_once` counts distinct
+original cases solved in any run. `passed_every_time` counts those solved
+in every run. Both use the number of distinct cases as the denominator.
+One intermittent failure separates the two counts even when the pooled
+pass rate stays high. These are observed frequencies for the supplied
+runs. The separate follow-up probe stays outside both counts. See
+[Anthropic’s discussion of repeated trials](https://www.anthropic.com/research/demystifying-evals-for-ai-agents).
 
 The team review interval includes waiting after the last submission.
 It cannot measure human effort. When the host provides complete USD totals,

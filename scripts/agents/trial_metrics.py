@@ -19,6 +19,7 @@ def freeze(path: Path, value: Any) -> None:
     with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
         source = Path(tmp) / "snapshot"
         source.write_bytes(payload)
+        source.chmod(0o600)
         try:
             os.link(source, path)
         except FileExistsError:
@@ -26,6 +27,19 @@ def freeze(path: Path, value: Any) -> None:
                 raise ValueError(
                     f"{path.name} changed. Use a fresh experiment identifier."
                 ) from None
+
+
+def _metadata(rows: list[Row]) -> list[Row]:
+    return [
+        {k: v for k, v in row.items() if k not in {"passed", "checks", "follow_up"}} for row in rows
+    ]
+
+
+def retain(folder: Path, rows: list[Row]) -> None:
+    """Share only comparison records across linked checkouts. Publish results last."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    freeze(folder / "submissions.json", _metadata(rows))
+    freeze(folder / "results.json", rows)
 
 
 def load(folder: Path) -> list[Row]:
@@ -36,10 +50,7 @@ def load(folder: Path) -> list[Row]:
     ):
         raise ValueError("Invalid or legacy results for this experiment")
     recorded = json.loads((folder / "submissions.json").read_text())
-    if recorded != [
-        {k: v for k, v in row.items() if k not in {"passed", "checks", "follow_up"}}
-        for row in results
-    ]:
+    if recorded != _metadata(results):
         raise ValueError("Submission metadata changed")
     return results
 
@@ -65,6 +76,7 @@ def _valid(row: Row, cases: list[str]) -> bool:
 
 
 def _arm(rows: list[Row], cases: list[str]) -> Row:
+    successes = {case: sum(r["checks"][case] for r in rows) for case in cases}
     total = len(rows) * len(cases)
     passed = sum(r["passed"] for r in rows)
     attempts = [
@@ -79,7 +91,9 @@ def _arm(rows: list[Row], cases: list[str]) -> Row:
     return {
         "median_review_gap_seconds": statistics.median(review_gaps) if review_gaps else None,
         "passed": [passed, total],
-        "cases": {case: [sum(r["checks"][case] for r in rows), len(rows)] for case in cases},
+        "cases": {case: [count, len(rows)] for case, count in successes.items()},
+        "passed_at_least_once": [sum(n > 0 for n in successes.values()), len(cases)],
+        "passed_every_time": [sum(n == len(rows) for n in successes.values()), len(cases)],
         "all_cases_passed": [sum(r["passed"] == len(cases) for r in rows), len(rows)],
         "first_pass": [first, total] if attempts else None,
         "after_repair": [sum(repaired), len(repaired)] if repaired else None,
