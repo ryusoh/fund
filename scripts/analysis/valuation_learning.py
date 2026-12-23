@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any
 
+from scripts.analysis import valuation_overlay as overlay
 from scripts.analysis import valuation_reversal as reversal
 from scripts.analysis.valuation_replay import _rank
 
@@ -123,6 +124,7 @@ def plan(snapshot: Row, history: list[Row], cost_bps: float) -> Row:
             raise ValueError("Invalid portfolio weights")
     return {
         "version": VERSION,
+        "scenarioOverlay": overlay.freeze(rows, overlay.periods(history, before, VERSION, PRIMARY)),
         "reversal": reversal.freeze(rows, disjoint(reversal.eligible(history), before)),
         "registeredAt": snapshot["registeredAt"],
         "training": [r["planDigest"] for r in periods],
@@ -174,6 +176,11 @@ def evaluate(frozen: Row, realized: Row) -> Row:
             portfolios[key]["afterEstimatedFees"] = (1 + gross) * (1 - sell) / (1 + buy) - 1
     return {
         "portfolios": portfolios,
+        "scenarioOverlay": (
+            overlay.score(frozen["scenarioOverlay"], realized, cost)
+            if "scenarioOverlay" in frozen
+            else {}
+        ),
         "reversal": (
             reversal.score(frozen["reversal"], realized, cost) if "reversal" in frozen else {}
         ),
@@ -192,6 +199,7 @@ def assessment(history: list[Row], before: date) -> Row:
     stressed = [r["portfolios"]["adaptive"]["doubleCostExcess"] for r in periods]
     return {
         "primaryMonths": PRIMARY,
+        "scenarioOverlay": overlay.summary(overlay.periods(history, before, VERSION, PRIMARY)),
         "reversal": reversal.summary(disjoint(reversal.eligible(history), before)),
         "nonOverlappingWindows": len(periods),
         "meanNetDifference": {k: stats.mean(v) if v else None for k, v in deltas.items()},
