@@ -205,3 +205,69 @@ def test_undocumented_share_shift_and_ambiguous_input(tmp_path):
         q._proposal(CFG, q._series("ABC", data, NOW.date())[0], NOW)
     shares.clear()
     assert q._series("ABC", data, NOW.date())[0]["shares"] is None
+
+
+def test_local_and_provider_errors_do_not_block_quarterly_settlement(tmp_path, monkeypatch):
+    directory = tmp_path / "data/analysis"
+    directory.mkdir(parents=True)
+    names = ["ABC", "NEW", "BAD", "OTHER", "BROKEN", "NULL"]
+    (directory / "index.json").write_text(json.dumps({"tickers": [{"symbol": s} for s in names]}))
+    for name in names:
+        (directory / f"{name}.json").write_text(json.dumps(CFG | {"symbol": name}))
+    state = tmp_path / ".agents/state/valuation_quarterly"
+    q._advance(state, {"ABC": CFG}, {"ABC": series()}, NOW)
+    origins = q.forward._origins(state)
+    (directory / "ABC.json").unlink()
+    (directory / "BAD.json").write_text("private broken content")
+    (directory / "OTHER.json").write_text(json.dumps(CFG))
+    (directory / "NULL.json").write_text(json.dumps(CFG | {"symbol": "NULL", "scenarios": [None]}))
+    calls = []
+
+    async def fetch(symbol, workspace):
+        calls.append(symbol)
+        if symbol == "BROKEN":
+            return {"facts": None}
+        return facts(Q1, FY, NEXT)
+
+    monkeypatch.setattr(q.sec, "_fetch_companyfacts", fetch)
+    monkeypatch.setenv(q.sec.SEC_USER_AGENT_ENV, "offline fixture")
+    result = asyncio.run(q.run(tmp_path, lambda: LATER))
+    assert calls == ["ABC", "BROKEN", "NEW", "NULL"]
+    assert result["scored"] == result["pending"] == 1
+    assert set(result["configErrors"]) == {"ABC", "BAD", "OTHER", "NULL"}
+    assert set(result["fetchErrors"]) == {"BROKEN"}
+    assert "private" not in json.dumps(result)
+    assert q._read(state / "latest.json")["snapshot"] == result
+    assert all(q.forward._origins(state)[k] == r for k, r in origins.items())
+    assert {v["snapshot"]["symbol"] for v in q.forward._origins(state).values()} == {"ABC", "NEW"}
+    calls.clear()
+    assert asyncio.run(q.run(tmp_path, lambda: LATER)) == result
+    assert "ABC" not in calls
+
+
+def test_cli_alerts_on_missing_config(monkeypatch):
+    async def fake(*_):
+        return {"fetchErrors": {}, "gaps": {}, "configErrors": {"ABC": "FileNotFoundError"}}
+
+    monkeypatch.setattr(q, "run", fake)
+    with pytest.raises(SystemExit):
+        q.main()
+
+
+def test_invalid_split_ledger_still_stops_registration(tmp_path, monkeypatch):
+    directory = tmp_path / "data/analysis"
+    directory.mkdir(parents=True)
+    (directory / "index.json").write_text('{"tickers":[{"symbol":"ABC"}]}')
+    (directory / "ABC.json").write_text(json.dumps(CFG))
+
+    async def fetch(*_):
+        return facts(Q1, FY)
+
+    def invalid(symbol):
+        raise ValueError("Invalid split ledger")
+
+    monkeypatch.setattr(q.sec, "_fetch_companyfacts", fetch)
+    monkeypatch.setattr(q.sec, "_split_events", invalid)
+    monkeypatch.setenv(q.sec.SEC_USER_AGENT_ENV, "offline fixture")
+    with pytest.raises(ValueError, match="split ledger"):
+        asyncio.run(q.run(tmp_path, lambda: NOW))
