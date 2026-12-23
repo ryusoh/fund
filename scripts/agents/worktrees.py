@@ -7,6 +7,9 @@ import os
 import re
 import subprocess
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from scripts.agents.work_orders import GateItem
@@ -37,7 +40,23 @@ def ref(repo: Path, name: str) -> str:
     )
 
 
+_COMMON: ContextVar[tuple[Path, Path] | None] = ContextVar("git_common", default=None)
+
+
+@contextmanager
+def bind_common(repo: Path) -> Iterator[None]:
+    """Pin Git's registry directory for one run, including its worker contexts."""
+    token = _COMMON.set((repo, common(repo)))
+    try:
+        yield
+    finally:
+        _COMMON.reset(token)
+
+
 def common(repo: Path) -> Path:
+    binding = _COMMON.get()
+    if binding is not None and binding[0] == repo:
+        return binding[1]
     return Path(
         git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
     )

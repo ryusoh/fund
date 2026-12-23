@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -50,14 +51,19 @@ def trial(repo, monkeypatch, capsys):
     return call
 
 
-def test_pinned_experiment_and_resume(repo, trial, capsys):
+def test_pinned_experiment_and_resume(repo, trial, monkeypatch):
+    # Equal durations isolate resume and abandonment from resource regressions.
+    now = 0
+    monkeypatch.setattr(exp, "time", SimpleNamespace(time=lambda: now))
     assert trial("calibrate", "demo", "--checker", "local")["calibrated"]
     assert trial(*CREATE[1:])["trials"] == 1
     assert run(repo, *CREATE) == 1
     assert run(repo, "experiment", "score", "pilot") == 1
     for i in range(6):
         info = trial("next", "pilot")
+        now += 1
         assert trial("next", "pilot") == info
+        now += 1
         workspace = Path(info["workspace"])
         assert (workspace / "ledger.py").read_text() == ("correct" if i > 3 else "")
         if i == 3:
@@ -75,6 +81,7 @@ def test_pinned_experiment_and_resume(repo, trial, capsys):
     result = trial("score", "pilot")
     assert result["gained"] == 3 and result["recommendation"] == "hold"
     assert result["totals"]["baseline"]["abandoned"] == 1
+    assert all(result["totals"][arm]["seconds"] == 6 for arm in exp.ARMS)
     assert trial("score", "pilot") == result
     assert len(registry.events(repo)) == 1
     record = workspace.parent / "submission-0.json"
@@ -118,6 +125,9 @@ def test_comparison_guardrails():
         return exp.summarize(scores)["recommendation"]
 
     assert verdict() == "review"
+    scores[-1]["seconds"] = 3
+    assert verdict() == "rollback"
+    scores[-1]["seconds"] = 2
     scores[-1]["minutes"] = 3
     assert verdict() == "rollback"
     scores[-1]["minutes"] = None
