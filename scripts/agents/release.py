@@ -10,13 +10,17 @@ from pathlib import Path
 from typing import Any
 
 from scripts.agents import worktrees as wt
-from scripts.agents.review import risk
+from scripts.agents.review import needs_human, risk
 from scripts.agents.work_orders import GateItem, TaskState
 
 
-def classify(repo: Path, base: str, head: str) -> int:
+def changed_paths(repo: Path, base: str, head: str) -> list[str]:
     raw = wt.git(repo, "diff", "--name-only", "--no-renames", "-z", base + "..." + head)
-    return max((risk(p) for p in raw.decode().split("\0") if p), default=3)
+    return [p for p in raw.decode().split("\0") if p]
+
+
+def classify(repo: Path, base: str, head: str) -> int:
+    return max(map(risk, changed_paths(repo, base, head)), default=3)
 
 
 def eligible(states: dict[str, TaskState]) -> bool:
@@ -129,16 +133,22 @@ def merge(
     subprocess.run(command, cwd=repo, check=True)
 
 
-if __name__ == "__main__":
-    tier = classify(Path.cwd(), sys.argv[1], sys.argv[2])
+def report(paths: list[str], head: str, number: int | None) -> None:
+    tier = max(map(risk, paths), default=3)
     print(f"### Risk tier R{tier}\n")
-    print(
-        (
-            "Review documentation",
-            "Review scoped evidence",
-            "Require independent behavioral review",
-            "Require independent review and explicit human approval",
-        )[tier]
+    if not paths or needs_human(paths):
+        print("Require human sign-off and independent review.")
+        if number is not None and not approved(Path.cwd(), number, head):
+            raise SystemExit("Current head requires independent human approval")
+    else:
+        print("Require independent review on the current commit and green checks.")
+        if tier == 3:
+            print("Verify financial invariants or harness behavior with regression tests.")
+
+
+if __name__ == "__main__":
+    report(
+        changed_paths(Path.cwd(), sys.argv[1], sys.argv[2]),
+        sys.argv[2],
+        int(sys.argv[3]) if len(sys.argv) == 4 else None,
     )
-    if len(sys.argv) == 4 and tier >= 2 and not approved(Path.cwd(), int(sys.argv[3]), sys.argv[2]):
-        raise SystemExit("Current head requires independent human approval")

@@ -2,7 +2,7 @@ name: Merge reviewed agent changes
 
 on:
     schedule:
-        - cron: '13,43 * * * *'
+        - cron: '3,13,23,33,43,53 * * * *'
     workflow_dispatch:
     workflow_run:
         workflows: ['CI', 'Diff coverage', 'npm-audit', 'PR risk assessment', 'Commit lint']
@@ -12,8 +12,12 @@ on:
 
 permissions: {}
 
+concurrency:
+    group: agent-merge
+    cancel-in-progress: false
+
 jobs:
-    sweep:
+    select:
         if: >-
             github.ref == 'refs/heads/main' &&
             (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
@@ -25,9 +29,42 @@ jobs:
              (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
               github.event.comment.user.id == 199175422 &&
               github.event.comment.user.login == 'chatgpt-codex-connector[bot]'))
-        concurrency:
-            group: agent-merge
-            cancel-in-progress: false
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+            pull-requests: read
+            checks: read
+            statuses: read
+            actions: read
+        outputs:
+            number: ${{ steps.pick.outputs.number }}
+            head: ${{ steps.pick.outputs.head }}
+            base: ${{ steps.pick.outputs.base }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: refs/heads/main
+                  persist-credentials: false
+            - id: pick
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: python3 -m scripts.agents.merge_sweep
+
+    integration:
+        name: Test PR ${{ needs.select.outputs.number }} at ${{ needs.select.outputs.head }} against ${{ needs.select.outputs.base }}
+        needs: select
+        if: needs.select.outputs.head != ''
+        permissions:
+            contents: read
+        uses: ./.github/workflows/ci.yml
+        with:
+            head: ${{ needs.select.outputs.head }}
+            base: ${{ needs.select.outputs.base }}
+
+    squash:
+        needs: [select, integration]
+        if: needs.integration.result == 'success'
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
@@ -41,7 +78,10 @@ jobs:
               with:
                   ref: refs/heads/main
                   persist-credentials: false
-            - name: Check current review, files and CI before every squash
+            - name: Recheck main, enrollment, review, checks and tested head
               env:
                   GH_TOKEN: ${{ github.token }}
+                  TESTED_BASE: ${{ needs.select.outputs.base }}
+                  TESTED_HEAD: ${{ needs.select.outputs.head }}
+                  TESTED_NUMBER: ${{ needs.select.outputs.number }}
               run: python3 -m scripts.agents.merge_sweep

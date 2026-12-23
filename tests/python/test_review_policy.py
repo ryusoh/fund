@@ -275,3 +275,54 @@ def test_exclude_linked_runtime_directory(tmp_path):
     (tmp_path / "scratch/runtime").symlink_to(tmp_path, target_is_directory=True)
     (tmp_path / "screenshot-existing.json").write_text("{}")
     assert not review.runtime_files(tmp_path)
+
+
+def test_report_only_enforces_human_signoff_for_reserved_changes(monkeypatch, capsys):
+    monkeypatch.setattr(release, "approved", lambda *_: False)
+    for paths in [
+        ["scripts/analysis/valuation.py"],
+        ["scripts/agents/benchmarks.py"],
+        ["docs/test.md"],
+    ]:
+        release.report(paths, "abc", 9)
+    assert "financial invariants" in capsys.readouterr().out
+    for paths in [
+        [],
+        ["index.html"],
+        ["assets/backgrounds/main_background.avif"],
+        ["scripts/model.py", "assets/fonts/example.ttf"],
+        ["images/example.PNG"],
+        [".github/workflows/ci.yml"],
+        ["scripts/agents/release.py"],
+    ]:
+        with pytest.raises(SystemExit):
+            release.report(paths, "abc", 9)
+    assert not review.needs_human(["scripts/analysis/valuation.py"])
+    assert review.nonvisual("js/utils/date.js")
+    assert not review.nonvisual("js/ui/menu.js")
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        "js/utils/date.js",
+        "js/utils/logger.js",
+        "js/services/dataService.js",
+        "js/utils/colors.js",
+        "js/utils/formatting.js",
+        "js/utils/easing.js",
+    ],
+)
+def test_js_human_review_consistent(file):
+    expected = file.endswith(("colors.js", "formatting.js", "easing.js"))
+    assert review.needs_human([file]) is expected
+    assert review.nonvisual(file) is not expected
+    assert bool(review.pages([file])) is expected
+
+
+def test_isolated_verification_and_review_are_protected():
+    runner = "scripts/agents/isolated.py"
+    assert not review.nonvisual(runner)
+    assert review.needs_human([runner, "tests/python/test_agent_grade_timeouts.py"])
+    assert review.nonvisual("scripts/agents/experiments.py")
+    assert not review.needs_human(["scripts/agents/experiments.py"])

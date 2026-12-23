@@ -150,4 +150,4 @@ Use `bin/agent feedback --queue` for decisions alone. The feedback report
 groups the review queue by remaining decision and
 submission time. Verify each digest before acting. The highest actual changed
 path risk still controls review. Retain independent review for R2 and R3,
-explicit human approval for R3 and visuals, and separate publication controls.
+human sign-off for protected or visual changes, and separate deployment controls.

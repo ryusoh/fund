@@ -8,56 +8,62 @@ import yaml  # type: ignore[import-untyped]
 
 from scripts.agents import auto_merge, merge_sweep
 
-PULL = {"merged": True, "merge_commit_sha": "new", "changed_files": 1}
-TIP = {"sha": "new", "parents": [{"sha": "old"}], "files": [{"filename": "docs/ok.md"}]}
 ROW = {"number": 1, "headRefName": "agent/one", "isDraft": False}
+GREEN = {"total_count": 1, "workflow_runs": [{"conclusion": "success"}]}
 
 
-def test_each_candidate_rechecks_policy_against_current_main(monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/fund")
-    monkeypatch.setenv("GITHUB_SHA", "stale-event")
-    checkout = Mock(return_value="old\n")
-    monkeypatch.setattr(merge_sweep.subprocess, "check_output", checkout)
-    rows = [
-        ROW | {"number": 10, "isDraft": True},
-        ROW | {"number": 11, "headRefName": "other"},
-        ROW,
-        ROW | {"number": 2, "headRefName": "codex/two"},
-        ROW | {"number": 3},
-        ROW | {"number": 4},
-    ]
-    api = Mock(side_effect=[rows, PULL, TIP, PULL, TIP])
-    attempt = Mock(side_effect=[False, True, True])
+@pytest.mark.parametrize("conclusion", [None, "failure", "cancelled", "skipped"])
+def test_wait_for_main(monkeypatch, conclusion):
+    api = Mock(
+        side_effect=[GREEN, {"total_count": 1, "workflow_runs": [{"conclusion": conclusion}]}]
+    )
     monkeypatch.setattr(auto_merge, "gh", api)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/fund")
+    monkeypatch.setattr(merge_sweep.subprocess, "check_output", Mock(return_value="base"))
+    merge_sweep.main()
+    assert api.call_count == 2 and "head_sha=base" in api.call_args.args[1]
+
+
+def test_select_one_pinned_preview_after_holds_and_read_failures(monkeypatch, tmp_path):
+    import subprocess
+
+    monkeypatch.setenv("GITHUB_RUN_NUMBER", "0")
+    output = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/fund")
+    monkeypatch.setattr(merge_sweep.subprocess, "check_output", Mock(return_value="base"))
+    rows = [ROW | {"number": n} for n in range(6, 0, -1)] + [ROW | {"isDraft": True}]
+    candidate = {"headRefOid": "head"}
+    verify = Mock(
+        side_effect=[
+            "hold",
+            subprocess.CalledProcessError(1, ["gh"]),
+            candidate,
+        ]
+    )
+    monkeypatch.setattr(auto_merge, "check_candidate", verify)
+    api = Mock(side_effect=[{"total_count": 0}, GREEN, rows])
+    monkeypatch.setattr(auto_merge, "gh", api)
+    merge_sweep.main()
+    assert verify.call_args_list == [call("owner/fund", n, "base") for n in range(1, 4)]
+    assert output.read_text().splitlines() == ["number=3", "base=base", "head=head"]
+    assert all("PUT" not in c.args for c in api.call_args_list)
+
+
+@pytest.mark.parametrize("base", ["base", "changed"])
+def test_only_write_with_tested_base_and_head(monkeypatch, base):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/fund")
+    monkeypatch.setenv("TESTED_BASE", "base")
+    monkeypatch.setenv("TESTED_HEAD", "head")
+    monkeypatch.setenv("TESTED_NUMBER", "42")
+    monkeypatch.setattr(merge_sweep.subprocess, "check_output", Mock(return_value=base))
+    monkeypatch.setattr(auto_merge, "gh", Mock(return_value=GREEN))
+    attempt = Mock()
     monkeypatch.setattr(auto_merge, "attempt", attempt)
     merge_sweep.main()
-    checkout.assert_called_once_with(["git", "rev-parse", "HEAD"], text=True)
-    assert attempt.call_args_list == [
-        call("owner/fund", 1, "old"),
-        call("owner/fund", 2, "old"),
-        call("owner/fund", 3, "new"),
-    ]
-    assert api.call_args_list[1:3] == [
-        call("api", "repos/owner/fund/pulls/2"),
-        call("api", "repos/owner/fund/commits/main"),
-    ]
-
-
-@pytest.mark.parametrize(
-    "pull,tip",
-    [
-        ({"merged": False}, {}),
-        ({"merge_commit_sha": "other"}, {}),
-        ({}, {"parents": [{"sha": "other"}]}),
-        ({}, {"parents": []}),
-        ({}, {"files": []}),
-        ({}, {"files": [{"filename": "scripts/agents/review.py"}]}),
-        ({}, {"files": [{"filename": "scripts/x.py", "previous_filename": "scripts/agents/x.py"}]}),
-    ],
-)
-def test_stop_on_unexpected_base_or_policy_change(monkeypatch, pull, tip):
-    monkeypatch.setattr(auto_merge, "gh", Mock(side_effect=[PULL | pull, TIP | tip]))
-    assert merge_sweep.next_base("owner/fund", 1, "old") is None
+    assert attempt.call_args_list == (
+        [call("owner/fund", 42, "base", "head")] if base == "base" else []
+    )
 
 
 def test_wakeups_use_only_trusted_checkout():
@@ -73,8 +79,8 @@ def test_wakeups_use_only_trusted_checkout():
     assert {"CI", "PR risk assessment", "npm-audit", "Commit lint"} <= set(
         events["workflow_run"]["workflows"]
     )
-    job = workflow["jobs"]["sweep"]
-    assert job["concurrency"] == {"group": "agent-merge", "cancel-in-progress": "false"}
+    job = workflow["jobs"]["select"]
+    assert workflow["concurrency"] == {"group": "agent-merge", "cancel-in-progress": "false"}
     for guard in (
         "github.ref == 'refs/heads/main'",
         "github.event.workflow_run.conclusion == 'success'",
@@ -83,6 +89,26 @@ def test_wakeups_use_only_trusted_checkout():
         "github.event.comment.user.id == 199175422",
     ):
         assert guard in job["if"]
+    integration = workflow["jobs"]["integration"]
+    assert integration["permissions"] == {"contents": "read"}
+    ci = yaml.load(Path(".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader)
+    assert ci["on"]["workflow_call"]["inputs"]["base"]["required"] == "true"
+    for check in ["web-ci", "page-smoke"]:
+        config = ci["jobs"][check]["steps"][0]["with"]
+        assert config["ref"] == "${{ inputs.base || github.sha }}"
+        assert config["persist-credentials"] == "${{ !inputs.base }}"
+        combine = next(s for s in ci["jobs"][check]["steps"] if s.get("id") == "integrate")
+        assert combine["if"] == "inputs.base != ''"
+        assert '"$BASE $REVIEWED"' in combine["run"]
+    assert integration["uses"] == "./.github/workflows/ci.yml"
+    for field in ["base", "head"]:
+        assert "needs.select.outputs." + field in integration["with"][field]
+    assert "write" not in job["permissions"].values()
+    write = workflow["jobs"]["squash"]
+    assert write["needs"] == ["select", "integration"]
+    assert write["if"] == "needs.integration.result == 'success'"
+    assert write["steps"][0] == job["steps"][0]
+    assert write["steps"][1]["env"]["TESTED_HEAD"] == "${{ needs.select.outputs.head }}"
     checkout, sweep = job["steps"]
     assert checkout["uses"].startswith("actions/checkout@")
     assert checkout["with"] == {"ref": "refs/heads/main", "persist-credentials": "false"}
@@ -101,4 +127,19 @@ def test_enrollment_edit_runs_read_only_title_check_before_sweep():
     assert lint["permissions"] == {"contents": "read"}
     assert "permissions" not in lint["jobs"]["pr-title"]
     assert lint["name"] in sweep["on"]["workflow_run"]["workflows"]
-    assert "github.event.pull_request." not in sweep["jobs"]["sweep"]["if"]
+    assert "github.event.pull_request." not in sweep["jobs"]["select"]["if"]
+
+
+def test_failed_preview_cannot_starve_next_candidate(monkeypatch, tmp_path):
+    monkeypatch.setattr(auto_merge, "check_candidate", Mock(return_value={"headRefOid": "head"}))
+    for run, number in [(2, 1), (3, 2)]:
+        monkeypatch.setenv("GITHUB_RUN_NUMBER", str(run))
+        output = tmp_path / str(run)
+        monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+        monkeypatch.setattr(
+            auto_merge,
+            "gh",
+            Mock(side_effect=[[ROW | {"number": 2}, ROW]]),
+        )
+        merge_sweep.select("owner/repo", "base")
+        assert output.read_text().startswith(f"number={number}\n")

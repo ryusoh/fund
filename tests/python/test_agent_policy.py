@@ -41,7 +41,7 @@ def test_prefer_lower_cost_only_with_complete_evidence():
         return policy.route(rows, ["scripts/new.py"], "fixed", 9)
 
     assert decide()["limit"] == 4 and decide()["profile"]["strategy"] == "team"
-    assert decide()["independent_review"] and decide()["human_approval"]
+    assert decide()["independent_review"] and not decide()["human_approval"]
     for key, value in (
         ("outcome", "defect"),
         ("outcome", None),
@@ -78,7 +78,7 @@ def test_review_queue():
         digest="abc",
         changed=["scripts/a.py"],
     )
-    pending = replace(g, number=2, reviewer="reader")
+    pending = replace(g, number=2, reviewer="reader", changed=["scripts/agents/auto_merge.py"])
     complete = replace(pending, number=3, approval="approved")
     result = policy.queue({"job": TaskState("job", "", [g, pending, complete])})
     assert [(r["number"], r["reason"]) for r in result] == [

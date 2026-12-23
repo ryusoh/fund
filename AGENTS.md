@@ -22,8 +22,10 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   full gates and shipping. Keep readers on pinned revisions. See
   `docs/agents/parallel-work.md` for dispatch, independent review and repairs.
   Link the handoff report or `scratch/agent-review.html` from the full gate.
-  Keep explicit human approval for financial logic, deployment, harness
-  changes and visual sign-off.
+  Agents merge independently reviewed nonvisual PRs by default, including
+  financial and harness work with verified invariants and regression tests.
+  Require explicit human sign-off for visual or uncertain effects, deployment,
+  permission changes and changes to merge or review safeguards.
 - **Review PRs:** Unless local-only, the coordinator opens or updates a
   draft from a dedicated branch off current `origin/main`. Commit and push verified
   work with check results. Keep private reports local. Resolve clear base
@@ -33,7 +35,8 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   work needing human sign-off. Respect holds, draft requests, failed checks
   and open defects. Verify head, state and mergeability. Return the link.
   Enroll reviewed nonvisual PRs for automatic merge per
-  `docs/agents/parallel-work.md`. Keep human approvals and deployment separate.
+  `docs/agents/parallel-work.md`. Serialize within a repo, test against
+  current main and stop on red main gates. Keep deployment separate.
   Workers hand off locally. For other commits and pushes, wait for a user
   request or follow the invoked workflow (`/implement-action-items`, `/ship`,
   `/tdd`, `/gh-action-rescue`, `/goal`). Trivial doc/config fixes go to
