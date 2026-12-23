@@ -204,3 +204,36 @@ Use the same resolved periods per comparison. This retrospective replay uses
 today's tracked universe and the current provider archive. It is subject to
 survivorship and archive revisions. Prospective evidence starts with retained
 dated outputs. Do not infer investment performance from these errors.
+
+### Prospective annual forecasts
+
+The same command keeps a private ledger under
+`.agents/state/valuation_forward/`. A forecast is registered once per
+symbol and fiscal year, at the actual UTC run time. The original filing,
+per-share predictions, model file digests, blend weights and training
+references stay frozen. A rerun cannot replace the original forecast.
+The oldest eligible year-end is 351 days after the previous one, based
+on the minimum annual span. Registration closes before that date. Forecasts
+with at least 180 days remaining until this cutoff train separately from
+shorter forecasts. Earlier archive replays do not count as prospective
+observations.
+
+Follow outstanding symbols until a valid next filing appears, including
+companies that leave the current screen. Compare the original forecast with
+reported diluted EPS and, when available, owner cash per share. Apply only
+documented share splits since registration. Missing filings, inconsistent
+share bases or discontinuities appear under `prospective.gaps`. For each affected
+issuer, bound its entire vote between a loss and a win. Use the attainable
+weight closest to one half. If the bounds span one half, keep equal weights.
+A missing cash outcome bounds only cash when a cash prediction was issued.
+
+For each target and lead-time group, compare the adaptive driver model with
+last EPS or median-driver cash. Each issuer contributes its historical
+fraction of wins on absolute error, with half credit for ties. Four neutral
+issuer votes shrink the adaptive weight toward one half. Use only scores
+observed before the current UTC date. The separate blend starts at equal
+weights and is itself scored against the control. Inspect
+`prospective.blendVsControl` for lower, higher and tied absolute error counts.
+Compare with `prospective.blendVsEqual` to isolate the effect of learning
+relative to a constant 50/50 mixture of the same two estimates.
+No forecast changes live assumptions, orders or portfolio sizing.
