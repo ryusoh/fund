@@ -19,6 +19,12 @@ def _run(args: argparse.Namespace) -> None:
         if not all([args.ticker, args.shares, args.price]):
             raise SystemExit(f"{args.action} requires ticker, shares, and price")
         cmd_args.extend([args.ticker, args.shares, args.price])
+        for flag in ("decision_id", "fee"):
+            value = getattr(args, flag, None)
+            if value is not None:
+                cmd_args.extend(["--" + flag.replace("_", "-"), value])
+        if getattr(args, "extend_ledger", False):
+            cmd_args.append("--extend-ledger")
         if args.action == "buy" and getattr(args, "init", False):
             cmd_args.append("--init")
 
@@ -58,6 +64,13 @@ def add_parser(subparsers: argparse._SubParsersAction) -> None:
         "--init",
         action="store_true",
         help="On buy: run post-initiation graduation (watchlist, sync, checkpoints, baseline, alerts)",
+    )
+    parser.add_argument("--decision-id", help="Prior journal ID matching this ticker and direction")
+    parser.add_argument("--fee", help="Nonnegative execution fee")
+    parser.add_argument(
+        "--extend-ledger",
+        action="store_true",
+        help="Add optional fields and update the adjacent baseline checksum without changing its lots",
     )
     parser.set_defaults(func=_run)
 
