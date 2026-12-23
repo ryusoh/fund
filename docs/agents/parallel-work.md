@@ -264,8 +264,13 @@ ambiguous, incomplete or unresolved bot summary blocks even an approved PR.
 Before a squash the action checks review requests, all threads and clean
 merge status, rereads reviews and comments for changes and pins the head
 commit. It skips drafts, incomplete evidence and changes over 100 files or threads. The local R0
-command retains its separate restrictions. The action uses the repository
-token and does not dispatch deployment workflows.
+command retains its separate restrictions.
+
+If a GitHub read fails while checking one PR, the sweep logs a warning with
+its number and checks the next candidate. A failed merge request stops the
+sweep because GitHub may already have applied the change. Verify the PR and
+current main before retrying. The action uses the repository token and does
+not dispatch deployment workflows.
 
 ### Supervised offline execution
 
