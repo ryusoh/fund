@@ -149,6 +149,30 @@ the timeout. A scoped pass does not erase the failed full run: report both resul
 and don't rerun the unchanged full gate or raise the timeout merely to force green.
 A persistent scoped failure needs diagnosis of the page or its environment.
 
+### Isolating simultaneous browser runs
+
+Smoke tests and screenshots each launch a loopback server for the current
+checkout. The OS assigns a free port unless a screenshot specifies `--port`.
+The browser waits for that child to report a successful bind. An occupied
+explicit port fails startup. This prevents one worker testing another
+worker's checkout.
+
+Both commands print a `[runtime]` JSON file path on stderr for each page.
+The files live in `scratch/runtime/` inside that checkout. Group pages by
+`runId`. Use `localFailures` and the ordered `events` to distinguish local
+HTTP failures, external dependencies, console errors and uncaught exceptions.
+A local request failure fails smoke even if the console text matches an
+offline exception. The screenshot tool still captures broken states for
+diagnosis. Its `failed` flag describes capture success.
+
+The trace keeps at most 200 events and counts dropped entries. Times are
+milliseconds. Elapsed time includes the configured wait. DOM readiness
+and first contentful paint come from the browser. If the renderer fails
+to respond within one second, the report records `timing` as `null`.
+The JSON excludes response bodies, console text, raw request URLs and
+query strings. Keep screenshots and full stderr local. Collect evidence
+before removing a disposable worktree.
+
 ## Timezone: Jest runs in UTC — and why `.toISOString()` is a footgun
 
 `package.json` sets **`TZ=UTC`** in the `test` script so all Jest tests run in
