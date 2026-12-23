@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
+import math
 import shlex
 import subprocess
 import tempfile
@@ -108,7 +110,49 @@ def agreed_check(g: GateItem, command: list[str]) -> None:
         raise ValueError("Use a behavioral or repository check")
 
 
+def runtime_files(tree: Path) -> set[Path]:
+    runtime = tree / "scratch/runtime"
+    if runtime.is_symlink() or runtime.parent.is_symlink():
+        return set()
+    return set(runtime.glob("screenshot-*.json"))
+
+
+def save_runtime(files: set[Path], route: str, dest: Path) -> None:
+    """Keep only numeric diagnostics for one fresh, matching screenshot."""
+    if len(files) != 1:
+        return
+    source = next(iter(files))
+    if source.is_symlink() or not source.is_file() or source.stat().st_size > 131072:
+        return
+    try:
+        record = json.loads(source.read_bytes())
+        if (
+            record["tool"] != "screenshot"
+            or record["route"] != route
+            or record["failed"] is not False
+        ):
+            return
+        values = {
+            key: record[key]
+            for key in ("localFailures", "consoleErrors", "exceptions", "elapsedMs")
+        }
+        if any(type(n) is not int or n < 0 for n in values.values()):
+            return
+        timing = record["timing"]
+        if timing is not None:
+            for key in ("firstPaintMs", "domReadyMs"):
+                n = timing[key]
+                if n is not None and type(n) in (float, int) and 0 <= n < math.inf:
+                    values[key] = n
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return
+    with tempfile.NamedTemporaryFile(mode="w", dir=dest.parent, delete=False) as output:
+        json.dump(values, output)
+    Path(output.name).replace(dest.with_suffix(".json"))
+
+
 def capture(tree: Path, route: str, port: int, dest: Path) -> None:
+    before = runtime_files(tree)
     subprocess.run(
         [
             "node",
@@ -128,6 +172,7 @@ def capture(tree: Path, route: str, port: int, dest: Path) -> None:
     )
     if not dest.is_file() or not dest.stat().st_size:
         raise ValueError("Missing visual evidence")
+    save_runtime(runtime_files(tree) - before, route, dest)
 
 
 def patch_digest(patch: bytes) -> str:
@@ -166,6 +211,7 @@ def replay(repo: Path, g: GateItem, patch: bytes) -> None:
         if routes and g.checker:
             raise ValueError("Browser checks require a supervised visual handoff")
         if routes:
+            visual_dir = Path(tempfile.mkdtemp(prefix="visual-", dir=wt.patch_path(repo, g).parent))
             for route in routes:
                 for label, cwd in (("before", Path(temp) / "base"), ("after", tree)):
                     if not cwd.exists():
@@ -174,8 +220,8 @@ def replay(repo: Path, g: GateItem, patch: bytes) -> None:
                             Path(g.worktree) / "node_modules", target_is_directory=True
                         )
                     filename = f"{g.digest}-{route.strip('/') or 'home'}-{label}.png"
-                    capture(cwd, route, g.port, wt.patch_path(repo, g).parent / filename)
-                    g.screenshots.append(filename)
+                    capture(cwd, route, g.port, visual_dir / filename)
+                    g.screenshots.append(f'{visual_dir.name}/{filename}')
 
 
 def decide(repo: Path, g: GateItem, args: argparse.Namespace) -> None:

@@ -57,14 +57,31 @@ def cards(values: dict[str, str]) -> str:
     )
 
 
+def runtime_summary(image: Path) -> str:
+    try:
+        data = json.loads(image.with_suffix(".json").read_bytes())
+        labels = [
+            f"Local failures {data['localFailures']}",
+            f"Console errors {data['consoleErrors']}",
+            f"Exceptions {data['exceptions']}",
+            f"Elapsed {data['elapsedMs']} ms",
+        ]
+        for key, label in (("firstPaintMs", "First paint"), ("domReadyMs", "DOM ready")):
+            if key in data:
+                labels.append(f"{label} {data[key]} ms")
+        return escape(" · ".join(labels))
+    except (OSError, ValueError, TypeError, KeyError):
+        return "Runtime evidence unavailable"
+
+
 def report(repo: Path, g: GateItem) -> Path:
     path = wt.patch_path(repo, g)
     photos = []
     for name in g.screenshots:
         data = base64.b64encode((path.parent / name).read_bytes()).decode()
-        caption = escape(name[len(g.digest) + 1 : -4].replace("-", " · "))
+        caption = escape(Path(name).name[len(g.digest) + 1 : -4].replace("-", " · "))
         photos.append(
-            f'<figure><figcaption>{caption}</figcaption><img alt="{caption}" src="data:image/png;base64,{data}"></figure>'
+            f'<figure><figcaption>{caption}</figcaption><img alt="{caption}" src="data:image/png;base64,{data}"><p>{runtime_summary(path.parent / name)}</p></figure>'
         )
     action = (
         "Human review required" if g.risk == 3 or photos or g.tag == "visual" else "Review evidence"
