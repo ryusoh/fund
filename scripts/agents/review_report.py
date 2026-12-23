@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.agents import worktrees as wt
-from scripts.agents.review import risk
+from scripts.agents.review import needs_human, risk
 from scripts.agents.work_orders import GateItem, TaskState
 
 STYLE = """
@@ -84,7 +84,9 @@ def report(repo: Path, g: GateItem) -> Path:
             f'<figure><figcaption>{caption}</figcaption><img alt="{caption}" src="data:image/png;base64,{data}"><p>{runtime_summary(path.parent / name)}</p></figure>'
         )
     action = (
-        "Human review required" if g.risk == 3 or photos or g.tag == "visual" else "Review evidence"
+        "Human review required"
+        if needs_human(g.changed) or photos or g.tag in {"visual", "design"}
+        else "Review evidence"
     )
     body = cards(
         {"Status": g.status, "Risk": f"R{g.risk} · {action}", "Repair rounds": str(g.repairs)}

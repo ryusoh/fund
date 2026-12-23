@@ -15,10 +15,10 @@ submit handoffs and preserve their worktrees. Follow
 `docs/agents/parallel-work.md` for acceptance and cleanup.
 
 For registered changes check the pinned verdict and risk before publication.
-Require explicit human approval for R3 and visual work. Keep auto-merge
-disabled unless the user authorizes the exact reviewed head and the
-operating guide eligibility rules pass. After publication check the live
-deployment result and report any verification gap.
+Enroll eligible nonvisual PRs under the operating guide after independent
+review. Verify financial invariants or harness behavior with regression tests.
+Require human sign-off for visual or uncertain effects, deployment,
+permissions and merge or review safeguards. Keep deployment separate.
 
 ## Verify and prepare
 
@@ -52,7 +52,9 @@ PR; sibling repos likewise):
    checks table yourself — check names contain spaces (e.g.
    "Analyze (actions)") and break naive field-splitting loops, which can
    spin forever while everything is already green.
-3. Squash merge the reviewed PR with `gh pr merge <N> --squash`. Preserve
+3. Use the trusted sweep for enrolled PRs. Verify the merged SHA and wait
+   for main gates before the next merge. Recheck review and tests against
+   current main after any change. Respect holds and protected paths. Preserve
    active branches and worktrees. Update the local base with a fast-forward
    only in its own clean checkout when available. For registered assignments,
    record the accepted SHA and verify before cleanup. Never force-remove a

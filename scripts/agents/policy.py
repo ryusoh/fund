@@ -116,7 +116,7 @@ def route(rows: list[Row], paths: list[str], harness: str, limit: int) -> Row:
         independent_review=risk >= 2,
         recommend_extra_review=bool(regressions),
         observed_regressions=regressions,
-        human_approval=risk == 3 or visual,
+        human_approval=review.needs_human(paths),
         visual=visual,
         profile=chosen,
         eligible=options,

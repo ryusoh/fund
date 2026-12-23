@@ -80,9 +80,90 @@ def risk(path: str) -> int:
     return 2
 
 
+# Keep merge decisions and every module loaded by the write job under human control.
+PROTECTED = POLICY | {
+    "scripts/__init__.py",
+    "scripts/agents/__init__.py",
+    "scripts/agents/auto_merge.py",
+    "scripts/agents/isolated.py",
+    "scripts/agents/merge_sweep.py",
+    "scripts/agents/release.py",
+    "scripts/agents/review.py",
+    "scripts/agents/work_orders.py",
+    "scripts/agents/worktrees.py",
+    "scripts/agents/policy.py",
+    "scripts/agents/task_harness.py",
+    "scripts/agents/ci_gate.py",
+    "scripts/agents/local_gate.py",
+    "scripts/agents/gate_guard.py",
+    "scripts/agents/check_bot_pr_hygiene.py",
+    "scripts/agents/check_commit_message.py",
+    "scripts/agents/coverage_rank.py",
+    "scripts/agents/validate_data_schemas.py",
+    "scripts/agents/coordinator.py",
+    "scripts/agents/registry.py",
+    "scripts/agents/retire.py",
+    "scripts/prepare_historical_price_shards.py",
+    "scripts/validate_frontend_figures.py",
+    "tests/python/test_agent_auto_merge.py",
+    "tests/python/test_merge_sweep.py",
+    "tests/python/test_review_policy.py",
+    "tests/python/test_agent_policy.py",
+    "tests/python/test_ci_gate.py",
+    "tests/python/test_ci_parity.py",
+    "scripts/agents/validate_harness.py",
+    "scripts/agents/deploy_check.py",
+    "scripts/agents/review_report.py",
+    "scripts/generate_deploy_figures.py",
+    "scripts/prepare_frontend_data.py",
+}
+
+
+def nonvisual(path: str) -> bool:
+    """Upper bound for enrollment. The coordinator also checks actual rendered effects."""
+    if path in PROTECTED or path.startswith(("docs/agents/", "docs/thesis/")):
+        return False
+    return (
+        (path.startswith("docs/") and path.endswith(".md"))
+        or (path.startswith(("scripts/", "tests/python/")) and path.endswith(".py"))
+        or (path.startswith("tests/js/") and path.endswith(".test.js"))
+        or path in {"js/utils/date.js", "js/utils/logger.js", "js/services/dataService.js"}
+    )
+
+
+def needs_human(paths: list[str]) -> bool:
+    return bool(pages(paths)) or any(
+        p in PROTECTED
+        or p.startswith("assets/")
+        or p.lower().endswith(
+            (
+                ".html",
+                ".css",
+                ".svg",
+                ".png",
+                ".jpg",
+                ".jpeg",
+                ".webp",
+                ".avif",
+                ".gif",
+                ".ico",
+                ".mp4",
+                ".ttf",
+                ".eot",
+                ".woff",
+                ".woff2",
+            )
+        )
+        or (risk(p) == 3 and not nonvisual(p))
+        for p in paths
+    )
+
+
 def pages(paths: list[str]) -> list[str]:
     result = set()
     for p in paths:
+        if nonvisual(p):
+            continue
         if not p.startswith(("css/", "js/", "calendar/", "position/", "terminal/", "index.html")):
             continue
         if p.endswith((".html", ".js", ".css")):
@@ -262,7 +343,9 @@ def ready(g: GateItem) -> None:
         raise ValueError("Missing isolated review")
     if g.risk >= 2 and not g.reviewer:
         raise ValueError("Independent review required")
-    if (g.risk == 3 or g.screenshots or g.tag == "visual") and not g.approval:
+    if (
+        needs_human(g.changed) or g.screenshots or g.tag in {"visual", "design"}
+    ) and not g.approval:
         raise ValueError("Explicit human approval required")
 
 

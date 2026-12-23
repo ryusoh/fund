@@ -1,23 +1,23 @@
 """Sweep only owner-authored, explicitly enrolled, nonvisual agent PRs."""
 
 import json
-import os
 import subprocess
 from typing import Any
 
 from scripts.agents.release import attributed_body
-from scripts.agents.review import risk
+from scripts.agents.review import nonvisual, risk
 
 FIELDS = (
     "state,isDraft,isCrossRepository,author,baseRefName,baseRefOid,headRefName,"
-    "headRefOid,body,changedFiles,mergeStateStatus,reviewDecision,reviewRequests,"
-    "statusCheckRollup,commits"
+    "headRefOid,body,changedFiles,mergeStateStatus,reviewDecision,"
+    "statusCheckRollup,commits,labels"
 )
 REQUIRED = {"web-ci", "page-smoke", "diff-coverage", "pr-title", "review", "audit"}
 THREADS = """
 query($owner:String!, $name:String!, $number:Int!) {
   repository(owner:$owner,name:$name) {
     pullRequest(number:$number) {
+      reviewRequests(first:1) { totalCount }
       headRefOid
       commits(last:1) { nodes { commit { statusCheckRollup { state } } } }
       reviewThreads(first:100) { pageInfo { hasNextPage } nodes { isResolved } }
@@ -57,12 +57,16 @@ def readiness_hold(pr: Row, owner: str, base: str) -> str | None:
         and pr["baseRefName"] == "main"
     ):
         return "outside the scope of automatic merge"
-    if pr["baseRefOid"] != base:
-        return "base changed since checkout"
+    if not pr["baseRefOid"] or not base:
+        return "missing base commit"
     if f'<!-- agent-merge: nonvisual {pr["headRefOid"]} -->' not in pr["body"].splitlines():
         return "current commit not enrolled"
-    if pr["reviewRequests"]:
-        return "review requested"
+    if any(
+        label["name"].casefold()
+        in {"hold", "do not merge", "do-not-merge", "manual", "no-auto-merge", "coverage-exempt"}
+        for label in pr["labels"]
+    ):
+        return "explicit hold or coverage exemption"
     if pr["reviewDecision"] not in ("", None, "APPROVED"):
         return "review decision blocks merge"
     if not checks_green(pr["statusCheckRollup"]):
@@ -70,14 +74,6 @@ def readiness_hold(pr: Row, owner: str, base: str) -> str | None:
     if pr["mergeStateStatus"] != "CLEAN":
         return "merge status is not clean"
     return None
-
-
-def nonvisual(path: str) -> bool:
-    return (
-        (path.startswith("docs/") and path.endswith(".md"))
-        or (path.startswith(("scripts/", "tests/python/")) and path.endswith(".py"))
-        or (path.startswith("tests/js/") and path.endswith(".test.js"))
-    )
 
 
 def authorized(repo: str, user: Row) -> bool:
@@ -166,14 +162,12 @@ def review_hold(
     summary = codex_review(comments or [], head)
     if summary is False:
         return "Codex review evidence is stale, incomplete or unresolved"
-    if (level < 2 and summary is True) or any(
+    if summary is True or any(
         r["state"] == "APPROVED" and r["commit_id"] == head and authorized(repo, r["user"])
         for r in decisions.values()
     ):
         return None
-    if level >= 2:
-        return f"R{level} requires independent human approval on the current commit"
-    return "current commit needs Codex or human approval"
+    return f"R{level} current commit needs Codex or human approval"
 
 
 def resolved(repo: str, number: int, head: str) -> bool:
@@ -194,6 +188,7 @@ def resolved(repo: str, number: int, head: str) -> bool:
     threads = pr["reviewThreads"]
     return (
         pr["headRefOid"] == head
+        and pr["reviewRequests"]["totalCount"] == 0
         and pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] == "SUCCESS"
         and not threads["pageInfo"]["hasNextPage"]
         and all(t["isResolved"] is True for t in threads["nodes"])
@@ -219,24 +214,37 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
     head = pr["headRefOid"]
     url = f"repos/{repo}/pulls/{number}"
     files = gh("api", f"{url}/files?per_page=100")
+    if any(f.get("status") == "renamed" and not f.get("previous_filename") for f in files):
+        return "incomplete rename information"
     paths = {p for f in files for p in (f["filename"], f.get("previous_filename")) if p}
     if not paths or len(files) != pr["changedFiles"]:
         return "incomplete changed file list"
     if not all(map(nonvisual, paths)):
         return "file outside the nonvisual allowlist"
     reviews, comments = review_data(repo, number)
-    if reason := review_hold(reviews, head, max(map(risk, paths)), repo, comments):
+    level = max(map(risk, paths))
+    if reason := review_hold(reviews, head, level, repo, comments):
         return reason
-    if not resolved(repo, number, head):
-        return "could not verify current commit, green checks and resolved threads"
+    if level == 3 and not any(
+        f["filename"].startswith("tests/python/test_")
+        and f["filename"].endswith(".py")
+        and f.get("additions", 0) > 0
+        for f in files
+    ):
+        return "R3 requires regression tests on the reviewed commit"
     if gh(*view) != pr:
         return "PR changed during verification"
     if review_data(repo, number) != (reviews, comments):
         return "reviews or comments changed during verification"
+    if not resolved(repo, number, head):
+        return "could not verify current commit, checks, review requests and resolved threads"
+    # The PR's recorded base can lag the branch. Pin the live tip used by integration CI.
+    if gh("api", f"repos/{repo}/git/ref/heads/main")["object"]["sha"] != base:
+        return "main changed since checkout"
     return pr
 
 
-def attempt(repo: str, number: int, base: str) -> bool:
+def attempt(repo: str, number: int, base: str, tested_head: str) -> bool:
     try:
         pr = check_candidate(repo, number, base)
     except (subprocess.CalledProcessError, json.JSONDecodeError) as error:
@@ -248,6 +256,9 @@ def attempt(repo: str, number: int, base: str) -> bool:
 
     # A failed response to PUT can still mean GitHub merged this PR.
     head = pr["headRefOid"]
+    if head != tested_head:
+        print(f"Skipped #{number} — tested commit changed")
+        return False
     url = f"repos/{repo}/pulls/{number}"
     command = [
         "api",
@@ -266,26 +277,3 @@ def attempt(repo: str, number: int, base: str) -> bool:
         raise RuntimeError(f"Merge rejected for #{number}")
     print(f"Merged #{number} at {result['sha']}")
     return True
-
-
-def main() -> None:
-    repo = os.environ["GITHUB_REPOSITORY"]
-    for pr in gh(
-        "pr",
-        "list",
-        "--repo",
-        repo,
-        "--base",
-        "main",
-        "--limit",
-        "100",
-        "--json",
-        "number,headRefName,isDraft",
-    ):
-        if not pr["isDraft"] and pr["headRefName"].startswith(("agent/", "codex/")):
-            if attempt(repo, pr["number"], os.environ["GITHUB_SHA"]):
-                break
-
-
-if __name__ == "__main__":
-    main()

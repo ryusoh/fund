@@ -13,6 +13,7 @@ def candidate():
     return dict(
         state="OPEN",
         isDraft=False,
+        labels=[],
         isCrossRepository=False,
         author={"login": "owner"},
         headRefName="agent/topic",
@@ -22,7 +23,6 @@ def candidate():
         body="<!-- agent-merge: nonvisual abc -->",
         changedFiles=1,
         mergeStateStatus="CLEAN",
-        reviewRequests=[],
         reviewDecision="",
         statusCheckRollup=[
             dict(__typename="CheckRun", name=name, conclusion="SUCCESS", status="COMPLETED")
@@ -31,13 +31,18 @@ def candidate():
     )
 
 
-def threads(done=True, more=False, head="abc", state="SUCCESS"):
+def threads(done=True, more=False, head="abc", state="SUCCESS", requests=0):
     results = dict(pageInfo={"hasNextPage": more}, nodes=[{"isResolved": done}])
     commits = {"nodes": [{"commit": {"statusCheckRollup": {"state": state}}}]}
     return {
         "data": {
             "repository": {
-                "pullRequest": dict(headRefOid=head, reviewThreads=results, commits=commits)
+                "pullRequest": dict(
+                    reviewRequests={"totalCount": requests},
+                    headRefOid=head,
+                    reviewThreads=results,
+                    commits=commits,
+                )
             }
         }
     }
@@ -53,16 +58,17 @@ def decision(state, head="abc", user=1):
     "change",
     [
         dict(state="CLOSED"),
+        dict(labels=[{"name": "Hold"}]),
+        dict(labels=[{"name": "coverage-exempt"}]),
         dict(isDraft=True),
         dict(isCrossRepository=True),
         dict(author={"login": "other"}),
         dict(headRefName="main"),
-        dict(baseRefOid="old"),
+        dict(baseRefOid=""),
         dict(baseRefName="other"),
         dict(headRefOid="new"),
         dict(body="no visual surface"),
         dict(mergeStateStatus="BLOCKED"),
-        dict(reviewRequests=[{}]),
         dict(reviewDecision="CHANGES_REQUESTED"),
         dict(statusCheckRollup=[]),
     ],
@@ -70,7 +76,7 @@ def decision(state, head="abc", user=1):
 def test_not_ready(monkeypatch, change):
     api = Mock(return_value=candidate() | change)
     monkeypatch.setattr(merge, "gh", api)
-    assert not merge.attempt("owner/repo", 8, "base")
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
     assert api.call_count == 1
 
 
@@ -97,7 +103,7 @@ def test_every_check_must_pass():
 )
 def test_incomplete_or_visual(monkeypatch, files):
     monkeypatch.setattr(merge, "gh", Mock(side_effect=[candidate(), files]))
-    assert not merge.attempt("owner/repo", 8, "base")
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
 
 
 @pytest.mark.parametrize("permission", ["write", "maintain", "admin"])
@@ -119,6 +125,7 @@ def test_reviews(monkeypatch, permission):
     "tail",
     [
         [[[]]],
+        [[[decision("APPROVED")]], threads(requests=1)],
         [[[decision("APPROVED")]], threads(False)],
         [[[decision("APPROVED")]], threads(state="PENDING")],
         [[[decision("APPROVED")]], threads(more=True)],
@@ -128,11 +135,12 @@ def test_reviews(monkeypatch, permission):
 )
 def test_fail_closed(monkeypatch, tail):
     if tail[0][0]:
-        tail = [tail[0], {"permission": "write", "user": {"id": 1}}, *tail[1:]]
+        end = [tail[2]] if len(tail) == 3 else [candidate(), tail[0], [[]], tail[1]]
+        tail = [tail[0], {"permission": "write", "user": {"id": 1}}, *end]
     tail = [tail[0], [[]], *tail[1:]]
-    api = Mock(side_effect=[candidate(), [{"filename": "scripts/job.py"}], *tail])
+    api = Mock(side_effect=[candidate(), [{"filename": "docs/job.md"}], *tail])
     monkeypatch.setattr(merge, "gh", api)
-    assert not merge.attempt("owner/repo", 8, "base")
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
     assert api.call_count == len(tail) + 2
 
 
@@ -142,29 +150,26 @@ def test_pinned_squash(monkeypatch, merged, credited):
     message = "Preserve the rationale.\n\nAgent-Authored: Codex\nCo-authored-by: Contributor <dev@example.invalid>"
     pr = candidate()
     pr["commits"] = [{"oid": "abc", "messageBody": message if credited else "ordinary body"}]
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    monkeypatch.setenv("GITHUB_SHA", "base")
-    pulls = [candidate() | {"number": 8}, candidate() | {"number": 9}]
     api = Mock(
         side_effect=[
-            pulls,
             pr,
             [{"filename": "tests/js/a.test.js"}],
             [[]],
             [[summary()]],
-            threads(),
             pr,
             [[]],
             [[summary()]],
+            threads(),
+            {"object": {"sha": "base"}},
             dict(merged=merged, sha="result"),
         ]
     )
     monkeypatch.setattr(merge, "gh", api)
     if merged:
-        merge.main()
+        merge.attempt("owner/repo", 8, "base", "abc")
     else:
         with pytest.raises(RuntimeError):
-            merge.main()
+            merge.attempt("owner/repo", 8, "base", "abc")
     assert api.call_args.args == (
         "api",
         "--method",
@@ -191,7 +196,7 @@ def test_untrusted_approval_cannot_merge_sensitive_pr(monkeypatch, permission, u
         ]
     )
     monkeypatch.setattr(merge, "gh", api)
-    assert not merge.attempt("owner/repo", 8, "base")
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
     assert api.call_args.args == ("api", "repos/owner/repo/collaborators/reviewer1/permission")
 
 
@@ -237,7 +242,7 @@ def test_trusted_summary_and_human_fallback(monkeypatch):
     monkeypatch.setattr(merge, "authorized", lambda *_: True)
     good = summary()
     assert merge.reviewed([], "abc", 1, "owner/repo", [good])
-    assert not merge.reviewed([], "abc", 3, "owner/repo", [good])
+    assert merge.reviewed([], "abc", 3, "owner/repo", [good])
     assert merge.reviewed([decision("APPROVED")], "abc", 3, "owner/repo", [good])
     assert merge.reviewed([decision("APPROVED")], "abc", 1, "owner/repo", [])
     assert not merge.reviewed([decision("CHANGES_REQUESTED")], "abc", 1, "owner/repo", [good])
@@ -253,14 +258,13 @@ def test_changed_summary_before_merge(monkeypatch, capsys):
             [{"filename": "tests/js/a.test.js"}],
             [[]],
             [[summary()]],
-            threads(),
             candidate(),
             [[]],
             [[summary(unresolved=True)]],
         ]
     )
     monkeypatch.setattr(merge, "gh", api)
-    assert not merge.attempt("owner/repo", 8, "base")
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
     assert "reviews or comments changed" in capsys.readouterr().out
     assert api.call_args.args[-1] == "repos/owner/repo/issues/8/comments?per_page=100"
 
@@ -278,7 +282,7 @@ def test_later_page_can_block_merge(monkeypatch):
     comments = [[{"user": None, "body": "unrelated"}], [summary(unresolved=True)]]
     api = Mock(side_effect=[candidate(), [{"filename": "scripts/job.py"}], reviews, comments])
     monkeypatch.setattr(merge, "gh", api)
-    assert not merge.attempt("owner/repo", 8, "base")
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
     assert api.call_args.args == (
         "api",
         "--paginate",
@@ -330,59 +334,24 @@ def test_no_squash_override_for_unrelated_messages(commits):
     assert not attributed_body(candidate() | {"commits": commits})
 
 
-@pytest.mark.parametrize(
-    "failure",
-    [
-        subprocess.CalledProcessError(1, ["gh", "pr", "view"]),
-        json.JSONDecodeError("invalid", "private response", 0),
-    ],
-)
-def test_failed_read_skips_only_that_candidate(monkeypatch, capsys, failure):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    monkeypatch.setenv("GITHUB_SHA", "base")
-    pulls = [candidate() | {"number": n} for n in (8, 9, 10)]
-    first = [candidate(), [{"filename": "docs/a.md"}], [[]], [[summary()]], threads()]
-    api = Mock(
-        side_effect=[
-            pulls,
-            *first,
-            failure,
-            *first,
-            candidate(),
-            [[]],
-            [[summary()]],
-            dict(merged=True, sha="result"),
-        ]
-    )
-    monkeypatch.setattr(merge, "gh", api)
-    merge.main()
-    writes = [call.args for call in api.call_args_list if "PUT" in call.args]
-    assert len(writes) == 1 and writes[0][3] == "repos/owner/repo/pulls/9/merge"
-    log = capsys.readouterr().out
-    assert "Skipped #8" in log and "Merged #9" in log and "private response" not in log
-
-
 def test_uncertain_write_stops_sweep(monkeypatch):
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    monkeypatch.setenv("GITHUB_SHA", "base")
-    pulls = [candidate() | {"number": n} for n in (8, 9)]
     api = Mock(
         side_effect=[
-            pulls,
             candidate(),
             [{"filename": "docs/a.md"}],
             [[]],
             [[summary()]],
-            threads(),
             candidate(),
             [[]],
             [[summary()]],
+            threads(),
+            {"object": {"sha": "base"}},
             subprocess.CalledProcessError(1, ["gh", "api"]),
         ]
     )
     monkeypatch.setattr(merge, "gh", api)
     with pytest.raises(subprocess.CalledProcessError):
-        merge.main()
+        merge.attempt("owner/repo", 8, "base", "abc")
     assert api.call_args.args[3] == "repos/owner/repo/pulls/8/merge"
 
 
@@ -391,8 +360,7 @@ def test_uncertain_write_stops_sweep(monkeypatch):
     [
         ([candidate() | {"body": "private"}], "not enrolled"),
         ([candidate() | {"statusCheckRollup": []}], "checks"),
-        ([candidate() | {"reviewRequests": [{}]}], "review requested"),
-        ([candidate() | {"baseRefOid": "old"}], "base changed"),
+        ([candidate() | {"baseRefOid": ""}], "missing base"),
         ([candidate() | {"mergeStateStatus": "DIRTY"}], "merge status"),
         ([candidate(), [{"filename": "private"}]], "outside"),
         ([candidate(), []], "incomplete"),
@@ -400,7 +368,16 @@ def test_uncertain_write_stops_sweep(monkeypatch):
         ([candidate(), [{"filename": "docs/a.md"}], [[]], [[]]], "Codex or human"),
         ([candidate(), [{"filename": "docs/a.md"}], [[]], [[summary("old")]]], "Codex review"),
         (
-            [candidate(), [{"filename": "docs/a.md"}], [[]], [[summary()]], threads(False)],
+            [
+                candidate(),
+                [{"filename": "docs/a.md"}],
+                [[]],
+                [[summary()]],
+                candidate(),
+                [[]],
+                [[summary()]],
+                threads(False),
+            ],
             "threads",
         ),
     ],
@@ -408,44 +385,106 @@ def test_uncertain_write_stops_sweep(monkeypatch):
 def test_skip_reason_uses_only_decision_evidence(monkeypatch, capsys, responses, reason):
     api = Mock(side_effect=responses)
     monkeypatch.setattr(merge, "gh", api)
-    assert not merge.attempt("owner/repo", 8, "base")
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
     assert api.call_count == len(responses)
     assert all("PUT" not in call.args for call in api.call_args_list)
     log = capsys.readouterr().out
     assert "Skipped #8" in log and reason in log and "private" not in log
 
 
-def test_human_hold_leaves_next_reviewed_pr_eligible(monkeypatch, capsys):
-    from scripts.agents import merge_sweep
-
-    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
-    monkeypatch.setattr(merge_sweep.subprocess, "check_output", Mock(return_value="base"))
-    monkeypatch.setattr(merge_sweep, "next_base", Mock(return_value=None))
-    pulls = [candidate() | {"number": n} for n in (8, 9)]
+@pytest.mark.parametrize(
+    "script", ["scripts/analysis/valuation.py", "scripts/agents/benchmarks.py"]
+)
+@pytest.mark.parametrize("additions", [0, 5])
+def test_high_risk_requires_added_regressions(monkeypatch, script, additions):
+    pr = candidate() | {"changedFiles": 2}
+    files = [
+        {"filename": script},
+        {"filename": "tests/python/test_behavior.py", "additions": additions},
+    ]
+    reviews = [[[]], [[summary()]]]
     api = Mock(
         side_effect=[
-            pulls,
-            candidate(),
-            [{"filename": "scripts/job.py"}],
-            [[]],
-            [[summary()]],
-            candidate(),
-            [{"filename": "docs/example.md"}],
-            [[]],
-            [[summary()]],
+            pr,
+            files,
+            *reviews,
+            pr,
+            *reviews,
             threads(),
-            candidate(),
-            [[]],
-            [[summary()]],
-            dict(merged=True, sha="result"),
+            {"object": {"sha": "base"}},
+            {"merged": True, "sha": "x"},
         ]
     )
     monkeypatch.setattr(merge, "gh", api)
-    merge_sweep.main()
-    assert [c.args[3] for c in api.call_args_list if "PUT" in c.args] == [
-        "repos/owner/repo/pulls/9/merge"
+    assert merge.attempt("owner/repo", 8, "base", "abc") == bool(additions)
+    assert ("PUT" in api.call_args.args) == bool(additions)
+
+
+def test_newly_enrolled_head_cannot_reuse_integration(monkeypatch):
+    monkeypatch.setattr(merge, "check_candidate", Mock(return_value=candidate()))
+    api = Mock()
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, "base", "previous")
+    api.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "old",
+    [
+        "scripts/agents/auto_merge.py",
+        "scripts/agents/isolated.py",
+        "scripts/agents/review.py",
+        "scripts/agents/merge_sweep.py",
+        "scripts/agents/release.py",
+        "scripts/agents/__init__.py",
+        "scripts/agents/review_report.py",
+        ".github/workflows/ci.yml",
+        "worker/auth.js",
+        "AGENTS.md",
+        "scripts/generate_deploy_figures.py",
+        "docs/agents/parallel-work.md",
+    ],
+)
+def test_protected_paths_block_even_renames(monkeypatch, old):
+    api = Mock(side_effect=[candidate(), [{"filename": "docs/ok.md", "previous_filename": old}]])
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
+    assert api.call_count == 2
+
+
+def test_js_additions_do_not_substitute_for_financial_regression_tests(monkeypatch):
+    files = [
+        {"filename": "scripts/analysis/model.py"},
+        {"filename": "tests/js/other.test.js", "additions": 10},
     ]
-    assert capsys.readouterr().out.splitlines() == [
-        "Skipped #8 — R3 requires independent human approval on the current commit",
-        "Merged #9 at result",
-    ]
+    api = Mock(side_effect=[candidate() | {"changedFiles": 2}, files, [[]], [[summary()]]])
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, "base", "abc")
+    assert api.call_count == 4
+
+
+@pytest.mark.parametrize("live", ["base", "moved"])
+def test_pin_live_main_even_if_pr_records_older_base(monkeypatch, live):
+    pr = candidate() | {"baseRefOid": "older"}
+    reviews = [[[]], [[summary()]]]
+    api = Mock(
+        side_effect=[
+            pr,
+            [{"filename": "docs/topic.md"}],
+            *reviews,
+            pr,
+            *reviews,
+            threads(),
+            {"object": {"sha": live}},
+            {"merged": True, "sha": "result"},
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    assert merge.attempt("owner/repo", 8, "base", "abc") == (live == "base")
+    assert ("PUT" in api.call_args.args) == (live == "base")
+
+
+def test_incomplete_rename_cannot_hide_protected_path(monkeypatch):
+    api = Mock(side_effect=[candidate(), [{"filename": "docs/topic.md", "status": "renamed"}]])
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, "base", "abc")

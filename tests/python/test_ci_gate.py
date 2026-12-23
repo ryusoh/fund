@@ -159,7 +159,8 @@ def test_producer_runs_once_with_full_history_and_both_reports():
 
 
 def test_filtered_checkout_hydrates_intermediate_and_deleted_blobs(repo, monkeypatch):
-    step = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)["jobs"]["web-ci"]["steps"][1]
+    steps = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)["jobs"]["web-ci"]["steps"]
+    step = next(s for s in steps if s.get("id") == "hydrate")
     git("config", "uploadpack.allowFilter", "true")
     git("config", "uploadpack.allowAnySHA1InWant", "true")
     Path("deleted.py").write_text("old\n")
@@ -183,3 +184,29 @@ def test_filtered_checkout_hydrates_intermediate_and_deleted_blobs(repo, monkeyp
     )
     assert "?" not in git("rev-list", "--objects", "--missing=print", "--no-object-names", "HEAD")
     assert git("rev-list", "--count", "origin/main..HEAD") == "2"
+
+
+@pytest.mark.parametrize("job", ["web-ci", "page-smoke"])
+def test_integration_tests_both_pinned_parents(repo, monkeypatch, job):
+    steps = yaml.load(WORKFLOW.read_text(), Loader=yaml.BaseLoader)["jobs"][job]["steps"]
+    integrate = next(s for s in steps if s.get("id") == "integrate")
+    git("config", "uploadpack.allowFilter", "true")
+    git("switch", "-qc", "reviewed")
+    Path("proposal").write_text("branch")
+    git("add", "proposal")
+    git("commit", "-qm", "proposal")
+    head = git("rev-parse", "HEAD")
+    git("switch", "-q", "main")
+    Path("newer").write_text("main")
+    git("add", "newer")
+    git("commit", "-qm", "advance main")
+    base = git("rev-parse", "HEAD")
+    git("clone", "-q", "--depth=1", repo.as_uri(), "runner")
+    monkeypatch.chdir("runner")
+    command = ["bash", "-e", "-c", integrate["run"]]
+    with pytest.raises(subprocess.CalledProcessError):
+        subprocess.run(command, check=True, env=dict(os.environ, BASE=head, REVIEWED=head))
+    subprocess.run(command, check=True, env=dict(os.environ, BASE=base, REVIEWED=head))
+    assert git("show", "-s", "--format=%P") == f"{base} {head}"
+    assert Path("newer").read_text() == "main" and Path("proposal").read_text() == "branch"
+    assert not git("status", "--porcelain")

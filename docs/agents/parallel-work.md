@@ -9,7 +9,7 @@ the user requested local-only work. Include the verification results and
 outstanding review requirements. Keep local report paths in the chat.
 After publication and on each coordinator poll, mark a complete agent
 draft ready for review once local checks pass on its published head.
-Include financial, visual and harness changes that need human approval.
+Include changes that still need human sign-off.
 Leave drafts alone for holds, explicit draft requests, incomplete work,
 failed checks, unresolved defects or uncertain ownership. Recheck the
 open PR and head before and after the transition. Readiness requests
@@ -214,8 +214,10 @@ CSS. R2 covers other application changes. R3 includes scripts, finance,
 data contracts, deployment, dependencies and the harness. Path routing
 is a floor. Escalate changes with greater semantic impact.
 
-R2 and R3 require a separate reviewer. R3 and visual work require explicit
-human approval after independent review. Only after the developer approves,
+R2 and R3 require a separate reviewer. Reserve human approval for visual or
+uncertain effects, deployment, permissions, merge and review safeguards and
+protected paths outside the automation scope. A high risk tier alone calls for
+stronger tests. Only after the developer approves,
 the coordinator records `bin/agent approve guide 1 --digest <digest> --reason '<decision reference>'`.
 These records are local attestations, not identity authentication. Enforce
 remote protection independently. Each visual handoff captures the affected
@@ -232,7 +234,7 @@ The report embeds the diff and screenshots. Keep it private.
   acceptance or approval. First pass means an accepted order
   with no recorded failed checks or repair rounds.
 - The PR risk job reads base-branch policy. Codex performs a separate
-  behavioral review. Keep human publication control. The optional local
+  behavioral review. Use the nonvisual merge policy below. The optional local
   `bin/agent merge <task> <number> --pr <number> --authorized-head <sha>`
   is only for per-head user authorization, at least 20 distinct accepted R0 commits
   all marked clean, independent and human approval, a matching current
@@ -253,23 +255,40 @@ by adding a standalone line `<!-- agent-merge: nonvisual HEAD_SHA -->`
 to the PR body with the full reviewed commit ID substituted for `HEAD_SHA`.
 Remove the line to withdraw. Recheck and renew it after any new commit.
 
-The default-branch action runs twice hourly or on manual dispatch. It checks
-both sides of renames and accepts only Markdown under docs, Python under
-scripts or tests/python, and JS tests under tests/js. All reported checks
-must succeed, including `web-ci`, `page-smoke`, `diff-coverage`, `pr-title`,
-`review` and `audit`. The `review` job classifies risk.
+Keep explicit holds out of enrollment. Remove the marker for a hold, or use
+the `hold`, `do-not-merge`, `manual` or `no-auto-merge` label. Never enroll a
+change to permissions, deployment, review requirements or the merger itself.
+Use human sign-off for these and for uncertain or visual effects. Permission
+to merge grants no deployment authority.
 
-R0 and R1 require a completed Codex review with no unresolved findings on
-the current commit or an independent human approval on that commit. R2 and
-R3 always require the human approval. The action verifies the human's account
-ID and current write access. It reads the Codex connector bot's review state
-from PR conversation comments and checks the bot account ID. A stale,
-ambiguous, incomplete or unresolved bot summary blocks even an approved PR.
+Check both sides of renames with `scripts/agents/review.py`. Eligible paths
+include ordinary Markdown docs, Python scripts and tests, JS tests and
+nonvisual JS utilities and services. The trusted merge code and its imports,
+gate controls and local dashboard remain protected. For R3 scripts require
+added Python regression tests in the reviewed diff. Before enrollment, replay
+financial invariants and edge cases or independently exercise harness behavior
+including failure cases. Record the commands and results. Test file presence
+alone cannot establish correctness. After delivery, record observed defects,
+reverts and clean outcomes by tier with the existing feedback workflow.
+Reproduce escaped defects in regression tests before repair.
 
-Before a squash the action checks review requests, all threads and clean
-merge status, rereads reviews and comments for changes and pins the head
-commit. It skips drafts, incomplete evidence and changes over 100 files or threads. The local R0
-command retains its separate restrictions.
+All reported checks must succeed, including `web-ci`, `page-smoke`,
+`diff-coverage`, `pr-title`, `review` and `audit`. The risk check routes work.
+Every tier needs a completed Codex review without outstanding findings on the
+current commit or a current independent human approval with verified write
+access. A stale, ambiguous, incomplete or unresolved bot summary blocks even
+an approved PR. Recheck findings and renew review after repairs.
+
+The default-branch action wakes on review and CI events, every ten minutes
+and on dispatch. Serialize one candidate per run in each repo. Wait for main
+push CI and audit runs when present. A workflow token squash can omit push
+runs, so always run read-only CI on the exact merge preview with current main
+and the reviewed head as parents. Only the separate trusted main job can
+squash. It rechecks the base, tested head, eligibility, reviews, comments,
+all threads and green checks and pins the merge request to the tested head.
+Skip drafts, missing evidence and changes over 100 files or threads. Repair
+a failed integration against current main before retrying. Independent repos
+can proceed concurrently.
 
 If a GitHub read fails while checking one PR, the sweep logs a warning with
 its number and checks the next candidate. A failed merge request stops the
@@ -423,11 +442,9 @@ for the baseline and limitations.
 #### Remote approval
 
 The PR risk workflow reports the tier by default. When the repository
-variable `AGENT_REQUIRE_REVIEW` is `true`, its check also requires an
-approval by a GitHub user on the current head for R2 and R3, with no
-outstanding requests for changes. It rechecks on review events. Enable
-this only with an available independent reviewer and the policy present
-on the base branch. A required status check and protected branch settings
+variable `AGENT_REQUIRE_REVIEW` is `true`, its check also requires current
+human approval on protected or visual changes. It rechecks on review events.
+Enable only with an available independent reviewer. Branch protection settings
 are separate GitHub administration decisions. Local approval records
 cannot configure those protections.
 
