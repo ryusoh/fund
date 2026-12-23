@@ -24,7 +24,8 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   Link the handoff report or `scratch/agent-review.html` from the full gate.
   Agents merge independently reviewed nonvisual PRs by default, including
   financial and harness work with verified invariants and regression tests.
-  Require explicit human sign-off for visual or uncertain effects, deployment,
+  Private agent reports count as tooling. Require explicit human sign-off
+  for public UI changes, uncertain effects, deployment,
   permission changes and changes to merge or review safeguards.
 - **Review PRs:** Unless local-only, the coordinator opens or updates a
   draft from a dedicated branch off current `origin/main`. Commit and push verified

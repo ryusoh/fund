@@ -214,7 +214,7 @@ CSS. R2 covers other application changes. R3 includes scripts, finance,
 data contracts, deployment, dependencies and the harness. Path routing
 is a floor. Escalate changes with greater semantic impact.
 
-R2 and R3 require a separate reviewer. Reserve human approval for visual or
+R2 and R3 require a separate reviewer. Reserve human approval for public UI or
 uncertain effects, deployment, permissions, merge and review safeguards and
 protected paths outside the automation scope. A high risk tier alone calls for
 stronger tests. Only after the developer approves,
@@ -248,9 +248,9 @@ The report embeds the diff and screenshots. Keep it private.
 
 Unless the user opts out, the coordinator enrolls eligible owner-authored
 `agent/` and `codex/` PRs to main after checking the full diff, completing
-review and addressing feedback. Confirm there is no visible change, including
+review and addressing feedback. Check for changes to public UI, including
 indirect changes to rendered content. Never resolve a thread just to pass
-this gate. Keep visual or ambiguous work out. Enroll a reviewed, ready PR
+this gate. Keep public UI or ambiguous work out. Enroll a reviewed, ready PR
 by adding a standalone line `<!-- agent-merge: nonvisual HEAD_SHA -->`
 to the PR body with the full reviewed commit ID substituted for `HEAD_SHA`.
 Remove the line to withdraw. Recheck and renew it after any new commit.
@@ -258,13 +258,16 @@ Remove the line to withdraw. Recheck and renew it after any new commit.
 Keep explicit holds out of enrollment. Remove the marker for a hold, or use
 the `hold`, `do-not-merge`, `manual` or `no-auto-merge` label. Never enroll a
 change to permissions, deployment, review requirements or the merger itself.
-Use human sign-off for these and for uncertain or visual effects. Permission
+Use human sign-off for these and for uncertain effects or public UI. Permission
 to merge grants no deployment authority.
 
 Check both sides of renames with `scripts/agents/review.py`. Eligible paths
 include ordinary Markdown docs, Python scripts and tests, JS tests and
-nonvisual JS utilities and services. The trusted merge code and its imports,
-gate controls and local dashboard remain protected. For R3 scripts require
+nonvisual JS utilities and services. Treat presentation changes confined to
+the private agent dashboard or local reports as nonvisual harness work.
+Verify that approval requirements, recorded evidence and decisions stay
+intact. Keep changes to those safeguards, gate controls, trusted merge code
+and its imports under human review. For R3 scripts require
 added Python regression tests in the reviewed diff. Before enrollment, replay
 financial invariants and edge cases or independently exercise harness behavior
 including failure cases. Record the commands and results. Test file presence
