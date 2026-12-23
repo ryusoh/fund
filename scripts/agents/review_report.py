@@ -5,7 +5,9 @@ from __future__ import annotations
 import base64
 import json
 import os
+import statistics
 import tempfile
+from datetime import timedelta
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -124,6 +126,50 @@ def report(repo: Path, g: GateItem) -> Path:
     return page(g.title, body, path.with_suffix(".html"))
 
 
+def _duration(value: Any) -> bool:
+    return type(value) in (int, float) and 0 <= value <= timedelta.max.total_seconds()
+
+
+def _gate_row(name: str, runs: list[dict[str, Any]]) -> str:
+    timed = [
+        run
+        for run in runs
+        if _duration(run.get("wait_seconds")) and _duration(run.get("run_seconds"))
+    ]
+    queued = [r["wait_seconds"] for r in timed if r["wait_seconds"] > 0]
+    waits = f"{statistics.median(queued):.1f} s" if queued else "—"
+    total = f"{sum(queued) / 60:.1f} min" if timed else "—"
+    runtime = f"{statistics.median(r['run_seconds'] for r in timed):.1f} s" if timed else "—"
+    count = f"{len(queued)}/{len(timed)}" if timed else "—"
+    return (
+        f'<tr><th scope="row">{escape(name)}</th><td>{len(timed)}/{len(runs)}</td>'
+        f"<td>{count}</td><td>{waits}</td><td>{total}</td><td>{runtime}</td></tr>"
+    )
+
+
+def gate_timing(history: list[dict[str, Any]]) -> str:
+    """Group deduplicated observations without displaying free-form gate labels."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for event in history:
+        if event["kind"] == "gate":
+            name = event["gate"]
+            if name not in ("precommit", "precommit-fix", "test", "verify"):
+                name = "Other"
+            groups.setdefault(name, []).append(event)
+    if not groups:
+        return ""
+    rows = "".join(_gate_row(name, groups[name]) for name in sorted(groups))
+    return f"""<h2>Local gate timing</h2>
+<p>All recorded passes and failures across worktrees. Only runs with both timings
+count toward queue and runtime statistics. Total wait adds up time across callers,
+including overlapping waits.</p>
+<div tabindex="0" role="region" aria-label="Local gate timing"><table>
+<thead><tr><th scope="col">Gate</th><th scope="col">Timed / runs</th>
+<th scope="col">Queued / timed</th><th scope="col">Median if queued</th>
+<th scope="col">Total wait</th><th scope="col">Median runtime</th></tr></thead>
+<tbody>{rows}</tbody></table></div>"""
+
+
 def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]) -> Path:
     jobs = [(t.task_id, g) for t in states.values() for g in t.gates]
     done = [g for _, g in jobs if g.status == "DONE"]
@@ -152,11 +198,13 @@ def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]
             "Blocked claims": str(sum(g.collisions for _, g in jobs)),
         }
     )
+    from scripts.agents.registry import events as journal
+
+    history = journal(repo)
+    summary += gate_timing(history)
     log = wt.common(repo) / "fund-agents" / "events.jsonl"
     if log.exists():
-        from scripts.agents.registry import events as journal
-
-        events = [dict(e, kind=e["operation"]) for e in journal(repo) if e["kind"] == "offline"]
+        events = [dict(e, kind=e["operation"]) for e in history if e["kind"] == "offline"]
         trials = [e for e in events if e["kind"] == "trial"]
         summary += "<h2>Offline execution</h2>" + cards(
             {
