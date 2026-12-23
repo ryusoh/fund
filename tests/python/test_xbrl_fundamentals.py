@@ -583,3 +583,32 @@ def test_analysis_split_history_supplements_portfolio_ledger_once(tmp_path, monk
     path.write_text(header + "AVGO,2024-07-15,2\n")
     with pytest.raises(ValueError, match="Conflicting split"):
         events("AVGO")
+
+
+@pytest.mark.parametrize(
+    ("symbol", "expected"),
+    [
+        ("AMZN", [(date(2022, 6, 6), 20)]),
+        ("CRM", [(date(2013, 4, 18), 4)]),
+        ("LRCX", [(date(2024, 10, 3), 10)]),
+        ("NFLX", [(date(2015, 7, 15), 7), (date(2025, 11, 17), 10)]),
+        ("TJX", [(date(2012, 2, 3), 2), (date(2018, 11, 7), 2)]),
+        ("UNP", [(date(2014, 6, 9), 2)]),
+    ],
+)
+def test_nonportfolio_split_dates_and_factors(symbol, expected, tmp_path, monkeypatch):
+    ledger = tmp_path / "splits.csv"
+    ledger.write_text("Symbol,Split Date,Split Multiplier\n")
+    monkeypatch.setattr(xbrl_fundamentals, "SPLITS_PATH", ledger)
+    assert xbrl_fundamentals._split_events(symbol) == expected
+
+
+def test_netflix_earnings_adjust_only_for_subsequent_splits():
+    rows = [
+        {"filed": day, "origForm": "10-Q", "origVal": 70.0}
+        for day in ("2015-07-14", "2015-07-15", "2025-11-16", "2025-11-17")
+    ]
+    events = xbrl_fundamentals._split_events("NFLX")
+    for _ in range(2):
+        xbrl_fundamentals._apply_split_adjustments(rows, events)
+        assert [r["val"] for r in rows] == [1, 7, 7, 70]

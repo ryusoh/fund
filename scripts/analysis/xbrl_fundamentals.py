@@ -181,6 +181,21 @@ _ISSUER_SPLITS = {
     "GOOG": _ALPHABET_SPLITS,
     "GOOGL": _ALPHABET_SPLITS,
     "AVGO": ((date(2024, 7, 15), 10.0),),
+    # https://www.sec.gov/Archives/edgar/data/1018724/000110465922065872/tm2215904d1_8k.htm
+    "AMZN": ((date(2022, 6, 6), 20.0),),
+    # https://investor.salesforce.com/news/news-details/2013/Salesforcecom-Announces-Four-for-One-Stock-Split/default.aspx
+    "CRM": ((date(2013, 4, 18), 4.0),),
+    # https://www.sec.gov/Archives/edgar/data/707549/000070754924000123/lrcx-20241002.htm
+    "LRCX": ((date(2024, 10, 3), 10.0),),
+    # https://www.sec.gov/Archives/edgar/data/1065280/000106528015000027/a991pressreleaseforstocksp.htm
+    # https://ir.netflix.net/investor-news-and-events/financial-releases/press-release-details/2025/Netflix-Announces-Ten-For-One-Stock-Split/default.aspx
+    "NFLX": ((date(2015, 7, 15), 7.0), (date(2025, 11, 17), 10.0)),
+    # TJX lists payment dates. Use the following trading sessions.
+    # https://investor.tjx.com/investors/tjx-stock/stock-split-history
+    "TJX": ((date(2012, 2, 3), 2.0), (date(2018, 11, 7), 2.0)),
+    # https://www.up.com/cs/groups/public/%40uprr/%40investor/documents/investordocuments/pdf_up_invest_split-letter.pdf
+    # https://stockanalysis.com/stocks/unp/statistics/
+    "UNP": ((date(2014, 6, 9), 2.0),),
 }
 
 

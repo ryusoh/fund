@@ -212,3 +212,24 @@ def test_comparisons_do_not_pool_per_share_errors_across_companies():
     assert results["epsErrors.adaptive.flat"] == {"lower": 1, "higher": 1, "tied": 0}
     assert results["epsErrors.guarded.flat"]["tied"] == 2
     assert sum(results["cashErrors.adaptive.trend"].values()) == 0
+
+
+def test_amazon_split_preserves_prior_forecast_and_comparable_shares():
+    raw = facts()
+    gaap = raw["facts"]["us-gaap"]
+    shares = gaap[vd.CONCEPTS["shares"][0]]["units"]["shares"]
+    earnings = gaap["EarningsPerShareDiluted"]["units"]["USD/shares"]
+    for i in (5, 6):
+        shares[i]["val"] *= 20
+        earnings[i]["val"] /= 20
+    shares.append(shares[4] | {"filed": shares[5]["filed"], "accn": shares[5]["accn"], "val": 200})
+    events = vd.sec._split_events("AMZN")
+    before = vd.statements(raw, date(2022, 6, 5), events)
+    after = vd.statements(raw, date(2022, 6, 6), events)
+    assert before[-1]["shares"] == 10
+    assert after[-1]["shares"] == 200
+    assert after[-1]["eps"] == pytest.approx(before[-1]["eps"] / 20)
+    outcome = vd.research("AMZN", raw, date(2024, 3, 1))
+    assert outcome["basisBreaks"] == []
+    assert len(outcome["resolved"]) == 3
+    assert outcome["pending"]["trainingCount"] == 3
