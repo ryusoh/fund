@@ -4,38 +4,38 @@ PORTFOLIO GEOGRAPHIC ALLOCATION - HIERARCHICAL SUMMARY
 
 CONTINENT BREAKDOWN (Ranked)
 ----------------------------------------------------------------------
-  North America              73.84%  ███████████████████████
-  Asia                       21.55%  ███████
-  Europe                      3.97%  █
+  North America              73.37%  ███████████████████████
+  Asia                       22.01%  ███████
+  Europe                      3.98%  █
   Oceania                     0.40%  
-  South America               0.10%  
+  South America               0.11%  
 
 SUB-REGION BREAKDOWN (Ranked)
 ----------------------------------------------------------------------
-  Northern America           73.80%  ███████████████████████
-  East Asia                  20.95%  ██████
-  Western Europe              3.13%  █
+  Northern America           73.33%  ███████████████████████
+  East Asia                  21.40%  ███████
+  Western Europe              3.15%  █
   Northern Europe             0.41%  
   Australasia                 0.40%  
   Southern Europe             0.39%  
   South Asia                  0.28%  
   Southeast Asia              0.18%  
   Middle East                 0.14%  
-  South America               0.10%  
+  South America               0.11%  
 
 ALL COUNTRIES (Ranked)
 ----------------------------------------------------------------------
-   1. United States            73.01%  ███████████████████████
-   2. China                    18.15%  ██████
-   3. Japan                     1.36%  
-   4. United Kingdom            0.89%  
-   5. Taiwan                    0.80%  
+   1. United States            72.54%  ██████████████████████
+   2. China                    18.60%  ██████
+   3. Japan                     1.37%  
+   4. United Kingdom            0.90%  
+   5. Taiwan                    0.81%  
    6. Canada                    0.79%  
    7. Switzerland               0.64%  
    8. South Korea               0.51%  
    9. Germany                   0.47%  
   10. France                    0.41%  
-  11. Australia                 0.38%  
+  11. Australia                 0.39%  
   12. Netherlands               0.37%  
   13. India                     0.28%  
   14. Ireland                   0.27%  
@@ -44,7 +44,7 @@ ALL COUNTRIES (Ranked)
   17. Italy                     0.17%  
   18. Hong Kong                 0.12%  
   19. Singapore                 0.12%  
-  20. Denmark                   0.10%  
+  20. Denmark                   0.11%  
 
 SUMMARY STATISTICS
 ----------------------------------------------------------------------
