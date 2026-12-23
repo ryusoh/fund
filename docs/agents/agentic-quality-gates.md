@@ -324,11 +324,35 @@ This repo has a strong unit stream (~44.5k LOC of tests, per
   `make precommit-fix` on day one.** CI parity (`Makefile:84-86`) means every
   new check must run in GitHub Actions; slow or noisy gates there will get
   routed around, not obeyed.
-- **Do not drop the existing AI PR-review workflows**
-  (`.github/workflows/claude-pr-review.yml`, `claude-code-review.yml`).
-  "Don't read the code" addresses _human_ line-by-line review economics; an
-  automated reviewer that posts comments is itself a gate, and the human's
-  decision here is already binary (approve/close) per `AGENTS.md`.
+- **Preserve both PR risk assessment and independent behavioral review.**
+  `.github/workflows/pr-risk-assessment.yml` routes risk using the base
+  branch policy; native Codex Code Review supplies independent findings
+  using the Code Review Rules in `AGENTS.md`. Neither replaces CI checks
+  or explicit human approval.
+
+### Native Codex PR review setup
+
+1. Connect `ryusoh/fund` to Codex at
+   [Code review settings](https://chatgpt.com/codex/cloud/settings/code-review).
+2. Prefer automatic review of your own PRs (or follow personal preferences
+   with automatic review enabled); use the team scope if collaborators need
+   coverage. Avoid all-PR scope unless external contributors also need review.
+   Set the review trigger to every push where available.
+3. Request `@codex review` on a representative PR and confirm that Codex
+   acknowledges it and posts a review before removing the Claude integration.
+   Use the same comment to request an additional review on demand.
+
+Routine Dependabot dependency updates can rely on the separate dependency
+checks and risk assessment. Prefer author-scoped automatic review to avoid
+reviewing bot PRs when possible; verify on the next Dependabot PR because
+native settings do not document a Dependabot-specific exclusion. Request
+manual review of major upgrades, workflow changes, or suspicious updates.
+
+Native review uses the signed-in ChatGPT/Codex plan, not a GitHub Actions
+API secret. Do not substitute an API-key-authenticated Codex Action solely
+to spend promotional API credits: that usage is excluded from the
+[ChatGPT API credits benefit](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions).
+See the [official review setup guide](https://learn.chatgpt.com/docs/third-party/github).
 
 ## What this repo already has (the gate inventory)
 
@@ -368,8 +392,8 @@ The workflow-level machinery also already matches the philosophy:
   code), Bolt (perf). These are, in effect, Uncle Bob's "refactor agent" and
   "architecture-review agent" instantiated as scheduled lanes.
 - CI — `web-ci` (runs `make precommit-fix`, rejects empty PRs and bot-commit
-  hygiene violations), `diff-coverage`, `commit-lint`, plus two Claude AI-review
-  workflows.
+  hygiene violations), `diff-coverage`, `commit-lint`, plus PR risk
+  assessment and native Codex Code Review.
 - Bot PR hygiene — `make bot-pr-check`
   (`python3 -m scripts.agents.check_bot_pr_hygiene`, in `make verify`,
   `precommit-fix`, and a dedicated PR step in `.github/workflows/ci.yml`)
@@ -491,6 +515,6 @@ dependency-cruiser|import-linter|radon|xenon` — no tooling hits.
   it; the jsdom + babel-jest + import-map setup may need config work (the
   `moduleNameMapper` vendor mocks in particular). Expect a setup session before
   the first kill ratio is trustworthy.
-- **Whether the `claude-pr-review.yml` AI reviewer helps or merely adds noise**
-  — out of scope for the repo inspection done here; worth a separate look at
-  whether its comments correlate with post-merge fixes.
+- **Whether automated behavioral review helps or merely adds noise**
+  — out of scope for the original audit; worth a separate look at whether
+  Codex review findings correlate with post-merge fixes.

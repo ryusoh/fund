@@ -90,3 +90,15 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
 - **Commits / PRs / Docs / Skills:** `.agents/rules/git-and-prs.md`
 - **Subsystem landmines** (Anki R2, Analysis GH-7 math, TWRR/PE/filings,
   Worker deploy): `docs/agents/subsystem-landmines.md`
+
+## Code Review Rules
+
+- Review the requested behavior independently. Validate findings against the
+  changed code and report consequential, reproducible regressions with a
+  location, expected behavior and a suggested regression test; do not edit code.
+- Flag financial regressions such as treating external cash flows or stock
+  splits as investment returns in TWRR, incorrect currency conversions, or
+  silently accepting stale/missing prices that misstate holdings. Preserve the
+  financial invariants and explicit data-quality checks.
+- Flag authorization bypasses, exposure of secrets or private Anki data, and
+  workflow or deployment changes that bypass required checks or human approval.
