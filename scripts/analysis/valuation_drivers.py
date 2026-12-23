@@ -13,6 +13,7 @@ from typing import Any
 
 from scripts.analysis import valuation_attribution as attribution
 from scripts.analysis import valuation_forward as forward
+from scripts.analysis import valuation_international as international
 from scripts.analysis import xbrl_fundamentals as sec
 from scripts.analysis.valuation_replay import _hash
 
@@ -399,6 +400,8 @@ async def collect(root: Path, today: date) -> Row:
     results = {}
     symbols, digest = _universe(root, today, [item["symbol"] for item in tickers])
     waiting = forward.outstanding(root / ".agents/state/valuation_forward")
+    foreign: Row = {}
+    waiting |= forward.outstanding(root / ".agents/state/valuation_international")
     followup = sorted(waiting - set(symbols))
     symbols.extend(followup)
     for symbol in symbols:
@@ -416,6 +419,9 @@ async def collect(root: Path, today: date) -> Row:
             }
             continue
         results[symbol] = research(symbol, facts, today)
+        rows = international.statements(facts, today)
+        if rows:
+            foreign[symbol] = international.replay(rows)
     primary = {k: v for k, v in results.items() if k not in followup}
     return {
         "asOf": today.isoformat(),
@@ -423,6 +429,7 @@ async def collect(root: Path, today: date) -> Row:
         "followupOnly": followup,
         "researchOnly": True,
         "issuers": results,
+        "international": foreign,
         "issuerErrorComparisons": comparisons(primary),
         "historicalAttribution": attribution.summary(primary),
     }
@@ -433,6 +440,12 @@ def main() -> None:
     report = asyncio.run(collect(ROOT, today))
     now = datetime.now(timezone.utc)
     report["prospective"] = forward.advance(ROOT / ".agents/state/valuation_forward", report, now)
+    report["internationalResults"] = international.advance(
+        ROOT / ".agents/state/valuation_international",
+        report["international"],
+        followup=report["followupOnly"],
+        now=now,
+    )
     folder = ROOT / ".agents/state/valuation_drivers"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')}.json"
@@ -441,7 +454,9 @@ def main() -> None:
     print(path)
     for sym, item in report["issuers"].items():
         print(sym, item["status"], len(item.get("resolved", [])))
-    if any(r["status"] == "unavailable" for r in report["issuers"].values()):
+    if report["internationalResults"]["gaps"] or any(
+        r["status"] == "unavailable" for r in report["issuers"].values()
+    ):
         raise SystemExit(1)
 
 
