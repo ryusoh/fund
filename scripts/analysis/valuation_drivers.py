@@ -17,8 +17,9 @@ from scripts.analysis.valuation_replay import _hash
 
 ROOT = Path(__file__).resolve().parents[2]
 Row = dict[str, Any]
+TAX_INCLUSIVE_REVENUE = "RevenueFromContractWithCustomerIncludingAssessedTax"
 CONCEPTS = {
-    "revenue": sec.REVENUE_CONCEPTS,
+    "revenue": (*sec.REVENUE_CONCEPTS, TAX_INCLUSIVE_REVENUE),
     "income": (
         "NetIncomeLossAvailableToCommonStockholdersBasic",
         *sec.NET_INCOME_CONCEPTS,
@@ -211,6 +212,10 @@ def _fit(rows: list[Row], settled: list[Row]) -> Row:
     }
 
 
+def _includes_assessed_tax(row: Row) -> bool:
+    return bool(row.get("concepts", {}).get("revenue") == TAX_INCLUSIVE_REVENUE)
+
+
 def replay(rows: list[Row]) -> Row:
     """Issue one-year estimates at filing time. Resolve only at the next annual filing."""
     settled: list[Row] = []
@@ -219,10 +224,11 @@ def replay(rows: list[Row]) -> Row:
     breaks = []
     consecutive: list[Row] = []
     for row in rows:
-        # A discontinuity may reflect a corporate action or a real recapitalization.
-        # Keep earlier results for audit, but never splice incompatible per-share errors.
+        # A switch to or from tax-inclusive revenue changes the basis of both
+        # growth and margins. Preserve earlier results but restart the fit.
         if consecutive and (
-            row.get("comparativeMismatch")
+            _includes_assessed_tax(row) != _includes_assessed_tax(consecutive[-1])
+            or row.get("comparativeMismatch")
             or not 2 / 3 <= row["shares"] / consecutive[-1]["shares"] <= 1.5
         ):
             breaks.append(row["accession"])
