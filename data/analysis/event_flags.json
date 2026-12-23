@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-22T15:20:21.015528+00:00",
+  "generatedAt": "2026-12-23T15:16:35.035110+00:00",
   "flags": [
+    {
+      "ticker": "PLAB",
+      "kind": "filing",
+      "form": "8-K",
+      "date": "2026-12-09",
+      "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/plab-20261209.htm"
+    },
+    {
+      "ticker": "TSM",
+      "kind": "filing",
+      "form": "6-K",
+      "date": "2026-12-23",
+      "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000884/tsm-monthend6kx20261223.htm"
+    },
     {
       "ticker": "VT",
       "kind": "review-date",
@@ -8,5 +22,5 @@
     }
   ],
   "errors": [],
-  "edgarCheckedCount": 10
+  "edgarCheckedCount": 11
 }

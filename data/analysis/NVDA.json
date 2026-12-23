@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T15:09:55.143656+00:00",
+        "asOf": "2026-12-23T15:16:06.579345+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,44 +31,44 @@
         }
     },
     "market": {
-        "price": 135.68,
-        "eps": 9.31,
+        "price": 135.87,
+        "eps": 8.88,
         "forwardEps": 16.6224,
-        "pe": 14.5736,
-        "forwardPe": 8.1625,
-        "pegRatio": 0.15,
+        "pe": 15.3007,
+        "forwardPe": 8.1739,
+        "pegRatio": 0.16,
         "beta": 2.318,
-        "marketCap": 3256319737856.0,
-        "enterpriseValue": 3356542107648.0,
+        "marketCap": 3260879994880.0,
+        "enterpriseValue": 3200301924352.0,
         "ebitda": 243280003072.0,
         "dividendYield": 0.73,
         "currency": "USD",
         "fiftyDayAverage": 172.3816,
         "twoHundredDayAverage": 198.748,
-        "averageVolume": 228369676.0,
-        "averageDailyVolume10Day": 288614490.0,
+        "averageVolume": 230676435.0,
+        "averageDailyVolume10Day": 289034160.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 118.25,
-        "marketDataUpdatedAt": "2026-12-22T15:09:50.143239+00:00",
-        "evToEbitda": 13.797,
-        "nextEarningsDate": "2026-11-17",
+        "marketDataUpdatedAt": "2026-12-23T15:15:56.680095+00:00",
+        "evToEbitda": 13.1548,
+        "nextEarningsDate": "2027-02-24",
         "consensusEpsCagr2y": 0.9883,
         "netShareChange3y": -0.0074,
         "fundamentalStability": {
-            "revenue": 48.1,
+            "revenue": 0.0,
             "netIncome": 0.0,
-            "fcf": null
+            "fcf": 0.3
         },
         "historicalMultiples": {
             "peMedian": 43.86,
             "peP25": 32.31,
             "peP75": 50.77,
-            "peP90": 54.7,
+            "peP90": 54.66,
             "sampleCount": 105,
             "currentPePercentile": 0.01
         },
         "insiderActivity": {
-            "asOf": "2026-12-21",
+            "asOf": "2026-12-23",
             "buys90d": 0,
             "sells90d": 19,
             "netShares90d": -68353.0,
@@ -118,11 +118,22 @@
                 "revAvg": 725818778320.0,
                 "revGrowth": 0.715,
                 "revAnalysts": 58
+            },
+            "priceTarget": {
+                "mean": 231.21,
+                "analysts": 58,
+                "currency": "USD",
+                "low": 135.0,
+                "median": 230.0,
+                "high": 350.0
             }
-        }
+        },
+        "fcfPerShare": 6.1236,
+        "sbcAdjustedFcfPerShare": 5.8076,
+        "fcfConversion": 0.6573
     },
     "risk": {
-        "volatility": 0.5489,
+        "volatility": 0.549,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -246,12 +257,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.2568,
-        "expectedMultiple": 3.136,
+        "expectedCagr": 0.2565,
+        "expectedMultiple": 3.1317,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.5299,
-            "scaledKelly": 0.1855
+            "fullKelly": 0.5286,
+            "scaledKelly": 0.185
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

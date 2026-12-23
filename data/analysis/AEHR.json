@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T15:18:58.860964+00:00",
+        "asOf": "2026-12-23T15:14:53.985199+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,27 +31,27 @@
         }
     },
     "market": {
-        "price": 51.915,
-        "eps": -0.23,
+        "price": 50.9,
+        "eps": -0.21,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 30.8559,
+        "forwardPe": 30.2526,
         "beta": 3.361,
-        "marketCap": 1702541696.0,
+        "marketCap": 1669254912.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-22T15:18:49.488733+00:00",
+        "marketDataUpdatedAt": "2026-12-23T15:14:44.225797+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1801096832.0,
+        "enterpriseValue": 1612198784.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
         "fiftyDayAverage": 54.9582,
         "twoHundredDayAverage": 77.8681,
-        "averageVolume": 2510100.0,
+        "averageVolume": 2509320.0,
         "averageDailyVolume10Day": 1601190.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -158.7709,
-        "nextEarningsDate": "2026-11-02",
+        "evToEbitda": -142.1191,
+        "nextEarningsDate": "2027-02-04",
         "fcfPerShare": -0.1753,
         "sbcAdjustedFcfPerShare": -0.3957,
         "netShareChange3y": 0.0163,
@@ -60,16 +60,8 @@
             "netIncome": 0.0,
             "fcf": 0.0
         },
-        "historicalMultiples": {
-            "peMedian": 33.83,
-            "peP25": 17.62,
-            "peP75": 89.69,
-            "peP90": 122.51,
-            "sampleCount": 105,
-            "currentPePercentile": 0.686
-        },
         "insiderActivity": {
-            "asOf": "2026-12-22",
+            "asOf": "2026-12-23",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -119,11 +111,19 @@
                 "revAvg": 229896500.0,
                 "revGrowth": 0.5281,
                 "revAnalysts": 4
+            },
+            "priceTarget": {
+                "mean": 117.0,
+                "analysts": 5,
+                "currency": "USD",
+                "low": 90.0,
+                "median": 120.0,
+                "high": 140.0
             }
         }
     },
     "risk": {
-        "volatility": 1.3645,
+        "volatility": 1.3687,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -186,8 +186,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0777,
-        "expectedMultiple": 1.4536,
+        "expectedCagr": 0.0819,
+        "expectedMultiple": 1.4826,
         "fairValueRange": [
             45.0,
             50.0

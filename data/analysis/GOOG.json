@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T15:19:46.297852+00:00",
+        "asOf": "2026-12-23T15:15:45.984044+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -32,33 +32,33 @@
     },
     "market": {
         "forwardEps": 15.3984,
-        "pe": 14.7028,
-        "forwardPe": 18.5045,
+        "pe": 14.711,
+        "forwardPe": 18.5148,
         "beta": 1.197,
-        "marketCap": 3503051243520.0,
-        "enterpriseValue": 3417741721600.0,
+        "marketCap": 3505002119168.0,
+        "enterpriseValue": 3419585904640.0,
         "ebitda": 185515999232.0,
         "dividendYield": 0.32,
         "currency": "USD",
         "fiftyTwoWeekHigh": 404.47,
         "fiftyTwoWeekLow": 255.825,
-        "marketDataUpdatedAt": "2026-12-22T15:19:36.762641+00:00",
-        "evToEbitda": 18.4229,
+        "marketDataUpdatedAt": "2026-12-23T15:15:35.828805+00:00",
+        "evToEbitda": 18.4328,
         "eps": 19.38,
-        "price": 284.9399,
+        "price": 285.0986,
         "fiftyDayAverage": 293.202,
         "twoHundredDayAverage": 331.6353,
-        "averageVolume": 23103079.0,
-        "averageDailyVolume10Day": 25667270.0,
-        "pegRatio": 0.48,
-        "nextEarningsDate": "2026-10-28",
+        "averageVolume": 23101100.0,
+        "averageDailyVolume10Day": 25673030.0,
+        "pegRatio": 0.5,
+        "nextEarningsDate": "2027-02-03",
         "consensusEpsCagr2y": 0.4418,
-        "fcfPerShare": 5.9907,
-        "sbcAdjustedFcfPerShare": 3.9504,
-        "fcfConversion": 0.5543,
+        "fcfPerShare": 1.6023,
+        "sbcAdjustedFcfPerShare": -0.8651,
+        "fcfConversion": 0.0838,
         "netShareChange3y": -0.0241,
         "fundamentalStability": {
-            "revenue": 55.5,
+            "revenue": 53.1,
             "netIncome": 34.4,
             "fcf": 55.6
         },
@@ -71,7 +71,7 @@
             "currentPePercentile": 0.076
         },
         "insiderActivity": {
-            "asOf": "2026-12-22",
+            "asOf": "2026-12-23",
             "buys90d": 0,
             "sells90d": 3,
             "netShares90d": -464.0,
@@ -101,7 +101,7 @@
                 "down30d": 2,
                 "up7d": 1,
                 "down7d": 3,
-                "revAvg": 499616509770.0,
+                "revAvg": 499610326140.0,
                 "revGrowth": 0.2402,
                 "revAnalysts": 51
             },
@@ -118,14 +118,22 @@
                 "down30d": 11,
                 "up7d": 0,
                 "down7d": 2,
-                "revAvg": 638976287750.0,
+                "revAvg": 638935310390.0,
                 "revGrowth": 0.2789,
                 "revAnalysts": 53
+            },
+            "priceTarget": {
+                "mean": 389.2,
+                "analysts": 15,
+                "currency": "USD",
+                "low": 320.0,
+                "median": 380.0,
+                "high": 460.0
             }
         }
     },
     "risk": {
-        "volatility": 0.3416,
+        "volatility": 0.342,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -290,11 +298,11 @@
     ],
     "derived": {
         "expectedCagr": 0.0923,
-        "expectedMultiple": 2.4185,
+        "expectedMultiple": 2.4171,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2666,
-            "scaledKelly": 0.0933
+            "fullKelly": 0.2655,
+            "scaledKelly": 0.0929
         }
     },
     "industry_thesis": "docs/thesis/industry/cloud-ai-ecosystem.md",

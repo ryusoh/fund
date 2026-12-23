@@ -3,7 +3,7 @@
     "name": "Cerebras Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T15:19:27.702369+00:00",
+        "asOf": "2026-12-23T15:15:25.121000+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -28,29 +28,29 @@
         }
     },
     "market": {
-        "price": 129.52,
-        "eps": -5.17,
-        "forwardEps": 1.8685,
+        "price": 131.0,
+        "eps": -4.67,
+        "forwardEps": 1.8745,
         "pe": null,
-        "forwardPe": 69.3169,
+        "forwardPe": 69.8864,
         "beta": null,
-        "marketCap": 31473797120.0,
+        "marketCap": 31833440256.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-22T15:19:18.724936+00:00",
+        "marketDataUpdatedAt": "2026-12-23T15:15:15.619371+00:00",
         "pegRatio": null,
-        "enterpriseValue": 28445257728.0,
+        "enterpriseValue": 25167142912.0,
         "ebitda": -661307008.0,
         "dividendYield": 0.0,
         "fiftyDayAverage": 109.7158,
         "twoHundredDayAverage": 177.0392,
-        "averageVolume": 11413761.0,
-        "averageDailyVolume10Day": 9366000.0,
+        "averageVolume": 11536170.0,
+        "averageDailyVolume10Day": 9367280.0,
         "fiftyTwoWeekHigh": 386.34,
         "fiftyTwoWeekLow": 77.84,
-        "evToEbitda": -43.0137,
-        "nextEarningsDate": "2026-11-12",
+        "evToEbitda": -38.0567,
+        "nextEarningsDate": "2027-03-18",
         "insiderActivity": {
-            "asOf": "2026-12-22",
+            "asOf": "2026-12-23",
             "buys90d": 0,
             "sells90d": 155,
             "netShares90d": -1138647.0,
@@ -98,11 +98,19 @@
                 "revAvg": 2984551790.0,
                 "revGrowth": 2.1336,
                 "revAnalysts": 13
+            },
+            "priceTarget": {
+                "mean": 197.29,
+                "analysts": 14,
+                "currency": "USD",
+                "low": 105.0,
+                "median": 197.5,
+                "high": 280.0
             }
         }
     },
     "risk": {
-        "volatility": 1.1981,
+        "volatility": 1.197,
         "estimateSource": "historical",
         "correlations": null
     },

@@ -3,7 +3,7 @@
     "name": "Marvell Technology, Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T15:19:55.641405+00:00",
+        "asOf": "2026-12-23T15:15:56.296685+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -32,25 +32,25 @@
     },
     "market": {
         "currency": "USD",
-        "price": 160.83,
+        "price": 160.35,
         "eps": 1.6,
         "forwardEps": 8.6533,
-        "pe": 100.5187,
-        "forwardPe": 18.5859,
-        "pegRatio": 20.33,
+        "pe": 100.2188,
+        "forwardPe": 18.5304,
+        "pegRatio": 20.12,
         "beta": 2.396,
-        "marketCap": 144632610816.0,
-        "enterpriseValue": 154971471872.0,
+        "marketCap": 144200957952.0,
+        "enterpriseValue": 143229943808.0,
         "ebitda": 3154099968.0,
         "dividendYield": 0.14,
         "fiftyDayAverage": 177.6386,
         "twoHundredDayAverage": 195.7847,
-        "averageVolume": 26526249.0,
-        "averageDailyVolume10Day": 22587720.0,
+        "averageVolume": 26735527.0,
+        "averageDailyVolume10Day": 22600980.0,
         "fiftyTwoWeekHigh": 329.88,
         "fiftyTwoWeekLow": 70.69,
-        "marketDataUpdatedAt": "2026-12-22T15:19:46.488368+00:00",
-        "nextEarningsDate": "2026-12-01",
+        "marketDataUpdatedAt": "2026-12-23T15:15:46.312523+00:00",
+        "nextEarningsDate": "2027-03-04",
         "consensusEpsCagr2y": 1.3708,
         "consensus": {
             "fy0": {
@@ -86,11 +86,19 @@
                 "revAvg": 21980137900.0,
                 "revGrowth": 0.8011,
                 "revAnalysts": 33
+            },
+            "priceTarget": {
+                "mean": 254.86,
+                "analysts": 38,
+                "currency": "USD",
+                "low": 145.0,
+                "median": 250.0,
+                "high": 370.0
             }
         },
-        "evToEbitda": 49.1333,
+        "evToEbitda": 45.4107,
         "insiderActivity": {
-            "asOf": "2026-12-22",
+            "asOf": "2026-12-23",
             "buys90d": 0,
             "sells90d": 9,
             "netShares90d": -58810.0,
@@ -106,9 +114,9 @@
             "form144Shares365d": 324633.0,
             "form144Value365d": 84762641.68
         },
-        "fcfPerShare": 1.6056,
-        "sbcAdjustedFcfPerShare": 0.9263,
-        "fcfConversion": 0.523,
+        "fcfPerShare": 1.99,
+        "sbcAdjustedFcfPerShare": 0.9199,
+        "fcfConversion": 1.2679,
         "netShareChange3y": 0.0071,
         "fundamentalStability": {
             "revenue": 62.6,
@@ -127,7 +135,7 @@
     "risk": {
         "estimateSource": "historical",
         "correlations": null,
-        "volatility": 0.8967
+        "volatility": 0.8982
     },
     "position": {
         "shares": 0,
@@ -197,12 +205,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1855,
-        "expectedMultiple": 2.3418,
+        "expectedCagr": 0.1862,
+        "expectedMultiple": 2.3489,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0801,
-            "scaledKelly": 0.028
+            "fullKelly": 0.0804,
+            "scaledKelly": 0.0281
         }
     },
     "belief_state": {

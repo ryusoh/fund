@@ -3,7 +3,7 @@
     "name": "Photronics, Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-22T19:36:44.711488+00:00",
+        "asOf": "2026-12-23T15:16:21.769280+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,21 +31,21 @@
         }
     },
     "market": {
-        "price": 18.69,
-        "eps": 2.84,
-        "forwardEps": 2.0767,
-        "pe": 6.581,
-        "forwardPe": 9.0,
+        "price": 18.64,
+        "eps": 2.09,
+        "forwardEps": 1.73,
+        "pe": 8.9187,
+        "forwardPe": 10.7746,
         "beta": 1.415,
-        "marketCap": 1098184960.0,
+        "marketCap": 1095246976.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-22T19:36:21.889538+00:00",
+        "marketDataUpdatedAt": "2026-12-23T15:16:11.710762+00:00",
         "dividendYield": 0.0,
-        "enterpriseValue": 1010286592.0,
+        "enterpriseValue": 950353536.0,
         "ebitda": 270035008.0,
-        "evToEbitda": 3.7413,
-        "averageVolume": 1183525.0,
-        "consensusEpsCagr2y": -0.0064,
+        "evToEbitda": 3.5194,
+        "averageVolume": 1190187.0,
+        "consensusEpsCagr2y": -0.1722,
         "consensus": {
             "fy0": {
                 "epsAvg": 2.01,
@@ -95,8 +95,8 @@
         "twoHundredDayAverage": 33.4137,
         "averageDailyVolume10Day": 2779050.0,
         "fiftyTwoWeekHigh": 56.0,
-        "fiftyTwoWeekLow": 18.475,
-        "nextEarningsDate": "2026-12-09",
+        "fiftyTwoWeekLow": 18.49,
+        "nextEarningsDate": "2027-02-24",
         "insiderActivity": {
             "asOf": "2026-12-23",
             "buys90d": 0,
@@ -129,11 +129,11 @@
             "peP75": 13.79,
             "peP90": 16.98,
             "sampleCount": 105,
-            "currentPePercentile": 0.162
+            "currentPePercentile": 0.152
         }
     },
     "risk": {
-        "volatility": 0.752,
+        "volatility": 0.7539,
         "estimateSource": null,
         "correlations": null
     },
@@ -205,12 +205,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1003,
-        "expectedMultiple": 1.6127,
+        "expectedCagr": 0.1009,
+        "expectedMultiple": 1.617,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.05,
-            "scaledKelly": 0.0175
+            "fullKelly": 0.0505,
+            "scaledKelly": 0.0177
         }
     },
     "industry_thesis": null,
@@ -476,7 +476,11 @@
             "terminal_multiple_sensitivity": [
                 {
                     "anchor": "historical_median_base_11.21x",
-                    "exit_pe_bull_base_bear": [14.4129, 11.21, 8.0071],
+                    "exit_pe_bull_base_bear": [
+                        14.4129,
+                        11.21,
+                        8.0071
+                    ],
                     "expected_cagr": 0.0525,
                     "geometric_cagr": 0.0248,
                     "v_buy": 13.69,
@@ -487,7 +491,11 @@
                 },
                 {
                     "anchor": "h_model_upper_base_11.20x",
-                    "exit_pe_bull_base_bear": [14.4, 11.2, 8.0],
+                    "exit_pe_bull_base_bear": [
+                        14.4,
+                        11.2,
+                        8.0
+                    ],
                     "expected_cagr": 0.0523,
                     "geometric_cagr": 0.0246,
                     "v_buy": 13.68,
@@ -498,7 +506,11 @@
                 },
                 {
                     "anchor": "h_model_central_base_8.90x",
-                    "exit_pe_bull_base_bear": [11.4429, 8.9, 6.3571],
+                    "exit_pe_bull_base_bear": [
+                        11.4429,
+                        8.9,
+                        6.3571
+                    ],
                     "expected_cagr": 0.005,
                     "geometric_cagr": -0.0215,
                     "v_buy": 10.87,
