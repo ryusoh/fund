@@ -251,6 +251,14 @@ async function readChartDateRange(page) {
     });
 }
 
+async function readPlotTimeLayout(page, chartKey) {
+    return page.evaluate(async (key) => {
+        const { chartLayouts } = await import('/js/transactions/chart/state.js');
+        const layout = chartLayouts[key];
+        return layout ? { minTime: layout.minTime, maxTime: layout.maxTime } : null;
+    }, chartKey);
+}
+
 /**
  * Expected valuation order, derived independently of the app: held positions
  * first (index order), then watchlist tickers. Mirrors lab.js `normalizeConfig`,
@@ -376,6 +384,76 @@ async function dispatchTouchGesture(page, startPoints, movePoints = null, holdMs
     }
 }
 
+/** Reproduce full -> valuation full -> full without programmatically setting either state. */
+async function checkGestureDrivenFullRoundTrip(page, symbol) {
+    const failures = [];
+    await swipeLeft(page);
+    await sleep(500);
+    const plotCanvas = await page.locator('#runningAmountCanvas').boundingBox();
+    if (!plotCanvas) {
+        return ['gesture-only round trip: plot canvas has no layout box'];
+    }
+    const plotX = plotCanvas.x + plotCanvas.width / 2;
+    const plotY = plotCanvas.y + plotCanvas.height / 2;
+    const plotPoints = (halfWidth) => [
+        { x: plotX - halfWidth, y: plotY, id: 0 },
+        { x: plotX + halfWidth, y: plotY, id: 1 },
+    ];
+    await dispatchTouchGesture(page, plotPoints(50), plotPoints(25));
+    await sleep(500);
+    const fullRange = await readChartDateRange(page);
+    const before = await readPlotTimeLayout(page, 'contribution');
+    if (fullRange.from !== null || fullRange.to !== null || !before) {
+        failures.push('real plot pinch did not produce the all-time/full rendered state');
+    }
+
+    await swipeRight(page);
+    await sleep(500);
+    const entered = await readValuationState(page);
+    if (
+        entered.active !== symbol ||
+        entered.horizon !== '2y' ||
+        (await readChartDateRange(page)).from !== null
+    ) {
+        failures.push('real swipe from full did not enter the expected valuation state');
+    }
+    const valuationCanvas = await page.locator('#decisionChartCanvas').boundingBox();
+    if (!valuationCanvas) {
+        failures.push('gesture-only round trip: valuation canvas has no layout box');
+        return failures;
+    }
+    const valuationX = valuationCanvas.x + valuationCanvas.width / 2;
+    const valuationY = valuationCanvas.y + valuationCanvas.height / 2;
+    const valuationPoints = (halfWidth) => [
+        { x: valuationX - halfWidth, y: valuationY, id: 0 },
+        { x: valuationX + halfWidth, y: valuationY, id: 1 },
+    ];
+    await dispatchTouchGesture(page, valuationPoints(50), valuationPoints(25));
+    await sleep(500);
+    if ((await readValuationState(page)).horizon !== 'full') {
+        failures.push('real valuation pinch did not select full horizon');
+    }
+
+    await swipeLeft(page);
+    await sleep(500);
+    const returnedRange = await readChartDateRange(page);
+    const after = await readPlotTimeLayout(page, 'contribution');
+    if (returnedRange.from !== null || returnedRange.to !== null) {
+        failures.push(`full range reset after valuation: ${JSON.stringify(returnedRange)}`);
+    }
+    if (!before || !after || before.minTime !== after.minTime || before.maxTime !== after.maxTime) {
+        failures.push(
+            `rendered full range changed after valuation: ${JSON.stringify({ before, after })}`
+        );
+    }
+    console.log(
+        `${failures.length === 0 ? 'PASS' : 'FAIL'} gesture-only full ↔ valuation full ↔ full${
+            failures.length ? ` — ${failures.join('; ')}` : ''
+        }`
+    );
+    return failures;
+}
+
 /** Every plot range × valuation horizon must survive a real two-way carousel trip. */
 async function checkCrossChartStateMatrix(page, symbol) {
     const rangeCases = await page.evaluate(async () => {
@@ -392,9 +470,9 @@ async function checkCrossChartStateMatrix(page, symbol) {
     const sameRange = (a, b) =>
         (a?.from || null) === (b?.from || null) && (a?.to || null) === (b?.to || null);
 
-    // Align the real carousel to Balance. Each iteration leaves it there.
-    await swipeLeft(page);
-    await sleep(500);
+    // This gesture-only reproduction aligns the carousel to Balance. Each
+    // setup-assisted matrix iteration below leaves it there as well.
+    failures.push(...(await checkGestureDrivenFullRoundTrip(page, symbol)));
     if ((await readActiveChart(page)) !== 'contribution') {
         failures.push('could not align the state matrix to the Balance chart');
     }

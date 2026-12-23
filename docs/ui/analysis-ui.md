@@ -56,7 +56,9 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       default, YTD, or custom) paired with either valuation horizon (`2y` or
       `full`), entering valuation preserves both states and returning restores
       the exact plot range. `make chart-mobile-check` enumerates all eight
-      pairings with real two-way swipes. On the plot pane, pinch/spread cycles
+      pairings with real two-way swipes and separately reproduces
+      full → valuation full → full using only real pinch/swipe gestures,
+      comparing the plot's rendered time layout before and after. On the plot pane, pinch/spread cycles
       `chartDateRange` through the 3-step ladder:
       all-time (`{ from: null, to: null }`) ↔ default
       (`INITIAL_CHART_DATE_RANGE`) ↔ YTD (`${year}-01-01` to `null`), one step
