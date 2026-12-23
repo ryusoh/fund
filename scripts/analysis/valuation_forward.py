@@ -15,6 +15,12 @@ from scripts.analysis.valuation_replay import _hash
 
 Row = dict[str, Any]
 CONTROLS = {"eps": "flat", "cash": "median"}
+# The driver imports this module before fetching filings. A shared checkout can
+# advance during collection while the running process keeps the original code.
+_MODEL = tuple(
+    (path.name, hashlib.sha256(path.read_bytes()).hexdigest())
+    for path in (Path(__file__), Path(__file__).with_name("valuation_drivers.py"))
+)
 
 
 def _key(symbol: str, end: str) -> str:
@@ -109,10 +115,7 @@ def _issue(
         "boundedIssuers": unknown,
         "predictions": predictions,
         "point": point,
-        "model": {
-            p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in (Path(__file__), Path(__file__).with_name("valuation_drivers.py"))
-        },
+        "model": dict(_MODEL),
     }
 
 

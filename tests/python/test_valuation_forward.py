@@ -1,6 +1,8 @@
 """Prospective annual research ledger with synthetic filings."""
 
 from datetime import datetime, timezone
+from hashlib import sha256
+from pathlib import Path
 
 import pytest
 
@@ -184,3 +186,14 @@ def test_gap_bounds_do_not_disable_unrelated_evidence():
     assert vf._weight(wins, "eps", "flat", {"A"}) == pytest.approx(4 / 7)
     losses = [{"symbol": s, "eps": {"adaptive": 1, "flat": 0}} for s in "ABC"]
     assert vf._weight(losses, "eps", "flat", {"D"}) == pytest.approx(3 / 8)
+
+
+def test_checkout_update_during_collection_preserves_model_hashes(tmp_path, monkeypatch):
+    sources = (Path(vf.__file__), Path(vf.__file__).with_name("valuation_drivers.py"))
+    expected = {path.name: sha256(path.read_bytes()).hexdigest() for path in sources}
+    read = Path.read_bytes
+    monkeypatch.setattr(
+        Path, "read_bytes", lambda path: b"new checkout" if path in sources else read(path)
+    )
+    run(tmp_path, "2024-02-02", TEST=issuer(filing(2023)))
+    assert records(tmp_path, "origins")[0]["model"] == expected
