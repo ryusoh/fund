@@ -58,10 +58,11 @@ def _timely(candidate: Record, generated: datetime, now: datetime) -> bool:
     return stamp.tzinfo is not None and now - timedelta(days=7) <= stamp <= generated
 
 
-def capture(data: Path, ledger: Path, now: datetime) -> Path:
+def capture(data: Path, ledger: Path, now: datetime, *, screen: Record | None = None) -> Path:
     """Create an exclusive daily vintage. The CLI always uses the current UTC clock."""
     analysis = data / "analysis"
-    screen = json.loads((analysis / "screener_public.json").read_text())
+    if screen is None:
+        screen = json.loads((analysis / "screener_public.json").read_text())
     day = now.date()
     generated = datetime.fromisoformat(screen["generatedAt"])
     if now.tzinfo is None or generated.tzinfo is None or generated > now:
