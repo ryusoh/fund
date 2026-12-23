@@ -291,3 +291,25 @@ def compute_brb_drawdown_bound(
             hi = midpoint
     lam_star = (lo + hi) / 2.0
     return min(1.0, max(0.0, math.exp(lam_star * math.log(1.0 - float(max_drawdown)))))
+
+
+def _resolve_balance_adjustments(
+    preferences: dict[str, Any], market: dict[str, Any], horizon_value: float
+) -> tuple[float, float] | None:
+    raw_dilution = preferences.get('dilutionRate', 0.0)
+    if raw_dilution is None or raw_dilution == '':
+        raw_dilution = 0.0
+    if not is_finite_number(raw_dilution) or not 0.0 <= float(raw_dilution) < 1.0:
+        return None
+    dilution_factor = (1.0 + float(raw_dilution)) ** horizon_value
+
+    raw_haircut = preferences.get('cashHaircut', 0.0)
+    raw_net_cash = market.get('netCashPerShare')
+    cash_credit = 0.0
+    if (
+        is_finite_number(raw_haircut)
+        and 0.0 < float(raw_haircut) <= 1.0
+        and is_finite_number(raw_net_cash)
+    ):
+        cash_credit = float(raw_net_cash) * float(raw_haircut)
+    return dilution_factor, cash_credit

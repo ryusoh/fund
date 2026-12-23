@@ -937,3 +937,27 @@ def test_street_price_target_renders_read_only_context_line() -> None:
     text = belief_gap.format_ticker_report(pt_rep)
     assert "Street 12m PT (read-only): $114.65 [$84.83-$151.69, n=38, +27.4% vs spot]" in text
     assert "| vs V_buy " in text and " / V_fair " in text
+
+
+def test_balance_adjusted_round_trip_and_geo_guard() -> None:
+    from scripts.analysis.sync_configs import _compute_scenario_metrics
+
+    cfg = _make_config()
+    prefs = cfg["model"]["preferences"]
+    prefs.update(dilutionRate=0.02, cashHaircut=0.5)
+    cfg["market"]["netCashPerShare"] = 12
+    result = belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {})
+    metrics = _compute_scenario_metrics(cfg)
+    assert metrics and result["valuation"]["expectedCagr"] == pytest.approx(metrics[1])
+    price = result["valuation"]["bands"]["buy"]
+    inv = belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {}, price_override=price)[
+        "priceInversions"
+    ][0]
+    assert inv["impliedBaseExitPe"] == pytest.approx(20)
+    assert inv["impliedBaseEpsCagr"] == pytest.approx(0.10)
+    assert (
+        belief_gap._classify_zone(99, dict(strongBuy=90, buy=100, fair=110), 0.05, 0.12, 0.06)
+        == "FAIR"
+    )
+    prefs["dilutionRate"] = -1
+    assert belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {})["valuation"] is None

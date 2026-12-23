@@ -13,7 +13,7 @@ import argparse
 import json
 import math
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -358,7 +358,7 @@ def apply_checkpoints(
         pid = str(item.get("id") or "")
         if not pid or pid in existing_ids:
             continue
-        preds.append(item)
+        preds.append({**item, "registered_date": datetime.now(timezone.utc).date().isoformat()})
         existing_ids.add(pid)
         added += 1
 

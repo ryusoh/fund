@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 import pytest
@@ -159,7 +160,9 @@ def test_extract_pit_ttm_eps_handles_stock_split_and_ytd_q4() -> None:
             }
         }
     }
-    pit = xbrl_fundamentals.extract_pit_ttm_eps(facts)
+    pit = xbrl_fundamentals.extract_pit_ttm_eps(
+        facts, split_events=xbrl_fundamentals._split_events("AVGO")
+    )
     assert pit == [
         {"d": "2024-02-20", "v": 1.0, "end": "2023-12-31", "form": "10-K"},
         {"d": "2025-02-20", "v": 1.6, "end": "2024-12-31", "form": "10-K"},
@@ -262,7 +265,9 @@ def test_extract_pit_ttm_eps_normalizes_unrestated_pre_split_quarters_and_multi_
         },
     ]
     facts = {"facts": {"us-gaap": {"EarningsPerShareDiluted": {"units": {"USD/shares": entries}}}}}
-    pit = xbrl_fundamentals.extract_pit_ttm_eps(facts)
+    pit = xbrl_fundamentals.extract_pit_ttm_eps(
+        facts, split_events=[(date(2021, 7, 20), 4), (date(2024, 6, 10), 10)]
+    )
     by_end = {pt["end"]: pt["v"] for pt in pit}
     # 2020 TTM = (8+12+16+20)/40 = 1.40
     assert by_end["2020-12-31"] == pytest.approx(1.4, abs=1e-4)
@@ -523,3 +528,58 @@ def test_extract_annual_fundamentals_skips_stale_capex_fcf() -> None:
     assert res["sbcAdjustedFcfPerShare"] is None
     assert res["fcfConversion"] is None
     assert res["fundamentalStability"]["fcf"] is None
+
+
+@pytest.mark.parametrize("revised", [1.8, 1.0, -1.0])
+def test_later_comparative_cannot_change_first_filing_or_infer_split(revised):
+    first = {
+        "form": "10-K",
+        "start": "2023-01-01",
+        "end": "2023-12-31",
+        "filed": "2024-02-01",
+        "val": 2.0,
+    }
+    rows = [first]
+    facts = {"facts": {"us-gaap": {"EarningsPerShareDiluted": {"units": {"USD/shares": rows}}}}}
+    before = xbrl_fundamentals.extract_pit_ttm_eps(facts)
+    rows.insert(0, {**first, "filed": "2025-02-01", "val": revised})
+    assert xbrl_fundamentals.extract_pit_ttm_eps(facts) == before
+    assert before[0]["v"] == 2.0
+
+
+def test_loss_interrupts_pe_until_positive_eps_returns():
+    prices = [{"d": f"2025-01-0{i}", "c": 10} for i in range(1, 8)]
+    eps = [{"d": "2025-01-01", "v": 1}, {"d": "2025-01-05", "v": -2}]
+    assert xbrl_fundamentals.compute_historical_multiples(prices, eps) is None
+    eps.append({"d": "2025-01-07", "v": 2})
+    result = xbrl_fundamentals.compute_historical_multiples(prices, eps)
+    assert result and result["sampleCount"] == 5
+    bands = xbrl_fundamentals.compute_pit_pe_reference_bands(prices, eps, min_samples=1)
+    assert [r["d"] for r in bands] == [p["d"] for p in prices[:4] + prices[-1:]]
+
+
+def test_explicit_split_ledger_only_applies_known_effective_events(tmp_path, monkeypatch):
+    path = tmp_path / "splits.csv"
+    monkeypatch.setattr(xbrl_fundamentals, "SPLITS_PATH", path)
+    path.write_text(
+        "Symbol,Split Date,Split Multiplier\nXYZ,2020-02-10,2\nXYZ,2100-01-01,3\nAAA,2021-01-01,4\n"
+    )
+    assert xbrl_fundamentals._split_events("XYZ") == [(date(2020, 2, 10), 2)]
+    with path.open("a") as handle:
+        handle.write("XYZ,2020-02-10,3\n")
+    with pytest.raises(ValueError, match="Invalid split ledger"):
+        xbrl_fundamentals._split_events("XYZ")
+
+
+def test_analysis_split_history_supplements_portfolio_ledger_once(tmp_path, monkeypatch):
+    events = xbrl_fundamentals._split_events
+    assert (date(2022, 7, 18), 20) in events("GOOG")
+    assert events("AVGO") == [(date(2024, 7, 15), 10)]
+    path = tmp_path / "splits.csv"
+    monkeypatch.setattr(xbrl_fundamentals, "SPLITS_PATH", path)
+    header = "Symbol,Split Date,Split Multiplier\n"
+    path.write_text(header + "AVGO,2024-07-15,10\n")
+    assert events("AVGO") == [(date(2024, 7, 15), 10)]
+    path.write_text(header + "AVGO,2024-07-15,2\n")
+    with pytest.raises(ValueError, match="Conflicting split"):
+        events("AVGO")

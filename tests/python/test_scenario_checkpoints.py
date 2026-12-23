@@ -146,6 +146,9 @@ def test_build_quarterly_checkpoints_and_apply_idempotency(tmp_path: Path) -> No
 
     stored = json.loads((analysis_dir / "X.json").read_text(encoding="utf-8"))
     assert len(stored["predictions"]) == 8
+    assert all(
+        p.get("registered_date") for p in stored["predictions"] if p["id"].startswith("checkpoint:")
+    )
 
 
 def test_quarter_end_as_of_advances_to_the_next_quarter() -> None:
@@ -182,6 +185,9 @@ def test_main_prints_json_and_apply_flag(
     _ = capsys.readouterr()
     stored = json.loads((analysis_dir / "X.json").read_text(encoding="utf-8"))
     assert len(stored["predictions"]) == 8
+    assert all(
+        p.get("registered_date") for p in stored["predictions"] if p["id"].startswith("checkpoint:")
+    )
 
 
 def test_refresh_replaces_unresolved_checkpoints_and_keeps_resolved_and_custom(

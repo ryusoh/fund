@@ -1,6 +1,6 @@
 """SEC EDGAR XBRL fundamentals: point-in-time TTM EPS, owner earnings & multiple bands.
 
-Extracts filing-date-stamped TTM diluted EPS (zero look-ahead bias), annual
+Extracts filing-date-stamped TTM diluted EPS, annual
 FCF / SBC-adjusted FCF / diluted share-count drift, 0-100 fundamental stability
 scores, and historical P/E distribution bands from SEC EDGAR ``companyfacts``
 JSON. Live fetches are strictly fail-open when ``SEC_USER_AGENT`` is unset or
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
 import json
 import logging
 import math
@@ -138,6 +139,7 @@ def _parse_period_entries(
                 "filed": filed_key,
                 "_latestFiled": filed_key,
                 "origVal": val,
+                "origForm": form,
                 "val": val,
                 "form": form,
                 "_startDate": start_d,
@@ -149,6 +151,7 @@ def _parse_period_entries(
         if filed_key < prev["filed"]:
             prev["filed"] = filed_key
             prev["origVal"] = val
+            prev["origForm"] = form
         if filed_key >= prev["_latestFiled"]:
             prev["_latestFiled"] = filed_key
             prev["val"] = val
@@ -166,69 +169,51 @@ def _dedup_by_filed(points: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(by_filed.values(), key=lambda row: row["d"])
 
 
-def _detect_split_events(rows: list[dict[str, Any]]) -> list[tuple[str, float]]:
-    """Detect stock-split events (pre_cutoff_filed_date, factor) from restated rows."""
-    observations: list[tuple[str, str, float, int]] = []
-    for row in rows:
-        orig_val = float(row["origVal"])
-        latest_val = float(row["val"])
-        pre_filed = str(row["filed"])
-        post_filed = str(row["_latestFiled"])
-        if pre_filed >= post_filed or orig_val == 0.0 or latest_val == 0.0:
-            continue
-        if (orig_val > 0) != (latest_val > 0):
-            continue
-        ratio = latest_val / orig_val
-        if ratio <= 0.55 or ratio >= 1.8:
-            span = (date.fromisoformat(post_filed) - date.fromisoformat(pre_filed)).days
-            observations.append((pre_filed, post_filed, ratio, span))
+SPLITS_PATH = Path(__file__).resolve().parents[2] / "data" / "split_history.csv"
 
-    observations.sort(key=lambda obs: (obs[3], obs[0], obs[1]))
-    clusters: list[dict[str, Any]] = []
-    for pre_f, post_f, ratio, _span in observations:
-        matched = None
-        for cl in clusters:
-            if max(pre_f, cl["pre"]) < min(post_f, cl["post"]):
-                cl_ratio = statistics.median(cl["ratios"])
-                if 0.9 <= (ratio / cl_ratio) <= 1.1:
-                    matched = cl
-                    break
-        if matched is not None:
-            matched["pre"] = max(matched["pre"], pre_f)
-            matched["post"] = min(matched["post"], post_f)
-            matched["ratios"].append(ratio)
-            continue
 
-        contained = [
-            statistics.median(cl["ratios"])
-            for cl in clusters
-            if pre_f <= cl["pre"] and cl["post"] <= post_f
-        ]
-        if len(contained) >= 2:
-            product = math.prod(contained)
-            if 0.9 <= (ratio / product) <= 1.1:
+# First split-adjusted trading dates for issuer EPS outside the portfolio ledger.
+# https://www.sec.gov/Archives/edgar/data/1288776/000128877614000040/goog10-qq12014.htm
+# https://abc.xyz/investor/faqs-and-general-information/default.aspx
+# https://investors.broadcom.com/static-files/e90fe911-25c9-47eb-afbe-8e763b71eb64
+_ALPHABET_SPLITS = ((date(2014, 4, 3), 2.0), (date(2022, 7, 18), 20.0))
+_ISSUER_SPLITS = {
+    "GOOG": _ALPHABET_SPLITS,
+    "GOOGL": _ALPHABET_SPLITS,
+    "AVGO": ((date(2024, 7, 15), 10.0),),
+}
+
+
+def _split_events(symbol: str) -> list[tuple[date, float]]:
+    """Only documented corporate actions can change the original EPS share basis."""
+    events: dict[date, float] = {}
+    with SPLITS_PATH.open(encoding="utf-8", newline="") as handle:
+        for item in csv.DictReader(handle):
+            if item["Symbol"].strip().upper() != symbol:
                 continue
-        clusters.append({"pre": pre_f, "post": post_f, "ratios": [ratio]})
-
-    events = [(str(cl["pre"]), float(statistics.median(cl["ratios"]))) for cl in clusters]
-    events.sort(key=lambda item: item[0])
-    return events
+            effective = date.fromisoformat(item["Split Date"])
+            multiplier = float(item["Split Multiplier"])
+            if not math.isfinite(multiplier) or multiplier <= 0 or effective in events:
+                raise ValueError(f"Invalid split ledger for {symbol} on {effective}")
+            if effective <= date.today():
+                events[effective] = multiplier
+    for effective, multiplier in _ISSUER_SPLITS.get(symbol, ()):
+        if effective <= date.today() and events.setdefault(effective, multiplier) != multiplier:
+            raise ValueError(f"Conflicting split for {symbol} on {effective}")
+    return sorted(events.items())
 
 
 def _apply_split_adjustments(
-    rows: list[dict[str, Any]], split_events: list[tuple[str, float]]
+    rows: list[dict[str, Any]], split_events: list[tuple[date, float]]
 ) -> None:
-    """Scale each row's latest val to post-split basis using cumulative split events."""
-    if not split_events:
-        return
+    """Normalize first-filed values only, without backdating later accounting revisions."""
     for row in rows:
-        latest_filed = str(row["_latestFiled"])
-        factor = 1.0
-        for pre_cutoff, ratio in split_events:
-            if latest_filed <= pre_cutoff:
-                factor *= ratio
-        if factor != 1.0:
-            row["val"] = float(row["val"]) * factor
+        filed = date.fromisoformat(row["filed"])
+        factor = math.prod(
+            multiplier for effective, multiplier in split_events if filed < effective
+        )
+        row["val"] = row["origVal"] / factor
+        row["form"] = row["origForm"]
 
 
 def _build_ytd_ttm_eps(
@@ -267,7 +252,7 @@ def _build_ytd_ttm_eps(
             continue
         ttm_val = float(ann_prev["val"]) + float(curr["val"]) - float(ytd_prev["val"])
         by_end[curr["end"]] = {
-            "d": curr["filed"],
+            "d": max(curr["filed"], ann_prev["filed"], ytd_prev["filed"]),
             "v": round(ttm_val, 4),
             "end": curr["end"],
             "form": curr["form"],
@@ -295,7 +280,9 @@ def _build_quarterly_ttm_eps(quarters: list[dict[str, Any]]) -> list[dict[str, A
     return points
 
 
-def extract_pit_ttm_eps(companyfacts: dict[str, Any]) -> list[dict[str, Any]]:
+def extract_pit_ttm_eps(
+    companyfacts: dict[str, Any], *, split_events: list[tuple[date, float]] | None = None
+) -> list[dict[str, Any]]:
     """Build split-adjusted, filing-date-stamped TTM diluted EPS from companyfacts."""
     entries = _fact_entries(companyfacts, EPS_CONCEPTS, ("USD/shares",))
     if not entries:
@@ -313,7 +300,7 @@ def extract_pit_ttm_eps(companyfacts: dict[str, Any]) -> list[dict[str, Any]]:
         entries, allowed_forms=QUARTERLY_FORMS, min_days=75, max_days=105
     )
 
-    split_events = _detect_split_events(annuals + ytd_rows + quarters)
+    split_events = split_events or []
     _apply_split_adjustments(annuals, split_events)
     _apply_split_adjustments(ytd_rows, split_events)
     _apply_split_adjustments(quarters, split_events)
@@ -590,7 +577,6 @@ def compute_historical_multiples(
             if isinstance(item, dict)
             and isinstance(item.get("d"), str)
             and _to_finite(item.get("v")) is not None
-            and float(item["v"]) > 0
         ),
         key=lambda pair: pair[0],
     )
@@ -618,7 +604,7 @@ def compute_historical_multiples(
         if current_eps is not None and current_eps > 0:
             pe_series.append(close / current_eps)
 
-    if len(pe_series) < 4:
+    if len(pe_series) < 4 or current_eps is None or current_eps <= 0:
         return None
 
     latest_pe = pe_series[-1]
@@ -634,16 +620,14 @@ def compute_historical_multiples(
     }
 
 
-def _parse_dated_positive_series(
-    rows: list[dict[str, Any]], value_key: str
-) -> list[tuple[date, float]]:
+def _parse_dated_series(rows: list[dict[str, Any]], value_key: str) -> list[tuple[date, float]]:
     parsed: list[tuple[date, float]] = []
     for item in rows:
         if not isinstance(item, dict):
             continue
         day = _parse_iso_day(item.get("d"))
         val = _to_finite(item.get(value_key))
-        if day is not None and val is not None and val > 0:
+        if day is not None and val is not None and (value_key == "v" or val > 0):
             parsed.append((day, val))
     parsed.sort(key=lambda pair: pair[0])
     return parsed
@@ -660,8 +644,8 @@ def compute_pit_pe_reference_bands(
     max_pe: float = 200.0,
 ) -> list[dict[str, Any]]:
     """Compute strictly backward-looking rolling/expanding P/E reference bands."""
-    eps_points = _parse_dated_positive_series(pit_eps, "v")
-    price_points = _parse_dated_positive_series(prices, "c")
+    eps_points = _parse_dated_series(pit_eps, "v")
+    price_points = _parse_dated_series(prices, "c")
     if not eps_points or not price_points:
         return []
 
@@ -734,7 +718,7 @@ def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> di
 
     if not isinstance(companyfacts, dict):
         return None
-    pit_eps = extract_pit_ttm_eps(companyfacts)
+    pit_eps = extract_pit_ttm_eps(companyfacts, split_events=_split_events(sym))
     annuals = extract_annual_fundamentals(companyfacts)
     return {
         "symbol": sym,

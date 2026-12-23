@@ -345,6 +345,7 @@ describe('decisionChart (WO4)', () => {
             ],
             eps: [
                 { d: '2025-06-30', v: 15 },
+                { d: '2025-12-01', v: -1 },
                 { d: '2026-06-30', v: 19.39 },
             ],
         };
@@ -375,6 +376,7 @@ describe('decisionChart (WO4)', () => {
         const pastHit = resolveCrosshairHit(geo.plotLeft + 20, geo);
         expect(pastHit.side).toBe('past');
         expect(pastHit.unit).toBe('closePrice');
+        expect(geo.pastPoints[1].bands).toBeNull();
         expect(pastHit.priceBasis).toBe('legacyClose');
         expect(pastHit.priceBasisVerified).toBe(false);
         expect(pastHit.epsPointInTimeCertified).toBe(false);
@@ -662,6 +664,7 @@ describe('decisionChart (WO4)', () => {
             ],
             eps: [
                 { d: '2025-06-30', v: 15 },
+                { d: '2025-12-01', v: -1 },
                 { d: '2026-06-30', v: 19.39 },
             ],
         };

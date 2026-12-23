@@ -70,8 +70,18 @@ def test_decision_attribution_joins_splits_sizing_and_factors(
     (root_data / "historical_prices.json").write_text(
         json.dumps(
             {
-                "ANET": {"2025-01-10": 100.0, "2026-06-01": 220.0, "2026-12-09": 200.0},
-                "VT": {"2025-01-10": 100.0, "2026-06-01": 105.0, "2026-12-09": 110.0},
+                "ANET": {
+                    "2025-01-10": 100.0,
+                    "2026-01-12": 200.0,
+                    "2026-06-01": 220.0,
+                    "2026-12-09": 200.0,
+                },
+                "VT": {
+                    "2025-01-10": 100.0,
+                    "2026-01-12": 110.0,
+                    "2026-06-01": 105.0,
+                    "2026-12-09": 110.0,
+                },
             }
         ),
         encoding="utf-8",
@@ -82,13 +92,14 @@ def test_decision_attribution_joins_splits_sizing_and_factors(
         [["ANET", "2025-06-01", "2:1", "2.0", "2-for-1"]],
     )
     # Fill 1: pre-split Buy at $200 (-> $100 post-split) with explicit decision_id -> +100% vs VT +10%
-    # Fill 2: Sell near TRIM journal entry (+/-14d) at $220 -> avoided -9.1% vs VT -4.8%
-    # Fill 3: unlinked Buy at $190 -> +5.3%
+    # Fill 2: Sell following TRIM without a mature 365-day horizon
+    # Fill 3: unlinked Buy
     _write_csv(
         root_data / "transactions.csv",
         ["Trade Date", "Order Type", "Security", "Quantity", "Executed Price", "Decision ID"],
         [
             ["01/10/2025", "Buy", "ANET", "10", "200.0", "anet-dec-1"],
+            ["01/10/2025", "Buy", "ANET", "5", "210.0", "anet-dec-1"],
             ["06/03/2026", "Sell", "ANET", "2", "220.0", ""],
             ["11/01/2026", "Buy", "ANET", "1", "190.0", ""],
         ],
@@ -173,11 +184,14 @@ def test_decision_attribution_joins_splits_sizing_and_factors(
     )
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["byMatchMode"]["explicit"]["count"] == 1
+    assert payload["byMatchMode"]["explicit"]["count"] == 2
+    assert payload["trackedFillCount"] == 4
+    assert payload["summary"]["count"] == 1
+    assert payload["summary"]["avgSelectionSpread"] == 0.9
     assert payload["byMatchMode"]["date_window"]["count"] == 1
     assert payload["byMatchMode"]["unlinked"]["count"] == 1
     assert payload["fills"][0]["adjustedPrice"] == pytest.approx(100.0, abs=1e-4)
-    assert payload["fills"][0]["excessReturnVsVt"] == pytest.approx(0.90, abs=1e-4)
+    assert payload["fills"][0]["selectionSpread"] == pytest.approx(0.90, abs=1e-4)
     assert payload["sizingDiscipline"]["trimOrExitCount"] == 1
     assert payload["sizingDiscipline"]["capOverrideCount"] == 1
     assert payload["factorContext"]["model"] == "Buffett-6 (FKP)"
@@ -211,3 +225,48 @@ def test_decision_attribution_edge_helpers(tmp_path: Path) -> None:
         == []
     )
     assert decision_attribution._summarize_fill_group([])["scoredCount"] == 0
+
+
+def test_date_only_matches_require_prior_compatible_unique_decisions() -> None:
+    day = decision_attribution._parse_date("2026-05-01")
+    fill = {"ticker": "X", "side": "Buy", "tradeDate": day}
+
+    def match(*entries: tuple[str, str, str], decision_id: str | None = None) -> str:
+        ids, ticks = decision_attribution._collect_journal_index(
+            {
+                "X": {
+                    "decision_journal": [
+                        {"decision_id": key, "date": dt, "action": act} for key, dt, act in entries
+                    ]
+                }
+            }
+        )
+        return decision_attribution._match_fill_to_decision(
+            {**fill, "decisionId": decision_id}, ids, ticks
+        )[1]
+
+    earlier = ("d", "2026-04-30", "BUY")
+    assert match(earlier, decision_id="d") == "explicit"
+    assert match(earlier, decision_id="unknown") == "unlinked"
+    assert match(earlier, earlier, decision_id="d") == "unlinked"
+    assert match(earlier, earlier) == "unlinked"
+    assert match(("d", "2026-04-30", "SELL"), decision_id="d") == "unlinked"
+    for dt in ("2026-05-01", "2026-05-02"):
+        assert match(("d", dt, "BUY"), decision_id="d") == "unlinked"
+        assert match(("d", dt, "BUY")) == "unlinked"
+
+
+def test_benchmark_identity_common_horizon_and_sell_reallocation() -> None:
+    from datetime import date
+
+    day, end = date(2025, 1, 10), date(2026, 1, 12)
+    buy = {"tradeDate": day, "side": "Buy", "adjustedPrice": 999}
+    benchmark = {day: 90.0, date(2026, 1, 10): 100.0, end: 99.0}
+    a, b, d = decision_attribution._matched_returns(buy, benchmark, benchmark)
+    assert a == b and d == end
+    assert decision_attribution._matched_returns(buy, {day: 120.0}, benchmark) == (None, None, None)
+    assert decision_attribution._matched_returns(buy, {}, benchmark) == (None, None, None)
+    a, b, d = decision_attribution._matched_returns(
+        {**buy, "side": "Sell"}, {day: 120.0, end: 60.0}, benchmark
+    )
+    assert a == pytest.approx(0.1) and b == pytest.approx(-0.5) and d == end

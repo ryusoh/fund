@@ -309,6 +309,7 @@ def test_cli_write_and_github_out_roundtrip(tmp_path: Path) -> None:
     assert code == 0
     saved = json.loads((analysis_dir / "alerts.json").read_text(encoding="utf-8"))
     state = json.loads((gh_out / "state.json").read_text(encoding="utf-8"))
+    assert len(saved["valuationDigest"]) == 64
     assert state["activeCount"] == len(saved["alerts"])
     assert state["shouldComment"] is True
     assert state["hasDigest"] is True  # PRED_OVERDUE:anet-past
@@ -400,7 +401,15 @@ def test_evaluate_calibration_alerts_low_n_rot_and_well_calibrated() -> None:
     small_configs = {
         "ANET": {
             "predictions": [
-                {"id": f"p{i}", "probability": 0.90, "resolved": True, "outcome": False}
+                {
+                    "id": f"p{i}",
+                    "probability": 0.90,
+                    "registered_date": "2025-01-01",
+                    "outcome_available_date": "2025-02-01",
+                    "resolved_date": "2025-02-02",
+                    "resolved": True,
+                    "outcome": False,
+                }
                 for i in range(9)
             ]
         }
@@ -409,7 +418,16 @@ def test_evaluate_calibration_alerts_low_n_rot_and_well_calibrated() -> None:
 
     # Well-calibrated N=10 -> no alert.
     clean_preds = [
-        {"id": f"c{i}", "probability": 0.80, "resolved": True, "outcome": i < 8} for i in range(10)
+        {
+            "id": f"c{i}",
+            "probability": 0.80,
+            "registered_date": "2025-01-01",
+            "outcome_available_date": "2025-02-01",
+            "resolved_date": "2025-02-02",
+            "resolved": True,
+            "outcome": i < 8,
+        }
+        for i in range(10)
     ]
     assert (
         risk_alerts.evaluate_calibration_alerts({"GOOG": {"predictions": clean_preds}}, policy)
@@ -418,7 +436,16 @@ def test_evaluate_calibration_alerts_low_n_rot_and_well_calibrated() -> None:
 
     # High overconfidence + negative BSS at N=10 -> fires ticker + PORTFOLIO CALIBRATION_ROT.
     rot_preds = [
-        {"id": f"r{i}", "probability": 0.85, "resolved": True, "outcome": False} for i in range(10)
+        {
+            "id": f"r{i}",
+            "probability": 0.85,
+            "registered_date": "2025-01-01",
+            "outcome_available_date": "2025-02-01",
+            "resolved_date": "2025-02-02",
+            "resolved": True,
+            "outcome": False,
+        }
+        for i in range(10)
     ]
     alerts = risk_alerts.evaluate_calibration_alerts({"ANET": {"predictions": rot_preds}}, policy)
     by_id = {a["id"]: a for a in alerts}
@@ -901,3 +928,14 @@ def test_parameter_table_renders_two_stage_tpeg_and_md_drift(tmp_path: Path) -> 
     assert "`32.0x` (`3.62!`)" in md
     assert "MD_DRIFT" in md
     assert "$" not in md
+
+
+def test_stale_marks_suppress_opportunities_only() -> None:
+    alerts = [{"ticker": "A", "severity": s} for s in ("WARN", "OPPORTUNITY")]
+    configs: dict[str, Any] = {"A": {"market": {"marketDataUpdatedAt": "2026-12-10T12:00:00Z"}}}
+    assert (
+        risk_alerts._filter_stale_opportunities(alerts, configs, datetime.date(2026, 12, 11))
+        == alerts
+    )
+    filtered = risk_alerts._filter_stale_opportunities(alerts, configs, datetime.date(2026, 12, 19))
+    assert filtered[0] == alerts[0] and filtered[1]["id"] == "STALE_MARK:A"

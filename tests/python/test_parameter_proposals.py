@@ -670,3 +670,56 @@ def test_cli_apply_non_interactive_and_flag_guards(
     assert "sync_configs --ticker ANET" in txt
     updated = json.loads((analysis_dir / "ANET.json").read_text(encoding="utf-8"))
     assert updated["model"]["preferences"]["horizon"] == 7
+
+
+def test_prediction_surprise_sign_chronology_and_eligibility(tmp_path: Path) -> None:
+    pred = {
+        "registered_date": "2025-03-02",
+        "outcome_available_date": "2025-03-03",
+        "resolved_date": "2025-03-05",
+        "direction": "bearish",
+        "resolved": True,
+        "outcome": True,
+        "probability": 0.2,
+    }
+
+    def tilt(row: dict[str, Any]) -> float:
+        return parameter_proposals._compute_evidence_and_checkpoint_tilt(
+            {"predictions": [row]}, tmp_path / "absent", date(2025, 3, 5)
+        )[0]
+
+    assert tilt(pred) == pytest.approx(-0.28)
+    assert tilt(
+        {**pred, "direction": "bullish", "outcome": False, "probability": 0.8}
+    ) == pytest.approx(-0.28)
+    assert tilt({**pred, "direction": None}) == 0
+    assert tilt({**pred, "resolved_date": "2025-03-06"}) == 0
+    assert tilt({**pred, "id": "checkpoint:X"}) == 0
+
+
+def test_component_stability_dampens_consensus_and_future_evidence_is_hidden() -> None:
+    low = {"revenue": 50, "netIncome": 10, "fcf": None}
+    assert parameter_proposals._stability_score(low) == 30
+    assert parameter_proposals._stability_score({}) is None
+    near, _, _ = parameter_proposals._propose_base_stage1(
+        {"growth": {"epsCagr": 0.1}},
+        1.0,
+        5,
+        {"implied2yCagr": 0.3, "streetWeight": 0.5, "analysts": 6},
+        {},
+        {"market": {"fundamentalStability": low}},
+    )
+    assert near == pytest.approx(0.175)
+    assert not parameter_proposals._visible_evidence(
+        {"date": "2025-02-01", "valid_from": "2025-04-10"}, date(2025, 4, 9)
+    )
+
+
+def test_evidence_cutoff_before_later_supersession():
+    from datetime import date
+
+    from scripts.analysis.parameter_proposals import _visible_evidence
+
+    record = {"date": "2026-01-01", "valid_to": "2026-02-01"}
+    assert _visible_evidence(record, date(2026, 1, 3))
+    assert not _visible_evidence(record, date(2026, 2, 1))

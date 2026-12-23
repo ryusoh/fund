@@ -169,9 +169,12 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
 - **Left side (Past — `data/analysis/<SYM>.history.json`, weekly closes
   `auto_adjust=False`):**
     - _Mode 0 (`pit-valuation`, default when `valuationHistory` exists):_ Renders
-      true point-in-time historical iso-CAGR bands (`strongBuy`, `buy`, `fair`,
+      recorded daily iso-CAGR bands (`strongBuy`, `buy`, `fair`,
       `sell`) backfilled by `scripts/analysis/sync_configs.py` from git history
-      of `data/analysis/<SYM>.json` plus live sync snapshots. Step-holds each
+      of `data/analysis/<SYM>.json` plus live sync snapshots. Legacy backfills
+      use current formulas and cannot certify old decisions. Sync keeps the first
+      daily snapshot once frozen and writes corrections separately under
+      `restatedValuationHistory`. The chart uses `valuationHistory`. Step-holds each
       recorded valuation starting at the first tracked thesis date (never
       fabricating bands before tracking began; crosshair reports `Untracked`
       prior to `valuationHistory[0].d`, and omits past band polygons when

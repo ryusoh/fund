@@ -22,11 +22,19 @@ from typing import Any
 import numpy as np
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
-from scripts.analysis.belief_gap import _compute_portfolio_weights, load_analysis_universe
+from scripts.analysis.belief_gap import (
+    _active_scenarios,
+    _compute_portfolio_weights,
+    _extract_model_inputs,
+    _resolve_effective_price,
+    load_analysis_universe,
+)
 from scripts.analysis.kelly_math import (
     DEFAULT_DRAWDOWN_TOLERANCE,
     DEFAULT_MAX_DRAWDOWN,
+    compute_residual_volatility,
     is_finite_number,
+    solve_gh7_kelly,
 )
 from scripts.analysis.sync_configs import _compute_scenario_metrics
 
@@ -562,59 +570,101 @@ def _weighted_avg_corr(daily_returns: np.ndarray, weights: np.ndarray) -> float 
     return (num / den) if den > 0.0 else None
 
 
+def _mark_universe(
+    configs: dict[str, dict[str, Any]],
+    fund_prices: dict[str, Any],
+    holdings: dict[str, Any],
+) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """Value positions and scenarios at the same override, close or snapshot mark."""
+    marked = {}
+    sources = {}
+    for sym, cfg in configs.items():
+        price, source = _resolve_effective_price(cfg, fund_prices, False)
+        sources[sym] = source
+        marked[sym] = {**cfg, "market": {**(cfg.get("market") or {}), "price": price}}
+    positions = holdings or {sym: cfg.get("position") or {} for sym, cfg in configs.items()}
+    for sym, details in positions.items():
+        raw = details.get("shares") if isinstance(details, dict) else None
+        if raw is None:
+            if holdings:
+                raise ValueError(f"Missing shares for {sym}")
+            continue
+        try:
+            shares = float(raw)
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid shares for {sym}") from None
+        if not math.isfinite(shares) or shares < 0 or isinstance(raw, bool):
+            raise ValueError(f"Invalid long-only shares for {sym}")
+        if shares > 0 and sources.get(sym.upper(), "unavailable") == "unavailable":
+            raise ValueError(f"Missing config or price for held position {sym}")
+    return marked, sources
+
+
 def _select_active_tickers(
     configs: dict[str, dict[str, Any]],
     current_weights: dict[str, float],
-    historical_prices: dict[str, Any],
     explicit_tickers: list[str] | None,
-) -> tuple[list[str], list[float], list[float], list[float | None]]:
-    from scripts.analysis.kelly_math import solve_gh7_kelly
-
-    candidates = explicit_tickers or sorted(sym for sym, w in current_weights.items() if w > 0.0)
-    selected: list[str] = []
+) -> tuple[list[str], list[float], list[float], list[float], dict[str, float]]:
+    held = {sym for sym, weight in current_weights.items() if weight > 0}
+    selected = explicit_tickers or sorted(held)
+    if len(set(selected)) != len(selected):
+        raise ValueError("Duplicate tickers would count a position twice")
+    missing = held.difference(selected)
+    if missing:
+        raise ValueError(f"Held tickers omitted from comparison: {', '.join(sorted(missing))}")
     target_cagrs: list[float] = []
     max_weights: list[float] = []
-    half_kellys: list[float | None] = []
-
-    for sym in candidates:
-        cfg = configs.get(sym)
-        if cfg is None or sym not in historical_prices:
-            continue
+    scaled_kellys: list[float] = []
+    scales = {}
+    for sym in selected:
+        if sym not in configs:
+            raise ValueError(f"At least one symbol lacks an analysis configuration: {sym}")
+        cfg = configs[sym]
         metrics = _compute_scenario_metrics(cfg)
         if metrics is None:
-            continue
+            raise ValueError(f"Invalid scenario valuation for {sym}")
         _, expected_cagr, scenario_returns = metrics
-        prefs = (cfg.get("model") or {}).get("preferences") or {}
-        overrides = prefs.get("overrides") or {}
-        risk = cfg.get("risk") or {}
-        sigma = overrides.get("volatility", risk.get("volatility"))
-        rf = float(prefs.get("riskFreeRate", 0.04))
-        kelly_scale = float(prefs.get("kellyScale", 0.5))
-        fk = solve_gh7_kelly(scenario_returns, sigma, rf)
-        hk = (fk * kelly_scale) if fk is not None else None
-        w_max_raw = ((cfg.get("position") or {}).get("constraints") or {}).get("maxWeight", 0.3)
-        w_max = float(w_max_raw) if is_finite_number(w_max_raw) and float(w_max_raw) >= 0 else 0.3
-
-        selected.append(sym)
+        inputs = _extract_model_inputs(cfg, cfg["market"]["price"])
+        residual = compute_residual_volatility(inputs["volatility"], scenario_returns)
+        full = solve_gh7_kelly(scenario_returns, residual, inputs["riskFreeRate"])
+        if full is None or inputs["kellyScale"] < 0:
+            raise ValueError(f"Invalid volatility or Kelly parameters for {sym}")
+        scales[sym] = inputs["kellyScale"]
         target_cagrs.append(expected_cagr)
-        max_weights.append(w_max)
-        half_kellys.append(hk)
-    return selected, target_cagrs, max_weights, half_kellys
+        max_weights.append(inputs["maxWeight"])
+        scaled_kellys.append(full * scales[sym])
+    return selected, target_cagrs, max_weights, scaled_kellys, scales
 
 
-def _normalize_half_kelly_vector(
-    half_kellys: list[float | None],
+def _forecast_sensitivity(
+    daily_returns: np.ndarray,
+    cagrs: list[float],
+    weights: np.ndarray,
+    risk_free_rate: float,
+    max_drawdown: float,
+) -> list[dict[str, float]]:
+    """Stress annual risky drifts while retaining the original capped BRB portfolio."""
+    rows = []
+    for haircut in (0.01, 0.03, 0.05):
+        stressed = [cagr - haircut for cagr in cagrs]
+        if min(stressed) <= -1:
+            break
+        gross = build_recentered_gross_returns(daily_returns, stressed, risk_free_rate)
+        bound = compute_portfolio_brb_bound(gross, weights, max_drawdown)
+        rows.append({"annualHaircut": haircut, "initialWealthLossBound": round(bound, 6)})
+    return rows
+
+
+def _normalize_scaled_kelly_vector(
+    scaled_kellys: list[float],
     max_weights: list[float],
 ) -> np.ndarray:
     raw = np.array(
-        [
-            min(float(hk), w_max) if hk is not None and hk > 0.0 else 0.0
-            for hk, w_max in zip(half_kellys, max_weights, strict=True)
-        ],
+        [min(hk, w_max) for hk, w_max in zip(scaled_kellys, max_weights, strict=True)],
         dtype=np.float64,
     )
     total = float(np.sum(raw))
-    vec = np.zeros(len(half_kellys) + 1, dtype=np.float64)
+    vec = np.zeros(len(scaled_kellys) + 1, dtype=np.float64)
     if total > 1.0:
         vec[:-1] = raw / total
         vec[-1] = 0.0
@@ -626,51 +676,44 @@ def _normalize_half_kelly_vector(
 
 def _extract_ticker_macro_profile(
     cfg: dict[str, Any],
-) -> tuple[float, float, dict[str, tuple[float, float]]] | None:
+) -> tuple[float, dict[str, float]]:
     metrics = _compute_scenario_metrics(cfg)
     if metrics is None:
-        return None
-    exp_mult, exp_cagr, scen_returns = metrics
-    prefs = (cfg.get("model") or {}).get("preferences") or {}
-    horizon = float(prefs.get("horizon") or 5.0)
-    active = [
-        s
-        for s in (cfg.get("scenarios") or [])
-        if isinstance(s, dict) and not str(s.get("name") or "").startswith("RETIRED")
-    ]
-    by_state: dict[str, tuple[float, float]] = {}
-    for scen, (_prob, r_ann) in zip(active, scen_returns, strict=False):
+        raise ValueError(f"Missing stress valuation for {cfg.get('symbol')}")
+    _, exp_cagr, scen_returns = metrics
+    by_state: dict[str, float] = {}
+    for scen, (_prob, r_ann) in zip(_active_scenarios(cfg), scen_returns, strict=True):
         raw_state = scen.get("macroState")
         if isinstance(raw_state, str) and raw_state.strip():
-            state = raw_state.strip()
-            by_state[state] = (r_ann, (1.0 + r_ann) ** horizon)
-    return exp_mult, exp_cagr, by_state
+            by_state[raw_state.strip()] = r_ann
+    return exp_cagr, by_state
 
 
 def _eval_weighted_stress(
     weights_dict: dict[str, float],
     cash_weight: float,
     selected: list[str],
-    profiles: dict[str, tuple[float, float, dict[str, tuple[float, float]]]],
+    profiles: dict[str, tuple[float, dict[str, float]]],
     macro_state: str,
     risk_free_rate: float,
 ) -> dict[str, float]:
     cash_mult_5y = (1.0 + risk_free_rate) ** 5.0
     base_5y = cash_weight * cash_mult_5y
-    stressed_1y = cash_weight * risk_free_rate
+    weighted_cagr = cash_weight * risk_free_rate
     stressed_5y = cash_weight * cash_mult_5y
     for sym in selected:
         w = float(weights_dict.get(sym, 0.0))
-        exp_mult, exp_cagr, by_state = profiles[sym]
-        r_1y, mult_5y = by_state.get(macro_state, (exp_cagr, exp_mult))
-        base_5y += w * exp_mult
-        stressed_1y += w * r_1y
-        stressed_5y += w * mult_5y
+        exp_cagr, by_state = profiles[sym]
+        state_cagr = by_state.get(macro_state, exp_cagr)
+        base_5y += w * (1.0 + exp_cagr) ** 5
+        weighted_cagr += w * state_cagr
+        stressed_5y += w * (1.0 + state_cagr) ** 5
     dd_vs_base = (stressed_5y / base_5y - 1.0) if base_5y > 0 else 0.0
     return {
-        "stressedReturn1y": round(stressed_1y, 4),
+        "baselineMultiple5y": round(base_5y, 4),
+        "weightedStateCagr": round(weighted_cagr, 4),
         "stressedMultiple5y": round(stressed_5y, 4),
-        "drawdownVsBaseline5y": round(dd_vs_base, 4),
+        "changeVsBaseline5y": round(dd_vs_base, 4),
     }
 
 
@@ -682,17 +725,12 @@ def compute_macro_state_stress(
     risk_free_rate: float = 0.04,
 ) -> list[dict[str, Any]]:
     """Stress-test current and jointBrbCapped weights across shared discrete macroState regimes."""
-    profiles: dict[str, tuple[float, float, dict[str, tuple[float, float]]]] = {}
+    profiles: dict[str, tuple[float, dict[str, float]]] = {}
     state_members: dict[str, list[str]] = {}
     for sym in selected:
-        cfg = configs.get(sym)
-        if not isinstance(cfg, dict):
-            continue
-        prof = _extract_ticker_macro_profile(cfg)
-        if prof is None:
-            continue
+        prof = _extract_ticker_macro_profile(configs[sym])
         profiles[sym] = prof
-        for state in prof[2]:
+        for state in prof[1]:
             state_members.setdefault(state, []).append(sym)
 
     shared = [(state, syms) for state, syms in sorted(state_members.items()) if len(syms) >= 2]
@@ -705,7 +743,6 @@ def compute_macro_state_stress(
     curr_cash = float(curr_entry.get("cashWeight") or 0.0)
     brb_w = brb_entry.get("weights") or {}
     brb_cash = float(brb_entry.get("cashWeight") or 0.0)
-    active_selected = [sym for sym in selected if sym in profiles]
 
     out: list[dict[str, Any]] = []
     for state, members in shared:
@@ -714,10 +751,10 @@ def compute_macro_state_stress(
                 "macroState": state,
                 "matchedTickers": members,
                 "current": _eval_weighted_stress(
-                    curr_w, curr_cash, active_selected, profiles, state, risk_free_rate
+                    curr_w, curr_cash, selected, profiles, state, risk_free_rate
                 ),
                 "jointBrbCapped": _eval_weighted_stress(
-                    brb_w, brb_cash, active_selected, profiles, state, risk_free_rate
+                    brb_w, brb_cash, selected, profiles, state, risk_free_rate
                 ),
             }
         )
@@ -790,6 +827,34 @@ def _summarize_cluster_caps(
     return out
 
 
+def _transition_cost(
+    current: np.ndarray, target: np.ndarray, gross: np.ndarray, cost_bps: float, max_drawdown: float
+) -> dict[str, float]:
+    """Proportional one-time cost on risky purchases and sales, paid from initial NAV."""
+    if not math.isfinite(cost_bps) or not 0 <= cost_bps < 10000:
+        raise ValueError("Trading cost must be in [0, 10000) basis points")
+    rate = cost_bps / 10000
+    # Solve invested NAV + cost on actual notional = initial NAV.
+    low, high = 0.0, 1.0
+    for _ in range(60):
+        nav = (low + high) / 2
+        traded = float(np.sum(np.abs(nav * target[:-1] - current[:-1])))
+        if nav + rate * traded > 1:
+            high = nav
+        else:
+            low = nav
+    drag = 1 - low
+    remaining = (max_drawdown - drag) / low
+    bound = compute_portfolio_brb_bound(gross, target, remaining) if remaining > 0 else 1.0
+    annual = math.exp(float(np.mean(np.log(gross @ target))) * TRADING_DAYS_PER_YEAR)
+    return {
+        "tradedFraction": round(traded, 6),
+        "costFraction": round(drag, 8),
+        "firstYearGeoNet": round(low * annual - 1, 6),
+        "initialWealthLossBound": round(bound, 6),
+    }
+
+
 def analyze_portfolio_kelly(
     *,
     analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
@@ -800,8 +865,9 @@ def analyze_portfolio_kelly(
     lookback_days: int = TRADING_DAYS_PER_YEAR,
     risk_free_rate: float = 0.04,
     tickers: list[str] | None = None,
+    trade_cost_bps: float | None = None,
 ) -> dict[str, Any]:
-    """Compare current, per-ticker 1/2K, joint Full Kelly, and joint BRB Kelly portfolios."""
+    """Compare current, per-ticker scaled Kelly, joint Full Kelly, and joint BRB Kelly portfolios."""
     configs, fund_prices, holdings = load_analysis_universe(
         analysis_dir,
         fund_file=root_data_dir / "fund_data.json",
@@ -809,10 +875,11 @@ def analyze_portfolio_kelly(
     )
     historical_prices = _load_json_dict(root_data_dir / "historical_prices.json")
     policy = _load_json_dict(policy_path or (analysis_dir / "risk_policy.json"))
+    configs, mark_sources = _mark_universe(configs, fund_prices, holdings)
     current_weights = _compute_portfolio_weights(configs, fund_prices, holdings, False)
 
-    selected, cagrs, max_weights, half_kellys = _select_active_tickers(
-        configs, current_weights, historical_prices, tickers
+    selected, cagrs, max_weights, scaled_kellys, scales = _select_active_tickers(
+        configs, current_weights, tickers
     )
     cluster_caps, cluster_meta = _extract_cluster_caps(policy, selected)
     common_dates, daily_returns = extract_aligned_daily_returns(
@@ -834,7 +901,7 @@ def analyze_portfolio_kelly(
         w_current[:-1] = curr_risky
         w_current[-1] = 1.0 - curr_sum
 
-    w_half_k = _normalize_half_kelly_vector(half_kellys, max_weights)
+    w_scaled_k = _normalize_scaled_kelly_vector(scaled_kellys, max_weights)
     w_joint_full_cap = solve_penalized_kelly(
         gross, upper_capped, lam, 0.0, cluster_caps=cluster_caps
     )
@@ -851,8 +918,8 @@ def analyze_portfolio_kelly(
 
     allocations = {
         "current": _portfolio_stats(gross, w_current, selected, max_drawdown, daily_returns),
-        "perTickerHalfKelly": _portfolio_stats(
-            gross, w_half_k, selected, max_drawdown, daily_returns
+        "perTickerScaledKelly": _portfolio_stats(
+            gross, w_scaled_k, selected, max_drawdown, daily_returns
         ),
         "jointFullKellyCapped": _portfolio_stats(
             gross, w_joint_full_cap, selected, max_drawdown, daily_returns
@@ -881,6 +948,16 @@ def analyze_portfolio_kelly(
         "drawdownTolerance": drawdown_tolerance,
         "lambda": round(lam, 4),
         "riskFreeRate": risk_free_rate,
+        "transition": (
+            None
+            if trade_cost_bps is None
+            else _transition_cost(w_current, w_joint_brb_cap, gross, trade_cost_bps, max_drawdown)
+        ),
+        "markSources": {sym: mark_sources[sym] for sym in selected},
+        "kellyScales": scales,
+        "forecastSensitivity": _forecast_sensitivity(
+            daily_returns, cagrs, w_joint_brb_cap, risk_free_rate, max_drawdown
+        ),
         "targetCagrs": {sym: round(c, 6) for sym, c in zip(selected, cagrs, strict=True)},
         "maxWeights": {sym: round(w, 6) for sym, w in zip(selected, max_weights, strict=True)},
         "clusterCaps": cluster_summary,
@@ -898,15 +975,15 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
     lines = [
         (
             f"Joint Multi-Asset BRB Kelly ({result['windowStart']} -> {result['windowEnd']}, "
-            f"n={result['tradingDays']}d, DD<={result['maxDrawdown']:.0%}, "
+            f"n={result['tradingDays']}d, initial loss={result['maxDrawdown']:.0%}, "
             f"tol={result['drawdownTolerance']:.0%}, lam={result['lambda']:.2f})"
         ),
-        f"{'Allocation':<22} {header_cols} | {'GeoCAGR':>8} {'Vol':>7} {'CVaR95':>8} {'P(DD)ub':>8} {'EffBets':>7}",
+        f"{'Allocation':<22} {header_cols} | {'GeoCAGR':>8} {'Vol':>7} {'CVaR95':>8} {'Floor UB':>8} {'EffBets':>7}",
         "-" * (65 + 8 * (len(tickers) + 1)),
     ]
     labels = [
         ("current", "Current"),
-        ("perTickerHalfKelly", "Per-Ticker 1/2K"),
+        ("perTickerScaledKelly", "Per-Ticker Scaled"),
         ("jointFullKellyCapped", "Joint FullK (capped)"),
         ("jointBrbCapped", "Joint BRB (capped)"),
         ("jointBrbUncapped", "Joint BRB (uncapped)"),
@@ -920,6 +997,23 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
             f"{entry['expectedGeoCagr']:>7.2%} {entry['annualizedVol']:>6.1%} "
             f"{entry['dailyCvar95']:>+7.2%} {entry['brbDrawdownBound']:>7.2%} "
             f"{entry['effectiveBets']:>7.2f}"
+        )
+    lines.append("Floor UB is the model bound on crossing the specified loss from initial wealth.")
+    lines.append(
+        "Kelly scales: "
+        + ", ".join(f"{sym} {scale:g}" for sym, scale in result["kellyScales"].items())
+    )
+    lines.append(
+        "Forecast haircuts (joint BRB capped, fixed weights), floor bounds: "
+        + ", ".join(
+            f"-{row['annualHaircut']*100:g} pp -> {row['initialWealthLossBound']:.2%}"
+            for row in result["forecastSensitivity"]
+        )
+    )
+    transition = result.get("transition")
+    if transition:
+        lines.append(
+            f"One-time transition to capped BRB: risky turnover {transition['tradedFraction']:.2%}, cost {transition['costFraction']:.3%}, modeled first-year net growth {transition['firstYearGeoNet']:.2%}, floor bound {transition['initialWealthLossBound']:.2%}"
         )
     avg_rho = result.get("currentWeightedAvgCorr")
     universe_pca = result.get("universePca")
@@ -950,7 +1044,8 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
             [
                 "",
                 "Shared Macro-State Stress Test (Current vs Joint BRB Capped):",
-                f"{'MacroState':<20} {'Tickers':<14} | {'Curr 1Y':>8} {'Curr 5Y':>8} {'vsBase':>8} | {'BRB 1Y':>8} {'BRB 5Y':>8} {'vsBase':>8}",
+                "Weighted state CAGRs projected at constant rates over five years. Unmatched assets retain baseline growth.",
+                f"{'MacroState':<20} {'Tickers':<14} | {'Curr CAGR':>8} {'Curr 5Y':>8} {'vsBase':>8} | {'BRB CAGR':>8} {'BRB 5Y':>8} {'vsBase':>8}",
             ]
         )
         for row in macro_stress:
@@ -959,8 +1054,8 @@ def format_portfolio_kelly_report(result: dict[str, Any]) -> str:
             members = ",".join(row["matchedTickers"])
             lines.append(
                 f"{row['macroState']:<20} {members:<14} | "
-                f"{c['stressedReturn1y']:>+7.1%} {c['stressedMultiple5y']:>7.2f}x {c['drawdownVsBaseline5y']:>+7.1%} | "
-                f"{b['stressedReturn1y']:>+7.1%} {b['stressedMultiple5y']:>7.2f}x {b['drawdownVsBaseline5y']:>+7.1%}"
+                f"{c['weightedStateCagr']:>+7.1%} {c['stressedMultiple5y']:>7.2f}x {c['changeVsBaseline5y']:>+7.1%} | "
+                f"{b['weightedStateCagr']:>+7.1%} {b['stressedMultiple5y']:>7.2f}x {b['changeVsBaseline5y']:>+7.1%}"
             )
     return "\n".join(lines)
 
@@ -972,8 +1067,18 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--max-drawdown", type=float, default=DEFAULT_MAX_DRAWDOWN)
     parser.add_argument("--tolerance", type=float, default=DEFAULT_DRAWDOWN_TOLERANCE)
     parser.add_argument("--lookback-days", type=int, default=TRADING_DAYS_PER_YEAR)
+    parser.add_argument(
+        "--trade-cost-bps",
+        type=float,
+        help="One-way all-in cost per risky dollar traded. Diagnostic only.",
+    )
     parser.add_argument("--rf", type=float, default=0.04)
-    parser.add_argument("--tickers", type=str, default=None, help="Comma-separated ticker list.")
+    parser.add_argument(
+        "--tickers",
+        type=str,
+        default=None,
+        help="Comma-separated ticker list including all held symbols.",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON instead of text.")
     return parser
 
@@ -992,6 +1097,7 @@ def main(argv: list[str] | None = None) -> int:
             lookback_days=args.lookback_days,
             risk_free_rate=args.rf,
             tickers=tickers,
+            trade_cost_bps=args.trade_cost_bps,
         )
     except ValueError as exc:
         sys.stderr.write(f"Error: {exc}\n")

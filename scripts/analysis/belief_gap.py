@@ -24,6 +24,7 @@ from scripts.analysis.guidance_calibration import (
 from scripts.analysis.kelly_math import (
     DEFAULT_DRAWDOWN_TOLERANCE,
     DEFAULT_MAX_DRAWDOWN,
+    _resolve_balance_adjustments,
     compute_brb_drawdown_bound,
     compute_residual_volatility,
     solve_brb_kelly,
@@ -363,6 +364,7 @@ def _parse_single_outcome(
     horizon: float,
     div_rate: float,
     dg: float,
+    adjustments: tuple[float, float] = (1.0, 0.0),
 ) -> dict[str, Any] | None:
     prob = _to_finite(scenario.get("prob"))
     cagr = _nested_float(scenario, "growth", "epsCagr")
@@ -376,7 +378,10 @@ def _parse_single_outcome(
     terminal_eps = resolve_scenario_eps_at_time(eps, growth_dict, horizon, horizon, dg=dg)
     if terminal_eps is None:
         return None
-    tv = terminal_eps * exit_pe * ((1 + div_rate) ** horizon)
+    dilution, cash = adjustments
+    terminal_eps /= dilution
+    dividend_factor = (1 + div_rate) ** horizon
+    tv = (terminal_eps * exit_pe + cash) * dividend_factor
     if not math.isfinite(tv) or tv <= 0:
         return None
     near_cagr, near_years = extract_two_stage_growth(growth_dict, horizon)
@@ -392,6 +397,8 @@ def _parse_single_outcome(
         "terminalEps": terminal_eps,
         "exitPe": exit_pe,
         "terminalTotalValue": tv,
+        "cashTotalValue": cash * dividend_factor,
+        "dilutionFactor": dilution,
         "multiple": mult,
         "totalReturnCagr": mult ** (1 / horizon) - 1,
         "drivers": scenario.get("drivers"),
@@ -413,6 +420,11 @@ def _build_scenario_outcomes(
     active = _active_scenarios(config)
     if not active or eps <= 0 or price <= 0:
         return None
+    adjustments = _resolve_balance_adjustments(
+        _dict(_dict(config, "model"), "preferences"), _dict(config, "market"), horizon
+    )
+    if adjustments is None:
+        return None
     outcomes: list[dict[str, Any]] = []
     for scenario in active:
         sid = str(scenario.get("id") or scenario.get("name") or "scenario")
@@ -422,7 +434,9 @@ def _build_scenario_outcomes(
             if prob_override is not None and sid in prob_override
             else scenario
         )
-        parsed = _parse_single_outcome(eff_scenario, eps, price, horizon, div_rate, eff_dg)
+        parsed = _parse_single_outcome(
+            eff_scenario, eps, price, horizon, div_rate, eff_dg, adjustments
+        )
         if parsed is None:
             return None
         outcomes.append(parsed)
@@ -430,10 +444,12 @@ def _build_scenario_outcomes(
     return outcomes if math.isclose(prob_sum, 1.0, rel_tol=0.0, abs_tol=1e-9) else None
 
 
-def _classify_zone(price: float, bands: dict[str, float], geo_cagr: float, r_tgt: float) -> str:
+def _classify_zone(
+    price: float, bands: dict[str, float], geo_cagr: float, r_tgt: float, benchmark: float = 0.065
+) -> str:
     if price <= bands["strongBuy"] and geo_cagr >= r_tgt:
         return "DEEP_VALUE"
-    if price <= bands["buy"]:
+    if price <= bands["buy"] and geo_cagr >= benchmark:
         return "BUY"
     if price <= bands["fair"]:
         return "FAIR"
@@ -508,7 +524,7 @@ def _compute_valuation_summary(
         "expectedCagr": expected_cagr,
         "geometricCagr": geo_cagr,
         "bands": bands,
-        "zone": _classify_zone(price, bands, geo_cagr, r_tgt),
+        "zone": _classify_zone(price, bands, geo_cagr, r_tgt, float(inputs["benchmark"])),
         "fullKelly": full_k,
         "scaledKelly": scaled_k,
         "brbKelly": brb_k,
@@ -737,9 +753,10 @@ def _solve_base_inversion(
         return None, None, base
     tv_others = sum(o["prob"] * o["terminalTotalValue"] for o in outcomes if o is not base)
     tv_base_star = (tv_star - tv_others) / base["prob"]
+    tv_base_star -= base.get("cashTotalValue", 0.0)
     if tv_base_star <= 0:
         return None, None, base
-    eps = float(inputs["eps"])
+    eps = float(inputs["eps"]) / base.get("dilutionFactor", 1.0)
     horizon = float(inputs["horizon"])
     div_rate = float(inputs["divRate"])
     div_factor = (1.0 + div_rate) ** horizon
@@ -1555,8 +1572,13 @@ def _rank_eig_sensitivities(
             "id": o["id"],
             "name": o["name"],
             "wealthShare": (o["prob"] * o["terminalTotalValue"]) / e_tv,
-            "exitPeElasticity": (o["prob"] * o["terminalTotalValue"]) / e_tv,
-            "growthFactorElasticity": horizon * ((o["prob"] * o["terminalTotalValue"]) / e_tv),
+            "exitPeElasticity": o["prob"]
+            * (o["terminalTotalValue"] - o.get("cashTotalValue", 0.0))
+            / e_tv,
+            "growthFactorElasticity": (horizon - (o.get("nearTermYears") or 0))
+            * o["prob"]
+            * (o["terminalTotalValue"] - o.get("cashTotalValue", 0.0))
+            / e_tv,
         }
         for o in outcomes
     ]

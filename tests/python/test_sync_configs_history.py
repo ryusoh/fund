@@ -68,6 +68,8 @@ def test_build_ticker_history_schema_and_auto_adjust_false(tmp_path, monkeypatch
         {"d": "2026-11-23", "c": 85.5},
     ]
     assert payload["eps"] == [
+        {"d": "2020-03-11", "v": -0.58},
+        {"d": "2024-03-31", "v": 0.0},
         {"d": "2025-09-30", "v": 8.25},
         {"d": "2026-06-30", "v": 9.8151},
     ]
@@ -154,6 +156,10 @@ def test_orphan_cleanup_preserves_history_and_metadata(tmp_path, monkeypatch):
             )
         ),
     )
+
+    monkeypatch.setattr(sync_configs, "fetch_xbrl_fundamentals", lambda _sym: None)
+    monkeypatch.setattr(sync_configs, "fetch_insider_activity", lambda _sym: None)
+    monkeypatch.setattr(sync_configs, "_extract_git_valuation_history", lambda _sym: {})
 
     # Scoped run for AEHR keeps VT.history.json untouched and preserves event_flags.json
     monkeypatch.setattr(sys, "argv", ["sync_configs", "--ticker", "AEHR"])
@@ -488,7 +494,7 @@ def test_build_valuation_history_applies_valuation_restatements() -> None:
         ],
     }
     history = sync_configs.build_valuation_history(
-        "PDD", config, existing_history=existing_history, include_git=False
+        "PDD", config, existing_history=existing_history, include_git=False, restated=True
     )
     by_day = {row["d"]: row for row in history}
     # Untouched prior to restatement window

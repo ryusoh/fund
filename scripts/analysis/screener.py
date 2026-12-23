@@ -240,8 +240,6 @@ def score_valuation(metrics: dict[str, Any]) -> float:
     fcf_yield_pts = _linear_score(metrics.get("fcfYield"), 0.0, 0.06, 25.0)
     dd = metrics.get("drawdownFrom52wHigh")
     drawdown_pts = _linear_score(dd, 0.0, -0.30, 25.0) if dd is not None else 5.0
-    if metrics.get("fxMismatch"):
-        return round((fwd_pe_pts + drawdown_pts) * 2.0, 1)
     return round(fwd_pe_pts + ev_ebitda_pts + fcf_yield_pts + drawdown_pts, 1)
 
 
@@ -649,6 +647,7 @@ def build_public_screener_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 "graphScore": round(gs if gs is not None else 0.0, 1),
                 "qualityScore": item["qualityScore"],
                 "valuationScore": item["valuationScore"],
+                "valuationInputs": item.get("valuationInputs"),
                 "compositeScore": item["compositeScore"],
                 "disqualifiers": list(item.get("disqualifiers") or []),
                 "metrics": dict(item.get("metrics") or {}),
@@ -829,6 +828,16 @@ def run_screener(
                 "screenBucket": screen_bucket,
                 "qualityScore": quality,
                 "valuationScore": valuation,
+                "valuationInputs": [
+                    key
+                    for key in (
+                        "forwardPE",
+                        "enterpriseToEbitda",
+                        "fcfYield",
+                        "drawdownFrom52wHigh",
+                    )
+                    if metrics.get(key) is not None
+                ],
                 "compositeScore": composite,
                 "disqualifiers": disqualifiers,
                 "ddTier": competence["ddTier"],

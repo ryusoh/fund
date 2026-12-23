@@ -20,7 +20,7 @@ from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import DEFAULT_RISK_FREE_RATE, load_analysis_universe
-from scripts.analysis.calibration_report import build_calibration_report
+from scripts.analysis.calibration_report import build_calibration_report, is_scorable_forecast
 from scripts.analysis.risk_alerts import (
     DEFAULT_POLICY_PATH,
     evaluate_calibration_alerts,
@@ -148,7 +148,19 @@ def audit_calibration_and_kelly(
         root_data_dir=root_data_dir,
         as_of=as_of,
     )
-    rot_alerts = evaluate_calibration_alerts(configs, policy)
+    cutoff = as_of or datetime.datetime.now(datetime.timezone.utc).date()
+    eligible_configs = {
+        sym: {
+            **cfg,
+            "predictions": [
+                p
+                for p in cfg.get("predictions") or []
+                if isinstance(p, dict) and is_scorable_forecast(p, cutoff)
+            ],
+        }
+        for sym, cfg in configs.items()
+    }
+    rot_alerts = evaluate_calibration_alerts(eligible_configs, policy)
 
     cal_cfg = policy.get("calibration") or {}
     rec_scale = float(cal_cfg.get("recommendedKellyScale", 0.35))

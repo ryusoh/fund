@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -106,8 +107,10 @@ def test_cli_json_and_text_roundtrip_and_privacy(
             json.dumps(
                 {
                     "symbol": sym,
-                    "model": {"preferences": {"horizon": 5, "riskFreeRate": 0.04}},
-                    "market": {"price": 100.0 if sym == "AAA" else 50.0, "eps": 5.0},
+                    "model": {
+                        "preferences": {"horizon": 5, "riskFreeRate": 0.04, "kellyScale": 0.35}
+                    },
+                    "market": {"price": 200.0, "eps": 5.0},
                     "risk": {"volatility": vol},
                     "position": {"constraints": {"maxWeight": 0.40}},
                     "scenarios": [
@@ -131,13 +134,22 @@ def test_cli_json_and_text_roundtrip_and_privacy(
             "--root-data-dir",
             str(root_data),
             "--json",
+            "--trade-cost-bps",
+            "10",
         ]
     )
     assert rc == 0
     raw_json = capsys.readouterr().out
     payload = json.loads(raw_json)
+    assert payload["transition"]["costFraction"] > 0
+    assert "One-time transition" in portfolio_kelly.format_portfolio_kelly_report(payload)
     assert payload["tickers"] == ["AAA", "BBB"]
     assert "jointBrbCapped" in payload["allocations"]
+    assert payload["targetCagrs"]["AAA"] == pytest.approx(0.14)
+    assert payload["markSources"] == {"AAA": "static_fund_data", "BBB": "static_fund_data"}
+    assert payload["kellyScales"] == {"AAA": 0.35, "BBB": 0.35}
+    assert payload["allocations"]["perTickerScaledKelly"]["weights"]["AAA"] == pytest.approx(0.35)
+    assert len(payload["forecastSensitivity"]) == 3
     assert "$" not in raw_json
     assert "12345" not in raw_json
     assert "67890" not in raw_json
@@ -153,6 +165,9 @@ def test_cli_json_and_text_roundtrip_and_privacy(
     assert rc_text == 0
     text_out = capsys.readouterr().out
     assert "Joint BRB (capped)" in text_out
+    assert "0.35" in text_out and "1/2K" not in text_out
+    assert "initial wealth" in text_out
+    assert "fixed weights" in text_out
     assert "$" not in text_out
 
 
@@ -206,12 +221,12 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
         encoding="utf-8",
     )
 
-    for sym, exit_pe in [("AAA", 20.0), ("BBB", 20.0)]:
+    for sym, years in [("AAA", 7), ("BBB", 10)]:
         (analysis_dir / f"{sym}.json").write_text(
             json.dumps(
                 {
                     "symbol": sym,
-                    "model": {"preferences": {"horizon": 5, "riskFreeRate": 0.04}},
+                    "model": {"preferences": {"horizon": years, "riskFreeRate": 0.04}},
                     "market": {"price": 100.0, "eps": 5.0},
                     "risk": {"volatility": 0.30},
                     "position": {"constraints": {"maxWeight": 0.40}},
@@ -230,7 +245,7 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
                             "prob": 0.6,
                             "macroState": "ai_capex_bust",
                             "growth": {"epsCagr": -0.05},
-                            "valuation": {"exitPe": exit_pe},
+                            "valuation": {"exitPe": 20.0},
                         },
                     ],
                 }
@@ -242,7 +257,7 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
         json.dumps(
             {
                 "symbol": "CCC",
-                "model": {"preferences": {"horizon": 5, "riskFreeRate": 0.04}},
+                "model": {"preferences": {"horizon": 10, "riskFreeRate": 0.04}},
                 "market": {"price": 100.0, "eps": 5.0},
                 "risk": {"volatility": 0.18},
                 "position": {"constraints": {"maxWeight": 0.40}},
@@ -269,7 +284,15 @@ def test_macro_state_stress_shared_cluster_and_orthogonal_fallback(
     stress = {row["macroState"]: row for row in payload["macroStateStress"]}
     assert set(stress) == {"ai_capex_boom", "ai_capex_bust"}
     assert stress["ai_capex_boom"]["matchedTickers"] == ["AAA", "BBB"]
-    assert stress["ai_capex_bust"]["current"]["drawdownVsBaseline5y"] < 0
+    current = stress["ai_capex_bust"]["current"]
+    assert current["changeVsBaseline5y"] < 0
+    assert current["stressedMultiple5y"] == pytest.approx(0.8 * 0.95**5 + 0.2 * 1.08**5, abs=5e-5)
+    assert current["weightedStateCagr"] == pytest.approx(-0.024)
+    expected_base = sum(
+        w * (1 + payload["targetCagrs"][sym]) ** 5
+        for sym, w in payload["allocations"]["current"]["weights"].items()
+    )
+    assert current["baselineMultiple5y"] == pytest.approx(expected_base, abs=6e-5)
     # Only shared (>=2 ticker) macroStates appear; global_normal (CCC only) is excluded.
     assert "global_normal" not in stress
 
@@ -611,3 +634,70 @@ def test_joint_brb_enforces_thematic_cluster_caps_from_risk_policy(
     text = portfolio_kelly.format_portfolio_kelly_report(payload)
     assert "Thematic Cluster Caps:" in text
     assert "AI Capex (ai_capex, cap <= 30%)" in text
+
+
+def test_scaled_comparison_uses_scenario_residual_and_market_fallback() -> None:
+    from scripts.analysis.sync_configs import recompute_derived
+
+    cfg: dict[str, Any] = {
+        "symbol": "AAA",
+        "market": {"price": 100, "eps": 5, "volatility": 0.42},
+        "model": {"preferences": {"horizon": 5, "kellyScale": 0.35}},
+        "scenarios": [
+            {"prob": 0.55, "growth": {"epsCagr": 0.23}, "valuation": {"exitPe": 20}},
+            {"prob": 0.45, "growth": {"epsCagr": -0.07}, "valuation": {"exitPe": 20}},
+        ],
+    }
+    recompute_derived(cfg)
+    _, _, _, scaled, _ = portfolio_kelly._select_active_tickers({"AAA": cfg}, {"AAA": 1.0}, None)
+    assert scaled[0] == pytest.approx(cfg["derived"]["kelly"]["scaledKelly"], abs=5e-5)
+    cfg["market"].pop("volatility")
+    with pytest.raises(ValueError, match="volatility"):
+        portfolio_kelly._select_active_tickers({"AAA": cfg}, {"AAA": 1.0}, None)
+
+
+@pytest.mark.parametrize("shares", ["1", "-3", "bad", "nan", None])
+def test_missing_or_invalid_position_never_becomes_cash(shares: Any) -> None:
+    with pytest.raises(ValueError, match="AAA"):
+        portfolio_kelly._mark_universe({}, {}, {"AAA": {"shares": shares}})
+
+
+def test_incomplete_universe_rejects_unpriced_invalid_or_omitted_positions() -> None:
+    with pytest.raises(ValueError, match="AAA"):
+        portfolio_kelly._mark_universe({"AAA": {"symbol": "AAA"}}, {}, {"AAA": {"shares": "1"}})
+    with pytest.raises(ValueError, match="AAA"):
+        portfolio_kelly._select_active_tickers({"AAA": {}}, {"AAA": 1.0}, None)
+    with pytest.raises(ValueError, match="AAA"):
+        portfolio_kelly._select_active_tickers({"AAA": {}}, {"AAA": 1.0}, ["BBB"])
+    with pytest.raises(ValueError, match="Duplicate"):
+        portfolio_kelly._select_active_tickers({}, {}, ["AAA", "AAA"])
+
+
+def test_forecast_shock_keeps_portfolio_fixed_and_recomputes_bound() -> None:
+    daily = np.array([[-0.015], [0.015]])
+    weights = np.array([0.65, 0.35])
+    rows = portfolio_kelly._forecast_sensitivity(daily, [0.13], weights, 0.04, 0.30)
+    assert [r["annualHaircut"] for r in rows] == [0.01, 0.03, 0.05]
+    gross = portfolio_kelly.build_recentered_gross_returns(daily, [0.10])
+    assert rows[1]["initialWealthLossBound"] == pytest.approx(
+        portfolio_kelly.compute_portfolio_brb_bound(gross, weights), abs=1e-6
+    )
+    assert rows[2]["initialWealthLossBound"] > rows[0]["initialWealthLossBound"]
+    assert portfolio_kelly._forecast_sensitivity(daily, [-0.99], weights, 0.04, 0.30) == []
+
+
+def test_transition_cost_is_self_financing():
+    cash = np.array([0.0, 1.0])
+    invested = np.array([1.0, 0.0])
+    gross = np.ones((10, 2))
+    estimate = portfolio_kelly._transition_cost(cash, invested, gross, 100, 0.3)
+    assert estimate["costFraction"] == pytest.approx(1 - 1 / 1.01)
+    assert estimate["tradedFraction"] == pytest.approx(1 / 1.01)
+    assert portfolio_kelly._transition_cost(invested, cash, gross, 100, 0.3)[
+        "costFraction"
+    ] == pytest.approx(0.01)
+    assert (
+        portfolio_kelly._transition_cost(invested, invested, gross, 100, 0.3)["costFraction"] == 0
+    )
+    with pytest.raises(ValueError, match="Trading cost"):
+        portfolio_kelly._transition_cost(invested, cash, gross, -1, 0.3)
