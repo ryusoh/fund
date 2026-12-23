@@ -349,9 +349,13 @@ def ready(g: GateItem) -> None:
 
 
 def brief(g: GateItem) -> str:
+    # Merge jobs import risk rules from this module but never build local handoff briefs.
+    from scripts.agents.review_history import prior_regressions
+
     return (
         f"Review {g.digest} independently against base {g.base}. "
         f"Test {g.acceptance} in {g.worktree}. Verify {g.changed}. "
         "Give a pass or repair verdict with observations and reproduction steps. "
         "Do not modify the assignment or accept the builder's summary as evidence."
+        + prior_regressions(g)
     )
