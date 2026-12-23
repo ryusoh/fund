@@ -15,7 +15,7 @@ _REPO_ROOT = str(Path(__file__).resolve().parents[2])
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from scripts.ratios.series_slices import write_series_slices  # noqa: E402
+from scripts.ratios.series_slices import write_compressed_series, write_series_slices  # noqa: E402
 from scripts.utils.sharpe_stats import compute_probabilistic_sharpe  # noqa: E402
 
 getcontext().prec = 12
@@ -953,6 +953,7 @@ def main() -> None:
 
     with open(OUTPUT_DIR / 'fx_daily_rates.json', 'w') as f:
         json.dump(fx_payload, f)
+    write_compressed_series(OUTPUT_DIR / 'fx_daily_rates.json')
     print("Successfully created fx_daily_rates.json")
 
     latest_rates = get_latest_rates(fx_df)
@@ -960,6 +961,7 @@ def main() -> None:
     perf_series = get_performance_series()
     with open(OUTPUT_DIR / 'performance_series.json', 'w') as f:
         json.dump(perf_series, f)
+    write_compressed_series(OUTPUT_DIR / 'performance_series.json')
     print("Successfully created performance_series.json")
 
     # --- Generate text files for terminal stats ---
