@@ -101,15 +101,18 @@ def snapshot(g: GateItem) -> bytes:
         index = Path(tmp) / "index"
         git(tree, "read-tree", "HEAD", index=index)
         git(tree, "add", "-A", "--", ".", index=index)
-        files = git(
-            tree, "diff", "--cached", "--name-only", "--no-renames", "-z", g.base, index=index
-        )
-        for path in files.decode().split("\0"):
-            if path and not any(matches(path, root) for root in g.files):
-                raise ValueError(f"Outside write scope: {path}")
-        patch = git(tree, "diff", "--cached", *DIFF, g.base, index=index)
-        if not patch:
+        # With renames disabled each raw record has one NUL-delimited path.
+        # Git inserts an extra NUL before the patch, which may itself be binary.
+        result = git(tree, "diff", "--cached", *DIFF, "--raw", "-z", g.base, index=index)
+        if not result:
             raise ValueError("Empty handoff")
+        raw, _, patch = result.partition(b"\0\0")
+        fields = raw.decode().split("\0")
+        if not patch or len(fields) % 2:
+            raise ValueError("Malformed handoff diff")
+        for path in fields[1::2]:
+            if not any(matches(path, root) for root in g.files):
+                raise ValueError(f"Outside write scope: {path}")
         return patch
 
 
