@@ -201,6 +201,34 @@ describe('mobileControls', () => {
             expect(chartManager.update).toHaveBeenCalledTimes(1);
         });
 
+        test('YTD survives a round trip from a plot chart through valuation', async () => {
+            const chartManager = { update: jest.fn() };
+            const openValuation = jest.fn().mockResolvedValue({ symbol: 'GOOG' });
+            const controller = initMobileControls({ chartManager, openValuation });
+            controller.setValuationCharts([{ symbol: 'GOOG' }]);
+            const ytdRange = { from: `${new Date().getFullYear()}-01-01`, to: null };
+            mockTransactionState.chartDateRange = ytdRange;
+            const plot = document.getElementById('runningAmountSection');
+            const analysis = document.getElementById('analysisSection');
+            const { setChartDateRange } = require('../../../../js/transactions/state.js');
+
+            controller.switchToChart(18);
+            await flushMicrotasks();
+            swipe(plot, { fromX: 160, toX: 90 });
+            await flushMicrotasks();
+
+            expect(controller.getCurrentChart().key).toBe('valuation:GOOG');
+            expect(openValuation).toHaveBeenCalledWith('GOOG');
+            expect(mockTransactionState.chartDateRange).toEqual(ytdRange);
+
+            swipe(analysis, { fromX: 90, toX: 160 });
+            await flushMicrotasks();
+
+            expect(controller.getCurrentChart().key).toBe('beta');
+            expect(mockTransactionState.chartDateRange).toEqual(ytdRange);
+            expect(setChartDateRange).not.toHaveBeenCalled();
+        });
+
         test('valuation pinch suppresses carousel navigation and resets after touchend', async () => {
             const controller = initMobileControls({
                 chartManager: { update: jest.fn() },
