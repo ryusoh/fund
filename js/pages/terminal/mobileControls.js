@@ -345,7 +345,7 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
     }
 
     // Which pane the gesture started on. The plot pane owns stepped timeline
-    // zoom; the valuation canvas handles its own continuous pinch and pan.
+    // zoom; the valuation canvas handles its own stepped 2-year/full horizon.
     let gestureSource = 'plot';
 
     function handleTouchStart(e) {

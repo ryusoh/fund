@@ -44,11 +44,8 @@ const FORWARD_SAMPLE_COUNT = 25;
 const LABEL_MIN_GAP_PX = 12;
 const EPS_BASIS_MISMATCH_THRESHOLD = 0.15;
 const MIN_PIT_SPAN_PX = 2;
-const MIN_VIEWPORT_SCALE = 1;
-const MAX_VIEWPORT_SCALE = 4;
-const TOUCH_PAN_SLOP_PX = 10;
-/** @type {{ scale: number, offsetRatio: number }} */
-const DEFAULT_VIEWPORT = Object.freeze({ scale: MIN_VIEWPORT_SCALE, offsetRatio: 0 });
+const PINCH_IN_RATIO = 1.2;
+const PINCH_OUT_RATIO = 0.8;
 
 function isFinitePositive(value) {
     return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -56,24 +53,6 @@ function isFinitePositive(value) {
 
 function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
-}
-
-function normalizeViewport(viewport) {
-    const rawScale = Number(viewport?.scale);
-    const scale = clamp(
-        Number.isFinite(rawScale) ? rawScale : MIN_VIEWPORT_SCALE,
-        MIN_VIEWPORT_SCALE,
-        MAX_VIEWPORT_SCALE
-    );
-    const rawOffset = Number(viewport?.offsetRatio);
-    return {
-        scale,
-        offsetRatio: scale === MIN_VIEWPORT_SCALE || !Number.isFinite(rawOffset) ? 0 : rawOffset,
-    };
-}
-
-function clampViewportOffset(offsetPx, scale, plotWidth) {
-    return clamp(offsetPx, plotWidth * (MIN_VIEWPORT_SCALE - scale), 0);
 }
 
 function formatPriceValue(usdValue) {
@@ -422,21 +401,10 @@ function buildPastPointsAndBands({
     return { pastPoints, multiples };
 }
 
-function buildForwardCurvesAndRays({
-    todayPrice,
-    futureYears,
-    futureStartYears = 0,
-    bandOpts,
-    outcomes,
-    xFutureScale,
-}) {
+function buildForwardCurvesAndRays({ todayPrice, futureYears, bandOpts, outcomes, xFutureScale }) {
     const futureCurves = [];
-    const futureSpan = futureYears - futureStartYears;
-    if (!(futureSpan > 0)) {
-        return { futureCurves, scenarioRays: [] };
-    }
     for (let i = 0; i < FORWARD_SAMPLE_COUNT; i++) {
-        const t = futureStartYears + (i / (FORWARD_SAMPLE_COUNT - 1)) * futureSpan;
+        const t = (i / (FORWARD_SAMPLE_COUNT - 1)) * futureYears;
         const bands = computeIsoCagrBands(
             bandOpts.expectedTerminalTotalValue,
             bandOpts.horizon,
@@ -458,7 +426,7 @@ function buildForwardCurvesAndRays({
         }
         const points = [];
         for (let s = 0; s < FORWARD_SAMPLE_COUNT; s++) {
-            const t = futureStartYears + (s / (FORWARD_SAMPLE_COUNT - 1)) * futureSpan;
+            const t = (s / (FORWARD_SAMPLE_COUNT - 1)) * futureYears;
             points.push({ t, x: xFutureScale(t), value: todayPrice * (1 + cagr) ** t });
         }
         const endValue = todayPrice * (1 + cagr) ** futureYears;
@@ -607,65 +575,6 @@ function resolveChartSplits(mode, horizonMode, horizon, plotLeft, plotRight) {
     return { pastYears, futureYears, splitRatio, hasScaleBreak, xToday };
 }
 
-function buildViewportTransform({
-    pastYears,
-    futureYears,
-    baseXToday,
-    plotLeft,
-    plotRight,
-    plotWidth,
-    todayMs,
-    viewport,
-}) {
-    const baseMinPastMs = todayMs - pastYears * YEAR_MS;
-    const resolvedViewport = normalizeViewport(viewport);
-    const viewportOffset = clampViewportOffset(
-        resolvedViewport.offsetRatio * plotWidth,
-        resolvedViewport.scale,
-        plotWidth
-    );
-    resolvedViewport.offsetRatio = viewportOffset / plotWidth;
-    const transformX = (x) => plotLeft + (x - plotLeft) * resolvedViewport.scale + viewportOffset;
-    const invertTransformedX = (x) =>
-        plotLeft + (x - plotLeft - viewportOffset) / resolvedViewport.scale;
-    const xPastScale = (dMs) =>
-        transformX(
-            plotLeft + ((dMs - baseMinPastMs) / (todayMs - baseMinPastMs)) * (baseXToday - plotLeft)
-        );
-    const xFutureScale = (t) =>
-        transformX(baseXToday + (t / futureYears) * (plotRight - baseXToday));
-    const invertXPast = (x) =>
-        baseMinPastMs +
-        ((invertTransformedX(x) - plotLeft) / (baseXToday - plotLeft)) * (todayMs - baseMinPastMs);
-    const invertXFuture = (x) =>
-        ((invertTransformedX(x) - baseXToday) / (plotRight - baseXToday)) * futureYears;
-    const xTimeScale = (timeMs) =>
-        timeMs <= todayMs ? xPastScale(timeMs) : xFutureScale((timeMs - todayMs) / YEAR_MS);
-    const xToday = transformX(baseXToday);
-    const hasPastWindow = xToday > plotLeft;
-    const hasFutureWindow = xToday < plotRight;
-    const futureStartYears = hasFutureWindow ? clamp(invertXFuture(plotLeft), 0, futureYears) : 0;
-    const futureEndYears = hasFutureWindow ? clamp(invertXFuture(plotRight), 0, futureYears) : 0;
-    const minPastMs = hasPastWindow
-        ? clamp(invertXPast(plotLeft), baseMinPastMs, todayMs)
-        : todayMs + futureStartYears * YEAR_MS;
-    const maxFutureMs = hasFutureWindow ? todayMs + futureEndYears * YEAR_MS : todayMs;
-
-    return {
-        viewport: resolvedViewport,
-        xPastScale,
-        xFutureScale,
-        invertXFuture,
-        xTimeScale,
-        xToday,
-        hasPastWindow,
-        futureStartYears,
-        futureEndYears,
-        minPastMs,
-        maxFutureMs,
-    };
-}
-
 function buildChartMetadata(history, decision, metrics, config, mode) {
     const dividendRate = getEffectiveDividendRate(config) ?? 0;
     const h = history || {};
@@ -694,7 +603,6 @@ function buildChartMetadata(history, decision, metrics, config, mode) {
  *   width?: number,
  *   height?: number,
  *   padding?: { top: number, right: number, bottom: number, left: number },
- *   viewport?: { scale?: number, offsetRatio?: number },
  * }} [options]
  */
 export function buildDecisionChartGeometry({
@@ -706,7 +614,6 @@ export function buildDecisionChartGeometry({
     width,
     height,
     padding,
-    viewport = DEFAULT_VIEWPORT,
 } = {}) {
     if (!isFinitePositive(width) || !isFinitePositive(height)) {
         return null;
@@ -735,42 +642,25 @@ export function buildDecisionChartGeometry({
     const peRefPoints = extractSortedPeReference(history, todayMs);
     const epsAll = extractSortedPositiveEps(history, todayMs);
     const mode = resolveChartMode(pitBands, epsAll, todayMs, config, bandToday);
-    const {
-        pastYears,
-        futureYears,
-        splitRatio,
-        hasScaleBreak,
-        xToday: baseXToday,
-    } = resolveChartSplits(mode, horizonMode, bandOpts.horizon, plotLeft, plotRight);
-
-    const {
-        viewport: resolvedViewport,
-        xPastScale,
-        xFutureScale,
-        invertXFuture,
-        xTimeScale,
-        xToday,
-        hasPastWindow,
-        futureStartYears,
-        futureEndYears,
-        minPastMs,
-        maxFutureMs,
-    } = buildViewportTransform({
-        pastYears,
-        futureYears,
-        baseXToday,
+    const { pastYears, futureYears, splitRatio, hasScaleBreak, xToday } = resolveChartSplits(
+        mode,
+        horizonMode,
+        bandOpts.horizon,
         plotLeft,
-        plotRight,
-        plotWidth,
-        todayMs,
-        viewport,
-    });
+        plotRight
+    );
+
+    const minPastMs = todayMs - pastYears * YEAR_MS;
+    const maxFutureMs = todayMs + futureYears * YEAR_MS;
+    const xPastScale = (dMs) =>
+        plotLeft + ((dMs - minPastMs) / (todayMs - minPastMs)) * (xToday - plotLeft);
+    const xFutureScale = (t) => xToday + (t / futureYears) * (plotRight - xToday);
+    const xTimeScale = (timeMs) =>
+        timeMs <= todayMs ? xPastScale(timeMs) : xFutureScale((timeMs - todayMs) / YEAR_MS);
 
     const epsHistAtToday = epsAll.length > 0 ? epsAll[epsAll.length - 1].v : null;
 
-    const pastPrices = hasPastWindow
-        ? extractSortedPositivePrices(history, minPastMs, todayMs)
-        : [];
+    const pastPrices = extractSortedPositivePrices(history, minPastMs, todayMs);
     const { pastPoints, multiples } = buildPastPointsAndBands({
         mode,
         pastPrices,
@@ -784,8 +674,7 @@ export function buildDecisionChartGeometry({
 
     const { futureCurves, scenarioRays } = buildForwardCurvesAndRays({
         todayPrice,
-        futureYears: futureEndYears,
-        futureStartYears,
+        futureYears,
         bandOpts,
         outcomes: metrics && metrics.outcomes,
         xFutureScale,
@@ -836,10 +725,8 @@ export function buildDecisionChartGeometry({
         pitBands,
         peRefPoints,
         firstPitMs: pitBands.length > 0 ? pitBands[0].dMs : null,
-        viewport: resolvedViewport,
         xPastScale,
         xFutureScale,
-        invertXFuture,
         xTimeScale,
         pastPoints,
         futureCurves,
@@ -943,7 +830,15 @@ export function resolveCrosshairHit(pointerX, geometry) {
         };
     }
 
-    const yearsAhead = clamp(geometry.invertXFuture(pointerX), 0, geometry.futureYears);
+    const futureSpan = geometry.plotRight - geometry.xToday;
+    const yearsAhead =
+        futureSpan > 0
+            ? clamp(
+                  ((pointerX - geometry.xToday) / futureSpan) * geometry.futureYears,
+                  0,
+                  geometry.futureYears
+              )
+            : 0;
     const rayValue = (role) => {
         const ray = findScenarioRay(geometry.scenarioRays, role);
         if (!ray || !isFinitePositive(geometry.todayPrice)) {
@@ -1451,20 +1346,16 @@ function paintCurvesAndRays(ctx, geometry, colors) {
 }
 
 function paintTodayAndHistory(ctx, geometry, colors) {
-    const { xToday, plotLeft, plotRight, plotTop, plotBottom, pastPoints, todayPrice, yScale } =
-        geometry;
-    const todayVisible = xToday >= plotLeft && xToday <= plotRight;
-    if (todayVisible) {
-        ctx.save();
-        ctx.strokeStyle = colors.divider || 'rgba(255, 255, 255, 0.25)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([3, 3]);
-        ctx.beginPath();
-        ctx.moveTo(xToday, plotTop);
-        ctx.lineTo(xToday, plotBottom);
-        ctx.stroke();
-        ctx.restore();
-    }
+    const { xToday, plotLeft, plotTop, plotBottom, pastPoints, todayPrice, yScale } = geometry;
+    ctx.save();
+    ctx.strokeStyle = colors.divider || 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(xToday, plotTop);
+    ctx.lineTo(xToday, plotBottom);
+    ctx.stroke();
+    ctx.restore();
 
     if (pastPoints.length > 0) {
         const lineColor = colors.line || '#c9d1d9';
@@ -1495,7 +1386,7 @@ function paintTodayAndHistory(ctx, geometry, colors) {
         ctx.restore();
     }
 
-    if (todayVisible && isFinitePositive(todayPrice)) {
+    if (isFinitePositive(todayPrice)) {
         ctx.save();
         ctx.fillStyle = colors.current || '#ffffff';
         ctx.beginPath();
@@ -1560,7 +1451,7 @@ function paintTodayPriceTags(ctx, geometry, colors) {
     }
     const { bandToday, todayPrice, yScale, plotLeft, plotRight, plotTop, plotBottom, xToday } =
         geometry;
-    if (xToday < plotLeft || xToday > plotRight || (!bandToday && !isFinitePositive(todayPrice))) {
+    if (!bandToday && !isFinitePositive(todayPrice)) {
         return;
     }
     const isMobile = typeof window !== 'undefined' ? window.innerWidth <= 768 : false;
@@ -1808,17 +1699,6 @@ function buildChartAriaLabel(config, decision, metrics, geometry) {
     return `${symbol} decision chart: ${verdict}, price ${priceStr}, Buy entry ${buyVal}, trigger ${trig}, Mean-wealth CAGR ${meanStr}`;
 }
 
-function paintClippedPlot(ctx, geometry, painter) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(geometry.plotLeft, geometry.plotTop, geometry.plotWidth, geometry.plotHeight);
-    if (typeof ctx.clip === 'function') {
-        ctx.clip();
-    }
-    painter();
-    ctx.restore();
-}
-
 export function renderDecisionChart(canvas, payload, colors = {}, crosshairHit = null) {
     if (!canvas || typeof canvas.getContext !== 'function') {
         return null;
@@ -1854,13 +1734,11 @@ export function renderDecisionChart(canvas, payload, colors = {}, crosshairHit =
         return null;
     }
 
-    paintClippedPlot(ctx, geometry, () => paintZoneBands(ctx, geometry, colors));
+    paintZoneBands(ctx, geometry, colors);
     paintAxesAndGrid(ctx, geometry, colors);
     paintStatusNotice(ctx, geometry, colors);
-    paintClippedPlot(ctx, geometry, () => {
-        paintCurvesAndRays(ctx, geometry, colors);
-        paintTodayAndHistory(ctx, geometry, colors);
-    });
+    paintCurvesAndRays(ctx, geometry, colors);
+    paintTodayAndHistory(ctx, geometry, colors);
     paintTodayPriceTags(ctx, geometry, colors);
     paintCrosshair(ctx, geometry, crosshairHit, colors);
 
@@ -1889,8 +1767,8 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
     let lastGeometry = null;
     let lastPayloadKey = null;
     let activeHit = null;
-    let viewport = { ...DEFAULT_VIEWPORT };
-    let touchGesture = null;
+    let pinchStartDistance = null;
+    let pinchHandled = false;
 
     const getArgs = () => (typeof getRenderArgs === 'function' ? getRenderArgs() : null);
     const preventTouchDefault = (event) => {
@@ -1903,19 +1781,11 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         if (!args || !args.payload) {
             return null;
         }
-        lastGeometry = renderDecisionChart(
-            canvas,
-            { ...args.payload, viewport },
-            args.colors || {},
-            hit
-        );
+        lastGeometry = renderDecisionChart(canvas, args.payload, args.colors || {}, hit);
         return args;
     };
     const syncGeometry = () => {
         const args = getArgs();
-        if (args?.payload?.viewport) {
-            viewport = normalizeViewport(args.payload.viewport);
-        }
         const rect = canvas.getBoundingClientRect();
         const payloadKey = buildPayloadKey(args, rect);
         if (!lastGeometry || payloadKey !== lastPayloadKey) {
@@ -1923,28 +1793,6 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
             lastPayloadKey = payloadKey;
         }
         return lastGeometry;
-    };
-    const updateViewport = (nextViewport) => {
-        viewport = normalizeViewport(nextViewport);
-        const args = getArgs();
-        if (typeof args?.onViewportChange === 'function') {
-            args.onViewportChange(viewport);
-        }
-    };
-    const scheduleViewportRedraw = () => {
-        if (rafId !== null) {
-            return;
-        }
-        let flushed = false;
-        rafId = requestAnimationFrame(() => {
-            flushed = true;
-            rafId = null;
-            activeHit = null;
-            redraw(null);
-        });
-        if (flushed) {
-            rafId = null;
-        }
     };
     const clearTouchCrosshair = () => {
         activeHit = null;
@@ -1955,11 +1803,8 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
             touches[0].clientX - touches[1].clientX,
             touches[0].clientY - touches[1].clientY
         );
-    const getPinchCenterX = (touches, rect) =>
-        (touches[0].clientX + touches[1].clientX) / 2 - rect.left;
-
     const onPointerMove = (event) => {
-        if (rafId !== null || (touchGesture && event?.pointerType === 'touch')) {
+        if (rafId !== null || (pinchStartDistance !== null && event?.pointerType === 'touch')) {
             return;
         }
         const clientX = event?.clientX;
@@ -1989,7 +1834,7 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
     };
 
     const onPointerLeave = () => {
-        if (touchGesture) {
+        if (pinchStartDistance !== null) {
             return;
         }
         if (rafId !== null && typeof cancelAnimationFrame === 'function') {
@@ -2002,41 +1847,23 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
     };
 
     const onTouchStart = (event) => {
-        const geometry = syncGeometry();
         const touches = event?.touches;
-        if (!geometry || !touches) {
+        if (!syncGeometry() || !touches || touches.length < 2) {
             return;
         }
-        if (touches.length >= 2) {
-            const distance = getPinchDistance(touches);
-            if (!(distance > 0)) {
-                return;
-            }
-            const rect = canvas.getBoundingClientRect();
-            touchGesture = {
-                type: 'pinch',
-                startDistance: distance,
-                startScale: viewport.scale,
-                startOffset: viewport.offsetRatio * geometry.plotWidth,
-                startCenterX: getPinchCenterX(touches, rect),
-            };
-            clearTouchCrosshair();
-            preventTouchDefault(event);
+        const distance = getPinchDistance(touches);
+        if (!(distance > 0)) {
             return;
         }
-        if (touches.length === 1 && viewport.scale > MIN_VIEWPORT_SCALE) {
-            touchGesture = {
-                type: 'pan-pending',
-                startClientX: touches[0].clientX,
-                startClientY: touches[0].clientY,
-                startOffset: viewport.offsetRatio * geometry.plotWidth,
-            };
-        }
+        pinchStartDistance = distance;
+        pinchHandled = false;
+        clearTouchCrosshair();
+        preventTouchDefault(event);
     };
 
-    const updatePinchViewport = (event, geometry) => {
-        const touches = event.touches;
-        if (!touches || touches.length < 2) {
+    const onTouchMove = (event) => {
+        const touches = event?.touches;
+        if (pinchStartDistance === null || !touches || touches.length < 2) {
             return;
         }
         const distance = getPinchDistance(touches);
@@ -2044,96 +1871,45 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
             return;
         }
         preventTouchDefault(event);
-        const rect = canvas.getBoundingClientRect();
-        const scale = clamp(
-            touchGesture.startScale * (distance / touchGesture.startDistance),
-            MIN_VIEWPORT_SCALE,
-            MAX_VIEWPORT_SCALE
-        );
-        const scaleRatio = scale / touchGesture.startScale;
-        const centerX = getPinchCenterX(touches, rect);
-        const offset = clampViewportOffset(
-            centerX -
-                geometry.plotLeft -
-                (touchGesture.startCenterX - geometry.plotLeft) * scaleRatio +
-                touchGesture.startOffset * scaleRatio,
-            scale,
-            geometry.plotWidth
-        );
-        updateViewport({ scale, offsetRatio: offset / geometry.plotWidth });
-        scheduleViewportRedraw();
-    };
-
-    const updatePanViewport = (event, geometry) => {
-        const touch = event.touches?.[0];
-        if (!touch) {
+        if (pinchHandled) {
             return;
         }
-        if (touchGesture.type === 'pan-pending') {
-            const deltaX = touch.clientX - touchGesture.startClientX;
-            const deltaY = touch.clientY - touchGesture.startClientY;
-            if (Math.hypot(deltaX, deltaY) < TOUCH_PAN_SLOP_PX) {
-                return;
-            }
-            if (Math.abs(deltaX) <= Math.abs(deltaY) * 1.2) {
-                touchGesture = null;
-                return;
-            }
-            touchGesture.type = 'pan';
-            clearTouchCrosshair();
-        }
-        preventTouchDefault(event);
-        const offset = clampViewportOffset(
-            touchGesture.startOffset + touch.clientX - touchGesture.startClientX,
-            viewport.scale,
-            geometry.plotWidth
-        );
-        updateViewport({ scale: viewport.scale, offsetRatio: offset / geometry.plotWidth });
-        scheduleViewportRedraw();
-    };
-
-    const onTouchMove = (event) => {
-        if (!touchGesture) {
+        const ratio = distance / pinchStartDistance;
+        const nextHorizon =
+            ratio >= PINCH_IN_RATIO ? '2y' : ratio <= PINCH_OUT_RATIO ? 'full' : null;
+        if (!nextHorizon) {
             return;
         }
-        const geometry = lastGeometry;
-        if (!geometry) {
+        pinchHandled = true;
+        const args = getArgs();
+        if (args?.payload?.horizonMode === nextHorizon) {
             return;
         }
-        if (touchGesture.type === 'pinch') {
-            updatePinchViewport(event, geometry);
-        } else {
-            updatePanViewport(event, geometry);
+        if (typeof args?.onHorizonChange === 'function') {
+            args.onHorizonChange(nextHorizon);
+            lastPayloadKey = buildPayloadKey(getArgs(), canvas.getBoundingClientRect());
+            redraw(null);
         }
     };
 
     const onTouchEnd = (event) => {
-        if (!touchGesture) {
+        if (pinchStartDistance === null) {
             return;
         }
         preventTouchDefault(event);
-        const touches = event.touches || [];
-        if (touches.length >= 2) {
-            return;
+        if ((event.touches || []).length < 2) {
+            pinchStartDistance = null;
+            pinchHandled = false;
         }
-        if (touches.length === 1 && viewport.scale > MIN_VIEWPORT_SCALE && lastGeometry) {
-            touchGesture = {
-                type: 'pan-pending',
-                startClientX: touches[0].clientX,
-                startClientY: touches[0].clientY,
-                startOffset: viewport.offsetRatio * lastGeometry.plotWidth,
-            };
-            return;
-        }
-        touchGesture = null;
     };
 
     const onTouchCancel = (event) => {
-        if (!touchGesture) {
+        if (pinchStartDistance === null) {
             return;
         }
         preventTouchDefault(event);
-        touchGesture = null;
+        pinchStartDistance = null;
+        pinchHandled = false;
     };
 
     const onLabelsChanged = () => {
@@ -2163,7 +1939,8 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
             cancelAnimationFrame(rafId);
             rafId = null;
         }
-        touchGesture = null;
+        pinchStartDistance = null;
+        pinchHandled = false;
         canvas.removeEventListener('pointermove', onPointerMove);
         canvas.removeEventListener('pointerleave', onPointerLeave);
         canvas.removeEventListener('touchstart', onTouchStart);

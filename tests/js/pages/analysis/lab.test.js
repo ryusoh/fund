@@ -553,41 +553,37 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(lab.showTickerDecision('UNKNOWN')).toBeNull();
     });
 
-    it('preserves the shared valuation viewport across ticker and horizon changes', async () => {
+    it('switches and preserves the discrete valuation horizon through canvas gestures', async () => {
         const { root } = await setupLab();
         lab.showTickerDecision('GOOG');
         const canvas = root.querySelector('#decisionChartCanvas');
-        const origRaf = global.requestAnimationFrame;
-        global.requestAnimationFrame = (cb) => {
-            cb(0);
-            return 1;
-        };
         const dispatchPinch = (type, touches) => {
             const event = /** @type {any} */ (new Event(type, { cancelable: true }));
             event.touches = touches;
             canvas.dispatchEvent(event);
         };
+        const inward = [
+            { clientX: 100, clientY: 100 },
+            { clientX: 200, clientY: 100 },
+        ];
+        const outward = [
+            { clientX: 50, clientY: 100 },
+            { clientX: 250, clientY: 100 },
+        ];
 
-        try {
-            dispatchPinch('touchstart', [
-                { clientX: 100, clientY: 100 },
-                { clientX: 200, clientY: 100 },
-            ]);
-            dispatchPinch('touchmove', [
-                { clientX: 50, clientY: 100 },
-                { clientX: 250, clientY: 100 },
-            ]);
-            expect(lab.__analysisLabTesting.state.chartViewport.scale).toBe(2);
-            const zoomedViewport = { ...lab.__analysisLabTesting.state.chartViewport };
+        expect(lab.__analysisLabTesting.state.horizonMode).toBe('2y');
+        dispatchPinch('touchstart', outward);
+        dispatchPinch('touchmove', inward);
+        dispatchPinch('touchend', []);
+        expect(lab.__analysisLabTesting.state.horizonMode).toBe('full');
 
-            lab.showTickerDecision('GOOG', { horizonMode: 'full' });
-            expect(lab.__analysisLabTesting.state.chartViewport).toEqual(zoomedViewport);
+        lab.showTickerDecision('ANET', { horizonMode: lab.getActiveAnalysisHorizonMode() });
+        expect(lab.__analysisLabTesting.state.horizonMode).toBe('full');
 
-            lab.showTickerDecision('ANET');
-            expect(lab.__analysisLabTesting.state.chartViewport).toEqual(zoomedViewport);
-        } finally {
-            global.requestAnimationFrame = origRaf;
-        }
+        dispatchPinch('touchstart', inward);
+        dispatchPinch('touchmove', outward);
+        dispatchPinch('touchend', []);
+        expect(lab.__analysisLabTesting.state.horizonMode).toBe('2y');
     });
 
     it('shows the summary text instead of a chart for a Gate 1 ticker, and restores the chart after', async () => {

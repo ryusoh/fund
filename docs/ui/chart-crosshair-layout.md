@@ -103,8 +103,8 @@ Below 768px the terminal is hidden and charts switch by touch swipe
 (`js/pages/terminal/mobileControls.js`), so the `plot` handler — and anything it loads
 on the way in — is bypassed. `scripts/check_chart_mobile.mjs` (`make chart-mobile-check`)
 runs at 390x844 with touch enabled, swipes through all 19 plot charts and every valuation
-chart, then uses real CDP gestures to check valuation pinch/pan, long-press labels,
-zoom/horizon preservation, and swipe recovery. It fails if a chart paints nothing, the
+chart, then uses real CDP gestures to check discrete valuation horizon switching,
+long-press labels, horizon preservation, and ordinary swipe navigation. It fails if a chart paints nothing, the
 wrong pane is visible, a swipe leaves the active chart unchanged, or a page error fires.
 Direct DOM `Event` dispatch covers handler logic but not native hit targeting or delivery;
 use this browser gate for canvas gesture changes. A blank chart is only a `SKIP` when a

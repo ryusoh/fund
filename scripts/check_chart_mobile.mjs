@@ -20,9 +20,9 @@
  * decision canvas painted **in the same CSS box as the plot charts**, Gate 1
  * (thesis broken) tickers are absent, and the order is holdings first then
  * watchlist (computed from `data/analysis/index.json` + `data/holdings_details.json`,
- * not from the app). The final valuation view also exercises real CDP pinch, pan,
- * long-press label toggles, zoom/horizon preservation through a plot-pane trip,
- * and swipe recovery at 1x. `--only` skips the valuation passes.
+ * not from the app). The final valuation view also exercises real CDP discrete
+ * horizon gestures, long-press label toggles, horizon preservation through a
+ * plot-pane trip, and ordinary swipe navigation. `--only` skips valuation passes.
  *
  * A chart that paints nothing because a `/data/` request 404ed is reported as
  * SKIP (the stacked-area family reads gitignored `data/output/figures/*.json`
@@ -292,14 +292,12 @@ async function readValuationState(page) {
             }
         }
         let active = null;
-        let viewport = null;
         let horizon = null;
         let showLabels = null;
         try {
             const lab = await import('/js/pages/analysis/lab.js');
             const { transactionState } = await import('/js/transactions/state.js');
             active = lab.getActiveAnalysisConfig()?.symbol || null;
-            viewport = { ...lab.__analysisLabTesting.state.chartViewport };
             horizon = lab.getActiveAnalysisHorizonMode();
             showLabels = transactionState.showChartLabels !== false;
         } catch {
@@ -309,7 +307,6 @@ async function readValuationState(page) {
         const box = canvas.getBoundingClientRect();
         return {
             active,
-            viewport,
             horizon,
             showLabels,
             painted,
@@ -355,7 +352,7 @@ async function checkValuationTouchParity(page, symbol, errors) {
             await import('/js/transactions/terminal/handlers/analysis.js');
         const { setShowChartLabels } = await import('/js/transactions/state.js');
         setShowChartLabels(true);
-        await openTickerValuation(ticker, { horizonMode: 'full' });
+        await openTickerValuation(ticker, { horizonMode: '2y' });
     }, symbol);
     await sleep(150);
     const canvas = await page.locator('#decisionChartCanvas').boundingBox();
@@ -370,18 +367,11 @@ async function checkValuationTouchParity(page, symbol, errors) {
         { x: x + halfWidth, y, id: 1 },
     ];
 
-    await dispatchTouchGesture(page, points(50), points(100));
+    await dispatchTouchGesture(page, points(100), points(50));
     await sleep(150);
-    const zoomed = await readValuationState(page);
-    if (!(zoomed.viewport?.scale > 1)) {
-        failures.push('pinch did not zoom the decision chart');
-    }
-
-    await dispatchTouchGesture(page, [{ x, y, id: 0 }], [{ x: x - 50, y, id: 0 }]);
-    await sleep(150);
-    const panned = await readValuationState(page);
-    if (panned.viewport?.offsetRatio === zoomed.viewport?.offsetRatio) {
-        failures.push('one-finger drag did not pan the zoomed decision chart');
+    const full = await readValuationState(page);
+    if (full.horizon !== 'full') {
+        failures.push('pinch did not switch the decision chart to its full horizon');
     }
 
     await page.evaluate(async () => {
@@ -399,19 +389,15 @@ async function checkValuationTouchParity(page, symbol, errors) {
     }, symbol);
     await sleep(150);
     const returned = await readValuationState(page);
-    if (
-        returned.active !== symbol ||
-        returned.horizon !== 'full' ||
-        JSON.stringify(returned.viewport) !== JSON.stringify(panned.viewport)
-    ) {
-        failures.push('zoom/pan viewport or full horizon did not survive the plot-pane trip');
+    if (returned.active !== symbol || returned.horizon !== 'full') {
+        failures.push('full horizon did not survive the plot-pane trip');
     }
 
-    await dispatchTouchGesture(page, points(100), points(50));
+    await dispatchTouchGesture(page, points(50), points(100));
     await sleep(150);
-    const reset = await readValuationState(page);
-    if (reset.viewport?.scale !== 1 || reset.viewport?.offsetRatio !== 0) {
-        failures.push('pinch-out did not reset the decision viewport to 1x and centered');
+    const twoYear = await readValuationState(page);
+    if (twoYear.horizon !== '2y') {
+        failures.push('spread did not switch the decision chart to its 2-year horizon');
     }
 
     await dispatchTouchGesture(page, [{ x, y, id: 0 }], null, 550);
@@ -425,12 +411,18 @@ async function checkValuationTouchParity(page, symbol, errors) {
         failures.push('second long press did not restore valuation labels');
     }
 
+    await dispatchTouchGesture(page, points(100), points(50));
+    await sleep(150);
+    const beforeSwipe = await readValuationState(page);
+    if (beforeSwipe.horizon !== 'full') {
+        failures.push('second pinch did not restore the full horizon');
+    }
     await swipeLeft(page);
     await sleep(500);
     const swiped = await readValuationState(page);
     const activeChart = await readActiveChart(page);
     if (swiped.analysisVisible || swiped.plotHidden || activeChart !== 'contribution') {
-        failures.push('swipe navigation did not wrap to the first plot chart after reset');
+        failures.push('ordinary swipe did not wrap to the first plot chart at full horizon');
     }
     for (const message of errors.filter((text) => !text.includes('Failed to load resource'))) {
         failures.push(`page error: ${message}`);
@@ -438,9 +430,7 @@ async function checkValuationTouchParity(page, symbol, errors) {
     const status = failures.length === 0 ? 'PASS' : 'FAIL';
     console.log(
         `${status} valuation interaction parity ${JSON.stringify({
-            zoomScale: zoomed.viewport?.scale,
-            preservedViewport: returned.viewport,
-            horizon: returned.horizon,
+            horizons: [full.horizon, returned.horizon, twoYear.horizon, beforeSwipe.horizon],
             longPressLabels: [labelsHidden.showLabels, labelsRestored.showLabels],
             swipeTarget: activeChart,
         })}${failures.length ? ` — ${failures.join('; ')}` : ''}`

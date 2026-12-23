@@ -236,7 +236,7 @@ describe('mobileControls', () => {
             expect(controller.getCurrentChart().key).toBe('beta');
         });
 
-        test('valuation pan events consumed by the canvas never become carousel swipes', async () => {
+        test('valuation touch events consumed by the canvas never become carousel swipes', async () => {
             const controller = initMobileControls({
                 chartManager: { update: jest.fn() },
                 openValuation: jest.fn().mockResolvedValue({ symbol: 'GOOG' }),
