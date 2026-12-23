@@ -38,7 +38,7 @@ resolve.
 | Frontend      | [Terminal data readiness](frontend/terminal-data-readiness.md), [JavaScript typing strategy](frontend/js-typing-strategy.md)                                                                                                                                                                                                                                         |
 | UI            | [Analysis UI](ui/analysis-ui.md), [liquid glass](ui/liquid-glass.md), [chart crosshair layout](ui/chart-crosshair-layout.md), [Y-axis tick algorithm](ui/y-axis-tick-algorithm.md), [calendar renderer migration](ui/calendar-renderer-migration.md)                                                                                                                 |
 | Operations    | [CLI commands](operations/cli-commands.md), [Pages deployment](operations/pages-deploy.md), [Git sync notes](operations/git-sync-notes.md), [security and cleanup pitfalls](operations/security-and-cleanup-pitfalls.md), [GitHub Actions run triage](operations/github-actions-run-triage.md), [polyrepo sharing strategy](operations/polyrepo-sharing-strategy.md) |
-| Agent tooling | [Agent operating guide](agents/parallel-work.md), [agentic quality gates](agents/agentic-quality-gates.md), [command and skill sync](agents/command-skill-sync.md), [subsystem landmines](agents/subsystem-landmines.md)                                                                                                                                             |
+| Agent tooling | [Agent operating guide](agents/parallel-work.md), [quality gate design history](agents/agentic-quality-gates.md), [command and skill sync](agents/command-skill-sync.md), [subsystem landmines](agents/subsystem-landmines.md)                                                                                                                                       |
 
 ### Domain & archive directories
 
@@ -63,7 +63,7 @@ Not individually indexed here (not required by `docs-check`), separated into
 | `scripts/data/`, `scripts/pnl/`, `scripts/twrr/`, `scripts/ratios/` | Data fetchers, daily P&L/history, TWRR pipeline, and valuation ratio generators                      |
 | `scripts/analysis/`, `scripts/filings/`                             | Kelly sizing, screener, Anki prior, belief-gap, thesis verification, and vendored SEC filings engine |
 | `scripts/portfolio/`, `scripts/commands/`, `bin/`                   | Holdings/transaction ledger, `fund` CLI subcommands, and local launchers                             |
-| `scripts/agents/`                                                   | Agent quality gates, doc-structure validation, and command/skill sync                                |
+| `scripts/agents/`                                                   | Worktree coordination, patch review, agent evaluations, quality gates and documentation checks       |
 | `schemas/`                                                          | JSON Schemas for `data/` artifacts (`make schema-check`, `make schema-types`)                        |
 | `data/`                                                             | Pipeline-generated JSON/CSV read by the frontend (never hand-edit)                                   |
 | `worker/`                                                           | Cloudflare Worker (`api.lyeutsaon.com`)                                                              |

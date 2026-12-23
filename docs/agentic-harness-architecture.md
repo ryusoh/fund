@@ -23,8 +23,10 @@ flowchart LR
 **Coordination.** The coordinating agent uses `bin/agent` to register work
 and reserve paths. Each concurrent writer has its own Git index. A shared
 SQLite registry in Git’s common directory tracks dependencies, leases and
-write scopes across linked worktrees. The chat host starts models. One
-integrator owns generated outputs and the combined change.
+write scopes across linked worktrees. The chat host launches interactive
+agents. A supervised offline runner can also launch isolated builders,
+checks and reviewers for self-contained orders. One integrator owns
+generated outputs and the combined change.
 
 **Verification.** Each assignment connects an observable outcome to an
 explicit check. A clean checkout replays the patch and repeats that check.
@@ -38,6 +40,11 @@ itself require independent review and explicit human approval. A passing
 check never grants permission to publish. [Repository rules](../AGENTS.md)
 govern commits and releases.
 
+**Evaluation.** Repository gates check the submitted code. Offline trials
+and historical replays measure how agents perform on repeated tasks.
+Agents report observed failures, repairs and review findings so the team
+can improve both the harness and its tests.
+
 **Shared tooling.** The canonical skills, reviewer roles and rules live in
 `.agents/`. A generator produces Claude configuration. Session hooks
 surface active assignments when the host enables them. Sibling repositories
@@ -46,6 +53,6 @@ adapt these conventions to their own tooling and release policies.
 ## Where to go next
 
 - [Agent operating guide](agents/parallel-work.md) covers session setup, assignment, evidence, repair, recovery and metrics.
-- [Quality gates](agents/agentic-quality-gates.md) and [command generation](agents/command-skill-sync.md) explain verification and configuration.
+- [Gate design history](agents/agentic-quality-gates.md) and [command generation](agents/command-skill-sync.md) explain verification and configuration.
 - [Subsystem constraints](agents/subsystem-landmines.md) and [deployment](operations/pages-deploy.md) cover repository-specific operational details.
 - [Research and design history](research/agent-harness-review-design.md) covers the audits, reliability assumptions, state transitions and design tradeoffs.

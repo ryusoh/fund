@@ -1,4 +1,4 @@
-"""Tests for scripts.agents.check_bot_pr_hygiene — the Jules bot PR hygiene gate."""
+"""Tests for scripts.agents.check_bot_pr_hygiene — automated commit checks."""
 
 from __future__ import annotations
 
@@ -423,7 +423,7 @@ def test_bot_non_architect_suppression_touch_flagged(repo: Path) -> None:
         bot=True,
     )
     violations = find_violations(repo, "main")
-    assert any("lane violation: only Architect (refactor) may touch" in v for v in violations)
+    assert any("lane violation: only refactor commits may touch" in v for v in violations)
 
 
 def test_human_test_deletion_and_empty_commit_ignored(repo: Path) -> None:
@@ -513,3 +513,117 @@ def test_all_stray_artifact_patterns_are_gitignored() -> None:
     ignored = set(res.stdout.splitlines())
     missing = [path for path in sample_artifacts if path not in ignored]
     assert not missing, f"stray artifacts not covered by .gitignore: {missing}"
+
+
+@pytest.mark.parametrize(
+    "name,email",
+    [
+        ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com"),
+        ("Bot", "123+dependabot[bot]@users.noreply.github.com"),
+        ("copilot[bot]", "bot@example.org"),
+        ("Codex", "codex@openai.com"),
+    ],
+)
+def test_automated_identity(repo: Path, name: str, email: str) -> None:
+    _git(
+        repo,
+        "-c",
+        f"user.name={name}",
+        "-c",
+        f"user.email={email}",
+        "commit",
+        "--allow-empty",
+        "-m",
+        "empty",
+    )
+    assert "empty commit" in find_violations(repo, "main")[0]
+
+
+@pytest.mark.parametrize(
+    "trailer",
+    [
+        "Agent-Authored: codex",
+        "Co-authored-by: Claude <noreply@anthropic.com>",
+        "Co-authored-by: dependabot[bot] <bot@example.com>",
+    ],
+)
+def test_agent_trailers(repo: Path, trailer: str) -> None:
+    _commit(repo, "empty\n\n" + trailer, bot=False, allow_empty=True)
+    assert "empty commit" in find_violations(repo, "main")[0]
+
+
+def test_human_agent_mentions_are_not_attribution(repo: Path) -> None:
+    _commit(
+        repo,
+        "fix: explain Agent-Authored: codex\n\nCo-authored-by: Claude <dev@example.org>",
+        bot=False,
+        allow_empty=True,
+    )
+    assert find_violations(repo, "main") == []
+
+
+@pytest.mark.parametrize(
+    "other", ["README.md", "js/unrelated.js", "js/other/widget.js", "scripts/widget.py"]
+)
+def test_unrelated_removal_does_not_excuse_test_deletion(repo: Path, other: str) -> None:
+    _seed_file_on_main(repo, other, "old\n")
+    _seed_file_on_main(repo, "tests/js/widget.test.js", "test('x', () => {});\n")
+    _write_and_commit_files(repo, {other: None, "tests/js/widget.test.js": None}, "remove")
+    assert "test deletion" in find_violations(repo, "main")[0]
+
+
+def test_python_module_removal_is_scoped_per_test(repo: Path) -> None:
+    _seed_file_on_main(repo, "scripts/agents/old.py", "x = 1\n")
+    for name in ("old", "keep"):
+        _seed_file_on_main(repo, f"tests/python/test_{name}.py", "def test_it(): pass\n")
+    _write_and_commit_files(
+        repo,
+        {
+            "scripts/agents/old.py": None,
+            "tests/python/test_old.py": None,
+            "tests/python/test_keep.py": None,
+        },
+        "remove",
+    )
+    errors = find_violations(repo, "main")
+    assert len(errors) == 1 and "test_keep.py" in errors[0]
+
+
+@pytest.mark.parametrize(
+    "drop_test,remaining",
+    [
+        (True, "export const keep = 1;\n"),
+        (False, "export const keep = 1;\nexport const old = 2;\n"),
+    ],
+)
+def test_partial_module_removal_cannot_drop_suite_or_trade_comments_for_tests(
+    repo: Path, drop_test: bool, remaining: str
+) -> None:
+    _seed_file_on_main(repo, "js/foo.js", "// old\nexport const keep = 1;\nexport const old = 2;\n")
+    _seed_file_on_main(
+        repo, "tests/js/foo.test.js", "test('keep', () => {});\ntest('old', () => {});\n"
+    )
+    _write_and_commit_files(
+        repo,
+        {
+            "js/foo.js": remaining,
+            "tests/js/foo.test.js": None if drop_test else "test('keep', () => {});\n",
+        },
+        "trim",
+    )
+    assert "test deletion" in find_violations(repo, "main")[0]
+
+
+@pytest.mark.parametrize("suite", ["tests/js/worker/index.test.js", "tests/js/index.test.js"])
+def test_worker_reduction_only_matches_worker_suite(repo: Path, suite: str) -> None:
+    source = "worker/src/index.js"
+    keep = "export function keep() {}\n"
+    test = "it('keep', () => expect(1).toBe(1));\n"
+    _seed_file_on_main(repo, source, keep + "export function old() {}\n")
+    _seed_file_on_main(repo, suite, test + "it('old', () => expect(2).toBe(2));\n")
+    _write_and_commit_files(repo, {source: keep, suite: test}, "remove Worker behavior")
+    errors = find_violations(repo, "main")
+    if suite == "tests/js/worker/index.test.js":
+        assert errors == []
+    else:
+        assert any("reduces test cases" in error for error in errors)

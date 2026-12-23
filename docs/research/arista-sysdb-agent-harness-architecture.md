@@ -1,6 +1,13 @@
 # Research: Enhancing LLM Agentic Harness Systems via Arista EOS and SysDB State-Oriented Architecture
 
-**Status:** Proposed
+> **Historical design.** The durable state idea survived. The JSON schema in §4
+> was superseded by SQLite in the common Git directory. Parsing and
+> prompt construction live in [work_orders.py](../../scripts/agents/work_orders.py).
+> Use the [operating guide](../agents/parallel-work.md) for live procedures
+> and the [design study](agent-harness-review-design.md) for the decisions
+> behind them. The original work orders are archived.
+
+**Original status:** Proposed
 **Date:** 2026-08-30
 **Authors:** Antigravity (Pair Programming Agent)
 **Primary References & Citations:**

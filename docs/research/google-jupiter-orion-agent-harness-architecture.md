@@ -1,7 +1,15 @@
 # Research: Google Jupiter & Orion Architecture Applied to Agentic Harness Systems
 
+> **Historical design.** The study is complete. Its routing diagrams and §5 work
+> orders are proposals. A scoped prompt does not restrict host tools.
+> Reconciliation checks accepted commits when invoked. It does not run
+> as a continuous service.
+> Use the [operating guide](../agents/parallel-work.md) for live procedures
+> and the [design study](agent-harness-review-design.md) for the decisions
+> behind them. The original work orders are archived.
+
 **Date:** 2026-08-31
-**Status:** Completed
+**Original status:** Completed
 **Domain:** Distributed Systems, Software-Defined Networking (SDN), AI Agent Harness Architecture
 
 ---

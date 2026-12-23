@@ -1,6 +1,13 @@
 # Research: Eliminating Attention Degradation in Agent Harnesses via Externalized State & Gated Dispatch
 
-**Status:** Proposed
+> **Historical design.** The single gate index, per-task JSON file and implicit CLI
+> examples in §3 predate explicit task IDs. Multiple orders can be ready
+> together. A claim reserves paths and a lease before a worker starts.
+> Use the [operating guide](../agents/parallel-work.md) for live procedures
+> and the [design study](agent-harness-review-design.md) for the decisions
+> behind them. The original work orders are archived.
+
+**Original status:** Proposed
 **Date:** 2026-08-30
 **Authors:** Antigravity (Pair Programming Agent)
 **Primary References:**

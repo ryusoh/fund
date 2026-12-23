@@ -1,5 +1,22 @@
 # Research: AI-Native Repository Structure
 
+> **How to use this study.** Sections 2, 7B, 11, 15 and 17 describe the
+> principles used in retrospectives. Sections 18 and 19 preserve earlier
+> work orders and the December 15 audit. Their instructions, counts and
+> thresholds describe that snapshot. Follow [AGENTS.md](../../AGENTS.md)
+> for current permissions and the [operating guide](../agents/parallel-work.md)
+> for commands.
+
+## What changed after the audit
+
+| Earlier topic             | Verified at `1dcebcb9e`                                                                                                                                                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Context budget (§§15, 19) | [The documentation test](../../tests/python/test_doc_tool_references.py) caps `AGENTS.md` at 10,000 bytes. [Harness validation](../../scripts/agents/validate_harness.py) caps it together with the rules at 16,384 bytes. The earlier 20 KB planning threshold is obsolete.                                                                           |
+| Evals (§10)               | [Offline trials](../agents/parallel-work.md#measuring-changes) and [historical replay](../agents/parallel-work.md#comparing-host-managed-agents-on-historical-tasks) supplement deterministic tests. The [first real-agent pilot](agent-harness-review-design.md#historical-pilot-at-56f72a69d) measured three tasks. Live model trials remain opt-in. |
+| Isolation (§8)            | Git worktrees separate writes. [Supervised offline execution](../agents/parallel-work.md#supervised-offline-execution) runs selected jobs in bounded Docker containers. Ordinary host sessions retain their host permissions.                                                                                                                          |
+| Coordination (§16)        | [Assignment and recovery](../agents/parallel-work.md#ownership-progress-and-recovery) use a transactional registry shared by linked worktrees. The [review roles](../agents/parallel-work.md#canonical-read-only-subagents-agentsagents) now include behavioral review.                                                                                |
+| Feedback (§§14, 17)       | Full gates record local results automatically. The dashboard summarizes registered work, including repeated repairs. Human review time, later defects and cost still need observations.                                                                                                                                                                |
+
 This document explores how frontier AI research labs structure their codebases and proposes a set of design principles and structural recommendations to transform a codebase into an **AI-Native Repository**—optimized for maximum efficiency, accuracy, and autonomy when edited by AI agents.
 
 ---
@@ -507,6 +524,9 @@ Sections 1–16 get a repo to Level 2 and enable Level 3. Level 4 is not a struc
 ---
 
 ## 18. Action Items (Work Orders)
+
+> **Archived work orders.** These instructions governed the original edits.
+> They grant no authority to commit or execute work today.
 
 ### Preamble — rules for the implementer
 

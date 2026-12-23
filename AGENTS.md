@@ -26,11 +26,14 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
   Link the handoff report or `scratch/agent-review.html` from the full gate.
   Keep explicit human approval for financial logic, deployment, harness
   changes and visual sign-off.
-  A task assignment never authorizes publication.
-- **Commit/push only when asked** (or when running `/implement-action-items`,
-  `/ship`, `/tdd`, `/gh-action-rescue`, `/goal`). Trivial doc/config fixes go to
-  `main`; substantive changes go on a branch off `main` as a PR. A bare `ok` /
-  `yes` answering your own offer means do it.
+- **Draft PRs by default:** Unless the user requests local-only work, the
+  coordinating agent commits substantive changes on a branch off `main`,
+  pushes that branch and opens a draft PR after local verification. Include
+  the checks and review evidence. Leave approval and merge to the user.
+  Workers hand off locally. For other commits and pushes, wait for a user
+  request or follow the invoked workflow (`/implement-action-items`, `/ship`,
+  `/tdd`, `/gh-action-rescue`, `/goal`). Trivial doc/config fixes go to
+  `main` when authorized. A bare `ok` / `yes` answering your offer means do it.
 - **Disjoint edits:** Stage only your files (`git add <file>`). Leave other
   uncommitted edits alone. Wider resets (`git reset --hard`, `git clean`,
   `git stash`, `git checkout -- .`) and `--no-verify` need explicit user OK. Run

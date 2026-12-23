@@ -1,31 +1,8 @@
-"""Bot PR hygiene gate: deterministic enforcement of AGENTS.md non-negotiable #10.
+"""Check each attributed automation commit against the PR merge base.
 
-Unattended Jules routines (author ``google-labs-jules[bot]``) are bound by the
-wording in AGENTS.md and their persona, but wording alone did not stop the six
-zero-file Typist PRs hand-closed here in 2026-08, nor sibling-repo anki#494
-(existing tests deleted in a coverage PR, then five empty/no-op commits —
-including an add-then-remove ``dummy_file.txt`` — pushed in response to review
-questions). This check fails the gate on any bot-authored commit in
-``<base>..HEAD`` that:
-
-1. changes no files (empty commit),
-2. adds or changes a file with zero content lines (placeholder/dummy pattern),
-3. drops a test file below its merge-base test/assert/line counts — bot lanes
-   are append-only in tests relative to the base ref (Testpilot owns
-   ``tests/``; no other bot lane may touch tests at all). Deleting tests the
-   bot itself added earlier in the same branch is allowed: only the net diff
-   lands, and forbidding self-churn produced false positives (fund#685).
-   Also allowed: test reductions riding in the same commit as production-code
-   deletions — dead-code removal deletes the dead code's tests (Janitor's
-   lane; fund#686),
-4. commits stray bot artifacts (e.g. ``pr_body.txt`` / ``commit_message.txt``
-   draft files, scratch/temp files, ``*.log`` or ``*_output.txt`` /
-   ``*_out.json`` verification-run dumps),
-5. touches ``eslint-suppressions.json`` from a non-refactor lane or increases
-   suppressions (complexity ratchet violation).
-
-Human-authored commits are out of scope and skipped: interactive agents may
-legitimately delete or rewrite tests when the user asks.
+Git author and trailer metadata identify automation for review policy.
+Ordinary human commits are exempt. Test counts may shrink alongside
+removal of matching production code in the same commit.
 """
 
 from __future__ import annotations
@@ -37,7 +14,32 @@ import subprocess
 import sys
 from pathlib import Path
 
-BOT_AUTHOR_MARKER = "google-labs-jules"
+AUTOMATION = re.compile(
+    r"(?:\[bot\](?=\s|@)|\bgoogle-labs-jules\b|<(?:codex@openai\.com|noreply@anthropic\.com)>)",
+    re.IGNORECASE,
+)
+
+
+def _automated(repo: Path, sha: str) -> bool:
+    fields = "%an <%ae>%n%(trailers:key=Co-authored-by,valueonly)%x00%(trailers:key=Agent-Authored,valueonly)"
+    authors, agent = _git(repo, "show", "-s", "--format=" + fields, sha).split("\0", 1)
+    return bool(agent.strip() or AUTOMATION.search(authors))
+
+
+def _related_tests(rows: list[tuple[str, str, str]]) -> dict[str, str]:
+    """Map net source reductions to the repository's mirrored JS and flat Python tests."""
+    related = {}
+    for added, deleted, path in rows:
+        if deleted == "-" or int(deleted) <= int(added) or _is_test_path(path):
+            continue
+        source = Path(path)
+        if path.startswith(("js/", "worker/src/")) and source.suffix in {".js", ".ts"}:
+            if path.startswith("worker/src/"):
+                source = Path("js/worker") / source.relative_to("worker/src")
+            related["tests/" + str(source.with_suffix(".test" + source.suffix))] = path
+        elif path.startswith("scripts/") and source.suffix == ".py":
+            related[f"tests/python/test_{source.name}"] = path
+    return related
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -75,6 +77,24 @@ def _file_content(repo: Path, rev: str, path: str) -> str | None:
         return _git(repo, "show", f"{rev}:{path}")
     except subprocess.CalledProcessError:
         return None
+
+
+def _removed_code(repo: Path, sha: str, source: str, whole_suite: bool) -> bool:
+    """A whole test file may disappear only with the entire module."""
+    current = _file_content(repo, sha, source)
+    if current is None:
+        return True
+    if whole_suite:
+        return False
+
+    def code_lines(text: str) -> int:
+        return sum(
+            1
+            for line in text.splitlines()
+            if line.strip() and not line.lstrip().startswith(("#", "//", "/*", "*"))
+        )
+
+    return code_lines(current) < code_lines(_file_content(repo, sha + "^", source) or "")
 
 
 def _is_test_path(path: str) -> bool:
@@ -201,33 +221,28 @@ def find_violations(repo: Path, base: str, head: str = "HEAD") -> list[str]:
     merge_base = _git(repo, "merge-base", base, head).strip()
     violations = []
     for sha in reversed(revs):
-        author = _git(repo, "show", "-s", "--format=%ae %an", sha)
-        if BOT_AUTHOR_MARKER not in author:
+        if not _automated(repo, sha):
             continue
         subject = _git(repo, "show", "-s", "--format=%s", sha).strip()
         rows = _numstat(repo, sha)
         if not rows:
             violations.append(f"{sha[:8]} empty commit: changes no files")
             continue
-        prod_deleted = any(
-            deleted not in ("0", "-") and not _is_test_path(path) for _, deleted, path in rows
-        )
+        related = _related_tests(rows)
         for added, deleted, path in rows:
             if added == "0" and deleted == "0":
                 violations.append(f"{sha[:8]} placeholder change: {path} has zero content lines")
-            # Dead-code exception: when a commit deletes production code, the
-            # tests of that code may shrink with it in the same commit
-            # (Janitor's lane; fund#686). Test-only reductions stay flagged.
-            if not prod_deleted and _is_test_path(path) and deleted not in ("0", "-"):
+            if _is_test_path(path) and deleted not in ("0", "-"):
                 base_content = _file_content(repo, merge_base, path)
                 after_content = _file_content(repo, sha, path)
 
+                if path in related and _removed_code(
+                    repo, sha, related[path], after_content is None
+                ):
+                    continue
                 if after_content is None:
                     if base_content is not None:
-                        violations.append(
-                            f"{sha[:8]} test deletion: {path} was deleted"
-                            " — bot lanes are append-only in tests"
-                        )
+                        violations.append(f"{sha[:8]} test deletion: {path} was deleted")
                     continue
 
                 if base_content is not None:
@@ -237,12 +252,10 @@ def find_violations(repo: Path, base: str, head: str = "HEAD") -> list[str]:
                     if base_tests > 0 and after_tests < base_tests:
                         violations.append(
                             f"{sha[:8]} test deletion: {path} reduces test cases ({base_tests} -> {after_tests})"
-                            " — bot lanes are append-only in tests"
                         )
                     elif base_asserts > 0 and after_asserts < base_asserts:
                         violations.append(
                             f"{sha[:8]} test deletion: {path} reduces assertions ({base_asserts} -> {after_asserts})"
-                            " — bot lanes are append-only in tests"
                         )
                     elif base_tests == 0 and base_asserts == 0:
                         base_lines = len(base_content.splitlines())
@@ -250,14 +263,13 @@ def find_violations(repo: Path, base: str, head: str = "HEAD") -> list[str]:
                         if after_lines < base_lines:
                             violations.append(
                                 f"{sha[:8]} test deletion: {path} loses {base_lines - after_lines} line(s)"
-                                " — bot lanes are append-only in tests"
                             )
             if _is_stray_artifact(path):
                 violations.append(f"{sha[:8]} stray artifact: {path} must not be committed")
             if path == "eslint-suppressions.json" or path.endswith("/eslint-suppressions.json"):
                 if not subject.startswith("refactor"):
                     violations.append(
-                        f"{sha[:8]} lane violation: only Architect (refactor) may touch {path}"
+                        f"{sha[:8]} lane violation: only refactor commits may touch {path}"
                     )
                 err = _suppressions_violation(repo, sha, path, base)
                 if err:
@@ -297,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
 
     violations = find_violations(args.repo, base)
     if violations:
-        print("Bot PR hygiene violations (AGENTS.md non-negotiable #10):")
+        print("Automated commit hygiene violations:")
         for violation in violations:
             print(f"  {violation}")
         print(
