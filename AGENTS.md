@@ -26,14 +26,14 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
   Link the handoff report or `scratch/agent-review.html` from the full gate.
   Keep explicit human approval for financial logic, deployment, harness
   changes and visual sign-off.
-- **Draft PRs by default:** Unless the user requests local-only work, the
-  coordinating agent commits substantive changes on a branch off `main`,
-  pushes that branch and opens or updates a draft PR after local verification.
-  Include checks and review evidence. Keep private reports local.
-  Fetch the latest base and resolve conflicts automatically on your task
-  branch, preserving both changes. Recheck the result and use an explicit
-  force-with-lease after rebasing. Stop for conflicting intent or unexpected
-  remote edits. Verify the PR head and mergeability, then return its link.
+- **Review PRs:** Unless local-only, the coordinator opens or updates a
+  draft from a dedicated branch off current `origin/main`. Commit and push verified
+  work with check results. Keep private reports local. Resolve clear base
+  conflicts preserving both edits, retest and use `--force-with-lease` pinned to the old SHA.
+  Stop on ambiguity or remote edits. Mark complete agent drafts ready
+  for review after local checks pass on the published head, including
+  work needing human sign-off. Respect holds, draft requests, failed checks
+  and open defects. Verify head, state and mergeability. Return the link.
   Enroll reviewed nonvisual PRs for automatic merge per
   `docs/agents/parallel-work.md`. Keep human approvals and deployment separate.
   Workers hand off locally. For other commits and pushes, wait for a user
