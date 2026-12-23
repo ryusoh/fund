@@ -241,6 +241,66 @@ The team finished building fastest once. These results give no reason to
 route every small change through parallel worktrees. Retain isolation when
 writers share a repository and independent review when required by risk.
 
+### Blind review and repair on 2026-12-23 UTC
+
+Six fresh Codex sessions reviewed two modules each with the same contracts
+and five shell calls per session. Each module appeared in its defective and
+corrected form three times each. The first defect suppressed an extra review
+after an exact inverse patch ([#877](https://github.com/ryusoh/fund/pull/877)).
+The second charged an automated edit for a human's earlier test reduction
+([#861](https://github.com/ryusoh/fund/pull/861)). Reviewers reported all six
+defective presentations and raised no false alarms on the six controls.
+These repetitions cover two distinct defects with explicit contracts.
+
+Three new writers repaired four findings. Each submission passed 42 routing
+checks and eight Git histories. A separate probe exposed a gap in both
+repairs to the test reduction checker. When it recognized no tests or
+assertions, it fell back to counting lines. Both repairs incorrectly flagged
+an automated edit that preserved the line count after a human deletion.
+Two fresh writers given the fallback requirement handled that case and a
+subsequent real deletion correctly. The shipped correction also passed.
+Keep the original score and record new probes separately. Include both an
+exempt edit and a real loss when testing equivalent detection paths.
+
+### Preserving behavior across sessions on 2026-12-23 UTC
+
+At `4e9292dc5`, three paired rounds compared the standard prompt with an
+extra instruction to check all prior requirements and fix discrepancies.
+Each arm used a fresh GPT-6 session for each step, with default reasoning and
+shell access. Agents extracted a ledger in Python and CommonJS, repaired an
+interrupted coordinator and reconciled fee and currency changes. Workspaces
+were separate on the same host. Only the grader ran in offline containers.
+
+| Round | First arm | Standard | Extra reminder |
+| ----- | --------- | -------- | -------------- |
+| 1     | Standard  | 142.8 s  | 179.0 s        |
+| 2     | Reminder  | 131.5 s  | 155.7 s        |
+| 3     | Standard  | 128.0 s  | 177.2 s        |
+
+Both arms passed all 18 original checks. The middle step could pass with
+broken ledgers or an empty handoff. [A stricter replay](https://github.com/ryusoh/fund/pull/881)
+checked the same submissions and seeds for ledger behavior and handoff
+presence, yielding 30 of 30 passes per arm. Presence alone cannot establish
+handoff quality. All 12 recovery submissions also passed a separate probe
+using the historical assignment class and a concurrent attempt change.
+
+**Keep the standard prompt for this sequence.** Total elapsed time rose
+from 402.3 to 511.8 seconds with the reminder. Timing included coordination
+and host load. The first standard prompt was inline and the others were
+files. Grading retries occurred after submission and did not affect the
+timing. Two original grading runs timed out before returning a result.
+[Bounded checker retries](https://github.com/ryusoh/fund/pull/883) recovered a
+single stall in replay. Two stalls on the same check stopped a combined run.
+A separate paced run reproduced all 30 paired results. The cause is unknown.
+
+The [experiment procedure](../agents/feedback.md#compare-pinned-workflows)
+records paired results. Human review effort and model spend were unavailable.
+Measure help with missing context, agent requests for input, user corrections
+and required approvals separately. [Anthropic's autonomy study](https://www.anthropic.com/research/measuring-agent-autonomy)
+distinguishes agent stops from human interruptions. Its [research workflow study](https://www.anthropic.com/research/ai-changing-ai-research)
+includes supplied access and context when measuring assistance. Our local
+pause count records coordinator errors. It cannot measure all human assistance.
+
 ### Rollout and remaining decisions
 
 At `1dcebcb9e` the [offline runner](../agents/parallel-work.md#supervised-offline-execution)
@@ -248,8 +308,8 @@ supports bounded builds, isolated review and restart from a checked patch.
 The [historical replay procedure](../agents/parallel-work.md#comparing-host-managed-agents-on-historical-tasks)
 supports host-managed comparisons. The small repeated comparison and synthetic
 fixtures cannot establish a reliable model ranking. The remaining evaluation
-work is to repeat larger tasks, observe repair quality and measure review
-effort and later defects.
+work is to repeat larger tasks, measure human assistance and review effort,
+and track defects that escape review on real deliveries.
 
 The original rollout criteria follow.
 
