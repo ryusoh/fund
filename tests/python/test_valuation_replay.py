@@ -18,7 +18,13 @@ def test_exclusive_vintage_paired_excess_and_missing_exit(
     candidates = []
     for i, name in enumerate(names):
         cfg = {
-            "market": {"price": 10, "eps": 1, "marketDataUpdatedAt": now.isoformat()},
+            "symbol": name,
+            "market": {
+                "currency": "USD",
+                "price": 10,
+                "eps": 1,
+                "marketDataUpdatedAt": now.isoformat(),
+            },
             "model": {"preferences": {"horizon": 5}},
             "scenarios": [{"prob": 1, "growth": {"epsCagr": i / 10}, "valuation": {"exitPe": 10}}],
         }
