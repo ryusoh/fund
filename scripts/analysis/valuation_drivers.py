@@ -7,7 +7,7 @@ import json
 import math
 import os
 import statistics
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -34,14 +34,14 @@ CONCEPTS = {
 SCALES = {"growth": 0.1, "margin": 0.05, "dilution": 0.05, "cashMargin": 0.05, "sbcMargin": 0.02}
 
 
-def _annual(fact: Row, through: date) -> bool:
+def _annual(fact: Row, through: date, *, comparative: bool = False) -> bool:
     start, end, filed = (sec._parse_iso_day(fact.get(k)) for k in ("start", "end", "filed"))
     return bool(
         start
         and end
         and filed
         and 350 <= (end - start).days <= 380
-        and 0 < (filed - end).days <= 180
+        and (350 <= (filed - end).days <= 940 if comparative else 0 < (filed - end).days <= 180)
         and filed <= through
         and fact.get("form") in sec.ANNUAL_FORMS
         and fact.get("accn")
@@ -64,7 +64,13 @@ def _comparatives(gaap: Row) -> dict[tuple[str, str, str, str], set[float]]:
     return result
 
 
-def statements(facts: Row, through: date, splits: list[tuple[date, float]]) -> list[Row]:
+def statements(
+    facts: Row,
+    through: date,
+    splits: list[tuple[date, float]],
+    *,
+    comparative_sources: set[tuple[str, str]] | None = None,
+) -> list[Row]:
     """Join values only within one accession and fiscal period. Reject ambiguous facts."""
     gaap = facts.get("facts", {}).get("us-gaap", {})
     comparisons = _comparatives(gaap)
@@ -74,7 +80,14 @@ def statements(facts: Row, through: date, splits: list[tuple[date, float]]) -> l
         for concept in concepts:
             for fact in sec._concept_unit_entries(gaap, concept, (unit,)):
                 val = sec._to_finite(fact.get("val"))
-                if val is None or not _annual(fact, through):
+                if (
+                    comparative_sources is not None
+                    and (fact.get("accn"), fact.get("filed")) not in comparative_sources
+                ):
+                    continue
+                if val is None or not _annual(
+                    fact, through, comparative=comparative_sources is not None
+                ):
                     continue
                 identity = (fact["end"], fact["filed"], fact["accn"], fact["start"])
                 cells = groups.setdefault(identity, {})
@@ -86,7 +99,10 @@ def statements(facts: Row, through: date, splits: list[tuple[date, float]]) -> l
     for (end, filed, accession, start), cells in sorted(groups.items()):
         if end in seen:
             continue
-        seen.add(end)
+        # Replay is bound to the first filing, even if it is incomplete.
+        # A current estimate can wait for a complete comparative disclosure.
+        if comparative_sources is None:
+            seen.add(end)
         if any(
             k not in cells or cells[k]["value"] is None
             for k in ("revenue", "shares", "income", "eps")
@@ -98,6 +114,7 @@ def statements(facts: Row, through: date, splits: list[tuple[date, float]]) -> l
         # Reported income and the diluted EPS numerator can differ. Reject large basis mismatches.
         if not math.isclose(v["income"] / v["shares"], v["eps"], abs_tol=0.02, rel_tol=0.10):
             continue
+        seen.add(end)
         cash_margin = None
         if v.get("cash") is not None and v.get("capex") is not None and v["capex"] >= 0:
             cash_margin = (v["cash"] - v["capex"]) / v["revenue"]
@@ -282,13 +299,53 @@ def replay(rows: list[Row]) -> Row:
     }
 
 
+def _current_estimate(
+    facts: Row, rows: list[Row], today: date, splits: list[tuple[date, float]]
+) -> Row | None:
+    """Fill gaps only for the current estimate, preserving each input's actual disclosure date."""
+    sources = {(row["accession"], row["filed"]) for row in rows[-3:]}
+    late = statements(facts, today, splits, comparative_sources=sources)
+    by_end = {r["end"]: r for r in late}
+    original = {r["end"]: r for r in rows}
+    by_end.update(original)
+    window = [rows[-1]]
+    for _ in range(3):
+        end = (date.fromisoformat(window[0]["start"]) - timedelta(days=1)).isoformat()
+        if end not in by_end:
+            return None
+        window.insert(0, by_end[end])
+    if all(r["end"] in original for r in window):
+        return None
+    gross = "RevenueFromContractWithCustomerIncludingAssessedTax"
+    if len({r["concepts"]["revenue"] == gross for r in window}) > 1:
+        return None
+    for left, right in zip(window[:-1], window[1:], strict=True):
+        if right["comparativeMismatch"] or not 2 / 3 <= right["shares"] / left["shares"] <= 1.5:
+            return None
+    comparisons = _comparatives(facts["facts"]["us-gaap"])
+    for accession, filed in sources:
+        factor = math.prod(m for d, m in splits if date.fromisoformat(filed) < d <= today)
+        for row in window:
+            key = (accession, filed, row["start"], row["end"])
+            if any(
+                not math.isclose(value * factor, row["shares"], rel_tol=0.01)
+                for value in comparisons.get(key, set())
+            ):
+                return None
+    # Same-day comparative periods are features, never settled model errors.
+    return {**_fit(window, []), "comparativeWindow": window}
+
+
 def research(symbol: str, facts: Row, today: date) -> Row:
-    rows = statements(facts, today, sec._split_events(symbol))
+    splits = sec._split_events(symbol)
+    rows = statements(facts, today, splits)
     result = replay(rows)
     if rows and (today - date.fromisoformat(rows[-1]["filed"])).days > 400:
         result["pending"] = None
         result["status"] = "stale"
     else:
+        if rows and not result["pending"]:
+            result["pending"] = _current_estimate(facts, rows, today, splits)
         result["status"] = (
             "available" if result["pending"] else "insufficient consecutive statements"
         )
