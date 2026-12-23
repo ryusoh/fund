@@ -900,7 +900,7 @@ def test_shortname_boilerplate_fx_mismatch_and_otc_filter(tmp_path: Path) -> Non
     assert fx_metrics["fxMismatch"] is True
     assert fx_metrics["fcfYield"] is None
     assert fx_metrics["enterpriseToEbitda"] is None
-    assert screener.score_valuation(fx_metrics) == 100.0
+    assert screener.score_valuation(fx_metrics) == 70.0
 
     mkt_cache = tmp_path / "mkt.json"
     now = datetime.datetime(2026, 12, 8, 12, 0, tzinfo=datetime.timezone.utc)

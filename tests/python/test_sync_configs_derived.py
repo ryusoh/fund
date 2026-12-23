@@ -208,7 +208,10 @@ def test_live_configs_round_trip_through_ensure_structure_without_key_loss():
 
 def test_etf_eps_is_derived_when_fresh_metadata_omits_it():
     market = {"price": 144.96, "pe": 18.0755, "eps": 6.22}
-    assert sync_configs.derive_market_eps(market, {}) is True
+    for partial in ({}, {"price": 120.0}, {"pe": 20.0}):
+        assert not sync_configs.derive_market_eps(market, partial)
+        assert market["eps"] == 6.22
+    assert sync_configs.derive_market_eps(market, {"price": 144.96, "pe": 18.0755}) is True
     assert market["eps"] == pytest.approx(8.0197, abs=1e-4)
 
 
@@ -360,7 +363,7 @@ def test_unknown_dividend_unit_is_rejected_and_missing_value_passes_through():
 def test_eps_derivation_is_idempotent():
     market = {"price": 100.0, "pe": 20.0, "eps": 5.0}
     original = dict(market)
-    assert sync_configs.derive_market_eps(market, {}) is False
+    assert sync_configs.derive_market_eps(market, {"price": 100.0, "pe": 20.0}) is False
     assert market == original
 
 
@@ -461,7 +464,14 @@ def test_main_derives_vt_eps_when_metadata_omits_it(tmp_path, monkeypatch):
     monkeypatch.setattr(sync_configs, "ANALYSIS_DIR", analysis_dir)
     monkeypatch.setattr(sync_configs, "INDEX_FILE", analysis_dir / "index.json")
     monkeypatch.setattr(sync_configs, "WATCHLIST_FILE", analysis_dir / "watchlist.json")
-    monkeypatch.setattr(sync_configs, "fetch_market_metadata", lambda _symbol: {})
+    monkeypatch.setattr(
+        sync_configs, "fetch_market_metadata", lambda _symbol: {"price": 144.96, "pe": 18.0755}
+    )
+
+    monkeypatch.setattr(sync_configs, "yf", None)
+    monkeypatch.setattr(sync_configs, "fetch_xbrl_fundamentals", lambda _sym: None)
+    monkeypatch.setattr(sync_configs, "fetch_insider_activity", lambda _sym: None)
+    monkeypatch.setattr(sync_configs, "_extract_git_valuation_history", lambda _sym: {})
 
     sync_configs.main()
 

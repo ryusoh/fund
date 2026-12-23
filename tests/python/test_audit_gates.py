@@ -11,6 +11,13 @@ import pytest
 
 from scripts.analysis import audit_gates
 
+RESOLUTION: dict[str, Any] = {
+    "registered_date": "2024-01-01",
+    "outcome_available_date": "2024-02-01",
+    "resolved_date": "2024-02-02",
+    "resolved": True,
+}
+
 
 def _write_factors_csv(path: Path, monthly_rf: float, months: int = 12) -> None:
     lines = ["month,MKT,SMB,HML,RMW,CMA,RF,UMD,BAB,QMJ"]
@@ -59,14 +66,24 @@ def _setup_audit_repo(
     if rot_predictions:
         preds.extend(
             [
-                {"id": f"r{i}", "probability": 0.85, "resolved": True, "outcome": False}
+                {
+                    "id": f"r{i}",
+                    "probability": 0.85,
+                    **RESOLUTION,
+                    "outcome": False,
+                }
                 for i in range(10)
             ]
         )
     else:
         preds.extend(
             [
-                {"id": f"g{i}", "probability": 0.80, "resolved": True, "outcome": i < 8}
+                {
+                    "id": f"g{i}",
+                    "probability": 0.80,
+                    **RESOLUTION,
+                    "outcome": i < 8,
+                }
                 for i in range(10)
             ]
         )
@@ -284,7 +301,7 @@ def test_monoculture_and_low_sample_kelly_advisories(tmp_path: Path) -> None:
                     "predictions": [
                         {
                             "id": f"checkpoint:{sym}:fy2027:base",
-                            "resolved": True,
+                            **RESOLUTION,
                             "outcome": True,
                             "probability": 0.75,
                         }

@@ -192,14 +192,14 @@ export function computeLogTicks(
     return selected;
 }
 
-function extractSortedPositiveEps(history, todayMs) {
+function extractSortedEps(history, todayMs) {
     const raw = Array.isArray(history?.eps) ? history.eps : [];
     const parsed = [];
     for (let i = 0; i < raw.length; i++) {
         const entry = raw[i];
         const dMs = parseUtcDayMs(entry?.d);
         const v = Number(entry?.v);
-        if (dMs !== null && dMs <= todayMs && isFinitePositive(v)) {
+        if (dMs !== null && dMs <= todayMs && Number.isFinite(entry?.v)) {
             parsed.push({ d: entry.d, dMs, v });
         }
     }
@@ -223,7 +223,7 @@ function extractSortedPositivePrices(history, minPastMs, todayMs) {
 }
 
 function stepHoldEpsAt(epsPoints, dMs) {
-    let current = epsPoints[0].v;
+    let current = null;
     for (let i = 0; i < epsPoints.length; i++) {
         if (epsPoints[i].dMs <= dMs) {
             current = epsPoints[i].v;
@@ -379,12 +379,14 @@ function buildPastPointsAndBands({
             bands = stepHoldBandsAt(pitBands, pt.dMs);
         } else if (mode === 'eps-corridor' && multiples) {
             const epsVal = stepHoldEpsAt(epsPoints, pt.dMs);
-            bands = {
-                strongBuy: multiples.strongBuy * epsVal,
-                buy: multiples.buy * epsVal,
-                fair: multiples.fair * epsVal,
-                sell: multiples.sell * epsVal,
-            };
+            if (isFinitePositive(epsVal)) {
+                bands = {
+                    strongBuy: multiples.strongBuy * epsVal,
+                    buy: multiples.buy * epsVal,
+                    fair: multiples.fair * epsVal,
+                    sell: multiples.sell * epsVal,
+                };
+            }
         } else if (mode === 'horizontal-bands' && bandToday) {
             bands = { ...bandToday };
         }
@@ -640,7 +642,7 @@ export function buildDecisionChartGeometry({
         computeIsoCagrBands(bandOpts.expectedTerminalTotalValue, bandOpts.horizon, bandOpts, 0);
     const pitBands = extractSortedValuationHistory(history, todayMs);
     const peRefPoints = extractSortedPeReference(history, todayMs);
-    const epsAll = extractSortedPositiveEps(history, todayMs);
+    const epsAll = extractSortedEps(history, todayMs);
     const mode = resolveChartMode(pitBands, epsAll, todayMs, config, bandToday);
     const { pastYears, futureYears, splitRatio, hasScaleBreak, xToday } = resolveChartSplits(
         mode,

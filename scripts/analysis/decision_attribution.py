@@ -4,7 +4,7 @@ Read-only, zero-network, privacy-safe (percentages, forward returns, and counts
 only — never dollar balances or share counts). Joins:
 1. Ledger fills (data/transactions.csv, split-adjusted via data/split_history.csv).
 2. Investment decisions (data/analysis/<SYM>.json decision_journal[]).
-3. Selection alpha vs. VT benchmark (data/historical_prices.json & data/fund_data.json).
+3. 365-day close-to-close selection diagnostics vs. VT (data/historical_prices.json).
 4. Governance / sizing discipline (CAP_BREACH overrides vs. trims/exits).
 5. Offline FKP 6-factor context (.agents/state/factors/factors_usa.csv + performance_series.json).
 """
@@ -180,6 +180,7 @@ def _collect_journal_index(
 ) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
     by_id: dict[str, dict[str, Any]] = {}
     by_ticker: dict[str, list[dict[str, Any]]] = {}
+    ambiguous: set[str] = set()
     for sym, cfg in sorted(configs.items()):
         if not isinstance(cfg, dict):
             continue
@@ -202,8 +203,12 @@ def _collect_journal_index(
                 "thesisCommit": entry.get("thesis_commit"),
                 "artifactPath": entry.get("artifact_path"),
             }
+            if jid in by_id:
+                ambiguous.add(jid)
             by_id[jid] = rec
             by_ticker.setdefault(sym, []).append(rec)
+    for jid in ambiguous:
+        del by_id[jid]
     return by_id, by_ticker
 
 
@@ -215,22 +220,29 @@ def _match_fill_to_decision(
     window_days: int = DATE_MATCH_WINDOW_DAYS,
 ) -> tuple[dict[str, Any] | None, str]:
     explicit_id = fill.get("decisionId")
-    if explicit_id and explicit_id in by_id:
-        return by_id[explicit_id], "explicit"
+    if explicit_id:
+        rec = by_id.get(explicit_id)
+        if (
+            rec is not None
+            and rec["ticker"] == fill["ticker"]
+            and rec["side"] == fill["side"]
+            and rec["date"] < fill["tradeDate"]
+        ):
+            return rec, "explicit"
+        return None, "unlinked"
 
     candidates = [
         rec
         for rec in by_ticker.get(fill["ticker"], [])
-        if rec["side"] == fill["side"]
-        and abs((fill["tradeDate"] - rec["date"]).days) <= window_days
+        if rec["side"] == fill["side"] and 0 < (fill["tradeDate"] - rec["date"]).days <= window_days
     ]
     if not candidates:
         return None, "unlinked"
-    best = min(
-        candidates,
-        key=lambda rec: (abs((fill["tradeDate"] - rec["date"]).days), rec["date"]),
-    )
-    return best, "date_window"
+    latest = max(rec["date"] for rec in candidates)
+    matches = [rec for rec in candidates if rec["date"] == latest]
+    if len(matches) != 1:
+        return None, "unlinked"
+    return matches[0], "date_window"
 
 
 def _sorted_price_points(price_map: Any) -> list[tuple[datetime.date, float]]:
@@ -256,45 +268,55 @@ def _price_on_or_near(
 ) -> float | None:
     best: tuple[int, float] | None = None
     for dt, price in points:
-        delta = abs((dt - target).days)
-        if delta <= max_lag_days and (best is None or delta < best[0]):
+        delta = (dt - target).days
+        if 0 <= delta <= max_lag_days and (best is None or delta < best[0]):
             best = (delta, price)
     return best[1] if best is not None else None
 
 
-def _latest_price(
-    sym: str,
-    fund_data: dict[str, Any],
-    hist_points: list[tuple[datetime.date, float]],
-) -> float | None:
-    fund_val = _finite_float(fund_data.get(sym))
-    if fund_val is not None and fund_val > 0:
-        return fund_val
-    return hist_points[-1][1] if hist_points else None
+def _matched_returns(
+    fill: dict[str, Any],
+    prices: dict[datetime.date, float],
+    benchmark: dict[datetime.date, float],
+) -> tuple[float | None, float | None, datetime.date | None]:
+    """Compare matched closes over a fixed horizon. Selling reallocates to VT."""
+    start = fill["tradeDate"]
+    if start not in prices or start not in benchmark:
+        return None, None, None
+    for offset in range(365, 373):
+        end = start + datetime.timedelta(days=offset)
+        if end not in prices or end not in benchmark or end.weekday() >= 5:
+            continue
+        asset_return = prices[end] / prices[start] - 1.0
+        benchmark_return = benchmark[end] / benchmark[start] - 1.0
+        if fill["side"] == "Buy":
+            return asset_return, benchmark_return, end
+        return benchmark_return, asset_return, end
+    return None, None, None
 
 
 def _summarize_fill_group(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    with_alpha = [r for r in rows if r.get("excessReturnVsVt") is not None]
+    with_alpha = [r for r in rows if r.get("selectionSpread") is not None]
     if not with_alpha:
         return {
             "count": len(rows),
             "scoredCount": 0,
-            "avgFillReturn": None,
-            "avgVtReturn": None,
-            "avgExcessVsVt": None,
-            "beatVtRate": None,
+            "avgSelectedReturn": None,
+            "avgAlternativeReturn": None,
+            "avgSelectionSpread": None,
+            "beatAlternativeRate": None,
         }
-    avg_fill = sum(float(r["fillForwardReturn"]) for r in with_alpha) / len(with_alpha)
-    avg_vt = sum(float(r["vtForwardReturn"]) for r in with_alpha) / len(with_alpha)
-    avg_ex = sum(float(r["excessReturnVsVt"]) for r in with_alpha) / len(with_alpha)
-    beats = sum(1 for r in with_alpha if float(r["excessReturnVsVt"]) > 0)
+    avg_fill = sum(float(r["selectedReturn"]) for r in with_alpha) / len(with_alpha)
+    avg_vt = sum(float(r["alternativeReturn"]) for r in with_alpha) / len(with_alpha)
+    avg_ex = sum(float(r["selectionSpread"]) for r in with_alpha) / len(with_alpha)
+    beats = sum(1 for r in with_alpha if float(r["selectionSpread"]) > 0)
     return {
         "count": len(rows),
         "scoredCount": len(with_alpha),
-        "avgFillReturn": round(avg_fill, 4),
-        "avgVtReturn": round(avg_vt, 4),
-        "avgExcessVsVt": round(avg_ex, 4),
-        "beatVtRate": round(beats / len(with_alpha), 4),
+        "avgSelectedReturn": round(avg_fill, 4),
+        "avgAlternativeReturn": round(avg_vt, 4),
+        "avgSelectionSpread": round(avg_ex, 4),
+        "beatAlternativeRate": round(beats / len(with_alpha), 4),
     }
 
 
@@ -394,7 +416,7 @@ def analyze_decision_attribution(
     """Join transactions, decision_journal entries, VT benchmarks, and offline FKP factors."""
     fund_file = root_data_dir / "fund_data.json"
     holdings_file = root_data_dir / "holdings_details.json"
-    configs, fund_data, _holdings = load_analysis_universe(
+    configs, _fund_data, _holdings = load_analysis_universe(
         analysis_dir, fund_file=fund_file, holdings_file=holdings_file
     )
     tracked_symbols = set(configs)
@@ -408,32 +430,16 @@ def analyze_decision_attribution(
     by_id, by_ticker = _collect_journal_index(configs)
 
     hist_prices = _load_json_dict(root_data_dir / "historical_prices.json")
-    vt_points = _sorted_price_points(hist_prices.get("VT"))
-    vt_latest = _latest_price("VT", fund_data, vt_points)
-    points_cache: dict[str, list[tuple[datetime.date, float]]] = {}
+    vt_points = dict(_sorted_price_points(hist_prices.get("VT")))
+    points_cache: dict[str, dict[datetime.date, float]] = {}
 
     joined_rows: list[dict[str, Any]] = []
     for fill in fills:
         sym = fill["ticker"]
         if sym not in points_cache:
-            points_cache[sym] = _sorted_price_points(hist_prices.get(sym))
-        sym_latest = _latest_price(sym, fund_data, points_cache[sym])
-        vt_entry = _price_on_or_near(vt_points, fill["tradeDate"])
-
-        fill_ret: float | None = None
-        vt_ret: float | None = None
-        excess_vs_vt: float | None = None
-        if (
-            sym_latest is not None
-            and vt_latest is not None
-            and vt_entry is not None
-            and vt_entry > 0
-        ):
-            raw_move = sym_latest / fill["adjustedPrice"] - 1.0
-            fill_ret = raw_move if fill["side"] == "Buy" else -raw_move
-            vt_move = vt_latest / vt_entry - 1.0
-            vt_ret = vt_move if fill["side"] == "Buy" else -vt_move
-            excess_vs_vt = fill_ret - vt_ret
+            points_cache[sym] = dict(_sorted_price_points(hist_prices.get(sym)))
+        fill_ret, vt_ret, end = _matched_returns(fill, points_cache[sym], vt_points)
+        excess_vs_vt = fill_ret - vt_ret if fill_ret is not None and vt_ret is not None else None
 
         decision, matched_by = _match_fill_to_decision(fill, by_id, by_ticker)
         joined_rows.append(
@@ -442,13 +448,16 @@ def analyze_decision_attribution(
                 "tradeDate": fill["tradeDate"].isoformat(),
                 "side": fill["side"],
                 "adjustedPrice": round(fill["adjustedPrice"], 4),
+                "endDate": end.isoformat() if end else None,
+                "selected": sym if fill["side"] == "Buy" else "VT",
+                "alternative": "VT" if fill["side"] == "Buy" else sym,
                 "matchedBy": matched_by,
                 "decisionId": decision["decisionId"] if decision else None,
                 "decisionDate": decision["date"].isoformat() if decision else None,
                 "decisionAction": decision["action"] if decision else None,
-                "fillForwardReturn": round(fill_ret, 4) if fill_ret is not None else None,
-                "vtForwardReturn": round(vt_ret, 4) if vt_ret is not None else None,
-                "excessReturnVsVt": round(excess_vs_vt, 4) if excess_vs_vt is not None else None,
+                "selectedReturn": round(fill_ret, 4) if fill_ret is not None else None,
+                "alternativeReturn": round(vt_ret, 4) if vt_ret is not None else None,
+                "selectionSpread": round(excess_vs_vt, 4) if excess_vs_vt is not None else None,
             }
         )
 
@@ -457,9 +466,15 @@ def analyze_decision_attribution(
         sub = [r for r in joined_rows if r["matchedBy"] == mode]
         by_match_mode[mode] = _summarize_fill_group(sub)
 
+    # A parent decision contributes one observation at its first execution.
+    decisions: dict[str, dict[str, Any]] = {}
+    for row in joined_rows:
+        if row["matchedBy"] == "explicit":
+            decisions.setdefault(row["decisionId"], row)
+    parents = list(decisions.values())
     by_sym: dict[str, dict[str, Any]] = {}
-    for sym in sorted({r["ticker"] for r in joined_rows}):
-        by_sym[sym] = _summarize_fill_group([r for r in joined_rows if r["ticker"] == sym])
+    for sym in sorted({r["ticker"] for r in parents}):
+        by_sym[sym] = _summarize_fill_group([r for r in parents if r["ticker"] == sym])
 
     resolved_perf = (
         perf_path if perf_path is not None else root_data_dir / "output" / "performance_series.json"
@@ -469,7 +484,10 @@ def analyze_decision_attribution(
 
     return {
         "tickerFilter": ticker.strip().upper() if ticker else None,
-        "summary": _summarize_fill_group(joined_rows),
+        "summary": _summarize_fill_group(parents),
+        "trackedFillCount": len(joined_rows),
+        "returnBasis": "365-day matched historical closes, first explicit fill per decision, sells switch to VT",
+        "scope": "Currently tracked securities only. Excludes execution costs and unlinked trades from headline.",
         "byMatchMode": by_match_mode,
         "byTicker": by_sym,
         "sizingDiscipline": _evaluate_sizing_discipline(
@@ -496,16 +514,18 @@ def format_decision_attribution(report: dict[str, Any]) -> str:
 
     lines = [
         f"=== Decision -> Trade -> Factor Attribution [{scope}] ===",
+        f"Tracked fills={report['trackedFillCount']} | {report['returnBasis']}",
+        report["scope"],
         (
-            f"Fills (tracked): count={s['count']} (scored={s['scoredCount']}) | "
-            f"avgFill={_fmt_pct(s['avgFillReturn'], signed=True)} vs "
-            f"VT={_fmt_pct(s['avgVtReturn'], signed=True)} | "
-            f"excessVsVT={_fmt_pct(s['avgExcessVsVt'], signed=True)} "
-            f"(beatVT={_fmt_pct(s['beatVtRate'])})"
+            f"Decisions: count={s['count']} (scored={s['scoredCount']}) | "
+            f"avgSelected={_fmt_pct(s['avgSelectedReturn'], signed=True)} vs "
+            f"alternative={_fmt_pct(s['avgAlternativeReturn'], signed=True)} | "
+            f"selectionSpread={_fmt_pct(s['avgSelectionSpread'], signed=True)} "
+            f"(beatAlternative={_fmt_pct(s['beatAlternativeRate'])})"
         ),
         (
             f"Linkage: explicit={bm['explicit']['count']}, "
-            f"date_window(+-14d)={bm['date_window']['count']}, "
+            f"date_window(prior 1–14d)={bm['date_window']['count']}, "
             f"unlinked={bm['unlinked']['count']}"
         ),
         (
@@ -520,13 +540,13 @@ def format_decision_attribution(report: dict[str, Any]) -> str:
             f"alpha={fc['alphaAnnual']:+.2%}/yr (t_HAC={fc['alphaTHac']:+.2f}) | {betas_str}"
         )
     if report["byTicker"]:
-        lines.extend(["", "Per-Ticker Fill Attribution:"])
+        lines.extend(["", "Per-Ticker Decision Attribution:"])
         for sym, row in report["byTicker"].items():
             lines.append(
                 f"  - {sym}: n={row['count']} (scored={row['scoredCount']}) | "
-                f"avgFill={_fmt_pct(row['avgFillReturn'], signed=True)} | "
-                f"excessVsVT={_fmt_pct(row['avgExcessVsVt'], signed=True)} "
-                f"(beatVT={_fmt_pct(row['beatVtRate'])})"
+                f"avgSelected={_fmt_pct(row['avgSelectedReturn'], signed=True)} | "
+                f"selectionSpread={_fmt_pct(row['avgSelectionSpread'], signed=True)} "
+                f"(beatAlternative={_fmt_pct(row['beatAlternativeRate'])})"
             )
     return "\n".join(lines) + "\n"
 

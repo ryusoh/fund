@@ -462,7 +462,9 @@ describe('analysis lab 2-view controller (WO5)', () => {
     });
 
     it('renders sorted 6-row Decision Board + residual target cash footer and returns null active config on board', async () => {
+        const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-25T00:00:00Z'));
         const { root } = await setupLab();
+        clock.mockRestore();
         expect(lab.getActiveAnalysisConfig()).toBeNull();
         expect(lab.getAnalysisSymbols()).toEqual(['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']);
         // Carousel order: positions first (index order), watchlist after, and

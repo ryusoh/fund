@@ -58,6 +58,8 @@ const SNAPSHOT_BASE_CONFIGS = {
         predictions: [
             {
                 id: 'goog-cloud-margin-fy25',
+                registered_date: '2026-10-01',
+                outcome_available_date: '2026-11-01',
                 claim: 'Google Cloud reports annual operating margin > 12% in FY2025/2026',
                 target_date: '2026-11-15',
                 probability: 0.8,
@@ -434,9 +436,33 @@ describe('decision engine (WO3)', () => {
             {
                 ...decisions.GOOG.config,
                 predictions: [
-                    { id: 'p1', probability: 0.75, resolved: true, outcome: false },
-                    { id: 'p2', probability: 0.4, resolved: true, outcome: false },
-                    { id: 'p3', probability: 0.7, resolved: true, outcome: true },
+                    {
+                        id: 'p1',
+                        probability: 0.75,
+                        registered_date: '2026-10-01',
+                        outcome_available_date: '2026-11-01',
+                        resolved_date: '2026-11-02',
+                        resolved: true,
+                        outcome: false,
+                    },
+                    {
+                        id: 'p2',
+                        probability: 0.4,
+                        registered_date: '2026-10-01',
+                        outcome_available_date: '2026-11-01',
+                        resolved_date: '2026-11-02',
+                        resolved: true,
+                        outcome: false,
+                    },
+                    {
+                        id: 'p3',
+                        probability: 0.7,
+                        registered_date: '2026-10-01',
+                        outcome_available_date: '2026-11-01',
+                        resolved_date: '2026-11-02',
+                        resolved: true,
+                        outcome: true,
+                    },
                     { id: 'p4', probability: 0.9, resolved: false, outcome: null },
                 ],
             },
@@ -451,11 +477,51 @@ describe('decision engine (WO3)', () => {
             {
                 ...decisions.GOOG.config,
                 predictions: [
-                    { id: 'p1', probability: 0.8, resolved: true, outcome: true },
-                    { id: 'p2', probability: 0.8, resolved: true, outcome: true },
-                    { id: 'p3', probability: 0.2, resolved: true, outcome: false },
-                    { id: 'p4', probability: 0.2, resolved: true, outcome: false },
-                    { id: 'p5', probability: 0.9, resolved: true, outcome: true },
+                    {
+                        id: 'p1',
+                        probability: 0.8,
+                        registered_date: '2026-10-01',
+                        outcome_available_date: '2026-11-01',
+                        resolved_date: '2026-11-02',
+                        resolved: true,
+                        outcome: true,
+                    },
+                    {
+                        id: 'p2',
+                        probability: 0.8,
+                        registered_date: '2026-10-01',
+                        outcome_available_date: '2026-11-01',
+                        resolved_date: '2026-11-02',
+                        resolved: true,
+                        outcome: true,
+                    },
+                    {
+                        id: 'p3',
+                        probability: 0.2,
+                        registered_date: '2026-10-01',
+                        outcome_available_date: '2026-11-01',
+                        resolved_date: '2026-11-02',
+                        resolved: true,
+                        outcome: false,
+                    },
+                    {
+                        id: 'p4',
+                        probability: 0.2,
+                        registered_date: '2026-10-01',
+                        outcome_available_date: '2026-11-01',
+                        resolved_date: '2026-11-02',
+                        resolved: true,
+                        outcome: false,
+                    },
+                    {
+                        id: 'p5',
+                        probability: 0.9,
+                        registered_date: '2026-10-01',
+                        outcome_available_date: '2026-11-01',
+                        resolved_date: '2026-11-02',
+                        resolved: true,
+                        outcome: true,
+                    },
                 ],
             },
             decisions.GOOG.decision,
@@ -747,7 +813,7 @@ describe('decision engine (WO3)', () => {
         expect(day31.activeEventFlags.map((f) => f.kind)).toEqual(['review-date']);
     });
 
-    it('detects overdue unresolved predictions only from explicit review_date or dueDate', () => {
+    it('detects overdue unresolved predictions from target and legacy due dates', () => {
         const cfg = buildSnapshotConfig('GOOG', {
             market: { price: 274.99, eps: 19.15, marketDataUpdatedAt: '2026-11-20T12:00:00Z' },
         });
@@ -758,7 +824,7 @@ describe('decision engine (WO3)', () => {
                 resolved_date: '2026-11-01',
                 review_date: '2026-11-01',
             },
-            { id: 'no-due', resolved: false, target_date: '2026-11-01' },
+            { id: 'target', resolved: false, target_date: '2026-11-01' },
             { id: 'overdue', resolved: false, dueDate: '2026-11-10' },
         ];
         const decision = evaluateTickerDecision(
@@ -769,8 +835,8 @@ describe('decision engine (WO3)', () => {
                 nowMs: SNAPSHOT_NOW_MS,
             })
         );
-        expect(decision.overduePredictions.map((p) => p.id)).toEqual(['overdue']);
-        expect(decision.tickerWarnings).toContain('1 PRED OVERDUE');
+        expect(decision.overduePredictions.map((p) => p.id)).toEqual(['target', 'overdue']);
+        expect(decision.tickerWarnings).toContain('2 PRED OVERDUE');
     });
 
     it('sorts decision_journal ascending by ISO date to resolve latest entry', () => {
@@ -1078,4 +1144,14 @@ describe('decision engine (WO3)', () => {
         expect(decision.gate1Broken).toBe(true);
         expect(decision.gate1Reasons).toContain('non-positive-eps');
     });
+});
+
+it('withholds new exposure on stale marks and excludes unregistered outcomes', () => {
+    const cfg = buildSnapshotConfig('GOOG', { market: { price: 10, eps: 10 } });
+    cfg.predictions = [{ id: 'old', resolved: true, outcome: true, probability: 0.9 }];
+    const metrics = computeMetrics(cfg);
+    const dec = evaluateTickerDecision(cfg, metrics, { nowMs: Date.parse('2027-01-31') });
+    expect(dec.marketStale).toBe(true);
+    expect(dec.targetWeight).toBeNull();
+    expect(buildDecisionSnapshot(cfg, dec, metrics).text).not.toContain('Brier ');
 });

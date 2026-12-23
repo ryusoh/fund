@@ -934,7 +934,7 @@ function evaluateFlagsAndStaleness(config, eventFlags, flagsGeneratedAt, nowMs) 
     const market = getObjectField(config, 'market');
     const marketMs = parseTimestampMs(market.marketDataUpdatedAt);
     const marketAgeUnknown = marketMs === null;
-    const marketStale = marketMs !== null && nowMs - marketMs > STALE_AGE_MS;
+    const marketStale = marketMs !== null && (marketMs > nowMs || nowMs - marketMs > STALE_AGE_MS);
 
     const flagsGenMs = parseTimestampMs(flagsGeneratedAt);
     const flagsStale = flagsGenMs !== null && nowMs - flagsGenMs > STALE_AGE_MS;
@@ -950,7 +950,7 @@ function evaluateFlagsAndStaleness(config, eventFlags, flagsGeneratedAt, nowMs) 
         if (!pred || pred.resolved) {
             return false;
         }
-        const dueField = pred.review_date || pred.dueDate;
+        const dueField = pred.target_date || pred.review_date || pred.dueDate;
         const dueDayMs = parseIsoDayMs(dueField);
         return dueDayMs !== null && dueField < snapshotDate;
     });
@@ -1321,6 +1321,13 @@ function buildBrokenDecision({
     };
 }
 
+function eligibleKelly(flagState, scaled, current, cap) {
+    if ((flagState.marketStale || flagState.marketAgeUnknown) && Math.min(scaled, cap) > current) {
+        return null;
+    }
+    return scaled;
+}
+
 /**
  * @param {AnalysisTickerPayload | Record<string, any>} config
  * @param {Record<string, any> | null | undefined} metrics
@@ -1388,7 +1395,7 @@ export function evaluateTickerDecision(
         bands,
         currentWeight: wCurr,
         maxWeight: safeMaxWeight,
-        scaledKelly: inputs.scaledKelly,
+        scaledKelly: eligibleKelly(flagState, inputs.scaledKelly, wCurr, safeMaxWeight),
         nextTrigger: gate2.nextTrigger,
     });
 
@@ -1647,13 +1654,38 @@ function formatBrokenThesisLine(dec) {
     return detail ? `Gate 1 THESIS BROKEN (${detail})` : 'Gate 1 THESIS BROKEN';
 }
 
+function isProspective(pred, asOf) {
+    const start = parseIsoDayMs(pred?.registered_date);
+    const known = parseIsoDayMs(pred?.outcome_available_date);
+    const end = parseIsoDayMs(pred?.resolved_date);
+    return (
+        start !== null &&
+        known !== null &&
+        end !== null &&
+        start < known &&
+        known <= end &&
+        end <= asOf &&
+        !String(pred.id).startsWith('checkpoint:') &&
+        isFiniteNumber(pred.probability) &&
+        pred.probability >= 0 &&
+        pred.probability <= 1 &&
+        [true, false, 0, 1].includes(pred.outcome)
+    );
+}
+
 export function buildDecisionSnapshot(config, decision, metricsArg = null, options = {}) {
     const cfg = config || {};
     const metrics = metricsArg || cfg.metrics || {};
     const dec = decision || {};
     const symbol = cfg.symbol || dec.symbol || '';
     const verdict = dec.verdictDisplay || dec.verdictLabel || 'HOLD';
-    const calibration = computeBrierScore(Array.isArray(cfg.predictions) ? cfg.predictions : []);
+    const calibration = computeBrierScore(
+        Array.isArray(cfg.predictions)
+            ? cfg.predictions.filter((p) =>
+                  isProspective(p, parseIsoDayMs(dec.snapshotDate) ?? Date.now())
+              )
+            : []
+    );
     const latestArtifactPath = resolveLatestArtifactPath(cfg.decision_journal);
     const qualitySummary = formatQualitySummary(cfg);
     const text = formatSnapshotText(

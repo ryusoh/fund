@@ -11,6 +11,13 @@ import pytest
 
 from scripts.analysis import calibration_report
 
+RESOLUTION: dict[str, Any] = {
+    "registered_date": "2024-01-01",
+    "outcome_available_date": "2024-02-01",
+    "resolved_date": "2024-02-02",
+    "resolved": True,
+}
+
 
 def test_compute_brier_summary_empty_and_scored() -> None:
     empty = calibration_report.compute_brier_summary([])
@@ -18,13 +25,28 @@ def test_compute_brier_summary_empty_and_scored() -> None:
     assert empty["brierScore"] is None
     assert empty["brierSkillScore"] is None
     assert empty["meanBias"] is None
-    assert empty["hitRate"] is None
+    assert empty["eventRate"] is None
     assert empty["lowSample"] is True
 
     preds = [
-        {"id": "p1", "probability": 0.75, "resolved": True, "outcome": False},
-        {"id": "p2", "probability": 0.40, "resolved": True, "outcome": False},
-        {"id": "p3", "probability": 0.70, "resolved": True, "outcome": True},
+        {
+            "id": "p1",
+            "probability": 0.75,
+            **RESOLUTION,
+            "outcome": False,
+        },
+        {
+            "id": "p2",
+            "probability": 0.40,
+            **RESOLUTION,
+            "outcome": False,
+        },
+        {
+            "id": "p3",
+            "probability": 0.70,
+            **RESOLUTION,
+            "outcome": True,
+        },
         {"id": "p4", "probability": 0.90, "resolved": False, "outcome": None},
     ]
     summary = calibration_report.compute_brier_summary(preds, low_n_threshold=5)
@@ -33,16 +55,32 @@ def test_compute_brier_summary_empty_and_scored() -> None:
     assert summary["brierScore"] == pytest.approx(0.2708, abs=1e-4)
     assert summary["brierSkillScore"] == pytest.approx(1.0 - (0.8125 / 3) / 0.25, abs=1e-3)
     assert summary["meanBias"] == pytest.approx((0.75 + 0.40 - 0.30) / 3, abs=1e-4)
-    assert summary["hitRate"] == pytest.approx(1 / 3, abs=1e-4)
+    assert summary["eventRate"] == pytest.approx(1 / 3, abs=1e-4)
     assert summary["lowSample"] is True
 
 
 def test_compute_calibration_buckets_includes_boundary_one() -> None:
     resolved = [
-        {"probability": 0.10, "resolved": True, "outcome": False},
-        {"probability": 0.30, "resolved": True, "outcome": True},
-        {"probability": 0.60, "resolved": True, "outcome": True},
-        {"probability": 1.00, "resolved": True, "outcome": True},
+        {
+            "probability": 0.10,
+            **RESOLUTION,
+            "outcome": False,
+        },
+        {
+            "probability": 0.30,
+            **RESOLUTION,
+            "outcome": True,
+        },
+        {
+            "probability": 0.60,
+            **RESOLUTION,
+            "outcome": True,
+        },
+        {
+            "probability": 1.00,
+            **RESOLUTION,
+            "outcome": True,
+        },
     ]
     buckets = calibration_report.compute_calibration_buckets(resolved)
     by_label = {b["bucket"]: b for b in buckets}
@@ -58,7 +96,7 @@ def test_numeric_forecast_errors_and_driver_audit() -> None:
         {
             "id": "f1",
             "probability": 0.8,
-            "resolved": True,
+            **RESOLUTION,
             "outcome": True,
             "modeled_value": 10.0,
             "actual_value": 11.5,
@@ -75,7 +113,7 @@ def test_numeric_forecast_errors_and_driver_audit() -> None:
         {
             "id": "f3",
             "probability": 0.5,
-            "resolved": True,
+            **RESOLUTION,
             "outcome": False,
             "modeled_value": 0.0,
             "actual_value": 1.0,
@@ -146,7 +184,7 @@ def test_build_and_cli_roundtrip(tmp_path: Path, capsys: pytest.CaptureFixture[s
                         "claim": "Q3 beat",
                         "target_date": "2026-11-15",
                         "probability": 0.7,
-                        "resolved": True,
+                        **RESOLUTION,
                         "outcome": True,
                         "modeled_value": 3.3,
                         "actual_value": 3.6576,
@@ -247,21 +285,21 @@ def test_checkpoints_excluded_from_headline_calibration(tmp_path: Path) -> None:
         {
             "id": "manual-1",
             "probability": 0.7,
-            "resolved": True,
+            **RESOLUTION,
             "outcome": True,
             "target_date": "2026-11-01",
         },
         {
             "id": "checkpoint:TST:fy2026:base",
             "probability": 0.75,
-            "resolved": True,
+            **RESOLUTION,
             "outcome": False,
             "target_date": "2026-12-31",
         },
         {
             "id": "checkpoint:TST:fy2026:bear",
             "probability": 0.25,
-            "resolved": True,
+            **RESOLUTION,
             "outcome": True,
             "target_date": "2026-12-31",
         },
@@ -319,3 +357,31 @@ def test_audit_driver_reconciliation_handles_two_stage_and_driver_horizon() -> N
     expected = 8.70 * (1.50**2) * (1.0513**3)
     assert rows[0]["scenarioEps"] == pytest.approx(expected, abs=1e-3)
     assert rows[0]["epsDriftPct"] == pytest.approx(0.0, abs=1e-3)
+
+
+def test_calibration_filters_known_future_invalid_and_unverified_answers() -> None:
+    eligible = {
+        "registered_date": "2025-03-02",
+        "outcome_available_date": "2025-03-03",
+        "resolved_date": "2025-03-05",
+        "resolved": True,
+        "outcome": False,
+        "probability": 0.1,
+    }
+    cases = [
+        eligible,
+        {**eligible, "registered_date": "2025-03-03"},
+        {**eligible, "registered_date": "2025-03-04"},
+        {**eligible, "registered_date": "2025-02-31"},
+        {**eligible, "outcome_available_date": None},
+        {**eligible, "outcome_available_date": "2025-03-06"},
+        {**eligible, "resolved_date": "2025-03-06"},
+        {**eligible, "resolved_date": "20250305"},
+        {**eligible, "probability": 1.1},
+        {**eligible, "probability": None},
+        {**eligible, "outcome": "False"},
+    ]
+    report = calibration_report.compute_brier_summary(cases, as_of=datetime.date(2025, 3, 5))
+    assert report["count"] == 1
+    assert report["eventRate"] == 0.0
+    assert report["brierScore"] == 0.01

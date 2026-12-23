@@ -396,7 +396,7 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    clusters with Dykstra alternating-projection fallback for overlapping
    clusters) and bisection on
    $\nu \ge 0$ (`solve_joint_brb_kelly`) until $\mathbb{E}[(r_t^\top b)^{-\lambda}] \le 1$.
-3. **Diagnostic output:** Compares `Current`, `Per-Ticker 1/2K`, `Joint FullK
+3. **Diagnostic output:** Compares `Current`, `Per-Ticker Scaled`, `Joint FullK
 (capped)`, `Joint BRB (capped)`, and `Joint BRB (uncapped)` with annualized
    geometric CAGR, volatility, empirical daily `CVaR(95%)`,
    `compute_portfolio_brb_bound`, PCA risk concentration (`EffBets` /
@@ -405,7 +405,15 @@ per-ticker `data/analysis/<SYM>.json` expectations:
    shared discrete `macroState` stress tests
    (`compute_macro_state_stress`, stressing correlated clusters such as
    `ai_capex` across `Current` vs. `Joint BRB (capped)` while falling back to
-   expected wealth for orthogonal assets). Privacy-safe (weights and ratios
+   annualized mean wealth growth for unmatched assets). Five-year comparisons
+   compound all annualized state returns over five years. These are constant-rate
+   approximations. The floor bound measures a breach relative to initial wealth.
+   Forecast haircuts hold weights fixed. The optional `--trade-cost-bps`
+   flag applies a one-way proportional cost to risky buys and sells for a
+   single transition to the capped BRB solution. It reduces invested capital
+   and the remaining loss budget. It leaves the target weights unchanged and
+   excludes subsequent rebalancing, impact beyond the supplied cost and taxes.
+   Privacy-safe (weights and ratios
    only; zero dollar balances or share counts).
 
 ### 3.5 Position-Cap Policy (`positionCaps`) & Munger-Calibrated Hybrid Rubric
@@ -681,12 +689,17 @@ $$
       predictions in `data/analysis/*.json`.
     - `scripts/analysis/calibration_report.py` (`make calibration-report`)
       reports portfolio and per-ticker Brier scores, Brier Skill Score, mean
-      bias, probability-bucket hit rates, numeric forecast `%` errors, scenario
+      bias, probability-bucket event rates, numeric forecast `%` errors, scenario
       driver falsifier reconciliation, and missing `checkpoint:*` holdings.
       `compute_brier_summary` excludes auto-derived `checkpoint:*` rows by
       default (surfaced separately under `checkpointSummary`) so headline
-      calibration and `CALIBRATION_ROT` reflect independent manual forecasts
-      only.
+      calibration and `CALIBRATION_ROT` use manual forecasts with dated
+      registration and outcome availability. Require `registered_date` before
+      `outcome_available_date`, then `resolved_date` on or after publication
+      and no later than the report date. Preserve the original probability in
+      version control. Unverified legacy outcomes stay outside scored counts.
+      Probability proposals additionally require `direction` of `bullish`
+      or `bearish` describing what a true outcome means for the thesis.
     - `scripts/analysis/scenario_checkpoints.py` proposes dated annual and
       quarterly (`--quarterly`) EPS-checkpoint predictions from scenario configs
       (honoring `overrides.eps` ahead of `market.eps`, populating
@@ -754,7 +767,11 @@ $$
       from `manage_holdings.py` / `step01_load_transactions.py`) with
       `decision_journal[]`, `VT` forward-return benchmarks, sizing-override
       governance events, and offline FKP 6-factor attribution (also reported
-      quarterly in `.github/workflows/quarterly-audit.yml`).
+      quarterly in `.github/workflows/quarterly-audit.yml`). Selection uses
+      matched historical closes over 365 days with up to seven calendar days
+      of endpoint tolerance. Only the first explicitly linked fill per earlier
+      parent decision enters the headline. A sale compares VT with holding
+      the original security. Execution costs are excluded.
     - `scripts/analysis/provenance.py` (`make provenance`, `record` / `show` /
       `verify`) links git-tracked `artifact_path` / `thesis_commit` provenance
       with gitignored `.agents/state/session_index.json` session records and
@@ -949,3 +966,28 @@ inter-quarter monitoring, and look-through portfolio visibility.
 - **Heavy manual statement-admission & freeze ceremonies:** Deterministic XBRL/market pipelines, Git PR review, `verify_thesis.py`, and `make precommit-fix` already provide strong provenance without manual financial-statement transcription locks or publication transaction logs.
 - **Replacing Fermat–Pascal–Kelly + BRB sizing:** Keep scenario total-return CAGR and GH-7/BRB sizing as the primary decision engine; cash payback-time metrics are at most an optional cross-check.
 - **Local cron/messaging daemons:** Retain GitHub Actions workflows for scheduled syncs, sweeps, and audits.
+
+## Prospective valuation cohorts
+
+Run `venv/bin/python -m scripts.analysis.valuation_replay capture` locally
+after the chosen monthly cutoff. The command stores one private, exclusive
+UTC-day snapshot under `.agents/state/valuation_cohorts/`. Keep the printed file
+in private durable storage. A digest detects changes relative to the stored
+hash. This is a local record, without independent timestamp certification.
+Do not publish raw cohorts, which include complete ticker configs.
+
+Run `venv/bin/python -m scripts.analysis.valuation_replay score COHORT LEVELS --round-trip-bps COST`
+with the captured path, a JSON mapping of symbol to ISO trading session date
+to USD total-return level and an explicit round-trip cost estimate in basis
+points. Include VT, distributions and delisting proceeds. Supply actual sessions
+only. Calendar-filled series can produce artificial entry dates. The first VT
+session after registration anchors both arms. The default endpoint is 12
+months. Use `--months` for 3, 6 or 24 months as secondary diagnostics.
+
+Within a screen theme with at least three eligible names, compare the upper
+half by forecast mean-wealth CAGR against the upper half by average rank of
+forward earnings yield, cash flow yield and operating margin. Include median
+ties. Results show rank correlation and equal-weight excess returns relative
+to VT less the same cost assumption in each arm. Missing endpoints invalidate
+the cohort. Sparse coverage, overlapping periods and uniform costs limit
+inference. These diagnostics never set weights or change policy.

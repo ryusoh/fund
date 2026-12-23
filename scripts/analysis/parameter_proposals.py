@@ -42,6 +42,7 @@ from scripts.analysis.belief_gap import (
     infer_position_tier,
     load_analysis_universe,
 )
+from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
 from scripts.analysis.parameter_posteriors import (
     build_report as build_posterior_report,
 )
@@ -152,12 +153,18 @@ def _propose_horizon(
 
 
 def _collect_posterior_map(
-    config: dict[str, Any], evidence_path: Path
+    config: dict[str, Any], evidence_path: Path, as_of: date
 ) -> tuple[dict[tuple[str, str], dict[str, Any]], list[dict[str, Any]]]:
     if not evidence_path.is_file():
         return {}, []
     raw_text = evidence_path.read_text(encoding="utf-8")
     rows, parse_diags = parse_posterior_evidence(raw_text)
+    rows = [row for row in rows if _visible_evidence(row.record, as_of)]
+    for row in rows:
+        row.record["valid_to"] = None
+        incorporated = _parse_iso_day(row.record.get("incorporated_at"))
+        if incorporated and incorporated > as_of:
+            row.record.pop("incorporated_at")
     if not rows:
         return {}, []
     report = build_posterior_report(
@@ -275,21 +282,33 @@ def _resolve_macro_base_probs(
     return {k: v / total for k, v in cur.items()}, "authored_prior"
 
 
+def _visible_evidence(record: dict[str, Any], as_of: date) -> bool:
+    if record.get("valid_to") is not None:
+        expires = _parse_iso_day(record["valid_to"])
+        if expires is None or expires <= as_of:
+            return False
+    observed = _parse_iso_day(record.get("date"))
+    valid_from = _parse_iso_day(record.get("valid_from", record.get("date")))
+    return observed is not None and valid_from is not None and max(observed, valid_from) <= as_of
+
+
+def _signed_surprises(config: dict[str, Any], as_of: date) -> list[float]:
+    surprises: list[float] = []
+    for pred in config.get("predictions") or []:
+        if not isinstance(pred, dict) or is_checkpoint_prediction(pred):
+            continue
+        direction = str(pred.get("direction", "")).lower()
+        if direction not in ("bullish", "bearish") or not is_scorable_forecast(pred, as_of):
+            continue
+        sign = 1.0 if direction == "bullish" else -1.0
+        surprises.append(sign * (float(pred["outcome"]) - float(pred["probability"])))
+    return surprises
+
+
 def _compute_evidence_and_checkpoint_tilt(
     config: dict[str, Any], evidence_path: Path, as_of: date
 ) -> tuple[float, dict[str, Any]]:
-    # 1) Resolved prediction surprises (outcome - probability)
-    pred_surprises: list[float] = []
-    for pred in config.get("predictions") or []:
-        if not isinstance(pred, dict) or pred.get("resolved") is not True:
-            continue
-        outcome_raw = pred.get("outcome")
-        if outcome_raw is None:
-            continue
-        outcome = 1.0 if outcome_raw in (True, 1) else 0.0
-        prob = _to_finite(pred.get("probability"))
-        p_val = prob if prob is not None else 0.5
-        pred_surprises.append(outcome - p_val)
+    pred_surprises = _signed_surprises(config, as_of)
     pred_signal = (sum(pred_surprises) / len(pred_surprises)) if pred_surprises else 0.0
 
     # 2) Recent active evidence direction x strength, deduplicated by independenceGroup/source_url
@@ -298,7 +317,7 @@ def _compute_evidence_and_checkpoint_tilt(
         rows, _ = parse_posterior_evidence(evidence_path.read_text(encoding="utf-8"))
         for row in rows:
             rec = row.record
-            if rec.get("valid_to") is not None:
+            if not _visible_evidence(rec, as_of):
                 continue
             dt = _parse_iso_day(rec.get("date"))
             if dt is None or (as_of - dt).days > EVIDENCE_LOOKBACK_DAYS or dt > as_of:
@@ -385,6 +404,15 @@ def _propose_probabilities(
     }
 
 
+def _stability_score(value: Any) -> float | None:
+    """Use the median available operating stability measure, retaining legacy scalar support."""
+    if not isinstance(value, dict):
+        return _to_finite(value)
+    components = [_to_finite(value.get(key)) for key in ("revenue", "netIncome", "fcf")]
+    scores = [component for component in components if component is not None]
+    return statistics.median(scores) if scores else None
+
+
 def _propose_base_stage1(
     base_scen: dict[str, Any],
     eff_eps: float | None,
@@ -420,7 +448,7 @@ def _propose_base_stage1(
     w_street = float(street["streetWeight"])
     blended = w_street * implied_2y + (1.0 - w_street) * base_cagr
     # Guard against projecting extreme cyclical peak growth blindly on low-stability names
-    stability = _to_finite(_dict(config, "market").get("fundamentalStability"))
+    stability = _stability_score(_dict(config, "market").get("fundamentalStability"))
     if stability is not None and stability < 45.0:
         blended = 0.75 * blended + 0.25 * base_cagr
     return (
@@ -776,7 +804,7 @@ def propose_ticker_parameters(
 
     horizon_prop = _propose_horizon(config, inputs, risk_policy)
     tpeg_eval = evaluate_terminal_peg(config)
-    posteriors, posterior_conflicts = _collect_posterior_map(config, evidence_path)
+    posteriors, posterior_conflicts = _collect_posterior_map(config, evidence_path, as_of_date)
     prob_prop = _propose_probabilities(sym, config, configs, risk_policy, evidence_path, as_of_date)
     scenario_props = _build_scenario_proposals(
         config, inputs, int(horizon_prop["proposed"]), prob_prop, tpeg_eval, posteriors

@@ -304,6 +304,12 @@ def test_calibration_overconfidence_warning() -> None:
         {"id": "p2", "probability": 0.80, "resolved": True, "outcome": False},
         {"id": "p3", "probability": 0.70, "resolved": True, "outcome": True},
     ]
+    for pred in preds:
+        pred.update(
+            registered_date="2024-01-01",
+            outcome_available_date="2024-01-02",
+            resolved_date="2024-01-03",
+        )
     base_cfg = _base_config(base_cagr=0.12, predictions=preds)
     lifted_cfg = _base_config(base_cagr=0.18, predictions=preds)
 

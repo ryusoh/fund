@@ -27,6 +27,7 @@ except Exception as e:
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.analysis.insider_activity import fetch_insider_activity
 from scripts.analysis.kelly_math import (
+    _resolve_balance_adjustments,
     compute_residual_volatility,
     solve_gh7_kelly,
 )
@@ -190,8 +191,8 @@ def derive_market_eps(market: Dict[str, Any], market_metadata: Dict[str, Any]) -
     """Fill an omitted source EPS from positive price and P/E, preserving fresh EPS."""
     if 'eps' in market_metadata:
         return False
-    price = market.get('price')
-    pe = market.get('pe')
+    price = market_metadata.get('price')
+    pe = market_metadata.get('pe')
     if not _is_finite_number(price) or not _is_finite_number(pe) or price <= 0 or pe <= 0:
         return False
     derived_eps = maybe_round(price / pe)
@@ -468,6 +469,21 @@ def _extract_yfinance_consensus(
     return consensus
 
 
+def _next_earnings_date(info: dict[str, Any]) -> str | None:
+    today = datetime.now(timezone.utc).date()
+    for field in ("earningsTimestamp", "earningsTimestampStart"):
+        ts = _to_positive_float(info.get(field))
+        if ts is None:
+            continue
+        try:
+            day = datetime.fromtimestamp(ts, tz=timezone.utc).date()
+        except (OSError, OverflowError, ValueError):
+            continue
+        if day >= today:
+            return day.isoformat()
+    return None
+
+
 def fetch_market_metadata(
     symbol: str, dividend_yield_unit: str = 'percentage-points'
 ) -> Dict[str, Any]:  # type: ignore[no-any-return]
@@ -511,22 +527,15 @@ def fetch_market_metadata(
     if fifty_two_week_low not in (None, 'None'):
         result_metadata['fiftyTwoWeekLow'] = fifty_two_week_low  # Assigned to new variable
 
-    result_metadata['marketDataUpdatedAt'] = datetime.now(
-        timezone.utc
-    ).isoformat()  # Assigned to new variable
-
-    earnings_ts = info.get('earningsTimestamp') or info.get('earningsTimestampStart')
-    if (
-        isinstance(earnings_ts, (int, float))
-        and not isinstance(earnings_ts, bool)
-        and earnings_ts > 0
+    if _to_positive_float(result_metadata.get('price')) is not None and (
+        _to_finite_opt(result_metadata.get('eps')) is not None
+        or _to_positive_float(result_metadata.get('pe')) is not None
     ):
-        try:
-            result_metadata['nextEarningsDate'] = (
-                datetime.fromtimestamp(float(earnings_ts), tz=timezone.utc).date().isoformat()
-            )
-        except (OSError, OverflowError, ValueError):
-            pass
+        result_metadata['marketDataUpdatedAt'] = datetime.now(timezone.utc).isoformat()
+
+    earnings_day = _next_earnings_date(info)
+    if earnings_day:
+        result_metadata["nextEarningsDate"] = earnings_day
 
     eps_val = result_metadata.get('eps')
     fwd_eps_val = result_metadata.get('forwardEps')
@@ -868,28 +877,6 @@ def ensure_structure(symbol: str, config: dict) -> dict:
     return config
 
 
-def _resolve_balance_adjustments(
-    preferences: dict[str, Any], market: dict[str, Any], horizon_value: float
-) -> tuple[float, float] | None:
-    raw_dilution = preferences.get('dilutionRate', 0.0)
-    if raw_dilution is None or raw_dilution == '':
-        raw_dilution = 0.0
-    if not _is_finite_number(raw_dilution) or not 0.0 <= float(raw_dilution) < 1.0:
-        return None
-    dilution_factor = (1.0 + float(raw_dilution)) ** horizon_value
-
-    raw_haircut = preferences.get('cashHaircut', 0.0)
-    raw_net_cash = market.get('netCashPerShare')
-    cash_credit = 0.0
-    if (
-        _is_finite_number(raw_haircut)
-        and 0.0 < float(raw_haircut) <= 1.0
-        and _is_finite_number(raw_net_cash)
-    ):
-        cash_credit = float(raw_net_cash) * float(raw_haircut)
-    return dilution_factor, cash_credit
-
-
 def _resolve_scenario_terminal_eps(
     eps_value: float, growth: dict[str, Any], cagr: float, horizon_value: float
 ) -> float | None:
@@ -1190,7 +1177,7 @@ def _load_cached_eps(symbol: str) -> list[dict[str, Any]]:
     by_date: dict[str, float] = {}
     for raw_day, raw_eps in points.items():
         parsed_date = _parse_iso_date(raw_day)
-        numeric_eps = _to_positive_float(raw_eps)
+        numeric_eps = _to_finite_opt(raw_eps)
         if parsed_date is not None and numeric_eps is not None:
             by_date[parsed_date.isoformat()] = maybe_round(numeric_eps)
     return [{"d": day, "v": by_date[day]} for day in sorted(by_date)]
@@ -1234,7 +1221,7 @@ def _normalize_config_for_bands(raw: dict[str, Any], symbol: str | None = None) 
     normalized = ensure_structure(sym, copy.deepcopy(raw))
     market = normalized.get('market')
     if isinstance(market, dict) and not _is_finite_number(market.get('eps')):
-        derive_market_eps(market, {})
+        derive_market_eps(market, {"price": market.get("price"), "pe": market.get("pe")})
     return normalized
 
 
@@ -1346,7 +1333,7 @@ def _extract_git_valuation_history(symbol: str) -> dict[str, dict[str, Any]]:
     rel_path = f"data/analysis/{symbol.upper()}.json"
     try:
         log_proc = subprocess.run(
-            ["git", "log", "--format=%H %ad", "--date=short", "--", rel_path],
+            ["git", "log", "--format=%H %cd", "--date=short", "--", rel_path],
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -1455,19 +1442,27 @@ def build_valuation_history(
     *,
     existing_history: dict[str, Any] | None = None,
     include_git: bool = True,
+    restated: bool = False,
 ) -> list[dict[str, Any]]:
     """Merge existing PIT bands, git thesis history, and the live config snapshot."""
     by_date = _load_existing_valuation_history(existing_history)
-    if include_git:
-        by_date.update(_extract_git_valuation_history(symbol))
+    if include_git and not (existing_history or {}).get("valuationHistoryFrozen"):
+        # Older generated histories can include retrospective corrections. Discard
+        # those windows before reconstruction, including on shallow checkouts.
+        for rule in (current_config or {}).get("valuation_restatements") or []:
+            if isinstance(rule, dict):
+                start, end = str(rule.get("from")), str(rule.get("to"))
+                by_date = {k: v for k, v in by_date.items() if not start <= k <= end}
+        by_date = {**_extract_git_valuation_history(symbol), **by_date}
     if isinstance(current_config, dict):
         bands = compute_iso_cagr_bands_from_config(current_config, symbol=symbol)
         if bands is not None:
             as_of = _parse_iso_date((current_config.get("meta") or {}).get("asOf"))
             day_str = (as_of or datetime.now(timezone.utc).date()).isoformat()
-            by_date[day_str] = {"d": day_str, **bands}
-    _apply_valuation_restatements(by_date, current_config, symbol)
-    return _compact_valuation_history(by_date)
+            by_date.setdefault(day_str, {"d": day_str, **bands})
+    if restated:
+        _apply_valuation_restatements(by_date, current_config, symbol)
+    return [by_date[d] for d in sorted(by_date)]
 
 
 def build_ticker_history(
@@ -1509,18 +1504,18 @@ def build_ticker_history(
             if not isinstance(item, dict):
                 continue
             day_str = _parse_iso_date(item.get("d"))
-            eps_num = _to_positive_float(item.get("v"))
+            eps_num = _to_finite_opt(item.get("v"))
             if day_str is not None and eps_num is not None:
                 pit_eps.append({"d": day_str.isoformat(), "v": maybe_round(eps_num)})
 
-    if len(pit_eps) >= 2:
+    if pit_eps:
         eps_series = pit_eps
         eps_certified = True
     elif (
         isinstance(existing_history, dict)
         and existing_history.get("epsPointInTimeCertified") is True
         and isinstance(existing_history.get("eps"), list)
-        and len(existing_history["eps"]) >= 2
+        and existing_history["eps"]
     ):
         eps_series = list(existing_history["eps"])
         eps_certified = True
@@ -1528,7 +1523,7 @@ def build_ticker_history(
         eps_series = _load_cached_eps(symbol_upper)
         eps_certified = False
 
-    if len(pit_eps) >= 2 and prices:
+    if pit_eps:
         extended_prices = _build_extended_weekly_prices(symbol_upper, prices)
         pe_ref_history = compute_pit_pe_reference_bands(
             extended_prices,
@@ -1550,6 +1545,7 @@ def build_ticker_history(
         "epsPointInTimeCertified": eps_certified,
         "prices": prices,
         "eps": eps_series,
+        "valuationHistoryFrozen": True,
         "valuationHistory": valuation_history if valuation_history is not None else [],
         "peReferenceHistory": pe_ref_history,
     }
@@ -1602,7 +1598,13 @@ def _apply_xbrl_fundamentals(
             market["fundamentalStability"] = stability
             changed = True
 
-    hist_mults = compute_historical_multiples(prices, xbrl_bundle.get("pitEps") or [])
+    points = xbrl_bundle.get("pitEps") or []
+    if points and (_to_finite_opt(points[-1].get("v")) or 0) <= 0:
+        if "historicalMultiples" in market:
+            del market["historicalMultiples"]
+            changed = True
+        return changed
+    hist_mults = compute_historical_multiples(prices, points)
     if hist_mults is not None and market.get("historicalMultiples") != hist_mults:
         market["historicalMultiples"] = hist_mults
         changed = True
@@ -1731,6 +1733,12 @@ def main() -> None:
                     market[key] = normalized
                     changed = True
 
+        if "nextEarningsDate" in market:
+            next_day = _parse_iso_date(market["nextEarningsDate"])
+            if next_day is None or next_day < datetime.now(timezone.utc).date():
+                del market["nextEarningsDate"]
+                changed = True
+
         if derive_market_eps(market, market_metadata):
             changed = True
 
@@ -1781,6 +1789,8 @@ def main() -> None:
         if recompute_derived(config):
             changed = True
 
+        if changed:
+            config["meta"]["asOf"] = datetime.now(timezone.utc).isoformat()
         valuation_history = build_valuation_history(
             symbol,
             config,
@@ -1793,6 +1803,10 @@ def main() -> None:
             existing_history=existing_history,
             valuation_history=valuation_history,
         )
+        if config.get("valuation_restatements"):
+            history_payload["restatedValuationHistory"] = build_valuation_history(
+                symbol, config, existing_history=history_payload, include_git=False, restated=True
+            )
         if _apply_xbrl_fundamentals(market, history_payload.get("prices") or [], xbrl_bundle):
             changed = True
 

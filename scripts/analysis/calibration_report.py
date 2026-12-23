@@ -54,16 +54,46 @@ def _manual_predictions(predictions: list[Any]) -> list[dict[str, Any]]:
     return [p for p in predictions if isinstance(p, dict) and not is_checkpoint_prediction(p)]
 
 
+def _iso_day(value: Any) -> datetime.date | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        day = datetime.date.fromisoformat(value)
+    except ValueError:
+        return None
+    return day if day.isoformat() == value else None
+
+
+def is_scorable_forecast(pred: dict[str, Any], as_of: datetime.date) -> bool:
+    """Require registration before the answer first became public, at day resolution."""
+    registered = _iso_day(pred.get("registered_date"))
+    available = _iso_day(pred.get("outcome_available_date"))
+    resolved = _iso_day(pred.get("resolved_date"))
+    if registered is None or available is None or resolved is None:
+        return False
+    probability = _finite_float(pred.get("probability"))
+    return (
+        pred.get("resolved") is True
+        and registered < available <= resolved <= as_of
+        and pred.get("outcome") in (False, True)
+        and probability is not None
+        and 0.0 <= probability <= 1.0
+    )
+
+
 def _resolved_predictions(
-    predictions: list[Any], *, include_checkpoints: bool = True
+    predictions: list[Any],
+    *,
+    include_checkpoints: bool = True,
+    as_of: datetime.date | None = None,
 ) -> list[dict[str, Any]]:
+    today = as_of or datetime.datetime.now(datetime.timezone.utc).date()
     return [
         p
         for p in predictions
         if isinstance(p, dict)
         and (include_checkpoints or not is_checkpoint_prediction(p))
-        and p.get("resolved") is True
-        and p.get("outcome") is not None
+        and is_scorable_forecast(p, today)
     ]
 
 
@@ -79,13 +109,16 @@ def compute_brier_summary(
     *,
     low_n_threshold: int = TICKER_LOW_N_THRESHOLD,
     include_checkpoints: bool = False,
+    as_of: datetime.date | None = None,
 ) -> dict[str, Any]:
-    """Compute Brier score, Brier Skill Score, mean bias, and hit rate.
+    """Compute Brier score, Brier Skill Score, mean bias and observed event frequency.
 
     Auto-derived ``checkpoint:*`` predictions are excluded by default so headline
     calibration reflects genuine independent forecasts rather than scenario echoes.
     """
-    resolved = _resolved_predictions(predictions, include_checkpoints=include_checkpoints)
+    resolved = _resolved_predictions(
+        predictions, include_checkpoints=include_checkpoints, as_of=as_of
+    )
     count = len(resolved)
     if count == 0:
         return {
@@ -93,7 +126,7 @@ def compute_brier_summary(
             "brierScore": None,
             "brierSkillScore": None,
             "meanBias": None,
-            "hitRate": None,
+            "eventRate": None,
             "lowSample": True,
         }
 
@@ -113,7 +146,7 @@ def compute_brier_summary(
         "brierScore": round(brier, 4),
         "brierSkillScore": round(1.0 - (brier / BASELINE_COIN_FLIP_BRIER), 4),
         "meanBias": round(sum_err / count, 4),
-        "hitRate": round(sum_out / count, 4),
+        "eventRate": round(sum_out / count, 4),
         "lowSample": count < low_n_threshold,
     }
 
@@ -154,10 +187,12 @@ def compute_calibration_buckets(resolved: list[dict[str, Any]]) -> list[dict[str
     return buckets
 
 
-def extract_numeric_forecast_errors(ticker: str, predictions: list[Any]) -> list[dict[str, Any]]:
+def extract_numeric_forecast_errors(
+    ticker: str, predictions: list[Any], *, as_of: datetime.date | None = None
+) -> list[dict[str, Any]]:
     """Compute signed percentage forecast errors for numeric predictions."""
     rows: list[dict[str, Any]] = []
-    for pred in _resolved_predictions(predictions):
+    for pred in _resolved_predictions(predictions, as_of=as_of):
         modeled = _finite_float(pred.get("modeled_value"))
         actual = _finite_float(pred.get("actual_value"))
         if modeled is None or actual is None or modeled == 0:
@@ -296,36 +331,45 @@ def build_calibration_report(
     numeric_errors: list[dict[str, Any]] = []
     driver_audits: list[dict[str, Any]] = []
 
+    excluded = 0
     for sym in symbols:
         cfg = configs.get(sym)
         if not isinstance(cfg, dict):
             continue
         raw_preds = cfg.get("predictions") or []
         preds = [p for p in raw_preds if isinstance(p, dict)]
-        manual_preds = _manual_predictions(preds)
+        raw_manual = _manual_predictions(preds)
         ckpt_preds = [p for p in preds if is_checkpoint_prediction(p)]
+        manual_preds = _resolved_predictions(raw_manual, as_of=today)
+        unverified = sum(p.get("resolved") is True for p in raw_manual) - len(manual_preds)
+        excluded += unverified
         all_predictions.extend(manual_preds)
         all_checkpoints.extend(ckpt_preds)
-        summary = compute_brier_summary(manual_preds, low_n_threshold=TICKER_LOW_N_THRESHOLD)
+        summary = compute_brier_summary(
+            manual_preds, low_n_threshold=TICKER_LOW_N_THRESHOLD, as_of=today
+        )
         resolved_count = int(summary["count"])
-        ckpt_resolved = len(_resolved_predictions(ckpt_preds, include_checkpoints=True))
+        ckpt_resolved = len(
+            _resolved_predictions(ckpt_preds, include_checkpoints=True, as_of=today)
+        )
         per_ticker.append(
             {
                 "symbol": sym,
-                "totalPredictions": len(manual_preds),
+                "totalPredictions": len(raw_manual),
+                "excludedResolutions": unverified,
                 "resolved": resolved_count,
-                "open": len(manual_preds) - resolved_count,
+                "open": len(raw_manual) - resolved_count - unverified,
                 "checkpointTotal": len(ckpt_preds),
                 "checkpointResolved": ckpt_resolved,
                 "overdue": overdue_by_ticker.get(sym, 0),
                 **summary,
             }
         )
-        numeric_errors.extend(extract_numeric_forecast_errors(sym, manual_preds))
+        numeric_errors.extend(extract_numeric_forecast_errors(sym, manual_preds, as_of=today))
         driver_audits.extend(audit_driver_reconciliation(sym, cfg))
 
     portfolio_summary = compute_brier_summary(
-        all_predictions, low_n_threshold=PORTFOLIO_LOW_N_THRESHOLD
+        all_predictions, low_n_threshold=PORTFOLIO_LOW_N_THRESHOLD, as_of=today
     )
     checkpoint_summary = {
         "total": len(all_checkpoints),
@@ -333,11 +377,10 @@ def build_calibration_report(
             all_checkpoints,
             low_n_threshold=PORTFOLIO_LOW_N_THRESHOLD,
             include_checkpoints=True,
+            as_of=today,
         ),
     }
-    buckets = compute_calibration_buckets(
-        _resolved_predictions(all_predictions, include_checkpoints=False)
-    )
+    buckets = compute_calibration_buckets(all_predictions)
     filtered_holdings = (
         {ticker.upper(): holdings[ticker.upper()]}
         if ticker and ticker.upper() in holdings
@@ -349,6 +392,7 @@ def build_calibration_report(
         "asOf": today.isoformat(),
         "tickerFilter": ticker.upper() if ticker else None,
         "portfolio": portfolio_summary,
+        "excludedResolutions": excluded,
         "checkpointSummary": checkpoint_summary,
         "buckets": buckets,
         "perTicker": per_ticker,
@@ -387,8 +431,9 @@ def format_calibration_report(report: dict[str, Any]) -> str:
             f"Portfolio (manual): resolved={port['count']} | Brier={_fmt_num(port['brierScore'])} | "
             f"BSS={_fmt_num(port['brierSkillScore'], '+.3f')} | "
             f"Bias={_fmt_pct(port['meanBias'], signed=True)} | "
-            f"HitRate={_fmt_pct(port['hitRate'])}{low_note}"
+            f"EventRate={_fmt_pct(port['eventRate'])}{low_note}"
         ),
+        f"Excluded manual resolutions (unverified, invalid or after cutoff): {report['excludedResolutions']}",
         ckpt_line,
         "",
         "Probability Buckets:",

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import copy
 import datetime
+import hashlib
 import json
 import math
 import sys
@@ -801,12 +802,13 @@ def _evaluate_calibration_scope(
     scope: str,
     predictions: list[Any],
     *,
+    as_of: datetime.date | None = None,
     min_resolved: int,
     min_bss: float,
     max_bias: float,
     rec_kelly_scale: float,
 ) -> dict[str, Any] | None:
-    summary = compute_brier_summary(predictions, low_n_threshold=min_resolved)
+    summary = compute_brier_summary(predictions, low_n_threshold=min_resolved, as_of=as_of)
     count = int(summary["count"])
     bss = summary.get("brierSkillScore")
     bias = summary.get("meanBias")
@@ -837,6 +839,7 @@ def _evaluate_calibration_scope(
 def evaluate_calibration_alerts(
     configs: dict[str, dict[str, Any]],
     policy: dict[str, Any],
+    as_of: datetime.date | None = None,
 ) -> list[dict[str, Any]]:
     """Emit CALIBRATION_ROT alerts when resolved Brier skill or bias degrades past thresholds."""
     cal_cfg = policy.get("calibration") or {}
@@ -860,6 +863,7 @@ def evaluate_calibration_alerts(
             min_bss=min_bss,
             max_bias=max_bias,
             rec_kelly_scale=rec_scale,
+            as_of=as_of,
         )
         if alert is not None:
             alerts.append(alert)
@@ -871,6 +875,7 @@ def evaluate_calibration_alerts(
         min_bss=min_bss,
         max_bias=max_bias,
         rec_kelly_scale=rec_scale,
+        as_of=as_of,
     )
     if port_alert is not None:
         alerts.append(port_alert)
@@ -1234,6 +1239,42 @@ def render_weekly_digest(alerts: list[dict[str, Any]], as_of: str) -> str:
     return "\n".join(lines)
 
 
+def valuation_digest(
+    configs: dict[str, Any], marks: dict[str, Any], holdings: dict[str, Any]
+) -> str:
+    raw = json.dumps([configs, marks, holdings], sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _filter_stale_opportunities(
+    alerts: list[dict[str, Any]], configs: dict[str, Any], today: datetime.date
+) -> list[dict[str, Any]]:
+    stale = set()
+    for symbol, cfg in configs.items():
+        stamp = (cfg.get("market") or {}).get("marketDataUpdatedAt")
+        try:
+            age = (
+                today - datetime.datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).date()
+            ).days
+        except ValueError:
+            age = -1
+        if not 0 <= age <= 7:
+            stale.add(symbol)
+    result = [a for a in alerts if a["severity"] != "OPPORTUNITY" or a.get("ticker") not in stale]
+    for sym in sorted(stale):
+        result.append(
+            _make_alert(
+                f"STALE_MARK:{sym}",
+                "WARN",
+                "valuation",
+                sym,
+                f"{sym} needs fresh market data",
+                "New opportunities suppressed until the market snapshot is current.",
+            )
+        )
+    return result
+
+
 def evaluate_all_alerts(
     *,
     analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
@@ -1304,13 +1345,21 @@ def evaluate_all_alerts(
             *evaluate_insider_alerts(configs),
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),
-            *evaluate_calibration_alerts(configs, policy),
+            *evaluate_calibration_alerts(configs, policy, today),
             *evaluate_portfolio_drawdown_alerts(performance_series, policy),
             *evaluate_alpha_decay_alerts(perf_path, factors_csv, policy),
             *evaluate_freshness_alerts(freshness_rows),
         ]
     )
 
+    current_alerts = sort_alerts(_filter_stale_opportunities(current_alerts, configs, today))
+    marks = {} if snapshot_only else _fund_prices
+    fingerprint = valuation_digest(configs, marks, holdings)
+    check, latest, positions = load_analysis_universe(
+        analysis_dir, fund_file=fund_file, holdings_file=holdings_file
+    )
+    if valuation_digest(check, {} if snapshot_only else latest, positions) != fingerprint:
+        raise ValueError("Valuation inputs changed during alert calculation")
     snapshot = build_daily_snapshot(
         reports=reports,
         configs=configs,
@@ -1337,6 +1386,8 @@ def evaluate_all_alerts(
         "generatedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "asOf": as_of_str,
         "consecutiveEdgarErrors": next_edgar_errors,
+        "valuationDigest": fingerprint,
+        "priceBasis": "snapshot" if snapshot_only else "fund_then_snapshot",
         "alerts": current_alerts,
     }
     state = {
