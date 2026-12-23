@@ -249,6 +249,23 @@ def experiment(repo: Path, name: str) -> Path:
     return root
 
 
+def _archive(repo: Path, folder: Path) -> Path | None:
+    if not (repo / ".git").exists():
+        return None
+    return wt.common(repo) / "fund-agents" / "history" / folder.name
+
+
+def _scores(repo: Path, name: str) -> list[trial_metrics.Row]:
+    folder = experiment(repo, name)
+    shared = _archive(repo, folder)
+    if shared is None or not shared.exists():
+        return trial_metrics.load(folder)
+    saved = trial_metrics.load(shared)
+    if folder.exists() and trial_metrics.load(folder) != saved:
+        raise ValueError("Local and archived results conflict. Use a fresh experiment identifier.")
+    return saved
+
+
 def parser() -> argparse.ArgumentParser:
     cli = argparse.ArgumentParser(prog="bin/agent history")
     cli.add_argument("action", choices=(*ARMS, "compare", "calibrate", "summarize"))
@@ -273,9 +290,7 @@ def execute(argv: list[str]) -> int:
     if args.action != "summarize" and args.include:
         cli.error("Only summarize accepts additional runs")
     if args.action == "summarize":
-        groups = [
-            trial_metrics.load(experiment(repo, name)) for name in [args.run, *(args.include or [])]
-        ]
+        groups = [_scores(repo, name) for name in [args.run, *(args.include or [])]]
         print(json.dumps(trial_metrics.report(groups, ARMS, list(CHECKS)), indent=2))
         return 0
     if args.action in ARMS:
@@ -289,5 +304,8 @@ def execute(argv: list[str]) -> int:
         print(json.dumps(dict(old=old, fixed=fixed)))
         return int(any(old.values()) or not all(fixed.values()))
     rows = compare(root, checker, args.model, args.cost_usd)
+    shared = _archive(repo, root)
+    if shared is not None:
+        trial_metrics.retain(shared, rows)
     print(json.dumps(rows, indent=2))
     return int(any(r["passed"] != len(CHECKS) for r in rows))

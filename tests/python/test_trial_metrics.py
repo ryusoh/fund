@@ -169,3 +169,67 @@ def test_renamed_regrade_is_not_a_new_trial(tmp_path, monkeypatch, arm):
                 row[key] += 1000
     with pytest.raises(ValueError, match="Reused"):
         metrics.report([rows, other], trial.ARMS, list(trial.CHECKS))
+
+
+def test_shared_history_survives_checkout_removal(tmp_path, monkeypatch, capsys):
+    primary = tmp_path / "main"
+    primary.mkdir()
+    trial.wt.git(primary, "init", "-q", "-b", "main")
+    trial.wt.git(primary, "config", "user.name", "Fixture")
+    trial.wt.git(primary, "config", "user.email", "fixture@example.invalid")
+    trial.wt.git(primary, "commit", "--allow-empty", "-qm", "base")
+    worker = tmp_path / "worker"
+    trial.wt.git(primary, "worktree", "add", "--detach", str(worker))
+    monkeypatch.chdir(worker)
+    folder = worker / "scratch/history/pilot"
+    folder.mkdir(parents=True)
+    inputs(folder, monkeypatch)
+    monkeypatch.setattr(trial.isolated, "identity", lambda name: "tools")
+    assert trial.execute(["compare", "pilot", "--checker", "tools", "--model", "host"]) == 0
+    capsys.readouterr()
+    monkeypatch.chdir(primary)
+    folder.rename(tmp_path / "saved")
+    trial.wt.git(primary, "worktree", "remove", str(worker))
+    assert trial.execute(["summarize", "pilot"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["arms"]["team"]["passed"] == [3, 3]
+    shared = trial.wt.common(primary) / "fund-agents" / "history" / "pilot"
+    assert sorted(f.name for f in shared.iterdir()) == ["results.json", "submissions.json"]
+    assert all(f.stat().st_mode & 0o077 == 0 for f in shared.iterdir())
+    assert all("original" not in f.read_text() for f in shared.iterdir())
+    assert trial.execute(["summarize", "pilot"]) == 0
+    archived = metrics.load(shared)
+    metrics.retain(shared, archived)
+    with pytest.raises(ValueError, match="changed"):
+        metrics.retain(shared, [dict(r, follow_up=True) for r in archived])
+    assert metrics.load(shared) == archived
+    local = primary / "scratch/history/pilot"
+    local.parent.mkdir(parents=True)
+    (tmp_path / "saved").rename(local)
+    assert trial.execute(["summarize", "pilot"]) == 0
+    scores = json.loads((local / "results.json").read_text())
+    scores[0]["follow_up"] = True
+    (local / "results.json").write_text(json.dumps(scores))
+    with pytest.raises(ValueError, match="conflict"):
+        trial.execute(["summarize", "pilot"])
+    (local / "results.json").unlink()
+    with pytest.raises(FileNotFoundError):
+        trial.execute(["summarize", "pilot"])
+
+
+def test_per_case_repeatability(tmp_path, monkeypatch):
+    inputs(tmp_path, monkeypatch)
+    rows = trial.compare(tmp_path, "tools", "host")
+    other = copy.deepcopy(rows)
+    for row in other:
+        row["run"] = "second"
+        row["started"] += 1
+    for row in [rows[0], other[0]]:
+        row["checks"]["scan.py"] = False
+        row["passed"] -= 1
+    other[0]["checks"]["snippets.py"] = False
+    other[0]["passed"] -= 1
+    report = metrics.report([rows, other], trial.ARMS, list(trial.CHECKS))
+    assert report["arms"]["plain"]["passed_at_least_once"] == [2, 3]
+    assert report["arms"]["plain"]["passed_every_time"] == [1, 3]
+    assert report["arms"]["team"]["passed_every_time"] == [3, 3]
