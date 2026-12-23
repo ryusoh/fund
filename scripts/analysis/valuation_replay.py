@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from scripts.analysis.kelly_math import is_finite_number
 from scripts.analysis.sync_configs import _compute_scenario_metrics
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,26 +28,90 @@ def _hash(record: Record) -> str:
     return hashlib.sha256(json.dumps(record, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
-def _signal(candidate: Record, cfg: Record, today: date) -> Record:
+def _scenario_inputs(
+    cfg: Record, now: datetime
+) -> tuple[datetime, int, float, list[tuple[float, float]]]:
+    """Validate a scenario against the registration instant before using its return."""
+    quote = cfg.get("market")
+    if not isinstance(quote, dict) or quote.get("currency") != "USD":
+        raise ValueError("Missing USD quote")
+    try:
+        stamp = datetime.fromisoformat(quote.get("marketDataUpdatedAt") or "")
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Invalid quote timestamp") from exc
+    if stamp.utcoffset() is None or not now - timedelta(days=7) <= stamp <= now:
+        raise ValueError("Missing timely USD quote")
+    prefs = cfg["model"]["preferences"]
+    overrides = prefs.get("overrides", {})
+    if not isinstance(overrides, dict):
+        raise ValueError("Invalid overrides")
+    if overrides.get("price") not in (None, ""):
+        raise ValueError("Hypothetical price")
+    as_of = overrides.get("epsAsOf")
+    if as_of or overrides.get("eps") not in (None, ""):
+        try:
+            reviewed = date.fromisoformat(as_of or "")
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Undated earnings override") from exc
+        if reviewed > now.astimezone(timezone.utc).date():
+            raise ValueError("Future earnings override")
+    years = prefs.get("horizon")
+    if not is_finite_number(years) or years <= 0 or not (12 * float(years)).is_integer():
+        raise ValueError("Expected positive whole-month horizon")
+    metrics = _compute_scenario_metrics(cfg)
+    if metrics is None:
+        raise ValueError("Incomplete scenario")
+    _, point, states = metrics
+    return stamp, int(12 * float(years)), point, states
+
+
+def _signal(candidate: Record, cfg: Record | None, now: datetime) -> Record:
     metrics = candidate["metrics"]
     pe = metrics.get("forwardPE")
     fcf = metrics.get("fcfYield")
     margin = metrics.get("operatingMargins")
     baseline = None
-    if pe and pe > 0 and fcf is not None and margin is not None:
+    if all(is_finite_number(x) for x in (pe, fcf, margin)) and pe > 0:
         baseline = [1 / pe, fcf, margin]
-    market = cfg.get("market", {})
-    stamp = market.get("marketDataUpdatedAt")
-    forecast = (
-        _compute_scenario_metrics(cfg)
-        if stamp and 0 <= (today - date.fromisoformat(stamp[:10])).days <= 7
-        else None
-    )
-    return {
+    row: Record = {
         "group": candidate.get("themeBucket"),
         "peerInputs": baseline,
-        "forecast": forecast[1] if forecast else None,
+        "forecast": None,
         "bucket": candidate["screenBucket"],
+    }
+    if cfg is None:
+        return row
+    if cfg.get("symbol") != candidate["symbol"]:
+        row["forecastError"] = "Wrong symbol"
+        return row
+    try:
+        _, _, row["forecast"], _ = _scenario_inputs(cfg, now)
+    except ValueError as error:
+        row["forecastError"] = str(error)
+    except (KeyError, TypeError, AttributeError, ArithmeticError):
+        row["forecastError"] = "Invalid scenario config"
+    return row
+
+
+def _coverage(names: set[str], signals: Record) -> Record:
+    tracked = names - {"VT"}
+    excluded = {}
+    available = []
+    for symbol in sorted(tracked.intersection(signals)):
+        row = signals[symbol]
+        if row.get("inputError"):
+            excluded[symbol] = row["inputError"]
+        elif row["bucket"] == "REJECT":
+            excluded[symbol] = "Screen rejected"
+        elif row["forecast"] is None:
+            excluded[symbol] = row.get("forecastError", "Unreadable config")
+        else:
+            available.append(symbol)
+    return {
+        "available": available,
+        "excluded": excluded,
+        "outsideScreen": sorted(tracked - set(signals)),
+        "untrackedScreenCount": len(set(signals) - names - {"VT"}),
     }
 
 
@@ -70,14 +135,23 @@ def capture(data: Path, ledger: Path, now: datetime, *, screen: Record | None = 
     if now - generated > timedelta(days=7):
         raise ValueError("Refresh screener before freezing a cohort")
     names = json.loads((analysis / "index.json").read_text())["tickers"]
-    configs = {
-        r["symbol"]: json.loads((analysis / (r["symbol"] + ".json")).read_text()) for r in names
-    }
+    tracked = {r["symbol"] for r in names}
+    if len(tracked) != len(names):
+        raise ValueError("Duplicate ticker")
+    configs = {}
+    for symbol in sorted(tracked):
+        try:
+            cfg = json.loads((analysis / (symbol + ".json")).read_text())
+            if isinstance(cfg, dict):
+                _hash(cfg)
+                configs[symbol] = cfg
+        except (FileNotFoundError, ValueError):
+            continue
     signals = {}
     for candidate in screen["candidates"]:
         sym = candidate["symbol"]
         if _timely(candidate, generated, now):
-            signals[sym] = _signal(candidate, configs.get(sym, {}), day)
+            signals[sym] = _signal(candidate, configs.get(sym), now)
         else:
             signals[sym] = {
                 "bucket": "REJECT",
@@ -95,6 +169,7 @@ def capture(data: Path, ledger: Path, now: datetime, *, screen: Record | None = 
         "screen": screen,
         "configs": configs,
         "signals": signals,
+        "scenarioCoverage": _coverage(tracked, signals),
         "policy": json.loads((analysis / "risk_policy.json").read_text()),
         "model": {
             p.name: hashlib.sha256(p.read_bytes()).hexdigest()

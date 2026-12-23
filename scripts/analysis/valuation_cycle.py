@@ -112,15 +112,6 @@ def _daily(data: Path, state: Path, now: datetime, screen: Row | None = None) ->
         return _read(path)
     with tempfile.TemporaryDirectory(dir=state) as folder:
         raw = _read(replay.capture(data, Path(folder), now, screen=screen))["snapshot"]
-        generated = datetime.fromisoformat(raw["screen"]["generatedAt"])
-        if generated.tzinfo is None or generated > now:
-            raise ValueError("Future screen")
-        for symbol, config in raw["configs"].items():
-            stamp = config.get("market", {}).get("marketDataUpdatedAt")
-            if stamp and symbol in raw["signals"]:
-                instant = datetime.fromisoformat(stamp)
-                if instant.tzinfo is None or instant > now:
-                    raw["signals"][symbol]["forecast"] = None
         return _save(path, raw)
 
 
@@ -273,6 +264,8 @@ def run(
                 raise ValueError("UTC day changed during market refresh")
             report["asOf"] = now.isoformat()
         daily = _daily(root / "data", state, now, screen)
+        if "scenarioCoverage" in daily["snapshot"]:
+            report["dailyScenarioCoverage"] = daily["snapshot"]["scenarioCoverage"]
         if source := daily["snapshot"].get("screen", {}).get("privateRefresh"):
             report["privateRefresh"] = source
     except ValueError as exc:

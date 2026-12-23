@@ -17,10 +17,9 @@ from pathlib import Path
 from typing import Callable
 
 from scripts.analysis import valuation_outcomes as market
-from scripts.analysis.sync_configs import _compute_scenario_metrics
 from scripts.analysis.valuation_cycle import _read, _save
-from scripts.analysis.valuation_learning import Row, _number
-from scripts.analysis.valuation_replay import ROOT, _hash
+from scripts.analysis.valuation_learning import Row
+from scripts.analysis.valuation_replay import ROOT, _hash, _scenario_inputs
 
 Clock = Callable[[], datetime]
 
@@ -34,34 +33,14 @@ def _crps(states: list[float], weights: list[float], realized: float) -> float:
 
 
 def _forecast(cfg: Row, now: datetime) -> tuple[int, Row]:
-    quote = cfg["market"]
-    stamp = datetime.fromisoformat(quote["marketDataUpdatedAt"])
-    if (
-        quote.get("currency") != "USD"
-        or stamp.utcoffset() is None
-        or not now - timedelta(days=7) <= stamp <= now
-    ):
-        raise ValueError("Missing timely USD quote")
-    prefs = cfg["model"]["preferences"]
-    overrides = prefs.get("overrides", {})
-    if not isinstance(overrides, dict):
-        raise ValueError("Invalid overrides")
-    if overrides.get("price") not in (None, ""):
-        raise ValueError("Hypothetical price")
-    if overrides.get("epsAsOf") and date.fromisoformat(overrides["epsAsOf"]) > now.date():
-        raise ValueError("Future earnings override")
-    years = _number(prefs.get("horizon"))
-    if not years or years <= 0 or not (12 * years).is_integer():
-        raise ValueError("Expected positive whole-month horizon")
-    metrics = _compute_scenario_metrics(cfg)
-    if metrics is None or len(metrics[2]) < 2:
+    stamp, months, point, states = _scenario_inputs(cfg, now)
+    if len(states) < 2:
         raise ValueError("Incomplete distribution")
-    _, point, states = metrics
     mass = math.fsum(p for p, _ in states)
-    return int(12 * years), {
+    return months, {
         "configDigest": _hash(cfg),
         "quoteAt": stamp.isoformat(),
-        "price": quote["price"],
+        "price": cfg["market"]["price"],
         "point": point,
         "states": [v for _, v in states],
         "raw": [p / mass for p, _ in states],
@@ -82,7 +61,14 @@ def _inputs(directory: Path, now: datetime) -> tuple[dict[int, Row], Row]:
             if cfg["symbol"] != symbol:
                 raise ValueError("Wrong symbol")
             months, forecast = _forecast(cfg, now)
-        except (KeyError, ValueError, TypeError, OverflowError, FileNotFoundError) as exc:
+        except (
+            KeyError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            ArithmeticError,
+            FileNotFoundError,
+        ) as exc:
             excluded[symbol] = str(exc)
             continue
         groups[months][symbol] = forecast
