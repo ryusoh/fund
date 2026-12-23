@@ -1,0 +1,30 @@
+name: Merge reviewed agent changes
+
+on:
+    schedule:
+        - cron: '13,43 * * * *'
+    workflow_dispatch:
+
+concurrency:
+    group: agent-merge
+    cancel-in-progress: false
+
+jobs:
+    sweep:
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: write
+            pull-requests: write
+            checks: read
+            statuses: read
+            actions: read
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - name: Check current review, files and CI before squash
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: python3 -m scripts.agents.auto_merge
