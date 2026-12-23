@@ -9,12 +9,13 @@ hand-edit `.claude/`.
 
 ## Context & Workflow
 
-Static vanilla-JS/CSS financial dashboard (no build step; ES modules via import
-maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
-— `docs/research/jules-retirement-plan.md`). Edit configs/deps when needed.
+Static vanilla JS/CSS dashboard (ES modules, import maps, no build) +
+Python pipeline (`data/`). Edit configs/deps as needed.
 
-- **Shared checkout on `main`:** The user reviews evidence and can inspect
-  diffs in VS Code before committing accepted work. If your edits vanish from `git status`, run
+- Before finishing substantive tasks, silently check for friction. Run
+  `/retro` automatically for user corrections, repeated failures, wasted
+  investigation or missing knowledge. Skip clean tasks silently.
+- **Shared main:** Users review diffs in VS Code. If edits vanish, run
   `git log --oneline -3` once (user commit) and continue from `HEAD`.
 - **Agent coordination:** Run `bin/agent status` yourself before writing.
   For concurrent writers use `bin/agent dispatch` for a plan or
