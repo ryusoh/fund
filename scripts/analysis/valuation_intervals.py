@@ -176,6 +176,74 @@ def _settle(plan: Row, outcome: Row, origin: Row, now: datetime) -> Row:
     }
 
 
+def _wis_bounds(
+    candidate: list[float], baseline: list[float], scale: float, actual: float | None
+) -> tuple[float, float]:
+    """Bound paired score changes over the same realized value for both ranges."""
+    # The difference is piecewise linear between quantiles and constant in each tail.
+    points = candidate + baseline if actual is None else [actual]
+    changes = [_loss(candidate, y, scale)["wis"] - _loss(baseline, y, scale)["wis"] for y in points]
+    return min(changes), max(changes)
+
+
+def _range_evidence(plans: Row, realized: Row, gaps: Row, metric: str) -> Row:
+    """Average bounds within each issuer before averaging across registered issuers."""
+    groups: dict[str, list[Row]] = defaultdict(list)
+    observed = unverified = above = below = 0
+    for key, plan in plans.items():
+        if metric not in plan["ranges"]:
+            continue
+        ranges = plan["ranges"][metric]
+        blend, reference = ranges["blend"], ranges["reference"]
+        actual = realized.get(key, {}).get(metric)
+        if actual is None:
+            coverage = (0, 1)
+            unverified += int(key in gaps)
+        else:
+            observed += 1
+            below += int(actual < blend[0])
+            above += int(actual > blend[2])
+            covered = int(blend[0] <= actual <= blend[2])
+            coverage = (covered, covered)
+        # An equal-weight registration already stores the exact rounded quantiles.
+        equal = (
+            blend
+            if plan["adaptiveShares"][metric] == 0.5
+            else [a + 0.5 * (b - a) for a, b in zip(reference, ranges["adaptive"], strict=True)]
+        )
+        groups[plan["symbol"]].append(
+            {
+                "coverageBounds": coverage,
+                "wisVsReference": _wis_bounds(blend, reference, plan["scale"], actual),
+                "wisVsEqual": _wis_bounds(blend, equal, plan["scale"], actual),
+            }
+        )
+    count = sum(map(len, groups.values()))
+    bounds = {
+        name: (
+            [
+                statistics.mean(
+                    statistics.mean(r[name][side] for r in rows) for rows in groups.values()
+                )
+                for side in (0, 1)
+            ]
+            if groups
+            else None
+        )
+        for name in ("coverageBounds", "wisVsReference", "wisVsEqual")
+    }
+    return {
+        "registered": count,
+        "issuers": len(groups),
+        "observed": observed,
+        "pending": count - observed - unverified,
+        "unverified": unverified,
+        "above": above,
+        "below": below,
+        **bounds,
+    }
+
+
 def _summary(records: list[Row], metric: str) -> Row:
     groups: dict[str, list[Row]] = defaultdict(list)
     for record in records:
@@ -211,24 +279,27 @@ def run(root: Path, now: datetime) -> Row:
     if not ref:
         return {"status": "awaiting current filing panel"}
     origins = forward._origins(annual)
+    plans = {path.stem: _read(path) for path in sorted((state / "plans").glob("*.json"))}
+    if any(path.stem not in plans for path in (state / "scores").glob("*.json")):
+        raise ValueError("Missing interval plan")
+    realized = {}
     records = []
     gaps = {}
     unknown: dict[str, set[str]] = {k: set() for k in METRICS}
-    for path in sorted((state / "plans").glob("*.json")):
-        plan = _read(path)
+    for key, plan in plans.items():
         p = plan["snapshot"]
-        origin = origins.get(path.stem)
+        origin = origins.get(key)
         if not origin or origin["digest"] != p["origin"] or ref["digest"] != p["reference"]:
             raise ValueError("Broken interval source")
-        source = annual / "scores" / path.name
-        score_path = state / "scores" / path.name
+        source = annual / "scores" / f"{key}.json"
+        score_path = state / "scores" / f"{key}.json"
         if not source.exists():
             if score_path.exists():
                 raise ValueError("Missing annual outcome")
             if (
                 now.date() - datetime.fromisoformat(origin["snapshot"]["base"]["end"]).date()
             ).days > 561:
-                gaps[path.stem] = "overdue"
+                gaps[key] = "overdue"
                 for metric in p["ranges"]:
                     unknown[metric].add(p["symbol"])
             continue
@@ -242,17 +313,21 @@ def run(root: Path, now: datetime) -> Row:
         if datetime.fromisoformat(score["observed"]) > now:
             raise ValueError("Future interval score")
         if p["ranges"].keys() != score["metrics"].keys():
-            gaps[path.stem] = "missing metric"
+            gaps[key] = "missing metric"
             for metric in p["ranges"].keys() - score["metrics"].keys():
                 unknown[metric].add(p["symbol"])
+        row = outcome["snapshot"]
+        realized[key] = {k: row["actual"][k] * row["splitFactor"] for k in score["metrics"]}
         records.append(record)
+    if any(datetime.fromisoformat(p["snapshot"]["registeredAt"]) > now for p in plans.values()):
+        raise ValueError("Future interval plan")
     history = [r for r in records if r["snapshot"]["observed"][:10] < now.date().isoformat()]
     skipped = []
     for key, origin in origins.items():
         issued = datetime.fromisoformat(origin["snapshot"]["registeredAt"])
         path = state / "plans" / f"{key}.json"
         if not path.exists() and issued.date() == now.date() and issued <= now:
-            _save(path, _forecast(origin, ref, history, unknown, now))
+            plans[key] = _save(path, _forecast(origin, ref, history, unknown, now))
         elif not path.exists():
             skipped.append(key)
     report = {
@@ -260,7 +335,13 @@ def run(root: Path, now: datetime) -> Row:
         "asOf": now.isoformat(),
         "status": "tracking",
         "livePromotion": False,
-        "registered": len(list((state / "plans").glob("*.json"))),
+        "registered": len(plans),
+        "rangeEvidence": {
+            metric: _range_evidence(
+                {k: r["snapshot"] for k, r in plans.items()}, realized, gaps, metric
+            )
+            for metric in METRICS
+        },
         "gaps": gaps,
         "boundedIssuers": {k: sorted(v) for k, v in unknown.items()},
         "referenceIssuers": {k: len(v) for k, v in ref["snapshot"]["samples"].items()},
