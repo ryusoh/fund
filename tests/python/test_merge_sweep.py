@@ -95,7 +95,8 @@ def test_wakeups_use_only_trusted_checkout():
     assert ci["on"]["workflow_call"]["inputs"]["base"]["required"] == "true"
     for check in ["web-ci", "page-smoke"]:
         config = ci["jobs"][check]["steps"][0]["with"]
-        assert config["ref"] == "${{ inputs.base || github.sha }}"
+        # Keep event checkout on pushes. A bare SHA loses main and breaks bot hygiene.
+        assert config["ref"] == "${{ inputs.base }}"
         assert config["persist-credentials"] == "${{ !inputs.base }}"
         combine = next(s for s in ci["jobs"][check]["steps"] if s.get("id") == "integrate")
         assert combine["if"] == "inputs.base != ''"

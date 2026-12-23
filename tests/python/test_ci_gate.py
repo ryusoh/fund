@@ -201,12 +201,17 @@ def test_integration_tests_both_pinned_parents(repo, monkeypatch, job):
     git("add", "newer")
     git("commit", "-qm", "advance main")
     base = git("rev-parse", "HEAD")
-    git("clone", "-q", "--depth=1", repo.as_uri(), "runner")
+    git("init", "-q", "-b", "runner", "runner")
     monkeypatch.chdir("runner")
+    git("remote", "add", "origin", repo.as_uri())
+    git("fetch", "--depth=1", "origin", base)
+    git("checkout", "--detach", "-q", "FETCH_HEAD")
+    assert not git("branch", "-a", "--list", "main", "remotes/origin/main")
     command = ["bash", "-e", "-c", integrate["run"]]
     with pytest.raises(subprocess.CalledProcessError):
         subprocess.run(command, check=True, env=dict(os.environ, BASE=head, REVIEWED=head))
     subprocess.run(command, check=True, env=dict(os.environ, BASE=base, REVIEWED=head))
+    assert git("rev-parse", "origin/main") == base
     assert git("show", "-s", "--format=%P") == f"{base} {head}"
     assert Path("newer").read_text() == "main" and Path("proposal").read_text() == "branch"
     assert not git("status", "--porcelain")
