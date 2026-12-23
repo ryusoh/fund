@@ -1,4 +1,4 @@
-"""Check each attributed automation commit against the PR merge base.
+"""Check each attributed automation commit against its parent and the PR merge base.
 
 Git author and trailer metadata identify automation for review policy.
 Ordinary human commits are exempt. Test counts may shrink alongside
@@ -69,6 +69,22 @@ def _count_tests_and_asserts(content: str) -> tuple[int, int]:
     tests = sum(len(p.findall(content)) for p in TEST_PATTERNS)
     asserts = sum(len(p.findall(content)) for p in ASSERT_PATTERNS)
     return tests, asserts
+
+
+def _test_loss(base: str, parent: str, after: str) -> str | None:
+    """Allow branch-local churn and charge only reductions made by this commit."""
+    baseline = _count_tests_and_asserts(base)
+    previous = _count_tests_and_asserts(parent)
+    current = _count_tests_and_asserts(after)
+    for index, label in enumerate(("test cases", "assertions")):
+        floor = min(baseline[index], previous[index])
+        if current[index] < floor:
+            return f"reduces {label} ({floor} -> {current[index]})"
+    if baseline == (0, 0):
+        lost = min(len(base.splitlines()), len(parent.splitlines())) - len(after.splitlines())
+        if lost > 0:
+            return f"loses {lost} line(s)"
+    return None
 
 
 def _file_content(repo: Path, rev: str, path: str) -> str | None:
@@ -246,24 +262,12 @@ def find_violations(repo: Path, base: str, head: str = "HEAD") -> list[str]:
                     continue
 
                 if base_content is not None:
-                    base_tests, base_asserts = _count_tests_and_asserts(base_content)
-                    after_tests, after_asserts = _count_tests_and_asserts(after_content)
-
-                    if base_tests > 0 and after_tests < base_tests:
-                        violations.append(
-                            f"{sha[:8]} test deletion: {path} reduces test cases ({base_tests} -> {after_tests})"
-                        )
-                    elif base_asserts > 0 and after_asserts < base_asserts:
-                        violations.append(
-                            f"{sha[:8]} test deletion: {path} reduces assertions ({base_asserts} -> {after_asserts})"
-                        )
-                    elif base_tests == 0 and base_asserts == 0:
-                        base_lines = len(base_content.splitlines())
-                        after_lines = len(after_content.splitlines())
-                        if after_lines < base_lines:
-                            violations.append(
-                                f"{sha[:8]} test deletion: {path} loses {base_lines - after_lines} line(s)"
-                            )
+                    parent = _file_content(repo, sha + "^", path)
+                    loss = _test_loss(
+                        base_content, parent if parent is not None else base_content, after_content
+                    )
+                    if loss:
+                        violations.append(f"{sha[:8]} test deletion: {path} {loss}")
             if _is_stray_artifact(path):
                 violations.append(f"{sha[:8]} stray artifact: {path} must not be committed")
             if path == "eslint-suppressions.json" or path.endswith("/eslint-suppressions.json"):

@@ -627,3 +627,35 @@ def test_worker_reduction_only_matches_worker_suite(repo: Path, suite: str) -> N
         assert errors == []
     else:
         assert any("reduces test cases" in error for error in errors)
+
+
+@pytest.mark.parametrize(
+    "unit,metric",
+    [
+        ("it('case', () => {});\n", "test cases"),
+        ("expect(value).toBe(1);\n", "assertions"),
+        ("fixture\n", "lines"),
+    ],
+)
+def test_prior_reduction_is_not_charged_to_later_edit(repo: Path, unit: str, metric: str) -> None:
+    path = "tests/js/mixed.test.js"
+    _seed_file_on_main(repo, path, "// initial\n" + unit * 3)
+    _write_and_commit(repo, path, "// initial\n" + unit * 2, "human reduction", bot=False)
+    _write_and_commit(repo, path, "// revised\n" + unit * 2, "edit comment")
+    assert find_violations(repo, "main") == []
+    _write_and_commit(repo, path, "// revised\n" + unit, "remove another")
+    violations = find_violations(repo, "main")
+    assert len(violations) == 1
+    expected = "loses 1 line(s)" if metric == "lines" else f"reduces {metric} (2 -> 1)"
+    assert expected in violations[0]
+
+
+def test_prior_case_loss_cannot_mask_new_assertion_loss(repo: Path) -> None:
+    path = "tests/js/mixed.test.js"
+    case = "it('case', () => {});\n"
+    assertion = "expect(value).toBe(1);\n"
+    _seed_file_on_main(repo, path, case * 2 + assertion * 2)
+    _write_and_commit(repo, path, case + assertion * 2, "human reduction", bot=False)
+    _write_and_commit(repo, path, case + assertion, "remove assertion")
+    violations = find_violations(repo, "main")
+    assert len(violations) == 1 and "reduces assertions (2 -> 1)" in violations[0]
