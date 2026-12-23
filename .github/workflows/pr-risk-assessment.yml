@@ -17,7 +17,11 @@ jobs:
         steps:
             - uses: actions/checkout@v7
               with:
+                  # Fork heads may exist only under refs/pull. Keep the merge
+                  # checkout for those so the base policy can still see the head.
+                  ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.sha || github.sha }}
                   fetch-depth: 0
+                  filter: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'blob:none' || '' }}
                   persist-credentials: false
             - name: Route review using the base branch policy
               env:

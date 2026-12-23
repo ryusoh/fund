@@ -143,6 +143,7 @@ _locked-precommit: hooks fmt-check reconcile-holdings docs-check schema-check
 # ⚠️ CI PARITY NOTE: This target is called by GitHub Actions CI (.github/workflows/ci.yml)
 # Any new checks added here must work in CI (no local-only tools/paths)
 # Parallelised: format → lint-fix → test → verify (each phase runs sub-tasks concurrently)
+.PHONY: _verify-after-tests _ci-verify ci-browser ci-diff-coverage
 _locked-precommit-fix:
 	@# Phase 1: Format (black + prettier touch different file types)
 	@$(MAKE) -j2 _fmt-black _fmt-prettier
@@ -152,7 +153,19 @@ _locked-precommit-fix:
 	@# verify-calendar-build first: confirm cal-heatmap-src/*.ts still compiles
 	@# (autonomous agents edit it; the shipped bundle is otherwise only mocked).
 	@$(MAKE) verify-calendar-build
+ifeq ($(CI_PARALLEL),1)
+	@rm -f coverage/lcov.info scratch/coverage.xml
+	@$(MAKE) -j3 _js-all-tests _pytest _ci-verify
+else
 	@$(MAKE) -j2 _js-all-tests _pytest
+	@$(MAKE) _verify-after-tests
+endif
+
+# The committed CI tree is immutable. Keep all hook writes away from live tests.
+_ci-verify:
+	$(PY) -m scripts.agents.ci_gate
+
+_verify-after-tests:
 	@# Phase 4: Final verification (skip hooks already executed in Phases 1-3)
 	@$(MAKE) bot-pr-check
 	@$(MAKE) thinking-check
@@ -184,8 +197,19 @@ _lintfix-markdown:
 _lintfix-ruff:
 	$(PY) -m ruff check --fix scripts tests
 
+ifeq ($(CI_PARALLEL),1)
+_pytest: PYTEST_GATE_ARGS = -n 2 --dist=loadfile --durations=20 --cov-report=xml:scratch/coverage.xml
+endif
 _pytest:
-	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m pytest --cov=scripts --cov-report=term-missing
+	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m pytest --cov=scripts --cov-report=term-missing $(PYTEST_GATE_ARGS)
+
+ci-diff-coverage:
+	@test -s coverage/lcov.info && test -s scratch/coverage.xml
+	$(PY) -m diff_cover.diff_cover_tool coverage/lcov.info --compare-branch origin/main --fail-under 90
+	$(PY) -m diff_cover.diff_cover_tool scratch/coverage.xml --compare-branch origin/main --fail-under 90
+
+ci-browser:
+	@$(MAKE) -j3 -k smoke chart-crosshair-check chart-mobile-check ARGS=--require-data
 
 perms:
 	chmod +x bin/fund bin/portfolio bin/holdings bin/update-all
