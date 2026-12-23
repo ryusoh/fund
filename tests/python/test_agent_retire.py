@@ -20,12 +20,13 @@ def merged(tmp_path):
     wt.git(repo, "init", "-q", "-b", "main")
     wt.git(repo, "config", "user.name", "Fixture")
     wt.git(repo, "config", "user.email", "fixture@example.invalid")
-    (repo / "source").write_text("before")
+    prefix = "header\none\ntwo\nthree\nfour\n"
+    (repo / "source").write_text(prefix + "before")
     wt.git(repo, "add", "source")
     wt.git(repo, "commit", "-qm", "base")
     base = wt.ref(repo, "HEAD")
     wt.git(repo, "worktree", "add", "-b", "agent/test", str(worker))
-    (worker / "source").write_text("after")
+    (worker / "source").write_text(prefix + "after")
     g = GateItem(
         1,
         "test",
@@ -252,3 +253,269 @@ def test_grouped_squash_is_atomic(grouped, case, monkeypatch):
     with harness.registry(repo) as states:
         assert states["sample"].gate(1) == first
         assert states["docs"].gate(1) == second
+
+
+@pytest.fixture
+def mixed(grouped, monkeypatch):
+    repo, first, second, _ = grouped
+    monkeypatch.chdir(repo)
+    (repo / "coordinator").write_bytes(b"\x00integrated")
+    wt.git(repo, "add", "coordinator")
+    wt.git(repo, "commit", "--amend", "-qm", "integration")
+    head = wt.ref(repo, "HEAD")
+    wt.git(repo, "remote", "add", "origin", str(repo))
+    wt.git(repo, "update-ref", "refs/pull/17/head", head)
+    wt.git(repo, "commit", "--amend", "-qm", "integration (#17)")
+    commit = wt.ref(repo, "HEAD")
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", commit)
+    return repo, first, second, head, commit
+
+
+def test_mixed_requires_full_remote_delta_and_every_worker(mixed):
+    repo, first, second, head, commit = mixed
+    both = ["sample", commit, "--also", "docs"]
+    assert retire.main([*both, "--apply"]) == 1
+    assert retire.main(["sample", commit, "--pr", "17", "--apply"]) == 1
+    args = [*both, "--pr", "17"]
+    assert retire.main(args) == 0
+    with harness.registry(repo) as states:
+        assert states["sample"].gate(1) == first
+        assert states["docs"].gate(1) == second
+        later = replace(first, base=commit, files=["coordinator"], status="IN_PROGRESS")
+        states["later"] = TaskState("later", "", [later])
+    assert retire.main([*args, "--apply"]) == 0
+    with harness.registry(repo) as states:
+        assert states["later"].gate(1) == later
+        for key in ("sample", "docs"):
+            after = states[key].gate(1)
+            assert after.status == "SKIPPED" and after.commit == commit
+            assert head in after.notes and not after.approval
+
+
+@pytest.mark.parametrize("case", ["wrong-number", "same", "missing", "binary", "worker", "late"])
+def test_mixed_preserves_reservations_on_mismatch(mixed, monkeypatch, case):
+    repo, first, second, head, commit = mixed
+    if case == "wrong-number":
+        wt.git(repo, "update-ref", "refs/pull/18/head", head)
+    elif case == "same":
+        wt.git(repo, "update-ref", "refs/pull/17/head", commit)
+    elif case == "missing":
+        wt.git(repo, "update-ref", "-d", "refs/pull/17/head")
+    elif case == "binary":
+        (repo / "coordinator").write_bytes(b"\x00edited")
+        wt.git(repo, "commit", "-qam", "changed (#17)", "--amend")
+        commit = wt.ref(repo, "HEAD")
+        wt.git(repo, "update-ref", "refs/remotes/origin/main", commit)
+    elif case == "worker":
+        (Path(first.worktree) / "source").write_text("late edit")
+    else:
+        original = retire.verify
+
+        def concurrent(*args):
+            result = original(*args)
+            with harness.registry(repo) as states:
+                gate = replace(first, files=["coordinator"])
+                states["other"] = TaskState("other", "", [gate])
+            return result
+
+        monkeypatch.setattr(retire, "verify", concurrent)
+    number = "18" if case == "wrong-number" else "17"
+    assert retire.main(["sample", commit, "--also", "docs", "--pr", number, "--apply"]) == 1
+    with harness.registry(repo) as states:
+        assert states["sample"].gate(1) == first
+        assert states["docs"].gate(1) == second
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["shift", "wrong-content", "preexisting", "missing-evidence", "merge-disagrees", "later"],
+)
+def test_shifted_handoff_needs_exact_replay_on_squash_parent(merged, case, monkeypatch):
+    repo, gate, head = merged
+    wt.git(repo, "remote", "add", "origin", str(repo))
+    wt.git(repo, "update-ref", "refs/pull/17/head", head)
+    wt.git(repo, "switch", "-qc", "updated", gate.base)
+    path = repo / "source"
+    original = path.read_text()
+    revised = original.replace("before", "after")
+    path.write_text("new header\n" + (revised if case == "preexisting" else original))
+    wt.git(repo, "commit", "-qam", "concurrent change")
+    path.write_text("new header\n" + revised + ("!" if case == "wrong-content" else ""))
+    wt.git(repo, "commit", "--allow-empty", "-qam", "squash (#17)")
+    commit = wt.ref(repo, "HEAD")
+    wt.git(repo, "branch", "-f", "main", commit)
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", commit)
+    if case == "merge-disagrees":
+        original_git = wt.git
+
+        def different_merge(root, command, *args, **kwargs):
+            if command == "merge-tree":
+                return b"unexpected tree"
+            return original_git(root, command, *args, **kwargs)
+
+        monkeypatch.setattr(wt, "git", different_merge)
+    elif case == "later":
+        path.write_text("another edit")
+        wt.git(repo, "commit", "-qam", "later change")
+        wt.git(repo, "branch", "-f", "main", "HEAD")
+        wt.git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    elif case == "missing-evidence":
+        with harness.registry(repo) as states:
+            states["sample"].gate(1).evidence = ""
+    with pytest.raises(ValueError):
+        retire.retire(repo, "sample", commit, True)
+    if case != "shift":
+        with pytest.raises(ValueError):
+            retire.retire(repo, "sample", commit, True, pr=17)
+        assert retire.snapshot(repo)["sample"].gate(1).status == "REVIEW"
+        return
+    (repo / "unrelated").write_text("staged")
+    wt.git(repo, "add", "unrelated")
+    index = wt.git(repo, "write-tree")
+    retire.retire(repo, "sample", commit, False, pr=17)
+    assert retire.snapshot(repo)["sample"].gate(1) == gate
+    retire.retire(repo, "sample", commit, True, pr=17)
+    assert wt.git(repo, "write-tree") == index
+    result = retire.snapshot(repo)["sample"].gate(1)
+    assert result.status == "SKIPPED" and result.commit == commit and head in result.notes
+
+
+@pytest.fixture
+def direct(merged, monkeypatch):
+    repo, old, _ = merged
+    monkeypatch.chdir(repo)
+    worker = Path(old.worktree)
+    wt.patch_path(repo, old).unlink()
+    wt.git(worker, "commit", "-qam", "worker")
+    head = wt.ref(worker, "HEAD")
+    wt.git(repo, "remote", "add", "origin", str(repo))
+    wt.git(repo, "update-ref", "refs/pull/17/head", head)
+    wt.git(repo, "commit", "--amend", "-qm", "worker (#17)")
+    sha = wt.ref(repo, "HEAD")
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", sha)
+    g = replace(
+        old,
+        status="IN_PROGRESS",
+        expires=1,
+        submitted=0,
+        digest="",
+        changed=[],
+        evidence="",
+        risk=-1,
+    )
+    with harness.registry(repo) as states:
+        states["sample"].gates = [g]
+    return repo, g, ["sample", sha, "--expired-worker", "--pr", "17"]
+
+
+def test_expired_worker_release_is_explicit_and_preserves_checkout(direct):
+    repo, gate, args = direct
+    assert retire.main(args[:-2]) == 1
+    assert retire.main([*args, "--also", "another"]) == 1
+    assert retire.main(args) == 0
+    assert retire.snapshot(repo)["sample"].gate(1) == gate
+    assert retire.main([*args, "--apply"]) == 0
+    saved = retire.snapshot(repo)["sample"].gate(1)
+    assert saved.status == "SKIPPED" and saved.commit == args[1] and "PR #17" in saved.notes
+    assert replace(saved, status=gate.status, commit="", notes="") == gate
+    assert wt.ref(wt.ensure_worker(saved), "HEAD") == wt.ref(repo, "refs/pull/17/head")
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "renewed",
+        "dirty",
+        "staged",
+        "untracked",
+        "moved",
+        "patch",
+        "pending",
+        "outside",
+        "drift",
+        "race",
+        "main",
+    ],
+)
+def test_expired_worker_preserved_on_mismatch(direct, case, monkeypatch):
+    repo, g, args = direct
+    tree = Path(g.worktree)
+    if case == "renewed":
+        g.expires = 10**11
+    elif case == "pending":
+        g.pending_check = "check"
+    elif case == "patch":
+        wt.patch_path(repo, g).write_bytes(b"pending")
+    elif case == "outside":
+        g.files = ["other"]
+    elif case == "moved":
+        wt.git(tree, "commit", "--amend", "-qm", "replacement")
+    elif case in ("dirty", "staged", "untracked"):
+        (tree / ("new" if case == "untracked" else "source")).write_text("changed")
+        if case == "staged":
+            wt.git(tree, "add", "source")
+    elif case == "drift":
+        wt.git(repo, "revert", "--no-edit", "HEAD")
+        wt.git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    else:
+        original = retire.integration_head
+
+        def interleave(*params):
+            result = original(*params)
+            if case == "race":
+                with harness.registry(repo) as states:
+                    states["sample"].gate(1).owner = "other"
+            else:
+                wt.git(repo, "commit", "--allow-empty", "-qm", "advance")
+                wt.git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+            return result
+
+        monkeypatch.setattr(retire, "integration_head", interleave)
+    with harness.registry(repo) as states:
+        states["sample"].gates = [g]
+    assert retire.main([*args, "--apply"]) == 1
+    assert retire.snapshot(repo)["sample"].gate(1) == (
+        replace(g, owner="other") if case == "race" else g
+    )
+
+
+def test_owner_retires_direct_delivery_without_requeue(direct, monkeypatch):
+    repo, gate, args = direct
+    args[2] = "--own-worker"
+    gate.expires = 10**11
+    with harness.registry(repo) as states:
+        states["sample"].gates = [gate]
+    assert retire.main([*args, "--apply"]) == 1
+    monkeypatch.chdir(gate.worktree)
+    assert retire.main(args) == 0
+    assert retire.snapshot(repo)["sample"].gate(1) == gate
+    from scripts.agents.registry import events
+
+    before = events(repo)
+    assert retire.main([*args, "--apply"]) == 0
+    [event] = events(repo)[len(before) :]
+    assert (event["previous"], event["status"]) == ("IN_PROGRESS", "SKIPPED")
+    assert not event["approved"] and not event["reviewed"]
+    saved = retire.snapshot(repo)["sample"].gate(1)
+    assert saved.status == "SKIPPED" and saved.commit == args[1]
+    assert replace(saved, status=gate.status, commit="", notes="") == gate
+    assert retire.main([*args, "--apply"]) == 1
+
+
+def test_owner_release_rechecks_lease_before_writing(direct, monkeypatch):
+    repo, gate, args = direct
+    args[2] = "--own-worker"
+    monkeypatch.chdir(gate.worktree)
+    assert retire.main(args) == 1
+    gate.expires = 10**11
+    with harness.registry(repo) as states:
+        states["sample"].gates = [gate]
+    original = retire.clean_direct
+
+    def expire(*params):
+        original(*params)
+        monkeypatch.setattr(retire.time, "time", lambda: gate.expires)
+
+    monkeypatch.setattr(retire, "clean_direct", expire)
+    assert retire.main([*args, "--apply"]) == 1
+    assert retire.snapshot(repo)["sample"].gate(1) == gate

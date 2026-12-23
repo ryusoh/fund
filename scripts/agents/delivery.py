@@ -19,6 +19,62 @@ def elapsed(start: int, end: int) -> int | None:
     return end - start if 0 < start <= end else None
 
 
+def _replayed(repo: Path, gate: GateItem, sha: str, delta: bytes) -> bool:
+    """Recheck a pinned external squash when earlier edits shifted the patch."""
+    if gate.status != "SKIPPED" or gate.checker or sha != gate.commit or not gate.token:
+        return False
+    patch = wt.patch_path(repo, gate).read_bytes()
+    if patch_digest(patch) != gate.digest:
+        return False
+    parent = sha + "^"
+    with tempfile.TemporaryDirectory() as tmp:
+        index = Path(tmp) / "index"
+        wt.git(repo, "read-tree", parent, index=index)
+        wt.git(
+            repo,
+            "apply",
+            "--cached",
+            "--no-ignore-whitespace",
+            "--whitespace=nowarn",
+            patch=patch,
+            index=index,
+        )
+        replay = wt.git(
+            repo,
+            "diff",
+            "--cached",
+            *wt.DIFF,
+            "--ignore-submodules=none",
+            "--submodule=short",
+            parent,
+            index=index,
+        )
+    return replay == delta
+
+
+def _worker_delta(
+    repo: Path, gate: GateItem, base: str, head: str, tip: str
+) -> tuple[list[str], str]:
+    """Exclude unrelated upstream progress only for a single direct worker commit."""
+    shared = wt.git(repo, "merge-base", head, tip).decode().strip()
+    if shared not in (base, head):
+        if wt.git(repo, "show", "-s", "--format=%P", head).decode().strip() != shared:
+            return [], ""
+        wt.git(repo, "merge-base", "--is-ancestor", base, shared)
+        wt.git(repo, "diff", "--quiet", "--ignore-submodules=none", base, shared, "--", *gate.files)
+        base = shared
+    flags = ("--ignore-submodules=none", "--submodule=short")
+    paths = (
+        wt.git(repo, "diff", *flags, "--name-only", "--no-renames", "-z", base, head)
+        .decode()
+        .rstrip("\0")
+        .split("\0")
+    )
+    if not all(any(wt.matches(p, root) for root in gate.files) for p in paths):
+        return [], ""
+    return paths, patch_digest(wt.git(repo, "diff", *wt.DIFF, *flags, base, head))
+
+
 def match(repo: Path, gate: GateItem, tip: str, row: dict[str, Any]) -> str:
     base = wt.ref(repo, gate.base)
     wt.git(repo, "merge-base", "--is-ancestor", base, tip)
@@ -33,15 +89,7 @@ def match(repo: Path, gate: GateItem, tip: str, row: dict[str, Any]) -> str:
     if row["source"] == "worker":
         head = wt.ref(repo, "refs/heads/" + gate.branch)
         wt.git(repo, "merge-base", "--is-ancestor", base, head)
-        paths = (
-            wt.git(repo, "diff", "--name-only", "--no-renames", "-z", base, head)
-            .decode()
-            .rstrip("\0")
-            .split("\0")
-        )
-        if not all(any(wt.matches(p, root) for root in gate.files) for p in paths):
-            return "unavailable"
-        digest = patch_digest(wt.git(repo, "diff", *wt.DIFF, base, head))
+        paths, digest = _worker_delta(repo, gate, base, head, tip)
     if not paths:
         return "unavailable"
     history = (
@@ -64,11 +112,21 @@ def match(repo: Path, gate: GateItem, tip: str, row: dict[str, Any]) -> str:
     # for each delta so an inverse before delivery can never count.
     later: dict[str, str] = {}
     hits = []
+    fingerprints = {digest}
     for line in history:
         stamp, sha = line.split()
         delta = wt.git(repo, "diff", *wt.DIFF, sha + "^", sha, "--", *paths)
         observed = patch_digest(delta)
-        if delta and observed == digest:
+        if (
+            delta
+            and observed != digest
+            and row["source"] == "handoff"
+            and _replayed(repo, gate, sha, delta)
+        ):
+            fingerprints.add(observed)
+        if delta and observed in fingerprints:
+            if observed in later:
+                return "ambiguous"
             inverse = wt.git(repo, "diff", *wt.DIFF, sha, sha + "^", "--", *paths)
             hits.append((sha, int(stamp), later.get(patch_digest(inverse))))
         later[observed] = sha
