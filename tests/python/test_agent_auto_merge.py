@@ -246,7 +246,7 @@ def test_trusted_summary_and_human_fallback(monkeypatch):
         assert not merge.reviewed([], "abc", 1, "owner/repo", [wrong])
 
 
-def test_changed_summary_before_merge(monkeypatch):
+def test_changed_summary_before_merge(monkeypatch, capsys):
     api = Mock(
         side_effect=[
             candidate(),
@@ -261,6 +261,7 @@ def test_changed_summary_before_merge(monkeypatch):
     )
     monkeypatch.setattr(merge, "gh", api)
     assert not merge.attempt("owner/repo", 8, "base")
+    assert "reviews or comments changed" in capsys.readouterr().out
     assert api.call_args.args[-1] == "repos/owner/repo/issues/8/comments?per_page=100"
 
 
@@ -383,3 +384,68 @@ def test_uncertain_write_stops_sweep(monkeypatch):
     with pytest.raises(subprocess.CalledProcessError):
         merge.main()
     assert api.call_args.args[3] == "repos/owner/repo/pulls/8/merge"
+
+
+@pytest.mark.parametrize(
+    "responses,reason",
+    [
+        ([candidate() | {"body": "private"}], "not enrolled"),
+        ([candidate() | {"statusCheckRollup": []}], "checks"),
+        ([candidate() | {"reviewRequests": [{}]}], "review requested"),
+        ([candidate() | {"baseRefOid": "old"}], "base changed"),
+        ([candidate() | {"mergeStateStatus": "DIRTY"}], "merge status"),
+        ([candidate(), [{"filename": "private"}]], "outside"),
+        ([candidate(), []], "incomplete"),
+        ([candidate(), [{"filename": "scripts/a.py"}], [[]], [[summary()]]], "R3"),
+        ([candidate(), [{"filename": "docs/a.md"}], [[]], [[]]], "Codex or human"),
+        ([candidate(), [{"filename": "docs/a.md"}], [[]], [[summary("old")]]], "Codex review"),
+        (
+            [candidate(), [{"filename": "docs/a.md"}], [[]], [[summary()]], threads(False)],
+            "threads",
+        ),
+    ],
+)
+def test_skip_reason_uses_only_decision_evidence(monkeypatch, capsys, responses, reason):
+    api = Mock(side_effect=responses)
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, "base")
+    assert api.call_count == len(responses)
+    assert all("PUT" not in call.args for call in api.call_args_list)
+    log = capsys.readouterr().out
+    assert "Skipped #8" in log and reason in log and "private" not in log
+
+
+def test_human_hold_leaves_next_reviewed_pr_eligible(monkeypatch, capsys):
+    from scripts.agents import merge_sweep
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setattr(merge_sweep.subprocess, "check_output", Mock(return_value="base"))
+    monkeypatch.setattr(merge_sweep, "next_base", Mock(return_value=None))
+    pulls = [candidate() | {"number": n} for n in (8, 9)]
+    api = Mock(
+        side_effect=[
+            pulls,
+            candidate(),
+            [{"filename": "scripts/job.py"}],
+            [[]],
+            [[summary()]],
+            candidate(),
+            [{"filename": "docs/example.md"}],
+            [[]],
+            [[summary()]],
+            threads(),
+            candidate(),
+            [[]],
+            [[summary()]],
+            dict(merged=True, sha="result"),
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    merge_sweep.main()
+    assert [c.args[3] for c in api.call_args_list if "PUT" in c.args] == [
+        "repos/owner/repo/pulls/9/merge"
+    ]
+    assert capsys.readouterr().out.splitlines() == [
+        "Skipped #8 — R3 requires independent human approval on the current commit",
+        "Merged #9 at result",
+    ]
