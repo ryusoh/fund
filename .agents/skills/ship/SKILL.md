@@ -18,7 +18,8 @@ submit handoffs and preserve their worktrees. Follow
 For registered changes check the pinned verdict and risk before publication.
 Enroll eligible nonvisual PRs under the operating guide after independent
 review. Verify financial invariants or harness behavior with regression tests.
-Require human sign-off for visual or uncertain effects, deployment,
+Private agent reports count as tooling. Require human sign-off for public UI
+changes, uncertain effects, deployment,
 permissions and merge or review safeguards. Keep deployment separate.
 
 ## Verify and prepare

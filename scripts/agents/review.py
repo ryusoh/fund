@@ -113,14 +113,13 @@ PROTECTED = POLICY | {
     "tests/python/test_ci_parity.py",
     "scripts/agents/validate_harness.py",
     "scripts/agents/deploy_check.py",
-    "scripts/agents/review_report.py",
     "scripts/generate_deploy_figures.py",
     "scripts/prepare_frontend_data.py",
 }
 
 
 def nonvisual(path: str) -> bool:
-    """Upper bound for enrollment. The coordinator also checks actual rendered effects."""
+    """Upper bound for enrollment. The coordinator checks public UI effects and approval semantics."""
     if path in PROTECTED or path.startswith(("docs/agents/", "docs/thesis/")):
         return False
     return (

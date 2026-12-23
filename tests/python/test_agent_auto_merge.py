@@ -393,7 +393,12 @@ def test_skip_reason_uses_only_decision_evidence(monkeypatch, capsys, responses,
 
 
 @pytest.mark.parametrize(
-    "script", ["scripts/analysis/valuation.py", "scripts/agents/benchmarks.py"]
+    "script",
+    [
+        "scripts/analysis/valuation.py",
+        "scripts/agents/benchmarks.py",
+        "scripts/agents/review_report.py",
+    ],
 )
 @pytest.mark.parametrize("additions", [0, 5])
 def test_high_risk_requires_added_regressions(monkeypatch, script, additions):
@@ -437,7 +442,8 @@ def test_newly_enrolled_head_cannot_reuse_integration(monkeypatch):
         "scripts/agents/merge_sweep.py",
         "scripts/agents/release.py",
         "scripts/agents/__init__.py",
-        "scripts/agents/review_report.py",
+        "scripts/agents/policy.py",
+        "scripts/agents/task_harness.py",
         ".github/workflows/ci.yml",
         "worker/auth.js",
         "AGENTS.md",

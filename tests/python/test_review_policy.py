@@ -326,3 +326,20 @@ def test_isolated_verification_and_review_are_protected():
     assert review.needs_human([runner, "tests/python/test_agent_grade_timeouts.py"])
     assert review.nonvisual("scripts/agents/experiments.py")
     assert not review.needs_human(["scripts/agents/experiments.py"])
+
+
+def test_private_report_only_is_nonvisual_and_keeps_review_controls():
+    report = "scripts/agents/review_report.py"
+    paths = [report, "tests/python/test_agent_feedback.py"]
+    assert review.risk(report) == 3
+    assert review.nonvisual(report)
+    assert not review.needs_human(paths)
+    assert not review.pages(paths)
+    for extra in (
+        "index.html",
+        "css/main.css",
+        "scripts/agents/review.py",
+        "scripts/agents/release.py",
+    ):
+        assert review.needs_human([*paths, extra])
+        assert not review.nonvisual(extra)
