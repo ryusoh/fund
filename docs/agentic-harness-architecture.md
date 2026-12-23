@@ -46,8 +46,11 @@ The dashboard saves a private `delivery.json` alongside its HTML report.
 `bin/agent delivery` compares handoffs with local first-parent history.
 It measures wall time from first claim to latest handoff and counts distinct
 commits with identical changes on the submitted paths. Skipped orders can
-supply separate evidence from a surviving worker branch. Matches establish
-patch equivalence only. Acceptance and observed outcomes remain separate.
+supply separate evidence from a surviving worker branch. For each unique
+match, `reversal` identifies the first later commit that exactly undid the
+patch on those paths. A matching commit can predate submission, as flagged
+by `predates_handoff`. Patch equivalence alone establishes neither authorship
+nor a confirmed defect. Acceptance remains separate.
 Agents report observed failures, repairs and review findings so the team
 can improve both the harness and its tests.
 
