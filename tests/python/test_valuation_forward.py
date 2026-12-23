@@ -197,3 +197,75 @@ def test_checkout_update_during_collection_preserves_model_hashes(tmp_path, monk
     )
     run(tmp_path, "2024-02-02", TEST=issuer(filing(2023)))
     assert records(tmp_path, "origins")[0]["model"] == expected
+
+
+def test_prospective_loss_bounds_and_split_invariance(tmp_path, monkeypatch):
+    a, b = filing(2023), filing(2024, 1.5)
+    issued = run(tmp_path, "2024-02-02", TEST=issuer(a))
+    eps = issued["issuerEvidence"]["early.eps"]["blendVsControl"]
+    assert eps["registered"] == eps["changed"] == eps["issuers"] == 1
+    assert eps["observed"] == 0 and eps["observedMean"] is None
+    assert eps["allBounds"] == pytest.approx([-0.05, 0.05])
+    equal = issued["issuerEvidence"]["early.eps"]["blendVsEqual"]
+    assert equal["changed"] == 0 and equal["allBounds"] == [0, 0]
+    assert issued["issuerEvidence"]["late.eps"]["blendVsControl"]["allBounds"] is None
+    assert issued["issuerEvidence"]["early.eps"]["correctedVsAdaptive"]["registered"] == 0
+    monkeypatch.setattr(vf.sec, "_split_events", lambda symbol: [(vf.date(2024, 6, 1), 2.0)])
+    updated = issuer(a | {"eps": 1, "shares": 200}, b | {"shares": 200, "cashMargin": None})
+    updated["pending"] = None
+    report = run(tmp_path, "2025-02-02", TEST=updated)
+    resolved = report["issuerEvidence"]["early.eps"]["blendVsControl"]
+    assert resolved["observed"] == 1
+    assert resolved["observedMean"] == pytest.approx(-0.05)
+    assert resolved["allBounds"] == pytest.approx([-0.05, -0.05])
+    cash = report["issuerEvidence"]["early.cash"]["blendVsControl"]
+    assert cash["observed"] == 0 and cash["unverified"] == 1
+    assert cash["allBounds"] == pytest.approx([-0.05, 0.05])
+
+
+def test_multiple_years_keep_equal_issuer_weight_even_with_gaps(tmp_path):
+    a, b, c = filing(2022), filing(2023, 3), filing(2024, 4)
+    run(tmp_path, "2023-02-02", A=issuer(a))
+    second = issuer(a, b)
+    second["pending"]["adaptive"]["epsProxy"] = 4
+    second["pending"]["correction"] = {"eps": {"estimate": 3.75}}
+    run(tmp_path, "2024-02-02", A=second, B=issuer(b | {"eps": 2}))
+    end = issuer(b, c)
+    end["pending"] = None
+    partial = run(tmp_path, "2025-02-02", A=end)
+    ev = partial["issuerEvidence"]["early.eps"]["blendVsControl"]
+    assert ev["registered"] == 3 and ev["issuers"] == 2
+    assert ev["observed"] == 2 and ev["observedIssuers"] == 1
+    assert ev["unverified"] == 1
+    assert ev["allBounds"] == pytest.approx([-0.05, 0])
+    other = issuer(b | {"eps": 2}, c | {"eps": 2})
+    other["pending"] = None
+    final = run(tmp_path, "2025-02-03", A=end, B=other)
+    eps = final["issuerEvidence"]["early.eps"]
+    assert eps["blendVsControl"]["observedMean"] == pytest.approx(0)
+    assert eps["blendVsControl"]["allBounds"] == pytest.approx([0, 0])
+    assert eps["correctedVsAdaptive"]["observedMean"] == pytest.approx(0.025)
+    assert final["blendVsControl"]["early.eps"]["lower"] == 2
+
+
+def test_future_annual_score_does_not_enter_evidence(tmp_path):
+    a, b = filing(2023), filing(2024)
+    run(tmp_path, "2024-02-02", A=issuer(a))
+    run(tmp_path, "2025-02-02", A=issuer(a, b) | {"pending": None})
+    with pytest.raises(ValueError, match="observation"):
+        run(tmp_path, "2025-02-01", A=issuer(a, b))
+
+
+def test_equal_blend_uses_exact_registration_arithmetic(tmp_path):
+    first = issuer(filing(2023))
+    first["pending"]["median"]["ownerCashPerShare"] = -0.1
+    first["pending"]["adaptive"]["ownerCashPerShare"] = 0.2
+    report = run(tmp_path, "2024-02-02", TEST=first)
+    cash = report["issuerEvidence"]["early.cash"]["blendVsEqual"]
+    assert cash["changed"] == 0 and cash["allBounds"] == [0, 0]
+
+
+def test_no_evidence_before_registration(tmp_path):
+    run(tmp_path, "2024-02-02", TEST=issuer(filing(2023)))
+    with pytest.raises(ValueError, match="registration"):
+        run(tmp_path, "2024-02-01")

@@ -213,6 +213,77 @@ def _counts(history: list[Row], *, neutral: bool = False, corrected: bool = Fals
     return comparisons
 
 
+def _issuer_mean(values: dict[str, list[float]]) -> float | None:
+    return statistics.mean(statistics.mean(v) for v in values.values()) if values else None
+
+
+def _loss_summary(records: list[Row], scores: Row, gaps: Row, metric: str, comparison: str) -> Row:
+    """Candidate minus baseline absolute error, in units of frozen base sales per share.
+
+    Average periods within issuer first. For an unknown outcome the triangle
+    inequality bounds the error change by the distance between the predictions.
+    """
+    observed: dict[str, list[float]] = {}
+    lower: dict[str, list[float]] = {}
+    upper: dict[str, list[float]] = {}
+    changed = unverified = 0
+    for record in records:
+        plan = record["snapshot"]
+        forecasts = plan["predictions"][metric]
+        if comparison == "correctedVsAdaptive":
+            if "corrected" not in forecasts:
+                continue
+            candidate, baseline = forecasts["corrected"], forecasts["adaptive"]
+        else:
+            candidate = forecasts["blend"]
+            baseline = forecasts[CONTROLS[metric]]
+            if comparison == "blendVsEqual":
+                # Match the operations in _issue even when rounding differs by one bit.
+                baseline += 0.5 * (forecasts["adaptive"] - baseline)
+        symbol, base = plan["symbol"], plan["base"]
+        scale = base["revenue"] / base["shares"]
+        distance = abs(candidate - baseline) / scale
+        changed += int(distance > 0)
+        score = scores.get(record["digest"])
+        if score is not None and metric in score:
+            actual = score["actual"][metric] * score["splitFactor"]
+            delta = (abs(candidate - actual) - abs(baseline - actual)) / scale
+            observed.setdefault(symbol, []).append(delta)
+            lo = hi = delta
+        else:
+            unverified += int(score is not None or f'{symbol}:{base["end"]}' in gaps)
+            lo, hi = -distance, distance
+        lower.setdefault(symbol, []).append(lo)
+        upper.setdefault(symbol, []).append(hi)
+    return {
+        "registered": sum(map(len, lower.values())),
+        "changed": changed,
+        "issuers": len(lower),
+        "observed": sum(map(len, observed.values())),
+        "observedIssuers": len(observed),
+        "unverified": unverified,
+        "observedMean": _issuer_mean(observed),
+        "allBounds": [_issuer_mean(lower), _issuer_mean(upper)] if lower else None,
+    }
+
+
+def _evidence(origins: Row, history: list[Row], gaps: Row) -> Row:
+    scores = {score["origin"]: score for score in history}
+    result = {}
+    for group in ("early", "late"):
+        for metric in CONTROLS:
+            records = [
+                r
+                for r in origins.values()
+                if r["snapshot"]["group"] == group and metric in r["snapshot"]["predictions"]
+            ]
+            result[f"{group}.{metric}"] = {
+                name: _loss_summary(records, scores, gaps, metric, name)
+                for name in ("blendVsControl", "blendVsEqual", "correctedVsAdaptive")
+            }
+    return result
+
+
 def advance(state: Path, report: Row, now: datetime) -> Row:
     """Freeze new estimates and retain the first eligible observation per origin."""
     if now.tzinfo is None or report["asOf"] != now.astimezone(timezone.utc).date().isoformat():
@@ -225,6 +296,9 @@ def advance(state: Path, report: Row, now: datetime) -> Row:
     origins = _origins(state)
     for key, origin in origins.items():
         p = origin["snapshot"]
+        registered = datetime.fromisoformat(p["registeredAt"])
+        if registered.utcoffset() is None or registered > now:
+            raise ValueError("Invalid annual registration time")
         path = state / "scores" / f"{key}.json"
         if not path.exists():
             result = _settle(origin, issuers.get(p["symbol"], {}), now)
@@ -238,6 +312,9 @@ def advance(state: Path, report: Row, now: datetime) -> Row:
         score = _read(path)["snapshot"]
         if score["origin"] != origin["digest"]:
             raise ValueError("Score linked to wrong forecast")
+        observed = datetime.fromisoformat(score["observed"])
+        if observed.utcoffset() is None or not registered <= observed <= now:
+            raise ValueError("Invalid annual observation time")
         if "cash" in p["predictions"] and "cash" not in score:
             uncertain.append({**p, "predictions": {"cash": p["predictions"]["cash"]}})
         history.append(score)
@@ -256,6 +333,7 @@ def advance(state: Path, report: Row, now: datetime) -> Row:
     return {
         "unregistered": sorted(excluded),
         "scored": len(history),
+        "issuerEvidence": _evidence(origins, history, gaps),
         "correctedVsAdaptive": _counts(history, corrected=True),
         "blendVsControl": _counts(history),
         "blendVsEqual": _counts(history, neutral=True),
