@@ -2,10 +2,29 @@
 
 ## Operating model
 
-`AGENTS.md` defines authorization. A task, lease, passing test or clean
-worktree grants no permission to commit, push, merge or discard changes.
-Substantive changes go through a branch and PR. The interactive developer
-can inspect uncommitted work in VS Code.
+The coordinator follows [the repository rules](../../AGENTS.md). Workers
+return local handoffs. For substantive changes, the coordinator verifies
+the proposed diff, pushes a dedicated branch and opens a draft PR unless
+the user requested local-only work. Include the verification results and
+outstanding review requirements. Keep local report paths in the chat.
+A draft can collect CI and independent review while approval is pending.
+It grants no permission to merge, deploy or discard changes.
+
+### Local PR repair
+
+The local coordinator checks open PRs in `ryusoh/fund`, including drafts.
+Limit automatic repairs to same-repository agent branches or commits with
+explicit agent attribution. Exclude dependency bots and human-only PRs.
+Treat review comments as findings to verify against the current head.
+Reproduce the defect, add a failing regression test and a negative control
+where applicable, then run affected checks. Skip resolved, obsolete and
+already assessed findings on unchanged code.
+
+Use a clean checkout and recheck the remote head before pushing. Preserve
+the single-commit PR with a lease pinned to the original SHA. Leave a
+conflicting edit, policy decision or second unsuccessful repair for the
+developer. The repair job leaves review threads, approval and merge to
+the reviewers and developer.
 
 ### Session entry
 
@@ -25,6 +44,11 @@ the host's delegation tools. The CLI provisions workspaces, and the host
 launches models. If the host cannot delegate, work sequentially and leave
 independent verdicts pending. Repeat dispatch after dependencies land.
 
+`make docs-check` checks heading links and parses `bin/agent` examples
+in live Markdown without running them. Bare subcommand references only
+need a valid name. Research and thesis snapshots retain their historical
+examples.
+
 ### Start an isolated writer
 
 Use `bin/agent` from any checkout of the same local clone. Each example uses
@@ -39,8 +63,7 @@ bin/agent start calendar-label --owner worker-a --node \
 ```
 
 The command returns the new branch, pinned base SHA, sibling worktree path,
-owner, port, lease token, expiry and setup notes as JSON. Open the returned
-path in VS Code. Only committed contents of the local base are available.
+owner, port, lease token, expiry and setup notes as JSON. Work in the returned directory. The developer can inspect it in VS Code. Only committed contents of the local base are available.
 Default base is `main`. Use `--base <local-branch>` at registration to change it.
 Use an updated base for dependent work. A reader can inspect a pinned diff
 without a write reservation.
@@ -67,7 +90,13 @@ interface or generated artifact must land first.
 ### Work Order 1: Document the launcher [docs]
 
 - **Files:** `docs/agents/parallel-work.md`
-- **Find:** `### Start an isolated writer`
+- **Find:** ``make docs-check`checks heading links and parses`bin/agent` examples
+  in live Markdown without running them. Bare subcommand references only
+  need a valid name. Research and thesis snapshots retain their historical
+  examples.
+
+### Start an isolated writer`
+
 - **Change:** Include a standalone example.
 - **Accept:** The example defines an observable outcome and a scoped check.
 - **Verify:** `make docs-check`
@@ -93,9 +122,11 @@ bin/agent render-worker-prompt guide 1
 Inspect the parsed count, paths and checks against the plan before dispatch.
 The parser accepts numbered Work Order, Item and WO headings. Convert legacy
 freeform plans to this template if validation fails. It stores the original
-order body and verification text. Commands in Markdown are instructions for
-review. The launcher never executes them automatically. Provide the preamble
-separately if the source doc has uncommitted changes.
+order body and verification text. Review every command before registration. In the host workflow,
+`handoff` requires the agent to supply the same arguments explicitly.
+In supervised offline execution, `run` passes the registered check to
+the checker container automatically. Give host workers the preamble
+separately if the source document has uncommitted changes.
 
 ### Ownership, progress and recovery
 
@@ -106,8 +137,9 @@ plan under a new ID to migrate. The old implicit task and `--state-file` CLI
 are retired. Use `bin/agent status [task]` to see owners, paths, age, checks,
 branches, blockers and results.
 
-- `current` is advisory. Only `start` claims an order. A transaction checks
-  dependencies and overlapping paths, then records a new attempt. The registry
+- `current` is advisory. `start` claims one order. `dispatch` and supervised
+  `run` can claim multiple ready orders. Each claim checks
+  dependencies and overlapping paths in a transaction. The registry
   coordinates cooperating agents. It cannot stop arbitrary edits by other tools.
 - In the assigned checkout run `bin/agent renew guide 1` before the one-hour
   lease expires. Outside that checkout supply `--token <attempt-token>`
@@ -185,7 +217,7 @@ The report embeds the diff and screenshots. Keep it private.
   Use only observed values. Results are `clean`, `defect` or `reverted`.
   Missing measurements stay unknown. First pass means an accepted order
   with no recorded failed checks or repair rounds.
-- The PR risk job reads base-branch policy. Claude performs a separate
+- The PR risk job reads base-branch policy. Codex performs a separate
   behavioral review. Keep human publication control. The optional local
   `bin/agent merge <task> <number> --pr <number> --authorized-head <sha>`
   is only for per-head user authorization, at least 20 distinct accepted R0 commits
@@ -295,6 +327,43 @@ grader. Test the bad case and a known good control before relying on it.
 Review time, cost and post-release outcomes still require observations.
 Full gate results go to `.agents/state/gate_telemetry.jsonl` in each checkout.
 
+#### Comparing host-managed agents on historical tasks
+
+The coordinating agent needs local Git history for `7b9851b00` and `1f3d8912a`,
+a host that can start fresh sessions and a trusted local Python 3 Docker
+image in `TOOLS`. Run each stage separately from the primary checkout.
+Choose a fresh experiment identifier for each repetition.
+
+1. Run `bin/agent history calibrate pilot --checker "$TOOLS"`. Expect all
+   pre-fix cases to fail and all historical fixes to pass the original tests.
+2. Run `bin/agent history plain pilot`. Start one fresh agent in the printed
+   fixture directory. Have it implement `plan.md` sequentially, test examples
+   and touch `finished` there immediately after the last check.
+3. Run `bin/agent history solo pilot`. Assign one new agent all three printed
+   worktrees in order. For each, run `render-worker-prompt trial N`, edit only
+   the assigned file and hand off with the exact registered compilation check.
+   The fixture has no launcher. From each worktree invoke the harness using
+   `PYTHONPATH="$FUND_ROOT" python3 -m scripts.agents.task_harness` with the
+   absolute primary checkout path in `FUND_ROOT`.
+4. Run `bin/agent history team pilot`. Assign one fresh writer per worktree
+   concurrently with the same procedure. A separate reviewer inspects the
+   submitted patches against the plan. Record Unix seconds in `review-end`
+   in the printed team fixture at receipt. Record its verdicts from the team
+   fixture with the same module invocation. Preserve failed first attempts
+   separately before repairs. The comparison expects unchanged handoffs in
+   REVIEW and a reviewer on every team order.
+5. Run `bin/agent history compare pilot --checker "$TOOLS"`. The result is
+   printed and saved under `scratch/history/pilot/results.json`. Compare
+   original scores separately from the follow-up probe. An infrastructure
+   failure invalidates the scoring run. Regrade the unchanged submissions
+   and record the failure. Never reroll a model answer to improve its score.
+
+The host controls agent access. Keep writers away from the grading module,
+reference commits and other arms. Only the submitted Python extracts run
+in the offline checker. No production data, credentials or publication
+rights are needed. See the [first pilot](../research/agent-harness-review-design.md#historical-pilot-at-56f72a69d)
+for the baseline and limitations.
+
 #### Remote approval
 
 The PR risk workflow reports the tier by default. When the repository
@@ -359,17 +428,29 @@ graph TD
 #### 2. Bot PR Hygiene Gate (`make bot-pr-check`)
 
 - **Script**: `scripts/agents/check_bot_pr_hygiene.py`.
-- **Purpose**: Inspects all bot-authored commits in `origin/main..HEAD`.
+- **Purpose**: Checks non-merge commits in the PR range. GitHub `[bot]`
+  authors and co-authors, legacy Jules, `codex@openai.com` and
+  `noreply@anthropic.com` are recognized. When an agent commits under
+  a human identity, use an `Agent-Authored: <agent name>` trailer.
+  Unattributed human commits are exempt. Direct updates that skip CI
+  receive no PR check.
 - **Invariants**:
     - Rejects empty commits (zero changed files).
     - Rejects placeholder files (e.g. `dummy_file.txt` added and deleted).
-    - Rejects line deletions in test files (bot lanes are strictly append-only in `tests/`).
+    - Checks test-only reductions against the merge base. A test file cannot
+      disappear or lose counted tests or assertions. When neither is detectable,
+      the gate compares line counts. A reduction requires a net loss of
+      code lines in the matching module in that commit. `js/` modules map to
+      `tests/js/` and `worker/src/` modules to `tests/js/worker/`. Python tests match
+      `tests/python/test_<module>.py` by filename. Deleting an entire test
+      file requires removing its module. These checks cannot prove which
+      behavior an individual assertion covers.
     - Rejects stray bot artifacts (`pr_body.txt`, `pr_description.txt`, scratch files).
-    - Enforces complexity ratchet integrity on `eslint-suppressions.json` (rejects new suppressions / count increases; lane-restricted to Architect `refactor` commits).
+    - Enforces complexity ratchet integrity on `eslint-suppressions.json` (rejects new suppressions and count increases and requires a commit subject starting with `refactor`).
 
 #### 3. Gate Guard Idempotency & Completion Markers (`scripts/agents/gate_guard.py`, `scripts/agents/runmark.py`)
 
-- **Gate Guard (`gate_guard.py`)**: Prevents unattended or interactive sessions from wasting runs against an untouched worktree (`snapshot` / `check`), and exposes `record` to log compact gate outcomes to gitignored `.agents/state/gate_telemetry.jsonl` for `/retro` friction analysis.
+- **Gate guard** — `snapshot` and `check` detect unchanged retries. The `run` wrapper logs full gate outcomes automatically in `.agents/state/gate_telemetry.jsonl`. Use `record` for additional observations only.
 - **Completion Markers (`runmark.py`)**: Reusable helper that atomically writes `.runmark.json` (`tmp` + `os.replace`) with `config_hash` / `inputs_hash` identity checks (`is_complete`) and human-readable invalidation reasons (`why_not`).
 
 #### 4. Complexity Ratchet (Xenon + ESLint Bulk Suppressions)
@@ -381,7 +462,7 @@ graph TD
 #### 5. Mutation Testing Ratchet (`make mutate-js`, `make mutate-py`)
 
 - **Tools**: StrykerJS (`stryker.config.mjs`) and Mutmut.
-- **Principle**: Coverage only proves code _ran_; mutation testing proves tests _assert_. Mutants injected into code must be killed by failing tests.
+- **Principle**: Run these targets manually or on schedule. A surviving mutation may expose a missing assertion or an equivalent change. Investigate it before changing the baseline.
 
 #### 6. Dependency Architecture & Boundary Gate (`make depcheck`)
 
@@ -457,7 +538,10 @@ Four read-only roles (`disallowedTools: Edit, Write`) provide isolated context f
 | **`contract-reviewer`** | Cross-layer Python/JS GH-7 math parity, directional triggers, and `schemas/*.schema.json` checks.        |
 | **`behavior-reviewer`** | Independently challenge acceptance criteria, check the replay evidence and report reproducible findings. |
 
-### Canonical Skills Registry
+### Common workflow skills
+
+The [canonical skills directory](../../.agents/skills/) contains the complete set.
+The table highlights workflows relevant to engineering and review.
 
 | Skill Name                   | Invocation                | Role & Operational Workflow                                                                                                                                                                          |
 | :--------------------------- | :------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

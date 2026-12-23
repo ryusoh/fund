@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import io
 import os
 import re
+import shlex
 import subprocess
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -140,8 +143,69 @@ def _structure_errors(root: Path) -> list[str]:
     return errors
 
 
+FENCE_RE = re.compile(r'^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?^ {0,3}\1[ \t]*$', re.M | re.S)
+AGENT_EXAMPLE = re.compile(r'(?:^\s*|`)bin/agent[ \t]+([^`\n]+)', re.M)
+
+
+def _anchors(text: str) -> set[str]:
+    """Collect heading slugs and explicit anchors outside fenced examples."""
+    prose = FENCE_RE.sub('', text)
+    anchors = set(re.findall(r"""<a\s+(?:id|name)=["']([^"']+)["']""", prose, re.I))
+    for title in re.findall(r'^ {0,3}#{1,6}[ \t]+(.+)$', prose, re.M):
+        title = LINK_RE.sub(lambda m: m.group(0).split('](')[0], title)
+        title = re.sub(r'<[^>]+>|\s+#+$', '', title.strip())
+        stem = re.sub(r'[^\w -]', '', title.lower()).replace(' ', '-')
+        slug = stem
+        number = 0
+        while slug in anchors:
+            number += 1
+            slug = f'{stem}-{number}'
+        anchors.add(slug)
+    return anchors
+
+
+def _agent_parsers() -> dict[str, argparse.ArgumentParser]:
+    from scripts.agents import coordinator, history_trials, task_harness
+
+    commands = next(
+        action
+        for action in task_harness.parser()._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    return {
+        **commands.choices,
+        'history': history_trials.parser(),
+        'run': coordinator.parser('run'),
+        'eval': coordinator.parser('eval'),
+    }
+
+
+def _example_errors(
+    relative: str, text: str, parsers: dict[str, argparse.ArgumentParser]
+) -> list[str]:
+    """Parse examples without invoking handlers or expanding shell expressions."""
+    errors = []
+    for example in AGENT_EXAMPLE.findall(text.replace('\\\n', ' ')):
+        try:
+            command, *args = shlex.split(example)
+            if command == '--help':
+                continue
+            cli = parsers[command]
+            if args and args != ['--help']:
+                argv = ['1' if arg == '<number>' else arg for arg in args]
+                with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                    cli.parse_args(argv)
+        except (KeyError, ValueError, SystemExit) as exc:
+            if isinstance(exc, SystemExit) and exc.code == 0:
+                continue
+            errors.append(f'{relative}: invalid command bin/agent {example}')
+    return errors
+
+
 def _reference_errors(root: Path, corpus: dict[str, str]) -> list[str]:
     errors = []
+    anchors: dict[Path, set[str]] = {}
+    parsers = _agent_parsers()
     for relative, text in sorted(corpus.items()):
         if not relative.startswith(LITERAL_REFERENCE_EXCLUDED_PREFIXES):
             if relative not in LITERAL_REFERENCE_EXCLUDED_FILES:
@@ -158,11 +222,26 @@ def _reference_errors(root: Path, corpus: dict[str, str]) -> list[str]:
                 errors.append(f'{relative}: empty YAML front matter (legacy Jekyll relic)')
             if LIQUID_RAW_TAG_RE.search(text):
                 errors.append(f'{relative}: Liquid raw/endraw tag (legacy Jekyll relic)')
+        live = not relative.startswith(('docs/research/', 'docs/thesis/'))
+        if live:
+            errors.extend(_example_errors(relative, text, parsers))
         for match in LINK_RE.finditer(text):
             target = match.group('target')
             path = _local_link_path(root / relative, target)
             if path is not None and not path.resolve().exists():
                 errors.append(f'{relative}: broken Markdown link {target}')
+                continue
+            fragment = unquote(target.partition('#')[2])
+            if target.startswith('#'):
+                path = root / relative
+            if live and fragment and path and path.suffix == '.md' and path.is_file():
+                path = path.resolve()
+                if not path.is_relative_to(root.resolve()):
+                    continue
+                if path not in anchors:
+                    anchors[path] = _anchors(path.read_text(encoding='utf-8'))
+                if fragment not in anchors[path]:
+                    errors.append(f'{relative}: broken heading link {target}')
     return errors
 
 

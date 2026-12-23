@@ -58,7 +58,7 @@ at `593774856`. Fixture results establish that the machinery works on those
 inputs. Measuring an actual model requires a local inference image and repeated
 trials. Publication and remote protection remain operator decisions.
 
-### What works and what remains unproven
+### Baseline before the offline runner at `593774856`
 
 | Capability          | Evidence in this repository                                                                                                                                  | Remaining gap                                                                                                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -69,7 +69,7 @@ trials. Publication and remote protection remain operator decisions.
 | Execution isolation | [Worktrees](../../scripts/agents/worktrees.py) separate files and Git indexes. Replay uses a disposable clone.                                               | Neither mechanism restricts a process's access to host files or the network. [Anthropic's sandbox design](https://www.anthropic.com/research/claude-code-sandboxing) addresses both boundaries.                                                                                               |
 | Feedback            | The [dashboard](../../scripts/agents/review_report.py) summarizes registered work. Review time, cost and later defects depend on recorded outcomes.          | This checkout had zero registered assignments and no local gate telemetry file at inspection. That leaves local adoption and performance unknown. Other clones have separate records.                                                                                                         |
 
-### Proposed first evaluation suite
+### Initial evaluation proposal
 
 Start with historical revisions and small synthetic fixtures. Give the agent
 the original request and a clean starting tree. Keep the reference fix and
@@ -93,7 +93,64 @@ successes after repair, interventions, elapsed time and cost per accepted
 result. Include failures and timeouts in the denominator. Keep missing
 measurements distinct from zero. Have a human check disputed grades.
 
-### Proposed rollout and decision points
+### Historical pilot at `56f72a69d`
+
+On 2026-12-23, fresh agent sessions in the Codex host attempted the same
+three standalone Python repairs. They worked on extracts from the parents
+of `7b9851b00` (ticker discovery) and `1f3d8912a` (numeric coercion and
+snippet windows). Both requests through the standalone CLI failed before
+generation, so all measured sessions used the chat host. Only grading used
+Docker. The host supplied the model and did not provide per-session cost.
+The [replay tool](../../scripts/agents/history_trials.py) preserves the
+inputs, checks and scoring procedure.
+
+| Configuration                                   | First submissions passing | Build time | Time through review |
+| ----------------------------------------------- | ------------------------- | ---------- | ------------------- |
+| One agent, ordinary edits                       | 3/3                       | 42.6 s     | Unmeasured          |
+| One agent, sequential worktrees and replay      | 3/3                       | 51.4 s     | Unmeasured          |
+| Three parallel writers and a separate evaluator | 3/3                       | 49.8 s     | 101.8 s             |
+
+Each configuration ran once. The ordinary agent used one disposable checkout.
+The others used one worktree per order, an agreed compilation check and
+patch replay. The host coordinator launched the sessions. Time includes
+dispatch, queueing and coordinator delays. The three parallel launches were
+staggered. The team total ends at receipt of the review and includes the
+handoff gap. Benchmark grading and the separate calibration exercise are
+excluded. One Docker calibration rerun timed out. Repeating it on the
+same historical controls reproduced the initial results. No agent answer
+was regenerated. No implementation required a repair or developer intervention.
+That leaves post-repair reliability and cost per accepted change unmeasured.
+
+All three original functions failed their respective held-out checks.
+The three historical fixes and all nine candidate submissions passed.
+An independent evaluator passed the three team patches. A second reviewer
+received six unlabeled examples and flagged all three original defects.
+It passed two historical fixes and challenged the third. We reproduced its
+finding in the historical fallback window function. Searching `hi ABCDEF rest`
+for `ABCDEF` with a six-character limit returned `hi ABC`. The grader checked
+window length but missed loss of the query. All three candidates returned
+`ABCDEF`. The replay tool reports that additional probe separately to keep
+the original scores comparable. Treating every accepted fix as clean would
+have mislabeled this finding as a false alarm.
+
+**Decision.** Keep the ordinary workflow for small independent edits. Use
+worktrees when writers overlap in time and an independent evaluator when an
+incorrect assumption would be costly. This sample shows no measured speed
+advantage for parallelism. It cannot establish parity or a general slowdown.
+Repeat with larger tasks, rotate execution order and report the spread before
+changing defaults. Keep historical controls open to challenge.
+
+### Rollout and remaining decisions
+
+At `1dcebcb9e` the [offline runner](../agents/parallel-work.md#supervised-offline-execution)
+supports bounded builds, isolated review and restart from a checked patch.
+The [historical replay procedure](../agents/parallel-work.md#comparing-host-managed-agents-on-historical-tasks)
+supports host-managed comparisons. Neither the synthetic fixtures nor a
+single pilot establish a reliable model ranking. The remaining evaluation
+work is to repeat larger tasks, observe repair quality and measure review
+effort and later defects.
+
+The original rollout criteria follow.
 
 1. **Establish a baseline.** Automate trial and outcome recording alongside
    the suite. Track review minutes, collisions, repairs, escaped defects and

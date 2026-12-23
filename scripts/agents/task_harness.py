@@ -332,7 +332,9 @@ def parser() -> argparse.ArgumentParser:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--repo", type=Path, default=Path.cwd())
     commands = cli.add_subparsers(dest="command", required=True)
-    cli.epilog = "Also available: bin/agent run --help and bin/agent eval --help"
+    cli.epilog = (
+        "Also available: bin/agent run --help, bin/agent eval --help and bin/agent history --help"
+    )
     commands.add_parser("session")
     commands.add_parser("dashboard")
     for name in (
@@ -454,6 +456,14 @@ def session(repo: Path, states: dict[str, TaskState]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     raw = sys.argv[1:] if argv is None else argv
+    if raw and raw[0] == "history":
+        from scripts.agents.history_trials import execute as history
+
+        try:
+            return history(raw[1:])
+        except (ValueError, OSError, KeyError, subprocess.SubprocessError) as exc:
+            print(f"Historical benchmark stopped: {exc}", file=sys.stderr)
+            return 1
     if raw and raw[0] in ("run", "eval"):
         from scripts.agents.coordinator import execute
 

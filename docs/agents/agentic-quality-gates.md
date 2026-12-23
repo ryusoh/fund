@@ -1,45 +1,25 @@
 # Agentic quality gates — "measure, don't read" (research findings)
 
-Robert C. Martin (Uncle Bob) has been arguing publicly in 2026 that humans should
-stop reviewing AI-generated code line by line and instead enforce discipline
-through layered, machine-checked gates: unit tests, acceptance tests, mutation
-testing, coverage, complexity and dependency metrics. This doc asks: **given this
-repo's current structure and agentic workflow, what concrete improvements can we
-adopt from (or inspired by) that gates-instead-of-review approach?** Read before
-adding any new check to `make verify` or a new CI workflow.
+For today's checks, start with the [gate inventory](parallel-work.md#quality-gates).
+This study records why the repository adopted complexity limits, mutation
+testing and dependency checks. The original audit addressed Robert C.
+Martin's proposal to measure the quality of AI-generated code through
+layered checks. Its recommendations below include later implementation notes.
 
-> **Historical note (2026-11-12):** the `.jules/` personas and Jules routines cited
-> below were retired (see `docs/research/jules-retirement-plan.md`); their files remain
-> in Git history at `034e6c55`. The inventory and recommendations below
-> describe that earlier audit. The [current gate inventory](parallel-work.md#quality-gates)
-> covers complexity and mutation testing. The [review design](../research/agent-harness-review-design.md)
-> explains the division between PR risk classification and behavioral review.
+## What changed since the original audit
 
-## TL;DR
-
-- The repo is **already most of the way there**. The two-audience model in
-  `AGENTS.md` (unattended Jules routines judged only by green gates + a binary
-  human approve/close) _is_ the gates-instead-of-review philosophy, and the
-  90% diff-coverage gate (`.github/workflows/diff-coverage.yml`) is exactly the
-  kind of metric Uncle Bob's list starts with.
-- **Biggest real gap: no automated complexity gate.** The Architect persona
-  (`.jules/architect.md`) hunts functions with cyclomatic complexity > 10 _by
-  hand_. ESLint's `complexity` rule is not configured (`eslint.config.cjs`), and
-  nothing checks Python complexity. Cheap to add; makes the gate, not the agent,
-  do the finding.
-- **Second gap: no mutation testing anywhere** (no Stryker/mutmut/cosmic-ray in
-  `package.json` or `requirements-dev.txt`). This is the one Uncle Bob considers
-  the test-quality truth detector, and the one the diff-coverage gate cannot
-  substitute for: coverage proves lines _ran_, not that tests _assert_. Adopt it
-  diff-scoped/incremental, non-blocking at first — full runs are too slow for
-  `make verify`.
-- **Third gap: no dependency-structure checks** (no dependency-cruiser /
-  import-linter). Moderate value here; the repo's import-map alias layering
-  (`@js/`, `@pages/`, `@services/`, …) is enforceable mechanically.
-- **No BDD/Gherkin layer exists** and none is urgently needed; the cheapest
-  Bob-inspired equivalent is acceptance-level tests for the Python TWRR pipeline
-  written in domain language (see the `tdd` skill, which already scopes TDD to
-  `scripts/` and portfolio math).
+- **Review.** The [Jules fleet retired](../research/jules-retirement-plan.md).
+  The [risk workflow](../../.github/workflows/pr-risk-assessment.yml) classifies
+  changes and can require a current approval. [Native Codex review](#native-codex-pr-review-setup)
+  checks behavior. The [review policy](parallel-work.md#review-policy-and-reports)
+  specifies when a separate evaluator and a human decision are required.
+- **Complexity and imports.** ESLint and Xenon check complexity.
+  Dependency Cruiser checks the JavaScript module boundaries.
+- **Test sensitivity.** [Mutation testing](../../.github/workflows/mutation-testing.yml)
+  runs weekly or on demand. It is outside the local precommit gate.
+- **Agent behavior.** The [historical pilot](../research/agent-harness-review-design.md#historical-pilot-at-56f72a69d)
+  showed why a green result still needs scrutiny. An independent reviewer
+  found a defect in a reference fix that passed the original grader.
 
 ## Recommendations, prioritized
 
@@ -339,7 +319,7 @@ This repo has a strong unit stream (~44.5k LOC of tests, per
    coverage. Avoid all-PR scope unless external contributors also need review.
    Set the review trigger to every push where available.
 3. Request `@codex review` on a representative PR and confirm that Codex
-   acknowledges it and posts a review before removing the Claude integration.
+   acknowledges it and posts a review.
    Use the same comment to request an additional review on demand.
 
 Routine Dependabot dependency updates can rely on the separate dependency
@@ -354,7 +334,7 @@ to spend promotional API credits: that usage is excluded from the
 [ChatGPT API credits benefit](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions).
 See the [official review setup guide](https://learn.chatgpt.com/docs/third-party/github).
 
-## What this repo already has (the gate inventory)
+## Gate inventory at the time of the original audit
 
 Mapped against Uncle Bob's metric list from his 2026-04-14 post
 ([x.com/unclebobmartin/status/2044114698451476492](https://x.com/unclebobmartin/status/2044114698451476492),

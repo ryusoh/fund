@@ -14,6 +14,16 @@ generated directory looks fine until the next sync **deletes it**.
   **Never hand-edit.** `scripts/sync_commands.py` regenerates these from
   `.agents/`, so any manual edit is **silently lost**.
 
+## Session hooks
+
+Claude's session hook comes from [the canonical settings](../../.agents/settings.json).
+Codex reads [its own hooks file](../../.codex/hooks.json), which the generator
+does not write. [The parity test](../../tests/python/test_review_policy.py)
+checks that both hosts call `bin/agent session`. The separate
+[skill hook](../../.agents/hooks.json) invokes the generator for `sync-commands`.
+See [session entry](parallel-work.md#session-entry) for the fallback when
+project hooks are disabled.
+
 ## Progressive disclosure
 
 Skills are loaded progressively: only the frontmatter `name` + `description`
@@ -26,7 +36,8 @@ prompt space; length there is free until the skill fires.
 
 1. Create/edit `.agents/skills/<name>/SKILL.md`.
 2. Run the sync: `python3 scripts/sync_commands.py` (or the `/sync-commands` skill).
-3. Commit **both** the source `SKILL.md` and the regenerated `.claude/commands/`.
+3. Run `make sync-check`. Review both the source and the generated files.
+   Include both in the same change when a commit is authorized.
 
 ## What the generator does (`scripts/sync_commands.py`)
 

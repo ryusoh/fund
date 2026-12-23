@@ -202,17 +202,21 @@ def batch(args: argparse.Namespace) -> int:
         return len(selected) if all(results) else -1
 
 
-def execute(argv: list[str]) -> int:
-    cli = argparse.ArgumentParser(prog="bin/agent " + argv[0])
+def parser(command: str) -> argparse.ArgumentParser:
+    cli = argparse.ArgumentParser(prog="bin/agent " + command)
     cli.add_argument("--builder", required=True, help="Local offline agent image")
     cli.add_argument("--checker", required=True, help="Local Python 3 and Node toolchain image")
-    if argv[0] == "eval":
+    if command == "eval":
         cli.add_argument("--trials", type=int, default=3)
     else:
         cli.add_argument("task", help="Previously registered task")
         cli.add_argument("--reviewer", required=True)
         cli.add_argument("--limit", type=int, choices=range(1, 5), default=2)
-    args = cli.parse_args(argv[1:])
+    return cli
+
+
+def execute(argv: list[str]) -> int:
+    args = parser(argv[0]).parse_args(argv[1:])
     args.repo = Path.cwd().resolve()
     try:
         args.builder = isolated.identity(args.builder)

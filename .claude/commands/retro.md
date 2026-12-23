@@ -17,16 +17,18 @@ Work through these steps:
    inspect recent entries (`scripts/agents/gate_guard.py record`) for recurring
    gate failures.
    Check `bin/agent dashboard` for repeated repairs, regressions and reverts.
-   For a reproducible miss, add a sanitized case and grader to
-   `scripts/agents/evaluations.py` with passing and failing controls.
-   Keep fixture scores separate from model trials.
+   Reproduce a reported miss against both controls. An accepted patch can
+   still fail a new behavioral check. Keep follow-up probes separate from
+   the original score. Use `scripts/agents/history_trials.py` for historical
+   cases and `scripts/agents/evaluations.py` for synthetic cases.
    If `$ARGUMENTS` is non-empty, focus the retrospective there.
 
 2. **Map each friction point to a lens, principle, and durable artifact.** Use
    `docs/research/ai-native-repo-structure.md` as the framework (e.g. §2 fast scoped
    verification, §7B knowledge capture, §11 edit precision, §15 cache-stable
-   context, §17 the compounding loop). First separate the failure lens so you fix
-   the right layer:
+   context, §17 the compounding loop). Its work orders and thresholds are
+   historical. Check `docs/agents/parallel-work.md` and the implementation
+   for current behavior. Separate the failure lens so you fix the right layer:
     - **`INV` (procedure / mechanics):** tool errors, retries, verification,
       scripts, hooks, or output paths → fix in `Makefile`, `scripts/agents/`, or
       a lint/CI gate.

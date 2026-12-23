@@ -195,3 +195,41 @@ def test_main_rejects_invalid_move(tmp_path: Path) -> None:
 
     with pytest.raises(SystemExit):
         doc_structure.main(['move', 'docs/missing.md', 'docs/data/new.md'], root=tmp_path)
+
+
+def test_heading_links_and_live_commands(tmp_path: Path) -> None:
+    _init_repo(tmp_path)
+    _write(
+        tmp_path,
+        "docs/README.md",
+        """# Docs
+[Guide](agents/guide.md#start-here)
+[Gone](agents/guide.md#gone)
+[Local](#docs)
+[Missing](#removed)
+""",
+    )
+    _write(
+        tmp_path,
+        "docs/agents/guide.md",
+        """# Start `Here`!
+# Start Here
+[Duplicate](#start-here-1)
+[Named](#custom)
+<a id="custom"></a>
+`bin/agent dispatch` and `bin/agent retired`
+`bin/agent history invalid pilot`
+`bin/agent eval --builder a --checker b --typo`
+`bin/agent handoff guide 1 --check make --silent docs-check`
+~~~sh
+# example
+bin/agent status --missing
+~~~
+[Example](#example)
+""",
+    )
+    _write(tmp_path, "docs/research/past.md", "`bin/agent archived` [old](#old)")
+    errors = doc_structure.check(tmp_path)
+    assert len(errors) == 7, errors
+    for missing in ("#gone", "#removed", "#example", "retired", "invalid", "--typo", "--missing"):
+        assert any(missing in error for error in errors), errors
