@@ -121,6 +121,7 @@ def main(argv: list[str] | None = None) -> int:
                 check=False,
                 pass_fds=(lock.fileno(),),
             ).returncode
+            record_gate_telemetry(args.repo, args.target, "pass" if code == 0 else "fail")
             if args.target == "precommit-fix":
                 from scripts.agents.review_report import local_report
 

@@ -18,7 +18,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Iterator
 
-from scripts.agents import release, review, review_report
+from scripts.agents import isolated, release, review, review_report
 from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import (
     GateItem,
@@ -142,6 +142,9 @@ def claim(states: dict[str, TaskState], task: TaskState, args: argparse.Namespac
     g.expires = int(time.time()) + LEASE
     g.owner = args.owner
     g.notes = g.evidence = g.reviewer = g.verdict = g.approval = g.digest = ""
+    g.checker = g.reviewer_image = g.builder_image = g.session = ""
+    g.attempts = 0
+    g.pending_check = ""
     g.risk = -1
     g.changed = []
     g.screenshots = []
@@ -217,8 +220,10 @@ def handoff(args: argparse.Namespace) -> None:
         require_lease(g, args)
     review.agreed_check(g, args.check)
     patch = wt.snapshot(g)
+    if g.pending_check and review.patch_digest(patch) != g.pending_check:
+        raise ValueError("Patch changed since builder checkpoint")
     try:
-        subprocess.run(args.check, cwd=g.worktree, stdout=2, check=True)
+        isolated.verify(Path(g.worktree), g.files, g.checker, args.check)
         review.replay(args.repo, g, patch)
         if wt.snapshot(g) != patch:
             raise ValueError("Check changed the patch. Review and rerun the handoff.")
@@ -227,6 +232,13 @@ def handoff(args: argparse.Namespace) -> None:
             current = states[args.task].gate(args.gate)
             if current.token == g.token:
                 current.failures += 1
+                isolated.event(
+                    args.repo,
+                    "check-failed",
+                    task=args.task,
+                    gate=g.number,
+                    attempt=current.failures,
+                )
         raise
     with registry(args.repo) as states:
         current = states[args.task].gate(args.gate)
@@ -240,6 +252,8 @@ def handoff(args: argparse.Namespace) -> None:
         current.risk = g.risk
         current.screenshots = g.screenshots
         current.reviewer = current.verdict = current.approval = ""
+        current.session = ""
+        current.pending_check = ""
         current.evidence = shlex.join(args.check) + " (exit 0)"
         report = review_report.report(args.repo, current)
     print(
@@ -318,6 +332,7 @@ def parser() -> argparse.ArgumentParser:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--repo", type=Path, default=Path.cwd())
     commands = cli.add_subparsers(dest="command", required=True)
+    cli.epilog = "Also available: bin/agent run --help and bin/agent eval --help"
     commands.add_parser("session")
     commands.add_parser("dashboard")
     for name in (
@@ -438,7 +453,12 @@ def session(repo: Path, states: dict[str, TaskState]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    raw = sys.argv[1:] if argv is None else argv
+    if raw and raw[0] in ("run", "eval"):
+        from scripts.agents.coordinator import execute
+
+        return execute(raw)
+    args = parser().parse_args(raw)
     args.repo = args.repo.resolve()
     try:
         if args.command == "dispatch":

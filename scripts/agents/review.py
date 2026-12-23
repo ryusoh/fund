@@ -10,6 +10,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from scripts.agents import isolated
 from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import GateItem
 
@@ -129,9 +130,13 @@ def capture(tree: Path, route: str, port: int, dest: Path) -> None:
         raise ValueError("Missing visual evidence")
 
 
+def patch_digest(patch: bytes) -> str:
+    return hashlib.sha256(patch).hexdigest()
+
+
 def replay(repo: Path, g: GateItem, patch: bytes) -> None:
     """Apply to an independent index at the assigned base, with no worker-only files."""
-    g.digest = hashlib.sha256(patch).hexdigest()
+    g.digest = patch_digest(patch)
     with tempfile.TemporaryDirectory() as temp:
         tree = Path(temp) / "review"
         wt.git(repo, "clone", "--quiet", "--shared", "--no-checkout", str(repo), str(tree))
@@ -149,7 +154,7 @@ def replay(repo: Path, g: GateItem, patch: bytes) -> None:
                 (tree / directory).symlink_to(source, target_is_directory=True)
         untracked = ("ls-files", "--others", "--exclude-standard", "-z")
         before = wt.git(tree, *untracked)
-        subprocess.run(shlex.split(g.verification), cwd=tree, stdout=2, check=True)
+        isolated.verify(tree, g.files, g.checker, shlex.split(g.verification))
         if (
             wt.git(tree, *untracked) != before
             or wt.git(tree, "diff", *wt.DIFF, g.base) != patch
@@ -158,6 +163,8 @@ def replay(repo: Path, g: GateItem, patch: bytes) -> None:
             raise ValueError("Verification changed replayed files")
         routes = pages(g.changed)
         g.screenshots = []
+        if routes and g.checker:
+            raise ValueError("Browser checks require a supervised visual handoff")
         if routes:
             for route in routes:
                 for label, cwd in (("before", Path(temp) / "base"), ("after", tree)):
@@ -182,6 +189,9 @@ def decide(repo: Path, g: GateItem, args: argparse.Namespace) -> None:
             raise ValueError("Independent review required first")
         g.approval = args.reason
         return
+    if g.reviewer_image and not getattr(args, "session", ""):
+        raise ValueError("Managed assignment requires an isolated verdict")
+    g.session = getattr(args, "session", "")
     if not args.reviewer.strip() or args.reviewer.strip().casefold() == g.owner.strip().casefold():
         raise ValueError("Worker cannot review itself")
     if g.reviewer:
@@ -202,6 +212,8 @@ def decide(repo: Path, g: GateItem, args: argparse.Namespace) -> None:
 def ready(g: GateItem) -> None:
     if g.risk < 0 or not g.changed or g.risk != max(map(risk, g.changed)):
         raise ValueError("Current risk assessment required")
+    if g.reviewer_image and not g.session:
+        raise ValueError("Missing isolated review")
     if g.risk >= 2 and not g.reviewer:
         raise ValueError("Independent review required")
     if (g.risk == 3 or g.screenshots or g.tag == "visual") and not g.approval:

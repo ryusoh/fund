@@ -1,0 +1,239 @@
+"""Restartable supervised batches for registered, explicitly scoped work orders."""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import shlex
+import subprocess
+import sys
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from scripts.agents import isolated, review, review_report
+from scripts.agents import task_harness as h
+from scripts.agents import worktrees as wt
+from scripts.agents.work_orders import GateItem, render_worker_prompt
+
+ERRORS = (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError)
+
+
+def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
+    review.agreed_check(g, shlex.split(g.verification))
+    tree = wt.ensure_worker(g)
+    if g.digest:
+        if review.patch_digest(wt.snapshot(g)) != g.digest:
+            raise ValueError("Repair input drifted since review")
+    elif wt.git(tree, "status", "--porcelain") or wt.ref(tree, "HEAD") != g.base:
+        raise ValueError("Inspect existing edits and hand off explicitly before restarting")
+    source = isolated.files(tree, g.files)
+    result = isolated.ask(
+        repo,
+        g.builder_image,
+        dict(
+            role="builder",
+            prompt=prompt,
+            files=source,
+            format="Return JSON with files mapping changed paths to complete UTF-8 text.",
+        ),
+        task=task,
+        gate=g.number,
+    )
+    edits = result["files"]
+    if (
+        not isinstance(edits, dict)
+        or not set(edits) <= set(source)
+        or not all(isinstance(v, str) for v in edits.values())
+    ):
+        raise ValueError("Invalid builder output")
+    with h.registry(repo) as states:
+        current = states[task].gate(g.number)
+        h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+        if isolated.files(tree, g.files) != source:
+            raise ValueError("Worker changed while building")
+        for path, text in edits.items():
+            target = tree / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text)
+        current.pending_check = review.patch_digest(wt.snapshot(g))
+
+
+def check_patch(repo: Path, task: str, g: GateItem) -> None:
+    try:
+        h.handoff(
+            argparse.Namespace(
+                repo=repo,
+                task=task,
+                gate=g.number,
+                token=g.token,
+                check=shlex.split(g.verification),
+            )
+        )
+    except subprocess.CalledProcessError as exc:
+        if not 0 < exc.returncode < 125:
+            raise
+        with h.registry(repo) as states:
+            current = states[task].gate(g.number)
+            h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+            if current.pending_check != g.pending_check:
+                raise ValueError("Stale check result") from exc
+            current.digest = g.pending_check
+            current.pending_check = ""
+            current.notes = f"Verification failed with exit {exc.returncode}. Fix the implementation without weakening the check."
+
+
+def evaluate(repo: Path, task: str, g: GateItem) -> None:
+    session = uuid.uuid4().hex
+    job = dict(
+        role="reviewer",
+        digest=g.digest,
+        acceptance=g.acceptance,
+        check=g.evidence,
+        patch=wt.patch_path(repo, g).read_text(),
+        files=isolated.files(Path(g.worktree), g.files),
+        format="Independently compare the patch with acceptance. Return JSON digest, result (pass or repair), reason with concrete evidence.",
+    )
+    if review.patch_digest(wt.snapshot(g)) != g.digest:
+        raise ValueError("Review input drifted since handoff")
+    answer = isolated.ask(
+        repo, g.reviewer_image, job, task=task, gate=g.number, session=session, digest=g.digest
+    )
+    if answer["result"] not in ("pass", "repair") or not isinstance(answer["reason"], str):
+        raise ValueError("Invalid review response")
+    args = argparse.Namespace(
+        command="verdict",
+        digest=answer["digest"],
+        result=answer["result"],
+        reviewer="review-" + session,
+        session=session,
+        reason=answer["reason"],
+    )
+    with h.registry(repo) as states:
+        current = states[task].gate(g.number)
+        if current.status != "REVIEW" or current.token != g.token:
+            raise ValueError("Stale review")
+        review.decide(repo, current, args)
+        print(review_report.report(repo, current))
+    isolated.event(
+        repo,
+        "verdict",
+        task=task,
+        gate=g.number,
+        digest=g.digest,
+        session=session,
+        result=args.result,
+    )
+
+
+def drive(args: argparse.Namespace, number: int) -> bool:
+    repo = args.repo
+    try:
+        while True:
+            with h.registry(repo) as states:
+                task = states[args.task]
+                g = task.gate(number)
+                if g.status == "ESCALATED":
+                    return False
+                if g.status == "REVIEW" and g.session:
+                    return True
+                if (
+                    g.status not in ("IN_PROGRESS", "REVIEW")
+                    or g.owner != "offline"
+                    or (g.builder_image, g.reviewer_image, g.checker)
+                    != (args.builder, args.reviewer, args.checker)
+                ):
+                    raise ValueError("Assignment changed")
+                if g.status == "IN_PROGRESS" and not g.pending_check:
+                    if g.attempts >= 3:
+                        raise ValueError("Builder budget exhausted")
+                    if g.expires <= time.time():
+                        raise ValueError("Expired assignment requires inspection")
+                    g.attempts += 1
+                    prompt = render_worker_prompt(task, str(number))
+            if g.status == "REVIEW":
+                evaluate(repo, args.task, g)
+            elif g.pending_check:
+                check_patch(repo, args.task, g)
+            else:
+                build(repo, args.task, g, prompt)
+    except ERRORS as exc:
+        isolated.event(repo, "intervention", task=args.task, gate=number, error=type(exc).__name__)
+        print(f"Paused {args.task}/{number}: {exc}", file=sys.stderr)
+        return False
+
+
+def batch(args: argparse.Namespace) -> int:
+    repo = args.repo
+    with h.registry(repo) as states:
+        task = states[args.task]
+    selected: list[int] = []
+    for order in task.gates:
+        if len(selected) >= args.limit:
+            break
+        with h.registry(repo) as states:
+            task = states[args.task]
+            g = task.gate(order.number)
+            if (
+                g.status in ("IN_PROGRESS", "REVIEW")
+                and g.builder_image
+                and not (g.status == "REVIEW" and g.session)
+            ):
+                selected.append(g.number)
+                continue
+            if g.status != "PENDING" or h.blocker(states, g, h.completed(repo, task)):
+                continue
+            if review.pages(g.files) or g.tag == "visual":
+                raise ValueError("Use supervised visual handoff")
+            isolated.files(repo, g.files)
+            worker = argparse.Namespace(
+                repo=repo, task=args.task, gate=g.number, owner="offline", node=False
+            )
+            g = h.claim(states, task, worker)
+            g.builder_image, g.reviewer_image, g.checker = args.builder, args.reviewer, args.checker
+        h.setup(worker, g)
+        selected.append(g.number)
+    if not selected:
+        print("No ready assignments. Check status for pending reviews or dependencies.")
+        return 0
+    with ThreadPoolExecutor(max_workers=args.limit) as pool:
+        results = list(pool.map(lambda n: drive(args, n), selected))
+        return len(selected) if all(results) else -1
+
+
+def execute(argv: list[str]) -> int:
+    cli = argparse.ArgumentParser(prog="bin/agent " + argv[0])
+    cli.add_argument("--builder", required=True, help="Local offline agent image")
+    cli.add_argument("--checker", required=True, help="Local Python 3 and Node toolchain image")
+    if argv[0] == "eval":
+        cli.add_argument("--trials", type=int, default=3)
+    else:
+        cli.add_argument("task", help="Previously registered task")
+        cli.add_argument("--reviewer", required=True)
+        cli.add_argument("--limit", type=int, choices=range(1, 5), default=2)
+    args = cli.parse_args(argv[1:])
+    args.repo = Path.cwd().resolve()
+    try:
+        args.builder = isolated.identity(args.builder)
+        args.checker = isolated.identity(args.checker)
+        if argv[0] == "eval":
+            from scripts.agents.evaluations import suite
+
+            return suite(args.repo, args.builder, args.checker, args.trials)
+        args.reviewer = isolated.identity(args.reviewer)
+        with h.registry(args.repo) as states:
+            task = states[args.task]
+        with (wt.common(args.repo) / "fund-agents" / (task.task_id + ".lock")).open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            remaining = len(task.gates)
+            while remaining > 0:
+                args.limit = min(args.limit, remaining)
+                count = batch(args)
+                if count <= 0:
+                    return int(count < 0)
+                remaining -= count
+            return 0
+    except ERRORS as exc:
+        print(f"Agent operation failed: {exc}", file=sys.stderr)
+        return 1

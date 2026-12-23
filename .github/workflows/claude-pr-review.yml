@@ -4,8 +4,12 @@ on:
     pull_request:
         types: [opened, synchronize, reopened, ready_for_review]
 
+    pull_request_review:
+        types: [submitted, dismissed, edited]
+
 permissions:
     contents: read
+    pull-requests: read
 
 jobs:
     review:
@@ -18,11 +22,20 @@ jobs:
             - name: Route review using the base branch policy
               env:
                   BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  GH_TOKEN: ${{ github.token }}
+                  ENFORCE: ${{ vars.AGENT_REQUIRE_REVIEW }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
                   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
               run: |
                   git checkout --detach "$BASE_SHA"
                   if test -f scripts/agents/release.py; then
-                      python3 -m scripts.agents.release "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
+                      set -- "$BASE_SHA" "$HEAD_SHA"
+                      if [ "$ENFORCE" = true ]; then
+                          grep -q "^def approved(" scripts/agents/release.py
+                          set -- "$@" "$PR_NUMBER"
+                      fi
+                      python3 -m scripts.agents.release "$@" >> "$GITHUB_STEP_SUMMARY"
                   else
+                      if [ "$ENFORCE" = true ]; then exit 1; fi
                       echo "R3 - human review required while installing the routing policy" >> "$GITHUB_STEP_SUMMARY"
                   fi

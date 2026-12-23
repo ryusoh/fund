@@ -17,6 +17,10 @@ Work through these steps:
    moments — don't generalize. If `.agents/state/gate_telemetry.jsonl` exists,
    inspect recent entries (`scripts/agents/gate_guard.py record`) for recurring
    gate failures.
+   Check `bin/agent dashboard` for repeated repairs, regressions and reverts.
+   For a reproducible miss, add a sanitized case and grader to
+   `scripts/agents/evaluations.py` with passing and failing controls.
+   Keep fixture scores separate from model trials.
    If `{{args}}` is non-empty, focus the retrospective there.
 
 2. **Map each friction point to a lens, principle, and durable artifact.** Use

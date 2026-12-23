@@ -15,7 +15,13 @@ verified work order. Pushing stays with the user.
 
 ## Concurrent assignments
 
-Read `docs/agents/parallel-work.md`. The coordinator runs
+Read `docs/agents/parallel-work.md`. For self-contained text orders with
+approved local inference and checker images, register with `bin/agent init`
+and use the guide's supervised `bin/agent run` procedure. Inspect each
+report and leave approval and integration to the coordinator. Use the
+host workflow below when the necessary images or inputs are unavailable.
+
+For host-managed workers the coordinator runs
 `bin/agent dispatch <task> <doc>` to register the plan and provision a batch
 of independent worktrees. Inspect `bin/agent status <task>` and give each
 assigned writer its own directory and `bin/agent render-worker-prompt <task> <number>`.

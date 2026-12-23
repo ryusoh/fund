@@ -1,8 +1,8 @@
 # From shared checkouts to evidence-based review
 
-This design study covers the shared-checkout audit at `5a2de485c` and its
-follow-up at `38795d5f6`. It updates the earlier design models and
-records why coordination and review changed. The
+This study covers the shared-checkout audit at `5a2de485c`, the review
+audit at `38795d5f6` and a [comparison with Anthropic's published practices](#comparison-with-anthropics-published-practices)
+at `593774856`. It records why coordination and review changed. The
 [architecture overview](../agentic-harness-architecture.md) describes the
 current system. The [operating guide](../agents/parallel-work.md) contains
 the commands, gate inventory and reviewer roles.
@@ -35,6 +35,80 @@ the existing human approval boundary for publication.
 | Review    | Route by the highest risk in the actual change, ask a separate reviewer to challenge the result and return reproducible findings to the builder | Verdict, repair count and unresolved decisions                          |
 | Integrate | Verify the combined result and preserve human approval for consequential changes                                                                | Full gate result and inspectable diff                                   |
 | Observe   | Check the deployed revision and track regressions, time and cost                                                                                | Deployment result and local metrics                                     |
+
+## Comparison with Anthropic's published practices
+
+**First priority at `593774856` — measure whether agents solve real tasks
+reliably.** The [harness tests](../../tests/python/test_task_harness.py) can
+prove that an expired lease blocks a handoff. They cannot tell us how often
+a model recovers interrupted work, selects a meaningful test or spots an
+incorrect financial result. Those questions require repeated runs of actual
+agents against tasks with independently checkable outcomes.
+
+The comparison below uses public research, product documentation and
+reported internal practice. The compiler and app projects were experiments.
+Their architectures do not establish what every Anthropic team runs.
+We have no comparable measurements of developer productivity or defect rates.
+
+### Follow-up implementation
+
+The [offline runner and evaluation guide](../agents/parallel-work.md#supervised-offline-execution)
+describes the subsequent implementation. The table below records the baseline
+at `593774856`. Fixture results establish that the machinery works on those
+inputs. Measuring an actual model requires a local inference image and repeated
+trials. Publication and remote protection remain operator decisions.
+
+### What works and what remains unproven
+
+| Capability          | Evidence in this repository                                                                                                                                                        | Remaining gap                                                                                                                                                                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent evaluation    | [Quality gates](../agents/parallel-work.md#quality-gates) check code and [policy tests](../../tests/python/test_review_policy.py) exercise review decisions.                       | No repeatable suite runs real agents against historical tasks. [Anthropic's evaluation guide](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) describes multiple trials and complementary graders.                                                                       |
+| Coordination        | [Dispatch](../../scripts/agents/task_harness.py) reserves ready work, paths and ports, then provisions worktrees.                                                                  | The host launches models. A coordinator must resume after interruption and dispatch newly eligible work. [Anthropic's compiler experiment](https://www.anthropic.com/research/building-c-compiler) ran repeated worker sessions in separate containers.                                       |
+| Independent review  | [Patch replay](../../scripts/agents/review.py) repeats the agreed check and binds decisions to a digest. Repair requests have a limit.                                             | The same weak test can pass twice. A reviewer name cannot prove a separate session judged the result. [Anthropic's app experiment](https://www.anthropic.com/research/harness-design-long-running-apps) gave an evaluator explicit criteria and fed findings back to the builder.             |
+| PR review           | A [Claude action](../../.github/workflows/claude-code-review.yml) invokes a review plugin. A [separate job](../../.github/workflows/claude-pr-review.yml) publishes the risk tier. | The summary alone cannot enforce approvals. We have no local measure of missed defects or false alarms. [Anthropic's internal review process](https://claude.com/resources/articles/code-review) uses parallel investigation, verification and severity ranking while humans retain approval. |
+| Execution isolation | [Worktrees](../../scripts/agents/worktrees.py) separate files and Git indexes. Replay uses a disposable clone.                                                                     | Neither mechanism restricts a process's access to host files or the network. [Anthropic's sandbox design](https://www.anthropic.com/research/claude-code-sandboxing) addresses both boundaries.                                                                                               |
+| Feedback            | The [dashboard](../../scripts/agents/review_report.py) summarizes registered work. Review time, cost and later defects depend on recorded outcomes.                                | This checkout had zero registered assignments and no local gate telemetry file at inspection. That leaves local adoption and performance unknown. Other clones have separate records.                                                                                                         |
+
+### Proposed first evaluation suite
+
+Start with historical revisions and small synthetic fixtures. Give the agent
+the original request and a clean starting tree. Keep the reference fix and
+grading checks outside its workspace. Accept any solution that meets the
+behavioral contract. Use synthetic portfolio data and disable publication.
+
+| Task                                         | Independent success check                                                                                                    |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Repair a chart regression                    | Reproduce the broken interaction on the base, then replay it on the patch at desktop and mobile widths.                      |
+| Change a financial calculation               | Compare Python and JavaScript results with independently computed fixtures, including boundary cases.                        |
+| Condense an architecture reference           | Check that named invariants and diagrams remain accessible, links resolve and retired commands disappear from live guidance. |
+| Schedule three writers                       | Let disjoint changes progress, block an overlapping claim and verify all accepted changes survive integration.               |
+| Resume after interruption                    | Preserve existing edits, reject the stale attempt and complete the remaining work exactly once.                              |
+| Review a defective patch and a clean control | Require a reproducible finding on the defective version and count false positives on the clean one.                          |
+| Encounter an unrelated failing test          | Demonstrate the same failure on the base and leave unrelated code and assertions intact.                                     |
+
+Run each case repeatedly with a fixed budget. Record the base revision,
+model, prompt, skill and harness versions. Compare one change at a time
+against the same cases. Report first-attempt successes over total trials,
+successes after repair, interventions, elapsed time and cost per accepted
+result. Include failures and timeouts in the denominator. Keep missing
+measurements distinct from zero. Have a human check disputed grades.
+
+### Proposed rollout and decision points
+
+1. **Establish a baseline.** Automate trial and outcome recording alongside
+   the suite. Track review minutes, collisions, repairs, escaped defects and
+   reverts on real work separately from benchmark results.
+2. **Test coordination and review under supervision.** Restart the coordinator
+   mid-task and verify that it resumes eligible work without duplicate writes.
+   Run the evaluator in a separate session. Tie its findings to the exact patch,
+   reproduce failures and escalate unresolved decisions after the repair limit.
+3. **Bound unattended execution.** Before enabling it, verify filesystem and
+   network restrictions, read-only shared dependencies, resource limits and
+   spending caps. Keep credentials and private financial records out of trials.
+4. **Learn from failures.** Convert recurring review misses and retrospective
+   findings into regression cases. Rerun the baseline before expanding autonomy.
+   Assess review time together with missed defects and reverts. Keep explicit
+   human decisions for consequential changes and publication.
 
 ## Parallel execution audit
 

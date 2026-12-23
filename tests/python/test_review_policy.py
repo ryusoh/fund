@@ -126,6 +126,7 @@ def test_release_is_opt_in(tmp_path, monkeypatch):
     last.commit = "a" * 40
     assert release.eligible(states)
     merged = []
+    reviews = [[dict(state="APPROVED", commit_id="old", user=dict(id=1, type="User"))]]
     pr = dict(
         headRefOid="head",
         baseRefOid="base",
@@ -146,11 +147,16 @@ def test_release_is_opt_in(tmp_path, monkeypatch):
     monkeypatch.setattr(release.wt, "patch_path", lambda *a: patch)
     monkeypatch.setattr(release.wt, "snapshot", lambda _: b"reviewed")
     monkeypatch.setattr(
-        subprocess, "check_output", lambda cmd, **kw: json.dumps(pr if "view" in cmd else checks)
+        subprocess,
+        "check_output",
+        lambda cmd, **kw: json.dumps(pr if "view" in cmd else reviews if "api" in cmd else checks),
     )
     monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: merged.append(cmd))
     with pytest.raises(ValueError):
         release.merge(tmp_path, states, g, 3, "different")
+    with pytest.raises(ValueError):
+        release.merge(tmp_path, states, g, 3, "head")
+    reviews[0][0]["commit_id"] = "head"
     patch.write_bytes(b"changed")
     with pytest.raises(ValueError):
         release.merge(tmp_path, states, g, 3, "head")
@@ -177,3 +183,19 @@ def test_both_hosts_call_session():
     hook = codex["hooks"]["SessionStart"]
     assert hook == claude["hooks"]["SessionStart"]
     assert 'bin/agent" session' in hook[0]["hooks"][0]["command"]
+
+
+def test_review_history(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    def row(state, uid=1, kind="User"):
+        return dict(user=dict(id=uid, type=kind), state=state, commit_id="head")
+
+    def approved(*pages):
+        monkeypatch.setattr(subprocess, "check_output", Mock(return_value=json.dumps(pages)))
+        return release.approved(tmp_path, 3, "head")
+
+    assert not approved([row("APPROVED", kind="Bot")])
+    assert not approved([row("APPROVED")], [row("DISMISSED")])
+    assert not approved([row("APPROVED"), row("CHANGES_REQUESTED", 2)])
+    assert approved([row("CHANGES_REQUESTED")], [row("APPROVED"), row("COMMENTED")])

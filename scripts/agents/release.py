@@ -27,6 +27,34 @@ def eligible(states: dict[str, TaskState]) -> bool:
     )
 
 
+def approved(repo: Path, pr: int, head: str) -> bool:
+    pages = json.loads(
+        subprocess.check_output(
+            [
+                "gh",
+                "api",
+                "--paginate",
+                "--slurp",
+                f"repos/{{owner}}/{{repo}}/pulls/{pr}/reviews?per_page=100",
+            ],
+            cwd=repo,
+        )
+    )
+    latest = {}
+    for page in pages:
+        for row in page:
+            user = row.get("user") or {}
+            if user.get("type") == "User" and row["state"] in {
+                "APPROVED",
+                "CHANGES_REQUESTED",
+                "DISMISSED",
+            }:
+                latest[user["id"]] = row
+    return any(
+        row["commit_id"] == head and row["state"] == "APPROVED" for row in latest.values()
+    ) and not any(row["state"] == "CHANGES_REQUESTED" for row in latest.values())
+
+
 def merge(
     repo: Path, states: dict[str, TaskState], g: GateItem, pr: int, authorized_head: str
 ) -> None:
@@ -51,6 +79,7 @@ def merge(
         or data["isDraft"]
         or data["isCrossRepository"]
         or data["reviewDecision"] != "APPROVED"
+        or not approved(repo, pr, head)
         or data["mergeStateStatus"] != "CLEAN"
         or base != g.base
         or wt.ref(repo, head + "^") != base
@@ -89,3 +118,5 @@ if __name__ == "__main__":
             "Require independent review and explicit human approval",
         )[tier]
     )
+    if len(sys.argv) == 4 and tier >= 2 and not approved(Path.cwd(), int(sys.argv[3]), sys.argv[2]):
+        raise SystemExit("Current head requires independent human approval")

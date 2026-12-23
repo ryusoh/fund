@@ -48,6 +48,12 @@ class GateItem:
     outcome: str = ""
     false_positives: int = 0
     collisions: int = 0
+    checker: str = ""
+    reviewer_image: str = ""
+    builder_image: str = ""
+    session: str = ""
+    attempts: int = 0
+    pending_check: str = ""
     screenshots: list[str] = field(default_factory=list)
 
     @property

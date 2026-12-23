@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 import tempfile
 from html import escape
 from pathlib import Path
+from typing import Any
 
 from scripts.agents import worktrees as wt
 from scripts.agents.review import risk
@@ -83,6 +85,15 @@ def report(repo: Path, g: GateItem) -> Path:
             "Human approval": g.approval or "None recorded",
         }
     )
+    if g.builder_image:
+        body += cards(
+            {
+                "Builder image": g.builder_image,
+                "Check image": g.checker,
+                "Reviewer image": g.reviewer_image,
+                "Review session": g.session or "Pending",
+            }
+        )
     if photos:
         body += (
             '<section><h2>Visual comparison</h2><div class="images">'
@@ -118,6 +129,44 @@ def dashboard(repo: Path, states: dict[str, TaskState]) -> Path:
             "Blocked claims": str(sum(g.collisions for _, g in jobs)),
         }
     )
+    log = wt.common(repo) / "fund-agents" / "events.jsonl"
+    if log.exists():
+        events = [json.loads(line) for line in log.read_text().splitlines()]
+        trials = [e for e in events if e["kind"] == "trial"]
+        summary += "<h2>Offline execution</h2>" + cards(
+            {
+                "Model calls (including fixtures)": str(
+                    sum(e["kind"] in {"builder", "reviewer"} for e in events)
+                ),
+                "Paused runs": str(sum(e["kind"] == "intervention" for e in events)),
+                "Benchmark trials (all images)": str(len(trials)),
+                "Failed trials": str(sum(not e["passed"] for e in trials)),
+            }
+        )
+        runs: dict[str, list[dict[str, Any]]] = {}
+        for trial in trials:
+            runs.setdefault(trial["run_id"], []).append(trial)
+        for uid, group in list(runs.items())[-10:]:
+            missed = sorted({item["case"] for item in group if not item["passed"]})
+            summary += cards(
+                {
+                    "Trial run": uid,
+                    "Image": group[0]["image"],
+                    "Passed": f"{sum(item['passed'] for item in group)}/{len(group)}",
+                    "Missed cases": ", ".join(missed) or "None",
+                }
+            )
+    candidates = [
+        f"{name}/{g.number} · {g.outcome or 'repeated repairs'} · {g.commit or g.digest}"
+        for name, g in jobs
+        if g.outcome in {"reverted", "defect"} or g.repairs >= 2
+    ]
+    if candidates:
+        summary += (
+            "<h2>Regression cases to capture</h2><pre>"
+            + escape(chr(10).join(candidates))
+            + "</pre>"
+        )
     rows = "".join(
         f'<tr><th scope="row">{escape(name)} / {g.number}</th><td>{escape(g.status)}</td><td>{escape(g.owner)}</td><td>{g.failures}</td><td>{g.repairs}</td></tr>'
         for name, g in jobs
