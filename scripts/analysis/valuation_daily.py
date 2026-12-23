@@ -27,6 +27,7 @@ STEPS = (
     "intervals",
     "filing_returns",
     "quarterly",
+    "interim",
     "risk",
 )
 ARGS = {
@@ -86,7 +87,7 @@ def _hold(root: Path, state: Path, name: str, steps: Row, now: datetime) -> str 
     if not (root / "scripts/analysis" / f"valuation_{name}.py").is_file():
         return "module unavailable"
     if (
-        name in ("drivers", "quarterly", "filing_returns")
+        name in ("drivers", "quarterly", "interim", "filing_returns")
         and not os.getenv(SEC_USER_AGENT_ENV, "").strip()
     ):
         return "SEC_USER_AGENT missing"
