@@ -3,8 +3,10 @@ import csv
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -74,7 +76,7 @@ def _validate_fee(fee: Optional[object]) -> str:
         fee_decimal = Decimal(str(fee))
     except InvalidOperation as exc:
         raise ValueError(f"Fee must be a valid number: {fee!r}") from exc
-    if fee_decimal < 0:
+    if not fee_decimal.is_finite() or fee_decimal < 0:
         raise ValueError("Fee must be non-negative")
     return _decimal_to_string(fee_decimal)
 
@@ -159,6 +161,7 @@ def record_transaction(
         logging.info(f"Recorded {order_type.lower()} transaction in {filepath}")
     except OSError as exc:
         logging.error(f"Unable to record transaction in {filepath}: {exc}")
+        raise
 
 
 def _count_identical_rows(filepath: Path, ticker: str, shares: Decimal, price: Decimal) -> int:
@@ -402,6 +405,7 @@ def save_holdings(filepath: Path, data: HoldingsType) -> None:
         logging.info(f"Holdings updated successfully in {filepath}")
     except IOError as e:
         logging.error(f"Error saving holdings file {filepath}: {e}")
+        raise
 
 
 def buy_shares(
@@ -701,6 +705,165 @@ def _allocations_to_string(allocations: Dict[str, Decimal]) -> str:
     )
 
 
+def _validate_decision(args: argparse.Namespace) -> None:
+    if args.decision_id is None:
+        return
+    from scripts.analysis.decision_attribution import (
+        _collect_journal_index,
+        _match_fill_to_decision,
+        load_analysis_universe,
+    )
+
+    configs, _, _ = load_analysis_universe(DEFAULT_ANALYSIS_DIR)
+    fill = {
+        "decisionId": args.decision_id.strip(),
+        "ticker": args.ticker.upper(),
+        "tradeDate": datetime.now().date(),
+        "side": args.command.title(),
+    }
+    _, match = _match_fill_to_decision(fill, *_collect_journal_index(configs))
+    if match != "explicit":
+        raise ValueError(
+            "Decision ID must identify one earlier journal entry for this ticker and side"
+        )
+
+
+def _extend_ledger(path: Path) -> None:
+    """Upgrade recognized headers in a staged copy without inferring prior links."""
+    full = BASE_LEDGER_COLUMNS + OPTIONAL_LEDGER_COLUMNS + [DECISION_ID_COLUMN]
+    rows = []
+    if path.exists() and path.stat().st_size:
+        with path.open(encoding="utf-8", newline="") as stream:
+            reader = csv.reader(stream, strict=True)
+            header = next(reader)
+            if (
+                header[:5] != BASE_LEDGER_COLUMNS
+                or not set(header) <= set(full)
+                or len(set(header)) != len(header)
+            ):
+                raise ValueError("Unrecognized transactions header")
+            for row in reader:
+                if len(row) != len(header):
+                    raise ValueError("Invalid transactions row width")
+                fields = dict(zip(header, row, strict=True))
+                rows.append([fields.get(column, "") for column in full])
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(full)
+        writer.writerows(rows)
+
+
+def _contents(path: Path) -> Optional[bytes]:
+    return path.read_bytes() if path.exists() else None
+
+
+def _stage_trade(args: argparse.Namespace) -> Optional[str]:
+    ledger, book = args.transactions, args.file
+    if ledger.resolve() == book.resolve() or ledger.is_symlink() or book.is_symlink():
+        raise ValueError("Expected two distinct regular ledger and holdings paths")
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    lock = ledger.with_name("." + ledger.name + ".trade-lock")
+    lock.mkdir()
+    try:
+        return _commit_trade(args, ledger, book)
+    finally:
+        lock.rmdir()
+
+
+def _extend_with_anchor(args: argparse.Namespace, staged: Path, anchor: Path) -> Optional[Path]:
+    """Check the old financial anchor before changing its transaction digest only."""
+    if not anchor.exists():
+        _extend_ledger(staged)
+        return None
+    if anchor.is_symlink() or anchor.resolve() in {
+        args.file.resolve(),
+        args.transactions.resolve(),
+    }:
+        raise ValueError("Invalid baseline path")
+    baseline = reconcile_holdings.load_baseline(anchor)
+    if reconcile_holdings.validate_baseline(baseline, staged, args.splits):
+        raise ValueError("Cannot extend a stale holdings baseline")
+    _extend_ledger(staged)
+    data = json.loads(anchor.read_bytes())
+    data["transactions"]["sha256"] = reconcile_holdings.hash_data_row_prefix(
+        staged, baseline.transactions.row_count
+    )
+    new_anchor = staged.with_name("baseline.json")
+    new_anchor.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    shutil.copymode(anchor, new_anchor)
+    logging.info("Refreshing only the baseline transaction checksum for the extended schema")
+    return new_anchor
+
+
+def _commit_trade(args: argparse.Namespace, ledger: Path, book: Path) -> Optional[str]:
+    originals = _contents(ledger), _contents(book)
+    book.parent.mkdir(parents=True, exist_ok=True)
+    with (
+        tempfile.TemporaryDirectory(dir=ledger.parent) as tx,
+        tempfile.TemporaryDirectory(dir=book.parent) as positions,
+    ):
+        staged = argparse.Namespace(**vars(args))
+        staged.transactions = Path(tx) / "ledger.csv"
+        staged.file = Path(positions) / "holdings.json"
+        if originals[0] is not None:
+            staged.transactions.write_bytes(originals[0])
+            shutil.copymode(ledger, staged.transactions)
+        if originals[1] is not None:
+            raw = json.loads(originals[1])
+            if not isinstance(raw, (dict, list)):
+                raise ValueError("Invalid holdings format")
+            if isinstance(raw, dict):
+                _process_dict_format(raw)
+            elif any(
+                not row.get("ticker") or row.get("cost") is None or row.get("shares") is None
+                for row in raw
+            ):
+                raise ValueError("Incomplete legacy holdings")
+            staged.file.write_bytes(originals[1])
+            shutil.copymode(book, staged.file)
+        anchor = ledger.with_name("holdings_baseline.json")
+        old_anchor = _contents(anchor) if args.extend_ledger else None
+        new_anchor = (
+            _extend_with_anchor(args, staged.transactions, anchor) if args.extend_ledger else None
+        )
+        ticker = _trade(staged)
+        if ticker is None:
+            return None
+        if originals != (_contents(ledger), _contents(book)):
+            raise ValueError("Holdings or transactions changed during trade")
+        # Keep a rollback copy on the same filesystem until both replacements finish.
+        backup = Path(tx) / "previous.csv"
+        if originals[0] is not None:
+            backup.write_bytes(originals[0])
+            shutil.copymode(ledger, backup)
+        saved_anchor = Path(tx) / "previous-baseline.json"
+        if args.extend_ledger and old_anchor != _contents(anchor):
+            raise ValueError("Holdings baseline changed during trade")
+        if new_anchor is not None:
+            shutil.copy2(anchor, saved_anchor)
+        staged.transactions.replace(ledger)
+        try:
+            if new_anchor is not None:
+                new_anchor.replace(anchor)
+            staged.file.replace(book)
+        except OSError:
+            if originals[0] is None:
+                ledger.unlink()
+            else:
+                backup.replace(ledger)
+            if new_anchor is not None and not new_anchor.exists():
+                saved_anchor.replace(anchor)
+            raise
+        if new_anchor is not None:
+            logging.warning(
+                "Baseline financial values are unchanged. Verify the new trade and holdings "
+                "before explicitly refreshing %s. Anchored reconciliation can report "
+                "a share mismatch until then.",
+                anchor,
+            )
+        return ticker
+
+
 def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Manage your stock holdings.")
     parser.add_argument(
@@ -778,7 +941,23 @@ def main(argv: Optional[List[str]] = None) -> None:
 
     subparsers.add_parser("list", help="List current holdings")
 
+    for trade_parser in (buy_parser, sell_parser):
+        trade_parser.add_argument(
+            "--extend-ledger",
+            action="store_true",
+            help="Add optional columns and refresh only the adjacent baseline transaction checksum",
+        )
     args = parser.parse_args(argv)
+    if args.command == "list":
+        list_holdings(load_holdings(args.file))
+        return
+    _validate_decision(args)
+    ticker = _stage_trade(args)
+    if ticker and args.command == "buy" and args.init:
+        graduate_new_holding(ticker)
+
+
+def _trade(args: argparse.Namespace) -> Optional[str]:
     holdings = load_holdings(args.file)
 
     if args.command == "buy":
@@ -805,14 +984,13 @@ def main(argv: Optional[List[str]] = None) -> None:
                 lot_id=lot_id if persist_lot else None,
                 decision_id=args.decision_id,
             )
-            if args.init:
-                graduate_new_holding(ticker)
+            return ticker
     elif args.command == "sell":
         try:
             shares_to_sell = Decimal(args.shares)
         except InvalidOperation:
             logging.error("Shares must be a valid number.")
-            return
+            return None
         allocations = resolve_sell_allocations(
             args.ticker.upper(),
             shares_to_sell,
@@ -821,7 +999,7 @@ def main(argv: Optional[List[str]] = None) -> None:
             args.splits,
         )
         if allocations is None:
-            return
+            return None
         result = sell_shares(holdings, args.ticker, args.shares, args.price)
         if result:
             ticker, shares_sold, sell_price = result
@@ -837,8 +1015,8 @@ def main(argv: Optional[List[str]] = None) -> None:
                 lot_allocations=_allocations_to_string(allocations) or None,
                 decision_id=args.decision_id,
             )
-    elif args.command == "list":
-        list_holdings(holdings)
+            return ticker
+    return None
 
 
 if __name__ == "__main__":

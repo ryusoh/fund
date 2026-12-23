@@ -486,3 +486,191 @@ class TestPostBuyInitiation:
         )
 
         assert called == ["CLS"]
+
+
+def test_explicit_link_round_trip_through_cli(tmp_path, monkeypatch):
+    import argparse
+
+    from scripts.analysis import decision_attribution as attribution
+    from scripts.commands import holdings as command
+
+    ledger = tmp_path / "trades.csv"
+    book = tmp_path / "book.json"
+    _ledger(ledger, [["01/01/2020", "Buy", "XYZ", "1", "100"]])
+    _holdings(book, {"XYZ": {"shares": "1", "average_price": "100"}})
+    analysis = tmp_path / "analysis"
+    analysis.mkdir()
+    config = {
+        "decision_journal": [{"date": "2021-01-01", "action": "ADD", "decision_id": "signal"}]
+    }
+    (analysis / "XYZ.json").write_text(json.dumps(config))
+    monkeypatch.setattr(mh, "DEFAULT_ANALYSIS_DIR", analysis)
+    parser = argparse.ArgumentParser()
+    command.add_parser(parser.add_subparsers())
+    args = parser.parse_args(
+        [
+            "holdings",
+            "--file",
+            str(book),
+            "--transactions",
+            str(ledger),
+            "buy",
+            "XYZ",
+            "2",
+            "110",
+            "--decision-id",
+            "signal",
+            "--extend-ledger",
+            "--fee",
+            "1.25",
+        ]
+    )
+    args.func(args)
+    rows = _read_rows(ledger)
+    assert rows[0] == FULL_HEADER + ["Decision ID"]
+    assert rows[1] == ["01/01/2020", "Buy", "XYZ", "1", "100"] + [""] * 5
+    assert rows[-1][-1] == "signal" and rows[-1][5] == "1.25"
+    assert json.loads(book.read_text())["XYZ"]["shares"] == "3"
+    fill = attribution.load_transactions_for_attribution(ledger, {}, tracked_symbols={"XYZ"})[-1]
+    assert (
+        attribution._match_fill_to_decision(
+            fill, *attribution._collect_journal_index({"XYZ": config})
+        )[1]
+        == "explicit"
+    )
+    before = (ledger.read_bytes(), book.read_bytes())
+    args.action = "sell"
+    with pytest.raises(ValueError, match="Decision ID"):
+        args.func(args)
+    assert before == (ledger.read_bytes(), book.read_bytes())
+
+
+def test_no_change_on_legacy_rejection_and_malformed_files(tmp_path):
+    ledger = tmp_path / "trades.csv"
+    book = tmp_path / "book.json"
+    _ledger(ledger, [])
+    _holdings(book, {})
+    cmd = [
+        "--file",
+        str(book),
+        "--transactions",
+        str(ledger),
+        "buy",
+        "ABC",
+        "1",
+        "10",
+        "--fee",
+        "1",
+    ]
+    before = (ledger.read_bytes(), book.read_bytes())
+    with pytest.raises(ValueError, match="legacy"):
+        mh.main(cmd)
+    assert before == (ledger.read_bytes(), book.read_bytes())
+    for content in ("Bad,Header\n", ",".join(BASE_HEADER) + "\n1,2\n"):
+        ledger.write_text(content)
+        with pytest.raises(ValueError, match="transactions"):
+            mh.main(cmd + ["--extend-ledger"])
+        assert ledger.read_text() == content and book.read_bytes() == before[1]
+    for data in ["bad", [{}]]:
+        book.write_text(json.dumps(data))
+        with pytest.raises(ValueError, match="holdings"):
+            mh.main(cmd)
+    cmd[3] = str(book)
+    with pytest.raises(ValueError, match="distinct"):
+        mh.main(cmd)
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_holdings_write_failure_rolls_back_ledger(tmp_path, monkeypatch, existing):
+    ledger = tmp_path / "trades.csv"
+    book = tmp_path / "book.json"
+    _holdings(book, {})
+    if existing:
+        _ledger(ledger, [])
+    before = (mh._contents(ledger), book.read_bytes())
+    replace = Path.replace
+
+    def fail_book(path, other):
+        if other == book:
+            raise OSError("test write failure")
+        return replace(path, other)
+
+    monkeypatch.setattr(Path, "replace", fail_book)
+    with pytest.raises(OSError, match="test write failure"):
+        mh.main(["--file", str(book), "--transactions", str(ledger), "buy", "XYZ", "1", "10"])
+    assert before == (mh._contents(ledger), book.read_bytes())
+
+
+def test_concurrent_ledger_edit_survives(tmp_path, monkeypatch):
+    ledger = tmp_path / "trades.csv"
+    book = tmp_path / "book.json"
+    _holdings(book, {})
+
+    def concurrent(args):
+        ledger.write_text("separate edit")
+        return "XYZ"
+
+    monkeypatch.setattr(mh, "_trade", concurrent)
+    with pytest.raises(ValueError, match="changed"):
+        mh.main(["--file", str(book), "--transactions", str(ledger), "buy", "XYZ", "1", "10"])
+    assert ledger.read_text() == "separate edit"
+
+
+def test_ledger_upgrade_preserves_existing_anchor_and_rejects_stale(tmp_path, monkeypatch, caplog):
+    from datetime import date
+
+    ledger = tmp_path / "transactions.csv"
+    book = tmp_path / "holdings.json"
+    splits = tmp_path / "splits.csv"
+    baseline = tmp_path / "holdings_baseline.json"
+    _splits(splits)
+    _holdings(book, {"XYZ": {"shares": "1", "average_price": "100"}})
+    _ledger(ledger, [["01/01/2020", "Buy", "XYZ", "1", "100"]])
+    original = reconcile.create_baseline(mh.load_holdings(book), ledger, splits, date(2020, 1, 1))
+    reconcile.save_baseline(original, baseline)
+    assert not reconcile.validate_baseline(original, ledger, splits)
+    argv = [
+        "--file",
+        str(book),
+        "--transactions",
+        str(ledger),
+        "--splits",
+        str(splits),
+        "buy",
+        "XYZ",
+        "1",
+        "110",
+        "--extend-ledger",
+    ]
+    before = ledger.read_bytes(), book.read_bytes(), baseline.read_bytes()
+    replace = Path.replace
+
+    def fail_book(path, other):
+        if other == book:
+            raise OSError("test write failure")
+        return replace(path, other)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", fail_book)
+        with pytest.raises(OSError, match="test write failure"):
+            mh.main(argv)
+    assert before == (ledger.read_bytes(), book.read_bytes(), baseline.read_bytes())
+    mh.main(argv)
+    assert "Baseline financial values are unchanged" in caplog.text
+    after = reconcile.load_baseline(baseline)
+    prefix = tmp_path / "prefix.csv"
+    prefix.write_bytes(b"".join(ledger.read_bytes().splitlines(keepends=True)[:-1]))
+    report = reconcile.reconcile_anchored(
+        reconcile.load_transactions(prefix), reconcile.load_splits(splits), after, prefix, splits
+    )
+    assert not reconcile.gate_issues(report)
+    assert not reconcile.validate_baseline(after, ledger, splits)
+    expected = reconcile.baseline_to_dict(original)
+    assert after.transactions.sha256 != original.transactions.sha256
+    expected["transactions"]["sha256"] = after.transactions.sha256
+    assert json.loads(baseline.read_text()) == expected
+    ledger.write_text(ledger.read_text().replace(",100,", ",200,"))
+    before = ledger.read_bytes(), book.read_bytes(), baseline.read_bytes()
+    with pytest.raises(ValueError, match="stale"):
+        mh.main(argv)
+    assert before == (ledger.read_bytes(), book.read_bytes(), baseline.read_bytes())
