@@ -47,21 +47,29 @@ def checks_green(checks: list[Row]) -> bool:
     return REQUIRED <= names
 
 
-def ready(pr: Row, owner: str, base: str) -> bool:
-    return (
+def readiness_hold(pr: Row, owner: str, base: str) -> str | None:
+    if not (
         pr["state"] == "OPEN"
         and not pr["isDraft"]
         and not pr["isCrossRepository"]
         and pr["author"]["login"] == owner
         and pr["headRefName"].startswith(("agent/", "codex/"))
         and pr["baseRefName"] == "main"
-        and pr["baseRefOid"] == base
-        and f'<!-- agent-merge: nonvisual {pr["headRefOid"]} -->' in pr["body"].splitlines()
-        and pr["mergeStateStatus"] == "CLEAN"
-        and not pr["reviewRequests"]
-        and pr["reviewDecision"] in ("", None, "APPROVED")
-        and checks_green(pr["statusCheckRollup"])
-    )
+    ):
+        return "outside the scope of automatic merge"
+    if pr["baseRefOid"] != base:
+        return "base changed since checkout"
+    if f'<!-- agent-merge: nonvisual {pr["headRefOid"]} -->' not in pr["body"].splitlines():
+        return "current commit not enrolled"
+    if pr["reviewRequests"]:
+        return "review requested"
+    if pr["reviewDecision"] not in ("", None, "APPROVED"):
+        return "review decision blocks merge"
+    if not checks_green(pr["statusCheckRollup"]):
+        return "checks missing, incomplete or unsuccessful"
+    if pr["mergeStateStatus"] != "CLEAN":
+        return "merge status is not clean"
+    return None
 
 
 def nonvisual(path: str) -> bool:
@@ -141,21 +149,31 @@ def codex_review(comments: list[Row], head: str) -> bool | None:
 def reviewed(
     reviews: list[Row], head: str, level: int, repo: str, comments: list[Row] | None = None
 ) -> bool:
+    return review_hold(reviews, head, level, repo, comments) is None
+
+
+def review_hold(
+    reviews: list[Row], head: str, level: int, repo: str, comments: list[Row] | None
+) -> str | None:
     decisions = {}
     for row in reviews:
         if row["state"] == "PENDING":
-            return False
+            return "pending review"
         if row["state"] in {"CHANGES_REQUESTED", "DISMISSED", "APPROVED"}:
             decisions[row["user"]["id"]] = row
     if any(r["state"] == "CHANGES_REQUESTED" for r in decisions.values()):
-        return False
+        return "changes requested"
     summary = codex_review(comments or [], head)
     if summary is False:
-        return False
-    return (level < 2 and summary is True) or any(
+        return "Codex review evidence is stale, incomplete or unresolved"
+    if (level < 2 and summary is True) or any(
         r["state"] == "APPROVED" and r["commit_id"] == head and authorized(repo, r["user"])
         for r in decisions.values()
-    )
+    ):
+        return None
+    if level >= 2:
+        return f"R{level} requires independent human approval on the current commit"
+    return "current commit needs Codex or human approval"
 
 
 def resolved(repo: str, number: int, head: str) -> bool:
@@ -190,35 +208,42 @@ def review_data(repo: str, number: int) -> tuple[list[Row], list[Row]]:
     return collect(f"pulls/{number}/reviews"), collect(f"issues/{number}/comments")
 
 
-def eligible_pr(repo: str, number: int, base: str) -> Row | None:
+def check_candidate(repo: str, number: int, base: str) -> Row | str:
+    """Return the verified PR or a public explanation without PR-supplied text."""
     owner = repo.split("/")[0]
     view = ("pr", "view", str(number), "--repo", repo, "--json", FIELDS)
     pr: Row = gh(*view)
-    if not ready(pr, owner, base):
-        return None
+
+    if reason := readiness_hold(pr, owner, base):
+        return reason
     head = pr["headRefOid"]
     url = f"repos/{repo}/pulls/{number}"
     files = gh("api", f"{url}/files?per_page=100")
     paths = {p for f in files for p in (f["filename"], f.get("previous_filename")) if p}
-    if not paths or len(files) != pr["changedFiles"] or not all(map(nonvisual, paths)):
-        return None
+    if not paths or len(files) != pr["changedFiles"]:
+        return "incomplete changed file list"
+    if not all(map(nonvisual, paths)):
+        return "file outside the nonvisual allowlist"
     reviews, comments = review_data(repo, number)
-    if not reviewed(reviews, head, max(map(risk, paths)), repo, comments):
-        return None
-    if not resolved(repo, number, head) or gh(*view) != pr:
-        return None
+    if reason := review_hold(reviews, head, max(map(risk, paths)), repo, comments):
+        return reason
+    if not resolved(repo, number, head):
+        return "could not verify current commit, green checks and resolved threads"
+    if gh(*view) != pr:
+        return "PR changed during verification"
     if review_data(repo, number) != (reviews, comments):
-        return None
+        return "reviews or comments changed during verification"
     return pr
 
 
 def attempt(repo: str, number: int, base: str) -> bool:
     try:
-        pr = eligible_pr(repo, number, base)
+        pr = check_candidate(repo, number, base)
     except (subprocess.CalledProcessError, json.JSONDecodeError) as error:
         print(f"::warning::Skipped #{number} after a GitHub read failed ({type(error).__name__})")
         return False
-    if pr is None:
+    if isinstance(pr, str):
+        print(f"Skipped #{number} — {pr}")
         return False
 
     # A failed response to PUT can still mean GitHub merged this PR.
