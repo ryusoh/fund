@@ -991,3 +991,53 @@ ties. Results show rank correlation and equal-weight excess returns relative
 to VT less the same cost assumption in each arm. Missing endpoints invalidate
 the cohort. Sparse coverage, overlapping periods and uniform costs limit
 inference. These diagnostics never set weights or change policy.
+
+### Prospective valuation learning
+
+Run `venv/bin/python -m scripts.analysis.valuation_cycle --round-trip-bps 25`
+once daily from the persistent main checkout after refreshing the screen.
+The cost is an illustrative assumption in basis points. The first eligible
+run of each UTC month fixes it for that cohort. This experiment runs in
+shadow mode. It never changes live valuation configs, risk policy or orders.
+
+Keep `.agents/state/valuation_learning/` private and backed up. Daily
+records contain the full replay inputs and model hashes. Monthly plans
+contain the feature coverage, exclusions, learned weights, per-name ranks
+and allocations. Outcomes retain paired entry and exit levels and the plan
+digest. Exclusive file creation prevents replacement on reruns. Digests
+detect accidental edits, without providing independent time certification.
+Only `latest.json` is replaced. It reports missing results, sample size,
+forecast calibration, parameter errors, driver reconciliation and explicit
+decision attribution. A nonzero exit indicates an input or scoring problem.
+Retry after restoring the source. Never fill a missing exit with the last
+quote. Use a new version and preserve old records when changing the rule.
+
+The broader experiment includes eligible screen names without a detailed
+scenario. It excludes rejected names, VT, the duplicate GOOGL listing when
+GOOG is eligible, missing positive forward multiples or operating margins,
+and groups of fewer than three. The market-wide bucket is heterogeneous.
+For each group, center fractional ranks of forward earnings yield, free cash
+flow yield, EBITDA/EV, operating margin, revenue growth and scenario CAGR
+on zero, with absent inputs neutral. A rank score of zero gives equal weight.
+Each sleeve allocates (1 + score) / eligible count, preserving the group's
+total weight. Compare the learned mix with a fixed equal-feature mix, the
+screen rank, single inputs and equal weighting. These research portfolios
+do not model trade capacity or guarantee point-in-time provider data.
+
+The outcome adapter requests daily USD adjusted closes for VT and the
+frozen names. Use the first available VT session strictly after registration
+and the first session on or after each 3, 6, 12 and 24 month anniversary.
+Only completed UTC days are eligible. Missing endpoints, unverified currencies
+or provider failures block the cohort. Adjusted closes are a total-return
+proxy. An unavailable delisting payout needs independent reconciliation.
+Subtract the same round-trip cost from each arm and also report double-cost
+excess versus VT. These are separate buy-and-hold portfolios.
+
+Only prior, fully observed, non-overlapping 12-month windows train the next
+plan. For each input start with one, add the sum of within-group rank
+correlations divided by the number of valid observations plus four, then
+normalize across inputs. Missing primary outcomes suspend adaptation.
+The other horizons are diagnostic. After five disjoint windows a review
+flag requires positive mean net differences against all four controls and
+positive mean stressed excess over VT. This is a triage heuristic. It does
+not establish statistical significance, independence or investability.
