@@ -22,14 +22,47 @@ Protect registered worktrees and worker branches first, including expired
 and failed assignments. Use `bin/agent cleanup <task> <number>` for accepted
 clean worktrees only. Preserve pending patches and foreign indexes.
 
+### Reconcile reservations
+
+Run this section independently after merges and when inspecting expired
+leases. Leave branches and worktrees in place. Check GitHub for the merged
+PR, its head and its squash on main. Never infer approval from a merge.
+
 After a confirmed squash, fetch and fast-forward a clean `main`. For standalone
 host assignments on `main` still in REVIEW, preview from the repository root
 with `python3 -m scripts.agents.retire <task> <full-squash-sha>`. Append
 `--also <task>` for each additional assignment in the same squash. The
-disjoint scopes must cover the entire commit and each patch must match.
+worker scopes must be disjoint and each patch must match. By default
+the named assignments must cover every changed path.
+
+If the coordinator added files or main advanced within a reviewed file,
+confirm the merged PR and squash SHA on GitHub. Include all worker
+handoffs. Fetch the original single-commit head with
+`git fetch origin refs/pull/<number>/head` if missing locally. Append
+`--pr <number>` to both preview and apply. This checks the upstream head,
+all claimed patches and overlapping reservations. Inspect any extra files.
+When the full delta differs, the changed paths and change types must match.
+Applying the original patch to the squash parent in a temporary index and
+merging the PR head into that parent must both reproduce the entire squash
+tree. Preserve the group if the head is unavailable or any check fails.
+
+For a standalone IN_PROGRESS host assignment delivered directly without a
+handoff, verify the complete squash, clean worker at the exact PR head,
+unchanged scope and absence of pending evidence. Choose the matching preview.
+
+- With a live lease, only the owner runs
+  `python3 -m scripts.agents.retire <task> <full-squash-sha> --pr <number> --own-worker`
+  from the assigned checkout. Avoid `release` for delivered work because it
+  requeues the assignment for another writer.
+- Other coordinators leave live leases alone. After expiry, inspect the
+  checkout and confirm the owner has stopped. Preview from main with
+  `python3 -m scripts.agents.retire <task> <full-squash-sha> --pr <number> --expired-worker`.
+
 On success, repeat with `--apply` to release all named reservations together.
 This records SKIPPED and keeps the worktrees, patches and review history.
 Preserve mismatches for inspection, including changes made during PR review.
+
+### Classify branches
 
 Classify every non-`main` branch (local or remote) into one bucket:
 
