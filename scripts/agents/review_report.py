@@ -122,9 +122,10 @@ def report(repo: Path, g: GateItem) -> Path:
     return page(g.title, body, path.with_suffix(".html"))
 
 
-def dashboard(repo: Path, states: dict[str, TaskState]) -> Path:
+def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]) -> Path:
     jobs = [(t.task_id, g) for t in states.values() for g in t.gates]
     done = [g for _, g in jobs if g.status == "DONE"]
+    observed = [g for _, g in jobs if g.outcome]
     first = sum(not g.repairs and not g.failures for g in done)
 
     def mean(values: list[float]) -> str:
@@ -137,18 +138,23 @@ def dashboard(repo: Path, states: dict[str, TaskState]) -> Path:
             "Mean delivery minutes": mean(
                 [(g.finished - g.started) / 60 for g in done if g.finished and g.started]
             ),
-            "Mean review minutes": mean([g.minutes for g in done if g.minutes is not None]),
-            "Mean cost (USD)": mean([g.cost for g in done if g.cost is not None]),
-            "Observed outcomes": str(sum(bool(g.outcome) for g in done)),
-            "Regressions / reverts": f"{sum(g.outcome=='defect' for g in done)} / {sum(g.outcome=='reverted' for g in done)}",
-            "False positives": str(sum(g.false_positives for g in done)),
+            "Mean review minutes": mean([g.minutes for g in observed if g.minutes is not None]),
+            "Mean cost (USD)": mean([g.cost for g in observed if g.cost is not None]),
+            "Delivered assignments": str(feedback["delivered"]),
+            "Outcome unknown": str(feedback["unknown"]),
+            "Gate failures / runs": f"{feedback['gate_failures']} / {feedback['gate_runs']}",
+            "Observed outcomes": str(len(observed)),
+            "Regressions / reverts": f"{sum(g.outcome=='defect' for g in observed)} / {sum(g.outcome=='reverted' for g in observed)}",
+            "False positives": str(sum(g.false_positives for g in observed)),
             "Repair rounds": str(sum(g.repairs for _, g in jobs)),
             "Blocked claims": str(sum(g.collisions for _, g in jobs)),
         }
     )
     log = wt.common(repo) / "fund-agents" / "events.jsonl"
     if log.exists():
-        events = [json.loads(line) for line in log.read_text().splitlines()]
+        from scripts.agents.registry import events as journal
+
+        events = [dict(e, kind=e["operation"]) for e in journal(repo) if e["kind"] == "offline"]
         trials = [e for e in events if e["kind"] == "trial"]
         summary += "<h2>Offline execution</h2>" + cards(
             {

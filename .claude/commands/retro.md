@@ -30,10 +30,12 @@ once, before final handoff. Workers pass evidence to the coordinator.
    things that cost tokens or caused back-and-forth: wrong guesses, missing
    context, repeated verification, commands you had to discover, knowledge you
    re-derived from scratch, edits that matched the wrong site. Quote concrete
-   moments — don't generalize. If `.agents/state/gate_telemetry.jsonl` exists,
-   inspect recent entries (`scripts/agents/gate_guard.py record`) for recurring
-   gate failures.
-   Check `bin/agent dashboard` for repeated repairs, regressions and reverts.
+   moments — don't generalize. Run `bin/agent feedback` to collect
+   delivery matches, gate telemetry across worktrees, and regression candidates.
+   Use `bin/agent feedback --events` for individual observations. Capture a
+   reproducible defect as a sanitized regression with good and bad controls.
+   Record measured outcomes for delivered changes using the procedure in
+   `docs/agents/feedback.md`. Leave missing cost, time and quality unknown.
    Reproduce a reported miss against both controls. An accepted patch can
    still fail a new behavioral check. Keep follow-up probes separate from
    the original score. Use `scripts/agents/history_trials.py` for historical

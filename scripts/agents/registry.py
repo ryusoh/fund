@@ -1,0 +1,193 @@
+"""Shared task snapshots and append-only observations, compatible with v1 writers."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+import time
+from contextlib import closing, contextmanager
+from dataclasses import asdict
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Iterator
+
+from scripts.agents import worktrees as wt
+from scripts.agents.work_orders import GateItem, TaskState
+
+ACTIVE = {"IN_PROGRESS", "REVIEW", "ESCALATED"}
+States = dict[str, TaskState]
+
+
+def initialize(db: sqlite3.Connection) -> None:
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version not in (0, 1):
+        raise ValueError("Unsupported task database version")
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='observations'").fetchone():
+        return
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("CREATE TABLE IF NOT EXISTS tasks(name TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+    db.execute("PRAGMA user_version=1")
+    db.execute("CREATE TABLE IF NOT EXISTS open_tasks(name TEXT PRIMARY KEY)")
+    # Legacy writers use INSERT OR REPLACE. Maintain the active index in SQLite.
+    db.execute("""CREATE VIEW IF NOT EXISTS pending_tasks AS
+        SELECT name FROM tasks WHERE EXISTS(
+        SELECT 1 FROM json_each(payload,'$.gates')
+        WHERE json_extract(value,'$.status') NOT IN ('DONE','SKIPPED'))""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS track_insert AFTER INSERT ON tasks BEGIN
+        DELETE FROM open_tasks WHERE name=new.name;
+        INSERT INTO open_tasks SELECT name FROM pending_tasks WHERE name=new.name;
+        END""")
+    db.execute("""CREATE TRIGGER IF NOT EXISTS track_update AFTER UPDATE ON tasks BEGIN
+        DELETE FROM open_tasks WHERE name=old.name;
+        INSERT INTO open_tasks SELECT name FROM pending_tasks WHERE name=new.name;
+        END""")
+    db.execute("INSERT OR IGNORE INTO open_tasks SELECT name FROM pending_tasks")
+    db.execute("""CREATE TABLE IF NOT EXISTS observations(
+        sequence INTEGER PRIMARY KEY, observed REAL NOT NULL,
+        kind TEXT NOT NULL, identity TEXT UNIQUE, payload TEXT NOT NULL)""")
+    db.execute("CREATE INDEX IF NOT EXISTS by_kind ON observations(kind,sequence)")
+    db.commit()
+
+
+@contextmanager
+def database(repo: Path) -> Iterator[sqlite3.Connection]:
+    directory = wt.common(repo) / "fund-agents"
+    directory.mkdir(exist_ok=True)
+    with closing(sqlite3.connect(directory / "registry.sqlite3", timeout=15)) as db, db:
+        initialize(db)
+        yield db
+
+
+def append(
+    db: sqlite3.Connection, kind: str, payload: dict[str, Any], key: str | None = None
+) -> None:
+    db.execute(
+        "INSERT INTO observations(observed,kind,identity,payload) VALUES (?,?,?,?) ON CONFLICT(identity) DO NOTHING",
+        (time.time(), kind, key, json.dumps(payload, allow_nan=False)),
+    )
+
+
+def events(repo: Path) -> list[dict[str, Any]]:
+    with database(repo) as db:
+        return [
+            dict(json.loads(raw), kind=kind, observed=ts, sequence=seq)
+            for seq, ts, kind, raw in db.execute(
+                "SELECT sequence,observed,kind,payload FROM observations ORDER BY sequence"
+            )
+        ]
+
+
+@lru_cache(maxsize=1)
+def harness_version() -> str:
+    root = Path(__file__).resolve().parents[2]
+    digest = hashlib.sha256()
+    for pattern in (
+        "AGENTS.md",
+        "scripts/agents/*.py",
+        ".agents/skills/*/SKILL.md",
+        ".agents/agents/*.md",
+        ".agents/rules/*.md",
+        ".agents/*.json",
+    ):
+        for path in sorted(root.glob(pattern)):
+            digest.update(str(path.relative_to(root)).encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def _record(db: sqlite3.Connection, task: TaskState, old: str, meta: dict[str, Any]) -> None:
+    previous = {g["number"]: g for g in json.loads(old)["gates"]} if old else {}
+    for gate in task.gates:
+        fields = asdict(gate)
+        prior = previous.get(gate.number, {})
+        if fields == prior:
+            continue
+        data = {
+            key: fields[key]
+            for key in (
+                "number",
+                "status",
+                "base",
+                "branch",
+                "digest",
+                "risk",
+                "started",
+                "submitted",
+                "finished",
+                "failures",
+                "repairs",
+                "collisions",
+                "attempts",
+                "commit",
+                "outcome",
+                "minutes",
+                "cost",
+                "false_positives",
+                "builder_image",
+                "reviewer_image",
+                "checker",
+            )
+        }
+        data.update(
+            task=task.task_id,
+            harness=harness_version(),
+            reviewed=bool(gate.reviewer),
+            approved=bool(gate.approval),
+            previous=prior.get("status"),
+        )
+        if "observation" in meta:
+            data["observation"] = meta["observation"]
+        if gate.token and gate.token != prior.get("token"):
+            data["reclaimed"] = bool(prior.get("token"))
+            for key in ("model", "reasoning", "strategy"):
+                data[key] = meta.get(key) or os.environ.get("FUND_AGENT_" + key.upper()) or None
+        append(db, "assignment", data)
+
+
+def _read(db: sqlite3.Connection, active: bool, task: str | None) -> dict[str, str]:
+    if not active:
+        return dict(db.execute("SELECT name,payload FROM tasks"))
+    return dict(
+        db.execute(
+            """SELECT name,payload FROM tasks WHERE name IN (SELECT name FROM open_tasks)
+           UNION SELECT name,payload FROM tasks WHERE name=?""",
+            (task,),
+        )
+    )
+
+
+def _decode(rows: dict[str, str]) -> States:
+    states = {}
+    for name, raw in rows.items():
+        record = json.loads(raw)
+        record["gates"] = [GateItem(**g) for g in record["gates"]]
+        state = TaskState(**record)
+        if state.task_id != name or not state.gates:
+            raise ValueError("Invalid task record")
+        states[name] = state
+    return states
+
+
+def snapshot(repo: Path, *, active: bool = False, task: str | None = None) -> States:
+    with database(repo) as db:
+        rows = _read(db, active, task)
+    return _decode(rows)
+
+
+@contextmanager
+def registry(
+    repo: Path, *, task: str | None = None, meta: dict[str, Any] | None = None
+) -> Iterator[States]:
+    """Reserve conflicting scopes atomically. A named transaction excludes archived peers."""
+    with database(repo) as db:
+        db.execute("BEGIN IMMEDIATE")
+        original = _read(db, task is not None, task)
+        states = _decode(original)
+        yield states
+        for name, state in states.items():
+            payload = json.dumps(asdict(state))
+            if payload != original.get(name):
+                db.execute("INSERT OR REPLACE INTO tasks VALUES (?,?)", (name, payload))
+                _record(db, state, original.get(name, ""), meta or {})

@@ -23,6 +23,7 @@ import json
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 DEFAULT_TELEMETRY_REL = Path(".agents") / "state" / "gate_telemetry.jsonl"
@@ -81,6 +82,17 @@ def record_gate_telemetry(
     }
     if wait_seconds is not None and run_seconds is not None:
         event.update(wait_seconds=wait_seconds, run_seconds=run_seconds)
+    if telemetry_path is None:
+        common = Path(
+            _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
+        )
+        shared = common / "fund-agents/gates.jsonl"
+        shared.parent.mkdir(exist_ok=True)
+        event["id"] = uuid.uuid4().hex
+        event["checkout"] = hashlib.sha256(str(repo.resolve()).encode()).hexdigest()
+        public = {k: v for k, v in event.items() if k != "reason"}
+        with shared.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(public, separators=(",", ":")) + "\n")
     with out_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(event, separators=(",", ":")) + "\n")
     return out_path

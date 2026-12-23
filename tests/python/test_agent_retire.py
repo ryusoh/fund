@@ -67,7 +67,8 @@ def test_preview_and_release_preserve_evidence(merged, monkeypatch, capsys):
     with harness.registry(repo) as states:
         after = states["sample"].gate(1)
         assert after.status == "SKIPPED" and commit in after.notes
-        assert replace(after, status="REVIEW", notes="") == g
+        assert after.commit == commit
+        assert replace(after, status="REVIEW", notes="", commit="") == g
         assert not harness.blocker(states, replace(g, status="PENDING"), set())
     assert wt.snapshot(g) == wt.patch_path(repo, g).read_bytes()
 

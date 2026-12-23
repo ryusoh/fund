@@ -1,0 +1,122 @@
+"""Evidence-based host routing. Approval and release policy live in review and release."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from typing import Any
+
+from scripts.agents import review
+from scripts.agents.registry import States
+
+Row = dict[str, Any]
+MIN_COMMITS = 3
+
+
+def queue(states: States) -> list[Row]:
+    """Group digest-pinned decisions by what still needs attention."""
+    waiting = []
+    for task in states.values():
+        for gate in task.gates:
+            if gate.status != "REVIEW":
+                continue
+            try:
+                review.ready(gate)
+            except ValueError as exc:
+                waiting.append(
+                    dict(
+                        task=task.task_id,
+                        number=gate.number,
+                        digest=gate.digest,
+                        risk=gate.risk,
+                        reason=str(exc),
+                        submitted=gate.submitted,
+                    )
+                )
+    return sorted(waiting, key=lambda row: (row["reason"], row["submitted"]))
+
+
+def profiles(rows: list[Row], risk: int, harness: str) -> list[Row]:
+    groups: dict[tuple[str, str, str], list[Row]] = defaultdict(list)
+    for row in rows:
+        if row["risk"] != risk or row["harness"] != harness:
+            continue
+        key = (row["model"], row["reasoning"], row["strategy"])
+        if (
+            all(key)
+            and key[2] in ("solo", "team")
+            and row["status"] in ("DONE", "SKIPPED", "FAILED")
+        ):
+            groups[key].append(row)
+    results = []
+    for (model, reasoning, strategy), samples in groups.items():
+        n = len(samples)
+        if len({r["commit"] for r in samples if r["commit"]}) < MIN_COMMITS:
+            continue
+        if any(
+            r.get("reversal")
+            or r["outcome"] != "clean"
+            or not r["commit"]
+            or r["elapsed"] is None
+            or r["minutes"] is None
+            or r["cost"] is None
+            for r in samples
+        ):
+            continue
+        results.append(
+            dict(
+                model=model,
+                reasoning=reasoning,
+                strategy=strategy,
+                samples=n,
+                mean_cost=sum(r["cost"] for r in samples) / n,
+                mean_review_minutes=sum(r["minutes"] for r in samples) / n,
+                mean_seconds=sum(r["elapsed"] for r in samples) / n,
+                repairs=sum(r["repairs"] + r["failures"] for r in samples) / n,
+            )
+        )
+    return sorted(
+        results,
+        key=lambda r: (r["repairs"], r["mean_review_minutes"], r["mean_cost"], r["mean_seconds"]),
+    )
+
+
+def route(rows: list[Row], paths: list[str], harness: str, limit: int) -> Row:
+    if limit < 1:
+        raise ValueError("Positive dispatch limit required")
+    risk = max(map(review.risk, paths))
+    options = profiles(rows, risk, harness)
+    chosen = options[0] if options else None
+    visual = bool(review.pages(paths))
+    regressions = sum(
+        r["risk"] == risk and r["harness"] == harness and r["outcome"] in ("defect", "reverted")
+        for r in rows
+    )
+    references = {
+        ".agents/rules/python-backend.md": (
+            "scripts/",
+            "tests/python/",
+            "schemas/",
+            "bin/",
+            "pyproject.toml",
+            "mypy.ini",
+        ),
+        ".agents/rules/frontend-js.md": ("js/", "tests/js/", "worker/", "package"),
+        ".agents/rules/git-and-prs.md": ("docs/", ".agents/", ".github/", "AGENTS.md"),
+        "docs/agents/feedback.md": ("scripts/agents/", "tests/python/test_agent"),
+    }
+    guides = [name for name, roots in references.items() if any(p.startswith(roots) for p in paths)]
+    if visual:
+        guides.append(".agents/rules/visual-ui.md")
+    return dict(
+        risk=risk,
+        guides=guides,
+        independent_review=risk >= 2,
+        recommend_extra_review=bool(regressions),
+        observed_regressions=regressions,
+        human_approval=risk == 3 or visual,
+        visual=visual,
+        profile=chosen,
+        eligible=options,
+        limit=min(limit, 4) if chosen and chosen["strategy"] == "team" else 1,
+        reason="Measured clean deliveries" if chosen else "Insufficient comparable outcomes",
+    )

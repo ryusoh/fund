@@ -260,11 +260,16 @@ def test_dependencies_and_setup_failure(repo, capsys, monkeypatch):
     assert run(repo, "skip", "demo", "--reason", "deferred") == 0
     assert run(repo, "skip", "demo", "9", "--reason", "unknown") == 1
 
+    assert run(repo, "start", "demo", "3", "--owner", "worker") == 1
+    assert run(repo, "reopen", "demo") == 0
+    assert run(repo, "reopen", "demo") == 1
+    assert run(repo, "reopen", "demo", "2") == 0
+
     def broken(*args):
         raise OSError("setup failed")
 
     monkeypatch.setattr(h.wt, "provision", broken)
-    assert run(repo, "start", "demo", "3", "--owner", "worker") == 1
+    assert run(repo, "start", "demo", "1", "--owner", "worker") == 1
     assert run(repo, "status", "demo") == 0
     assert "FAILED" in capsys.readouterr().out
 
