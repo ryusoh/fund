@@ -92,6 +92,13 @@ export function observePage(page, base, path, tool, runId = randomUUID()) {
             if (kind !== 'resource') {
                 const index = record.events.findIndex((e) => e.kind === 'resource');
                 if (index >= 0) record.events[index] = item;
+                else if (
+                    kind === 'navigation-error' &&
+                    !record.events.some((e) => e.kind === kind)
+                ) {
+                    // Navigation failure has no aggregate counter. Keep its first occurrence.
+                    record.events[record.events.length - 1] = item;
+                }
             }
         }
     }
