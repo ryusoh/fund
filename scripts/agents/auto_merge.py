@@ -5,12 +5,13 @@ import os
 import subprocess
 from typing import Any
 
+from scripts.agents.release import attributed_body
 from scripts.agents.review import risk
 
 FIELDS = (
     "state,isDraft,isCrossRepository,author,baseRefName,baseRefOid,headRefName,"
     "headRefOid,body,changedFiles,mergeStateStatus,reviewDecision,reviewRequests,"
-    "statusCheckRollup"
+    "statusCheckRollup,commits"
 )
 REQUIRED = {"web-ci", "page-smoke", "diff-coverage", "pr-title", "review", "audit"}
 THREADS = """
@@ -208,9 +209,19 @@ def attempt(repo: str, number: int, base: str) -> bool:
         return False
     if review_data(repo, number) != (reviews, comments):
         return False
-    result = gh(
-        "api", "--method", "PUT", f"{url}/merge", "-f", "merge_method=squash", "-f", f"sha={head}"
-    )
+    command = [
+        "api",
+        "--method",
+        "PUT",
+        f"{url}/merge",
+        "-f",
+        "merge_method=squash",
+        "-f",
+        f"sha={head}",
+    ]
+    if body := attributed_body(pr):
+        command.extend(["-f", "commit_message=" + body])
+    result = gh(*command)
     if not result["merged"]:
         raise RuntimeError(f"Merge rejected for #{number}")
     print(f"Merged #{number} at {result['sha']}")

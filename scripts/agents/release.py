@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from scripts.agents import worktrees as wt
 from scripts.agents.review import risk
@@ -55,6 +56,28 @@ def approved(repo: Path, pr: int, head: str) -> bool:
     ) and not any(row["state"] == "CHANGES_REQUESTED" for row in latest.values())
 
 
+def attributed_body(pr: dict[str, Any]) -> str:
+    """Keep the single reviewed commit's body when Git recognizes agent attribution."""
+    commits = pr.get("commits", [])
+    if len(commits) != 1 or commits[0]["oid"] != pr["headRefOid"]:
+        return ""
+    body: str = commits[0]["messageBody"]
+    if not body:
+        return ""
+    trailers = subprocess.run(
+        ["git", "interpret-trailers", "--parse", "--no-divider"],
+        input="Subject\n\n" + body,
+        text=True,
+        capture_output=True,
+        check=True,
+    ).stdout
+    for line in trailers.splitlines():
+        key, _, value = line.partition(":")
+        if key.casefold() == "agent-authored" and value.strip():
+            return body
+    return ""
+
+
 def merge(
     repo: Path, states: dict[str, TaskState], g: GateItem, pr: int, authorized_head: str
 ) -> None:
@@ -67,7 +90,7 @@ def merge(
         or not g.approval
     ):
         raise ValueError("Insufficient reviewed R0 history or missing consent")
-    fields = "baseRefName,baseRefOid,headRefOid,isDraft,state,reviewDecision,mergeStateStatus,isCrossRepository"
+    fields = "baseRefName,baseRefOid,headRefOid,isDraft,state,reviewDecision,mergeStateStatus,isCrossRepository,commits"
     data = json.loads(
         subprocess.check_output(["gh", "pr", "view", str(pr), "--json", fields], cwd=repo)
     )
@@ -100,11 +123,10 @@ def merge(
         c["bucket"] != "pass" for c in checks
     ):
         raise ValueError("Missing or unsuccessful checks")
-    subprocess.run(
-        ["gh", "pr", "merge", str(pr), "--squash", "--match-head-commit", head],
-        cwd=repo,
-        check=True,
-    )
+    command = ["gh", "pr", "merge", str(pr), "--squash", "--match-head-commit", head]
+    if body := attributed_body(data):
+        command.append("--body=" + body)
+    subprocess.run(command, cwd=repo, check=True)
 
 
 if __name__ == "__main__":
