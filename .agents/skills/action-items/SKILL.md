@@ -59,7 +59,11 @@ Replace or extend the doc's action-items section with:
 
 Use a heading `### Work Order 1: Title [low]` and separate Markdown bullets
 `- **Files:**`, `- **Find:**`, `- **Change:**`, `- **Accept:**` and `- **Verify:**`.
-State observable outcomes under Accept. Use one exact argument vector in
+State observable outcomes under Accept for each caller. For a CLI with a
+callable API, specify what the function returns or raises separately from the
+process exit status and the output allowed on stdout and stderr. Include
+a failure check with fallback data present when callers parse stdout.
+Use one exact argument vector in
 Verify for the final check, without pipes or chaining. Keep additional
 checks in the preamble. Include a failure case that discriminates the
 old behavior from the requested behavior. List

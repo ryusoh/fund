@@ -313,6 +313,53 @@ Only the ticker probe passed on the repaired team submission. The study
 used one repetition and only the team received review. It cannot isolate
 the effect of parallelism or establish a general routing advantage.
 
+### Repeating the full-module replay
+
+Two further rounds repeated the same assignments, source versions, image
+and original suites with fresh writers and reviewers. The table includes
+the first round above. Each round had six sessions. A suite counts once
+only when every test passes. The final two columns count the two later
+probes separately. Those probes were exploratory in the first round and
+fixed before the next two.
+
+| Workflow               | Complete original suites | `NASDAQ-PK` | Offline stdout |
+| ---------------------- | ------------------------ | ----------- | -------------- |
+| Direct writer          | 6/9                      | 2/3         | 0/3            |
+| Sequential worktrees   | 6/9                      | 0/3         | 0/3            |
+| Parallel before review | 5/9                      | 0/3         | 0/3            |
+| Parallel after repair  | 6/9                      | 3/3         | 0/3            |
+
+Every reviewer initially raised a ticker finding that also failed on
+the historical controls. After the coordinator supplied that evidence,
+each reviewer withdrew the regression claim and identified the prefix
+regression. All three repairs restored the prefix. This measures review
+with a baseline challenge. Only the parallel workflow received one.
+For ambiguous class and exchange suffixes such as `-N`, the original
+parser already lost information on a second normalization. Reproducing
+that loss establishes a separate design question about precedence.
+
+### Separating callable and process requirements
+
+Six additional writers each attempted only the PR history task. Three
+received the original wording. Three received the same wording plus an
+explicit requirement for `main(argv)` to raise `SystemExit(2)`, the process
+to exit 2 and all offline output to go to stderr. The order within each
+pair alternated. Each writer used a fresh fixture. The original 14 tests
+and the additional process test ran separately.
+
+All three original assignments passed eight of the 14 tests and failed
+the process probe. All three explicit assignments passed all 14 and
+the probe. One explicit submission hit two Docker timeouts before a
+fresh grading invocation succeeded with the same frozen input digest.
+No writer resubmitted. No billing or human review times were available.
+
+**Decision.** The [work-order skill](../../.agents/skills/action-items/SKILL.md)
+now separates failure signaling for each caller and asks for a check
+with fallback data present. This change helped on one historical task
+whose missing requirements were already known. The experiment supplied
+both requirements together. It cannot attribute the improvement to one
+sentence or estimate the effect on unrelated tasks.
+
 ### Blind review and repair on 2026-12-23 UTC
 
 Six fresh Codex sessions reviewed two modules each with the same contracts
