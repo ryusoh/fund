@@ -3,6 +3,10 @@
 Curated documentation hub for the Fund dashboard, data/valuation pipelines, and
 agentic tooling.
 
+Working across checkouts? Run `./siblings` from the repository root for Git
+status across all four repos. See [sibling commands](operations/cli-commands.md#sibling-checkouts)
+for setup, search and verification.
+
 ## Documentation architecture
 
 `make docs-check` (`scripts/agents/doc_structure.py`) enforces the layout below:
