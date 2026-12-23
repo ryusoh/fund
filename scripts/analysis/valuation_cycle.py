@@ -1,0 +1,183 @@
+"""Run daily private valuation research without updating live configs or orders."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import tempfile
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from scripts.analysis import valuation_learning as model
+from scripts.analysis import valuation_outcomes as outcomes
+from scripts.analysis import valuation_replay as replay
+from scripts.analysis.calibration_report import build_calibration_report
+from scripts.analysis.decision_attribution import analyze_decision_attribution
+from scripts.analysis.rolling_origin_evaluation import build_report
+from scripts.analysis.valuation_learning import Row
+
+
+def _read(path: Path) -> Row:
+    record: Row = json.loads(path.read_text())
+    if replay._hash(record["snapshot"]) != record["digest"]:
+        raise ValueError(f"Digest mismatch: {path.name}")
+    return record
+
+
+def _save(path: Path, snapshot: Row, *, replace: bool = False) -> Row:
+    """Publish a complete record atomically. Only the latest report can be replaced."""
+    path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        temp = Path(folder) / "record"
+        temp.write_text(
+            json.dumps({"digest": replay._hash(snapshot), "snapshot": snapshot}, allow_nan=False)
+        )
+        if replace:
+            temp.replace(path)
+        else:
+            try:
+                os.link(temp, path)
+            except FileExistsError:
+                pass
+    return _read(path)
+
+
+def _daily(data: Path, state: Path, now: datetime) -> Row:
+    path = state / "daily" / f"{now.date()}.json"
+    if path.exists():
+        return _read(path)
+    with tempfile.TemporaryDirectory(dir=state) as folder:
+        raw = _read(replay.capture(data, Path(folder), now))["snapshot"]
+        generated = datetime.fromisoformat(raw["screen"]["generatedAt"])
+        if generated.tzinfo is None or generated > now:
+            raise ValueError("Future screen")
+        for symbol, config in raw["configs"].items():
+            stamp = config.get("market", {}).get("marketDataUpdatedAt")
+            if stamp and symbol in raw["signals"]:
+                instant = datetime.fromisoformat(stamp)
+                if instant.tzinfo is None or instant > now:
+                    raw["signals"][symbol]["forecast"] = None
+        return _save(path, raw)
+
+
+def _history(state: Path, day: date, provider: outcomes.Provider) -> tuple[list[Row], Row]:
+    history = []
+    gaps: Row = {}
+    for file in sorted((state / "plans").glob("*.json")):
+        plan = _read(file)
+        frozen = plan["snapshot"]
+        daily = state / "daily" / (frozen["registeredAt"][:10] + ".json")
+        if frozen["dailyDigest"] != _read(daily)["digest"] or frozen["version"] != model.VERSION:
+            raise ValueError("Incompatible or missing training vintage")
+        for months in model.HORIZONS:
+            key = f"{file.stem}-{months}m"
+            path = state / "outcomes" / (key + ".json")
+            if not path.exists():
+                try:
+                    result = outcomes.settle(frozen, plan["digest"], months, day, provider)
+                except ValueError as error:
+                    result = {"status": "incomplete", "reason": str(error)}
+                if result["status"] != "scored":
+                    if result["status"] != "pending":
+                        gaps[key] = result
+                    continue
+                _save(path, result)
+            row = _read(path)["snapshot"]
+            if row["planDigest"] != plan["digest"] or row["months"] != months:
+                raise ValueError("Outcome linked to wrong plan")
+            history.append(row)
+    return history, gaps
+
+
+def diagnostics(root: Path, day: date) -> Row:
+    data = root / "data"
+    calibration = build_calibration_report(
+        analysis_dir=data / "analysis", root_data_dir=data, as_of=day
+    )
+    decisions = analyze_decision_attribution(analysis_dir=data / "analysis", root_data_dir=data)
+    registry = json.loads((root / "docs/research/parameter-evaluations.json").read_text())
+    parameters = build_report(registry, as_of=day)
+    return {
+        "calibration": calibration["portfolio"],
+        "excludedResolutions": calibration["excludedResolutions"],
+        "drivers": calibration["driverReconciliation"],
+        "fillCounts": {k: v["count"] for k, v in decisions["byMatchMode"].items()},
+        "selection": decisions["summary"],
+        "parameters": parameters["statusCounts"],
+        "parameterErrors": parameters["metrics"],
+    }
+
+
+def run(
+    root: Path,
+    state: Path,
+    now: datetime,
+    cost_bps: float,
+    provider: outcomes.Provider = outcomes.adjusted,
+) -> Row:
+    if now.tzinfo is None:
+        raise ValueError("Expected a timezone-aware clock")
+    now = now.astimezone(timezone.utc)
+    day = now.date()
+    state.mkdir(mode=0o700, parents=True, exist_ok=True)
+    history, gaps = _history(state, day, provider)
+    blocked = any(key.endswith(f"-{model.PRIMARY}m") for key in gaps)
+    report: Row = {
+        "asOf": now.isoformat(),
+        "gaps": gaps,
+        "assessment": model.assessment(history, day),
+        "scored": {str(h): sum(r["months"] == h for r in history) for h in model.HORIZONS},
+    }
+    if blocked:
+        report["assessment"]["status"] = "incomplete primary outcomes"
+    try:
+        daily = _daily(root / "data", state, now)
+    except ValueError as exc:
+        report["captureError"] = str(exc)
+    else:
+        monthly = state / "plans" / (day.isoformat()[:7] + ".json")
+        if not monthly.exists():
+            proposed = model.plan(daily["snapshot"], [] if blocked else history, cost_bps)
+            proposed["dailyDigest"] = daily["digest"]
+            if proposed["rows"]:
+                _save(monthly, proposed)
+            else:
+                report["captureError"] = "insufficient peers"
+        if monthly.exists():
+            saved = _read(monthly)
+            frozen = saved["snapshot"]
+            report["plan"] = {
+                "digest": saved["digest"],
+                "size": len(frozen["rows"]),
+                **{
+                    k: frozen[k]
+                    for k in (
+                        "registeredAt",
+                        "training",
+                        "coverage",
+                        "weights",
+                        "roundTripBps",
+                        "excluded",
+                    )
+                },
+            }
+    report["evidence"] = diagnostics(root, day)
+    _save(state / "latest.json", report, replace=True)
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--round-trip-bps", required=True, type=float)
+    args = parser.parse_args()
+    root = replay.ROOT
+    state = root / ".agents/state/valuation_learning"
+    report = run(root, state, datetime.now(timezone.utc), args.round_trip_bps)
+    print(json.dumps({k: v for k, v in report.items() if k != "evidence"}, indent=2))
+    if report["gaps"] or report.get("captureError"):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
