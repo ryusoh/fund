@@ -168,6 +168,31 @@ async function swipeLeft(page) {
     }
 }
 
+/** Dispatch the reverse touch swipe that returns to the previous carousel view. */
+async function swipeRight(page) {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        const y = Math.round(VIEWPORT.height * 0.5);
+        const startX = Math.round(VIEWPORT.width * 0.15);
+        const endX = Math.round(VIEWPORT.width * 0.87);
+        const steps = 6;
+        await cdp.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [{ x: startX, y, id: 1 }],
+        });
+        for (let i = 1; i <= steps; i += 1) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x: startX + ((endX - startX) * i) / steps, y, id: 1 }],
+            });
+            await sleep(16);
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+        await cdp.detach();
+    }
+}
+
 async function waitForChartRender(page, timeoutMs = 4000) {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -215,6 +240,13 @@ async function readActiveChart(page) {
     return page.evaluate(async () => {
         const { transactionState } = await import('/js/transactions/state.js');
         return transactionState.activeChart;
+    });
+}
+
+async function readChartDateRange(page) {
+    return page.evaluate(async () => {
+        const { transactionState } = await import('/js/transactions/state.js');
+        return { ...transactionState.chartDateRange };
     });
 }
 
@@ -355,6 +387,26 @@ async function checkValuationTouchParity(page, symbol, errors) {
         await openTickerValuation(ticker, { horizonMode: '2y' });
     }, symbol);
     await sleep(150);
+
+    // Real YTD round trip: last valuation -> Balance -> last valuation. The
+    // carousel's independent plot and valuation states must not overwrite one another.
+    await swipeLeft(page);
+    await sleep(500);
+    const ytdRange = { from: `${new Date().getFullYear()}-01-01`, to: null };
+    await page.evaluate(async (range) => {
+        const { setChartDateRange } = await import('/js/transactions/state.js');
+        const { updateContextYearFromRange } =
+            await import('/js/transactions/terminal/dateUtils.js');
+        setChartDateRange(range);
+        updateContextYearFromRange(range);
+    }, ytdRange);
+    await swipeRight(page);
+    await sleep(500);
+    const enteredFromYtd = await readValuationState(page);
+    if (enteredFromYtd.active !== symbol || enteredFromYtd.horizon !== '2y') {
+        failures.push('swipe from YTD did not open the expected valuation at its own 2y horizon');
+    }
+
     const canvas = await page.locator('#decisionChartCanvas').boundingBox();
     if (!canvas) {
         console.log('FAIL valuation interaction parity — decision canvas has no layout box');
@@ -421,8 +473,15 @@ async function checkValuationTouchParity(page, symbol, errors) {
     await sleep(500);
     const swiped = await readValuationState(page);
     const activeChart = await readActiveChart(page);
+    const returnedRange = await readChartDateRange(page);
     if (swiped.analysisVisible || swiped.plotHidden || activeChart !== 'contribution') {
         failures.push('ordinary swipe did not wrap to the first plot chart at full horizon');
+    }
+    const ytdPreserved = returnedRange.from === ytdRange.from && returnedRange.to === ytdRange.to;
+    if (!ytdPreserved) {
+        failures.push(
+            `YTD did not survive the valuation round trip: ${JSON.stringify(returnedRange)}`
+        );
     }
     for (const message of errors.filter((text) => !text.includes('Failed to load resource'))) {
         failures.push(`page error: ${message}`);
@@ -433,6 +492,7 @@ async function checkValuationTouchParity(page, symbol, errors) {
             horizons: [full.horizon, returned.horizon, twoYear.horizon, beforeSwipe.horizon],
             longPressLabels: [labelsHidden.showLabels, labelsRestored.showLabels],
             swipeTarget: activeChart,
+            ytdPreserved,
         })}${failures.length ? ` — ${failures.join('; ')}` : ''}`
     );
     return failures;
