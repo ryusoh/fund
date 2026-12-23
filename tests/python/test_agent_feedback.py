@@ -186,3 +186,30 @@ def test_record_later_reversal_without_changing_outcome(tmp_path, gate):
         found = feedback.collect(tmp_path, states, report)["regression_candidates"]
         assert len(found) == 1 and found[0]["reversal"] == "inverse" and found[0]["outcome"] is None
     assert sum(r["kind"] == "reversal" for r in registry.events(tmp_path)) == 1
+
+
+def test_dashboard_shows_exact_inverse_separately_from_outcome(tmp_path, gate, capsys):
+    delivered = commit(tmp_path, "new", extra=True)
+    inverse = commit(tmp_path, "base")
+    for outcome, repairs in [("", 0), ("clean", 2), ("reverted", 1)]:
+        with registry.registry(tmp_path) as states:
+            item = replace(gate, status="SKIPPED", outcome=outcome, repairs=repairs)
+            states["job"] = TaskState("job", "", [item])
+        assert invoke(tmp_path, "dashboard") == 0
+        html = Path(capsys.readouterr().out.strip()).read_text()
+        assert html.count("job/1 ·") == 1
+        assert f"job/1 · {outcome or 'outcome unknown'}" in html
+        assert f"Delivered {delivered}" in html and f"Exact inverse {inverse}" in html
+        if repairs:
+            assert f"Repair rounds {repairs}" in html
+        assert registry.snapshot(tmp_path)["job"].gate(1).outcome == outcome
+
+
+def test_dashboard_repair_without_delivery_keeps_patch_reference(tmp_path, gate):
+    from scripts.agents import review_report
+
+    states = {"job": TaskState("job", "", [replace(gate, repairs=2, digest="<patch>")])}
+    summary = feedback.summary(tmp_path, states)
+    html = review_report.dashboard(tmp_path, states, summary).read_text()
+    assert "Repair rounds 2" in html and "Patch &lt;patch&gt;" in html
+    assert "Exact inverse" not in html and "<patch>" not in html

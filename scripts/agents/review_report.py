@@ -179,16 +179,22 @@ def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]
                     "Missed cases": ", ".join(missed) or "None",
                 }
             )
-    candidates = [
-        f"{name}/{g.number} · {g.outcome or 'repeated repairs'} · {g.commit or g.digest}"
-        for name, g in jobs
-        if g.outcome in {"reverted", "defect"} or g.repairs >= 2
-    ]
+    candidates = []
+    for row in feedback["regression_candidates"]:
+        task, number = row["task"], row["number"]
+        lines = [f"{task}/{number} · {row['outcome'] or 'outcome unknown'}"]
+        if row["repairs"]:
+            lines.append(f"Repair rounds {row['repairs']}")
+        if row["commit"]:
+            lines.append(f"Delivered {row['commit']}")
+        elif digest := states[task].gate(number).digest:
+            lines.append(f"Patch {digest}")
+        if row["reversal"]:
+            lines.append(f"Exact inverse {row['reversal']}")
+        candidates.append("\n".join(lines))
     if candidates:
         summary += (
-            "<h2>Regression cases to capture</h2><pre>"
-            + escape(chr(10).join(candidates))
-            + "</pre>"
+            "<h2>Regression cases to capture</h2><pre>" + escape("\n\n".join(candidates)) + "</pre>"
         )
     rows = "".join(
         f'<tr><th scope="row">{escape(name)} / {g.number}</th><td>{escape(g.status)}</td><td>{escape(g.owner)}</td><td>{g.failures}</td><td>{g.repairs}</td></tr>'
