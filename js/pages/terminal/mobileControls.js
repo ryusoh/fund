@@ -44,13 +44,13 @@ const ALL_CHARTS = [
 const LONG_PRESS_DELAY_MS = 500;
 const LONG_PRESS_MOVE_SLOP_PX = 10;
 
-async function openValuationView(symbol) {
+async function openValuationView(symbol, horizonMode) {
     const { openTickerValuation } = await import('@js/transactions/terminal/handlers/analysis.js');
-    return openTickerValuation(symbol);
+    return openTickerValuation(symbol, horizonMode ? { horizonMode } : {});
 }
 
 /**
- * @param {{ chartManager?: any; openValuation?: (symbol: string) => Promise<any> }} [options]
+ * @param {{ chartManager?: any; openValuation?: (symbol: string, horizonMode?: 'full') => Promise<any> }} [options]
  */
 export function initMobileControls({ chartManager, openValuation } = {}) {
     const container = document.querySelector('.transaction-container');
@@ -201,7 +201,12 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
                 // The plot canvas is not the active surface: stop its glow loop
                 // and let the valuation pane (DOM + its own canvas) take over.
                 setActiveChart(null);
-                await renderValuation(chart.symbol);
+                const range = transactionState.chartDateRange;
+                if (!range?.from && !range?.to) {
+                    await renderValuation(chart.symbol, 'full');
+                } else {
+                    await renderValuation(chart.symbol);
+                }
                 if (sequence !== switchSequence) {
                     return;
                 }
@@ -219,6 +224,17 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
             adjustMobilePanels();
             animateIncomingSurface(getSwipeSurface('plot'), direction);
         });
+    }
+
+    function syncVisiblePlotChart() {
+        const activeIndex = charts.findIndex(
+            (chart) => chart.kind !== 'valuation' && chart.key === transactionState.activeChart
+        );
+        if (activeIndex >= 0 && activeIndex !== currentChartIndex) {
+            currentChartIndex = activeIndex;
+            // Cancel a pending render from the stale internal position.
+            switchSequence += 1;
+        }
     }
 
     function nextChart() {
@@ -515,6 +531,9 @@ export function initMobileControls({ chartManager, openValuation } = {}) {
             'touchstart',
             (event) => {
                 gestureSource = source;
+                if (source === 'plot') {
+                    syncVisiblePlotChart();
+                }
                 handleTouchStart(event);
             },
             { passive: true }

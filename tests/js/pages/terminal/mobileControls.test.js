@@ -1,6 +1,7 @@
 /* global jest */
 
 const mockTransactionState = {
+    activeChart: 'contribution',
     chartDateRange: { from: '2024-01-01', to: null },
     showChartLabels: true,
 };
@@ -17,7 +18,9 @@ const mockCrosshairState = {
 
 jest.mock('../../../../js/transactions/state.js', () => ({
     transactionState: mockTransactionState,
-    setActiveChart: jest.fn(),
+    setActiveChart: jest.fn((chart) => {
+        mockTransactionState.activeChart = chart;
+    }),
     setChartDateRange: jest.fn((range) => {
         mockTransactionState.chartDateRange = range;
     }),
@@ -82,6 +85,7 @@ describe('mobileControls', () => {
     beforeEach(() => {
         jest.resetModules();
         jest.clearAllMocks();
+        mockTransactionState.activeChart = 'contribution';
         mockTransactionState.chartDateRange = { from: '2024-01-01', to: null };
         mockTransactionState.showChartLabels = true;
         mockCrosshairState.active = false;
@@ -136,6 +140,22 @@ describe('mobileControls', () => {
         await flushMicrotasks();
 
         expect(setActiveChart).toHaveBeenCalledWith('beta');
+    });
+
+    test('an externally opened Balance chart synchronizes the next swipe from its visible position', async () => {
+        const chartManager = { update: jest.fn() };
+        const controller = initMobileControls({ chartManager });
+        const section = document.getElementById('runningAmountSection');
+
+        controller.switchToChart(17); // Volatility internally.
+        await flushMicrotasks();
+        setActiveChart('contribution'); // External UI opens Balance directly.
+
+        swipe(section, { fromX: 150, toX: 90 });
+        await flushMicrotasks();
+
+        expect(controller.getCurrentChart().key).toBe('performance');
+        expect(setActiveChart).toHaveBeenLastCalledWith('performance');
     });
 
     test('vertical swipe or small gestures do not switch charts', async () => {
@@ -222,7 +242,11 @@ describe('mobileControls', () => {
             await flushMicrotasks();
 
             expect(controller.getCurrentChart().key).toBe('valuation:GOOG');
-            expect(openValuation).toHaveBeenCalledWith('GOOG');
+            if (range.from === null && range.to === null) {
+                expect(openValuation).toHaveBeenCalledWith('GOOG', 'full');
+            } else {
+                expect(openValuation).toHaveBeenCalledWith('GOOG');
+            }
             expect(mockTransactionState.chartDateRange).toEqual(range);
 
             swipe(analysis, { fromX: 90, toX: 160 });

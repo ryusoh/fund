@@ -22,7 +22,8 @@
  * watchlist (computed from `data/analysis/index.json` + `data/holdings_details.json`,
  * not from the app). The final valuation view also exercises real CDP discrete
  * horizon gestures, long-press label toggles at both horizons, all eight plot
- * range × valuation horizon round trips, and ordinary swipe navigation.
+ * range × prior valuation horizon round trips, immediate external-Balance swipe
+ * synchronization, and ordinary swipe navigation.
  * `--only` skips valuation passes.
  *
  * A chart that paints nothing because a `/data/` request 404ed is reported as
@@ -412,7 +413,7 @@ async function checkGestureDrivenFullRoundTrip(page, symbol) {
     const entered = await readValuationState(page);
     if (
         entered.active !== symbol ||
-        entered.horizon !== '2y' ||
+        entered.horizon !== 'full' ||
         (await readChartDateRange(page)).from !== null
     ) {
         failures.push('real swipe from full did not enter the expected valuation state');
@@ -454,7 +455,53 @@ async function checkGestureDrivenFullRoundTrip(page, symbol) {
     return failures;
 }
 
-/** Every plot range × valuation horizon must survive a real two-way carousel trip. */
+/** Externally opened plots must determine the very next swipe, with no settling delay. */
+async function checkExternalBalanceImmediateSwipe(page) {
+    const failures = [];
+    const attempts = 5;
+    const activateExternalPlot = async (chart) => {
+        await page.evaluate(async (chartKey) => {
+            const { setActiveChart } = await import('/js/transactions/state.js');
+            const { showOnlyTerminalPane } = await import('/js/transactions/paneVisibility.js');
+            setActiveChart(chartKey);
+            showOnlyTerminalPane('plot');
+        }, chart);
+    };
+
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+        // Start each repetition at Beta, then move the internal carousel index
+        // to Volatility before an external path opens Balance directly.
+        await activateExternalPlot('beta');
+        await swipeRight(page);
+        await sleep(150);
+        if ((await readActiveChart(page)) !== 'volatility') {
+            failures.push(`attempt ${attempt + 1}: could not align the carousel to Volatility`);
+            continue;
+        }
+
+        await activateExternalPlot('contribution');
+        await swipeLeft(page);
+        await sleep(150);
+        const active = await readActiveChart(page);
+        if (active !== 'performance') {
+            failures.push(
+                `attempt ${attempt + 1}: external Balance then immediate left swipe showed ${active}`
+            );
+        }
+    }
+
+    // The valuation pass begins with a left swipe; this external activation also
+    // verifies that its touch start synchronizes from Beta before advancing.
+    await activateExternalPlot('beta');
+    console.log(
+        `${failures.length === 0 ? 'PASS' : 'FAIL'} external Balance immediate-swipe resynchronization ${
+            attempts - failures.length
+        }/${attempts}${failures.length ? ` — ${failures.join('; ')}` : ''}`
+    );
+    return failures;
+}
+
+/** Every plot range × prior valuation horizon gets a real two-way carousel trip. */
 async function checkCrossChartStateMatrix(page, symbol) {
     const rangeCases = await page.evaluate(async () => {
         const { INITIAL_CHART_DATE_RANGE } = await import('/js/config.js');
@@ -478,8 +525,9 @@ async function checkCrossChartStateMatrix(page, symbol) {
     }
 
     for (const { name, range } of rangeCases) {
-        for (const horizon of ['full', '2y']) {
-            const label = `${name} ↔ valuation ${horizon}`;
+        for (const priorHorizon of ['full', '2y']) {
+            const expectedEntryHorizon = name === 'all-time/full' ? 'full' : priorHorizon;
+            const label = `${name} + prior valuation ${priorHorizon} → valuation ${expectedEntryHorizon}`;
             const caseFailures = [];
             await page.evaluate(
                 async ({ ticker, horizonMode, plotRange }) => {
@@ -497,7 +545,7 @@ async function checkCrossChartStateMatrix(page, symbol) {
                     setActiveChart('contribution');
                     showOnlyTerminalPane('plot');
                 },
-                { ticker: symbol, horizonMode: horizon, plotRange: range }
+                { ticker: symbol, horizonMode: priorHorizon, plotRange: range }
             );
             await sleep(150);
 
@@ -507,7 +555,7 @@ async function checkCrossChartStateMatrix(page, symbol) {
             const rangeDuring = await readChartDateRange(page);
             if (
                 entered.active !== symbol ||
-                entered.horizon !== horizon ||
+                entered.horizon !== expectedEntryHorizon ||
                 !entered.analysisVisible ||
                 !entered.plotHidden
             ) {
@@ -825,6 +873,7 @@ async function main() {
 
         // --- Per-ticker valuation tail (holdings first, watchlist after) ---
         if (!opts.only) {
+            failures += (await checkExternalBalanceImmediateSwipe(page)).length;
             const expectedOrder = await readExpectedValuationSymbols(base);
             const symbols = expectedOrder.length > 0 ? await waitForValuationSymbols(page) : [];
             if (expectedOrder.length === 0) {

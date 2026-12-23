@@ -50,23 +50,24 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       gesture; boundary gestures are no-ops. Valuation charts have no
       continuous zoom or pan state, so ordinary one-finger horizontal swipes on
       `#analysisSection` always navigate the carousel. The active horizon is
-      shared by valuation charts and survives ticker and plot-chart
-      transitions. Plot and valuation time states are independent across the
-      complete cross-chart matrix: for every plot range (all-time/full,
-      default, YTD, or custom) paired with either valuation horizon (`2y` or
-      `full`), entering valuation preserves both states and returning restores
-      the exact plot range. `make chart-mobile-check` enumerates all eight
-      pairings with real two-way swipes and separately reproduces
-      full → valuation full → full using only real pinch/swipe gestures,
-      comparing the plot's rendered time layout before and after. On the plot pane, pinch/spread cycles
+      shared by valuation charts and survives ticker switches. Entering
+      valuation from an all-time/full plot explicitly selects the full
+      valuation horizon, even when valuation was previously `2y`; entering from
+      a default, YTD, or custom plot range preserves the existing valuation
+      horizon. The plot range remains unchanged during the valuation visit and
+      is restored exactly on return. `make chart-mobile-check` enumerates all
+      eight plot range × prior valuation horizon pairings with real two-way
+      swipes and separately reproduces full → valuation full → full using only
+      real pinch/swipe gestures, comparing the plot's rendered time layout
+      before and after. On the plot pane, pinch/spread cycles
       `chartDateRange` through the 3-step ladder:
       all-time (`{ from: null, to: null }`) ↔ default
       (`INITIAL_CHART_DATE_RANGE`) ↔ YTD (`${year}-01-01` to `null`), one step
       per gesture; boundary gestures are no-ops, and custom ranges spread to YTD
       and pinch to all-time.
     - A valuation entry sets `activeChart = null` and reveals
-      `#analysisSection` via `openTickerValuation()` (preserving the active
-      horizon across both valuation and plot-chart transitions), i.e. no
+      `#analysisSection` via `openTickerValuation()` (selecting full from an
+      all-time plot and otherwise preserving the active horizon), i.e. no
       terminal snapshot is printed. Gate 1
       (thesis broken) tickers are
       **excluded from the carousel** — no forward valuation to chart, and their
