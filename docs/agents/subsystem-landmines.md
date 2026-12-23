@@ -33,7 +33,13 @@ expired claim require inspection. These stops consume no builder attempt.
   is static between content changes, and `.chart-overlay` must stay
   filter-free. `make chart-crosshair-check` gates the layer;
   `make chart-mobile-check` gates the swipe activation path (below 768px the
-  terminal is hidden, so `plot`-only loading is bypassed). Touch-gesture
+  terminal is hidden, so `plot`-only loading is bypassed). Lazy chart
+  renderers must paint static JSON first and merge `fetchRealTimeData()` in
+  the background (as `yield.js` does) — blocking first paint on realtime
+  fetches leaves a blank canvas under load, and the mobile gate polls for
+  painted pixels after the first post-swipe clear. Appending `plot` summary
+  text above the chart shifts the canvas without a scroll/redraw; hover reads
+  a fresh canvas rect per pointer event for this reason. Touch-gesture
   surfaces also need `-webkit-user-select: none; user-select: none;
 -webkit-touch-callout: none;` alongside `touch-action: none` to block
   mobile long-press selection boxes (`.analysis-pane .decision-note` explicitly

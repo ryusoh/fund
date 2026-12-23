@@ -11,6 +11,19 @@ jest.mock('../../../../js/transactions/utils.js', () => ({
     formatPercentInline: jest.fn((val) => `${val.toFixed(2)}%`),
 }));
 
+/**
+ * @param {HTMLElement} target
+ * @param {string} type
+ * @param {{ clientX: number, clientY: number, pointerId?: number }} props
+ */
+function dispatchPointer(target, type, { clientX, clientY, pointerId = 1 }) {
+    const event = /** @type {PointerEvent} */ (
+        new Event(type, { bubbles: true, cancelable: true })
+    );
+    Object.assign(event, { clientX, clientY, pointerId });
+    target.dispatchEvent(event);
+}
+
 describe('Interaction logic', () => {
     describe('buildRangeSummary', () => {
         it('calculates the correct delta for the contribution series containing a dividend drop', () => {
@@ -135,14 +148,18 @@ describe('Interaction logic', () => {
             container.className = 'chart-container';
 
             canvas = document.createElement('canvas');
-            canvas.getBoundingClientRect = jest.fn(() => ({
-                left: 10,
-                top: 10,
-                width: 500,
-                height: 300,
-                right: 510,
-                bottom: 310,
-            }));
+            canvas.getBoundingClientRect = /** @type {() => DOMRect} */ (
+                /** @type {unknown} */ (
+                    jest.fn(() => ({
+                        left: 10,
+                        top: 10,
+                        width: 500,
+                        height: 300,
+                        right: 510,
+                        bottom: 310,
+                    }))
+                )
+            );
 
             container.appendChild(canvas);
             document.body.appendChild(container);
@@ -183,12 +200,7 @@ describe('Interaction logic', () => {
             interactionMod.attachCrosshairEvents(canvas, chartManager);
 
             // Pointer down
-            const pointerDownEvent = document.createEvent('Event');
-            pointerDownEvent.initEvent('pointerdown', true, true);
-            pointerDownEvent.clientX = 50;
-            pointerDownEvent.clientY = 50;
-            pointerDownEvent.pointerId = 1;
-            canvas.dispatchEvent(pointerDownEvent);
+            dispatchPointer(canvas, 'pointerdown', { clientX: 50, clientY: 50, pointerId: 1 });
 
             expect(interactionMod.crosshairState.active).toBe(true);
             expect(interactionMod.crosshairState.dragging).toBe(true);
@@ -201,7 +213,7 @@ describe('Interaction logic', () => {
                 const cb = jest.mocked(global.requestAnimationFrame).mock.calls[
                     jest.mocked(global.requestAnimationFrame).mock.calls.length - 1
                 ][0];
-                cb();
+                cb(0);
             } else {
                 // For native requestAnimationFrame in jsdom
                 await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -210,21 +222,13 @@ describe('Interaction logic', () => {
             expect(chartManager.redraw).toHaveBeenCalled();
 
             // Pointer move outside bounds to test active = false
-            const pointerMoveOutEvent = document.createEvent('Event');
-            pointerMoveOutEvent.initEvent('pointermove', true, true);
-            pointerMoveOutEvent.clientX = 600;
-            pointerMoveOutEvent.clientY = 50;
-            canvas.dispatchEvent(pointerMoveOutEvent);
+            dispatchPointer(canvas, 'pointermove', { clientX: 600, clientY: 50 });
             await new Promise((resolve) => requestAnimationFrame(resolve));
             expect(interactionMod.crosshairState.active).toBe(true); // active remains true because dragging is true
             expect(interactionMod.crosshairState.hoverTime).not.toBe(null); // hoverTime persists while dragging outside
 
             // Pointer move
-            const pointerMoveEvent = document.createEvent('Event');
-            pointerMoveEvent.initEvent('pointermove', true, true);
-            pointerMoveEvent.clientX = 100;
-            pointerMoveEvent.clientY = 50;
-            canvas.dispatchEvent(pointerMoveEvent);
+            dispatchPointer(canvas, 'pointermove', { clientX: 100, clientY: 50 });
             await new Promise((resolve) => requestAnimationFrame(resolve));
 
             expect(interactionMod.crosshairState.rangeEnd).toBe(1000);
@@ -232,19 +236,12 @@ describe('Interaction logic', () => {
             expect(interactionMod.crosshairState.hoverY).toBe(40);
 
             // Pointer up
-            const pointerUpEvent = document.createEvent('Event');
-            pointerUpEvent.initEvent('pointerup', true, true);
-            pointerUpEvent.clientX = 100;
-            pointerUpEvent.clientY = 50;
-            pointerUpEvent.pointerId = 1;
-            canvas.dispatchEvent(pointerUpEvent);
+            dispatchPointer(canvas, 'pointerup', { clientX: 100, clientY: 50, pointerId: 1 });
 
             expect(interactionMod.crosshairState.dragging).toBe(false);
 
             // Pointer leave
-            const pointerLeaveEvent = document.createEvent('Event');
-            pointerLeaveEvent.initEvent('pointerleave', true, true);
-            canvas.dispatchEvent(pointerLeaveEvent);
+            dispatchPointer(canvas, 'pointerleave', { clientX: 100, clientY: 50 });
         });
 
         it('should handle interaction with no range functionality on layout', async () => {
@@ -269,31 +266,18 @@ describe('Interaction logic', () => {
             interactionMod.attachCrosshairEvents(canvas, chartManager);
 
             // Pointer down
-            const pointerDownEvent = document.createEvent('Event');
-            pointerDownEvent.initEvent('pointerdown', true, true);
-            pointerDownEvent.clientX = 50;
-            pointerDownEvent.clientY = 50;
-            pointerDownEvent.pointerId = 1;
-            canvas.dispatchEvent(pointerDownEvent);
+            dispatchPointer(canvas, 'pointerdown', { clientX: 50, clientY: 50, pointerId: 1 });
 
             expect(interactionMod.crosshairState.rangeStart).toBe(null);
 
             // Pointer move outside bounds to test active = false
-            const pointerMoveOutEvent = document.createEvent('Event');
-            pointerMoveOutEvent.initEvent('pointermove', true, true);
-            pointerMoveOutEvent.clientX = 600;
-            pointerMoveOutEvent.clientY = 50;
-            canvas.dispatchEvent(pointerMoveOutEvent);
+            dispatchPointer(canvas, 'pointermove', { clientX: 600, clientY: 50 });
             await new Promise((resolve) => requestAnimationFrame(resolve));
             expect(interactionMod.crosshairState.active).toBe(false);
             expect(interactionMod.crosshairState.hoverTime).toBe(null);
 
             // Pointer move
-            const pointerMoveEvent = document.createEvent('Event');
-            pointerMoveEvent.initEvent('pointermove', true, true);
-            pointerMoveEvent.clientX = 100;
-            pointerMoveEvent.clientY = 50;
-            canvas.dispatchEvent(pointerMoveEvent);
+            dispatchPointer(canvas, 'pointermove', { clientX: 100, clientY: 50 });
             await new Promise((resolve) => requestAnimationFrame(resolve));
 
             expect(interactionMod.crosshairState.rangeEnd).toBe(null);
@@ -303,6 +287,48 @@ describe('Interaction logic', () => {
             dblClickEvent.initEvent('dblclick', true, true);
             canvas.dispatchEvent(dblClickEvent);
             expect(interactionMod.crosshairState.active).toBe(false);
+        });
+
+        it('uses a fresh canvas rect on pointermove after a DOM layout shift', async () => {
+            jest.mock('../../../../js/transactions/state.js', () => ({
+                transactionState: { activeChart: 'pe' },
+            }));
+            jest.mock('../../../../js/transactions/chart/state.js', () => ({
+                chartLayouts: {
+                    pe: {
+                        key: 'pe',
+                        chartBounds: { left: 0, right: 500, top: 0, bottom: 300 },
+                        invertX: jest.fn(() => 1000),
+                    },
+                },
+            }));
+            let rectTop = 10;
+            canvas.getBoundingClientRect = /** @type {() => DOMRect} */ (
+                /** @type {unknown} */ (
+                    jest.fn(() => ({
+                        left: 10,
+                        top: rectTop,
+                        width: 500,
+                        height: 300,
+                        right: 510,
+                        bottom: rectTop + 300,
+                    }))
+                )
+            );
+
+            const interactionMod = await import('../../../../js/transactions/chart/interaction.js');
+            interactionMod.attachCrosshairEvents(canvas, chartManager);
+
+            dispatchPointer(canvas, 'pointermove', { clientX: 100, clientY: 50 });
+            expect(interactionMod.crosshairState.active).toBe(true);
+
+            // Terminal output appended above the chart moves the canvas without
+            // a chart redraw, scroll event, or pointerenter boundary event.
+            rectTop = 310;
+            dispatchPointer(canvas, 'pointermove', { clientX: 100, clientY: 360 });
+
+            expect(interactionMod.crosshairState.active).toBe(true);
+            expect(interactionMod.crosshairState.hoverY).toBe(50);
         });
     });
 });

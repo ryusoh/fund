@@ -795,7 +795,15 @@ async function main() {
                     continue;
                 }
             }
-            await sleep(150);
+            // A render pass only proves the canvas cleared: lazy renderers paint
+            // asynchronously once their JSON loads. Poll for painted pixels
+            // (bounded) instead of sampling once after a fixed delay.
+            const paintDeadline = Date.now() + 4000;
+            let state = await readChartState(page);
+            while (Date.now() < paintDeadline && !state.error && state.painted === 0) {
+                await sleep(100);
+                state = await readChartState(page);
+            }
 
             const chart = await readActiveChart(page);
             if (opts.only && !opts.only.includes(chart)) {
@@ -803,7 +811,6 @@ async function main() {
                 continue;
             }
             checked += 1;
-            const state = await readChartState(page);
             const { fetchFailures } = await page.evaluate(() => ({
                 fetchFailures: window.__mobileChartCheck.fetchFailures,
             }));

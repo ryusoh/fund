@@ -162,6 +162,224 @@ describe('loadPEData', () => {
         // 16.98 * (6060 / 6000) = 17.1498 -> 17.15
         expect(data.forward_pe.benchmark_forward_pe['^GSPC']).toBe(17.15);
     });
+
+    it('retries historical fetch after network/HTTP failures and tolerates rejected quotes', async () => {
+        jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            fetchRealTimeData: jest.fn().mockRejectedValue(new Error('rt unavailable')),
+            fetchRealtimeBenchmarks: jest.fn().mockRejectedValue(new Error('bmk unavailable')),
+        }));
+        const fetchMock = mockGlobalFetch();
+        jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const peModule = await import('../../../../../js/transactions/chart/renderers/pe.js');
+
+        fetchMock.mockRejectedValueOnce(new Error('network down'));
+        expect(await peModule.loadPEData()).toBeNull();
+
+        fetchMock.mockResolvedValueOnce({ ok: false });
+        expect(await peModule.loadPEData()).toBeNull();
+
+        const peData = {
+            dates: ['2023-01-01'],
+            portfolio_pe: [15],
+            ticker_pe: {},
+            ticker_weights: {},
+        };
+        fetchMock.mockResolvedValueOnce({
+            ok: true,
+            json: () => Promise.resolve(peData),
+        });
+        const recovered = await peModule.loadPEData();
+        expect(recovered.dates).toEqual(['2023-01-01']);
+        expect(recovered.portfolio_pe).toEqual([15]);
+    });
+
+    it('returns cached data even when realtime merging throws internally', async () => {
+        jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            fetchRealTimeData: jest.fn().mockResolvedValue({
+                date: '2023-01-02',
+                pe: 18,
+                tickerPEs: {},
+                tickerWeights: {},
+            }),
+            fetchRealtimeBenchmarks: jest.fn().mockResolvedValue(null),
+        }));
+        const peData = {
+            dates: ['2023-01-01'],
+            portfolio_pe: undefined,
+            ticker_pe: {},
+            ticker_weights: {},
+        };
+        mockGlobalFetch().mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve(peData),
+        });
+
+        const peModule = await import('../../../../../js/transactions/chart/renderers/pe.js');
+        const result = await peModule.loadPEData();
+
+        expect(result).toBe(peData);
+    });
+});
+
+describe('drawPEChart progressive loading', () => {
+    let mockTransactionState;
+    let mockChartLayouts;
+    let realtimeImpl;
+    let benchmarkImpl;
+
+    function createMockCtx() {
+        const noop = jest.fn();
+        return {
+            canvas: { offsetWidth: 800, offsetHeight: 400 },
+            beginPath: noop,
+            moveTo: noop,
+            lineTo: noop,
+            stroke: noop,
+            fill: noop,
+            closePath: noop,
+            save: noop,
+            restore: noop,
+            setLineDash: noop,
+            createLinearGradient: jest.fn(() => ({ addColorStop: noop })),
+            strokeStyle: '',
+            fillStyle: '',
+            lineWidth: 1,
+            globalAlpha: 1,
+        };
+    }
+
+    beforeEach(() => {
+        jest.resetModules();
+
+        mockTransactionState = {
+            chartDateRange: { from: null, to: null },
+            chartVisibility: {},
+            showChartLabels: false,
+        };
+        mockChartLayouts = {};
+        realtimeImpl = jest.fn(() => new Promise(() => {}));
+        benchmarkImpl = jest.fn(() => new Promise(() => {}));
+
+        jest.doMock('../../../../../js/transactions/realtimeData.js', () => ({
+            fetchRealTimeData: () => realtimeImpl(),
+            fetchRealtimeBenchmarks: () => benchmarkImpl(),
+        }));
+        jest.doMock('../../../../../js/transactions/state.js', () => ({
+            transactionState: mockTransactionState,
+            getShowChartLabels: jest.fn(() => true),
+        }));
+        jest.doMock('../../../../../js/transactions/chart/state.js', () => ({
+            chartLayouts: mockChartLayouts,
+        }));
+        jest.doMock('../../../../../js/utils/logger.js', () => ({
+            logger: { warn: jest.fn() },
+        }));
+        jest.doMock('../../../../../js/transactions/chart/animation.js', () => ({
+            stopPerformanceAnimation: jest.fn(),
+            stopContributionAnimation: jest.fn(),
+            stopFxAnimation: jest.fn(),
+            stopPeAnimation: jest.fn(),
+            stopConcentrationAnimation: jest.fn(),
+            isAnimationEnabled: jest.fn(() => false),
+            advancePeAnimation: jest.fn(() => 0),
+            schedulePeAnimation: jest.fn(),
+            drawSeriesGlow: jest.fn(),
+        }));
+        jest.doMock('../../../../../js/transactions/chart/interaction.js', () => ({
+            updateCrosshairUI: jest.fn(),
+            updateLegend: jest.fn(),
+            drawCrosshairOverlay: jest.fn(),
+        }));
+        jest.doMock('../../../../../js/transactions/chart/core.js', () => ({
+            drawAxes: jest.fn(),
+            drawMountainFill: jest.fn(),
+            drawEndValue: jest.fn(() => null),
+        }));
+        jest.doMock('../../../../../js/config.js', () => ({
+            mountainFill: { enabled: false },
+            CHART_LINE_WIDTHS: { contribution: 2 },
+        }));
+
+        jest.spyOn(document, 'getElementById').mockReturnValue(null);
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue(
+            /** @type {CSSStyleDeclaration} */ (
+                /** @type {unknown} */ ({ getPropertyValue: () => '#fff' })
+            )
+        );
+    });
+
+    it('paints historical PE data while realtime quotes are still pending', async () => {
+        const peData = {
+            dates: ['2023-01-01', '2023-01-02'],
+            portfolio_pe: [15, 16],
+            ticker_pe: {},
+            ticker_weights: {},
+        };
+        mockGlobalFetch().mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve(peData),
+        });
+
+        const peModule = await import('../../../../../js/transactions/chart/renderers/pe.js');
+        const ctx = createMockCtx();
+        const chartManager = { redraw: jest.fn() };
+
+        peModule.drawPEChart(ctx, chartManager, 0);
+        await new Promise((r) => setTimeout(r, 0));
+        peModule.drawPEChart(ctx, chartManager, 0);
+
+        expect(chartManager.redraw).toHaveBeenCalledTimes(1);
+        expect(mockChartLayouts.pe).toBeDefined();
+        expect(mockChartLayouts.pe.rawSeries).toHaveLength(2);
+        expect(realtimeImpl).toHaveBeenCalledTimes(1);
+    });
+
+    it('merges realtime quotes in the background and redraws once they arrive', async () => {
+        const peData = {
+            dates: ['2023-01-01', '2023-01-02'],
+            portfolio_pe: [15, 16],
+            ticker_pe: {},
+            ticker_weights: {},
+        };
+        mockGlobalFetch().mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve(peData),
+        });
+        /** @type {(value: unknown) => void} */
+        let resolveRealtime = () => {};
+        realtimeImpl = jest.fn(
+            () =>
+                new Promise((resolve) => {
+                    resolveRealtime = resolve;
+                })
+        );
+        benchmarkImpl = jest.fn().mockResolvedValue(null);
+
+        const peModule = await import('../../../../../js/transactions/chart/renderers/pe.js');
+        const ctx = createMockCtx();
+        const chartManager = { redraw: jest.fn() };
+
+        peModule.drawPEChart(ctx, chartManager, 0);
+        await new Promise((r) => setTimeout(r, 0));
+        peModule.drawPEChart(ctx, chartManager, 0);
+        expect(mockChartLayouts.pe.rawSeries).toHaveLength(2);
+        chartManager.redraw.mockClear();
+
+        resolveRealtime({
+            date: '2023-01-03',
+            pe: 17,
+            forwardPe: null,
+            tickerPEs: {},
+            tickerWeights: {},
+        });
+        await new Promise((r) => setTimeout(r, 0));
+        peModule.drawPEChart(ctx, chartManager, 0);
+
+        expect(chartManager.redraw).toHaveBeenCalledTimes(1);
+        expect(mockChartLayouts.pe.rawSeries).toHaveLength(3);
+        expect(mockChartLayouts.pe.rawSeries[2].pe).toBe(17);
+    });
 });
 
 describe('buildPESeries', () => {

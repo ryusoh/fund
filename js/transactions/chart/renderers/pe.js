@@ -23,6 +23,10 @@ import { fetchRealTimeData, fetchRealtimeBenchmarks } from '../../realtimeData.j
 // Data cache
 let peDataCache = null;
 let peDataLoading = false;
+/** @type {Promise<Object|null>|null} */
+let peRawDataPromise = null;
+/** @type {Promise<Object>|null} */
+let peRealtimePromise = null;
 
 function _computeScaledTickerPe(ticker, lastIdx, lastHistoricalPe, lastHistoricalPrices, realtime) {
     const historicalPe = lastHistoricalPe[ticker]?.[lastIdx];
@@ -240,46 +244,84 @@ function _mergeRealtimeBenchmarkPe(data, benchmarkQuotes) {
 }
 
 /**
+ * Fetch and cache the static historical PE payload. The first paint only waits
+ * on this local JSON, never on live quote fetches.
+ * @returns {Promise<Object|null>}
+ */
+function fetchPEHistoricalData() {
+    if (!peRawDataPromise) {
+        peRawDataPromise = fetch('../data/output/figures/pe_ratio.json')
+            .catch(() => null)
+            .then((response) => (response && response.ok ? response.json() : null))
+            .then((data) => {
+                if (!data) {
+                    peRawDataPromise = null;
+                }
+                return data;
+            });
+    }
+    return peRawDataPromise;
+}
+
+/**
+ * Merge live portfolio and benchmark quotes into a loaded PE payload (in place).
+ * @param {Object} data
+ * @returns {Promise<Object>}
+ */
+async function _mergePERealtimeSources(data) {
+    const benchmarksPromise =
+        typeof fetchRealtimeBenchmarks === 'function'
+            ? fetchRealtimeBenchmarks().catch((err) => {
+                  logger.warn('Real-time benchmark PE quote fetch failed:', err);
+                  return null;
+              })
+            : Promise.resolve(null);
+    const [realtime, benchmarkQuotes] = await Promise.all([
+        fetchRealTimeData().catch((err) => {
+            logger.warn('Real-time PE data fetch failed:', err);
+            return null;
+        }),
+        benchmarksPromise,
+    ]);
+
+    // Scale realtime PEs to the historical EPS basis so the realtime point
+    // doesn't jump when the portfolio value barely moves.
+    const scaledRealtime = _scaleRealtimePeToHistoricalBasis(data, realtime);
+
+    _mergeRealtimeData(data, scaledRealtime);
+    _mergeRealtimeBenchmarkPe(data, benchmarkQuotes);
+    return data;
+}
+
+/**
+ * Run the realtime merge at most once for the cached historical payload.
+ * @param {Object} data
+ * @returns {Promise<Object>}
+ */
+function ensurePERealtimeMerged(data) {
+    if (!peRealtimePromise) {
+        peRealtimePromise = _mergePERealtimeSources(data).catch((error) => {
+            logger.warn('PE realtime merge failed:', error);
+            return data;
+        });
+    }
+    return peRealtimePromise;
+}
+
+/**
  * Load PE ratio data from the backend JSON and merge real-time data if available.
  * @returns {Promise<Object|null>}
  */
 export async function loadPEData() {
     try {
-        const benchmarksPromise =
-            typeof fetchRealtimeBenchmarks === 'function'
-                ? fetchRealtimeBenchmarks().catch((err) => {
-                      logger.warn('Real-time benchmark PE quote fetch failed:', err);
-                      return null;
-                  })
-                : Promise.resolve(null);
-        const [response, realtime, benchmarkQuotes] = await Promise.all([
-            fetch('../data/output/figures/pe_ratio.json').catch(() => null),
-            fetchRealTimeData().catch((err) => {
-                logger.warn('Real-time PE data fetch failed:', err);
-                return null;
-            }),
-            benchmarksPromise,
-        ]);
-
-        let data = null;
-        if (response && response.ok) {
-            data = await response.json();
-        }
-
-        // Scale realtime PEs to the historical EPS basis so the realtime point
-        // doesn't jump when the portfolio value barely moves.
-        const scaledRealtime = _scaleRealtimePeToHistoricalBasis(data, realtime);
-
-        _mergeRealtimeData(data, scaledRealtime);
-        _mergeRealtimeBenchmarkPe(data, benchmarkQuotes);
-
+        const data = await fetchPEHistoricalData();
         if (!data) {
             // eslint-disable-next-line no-console
             console.warn('pe_ratio.json not found');
             return null;
         }
 
-        return data;
+        return await ensurePERealtimeMerged(data);
     } catch (error) {
         // eslint-disable-next-line no-console
         console.warn('Failed to load PE data:', error);
@@ -1086,22 +1128,24 @@ function _buildPEChartLayouts(args) {
 }
 
 function _handlePEDataLoading(emptyState, chartManager) {
-    if (!peDataCache && peDataLoading) {
-        if (emptyState) {
-            emptyState.style.display = 'block';
-        }
-        return true;
+    if (peDataCache) {
+        return false;
     }
 
-    if (!peDataCache) {
+    if (!peDataLoading) {
         peDataLoading = true;
-        loadPEData()
+        fetchPEHistoricalData()
             .then((data) => {
                 if (!data) {
                     throw new Error('Failed to load PE data');
                 }
                 peDataCache = data;
                 chartManager.redraw();
+                // Merge live quotes in the background so the initial chart
+                // paints without blocking on realtime price/ratio requests.
+                ensurePERealtimeMerged(data).then(() => {
+                    chartManager.redraw();
+                });
             })
             .catch((error) => {
                 logger.warn('PE chart rendering failed:', error);
@@ -1114,13 +1158,12 @@ function _handlePEDataLoading(emptyState, chartManager) {
             .finally(() => {
                 peDataLoading = false;
             });
-        if (emptyState) {
-            emptyState.style.display = 'block';
-        }
-        return true;
     }
 
-    return false;
+    if (emptyState) {
+        emptyState.style.display = 'block';
+    }
+    return true;
 }
 
 function _checkPEDataValid(data, emptyState) {

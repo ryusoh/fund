@@ -762,6 +762,7 @@ function getHoverPanelPaddingConfig(isMobile) {
 }
 
 function getHoverPanelGapConfig(isMobile) {
+    /** @type {{ mobile?: number, desktop?: number }} */
     const lineGapConfig = CROSSHAIR_SETTINGS.compositionHoverLineGap || {};
     const lineGap = isMobile ? (lineGapConfig.mobile ?? 4) : (lineGapConfig.desktop ?? 6);
     return { lineGap };
@@ -1118,9 +1119,9 @@ function requestCrosshairRepaint() {
     requestChartRedraw();
 }
 
-// Pointer coordinates come from the canvas rect, cached until the layout can
-// have moved (resize/scroll/re-attach) so a hover frame does not force a style
-// flush on every move.
+// Pointer coordinates come from the canvas rect, cached between pointer events
+// (refreshed on pointermove/down, resize and scroll) so hover-frame repaints do
+// not force a style flush.
 let cachedPointerRect = null;
 
 export function invalidatePointerRect() {
@@ -1163,6 +1164,9 @@ function handlePointerMove(event) {
     }
 
     const layout = getActiveLayout();
+    // Terminal output or other DOM above the canvas can shift its position
+    // without triggering a chart redraw or window scroll event.
+    invalidatePointerRect();
     const position = resolvePointerPosition(event);
     if (!layout || !position) {
         crosshairState.active = false;
