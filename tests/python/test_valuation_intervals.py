@@ -159,3 +159,81 @@ def test_reject_inconsistent_sources(tmp_path):
     (tmp_path / "valuation_forward/origins" / (key + ".json")).unlink()
     with pytest.raises(ValueError, match="Broken interval source"):
         vi.run(tmp_path, moment("2024-02-02"))
+
+
+def test_interval_bounds_include_unverified_cash_and_overdue_filings(tmp_path):
+    panel(tmp_path)
+    key, origin = register(tmp_path)
+    register(tmp_path, "OTHER")
+    first = vi.run(tmp_path, moment("2024-02-01"))
+    initial = first["rangeEvidence"]["eps"]
+    assert initial["registered"] == initial["issuers"] == initial["pending"] == 2
+    assert initial["coverageBounds"] == [0, 1]
+    assert initial["wisVsEqual"] == [0, 0]
+    assert initial["wisVsReference"][0] < 0 < initial["wisVsReference"][1]
+    score = dict(
+        observed=moment("2025-02-01").isoformat(),
+        symbol="S9",
+        actual={"eps": 4},
+        splitFactor=2,
+        origin=origin["digest"],
+    )
+    vi._save(tmp_path / "valuation_forward/scores" / (key + ".json"), score)
+    now = moment("2025-10-01")
+    r = vi.run(tmp_path, now)
+    cash = r["rangeEvidence"]["cash"]
+    assert cash["unverified"] == 2 and cash["pending"] == cash["observed"] == 0
+    assert cash["coverageBounds"] == [0, 1]
+    eps = r["rangeEvidence"]["eps"]
+    assert eps["observed"] == eps["unverified"] == 1
+    assert eps["coverageBounds"] == [0, 0.5]
+    assert eps["above"] == 1 and eps["below"] == 0
+    paired = load(tmp_path, key, "scores")["metrics"]["eps"]
+    change = paired["blend"]["wis"] - paired["reference"]["wis"]
+    assert eps["wisVsReference"] == pytest.approx([change / 2, change / 2])
+    assert vi.run(tmp_path, now) == r
+
+
+def test_wis_bounds_are_attainable_and_include_both_tails():
+    a, b = [-4, 0, 2], [-2, -1, 5]
+
+    def delta(y):
+        return vi._loss(a, y, 4)["wis"] - vi._loss(b, y, 4)["wis"]
+
+    values = [delta(i / 10) for i in range(-1000, 1001)]
+    assert vi._wis_bounds(a, b, 4, None) == pytest.approx([min(values), max(values)])
+    assert vi._wis_bounds(a, b, 4, 0) == pytest.approx([delta(0)] * 2)
+    assert vi._wis_bounds(a, a, 4, None) == (0, 0)
+
+
+def test_evidence_equal_issuer_mass_and_empty_metric():
+    ranges = {"adaptive": [2, 3, 4], "reference": [0, 1, 2], "blend": [2, 3, 4]}
+    plan = {"symbol": "A", "ranges": {"eps": ranges}, "scale": 1, "adaptiveShares": {"eps": 1}}
+    plans = {"one": plan, "two": plan, "three": plan | {"symbol": "B"}}
+    actual = {"one": {"eps": 3}, "two": {"eps": 3}, "three": {"eps": 0}}
+    eps = vi._range_evidence(plans, actual, {}, "eps")
+    assert eps["coverageBounds"] == [0.5, 0.5]
+    assert eps["below"] == 1 and eps["observed"] == 3
+    # A improves by 1/3 in both periods. B loses 1 in its only period.
+    assert eps["wisVsEqual"] == pytest.approx([1 / 3, 1 / 3])
+    empty = vi._range_evidence(plans, actual, {}, "cash")
+    assert empty["coverageBounds"] is None and empty["wisVsEqual"] is None
+
+
+def test_interval_evidence_refuses_orphan_score(tmp_path):
+    panel(tmp_path)
+    key, _ = register(tmp_path)
+    vi.run(tmp_path, moment("2024-02-01"))
+    (tmp_path / "valuation_intervals/plans" / (key + ".json")).unlink()
+    vi._save(tmp_path / "valuation_intervals/scores" / (key + ".json"), {})
+    with pytest.raises(ValueError, match="Missing interval plan"):
+        vi.run(tmp_path, moment("2025-02-01"))
+
+
+def test_unsettled_future_plan_cannot_enter_calibration(tmp_path):
+    panel(tmp_path)
+    vi.run(tmp_path, moment("2024-02-01"))
+    register(tmp_path, day="2024-02-03")
+    vi.run(tmp_path, moment("2024-02-03"))
+    with pytest.raises(ValueError, match="Future interval plan"):
+        vi.run(tmp_path, moment("2024-02-02"))
