@@ -14,6 +14,23 @@ prepare the evidence and link a local HTML report. Open VS Code for design
 choices, financial logic, unexpected changes and disputed results. A report
 never grants publication rights.
 
+### Reservations after external merges
+
+At `8425ce4f7`, a squash merge could leave a worker in REVIEW indefinitely.
+For example, PR #837 landed with revisions after the initial handoff. The
+coordinator compared the final PR delta with the squash, archived the earlier
+patch and manually released its scope. Matching only the branch or PR title
+would have missed those revisions.
+
+The [retirement check](../../scripts/agents/retire.py) handles the narrower
+case where the entire squash still matches the stored patch, the worker
+snapshot and the scoped files on synchronized local and tracking branches.
+It leaves revised submissions like #837 for inspection. Only a single-order
+host task qualifies because skipping an order in a plan could unblock
+dependent work. SKIPPED releases the reservation without counting an
+acceptance or deleting evidence. The [cleanup skill](../../.agents/skills/branch-cleanup/SKILL.md)
+describes the coordinator procedure.
+
 ### Gaps found at `38795d5f6`
 
 A worker could choose an unrelated passing check at handoff. Review relied on
