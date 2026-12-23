@@ -7,6 +7,7 @@ import fcntl
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -20,8 +21,37 @@ from scripts.agents.work_orders import GateItem, render_worker_prompt
 ERRORS = (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError)
 
 
+def rejected_patch(repo: Path, g: GateItem, digest: str) -> Path:
+    """Keep a private copy per assignment and rejected patch."""
+    return wt.patch_path(repo, g).with_suffix(f".{digest}.rejected.patch")
+
+
+def remember_rejection(repo: Path, g: GateItem) -> None:
+    patch = wt.patch_path(repo, g).read_bytes()
+    if review.patch_digest(patch) != g.digest:
+        raise ValueError("Rejected patch changed")
+    path = rejected_patch(repo, g, g.digest)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as saved:
+        saved.write(patch)
+    Path(saved.name).replace(path)
+
+
+def repeated_repair(repo: Path, g: GateItem) -> bool:
+    digest = g.pending_check or (g.digest if g.status == "REVIEW" else "")
+    if not digest or not g.repairs or not rejected_patch(repo, g, digest).exists():
+        return False
+    g.status = "ESCALATED"
+    g.notes = f"Repeated rejected patch {digest}. Inspect the repair before continuing."
+    return True
+
+
 def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
     review.agreed_check(g, shlex.split(g.verification))
+    # The claim commits before setup, so a stopped process can leave neither
+    # a worktree nor a branch. Git refuses to reuse an existing branch.
+    tree = Path(g.worktree)
+    if not tree.exists() and not tree.is_symlink() and not g.attempts and not g.digest:
+        wt.provision(repo, g, node=False)
     tree = wt.ensure_worker(g)
     if g.digest:
         if review.patch_digest(wt.snapshot(g)) != g.digest:
@@ -29,6 +59,12 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
     elif wt.git(tree, "status", "--porcelain") or wt.ref(tree, "HEAD") != g.base:
         raise ValueError("Inspect existing edits and hand off explicitly before restarting")
     source = isolated.files(tree, g.files)
+    with h.registry(repo) as states:
+        current = states[task].gate(g.number)
+        h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+        if current != g:
+            raise ValueError("Assignment changed during builder preparation")
+        current.attempts += 1
     result = isolated.ask(
         repo,
         g.builder_image,
@@ -115,6 +151,8 @@ def evaluate(repo: Path, task: str, g: GateItem) -> None:
         if current.status != "REVIEW" or current.token != g.token:
             raise ValueError("Stale review")
         review.decide(repo, current, args)
+        if args.result == "repair":
+            remember_rejection(repo, current)
         print(review_report.report(repo, current))
     isolated.event(
         repo,
@@ -145,12 +183,14 @@ def drive(args: argparse.Namespace, number: int) -> bool:
                     != (args.builder, args.reviewer, args.checker)
                 ):
                     raise ValueError("Assignment changed")
+                if repeated_repair(repo, g):
+                    print(g.notes, file=sys.stderr)
+                    return False
                 if g.status == "IN_PROGRESS" and not g.pending_check:
                     if g.attempts >= 3:
                         raise ValueError("Builder budget exhausted")
                     if g.expires <= time.time():
                         raise ValueError("Expired assignment requires inspection")
-                    g.attempts += 1
                     prompt = render_worker_prompt(task, str(number))
             if g.status == "REVIEW":
                 evaluate(repo, args.task, g)
