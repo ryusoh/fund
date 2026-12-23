@@ -34,7 +34,8 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
   branch, preserving both changes. Recheck the result and use an explicit
   force-with-lease after rebasing. Stop for conflicting intent or unexpected
   remote edits. Verify the PR head and mergeability, then return its link.
-  Leave approval, merge and deployment to the user.
+  Enroll reviewed nonvisual PRs for automatic merge per
+  `docs/agents/parallel-work.md`. Keep human approvals and deployment separate.
   Workers hand off locally. For other commits and pushes, wait for a user
   request or follow the invoked workflow (`/implement-action-items`, `/ship`,
   `/tdd`, `/gh-action-rescue`, `/goal`). Trivial doc/config fixes go to

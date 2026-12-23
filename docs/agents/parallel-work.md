@@ -223,10 +223,33 @@ The report embeds the diff and screenshots. Keep it private.
   is only for per-head user authorization, at least 20 distinct accepted R0 commits
   all marked clean, independent and human approval, a matching current
   main-based patch, an approved same-repository PR and green checks.
-  It makes one head-pinned squash request. There is no scheduled merge.
+  It makes one head-pinned squash request.
 - After a release, check the live Pages revision and entry points or the
   Worker's expected validation response. Consult [deployment operations](../operations/pages-deploy.md)
   before retrying a failed deployment.
+
+### Automatic merge for nonvisual agent PRs
+
+Unless the user opts out, the coordinator enrolls eligible owner-authored
+`agent/` and `codex/` PRs to main after checking the full diff, completing
+review and addressing feedback. Confirm there is no visible change, including
+indirect changes to rendered content. Never resolve a thread just to pass
+this gate. Keep visual or ambiguous work out. For eligible work, mark the PR
+ready and add a standalone line `<!-- agent-merge: nonvisual HEAD_SHA -->`
+to the PR body with the full reviewed commit ID substituted for `HEAD_SHA`.
+Remove the line to withdraw. Recheck and renew it after any new commit.
+
+The default-branch action runs twice hourly or on manual dispatch. It checks
+both sides of renames and accepts only Markdown under docs, Python under
+scripts or tests/python, and JS tests under tests/js. Keep required human
+approvals for sensitive changes. R2 and R3 require approval on the current
+head from a human with repository write access or higher. The action checks
+the reviewer account ID and current permissions before counting an approval.
+It checks open reviews, all threads, clean merge status,
+successful CI and an unchanged head before a squash. It skips drafts,
+incomplete evidence and changes over 100 files or threads. The local R0
+command retains its separate restrictions. The action uses the repository
+token and does not dispatch deployment workflows.
 
 ### Supervised offline execution
 
