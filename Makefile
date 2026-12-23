@@ -98,6 +98,7 @@ help:
 	@echo "  deploy-worker Deploy Cloudflare Worker"
 
 install-dev:
+	@if [ ! -e .git/HEAD ] && [ -f .git ] && { [ -L venv ] || [ ! -x venv/bin/python ]; }; then echo "Create a private venv before installing dependencies in a linked worktree."; exit 1; fi
 	$(PIP) install --upgrade pip
 	$(PIP) install -r requirements-dev.txt
 	npm ci
@@ -117,7 +118,21 @@ hooks:
 		fi; \
 	fi
 
-precommit: hooks fmt-check reconcile-holdings docs-check schema-check
+.PHONY: _locked-precommit _locked-precommit-fix _locked-test _locked-verify
+precommit:
+	@$(PY) -m scripts.agents.gate_guard run $@
+
+precommit-fix:
+	@$(PY) -m scripts.agents.gate_guard run $@
+
+test:
+	@$(PY) -m scripts.agents.gate_guard run $@
+
+verify:
+	@$(PY) -m scripts.agents.gate_guard run $@
+
+
+_locked-precommit: hooks fmt-check reconcile-holdings docs-check schema-check
 	@# Run pre-commit only if a config exists
 	@if [ -f .pre-commit-config.yaml ]; then \
 		$(PY) -m pre_commit run --all-files --show-diff-on-failure --color never; \
@@ -128,7 +143,7 @@ precommit: hooks fmt-check reconcile-holdings docs-check schema-check
 # ⚠️ CI PARITY NOTE: This target is called by GitHub Actions CI (.github/workflows/ci.yml)
 # Any new checks added here must work in CI (no local-only tools/paths)
 # Parallelised: format → lint-fix → test → verify (each phase runs sub-tasks concurrently)
-precommit-fix:
+_locked-precommit-fix:
 	@# Phase 1: Format (black + prettier touch different file types)
 	@$(MAKE) -j2 _fmt-black _fmt-prettier
 	@# Phase 2: Lint-fix (eslint, stylelint, markdownlint, ruff — all different file types)
@@ -141,10 +156,8 @@ precommit-fix:
 	@# Phase 4: Final verification (skip hooks already executed in Phases 1-3)
 	@$(MAKE) bot-pr-check
 	@$(MAKE) thinking-check
-	@SKIP="$${SKIP:+$${SKIP},}jest-related,prettier,md-box-align,md-latex-fix,markdownlint-cli2" $(MAKE) precommit; \
-	STATUS=$$?; \
-	git checkout data/transactions.csv 2>/dev/null || true; \
-	exit $$STATUS
+	@SKIP="$${SKIP:+$${SKIP},}jest-related,prettier,md-box-align,md-latex-fix,markdownlint-cli2" $(MAKE) _locked-precommit
+	@$(MAKE) sync-check
 
 _fmt-black:
 	$(PY) -m black .
@@ -326,24 +339,13 @@ test-tz:
 _js-all-tests:
 	@$(MAKE) js-test && $(MAKE) test-tz
 
-test: js-test
+_locked-test: js-test
 	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m pytest --cov=scripts --cov-report=term-missing
 
-verify: lint type sec test sync-check thinking-check bot-pr-check
+_locked-verify: lint type sec _locked-test sync-check thinking-check bot-pr-check
 
-# .claude/commands/ is generated from .agents/skills/ (the canonical source) by
-# scripts/sync_commands.py. Fail if regeneration is not a no-op (content hash of
-# the tree before vs after), so the generated copy can never silently go stale.
 sync-check:
-	@before=$$(find .claude/commands .claude/agents .claude/rules .claude/settings.json -type f 2>/dev/null | LC_ALL=C sort | xargs shasum | shasum | cut -d' ' -f1); \
-	$(PY) scripts/sync_commands.py >/dev/null; \
-	after=$$(find .claude/commands .claude/agents .claude/rules .claude/settings.json -type f 2>/dev/null | LC_ALL=C sort | xargs shasum | shasum | cut -d' ' -f1); \
-	if [ "$$before" = "$$after" ]; then \
-		echo "sync-check: .claude/commands, .claude/agents, .claude/rules, and .claude/settings.json are up to date"; \
-	else \
-		echo "sync-check FAIL: generated .claude/ files were stale and have been regenerated — commit the updated files (python3 scripts/sync_commands.py)."; \
-		exit 1; \
-	fi
+	@$(PY) scripts/sync_commands.py --check
 	@$(PY) -m scripts.agents.validate_harness
 
 # Stream-of-consciousness gate (AGENTS.md non-negotiable #9): deterministic
@@ -410,7 +412,7 @@ vendor-clean:
 	npm run vendor:clean
 
 serve:
-	npm run dev
+	python3 scripts/dev_server.py $(or $(PORT),8000)
 
 # Measure deployed-origin latency (DNS/TCP/TLS/TTFB + warm throughput), because
 # the local dev server does not gzip or honour Range, so localhost byte/timing

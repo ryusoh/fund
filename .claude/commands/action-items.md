@@ -1,6 +1,6 @@
 ---
 description: Turn a findings/analysis doc into complete, anchor-verified work orders ready for implementation without guesswork. Use when the user asks to compile, distill, or convert findings/recommendations into action items for later implementation.
-argument-hint: "[path/to/findings.md]"
+argument-hint: '[path/to/findings.md]'
 ---
 
 # Action items
@@ -27,7 +27,7 @@ same doc, written so an implementation agent can execute them cleanly via
 
 Replace or extend the doc's action-items section with:
 
-1. **Preamble for the implementer:** one work order at a time; `Find` strings
+1. **Preamble for the implementer:** sequential by default, independent worktrees for concurrent writers; `Find` strings
    are unique anchors (report mismatches rather than improvising); line
    numbers may drift; exact format/lint commands; `data/` is pipeline output;
    update each work order's `- **Status:**` line in the doc and commit locally
@@ -53,6 +53,16 @@ Replace or extend the doc's action-items section with:
     path, execution order, `sync_configs.ensure_structure` schema preservation
     when adding fields to `data/analysis/<SYM>.json`, hidden measurement, or
     data-unit quirk).
+
+## Machine-readable work orders
+
+Use a heading `### Work Order 1: Title [low]` and separate Markdown bullets
+`- **Files:**`, `- **Find:**`, `- **Change:**` and `- **Verify:**`. List
+repository-relative paths separated by commas, including tests and generated
+outputs owned by this order. Use `- **Depends:** 1, 2` for prerequisites and
+omit the field for independent work. Order numbers are unique positive integers.
+Keep the status document with the integrator. Verify the parsed count, scopes
+and dependencies against `docs/agentic-harness-architecture.md` before dispatch.
 
 ## Finish
 

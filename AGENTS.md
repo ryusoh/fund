@@ -16,6 +16,12 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
 - **Shared checkout on `main`:** The user reviews diffs in VSCode and commits
   accepted work. If your edits vanish from `git status`, run
   `git log --oneline -3` once (user commit) and continue from `HEAD`.
+- **Concurrent writers:** Inspect `bin/agent status`. Give each writer a
+  separate worktree via `bin/agent start` with declared files and checks.
+  Use scoped tests there. One integrator owns shared docs, generators,
+  full gates and shipping. Keep readers on pinned revisions. See
+  `docs/agentic-harness-architecture.md` for claims, recovery and handoff.
+  A task assignment never authorizes publication.
 - **Commit/push only when asked** (or when running `/implement-action-items`,
   `/ship`, `/tdd`, `/gh-action-rescue`, `/goal`). Trivial doc/config fixes go to
   `main`; substantive changes go on a branch off `main` as a PR. A bare `ok` /
@@ -23,6 +29,7 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
 - **Disjoint edits:** Stage only your files (`git add <file>`). Leave other
   uncommitted edits alone. Wider resets (`git reset --hard`, `git clean`,
   `git stash`, `git checkout -- .`) and `--no-verify` need explicit user OK. Run
+  `git diff --cached --name-only` to check the whole index, then
   `git branch --show-current` right before every commit.
 - **No tracked scratch:** Keep probes/throwaway harnesses under `scratch/`
   (gitignored), never in tracked files.

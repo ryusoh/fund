@@ -120,3 +120,25 @@ def test_main_record_appends_telemetry_jsonl(repo: Path, tmp_path: Path) -> None
     assert row["status"] == "fail"
     assert row["reason"] == "eslint"
     assert row["head"]
+
+
+def test_clean_revisions_have_distinct_fingerprints(repo: Path) -> None:
+    before = worktree_fingerprint(repo)
+    (repo / "tracked.txt").write_text("new\n")
+    _git(repo, "-c", "user.email=test@example.com", "-c", "user.name=Test", "commit", "-am", "next")
+    assert worktree_fingerprint(repo) != before
+
+
+def test_gate_lock_shared_by_linked_worktrees(repo: Path) -> None:
+    import fcntl
+
+    linked = repo.parent / (repo.name + "-linked")
+    _git(repo, "worktree", "add", "--detach", str(linked))
+    (linked / "Makefile").write_text("_locked-verify:\n\t@echo complete > result\n")
+    with (repo / ".git/fund-gate.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with pytest.raises(BlockingIOError), (repo / ".git/fund-gate.lock").open("a") as other:
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    assert main(["run", "verify", "--repo", str(linked)]) == 0
+    assert (linked / "result").read_text().strip() == "complete"
+    assert not (linked / "fund-gate.lock").exists()

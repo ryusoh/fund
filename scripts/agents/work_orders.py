@@ -1,0 +1,157 @@
+"""Parse explicit write scopes and retain the full Markdown specification."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HEADING = re.compile(r"^#{2,5}[ \t]+(?:Work Order\s+|Item\s+|WO[- ]?)(\d+)\b(.*)$", re.I | re.M)
+FIELD = re.compile(r"^(?:[-*] )?\*\*([\w ]+?):?\*\*:?\s*", re.M)
+TAG = re.compile(r"\[(trivial|low|design|visual|skip|docs)\]", re.I)
+
+
+@dataclass
+class GateItem:
+    number: int
+    title: str
+    files: list[str]
+    verification: str
+    body: str
+    tag: str = "standard"
+    depends: list[int] = field(default_factory=list)
+    status: str = "PENDING"
+    owner: str = ""
+    token: str = ""
+    expires: int = 0
+    worktree: str = ""
+    branch: str = ""
+    base: str = ""
+    port: int = 0
+    evidence: str = ""
+    digest: str = ""
+    started: int = 0
+    commit: str = ""
+    notes: str = ""
+
+    @property
+    def id(self) -> str:
+        return f"gate-{self.number}"
+
+    @property
+    def file(self) -> str:
+        return ", ".join(self.files)
+
+
+@dataclass
+class TaskState:
+    task_id: str
+    source_doc: str
+    gates: list[GateItem]
+    base_branch: str = "main"
+
+    def gate(self, number: int) -> GateItem:
+        for gate in self.gates:
+            if gate.number == number:
+                return gate
+        raise ValueError(f"Unknown gate {number}")
+
+
+def scope(paths: list[str]) -> list[str]:
+    result = []
+    for raw in paths:
+        name = raw.strip().strip("`")
+        path = Path(name)
+        if (
+            not path.parts
+            or path.is_absolute()
+            or ".." in path.parts
+            or ".git" in path.parts
+            or re.search(r"[\\*?\[\]\x00-\x1f]", name)
+        ):
+            raise ValueError(f"Expected a repository-relative path, got {name!r}")
+        result.append(path.as_posix())
+    return sorted(set(result))
+
+
+def _fields(body: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    matches = list(FIELD.finditer(body))
+    for i, m in enumerate(matches):
+        key = m[1].lower()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(body)
+        value = body[m.end() : end].strip()
+        fields[key] = (fields.get(key, "") + "\n" + value).strip()
+    return fields
+
+
+def _parse(number: int, title: str, body: str) -> GateItem:
+    fields = _fields(body)
+    tag_match = TAG.search(title + " " + fields.get("tag", ""))
+    tag = tag_match[1].lower() if tag_match else "standard"
+    targets = ",".join(fields[k] for k in ("files", "file", "targets", "target") if k in fields)
+    targets = re.split(r"\n\s*\n- ", targets, maxsplit=1)[0]
+    targets = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", targets)
+    if not targets:
+        anchor = re.search(r"\bin\s+`([^`]+)`", fields.get("find anchor", ""))
+        if anchor:
+            targets = anchor[1]
+    paths = scope([p for p in re.split(r"[,\n]", targets) if p.strip()])
+    verify = fields.get("verify", "")
+    if re.fullmatch(r"`[^`]+`", verify):
+        verify = verify[1:-1].strip()
+    deps = [int(n.strip()) for n in fields["depends"].split(",")] if fields.get("depends") else []
+    if number < 1 or not title:
+        raise ValueError(f"Invalid heading for order {number}")
+    if tag != "skip" and (
+        not paths or not verify or not fields.get("change") and "**Change:" not in body
+    ):
+        raise ValueError(f"Order {number} needs explicit Files, Change and Verify")
+    return GateItem(
+        number, title, paths, verify, body, tag, deps, "SKIPPED" if tag == "skip" else "PENDING"
+    )
+
+
+def parse_work_orders(markdown_content: str, source_doc: str = "") -> TaskState:
+    """Accept numbered headings and reject incomplete or cyclic plans as a unit."""
+    gates = []
+    matches = list(HEADING.finditer(markdown_content))
+    candidates = re.findall(
+        r"^#{1,6} +(Work Order +|Item +|WO[- ]?)\d+", markdown_content, re.I | re.M
+    )
+    if len(matches) != len(candidates):
+        raise ValueError("Use unique numeric work order headings without suffixes")
+    for i, m in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(markdown_content)
+        body = re.split(r"^#{1,2} ", markdown_content[m.end() : end], maxsplit=1, flags=re.M)[
+            0
+        ].strip()
+        gates.append(_parse(int(m[1]), m[2].strip(" :—-"), body))
+    if not gates or len({g.number for g in gates}) != len(gates):
+        raise ValueError("Expected nonempty work orders with unique numbers")
+    resolved: set[int] = set()
+    while len(resolved) < len(gates):
+        ready = {g.number for g in gates if set(g.depends) <= resolved} - resolved
+        if not ready:
+            raise ValueError("Missing dependency or cycle")
+        resolved.update(ready)
+    return TaskState(Path(source_doc).stem, source_doc, gates)
+
+
+def render_worker_prompt(state: TaskState, gate_query: str) -> str:
+    g = state.gate(int(gate_query.removeprefix("gate-")))
+    return f"""# Work Order Execution Task: Gate {g.number}
+
+Task {state.task_id} — {g.title} [{g.tag}]
+Read AGENTS.md, matching rules and the preamble in {state.source_doc}.
+Worktree {g.worktree or 'unassigned'} at {g.base or state.base_branch}
+Write scope only {g.file}
+Dependencies {g.depends}
+Run scoped checks and report exact results. Leave shared status updates,
+full gates and integration to the coordinator. Preserve commit permissions.
+
+{g.body}
+
+Verification instructions
+{g.verification}
+"""

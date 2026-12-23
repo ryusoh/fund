@@ -1,17 +1,33 @@
 ---
-description: Execute the work orders in an action-items doc one at a time, verifying and committing after each item without pushing. Use when the user points you at a doc containing tagged work orders (Find/Change/Verify) and asks you to implement them.
-argument-hint: "[path/to/action-items.md]"
+description: Execute the work orders in an action-items doc sequentially or with isolated parallel workers, verifying each item without pushing. Use when the user points you at a doc containing tagged work orders (Find/Change/Verify) and asks you to implement them.
+argument-hint: '[path/to/action-items.md]'
 ---
 
 # Implement action items
 
 Execute the work orders in **$ARGUMENTS** (or the doc from the conversation) in
-order, one at a time. You are the implementer: the authoring agent verified
+order by default. For concurrent assignments use the parallel procedure below. You are the implementer: the authoring agent verified
 the anchors and snippets, so apply them literally and report anything that
 doesn't fit rather than redesigning it.
 
 Invoking this skill (including via `/goal`) authorizes a local commit per
 verified work order. Pushing stays with the user.
+
+## Concurrent assignments
+
+Read `docs/agentic-harness-architecture.md`. The coordinator initializes
+`bin/agent init <task> <doc>` once and checks the count and file scopes
+with `bin/agent status <task>`. Use `bin/agent start <task> <number> --owner <worker>`
+for each independent writer and `bin/agent render-worker-prompt <task> <number>`
+for its brief. Keep the default sequential path for dependent edits that need
+an earlier unmerged patch.
+
+Workers follow steps 1–4 below in their assigned worktrees, renew the lease
+before expiry and use `bin/agent handoff <task> <number> --check <command>`
+with a scoped check. Report failure via `bin/agent fail` with a reason. Only
+the integrator applies reviewed handoffs, edits status lines, performs step 5
+and runs full gates. Report REVIEW until the accepted commit is on the local
+base and recorded via `bin/agent record-commit`. Leave pushing to the user.
 
 ## Per work order
 
@@ -54,7 +70,7 @@ what you verified this run.
 
 ## Resume protocol
 
-After an interruption or compaction: `git status --short`,
+For registered orders resume with `bin/agent status <task>` and verify the assigned worktree first. For sequential work after an interruption or compaction, use `git status --short`,
 `git log -n 5 --oneline`, and the doc identify the first work order without a
 commit. State its number, target file, and Verify command before calling
 tools.

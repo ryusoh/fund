@@ -35,30 +35,6 @@ def _run_main(skills_dir: Path, claude_dir: Path) -> None:
     tmp_root = skills_dir.parents[1]
     with (
         patch("scripts.sync_commands.WORKSPACE_ROOT", str(tmp_root)),
-        patch("scripts.sync_commands.SKILLS_DIR", str(skills_dir)),
-        patch("scripts.sync_commands.AGENTS_DIR", str(tmp_root / ".agents" / "agents")),
-        patch("scripts.sync_commands.RULES_DIR", str(tmp_root / ".agents" / "rules")),
-        patch(
-            "scripts.sync_commands.SETTINGS_FILE",
-            str(tmp_root / ".agents" / "settings.json"),
-        ),
-        patch("scripts.sync_commands.CLAUDE_DIR", str(claude_dir)),
-        patch(
-            "scripts.sync_commands.CLAUDE_AGENTS_DIR",
-            str(tmp_root / ".claude" / "agents"),
-        ),
-        patch(
-            "scripts.sync_commands.CLAUDE_RULES_DIR",
-            str(tmp_root / ".claude" / "rules"),
-        ),
-        patch(
-            "scripts.sync_commands.CLAUDE_SETTINGS_FILE",
-            str(tmp_root / ".claude" / "settings.json"),
-        ),
-        patch(
-            "scripts.sync_commands.CLAUDE_SKILLS_LINK",
-            str(tmp_root / ".claude" / "skills"),
-        ),
         patch("scripts.sync_commands.format_generated_commands"),
     ):
         main()
@@ -157,10 +133,7 @@ def test_argument_hint_is_quoted_string(tmp_path: Path) -> None:
 def test_ensure_skills_symlink(tmp_path: Path) -> None:
     """ensure_skills_symlink creates the symlink idempotently."""
     claude_skills_link = tmp_path / ".claude" / "skills"
-    with (
-        patch("scripts.sync_commands.WORKSPACE_ROOT", str(tmp_path)),
-        patch("scripts.sync_commands.CLAUDE_SKILLS_LINK", str(claude_skills_link)),
-    ):
+    with (patch("scripts.sync_commands.WORKSPACE_ROOT", str(tmp_path)),):
         ensure_skills_symlink()
         assert claude_skills_link.is_symlink()
         assert claude_skills_link.readlink() == Path("..") / ".agents" / "skills"
@@ -193,3 +166,22 @@ def test_sync_rules_and_settings(tmp_path: Path) -> None:
     assert "# JS Rules" in mirrored_rule.read_text(encoding="utf-8")
     assert mirrored_settings.is_file()
     assert '"permissions"' in mirrored_settings.read_text(encoding="utf-8")
+
+
+def test_check_preserves_stale_files(tmp_path: Path) -> None:
+    skill = tmp_path / ".agents/skills/demo/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("demo")
+    with (
+        patch("scripts.sync_commands.WORKSPACE_ROOT", tmp_path),
+        patch("scripts.sync_commands.format_generated_commands"),
+    ):
+        assert main(check=True) == 1
+        assert not (tmp_path / ".claude").exists()
+        assert main() == main(check=True) == 0
+        stale = tmp_path / ".claude/commands/extra.md"
+        stale.write_text("old")
+        assert main(check=True) == 1
+        assert stale.read_text() == "old"
+        assert main() == 0
+        assert not stale.exists()

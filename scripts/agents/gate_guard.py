@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import fcntl
 import hashlib
 import json
 import subprocess
@@ -40,6 +41,7 @@ def _git(repo: Path, *args: str) -> bytes:
 def worktree_fingerprint(repo: Path) -> str:
     """Return a hash of the worktree: status, tracked diff, untracked contents."""
     digest = hashlib.sha256()
+    digest.update(_git(repo, "rev-parse", "HEAD"))
     digest.update(_git(repo, "status", "--porcelain=v1", "-z"))
     digest.update(_git(repo, "diff", "HEAD", "--binary"))
     others = _git(repo, "ls-files", "--others", "--exclude-standard", "-z")
@@ -83,6 +85,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Hash the worktree so a failed gate is not rerun on an unchanged tree.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
+    run = sub.add_parser("run", help="Serialize full gates across linked worktrees.")
+    run.add_argument("target", choices=["test", "precommit", "precommit-fix", "verify"])
+    run.add_argument("--repo", type=Path, default=Path.cwd())
     snap = sub.add_parser("snapshot", help="Print the current worktree fingerprint.")
     snap.add_argument("--repo", type=Path, default=Path.cwd())
     check = sub.add_parser(
@@ -101,6 +106,21 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--reason", default="", help="Optional short failure tag or hook name.")
     rec.add_argument("--out", type=Path, default=None, help="Override telemetry JSONL path.")
     args = parser.parse_args(argv)
+
+    if args.command == "run":
+        common = Path(
+            _git(args.repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+            .decode()
+            .strip()
+        )
+        with (common / "fund-gate.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return subprocess.run(
+                ["make", "_locked-" + args.target],
+                cwd=args.repo,
+                check=False,
+                pass_fds=(lock.fileno(),),
+            ).returncode
 
     if args.command == "record":
         try:

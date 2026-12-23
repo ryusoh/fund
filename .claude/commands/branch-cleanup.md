@@ -10,11 +10,16 @@ anything worth keeping. Run from the **primary checkout** (first entry in
 
 ```bash
 git fetch --prune origin
+bin/agent status
 git worktree list
 git branch -vv
 git branch -r
 gh pr list --state all --limit 100 --json number,title,headRefName,state,mergedAt
 ```
+
+Protect registered worktrees and worker branches first, including expired
+and failed assignments. Use `bin/agent cleanup <task> <number>` for accepted
+clean worktrees only. Preserve pending patches and foreign indexes.
 
 Classify every non-`main` branch (local or remote) into one bucket:
 
@@ -31,8 +36,7 @@ git branch -d <branch>
 git push origin --delete <branch>                               # if remote exists
 ```
 
-If a pre-push hook flags the remote delete as history rewriting, retry it
-alone with `git push --no-verify origin --delete <branch>`. For squash-merged
+Respect hook failures. Bypassing a hook requires explicit user approval. For squash-merged
 local branches where `-d` refuses, confirm `git diff origin/main...<branch> --stat`
 is empty or superseded on `main`, then use `git branch -D <branch>`.
 
@@ -44,8 +48,7 @@ Inspect `git log --oneline origin/main..<ref>` and
 
 - **Already on `main`** (empty or superseded net diff) — delete as in step 2
   with evidence.
-- **Worth merging** — salvage one branch at a time via `/ship` Mode B
-  (squash-merge into `main`, `make precommit-fix` green, push, then delete).
+- **Worth merging** — salvage one branch at a time via the `/ship` PR workflow.
 - **Discard** (unrecoverable content) — get explicit user confirmation listing
   what will be lost before `git branch -D` / `git push origin --delete`. When
   unsure between salvage and discard, show the diff stat and last commit date

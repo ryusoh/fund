@@ -1,185 +1,171 @@
-# Architecture of the Agentic Harness System
+# Agentic harness architecture
 
-**Repository:** `ryusoh/fund`
-**Status:** Canonical Master Reference Architecture
-**Domain:** AI-Native Engineering, Software-Defined Agent Control Planes, Autonomous Workflows, Deterministic Quality Gates
+Keep the primary checkout available for human review. Give each concurrent
+writer a linked worktree and one explicit write scope. Readers can inspect a
+pinned commit or patch in parallel. One integrator owns the combined diff,
+shared status document, generated outputs and full verification.
 
----
+## Parallel execution audit
 
-## 1. Executive Summary & Evolutionary History
+At revision `5a2de485c`, the focused harness suite passed 42 tests. Disposable
+fixtures reproduced the following gaps. The failures describe the old
+implementation and did not damage user data.
 
-The `fund` repository implements a production-grade, state-oriented AI agent harness. It bridges interactive pair-programming agents (Antigravity, Claude Code, Kimi), automated execution skills, scheduled GitHub Actions workflows, and deterministic quality gates into a cohesive, high-reliability engineering system. (The unattended Jules routine fleet that originally drove the harness was retired in November 2026; see §5.)
+| Failure observed or identified in review                                                                                                                              | Required safeguard                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Two explicit Git adds in the same checkout shared one index. Shipping could collect pending work from another session.                                                | Separate worktrees, branch checks and explicit review before integration.                                    |
+| A newer cache in `.agents/state` became the active task. Reconciliation replaced the fixture with an empty ledger.                                                    | Explicit task IDs in a versioned database under Git's common directory. Leave legacy JSON untouched.         |
+| Two reads selected gate 1. Two successful writes from the same snapshot lost one update.                                                                              | Reserve work, paths and ports in a transaction. Reject stale attempts.                                       |
+| Invalid SHAs passed verification. A failed gate appeared complete to two commands.                                                                                    | Use one completion rule, recorded checks and a reachable integration commit matching the submitted change.   |
+| The parser accepted zero gates for 11 numbered orders in [the analysis pane plan](research/analysis-pane-visual-design.md). Multiple paths and checks were truncated. | Validate the entire plan before registration. Preserve each specification and its verification instructions. |
+| Every worker could touch the same status document and regenerate Claude files.                                                                                        | Use a single integration owner and a read-only freshness check.                                              |
+| The full fixer restored the transaction CSV from the index. Different clean revisions produced the same retry fingerprint.                                            | Remove the restore, include HEAD and serialize full local gates.                                             |
+| Worktrees lacked a consistent dependency setup and reused fixed server ports.                                                                                         | Check tools, keep installations isolated and assign a port per active writer.                                |
 
-```mermaid
-timeline
-    title Evolution of the Fund Repository Agentic Harness System
-    Generation 1 : Autonomous Jules Lanes (2026-07, retired 2026-11)
-                 : "Measure, Don't Read" Gates
-                 : ESLint Bulk Suppressions & Xenon Complexity Ratchet
-                 : Stream-of-Consciousness Scan (thinking-check)
-                 : Bot Commit Hygiene Gate (bot-pr-check)
-                 : Stryker & Mutmut Mutation Testing
-    Generation 2 : Canonical Agent Skills Standard (.agents/skills/)
-                 : Automated Slash Command Sync Engine (scripts/sync_commands.py)
-                 : Symlink Discovery (.claude/skills) & CI sync-check
-    Generation 3 : State-Oriented Architecture (Arista EOS SysDB Model)
-                 : Externalized JSON State Ledger (.agents/state/)
-                 : Ephemeral Stateless Worker Synthesis (O(1) Context)
-                 : Zero Tacit Context Transaction Boundaries
-    Generation 4 : Software-Defined Agent Control Plane (Google Jupiter & Orion Model)
-                 : Declarative Intent & Continuous State Reconciliation Loop (reconcile)
-                 : Dynamic Context & Tool Circuit Switching (Jupiter Agent OCS)
-                 : Hermetic Fault Isolation, Slice Draining, and Cluster Sync
+Ten orders in the analysis pane example list the same JS file first. Split
+work by independent files and contracts. Give overlapping changes one owner
+or an explicit dependency. Running more writers on one file adds merge work.
+
+## Operating model
+
+`AGENTS.md` defines authorization. A task, lease, passing test or clean
+worktree grants no permission to commit, push, merge or discard changes.
+Substantive changes go through a branch and PR. The interactive developer
+can inspect uncommitted work in VS Code.
+
+### Start an isolated writer
+
+Use `bin/agent` from any checkout of the same local clone. Each example uses
+a fresh task ID. For a standalone change, list all writable paths including tests.
+
+```sh
+bin/agent status
+bin/agent start calendar-label --owner worker-a --node \
+    --files js/pages/calendar tests/js/pages/calendar \
+    --verify 'make test-js FILE=tests/js/pages/calendar'
 ```
 
-### The Core Failure Modes of AI Coding Agents
+The command returns the new branch, pinned base SHA, sibling worktree path,
+owner, port, lease token, expiry and setup notes as JSON. Open the returned
+path in VS Code. Only committed contents of the local base are available.
+Default base is `main`. Use `--base <local-branch>` at registration to change it.
+Use an updated base for dependent work. A reader can inspect a pinned diff
+without a write reservation.
 
-Standard multi-turn LLM agent workflows suffer from four fatal vulnerabilities:
+- With matching requirements the worker links the primary Python venv. Treat
+  shared dependencies as read-only. Use a private venv for dependency changes.
+  `make install-dev` refuses to install into a shared venv from a linked checkout.
+- `--node` runs `npm ci` in the new worktree for local binaries and Husky.
+  Otherwise follow the returned setup notes before JS checks or commits.
+- Use `make serve PORT=<port>` or `make screenshot URL=/terminal/ ARGS="--port <port>"`
+  separately. Ports are assigned uniquely among active workers. An external
+  process can still bind one before the server starts.
+- Keep local identities, caches and private data in their original checkout.
+  Never copy the entire `.agents/state` directory.
 
-1. **The Multiplicative Reliability Decay** ($P = p^N$): Multi-turn agents using conversational memory compound step-level errors exponentially.
-2. **Context Pollution & Attention Degradation**: As chat history grows, autoregressive attention is diluted across irrelevant tokens, increasing hallucination rates.
-3. **Monolithic Chassis Fragility**: Entrusting multi-file refactors to a single persistent agent creates single points of failure with catastrophic blast radii.
-4. **Open-Loop Execution Drift**: Imperative scripts assuming step $N$ succeeds silently derail when intermediate assumptions fail.
+### Register a plan once
 
-### The System's Solution
+Use positive, unique order numbers. Omit Depends for independent orders.
+List exact repository-relative files or directories, including test paths.
+No globs. Include explicit prerequisites even for disjoint files when an
+interface or generated artifact must land first.
 
-The `fund` repository resolves these failure modes by treating AI agents not as conversational chatbots, but as **ephemeral, stateless computational transforms governed by a centralized, software-defined control plane**.
+```markdown
+### Work Order 1: Document the launcher [docs]
 
----
+- **Files:** `docs/agentic-harness-architecture.md`
+- **Find:** `### Start an isolated writer`
+- **Change:** Include a standalone example.
+- **Verify:** `make docs-check`
 
-## 2. Theoretical & Mathematical Foundations
+### Work Order 2: Link the launcher [docs]
 
-### 2.1 The Probability Decay Paradox
-
-In classical multi-turn agent interactions, the agent uses conversational context as an in-memory execution ledger. For a task composed of $N$ sequential sub-tasks, each with independent step-level execution success probability $p_i \in (0, 1)$:
-
-$$
-P(\text{Workflow Success}) = \prod_{i=1}^N p_i = p^N \xrightarrow[N \to \infty]{} 0
-$$
-
-For example, with a high per-step accuracy of $p = 0.96$ on an $N = 15$ step implementation:
-
-$$
-P(\text{Workflow Success}) = (0.96)^{15} \approx 0.542 \quad (45.8\% \text{ overall failure rate})
-$$
-
-```mermaid
-graph LR
-    subgraph Multi_Turn_Memory["Classical Conversational Memory (Compounding Risk)"]
-        Turn1["Turn 1 (p=0.96)"] --> Turn2["Turn 2 (p=0.96)"]
-        Turn2 --> Turn3["Turn 3 (p=0.96)"]
-        Turn3 --> TurnN["Turn N (P = p^N -> 0)"]
-    end
-
-    subgraph State_Oriented_Ledger["State-Oriented Architecture (Resetting Risk)"]
-        G1["Gate 1 [Verified Commit]"] ==>|State Ledger Disk Boundary| G2["Gate 2 [Verified Commit]"]
-        G2 ==>|State Ledger Disk Boundary| G3["Gate 3 [Verified Commit]"]
-        G3 ==>|State Ledger Disk Boundary| GN["Gate N [Verified Commit]"]
-    end
+- **Depends:** 1
+- **Files:** `docs/README.md`
+- **Find:** `Agentic harness architecture`
+- **Change:** Add a link to the example.
+- **Verify:** `make docs-check`
 ```
 
-### 2.2 Attention Density & Token Growth
-
-As conversational token length $L$ expands, the model's effective attention density $D_{\text{attn}}(L)$ degrades inversely:
-
-$$
-D_{\text{attn}}(L) \propto \frac{1}{1 + \alpha L}, \quad \alpha > 0
-$$
-
-Under monolithic conversational execution, total token consumption $C_{\text{token}}(N)$ grows quadratically with turn count $N$, whereas stateless gated dispatch maintains constant token overhead per gate:
-
-$$
-C_{\text{monolithic}}(N) = \sum_{k=1}^N \mathcal{O}(k \cdot \bar{L}_{\text{turn}}) = \mathcal{O}(N^2), \qquad C_{\text{gated}}(N) = \sum_{k=1}^N \mathcal{O}(\bar{L}_{\text{slice}}) = \mathcal{O}(N)
-$$
-
-### 2.3 Declarative State Convergence Function
-
-Let $S_{\mathrm{declared}}$ be the target intent specified in an action items document, $S_{\mathrm{git}}$ be the ground truth git DAG, and $S_{\mathrm{disk}}$ be the externalized JSON state ledger. The control plane implements a continuous reconciliation operator $\mathcal{R}$:
-
-$$
-\mathcal{R} : S_{\mathrm{git}} \times S_{\mathrm{disk}} \times S_{\mathrm{declared}} \longrightarrow S_{\mathrm{disk}}'
-$$
-
-The Program Counter ($PC$) identifies the exact minimal unresolved gate:
-
-$$
-PC = \min \Big( \{i \in \{1, \dots, N\} \mid \text{Status}(g_i) \notin \{\text{DONE}, \text{SKIPPED}\}\} \cup \{\infty\} \Big)
-$$
-
-Convergence is achieved when $PC = \infty$ (all gates $\in \{\text{DONE}, \text{SKIPPED}\}$ with verified git commit SHAs).
-
----
-
-## 3. High-Level System Architecture
-
-```mermaid
-graph TD
-    subgraph Layer1["1. Intent & Policy Layer"]
-        Docs["Markdown Findings & Action Items<br/>(docs/research/*.md)"]
-        AgentsMD["Agent Guidance & Working Rules<br/>(AGENTS.md)"]
-        SkillsDef[".agents/skills/*/SKILL.md<br/>(Canonical Skills)"]
-    end
-
-    subgraph Layer2["2. SDN Control Plane & Orchestrator"]
-        TaskHarness["Task Harness Engine<br/>(scripts/agents/task_harness.py)"]
-        StateLedger[("Disk-Backed JSON Ledger<br/>.agents/state/<task_id>.json")]
-        Reconciler["Declarative Reconcile Engine<br/>(reconcile_state)"]
-        OCSRouter["Dynamic Agent OCS Matrix<br/>(derive_scoped_tools)"]
-        SyncGen["Command Synchronizer<br/>(scripts/sync_commands.py)"]
-    end
-
-    subgraph Layer3["3. Execution & Agent Pool"]
-        InteractiveAgents["Interactive Agents (main branch)<br/>- Antigravity / Claude Code / Kimi<br/>- Pre-authorized Local Commits"]
-        StatelessWorkers["Ephemeral Gated Subagents<br/>- Zero Tacit Context (O(1) Memory)<br/>- Single-Gate Lifespan"]
-    end
-
-    subgraph Layer4["4. Deterministic Quality Gates (Measure, Don't Read)"]
-        FastLoop["Fast Verification: npx jest / pytest"]
-        ThinkingCheck["Thinking Check: scripts/check_thinking_comments.py"]
-        BotPRCheck["Bot PR Hygiene: scripts/agents/check_bot_pr_hygiene.py"]
-        Ratchets["Complexity (Xenon) & Mutation (Stryker/Mutmut)"]
-        CIParity["Full CI Parity Gate: make precommit-fix"]
-    end
-
-    Layer1 --> Layer2
-    Layer2 <--> StateLedger
-    Layer2 --> Layer3
-    Layer3 --> Layer4
-    Layer4 -->|Green: Advance PC| Layer2
-    Layer4 -->|Red: Drain Slice & Revert| Layer2
+```sh
+bin/agent init guide path/to/plan.md
+bin/agent status guide
+bin/agent current guide
+bin/agent start guide 1 --owner worker-b
+bin/agent render-worker-prompt guide 1
 ```
 
----
+Inspect the parsed count, paths and checks against the plan before dispatch.
+The parser accepts numbered Work Order, Item and WO headings. Convert legacy
+freeform plans to this template if validation fails. It stores the original
+order body and verification text. Commands in Markdown are instructions for
+review. The launcher never executes them automatically. Provide the preamble
+separately if the source doc has uncommitted changes.
 
-## 4. The Interactive Operating Model
+### Ownership, progress and recovery
 
-`AGENTS.md` governs interactive coding agents working directly with the developer.
+A versioned SQLite database in `$(git rev-parse --git-common-dir)/fund-agents/`
+coordinates linked worktrees on one machine. Separate clones require a shared
+human coordinator. Old JSON ledgers remain untouched. Re-register a reviewed
+plan under a new ID to migrate. The old implicit task and `--state-file` CLI
+are retired. Use `bin/agent status [task]` to see owners, paths, age, checks,
+branches, blockers and results.
 
-```mermaid
-graph TD
-    User([Developer / User])
+- `current` is advisory. Only `start` claims an order. A transaction checks
+  dependencies and overlapping paths, then records a new attempt. The registry
+  coordinates cooperating agents. It cannot stop arbitrary edits by other tools.
+- In the assigned checkout run `bin/agent renew guide 1` before the one-hour
+  lease expires. Outside that checkout supply `--token <attempt-token>`
+  for worker commands. Keep the token local.
+- Use `release` to return an order to PENDING or `fail` for FAILED. Supply
+  `--reason` to either. An expired lease keeps its reservation until an
+  operator checks the old worktree and runs `bin/agent recover guide 1`.
+  Retry with `start`. Preserve earlier worktrees for inspection. A new attempt
+  gets its own directory and token. A setup failure is reported as FAILED.
+- Use `bin/agent skip guide 1 --reason 'deferred'` only for an unclaimed
+  order. A skip counts as resolved for dependencies. Check dependent orders
+  for missing prerequisites before skipping.
 
-    ChatSession["Interactive Chat Session<br/>(Antigravity, Claude Code, Kimi)"]
-    DirectMain["Working Tree / main Branch"]
-    AutoSkills["Pre-Authorized Workflow Skills<br/>(/implement-action-items, /tdd, /ship)"]
-    LocalCommit["Local Atomic Commits"]
-    PushAck{"User Acknowledgment<br/>Before Remote Push"}
+### Handoff, review and integration
 
-    User <-->|Pair Programming| ChatSession
-    ChatSession --> DirectMain
-    ChatSession --> AutoSkills
-    AutoSkills --> LocalCommit
-    LocalCommit --> PushAck --> User
-```
+1. Run all scoped checks in the assigned worktree. Use the final check for
+   `bin/agent handoff guide 1 --check make docs-check`. Put the check last.
+   The launcher runs the supplied argument vector directly, records the command
+   and exit status, and rejects empty, out-of-scope or changing patches.
+   It uses a private Git index to include untracked files, leaving the worker
+   index intact. The printed patch path is local to the clone. Reviewers must
+   still check that the chosen test exercises the requirement.
+2. REVIEW holds the write reservation. Inspect the patch. If changes are
+   needed use `bin/agent reject guide 1 --reason 'explain the gap'` before
+   starting a fresh attempt. No commit is needed for human review.
+3. For authorized integration, create a clean linked integration branch
+   (for example `git worktree add -b review/guide ../fund-review-guide main`).
+   From that checkout run `bin/agent integrate guide 1`. It checks the local
+   base and unchanged worker patch, then stages it without committing.
+   Integrate each independent patch into a clean index. The integrator owns
+   the shared status document and generated outputs. Run `make precommit-fix`
+   solo, inspect all changes and follow the normal review and PR rules.
+4. After acceptance and local base update, use
+   `bin/agent record-commit guide 1 <accepted-sha>`. Use the final squash SHA
+   if applicable. The commit must descend from the pinned base, be reachable
+   from the registered branch and contain the exact submitted delta within
+   the assigned paths. Rework a changed patch through a fresh review.
+   `reconcile` and `verify-all` both recheck evidence and return nonzero
+   until every order is DONE or SKIPPED.
+5. From another checkout use `bin/agent cleanup guide 1` only after acceptance.
+   Dirty or divergent worktrees are preserved. Local branches remain for
+   separate review. Keep an uncommitted worker checkout until the developer
+   has decided how to retain its edits.
 
-| Property                | Interactive Coding Agents (Antigravity, Claude, etc.)                                       |
-| :---------------------- | :------------------------------------------------------------------------------------------ |
-| **Human in the Loop**   | Continuous pair-programming and real-time guidance.                                         |
-| **Review Standard**     | Interactive diff review in IDE / terminal.                                                  |
-| **Optimization Target** | Problem resolution speed, architectural depth, thoroughness.                                |
-| **Branching Strategy**  | Works directly on `main`; branches only when directed.                                      |
-| **Commit Authority**    | Local commits pre-authorized for workflow skills; remote push gated on user acknowledgment. |
-| **Scope Limits**        | Full repo access; may edit build configs and Makefiles.                                     |
+### Verification boundaries
+
+Full `make test`, `make verify`, `make precommit` and `make precommit-fix` runs
+share a local advisory lock across worktrees. Scoped checks remain independent.
+The lock does not cover unrelated shell commands or separate clones. The fixer
+can rewrite files in its own checkout. Run it in an isolated integration tree
+when other changes are pending. The retry fingerprint includes HEAD. Claude
+freshness checks render into temporary directories. See the
+[command sync guide](agents/command-skill-sync.md).
 
 Unattended automation is limited to GitHub Actions workflows (data pipelines,
 dependency bumps). They commit as `github-actions[bot]` and deploy through the
@@ -187,13 +173,13 @@ explicit Pages dispatch described in `docs/operations/pages-deploy.md`.
 
 ---
 
-## 5. Historical: the Jules routine fleet (retired)
+## Historical context — the Jules routine fleet (retired)
 
 From 2026-07 until the cutoff on 2026-11-11, six unattended Jules personas
 (Typist, Testpilot, Architect, Sentinel, Janitor, Bolt) each owned a disjoint
 lane — types, tests, complexity, security, dead code, features — and opened
 small PRs that a human approved or closed. That model produced several of the
-gates in §6 (empty-PR rejection, bot-commit hygiene, the complexity ratchet).
+gates below (empty-PR rejection, bot-commit hygiene, the complexity ratchet).
 The personas, lane table, and routine prompts were removed from the active tree
 and remain in Git history at `034e6c55`; durable repository knowledge was moved
 to `docs/operations/security-and-cleanup-pitfalls.md` and `AGENTS.md`. See
@@ -201,9 +187,9 @@ to `docs/operations/security-and-cleanup-pitfalls.md` and `AGENTS.md`. See
 
 ---
 
-## 6. Pre-Existing Quality Gates ("Measure, Don't Read")
+## Quality gates
 
-Before today's control plane enhancements, the repository established a rigorous "Measure, Don't Read" quality gate infrastructure inspired by Uncle Bob's automated verification philosophy.
+Scoped checks give workers feedback while the integration owner verifies the combined result.
 
 ```mermaid
 graph TD
@@ -222,7 +208,7 @@ graph TD
         MutationTesting["Mutation Testing Ratchet<br/>(StrykerJS + Mutmut)"]
         SchemaGate["Data Contracts<br/>(schemas/*.schema.json -> .d.ts)"]
         SecurityAST["AST Security & CVE Gates<br/>(ESLint + Ruff S + Bandit + pip/npm-audit)"]
-        DocTruth["Doc-Truth & Context Budget<br/>(AGENTS.md <= 20KB, always-on <= 16KB)"]
+        DocTruth["Doc-Truth & Context Budget<br/>(AGENTS.md <= 10KB, always-on <= 16KB)"]
     end
 
     subgraph CI_Composite["3. Composite CI Gates"]
@@ -254,7 +240,7 @@ graph TD
 
 #### 3. Gate Guard Idempotency & Completion Markers (`scripts/agents/gate_guard.py`, `scripts/agents/runmark.py`)
 
-- **Gate Guard (`gate_guard.py`)**: Prevents unattended or interactive sessions from wasting runs against an untouched worktree (`snapshot` / `check`), and exposes `record` to log compact gate outcomes to gitignored `.agents/state/gate_telemetry.jsonl` for `/retro` friction analysis (CLI-only; not yet auto-wired into `Makefile`).
+- **Gate Guard (`gate_guard.py`)**: Prevents unattended or interactive sessions from wasting runs against an untouched worktree (`snapshot` / `check`), and exposes `record` to log compact gate outcomes to gitignored `.agents/state/gate_telemetry.jsonl` for `/retro` friction analysis.
 - **Completion Markers (`runmark.py`)**: Reusable helper that atomically writes `.runmark.json` (`tmp` + `os.replace`) with `config_hash` / `inputs_hash` identity checks (`is_complete`) and human-readable invalidation reasons (`why_not`).
 
 #### 4. Complexity Ratchet (Xenon + ESLint Bulk Suppressions)
@@ -287,13 +273,13 @@ graph TD
 
 #### 9. Doc-Truth, Context-Budget, and Toolchain Parity Gates
 
-- **Context Budget & Command Truth (`tests/python/test_doc_tool_references.py`)**: Enforces `AGENTS.md <= 20,000` bytes (preventing harness auto-load truncation; verbose landmines live in `docs/agents/subsystem-landmines.md`) and verifies every backticked `` `make <target>` `` in agent docs and skills exists in `Makefile`.
+- **Context Budget & Command Truth (`tests/python/test_doc_tool_references.py`)**: Enforces `AGENTS.md <= 10,000` bytes (preventing harness auto-load truncation; verbose landmines live in `docs/agents/subsystem-landmines.md`) and verifies every backticked `` `make <target>` `` in agent docs and skills exists in `Makefile`.
 - **Static Harness Validation (`scripts/agents/validate_harness.py`, run in `make sync-check`)**: Enforces the combined always-on byte cap (`AGENTS.md` + `.agents/rules/*.md <= 16,384` bytes), canonical skill frontmatter and `{{args}}` invariants, `scripts/`/`.agents/` references inside always-on markdown and skills, and `.agents/hooks.json` command-hook schema.
 - **Toolchain Parity (`tests/python/test_ci_parity.py`)**: Verifies `.python-version` (`3.12`) and `.nvmrc` (`24`) match `.github/workflows/ci.yml`.
 
 ---
 
-## 7. Agent Skills, Canonical Subagents & Slash Commands Engine
+## Skills, reviewers and generated commands
 
 The repository organizes reusable workflows into **Agent Skills** (`.agents/skills/`) and read-only **Subagent Definitions** (`.agents/agents/`):
 
@@ -346,7 +332,7 @@ Three strictly read-only roles (`disallowedTools: Edit, Write`) provide isolated
 | Skill Name                   | Invocation                | Role & Operational Workflow                                                                                                                                                                          |
 | :--------------------------- | :------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`action-items`**           | `/action-items`           | Compiles a research/findings document into mechanical, anchor-verified work orders for downstream execution.                                                                                         |
-| **`implement-action-items`** | `/implement-action-items` | Executes work orders sequentially; validates Find anchors, executes target changes, verifies with scoped commands, and commits locally.                                                              |
+| **`implement-action-items`** | `/implement-action-items` | Executes sequential orders or coordinates isolated workers with scoped verification.                                                                                                                 |
 | **`tdd`**                    | `/tdd`                    | Test-Driven Development red-green-refactor loop; generates failing tests first, implements minimal code, verifies, and refactors.                                                                    |
 | **`ship`**                   | `/ship`                   | Final verification gate; runs full CI suite, squash-merges branch, deletes worktrees, and pushes to remote with user authorization.                                                                  |
 | **`research`**               | `/research`               | Primary source research investigation against authoritative literature and specifications; emits cited findings doc.                                                                                 |
@@ -356,161 +342,3 @@ Three strictly read-only roles (`disallowedTools: Edit, Write`) provide isolated
 | **`sync-commands`**          | `/sync-commands`          | Compiles `.agents/skills/` into `.claude/commands/` and validates symlink integrity.                                                                                                                 |
 
 ---
-
-## 8. State-Oriented SDN Control Plane (Arista EOS & Google Jupiter/Orion)
-
-The harness integrates the **Arista EOS SysDB** state separation model and **Google Jupiter / Orion SDN Control Plane** principles:
-
-```mermaid
-graph TD
-    subgraph Orion_SDN_Controller["Centralized Task Harness Controller (scripts/agents/task_harness.py)"]
-        Parser["Work Order Parser (parse_work_orders)"]
-        FSM["Finite State Machine Engine"]
-        ReconcileEngine["Declarative Reconciler (reconcile_state)"]
-        PromptRenderer["Stateless Prompt Synthesizer (render_worker_prompt)"]
-    end
-
-    subgraph State_DB["Externalized State Store (SysDB Model)"]
-        JSONState[(".agents/state/<task_id>.json<br/>- Task ID & Source Doc<br/>- Top-level State Mounts<br/>- Gates List & Commit SHAs")]
-    end
-
-    subgraph Jupiter_OCS["Dynamic Context & Tool Router (Jupiter Agent OCS)"]
-        Router{"Target Extension?"}
-        PY_Tools["Python Slice: ruff, mypy, pytest"]
-        JS_Tools["JS Slice: eslint, tsc, jest"]
-        CSS_Tools["CSS Slice: stylelint, screenshot"]
-        MD_Tools["Doc Slice: markdownlint, prettier, thinking-check"]
-    end
-
-    subgraph Execution_Pool["Stateless Ephemeral Subagents (Merchant ASICs)"]
-        Worker["Worker Subagent (O(1) Context)"]
-    end
-
-    Parser --> FSM
-    FSM <--> JSONState
-    FSM --> ReconcileEngine
-    FSM --> PromptRenderer
-    PromptRenderer --> Router
-    Router --> PY_Tools & JS_Tools & CSS_Tools & MD_Tools
-    PY_Tools & JS_Tools & CSS_Tools & MD_Tools --> Worker
-```
-
-### 8.1 The State Ledger Finite State Machine (`task_harness.py`)
-
-The state machine manages work order lifecycles through explicit CLI commands:
-
-```bash
-# Initialize state ledger from markdown findings doc
-python3 -m scripts.agents.task_harness init docs/research/task.md
-
-# Inspect current Program Counter (active gate) as JSON
-python3 -m scripts.agents.task_harness current
-
-# Synthesize hermetic, zero-tacit-context prompt for active gate (Agent OCS)
-python3 -m scripts.agents.task_harness render-worker-prompt 1
-
-# Reconcile state against git DAG ground truth
-python3 -m scripts.agents.task_harness reconcile
-
-# Record verified git commit SHA for a gate
-python3 -m scripts.agents.task_harness record-commit 1 <commit_sha>
-
-# Mark non-viable gate as skipped
-python3 -m scripts.agents.task_harness skip 2 --reason "Deferred to follow-up"
-
-# Final verification that all gates are resolved
-python3 -m scripts.agents.task_harness verify-all
-```
-
-### 8.2 Dynamic Optical Circuit Switching (Agent OCS) Matrix
-
-Just as Google Jupiter dynamically reconfigures optical switches to match traffic patterns, the prompt synthesizer dynamically binds only the tools and rules relevant to the active gate:
-
-```python
-def derive_scoped_tools(target_file: str) -> list[str]:
-    """Derive minimal required toolset based on target file type (Jupiter OCS routing)."""
-    p = target_file.lower().strip()
-    if p.endswith(".py"):
-        return ["ruff (lint)", "mypy (types)", "pytest (test)", "view_file", "replace_file_content"]
-    if p.endswith((".js", ".mjs", ".jsx")):
-        return ["eslint (lint)", "tsc (types)", "jest (test)", "view_file", "replace_file_content"]
-    if p.endswith(".css"):
-        return ["stylelint (lint)", "screenshot (visual)", "view_file", "replace_file_content"]
-    if p.endswith(".md"):
-        return ["markdownlint", "prettier", "thinking-check", "view_file", "replace_file_content"]
-    return ["view_file", "replace_file_content", "scoped verify command"]
-```
-
----
-
-## 9. Cluster-Wide Mesh Synchronization
-
-The repository functions as the hub of a 4-repository cluster. Tooling and architectural improvements are synchronized via `/sibling-repo-sync`:
-
-```mermaid
-graph TD
-    Fund["<b>ryusoh/fund</b> (Hub)<br/>- Canonical Reference Harness<br/>- scripts/agents/task_harness.py<br/>- Gate: make verify & make precommit-fix"]
-
-    Ryusoh["<b>ryusoh.github.io</b><br/>- Static JS Portfolio<br/>- tools/task_harness.py<br/>- Gate: make gate & make precommit-fix"]
-
-    Anki["<b>ryusoh/anki</b><br/>- JS + Python Anki Addons<br/>- tools/task_harness.py<br/>- Gate: make precommit SKIP=1"]
-
-    Networking["<b>ryusoh/networking</b><br/>- Python + JS System Tools<br/>- tools/task_harness.py<br/>- Gate: make precommit-docker"]
-
-    Fund <===>|Bi-directional Sync| Ryusoh
-    Fund <===>|Bi-directional Sync| Anki
-    Fund <===>|Bi-directional Sync| Networking
-```
-
-### Cluster Invariants & Adaptation Rules
-
-1. **Perspective-Flipped Authoring**: Each repository maintains its own copy of `AGENTS.md` and skills written from its local viewpoint.
-2. **Tooling Path Adaptation**: Python tooling paths adapt between `scripts/agents/` (`fund`) and `tools/` (`ryusoh.github.io`, `anki`, `networking`).
-3. **Uncommitted Sync Review**: Sibling repository modifications remain uncommitted for explicit user inspection before push.
-
----
-
-## 10. Master Reference & Command Cheat Sheet
-
-```text
-+-----------------------------------------------------------------------------------------+
-|                              AGENTIC HARNESS COMMAND CHEAT SHEET                        |
-+-----------------------------------------------------------------------------------------+
-| WORKFLOW COMMAND                     | PURPOSE & INVOCATION                             |
-+--------------------------------------+--------------------------------------------------+
-| make verify                          | Full checks: lint + types + sec + tests          |
-| make precommit-fix                   | CI parity gate (web-ci: --max-warnings=0)        |
-| make thinking-check                  | Scan for stream-of-consciousness comments        |
-| make bot-pr-check                    | Verify bot-authored commit hygiene               |
-| make depcheck                        | Verify JS modular dependency boundaries          |
-| make schema-check                    | Validate data/*.json schemas & .d.ts freshness   |
-| make schema-types                    | Regenerate js/types/data-contracts.d.ts          |
-| make sync-check                      | Check .claude/ sync + run validate_harness       |
-| make mutate-js / mutate-py           | Run Stryker / Mutmut mutation test ratchets      |
-| /action-items <doc>                  | Compile findings doc into tagged work orders     |
-| /implement-action-items <doc>        | Execute work orders sequentially with commits    |
-| /tdd                                 | Test-driven red-green-refactor loop              |
-| /ship                                | Final verify, squash-merge, push gate            |
-| /research                            | Deep primary source investigation                |
-| /retro                               | Friction-to-improvement compounding loop         |
-| /sibling-repo-sync                   | Propagate tooling across cluster repos           |
-| python3 -m ...task_harness init      | Initialize JSON state ledger from doc            |
-| python3 -m ...task_harness reconcile | Reconcile state against git ground truth         |
-| python3 -m ...task_harness current   | Print active Program Counter gate                |
-+-----------------------------------------------------------------------------------------+
-```
-
----
-
-## 11. Architectural Axioms Summary
-
-$$
-\begin{aligned}
-\text{State Ledger} &\implies \text{Externalized Disk JSON File (Arista SysDB Model)} \\
-\text{Orchestration Control} &\implies \text{Centralized Declarative SDN Engine (Google Orion Model)} \\
-\text{Subagent Execution} &\implies \mathcal{O}(1) \text{ Ephemeral Single-Gate Lifetime (Merchant Silicon Clos)} \\
-\text{Tool Provisioning} &\implies \text{Dynamic Adaptive Slicing (Google Jupiter OCS)} \\
-\text{Quality Assurance} &\implies \text{Automated Layered Gates (Measure, Don't Read)} \\
-\text{Verification Authority} &\implies \text{Strict Deterministic CI Parity (make precommit-fix)}
-\end{aligned}
-$$

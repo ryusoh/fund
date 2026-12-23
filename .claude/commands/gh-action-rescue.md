@@ -1,6 +1,6 @@
 ---
 description: Fully diagnose and repair a failed GitHub Actions workflow run, then automatically verify, commit, push, open and merge a PR, dispatch a fresh run, and regenerate or backfill its data. Use when the user names or links a failed workflow run, reports a failing scheduled/manual workflow, or asks for end-to-end Actions recovery without further confirmation.
-argument-hint: "[workflow run number, run URL, or workflow name]"
+argument-hint: '[workflow run number, run URL, or workflow name]'
 ---
 
 Rescue this failed GitHub Actions workflow end to end: **$ARGUMENTS**

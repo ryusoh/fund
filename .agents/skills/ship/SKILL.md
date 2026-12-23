@@ -6,71 +6,29 @@ argument-hint: '[branch_name]'
 
 You are tasked with shipping: **{{args}}**
 
-## Pick the mode first
+## Inspect ownership
 
-Inspect where you are before touching anything:
+Inspect `bin/agent status`, `git worktree list`, `git branch --show-current`,
+`git status --short` and `git diff --cached --name-only`. Use an explicit
+branch argument when supplied. Leave every other checkout and its index alone.
+If an assignment is registered, the coordinator owns integration. Workers
+submit handoffs and preserve their worktrees. Follow
+`docs/agentic-harness-architecture.md` for acceptance and cleanup.
 
-```bash
-git branch --show-current
-git worktree list        # first entry is the primary checkout
-git status --short
-```
+## Verify and prepare
 
-- **Branch-name argument** → Mode B for that branch. If the argument is empty
-  or clearly not a branch name (e.g. injected `<system-reminder>` text or a
-  sentence), treat it as no argument — never `git checkout` a garbage string.
-- **No argument, on `main` in the primary checkout** → Mode A: ship the
-  working tree as-is.
-- **No argument, on a non-main branch or inside a linked worktree** (common
-  for spawned background-task sessions) → Mode B for the current branch,
-  plus worktree cleanup.
-
-## Mode A — ship the working tree on main
-
-1. **Verify:** `make precommit-fix && make verify` (the CI gate plus
-   mypy/bandit/sync-check); the fixer's reformat of your files is part of the
-   change.
-2. **Commit:** stage the files that make up this change by name and commit
-   with a real conventional-commit message describing it. If `git status`
-   shows dirty files you can't attribute to this work, ask before including
-   them (the checkout is shared).
-3. **Push:** `git pull --rebase origin main && git push origin main`.
-
-## Mode B — ship a branch (and its worktree, if any)
-
-1. **Sync:** `git fetch origin`. Work in the branch's own worktree if it has
-   one (see `git worktree list`); otherwise `git checkout <branch>`. If the
-   branch has an upstream, `git pull origin <branch>`.
-2. **Commit pending work on the branch:** uncommitted changes in a worktree
-   are part of the deliverable — commit them with a descriptive message
-   before merging.
-3. **Fix quality and CI failures on the branch:**
-    - `make verify` (lint + type + sec + tests); if it fails on
-      formatting/lint, `make fix`.
-    - `make precommit` until clean.
-    - Commit any fixes.
-4. **Merge into main from the primary checkout** (the first path in
-   `git worktree list` — you cannot check out `main` inside a linked
-   worktree). **Prefer a squash merge** — one clean commit on main, no matter
-   how messy the branch history is:
-    - `git checkout main && git pull origin main`
-    - `git merge --squash <branch>`
-    - `git commit` with a single conventional-commit message describing the
-      whole change (e.g. reuse the branch's main commit subject).
-    - On conflicts: `git status`, resolve each file, `git add`, `git commit`.
-5. **Final verification on merged main:** `make precommit && make verify`.
-6. **Push:** `git push origin main`.
-7. **Cleanup:**
-    - Remove the worktree if the branch lived in one (run from the primary
-      checkout): `git worktree remove <path>` (`--force` only if you are sure
-      nothing unshipped remains).
-    - `git branch -d <branch>` — after a squash merge Git does not consider
-      the branch merged, so `-d` refuses; use `git branch -D <branch>` once
-      the squash commit is pushed and you are sure nothing unshipped remains.
-    - Delete the remote branch only if it exists:
-      `git ls-remote --exit-code origin <branch> && git push origin --delete <branch>`.
-      If a pre-push hook mistakes the delete for history rewriting, retry the
-      delete alone with `git push --no-verify origin --delete <branch>`.
+1. Use the assigned branch in its own checkout. Substantive changes ship via
+   PR. Reserve direct main publication for authorized trivial doc/config fixes.
+   Isolate foreign changes before running a repository-wide fixer by using
+   another worktree containing only the reviewed change.
+2. Run `make precommit-fix` and `make verify` solo. Inspect the entire
+   resulting diff including untracked files. Stage only reviewed paths.
+   Check the whole staged diff and run `git branch --show-current` immediately
+   before committing. Stop on foreign staged changes. Follow the conventional
+   commit and single-commit PR rules.
+3. Fetch the base and revalidate if it advanced. Use the PR path below for
+   substantive work. For authorized direct publication, push only the verified
+   main commit with a fast-forward push.
 
 ## Shipping via a GitHub PR
 
@@ -89,11 +47,11 @@ PR; sibling repos likewise):
    checks table yourself — check names contain spaces (e.g.
    "Analyze (actions)") and break naive field-splitting loops, which can
    spin forever while everything is already green.
-3. Merge: `gh pr merge <N> --squash --delete-branch`.
-4. Sync the checkout: `git checkout <base> && git pull --ff-only`, then
-   delete the local branch (`git branch -d`; recent git patch-id-matches
-   squash merges — on an older git that refuses, use `-D` once the squash
-   commit is confirmed on the base).
+3. Squash merge the reviewed PR with `gh pr merge <N> --squash`. Preserve
+   active branches and worktrees. Update the local base with a fast-forward
+   only in its own clean checkout when available. For registered assignments,
+   record the accepted SHA and verify before cleanup. Never force-remove a
+   worktree or bypass hooks without explicit authorization.
 
 ## Report
 
