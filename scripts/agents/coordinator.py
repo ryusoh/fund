@@ -11,6 +11,7 @@ import tempfile
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from pathlib import Path
 
 from scripts.agents import isolated, review, review_report
@@ -238,7 +239,9 @@ def batch(args: argparse.Namespace) -> int:
         print("No ready assignments. Check status for pending reviews or dependencies.")
         return 0
     with ThreadPoolExecutor(max_workers=args.limit) as pool:
-        results = list(pool.map(lambda n: drive(args, n), selected))
+        # Each concurrent worker must enter its own context.
+        jobs = [pool.submit(copy_context().run, drive, args, n) for n in selected]
+        results = [job.result() for job in jobs]
         return len(selected) if all(results) else -1
 
 
@@ -266,18 +269,23 @@ def execute(argv: list[str]) -> int:
 
             return suite(args.repo, args.builder, args.checker, args.trials)
         args.reviewer = isolated.identity(args.reviewer)
-        with h.registry(args.repo, task=args.task) as states:
-            task = states[args.task]
-        with (wt.common(args.repo) / "fund-agents" / (task.task_id + ".lock")).open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            remaining = len(task.gates)
-            while remaining > 0:
-                args.limit = min(args.limit, remaining)
-                count = batch(args)
-                if count <= 0:
-                    return int(count < 0)
-                remaining -= count
-            return 0
+        with wt.bind_common(args.repo):
+            return run_task(args)
     except ERRORS as exc:
         print(f"Agent operation failed: {exc}", file=sys.stderr)
         return 1
+
+
+def run_task(args: argparse.Namespace) -> int:
+    with h.registry(args.repo, task=args.task) as states:
+        task = states[args.task]
+    with (wt.common(args.repo) / "fund-agents" / (task.task_id + ".lock")).open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        remaining = len(task.gates)
+        while remaining > 0:
+            args.limit = min(args.limit, remaining)
+            count = batch(args)
+            if count <= 0:
+                return int(count < 0)
+            remaining -= count
+        return 0
