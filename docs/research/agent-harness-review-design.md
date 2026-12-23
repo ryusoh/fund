@@ -258,6 +258,61 @@ The team finished building fastest once. These results give no reason to
 route every small change through parallel worktrees. Retain isolation when
 writers share a repository and independent review when required by risk.
 
+### Full-module replay on 2026-12-23 UTC
+
+A second set of 18 fresh sessions on the three extracts again passed all
+27 original checks and nine follow-up probes. The shared archive reproduced
+the same summary in three checkouts. Keep these runs separate from the
+earlier trials because the suite and image changed.
+
+To increase difficulty, six more sessions tackled full modules. One writer
+edited directly, one used three sequential worktrees and three worked in
+parallel with a separate reviewer. Each saw the assignments and source.
+The coordinator ran the original regression suites only after saving the
+submissions. Grading used an offline container with image ID starting
+`3a685ff76385`. The writers used local fixtures with instructions to stay
+within them.
+
+Reconstruct the starting tree from `c461d0308` by restoring each affected
+module from the parent of its fix. Use `prior_prs.py` from before
+[#889](https://github.com/ryusoh/fund/pull/889), `ticker_normalization.py`
+from before [#911](https://github.com/ryusoh/fund/pull/911) and
+`history_trials.py` and `trial_metrics.py` from before
+[#916](https://github.com/ryusoh/fund/pull/916). Keep the three corresponding
+test files from `c461d0308` fixed. The counts below exclude later probes.
+
+| Submission             | PR history | Ticker normalization | Trial metrics | Suites passed |
+| ---------------------- | ---------- | -------------------- | ------------- | ------------- |
+| Original modules       | 8/14       | 90/102               | 11/13         | 0/3           |
+| Merged fixes           | 14/14      | 102/102              | 13/13         | 3/3           |
+| Direct writer          | 8/14       | 102/102              | 13/13         | 2/3           |
+| Sequential worktrees   | 8/14       | 102/102              | 13/13         | 2/3           |
+| Parallel before review | 8/14       | 102/102              | 12/13         | 1/3           |
+| Parallel after repair  | 8/14       | 102/102              | 13/13         | 2/3           |
+
+All submissions exited with status 2 when GitHub was unavailable. Six
+tests expected a direct Python call to raise `SystemExit`. The writers
+returned 2 instead. A separate process check with a populated Git history
+found a caller-visible difference. Every submission printed cached records
+to stdout where a caller could read them as live results. The merged fix
+kept stdout empty. The assignment specified stderr for the warning but
+left the output stream for cached records and the Python interface implicit.
+
+Review caught two defects. The team repaired a retention helper that
+ignored a supplied destination and restored `NASDAQ-PK` as an explicit
+exchange prefix followed by ticker `PK`. Every initial submission passed
+all 102 ticker checks while missing that case. A separate finding about
+combined prefix and suffix hints was withdrawn after both historical
+controls rejected the examples.
+
+**Decision.** State Python and process contracts separately. Exercise real
+Git history and both output streams. Preserve first submissions before
+repair and test reviewer findings against the baseline. Both new probes
+failed on all three initial submissions and passed on the merged fixes.
+Only the ticker probe passed on the repaired team submission. The study
+used one repetition and only the team received review. It cannot isolate
+the effect of parallelism or establish a general routing advantage.
+
 ### Blind review and repair on 2026-12-23 UTC
 
 Six fresh Codex sessions reviewed two modules each with the same contracts
