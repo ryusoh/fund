@@ -140,13 +140,93 @@ advantage for parallelism. It cannot establish parity or a general slowdown.
 Repeat with larger tasks, rotate execution order and report the spread before
 changing defaults. Keep historical controls open to challenge.
 
+### Repeating the historical comparison
+
+The original pilot cannot tell us how often an agent succeeds on a fresh
+attempt. Repeat the [three configurations](../agents/parallel-work.md#comparing-host-managed-agents-on-historical-tasks)
+with a fresh experiment name for each repetition. Record the host model,
+reasoning setting and tool configuration together as one stable identifier.
+Use the same checker image throughout. Keep fixture runs separate.
+
+```sh
+TOOLS=$(docker image inspect --format '{{.Id}}' "$TOOLS")
+bin/agent history compare pilot_a --checker "$TOOLS" --model "$CONFIG"
+bin/agent history compare pilot_b --checker "$TOOLS" --model "$CONFIG"
+bin/agent history summarize pilot_a --include pilot_b
+```
+
+The coordinator records hashes of the three submissions in
+`submissions.json` before running any held-out checks. A checker failure
+permits regrading the same inputs. The tool refuses to overwrite changed
+evidence. The summary requires distinct experiments with the same model
+identifier, suite and checker. It rejects incomplete comparisons,
+older result files without submission records and regraded observations
+that reuse the same configuration, start time and submission hash.
+Independent attempts can produce identical code. Keep the original pilot
+as a standalone observation.
+
+Read each count pair as successes and opportunities. For each configuration
+the [report](../../scripts/agents/trial_metrics.py) shows how many individual
+cases passed and how many entire runs passed. Gains and losses compare the
+same case in the same repetition against ordinary edits. A first pass
+requires a passing original check with no recorded failed handoff checks
+or reviewer repairs. Ordinary edits have no handoff record, so their
+first-pass rate stays unknown. The repair denominator includes only cases
+that received a repair request and reached grading. Track abandoned trials
+separately to avoid overstating reliability.
+
+The team review interval includes waiting after the last submission.
+It cannot measure human effort. When the host provides complete USD totals,
+supply `--cost-usd PLAIN SOLO TEAM` on the initial comparison, including
+reviewer costs. Cost per passing case includes the cost of failures and
+requires costs for every repetition. Missing observations stay unknown.
+A passing benchmark case does not establish production acceptance.
+
+### Three matched repetitions on 2026-12-23
+
+Eighteen fresh Codex sessions attempted or reviewed the same
+three historical extracts. Each repetition used one ordinary writer, one
+sequential worktree writer, three parallel writers and a separate team
+reviewer. The host used its default configuration throughout. The launch
+order was ordinary, sequential, team in round one, sequential, ordinary,
+team in round two and team, ordinary, sequential in round three.
+
+| Configuration        | Original checks | Follow-up probe | Build seconds by round | Median build | Median through review |
+| -------------------- | --------------- | --------------- | ---------------------- | ------------ | --------------------- |
+| Ordinary edits       | 9/9             | 3/3             | 51.0, 45.6, 46.6       | 46.6 s       | Unmeasured            |
+| Sequential worktrees | 9/9             | 3/3             | 61.2, 69.2, 46.7       | 61.2 s       | Unmeasured            |
+| Parallel worktrees   | 9/9             | 3/3             | 62.8, 57.4, 41.1       | 57.4 s       | 106.1 s               |
+
+All nine team handoffs passed independent review. Neither worktree
+configuration recorded a repair or failed handoff check. The ordinary
+workflow has no comparable attempt log. All nine matched cases tied for
+each comparison. The three tasks were repeated, so the 27 passing checks
+represent three distinct problems. Larger tasks and deliberately difficult
+repair cases are needed to distinguish correctness. Host load varied,
+launches were staggered and some sessions overlapped. Only the team arm
+included independent review. Its median 48.7-second review interval includes
+coordination. Costs and human effort remain unknown.
+
+The first checker invocation timed out after 120 seconds. Retrying the
+unchanged submissions succeeded. In round two the local Docker tag moved
+and the summary rejected the different checker. Regrading in a separate
+experiment with the original image `fd26f1a52e78` reproduced the same
+submission hashes, times, attempts, checks and probes. The comparison used
+only `matched_01`, `matched_02_pinned` and `matched_03` with suite
+`e2ff7a2335d4`. Pin the image before starting the series.
+
+**Decision.** Keep ordinary edits as the default for small isolated repairs.
+The team finished building fastest once. These results give no reason to
+route every small change through parallel worktrees. Retain isolation when
+writers share a repository and independent review when required by risk.
+
 ### Rollout and remaining decisions
 
 At `1dcebcb9e` the [offline runner](../agents/parallel-work.md#supervised-offline-execution)
 supports bounded builds, isolated review and restart from a checked patch.
 The [historical replay procedure](../agents/parallel-work.md#comparing-host-managed-agents-on-historical-tasks)
-supports host-managed comparisons. Neither the synthetic fixtures nor a
-single pilot establish a reliable model ranking. The remaining evaluation
+supports host-managed comparisons. The small repeated comparison and synthetic
+fixtures cannot establish a reliable model ranking. The remaining evaluation
 work is to repeat larger tasks, observe repair quality and measure review
 effort and later defects.
 
