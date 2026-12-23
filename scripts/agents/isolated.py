@@ -6,9 +6,13 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -35,11 +39,51 @@ def identity(image: str) -> str:
     ).strip()
 
 
+_RETRIES = ContextVar("grading_retries", default=0)
+
+
+@contextmanager
+def grading() -> Iterator[None]:
+    """Allow at most two additional checker launches per experiment operation."""
+    token = _RETRIES.set(2)
+    try:
+        yield
+    finally:
+        _RETRIES.reset(token)
+
+
+def _removed(name: str) -> bool:
+    try:
+        remaining = subprocess.check_output(
+            ["docker", "ps", "-aq", "--filter", f"name=^/{name}$"], timeout=15
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return not remaining.strip()
+
+
 def run(image: str, job: dict[str, Any], check: bool = False) -> bytes:
-    name = "fund-" + uuid.uuid4().hex
     data = json.dumps(job).encode()
     if len(data) > LIMIT:
         raise ValueError("Job exceeds input budget")
+    name = "fund-" + uuid.uuid4().hex
+    try:
+        return _launch(name, image, data, check)
+    except subprocess.TimeoutExpired as exc:
+        if (
+            not check
+            or not _RETRIES.get()
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", image)
+            or exc.cmd[:2] != ["docker", "run"]
+            or not _removed(name)
+        ):
+            raise
+        _RETRIES.set(_RETRIES.get() - 1)
+        print("Experiment checker timed out, retrying once after cleanup", file=sys.stderr)
+        return _launch("fund-" + uuid.uuid4().hex, image, data, check)
+
+
+def _launch(name: str, image: str, data: bytes, check: bool) -> bytes:
     command = [
         "docker",
         "run",
