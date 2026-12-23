@@ -11,10 +11,10 @@ import tempfile
 import time
 import uuid
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 from scripts.agents import worktrees as wt
 
@@ -39,7 +39,7 @@ def identity(image: str) -> str:
     ).strip()
 
 
-_RETRIES = ContextVar("grading_retries", default=0)
+_RETRIES = ContextVar("grading_retries", default=-1)
 
 
 @contextmanager
@@ -72,7 +72,7 @@ def run(image: str, job: dict[str, Any], check: bool = False) -> bytes:
     except subprocess.TimeoutExpired as exc:
         if (
             not check
-            or not _RETRIES.get()
+            or _RETRIES.get() <= 0
             or not re.fullmatch(r"sha256:[0-9a-f]{64}", image)
             or exc.cmd[:2] != ["docker", "run"]
             or not _removed(name)
@@ -81,6 +81,43 @@ def run(image: str, job: dict[str, Any], check: bool = False) -> bytes:
         _RETRIES.set(_RETRIES.get() - 1)
         print("Experiment checker timed out, retrying once after cleanup", file=sys.stderr)
         return _launch("fund-" + uuid.uuid4().hex, image, data, check)
+
+
+def _empty(name: str) -> bool:
+    """A running checker with only the PID heading has no process left."""
+    try:
+        top = subprocess.check_output(
+            ["docker", "top", name, "-eo", "pid"], timeout=3, stderr=subprocess.DEVNULL
+        )
+    except (subprocess.SubprocessError, OSError):
+        return False
+    return top.strip() == b"PID"
+
+
+def _wait(command: list[str], data: bytes, out: BinaryIO) -> None:
+    """Keep the full budget for active checks and inconclusive Docker probes."""
+    deadline = time.monotonic() + 120
+    with subprocess.Popen(
+        command, stdin=subprocess.PIPE, stdout=out, stderr=subprocess.DEVNULL
+    ) as process:
+        try:
+            for index, timeout in enumerate((5, 3)):
+                try:
+                    process.communicate(input=None if index else data, timeout=timeout)
+                    break
+                except subprocess.TimeoutExpired:
+                    if not _empty(command[3]):
+                        process.communicate(timeout=max(0, deadline - time.monotonic()))
+                        break
+            else:
+                if process.poll() is None:
+                    print("Experiment checker has no remaining processes", file=sys.stderr)
+                    raise subprocess.TimeoutExpired(command, 120 - (deadline - time.monotonic()))
+        except BaseException:
+            process.kill()
+            raise
+        if process.returncode:
+            raise subprocess.CalledProcessError(process.returncode, command)
 
 
 def _launch(name: str, image: str, data: bytes, check: bool) -> bytes:
@@ -113,9 +150,23 @@ def _launch(name: str, image: str, data: bytes, check: bool) -> bytes:
         command.append(image)
     with tempfile.TemporaryFile() as out:
         try:
-            subprocess.run(
-                command, input=data, stdout=out, stderr=subprocess.DEVNULL, timeout=120, check=True
-            )
+            if check and _RETRIES.get() >= 0:
+                _wait(command, data, out)
+            else:
+                subprocess.run(
+                    command,
+                    input=data,
+                    stdout=out,
+                    stderr=subprocess.DEVNULL,
+                    timeout=120,
+                    check=True,
+                )
+        except (KeyboardInterrupt, SystemExit):
+            with suppress(OSError, subprocess.SubprocessError):
+                subprocess.run(
+                    ["docker", "rm", "-f", name], capture_output=True, check=False, timeout=15
+                )
+            raise
         except subprocess.TimeoutExpired:
             subprocess.run(
                 ["docker", "rm", "-f", name], capture_output=True, check=False, timeout=15

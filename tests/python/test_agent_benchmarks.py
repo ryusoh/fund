@@ -108,3 +108,42 @@ def test_each_checkpoint_keeps_prior_contracts(monkeypatch, phase):
     assert all(b.grade("fixture", phase, files, 12).values())
     del files["handoff.txt"]
     assert not b.grade("fixture", phase, files, 12)["handoff_present"]
+
+
+def test_preflight_lease_does_not_replace_post_provision_checks(monkeypatch):
+    monkeypatch.setattr(b.isolated, "run", local_control)
+    try:
+        good = b.historical(Path.cwd(), True)
+    except ValueError:
+        pytest.skip("Historical objects unavailable")
+    marker = "        wt.provision(repo, g, node=False)"
+    lease = "h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))"
+    assert marker in good and good.count(lease) == 2
+    preflight = good.replace(
+        marker,
+        "        with h.registry(repo) as states:\n            current = states[task].gate(g.number)\n            "
+        + lease
+        + "\n"
+        + marker,
+    )
+    command = ["python3", "-c", b.RECOVERY, '["fresh"]']
+    answer = [[["provision", ["build", 1]], 1, "patch", True]]
+    assert b.matches("fixture", {"resume.py": preflight}, command, answer)
+    prefix, suffix = preflight.split(marker)
+    assert not b.matches(
+        "fixture",
+        {"resume.py": prefix + marker + suffix.replace(lease, "pass", 1)},
+        command,
+        answer,
+    )
+
+    repeated = good.replace(lease, lease + "; " + lease)
+    ready = ["python3", "-c", b.RECOVERY, '["ready","drift"]']
+    assert b.matches(
+        "fixture",
+        {"resume.py": repeated},
+        ready,
+        [[[["build", 1]], 1, "patch", True], [[], 0, None, False]],
+    )
+    no_final = good.rsplit(lease, 1)
+    assert not b.matches("fixture", {"resume.py": "pass".join(no_final)}, command, answer)
