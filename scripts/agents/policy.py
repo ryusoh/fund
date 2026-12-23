@@ -88,8 +88,11 @@ def route(rows: list[Row], paths: list[str], harness: str, limit: int) -> Row:
     chosen = options[0] if options else None
     visual = bool(review.pages(paths))
     regressions = sum(
-        r["risk"] == risk and r["harness"] == harness and r["outcome"] in ("defect", "reverted")
+        1
         for r in rows
+        if r["risk"] == risk
+        and r["harness"] == harness
+        and (r.get("reversal") or r["outcome"] in ("defect", "reverted"))
     )
     references = {
         ".agents/rules/python-backend.md": (

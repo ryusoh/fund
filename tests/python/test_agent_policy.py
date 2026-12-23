@@ -134,3 +134,14 @@ def test_adaptive_dispatch_excludes_blocked_and_different_risks(repo, capsys, mo
     )
     assert run(repo, "dispatch", "jobs", "plan.md", "--adaptive") == 0
     assert [json.loads(line)["number"] for line in capsys.readouterr().out.splitlines()] == [2, 5]
+
+
+@pytest.mark.parametrize("outcome", [None, "clean", "reverted", "defect"])
+def test_reversal_prompts_extra_review_once_per_matching_assignment(outcome):
+    rows = cohort("team")
+    rows[0].update(outcome=outcome, reversal="inverse")
+    rows.extend([dict(rows[0], risk=1), dict(rows[0], harness="older")])
+    result = policy.route(rows, ["scripts/new.py"], "fixed", 4)
+    assert result["profile"] is None
+    assert result["recommend_extra_review"]
+    assert result["observed_regressions"] == 1
