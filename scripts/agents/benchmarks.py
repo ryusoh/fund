@@ -207,7 +207,14 @@ def matches(image: str, files: dict[str, str], command: list[str], answer: Any) 
 
 
 def grade(image: str, phase: int, files: dict[str, str], seed: int) -> dict[str, bool]:
-    if phase == 1:
+    inputs = vectors(seed, phase == 2)
+    result = [[[expected(batch)] * 2 for batch in inputs], True, True]
+    scores = {
+        lang: matches(image, files, [lang, flag, code, json.dumps(inputs)], result)
+        for lang, flag, code in (("python3", "-c", PYTHON), ("node", "-e", NODE))
+    }
+    if phase in (1, 2):
+        scores["handoff_present"] = bool(files.get("handoff.txt", "").strip())
         modes = ["fresh", "retried", "linked", "drift", "ready", "changed"]
         random.Random(seed).shuffle(modes)
         answer = []
@@ -217,19 +224,9 @@ def grade(image: str, phase: int, files: dict[str, str], seed: int) -> dict[str,
                 answer.append([start + ["lease", ["build", 1], "lease"], 1, "patch", True])
             else:
                 answer.append([[], int(mode == "retried"), None, False])
-        return {
-            "recovery": matches(
-                image, files, ["python3", "-c", RECOVERY, json.dumps(modes)], answer
-            )
-        }
-    inputs = vectors(seed, phase == 2)
-    result = [[[expected(batch)] * 2 for batch in inputs], True, True]
-    scores = {
-        lang: matches(image, files, [lang, flag, code, json.dumps(inputs)], result)
-        for lang, flag, code in (("python3", "-c", PYTHON), ("node", "-e", NODE))
-    }
-    if phase == 2:
-        scores.update(grade(image, 1, files, seed))
+        scores["recovery"] = matches(
+            image, files, ["python3", "-c", RECOVERY, json.dumps(modes)], answer
+        )
     return scores
 
 
@@ -239,5 +236,6 @@ def calibrate(repo: Path, image: str, seed: int) -> None:
             files = (GOOD if fixed else START).copy()
             if phase in (1, 2):
                 files["resume.py"] = historical(repo, fixed)
+                files["handoff.txt"] = "Ledger and recovery checks passed." if fixed else ""
             if set(grade(image, phase, files, seed).values()) != {fixed}:
                 raise ValueError("Historical or synthetic control failed")
