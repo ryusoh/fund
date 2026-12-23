@@ -21,14 +21,14 @@
  * Exits non-zero if any page reports a non-allowlisted error.
  */
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import { observePage, startDevServer } from './browser_runtime.mjs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const ALL_PAGES = ['/', '/calendar/', '/data/output/figures/twrr.html', '/position/', '/terminal/'];
-const PORT = 8125;
+
 // Longer wait for pages with an entrance fade-in (see scripts/screenshot.mjs).
 const WAIT_MS = { '/calendar/': 3000 };
 const DEFAULT_WAIT_MS = 1500;
@@ -52,29 +52,12 @@ const ALLOWLIST = [
     /api\.lyeutsaon\.com/,
 ];
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function waitForServer(base, timeoutMs = 15000) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        try {
-            const res = await fetch(base);
-            if (res.ok || res.status === 404) {
-                return;
-            }
-        } catch {
-            /* not up yet */
-        }
-        await sleep(200);
-    }
-    throw new Error(`dev server did not come up at ${base}`);
-}
-
 const isAllowed = (text) => ALLOWLIST.some((pattern) => pattern.test(text));
 
-async function checkPage(browser, path) {
+async function checkPage(browser, base, path, runId) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const failures = [];
+    const report = observePage(page, base, path, 'smoke', runId);
     page.on('pageerror', (error) => failures.push(`[pageerror] ${error.message}`));
     page.on('console', (message) => {
         if (message.type() !== 'error') {
@@ -86,14 +69,21 @@ async function checkPage(browser, path) {
         }
     });
     try {
-        await page.goto(`http://localhost:${PORT}${path}`, {
+        await page.goto(`${base}${path}`, {
             waitUntil: 'domcontentloaded',
             timeout: 20000,
         });
         await page.waitForTimeout(WAIT_MS[path] ?? DEFAULT_WAIT_MS);
     } catch (error) {
+        report.navigationError();
         failures.push(`[navigation] ${error.message}`);
     }
+    if (report.localFailures)
+        failures.push(`[network] ${report.localFailures} local request failure(s)`);
+    console.error(
+        '[runtime]',
+        await report.save(resolve(repoRoot, 'scratch/runtime'), failures.length > 0)
+    );
     await page.close();
     return failures;
 }
@@ -102,21 +92,16 @@ async function main() {
     const requested = process.argv.slice(2);
     const pages = requested.length > 0 ? requested : ALL_PAGES;
 
-    const server = spawn('python3', ['scripts/dev_server.py', String(PORT)], {
-        cwd: repoRoot,
-        stdio: 'ignore',
-    });
-
+    const { server, base, runId } = await startDevServer(repoRoot);
     let browser;
     let failed = 0;
     try {
-        await waitForServer(`http://localhost:${PORT}`);
         browser = await chromium.launch({
             // Software GL so WebGL overlays still render in headless.
             args: ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=swiftshader'],
         });
         for (const path of pages) {
-            const failures = await checkPage(browser, path);
+            const failures = await checkPage(browser, base, path, runId);
             if (failures.length === 0) {
                 console.log(`PASS ${path}`);
             } else {
@@ -128,10 +113,8 @@ async function main() {
             }
         }
     } finally {
-        if (browser) {
-            await browser.close();
-        }
         server.kill();
+        if (browser) await browser.close();
     }
 
     if (failed > 0) {

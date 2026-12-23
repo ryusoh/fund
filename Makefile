@@ -436,6 +436,7 @@ screenshot:
 # surface only as console text while the effect they power silently dies).
 # Requires the Chromium binary: run `make ensure-playwright` once.
 smoke:
+	node --test tests/browser_runtime.test.mjs
 	node scripts/page_smoke.mjs
 
 # Deterministic analysis-pane viewport-fit gate: drives every function view

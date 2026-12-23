@@ -61,7 +61,7 @@
  * panes still verify fine.
  */
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
+import { observePage, startDevServer } from './browser_runtime.mjs';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -146,7 +146,7 @@ function takeFlagValue(argv, index, inline, name) {
 export function parseArgs(argv) {
     const opts = {
         url: '/',
-        port: 8123,
+        port: 0,
         width: 1440,
         height: 900,
         wait: 1200,
@@ -189,25 +189,6 @@ export function parseArgs(argv) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function waitForServer(base, diedFn, timeoutMs = 15000) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        if (diedFn && diedFn()) {
-            throw new Error('dev server process exited before becoming ready');
-        }
-        try {
-            const res = await fetch(base);
-            if (res.ok || res.status === 404) {
-                return;
-            }
-        } catch {
-            /* not up yet */
-        }
-        await sleep(200);
-    }
-    throw new Error(`dev server did not come up at ${base}`);
-}
 
 async function runTerminalCommand(page, cmdText, intoSelector, settleMs) {
     await page.evaluate(
@@ -265,31 +246,6 @@ async function captureTarget(page, selector, outPath, fullPage) {
         await page.screenshot({ path: outPath, fullPage });
     }
     console.log(outPath);
-}
-
-function startDevServer(port) {
-    // Capture server stderr so a spawn failure (e.g. the port already taken by
-    // a leftover dev server from a crashed run) fails fast with the real
-    // reason instead of muting into a goto timeout against the wrong server.
-    let serverErr = '';
-    let serverExited = false;
-    const server = spawn('python3', ['scripts/dev_server.py', String(port)], {
-        cwd: repoRoot,
-        stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    server.stderr.on('data', (chunk) => {
-        serverErr += chunk.toString();
-    });
-    server.on('exit', (code) => {
-        if (code !== null && code !== 0 && !serverExited) {
-            serverExited = true;
-            console.error(
-                `[dev server exited ${code}] ${serverErr.trim() || '(no output)'} — ` +
-                    'the port is likely held by a leftover dev server; kill it or pass --port'
-            );
-        }
-    });
-    return { server, isExited: () => serverExited };
 }
 
 /** Drag the mobile chart carousel left N times (touch, not the terminal). */
@@ -374,12 +330,11 @@ async function runShotSequence(page, opts, path) {
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
     const path = opts.url.startsWith('/') ? opts.url : `/${opts.url}`;
-    const base = `http://localhost:${opts.port}`;
-    const { server, isExited } = startDevServer(opts.port);
+    const { server, base, runId } = await startDevServer(repoRoot, opts.port);
 
-    let browser;
+    let browser, report;
+    let failed = true;
     try {
-        await waitForServer(base, isExited);
         browser = await chromium.launch({
             // Software GL so WebGL overlays still render in headless. `--gl plain`
             // skips these on machines where SwiftShader wedges page loads.
@@ -392,6 +347,7 @@ async function main() {
             viewport: { width: opts.width, height: opts.height },
             deviceScaleFactor: 2,
         });
+        report = observePage(page, base, path, 'screenshot', runId);
         // Surface runtime failures so a blank/broken screenshot self-diagnoses
         // instead of looking like an empty page (a silent error reads identically
         // to "nothing rendered yet"). Printed to stderr; the PNG path stays the
@@ -420,11 +376,18 @@ async function main() {
         await swipeCarousel(page, opts.swipe);
         await runSetupSteps(page, opts);
         await runShotSequence(page, opts, path);
+        failed = false;
     } finally {
-        if (browser) {
-            await browser.close();
+        try {
+            if (report)
+                console.error(
+                    '[runtime]',
+                    await report.save(resolve(repoRoot, 'scratch/runtime'), failed)
+                );
+        } finally {
+            server.kill();
+            if (browser) await browser.close();
         }
-        server.kill();
     }
 }
 

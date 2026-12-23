@@ -33,6 +33,15 @@ class TestDevServer(unittest.TestCase):
         mock_print.assert_called_with("Dev server at http://127.0.0.1:8000  (no-cache)")
 
     @patch('scripts.dev_server.http.server.ThreadingHTTPServer')
+    @patch('sys.argv', ['dev_server.py', '0'])
+    def test_reports_assigned_port(self, mock_server):
+        mock_server.return_value.__enter__.return_value.server_port = 43000
+        with patch('builtins.print') as output:
+            runpy.run_path("scripts/dev_server.py", run_name="__main__")
+        mock_server.assert_called_with(("127.0.0.1", 0), ANY)
+        output.assert_called_once_with("Dev server at http://127.0.0.1:43000  (no-cache)")
+
+    @patch('scripts.dev_server.http.server.ThreadingHTTPServer')
     @patch('sys.argv', ['dev_server.py', '9000'])
     def test_main_custom_port(self, mock_server):
         mock_server_instance = MagicMock()
