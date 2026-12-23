@@ -156,6 +156,7 @@ def test_pinned_squash(monkeypatch, merged, credited):
             pr,
             [[]],
             [[summary()]],
+            {"object": {"sha": "base"}},
             dict(merged=merged, sha="result"),
         ]
     )
@@ -351,6 +352,7 @@ def test_failed_read_skips_only_that_candidate(monkeypatch, capsys, failure):
             candidate(),
             [[]],
             [[summary()]],
+            {"object": {"sha": "base"}},
             dict(merged=True, sha="result"),
         ]
     )
@@ -377,6 +379,7 @@ def test_uncertain_write_stops_sweep(monkeypatch):
             candidate(),
             [[]],
             [[summary()]],
+            {"object": {"sha": "base"}},
             subprocess.CalledProcessError(1, ["gh", "api"]),
         ]
     )
@@ -437,6 +440,7 @@ def test_human_hold_leaves_next_reviewed_pr_eligible(monkeypatch, capsys):
             candidate(),
             [[]],
             [[summary()]],
+            {"object": {"sha": "base"}},
             dict(merged=True, sha="result"),
         ]
     )
@@ -449,3 +453,105 @@ def test_human_hold_leaves_next_reviewed_pr_eligible(monkeypatch, capsys):
         "Skipped #8 — R3 requires independent human approval on the current commit",
         "Merged #9 at result",
     ]
+
+
+OLD = "1" * 40
+TIP = "2" * 40
+
+
+def advance():
+    return {
+        "status": "ahead",
+        "base_commit": {"sha": OLD},
+        "merge_base_commit": {"sha": OLD},
+        "commits": [{"sha": TIP}],
+        "files": [{"filename": "docs/other.md"}],
+    }
+
+
+def test_disjoint_main_advance_keeps_reviewed_head(monkeypatch):
+    pr = candidate() | {"baseRefOid": OLD}
+    api = Mock(
+        side_effect=[
+            pr,
+            [{"filename": "docs/topic.md"}],
+            advance(),
+            [[]],
+            [[summary()]],
+            threads(),
+            pr,
+            [[]],
+            [[summary()]],
+            {"object": {"sha": TIP}},
+            {"merged": True, "sha": "done"},
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    assert merge.attempt("owner/repo", 8, TIP)
+    assert api.call_args_list[2].args == ("api", f"repos/owner/repo/compare/{OLD}...{TIP}")
+    assert api.call_args_list[-2].args == ("api", "repos/owner/repo/git/ref/heads/main")
+    assert "PUT" in api.call_args.args and "sha=abc" in api.call_args.args
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"status": "diverged"},
+        {"base_commit": {"sha": "other"}},
+        {"merge_base_commit": {"sha": "other"}},
+        {"commits": []},
+        {"commits": [{"sha": "other"}]},
+        {"files": None},
+        {"files": []},
+        {"files": [{}]},
+        {"files": [{"filename": "docs/other.md", "status": "renamed"}]},
+        {"files": [{"filename": "docs/x.md"}] * 300},
+        {"files": [{"filename": "docs/topic.md"}]},
+        {"files": [{"filename": "docs/b.md", "previous_filename": "docs/topic.md"}]},
+        {"files": [{"filename": "docs/old.md"}]},
+    ],
+)
+def test_unverified_or_overlapping_base_holds(monkeypatch, change):
+    files = [{"filename": "docs/topic.md", "previous_filename": "docs/old.md"}]
+    api = Mock(side_effect=[candidate() | {"baseRefOid": OLD}, files, advance() | change])
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, TIP)
+    assert api.call_count == 3 and "PUT" not in api.call_args.args
+
+
+@pytest.mark.parametrize("prior", [TIP, OLD])
+def test_live_base_change_during_verification_blocks_merge(monkeypatch, prior):
+    pr = candidate() | {"baseRefOid": prior}
+    api = Mock(
+        side_effect=[
+            pr,
+            [{"filename": "docs/topic.md"}],
+            *([advance()] if prior != TIP else []),
+            [[]],
+            [[summary()]],
+            threads(),
+            pr,
+            [[]],
+            [[summary()]],
+            {"object": {"sha": "moved"}},
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, TIP)
+    assert all("PUT" not in c.args for c in api.call_args_list)
+    assert api.call_args.args[-1].endswith("/git/ref/heads/main")
+
+
+def test_disjoint_main_advance_still_requires_human_approval(monkeypatch, capsys):
+    api = Mock(
+        side_effect=[
+            candidate() | {"baseRefOid": OLD},
+            [{"filename": "scripts/job.py"}],
+            advance(),
+            [[]],
+            [[summary()]],
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    assert not merge.attempt("owner/repo", 8, TIP)
+    assert "R3 requires independent human approval" in capsys.readouterr().out

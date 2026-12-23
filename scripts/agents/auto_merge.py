@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 from typing import Any
 
@@ -57,8 +58,10 @@ def readiness_hold(pr: Row, owner: str, base: str) -> str | None:
         and pr["baseRefName"] == "main"
     ):
         return "outside the scope of automatic merge"
-    if pr["baseRefOid"] != base:
-        return "base changed since checkout"
+    if pr["baseRefOid"] != base and not all(
+        re.fullmatch("[0-9a-f]{40}", oid or "") for oid in (pr["baseRefOid"], base)
+    ):
+        return "base changed without comparable commit IDs"
     if f'<!-- agent-merge: nonvisual {pr["headRefOid"]} -->' not in pr["body"].splitlines():
         return "current commit not enrolled"
     if pr["reviewRequests"]:
@@ -208,6 +211,38 @@ def review_data(repo: str, number: int) -> tuple[list[Row], list[Row]]:
     return collect(f"pulls/{number}/reviews"), collect(f"issues/{number}/comments")
 
 
+def changed_paths(files: list[Row]) -> set[str]:
+    paths = set()
+    for file in files:
+        if not file.get("filename") or (
+            file.get("status") == "renamed" and not file.get("previous_filename")
+        ):
+            return set()
+        paths.add(file["filename"])
+        if file.get("previous_filename"):
+            paths.add(file["previous_filename"])
+    return paths
+
+
+def disjoint_advance(repo: str, old: str, base: str, paths: set[str]) -> bool:
+    """Prove a forward move between immutable commits without touching the PR paths."""
+    diff = gh("api", f"repos/{repo}/compare/{old}...{base}")
+    files = diff.get("files")
+    commits = diff.get("commits")
+    # GitHub caps comparison file lists at 300, with no continuation for files.
+    if not files or len(files) >= 300 or not commits:
+        return False
+    changed = changed_paths(files)
+    return (
+        diff.get("status") == "ahead"
+        and (diff.get("base_commit") or {}).get("sha") == old
+        and (diff.get("merge_base_commit") or {}).get("sha") == old
+        and commits[-1].get("sha") == base
+        and bool(changed)
+        and paths.isdisjoint(changed)
+    )
+
+
 def check_candidate(repo: str, number: int, base: str) -> Row | str:
     """Return the verified PR or a public explanation without PR-supplied text."""
     owner = repo.split("/")[0]
@@ -219,11 +254,14 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
     head = pr["headRefOid"]
     url = f"repos/{repo}/pulls/{number}"
     files = gh("api", f"{url}/files?per_page=100")
-    paths = {p for f in files for p in (f["filename"], f.get("previous_filename")) if p}
+    paths = changed_paths(files)
     if not paths or len(files) != pr["changedFiles"]:
         return "incomplete changed file list"
     if not all(map(nonvisual, paths)):
         return "file outside the nonvisual allowlist"
+    old = pr["baseRefOid"]
+    if old != base and not disjoint_advance(repo, old, base, paths):
+        return "cannot verify a disjoint advance of main"
     reviews, comments = review_data(repo, number)
     if reason := review_hold(reviews, head, max(map(risk, paths)), repo, comments):
         return reason
@@ -233,6 +271,10 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
         return "PR changed during verification"
     if review_data(repo, number) != (reviews, comments):
         return "reviews or comments changed during verification"
+    # The PR's recorded base can lag behind the live branch.
+    ref = gh("api", f"repos/{repo}/git/ref/heads/main")
+    if (ref.get("object") or {}).get("sha") != base:
+        return "main changed since checkout"
     return pr
 
 
