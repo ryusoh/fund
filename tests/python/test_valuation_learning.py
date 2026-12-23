@@ -103,8 +103,8 @@ def test_learning_purges_overlap_and_delayed_outcomes():
 
 
 def test_sessions_and_missing_data():
-    start = date(2024, 1, 3)
-    end = date(2024, 4, 3)
+    start = date(2024, 1, 2)
+    end = date(2024, 4, 2)
     today = date(2024, 4, 4)
     plan = model.plan(snapshot(), [], 25)
     levels = {start: 10, end: 11}
@@ -112,6 +112,8 @@ def test_sessions_and_missing_data():
     def settle(provider, as_of=today):
         return outcomes.settle(plan, "hash", 3, as_of, provider)
 
+    with pytest.raises(ValueError, match="before 2022"):
+        outcomes._session(date(2021, 1, 1))
     assert settle(None, date(2024, 2, 1))["status"] == "pending"
     assert settle(lambda *_: levels, end)["status"] == "pending"
     result = settle(lambda *_: levels)
@@ -144,3 +146,51 @@ def test_adjusted_metadata_and_end_exclusive(monkeypatch):
         outcomes.adjusted("VT", start, start)
     with pytest.raises(ValueError, match="currency"):
         outcomes.adjusted("OTHER", start, start)
+
+
+@pytest.mark.parametrize("missing", [date(2024, 1, 2), date(2024, 4, 2)])
+def test_missing_vt_close_cannot_shift_a_cohort(missing):
+    plan = model.plan(snapshot(), [], 25)
+    levels = {
+        date(2024, 1, 2): 10,
+        date(2024, 1, 3): 11,
+        date(2024, 4, 2): 12,
+        date(2024, 4, 3): 13,
+    }
+    del levels[missing]
+
+    def provider(symbol, *args):
+        assert symbol == "VT"
+        return levels
+
+    with pytest.raises(ValueError, match=missing.isoformat()):
+        outcomes.settle(plan, "digest", 3, date(2024, 4, 4), provider)
+
+
+@pytest.mark.parametrize(
+    "target,expected",
+    [
+        ("2024-03-29", "2024-04-01"),
+        ("2025-01-09", "2025-01-10"),
+        ("2026-07-03", "2026-07-06"),
+        ("2026-12-24", "2026-12-24"),
+        ("2026-12-25", "2026-12-28"),
+        ("2027-06-18", "2027-06-21"),
+        ("2027-12-31", "2027-12-31"),
+        ("2028-01-01", "2028-01-03"),
+    ],
+)
+def test_exchange_sessions(target, expected):
+    assert outcomes._session(date.fromisoformat(target)) == date.fromisoformat(expected)
+
+
+def test_close_must_be_complete_before_reading_prices():
+    plan = model.plan(snapshot() | {"registeredAt": "2026-12-24T17:00:00+00:00"}, [], 25)
+
+    def provider(symbol, start, end):
+        assert start == date(2026, 12, 28) and end == date(2027, 3, 29)
+        return {start: 10, end: 11}
+
+    assert outcomes.settle(plan, "digest", 3, date(2027, 3, 29), None) == {"status": "pending"}
+    result = outcomes.settle(plan, "digest", 3, date(2027, 3, 30), provider)
+    assert result["start"] == "2026-12-28" and result["end"] == "2027-03-29"
