@@ -13,6 +13,12 @@ layered checks. Its recommendations below include later implementation notes.
   changes and can require a current approval. [Native Codex review](#native-codex-pr-review-setup)
   checks behavior. The [review policy](parallel-work.md#review-policy-and-reports)
   specifies when a separate evaluator and a human decision are required.
+- **Merge eligibility after edits.** The read-only [title check](../../.github/workflows/commit-lint.yml)
+  reruns when the PR title or body changes. Successful completion wakes the
+  [merge sweep](../../.github/workflows/agent-merge.yml) on the default branch.
+  Running the sweep directly on a PR edit can attach its own pending or
+  cancelled job to the checks it must verify. Keep the sweep separate from
+  those checks and retain the scheduled fallback.
 - **Squash attribution.** The [scheduled merge](../../scripts/agents/auto_merge.py)
   and [local release](../../scripts/agents/release.py) preserve the body of
   a single matching head commit with a Git `Agent-Authored` trailer.
