@@ -338,6 +338,44 @@ cost or general correctness. No human review minutes or model charges were
 available. When a decision requires a complete change list, test it under
 Git settings that omit a path, even when every writer passes the default suite.
 
+### Early delivery outcomes on 2026-12-23 UTC
+
+**One delivery initially recorded as clean later failed a regression test.**
+At the local inspection cutoff, the latest inspection of each delivery
+occurred less than nine hours after its commit. The median interval was
+four hours. These observations measure early findings. None covers a full
+day of subsequent use.
+
+At `0d5f1c78c`, 39 assignments in one checkout matched 34 distinct commits
+on main. We grouped assignments by commit so a shared squash counted once.
+Two assignments for [#872](https://github.com/ryusoh/fund/pull/872) still
+awaited local review. We excluded that commit from the outcome counts.
+Each of the other 33 had dated inspection evidence in the local journal.
+
+- **30 of 33** had no known defect at inspection. No revert was recorded.
+- **25 of 33** also had no recorded failed assignment, failed check, repair,
+  retry or repeated claim. Earlier records can omit attempts.
+- **Three deliveries** had reproducible defects. A later fix leaves the
+  original finding in the count.
+
+| Delivery                                        | Failure reproduced on the delivered revision                                                                                                     | Correction                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| [#835](https://github.com/ryusoh/fund/pull/835) | A GitHub read error on one PR stopped the sweep before it checked the next PR.                                                                   | [#864](https://github.com/ryusoh/fund/pull/864) |
+| [#839](https://github.com/ryusoh/fund/pull/839) | Share counts across a documented issuer split were inconsistent.                                                                                 | [#878](https://github.com/ryusoh/fund/pull/878) |
+| [#853](https://github.com/ryusoh/fund/pull/853) | Updating the checkout during collection changed the recorded hashes of an already loaded model. The later test overturned the clean observation. | [#892](https://github.com/ryusoh/fund/pull/892) |
+
+The median interval from the earliest linked assignment start to commit was
+4,729 seconds across the 33 inspected deliveries. This interval includes
+waiting. None had measured human review minutes or model charges. The
+[measurement code](https://github.com/ryusoh/fund/blob/4f06ce8840a7f9583af8ec00f71569638e0cecee/scripts/agents/monitor.py)
+used the local journal. A fresh clone lacks those observations.
+
+**Decision.** Recheck these same deliveries after a week and when their
+files change. Report newly discovered defects separately from initial
+findings. Keep the original denominator and report missing follow-ups.
+This selected mix of tooling, documentation and valuation work cannot
+establish a repository-wide rate or compare agent strategies.
+
 ### Rollout and remaining decisions
 
 At `1dcebcb9e` the [offline runner](../agents/parallel-work.md#supervised-offline-execution)
@@ -346,7 +384,7 @@ The [historical replay procedure](../agents/parallel-work.md#comparing-host-mana
 supports host-managed comparisons. The small repeated comparison and synthetic
 fixtures cannot establish a reliable model ranking. The remaining evaluation
 work is to repeat larger tasks, measure human assistance and review effort,
-and track defects that escape review on real deliveries.
+and measure how often later inspections change the initial outcomes.
 
 The original rollout criteria follow.
 
