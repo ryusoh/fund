@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
+import math
 import re
 import secrets
 import shlex
@@ -18,6 +18,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Iterator
 
+from scripts.agents import release, review, review_report
 from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import (
     GateItem,
@@ -28,7 +29,7 @@ from scripts.agents.work_orders import (
 )
 
 LEASE = 3600
-ACTIVE = {"IN_PROGRESS", "REVIEW"}
+ACTIVE = {"IN_PROGRESS", "REVIEW", "ESCALATED"}
 
 
 @contextmanager
@@ -102,13 +103,20 @@ def register(states: dict[str, TaskState], args: argparse.Namespace) -> TaskStat
         raise ValueError("Task already registered")
     wt.git(args.repo, "check-ref-format", "refs/heads/" + args.base)
     wt.ref(args.repo, "refs/heads/" + args.base)
-    if args.command == "init":
+    if args.command in ("init", "dispatch"):
         doc = (args.repo / args.doc).resolve()
         task = parse_work_orders(doc.read_text(encoding="utf-8"), str(doc.relative_to(args.repo)))
     else:
         if not args.files or not args.verify.strip():
             raise ValueError("New tasks require --files and --verify")
-        order = GateItem(1, args.task, scope(args.files), args.verify, args.task)
+        order = GateItem(
+            1,
+            args.task,
+            scope(args.files),
+            args.verify,
+            args.task,
+            acceptance=args.accept or [args.task],
+        )
         task = TaskState(args.task, "the assignment", [order])
     task.task_id = args.task
     task.base_branch = args.base
@@ -130,10 +138,13 @@ def claim(states: dict[str, TaskState], task: TaskState, args: argparse.Namespac
     g.base = wt.ref(args.repo, "refs/heads/" + task.base_branch)
     g.port = reserve_port(states)
     g.status = "IN_PROGRESS"
-    g.started = int(time.time())
-    g.expires = g.started + LEASE
+    g.started = g.started or int(time.time())
+    g.expires = int(time.time()) + LEASE
     g.owner = args.owner
-    g.notes = g.evidence = ""
+    g.notes = g.evidence = g.reviewer = g.verdict = g.approval = g.digest = ""
+    g.risk = -1
+    g.changed = []
+    g.screenshots = []
     return g
 
 
@@ -142,9 +153,21 @@ def start(args: argparse.Namespace) -> None:
         task = states.get(args.task)
         if task is None:
             task = register(states, args)
-        elif args.files or args.verify:
+        elif args.files or args.verify or args.accept:
             raise ValueError("Cannot replace an existing plan")
-        g = claim(states, task, args)
+        candidate = task.gate(args.gate)
+        reason = blocker(states, candidate, completed(args.repo, task))
+        if reason and (reason.startswith("Write conflict") or candidate.status in ACTIVE):
+            candidate.collisions += 1
+        else:
+            reason = ""
+            g = claim(states, task, args)
+    if reason:
+        raise ValueError(reason)
+    setup(args, g)
+
+
+def setup(args: argparse.Namespace, g: GateItem) -> None:
     try:
         missing = wt.provision(args.repo, g, args.node)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
@@ -154,7 +177,7 @@ def start(args: argparse.Namespace) -> None:
                 current.status = "FAILED"
                 current.notes = str(exc)
         raise
-    print(json.dumps({**asdict(g), "setup": missing}, indent=2))
+    print(json.dumps({**asdict(g), "setup": missing}), flush=True)
 
 
 def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) -> int:
@@ -192,21 +215,44 @@ def handoff(args: argparse.Namespace) -> None:
     with registry(args.repo) as states:
         g = states[args.task].gate(args.gate)
         require_lease(g, args)
-    if not args.check:
-        raise ValueError("Supply --check followed by a scoped verification command")
+    review.agreed_check(g, args.check)
     patch = wt.snapshot(g)
-    subprocess.run(args.check, cwd=g.worktree, check=True)
-    if wt.snapshot(g) != patch:
-        raise ValueError("Check changed the patch. Review and rerun the handoff.")
+    try:
+        subprocess.run(args.check, cwd=g.worktree, stdout=2, check=True)
+        review.replay(args.repo, g, patch)
+        if wt.snapshot(g) != patch:
+            raise ValueError("Check changed the patch. Review and rerun the handoff.")
+    except (ValueError, OSError, subprocess.SubprocessError):
+        with registry(args.repo) as states:
+            current = states[args.task].gate(args.gate)
+            if current.token == g.token:
+                current.failures += 1
+        raise
     with registry(args.repo) as states:
         current = states[args.task].gate(args.gate)
         require_lease(current, args)
         path = wt.patch_path(args.repo, current)
         path.write_bytes(patch)
         current.status = "REVIEW"
-        current.digest = hashlib.sha256(patch).hexdigest()
+        current.digest = g.digest
+        current.submitted = int(time.time())
+        current.changed = g.changed
+        current.risk = g.risk
+        current.screenshots = g.screenshots
+        current.reviewer = current.verdict = current.approval = ""
         current.evidence = shlex.join(args.check) + " (exit 0)"
-    print(path)
+        report = review_report.report(args.repo, current)
+    print(
+        json.dumps(
+            {
+                "digest": current.digest,
+                "report": str(report),
+                "patch": str(path),
+                "review": review.brief(current),
+                "risk": g.risk,
+            }
+        )
+    )
 
 
 def update(task: TaskState, args: argparse.Namespace) -> None:
@@ -228,6 +274,18 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
             raise ValueError("Skip needs an unclaimed gate and a reason")
         g.status = "SKIPPED"
         g.notes = args.reason
+    elif op == "outcome":
+        if g.status != "DONE" or any(
+            v is not None and (not math.isfinite(v) or v < 0)
+            for v in (args.minutes, args.cost, args.false_positives)
+        ):
+            raise ValueError("Accepted assignments need nonnegative measurements")
+        g.minutes, g.cost, g.false_positives, g.outcome = (
+            args.minutes,
+            args.cost,
+            args.false_positives,
+            args.result,
+        )
     elif op == "cleanup":
         if g.status != "DONE" or not g.worktree:
             raise ValueError("Only accepted worktrees can be removed")
@@ -236,9 +294,13 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
     elif op == "render-worker-prompt":
         print(render_worker_prompt(task, str(g.number)))
     else:
-        if g.status != "REVIEW":
+        if g.status != "REVIEW" and not (g.status == "ESCALATED" and op == "reject"):
             raise ValueError("A reviewed handoff is required")
-        if op == "integrate":
+        if op in ("integrate", "record-commit"):
+            review.ready(g)
+        if op in ("verdict", "approve"):
+            review.decide(args.repo, g, args)
+        elif op == "integrate":
             wt.integrate(args.repo, g, task.base_branch)
         elif op == "reject":
             g.status = "FAILED"
@@ -248,13 +310,22 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
             wt.verify_commit(args.repo, verified, task.base_branch)
             g.commit = verified.commit
             g.status = "DONE"
+            g.finished = int(time.time())
+        print(review_report.report(args.repo, g))
 
 
 def parser() -> argparse.ArgumentParser:
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--repo", type=Path, default=Path.cwd())
     commands = cli.add_subparsers(dest="command", required=True)
+    commands.add_parser("session")
+    commands.add_parser("dashboard")
     for name in (
+        "dispatch",
+        "verdict",
+        "approve",
+        "outcome",
+        "merge",
         "init",
         "start",
         "status",
@@ -275,17 +346,35 @@ def parser() -> argparse.ArgumentParser:
     ):
         cmd = commands.add_parser(name)
         cmd.add_argument("task", nargs="?" if name == "status" else None)
-        if name not in ("init", "status", "current", "verify-all", "reconcile"):
+        if name not in ("init", "dispatch", "status", "current", "verify-all", "reconcile"):
             cmd.add_argument("gate", type=int, nargs="?", default=1)
-        if name in ("init", "start"):
+        if name in ("init", "start", "dispatch"):
             cmd.add_argument("--base", default="main")
-        if name == "init":
+        if name in ("init", "dispatch"):
             cmd.add_argument("doc", type=Path)
+        if name in ("verdict", "approve"):
+            cmd.add_argument("--digest", required=True)
+            cmd.add_argument("--reason", required=True)
+        if name == "verdict":
+            cmd.add_argument("--reviewer", required=True)
+            cmd.add_argument("--result", choices=("pass", "repair"), required=True)
+        if name == "merge":
+            cmd.add_argument("--pr", type=int, required=True)
+            cmd.add_argument("--authorized-head", required=True)
+        if name == "outcome":
+            cmd.add_argument("--result", choices=("clean", "reverted", "defect"), required=True)
+            cmd.add_argument("--minutes", type=float)
+            cmd.add_argument("--cost", type=float)
+            cmd.add_argument("--false-positives", type=int, default=0)
+        if name in ("start", "dispatch"):
+            cmd.add_argument("--owner", default="worker-" + secrets.token_hex(4))
+            cmd.add_argument("--node", action="store_true", help="Install local Node dependencies")
+        if name == "dispatch":
+            cmd.add_argument("--limit", type=int, default=3)
         if name == "start":
-            cmd.add_argument("--owner", required=True)
+            cmd.add_argument("--accept", action="append")
             cmd.add_argument("--files", nargs="+")
             cmd.add_argument("--verify", default="")
-            cmd.add_argument("--node", action="store_true", help="Install local Node dependencies")
         if name in ("renew", "release", "handoff", "fail"):
             cmd.add_argument("--token", help="Required outside the assigned worktree")
         if name in ("skip", "fail", "release", "reject"):
@@ -302,17 +391,75 @@ def parser() -> argparse.ArgumentParser:
     return cli
 
 
+def dispatch(args: argparse.Namespace) -> None:
+    """Reserve each ready assignment just before provisioning. A failure strands no later claim."""
+    if args.limit < 1:
+        raise ValueError("Positive dispatch limit required")
+    with registry(args.repo) as states:
+        task = states.get(args.task) or register(states, args)
+        doc = (args.repo / args.doc).resolve()
+        if doc != args.repo / task.source_doc:
+            raise ValueError("Resume using the registered plan")
+    launched = 0
+    for gate in task.gates:
+        with registry(args.repo) as states:
+            task = states[args.task]
+            g = task.gate(gate.number)
+            if g.status != "PENDING" or blocker(states, g, completed(args.repo, task)):
+                continue
+            worker = argparse.Namespace(**vars(args), gate=g.number)
+            worker.owner = f"{args.owner}-{g.number}"
+            g = claim(states, task, worker)
+        setup(worker, g)
+        launched += 1
+        if launched >= args.limit:
+            break
+
+
+def session(repo: Path, states: dict[str, TaskState]) -> None:
+    active = [
+        (t.task_id, g.number, g.status, Path(g.worktree) == repo)
+        for t in states.values()
+        for g in t.gates
+        if g.status in ACTIVE
+    ]
+    active.sort(key=lambda assignment: not assignment[-1])
+    message = (
+        "Handle bin/agent yourself. For concurrent writes dispatch declared scopes before editing. "
+        "Resume the assigned worktree if the last field is true. Follow docs/agents/parallel-work.md. "
+        "Return the review report. No implicit publication. Active assignments "
+        + json.dumps(active[:15])
+    )
+    print(
+        json.dumps(
+            {"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}
+        )
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     args.repo = args.repo.resolve()
     try:
-        if args.command == "start":
+        if args.command == "dispatch":
+            dispatch(args)
+        elif args.command == "start":
             start(args)
+        elif args.command == "merge":
+            with registry(args.repo) as states:
+                task = states[args.task]
+                if task.base_branch != "main":
+                    raise ValueError("Only main is eligible")
+            release.merge(args.repo, states, task.gate(args.gate), args.pr, args.authorized_head)
         elif args.command == "handoff":
             handoff(args)
         else:
             with registry(args.repo) as states:
-                if args.command == "init":
+                if args.command == "session":
+                    session(args.repo, states)
+                elif args.command == "dashboard":
+                    print(review_report.dashboard(args.repo, states))
+                elif args.command == "init":
                     task = register(states, args)
                     print(f"Registered {len(task.gates)} orders for {task.task_id}")
                 elif args.command in ("current", "status", "reconcile", "verify-all"):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +14,7 @@ import pytest
 from scripts.agents import task_harness as h
 from scripts.agents.work_orders import parse_work_orders
 
+CHECK = ["python3", "-c", "assert open('src/first.py').read().strip()=='print(1)'"]
 SAMPLE_MARKDOWN = """
 # Action Items
 
@@ -92,6 +94,9 @@ def spawn(repo, *args):
 
 
 def test_cli_lifecycle(repo, capsys):
+    (repo / "plan.md").write_text(
+        SAMPLE_MARKDOWN.replace("pytest tests/test_first.py", shlex.join(CHECK))
+    )
     assert run(repo, "init", "demo", "plan.md") == 0
     assert run(repo, "init", "demo", "plan.md") == 1
     assert run(repo, "current", "demo") == 0
@@ -113,9 +118,9 @@ def test_cli_lifecycle(repo, capsys):
     assert run(repo, "record-commit", "demo", "invalid") == 1
     args = ["handoff", "demo", "--token", token, "--check"]
     assert run(worker, *args) == 1
-    assert run(worker, *args, "empty") == 1
+    assert run(worker, *args, *CHECK) == 1
     (worker / "wrong").write_text("other")
-    assert run(worker, *args, "outside") == 1
+    assert run(worker, *args, *CHECK) == 1
     (worker / "wrong").unlink()
     f = worker / "src/first.py"
     f.parent.mkdir()
@@ -123,7 +128,31 @@ def test_cli_lifecycle(repo, capsys):
     assert run(worker, *args, sys.executable, "-c", "raise SystemExit(1)") == 1
     assert run(worker, *args, sys.executable, "-c", "open('README','w').close()") == 1
     (worker / "README").write_text("base\n")
-    assert run(worker, *args, "git", "diff", "--check") == 0
+    assert run(worker, *args, "git", "diff", "--check") == 1
+    assert run(worker, *args, *CHECK) == 0
+    with h.registry(repo) as states:
+        g = states["demo"].gate(1)
+        digest = g.digest
+        assert g.risk == 2
+    assert run(repo, "record-commit", "demo", "deadbeef") == 1
+    vote = [
+        "verdict",
+        "demo",
+        "--digest",
+        digest,
+        "--reason",
+        "Checked output",
+        "--result",
+        "pass",
+        "--reviewer",
+    ]
+    assert run(repo, *vote, "worker") == 1
+    assert run(worker, *vote, "reader") == 1
+    f.write_text("drift")
+    assert run(repo, *vote, "reader") == 1
+    f.write_text("print(1)\n")
+    assert run(repo, *vote, "reader") == 0
+    assert run(repo, *vote, "reader") == 1
     assert git(worker, "diff", "--cached", "--name-only") == ""
     assert run(repo, "integrate", "demo") == 1
     dest = repo.parent / "integrator"
@@ -158,6 +187,10 @@ def test_cli_lifecycle(repo, capsys):
     assert worker.exists()
     git(worker, "add", "src/first.py")
     git(worker, "commit", "-m", "worker copy")
+    assert run(repo, "outcome", "demo", "--result", "clean", "--cost", "-1") == 1
+    assert run(repo, "outcome", "demo", "--result", "clean", "--minutes", "3", "--cost", "2.5") == 0
+    assert run(repo, "dashboard") == 0
+    assert "2.50 (n=1)" in (repo / ".git/fund-agents/dashboard.html").read_text()
     assert run(repo, "cleanup", "demo") == 0
     assert not worker.exists()
 
@@ -260,14 +293,13 @@ def test_tool_setup_and_rejection(repo, capsys, monkeypatch):
         (repo / name).write_text("")
     git(repo, "add", ".")
     git(repo, "commit", "-m", "tooling")
-    args = ["--files", "README", "--verify", "inspect"]
+    args = ["--files", "README", "--verify", "test -s README"]
     j = start(repo, capsys, "demo", *args)
     assert len(j["setup"]) == 2
     tree = Path(j["worktree"])
     (tree / "README").write_text("change")
     assert (
-        run(tree, "handoff", "demo", "--token", j["token"], "--check", "git", "diff", "--check")
-        == 0
+        run(tree, "handoff", "demo", "--token", j["token"], "--check", "test", "-s", "README") == 0
     )
     assert run(repo, "reject", "demo", "--reason", "needs follow-up") == 0
     (repo / "venv/bin").mkdir(parents=True)
@@ -284,3 +316,121 @@ def test_tool_setup_and_rejection(repo, capsys, monkeypatch):
     monkeypatch.setattr(subprocess, "run", fake)
     second = start(repo, capsys, "demo", "--node")
     assert calls and (Path(second["worktree"]) / "venv").is_symlink()
+
+
+def test_dispatch_and_session(repo, capsys):
+    jobs = ["dispatch", "demo", "plan.md", "--owner", "lab"]
+    assert run(repo, *jobs, "--limit", "0") == 1
+    assert run(repo, *jobs, "--limit", "1") == 0
+    first = json.loads(capsys.readouterr().out)
+    assert first["owner"] == "lab-1"
+    assert run(repo, *jobs) == 0
+    assert json.loads(capsys.readouterr().out)["number"] == 3
+    assert run(repo, "dispatch", "demo", "README") == 1
+    assert run(Path(first["worktree"]), "session") == 0
+    assert "true" in json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_critical_and_visual_reviews(repo, capsys, monkeypatch):
+    from scripts.agents import review
+
+    def capture(cwd, route, port, dest):
+        dest.write_bytes(b"image")
+
+    monkeypatch.setattr(review, "capture", capture)
+    j = start(
+        repo,
+        capsys,
+        "demo",
+        "--files",
+        "js/pages/analysis/lab.js",
+        "--verify",
+        "test -s js/pages/analysis/lab.js",
+        "--accept",
+        "renders <safe>",
+    )
+    tree = Path(j["worktree"])
+    f = tree / "js/pages/analysis/lab.js"
+    f.parent.mkdir(parents=True)
+    f.write_text("<script>bad</script>\n")
+    assert run(tree, "handoff", "demo", "--check", "test", "-s", "js/pages/analysis/lab.js") == 0
+    out = json.loads(capsys.readouterr().out)
+    page = Path(out["report"]).read_text()
+    assert out["risk"] == 3 and "<script>" not in page and page.count("data:image/png") == 2
+    with h.registry(repo) as states:
+        digest = states["demo"].gate(1).digest
+    approve = ["approve", "demo", "--digest", digest, "--reason", "review reference"]
+    assert run(repo, *approve) == 1
+    assert (
+        run(
+            repo,
+            "verdict",
+            "demo",
+            "--digest",
+            digest,
+            "--reason",
+            "rendered",
+            "--reviewer",
+            "qa",
+            "--result",
+            "pass",
+        )
+        == 0
+    )
+    assert run(repo, "record-commit", "demo", "abcdefa") == 1
+    assert run(repo, *approve) == 0
+    with h.registry(repo) as states:
+        review.ready(states["demo"].gate(1))
+
+
+def test_repair_budget(repo, capsys):
+    j = start(repo, capsys, "demo", "--files", "README", "--verify", "test -s README")
+    worker = Path(j["worktree"])
+    handoff = ["handoff", "demo", "--check", "test", "-s", "README"]
+    (worker / "README").write_text("")
+    assert run(worker, *handoff) == 1
+    for i in range(3):
+        (worker / "README").write_text(f"version {i}\n")
+        assert run(worker, *handoff) == 0
+        with h.registry(repo) as states:
+            g = states["demo"].gate(1)
+            assert g.failures == 1
+        assert (
+            run(
+                repo,
+                "verdict",
+                "demo",
+                "--digest",
+                g.digest,
+                "--reviewer",
+                "qa",
+                "--reason",
+                "fix",
+                "--result",
+                "repair",
+            )
+            == 0
+        )
+    with h.registry(repo) as states:
+        assert states["demo"].gate(1).status == "ESCALATED"
+    assert run(worker, *handoff) == 1
+
+
+def test_dispatch_multiple_json_lines(repo, capsys):
+    assert run(repo, "dispatch", "multi", "plan.md") == 0
+    assert [json.loads(line)["number"] for line in capsys.readouterr().out.splitlines()] == [1, 3]
+
+
+@pytest.mark.parametrize("change", ["README", "generated"])
+def test_replay_rejects_check_side_effects(repo, capsys, change):
+    cmd = [
+        sys.executable,
+        "-c",
+        f"from pathlib import Path; Path({change!r}).write_text('changed') if Path('.git').is_dir() else None",
+    ]
+    worker = Path(
+        start(repo, capsys, "demo", "--files", "README", "--verify", shlex.join(cmd))["worktree"]
+    )
+    (worker / "README").write_text("proposed\n")
+    assert run(worker, "handoff", "demo", "--check", *cmd) == 1
+    assert "Verification changed replayed files" in capsys.readouterr().err

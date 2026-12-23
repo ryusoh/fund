@@ -10,7 +10,10 @@ adding any new check to `make verify` or a new CI workflow.
 
 > **Historical note (2026-11-12):** the `.jules/` personas and Jules routines cited
 > below were retired (see `docs/research/jules-retirement-plan.md`); their files remain
-> in Git history at `034e6c55`. The gates themselves are unchanged.
+> in Git history at `034e6c55`. The inventory and recommendations below
+> describe that earlier audit. The [current gate inventory](parallel-work.md#quality-gates)
+> covers complexity and mutation testing. The [review design](../research/agent-harness-review-design.md)
+> explains the division between PR risk classification and behavioral review.
 
 ## TL;DR
 

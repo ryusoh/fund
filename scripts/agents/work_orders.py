@@ -33,6 +33,22 @@ class GateItem:
     started: int = 0
     commit: str = ""
     notes: str = ""
+    acceptance: list[str] = field(default_factory=list)
+    changed: list[str] = field(default_factory=list)
+    risk: int = -1
+    reviewer: str = ""
+    verdict: str = ""
+    approval: str = ""
+    repairs: int = 0
+    failures: int = 0
+    submitted: int = 0
+    finished: int = 0
+    minutes: float | None = None
+    cost: float | None = None
+    outcome: str = ""
+    false_positives: int = 0
+    collisions: int = 0
+    screenshots: list[str] = field(default_factory=list)
 
     @property
     def id(self) -> str:
@@ -108,7 +124,17 @@ def _parse(number: int, title: str, body: str) -> GateItem:
     ):
         raise ValueError(f"Order {number} needs explicit Files, Change and Verify")
     return GateItem(
-        number, title, paths, verify, body, tag, deps, "SKIPPED" if tag == "skip" else "PENDING"
+        number,
+        title,
+        paths,
+        verify,
+        body,
+        tag,
+        deps,
+        "SKIPPED" if tag == "skip" else "PENDING",
+        acceptance=[
+            line.strip() for line in fields.get("accept", title).splitlines() if line.strip()
+        ],
     )
 
 
@@ -147,6 +173,8 @@ Read AGENTS.md, matching rules and the preamble in {state.source_doc}.
 Worktree {g.worktree or 'unassigned'} at {g.base or state.base_branch}
 Write scope only {g.file}
 Dependencies {g.depends}
+Acceptance {g.acceptance}
+Previous findings {g.notes or 'none'}
 Run scoped checks and report exact results. Leave shared status updates,
 full gates and integration to the coordinator. Preserve commit permissions.
 

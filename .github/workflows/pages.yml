@@ -80,3 +80,6 @@ jobs:
               id: deployment-retry-2
               if: steps.deployment.outcome == 'failure' && steps.deployment-retry.outcome == 'failure'
               uses: actions/deploy-pages@v5
+
+            - name: Verify live pages after deployment
+              run: python3 -m scripts.agents.deploy_check pages

@@ -58,12 +58,16 @@ Replace or extend the doc's action-items section with:
 ## Machine-readable work orders
 
 Use a heading `### Work Order 1: Title [low]` and separate Markdown bullets
-`- **Files:**`, `- **Find:**`, `- **Change:**` and `- **Verify:**`. List
+`- **Files:**`, `- **Find:**`, `- **Change:**`, `- **Accept:**` and `- **Verify:**`.
+State observable outcomes under Accept. Use one exact argument vector in
+Verify for the final check, without pipes or chaining. Keep additional
+checks in the preamble. Include a failure case that discriminates the
+old behavior from the requested behavior. List
 repository-relative paths separated by commas, including tests and generated
 outputs owned by this order. Use `- **Depends:** 1, 2` for prerequisites and
 omit the field for independent work. Order numbers are unique positive integers.
 Keep the status document with the integrator. Verify the parsed count, scopes
-and dependencies against `docs/agentic-harness-architecture.md` before dispatch.
+and dependencies against `docs/agents/parallel-work.md` before dispatch.
 
 ## Finish
 

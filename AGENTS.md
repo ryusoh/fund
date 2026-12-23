@@ -13,14 +13,19 @@ Static vanilla-JS/CSS financial dashboard (no build step; ES modules via import
 maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
 — `docs/research/jules-retirement-plan.md`). Edit configs/deps when needed.
 
-- **Shared checkout on `main`:** The user reviews diffs in VSCode and commits
-  accepted work. If your edits vanish from `git status`, run
+- **Shared checkout on `main`:** The user reviews evidence and can inspect
+  diffs in VS Code before committing accepted work. If your edits vanish from `git status`, run
   `git log --oneline -3` once (user commit) and continue from `HEAD`.
-- **Concurrent writers:** Inspect `bin/agent status`. Give each writer a
-  separate worktree via `bin/agent start` with declared files and checks.
+- **Agent coordination:** Run `bin/agent status` yourself before writing.
+  For concurrent writers use `bin/agent dispatch` for a plan or
+  `bin/agent start` per assignment with explicit outcomes, files and checks.
+  Never ask the user to operate the CLI.
   Use scoped tests there. One integrator owns shared docs, generators,
   full gates and shipping. Keep readers on pinned revisions. See
-  `docs/agentic-harness-architecture.md` for claims, recovery and handoff.
+  `docs/agents/parallel-work.md` for dispatch, independent review and repairs.
+  Link the handoff report or `scratch/agent-review.html` from the full gate.
+  Keep explicit human approval for financial logic, deployment, harness
+  changes and visual sign-off.
   A task assignment never authorizes publication.
 - **Commit/push only when asked** (or when running `/implement-action-items`,
   `/ship`, `/tdd`, `/gh-action-rescue`, `/goal`). Trivial doc/config fixes go to

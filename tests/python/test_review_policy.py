@@ -1,0 +1,179 @@
+"""Review evidence, release guardrails and deployment checks without live publication."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from scripts.agents import deploy_check, release, review, review_report
+from scripts.agents.work_orders import GateItem, TaskState
+
+
+def test_deploy_verification(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(deploy_check.subprocess, "check_output", lambda *a, **kw: "abc")
+    monkeypatch.setattr(deploy_check.time, "sleep", lambda _n: None)
+    Path("CNAME").write_text("example.invalid")
+    for name in ("index.html", "calendar/index.html", "position/index.html", "terminal/index.html"):
+        path = Path(name)
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(name)
+    Path("sw.js").write_text("fund-cache-abc")
+
+    def fake(host, path):
+        if path == "/prices":
+            return 400, b"Missing required query param: symbols"
+        return 200, Path(path[1:].split("?")[0]).read_bytes()
+
+    monkeypatch.setattr(deploy_check, "fetch", fake)
+    assert deploy_check.main("pages") == 0
+    assert deploy_check.main("worker") == 0
+    with pytest.raises(ValueError):
+        deploy_check.main("other")
+    monkeypatch.setattr(deploy_check, "fetch", lambda *_: (200, b"stale"))
+    assert deploy_check.main("pages") == 1
+
+    def fail(*args):
+        raise OSError("offline")
+
+    monkeypatch.setattr(deploy_check, "fetch", fail)
+    assert deploy_check.main("worker") == 1
+
+
+def test_deploy_transport(monkeypatch):
+    from unittest.mock import MagicMock
+
+    connection = MagicMock()
+    result = connection.getresponse.return_value
+    result.status = 200
+    result.read.return_value = b"ok"
+    monkeypatch.setattr(deploy_check.http.client, "HTTPSConnection", lambda *a, **kw: connection)
+    assert deploy_check.fetch("example.invalid", "/") == (200, b"ok")
+    connection.close.assert_called_once()
+
+
+def test_policy_and_capture(tmp_path, monkeypatch):
+    assert [
+        review.risk(p)
+        for p in (
+            "docs/README.md",
+            "docs/a.md",
+            "tests/python/a.py",
+            "js/base.js",
+            "scripts/x.py",
+            "Makefile",
+        )
+    ] == [0, 1, 1, 2, 3, 3]
+    assert review.pages(["index.html", "position/index.html", "js/main.js", "icons.svg"]) == [
+        "/",
+        "/calendar/",
+        "/position/",
+        "/terminal/",
+    ]
+    g = GateItem(1, "title", ["a"], "true", "")
+    with pytest.raises(ValueError):
+        review.agreed_check(g, ["true"])
+    g.acceptance = ["check"]
+    with pytest.raises(ValueError):
+        review.agreed_check(g, ["true"])
+    with pytest.raises(ValueError):
+        review.ready(g)
+    monkeypatch.setattr(review.subprocess, "run", lambda *a, **kw: None)
+    with pytest.raises(ValueError):
+        review.capture(tmp_path, "/", 1234, tmp_path / "missing")
+
+
+def test_release_is_opt_in(tmp_path, monkeypatch):
+    patch = tmp_path / "review.patch"
+    patch.write_bytes(b"reviewed")
+    g = GateItem(
+        1,
+        "index",
+        ["docs/README.md"],
+        "make docs-check",
+        "",
+        status="REVIEW",
+        risk=0,
+        reviewer="qa",
+        approval="record",
+        base="base",
+        digest=hashlib.sha256(b"reviewed").hexdigest(),
+    )
+    states = {"task": TaskState("task", "", [g])}
+    with pytest.raises(ValueError):
+        release.merge(tmp_path, states, g, 3, "head")
+    for n in range(20):
+        states["task"].gates.append(
+            GateItem(
+                n + 2,
+                "previous",
+                [],
+                "",
+                "",
+                risk=0,
+                status="DONE",
+                outcome="clean",
+                commit=f"{n:040x}",
+            )
+        )
+    last = states["task"].gates[-1]
+    last.commit = states["task"].gates[-2].commit
+    assert not release.eligible(states)
+    last.commit = "a" * 40
+    assert release.eligible(states)
+    merged = []
+    pr = dict(
+        headRefOid="head",
+        baseRefOid="base",
+        baseRefName="main",
+        state="OPEN",
+        isDraft=False,
+        isCrossRepository=False,
+        reviewDecision="APPROVED",
+        mergeStateStatus="CLEAN",
+    )
+    checks = [
+        {"name": name, "bucket": "pass"} for name in ("web-ci", "page-smoke", "diff-coverage")
+    ]
+    monkeypatch.setattr(release.wt, "ref", lambda *_: "base")
+    monkeypatch.setattr(
+        release.wt, "git", lambda *a: b"docs/README.md" if "--name-only" in a else b"reviewed"
+    )
+    monkeypatch.setattr(release.wt, "patch_path", lambda *a: patch)
+    monkeypatch.setattr(release.wt, "snapshot", lambda _: b"reviewed")
+    monkeypatch.setattr(
+        subprocess, "check_output", lambda cmd, **kw: json.dumps(pr if "view" in cmd else checks)
+    )
+    monkeypatch.setattr(subprocess, "run", lambda cmd, **kw: merged.append(cmd))
+    with pytest.raises(ValueError):
+        release.merge(tmp_path, states, g, 3, "different")
+    patch.write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        release.merge(tmp_path, states, g, 3, "head")
+    patch.write_bytes(b"reviewed")
+    checks[0]["bucket"] = "fail"
+    with pytest.raises(ValueError):
+        release.merge(tmp_path, states, g, 3, "head")
+    assert not merged
+    checks[0]["bucket"] = "pass"
+    release.merge(tmp_path, states, g, 3, "head")
+    assert merged == [["gh", "pr", "merge", "3", "--squash", "--match-head-commit", "head"]]
+
+
+def test_local_gate_report(tmp_path, monkeypatch):
+    monkeypatch.setattr(review_report.wt, "git", lambda *_: b"Makefile\0<tag>\0")
+    monkeypatch.setattr(review_report.wt, "ref", lambda *_: "1234567")
+    result = review_report.local_report(tmp_path, 1, "fingerprint").read_text()
+    assert "R3" in result and "&lt;tag&gt;" in result and "Failed" in result
+
+
+def test_both_hosts_call_session():
+    codex = json.loads(Path(".codex/hooks.json").read_text())
+    claude = json.loads(Path(".agents/settings.json").read_text())
+    hook = codex["hooks"]["SessionStart"]
+    assert hook == claude["hooks"]["SessionStart"]
+    assert 'bin/agent" session' in hook[0]["hooks"][0]["command"]

@@ -12,7 +12,13 @@ Inspect `bin/agent status`, `git worktree list`, `git branch --show-current`,
 branch argument when supplied. Leave every other checkout and its index alone.
 If an assignment is registered, the coordinator owns integration. Workers
 submit handoffs and preserve their worktrees. Follow
-`docs/agentic-harness-architecture.md` for acceptance and cleanup.
+`docs/agents/parallel-work.md` for acceptance and cleanup.
+
+For registered changes check the pinned verdict and risk before publication.
+Require explicit human approval for R3 and visual work. Keep auto-merge
+disabled unless the user authorizes the exact reviewed head and the
+operating guide eligibility rules pass. After publication check the live
+deployment result and report any verification gap.
 
 ## Verify and prepare
 

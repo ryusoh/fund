@@ -77,6 +77,16 @@
                     }
                 ]
             }
+        ],
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "root=$(git rev-parse --show-toplevel) && \"$root/bin/agent\" session"
+                    }
+                ]
+            }
         ]
     }
 }

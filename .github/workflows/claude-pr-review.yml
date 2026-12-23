@@ -1,24 +1,28 @@
-name: Claude PR Review
+name: PR risk assessment
 
 on:
     pull_request:
-        types: [opened, synchronize]
+        types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+    contents: read
 
 jobs:
     review:
-        if: github.actor != 'claude[bot]'
         runs-on: ubuntu-latest
-        permissions:
-            contents: read
-            pull-requests: write
-            id-token: write
         steps:
-            - uses: anthropics/claude-code-action@v1
+            - uses: actions/checkout@v7
               with:
-                  prompt: |
-                      Review this PR. Focus on:
-                      - Correctness and potential bugs
-                      - Performance concerns
-                      - Code style consistency with the rest of the codebase
-                      Be concise. Only comment on things that matter.
-                  anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: Route review using the base branch policy
+              env:
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+              run: |
+                  git checkout --detach "$BASE_SHA"
+                  if test -f scripts/agents/release.py; then
+                      python3 -m scripts.agents.release "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
+                  else
+                      echo "R3 - human review required while installing the routing policy" >> "$GITHUB_STEP_SUMMARY"
+                  fi

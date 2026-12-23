@@ -115,12 +115,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         with (common / "fund-gate.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            return subprocess.run(
+            code = subprocess.run(
                 ["make", "_locked-" + args.target],
                 cwd=args.repo,
                 check=False,
                 pass_fds=(lock.fileno(),),
             ).returncode
+            if args.target == "precommit-fix":
+                from scripts.agents.review_report import local_report
+
+                print(local_report(args.repo, code, worktree_fingerprint(args.repo)))
+            return code
 
     if args.command == "record":
         try:

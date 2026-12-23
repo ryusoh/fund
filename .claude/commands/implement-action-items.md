@@ -15,19 +15,22 @@ verified work order. Pushing stays with the user.
 
 ## Concurrent assignments
 
-Read `docs/agentic-harness-architecture.md`. The coordinator initializes
-`bin/agent init <task> <doc>` once and checks the count and file scopes
-with `bin/agent status <task>`. Use `bin/agent start <task> <number> --owner <worker>`
-for each independent writer and `bin/agent render-worker-prompt <task> <number>`
-for its brief. Keep the default sequential path for dependent edits that need
-an earlier unmerged patch.
+Read `docs/agents/parallel-work.md`. The coordinator runs
+`bin/agent dispatch <task> <doc>` to register the plan and provision a batch
+of independent worktrees. Inspect `bin/agent status <task>` and give each
+assigned writer its own directory and `bin/agent render-worker-prompt <task> <number>`.
+Use the sequential path for edits requiring a pending patch.
 
-Workers follow steps 1–4 below in their assigned worktrees, renew the lease
-before expiry and use `bin/agent handoff <task> <number> --check <command>`
-with a scoped check. Report failure via `bin/agent fail` with a reason. Only
-the integrator applies reviewed handoffs, edits status lines, performs step 5
-and runs full gates. Report REVIEW until the accepted commit is on the local
-base and recorded via `bin/agent record-commit`. Leave pushing to the user.
+Workers follow steps 1–4 and run `bin/agent handoff <task> <number> --check <command>`
+with the registered check. Dispatch a fresh read-only `behavior-reviewer`
+for each material or visual handoff, passing the brief, original goal,
+digest and evidence. Record its verdict from the coordinating checkout.
+Return each reproducible finding to the builder, then verify and review
+the new digest. Stop after two repair rounds and escalate unresolved
+findings. If independent review is unavailable, leave it pending.
+Only the integrator updates the status document and performs step 5 and
+full gates. Record acceptance after the commit reaches the local base.
+Leave pushing to the user.
 
 ## Per work order
 

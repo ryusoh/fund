@@ -1,0 +1,152 @@
+"""Local, self-contained review evidence. No browser scripts or remote assets."""
+
+from __future__ import annotations
+
+import base64
+import os
+import tempfile
+from html import escape
+from pathlib import Path
+
+from scripts.agents import worktrees as wt
+from scripts.agents.review import risk
+from scripts.agents.work_orders import GateItem, TaskState
+
+STYLE = """
+:root{color-scheme:dark;font:16px/1.55 system-ui;background:#080c13;color:#e8edf4}
+body{max-width:970px;margin:auto;padding:clamp(18px,5vw,64px);overflow-wrap:anywhere}
+header,section,details{border-top:1px solid #323c4a;padding:16px 0}
+header{display:flex;justify-content:space-between;gap:8px;align-items:center}
+strong,dt{font:600 13px/1.5 ui-monospace,monospace;letter-spacing:.08em;color:#f0b90b}
+h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.03em;margin:14px 0}
+h2{font-size:19px;margin:6px 0}p,dd{color:#c4cfdf;margin:4px 0 12px}
+code,pre{font:14px/1.6 ui-monospace,monospace;color:#badbff;white-space:pre-wrap}
+dl,.images{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px}
+dl div{background:#111a26;padding:16px;border-radius:8px}dd{margin:6px 0 0}
+img{width:100%;display:block}figure{margin:0}figcaption{padding:8px 0}
+summary{cursor:pointer;color:#82c4ff}table{border-collapse:collapse;width:100%;text-align:left}
+td,th{padding:10px;border-bottom:1px solid #293444;white-space:nowrap}
+th{position:sticky;top:0;background:#111a26}tbody th{left:0}
+[role=region]{overflow:auto;max-height:65vh}
+"""
+
+
+def page(title: str, content: str, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<title>{escape(title)}</title><style>{STYLE}</style><body><main>
+<header><strong>FUND / ENGINEERING</strong>Local evidence</header>
+<h1>{escape(title)}</h1>{content}</main></body></html>"""
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=path.parent, delete=False
+    ) as f:
+        f.write(html)
+    os.replace(f.name, path)
+    return path
+
+
+def cards(values: dict[str, str]) -> str:
+    return (
+        "<dl>"
+        + "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in values.items())
+        + "</dl>"
+    )
+
+
+def report(repo: Path, g: GateItem) -> Path:
+    path = wt.patch_path(repo, g)
+    photos = []
+    for name in g.screenshots:
+        data = base64.b64encode((path.parent / name).read_bytes()).decode()
+        caption = escape(name[len(g.digest) + 1 : -4].replace("-", " · "))
+        photos.append(
+            f'<figure><figcaption>{caption}</figcaption><img alt="{caption}" src="data:image/png;base64,{data}"></figure>'
+        )
+    action = (
+        "Human review required" if g.risk == 3 or photos or g.tag == "visual" else "Review evidence"
+    )
+    body = cards(
+        {"Status": g.status, "Risk": f"R{g.risk} · {action}", "Repair rounds": str(g.repairs)}
+    )
+    body += "<section><h2>Expected outcome</h2>" + "".join(
+        f"<p>{escape(a)}</p>" for a in g.acceptance
+    )
+    body += f"""</section><section><h2>Verified patch</h2><code>{escape(g.evidence)}</code>
+<p>Repeated the check on a clean replay and checked whitespace against {escape(g.base[:12])}.</p>
+<p>Full integration gate tracked separately.</p><code>{escape(g.digest)}</code></section>"""
+    body += cards(
+        {
+            "Reviewer": g.reviewer or "No separate verdict",
+            "Findings": g.verdict or "None recorded",
+            "Human approval": g.approval or "None recorded",
+        }
+    )
+    if photos:
+        body += (
+            '<section><h2>Visual comparison</h2><div class="images">'
+            + "".join(photos)
+            + '</div></section>'
+        )
+    body += f'<section><h2>Changed paths</h2><pre>{escape(chr(10).join(g.changed))}</pre></section>'
+    body += f'<details><summary>Inspect patch</summary><pre>{escape(path.read_text(errors="replace"))}</pre></details>'
+    return page(g.title, body, path.with_suffix(".html"))
+
+
+def dashboard(repo: Path, states: dict[str, TaskState]) -> Path:
+    jobs = [(t.task_id, g) for t in states.values() for g in t.gates]
+    done = [g for _, g in jobs if g.status == "DONE"]
+    first = sum(not g.repairs and not g.failures for g in done)
+
+    def mean(values: list[float]) -> str:
+        return f"{sum(values)/len(values):.2f} (n={len(values)})" if values else "Unmeasured"
+
+    summary = cards(
+        {
+            "Accepted": str(len(done)),
+            "First pass": f"{first}/{len(done)}" if done else "Unmeasured",
+            "Mean delivery minutes": mean(
+                [(g.finished - g.started) / 60 for g in done if g.finished and g.started]
+            ),
+            "Mean review minutes": mean([g.minutes for g in done if g.minutes is not None]),
+            "Mean cost (USD)": mean([g.cost for g in done if g.cost is not None]),
+            "Observed outcomes": str(sum(bool(g.outcome) for g in done)),
+            "Regressions / reverts": f"{sum(g.outcome=='defect' for g in done)} / {sum(g.outcome=='reverted' for g in done)}",
+            "False positives": str(sum(g.false_positives for g in done)),
+            "Repair rounds": str(sum(g.repairs for _, g in jobs)),
+            "Blocked claims": str(sum(g.collisions for _, g in jobs)),
+        }
+    )
+    rows = "".join(
+        f'<tr><th scope="row">{escape(name)} / {g.number}</th><td>{escape(g.status)}</td><td>{escape(g.owner)}</td><td>{g.failures}</td><td>{g.repairs}</td></tr>'
+        for name, g in jobs
+    )
+    return page(
+        "Agent performance",
+        summary
+        + f"""<div tabindex="0" role="region" aria-label="Assignments">
+<table><thead><tr><th scope="col">Assignment</th><th scope="col">State</th><th scope="col">Owner</th>
+<th scope="col">Failed checks</th><th scope="col">Repairs</th></tr></thead><tbody>{rows}</tbody></table></div>""",
+        wt.common(repo) / "fund-agents" / "dashboard.html",
+    )
+
+
+def local_report(repo: Path, result: int, fingerprint: str) -> Path:
+    paths = wt.git(repo, "diff", "--no-renames", "--name-only", "-z", "HEAD") + wt.git(
+        repo, "ls-files", "--others", "--exclude-standard", "-z"
+    )
+    changed = sorted(set(paths.decode().split("\0")) - {""})
+    level = max(map(risk, changed), default=-1)
+    body = cards(
+        {
+            "Full gate": "Failed" if result else "Passed",
+            "Local risk": f"R{level}" if changed else "Clean checkout",
+            "Changed paths": str(len(changed)),
+        }
+    )
+    body += f"""<section><h2>Integration check</h2><code>make precommit-fix · exit {result}</code>
+<p>Base {wt.ref(repo,'HEAD')[:12]} · Final working tree</p><code>{escape(fingerprint)}</code>
+<p>This report covers the local gate. Independent review and approval are separate.</p></section>
+<section><h2>Local changes</h2><pre>{escape(chr(10).join(changed))}</pre></section>"""
+    return page("Integration review", body, repo / "scratch" / "agent-review.html")

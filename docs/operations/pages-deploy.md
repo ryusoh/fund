@@ -114,3 +114,12 @@ curl -s "https://api.github.com/repos/ryusoh/fund/check-runs/<job-id>/annotation
 
 The Pages settings endpoint (`/repos/ryusoh/fund/pages`) 404s without auth —
 infer deploy behaviour from run history instead.
+
+## Post-deployment evidence
+
+After Pages deploys, `scripts/agents/deploy_check.py pages` compares the
+stamped service worker and four live HTML entry points with the checkout
+used for upload. The Worker workflow checks the public missing-symbols
+response on `/prices` without requesting live market data. Both jobs retry
+propagation five times with a 15-second interval. A mismatch fails the run.
+Check for a superseding deployment before deciding to roll back or retry.
