@@ -4,6 +4,23 @@ Detailed gotchas and invariants offloaded from `AGENTS.md` to keep auto-loaded
 context under the harness byte budget. Read the relevant section before editing
 that subsystem.
 
+## Offline agent repairs
+
+The [managed runner](parallel-work.md#supervised-offline-execution)
+keeps rejected patches under the common Git directory in `fund-agents/`.
+A repair that repeats any rejected patch in that assignment escalates
+before another reviewer can pass the same change. This includes returning
+to an earlier version after an intervening edit or restart. Inspect the
+rejected patches and reviewer feedback before rejecting and reassigning
+the work. A timeout during verification can still resume the pending
+check. Keep the patch files private.
+
+A stopped coordinator can leave a claim without a checkout. Rerun the
+same command while the lease is valid. Before the first builder call,
+the runner can create a missing worktree if the branch is also absent.
+It reuses a clean checkout. Existing edits, an orphan branch or an
+expired claim require inspection. These stops consume no builder attempt.
+
 ## UI & Canvas
 
 - **Liquid glass** (terminal panes, position donut) → `docs/ui/liquid-glass.md`.

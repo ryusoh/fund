@@ -86,11 +86,13 @@ def test_pause_review_resume(plan, monkeypatch):
 
 
 def test_repair_loop(plan, monkeypatch):
+    versions = iter(["first", "second", "third"])
+
     def adapter(image, job, check=False):
         if check:
             return b""
         if image == "worker":
-            return json.dumps({"files": {p: "fixed\n" for p in job["files"]}}).encode()
+            return json.dumps({"files": {p: next(versions) for p in job["files"]}}).encode()
         return json.dumps(dict(result="repair", digest=job["digest"], reason="incomplete")).encode()
 
     monkeypatch.setattr(isolated, "run", adapter)
@@ -267,3 +269,144 @@ def test_restart_at_checkpoint_then_repair(plan, monkeypatch):
     path.write_text("fixed")
     assert not h.main([*RUN, "--limit", "1"])
     assert len(calls) == 3 and "Verification failed" in calls[1]["prompt"]
+
+
+@pytest.mark.parametrize("answers", [("a", "a"), ("a", "b", "a")])
+def test_rejected_patch_cannot_pass_by_resubmission(plan, monkeypatch, answers):
+    from scripts.agents import coordinator
+
+    submitted = []
+    replies = iter(answers)
+
+    def adapter(image, job, check=False):
+        if check:
+            return b""
+        if image == "worker":
+            return json.dumps({"files": {"a1.txt": next(replies)}}).encode()
+        result = "pass" if job["digest"] in submitted else "repair"
+        submitted.append(job["digest"])
+        return json.dumps(
+            dict(result=result, digest=job["digest"], reason="missing example")
+        ).encode()
+
+    monkeypatch.setattr(isolated, "run", adapter)
+    with h.registry(plan) as states:
+        states["demo"].gates = states["demo"].gates[:1]
+    assert h.main([*RUN, "--limit", "1"]) == 1
+    with h.registry(plan) as states:
+        g = states["demo"].gate(1)
+        assert g.status == "ESCALATED"
+        assert len(submitted) == len(answers) - 1
+        assert g.attempts == len(answers)
+        for digest in submitted:
+            artifact = coordinator.rejected_patch(plan, g, digest)
+            assert h.review.patch_digest(artifact.read_bytes()) == digest
+            assert artifact.stat().st_mode & 0o077 == 0
+    assert not h.main([*RUN, "--limit", "1"])
+    assert len(submitted) == len(answers) - 1
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_resume_after_reviewer_rejection(plan, monkeypatch, changed):
+    reviews = []
+    answers = iter(["first", None, "changed" if changed else "first"])
+
+    def adapter(image, job, check=False):
+        if check:
+            return b""
+        if image == "worker":
+            answer = next(answers)
+            if answer is None:
+                raise subprocess.TimeoutExpired("offline", 1)
+            return json.dumps({"files": {"a1.txt": answer}}).encode()
+        result = "repair" if not reviews else "pass"
+        reviews.append(job["digest"])
+        return json.dumps(dict(result=result, digest=job["digest"], reason="needs change")).encode()
+
+    monkeypatch.setattr(isolated, "run", adapter)
+    with h.registry(plan) as states:
+        states["demo"].gates = states["demo"].gates[:1]
+    assert h.main(RUN) == 1
+    assert len(reviews) == 1
+    assert h.main(RUN) == (0 if changed else 1)
+    with h.registry(plan) as states:
+        g = states["demo"].gate(1)
+        assert g.status == ("REVIEW" if changed else "ESCALATED")
+        assert len(reviews) == (2 if changed else 1)
+        if changed:
+            assert reviews[0] != reviews[1]
+            h.review.ready(g)
+
+
+def test_rejection_archive_checks_digest(plan):
+    from scripts.agents import coordinator
+    from scripts.agents import worktrees as wt
+
+    with h.registry(plan) as states:
+        g = states["demo"].gate(1)
+        g.token = "fixture"
+        g.digest = h.review.patch_digest(b"reviewed")
+        wt.patch_path(plan, g).write_bytes(b"changed")
+        with pytest.raises(ValueError, match="Rejected patch changed"):
+            coordinator.remember_rejection(plan, g)
+        assert not coordinator.rejected_patch(plan, g, g.digest).exists()
+
+
+@pytest.mark.parametrize(
+    "interruption", ["before", "after", "branch", "edits", "expired", "attempted"]
+)
+def test_resume_during_setup(plan, monkeypatch, interruption):
+    from scripts.agents import worktrees as wt
+
+    setup = h.setup
+    safe = interruption in {"before", "after"}
+    if not safe:
+        with h.registry(plan) as states:
+            states["demo"].gates = states["demo"].gates[:1]
+    calls = []
+
+    def stop(args, gate):
+        if interruption in {"after", "edits"}:
+            setup(args, gate)
+        if interruption == "branch":
+            wt.git(plan, "branch", gate.branch, gate.base)
+        if interruption == "edits":
+            (Path(gate.worktree) / "a1.txt").write_text("keep this")
+        raise SystemExit(73)
+
+    def adapter(image, job, check=False):
+        if check:
+            return b""
+        if image == "worker":
+            calls.extend(job["files"])
+            return json.dumps({"files": {p: "fixed" for p in job["files"]}}).encode()
+        return json.dumps(dict(result="pass", digest=job["digest"], reason="checked")).encode()
+
+    monkeypatch.setattr(isolated, "run", adapter)
+    with monkeypatch.context() as scoped:
+        scoped.setattr(h, "setup", stop)
+        with pytest.raises(SystemExit):
+            h.main(RUN)
+    with h.registry(plan) as states:
+        original = states["demo"].gate(1)
+        if interruption == "expired":
+            original.expires = 0
+        if interruption == "attempted":
+            original.attempts = 1
+
+    for _ in range(2):
+        assert h.main(RUN) == (0 if safe else 1)
+    assert sorted(calls) == (["a1.txt", "a2.txt"] if safe else [])
+    with h.registry(plan) as states:
+        first = states["demo"].gate(1)
+        assert first.token == original.token
+        if safe:
+            second = states["demo"].gate(2)
+            assert second.status == "REVIEW" and second.attempts == 1
+            assert first.status == "REVIEW" and first.attempts == 1
+        else:
+            assert first == original
+            if interruption == "edits":
+                assert (Path(first.worktree) / "a1.txt").read_text() == "keep this"
+            else:
+                assert not Path(first.worktree).exists()
