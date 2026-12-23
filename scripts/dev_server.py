@@ -21,5 +21,5 @@ if __name__ == "__main__":
     # ThreadingHTTPServer: browsers open parallel connections; a serial server
     # stalls them into ERR_CONNECTION_TIMED_OUT on asset-heavy pages.
     with http.server.ThreadingHTTPServer(("127.0.0.1", port), NoCacheHandler) as srv:
-        print(f"Dev server at http://127.0.0.1:{port or srv.server_port}  (no-cache)")
+        print(f"Dev server at http://127.0.0.1:{port or srv.server_port}  (no-cache)", flush=True)
         srv.serve_forever()

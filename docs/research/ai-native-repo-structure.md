@@ -335,9 +335,16 @@ Agents are vulnerable to model hallucinations (generating incorrect imports) and
 
 ## 10. First-Class Agent Evals (`/evals`)
 
-At Anthropic and DeepMind, code usability for agents is treated as a regression metric. If the codebase becomes too complex, the agent fails to work on it.
+### Browser checkout trial (2026-12-23)
 
-- **Testing the Agent on the Repo**: We define a directory `/evals` containing test suites that verify the agent's ability to maintain the repo.
+Three fresh agents independently received the Python dev server and both browser clients from `92946bc8c`. Each worked in a separate fixture and had to isolate simultaneous runs, report the assigned port immediately and preserve no-cache responses and explicit port handling. They did not see the [four integration tests](../../tests/browser_checkout.test.mjs) before submitting.
+
+In one run the original passed 0/4 checks. All three submissions passed 4/4. The implementation merged in `b85fb114e` passed 3/4. Its clients started Python unbuffered, masking a five-second timeout when a direct caller read the server address through a pipe. Flushing the readiness line brought the merged implementation to 4/4. `make smoke` now checks that pipe, concurrent smoke results, concurrent screenshots and rejection of an occupied port. Only the regression checks run in CI. Three attempts on one task cannot establish general agent reliability or compare labs.
+
+### Proposed mutation suite
+
+The following `/evals` example describes a possible extension.
+
 - **Workflow**:
     1. The eval script creates a dummy branch.
     2. The script introduces a known bug (e.g., break currency conversion in `sync_configs.py`).

@@ -30,7 +30,7 @@ class TestDevServer(unittest.TestCase):
         mock_server.assert_called_with(("127.0.0.1", 8000), ANY)
         self.assertEqual(mock_server.call_args[0][1].__name__, "NoCacheHandler")
         mock_server_instance.serve_forever.assert_called_once()
-        mock_print.assert_called_with("Dev server at http://127.0.0.1:8000  (no-cache)")
+        mock_print.assert_called_with("Dev server at http://127.0.0.1:8000  (no-cache)", flush=True)
 
     @patch('scripts.dev_server.http.server.ThreadingHTTPServer')
     @patch('sys.argv', ['dev_server.py', '0'])
@@ -39,7 +39,9 @@ class TestDevServer(unittest.TestCase):
         with patch('builtins.print') as output:
             runpy.run_path("scripts/dev_server.py", run_name="__main__")
         mock_server.assert_called_with(("127.0.0.1", 0), ANY)
-        output.assert_called_once_with("Dev server at http://127.0.0.1:43000  (no-cache)")
+        output.assert_called_once_with(
+            "Dev server at http://127.0.0.1:43000  (no-cache)", flush=True
+        )
 
     @patch('scripts.dev_server.http.server.ThreadingHTTPServer')
     @patch('sys.argv', ['dev_server.py', '9000'])
@@ -53,7 +55,7 @@ class TestDevServer(unittest.TestCase):
         mock_server.assert_called_with(("127.0.0.1", 9000), ANY)
         self.assertEqual(mock_server.call_args[0][1].__name__, "NoCacheHandler")
         mock_server_instance.serve_forever.assert_called_once()
-        mock_print.assert_called_with("Dev server at http://127.0.0.1:9000  (no-cache)")
+        mock_print.assert_called_with("Dev server at http://127.0.0.1:9000  (no-cache)", flush=True)
 
 
 if __name__ == '__main__':
