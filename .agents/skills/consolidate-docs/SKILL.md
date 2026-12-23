@@ -65,9 +65,9 @@ the complete tree.
 Use the existing structure rather than promoting every detailed guide to the
 top level:
 
-- **Top-level `docs/`:** Only the curated hub and approved cross-cutting
-  references: the Fermat–Pascal–Kelly system, agentic harness architecture,
-  testing notes, and thesis template.
+- **Top-level `docs/`:** The curated hub and approved cross-cutting
+  references listed in `docs/README.md`. Use the index to identify what
+  each reference owns.
 - **`docs/ui/`:** User-interface behavior, rendering contracts, and visual
   subsystem details.
 - **`docs/data/`:** Data acquisition, transformation, valuation, and filings
@@ -80,6 +80,13 @@ top level:
 - **`docs/thesis/`:** Investment theses and their evidence.
 - **`docs/research/`:** Point-in-time investigations, proposals, rejected or
   superseded designs, and completed work-order history.
+
+Before shortening a reference, map each section to what stays, what moves
+and what is obsolete or duplicated. Keep canonical material in place.
+For example, a formula belongs in the specification that defines it even
+when the study comparing alternatives lives in `docs/research/`. Check
+removed headings against the diff, link to relocated material and verify
+that useful diagrams and invariants remain accessible.
 
 Extract or refresh one concise canonical living guide when behavior is split
 across stale drafts and large design documents. Verify live CLI commands, flags,
