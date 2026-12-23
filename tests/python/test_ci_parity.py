@@ -268,7 +268,7 @@ class TestCIParity:
         if not workflows_dir.is_dir():
             pytest.skip("workflows directory not found")
 
-        allowed = {"ci.yml", "diff-coverage.yml", "mutation-testing.yml"}
+        allowed = {"ci.yml", "mutation-testing.yml"}
         for wf in sorted(workflows_dir.glob("*.yml")):
             if wf.name in allowed:
                 continue

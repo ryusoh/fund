@@ -13,6 +13,8 @@ concurrency:
 jobs:
     web-ci:
         runs-on: ubuntu-latest
+        outputs:
+            coverage: ${{ steps.coverage.outputs.verified }}
         env:
             NODE_VERSION: '24'
             PYTHON_VERSION: '3.12'
@@ -27,6 +29,7 @@ jobs:
                   # push runs only inspect the checked-out commit.
                   # Quote 0 so it stays truthy in the &&/|| expression.
                   fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+                  filter: ${{ github.event_name == 'pull_request' && 'blob:none' || '' }}
                   submodules: 'false'
 
             # Hard guard: unattended Jules routines historically opened empty PRs
@@ -36,6 +39,20 @@ jobs:
               if: ${{ github.event_name == 'pull_request' }}
               run: |
                   git fetch --no-tags origin ${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}
+                  # Keep the complete commit graph and hydrate only PR snapshots.
+                  # Hygiene reads each revision, its parents and the merge base.
+                  set -eo pipefail
+                  base=origin/main
+                  {
+                    git rev-parse "$base^{tree}" "$(git merge-base "$base" HEAD)^{tree}"
+                    git rev-list --parents "$base..HEAD" | tr ' ' '\n' | sort -u | sed 's/$/^{tree}/'
+                  } | git rev-list --objects --no-object-names --missing=print --stdin |
+                    sed -n 's/^?//p' > "$RUNNER_TEMP/pr-blobs"
+                  if test -s "$RUNNER_TEMP/pr-blobs"; then
+                    git fetch --no-tags --no-write-fetch-head --stdin origin < "$RUNNER_TEMP/pr-blobs"
+                    git cat-file --batch-check < "$RUNNER_TEMP/pr-blobs" > "$RUNNER_TEMP/pr-objects"
+                    if grep -q ' missing$' "$RUNNER_TEMP/pr-objects"; then exit 1; fi
+                  fi
                   if git diff --quiet origin/${{ github.base_ref }}; then
                     echo "::error::PR contains no changes. Empty PRs are not allowed."
                     exit 1
@@ -62,23 +79,30 @@ jobs:
                       requirements.txt
                       requirements-dev.txt
 
-            - name: Install Python dependencies
-              run: |
-                  python -m pip install --upgrade pip
-                  if [ -f requirements-dev.txt ]; then
-                    pip install -r requirements-dev.txt
-                  fi
+            - name: Cache resolved Python dependencies and wheels
+              uses: actions/cache@v6
+              with:
+                  path: |
+                      ~/.cache/uv
+                      ${{ runner.temp }}/gate-requirements.txt
+                  key: gate-uv-0.14.0-${{ runner.os }}-${{ runner.arch }}-${{ env.PYTHON_VERSION }}-${{ hashFiles('requirements*.txt', '.github/workflows/ci.yml') }}
 
-            - name: Show versions
+            - name: Install Python and Node dependencies concurrently
               run: |
+                  set -eu
+                  npm ci --prefer-offline --no-fund &
+                  node_pid=$!
+                  python -m pip install uv==0.14.0
+                  lock="$RUNNER_TEMP/gate-requirements.txt"
+                  if ! test -s "$lock"; then
+                    uv pip compile requirements-dev.txt -o "$lock"
+                  fi
+                  uv pip install --system -r "$lock"
+                  wait "$node_pid"
                   node -v
                   npm -v
                   python -V
                   make --version
-
-            - name: Install Node dependencies
-              if: ${{ hashFiles('package.json') != '' }}
-              run: npm ci
 
             - name: Cache pre-commit environments
               if: ${{ env.RUN_PRECOMMIT == 'true' }}
@@ -91,7 +115,7 @@ jobs:
             # Any new checks added locally must be added to 'make precommit-fix'
             - name: Run precommit-fix (single source of truth)
               if: ${{ env.RUN_PRECOMMIT == 'true' }}
-              run: make precommit-fix
+              run: make precommit-fix CI_PARALLEL=1
 
             # precommit-fix is a fixer; in CI it may only verify. A mutated
             # tree means the committed files were not gate-clean and the fixer
@@ -107,9 +131,38 @@ jobs:
                       exit 1
                   fi
 
+            - name: Enforce both diff coverage thresholds on this run
+              id: coverage
+              if: >-
+                  github.event_name == 'pull_request' &&
+                  github.actor != 'dependabot[bot]' &&
+                  !contains(github.event.pull_request.labels.*.name, 'coverage-exempt')
+              run: |
+                  make ci-diff-coverage
+                  echo "verified=$GITHUB_RUN_ID-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
             - name: Deploy (placeholder)
               if: ${{ env.RUN_DEPLOY == 'true' }}
               run: echo "Deploy step controlled by caller workflow"
+
+    # Keep the required check name. Missing reports, skipped producers and
+    # failed gates must never satisfy a non-exempt PR.
+    diff-coverage:
+        needs: web-ci
+        if: >-
+            always() && github.event_name == 'pull_request' &&
+            github.actor != 'dependabot[bot]' &&
+            !contains(github.event.pull_request.labels.*.name, 'coverage-exempt')
+        runs-on: ubuntu-latest
+        permissions: {}
+        steps:
+            - name: Require coverage from the successful gate on this commit
+              env:
+                  RESULT: ${{ needs.web-ci.result }}
+                  VERIFIED: ${{ needs.web-ci.outputs.coverage }}
+              run: |
+                  test "$RESULT" = success
+                  test "$VERIFIED" = "$GITHUB_RUN_ID-$GITHUB_SHA"
 
     # Browser gates (page smoke, chart crosshair layer, mobile swipe path) run in
     # parallel with web-ci so the Chromium install overlaps rather than adding
@@ -133,10 +186,6 @@ jobs:
                   node-version: ${{ env.NODE_VERSION }}
                   cache: 'npm'
 
-            - name: Install Node dependencies
-              if: ${{ hashFiles('package.json') != '' }}
-              run: npm ci
-
             # The chart gates read data/output/figures/*.json, which is gitignored
             # pipeline output. Its inputs are all tracked, so the fixtures can be
             # regenerated offline in ~2s instead of the gates skipping those charts.
@@ -146,33 +195,17 @@ jobs:
                   python-version: ${{ env.PYTHON_VERSION }}
                   cache: 'pip'
 
-            - name: Install chart fixture dependencies
+            - name: Prepare Chromium and chart fixtures concurrently
               run: |
+                  set -eu
+                  (npm ci --prefer-offline --no-fund && npx playwright install chromium) &
+                  browser_pid=$!
                   python -m pip install --upgrade pip
                   pip install 'pandas~=2.3' 'pyarrow>=25.0.1'
+                  make chart-data-fixtures
+                  wait "$browser_pid"
 
-            - name: Generate chart fixtures
-              run: make chart-data-fixtures
-
-            - name: Install Chromium for page smoke test
-              run: npx playwright install chromium
-
-            - name: Page smoke test
-              run: make smoke
-
-            # Crosshair layer gate: every `plot <chart>` must paint its crosshair
-            # on #runningAmountOverlay, and hovering a render-free chart must not
-            # re-render the chart canvas. Shares the Chromium install above and the
-            # fixtures generated earlier, so all 19 charts are checked
-            # (`--require-data` makes a missing fixture a failure, not a SKIP).
-            - name: Chart crosshair layer gate
-              run: make chart-crosshair-check ARGS="--require-data"
-
-            # Mobile activation path: below 768px the terminal is hidden, so charts
-            # and per-ticker valuation views are reached by touch swipe (a second
-            # code path the `plot` gate never exercises). Drives the real carousel
-            # at 390x844 and fails if a plot chart or valuation view paints
-            # nothing, shows the wrong pane, or breaks the holdings-first order.
-            # Reuses the Chromium install and fixtures from the steps above.
-            - name: Mobile chart gate
-              run: make chart-mobile-check ARGS="--require-data"
+            # The browser checks use separate servers. Keep all desktop and
+            # mobile fixture checks enabled, including the full gesture sequence.
+            - name: Run page smoke and both chart gates concurrently
+              run: make ci-browser
