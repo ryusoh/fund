@@ -53,26 +53,23 @@ class NormalizedTicker:
 
 
 # ---- Market prefix/suffix recognition constants (used only within this module) ----
-# Prefixes look like ``HK.00700`` / ``SH:600519`` / ``NASDAQ-AAPL``; the separator is optional.
-# Single-character exchange suffixes (``N``/``O``) are not treated as prefixes, so that
-# names like ``OPEN`` are not mis-split as ``O`` + ``PEN``.
+# Only numeric Asian symbols can omit the separator. Bare US symbols can
+# themselves start or end in a market token (USB, TMUS, CPK).
 _HK_TOKENS: Final[frozenset[str]] = frozenset({"HK", "HKEX"})
 _SH_TOKENS: Final[frozenset[str]] = frozenset({"SH", "SS", "SSE"})
 _SZ_TOKENS: Final[frozenset[str]] = frozenset({"SZ", "SZSE"})
 _US_TOKENS: Final[frozenset[str]] = frozenset({"US", "N", "O", "OQ", "PK", "NASDAQ", "NYSE"})
 
 _PREFIX_PATTERN: Final[re.Pattern[str]] = re.compile(
-    r"^(HKEX|HK|SSE|SH|SS|SZSE|SZ|NASDAQ|NYSE|US)[.:\-_]?(.+)$"
+    r"^(HKEX|HK|SSE|SH|SS|SZSE|SZ|NASDAQ|NYSE|US)[.:_-](.+)$"
 )
-# Suffix with separator: all tokens supported (including single-letter N/O).
+# SEC preferred-share symbols include -PK. Use .PK for an explicit market hint.
 _SUFFIX_WITH_SEP_PATTERN: Final[re.Pattern[str]] = re.compile(
-    r"^(.+?)[.\-_](HKEX|HK|SSE|SH|SS|SZSE|SZ|NASDAQ|NYSE|OQ|PK|US|N|O)$"
+    r"^(.+?)(?!-PK$)[._-](HKEX|HK|SSE|SH|SS|SZSE|SZ|NASDAQ|NYSE|OQ|PK|US|N|O)$"
 )
-# Suffix without separator: only multi-character tokens are recognized. N/O are
-# excluded so that alphabetic US stocks like ``ALVO``/``NVO`` are not split
-# into ``ALV``+``O``.
+_NUMERIC_PREFIX: Final[re.Pattern[str]] = re.compile(r"^(HKEX|HK|SSE|SH|SS|SZSE|SZ)([0-9]+)$")
 _SUFFIX_NO_SEP_PATTERN: Final[re.Pattern[str]] = re.compile(
-    r"^(.+?)(HKEX|HK|SSE|SH|SS|SZSE|SZ|NASDAQ|NYSE|OQ|PK|US)$"
+    r"^([0-9]+)(HKEX|HK|SSE|SH|SS|SZSE|SZ)$"
 )
 _US_SYMBOL_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[A-Z]+(?:-[A-Z0-9]+|[.][A-Z])?$")
 # Maximum literal length of a US ticker symbol.
@@ -204,7 +201,7 @@ def _split_market_token(upper: str) -> tuple[str, Optional[str]]:
         None.
     """
 
-    prefix_match = _PREFIX_PATTERN.match(upper)
+    prefix_match = _PREFIX_PATTERN.match(upper) or _NUMERIC_PREFIX.match(upper)
     if prefix_match is not None:
         return prefix_match.group(2), prefix_match.group(1)
     suffix_match = _SUFFIX_WITH_SEP_PATTERN.match(upper)

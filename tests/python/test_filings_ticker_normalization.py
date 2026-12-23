@@ -148,3 +148,19 @@ def test_normalize_ticker_preserves_the_original_input_for_diagnostics(
     assert ticker.raw == raw
     assert ticker.canonical == canonical
     assert ticker.market == market
+
+
+@pytest.mark.parametrize(
+    "symbol",
+    ["TMUS", "USB", "USFD", "CRUS", "CPK", "OPK", "US", "PLUS", "USB-PA", "BAC-PK"],
+)
+def test_literal_us_symbols_survive_repeated_normalization(symbol: str) -> None:
+    for raw in (symbol, symbol.lower(), f"NASDAQ:{symbol}", f"{symbol}.US"):
+        canonical = normalize_ticker(raw).canonical
+        assert canonical == symbol
+        assert normalize_ticker(canonical).canonical == symbol
+
+
+@pytest.mark.parametrize("raw", ["SHOP.US", "SHEL.OQ", "US.SHOP", "NYSE-SHOP", "SHOP.PK"])
+def test_explicit_market_codes_survive_ambiguous_prefixes(raw: str) -> None:
+    assert normalize_ticker(raw).canonical == ("SHEL" if raw.startswith("SHEL") else "SHOP")
