@@ -18,6 +18,9 @@ DIFF = ("--binary", "--full-index", "--no-renames", "--no-ext-diff", "--no-textc
 
 
 def git(repo: Path, *args: str, index: Path | None = None, patch: bytes | None = None) -> bytes:
+    # Path inventories and replayable patches must include gitlinks even under local diff settings.
+    if args and args[0] == "diff":
+        args = ("diff", "--ignore-submodules=none", "--submodule=short", *args[1:])
     env = os.environ.copy()
     if index:
         env["GIT_INDEX_FILE"] = str(index)

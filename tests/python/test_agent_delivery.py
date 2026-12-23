@@ -233,3 +233,32 @@ def test_content_match_before_submission_is_labeled(tmp_path, gate, capsys):
     row = run(tmp_path, capsys, replace(gate, submitted=stamp + 1))["assignments"][0]
     assert row["commit"] == sha and row["match"] == "exact"
     assert row["predates_handoff"] is True and row["handoff_to_commit_seconds"] is None
+
+
+def test_hidden_gitlink_outside_worker_scope(tmp_path, gate, capsys):
+    wt.git(tmp_path, "switch", "-q", gate.branch)
+    wt.git(tmp_path, "update-index", "--add", "--cacheinfo", f"160000,{gate.base},lib")
+    wt.git(tmp_path, "commit", "-qm", "add link")
+    wt.git(tmp_path, "switch", "-q", "main")
+    commit(tmp_path, "new")
+    wt.git(tmp_path, "config", "diff.ignoreSubmodules", "all")
+    worker = replace(gate, status="SKIPPED", digest="", changed=[], submitted=0)
+    row = run(tmp_path, capsys, worker)["assignments"][0]
+    assert row["match"] == "unavailable" and row["commit"] is None
+
+
+@pytest.mark.parametrize(
+    "setting,value", [("diff.ignoreSubmodules", "all"), ("diff.submodule", "log")]
+)
+def test_gitlink_handoff_and_reversal(tmp_path, gate, capsys, setting, value):
+    wt.git(tmp_path, "update-index", "--add", "--cacheinfo", f"160000,{gate.base},lib")
+    wt.git(tmp_path, "commit", "-qm", "add link")
+    delivered = wt.ref(tmp_path, "HEAD")
+    digest = patch_digest(wt.git(tmp_path, "diff", *wt.DIFF, gate.base, delivered))
+    wt.git(tmp_path, "update-index", "--force-remove", "lib")
+    wt.git(tmp_path, "commit", "-qm", "remove link")
+    wt.git(tmp_path, "config", setting, value)
+    handoff = replace(gate, files=["lib"], changed=["lib"], digest=digest)
+    row = run(tmp_path, capsys, handoff)["assignments"][0]
+    assert row["match"] == "exact" and row["commit"] == delivered
+    assert row["reversal"] == wt.ref(tmp_path, "HEAD")
