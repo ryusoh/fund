@@ -33,29 +33,15 @@ class TestCliArgs:
 
 class TestTickerScope:
     @pytest.fixture()
-    def sandbox(self, tmp_path, monkeypatch):
-        data_dir = tmp_path / "data"
-        analysis_dir = data_dir / "analysis"
-        analysis_dir.mkdir(parents=True)
-        (data_dir / "fund_data.json").write_text(
-            json.dumps({"VT": 51.0, "AEHR": 80.0}), encoding="utf-8"
-        )
-        (data_dir / "holdings_details.json").write_text(
-            json.dumps({"VT": {"shares": "100.0", "average_price": "50.0"}}),
-            encoding="utf-8",
-        )
-        monkeypatch.setattr(sync_configs, "FUND_FILE", data_dir / "fund_data.json")
-        monkeypatch.setattr(sync_configs, "HOLDINGS_FILE", data_dir / "holdings_details.json")
-        monkeypatch.setattr(sync_configs, "ANALYSIS_DIR", analysis_dir)
-        monkeypatch.setattr(sync_configs, "INDEX_FILE", analysis_dir / "index.json")
-        monkeypatch.setattr(sync_configs, "WATCHLIST_FILE", analysis_dir / "watchlist.json")
+    def sandbox(self, sync_sandbox, monkeypatch):
+        sync_configs.FUND_FILE.write_text(json.dumps({"VT": 51.0, "AEHR": 80.0}), encoding="utf-8")
         monkeypatch.setattr(
             sync_configs, "fetch_market_metadata", lambda symbol: {"fiftyTwoWeekHigh": 999.0}
         )
-        (analysis_dir / "watchlist.json").write_text(
+        (sync_sandbox / "watchlist.json").write_text(
             json.dumps({"tickers": ["AEHR"]}), encoding="utf-8"
         )
-        return analysis_dir
+        return sync_sandbox
 
     def test_scoped_refresh_leaves_other_configs_untouched(self, sandbox, monkeypatch):
         vt_path = sandbox / "VT.json"

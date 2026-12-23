@@ -29,80 +29,85 @@ class TestLoadWatchlist:
 
 
 class TestMainWatchlistIntegration:
-    @pytest.fixture()
-    def sandbox(self, tmp_path, monkeypatch):
-        data_dir = tmp_path / "data"
-        analysis_dir = data_dir / "analysis"
-        analysis_dir.mkdir(parents=True)
-        (data_dir / "fund_data.json").write_text("{}", encoding="utf-8")
-        (data_dir / "holdings_details.json").write_text(
-            json.dumps({"VT": {"shares": "100.0", "average_price": "50.0"}}),
-            encoding="utf-8",
+    def test_watchlist_config_survives_and_is_indexed(self, sync_sandbox):
+        (sync_sandbox / "watchlist.json").write_text(
+            json.dumps({"tickers": ["AEHR"]}), encoding="utf-8"
         )
-        monkeypatch.setattr(sync_configs, "FUND_FILE", data_dir / "fund_data.json")
-        monkeypatch.setattr(sync_configs, "HOLDINGS_FILE", data_dir / "holdings_details.json")
-        monkeypatch.setattr(sync_configs, "ANALYSIS_DIR", analysis_dir)
-        monkeypatch.setattr(sync_configs, "INDEX_FILE", analysis_dir / "index.json")
-        monkeypatch.setattr(sync_configs, "WATCHLIST_FILE", analysis_dir / "watchlist.json")
-        monkeypatch.setattr(sync_configs, "fetch_market_metadata", lambda symbol: {})
-        return analysis_dir
-
-    def test_watchlist_config_survives_and_is_indexed(self, sandbox):
-        (sandbox / "watchlist.json").write_text(json.dumps({"tickers": ["AEHR"]}), encoding="utf-8")
         main()
-        config = json.loads((sandbox / "AEHR.json").read_text(encoding="utf-8"))
+        config = json.loads((sync_sandbox / "AEHR.json").read_text(encoding="utf-8"))
         assert config["symbol"] == "AEHR"
-        index = json.loads((sandbox / "index.json").read_text(encoding="utf-8"))
+        index = json.loads((sync_sandbox / "index.json").read_text(encoding="utf-8"))
         assert [t["symbol"] for t in index["tickers"]] == ["AEHR", "VT"]
 
-    def test_orphan_config_deleted_but_watchlist_kept(self, sandbox):
-        (sandbox / "watchlist.json").write_text(json.dumps({"tickers": ["AEHR"]}), encoding="utf-8")
-        (sandbox / "AEHR.json").write_text(json.dumps({"symbol": "AEHR"}), encoding="utf-8")
-        (sandbox / "ORPHAN.json").write_text(json.dumps({"symbol": "ORPHAN"}), encoding="utf-8")
+    def test_orphan_config_deleted_but_watchlist_kept(self, sync_sandbox):
+        (sync_sandbox / "watchlist.json").write_text(
+            json.dumps({"tickers": ["AEHR"]}), encoding="utf-8"
+        )
+        (sync_sandbox / "AEHR.json").write_text(json.dumps({"symbol": "AEHR"}), encoding="utf-8")
+        (sync_sandbox / "ORPHAN.json").write_text(
+            json.dumps({"symbol": "ORPHAN"}), encoding="utf-8"
+        )
         main()
-        assert (sandbox / "AEHR.json").exists()
-        assert not (sandbox / "ORPHAN.json").exists()
+        assert (sync_sandbox / "AEHR.json").exists()
+        assert not (sync_sandbox / "ORPHAN.json").exists()
 
-    def test_no_watchlist_file_behaves_as_before(self, sandbox):
-        (sandbox / "ORPHAN.json").write_text(json.dumps({"symbol": "ORPHAN"}), encoding="utf-8")
+    def test_watchlist_history_uses_local_inputs(self, sync_sandbox):
+        (sync_sandbox / "watchlist.json").write_text('{"tickers": ["AEHR"]}', encoding="utf-8")
+        (sync_sandbox.parent / "prices.json").write_text(
+            '{"AEHR": {"2026-01-02": 12.5}}', encoding="utf-8"
+        )
+        (sync_sandbox.parent / "eps.json").write_text(
+            '{"AEHR": {"points": {"2026-01-02": 0.75}}}', encoding="utf-8"
+        )
         main()
-        assert not (sandbox / "ORPHAN.json").exists()
-        index = json.loads((sandbox / "index.json").read_text(encoding="utf-8"))
+        history = json.loads((sync_sandbox / "AEHR.history.json").read_text(encoding="utf-8"))
+        assert history["prices"] == [{"d": "2026-01-02", "c": 12.5}]
+        assert history["eps"] == [{"d": "2026-01-02", "v": 0.75}]
+        assert history["epsPointInTimeCertified"] is False
+
+    def test_no_watchlist_file_behaves_as_before(self, sync_sandbox):
+        (sync_sandbox / "ORPHAN.json").write_text(
+            json.dumps({"symbol": "ORPHAN"}), encoding="utf-8"
+        )
+        main()
+        assert not (sync_sandbox / "ORPHAN.json").exists()
+        index = json.loads((sync_sandbox / "index.json").read_text(encoding="utf-8"))
         assert [t["symbol"] for t in index["tickers"]] == ["VT"]
 
-    def test_event_flags_file_kept_by_orphan_cleanup(self, sandbox):
+    def test_event_flags_file_kept_by_orphan_cleanup(self, sync_sandbox):
         # WO-5c Lab surface reads this artifact; without the exemption the
         # nightly sync deletes it as an "orphan config".
-        (sandbox / "event_flags.json").write_text(
+        (sync_sandbox / "event_flags.json").write_text(
             json.dumps({"generatedAt": "2026-10-23T00:00:00+00:00", "flags": []}),
             encoding="utf-8",
         )
         main()
-        assert (sandbox / "event_flags.json").exists()
+        assert (sync_sandbox / "event_flags.json").exists()
 
-    def test_risk_policy_and_alerts_kept_by_orphan_cleanup(self, sandbox):
-        (sandbox / "risk_policy.json").write_text(
+    def test_risk_policy_and_alerts_kept_by_orphan_cleanup(self, sync_sandbox):
+        (sync_sandbox / "risk_policy.json").write_text(
             json.dumps({"schemaVersion": "1.0.0"}),
             encoding="utf-8",
         )
-        (sandbox / "alerts.json").write_text(
+        (sync_sandbox / "alerts.json").write_text(
             json.dumps({"alerts": []}),
             encoding="utf-8",
         )
-        (sandbox / "screener_universe.json").write_text(
+        (sync_sandbox / "screener_universe.json").write_text(
             json.dumps({"schemaVersion": "1.0.0", "buckets": {}}),
             encoding="utf-8",
         )
-        (sandbox / "screener_public.json").write_text(
+        (sync_sandbox / "screener_public.json").write_text(
             json.dumps({"schemaVersion": "1.0.0", "candidates": []}),
             encoding="utf-8",
         )
         main()
-        assert (sandbox / "risk_policy.json").exists()
-        assert (sandbox / "alerts.json").exists()
-        assert (sandbox / "screener_universe.json").exists()
-        assert (sandbox / "screener_public.json").exists()
+        assert (sync_sandbox / "risk_policy.json").exists()
+        assert (sync_sandbox / "alerts.json").exists()
+        assert (sync_sandbox / "screener_universe.json").exists()
+        assert (sync_sandbox / "screener_public.json").exists()
 
+    @pytest.mark.usefixtures("sync_sandbox")
     def test_build_ticker_history_with_pit_xbrl_eps_and_apply(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -179,8 +184,10 @@ class TestMainWatchlistIntegration:
         assert "sbcAdjustedFcfPerShare" not in adr_market
         assert adr_market["fcfConversion"] == 0.95
 
-    def test_main_merges_insider_activity_fail_open(self, sandbox, monkeypatch):
-        (sandbox / "watchlist.json").write_text(json.dumps({"tickers": ["AEHR"]}), encoding="utf-8")
+    def test_main_merges_insider_activity_fail_open(self, sync_sandbox, monkeypatch):
+        (sync_sandbox / "watchlist.json").write_text(
+            json.dumps({"tickers": ["AEHR"]}), encoding="utf-8"
+        )
         sample_insider = {
             "asOf": "2026-12-14",
             "buys90d": 2,
@@ -192,15 +199,14 @@ class TestMainWatchlistIntegration:
             "sells365d": 0,
             "netShares365d": 5000.0,
         }
-        monkeypatch.setattr(sync_configs, "fetch_xbrl_fundamentals", lambda _sym: None)
         monkeypatch.setattr(
             sync_configs,
             "fetch_insider_activity",
             lambda sym: sample_insider if sym == "AEHR" else None,
         )
         main()
-        aehr_cfg = json.loads((sandbox / "AEHR.json").read_text(encoding="utf-8"))
-        vt_cfg = json.loads((sandbox / "VT.json").read_text(encoding="utf-8"))
+        aehr_cfg = json.loads((sync_sandbox / "AEHR.json").read_text(encoding="utf-8"))
+        vt_cfg = json.loads((sync_sandbox / "VT.json").read_text(encoding="utf-8"))
         assert aehr_cfg["market"]["insiderActivity"] == sample_insider
         assert "insiderActivity" not in vt_cfg["market"]
 

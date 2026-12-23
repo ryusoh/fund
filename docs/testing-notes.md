@@ -313,14 +313,17 @@ Draw plot frames with `ctx.beginPath(); ctx.rect(...); ctx.stroke();` and guard
 optional methods like `typeof ctx.createLinearGradient === 'function'` (or update
 every affected test stub together).
 
-## Python unit tests block outbound network
+## Python unit test network isolation
 
-`tests/python/conftest.py` installs an autouse fixture blocking non-localhost
-outbound sockets (`socket.socket.connect`, `connect_ex`,
-`socket.create_connection`) so unmocked `yfinance`/`requests` calls fail
-immediately instead of stalling the suite. Localhost (`127.0.0.1`, `::1`,
-`localhost`) and Unix sockets stay allowed; explicit live integration tests can
-opt out with `@pytest.mark.network` (registered in `pytest.ini`).
+The [shared fixtures](../tests/python/conftest.py) block non-local calls through
+Python’s `socket.socket.connect`, `connect_ex` and `socket.create_connection`.
+Localhost and Unix sockets stay available. Explicit live integration tests
+can opt out with `@pytest.mark.network` (registered in `pytest.ini`).
+
+Native clients such as the `curl_cffi` backend of `yfinance` can make requests
+outside those Python hooks. Stub each provider the test reaches. For ticker
+sync tests, request `sync_sandbox` to use temporary files and offline providers.
+A metadata stub alone still allows weekly history, filings and insider lookups.
 
 When testing scripts via `runpy.run_path`, patching a previously imported
 function does not intercept the freshly executed module — patch the underlying
