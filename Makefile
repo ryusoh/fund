@@ -197,11 +197,15 @@ _lintfix-markdown:
 _lintfix-ruff:
 	$(PY) -m ruff check --fix scripts tests
 
+# Keep the shared gate exclusive. Only the local pytest phase uses the
+# host's CPU budget and selected Apple Git. Scoped tests stay serial.
+PYTEST_RUNNER = scripts.agents.local_gate
 ifeq ($(CI_PARALLEL),1)
+_pytest: PYTEST_RUNNER = pytest
 _pytest: PYTEST_GATE_ARGS = -n 2 --dist=loadfile --durations=20 --cov-report=xml:scratch/coverage.xml
 endif
 _pytest:
-	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m pytest --cov=scripts --cov-report=term-missing $(PYTEST_GATE_ARGS)
+	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m $(PYTEST_RUNNER) --cov=scripts --cov-report=term-missing $(PYTEST_GATE_ARGS)
 
 ci-diff-coverage:
 	@test -s coverage/lcov.info && test -s scratch/coverage.xml
@@ -364,7 +368,7 @@ _js-all-tests:
 	@$(MAKE) js-test && $(MAKE) test-tz
 
 _locked-test: js-test
-	OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 $(PY) -m pytest --cov=scripts --cov-report=term-missing
+	@$(MAKE) _pytest
 
 _locked-verify: lint type sec _locked-test sync-check thinking-check bot-pr-check
 
