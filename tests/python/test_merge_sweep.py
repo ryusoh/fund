@@ -66,7 +66,8 @@ def test_wakeups_use_only_trusted_checkout():
     )
     events = workflow["on"]
     assert events["schedule"] and "workflow_dispatch" in events
-    assert events["pull_request_target"] == {"types": ["edited"], "branches": ["main"]}
+    assert "pull_request_target" not in events
+    assert "pull_request" not in events
     assert set(events["issue_comment"]["types"]) == {"created", "edited"}
     assert events["workflow_run"]["types"] == ["completed"]
     assert {"CI", "PR risk assessment", "npm-audit", "Commit lint"} <= set(
@@ -78,7 +79,7 @@ def test_wakeups_use_only_trusted_checkout():
         "github.ref == 'refs/heads/main'",
         "github.event.workflow_run.conclusion == 'success'",
         "github.event.workflow_run.head_repository.full_name == github.repository",
-        "github.event.pull_request.head.repo.full_name == github.repository",
+        "github.event.workflow_run.event == 'pull_request'",
         "github.event.comment.user.id == 199175422",
     ):
         assert guard in job["if"]
@@ -86,3 +87,18 @@ def test_wakeups_use_only_trusted_checkout():
     assert checkout["uses"].startswith("actions/checkout@")
     assert checkout["with"] == {"ref": "refs/heads/main", "persist-credentials": "false"}
     assert sweep["run"] == "python3 -m scripts.agents.merge_sweep"
+
+
+def test_enrollment_edit_runs_read_only_title_check_before_sweep():
+    def workflow(name):
+        return yaml.load(Path(f".github/workflows/{name}.yml").read_text(), Loader=yaml.BaseLoader)
+
+    lint = workflow("commit-lint")
+    sweep = workflow("agent-merge")
+    event = lint["on"]["pull_request"]
+    assert event["branches"] == ["main"]
+    assert set(event["types"]) == {"opened", "synchronize", "reopened", "edited"}
+    assert lint["permissions"] == {"contents": "read"}
+    assert "permissions" not in lint["jobs"]["pr-title"]
+    assert lint["name"] in sweep["on"]["workflow_run"]["workflows"]
+    assert "github.event.pull_request." not in sweep["jobs"]["sweep"]["if"]

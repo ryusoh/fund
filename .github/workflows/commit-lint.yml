@@ -3,6 +3,11 @@ name: Commit lint
 on:
     pull_request:
         branches: [main]
+        # Recheck the squash title and wake the trusted sweep after enrollment.
+        types: [opened, synchronize, reopened, edited]
+
+permissions:
+    contents: read
 
 jobs:
     pr-title:
