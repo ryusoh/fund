@@ -46,7 +46,8 @@ def prepare(args: argparse.Namespace, folder: Path) -> Row:
         raise ValueError("Supply the checker image")
     image = isolated.identity(args.checker)
     if args.operation == "calibrate":
-        suite.calibrate(args.repo, image, secrets.randbits(64))
+        with isolated.grading():
+            suite.calibrate(args.repo, image, secrets.randbits(64))
         return dict(calibrated=True, checker=image, suite=version())
     arms = {}
     for arm in ARMS:
@@ -123,6 +124,7 @@ def summarize(scores: list[Row]) -> Row:
     )
 
 
+@isolated.grading()
 def score(repo: Path, folder: Path, plan: Row, records: list[Row]) -> Row:
     if len(records) != len(jobs(plan)):
         raise ValueError("Finish every assigned session before grading")
