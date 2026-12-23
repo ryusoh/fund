@@ -24,7 +24,7 @@ def cohort(strategy="solo", cost=1):
             repairs=0,
             failures=0,
             minutes=5,
-            commit=str(i),
+            commit=f"{strategy}-{i}",
             outcome="clean",
             risk=3,
             harness="fixed",
@@ -47,7 +47,7 @@ def test_prefer_lower_cost_only_with_complete_evidence():
         ("outcome", None),
         ("cost", None),
         ("harness", "other"),
-        ("commit", "2"),
+        ("commit", "team-2"),
         ("minutes", None),
         ("failures", 1),
         ("risk", 1),
@@ -145,3 +145,59 @@ def test_reversal_prompts_extra_review_once_per_matching_assignment(outcome):
     assert result["profile"] is None
     assert result["recommend_extra_review"]
     assert result["observed_regressions"] == 1
+
+
+def test_split_delivery_cannot_dilute_review_work_or_cost():
+    team = [dict(r, minutes=3) for r in cohort("team")]
+    rows = team + [dict(r) for r in team] + cohort(cost=1.5)
+    decision = policy.route(rows, ["scripts/job.py"], "fixed", 4)
+    assert decision["profile"]["strategy"] == "solo"
+    assert decision["limit"] == 1
+    candidate = decision["eligible"][1]
+    assert candidate["samples"] == 3
+    assert candidate["assignments"] == 6
+    assert candidate["mean_review_minutes"] == 6
+    assert candidate["mean_cost"] == 2
+    assert candidate["mean_seconds"] == 60
+
+
+def test_uneven_split_preserves_per_delivery_measures():
+    rows = cohort("team")
+    rows[0].update(cost=4, minutes=8, repairs=1, failures=2)
+    original = policy.profiles(rows, 3, "fixed")[0]
+    split = rows[1:] + [
+        dict(rows[0], cost=1, minutes=2, elapsed=10, repairs=0, failures=1),
+        dict(rows[0], cost=3, minutes=6, elapsed=20, repairs=1, failures=1),
+    ]
+    assert policy.profiles(split, 3, "fixed") == [dict(original, assignments=4)]
+    split[-1]["cost"] = None
+    assert not policy.profiles(split, 3, "fixed")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"model": None},
+        {"strategy": "team"},
+        {"risk": 1},
+        {"harness": "older"},
+        {"status": "REVIEW"},
+    ],
+)
+def test_mixed_delivery_does_not_count_toward_profile_threshold(change):
+    rows = cohort()
+    rows.append(rows[0] | change)
+    assert not policy.profiles(rows, 3, "fixed")
+    rows.append(dict(rows[1], commit="another"))
+    assert policy.profiles(rows, 3, "fixed")[0]["samples"] == 3
+
+
+@pytest.mark.parametrize(
+    "bad", [{"status": "FAILED"}, {"outcome": "defect"}, {"reversal": "inverse"}]
+)
+def test_excluding_a_shared_commit_cannot_hide_a_bad_result(bad):
+    rows = cohort()
+    rows.extend(
+        [dict(rows[0], commit="mixed", model="other"), dict(rows[0], commit="mixed", **bad)]
+    )
+    assert not policy.profiles(rows, 3, "fixed")

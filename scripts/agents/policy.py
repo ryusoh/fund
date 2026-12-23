@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Any
 
 from scripts.agents import review
@@ -36,6 +36,12 @@ def queue(states: States) -> list[Row]:
 
 
 def profiles(rows: list[Row], risk: int, harness: str) -> list[Row]:
+    """Compare cumulative assignment effort per distinct, fully attributed commit.
+
+    Seconds sum worker durations, including concurrent work. They measure
+    resource use rather than the wall time from dispatch to merge.
+    """
+    parts = Counter(row["commit"] for row in rows if row["commit"])
     groups: dict[tuple[str, str, str], list[Row]] = defaultdict(list)
     for row in rows:
         if row["risk"] != risk or row["harness"] != harness:
@@ -49,11 +55,9 @@ def profiles(rows: list[Row], risk: int, harness: str) -> list[Row]:
             groups[key].append(row)
     results = []
     for (model, reasoning, strategy), samples in groups.items():
-        n = len(samples)
-        if len({r["commit"] for r in samples if r["commit"]}) < MIN_COMMITS:
-            continue
         if any(
-            r.get("reversal")
+            r["status"] == "FAILED"
+            or r.get("reversal")
             or r["outcome"] != "clean"
             or not r["commit"]
             or r["elapsed"] is None
@@ -62,12 +66,20 @@ def profiles(rows: list[Row], risk: int, harness: str) -> list[Row]:
             for r in samples
         ):
             continue
+        # Exclude partial credit for work shared across profiles, risks or harnesses.
+        counts = Counter(r["commit"] for r in samples)
+        complete = {sha for sha, count in counts.items() if count == parts[sha]}
+        n = len(complete)
+        if n < MIN_COMMITS:
+            continue
+        samples = [r for r in samples if r["commit"] in complete]
         results.append(
             dict(
                 model=model,
                 reasoning=reasoning,
                 strategy=strategy,
                 samples=n,
+                assignments=len(samples),
                 mean_cost=sum(r["cost"] for r in samples) / n,
                 mean_review_minutes=sum(r["minutes"] for r in samples) / n,
                 mean_seconds=sum(r["elapsed"] for r in samples) / n,
