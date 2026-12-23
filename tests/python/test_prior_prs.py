@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
+from unittest.mock import Mock
+
+import pytest
+
+from scripts.agents import prior_prs
 from scripts.agents.prior_prs import (
     attribute_lane,
     compute_stats,
@@ -91,3 +98,93 @@ def test_format_stats_empty() -> None:
     out = format_stats(compute_stats([]))
     assert "TOTAL" in out
     assert "close reasons" not in out
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        FileNotFoundError(),
+        subprocess.CalledProcessError(1, "gh", stderr="signed out"),
+        subprocess.TimeoutExpired("gh", 20),
+        ValueError(),
+    ],
+)
+def test_local_context_when_remote_unavailable(tmp_path, monkeypatch, capsys, failure):
+    from scripts.agents.registry import registry
+    from scripts.agents.work_orders import GateItem, TaskState
+    from scripts.agents.worktrees import git
+
+    monkeypatch.chdir(tmp_path)
+    git(tmp_path, "init", "-b", "main")
+    for subject in ["old (#21)", "recent (#22)", "direct edit"]:
+        git(
+            tmp_path,
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--allow-empty",
+            "-m",
+            subject,
+        )
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    with registry(tmp_path) as states:
+        gates = [
+            GateItem(1, "active", ["scripts/task.py"], "", "", status="REVIEW"),
+            GateItem(2, "old", ["done.py"], "", "", status="DONE"),
+        ]
+        states["parallel"] = TaskState("parallel", "", gates)
+    monkeypatch.setattr(prior_prs, "fetch_prs", Mock(side_effect=failure))
+    with pytest.raises(SystemExit) as error:
+        prior_prs.main(["--limit", "1"])
+    assert error.value.code == 2
+    out, err = capsys.readouterr()
+    assert not out and "GitHub" in err and "incomplete" in err
+    assert "origin/main" in err and "recent (#22)" in err
+    assert "old (#21)" not in err and "direct edit" not in err
+    assert "parallel" in err and "scripts/task.py" in err and "done.py" not in err
+
+
+def test_unavailable_stats_never_substitute_history(monkeypatch, capsys):
+    monkeypatch.setattr(prior_prs, "fetch_prs", Mock(side_effect=FileNotFoundError()))
+    with pytest.raises(SystemExit):
+        prior_prs.main(["--stats"])
+    out, err = capsys.readouterr()
+    assert not out and "origin/main" not in err
+
+
+def test_bad_remote_shape_is_not_an_empty_queue(monkeypatch, tmp_path, capsys):
+    monkeypatch.chdir(tmp_path)
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            subprocess, "run", Mock(return_value=subprocess.CompletedProcess("gh", 0, stdout="{}"))
+        )
+        with pytest.raises(ValueError):
+            prior_prs.fetch_prs(1)
+    monkeypatch.setattr(prior_prs, "fetch_prs", Mock(side_effect=ValueError()))
+    with pytest.raises(SystemExit):
+        prior_prs.main([])
+    err = capsys.readouterr().err
+    assert "incomplete" in err and "unavailable" in err
+
+
+def test_live_listing_does_not_mix_local_history(monkeypatch, capsys):
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        Mock(
+            return_value=subprocess.CompletedProcess(
+                "gh", 0, stdout=json.dumps([_jules_pr(5, "OPEN", "bolt")])
+            )
+        ),
+    )
+    assert prior_prs.main([]) == 0
+    out, err = capsys.readouterr()
+    assert "pr 5" in out and not err
+    assert prior_prs.main(["--stats"]) == 0
+    assert "bolt" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        prior_prs.main(["--limit", "0"])
