@@ -8,6 +8,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any
 
+from scripts.analysis import valuation_reversal as reversal
 from scripts.analysis.valuation_replay import _rank
 
 Row = dict[str, Any]
@@ -37,6 +38,7 @@ def inputs(snapshot: Row) -> tuple[Row, Row]:
         signal = snapshot["signals"][symbol]
         metrics = candidate["metrics"]
         values = {
+            "drawdown": _number(metrics.get("drawdownFrom52wHigh")),
             "earnings": _yield(metrics.get("forwardPE")),
             "cash": _number(metrics.get("fcfYield")),
             "enterprise": _yield(metrics.get("enterpriseToEbitda")),
@@ -92,7 +94,8 @@ def plan(snapshot: Row, history: list[Row], cost_bps: float) -> Row:
     """Precommit a static control and a bounded adaptive allocation on identical names."""
     if not math.isfinite(cost_bps) or not 0 <= cost_bps < 10000:
         raise ValueError("Invalid round-trip cost")
-    periods = disjoint(history, date.fromisoformat(snapshot["registeredAt"][:10]))
+    before = date.fromisoformat(snapshot["registeredAt"][:10])
+    periods = disjoint(history, before)
     weights = learn(periods)
     rows, skipped = inputs(snapshot)
     groups: dict[str, list[str]] = defaultdict(list)
@@ -120,6 +123,7 @@ def plan(snapshot: Row, history: list[Row], cost_bps: float) -> Row:
             raise ValueError("Invalid portfolio weights")
     return {
         "version": VERSION,
+        "reversal": reversal.freeze(rows, disjoint(reversal.eligible(history), before)),
         "registeredAt": snapshot["registeredAt"],
         "training": [r["planDigest"] for r in periods],
         "weights": weights,
@@ -170,6 +174,9 @@ def evaluate(frozen: Row, realized: Row) -> Row:
             portfolios[key]["afterEstimatedFees"] = (1 + gross) * (1 - sell) / (1 + buy) - 1
     return {
         "portfolios": portfolios,
+        "reversal": (
+            reversal.score(frozen["reversal"], realized, cost) if "reversal" in frozen else {}
+        ),
         "ic": {k: _ic(rows, realized, k) for k in (*FEATURES, "adaptive", "static", "screen")},
         "benchmark": realized["VT"],
     }
@@ -185,6 +192,7 @@ def assessment(history: list[Row], before: date) -> Row:
     stressed = [r["portfolios"]["adaptive"]["doubleCostExcess"] for r in periods]
     return {
         "primaryMonths": PRIMARY,
+        "reversal": reversal.summary(disjoint(reversal.eligible(history), before)),
         "nonOverlappingWindows": len(periods),
         "meanNetDifference": {k: stats.mean(v) if v else None for k, v in deltas.items()},
         "worstStressedExcess": min(stressed, default=None),
