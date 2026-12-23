@@ -7,8 +7,13 @@ return local handoffs. For substantive changes, the coordinator verifies
 the proposed diff, pushes a dedicated branch and opens a draft PR unless
 the user requested local-only work. Include the verification results and
 outstanding review requirements. Keep local report paths in the chat.
-A draft can collect CI and independent review while approval is pending.
-It grants no permission to merge, deploy or discard changes.
+After publication and on each coordinator poll, mark a complete agent
+draft ready for review once local checks pass on its published head.
+Include financial, visual and harness changes that need human approval.
+Leave drafts alone for holds, explicit draft requests, incomplete work,
+failed checks, unresolved defects or uncertain ownership. Recheck the
+open PR and head before and after the transition. Readiness requests
+review and grants no permission to approve, merge or deploy.
 
 ### Local PR repair
 
@@ -17,14 +22,18 @@ Limit automatic repairs to same-repository agent branches or commits with
 explicit agent attribution. Exclude dependency bots and human-only PRs.
 Treat review comments as findings to verify against the current head.
 Reproduce the defect, add a failing regression test and a negative control
-where applicable, then run affected checks. Skip resolved, obsolete and
-already assessed findings on unchanged code.
+where applicable, then run affected checks. Skip resolved threads.
+Revisit unresolved findings even when the head is unchanged. An outdated
+line reference alone does not establish that a defect was fixed.
 
 Use a clean checkout and recheck the remote head before pushing. Preserve
 the single-commit PR with a lease pinned to the original SHA. Leave a
 conflicting edit, policy decision or second unsuccessful repair for the
-developer. The repair job leaves review threads, approval and merge to
-the reviewers and developer.
+developer. Resolve a bot thread only after verifying the specific fix on
+the published head, passing the relevant regression checks and confirming
+no human objection or outstanding request remains. Recheck the head and
+thread immediately before resolving it and verify the result. Leave human
+threads and disputed findings open. Apply the separate merge rules below.
 
 ### Session entry
 
@@ -234,20 +243,27 @@ Unless the user opts out, the coordinator enrolls eligible owner-authored
 `agent/` and `codex/` PRs to main after checking the full diff, completing
 review and addressing feedback. Confirm there is no visible change, including
 indirect changes to rendered content. Never resolve a thread just to pass
-this gate. Keep visual or ambiguous work out. For eligible work, mark the PR
-ready and add a standalone line `<!-- agent-merge: nonvisual HEAD_SHA -->`
+this gate. Keep visual or ambiguous work out. Enroll a reviewed, ready PR
+by adding a standalone line `<!-- agent-merge: nonvisual HEAD_SHA -->`
 to the PR body with the full reviewed commit ID substituted for `HEAD_SHA`.
 Remove the line to withdraw. Recheck and renew it after any new commit.
 
 The default-branch action runs twice hourly or on manual dispatch. It checks
 both sides of renames and accepts only Markdown under docs, Python under
-scripts or tests/python, and JS tests under tests/js. Keep required human
-approvals for sensitive changes. R2 and R3 require approval on the current
-head from a human with repository write access or higher. The action checks
-the reviewer account ID and current permissions before counting an approval.
-It checks open reviews, all threads, clean merge status,
-successful CI and an unchanged head before a squash. It skips drafts,
-incomplete evidence and changes over 100 files or threads. The local R0
+scripts or tests/python, and JS tests under tests/js. All reported checks
+must succeed, including `web-ci`, `page-smoke`, `diff-coverage`, `pr-title`,
+`review` and `audit`. The `review` job classifies risk.
+
+R0 and R1 require a completed Codex review with no unresolved findings on
+the current commit or an independent human approval on that commit. R2 and
+R3 always require the human approval. The action verifies the human's account
+ID and current write access. It reads the Codex connector bot's review state
+from PR conversation comments and checks the bot account ID. A stale,
+ambiguous, incomplete or unresolved bot summary blocks even an approved PR.
+
+Before a squash the action checks review requests, all threads and clean
+merge status, rereads reviews and comments for changes and pins the head
+commit. It skips drafts, incomplete evidence and changes over 100 files or threads. The local R0
 command retains its separate restrictions. The action uses the repository
 token and does not dispatch deployment workflows.
 

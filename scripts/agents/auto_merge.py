@@ -12,7 +12,7 @@ FIELDS = (
     "headRefOid,body,changedFiles,mergeStateStatus,reviewDecision,reviewRequests,"
     "statusCheckRollup"
 )
-REQUIRED = {"web-ci", "page-smoke", "diff-coverage", "pr-title", "review"}
+REQUIRED = {"web-ci", "page-smoke", "diff-coverage", "pr-title", "review", "audit"}
 THREADS = """
 query($owner:String!, $name:String!, $number:Int!) {
   repository(owner:$owner,name:$name) {
@@ -75,6 +75,8 @@ def authorized(repo: str, user: Row) -> bool:
     """Check current access and bind the returned account to the review."""
     if user.get("type") != "User" or not user.get("login") or not user.get("id"):
         return False
+    if user["login"].casefold() == repo.split("/")[0].casefold():
+        return False
     result = gh("api", f"repos/{repo}/collaborators/{user['login']}/permission")
     return (
         result.get("permission") in {"admin", "write", "maintain"}
@@ -82,7 +84,62 @@ def authorized(repo: str, user: Row) -> bool:
     )
 
 
-def reviewed(reviews: list[Row], head: str, level: int, repo: str) -> bool:
+def codex_review(comments: list[Row], head: str) -> bool | None:
+    """Return None for an absent summary and False for ambiguous or stale evidence."""
+    summaries = []
+    for row in comments:
+        user = row.get("user") or {}
+        body = row.get("body") or ""
+        if (
+            user.get("id") == 199175422
+            and user.get("type") == "Bot"
+            and user.get("login") == "chatgpt-codex-connector[bot]"
+            and (
+                "<!-- codex-pull-request-review-summary" in body
+                or "<!-- codex-review-state:" in body
+            )
+        ):
+            summaries.append(body)
+    if not summaries:
+        return None
+    if len(summaries) != 1 or summaries[0].count("<!-- codex-review-state:") != 1:
+        return False
+    lines = summaries[0].splitlines()
+    prefix = "<!-- codex-review-state:v1 "
+    if (
+        len(lines) < 2
+        or lines[0] != "<!-- codex-pull-request-review-summary -->"
+        or not lines[1].startswith(prefix)
+        or not lines[1].endswith(" -->")
+    ):
+        return False
+    try:
+        payload = json.loads(lines[1][len(prefix) : -4])
+        if "security_review" in payload:
+            security = payload["security_review"]
+            if (
+                security["commit_sha"] != head
+                or security["status"] != "completed"
+                or security["has_unresolved_findings"] is not False
+                and not (
+                    security["has_any_findings"] is None
+                    and security["has_unresolved_findings"] is None
+                )
+            ):
+                return False
+        review = payload["code_review"]
+        return (
+            review["commit_sha"] == head
+            and review["status"] == "completed"
+            and review["has_unresolved_findings"] is False
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def reviewed(
+    reviews: list[Row], head: str, level: int, repo: str, comments: list[Row] | None = None
+) -> bool:
     decisions = {}
     for row in reviews:
         if row["state"] == "PENDING":
@@ -91,7 +148,10 @@ def reviewed(reviews: list[Row], head: str, level: int, repo: str) -> bool:
             decisions[row["user"]["id"]] = row
     if any(r["state"] == "CHANGES_REQUESTED" for r in decisions.values()):
         return False
-    return level < 2 or any(
+    summary = codex_review(comments or [], head)
+    if summary is False:
+        return False
+    return (level < 2 and summary is True) or any(
         r["state"] == "APPROVED" and r["commit_id"] == head and authorized(repo, r["user"])
         for r in decisions.values()
     )
@@ -117,8 +177,16 @@ def resolved(repo: str, number: int, head: str) -> bool:
         pr["headRefOid"] == head
         and pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] == "SUCCESS"
         and not threads["pageInfo"]["hasNextPage"]
-        and all(t["isResolved"] for t in threads["nodes"])
+        and all(t["isResolved"] is True for t in threads["nodes"])
     )
+
+
+def review_data(repo: str, number: int) -> tuple[list[Row], list[Row]]:
+    def collect(path: str) -> list[Row]:
+        pages = gh("api", "--paginate", "--slurp", f"repos/{repo}/{path}?per_page=100")
+        return [row for page in pages for row in page]
+
+    return collect(f"pulls/{number}/reviews"), collect(f"issues/{number}/comments")
 
 
 def attempt(repo: str, number: int, base: str) -> bool:
@@ -133,10 +201,12 @@ def attempt(repo: str, number: int, base: str) -> bool:
     paths = {p for f in files for p in (f["filename"], f.get("previous_filename")) if p}
     if not paths or len(files) != pr["changedFiles"] or not all(map(nonvisual, paths)):
         return False
-    pages = gh("api", "--paginate", "--slurp", f"{url}/reviews?per_page=100")
-    if not reviewed([r for page in pages for r in page], head, max(map(risk, paths)), repo):
+    reviews, comments = review_data(repo, number)
+    if not reviewed(reviews, head, max(map(risk, paths)), repo, comments):
         return False
     if not resolved(repo, number, head) or gh(*view) != pr:
+        return False
+    if review_data(repo, number) != (reviews, comments):
         return False
     result = gh(
         "api", "--method", "PUT", f"{url}/merge", "-f", "merge_method=squash", "-f", f"sha={head}"
