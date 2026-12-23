@@ -11,6 +11,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from scripts.analysis import valuation_forward as forward
 from scripts.analysis import xbrl_fundamentals as sec
 from scripts.analysis.valuation_replay import _hash
 
@@ -334,6 +335,9 @@ async def collect(root: Path, today: date) -> Row:
     tickers = json.loads((root / "data/analysis/index.json").read_text())["tickers"]
     results = {}
     symbols, digest = _universe(root, today, [item["symbol"] for item in tickers])
+    waiting = forward.outstanding(root / ".agents/state/valuation_forward")
+    followup = sorted(waiting - set(symbols))
+    symbols.extend(followup)
     for symbol in symbols:
         if symbol in sec.EDGAR_SKIP_TICKERS:
             continue
@@ -352,15 +356,20 @@ async def collect(root: Path, today: date) -> Row:
     return {
         "asOf": today.isoformat(),
         "planDigest": digest,
+        "followupOnly": followup,
         "researchOnly": True,
         "issuers": results,
-        "issuerErrorComparisons": comparisons(results),
+        "issuerErrorComparisons": comparisons(
+            {k: v for k, v in results.items() if k not in followup}
+        ),
     }
 
 
 def main() -> None:
     today = datetime.now(timezone.utc).date()
     report = asyncio.run(collect(ROOT, today))
+    now = datetime.now(timezone.utc)
+    report["prospective"] = forward.advance(ROOT / ".agents/state/valuation_forward", report, now)
     folder = ROOT / ".agents/state/valuation_drivers"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = folder / f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')}.json"

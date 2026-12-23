@@ -1,0 +1,244 @@
+"""Immutable annual forecasts and paired errors observed after registration."""
+
+from __future__ import annotations
+
+import hashlib
+import math
+import statistics
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from scripts.analysis import xbrl_fundamentals as sec
+from scripts.analysis.valuation_cycle import _read, _save
+from scripts.analysis.valuation_replay import _hash
+
+Row = dict[str, Any]
+CONTROLS = {"eps": "flat", "cash": "median"}
+
+
+def _key(symbol: str, end: str) -> str:
+    return _hash({"symbol": symbol, "end": end})
+
+
+def _origins(state: Path) -> dict[str, Row]:
+    result = {}
+    for path in sorted((state / "origins").glob("*.json")):
+        record = _read(path)
+        p = record["snapshot"]
+        if path.stem != _key(p["symbol"], p["base"]["end"]):
+            raise ValueError("Misplaced forecast")
+        result[path.stem] = record
+    return result
+
+
+def outstanding(state: Path) -> set[str]:
+    """Continue following prior forecasts even after a name leaves the universe."""
+    return {
+        r["snapshot"]["symbol"]
+        for key, r in _origins(state).items()
+        if not (state / "scores" / f"{key}.json").exists()
+    }
+
+
+def _weight(
+    history: list[Row], metric: str, control: str, unknown: set[str] | None = None
+) -> float:
+    # Equal issuer influence, with four neutral issuers of prior mass.
+    votes: dict[str, list[float]] = {}
+    for score in history:
+        if metric in score:
+            a, b = abs(score[metric]["adaptive"]), abs(score[metric][control])
+            votes.setdefault(score["symbol"], []).append(float(a < b) + 0.5 * (a == b))
+    # Bound the entire vote of an issuer with an unverified outcome.
+    missing = unknown or set()
+    known = [statistics.mean(v) for symbol, v in votes.items() if symbol not in missing]
+    total = 4 + len(known) + len(missing)
+    lower = (2 + sum(known)) / total
+    upper = (2 + sum(known) + len(missing)) / total
+    return min(upper, max(0.5, lower))
+
+
+def _issue(
+    symbol: str, item: Row, now: datetime, history: list[Row], uncertain: list[Row]
+) -> Row | None:
+    point = item.get("pending")
+    if not point or item["status"] != "available":
+        return None
+    base = item["statements"][-1]
+    # Annual periods span at least 350 elapsed days, starting after the base end.
+    lead = (date.fromisoformat(base["end"]) + timedelta(days=351) - now.date()).days
+    if (
+        lead <= 0
+        or base["filed"] > now.date().isoformat()
+        or point["source"] != base["accession"]
+        or point["fiscalEnd"] != base["end"]
+        or point["origin"] != base["filed"]
+    ):
+        return None
+    group = "early" if lead >= 180 else "late"
+    past = [
+        s for s in history if s["group"] == group and s["observed"][:10] < now.date().isoformat()
+    ]
+    unknown = {
+        metric: sorted(
+            {p["symbol"] for p in uncertain if p["group"] == group and metric in p["predictions"]}
+        )
+        for metric in CONTROLS
+    }
+    weights = {
+        metric: _weight(past, metric, control, set(unknown[metric]))
+        for metric, control in CONTROLS.items()
+    }
+    arms = ("adaptive", "median", "trend")
+    predictions = {"eps": {arm: point[arm]["epsProxy"] for arm in arms}}
+    predictions["eps"].update(flat=point["flatEps"], guarded=point["guardedEps"])
+    if all(point[arm]["ownerCashPerShare"] is not None for arm in arms):
+        predictions["cash"] = {arm: point[arm]["ownerCashPerShare"] for arm in arms}
+    for metric, values in predictions.items():
+        anchor = values[CONTROLS[metric]]
+        values["blend"] = anchor + weights[metric] * (values["adaptive"] - anchor)
+    return {
+        "registeredAt": now.isoformat(),
+        "symbol": symbol,
+        "base": base,
+        "group": group,
+        "minimumLeadDays": lead,
+        "training": [_hash(row) for row in past],
+        "weights": weights,
+        "boundedIssuers": unknown,
+        "predictions": predictions,
+        "point": point,
+        "model": {
+            p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in (Path(__file__), Path(__file__).with_name("valuation_drivers.py"))
+        },
+    }
+
+
+def _settle(origin: Row, item: Row, now: datetime) -> Row | str | None:
+    p = origin["snapshot"]
+    base = p["base"]
+    registered = date.fromisoformat(p["registeredAt"][:10])
+    today = now.date()
+    rows = item.get("statements", [])
+    prior = next((r for r in rows if r["end"] == base["end"]), None)
+    if prior is None:
+        return "missing original filing"
+    factor = math.prod(m for day, m in sec._split_events(p["symbol"]) if registered < day <= today)
+    if (
+        prior["accession"] != base["accession"]
+        or not math.isclose(prior["shares"], base["shares"] * factor)
+        or not math.isclose(prior["eps"], base["eps"] / factor)
+    ):
+        return "original share basis changed"
+    target = next((r for r in rows if r["end"] > base["end"]), None)
+    if target is None:
+        return "overdue" if (today - date.fromisoformat(base["end"])).days > 561 else None
+    start = date.fromisoformat(target["start"])
+    end = date.fromisoformat(target["end"])
+    filed = date.fromisoformat(target["filed"])
+    if (
+        start != date.fromisoformat(base["end"]) + timedelta(days=1)
+        or not 350 <= (end - start).days <= 380
+        or not registered < end < filed <= today
+        or target.get("comparativeMismatch")
+        or not 2 / 3 <= target["shares"] / prior["shares"] <= 1.5
+    ):
+        return "fiscal period or share basis mismatch"
+    actual = {"eps": target["eps"]}
+    if target["cashMargin"] is not None and target["sbcMargin"] is not None:
+        actual["cash"] = (
+            target["revenue"] * (target["cashMargin"] - target["sbcMargin"]) / target["shares"]
+        )
+    errors = {
+        metric: {arm: v / factor - actual[metric] for arm, v in predictions.items()}
+        for metric, predictions in p["predictions"].items()
+        if metric in actual
+    }
+    return {
+        "origin": origin["digest"],
+        "observed": now.isoformat(),
+        "symbol": p["symbol"],
+        "group": p["group"],
+        "target": target,
+        "splitFactor": factor,
+        "actual": actual,
+        **errors,
+    }
+
+
+def _counts(history: list[Row], *, neutral: bool = False) -> Row:
+    comparisons = {}
+    for group in ("early", "late"):
+        for metric, control in CONTROLS.items():
+            paired = [row[metric] for row in history if row["group"] == group and metric in row]
+            gaps = []
+            for errors in paired:
+                reference = (
+                    (errors["adaptive"] + errors[control]) / 2 if neutral else errors[control]
+                )
+                actual = abs(errors["blend"])
+                gaps.append(
+                    0.0
+                    if math.isclose(actual, abs(reference), abs_tol=1e-12)
+                    else actual - abs(reference)
+                )
+            comparisons[f"{group}.{metric}"] = {
+                "lower": sum(x < 0 for x in gaps),
+                "higher": sum(x > 0 for x in gaps),
+                "tied": sum(x == 0 for x in gaps),
+            }
+    return comparisons
+
+
+def advance(state: Path, report: Row, now: datetime) -> Row:
+    """Freeze new estimates and retain the first eligible observation per origin."""
+    if now.tzinfo is None or report["asOf"] != now.astimezone(timezone.utc).date().isoformat():
+        raise ValueError("Expected current UTC filing report")
+    now = now.astimezone(timezone.utc)
+    issuers = report["issuers"]
+    history = []
+    uncertain = []
+    gaps = {}
+    origins = _origins(state)
+    for key, origin in origins.items():
+        p = origin["snapshot"]
+        path = state / "scores" / f"{key}.json"
+        if not path.exists():
+            result = _settle(origin, issuers.get(p["symbol"], {}), now)
+            if isinstance(result, str):
+                gaps[f'{p["symbol"]}:{p["base"]["end"]}'] = result
+                uncertain.append(p)
+                continue
+            if result is None:
+                continue
+            _save(path, result)
+        score = _read(path)["snapshot"]
+        if score["origin"] != origin["digest"]:
+            raise ValueError("Score linked to wrong forecast")
+        if "cash" in p["predictions"] and "cash" not in score:
+            uncertain.append({**p, "predictions": {"cash": p["predictions"]["cash"]}})
+        history.append(score)
+    excluded = []
+    for symbol, item in issuers.items():
+        point = item.get("pending")
+        if not point or symbol in report.get("followupOnly", []):
+            continue
+        key = _key(symbol, point["fiscalEnd"])
+        if key not in origins:
+            new = _issue(symbol, item, now, history, uncertain)
+            if new:
+                origins[key] = _save(state / "origins" / f"{key}.json", new)
+            else:
+                excluded.append(symbol)
+    return {
+        "unregistered": sorted(excluded),
+        "scored": len(history),
+        "blendVsControl": _counts(history),
+        "blendVsEqual": _counts(history, neutral=True),
+        "pending": len(origins) - len(history),
+        "gaps": gaps,
+        "livePromotion": False,
+        "boundedOutcomes": len(uncertain),
+    }
