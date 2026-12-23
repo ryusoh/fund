@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from scripts.analysis import valuation_attribution as attribution
 from scripts.analysis import xbrl_fundamentals as sec
 from scripts.analysis.valuation_cycle import _read, _save
 from scripts.analysis.valuation_replay import _hash
@@ -102,6 +103,8 @@ def _issue(
     if all(point[arm]["ownerCashPerShare"] is not None for arm in arms):
         predictions["cash"] = {arm: point[arm]["ownerCashPerShare"] for arm in arms}
     for metric, values in predictions.items():
+        if metric in point.get("correction", {}):
+            values["corrected"] = point["correction"][metric]["estimate"]
         anchor = values[CONTROLS[metric]]
         values["blend"] = anchor + weights[metric] * (values["adaptive"] - anchor)
     return {
@@ -159,7 +162,16 @@ def _settle(origin: Row, item: Row, now: datetime) -> Row | str | None:
         for metric, predictions in p["predictions"].items()
         if metric in actual
     }
+    details = {}
+    point = p["point"]
+    if (
+        "drivers" in point["adaptive"]
+        and "margin" in target
+        and attribution.includes_tax(base) == attribution.includes_tax(target)
+    ):
+        details = attribution.explain(point["adaptive"], target, factor)
     return {
+        "attribution": details,
         "origin": origin["digest"],
         "observed": now.isoformat(),
         "symbol": p["symbol"],
@@ -171,17 +183,23 @@ def _settle(origin: Row, item: Row, now: datetime) -> Row | str | None:
     }
 
 
-def _counts(history: list[Row], *, neutral: bool = False) -> Row:
+def _counts(history: list[Row], *, neutral: bool = False, corrected: bool = False) -> Row:
     comparisons = {}
     for group in ("early", "late"):
         for metric, control in CONTROLS.items():
             paired = [row[metric] for row in history if row["group"] == group and metric in row]
             gaps = []
             for errors in paired:
+                if corrected and (
+                    "corrected" not in errors or errors["corrected"] == errors["adaptive"]
+                ):
+                    continue
                 reference = (
                     (errors["adaptive"] + errors[control]) / 2 if neutral else errors[control]
                 )
-                actual = abs(errors["blend"])
+                if corrected:
+                    reference = errors["adaptive"]
+                actual = abs(errors["corrected" if corrected else "blend"])
                 gaps.append(
                     0.0
                     if math.isclose(actual, abs(reference), abs_tol=1e-12)
@@ -238,6 +256,7 @@ def advance(state: Path, report: Row, now: datetime) -> Row:
     return {
         "unregistered": sorted(excluded),
         "scored": len(history),
+        "correctedVsAdaptive": _counts(history, corrected=True),
         "blendVsControl": _counts(history),
         "blendVsEqual": _counts(history, neutral=True),
         "pending": len(origins) - len(history),

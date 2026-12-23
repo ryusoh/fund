@@ -11,13 +11,14 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from scripts.analysis import valuation_attribution as attribution
 from scripts.analysis import valuation_forward as forward
 from scripts.analysis import xbrl_fundamentals as sec
 from scripts.analysis.valuation_replay import _hash
 
 ROOT = Path(__file__).resolve().parents[2]
 Row = dict[str, Any]
-TAX_INCLUSIVE_REVENUE = "RevenueFromContractWithCustomerIncludingAssessedTax"
+TAX_INCLUSIVE_REVENUE = attribution.TAX_INCLUSIVE_REVENUE
 CONCEPTS = {
     "revenue": (*sec.REVENUE_CONCEPTS, TAX_INCLUSIVE_REVENUE),
     "income": (
@@ -225,12 +226,9 @@ def _fit(rows: list[Row], settled: list[Row]) -> Row:
         "median": _project(last, median),
         "trend": _project(last, trend),
         "adaptive": forecast,
+        "correction": attribution.adjust(forecast, settled),
         "flatEps": last["eps"],
     }
-
-
-def _includes_assessed_tax(row: Row) -> bool:
-    return bool(row.get("concepts", {}).get("revenue") == TAX_INCLUSIVE_REVENUE)
 
 
 def replay(rows: list[Row]) -> Row:
@@ -244,7 +242,7 @@ def replay(rows: list[Row]) -> Row:
         # A switch to or from tax-inclusive revenue changes the basis of both
         # growth and margins. Preserve earlier results but restart the fit.
         if consecutive and (
-            _includes_assessed_tax(row) != _includes_assessed_tax(consecutive[-1])
+            attribution.includes_tax(row) != attribution.includes_tax(consecutive[-1])
             or row.get("comparativeMismatch")
             or not 2 / 3 <= row["shares"] / consecutive[-1]["shares"] <= 1.5
         ):
@@ -273,6 +271,7 @@ def replay(rows: list[Row]) -> Row:
                     m: pending[m]["ownerCashPerShare"] - target["ownerCashPerShare"]
                     for m in ("median", "trend", "adaptive")
                 }
+            pending["attribution"] = attribution.explain(pending["adaptive"], row)
             settled.append(pending)
         consecutive.append(row)
         pending = (
@@ -292,6 +291,7 @@ def replay(rows: list[Row]) -> Row:
         "observations": len(rows),
         "basisBreaks": breaks,
         "currentBasisPairs": len(settled) - training_start,
+        "correctionComparison": attribution.comparison(settled[training_start:]),
         "cashPairs": sum("cashErrors" in item for item in settled),
         "resolved": settled,
         "pending": pending,
@@ -316,7 +316,7 @@ def _current_estimate(
         window.insert(0, by_end[end])
     if all(r["end"] in original for r in window):
         return None
-    gross = "RevenueFromContractWithCustomerIncludingAssessedTax"
+    gross = TAX_INCLUSIVE_REVENUE
     if len({r["concepts"]["revenue"] == gross for r in window}) > 1:
         return None
     for left, right in zip(window[:-1], window[1:], strict=True):
@@ -416,15 +416,15 @@ async def collect(root: Path, today: date) -> Row:
             }
             continue
         results[symbol] = research(symbol, facts, today)
+    primary = {k: v for k, v in results.items() if k not in followup}
     return {
         "asOf": today.isoformat(),
         "planDigest": digest,
         "followupOnly": followup,
         "researchOnly": True,
         "issuers": results,
-        "issuerErrorComparisons": comparisons(
-            {k: v for k, v in results.items() if k not in followup}
-        ),
+        "issuerErrorComparisons": comparisons(primary),
+        "historicalAttribution": attribution.summary(primary),
     }
 
 
