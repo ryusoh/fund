@@ -201,6 +201,7 @@ def _advance(state: Path, configs: Row, series: Row, now: datetime) -> Row:
     uncertain = {r["symbol"] for r in gaps.values()}
     weight = forward._weight(votes, "eps", "flat", uncertain)
     excluded = {}
+    config_errors = {}
     for symbol, cfg in configs.items():
         if not series.get(symbol):
             excluded[symbol] = "no verified trailing diluted EPS"
@@ -211,7 +212,10 @@ def _advance(state: Path, configs: Row, series: Row, now: datetime) -> Row:
             continue
         try:
             proposal = _proposal(cfg, base, now)
-        except (KeyError, ValueError, TypeError, OverflowError) as exc:
+        except (KeyError, TypeError, AttributeError, ArithmeticError) as exc:
+            config_errors[symbol] = type(exc).__name__
+            continue
+        except ValueError as exc:
             excluded[symbol] = str(exc)
             continue
         plan = {
@@ -251,6 +255,7 @@ def _advance(state: Path, configs: Row, series: Row, now: datetime) -> Row:
         ),
         "gaps": gaps,
         "excluded": excluded,
+        "configErrors": config_errors,
     }
 
 
@@ -259,14 +264,23 @@ async def run(root: Path, clock: Callable[[], datetime]) -> Row:
         raise ValueError("SEC_USER_AGENT required")
     state = root / ".agents/state/valuation_quarterly"
     directory = root / "data/analysis"
+    names = [row["symbol"] for row in json.loads((directory / "index.json").read_text())["tickers"]]
+    if len(names) != len(set(names)):
+        raise ValueError("Invalid ticker index")
     configs = {}
-    for row in json.loads((directory / "index.json").read_text())["tickers"]:
-        symbol = row["symbol"]
-        if symbol not in sec.EDGAR_SKIP_TICKERS:
+    config_errors = {}
+    for symbol in names:
+        if symbol in sec.EDGAR_SKIP_TICKERS:
+            continue
+        try:
             cfg = json.loads((directory / f"{symbol}.json").read_text())
-            if cfg["symbol"] != symbol or symbol in configs:
-                raise ValueError("Invalid ticker index")
+            if cfg["symbol"] != symbol:
+                config_errors[symbol] = "Wrong symbol"
+                continue
             configs[symbol] = cfg
+        except (FileNotFoundError, ValueError, KeyError, TypeError) as exc:
+            config_errors[symbol] = type(exc).__name__
+    # A missing current model cannot invalidate a forecast already on file.
     data = {}
     errors = {}
     for symbol in sorted(set(configs) | forward.outstanding(state)):
@@ -278,8 +292,14 @@ async def run(root: Path, clock: Callable[[], datetime]) -> Row:
     if stamp.utcoffset() is None:
         raise ValueError("Timezone-aware clock required")
     now = stamp.astimezone(timezone.utc)
-    series = {s: _series(s, raw, now.date()) for s, raw in data.items()}
+    series = {}
+    for symbol, raw in data.items():
+        try:
+            series[symbol] = _series(symbol, raw, now.date())
+        except (TypeError, AttributeError, ArithmeticError) as exc:
+            errors[symbol] = type(exc).__name__
     report = {**_advance(state, configs, series, now), "fetchErrors": errors}
+    report["configErrors"].update(config_errors)
     _save(state / "latest.json", report, replace=True)
     return report
 
@@ -287,7 +307,7 @@ async def run(root: Path, clock: Callable[[], datetime]) -> Row:
 def main() -> None:
     report = asyncio.run(run(ROOT, lambda: datetime.now(timezone.utc)))
     print(json.dumps(report, indent=2))
-    if report["gaps"] or report["fetchErrors"]:
+    if report["gaps"] or report["fetchErrors"] or report["configErrors"]:
         raise SystemExit(1)
 
 
