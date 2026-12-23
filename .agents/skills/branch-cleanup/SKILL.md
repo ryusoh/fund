@@ -22,12 +22,14 @@ Protect registered worktrees and worker branches first, including expired
 and failed assignments. Use `bin/agent cleanup <task> <number>` for accepted
 clean worktrees only. Preserve pending patches and foreign indexes.
 
-For a confirmed squash merge with a standalone reservation still in REVIEW,
-fetch and fast-forward a clean `main` first. Preview from the repository root
-with `python3 -m scripts.agents.retire <task> <full-squash-sha>`. On an exact
-match, repeat with `--apply` to release the reservation. This records SKIPPED
-and keeps the worktree, patch and review history. Preserve mismatches for
-inspection, including changes made during PR review.
+After a confirmed squash, fetch and fast-forward a clean `main`. For standalone
+host assignments on `main` still in REVIEW, preview from the repository root
+with `python3 -m scripts.agents.retire <task> <full-squash-sha>`. Append
+`--also <task>` for each additional assignment in the same squash. The
+disjoint scopes must cover the entire commit and each patch must match.
+On success, repeat with `--apply` to release all named reservations together.
+This records SKIPPED and keeps the worktrees, patches and review history.
+Preserve mismatches for inspection, including changes made during PR review.
 
 Classify every non-`main` branch (local or remote) into one bucket:
 

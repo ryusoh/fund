@@ -1,4 +1,4 @@
-"""Release one standalone handoff after its exact squash reaches main."""
+"""Release standalone handoffs after their exact squash reaches main."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from scripts.agents import worktrees as wt
-from scripts.agents.task_harness import registry
+from scripts.agents.registry import registry, snapshot
 from scripts.agents.work_orders import GateItem, TaskState
 
 
@@ -36,53 +36,85 @@ def check_worker(repo: Path, gate: GateItem, patch: bytes) -> None:
         raise ValueError("Saved handoff changed")
 
 
-def verify(repo: Path, gate: GateItem, commit: str) -> tuple[str, bytes]:
+def verify(repo: Path, gates: dict[str, GateItem], commit: str) -> tuple[str, dict[str, bytes]]:
     tip = synced_tip(repo)
-    reviewed = replace(gate, commit=commit)
-    wt.verify_commit(repo, reviewed, "main")
     if (
-        reviewed.commit != commit
+        wt.ref(repo, commit) != commit
         or len(wt.git(repo, "show", "-s", "--format=%P", commit).split()) != 1
     ):
         raise ValueError("Supply the full single-parent squash commit ID")
-    patch = wt.git(repo, "diff", *wt.DIFF, commit + "^", commit)
-    wt.git(repo, "diff", "--quiet", commit, tip, "--", *gate.files)
-    check_worker(repo, gate, patch)
-    return tip, patch
+    scopes: list[str] = []
+    patches: dict[str, bytes] = {}
+    for name, gate in gates.items():
+        if not gate.files or wt.overlaps(scopes, gate.files):
+            raise ValueError("Each handoff needs a distinct nonempty scope")
+        scopes.extend(gate.files)
+        wt.verify_commit(repo, replace(gate, commit=commit), "main")
+        patches[name] = wt.git(repo, "diff", *wt.DIFF, commit + "^", commit, "--", *gate.files)
+        check_worker(repo, gate, patches[name])
+    wt.git(repo, "diff", "--quiet", commit, tip, "--", *scopes)
+    paths = wt.git(
+        repo,
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "--ignore-submodules=none",
+        "-z",
+        commit + "^",
+        commit,
+    )
+    for path in paths.decode().split("\0"):
+        if path and not any(wt.matches(path, root) for root in scopes):
+            raise ValueError(f"Unclaimed change in squash: {path}")
+    return tip, patches
 
 
-def retire(repo: Path, task: str, commit: str, apply: bool) -> None:
+def retire(repo: Path, task: str, commit: str, apply: bool, also: tuple[str, ...] = ()) -> None:
+    names = (task, *also)
+    if len(set(names)) != len(names):
+        raise ValueError("Supply each task once")
     # Keep history traversal outside the shared writer lock.
+    states = snapshot(repo, active=True, task=task)
+    gates = {name: candidate(states[name]) for name in names}
+    tip, patches = verify(repo, gates, commit)
+    if not apply:
+        return
     with registry(repo, task=task) as states:
-        gate = candidate(states[task])
-    tip, patch = verify(repo, gate, commit)
-    if apply:
-        with registry(repo, task=task) as states:
-            current = candidate(states[task])
-            if current != gate:
-                raise ValueError("Handoff changed during verification")
-            check_worker(repo, current, patch)
-            if synced_tip(repo) != tip:
-                raise ValueError("Main changed during verification")
-            current.status = "SKIPPED"
-            current.commit = commit
-            current.notes = f"Externally delivered in {commit}. {current.notes}".rstrip()
+        current = {name: candidate(states[name]) for name in names}
+        if current != gates:
+            raise ValueError("Handoff changed during verification")
+        for name, gate in current.items():
+            check_worker(repo, gate, patches[name])
+        if synced_tip(repo) != tip:
+            raise ValueError("Main changed during verification")
+        for gate in current.values():
+            gate.status = "SKIPPED"
+            gate.commit = commit
+            gate.notes = f"Externally delivered in {commit}. {gate.notes}".rstrip()
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task")
+    parser.add_argument(
+        "--also",
+        action="append",
+        default=[],
+        metavar="TASK",
+        help="another handoff in this squash (repeatable)",
+    )
     parser.add_argument("commit", help="full squash SHA after fetching and fast-forwarding main")
     parser.add_argument(
         "--apply", action="store_true", help="release scope and preserve the worktree"
     )
     args = parser.parse_args(argv)
     try:
-        retire(Path.cwd(), args.task, args.commit, args.apply)
+        retire(Path.cwd(), args.task, args.commit, args.apply, tuple(args.also))
     except (KeyError, ValueError, OSError) as error:
         print(f"Reservation preserved: {error}", file=sys.stderr)
         return 1
-    print(f"{args.task} {args.commit} {'released' if args.apply else 'preview'}")
+    names = ",".join([args.task, *args.also])
+    print(f"{names} {args.commit} {'released' if args.apply else 'preview'}")
     return 0
 
 

@@ -173,3 +173,82 @@ def test_late_change(merged, monkeypatch, change):
         retire.retire(repo, "sample", commit, True)
     with harness.registry(repo) as states:
         assert states["sample"].gate(1) == gate
+
+
+@pytest.fixture
+def grouped(merged):
+    repo, first, _ = merged
+    worker = repo.parent / "other"
+    wt.git(repo, "worktree", "add", "-b", "agent/docs", str(worker), first.base)
+    (worker / "docs").mkdir()
+    (worker / "docs" / "note.txt").write_text("note")
+    second = replace(
+        first,
+        files=["docs"],
+        changed=["docs/note.txt"],
+        token="docs",
+        branch="agent/docs",
+        worktree=str(worker),
+    )
+    patch = wt.snapshot(second)
+    second.digest = patch_digest(patch)
+    wt.patch_path(repo, second).write_bytes(patch)
+    with harness.registry(repo) as states:
+        states["docs"] = TaskState("docs", "", [second])
+    wt.git(repo, "apply", "--index", patch=patch)
+    wt.git(repo, "commit", "--amend", "--no-edit")
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return repo, first, second, wt.ref(repo, "HEAD")
+
+
+def test_grouped_squash_requires_complete_set(grouped, monkeypatch, capsys):
+    repo, first, second, commit = grouped
+    monkeypatch.chdir(repo)
+    args = ["sample", commit, "--also", "docs"]
+    assert retire.main(["sample", commit, "--apply"]) == 1
+    assert retire.main(args) == 0
+    assert "sample,docs" in capsys.readouterr().out
+    with harness.registry(repo) as states:
+        assert states["sample"].gate(1) == first
+        assert states["docs"].gate(1) == second
+    assert retire.main([*args, "--apply"]) == 0
+    with harness.registry(repo) as states:
+        for key, gate in (("sample", first), ("docs", second)):
+            after = states[key].gate(1)
+            assert after.status == "SKIPPED" and after.commit == commit
+            assert replace(after, status="REVIEW", notes="", commit="") == gate
+            assert wt.snapshot(gate) == wt.patch_path(repo, gate).read_bytes()
+
+
+@pytest.mark.parametrize("case", ["extra", "overlap", "duplicate", "late"])
+def test_grouped_squash_is_atomic(grouped, case, monkeypatch):
+    repo, first, second, commit = grouped
+    monkeypatch.chdir(repo)
+    args = ["--also", "docs"]
+    if case == "extra":
+        (repo / "docs-other").write_text("unclaimed")
+        wt.git(repo, "add", "docs-other")
+        wt.git(repo, "commit", "--amend", "--no-edit")
+        wt.git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+        commit = wt.ref(repo, "HEAD")
+    elif case == "overlap":
+        second.files.append("SOURCE")
+        with harness.registry(repo) as states:
+            states["docs"].gates[0] = second
+    elif case == "duplicate":
+        args.extend(["--also", "sample"])
+    else:
+        original = retire.check_worker
+        calls = []
+
+        def edit_during_recheck(root, gate, patch):
+            calls.append(gate.token)
+            if calls == ["sample", "docs", "sample"]:
+                (Path(second.worktree) / "docs/note.txt").write_text("newer")
+            original(root, gate, patch)
+
+        monkeypatch.setattr(retire, "check_worker", edit_during_recheck)
+    assert retire.main(["sample", commit, *args, "--apply"]) == 1
+    with harness.registry(repo) as states:
+        assert states["sample"].gate(1) == first
+        assert states["docs"].gate(1) == second

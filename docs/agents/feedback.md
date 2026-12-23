@@ -63,6 +63,15 @@ local. Custom log destinations are excluded. Review `invalid_events` before
 interpreting totals. Inspect the chronological ingestion history with
 `bin/agent feedback --events`. Keep it local.
 
+When checking deliveries, reconcile confirmed external squashes that still
+hold reservations. Group standalone host assignments on main by squash SHA.
+After synchronizing a clean main, preview each group with
+`python3 -m scripts.agents.retire <task> <full-squash-sha>`. Repeat
+`--also <task>` for each additional handoff in that squash. If the preview
+succeeds, repeat the command with `--apply`. Preserve mismatches for
+inspection. The [cleanup procedure](../../.agents/skills/branch-cleanup/SKILL.md)
+explains which evidence is retained. Releasing a reservation grants no approval.
+
 For external deliveries, use the full commit printed for that assignment.
 The outcome command checks the unique patch match again. A local acceptance
 requires the registered commit. Record only what an inspection, test or
