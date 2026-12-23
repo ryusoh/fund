@@ -97,3 +97,20 @@ test(
         assert.equal(data.events[0].kind, 'navigation-error');
     }
 );
+
+test('navigation failure survives a full buffer of errors', async (t) => {
+    const dir = await mkdtemp(join(tmpdir(), 'fund-runtime-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const page = new EventEmitter();
+    page.evaluate = async () => null;
+    const report = observePage(page, 'http://localhost:8000', '/', 'smoke');
+    for (let i = 0; i < 200; i++) page.emit('console', { type: () => 'error' });
+    report.navigationError();
+    page.emit('pageerror', new Error('private'));
+    const data = JSON.parse(await readFile(await report.save(dir, true), 'utf8'));
+    assert.equal(data.events.length, 200);
+    assert.equal(data.events.filter((e) => e.kind === 'navigation-error').length, 1);
+    assert.equal(data.dropped, 2);
+    assert.equal(data.consoleErrors, 200);
+    assert.equal(data.exceptions, 1);
+});
