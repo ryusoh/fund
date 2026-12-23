@@ -1,6 +1,7 @@
 """Exercise merge eligibility without sending a live merge request."""
 
 import json
+import subprocess
 from unittest.mock import Mock
 
 import pytest
@@ -326,3 +327,59 @@ def test_no_squash_override_for_unrelated_messages(commits):
     from scripts.agents.release import attributed_body
 
     assert not attributed_body(candidate() | {"commits": commits})
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        subprocess.CalledProcessError(1, ["gh", "pr", "view"]),
+        json.JSONDecodeError("invalid", "private response", 0),
+    ],
+)
+def test_failed_read_skips_only_that_candidate(monkeypatch, capsys, failure):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setenv("GITHUB_SHA", "base")
+    pulls = [candidate() | {"number": n} for n in (8, 9, 10)]
+    first = [candidate(), [{"filename": "docs/a.md"}], [[]], [[summary()]], threads()]
+    api = Mock(
+        side_effect=[
+            pulls,
+            *first,
+            failure,
+            *first,
+            candidate(),
+            [[]],
+            [[summary()]],
+            dict(merged=True, sha="result"),
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    merge.main()
+    writes = [call.args for call in api.call_args_list if "PUT" in call.args]
+    assert len(writes) == 1 and writes[0][3] == "repos/owner/repo/pulls/9/merge"
+    log = capsys.readouterr().out
+    assert "Skipped #8" in log and "Merged #9" in log and "private response" not in log
+
+
+def test_uncertain_write_stops_sweep(monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
+    monkeypatch.setenv("GITHUB_SHA", "base")
+    pulls = [candidate() | {"number": n} for n in (8, 9)]
+    api = Mock(
+        side_effect=[
+            pulls,
+            candidate(),
+            [{"filename": "docs/a.md"}],
+            [[]],
+            [[summary()]],
+            threads(),
+            candidate(),
+            [[]],
+            [[summary()]],
+            subprocess.CalledProcessError(1, ["gh", "api"]),
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    with pytest.raises(subprocess.CalledProcessError):
+        merge.main()
+    assert api.call_args.args[3] == "repos/owner/repo/pulls/8/merge"

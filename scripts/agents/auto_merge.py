@@ -190,25 +190,40 @@ def review_data(repo: str, number: int) -> tuple[list[Row], list[Row]]:
     return collect(f"pulls/{number}/reviews"), collect(f"issues/{number}/comments")
 
 
-def attempt(repo: str, number: int, base: str) -> bool:
+def eligible_pr(repo: str, number: int, base: str) -> Row | None:
     owner = repo.split("/")[0]
     view = ("pr", "view", str(number), "--repo", repo, "--json", FIELDS)
-    pr = gh(*view)
+    pr: Row = gh(*view)
     if not ready(pr, owner, base):
-        return False
+        return None
     head = pr["headRefOid"]
     url = f"repos/{repo}/pulls/{number}"
     files = gh("api", f"{url}/files?per_page=100")
     paths = {p for f in files for p in (f["filename"], f.get("previous_filename")) if p}
     if not paths or len(files) != pr["changedFiles"] or not all(map(nonvisual, paths)):
-        return False
+        return None
     reviews, comments = review_data(repo, number)
     if not reviewed(reviews, head, max(map(risk, paths)), repo, comments):
-        return False
+        return None
     if not resolved(repo, number, head) or gh(*view) != pr:
-        return False
+        return None
     if review_data(repo, number) != (reviews, comments):
+        return None
+    return pr
+
+
+def attempt(repo: str, number: int, base: str) -> bool:
+    try:
+        pr = eligible_pr(repo, number, base)
+    except (subprocess.CalledProcessError, json.JSONDecodeError) as error:
+        print(f"::warning::Skipped #{number} after a GitHub read failed ({type(error).__name__})")
         return False
+    if pr is None:
+        return False
+
+    # A failed response to PUT can still mean GitHub merged this PR.
+    head = pr["headRefOid"]
+    url = f"repos/{repo}/pulls/{number}"
     command = [
         "api",
         "--method",
