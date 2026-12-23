@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import json
 import shlex
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from scripts.agents import isolated, review, review_report
@@ -46,13 +48,36 @@ def repeated_repair(repo: Path, g: GateItem) -> bool:
     return True
 
 
+def provision_claim(repo: Path, task: str, g: GateItem) -> list[str]:
+    # Offline setup never installs dependencies while holding the write lock.
+    with h.registry(repo, task=task) as states:
+        current = states[task].gate(g.number)
+        h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+        if current != g:
+            raise ValueError("Assignment changed before provisioning")
+        return wt.provision(repo, g, node=False)
+
+
+def setup(worker: argparse.Namespace, g: GateItem) -> None:
+    try:
+        missing = provision_claim(worker.repo, worker.task, g)
+    except ERRORS as exc:
+        with h.registry(worker.repo, task=worker.task) as states:
+            current = states[worker.task].gate(g.number)
+            if current == g:
+                current.status = "FAILED"
+                current.notes = str(exc)
+        raise
+    print(json.dumps({**asdict(g), "setup": missing, "profile": h.metadata(worker)}), flush=True)
+
+
 def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
     review.agreed_check(g, shlex.split(g.verification))
     # The claim commits before setup, so a stopped process can leave neither
     # a worktree nor a branch. Git refuses to reuse an existing branch.
     tree = Path(g.worktree)
     if not tree.exists() and not tree.is_symlink() and not g.attempts and not g.digest:
-        wt.provision(repo, g, node=False)
+        provision_claim(repo, task, g)
     tree = wt.ensure_worker(g)
     if g.digest:
         if review.patch_digest(wt.snapshot(g)) != g.digest:
@@ -88,6 +113,8 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
     with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
+        if current != replace(g, attempts=g.attempts + 1):
+            raise ValueError("Assignment changed during build")
         if isolated.files(tree, g.files) != source:
             raise ValueError("Worker changed while building")
         for path, text in edits.items():
@@ -233,7 +260,7 @@ def batch(args: argparse.Namespace) -> int:
             )
             g = h.claim(states, task, worker)
             g.builder_image, g.reviewer_image, g.checker = args.builder, args.reviewer, args.checker
-        h.setup(worker, g)
+        setup(worker, g)
         selected.append(g.number)
     if not selected:
         print("No ready assignments. Check status for pending reviews or dependencies.")

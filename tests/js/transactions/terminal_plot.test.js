@@ -1,4 +1,5 @@
 /* global KeyboardEvent */
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { jest } from '@jest/globals';
 
 jest.mock('../../../js/transactions/dataLoader.js', () => {
@@ -27,6 +28,17 @@ jest.mock('../../../js/transactions/terminalStats.js', () => {
 });
 
 let transactionState;
+
+/** @type {Array<() => void>} */
+const removeListeners = [];
+
+afterEach(() => {
+    for (const remove of removeListeners.splice(0)) {
+        remove();
+    }
+    jest.useRealTimers();
+    document.body.innerHTML = '';
+});
 
 function resetTransactionState() {
     transactionState = require('../../../js/transactions/state.js').transactionState;
@@ -96,26 +108,37 @@ function initTerminalSession({
         redraw: jest.fn(),
     };
 
-    if (!global.requestAnimationFrame) {
-        global.requestAnimationFrame = (cb) => setTimeout(cb, 0);
-    }
-
     const { initTerminal } = require('../../../js/transactions/terminal.js');
-    initTerminal(
-        /** @type {{ filterAndSort: any; toggleTable: any; closeAllFilterDropdowns: any; resetSortState: any; chartManager: any; onCommandExecuted: any; }} */ ({
+    const onCommandExecuted = jest.fn();
+    const listeners = jest.spyOn(document, 'addEventListener');
+    try {
+        initTerminal({
             filterAndSort,
             toggleTable,
             closeAllFilterDropdowns,
             resetSortState,
             chartManager,
-        })
-    );
+            onCommandExecuted,
+        });
+        for (const [type, handler, options] of listeners.mock.calls) {
+            if (type === 'transactionFilterResult') {
+                removeListeners.push(() => document.removeEventListener(type, handler, options));
+            }
+        }
+    } finally {
+        listeners.mockRestore();
+    }
 
-    const submitCommand = async (command) => {
+    /** @param {string} command */
+    const submitCommand = (command) => {
         const input = /** @type {HTMLInputElement} */ (document.getElementById('terminalInput'));
+        /** @type {Promise<void>} */
+        const completed = new Promise((resolve) => {
+            onCommandExecuted.mockImplementationOnce(() => resolve());
+        });
         input.value = command;
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        return completed;
     };
 
     return {
@@ -141,10 +164,6 @@ describe('plot command chart toggling', () => {
         jest.resetModules();
         session = initTerminalSession();
         chartSection = document.getElementById('runningAmountSection');
-    });
-
-    afterEach(() => {
-        document.body.innerHTML = '';
     });
 
     const toggleCases = [
@@ -188,10 +207,6 @@ describe('plot command chart toggling', () => {
 });
 
 describe('plot command hides table when showing chart', () => {
-    afterEach(() => {
-        document.body.innerHTML = '';
-    });
-
     const chartCommands = [
         ['balance', 'contribution'],
         ['performance', 'performance'],
@@ -211,6 +226,7 @@ describe('plot command hides table when showing chart', () => {
     test.each(chartCommands)(
         'plot %s hides the transaction table when it is visible',
         async (commandArgs) => {
+            jest.useFakeTimers();
             jest.resetModules();
             const session = initTerminalSession({ tableVisible: true });
             const tableContainer = document.querySelector('.table-responsive-container');
@@ -238,10 +254,6 @@ describe('plot command help strings', () => {
         session = initTerminalSession();
     });
 
-    afterEach(() => {
-        document.body.innerHTML = '';
-    });
-
     test('all subcommands in PLOT_SUBCOMMANDS must be documented in help output', async () => {
         const { PLOT_SUBCOMMANDS } = require('../../../js/transactions/terminal/constants.js');
         await session.submitCommand('plot');
@@ -258,10 +270,6 @@ describe('plot command help strings', () => {
 describe('plot command date range handling', () => {
     beforeEach(() => {
         jest.resetModules();
-    });
-
-    afterEach(() => {
-        document.body.innerHTML = '';
     });
 
     test('retains active date filter across chart toggles', async () => {
@@ -336,7 +344,8 @@ describe('plot command date range handling', () => {
             })
         );
 
-        await session.submitCommand('plot balance');
+        const completed = session.submitCommand('plot balance');
+        await nextTurn();
 
         // While the load is pending: input cleared, feedback shown, no empty-state summary
         const terminalInput = /** @type {HTMLInputElement} */ (
@@ -358,7 +367,7 @@ describe('plot command date range handling', () => {
             { date: '2024-02-01', value: 1200 },
         ];
         finishLoad();
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await completed;
 
         const finalMessage = getLastTerminalMessage();
         expect(finalMessage).toContain('Showing contribution chart');
@@ -384,7 +393,8 @@ describe('plot command date range handling', () => {
             Promise.resolve()
         );
 
-        await session.submitCommand('plot performance');
+        const completed = session.submitCommand('plot performance');
+        await nextTurn();
 
         const terminalInput = /** @type {HTMLInputElement} */ (
             document.getElementById('terminalInput')
@@ -395,7 +405,7 @@ describe('plot command date range handling', () => {
         expect(pending).not.toContain('Showing performance chart');
 
         finishPerf();
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await completed;
 
         expect(getLastTerminalMessage()).toContain('Showing performance chart');
         stateModule.trackPerformanceDataLoad(null);

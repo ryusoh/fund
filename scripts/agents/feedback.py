@@ -6,11 +6,12 @@ import argparse
 import hashlib
 import json
 import math
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from scripts.agents import delivery
+from scripts.agents import delivery, monitor
 from scripts.agents import worktrees as wt
 from scripts.agents.registry import States, append, database, events, registry, snapshot
 from scripts.agents.work_orders import GateItem
@@ -107,7 +108,16 @@ def collect(repo: Path, states: States, report: Row) -> Row:
                     dict(task=task, number=number, commit=sha, reversal=match["reversal"]),
                     f"reversal:{task}:{number}:{sha}:{match['reversal']}",
                 )
-    return summary(repo, states, invalid)
+    result = summary(repo, states, invalid)
+    rows = result["assignments"]
+    dates = monitor.timestamps(repo, {r["commit"] for r in rows if r["commit"]})
+    for r in rows:
+        if r["commit"]:
+            g = states[r["task"]].gate(r["number"])
+            r["latency"] = delivery.elapsed(g.started, dates.get(r["commit"], 0))
+    result["quality"] = monitor.metrics(rows)
+    result["followups"] = monitor.followups(repo, states, rows, events(repo))
+    return result
 
 
 def summary(repo: Path, states: States, invalid: int = 0) -> Row:
@@ -153,6 +163,7 @@ def summary(repo: Path, states: States, invalid: int = 0) -> Row:
                     harness=claim.get("harness"),
                     repairs=g.repairs,
                     failures=g.failures,
+                    attempts=g.attempts,
                     minutes=g.minutes,
                     cost=g.cost,
                     elapsed=delivery.elapsed(g.started, g.submitted),
@@ -223,6 +234,8 @@ def observe(args: argparse.Namespace) -> None:
         for v in (args.minutes, args.cost, args.false_positives)
     ):
         raise ValueError("Measurements must be finite and nonnegative")
+    if args.evidence is not None and not args.evidence.strip():
+        raise ValueError("Describe the inspected evidence")
     states = snapshot(args.repo, active=True, task=args.task)
     branch = "refs/heads/" + states[args.task].base_branch
     tip = wt.ref(args.repo, branch)
@@ -236,3 +249,16 @@ def observe(args: argparse.Namespace) -> None:
         for field in ("minutes", "cost", "false_positives"):
             if getattr(args, field) is not None:
                 setattr(item, field, getattr(args, field))
+    if args.evidence:
+        monitor.record(
+            args.repo,
+            dict(
+                task=args.task,
+                number=gate.number,
+                commit=item.commit,
+                result=args.result,
+                tip=tip,
+                evidence=args.evidence,
+                week=int(time.time() // monitor.WEEK),
+            ),
+        )

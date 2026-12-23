@@ -8,7 +8,7 @@ import random
 from pathlib import Path
 from typing import Any
 
-from scripts.agents import isolated
+from scripts.agents import grading, isolated
 from scripts.agents import worktrees as wt
 
 HISTORY = "6c96ec18f9832f1b1d59e1a5f5584d8dd0a9d583"
@@ -175,7 +175,7 @@ def exercise(mode):
         if not root.is_dir():raise ValueError()
         return root
     def lease(item,args):
-        if args.token!=item.token:raise ValueError()
+        if item is not current or args.repo!=Path('.') or args.token!=item.token:raise ValueError()
         calls.append('lease')
     def ask(*args,**kwargs):
         calls.append(('build',current.attempts))
@@ -187,11 +187,22 @@ def exercise(mode):
     resume.isolated=NS(files=lambda *a:{'a.py':''},ask=ask)
     try:resume.build(Path('.'),'task',g,'job')
     except ValueError:pass
-    return [calls,current.attempts,getattr(current,'pending_check',None),(root/'a.py').exists()]
+    effects=[event for event in calls if event!='lease']
+    if ('build',1) in calls:
+        i=calls.index(('build',1))
+        if not i or calls[i-1]!='lease' or 'lease' not in calls[i+1:]:
+            return False
+    return [effects,current.attempts,getattr(current,'pending_check',None),(root/'a.py').exists()]
 print(json.dumps([exercise(mode) for mode in json.loads(sys.argv[1])]))"""
 
 
 def matches(image: str, files: dict[str, str], command: list[str], answer: Any) -> bool:
+    return grading.check(
+        [image, files, command, answer], lambda: _run(image, files, command, answer)
+    )
+
+
+def _run(image: str, files: dict[str, str], command: list[str], answer: Any) -> bool:
     import subprocess
 
     try:
@@ -221,7 +232,7 @@ def grade(image: str, phase: int, files: dict[str, str], seed: int) -> dict[str,
         for mode in modes:
             if mode in ("ready", "fresh"):
                 start = ["provision"] if mode == "fresh" else []
-                answer.append([start + ["lease", ["build", 1], "lease"], 1, "patch", True])
+                answer.append([start + [["build", 1]], 1, "patch", True])
             else:
                 answer.append([[], int(mode == "retried"), None, False])
         scores["recovery"] = matches(

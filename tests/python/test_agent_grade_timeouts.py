@@ -32,6 +32,9 @@ def docker(monkeypatch):
         kwargs["stdout"].write(event)
 
     monkeypatch.setattr(subprocess, "run", invoke)
+    monkeypatch.setattr(
+        isolated, "_wait", lambda cmd, data, out: invoke(cmd, input=data, stdout=out)
+    )
     monkeypatch.setattr(subprocess, "check_output", probe)
     return runs, cleanup, outcomes, probe
 
@@ -115,7 +118,67 @@ def test_cleanup_timeout_does_not_launch_another_container(monkeypatch):
         raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
 
     monkeypatch.setattr(subprocess, "run", timeout)
+    monkeypatch.setattr(isolated, "_wait", lambda cmd, data, out: timeout(cmd, timeout=120))
     with isolated.grading(), pytest.raises(subprocess.TimeoutExpired) as error:
         isolated.run(IMAGE, {}, True)
     assert error.value.cmd[1] == "rm"
     assert calls == ["run", "rm"]
+
+
+@pytest.mark.parametrize("listing", [b"PID\n1234", b"", subprocess.TimeoutExpired("probe", 3)])
+def test_active_or_uncertain_checker_keeps_its_budget(monkeypatch, listing):
+    from unittest.mock import MagicMock
+
+    process = MagicMock(returncode=0)
+    process.__enter__.return_value = process
+    process.communicate.side_effect = [subprocess.TimeoutExpired("run", 5), None]
+    monkeypatch.setattr(subprocess, "Popen", Mock(return_value=process))
+    monkeypatch.setattr(subprocess, "check_output", Mock(side_effect=[listing]))
+    isolated._wait(["docker", "run", "--name", "job"], b"input", Mock())
+    assert process.communicate.call_count == 2
+    assert process.communicate.call_args.kwargs["timeout"] > 100
+    process.kill.assert_not_called()
+
+
+def test_stalled_docker_early_exit_requires_two_empty_probes(monkeypatch):
+    from unittest.mock import MagicMock
+
+    process = MagicMock(returncode=None)
+    process.__enter__.return_value = process
+    process.poll.return_value = None
+    process.communicate.side_effect = subprocess.TimeoutExpired("run", 5)
+    monkeypatch.setattr(subprocess, "Popen", Mock(return_value=process))
+    probe = Mock(return_value=b"PID\n")
+    monkeypatch.setattr(subprocess, "check_output", probe)
+    cmd = ["docker", "run", "--name", "job"]
+    with pytest.raises(subprocess.TimeoutExpired) as exc:
+        isolated._wait(cmd, b"input", Mock())
+    assert exc.value.cmd == cmd and probe.call_count == 2
+    assert probe.call_args.args[0] == ["docker", "top", "job", "-eo", "pid"]
+    process.kill.assert_called_once()
+    process.communicate.side_effect = None
+    process.returncode = 1
+    with pytest.raises(subprocess.CalledProcessError):
+        isolated._wait(cmd, b"input", Mock())
+
+
+def test_interrupted_grading_cleans_up_without_retry(monkeypatch):
+    from unittest.mock import MagicMock
+
+    process = MagicMock()
+    process.__enter__.return_value = process
+    process.communicate.side_effect = KeyboardInterrupt()
+    launch = Mock(return_value=process)
+    monkeypatch.setattr(subprocess, "Popen", launch)
+    cleanup = Mock(side_effect=subprocess.TimeoutExpired("rm", 15))
+    monkeypatch.setattr(subprocess, "run", cleanup)
+    with isolated.grading(), pytest.raises(KeyboardInterrupt):
+        isolated.run(IMAGE, {}, True)
+    assert launch.call_count == 1
+    process.kill.assert_called_once()
+    cleanup.assert_called_once_with(
+        ["docker", "rm", "-f", launch.call_args.args[0][3]],
+        capture_output=True,
+        check=False,
+        timeout=15,
+    )

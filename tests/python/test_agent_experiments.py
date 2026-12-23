@@ -117,7 +117,7 @@ def test_comparison_guardrails():
             cost=1 if arm == "candidate" else 2,
             abandoned=False,
         )
-        for i in range(3)
+        for i in range(6)
         for arm in exp.ARMS
     ]
 
@@ -126,14 +126,16 @@ def test_comparison_guardrails():
 
     assert verdict() == "review"
     scores[-1]["seconds"] = 3
-    assert verdict() == "rollback"
+    assert verdict() == "review"
+    scores[-1]["seconds"] = 5
+    assert verdict() == "hold"
     scores[-1]["seconds"] = 2
     scores[-1]["minutes"] = 3
-    assert verdict() == "rollback"
+    assert verdict() == "hold"
     scores[-1]["minutes"] = None
     assert verdict() == "hold"
     scores[-1]["cost"] = 1000
-    assert verdict() == "rollback"
+    assert verdict() == "hold"
     scores[-1]["cost"] = 1
     scores[-1]["checks"]["x"] = False
     assert verdict() == "rollback"
@@ -155,3 +157,29 @@ def test_interrupted_workspace_and_timer(repo, trial, monkeypatch):
     job = trial("next", "pilot")
     monkeypatch.setattr(exp.time, "time", lambda: 0)
     assert run(repo, "experiment", "submit", "pilot", "--job", job["job"]) == 1
+
+
+def test_interrupted_grading_resumes_at_failed_launch(repo, trial, monkeypatch):
+    import subprocess
+    from unittest.mock import Mock
+
+    create = ["cycle", *CREATE[2:]]
+    job = trial(*create)
+    for _ in range(5):
+        job = trial("cycle", "pilot", "--job", job["job"])
+    launch = Mock(
+        side_effect=[b"false", subprocess.TimeoutExpired("docker", 120), *([b"true"] * 5)]
+    )
+    monkeypatch.setattr(exp.isolated, "run", launch)
+
+    def grade(image, phase, files, seed):
+        return {"python": exp.suite.matches(image, files, ["python3"], True)}
+
+    monkeypatch.setattr(exp.suite, "grade", grade)
+    assert run(repo, "experiment", "cycle", "pilot", "--job", job["job"]) == 1
+    result = trial("cycle", "pilot")
+    assert result["gained"] == 1 and not result["scores"][0]["checks"]["python"]
+    assert trial("cycle", "pilot") == result
+    assert launch.call_count == 7
+    assert run(repo, "experiment", "cycle", "pilot", "--candidate", "replacement") == 1
+    assert trial("audit", "HEAD")["revision"] == result["plan"]["base"]

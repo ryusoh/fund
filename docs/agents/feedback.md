@@ -80,9 +80,29 @@ Repeat the command if a later finding changes the outcome. The journal
 keeps earlier observations. Omitted measurements preserve recorded values.
 
 ```sh
-bin/agent outcome guide 1 --result clean --minutes 4 --cost 1.25
+bin/agent outcome guide 1 --result clean --minutes 4 --cost 1.25 --evidence "Replayed acceptance tests and inspected subsequent changes"
 bin/agent outcome imported 1 --commit "$SHA" --result defect
 ```
+
+Use `--evidence` to record the check, its scope and limitations. The journal
+pins that inspection to the delivery and the branch tip. Each feedback or
+dashboard refresh recomputes `followups` for missing evidence, subsequent
+changes to assigned paths, unavailable history and inspections at least
+seven days old. The list shows at most ten recent touching commits per
+assignment. Inspect the full interval before renewing an observation.
+No follow-up changes an outcome automatically.
+
+The `quality` summary counts each delivered commit once. A defect or
+reversal takes precedence. Clean requires an observation for every accepted
+or externally delivered part. A failed attempt matching a subset of its
+replacement's paths counts against first pass. First pass measures observed
+clean deliveries without recorded retries, failures or repairs. Historical
+records may omit attempts. The defect denominator includes only observed
+commits. Reversals are separate. Elapsed seconds run from the earliest
+recorded assignment start to commit time. Inspect the sample counts for
+missing timestamps or measurements. Missing costs, minutes or outcomes
+prevent corresponding whole-cohort ratios. Supply each order's share of
+cost and human time once for a combined squash.
 
 Inspect `regression_candidates` after a defect, revert or repeated repair.
 An exact inverse patch also triggers inspection. It does not set an outcome.
@@ -120,13 +140,56 @@ measurements. Wall time includes coordinator waiting.
 The plan pins the checker, suite and fresh random seeds. Both arms receive
 the same held-out inputs in a repetition. Starting order alternates across
 repetitions. Grading uses frozen submissions and known good and bad controls.
-Retry infrastructure failures against those exact files. A lost case,
-additional abandonment or measured resource regression recommends rollback.
-A review recommendation requires at least three paired repetitions, complete
-cost and review data, no candidate abandonments, all candidate checks passing, and improvement
-in quality or resource use. Otherwise hold. Recommendations never change
-live policy or grant approval. Review a rollback against the saved baseline
-revision before changing the host configuration.
+When infrastructure interrupts a score, rerun it with unchanged inputs.
+Each completed check is retained, including failures. The plan and frozen
+submissions, including measurements, must still match. A checker failure
+that returns a negative decision has no retry. A new grader requires a
+new experiment. Never edit checkpoints to replace missing results.
+
+The comparison counts the whole workflow as one matched repetition.
+`effects.quality` measures the difference in fractions of checks passed.
+Resource effects divide each paired change by the larger of 5% of that
+baseline and a floor of 2 seconds, 0.25 human minutes or 0.01 cost units.
+These are policy thresholds. A value of one is one material increase.
+The median interval uses binomial order statistics with at least 95%
+coverage per metric for independent pairs. It is unavailable below six
+pairs. Repetition of one task measures repeatability on that task only.
+Use separate campaigns for new workflows and avoid selecting winners
+across many trials without confirmation on unseen tasks.
+
+Lost checks and additional abandonment recommend rollback immediately.
+A resource increase requires an interval above the threshold. Review
+requires complete measurements, all candidate checks passing without
+abandonment, no material regression within the intervals, and evidence
+of better quality or a material saving. Otherwise hold. Recommendations
+never change live policy, remove guidance or grant approvals.
+
+### Repeat a comparison
+
+```sh
+bin/agent experiment cycle proposal --baseline "$PROFILE" --baseline-ref "$BASE" --candidate "$PROFILE" --candidate-ref "$HEAD" --checker "$TOOLS" --trials 8
+bin/agent experiment cycle proposal --job "$JOB"
+bin/agent experiment cycle proposal
+bin/agent experiment audit HEAD
+```
+
+Use the same host profile for a harness comparison. The first call
+freezes the plan and returns a ticket. The host applies its pinned
+configuration and supplies only the prompt and workspace to a fresh
+session. Submit with the job ID and measured cost and minutes when
+available. Each submission returns the next ticket or grades the final
+pair. Call without a job ID after an interruption. Keep the baseline
+fixed. Use a new name for another proposal.
+
+Review the audit monthly and before retiring guidance. It matches
+single-file comparisons with identical host profiles against unchanged
+baseline content. Changes to multiple components or host settings
+cannot isolate a component's effect. Missing evidence stays untested.
+Retest changed or expired guidance. For a proposed removal, compare the
+current version with an otherwise identical revision omitting only that
+component. Inspect the actual task mix, the evidence of improvement and
+the human review requirements before deciding. A stale record alone
+cannot justify deletion.
 
 ## Route and review
 

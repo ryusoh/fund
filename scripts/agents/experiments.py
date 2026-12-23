@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.agents import benchmarks as suite
-from scripts.agents import isolated, trial_metrics
+from scripts.agents import comparison, grading, isolated, trial_metrics
 from scripts.agents import worktrees as wt
 from scripts.agents.registry import append, database
 
@@ -22,13 +22,15 @@ ARMS = ("baseline", "candidate")
 
 
 def options(cli: argparse.ArgumentParser) -> None:
-    cli.add_argument("operation", choices=("create", "next", "submit", "score", "calibrate"))
+    cli.add_argument(
+        "operation", choices=("create", "next", "submit", "score", "calibrate", "cycle", "audit")
+    )
     cli.add_argument("name")
     cli.add_argument("--checker")
     for arm in ARMS:
         cli.add_argument("--" + arm, help="Host model, reasoning and tool configuration")
         cli.add_argument("--" + arm + "-ref", help="Commit containing this arm's harness")
-    cli.add_argument("--trials", type=int, choices=range(1, 21), default=3)
+    cli.add_argument("--trials", type=int, choices=range(1, 21), default=8)
     cli.add_argument("--job")
     cli.add_argument("--cost", type=float)
     cli.add_argument("--minutes", type=float)
@@ -37,7 +39,16 @@ def options(cli: argparse.ArgumentParser) -> None:
 
 def version() -> str:
     return hashlib.sha256(
-        Path(suite.__file__).read_bytes() + Path(__file__).read_bytes()
+        b"".join(
+            Path(path).read_bytes()
+            for path in (
+                suite.__file__,
+                __file__,
+                comparison.__file__,
+                grading.__file__,
+                isolated.__file__,
+            )
+        )
     ).hexdigest()
 
 
@@ -80,48 +91,7 @@ def jobs(plan: Row) -> list[tuple[int, str, int]]:
 
 
 def summarize(scores: list[Row]) -> Row:
-    pairs: dict[tuple[int, int, str], dict[str, bool]] = {}
-    totals: dict[str, Row] = {}
-    for arm in ARMS:
-        selected = [row for row in scores if row["arm"] == arm]
-        for row in selected:
-            for case, ok in row["checks"].items():
-                pairs.setdefault((row["trial"], row["phase"], case), {})[arm] = ok
-        totals[arm] = {
-            k: (
-                sum(row[k] for row in selected)
-                if all(row[k] is not None for row in selected)
-                else None
-            )
-            for k in ("cost", "minutes", "seconds")
-        }
-        totals[arm]["abandoned"] = sum(row["abandoned"] for row in selected)
-    gained = sum(pair["candidate"] and not pair["baseline"] for pair in pairs.values())
-    lost = sum(pair["baseline"] and not pair["candidate"] for pair in pairs.values())
-    before, after = totals["baseline"], totals["candidate"]
-    metrics = ("cost", "minutes", "seconds")
-    complete = all(t[k] is not None for t in totals.values() for k in metrics)
-    verdict = "hold"
-    regressed = any(
-        after[k] is not None and before[k] is not None and after[k] > before[k] for k in metrics
-    )
-    if lost or regressed or after["abandoned"] > before["abandoned"]:
-        verdict = "rollback"
-    elif (
-        complete
-        and len({r["trial"] for r in scores}) >= 3
-        and not after["abandoned"]
-        and all(pair["candidate"] for pair in pairs.values())
-        and (gained or any(after[k] < before[k] for k in metrics))
-    ):
-        verdict = "review"
-    return dict(
-        recommendation=verdict,
-        gained=gained,
-        lost=lost,
-        tied=len(pairs) - gained - lost,
-        totals=totals,
-    )
+    return comparison.summarize(scores)
 
 
 @isolated.grading()
@@ -129,13 +99,16 @@ def score(repo: Path, folder: Path, plan: Row, records: list[Row]) -> Row:
     if len(records) != len(jobs(plan)):
         raise ValueError("Finish every assigned session before grading")
     checker = plan["checker"]
-    suite.calibrate(repo, checker, plan["seeds"][0])
+    inputs = grading.pin(folder, plan, records)
+    with grading.checkpoint(folder, inputs, "controls"):
+        suite.calibrate(repo, checker, plan["seeds"][0])
     scored = []
-    for record in records:
+    for index, record in enumerate(records):
         entry = record.copy()
         files = entry.pop("files")
         phase = entry["phase"]
-        checks = suite.grade(checker, phase, files, plan["seeds"][entry["trial"]])
+        with grading.checkpoint(folder, inputs, str(index)):
+            checks = suite.grade(checker, phase, files, plan["seeds"][entry["trial"]])
         entry["checks"] = {case: ok and not entry["abandoned"] for case, ok in checks.items()}
         scored.append(entry)
     result = dict(name=folder.name, plan=plan, scores=scored, **summarize(scored))
@@ -198,9 +171,15 @@ def step(args: argparse.Namespace, folder: Path, plan: Row, records: list[Row]) 
 
 
 def execute(args: argparse.Namespace) -> Row:
+    from scripts.agents import campaign
+
+    if args.operation == "audit":
+        return campaign.audit(args.repo, args.name)
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", args.name):
         raise ValueError("Invalid experiment name")
     folder = wt.common(args.repo) / "fund-agents/experiments" / args.name
+    if args.operation == "cycle":
+        return campaign.cycle(args, folder)
     if args.operation in ("create", "calibrate"):
         return prepare(args, folder)
     plan = json.loads((folder / "plan.json").read_text())

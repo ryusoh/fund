@@ -356,9 +356,10 @@ def test_rejection_archive_checks_digest(plan):
     "interruption", ["before", "after", "branch", "edits", "expired", "attempted"]
 )
 def test_resume_during_setup(plan, monkeypatch, interruption):
+    from scripts.agents import coordinator
     from scripts.agents import worktrees as wt
 
-    setup = h.setup
+    setup = coordinator.setup
     safe = interruption in {"before", "after"}
     if not safe:
         with h.registry(plan) as states:
@@ -384,7 +385,7 @@ def test_resume_during_setup(plan, monkeypatch, interruption):
 
     monkeypatch.setattr(isolated, "run", adapter)
     with monkeypatch.context() as scoped:
-        scoped.setattr(h, "setup", stop)
+        scoped.setattr(coordinator, "setup", stop)
         with pytest.raises(SystemExit):
             h.main(RUN)
     with h.registry(plan) as states:
@@ -410,3 +411,79 @@ def test_resume_during_setup(plan, monkeypatch, interruption):
                 assert (Path(first.worktree) / "a1.txt").read_text() == "keep this"
             else:
                 assert not Path(first.worktree).exists()
+
+
+@pytest.mark.parametrize("change", ["token", "attempts", "during", "unchanged"])
+def test_recovery_rechecks_assignment_before_side_effects(plan, monkeypatch, change):
+    import argparse
+
+    from scripts.agents import coordinator as c
+
+    with h.registry(plan) as states:
+        gate = h.claim(
+            states, states["demo"], argparse.Namespace(gate=1, repo=plan, owner="worker")
+        )
+    if change in ("token", "attempts"):
+        with h.registry(plan) as states:
+            current = states["demo"].gate(1)
+            if change == "token":
+                current.token = "replacement"
+            else:
+                current.attempts += 1
+        with pytest.raises(ValueError):
+            c.build(plan, "demo", gate, "job")
+        assert not Path(gate.worktree).exists()
+        assert not c.wt.git(plan, "branch", "--list", gate.branch)
+        return
+
+    def builder(*args, **kwargs):
+        with h.registry(plan) as states:
+            current = states["demo"].gate(1)
+            assert current.attempts == 1
+            if change == "during":
+                current.owner = "replacement"
+        return {"files": {"a1.txt": "fixed"}}
+
+    monkeypatch.setattr(isolated, "ask", builder)
+    dest = Path(gate.worktree) / "a1.txt"
+    if change == "during":
+        with pytest.raises(ValueError, match="Assignment changed"):
+            c.build(plan, "demo", gate, "job")
+        assert not dest.exists()
+    else:
+        c.build(plan, "demo", gate, "job")
+        assert dest.read_text() == "fixed"
+    with h.registry(plan) as states:
+        current = states["demo"].gate(1)
+        assert current.attempts == 1
+        assert bool(current.pending_check) == (change == "unchanged")
+
+
+@pytest.mark.parametrize("release", [True, False])
+def test_initial_setup_rechecks_current_claim(plan, monkeypatch, release):
+    from scripts.agents import coordinator
+
+    setup = coordinator.setup
+    saved = []
+
+    def interrupt(args, gate):
+        saved.append(gate)
+        if release:
+            assert h.main(["release", "demo", "1", "--token", gate.token, "--reason", "test"]) == 0
+        return setup(args, gate)
+
+    def fail(*args, **kwargs):
+        raise OSError("setup failed")
+
+    monkeypatch.setattr(coordinator, "setup", interrupt)
+    if not release:
+        monkeypatch.setattr(h.wt, "provision", fail)
+    assert h.main([*RUN, "--limit", "1"]) == 1
+    gate = saved[0]
+    with h.registry(plan) as states:
+        current = states["demo"].gate(1)
+        assert current.status == ("PENDING" if release else "FAILED")
+        assert current.attempts == 0
+        assert current.notes == ("test" if release else "setup failed")
+    assert not Path(gate.worktree).exists()
+    assert not h.wt.git(plan, "branch", "--list", gate.branch)

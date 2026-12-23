@@ -396,6 +396,9 @@ def parser() -> argparse.ArgumentParser:
         if name == "outcome":
             cmd.add_argument("--commit", help="Full SHA required for external deliveries")
             cmd.add_argument("--result", choices=("clean", "reverted", "defect"), required=True)
+            cmd.add_argument(
+                "--evidence", help="Local inspection notes and checks at the current branch tip"
+            )
             cmd.add_argument("--minutes", type=float)
             cmd.add_argument("--cost", type=float)
             cmd.add_argument("--false-positives", type=int)
