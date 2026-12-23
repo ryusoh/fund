@@ -4,8 +4,23 @@ description: Propagate a tooling/gate improvement from this repo to the sibling 
 argument-hint: "[what to sync, e.g. 'the complexity gate' or 'depcheck']"
 ---
 
-Propagate an improvement from `~/dev/fund` to the sibling repos (verify
-against each repo's current `AGENTS.md` and `Makefile`, as details drift).
+## Choose targets once
+
+For automatic runs, use the verified task diff and known stacks first. Skip
+application logic, research, cosmetic edits, generated output and repo-specific
+fixes. Respect local-only requests, read-only work and approval requirements.
+Manual runs use the requested scope. Never forward an incoming sync.
+
+Read only matching profiles under `.agents/skills/sibling-repo-sync/references/`
+in the source checkout, then verify the live target's AGENTS.md and Makefile.
+
+- `anki.md` covers JS and Python addons.
+- `networking.md` covers JS and Python services.
+- `ryusoh.github.io.md` covers the static JS site and Python tooling.
+
+Skip equivalent implementations and targets without a matching workflow.
+For example, a shared skill fix can apply to all three while a Python package
+gate needs a matching package layout. Stop if none qualify.
 
 ## Shared sibling traits vs. fund-only quirks
 
@@ -40,108 +55,15 @@ against each repo's current `AGENTS.md` and `Makefile`, as details drift).
   finishes; fund's `make prune-sync-caches` prunes stale ones across all four
   checkouts.
 - This skill exists in all four repos with perspective flipped to the home
-  repo; sync improvements to this skill back to the other three copies.
+  repo; adapt skill changes only for selected targets in the originating run.
 - **`research-visuals` (all 4 repos):** IEEE-default HTML/SVG renderer lives
   solely at `~/dev/fund/scripts/render_research_visual.mjs` (no `playwright`
   devDep in any sibling); all three siblings call it locally for interactive
   doc figures.
 
-## Sibling repo profiles
-
-- **`~/dev/ryusoh.github.io`** — JS-only static site (plain `<script>`, no ES
-  modules, no Python data pipeline); Python tooling lives under
-  `tools/sync_commands.py` + `tools/__tests__/` (pytest via
-  `/Users/lz/dev/.venv`, wired into a pre-push hook `pytest -q || [ $? -eq 5 ]`,
-  unwired in Makefile; mypy requires `--explicit-package-bases` on `tools/`
-  because `tools/` lacks `__init__.py` and collides with legacy
-  `scripts/sync_commands.py`; no `pyproject.toml` or black hook, so
-  `ruff format` defaults to 88-col). Default branch:
-  **`master`**. CI gate: `make precommit-fix` (runs `.pre-commit-config.yaml`
-  hooks with `--hook-stage manual` while CI runs the default `pre-commit` stage,
-  so local hooks need `stages: [pre-commit, manual]`; also runs `sync-check`,
-  `bot-pr-check`, Jest+coverage, and `git add -u` — use `make gate`, which
-  includes `design-check`, `sync-pages-check`, and `thinking-check`, while
-  iterating or with dirty trees; `.pre-commit-config.yaml` includes
-  `design-md-lint` for `DESIGN.md`). `lint-js` uses `--max-warnings=0`;
-  prettier runs via `./scripts/run-npx.sh prettier` (under `npm@12`,
-  `git commit` from an agent PTY needs `< /dev/null` so the `prettier@3.8.1`
-  hook does not stall on open stdin). `tests/js/doc-tool-references.test.js`
-  verifies bare `scripts/`/`tools/`/`bin/` paths in `AGENTS.md` and skills, so
-  prefix cross-repo paths with `~/dev/<repo>/`. `package-lock.json` is
-  authoritative (`pnpm-lock.yaml` drifts out-of-band). `make docs-check`
-  (`tools/doc_structure.py`, wired into `lint`) audits the two-tier docs
-  layout, kebab-case names, and repo-local Markdown links; after editing
-  `.agents/skills/`, regenerate `.claude/commands/` with the repo's own
-  `python3 tools/sync_commands.py` — hand-copied or cross-repo-staged
-  generated files drift (its formatter canonicalizes them, and `sync-check`
-  fails on the difference). Its `ship` skill is a
-  single `master` flow (`make check` + `make test`, asks before push). No
-  screenshot/smoke/serve targets. `tools/__tests__/test_mobile_invariants.py`
-  guards `viewport-fit=cover` and `/assets/fonts/syne-latin.woff2` preload
-  across `index.html`, `about/index.html`,
-  `scripts/templates/portfolio-shell.html`, and `p1`–`p6/index.html` (generated
-  via `make sync-pages`).
-- **`~/dev/anki`** — JS + Python Anki addons; no `.pre-commit-config.yaml`. CI
-  gate: `make precommit SKIP=1` (`fmt-check lint typecheck-js quality-py check
-sync-check docs-check thinking-check bot-pr-check`, with `lint` including `design-check`);
-  `precommit-fix` with `YOLO=1`/`MSG=` runs `git add -A`. Aliases via
-  `package.json` `imports` (`#js/*`, `#ui/*`). Addon dirs are real Python
-  packages (`__init__.py` present — import-linter works). Has a generated
-  `data/` dir (`data/anki/`) and Conventional Commits. Jest runs only under
-  `review_heatmap/tests/`; scoped Python tests run from repo root (`conftest.py`
-  mocks `aqt`/`anki`) via `make test-py SUITE=<addon>/tests` or
-  `make test-addon ADDON=<dir>`; `xenon --max-average A` (`complexity-py`) scans
-  all of `$(PY_ALL)` excluding vendored dirs. Doc gates:
-  `tools/test_doc_tool_references.py` checks `tools/*` and `bin/*` citations in
-  `AGENTS.md`/skills; `tests/test_docs_liquid_guard.py` blocks bare `{{` in
-  tracked Pages-visible markdown (`git ls-files "*.md"`, so check untracked
-  `.md` files directly before staging); `tests/test_docs_index.py` requires
-  every `docs/*.md` to be linked in `docs/README.md`; `make docs-check`
-  (`tools/doc_structure.py`, in `VERIFY_GATE`) covers structure, naming,
-  links, and the same index, with `REQUIRE_INDEX = True`. Tests under
-  `tools/` use flat imports (`import doc_structure`, never
-  `from tools import doc_structure` — mypy maps the same file twice under
-  different module names). Durable guidance:
-  `AGENTS.md`, `docs/lint-and-quality.md`, `docs/gotchas.md`.
-  `tools/test_mobile_invariants.py` guards `viewport-fit=cover` across
-  `index.html`, `graph/index.html`, and `terminal/index.html` plus
-  `JetBrainsMono-Regular.woff2` preload on `terminal/index.html` (`index.html`
-  omits preload; `graph/` uses `JetBrainsMono-Medium.ttf`).
-  `tools/gate_guard.py` implements `snapshot`/`check` only (no `record`
-  subcommand or `gate_telemetry.jsonl`). No `bin/` or `scripts/` directories.
-- **`~/dev/networking`** — JS + Python; no `.pre-commit-config.yaml`. CI gate:
-  `make precommit` (on macOS: `make precommit-docker`, because raw-socket
-  tests fail on host; host `make test-py`/`lint`/`thinking-check` need
-  `PY=/Users/lz/dev/.venv/bin/python3` when system `python3` lacks
-  `pytest`/`xenon`; on host `make fmt-check` runs `prettier --check .` and
-  trips on `.mypy_cache/` once mypy has run, so invoke
-  `lint thinking-check bot-pr-check type test test-py sync-check` directly when
-  skipping Docker). `precommit-docker` exits 0 amid noisy logs — judge by
-  exit code; the image build reuses cached apt/pip/npm layers (it no longer
-  copies the source tree — the run bind-mounts it over /app), so only
-  dependency-manifest changes pay a multi-minute rebuild, and the gate run
-  itself takes a few minutes. `Dockerfile.precommit` installs
-  `requirements-dev.txt` + `npm ci`. `AGENTS.md` #6 restricts unrequested
-  dep/config edits (#5 pins jest v29); covers `adblock/` (no `gov_bypass/`).
-  No stylelint or `markdownlint-cli2` (Prettier via `make fmt-check` covers
-  CSS/MD; unanchored `research/` in `.prettierignore` also ignores
-  `.agents/skills/research/`). `tools/__tests__/test_doc_tool_references.py`
-  validates cited `tools/*.py`/`bin/*` paths and `test_docs_naming.py` enforces
-  kebab-case `docs/*.md`; `make docs-check` (`tools/doc_structure.py`, wired
-  into `lint`) audits structure, naming, and links across living docs, with
-  root `research/` courseware Markdown excluded from the link contract.
-  `ci.yml` already rejects empty PRs. `ship` uses
-  `<primary-branch>`/`<branch_name>` placeholders and asks before push.
-  Generated outputs: `coverage/`, `adblock/dist/`, `nas_proxy/out/`,
-  `.claude/commands/`, command logs. No `.agents/hooks.json` (hooks live in
-  `.agents/settings.json`), `xenon` excludes `tools/`, and `tools/` lacks
-  `__init__.py` (`mypy --explicit-package-bases` required). No HTML entrypoints,
-  no `visual-ui.md`, and single-agent `research-agent` (local courseware
-  search).
-
 ## Process
 
-Delegate one subagent per sibling repo to research, edit, and run scoped fast
+Delegate one subagent per selected sibling (mark the assignment as an incoming sync) to research, edit, and run scoped fast
 checks in parallel, **but serialize `npm install` / uncached `npx` calls
 (shared `~/.npm` cache lock) and the final full-repo CI-parity gate (one repo
 at a time) to avoid cache-lock hangs and CPU oversubscription on the shared
@@ -160,9 +82,8 @@ host**. When installing npm devDependencies, pass `--prefer-offline --no-audit
 4. **Baselines and ratchets:** for legacy violations, pair error severity with
    a shrink-only baseline (ESLint bulk suppressions model); zero violations
    ships baseline-free.
-5. **Probe protocol:** append a violating probe to a tracked file → confirm
-   gate fails → `git restore` → confirm gate passes and `git status` is clean
-   (let restore errors surface rather than masking with `|| true`).
+5. **Probe protocol:** for new gates, use an isolated probe, confirm failure,
+   remove only the probe and confirm success. Preserve existing edits.
 6. **Dependency-cruiser alias proof:** wire aliases via a webpack-config stub
    (avoids TS v7's `missing-typescript-transpiler` warning on
    `options.tsConfig`; `enhancedResolveOptions` rejects alias keys). Prove
@@ -178,12 +99,12 @@ host**. When installing npm devDependencies, pass `--prefer-offline --no-audit
    CI-parity gate once at the end sequentially across repos after parallel
    scoped edits finish (for docs-only changes in `networking`, decide whether the
    10-min container run is warranted first). Format new config files, update the repo's `AGENTS.md` and gate docs, leave changes
-   uncommitted, and report: violation counts, resolution proof, files changed,
+   uncommitted for the coordinator, and report: violation counts, resolution proof, files changed,
    probe exit codes, gate result, and evidenced skip decisions.
 
 ## After the sync & resilience
 
-- Update the sibling profiles above with any newly discovered drift; keep
+- Update the sibling profiles in references/ with any newly discovered drift; keep
   repo-specific docs inside each sibling repo.
 - Because each subagent is isolated to its own repo, if a provider error kills
   parallel workers mid-flight, resume each failed worker to audit `git status`

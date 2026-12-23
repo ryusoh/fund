@@ -30,6 +30,23 @@ MAKE_TARGET_PATTERN = re.compile(r"`make\s+([a-zA-Z0-9_-]+)(?:\s[^`]*)?`")
 AGENTS_MD_MAX_BYTES = 10_000
 
 
+SYNC_SKILL = REPO_ROOT / ".agents/skills/sibling-repo-sync"
+SIBLING_PROFILES = {
+    SYNC_SKILL / "references" / f"{repo}.md" for repo in ("anki", "networking", "ryusoh.github.io")
+}
+
+
+def test_sibling_sync_routes_to_existing_profiles() -> None:
+    guidance = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert guidance.count("`sibling-repo-sync`") == 1
+    assert "incoming syncs" in guidance
+    skill = (SYNC_SKILL / "SKILL.md").read_text(encoding="utf-8")
+    assert set((SYNC_SKILL / "references").glob("*.md")) == SIBLING_PROFILES
+    for profile in SIBLING_PROFILES:
+        assert profile.name in skill
+        assert profile.read_text(encoding="utf-8").strip()
+
+
 def _collect_markdown_files() -> list[Path]:
     """Collect AGENTS.md, DESIGN.md, path-scoped rules, and agent skill definitions."""
     md_files = [REPO_ROOT / "AGENTS.md", REPO_ROOT / "DESIGN.md"]
@@ -42,7 +59,7 @@ def _collect_markdown_files() -> list[Path]:
     if skills_dir.is_dir():
         for f in sorted(skills_dir.rglob("*.md")):
             # sibling-repo-sync describes foreign sibling repo scripts (e.g. ryusoh.github.io run-npx.sh)
-            if f.name == "SKILL.md" and f.parent.name == "sibling-repo-sync":
+            if f == SYNC_SKILL / "SKILL.md" or f in SIBLING_PROFILES:
                 continue
             md_files.append(f)
 

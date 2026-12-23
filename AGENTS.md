@@ -1,11 +1,8 @@
 # AGENTS.md
 
-Canonical agent guidance for this repo — edit this file; `CLAUDE.md` only
-imports it. Domain rules live in `.agents/rules/` (and
-`docs/agents/subsystem-landmines.md`). All committed `.claude/` config
-(`commands/`, `agents/`, `rules/`, `settings.json`) is generated from `.agents/`
-by `scripts/sync_commands.py` (`make sync-check` catches drift) — never
-hand-edit `.claude/`.
+Edit this file. `CLAUDE.md` imports it. See rules below.
+Never hand-edit `.claude/`. Regenerate from `.agents/` with
+`scripts/sync_commands.py` and verify with `make sync-check`.
 
 ## Context & Workflow
 
@@ -40,6 +37,9 @@ maps) + Python data pipeline (`data/`). Interactive agent in chat (Jules retired
   request or follow the invoked workflow (`/implement-action-items`, `/ship`,
   `/tdd`, `/gh-action-rescue`, `/goal`). Trivial doc/config fixes go to
   `main` when authorized. A bare `ok` / `yes` answering your offer means do it.
+- After verification, only the originating coordinator runs `sibling-repo-sync`
+  once for reusable tooling, gate or shared agent improvements. Skip local-only
+  work and incoming syncs.
 - **Disjoint edits:** Stage only your files (`git add <file>`). Leave other
   uncommitted edits alone. Wider resets (`git reset --hard`, `git clean`,
   `git stash`, `git checkout -- .`) and `--no-verify` need explicit user OK. Run
