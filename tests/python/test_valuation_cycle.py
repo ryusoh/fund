@@ -23,6 +23,7 @@ def setup(root, now, names="ABC"):
             dict(
                 symbol=s,
                 screenBucket="PASS",
+                marketFetchedAt=now.isoformat(),
                 themeBucket="group",
                 metrics=dict(forwardPE=i + 1, operatingMargins=i / 10),
             )

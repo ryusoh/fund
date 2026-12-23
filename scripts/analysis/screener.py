@@ -297,20 +297,26 @@ def _load_cache(cache_path: Path) -> dict[str, Any]:
     return raw if isinstance(raw, dict) else {}
 
 
-def _is_fresh(entry: Any, now_utc: datetime.datetime, ttl_hours: float) -> bool:
-    if not isinstance(entry, dict):
-        return False
-    fetched_raw = entry.get("fetchedAt")
-    if not isinstance(fetched_raw, str) or not isinstance(entry.get("info"), dict):
-        return False
+def _timestamp(value: Any) -> datetime.datetime | None:
+    if not isinstance(value, str):
+        return None
     try:
-        fetched = datetime.datetime.fromisoformat(fetched_raw)
-    except ValueError:
+        stamp = datetime.datetime.fromisoformat(value)
+        if stamp.tzinfo is not None:
+            return stamp.astimezone(datetime.timezone.utc)
+    except (ValueError, OverflowError):
+        return None
+    return None
+
+
+def _is_fresh(entry: Any, now_utc: datetime.datetime, ttl_hours: float) -> bool:
+    if not isinstance(entry, dict) or not isinstance(entry.get("info"), dict):
         return False
-    if fetched.tzinfo is None:
-        fetched = fetched.replace(tzinfo=datetime.timezone.utc)
+    fetched = _timestamp(entry.get("fetchedAt"))
+    if fetched is None:
+        return False
     age_hours = (now_utc - fetched).total_seconds() / 3600.0
-    return age_hours <= ttl_hours
+    return 0 <= age_hours <= ttl_hours
 
 
 def _fetch_yfinance_info(symbol: str) -> dict[str, Any]:
@@ -329,8 +335,10 @@ def _resolve_info_map(
     ttl_hours: float,
     refresh: bool,
     offline: bool,
-    now_utc: datetime.datetime,
+    now_utc: datetime.datetime | None,
+    timestamps: dict[str, str] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, str]]]:
+    started = now_utc or datetime.datetime.now(datetime.timezone.utc)
     cache = _load_cache(cache_path)
     infos: dict[str, dict[str, Any]] = {}
     errors: list[dict[str, str]] = []
@@ -341,7 +349,7 @@ def _resolve_info_map(
         if (
             not refresh
             and isinstance(cached_entry, dict)
-            and _is_fresh(cached_entry, now_utc, ttl_hours)
+            and _is_fresh(cached_entry, started, ttl_hours)
         ):
             infos[sym] = cached_entry["info"]
             continue
@@ -359,12 +367,18 @@ def _resolve_info_map(
                 infos[sym] = cached_entry["info"]
             continue
         infos[sym] = info
-        cache[sym] = {"fetchedAt": now_utc.isoformat(), "info": info}
+        fetched = now_utc or datetime.datetime.now(datetime.timezone.utc)
+        cache[sym] = {"fetchedAt": fetched.isoformat(), "info": info}
         cache_dirty = True
 
     if cache_dirty:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(cache, indent=2) + "\n", encoding="utf-8")
+    if timestamps is not None:
+        for sym in infos:
+            stamp = _timestamp(cache[sym].get("fetchedAt"))
+            if stamp is not None:
+                timestamps[sym] = stamp.isoformat()
     return infos, errors
 
 
@@ -640,6 +654,7 @@ def build_public_screener_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 "symbol": item["symbol"],
                 "name": item["name"],
                 "source": public_source,
+                "marketFetchedAt": item.get("marketFetchedAt"),
                 "themeBucket": item["themeBucket"],
                 "trackingStatus": item["trackingStatus"],
                 "screenBucket": item["screenBucket"],
@@ -735,13 +750,15 @@ def run_screener(
                         "keywords": [],
                     }
 
+    timestamps: dict[str, str] = {}
     infos, errors = _resolve_info_map(
         sorted(entries),
         cache_path,
         ttl_hours=ttl_hours,
         refresh=refresh,
         offline=offline,
-        now_utc=now,
+        now_utc=now_utc,
+        timestamps=timestamps,
     )
     errors = [*market_errors, *errors]
 
@@ -822,6 +839,7 @@ def run_screener(
             {
                 "symbol": sym,
                 "name": metrics["shortName"],
+                "marketFetchedAt": timestamps.get(sym),
                 "source": meta["source"],
                 "themeBucket": meta["bucket"],
                 "trackingStatus": tracking,
@@ -877,7 +895,7 @@ def run_screener(
     )
 
     payload = {
-        "generatedAt": now.isoformat(),
+        "generatedAt": (now_utc or datetime.datetime.now(datetime.timezone.utc)).isoformat(),
         "ankiAvailable": bool(anki_ctx.get("available")),
         "candidateCount": len(candidates),
         "errorCount": len(errors),
