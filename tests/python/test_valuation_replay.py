@@ -28,6 +28,7 @@ def test_exclusive_vintage_paired_excess_and_missing_exit(
                 symbol=name,
                 themeBucket="peer",
                 screenBucket="PASS",
+                marketFetchedAt=now.isoformat(),
                 metrics=dict(forwardPE=10 + i, fcfYield=0.05, operatingMargins=0.1),
             )
         )

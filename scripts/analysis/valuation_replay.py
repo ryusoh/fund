@@ -12,7 +12,7 @@ import hashlib
 import json
 import math
 import statistics
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -50,22 +50,45 @@ def _signal(candidate: Record, cfg: Record, today: date) -> Record:
     }
 
 
+def _timely(candidate: Record, generated: datetime, now: datetime) -> bool:
+    try:
+        stamp = datetime.fromisoformat(candidate.get("marketFetchedAt") or "")
+    except (TypeError, ValueError):
+        return False
+    return stamp.tzinfo is not None and now - timedelta(days=7) <= stamp <= generated
+
+
 def capture(data: Path, ledger: Path, now: datetime) -> Path:
     """Create an exclusive daily vintage. The CLI always uses the current UTC clock."""
     analysis = data / "analysis"
     screen = json.loads((analysis / "screener_public.json").read_text())
     day = now.date()
-    if not 0 <= (day - date.fromisoformat(screen["generatedAt"][:10])).days <= 7:
+    generated = datetime.fromisoformat(screen["generatedAt"])
+    if now.tzinfo is None or generated.tzinfo is None or generated > now:
+        raise ValueError("Future screen")
+    if now - generated > timedelta(days=7):
         raise ValueError("Refresh screener before freezing a cohort")
     names = json.loads((analysis / "index.json").read_text())["tickers"]
     configs = {
         r["symbol"]: json.loads((analysis / (r["symbol"] + ".json")).read_text()) for r in names
     }
-    signals = {
-        r["symbol"]: _signal(r, configs.get(r["symbol"], {}), day) for r in screen["candidates"]
-    }
+    signals = {}
+    for candidate in screen["candidates"]:
+        sym = candidate["symbol"]
+        if _timely(candidate, generated, now):
+            signals[sym] = _signal(candidate, configs.get(sym, {}), day)
+        else:
+            signals[sym] = {
+                "bucket": "REJECT",
+                "forecast": None,
+                "peerInputs": None,
+                "group": candidate.get("themeBucket"),
+                "inputError": "Missing, stale or future market timestamp",
+            }
     if not signals or len(signals) != len(screen["candidates"]):
         raise ValueError("Empty or duplicate universe")
+    if all("inputError" in r for r in signals.values()):
+        raise ValueError("Refresh screener with verified market timestamps")
     snapshot = {
         "registeredAt": now.isoformat(),
         "screen": screen,
