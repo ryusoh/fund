@@ -7,6 +7,10 @@ import json
 import os
 import subprocess
 import sys
+import tarfile
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -55,11 +59,30 @@ def _revision(root: Path) -> str:
     return head
 
 
+@contextmanager
+def _snapshot(root: Path, revision: str) -> Iterator[Path]:
+    """Use one committed source and data tree for every child, including retries."""
+    with tempfile.TemporaryDirectory() as folder:
+        tree = Path(folder)
+        with tempfile.TemporaryFile() as archive:
+            subprocess.run(
+                ["git", "archive", "--format=tar", revision], cwd=root, stdout=archive, check=True
+            )
+            archive.seek(0)
+            with tarfile.open(fileobj=archive, mode="r:") as files:
+                files.extractall(tree, filter="data")
+        state = tree / ".agents/state"
+        state.parent.mkdir(exist_ok=True)
+        state.symlink_to((root / ".agents/state").resolve(), target_is_directory=True)
+        yield tree
+
+
 def _invoke(root: Path, name: str) -> int:
     # A single slow provider cannot consume the rest of the daily run.
     result = subprocess.run(
         [sys.executable, "-m", f"scripts.analysis.valuation_{name}", *ARGS.get(name, ())],
         cwd=root,
+        env={**os.environ, "PYTHONPATH": str(root.resolve())},
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         timeout=1800,
@@ -171,18 +194,15 @@ def _step(root: Path, state: Path, name: str, steps: Row, started: datetime) -> 
     hold = _hold(root, state, name, steps, now)
     if hold:
         return {"status": "skipped", "reason": hold}
-    revision = _revision(root)
     launch = _now()
     if launch.date() != started.date():
         return {"status": "failed", "reason": "UTC day changed"}
     result = _attempt(root, state, name, launch)
     if result.get("retry"):
-        revision = _revision(root)
         retry = _now()
         if retry.date() == started.date():
             result = _attempt(root, state, name, retry)
             result["retried"] = True
-    result["revision"] = revision
     return result
 
 
@@ -195,12 +215,14 @@ def run(root: Path) -> Row:
         revision = _revision(root)
         started = _now()
         steps: Row = {}
-        for name in STEPS:
-            try:
-                steps[name] = _step(root, state, name, steps, started)
-            except Exception as exc:
-                # Provider exceptions can include private URLs and request headers.
-                steps[name] = {"status": "failed", "reason": type(exc).__name__}
+        with _snapshot(root, revision) as tree:
+            for name in STEPS:
+                try:
+                    steps[name] = _step(tree, state, name, steps, started)
+                except Exception as exc:
+                    # Provider exceptions can include private URLs and request headers.
+                    steps[name] = {"status": "failed", "reason": type(exc).__name__}
+                steps[name]["revision"] = revision
         report = {
             "started": started.isoformat(),
             "finished": _now().isoformat(),

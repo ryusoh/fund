@@ -1,6 +1,8 @@
 """Private research orchestration on synthetic report files."""
 
 import json
+import os
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -18,6 +20,7 @@ def prepared(tmp_path, monkeypatch):
     for name in daily.STEPS:
         (folder / f"valuation_{name}.py").touch()
     monkeypatch.setattr(daily, "_revision", lambda root: "abc")
+    monkeypatch.setattr(daily, "_snapshot", lambda root, revision: nullcontext(root))
     monkeypatch.setattr(daily, "_now", lambda: NOW)
     monkeypatch.setenv(daily.SEC_USER_AGENT_ENV, "fixture")
     return tmp_path / ".agents/state"
@@ -160,3 +163,72 @@ def test_overlap_denied_before_commands(tmp_path, prepared):
         daily.fcntl.flock(lock, daily.fcntl.LOCK_EX)
         with pytest.raises(BlockingIOError):
             daily.run(tmp_path)
+
+
+def test_concurrent_checkout_update_cannot_mix_sources(tmp_path, monkeypatch):
+    import subprocess
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    for key in list(os.environ):
+        if key.startswith("GIT_"):
+            monkeypatch.delenv(key)
+    git("init", "-q")
+    source = tmp_path / "scripts/analysis"
+    source.mkdir(parents=True)
+    model = source / "valuation_cycle.py"
+    model.write_text("original")
+    (source / "valuation_thesis.py").touch()
+    (tmp_path / "inputs").write_text("first")
+    git("add", "scripts", "inputs")
+    first = git("write-tree")
+    monkeypatch.setattr(daily, "_revision", lambda root: git("write-tree"))
+    monkeypatch.setattr(daily, "_now", lambda: NOW)
+    monkeypatch.setattr(daily, "STEPS", ("cycle", "thesis"))
+    seen = []
+
+    def invoke(root, name):
+        if name == "cycle":
+            model.write_text("replacement")
+            (tmp_path / "inputs").write_text("second")
+            git("add", "scripts", "inputs")
+        seen.append(
+            (
+                root,
+                (root / "scripts/analysis/valuation_cycle.py").read_text(),
+                (root / "inputs").read_text(),
+            )
+        )
+        daily._save(
+            daily._folder(root / ".agents/state", name) / "latest.json",
+            {"asOf": NOW.isoformat(), "name": name},
+            replace=True,
+        )
+        return 0
+
+    monkeypatch.setattr(daily, "_invoke", invoke)
+    result = daily.run(tmp_path)
+    assert first != git("write-tree")
+    assert len(seen) == 2 and seen[0] == seen[1]
+    assert seen[0][1:] == ("original", "first")
+    assert not seen[0][0].exists()
+    assert result["revision"] == first
+    for step in result["steps"].values():
+        assert step["status"] == "ok" and step["revision"] == first
+        assert daily._read(tmp_path / ".agents/state" / step["report"])["digest"] == step["digest"]
+
+
+def test_child_imports_pinned_package_even_with_external_pythonpath(tmp_path, monkeypatch):
+    pinned = tmp_path / "pinned"
+    other = tmp_path / "other"
+    for tree, code in ((pinned, 0), (other, 3)):
+        source = tree / "scripts/analysis"
+        source.mkdir(parents=True)
+        (source.parent / "__init__.py").touch()
+        (source / "__init__.py").touch()
+        (source / "valuation_thesis.py").write_text(f"raise SystemExit({code})")
+    monkeypatch.setenv("PYTHONSAFEPATH", "1")
+    monkeypatch.setenv("PYTHONPATH", str(other))
+    assert daily._invoke(pinned, "thesis") == 0
+    assert os.environ["PYTHONPATH"] == str(other)
