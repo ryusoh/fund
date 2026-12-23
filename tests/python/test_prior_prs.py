@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
+import sys
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -188,3 +191,45 @@ def test_live_listing_does_not_mix_local_history(monkeypatch, capsys):
     assert "bolt" in capsys.readouterr().out
     with pytest.raises(SystemExit):
         prior_prs.main(["--limit", "0"])
+
+
+def test_offline_cli_keeps_cached_history_off_stdout(tmp_path):
+    """Exercise the process contract independently of how main signals failure."""
+    git = shutil.which("git")
+    assert git
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "git").symlink_to(git)
+    env = {
+        "HOME": str(tmp_path),
+        "PATH": str(tools),
+        "PYTHONPATH": str(Path(prior_prs.__file__).resolve().parents[2]),
+    }
+    for args in (
+        ["init", "-q", "-b", "main"],
+        [
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "commit",
+            "--allow-empty",
+            "-qm",
+            "Cached record (#99)",
+        ],
+        ["update-ref", "refs/remotes/origin/main", "HEAD"],
+    ):
+        subprocess.run([git, *args], env=env, cwd=tmp_path, check=True)
+    for flags in ([], ["--stats"]):
+        run = subprocess.run(
+            [sys.executable, "-m", "scripts.agents.prior_prs", *flags],
+            env=env,
+            cwd=tmp_path,
+            text=True,
+            capture_output=True,
+            timeout=20,
+        )
+        assert run.returncode == 2
+        assert run.stdout == ""
+        assert "incomplete" in run.stderr
+        assert ("Cached record (#99)" in run.stderr) == (not flags)

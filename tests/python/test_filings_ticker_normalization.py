@@ -40,6 +40,7 @@ from scripts.filings.fins.ticker_normalization import (
         ("AAPL.US", "AAPL", "US", None),
         ("US:AAPL", "AAPL", "US", None),
         ("NASDAQ-AAPL", "AAPL", "US", None),
+        ("NASDAQ-PK", "PK", "US", None),
         ("AAPL.O", "AAPL", "US", None),
         ("AAPL.OQ", "AAPL", "US", None),
         ("BRK.B", "BRK-B", "US", None),
