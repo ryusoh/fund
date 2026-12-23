@@ -163,6 +163,11 @@ def evaluate(frozen: Row, realized: Row) -> Row:
             "excess": gross - cost - realized["VT"],
             "doubleCostExcess": gross - 2 * cost - realized["VT"],
         }
+        fees = frozen.get("fees")
+        if fees and fees["status"] == "available":
+            buy = fees["Buy"]["forecastBps"] / 10000
+            sell = fees["Sell"]["forecastBps"] / 10000
+            portfolios[key]["afterEstimatedFees"] = (1 + gross) * (1 - sell) / (1 + buy) - 1
     return {
         "portfolios": portfolios,
         "ic": {k: _ic(rows, realized, k) for k in (*FEATURES, "adaptive", "static", "screen")},

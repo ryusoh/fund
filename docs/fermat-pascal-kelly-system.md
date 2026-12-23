@@ -1033,6 +1033,26 @@ proxy. An unavailable delisting payout needs independent reconciliation.
 Subtract the same round-trip cost from each arm and also report double-cost
 excess versus VT. These are separate buy-and-hold portfolios.
 
+The cycle separately estimates explicit ledger fees. It assumes a common
+ledger currency and fees in the same units as quantity times execution
+price. It measures neither spread nor market impact, taxes or timing.
+For buys and sells separately, divide total daily fees by total traded
+value. Consider up to 20 trade dates in the prior 90 calendar days. A
+missing or invalid fee discards that side's entire day and earlier history.
+Explicit zero is valid. Counts cover all prior ledger fills, including
+securities outside the tracked universe.
+
+After five complete days on a side, blend the most recent rate and the
+median. Score both against each following day before updating the blend.
+The latest rate's weight is its fraction of wins with half credit for ties
+and four neutral prior observations. The daily errors are a retrospective
+replay of the current ledger. They may change after ledger corrections.
+Freeze both estimates with the next monthly plan. When both are available,
+`afterEstimatedFees` multiplies gross ending wealth by one minus the sell
+rate and divides by one plus the buy rate, then subtracts one. This
+sensitivity stands alone. It leaves the primary fixed-cost series and
+training rules unchanged. Older frozen plans have no fee estimate.
+
 Only prior, fully observed, non-overlapping 12-month windows train the next
 plan. For each input start with one, add the sum of within-group rank
 correlations divided by the number of valid observations plus four, then

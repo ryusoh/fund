@@ -9,6 +9,7 @@ import tempfile
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from scripts.analysis import valuation_fees
 from scripts.analysis import valuation_learning as model
 from scripts.analysis import valuation_outcomes as outcomes
 from scripts.analysis import valuation_replay as replay
@@ -125,6 +126,7 @@ def run(
     blocked = any(key.endswith(f"-{model.PRIMARY}m") for key in gaps)
     report: Row = {
         "asOf": now.isoformat(),
+        "fees": valuation_fees.estimate(root / "data/transactions.csv", day),
         "gaps": gaps,
         "assessment": model.assessment(history, day),
         "scored": {str(h): sum(r["months"] == h for r in history) for h in model.HORIZONS},
@@ -139,6 +141,7 @@ def run(
         monthly = state / "plans" / (day.isoformat()[:7] + ".json")
         if not monthly.exists():
             proposed = model.plan(daily["snapshot"], [] if blocked else history, cost_bps)
+            proposed["fees"] = report["fees"]
             proposed["dailyDigest"] = daily["digest"]
             if proposed["rows"]:
                 _save(monthly, proposed)
@@ -150,6 +153,7 @@ def run(
             report["plan"] = {
                 "digest": saved["digest"],
                 "size": len(frozen["rows"]),
+                "fees": frozen.get("fees"),
                 **{
                     k: frozen[k]
                     for k in (
