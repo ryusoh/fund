@@ -10,6 +10,10 @@ reasons) so parked review triggers like "Jules PR reject rate becomes a real
 problem" are measurable. Lane attribution is best-effort: it matches known lane
 names in the head branch name, else reports ``unattributed``.
 
+When GitHub is unavailable the list command prints partial local evidence to
+stderr and exits with status 2. Check open and closed PRs via the GitHub
+connector before selecting work. Statistics always require remote evidence.
+
 Usage::
 
     python3 -m scripts.agents.prior_prs --limit 40
@@ -20,8 +24,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import subprocess
+import sys
+from pathlib import Path
 from typing import Any
+
+from scripts.agents import registry, worktrees
 
 FIELDS = "number,title,state,labels,headRefName,author"
 
@@ -36,12 +45,49 @@ def fetch_prs(limit: int) -> list[dict[str, Any]]:
         capture_output=True,
         text=True,
         check=True,
+        timeout=20,
     )
-    data: Any = json.loads(result.stdout or "[]")
-    if not isinstance(data, list):
-        return []
-    out: list[dict[str, Any]] = [item for item in data if isinstance(item, dict)]
-    return out
+    data: Any = json.loads(result.stdout)
+    if not isinstance(data, list) or any(
+        not isinstance(pr, dict)
+        or not set(FIELDS.split(",")) <= pr.keys()
+        or pr["state"] not in ("OPEN", "CLOSED", "MERGED")
+        or not isinstance(pr["number"], int)
+        or not isinstance(pr["title"], str)
+        for pr in data
+    ):
+        raise ValueError("Unexpected GitHub PR response")
+    return data
+
+
+def local_context(repo: Path, limit: int) -> None:
+    """Show independent leads without inferring PR status from local history."""
+    try:
+        log = worktrees.git(
+            repo,
+            "log",
+            "--first-parent",
+            "--format=%h %s",
+            "--extended-regexp",
+            "--grep= [(]#[0-9]+[)]$",
+            f"--max-count={limit}",
+            "refs/remotes/origin/main",
+            "--",
+        )
+        print("Cached origin/main commits with PR references", file=sys.stderr)
+        print(log.decode(errors="replace").rstrip() or "(none found)", file=sys.stderr)
+    except (ValueError, OSError):
+        print("Cached origin/main unavailable", file=sys.stderr)
+    try:
+        states = registry.snapshot(repo, active=True)
+    except (OSError, ValueError, sqlite3.Error, KeyError, TypeError):
+        print("Local assignments unavailable", file=sys.stderr)
+        return
+    print("Local reservations", file=sys.stderr)
+    for task in states.values():
+        for gate in task.gates:
+            if gate.status in registry.ACTIVE:
+                print(task.task_id, gate.number, gate.status, gate.file, file=sys.stderr)
 
 
 def _label_names(pr: dict[str, Any]) -> str:
@@ -154,12 +200,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.limit < 1:
+        parser.error("--limit must be positive")
     try:
         prs = fetch_prs(args.limit)
-    except FileNotFoundError:
-        parser.error("gh CLI not found; install the GitHub CLI to list prior PRs.")
-    except subprocess.CalledProcessError as exc:
-        parser.error(f"gh pr list failed: {(exc.stderr or '').strip()}")
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        print(f"GitHub PR history incomplete ({type(exc).__name__}).", file=sys.stderr)
+        if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
+            print(exc.stderr.strip(), file=sys.stderr)
+        if not args.stats:
+            local_context(Path.cwd(), args.limit)
+        parser.error("Check open and closed PRs with the GitHub connector or retry gh.")
 
     if args.stats:
         print(format_stats(compute_stats(prs)))
