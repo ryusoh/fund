@@ -21,7 +21,9 @@ describe('cursor-init', () => {
 
     it('initializes cursor when DOM is ready', () => {
         require('@js/cursor-init');
-        expect(mockInitCursor).toHaveBeenCalled();
+        expect(mockInitCursor).toHaveBeenCalledWith({
+            cursor: expect.objectContaining({ followEase: 1 }),
+        });
         expect(window.cursorInstances).toBeDefined();
     });
 

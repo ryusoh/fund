@@ -33,6 +33,7 @@ html.force-hide-cursor .custom-cursor {
     pointer-events: none;
     transform: translate(-50%, -50%);
     z-index: 99999 !important; /* Very high z-index to ensure visibility above all other elements */
+    will-change: transform;
     mix-blend-mode: difference;
     view-transition-name: custom-cursor;
 }
