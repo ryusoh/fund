@@ -336,6 +336,35 @@ def _convert_consensus_amount(
     return maybe_round(value)  # type: ignore[no-any-return]
 
 
+def _validated_period(row: dict[str, Any]) -> dict[str, Any]:
+    """Discard contradictory EPS snapshots without losing independent sales estimates."""
+    mean, low, high, count = (
+        _to_finite_opt(row.get(k)) for k in ("epsAvg", "epsLow", "epsHigh", "analysts")
+    )
+    invalid = (
+        (count is not None and count <= 0)
+        or (low is not None and high is not None and low > high)
+        or (mean is not None and low is not None and mean < low)
+        or (mean is not None and high is not None and mean > high)
+    )
+    if invalid:
+        return {k: v for k, v in row.items() if k in ("revAvg", "revAnalysts", "revGrowth")}
+    return row
+
+
+def _validate_cached_consensus(market: dict[str, Any]) -> bool:
+    consensus = market.get("consensus")
+    if not isinstance(consensus, dict):
+        return False
+    changed = False
+    for key in ("fy0", "fy1"):
+        row = consensus.get(key)
+        if isinstance(row, dict) and (valid := _validated_period(row)) != row:
+            consensus[key] = valid
+            changed = True
+    return changed
+
+
 def _build_consensus_period(
     period: str,
     tables: dict[str, Any],
@@ -398,7 +427,7 @@ def _build_consensus_period(
         out["revGrowth"] = maybe_round(rev_growth)
     if (rev_analysts := _to_int_opt(rev.get("numberOfAnalysts"))) is not None:
         out["revAnalysts"] = rev_analysts
-    return out
+    return _validated_period(out)
 
 
 def _extract_yfinance_price_target(
@@ -1735,6 +1764,9 @@ def main() -> None:
                 if market.get(key) != normalized:
                     market[key] = normalized
                     changed = True
+
+        if _validate_cached_consensus(market):
+            changed = True
 
         if "nextEarningsDate" in market:
             next_day = _parse_iso_date(market["nextEarningsDate"])
