@@ -1,6 +1,7 @@
 """Exercise delivered cleanup in real linked checkouts."""
 
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -168,3 +169,58 @@ def test_handoff(worker, change):
     else:
         assert harness.main([*args, "--apply"]) == 1
         assert (tree / "source").exists()
+
+
+@pytest.mark.parametrize(
+    "case", ["archive", "partial", "wrong", "review", "staged", "edited", "empty", "late"]
+)
+def test_superseded_draft(worker, monkeypatch, case):
+    repo, tree, g = worker
+    monkeypatch.chdir(repo)
+    (tree / "source").write_bytes(b"old\0draft")
+    patch = wt.snapshot(g)
+    digest = hashlib.sha256(patch).hexdigest()
+    wt.patch_path(repo, g).write_bytes(patch)
+    with harness.registry(repo) as states:
+        gate = states["sample"].gate(1)
+        gate.digest = digest
+        if case == "review":
+            gate.status = "REVIEW"
+    (repo / ("other" if case == "partial" else "source")).write_text("final version")
+    wt.git(repo, "add", ".")
+    wt.git(repo, "commit", "-qm", "replacement")
+    commit = wt.ref(repo, "HEAD")
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", commit)
+    args = ["sample", "1", "--replacement", commit, "--digest", digest]
+    if case == "wrong":
+        args[-1] = "0" * 64
+    if case == "empty":
+        args[3] = ""
+    if case == "staged":
+        wt.git(tree, "add", "source")
+    if case == "edited":
+        (tree / "source").write_text("late edits")
+    if case == "late":
+        monkeypatch.setattr(
+            cleanup, "archive", lambda root, out: (out.parent / "handoff.patch").write_bytes(b"")
+        )
+    if case != "archive":
+        with pytest.raises(SystemExit):
+            cleanup.main([*args, "--apply"])
+        assert (tree / "source").exists()
+        assert harness.snapshot(repo)["sample"].gate(1).worktree
+        return
+    assert cleanup.main(args) == 0
+    assert tree.exists()
+    assert cleanup.main([*args, "--apply"]) == 0
+    assert not tree.exists()
+    saved = next((wt.common(repo) / "fund-agents/archive").iterdir())
+    metadata = json.loads((saved / "restore.json").read_text())
+    index = repo.parent / "restore-index"
+    wt.git(repo, "read-tree", metadata["base"], index=index)
+    wt.git(repo, "apply", "--cached", patch=(saved / "handoff.patch").read_bytes(), index=index)
+    assert wt.git(repo, "write-tree", index=index).decode().strip() == metadata["draft"]
+    assert (saved / "handoff.patch").read_bytes() == patch
+    archived = harness.snapshot(repo)["sample"].gate(1)
+    assert archived.status == "SKIPPED" and not archived.commit and not archived.worktree
+    assert (repo / "source").read_text() == "final version"
