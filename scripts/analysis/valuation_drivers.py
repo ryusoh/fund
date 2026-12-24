@@ -20,6 +20,7 @@ from scripts.analysis.valuation_replay import _hash
 ROOT = Path(__file__).resolve().parents[2]
 Row = dict[str, Any]
 TAX_INCLUSIVE_REVENUE = attribution.TAX_INCLUSIVE_REVENUE
+TAX_EXCLUSIVE_REVENUE = "RevenueFromContractWithCustomerExcludingAssessedTax"
 CONCEPTS = {
     "revenue": (*sec.REVENUE_CONCEPTS, TAX_INCLUSIVE_REVENUE),
     "income": (
@@ -300,6 +301,40 @@ def replay(rows: list[Row]) -> Row:
     }
 
 
+def _dual_revenue(
+    gaap: Row, original: Row, comparative: Row, sources: set[tuple[str, str]]
+) -> bool:
+    """Verify that a later filing reports the original amount under both tax tags."""
+    net = TAX_EXCLUSIVE_REVENUE
+    if not attribution.includes_tax(original) or comparative["concepts"]["revenue"] != net:
+        return False
+    if original["filed"] >= comparative["filed"] or original["comparativeMismatch"]:
+        return False
+    fields = ("start", "end", "revenue", "shares", "eps", "margin", "cashMargin", "sbcMargin")
+    if any(original[key] != comparative[key] for key in fields):
+        return False
+    pair = (comparative["accession"], comparative["filed"])
+    for tag in (net, TAX_INCLUSIVE_REVENUE):
+        matched = False
+        for fact in sec._concept_unit_entries(gaap, tag, ("USD",)):
+            source = (fact.get("accn"), fact.get("filed"))
+            if (
+                source not in sources
+                or fact.get("start") != original["start"]
+                or fact.get("end") != original["end"]
+            ):
+                continue
+            if (
+                fact.get("form") not in sec.ANNUAL_FORMS
+                or sec._to_finite(fact.get("val")) != original["revenue"]
+            ):
+                return False
+            matched |= source == pair
+        if not matched:
+            return False
+    return True
+
+
 def _current_estimate(
     facts: Row, rows: list[Row], today: date, splits: list[tuple[date, float]]
 ) -> Row | None:
@@ -308,14 +343,23 @@ def _current_estimate(
     late = statements(facts, today, splits, comparative_sources=sources)
     by_end = {r["end"]: r for r in late}
     original = {r["end"]: r for r in rows}
-    by_end.update(original)
+    use_net = rows[-1]["concepts"]["revenue"] == TAX_EXCLUSIVE_REVENUE
+    for end, row in original.items():
+        if (
+            use_net
+            and end in by_end
+            and _dual_revenue(facts["facts"]["us-gaap"], row, by_end[end], sources)
+        ):
+            by_end[end] = {**by_end[end], "originalAccession": row["accession"]}
+        else:
+            by_end[end] = row
     window = [rows[-1]]
     for _ in range(3):
         end = (date.fromisoformat(window[0]["start"]) - timedelta(days=1)).isoformat()
         if end not in by_end:
             return None
         window.insert(0, by_end[end])
-    if all(r["end"] in original for r in window):
+    if all(r is original.get(r["end"]) for r in window):
         return None
     gross = TAX_INCLUSIVE_REVENUE
     if len({r["concepts"]["revenue"] == gross for r in window}) > 1:

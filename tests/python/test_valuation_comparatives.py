@@ -171,3 +171,81 @@ def test_incomplete_earlier_comparative_does_not_hide_later_complete_disclosure(
     assert item["statements"] == before["statements"]
     assert item["pending"]["comparativeWindow"][0]["accession"] == "K2024"
     assert item["resolved"] == before["resolved"] == []
+
+
+def dual_revenue():
+    data = {"facts": {"us-gaap": {}}}
+    for year in range(2021, 2025):
+        add(data, year, year + 1)
+    add(data, 2021, 2023)
+    g = data["facts"]["us-gaap"]
+    net = g[drivers.CONCEPTS["revenue"][0]]["units"]["USD"]
+    g[drivers.TAX_INCLUSIVE_REVENUE] = {"units": {"USD": [net.pop(0), net[-1].copy()]}}
+    return data
+
+
+def test_dual_tagged_comparative_is_only_used_prospectively():
+    data = dual_revenue()
+    assert research(data, "2025-01-31")["pending"] is None
+    item = research(data)
+    point = item["pending"]
+    assert item["status"] == "available"
+    assert point["origin"] == "2025-02-01" and point["trainingCount"] == 0
+    assert point["guardedEps"] == point["flatEps"]
+    first = point["comparativeWindow"][0]
+    assert first["accession"] == "K2023" and first["originalAccession"] == "K2022"
+    assert first["concepts"]["revenue"] == drivers.CONCEPTS["revenue"][0]
+    assert item["statements"][0]["concepts"]["revenue"] == drivers.TAX_INCLUSIVE_REVENUE
+    assert item["basisBreaks"] == ["K2023"] and item["resolved"] == []
+    assert drivers.replay(item["statements"])["pending"] is None
+
+
+@pytest.mark.parametrize(
+    "case", ["absent", "different", "restated", "ambiguous", "later", "foreign", "income", "date"]
+)
+def test_dual_revenue_requires_matching_disclosures(case):
+    data = dual_revenue()
+    g = data["facts"]["us-gaap"]
+    gross = g[drivers.TAX_INCLUSIVE_REVENUE]["units"]["USD"]
+    if case == "absent":
+        gross.pop()
+    if case == "different":
+        gross[-1]["val"] += 1
+    if case == "restated":
+        gross[0]["val"] += 1
+    if case == "ambiguous":
+        gross.append(gross[-1] | {"val": 900})
+    if case == "later":
+        add(data, 2021, 2024, revenue=999)
+    if case == "foreign":
+        gross[-1]["accn"] = "other"
+    if case == "income":
+        g[drivers.CONCEPTS["income"][0]]["units"]["USD"][-1]["val"] = 101
+    if case == "date":
+        gross[-1]["filed"] = "2026-01-01"
+    assert research(data)["pending"] is None
+
+
+def test_dual_tag_does_not_displace_an_existing_gross_comparative_window():
+    data = dual_revenue()
+    g = data["facts"]["us-gaap"]
+    net = g[drivers.CONCEPTS["revenue"][0]]["units"]["USD"]
+    gross = g[drivers.TAX_INCLUSIVE_REVENUE]["units"]["USD"]
+    gross.extend(net[:3])
+    del net[:3]
+    shares = g[drivers.CONCEPTS["shares"][0]]["units"]["shares"]
+    shares[:] = [f for f in shares if f["accn"] != "K2024"]
+    add(data, 2023, 2025)
+    gross.append(net.pop())
+    point = research(data)["pending"]
+    assert point["comparativeWindow"][0]["accession"] == "K2022"
+    assert all(drivers.attribution.includes_tax(r) for r in point["comparativeWindow"])
+
+
+def test_dual_tags_cannot_erase_original_share_conflict():
+    data = dual_revenue()
+    add(data, 2020, 2021)
+    add(data, 2020, 2022, shares=50)
+    item = research(data)
+    assert item["statements"][1]["comparativeMismatch"]
+    assert item["pending"] is None
