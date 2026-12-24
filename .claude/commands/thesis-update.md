@@ -304,8 +304,12 @@ venv/bin/python -m scripts.analysis.investment_lessons record --date <YYYY-MM-DD
 make check-md FILES="docs/thesis/<TICKER>.md" && npx jest tests/js/pages/analysis/ && venv/bin/pytest tests/python/test_sync_configs_currency.py tests/python/test_sync_configs_watchlist.py tests/python/test_belief_gap.py tests/python/test_evidence_jsonl.py tests/python/test_data_schemas.py tests/python/test_verify_thesis.py tests/python/test_doc_math_parity.py -q
 ```
 
-Ask the user for acknowledgement before staging/committing, and suggest
-`/anki-capture` to convert the new thesis insights into 金融 deck flashcards.
+Unless the user requests local-only work, the coordinator follows the review
+PR workflow in `AGENTS.md`. Stage the verified changes, commit, push and open
+or update the PR without waiting for a separate acknowledgment. Return the PR
+link. Workers hand off locally. Keep all required reviews and merge approvals.
+
+Suggest `/anki-capture` to convert the new thesis insights into 金融 deck flashcards.
 
 ## Gap-audit mode (`/thesis-update <TICKER> gap`)
 
