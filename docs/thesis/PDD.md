@@ -1,7 +1,7 @@
 # PDD – Investment Thesis
 
 - **Ticker / Name**: PDD – PDD Holdings Inc.
-- **Date**: 2026-12-23 (initiated 2025-11-15)
+- **Date**: 2026-12-24 (initiated 2025-11-15)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (global equity proxy)
 - **Target CAGR (Hurdle)**: 12%
@@ -160,6 +160,21 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
 - **Price and assortment differentiation:** The same sample prices mid/high-end Temu apparel near `80%` of Amazon and basic T-shirts near `60%`, with assortment overlap falling from an initial `70%–80%` to roughly `27%`. Faster Temu price convergence, different customer cohorts, and platform-specific product development would support durability, but the sample cannot establish repeat purchase or market-wide pricing power.
 - **Xinpinmu sequencing:** Raw research gives a domestic launch window of `2027 Q2/Q3`, with brands near `45%` and white-label goods near `55%` of the current mix. Self-operation may bypass brand/platform conflicts in selected categories and becomes the main long-term experiment domestically and overseas. The failed early Bemuno tests mean no private-label profit is recognized before assortment, inventory, returns, and repeat-purchase economics are proven.
 
+#### Temu growth and merchant selection (2026-12-24)
+
+The larger 2025 estimate explains the slower 2026 growth rate. The [December tracker recap](https://www.chwang.com/article/213520441243) puts US GMV at US$33.037B, about 32% of the 2026 total. The [user and merchant breakdown](https://www.amz123.com/t/7Js84xGj) supplies the 2025 base. Both reports cite Goldman Sachs. The original research note and a common GMV definition remain unavailable.
+
+| Global GMV (US$B)           | 2025 |  2026E | 2026 growth |  2027E | 2027 growth |
+| --------------------------- | ---: | -----: | ----------: | -----: | ----------: |
+| Dec 23 research assumptions |   78 |    100 |       28.2% |    120 |       20.0% |
+| Reported tracker estimates  |   90 | 103.24 |       14.7% | 125.25 |       21.3% |
+
+The tracker implies US$13.24B of additional sales in 2026 and US$22.01B in 2027. A rebound requires another US$8.77B of incremental annual sales. Some recaps assign conflicting years to the 233%, 50%, 15% and 21% growth rates. Only the last two rates can be checked against the displayed levels.
+
+November MAU held near 454M while the reported merchant count fell 4% month over month after a 3% October decline. To test whether Temu favors productive sellers, compare monthly GMV per active seller and the top decile's share of orders within each market and fulfillment model. Check whether broad-catalog sellers with low orders per SKU exit first. A rising average alone could reflect inactive sellers leaving. Distinguish voluntary exits from platform removals.
+
+From December 2025 to November 2026 the reported US share of MAU fell from 15% to 14% and six European markets from 20% to 17%. Africa's reported 31% is a share of November MAU. Verify the regional breakdown before inferring incremental buyers or lower baskets. Compare conversion, purchase frequency, basket size and contribution per order after subsidies, logistics and returns. If growth slows again and incentives rise, revisit the 2027 breakeven assumption even if GMV keeps growing.
+
 ### 3.2 Risk map and thesis killers
 
 - Structural risks:
@@ -202,6 +217,18 @@ This section documents how I choose the JSON `scenarios` block and why.
     - Elevated US-China strategic rivalry persists without full trade embargo or forced ADR delisting.
 
 ---
+
+#### Service-line cross-check for FY2031
+
+[PDD's Q3 release](https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial) reports nine-month marketing and transaction revenue of RMB167.392B and RMB159.536B. Apply analyst growth assumptions of +10% and −10% to the [prior Q4](https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-fourth-quarter-2025-and-fiscal-year-2025) figures of RMB60.0101B and RMB63.9021B. At a fixed RMB6.7045 per dollar this yields FY2026 estimates of US$34.81B and US$32.37B. Both lines cover the group. Neither identifies Temu's take rate.
+
+| Five years from FY2026E | Marketing CAGR | Transaction CAGR | FY2031 revenue (US$B) | Net margin | Diluted ADS (M) | EPS (US$/ADS) |
+| ----------------------- | -------------: | ---------------: | --------------------: | ---------: | --------------: | ------------: |
+| Bull                    |            10% |              16% |                124.06 |        24% |           1,500 |         19.85 |
+| Base                    |             8% |              12% |                108.21 |        23% |           1,510 |         16.48 |
+| Bear                    |             3% |               0% |                 72.73 |      20.5% |           1,550 |          9.62 |
+
+Base assumes domestic advertising slows from Q3's 12% growth and transaction revenue recovers more slowly than projected Temu GMV as merchants take on fulfillment. A 23% net margin requires improvement from 21.2% in the first nine months. Bull adds operating leverage and repeat orders. Bear assumes flat transaction revenue, higher subsidy costs and greater dilution. A deeper margin squeeze to 18% would reduce Bear EPS to US$8.45. All three allow for issuance from Q3's 1,474.25M diluted ADS equivalent. Revisit Base if FY2027 transaction growth falls short of 10%, then check domestic activity and any change in gross versus net reporting before attributing a miss to Temu.
 
 ### 4.2 Bull Case – Growth Re-Acceleration OR Capital Return Unlock
 
@@ -391,6 +418,7 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
     - Temu:
         - App download ranks, active users, GMV trend by region (via third-party data if PDD doesn’t disclose).
         - User retention and repeat order behavior (any disclosed metrics or proxies).
+        - Compare the two GMV paths in §3.1 separately. Track matched seller productivity, order concentration and contribution per order alongside FY2027 group transaction growth.
         - Raw-research checkpoints: `US$100B` 2026 GMV, `US$120B` 2027 target, 2027 developed-market breakeven, average `US$5B` annual profit in `2028–2030`, and full payback by `2030`; reconcile full-managed to semi-managed mix before comparing reported revenue.
         - Track semi-/full-managed/POP mix against the raw `70%/20%/10%` core-market checkpoint, merchant ad budget versus the single-sample `~12%` of GMV, paid/natural orders, Y1/Y2 delivery times, inventory markdowns, returns, and merchant attrition.
         - Separate verified DSA remediation milestones from the unverified claim that European advertising systems were suspended and restored.
@@ -430,11 +458,18 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/PDD.evidence.jsonl`
+- Evidence log with primary sources, press estimates and analyst judgments: `data/analysis/PDD.evidence.jsonl`
 - Q3 2026 earnings dossier: `docs/research/tickers/pdd-2026q3-earnings.md`
 - Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-24 – Temu growth, merchant productivity and consolidated earnings
+
+- **Base maintained.** The tracker is 3.2% above the previous 2026 GMV assumption despite the lower growth rate. Monthly merchant attrition cannot establish annual sales per merchant. Keep the developed-market breakeven test separate from the new FY2027 group transaction growth test (≥10%, analyst probability 50%). No change to the 17/55/28 scenario weights, EPS growth, exit multiples or 60% thesis-intact probability. Tax, customs and cash access still warrant the heavier downside weight.
+- **Earnings check.** The §4.1 build implies 10.0% annual revenue growth in Base. FY2031 EPS differs from the five-year paths by +3.1% / +0.9% / +3.0% in Bull / Base / Bear. The tracker alone cannot resolve these small differences. FY2027 consensus revenue of US$72.15B implies 7.3% growth, so Base needs faster growth later. The vendor's 39.85% forward EPS premium compares US$12.61 against US$9.02 trailing GAAP. FY2026–27 consensus growth is 17.1% on the same vendor basis. Even subtracting an illustrative US$0.61 of trailing SBC from FY2027 consensus of US$12.59 leaves US$11.98 versus Base US$10.24 in FY2027 and US$11.62 in FY2028. The model lags by more than a year. Revisit if transaction growth recovers without renewed marketing spend.
+- **Multiple audit.** The [FY2025 20-F, Item 9 and Note 17](https://www.sec.gov/Archives/edgar/data/1737806/000110465926050727/pdd-20251231x20f.htm) gives US$2.36 per diluted ordinary share and four shares per ADS. The [SEC company facts](https://data.sec.gov/api/xbrl/companyfacts/CIK0001737806.json) diluted USD series assigns 18, 53 and 34 weekly prices to FY2023–25 earnings of US$1.45, US$2.60 and US$2.36 respectively when joined by filing date. Recomputing all 105 observations with four times those earnings gives P25/median of 9.28×/10.12× versus 37.12×/40.47× using ordinary shares. This corrects the Dec 23 interpretation. Base 11.4× already allows some recovery. The H-model's 26.9× assumes 80% cash conversion. Nine-month operating cash of RMB85.13B exceeded net income of RMB69.27B, but merchant working capital, marked investments and Note 18 distribution restrictions limit what shareholders can receive. Retain the capital-return upside path without adding a second cash premium.
+- **Position review.** At the portfolio reference of US$89.90 the model gives 13.8% mean-wealth CAGR, ranging from 10.8% to 17.3% under prior sensitivity. Scaled Kelly spans 13.0%–30.7%. The 18.1% position exceeds the 15% policy limit by 3.1 percentage points. HOLD records zero trades. Flag a trim for human review and leave the cap unchanged. Review Q4 results by 2027-03-31.
 
 #### 2026-12-23 – Retail Demand Aggregation, Turnover & Channel-Brand Framework
 
@@ -605,7 +640,7 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
     - Verify whether domestic Pinduoduo sustains 1–2pp annual market-share gains toward ~40%, and whether Xinpinmu establishes repeatable online private-label unit economics within five years.
     - Verify Duoduo Grocery's claimed `RMB 350B` annual GMV, category leadership, `>30%` 2026 growth, and whether its traffic benefit can eventually coexist with positive contribution margin after fulfillment.
     - Test whether low-ROI smart-coupon contraction and reallocation to impressions explain domestic Q3/Q4 ad growth, and whether any Q4 overseas ad recovery is independently observable rather than inferred from DSA remediation.
-    - Corroborate Temu's `US$78B / US$100B / US$120B` GMV path, core-market `70%/20%/10%` semi-/full-managed/POP target, and merchant-level ad/return burdens beyond the single European sample.
+    - Reconcile Temu's two 2025–2027 GMV series in §3.1 and verify the core-market `70%/20%/10%` semi-/full-managed/POP target and merchant-level ad/return burdens beyond the single European sample.
     - Verify Xinpinmu's `2027 Q2/Q3` domestic launch, current `45%/55%` brand/white-label mix, and the causes/remediation of poor Bemuno trials in Canada and Japan.
     - Validate the demand-aggregation/channel-brand framework through post-subsidy repeat purchase, threshold-quality/return outcomes, high inventory turnover, and predictable merchant production without structurally rising acquisition or fulfillment costs.
     - What internal cash threshold or governance change, if any, will trigger an inaugural share repurchase or dividend program.
