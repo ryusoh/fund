@@ -1,7 +1,7 @@
 # PLAB – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: PLAB – Photronics, Inc.
-- **Date**: 2026-12-23
+- **Date**: 2026-12-24
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (SP500)
 - **Target CAGR (Hurdle)**: 12%
@@ -396,6 +396,17 @@ Machine-readable records live in `data/analysis/PLAB.evidence.jsonl`; the dated 
 - Dated manual predictions: `plab-q1fy27-guide`, `plab-q1fy27-high-end-ic`, `plab-fy27-capex-range`, `plab-fy27-ocf-exceeds-capex`, `plab-fy27-us-share`, and `plab-fy27-bear-eps`.
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-24 – December 9 filing review
+
+**Neutral · WATCH at zero shares.** The [8-K, Items 2.02 and 9.01](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/plab-20261209.htm) furnished the [release](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-1.htm) and [slides](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-2.htm) already counted on December 23. The parent filing adds no guidance. The Q1 margin reset and the US revenue-share test in §2.3 remain open.
+
+- **Earnings basis.** FX, tax and noncontrolling-interest adjustments raised Q4 diluted EPS from USD 0.33 to USD 0.55. For FY2026 the adjustments nearly offset, leaving both measures at USD 2.09. Keep that starting point. The refreshed vendor trailing figure of USD 2.84 conflicts with the filing. Its forward field moved from USD 1.73 to USD 2.0767, but the two estimates for the year ending October 2027 still average USD 1.71, down 17.4% over 90 days. Compare that estimate with Year 1 Base of USD 1.67, allowing for uncertain GAAP comparability. The disappearance of `FWD_EPS_DIVERGENCE` gives no evidence of a recovery.
+- **Cash conversion.** The [10-K, Items 7 and 8](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm) attributes USD 52.4M of the USD 54.4M rise in operating cash flow to working capital, including unpaid equipment, customer prepayments and FX effects. For the year ended October 31, USD 302.249M of OCF less USD 257.583M of cash capex leaves USD 44.666M, or USD 30.507M after SBC. These amounts represent 25.1% and 17.1% of consolidated net income of USD 178.055M. The dashboard's higher 36.4% and 24.9% ratios compare consolidated cash flows with USD 122.703M of parent earnings. Neither ratio measures cash available to PLAB shareholders.
+- **Insider activity.** The [September 24 sale](https://www.sec.gov/Archives/edgar/data/810136/000114036126037873/form4.xml) of 7,500 shares rolled out of the 90-day window. The [September 25](https://www.sec.gov/Archives/edgar/data/810136/000114036126038036/form4.xml) and [September 29](https://www.sec.gov/Archives/edgar/data/810136/000114036126038315/form4.xml) sales total 19,500 shares, with no open-market purchases. The two matching Form 144 notices describe proposed sales and add no executed volume. The dashboard limits annual retrieval to 25 Forms 4 and 15 notices. Across all 64 Forms 4 and 42 notices in [EDGAR submissions](https://data.sec.gov/submissions/CIK0000810136.json) over 365 days, there were 43 open-market sale transactions totaling 506,894 shares and no purchases.
+- **Probability decision.** Retain Bull/Base/Bear at 20/50/30. The macro proposal moves ten points from Bear to Base while the evidence signal is slightly negative. No project return or utilization outcome warrants that transfer. Even at 20/60/20, expected CAGR rises only to 10.9%, below the 12% hurdle.
+- **Sizing.** At the December 23 close of USD 19.05, the model gives FAIR, 9.61% expected CAGR, 6.73% geometric CAGR, a USD 17.10 hurdle price and USD 22.00 fair value. Varying Bear weight by ±10 points and Base growth by ±3 points gives 6.9–12.9% expected CAGR and 0.1–3.4% scaled Kelly. The central 1.54% sizing estimate does not clear the entry rules in §6.1.
+- **Next test.** Review by March 15, 2027. Check Q1 high-end IC revenue against USD 70M and operating margin against 14–18%. A revenue beat with weak margins would leave the return on new capacity unresolved. All six manual forecasts remain open.
 
 #### 2026-12-23 – Initial Watchlist Onboarding
 

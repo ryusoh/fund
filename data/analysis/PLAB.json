@@ -3,7 +3,7 @@
     "name": "Photronics, Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-23T15:16:21.769280+00:00",
+        "asOf": "2026-12-24T02:27:50.253262+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,21 +31,21 @@
         }
     },
     "market": {
-        "price": 18.64,
-        "eps": 2.09,
-        "forwardEps": 1.73,
-        "pe": 8.9187,
-        "forwardPe": 10.7746,
+        "price": 19.05,
+        "eps": 2.84,
+        "forwardEps": 2.0767,
+        "pe": 6.7077,
+        "forwardPe": 9.1733,
         "beta": 1.415,
-        "marketCap": 1095246976.0,
+        "marketCap": 1119337728.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-23T15:16:11.710762+00:00",
+        "marketDataUpdatedAt": "2026-12-24T02:27:23.025864+00:00",
         "dividendYield": 0.0,
-        "enterpriseValue": 950353536.0,
+        "enterpriseValue": 966805760.0,
         "ebitda": 270035008.0,
-        "evToEbitda": 3.5194,
-        "averageVolume": 1190187.0,
-        "consensusEpsCagr2y": -0.1722,
+        "evToEbitda": 3.5803,
+        "averageVolume": 1191834.0,
+        "consensusEpsCagr2y": -0.0064,
         "consensus": {
             "fy0": {
                 "epsAvg": 2.01,
@@ -91,25 +91,25 @@
             }
         },
         "pegRatio": 0.51,
-        "fiftyDayAverage": 25.9824,
-        "twoHundredDayAverage": 33.4137,
-        "averageDailyVolume10Day": 2779050.0,
+        "fiftyDayAverage": 25.773,
+        "twoHundredDayAverage": 33.3365,
+        "averageDailyVolume10Day": 2755250.0,
         "fiftyTwoWeekHigh": 56.0,
-        "fiftyTwoWeekLow": 18.49,
+        "fiftyTwoWeekLow": 18.48,
         "nextEarningsDate": "2027-02-24",
         "insiderActivity": {
-            "asOf": "2026-12-23",
+            "asOf": "2026-12-24",
             "buys90d": 0,
-            "sells90d": 3,
-            "netShares90d": -27000.0,
+            "sells90d": 2,
+            "netShares90d": -19500.0,
             "clusterBuys90d": 0,
             "clusterBuySignal": false,
             "buys365d": 0,
             "sells365d": 11,
             "netShares365d": -96806.0,
-            "form144Count90d": 3,
-            "form144Shares90d": 27000.0,
-            "form144Value90d": 817344.59,
+            "form144Count90d": 2,
+            "form144Shares90d": 19500.0,
+            "form144Value90d": 596094.59,
             "form144Count365d": 15,
             "form144Shares365d": 186229.0,
             "form144Value365d": 7946534.96
@@ -129,11 +129,11 @@
             "peP75": 13.79,
             "peP90": 16.98,
             "sampleCount": 105,
-            "currentPePercentile": 0.152
+            "currentPePercentile": 0.162
         }
     },
     "risk": {
-        "volatility": 0.7539,
+        "volatility": 0.7548,
         "estimateSource": null,
         "correlations": null
     },
@@ -205,12 +205,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1009,
-        "expectedMultiple": 1.617,
+        "expectedCagr": 0.0961,
+        "expectedMultiple": 1.5822,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0505,
-            "scaledKelly": 0.0177
+            "fullKelly": 0.0439,
+            "scaledKelly": 0.0154
         }
     },
     "industry_thesis": null,
@@ -244,7 +244,7 @@
             "What covenants does the new revolver contain, and which Xiamen facility expiry date is correct?",
             "Can a complete annual TMC filing supply a comparable two-year revenue CAGR in the next peer refresh?"
         ],
-        "as_of": "2026-12-23T00:00:00Z",
+        "as_of": "2026-12-24T00:00:00Z",
         "thesis_intact_probability": 0.68
     },
     "reviewed_filings": [
@@ -282,6 +282,11 @@
             "url": "https://www.sec.gov/Archives/edgar/data/810136/000153949726000750/n5545_x1-def14a.htm",
             "reviewed_date": "2026-12-23",
             "note": "Reviewed related-party identity/context, board structure, manufacturing footprint, and executive incentive metrics; no unverified transcript claims used."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/plab-20261209.htm",
+            "reviewed_date": "2026-12-24",
+            "note": "Items 2.02 and 9.01 furnish the FY2026 release and slides already reviewed on December 23 as Exhibits 99.1 and 99.2. No incremental guidance or separate evidence weight."
         }
     ],
     "predictions": [
@@ -554,6 +559,23 @@
             ],
             "review_date": "2027-03-15",
             "artifact_path": "docs/research/tickers/plab-initial-thesis.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Neutral review of the December 9 8-K. Both exhibits were incorporated at initiation. FY2026 diluted EPS of $2.09 matches GAAP and adjusted results. The two FY2027 estimates average $1.71 after a 17.4% cut over 90 days, close to the $1.67 Base checkpoint. Working capital drove most of the FY2026 operating cash flow increase. No new evidence of improved capacity utilization or cash returns. At the December 23 close of $19.05, FAIR, five-year mean-wealth CAGR 9.61%, geometric CAGR 6.73%, 12% hurdle price $17.10, fair value $22.00. Scaled Kelly 1.54% ranges from 0.1% to 3.4% under prior sensitivity. Stay at zero pending Q1 margins and evidence of cash recovery.",
+            "alternatives_rejected": [
+                "PROB_TILT would move 10 points from Bear to Base on a macro prior. Even at 20/60/20, modeled CAGR is 10.9%. The investment and utilization risks remain open.",
+                "Replacing reported EPS with vendor trailing $2.84 or forward $2.0767 would discard the verified FY2026 basis. Compare dated FY2027 estimates with Year 1."
+            ],
+            "expected_outcomes": {
+                "high_end_ramp_earns_returns": 0.2,
+                "investment_digestion_and_gradual_recovery": 0.5,
+                "capital_intensity_outruns_mask_economics": 0.3
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/PLAB.md"
         }
     ],
     "guidance_history": [
