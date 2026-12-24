@@ -87,7 +87,7 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
     - Temu:
         - Currently negative unit economics (shipping, subsidies, marketing).
         - Goal is to move towards breakeven via higher repeat purchase, better logistics, and higher merchant monetization.
-        - **Author underwriting, not company guidance:** roughly RMB 100B cumulative investment through a 2027 breakeven, followed by average annual profit of US$5B in 2028–2030 (low early, high later) and cumulative payback by 2030. The SHEIN comparison supports investigating structurally attractive cross-border margins, but no verified SHEIN segment accounts establish that Temu’s margin will exceed the domestic main site’s.
+        - The older 2030 recovery thesis is an upside test. See §4 for the revised cumulative cash bridge.
         - **Merchant economics are not platform economics:** one raw-research merchant allocates roughly `12%` of semi-managed GMV to advertising (potentially `12.5%` in 2027), with paid orders at `45%` versus `55%` natural. Semi-managed fulfillment can raise delivery speed and price realization, but shifts inventory, returns, and customer-acquisition costs to merchants; rising merchant ad load is not automatically sustainable platform take-rate expansion.
     - Duoduo Grocery:
         - Treat GMV/share gains as traffic and retention benefits until contribution profit after picking, time-sensitive fulfillment, spoilage, and subsidies is demonstrated. Low gross-margin food/staples economics mean category leadership alone does not establish value creation.
@@ -147,7 +147,7 @@ Valuation-relevant context (as of thesis initiation): large net cash position; E
 #### Three-business operating ladder (author underwriting, 2026-12-23)
 
 - **Domestic main site — present compounding base:** Annual market-share gains of `1–2pp` toward an eventual `~40%` share are estimated to contribute `3%–5%` growth; adding roughly `2%` industry growth produces a `5%–7%` long-term main-site growth range. This depends on operating quality, not an assumption that price wars can permanently buy share.
-- **Temu — middle-term profit-recovery layer:** The research assumption is roughly `RMB 100B` of cumulative investment, `2027` breakeven, then average annual profit of `US$5B` in `2028–2030`, low early and high later, recovering the earlier investment by `2030`. This layer is estimated to add roughly `5%` to revenue growth and `7%` to profit growth, while semi-managed substitution for full-managed fulfillment changes gross-versus-net revenue comparability.
+- **Temu recovery:** Separate operating breakeven in 2028 from cash breakeven in 2029 and potential investment recovery in 2035.
 - **Xinpinmu — long-duration private-label option:** Allow five years of supply-chain and self-operated brand development before requiring material profit. Costco, Walmart, ALDI, and Pangdonglai demonstrate the strategic value of private labels in retail generally, but they do not prove PDD can reproduce that model online; successful execution would be a slow, operationally intensive path toward an online Costco rather than a near-term earnings input.
 - **Consolidated bridge:** Starting from the author's estimated `US$19B–20B` domestic main-site operating profit, the three layers support `10%–12%` revenue growth and `12%–15%` operating-profit growth over a sustained period. These are underwriting ranges, not reported segment figures or company guidance; the model converts them conservatively into Base near-term/fade EPS growth of `13.5% / 12.0%`, after tax, dilution, Xinpinmu drag, and no buyback support.
 
@@ -207,146 +207,101 @@ This section documents how I choose the JSON `scenarios` block and why.
 
 ### 4.1 Shared baseline assumptions
 
-- Starting EPS & PE: pipeline-owned in `data/analysis/PDD.json` (`market` block; see §1.3).
-- Time horizon: 5 years (aligned with `data/analysis/PDD.json` `model.preferences.horizon`).
-- Balance sheet / share count:
-    - Zero financial debt and net cash position remain intact throughout; modest ~0.5%–1% annual SBC share creep unless buybacks begin.
-- Macro / regime assumptions:
-    - China consumption growth remains subdued; domestic value positioning continues taking relative share.
-    - US and EU de minimis exemptions remain permanently abolished; Temu must operate through bulk commercial import and local/semi-managed fulfillment under ongoing DSA compliance oversight.
-    - Elevated US-China strategic rivalry persists without full trade embargo or forced ADR delisting.
+**What has to work.** Domestic fees fund the investment cycle. Temu needs repeat orders and cheaper fulfillment to offset falling revenue per unit of GMV. The new inventory business consumes capital even as losses narrow. A high exit value requires that shareholders eventually benefit from retained earnings.
 
----
+#### Operating reconstruction
 
-#### Service-line cross-check for FY2031
+Analyst allocations in RMB billions except rates and per-ADS figures. [Q3 statements](https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial) report services across the group. Geography, gross merchandise value (GMV), take rates and individual business profits below are estimates. Grocery stays in domestic. Incremental principal sales only enter the last segment, removing those orders from marketplace fees. Check principal versus agent accounting before interpreting growth.
 
-[PDD's Q3 release](https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial) reports nine-month marketing and transaction revenue of RMB167.392B and RMB159.536B. Apply analyst growth assumptions of +10% and −10% to the [prior Q4](https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-fourth-quarter-2025-and-fiscal-year-2025) figures of RMB60.0101B and RMB63.9021B. At a fixed RMB6.7045 per dollar this yields FY2026 estimates of US$34.81B and US$32.37B. Both lines cover the group. Neither identifies Temu's take rate.
+| Fiscal December                |  2026E |   2027 |   2028 |   2029 |   2030 |   2031 |
+| ------------------------------ | -----: | -----: | -----: | -----: | -----: | -----: |
+| Domestic GMV                   |   4500 |   4800 |   5080 |   5330 |   5560 |   5780 |
+| Fees and advertising / GMV (%) |    6.2 |    6.2 |   6.25 |    6.3 |    6.3 |    6.3 |
+| Domestic revenue               |    279 |  297.6 |  317.5 | 335.79 | 350.28 | 364.14 |
+| Domestic operating margin (%)  |     45 |   44.5 |     44 |   43.5 |     43 |   42.5 |
+| Temu GMV                       |    690 |    800 |    908 |   1010 |   1100 |   1180 |
+| Temu revenue / GMV (%)         |     25 |   24.1 |   23.5 |     23 |   22.7 |   22.5 |
+| Temu revenue                   |  172.5 |  192.8 | 213.38 |  232.3 |  249.7 |  265.5 |
+| Temu operating margin (%)      |     −8 |     −4 |      0 |      4 |      7 |      9 |
+| First-party revenue            |      4 |      8 |     13 |     19 |     26 |     34 |
+| First-party operating cost     |      8 |   12.8 |  17.55 |  22.42 |  27.56 |  33.32 |
+| Group revenue                  |  455.5 |  498.4 | 543.88 | 587.09 | 625.98 | 663.64 |
+| Operating profit               | 107.75 | 119.92 | 135.15 | 151.94 | 166.54 | 179.33 |
+| Operating margin (%)           |   23.7 |   24.1 |   24.8 |   25.9 |   26.6 |   27.0 |
+| Net profit                     |  96.68 | 111.94 | 124.12 | 137.55 | 149.23 | 159.47 |
+| Diluted ADS (millions)         |   1475 |   1480 |   1485 |   1490 |   1495 |   1500 |
+| Operating EPS (USD)            |   8.72 |   9.67 |  10.86 |  12.17 |  13.29 |  14.27 |
+| Depreciation                   |      2 |      3 |      5 |      7 |      8 |      9 |
+| Working capital use            |      3 |      5 |      6 |      6 |      5 |      4 |
+| Operating cash flow            | 101.68 | 115.94 | 129.12 | 144.55 | 158.23 | 170.47 |
+| Capex                          |      8 |     10 |     11 |     11 |     10 |     10 |
+| FCF                            |  93.68 | 105.94 | 118.12 | 133.55 | 148.23 | 160.47 |
+| Operating owner cash           |   77.2 |  83.94 |  96.12 | 111.55 | 126.23 | 138.47 |
 
-| Five years from FY2026E | Marketing CAGR | Transaction CAGR | FY2031 revenue (US$B) | Net margin | Diluted ADS (M) | EPS (US$/ADS) |
-| ----------------------- | -------------: | ---------------: | --------------------: | ---------: | --------------: | ------------: |
-| Bull                    |            10% |              16% |                124.06 |        24% |           1,500 |         19.85 |
-| Base                    |             8% |              12% |                108.21 |        23% |           1,510 |         16.48 |
-| Bear                    |             3% |               0% |                 72.73 |      20.5% |           1,550 |          9.62 |
+**Service-line check.** Nine months of marketing 167.392 plus [prior Q4](https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-fourth-quarter-2025-and-fiscal-year-2025) 60.01 growing 10% gives 233.40, or 5.19% of assumed domestic GMV. The remaining domestic 45.60 plus Temu and first-party sales imply transactions/other 222.10, leaving 62.56 for Q4 versus 63.90 last year. FY2031 at a 5.25% ad rate gives 303.45 and residual 360.19. The domestic denominator is a scale assumption. A 10% lower GMV needs 6.89% monetization for identical opening sales. Mature share gains slow to 4% with rising merchant support. Holding 2031 volume fixed, losing 50 bp costs 28.9 of revenue before offsets.
 
-Base assumes domestic advertising slows from Q3's 12% growth and transaction revenue recovers more slowly than projected Temu GMV as merchants take on fulfillment. A 23% net margin requires improvement from 21.2% in the first nine months. Bull adds operating leverage and repeat orders. Bear assumes flat transaction revenue, higher subsidy costs and greater dilution. A deeper margin squeeze to 18% would reduce Bear EPS to US$8.45. All three allow for issuance from Q3's 1,474.25M diluted ADS equivalent. Revisit Base if FY2027 transaction growth falls short of 10%, then check domestic activity and any change in gross versus net reporting before attributing a miss to Temu.
+**Cost test.** Percent of GMV in fiscal order. Domestic fulfillment, payments and service cost 1.20% throughout. Promotions rise from 1.40% in 0.04 point steps to 1.60%. Other costs including acquisition and R&D take the remaining 0.80–0.85%. That allows only modest leverage. [PDD's first-party commitment](https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-first-quarter-2026-unaudited-financial) warrants a separate loss budget. At 20% merchandise gross margin the new business has 6.12 for overhead and fulfillment by 2031. A five-point sourcing miss costs 1.7.
 
-### 4.2 Bull Case – Growth Re-Acceleration OR Capital Return Unlock
+| Temu cost per RMB100 GMV              | 2026E |   2027 | 2028 | 2029 |  2030 |  2031 |
+| ------------------------------------- | ----: | -----: | ---: | ---: | ----: | ----: |
+| Fulfillment, duties absorbed, refunds |    14 |   13.5 |   13 | 12.5 |  12.2 |    12 |
+| Acquisition                           |     6 |    5.4 |  4.8 |  4.3 |     4 |   3.7 |
+| Subsidies                             |     4 |    3.7 |  3.2 |  2.9 |  2.65 |   2.4 |
+| Payments, compliance and overhead     |     3 |  2.464 |  2.5 | 2.38 | 2.261 | 2.375 |
+| Operating profit                      |    −2 | −0.964 |    0 | 0.92 | 1.589 | 2.025 |
+
+At RMB250 per order and one new payer per five orders, acquisition spend implies CAC of RMB75/67.5/60/53.75/50/46.25. This is a repeat-order requirement, not disclosed customer data. With unchanged acquisition intensity terminal profit disappears. FY2026 Temu acquisition and subsidies of 69 plus domestic promotions of 63 alone exceed nine-month group marketing of 88.737 by 43.26. Some incentives must reduce revenue or sit in cost of sales, or Q4 marketing would jump. Treat these as economic allocations within total cost and never subtract them again.
+
+**Regional stress.** The tracker implies ~32% US GMV. Assume 30% Europe and 38% elsewhere. Illustrative mature operating contributions of 3%, 1% and 2% of GMV blend to 2.02%. [US low-value relief suspension](https://public-inspection.federalregister.gov/2026-21600.pdf) favors bulk imports but leaves origin and product tariffs. At a US$40 basket, 50% customs value and 20 incremental duty points, absorbing a quarter costs US$1 or 250 bp. [EU interim duty](https://data.consilium.europa.eu/doc/document/ST-16804-2025-INIT/EN/pdf) at €3 for one covered category on a €30 basket costs 10% before pass-through. Even 20% absorption erases the assumed European contribution on exposed orders. Do not extend the temporary rate mechanically beyond 2028. Local inventory transfers freight and obsolescence to sellers who demand lower fees. [DSA enforcement](https://digital-strategy.ec.europa.eu/en/news/commission-fines-temu-eu200-million-breaching-digital-services-act) also requires product controls. In lower-ticket markets a RMB5 incremental delivery cost on RMB150 wipes out 333 bp. Verify paid retention and returns by region before crediting MAU.
+
+**Payback.** Treat the earlier RMB100B loss pool through 2027 as a stress assumption. Break-even EBIT in 2028 still burns 3.6 of owner cash. Annual 2029–31 owner flows of 4.43/11.88/17.62 recover only 30.33 net from 2028. Flat subsequent cash implies recovery in 2035, versus 2033/2038 for 50/150 opening pools. No separate deduction for sunk spend. The [20-F](https://www.sec.gov/Archives/edgar/data/1737806/000110465926050727/pdd-20251231x20f.htm) geography includes other activities.
+
+#### Earnings and cash bridge
+
+Q3 diluted ordinary shares of 5,897M divided by four give 1,474.25M ADS. Hold RMB6.7045/USD fixed for comparison. At 7.4, dollar values fall 9.4%. FY2026 starts with nine-month net income 69.27 and EBIT 78.494. Add 80% of incremental EBIT plus 80% of assumed Q4 treasury income of 5. Keep the nine-month other loss of 9.5 in reported earnings. From 2027 assume treasury income of 20 and 20% tax versus nine-month 16.777 on 86.145 pretax. A 25% rate removes 8.97 from 2031 operating earnings. Scenario EPS removes all nonoperating results and taxes EBIT at 20%, retaining SBC. Compare automatic checkpoints to this operating basis separately from reported EPS.
+
+OCF adds annual SBC of 6 (nine months 4.31) and depreciation to net profit less working capital. Net PP&E/software rose 1.306 to 6.352, constraining the opening capex estimate without identifying gross purchases. Working capital assumes 60 days on incremental first-party merchandise cost, with the balance for prepayments, returns and slower settlements. No financing inflow, assumed buybacks or recurring merchant float release. Operating owner cash excludes treasury income and SBC add-back. Allocate capex less depreciation plus working capital 20/30/50 to domestic/Temu/first-party. The diluted share path covers existing awards and residual issuance. If the same grants explain all future dilution, fixing shares at 1,475M increases Base value 1.7%.
+
+**Cash access.** Q3 cash 125.518 plus short investments 329.862 gives 455.380. Restricted balances of 82.197 only offset corresponding settlement liabilities. Reserve all remaining current claims of 126.720, including the uncovered portion of merchant balances. This leaves 328.660 before jurisdictional restrictions. Do not add 115.747 of mixed other noncurrent assets without evidence of realizable proceeds. At 50% recovery alongside the main pool they would add about US$3.69 per ADS today. Leases run through operations. A parent claim via VIE contracts cannot guarantee remittance.
+
+**Exit method.** Nominal USD hurdle 11.5% assumes 4% long-run risk-free plus 7.5 points for equity and business variability. The separate portfolio hurdle stays 12%. Apply no additional country premium. Accumulate the opening balance and end-year operating owner cash at 2% net through FY2031. Use a single terminal distribution-equivalent value for this stock. Capitalize only subsequent operating cash at (1+g)/(11.5%−g). Base domestic cash of 122.81 grows 2.5%, Temu 17.62 grows 3%, and first-party cash normalizes to 0.544 at zero growth as expansion stops. The resulting operating value of 1,616.84 plus accumulated cash of 939.01 divides by operating earnings of 143.47. The embedded recovery of retained funds is a material assumption given negligible nine-month financing flows. Distribution need not occur if reinvestment earns the hurdle.
+
+**Outside view.** [eBay FY2025 continuing operations](https://investors.ebayinc.com/investor-news/press-release-details/2026/eBay-Inc--Reports-Fourth-Quarter-and-Full-Year-2025-Results/default.aspx) generated 1.484 FCF on 11.1 sales and 1.996 earnings. At 74% conversion and 2.5% growth this supports 8.5× operating earnings on the same hurdle. PDD's mature domestic margin requires lower logistics exposure and higher ad mix. The 20-F shows operating cash/sales of 38%, 31% and 25% over 2023–25. Declining conversion and rising capital needs argue against extrapolating the peak.
+
+The 55% center assumes domestic persistence with international costs improving gradually. One of those three years had OCF below 30% of sales and two had overseas pretax losses. These overlapping observations are a weak prior. I assign 25% to a joint domestic squeeze and prolonged retention given Q3 cost discipline, and 20% to exceptional repeat economics requiring both higher take and lower cost. These are subjective joint weights. Customs already affects unit costs. Bear adds subsidy competition and a longer delay, with no second blanket VIE haircut. A complete loss of the legal claim sits outside all three states.
+
+### 4.2 Bull Case
 
 - JSON mapping:
-    - `prob`: 0.17
-    - `growth.epsCagr`: 0.15
-    - `valuation.exitPe`: 14.4
+    - `prob`: 0.2
+    - `growth.epsCagr`: 0.17448
+    - `valuation.exitPe`: 17.99
+- EPS CAGR rationale (17.448%):
+    - Domestic 6300 at 6.5%, Temu 1490 at 24%, first-party 45. Margins of 46/14/6% require repeat demand and better ad yields. First two years compound at 17.332% to reach US$12 per ADS. The next three years reach US$19.44 on 1480M diluted ADS.
+- Exit PE rationale (17.99×):
+    - 96% conversion and 3.5% growth require durable ad share and distribution density. Operating value 2395.91 plus accessible funds 1074.5 divided by after-tax EBIT 192.9072. Apply the same conversion to annual earnings with linear share issuance to build retained funds.
 
-#### 4.2.1 Narrative (world description)
-
-- Two **`OR` paths** (not conjunctive `AND`) reach the `~$279` FY2031 terminal-value bucket:
-    - **Path A (three-business execution, `$0` dividend required):** Pinduoduo compounds through domestic share gains, Temu achieves the author's 2027 breakeven and 2028–2030 payback ramp, and Xinpinmu losses remain controlled, lifting consolidated EPS CAGR to the top of the author's range at `~15%` and `~14×`.
-    - **Path B (`~12%+` growth + capital-return unlock):** Growth stays solid and management initiates Cayman-funded buybacks or dividends over the 5-year horizon, re-rating cash credit `h → 0.85+` toward `~15.2×–17.0×` headline exit P/E to clear `$279` _(note: Base 2-stage path `13.5%×2y + 12.0%×3y` @ `14.4×` = `~$236.38` upper Base, not `$279`)_.
-
-#### 4.2.2 Key assumptions
-
-- Revenue / volume:
-    - Consolidated revenue re-accelerates to low-double-digit CAGR after lapping the 2026 US/EU customs shock.
-- Margin structure:
-    - Consolidated operating margin stabilizes in the mid-to-high 20s as S&M discipline holds and Temu moves past peak compliance/fulfillment drag.
-- Capital allocation:
-    - **Path A:** Retains cash with `$0` dividend/buyback while reinvesting in domestic ads/Temu/Xinpinmu growth; **Path B:** deploys a portion of annual OCF into Cayman-funded buybacks or dividends to unlock cash credit.
-
-#### 4.2.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (15%):
-    - Under **Path A**, the high end of the author's `12%–15%` operating-profit range, HNTE continuity, and controlled Xinpinmu losses reach `~$279` without buybacks; under **Path B**, `~12%+` EPS growth paired with buyback accretion and cash re-rating (`~15.2×–17.0×` headline P/E) reaches the same outcome bucket.
-- Exit PE rationale (14.4×):
-    - Reflects ~10.4× ex-cash operating P/E plus haircutted net cash credit; posterior moderated from 15× to 14.4× (`14.39×` exact) reflecting FY2025 Form 20-F Note 18 PRC dividend restrictions and 3-year RMB 100B `新拼姆` reinvestment.
-
-#### 4.2.4 Evidence & supporting material (Bull)
-
-- Company:
-    - Q3 2026 Online Marketing grew +12.1% YoY (while Alibaba China e-commerce fell -5% YoY) and GAAP operating margin jumped to 28.8% on disciplined S&M spend.
-    - Massive cash generation (RMB 85.1B 9M 2026 OCF) with zero debt gives ample capacity to initiate buybacks whenever management chooses.
-- Links / files:
-    - `docs/research/tickers/pdd-2026q3-earnings.md`
-    - `data/analysis/PDD.evidence.jsonl`
-
----
-
-### 4.3 Base Case – Three-Business Ladder, Temu Payback, Haircutted Cash Anchor
+### 4.3 Base Case
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.12
-    - `valuation.exitPe`: 11.4
+    - `growth.epsCagr`: 0.0952
+    - `valuation.exitPe`: 17.815
+- EPS CAGR rationale (9.520%):
+    - The annual table requires 2028 Temu breakeven and slowing domestic volume. First two years compound at 11.617% to reach US$10.86 per ADS. The next three years reach US$14.27 on 1500M diluted ADS.
+- Exit PE rationale (17.815×):
+    - The segment perpetuities above imply 11.27× operations and 6.55× accumulated funds. Operating value 1616.84 plus accessible funds 939.01 divided by after-tax EBIT 143.4676. See annual cash bridge above.
 
-#### 4.3.1 Narrative (world description)
-
-- Pinduoduo remains China's most efficient value-commerce platform, taking incremental share in a sluggish macro and compounding the domestic main site at `5%–7%` through share gains plus industry growth.
-- Temu survives US/EU customs reforms via semi-managed local fulfillment and follows the author's assumed path from `2027` breakeven to `2028–2030` cumulative payback, becoming a meaningful middle-term profit contributor rather than remaining permanently near breakeven.
-- Xinpinmu receives a five-year investment window before material profit is required. Effective tax rate drifts slightly higher (high teens to ~20%–21%) and capital return remains absent or token, capping valuation re-rating near peer China internet multiples plus haircutted net-cash backing.
-
-#### 4.3.2 Key assumptions
-
-- Revenue / volume:
-    - Consolidated revenue compounds at `10%–12%`: domestic main-site `5%–7%` plus Temu's estimated `~5%` group growth contribution. Reported growth can diverge as semi-managed fulfillment changes gross-versus-net revenue recognition.
-- Margin structure:
-    - Consolidated operating profit compounds at `12%–15%`, with Temu moving from loss to a `US$5B` average annual profit contribution in `2028–2030`; Xinpinmu remains an investment drag before its five-year proof point.
-    - The possibility of Temu margins exceeding domestic main-site margins is upside supported only by an unverified SHEIN analogy, not a separately modeled fact.
-- Capital allocation:
-    - Cash continues accumulating onshore/in VIE with minimal or very late capital return.
-
-#### 4.3.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (12%):
-    - Base adopts the low end of the author's `12%–15%` operating-profit range after higher ETR, modest capex/depreciation, SBC dilution, Xinpinmu reinvestment, lower deposit yields, and zero buyback support. Near-term EPS growth is `13.5%` (range midpoint), fading to `12.0%` thereafter. This replaces the prior `12.44% / 8.6%` path as a **genuine author thesis change**: the earlier fade underweighted the explicit domestic-share → Temu-payback → Xinpinmu-option ladder. It is not a backward calibration correction, so no valuation restatement is required.
-    - Cross-holding sanity check: Base `12%` exceeds `VT 5%` and `GOOG 10%` but stays below `ANET 15%`; Bull `15%` matches `GOOG 15%` and remains below `ANET 24%`. PDD retains a much lower `11.4×` Base exit P/E and `28%` Bear weight, so the growth upgrade does not relax its regulatory, VIE, or capital-return discount.
-- Exit PE rationale (11.4×):
-    - Conjugate posterior (`12.0× ± 2.0×` prior updated with Dec 18 zero-return AGM [shared governance event, do not triple-weight], 3-year RMB 100B reinvestment commitment, and HK dual-listing deferral -> `11.41× ± 1.56×`, adopted `11.4×`), aligned near H-model parity (`12.3×`) and ~8× ex-cash operating P/E plus heavily haircutted net-cash credit.
-
-#### 4.3.4 Evidence & supporting material (Base)
-
-- Company:
-    - 9M 2026 revenue grew +6.2% YoY with GAAP operating profit +17.3% YoY and OCF +2.8% YoY, while 9M net income fell -7.4% YoY on non-operating losses and higher ETR.
-- Links / files:
-    - `docs/research/tickers/pdd-2026q3-earnings.md`
-    - `data/analysis/PDD.evidence.jsonl`
-
----
-
-### 4.4 Bear Case – Regulatory Pincer, Top-Line Stagnation, Deep Cash-Haircut Floor
+### 4.4 Bear Case
 
 - JSON mapping:
-    - `prob`: 0.28
-    - `growth.epsCagr`: 0.007
-    - `valuation.exitPe`: 8.5
-
-#### 4.4.1 Narrative (world description)
-
-- Q3 2026's revenue stall (+0.06% YoY) proves structural rather than transient: EU's stacking €3 duty + €2 handling fee and DSA Article 35 enforcement shrink Temu's European footprint while local-to-local fails to earn positive unit economics in the US.
-- Domestic competition forces S&M back above 28% of revenue to defend traffic, compressing operating margins back toward or below 20%.
-- Non-renewal of core PRC 15% HNTE tax certificates lifts ETR toward 22%–25%, while management continues hoarding cash in the VIE with zero shareholder return — capping the combined operating core plus heavily haircutted net cash at a single-digit multiple.
-
-#### 4.4.2 Key assumptions
-
-- Revenue / volume:
-    - Consolidated revenue flat to slightly negative over the next 2–3 years before stabilizing at low-single-digit nominal growth.
-- Margin structure:
-    - Operating margin compresses to the high teens; elevated ETR and repeat regulatory/compliance costs erode net earnings, keeping 5-year EPS roughly flat.
-- Capital allocation:
-    - Zero buybacks or dividends; rising capex and cash trapped onshore earn declining yields with minimal attribution to ADR holders.
-
-#### 4.4.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (0.7%):
-    - Conjugate posterior (`0.0% ± 3.0%` prior updated with widened `SE = 0.05` pending FY2026 20-F audit of cash Xiong'an/Shanghai office buys and GAAP depreciation drag -> `0.66% ± 2.57%`, adopted `0.7%`), capturing severe margin reversion and ETR step-up offset by interest income and domestic scale.
-- Exit PE rationale (8.5×):
-    - Values the operating core at a deep single-digit trough multiple plus heavily haircutted net cash without implying negative operating equity value.
-
-#### 4.4.4 Evidence & supporting material (Bear)
-
-- Company:
-    - Q3 2026 Transaction Services plunged -11.7% YoY; FY2025 Non-PRC pre-tax profit swung to -RMB 6.12B loss; Nov 17 EC DSA Art. 35 preliminary breach notice; Cayman HoldCo held RMB 45.99M cash vs RMB 232.57B in VIE at YE2025.
-- Links / files:
-    - `docs/research/tickers/pdd-2026q3-earnings.md`
-    - `data/analysis/PDD.evidence.jsonl`
+    - `prob`: 0.25
+    - `growth.epsCagr`: 0.01114
+    - `valuation.exitPe`: 12.109
+- EPS CAGR rationale (1.114%):
+    - Domestic 4800 at 5.6%, Temu 830 at 21%, first-party 17. Margins of 36/−3/−25% reflect competitive spend and underutilization. First two years compound at -13.646% to reach US$6.5 per ADS. The next three years reach US$6.72 on 1550M diluted ADS.
+- Exit PE rationale (12.109×):
+    - 85% cash conversion and 1% growth. Discount 669.10 of accumulated funds for ten extra years at (1.02/1.115)^10. This is a delay on the stock only. Operating value 570.951 plus accessible funds 274.63 divided by after-tax EBIT 69.8312. Apply the same conversion to annual earnings with linear share issuance to build retained funds.
 
 #### 4.4.5 Tail risks beyond modeled Bear
 
@@ -366,9 +321,9 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 - Target (hurdle) CAGR: 12%
 
 - Commentary:
-    - Under the calibrated 5-year three-state scenarios (Bull 17% / Base 55% / Bear 28%), expected return moves closer to the 12% hurdle — crediting Pinduoduo's resilient domestic cash flows and haircutted net cash balance rather than valuing net cash at zero, while preserving an explicit VIE/governance and US/EU customs discount.
+    - Review cash access separately from profitability. The high model sizing assumes continued legal access to the business.
     - Risk comes primarily from exogenous trade/regulatory policy, tax-rate renewal, and governance/capital-allocation opacity rather than financial leverage.
-    - **Author's long-term EPS floor:** require forward P/E below `15×`, probability above `50%` of five-year EPS CAGR of at least `7%`, and probability above `95%` that FY2031 EPS exceeds today's level; EPS and per-share FCF are expected to remain close over time. The existing scenarios satisfy the first two conditions, while all three modeled EPS paths are non-negative and unmodeled tail risks prevent treating the last threshold as a mathematically verified probability. This is a portfolio guardrail, not a reason to change growth, probabilities, or exit multiples.
+    - **Author's long-term EPS floor:** require forward P/E below `15×`, probability above `50%` of five-year EPS CAGR of at least `7%`, and probability above `95%` that FY2031 EPS exceeds today's level; EPS and per-share FCF are expected to remain close over time. The existing scenarios satisfy the first two conditions, while the Bear path loses earnings and unmodeled tail risks prevent treating the last threshold as a mathematically verified probability. This is a portfolio guardrail, not a reason to change growth, probabilities, or exit multiples.
 
 ---
 
@@ -463,6 +418,14 @@ Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
 - Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-24 – Independent operating and cash review
+
+- Registered FY2026–30 after FY2025, separately rolling FY2027–31 for the five-year holding period. The first automatic checkpoint is one fiscal year later than the first filing forecast. Smoothing moves FY2027 operating EPS from $9.67 to $9.73. The original $140.61 cash-flow proxy includes interest and SBC add-backs. Its $106.88 outside view inherits eBay's 13.37% cash margin and 6.6% buyback-driven share decline because FY2024 is missing from the archive. Neither is a shareholder SOTP. The provisional $156.11 immediate cash-flow DCF assumed interim reinvestment at the hurdle. Accumulating at 2% and allowing dilution gives $147.47, comprising $114.85 domestic, $13.47 Temu, −$1.79 first-party and $20.94 opening excess funds. All are USD per ADS.
+- At $89.90, the FY2031 cash stock contributes $54.18 today. Ten additional years of retention cost about $31.94. Removing that entire stock leaves $93.29 of operations. A 5% independent total-loss stress costs $7.37 on Base alone. Apply it separately, never alongside another full seizure charge. Reverse DCF at 2.5% growth needs about RMB54B terminal annual cash with modeled accumulated balances or RMB137B with none. The first test holds interim results fixed. A low headline multiple can reflect entirely rational doubts about cash access.
+- [Public annual table](https://www.finanzen.net/schaetzungen/pdd) in CNY, using the populated FY2026 column only. FY2026–29 revenue 449.57/479.91/514.85/541.72 versus our +1.3/+3.9/+5.6/+8.4%. Reported ADS EPS 67.68/81.48/91.38/84.90 versus 65.54/75.63/83.58/92.32. We allow more first-party expense early and stronger repeat economics later. FCF 109.28/124.15/139.16/123.76 versus our −14.3/−14.7/−15.2/+7.9%. Reject FY2026 FCF above OCF 108.60. FY2027–28 OCF trails by 17.23/19.68 and capex exceeds implied spending by 0.99/1.37. FY2029 lacks OCF and FY2030 is absent. No validated five-year analyst DCF or scored pairs.
+- Vendor FY2026/27 sales of $67.22B/$72.15B imply 7.34% growth between estimates. FY2026 growth of 4.18% fails against translated FY2025 sales of $61.75B, so exclude the combined proxy. Forecast EPS $10.75/$12.59 lacks a verified accounting basis. The automatic 44.7% compares $12.61 forward with $8.72 operating. It cannot establish growth. Adding $1.61 treasury and $0.60 SBC to annual FY2027 operating $9.67 still leaves $0.71 unexplained. The corrected historical 10.12× median applies to total earnings, whereas the new 17.815× includes 6.55 turns of accumulated assets on operating earnings alone.
+- Portfolio snapshot at $89.90. Mean-wealth CAGR 20.68%, scaled Kelly 35%, hurdle value $130.55 and benchmark value $167.92. The 18.1% position exceeds the 15% cap. Flag a 3.1 point reduction for human review. No trade. Recheck FY2026 cash conversion, access and the new earnings basis by 2027-03-31.
 
 #### 2026-12-24 – Temu growth, merchant productivity and consolidated earnings
 

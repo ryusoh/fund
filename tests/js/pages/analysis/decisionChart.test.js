@@ -137,7 +137,27 @@ function makeStubCanvas(width = 672, height = 192, { withGradients = false } = {
 
 describe('decisionChart (WO4)', () => {
     it('selects all three modes and preserves geometric continuity at TODAY with PDD cache EPS', () => {
-        const pdd = loadJson('data/analysis/PDD.json');
+        // This corridor requires historical and projected EPS on the same basis.
+        const pdd = {
+            symbol: 'PDD',
+            market: { price: 85.56, eps: 10.1340807, dividendYield: 0 },
+            model: {
+                preferences: {
+                    horizon: 5,
+                    targetCagr: 0.12,
+                    benchmark: { type: 'annualReturn', value: 0.065 },
+                    kellyScale: 0.35,
+                    overrides: {},
+                },
+            },
+            risk: { volatility: 0.4 },
+            position: { constraints: { minWeight: 0, maxWeight: 0.15 } },
+            scenarios: [
+                { id: 'bull', prob: 0.2, growth: { epsCagr: 0.15 }, valuation: { exitPe: 15 } },
+                { id: 'base', prob: 0.5, growth: { epsCagr: 0.1 }, valuation: { exitPe: 12 } },
+                { id: 'bear', prob: 0.3, growth: { epsCagr: 0 }, valuation: { exitPe: 8 } },
+            ],
+        };
         const pddHistory = {
             symbol: 'PDD',
             priceBasis: 'rawClose',
