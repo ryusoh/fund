@@ -58,8 +58,8 @@ Recheck eligibility and repeat the preview with `--apply`. This moves ignored
 paths into the shared Git directory under `fund-agents/archive/`. Handoff
 mode also archives and reverses the verified patch. A failed final check can
 leave evidence in the archive and the checkout registered. Inspect both before
-retrying. Handoffs and registry history remain. Recheck the exact local branch tip and use only
-`git branch -d` for local cleanup. Keep branches Git refuses to delete.
+retrying. Handoffs and registry history remain. Recheck the exact local tip before `git branch -d`. On refusal,
+keep the branch unless the coordinator squash procedure below applies.
 Never delete remote branches during automatic cleanup.
 
 ### Reconcile reservations
@@ -119,9 +119,28 @@ git branch -d <branch>
 git push origin --delete <branch>                               # if remote exists
 ```
 
-Respect hook failures. Bypassing a hook requires explicit user approval. For squash-merged
-local branches where `-d` refuses, confirm `git diff origin/main...<branch> --stat`
-is empty or superseded on `main`, then use `git branch -D <branch>`.
+Respect hook failures. Bypassing a hook requires explicit user approval.
+
+### Verified coordinator squashes
+
+After normal local deletion refuses a squash, confirm ownership and the merged
+PR's exact head branch, head SHA, main target and squash SHA on GitHub.
+Check for holds, protected branches, active writers and open or stacked PRs.
+Only proceed for this task's idle, unregistered `codex/` topic after removing
+its verified worktree. Preserve uncertain branches and respect any explicit
+restriction on removing them.
+
+```bash
+python3 -m scripts.agents.squash_topic "$BRANCH" --pr "$PR" --head "$HEAD_SHA" --squash "$SQUASH_SHA"
+```
+
+Review the preview, recheck eligibility and repeat with the same pins and
+`--apply`. The command requires synchronized main, an absent remote topic,
+the pinned upstream PR head and exact single-commit replay. One local
+transaction verifies both main refs, archives the original commit under
+`refs/fund/archive/` and removes only the pinned topic ref. Keep the printed
+recovery command. Branch configuration stays local. On any refusal, preserve
+the branch. Never substitute an unconditional deletion.
 
 ## 3. Audit unmerged buckets
 
