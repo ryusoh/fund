@@ -66,6 +66,57 @@ def _weight(
     return min(upper, max(0.5, lower))
 
 
+def _loss_fit(origins: Row, history: list[Row], group: str, metric: str, today: date) -> Row:
+    """Compare blends with equal weighting on the frozen base sales per share scale."""
+    scores = {r["origin"]: r for r in history if r["observed"][:10] < today.isoformat()}
+    groups: dict[str, list[tuple[float, float | None]]] = {}
+    unresolved = []
+    for record in origins.values():
+        plan = record["snapshot"]
+        if plan["group"] != group or metric not in plan["predictions"]:
+            continue
+        base = plan["base"]
+        # Include even delayed or missing filings after the earliest possible fiscal close.
+        if date.fromisoformat(base["end"]) + timedelta(days=351) >= today:
+            continue
+        values = plan["predictions"][metric]
+        scale = base["revenue"] / base["shares"]
+        control = values[CONTROLS[metric]]
+        spread = (values["adaptive"] - control) / scale
+        score = scores.get(record["digest"])
+        target = None
+        if score and metric in score:
+            target = (score["actual"][metric] * score["splitFactor"] - control) / scale
+        else:
+            unresolved.append(record["digest"])
+        groups.setdefault(plan["symbol"], []).append((spread, target))
+
+    best, share = 0.0, 0.5
+    if len(groups) > 1:
+        for weight in (0.25, 0.75, 0.0, 1.0):
+            gains = [
+                statistics.mean(
+                    (
+                        abs(0.5 * spread - target) - abs(weight * spread - target)
+                        if target is not None
+                        else -abs((weight - 0.5) * spread)
+                    )
+                    for spread, target in pairs
+                )
+                for pairs in groups.values()
+            ]
+            # Require improvement even after dropping the most favorable issuer.
+            floor = (math.fsum(gains) - max(gains)) / (len(gains) - 1)
+            if floor > best + 1e-12:
+                best, share = floor, weight
+    return {
+        "share": share,
+        "worstGain": best,
+        "issuerCount": len(groups),
+        "unresolved": sorted(unresolved),
+    }
+
+
 def _issue(
     symbol: str, item: Row, now: datetime, history: list[Row], uncertain: list[Row]
 ) -> Row | None:
@@ -235,9 +286,14 @@ def _loss_summary(records: list[Row], scores: Row, gaps: Row, metric: str, compa
                 continue
             candidate, baseline = forecasts["corrected"], forecasts["adaptive"]
         else:
-            candidate = forecasts["blend"]
+            arm = "lossBlend" if comparison.startswith("lossVs") else "blend"
+            if arm == "lossBlend" and arm not in forecasts:
+                continue
+            candidate = forecasts[arm]
             baseline = forecasts[CONTROLS[metric]]
-            if comparison == "blendVsEqual":
+            if comparison == "lossVsBlend":
+                baseline = forecasts["blend"]
+            elif comparison.endswith("VsEqual"):
                 # Match the operations in _issue even when rounding differs by one bit.
                 baseline += 0.5 * (forecasts["adaptive"] - baseline)
         symbol, base = plan["symbol"], plan["base"]
@@ -279,7 +335,14 @@ def _evidence(origins: Row, history: list[Row], gaps: Row) -> Row:
             ]
             result[f"{group}.{metric}"] = {
                 name: _loss_summary(records, scores, gaps, metric, name)
-                for name in ("blendVsControl", "blendVsEqual", "correctedVsAdaptive")
+                for name in (
+                    "blendVsControl",
+                    "blendVsEqual",
+                    "correctedVsAdaptive",
+                    "lossVsControl",
+                    "lossVsEqual",
+                    "lossVsBlend",
+                )
             }
     return result
 
@@ -318,6 +381,7 @@ def advance(state: Path, report: Row, now: datetime) -> Row:
         if "cash" in p["predictions"] and "cash" not in score:
             uncertain.append({**p, "predictions": {"cash": p["predictions"]["cash"]}})
         history.append(score)
+    fits: dict[tuple[str, str], Row] = {}
     excluded = []
     for symbol, item in issuers.items():
         point = item.get("pending")
@@ -327,6 +391,15 @@ def advance(state: Path, report: Row, now: datetime) -> Row:
         if key not in origins:
             new = _issue(symbol, item, now, history, uncertain)
             if new:
+                new["lossFit"] = {}
+                for metric, values in new["predictions"].items():
+                    cohort = (new["group"], metric)
+                    if cohort not in fits:
+                        fits[cohort] = _loss_fit(origins, history, new["group"], metric, now.date())
+                    fit = fits[cohort]
+                    new["lossFit"][metric] = fit
+                    anchor = values[CONTROLS[metric]]
+                    values["lossBlend"] = anchor + fit["share"] * (values["adaptive"] - anchor)
                 origins[key] = _save(state / "origins" / f"{key}.json", new)
             else:
                 excluded.append(symbol)
