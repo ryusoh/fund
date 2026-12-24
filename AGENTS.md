@@ -45,6 +45,10 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   Enroll reviewed nonvisual PRs for automatic merge per
   `docs/agents/parallel-work.md`. Serialize within a repo, test against
   current main and stop on red main gates. Keep deployment separate.
+  After every merge, automatically remove only your task's scratch files
+  and unstaged edits verified byte-for-byte against the merged revision.
+  Preserve unrelated or uncertain work. Fast-forward clean local main,
+  verify Git status and report any blockers before handoff.
   After a merge or when a lease expires, the coordinator checks for
   externally delivered assignments using the reservation procedure in
   `.agents/skills/branch-cleanup/SKILL.md`. Preserve branches and worktrees.
