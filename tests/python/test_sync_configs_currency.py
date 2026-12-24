@@ -345,3 +345,32 @@ class TestConsensusExtraction:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@pytest.mark.parametrize("mean,count", [(20, 12), (9, 12), (11, 0)])
+def test_reject_inconsistent_eps_preserves_independent_sales(mean, count):
+    import pandas as pd
+
+    from scripts.analysis.sync_configs import _build_consensus_period
+
+    tables = {
+        "earnings_estimate": pd.DataFrame(
+            [dict(avg=mean, low=10, high=12, numberOfAnalysts=count, growth=0.5)], index=["0y"]
+        ),
+        "revenue_estimate": pd.DataFrame([dict(avg=100, numberOfAnalysts=9)], index=["0y"]),
+        "eps_trend": pd.DataFrame([{"current": mean, "30daysAgo": 10}], index=["0y"]),
+    }
+    result = _build_consensus_period("0y", tables, "USD", "USD", {})
+    assert result == {"revAvg": 100, "revAnalysts": 9}
+
+
+def test_validate_cached_consensus_offline_is_idempotent():
+    from scripts.analysis.sync_configs import _validate_cached_consensus
+
+    good = {"epsAvg": -1, "epsLow": -2, "epsHigh": -1, "analysts": 8}
+    bad = {"epsLow": 12, "epsHigh": 11, "up7d": 1, "revAvg": 50}
+    market = {"consensus": {"fy0": bad, "fy1": good.copy()}}
+    assert not _validate_cached_consensus({})
+    assert _validate_cached_consensus(market)
+    assert market["consensus"] == {"fy0": {"revAvg": 50}, "fy1": good}
+    assert not _validate_cached_consensus(market)
