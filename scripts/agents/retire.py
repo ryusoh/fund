@@ -17,14 +17,25 @@ from scripts.agents.work_orders import GateItem, TaskState
 RAW_DELTA = ("diff", "--raw", "-z", "--no-abbrev", "--no-renames", "--ignore-submodules=none")
 
 
-def standalone(task: TaskState) -> GateItem:
-    if task.base_branch != "main" or len(task.gates) != 1:
+def standalone(task: TaskState, historical: bool = False) -> GateItem:
+    if len(task.gates) != 1 or (not historical and task.base_branch != "main"):
         raise ValueError("Only standalone main assignments can be retired")
     return task.gates[0]
 
 
-def candidate(task: TaskState) -> GateItem:
-    gate = standalone(task)
+def candidate(repo: Path, task: TaskState, historical: bool) -> GateItem:
+    gate = standalone(task, historical)
+    if historical:
+        if not 0 < gate.expires <= time.time() or gate.pending_check or gate.commit:
+            raise ValueError("Expected an expired, idle handoff")
+        if (
+            task.base_branch != "main"
+            and wt.ref(repo, "refs/heads/" + task.base_branch) != gate.base
+        ):
+            raise ValueError("Stacked base moved")
+        worker = wt.ensure_worker(gate)
+        if wt.common(worker) != wt.common(repo) or wt.ref(worker, "HEAD") != gate.base:
+            raise ValueError("Expected the original linked checkout")
     if gate.status != "REVIEW" or gate.session or gate.checker or not gate.submitted:
         raise ValueError("Expected a submitted host handoff in REVIEW")
     return gate
@@ -69,7 +80,7 @@ def verify_replay(repo: Path, head: str, commit: str) -> None:
         raise ValueError("Merged PR does not match the squash tree")
 
 
-def integration_head(repo: Path, commit: str, pr: int) -> str:
+def integration_head(repo: Path, commit: str, pr: int, historical: bool = False) -> str:
     """Bind coordinator edits to the original single-commit PR on origin."""
     subject = wt.git(repo, "show", "-s", "--format=%s", commit).decode().strip()
     if pr < 1 or not subject.endswith(f"(#{pr})"):
@@ -81,9 +92,20 @@ def integration_head(repo: Path, commit: str, pr: int) -> str:
     head = remote[0]
     if head == commit or len(wt.git(repo, "show", "-s", "--format=%P", head).split()) != 1:
         raise ValueError("A distinct single-parent PR head is required")
-    wt.git(repo, "merge-base", "--is-ancestor", head + "^", commit + "^")
+    if historical:
+        # A stacked parent may have landed by squash. Merging it into the
+        # pre-delivery tree must contribute no content, even outside our scope.
+        parent = commit + "^"
+        if wt.git(repo, "merge-tree", "--write-tree", parent, head + "^") != wt.git(
+            repo, "rev-parse", parent + "^{tree}"
+        ):
+            raise ValueError("Undelivered PR base")
+    else:
+        wt.git(repo, "merge-base", "--is-ancestor", head + "^", commit + "^")
     # Compare paths, modes and complete before/after object IDs, including gitlinks.
     if wt.git(repo, *RAW_DELTA, head + "^", head) != wt.git(repo, *RAW_DELTA, commit + "^", commit):
+        if historical:
+            raise ValueError("Historical delivery requires identical PR and squash deltas")
         paths = ("diff", "--name-status", "-z", "--no-renames", "--ignore-submodules=none")
         if wt.git(repo, *paths, head + "^", head) != wt.git(repo, *paths, commit + "^", commit):
             raise ValueError("Upstream PR paths or change types differ from squash")
@@ -188,10 +210,16 @@ def retire_direct(repo: Path, task: str, commit: str, pr: int, apply: bool, owne
 
 
 def verify(
-    repo: Path, gates: dict[str, GateItem], commit: str, pr: int | None = None
+    repo: Path,
+    gates: dict[str, GateItem],
+    commit: str,
+    pr: int | None = None,
+    historical: bool = False,
 ) -> tuple[str, dict[str, bytes], list[str], str]:
     tip = squash_tip(repo, commit)
-    source = integration_head(repo, commit, pr) if pr is not None else commit
+    if historical and pr is None:
+        raise ValueError("Historical delivery requires --pr")
+    source = integration_head(repo, commit, pr, historical) if pr is not None else commit
     scopes: list[str] = []
     patches: dict[str, bytes] = {}
     for name, gate in gates.items():
@@ -220,7 +248,8 @@ def verify(
             ):
                 raise ValueError("Upstream PR does not contain the reviewed change")
         check_worker(repo, gate, patches[name])
-    wt.git(repo, "diff", "--quiet", "--ignore-submodules=none", commit, tip, "--", *scopes)
+    if not historical:
+        wt.git(repo, "diff", "--quiet", "--ignore-submodules=none", commit, tip, "--", *scopes)
     paths = wt.git(
         repo,
         "diff",
@@ -246,14 +275,16 @@ def retire(
     apply: bool,
     also: tuple[str, ...] = (),
     pr: int | None = None,
+    historical: bool = False,
 ) -> None:
     names = (task, *also)
     if len(set(names)) != len(names):
         raise ValueError("Supply each task once")
     # Keep history traversal outside the shared writer lock.
     states = snapshot(repo, active=True, task=task)
-    gates = {name: candidate(states[name]) for name in names}
-    tip, patches, extra, head = verify(repo, gates, commit, pr)
+    gates = {name: candidate(repo, states[name], historical) for name in names}
+    bases = {name: states[name].base_branch for name in names}
+    tip, patches, extra, head = verify(repo, gates, commit, pr, historical)
     if extra and pr is None:
         raise ValueError(f"Unclaimed change in squash: {extra[0]}")
     source = ""
@@ -268,9 +299,9 @@ def retire(
     if not apply:
         return
     with registry(repo, task=task) as states:
-        current = {name: candidate(states[name]) for name in names}
+        current = {name: candidate(repo, states[name], historical) for name in names}
         check_owners(states, extra, later)
-        if current != gates:
+        if current != gates or any(states[name].base_branch != bases[name] for name in names):
             raise ValueError("Handoff changed during verification")
         for name, gate in current.items():
             check_worker(repo, gate, patches[name])
@@ -286,6 +317,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("task")
     direct = parser.add_mutually_exclusive_group()
+    direct.add_argument(
+        "--historical",
+        action="store_true",
+        help="verify expired handoffs against an exact --pr squash, allowing later edits and squashed bases",
+    )
     direct.add_argument(
         "--own-worker",
         action="store_true",
@@ -319,7 +355,15 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("Direct worker requires --pr and no --also")
             retire_direct(Path.cwd(), args.task, args.commit, args.pr, args.apply, args.own_worker)
         else:
-            retire(Path.cwd(), args.task, args.commit, args.apply, tuple(args.also), args.pr)
+            retire(
+                Path.cwd(),
+                args.task,
+                args.commit,
+                args.apply,
+                tuple(args.also),
+                args.pr,
+                args.historical,
+            )
     except (KeyError, ValueError, OSError) as error:
         print(f"Reservation preserved: {error}", file=sys.stderr)
         return 1
