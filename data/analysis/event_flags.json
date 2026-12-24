@@ -1,13 +1,6 @@
 {
-  "generatedAt": "2026-12-23T15:16:35.035110+00:00",
+  "generatedAt": "2026-12-24T02:05:21.110183+00:00",
   "flags": [
-    {
-      "ticker": "PLAB",
-      "kind": "filing",
-      "form": "8-K",
-      "date": "2026-12-09",
-      "url": "https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/plab-20261209.htm"
-    },
     {
       "ticker": "TSM",
       "kind": "filing",

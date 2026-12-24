@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-22 (Clean-sheet bottom-up drivers rebuild: Base `nearTermCagr` `15.06% → 20.0%`, Bull `19.06%/14% → 26.0%/15%`; modest TRIM toward `~9%–11%`)
+- **Last updated**: 2026-12-24 (FY2027 earnings timing and position sizing review, §8.2)
 - **Time Horizon**: 10 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -119,6 +119,13 @@ Valuation-relevant context (as of thesis initiation, Nov 2025): net cash >$100B.
 - Alignment:
     - Dual-class shares with founder control; long-term orientation, but some governance discount.
     - Management incentives tied to long-term equity value.
+
+**Management claim tracker** · [Q2 call](https://abc.xyz/investor/events/event-details/2026/2026-Q2-Earnings-Call-2026-GgTAq7Is0z/default.aspx) and [Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx)
+
+| Claim                   | Q2 2026                                                                 | Q3 2026                                                                                        | Next test                                                               |
+| ----------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Infrastructure spending | Raised FY2026 capex guidance to $195–205B.                              | **Continued.** Reaffirmed the range and expected a further increase in 2027.                   | Compare FY2026 cash purchases of property and equipment with the range. |
+| Cloud capacity          | Planned to rent more compute in Q3 and expected modest margin pressure. | **Narrowed.** Usage began late in Q3. Management expects more usage and margin pressure in Q4. | Test the 30% Cloud margin threshold alongside TPU sales and inventory.  |
 
 ---
 
@@ -479,6 +486,29 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 - Q3 2026 earnings dossier: `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-24 – How much does earlier earnings growth justify?
+
+**Base intact. Keep the TRIM recommendation toward 9–11% for review.** No trade occurred. At the $285.48 fund close ($285.50 synced quote), the 18.0% holding exceeds the 9.2% scaled Kelly weight by 8.8 points. The 25% cap is intact. The model puts GOOG in FAIR at a 9.21% mean-wealth CAGR (7.06% geometric), between the $221.88 buy and $367.11 fair-value thresholds.
+
+**Revenue looks more achievable than earnings.** Services growing 11% from $383B, Cloud reaching $210.8B and Other Bets contributing $3B would deliver the Street's $638.9B for FY2027. Management expects to recognize just over 55% of Cloud backlog across 24 months, leaving the FY2027 share uncertain. Assuming 12.368B shares, $1.192B preferred dividends, 16.5% tax and $5.5B net interest expense, $15.47 EPS requires a 36.9% operating margin. Holding Q3's 31.8% yields $13.25. The vendor EPS basis is uncertain and there is no revenue guidance history to estimate a beat rate.
+
+The [FY2025 10-K](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm) and [Q3 10-Q](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) still support $10.68 of normalized starting EPS after stripping $129.584B of pretax equity gains and allowing for preferred dividends. The 44.8% gap to forward EPS is a level change. Growth from FY2026 to FY2027 consensus is 20.2%. Base reaches $12.82 in FY2027 and $15.38 in FY2028, one year behind the Street's level.
+
+| Ten-year test at the fund close                                        | Mean-wealth CAGR | 0.35× Kelly |
+| ---------------------------------------------------------------------- | ---------------: | ----------: |
+| Current scenarios                                                      |            9.21% |        9.2% |
+| Base earns $15.47 in FY2027, then grows 10% annually                   |            9.83% |       10.9% |
+| Also give Bull the $18.28 high estimate in FY2027, then 15% growth     |           10.76% |       12.4% |
+| Add the two equity-portfolio tax cases from Dec 22 to that faster path |     11.33–11.40% |  14.0–14.2% |
+
+The tests leave Bear unchanged. Treating $15.47 as today's earnings and applying both growth years again gives a misleading 20.6% weight. Only the last row credits the equity portfolio. Restricted and private stakes may fall alongside the core business. Holding other inputs fixed, the current weight requires 24.8% volatility versus 34.3% observed, or 3.2 points more annual growth. Varying Bear probability by ±10 points and Base growth by ±3 points gives a wide 1.8–18.3% sizing range. The holding fits near its optimistic edge.
+
+##### What to check by 2027-02-15
+
+- The [official Q3 transcript](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) resolves the October sourcing question. Management reported lower AI Mode monetization alongside largely incremental queries. Contribution profit per query remains undisclosed.
+- Q4 Cloud needs $38.495B ($114B less $75.505B through September), up 25.4% sequentially. Check the existing 30% margin test as rented capacity ramps. A revenue beat driven by hardware alone gives little evidence on recurring margins.
+- Nine-month operating cash flow was $127.149B against $131.953B of capex. At the $200B guidance midpoint, Q4 operating cash flow must exceed $72.851B for positive annual free cash flow. The $5.2B European Commission payment hurt Q3 cash flow, while TPU inventory may continue to absorb cash. Keep scenarios and the 85% thesis-intact assessment unchanged pending these tests.
 
 #### 2026-12-22 (Rebuild) – Clean-sheet bottom-up drivers model & Street FY27E steel-man
 
