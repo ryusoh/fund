@@ -94,6 +94,12 @@ analysis sync.
 
 ### 4. Author canonical thesis state
 
+Require the independent cash-flow check in `thesis-update` for initial
+coverage. Prepare the benchmark after syncing inputs and freeze the first
+five-year operating build before revealing consensus. Include the private
+review outcome and coverage gaps in the handoff. Keep incomplete cases
+on research hold at zero position.
+
 Invoke `thesis-update` using the confirmed dossier and complete the initial
 coverage through that workflow:
 

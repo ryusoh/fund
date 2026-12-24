@@ -31,6 +31,7 @@ from scripts.analysis.kelly_math import (
     solve_gh7_kelly,
 )
 from scripts.analysis.kelly_math import is_finite_number as _is_finite_number
+from scripts.analysis.valuation_consensus import eps_issue
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = ROOT / "data" / "analysis"
@@ -1094,6 +1095,14 @@ def evaluate_scenario_consensus_gap(
 
     level_gap = fy1_eps / y2_eps - 1.0
     fy0_eps = _to_positive_finite(_dict(consensus, "fy0").get("epsAvg"))
+    for label, period in (("FY+1", fy1), ("FY0", _dict(consensus, "fy0"))):
+        if period.get("epsAvg") is not None and (issue := eps_issue(period)):
+            detail = f"{label} {issue}, consensus comparison withheld"
+            return {
+                "status": "WARN",
+                "detail": detail,
+                "flag": {"code": "CONSENSUS_DATA_INVALID", "detail": detail},
+            }
     fy1_yoy = (fy1_eps / fy0_eps - 1.0) if fy0_eps is not None else _to_finite(fy1.get("epsGrowth"))
     near_cagr, near_years = extract_two_stage_growth(base_growth, h)
     yoy_ref = (
