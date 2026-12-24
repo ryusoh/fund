@@ -218,8 +218,35 @@ def _split_events(symbol: str) -> list[tuple[date, float]]:
     return sorted(events.items())
 
 
+# Ordinary shares per US depositary share for the US-GAAP 20-F feeds.
+# The CNY/USD reporting currency is independent of the traded share unit.
+ADS_RATIOS = {
+    # https://www.sec.gov/Archives/edgar/data/1737806/000110465926050727/pdd-20251231x20f.htm
+    "PDD": 4.0,
+    # https://www.sec.gov/Archives/edgar/data/1549802/000119312524099869/d573654d20f.htm
+    "JD": 2.0,
+    # https://www.sec.gov/Archives/edgar/data/1791706/000110465926041705/R1.htm
+    "LI": 2.0,
+    # https://www.sec.gov/Archives/edgar/data/1810997/000119312526117623/d270013dex991.htm
+    "XPEV": 2.0,
+    # https://www.sec.gov/Archives/edgar/data/1577552/000095017024063767/baba-ex2_18.htm
+    "BABA": 8.0,
+    # https://www.sec.gov/Archives/edgar/data/1329099/000119312521062361/d215876d6k.htm
+    "BIDU": 8.0,
+}
+
+
+def _ordinary_per_ads(symbol: str, filed: str) -> float:
+    """BABA and BIDU subdivided ordinary shares while keeping each ADS intact."""
+    if symbol == "BABA" and filed < "2019-07-30":
+        return 1.0
+    if symbol == "BIDU" and filed < "2021-03-01":
+        return 0.1
+    return ADS_RATIOS.get(symbol, 1.0)
+
+
 def _apply_split_adjustments(
-    rows: list[dict[str, Any]], split_events: list[tuple[date, float]]
+    rows: list[dict[str, Any]], split_events: list[tuple[date, float]], symbol: str = ""
 ) -> None:
     """Normalize first-filed values only, without backdating later accounting revisions."""
     for row in rows:
@@ -227,7 +254,8 @@ def _apply_split_adjustments(
         factor = math.prod(
             multiplier for effective, multiplier in split_events if filed < effective
         )
-        row["val"] = row["origVal"] / factor
+        ratio = _ordinary_per_ads(symbol, row["filed"]) if row["origForm"] == "20-F" else 1.0
+        row["val"] = row["origVal"] * ratio / factor
         row["form"] = row["origForm"]
 
 
@@ -296,7 +324,10 @@ def _build_quarterly_ttm_eps(quarters: list[dict[str, Any]]) -> list[dict[str, A
 
 
 def extract_pit_ttm_eps(
-    companyfacts: dict[str, Any], *, split_events: list[tuple[date, float]] | None = None
+    companyfacts: dict[str, Any],
+    *,
+    split_events: list[tuple[date, float]] | None = None,
+    symbol: str = "",
 ) -> list[dict[str, Any]]:
     """Build split-adjusted, filing-date-stamped TTM diluted EPS from companyfacts."""
     entries = _fact_entries(companyfacts, EPS_CONCEPTS, ("USD/shares",))
@@ -316,9 +347,8 @@ def extract_pit_ttm_eps(
     )
 
     split_events = split_events or []
-    _apply_split_adjustments(annuals, split_events)
-    _apply_split_adjustments(ytd_rows, split_events)
-    _apply_split_adjustments(quarters, split_events)
+    for rows in (annuals, ytd_rows, quarters):
+        _apply_split_adjustments(rows, split_events, symbol)
 
     merged_by_end: dict[str, dict[str, Any]] = {}
     for pt in _build_quarterly_ttm_eps(quarters):
@@ -440,7 +470,22 @@ def _build_ytd_ttm_flow_map(
     return by_end
 
 
-def _extract_latest_shares_map(companyfacts: dict[str, Any]) -> dict[str, float]:
+def _traded_shares(
+    row: dict[str, Any], symbol: str, splits: list[tuple[date, float]] | None
+) -> float:
+    """Share-count series use the last reported comparative, unlike first-filed EPS."""
+    shares = float(row["val"])
+    if symbol in ADS_RATIOS and row["form"] == "20-F":
+        shares /= _ordinary_per_ads(symbol, row["_latestFiled"])
+    if splits:
+        filed = date.fromisoformat(row["_latestFiled"])
+        shares *= math.prod(factor for day, factor in splits if filed < day)
+    return shares
+
+
+def _extract_latest_shares_map(
+    companyfacts: dict[str, Any], symbol: str = "", splits: list[tuple[date, float]] | None = None
+) -> dict[str, float]:
     rows = _extract_period_series_merged(
         companyfacts,
         SHARES_CONCEPTS,
@@ -454,7 +499,7 @@ def _extract_latest_shares_map(companyfacts: dict[str, Any]) -> dict[str, float]
     for row in rows:
         end_key = str(row["end"])
         span = int(row["_spanDays"])
-        val = float(row["val"])
+        val = _traded_shares(row, symbol, splits)
         prev = by_end.get(end_key)
         if prev is None or span > prev[0]:
             by_end[end_key] = (span, val)
@@ -492,11 +537,15 @@ def _rescale_share_unit_outlier(val: float, median_val: float) -> float:
     return val
 
 
-def _compute_share_cagr_3y(shares_series: list[dict[str, Any]]) -> float | None:
+def _compute_share_cagr_3y(
+    shares_series: list[dict[str, Any]],
+    symbol: str = "",
+    splits: list[tuple[date, float]] | None = None,
+) -> float | None:
     if len(shares_series) < 2:
         return None
     subset = shares_series[-4:]
-    raw_vals = [float(row["val"]) for row in subset]
+    raw_vals = [_traded_shares(row, symbol, splits) for row in subset]
     if len(raw_vals) >= 3:
         median_val = statistics.median(raw_vals)
         start_val = _rescale_share_unit_outlier(raw_vals[0], median_val)
@@ -510,7 +559,12 @@ def _compute_share_cagr_3y(shares_series: list[dict[str, Any]]) -> float | None:
     return round(float((end_val / start_val) ** (1.0 / years) - 1.0), 4)
 
 
-def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
+def extract_annual_fundamentals(
+    companyfacts: dict[str, Any],
+    *,
+    symbol: str = "",
+    split_events: list[tuple[date, float]] | None = None,
+) -> dict[str, Any]:
     """Extract TTM FCF / SBC-adjusted FCF / FCF conversion, annual stability, and dilution."""
     rev_rows = _extract_annual_series(companyfacts, REVENUE_CONCEPTS, ("USD",))
     ni_rows = _extract_annual_series(companyfacts, NET_INCOME_CONCEPTS, ("USD",))
@@ -522,10 +576,12 @@ def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
     ocf_by_end = {row["end"]: row["val"] for row in ocf_rows}
     capex_by_end = {row["end"]: abs(row["val"]) for row in capex_rows}
     fcf_ends = sorted(set(ocf_by_end) & set(capex_by_end))
-    latest_annual_ocf_end = max(ocf_by_end) if ocf_by_end else None
+    latest_annual_end = max(
+        (r["end"] for r in ocf_rows + rev_rows + ni_rows + shares_rows), default=""
+    )
     fcf_values = (
         [ocf_by_end[end] - capex_by_end[end] for end in fcf_ends]
-        if fcf_ends and fcf_ends[-1] == latest_annual_ocf_end
+        if fcf_ends and fcf_ends[-1] == latest_annual_end
         else []
     )
 
@@ -533,24 +589,23 @@ def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
     capex_ttm = _extract_ttm_flow_map(companyfacts, CAPEX_CONCEPTS, capex_rows, abs_value=True)
     sbc_ttm = _extract_ttm_flow_map(companyfacts, SBC_CONCEPTS, sbc_rows, abs_value=True)
     ni_ttm = _extract_ttm_flow_map(companyfacts, NET_INCOME_CONCEPTS, ni_rows)
-    shares_map = _extract_latest_shares_map(companyfacts)
+    shares_map = _extract_latest_shares_map(companyfacts, symbol, split_events)
 
     ttm_fcf_ends = sorted(set(ocf_ttm) & set(capex_ttm))
-    latest_ocf_end = max(ocf_ttm) if ocf_ttm else None
+    latest_reporting_end = max([latest_annual_end, *ocf_ttm])
     fcf_per_share: float | None = None
     sbc_adj_fcf_per_share: float | None = None
     fcf_conversion: float | None = None
-    ttm_shares: float | None = None
+    # The EPS unit check still needs the share count when CapEx is missing.
+    ttm_shares = shares_map.get(latest_reporting_end)
 
-    if ttm_fcf_ends and ttm_fcf_ends[-1] == latest_ocf_end:
+    if ttm_fcf_ends and ttm_fcf_ends[-1] == latest_reporting_end:
         latest_end = ttm_fcf_ends[-1]
         latest_fcf = ocf_ttm[latest_end] - capex_ttm[latest_end]
-        latest_shares = shares_map.get(latest_end)
-        if latest_shares is not None and latest_shares > 0:
-            ttm_shares = latest_shares
-            fcf_per_share = round(latest_fcf / latest_shares, 4)
+        if ttm_shares is not None and ttm_shares > 0:
+            fcf_per_share = round(latest_fcf / ttm_shares, 4)
             if latest_end in sbc_ttm:
-                sbc_adj_fcf_per_share = round((latest_fcf - sbc_ttm[latest_end]) / latest_shares, 4)
+                sbc_adj_fcf_per_share = round((latest_fcf - sbc_ttm[latest_end]) / ttm_shares, 4)
         latest_ni = ni_ttm.get(latest_end)
         if latest_ni is not None and latest_ni > 0:
             fcf_conversion = round(latest_fcf / latest_ni, 4)
@@ -560,7 +615,7 @@ def extract_annual_fundamentals(companyfacts: dict[str, Any]) -> dict[str, Any]:
         "sbcAdjustedFcfPerShare": sbc_adj_fcf_per_share,
         "fcfConversion": fcf_conversion,
         "ttmShares": ttm_shares,
-        "netShareChange3y": _compute_share_cagr_3y(shares_rows),
+        "netShareChange3y": _compute_share_cagr_3y(shares_rows, symbol, split_events),
         "fundamentalStability": {
             "revenue": _stability_score([row["val"] for row in rev_rows]),
             "netIncome": _stability_score([row["val"] for row in ni_rows]),
@@ -717,6 +772,38 @@ async def _fetch_companyfacts(ticker: str, workspace: Path) -> dict[str, Any]:
         await downloader.close()
 
 
+def _usable_ads_eps(facts: dict[str, Any], points: list[dict[str, Any]]) -> bool:
+    """Reject discontinued EPS tags and conflicting currency columns in the same filing."""
+    if not points:
+        return False
+    for concepts, unit in ((OCF_CONCEPTS, "USD"), (SHARES_CONCEPTS, "shares")):
+        annual = _extract_annual_series(facts, concepts, (unit,))
+        if annual and annual[-1]["end"] > points[-1]["end"]:
+            return False
+
+    # Some 20-F USD tags repeat the CNY amount, even reversing the loss sign.
+    selected = {(pt["d"], pt["end"]) for pt in points}
+    for concept in EPS_CONCEPTS:
+        dollars = _fact_entries(facts, (concept,), ("USD/shares",))
+        if dollars:
+            break
+
+    def key(row: dict[str, Any]) -> tuple[Any, ...]:
+        return (row.get("accn"), row.get("start"), row.get("end"), row.get("filed"))
+
+    cny = {
+        key(r): _to_finite(r.get("val")) for r in _fact_entries(facts, (concept,), ("CNY/shares",))
+    }
+    for row in dollars:
+        if (row.get("filed"), row.get("end")) not in selected:
+            continue
+        local = cny.get(key(row))
+        usd = _to_finite(row.get("val"))
+        if local and usd and (local * usd < 0 or local == usd):
+            return False
+    return True
+
+
 def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> dict[str, Any] | None:
     """Fail-open SEC EDGAR XBRL fundamentals bundle for one ticker."""
     sym = ticker.strip().upper()
@@ -733,8 +820,12 @@ def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> di
 
     if not isinstance(companyfacts, dict):
         return None
-    pit_eps = extract_pit_ttm_eps(companyfacts, split_events=_split_events(sym))
-    annuals = extract_annual_fundamentals(companyfacts)
+    splits = _split_events(sym)
+    pit_eps = extract_pit_ttm_eps(companyfacts, split_events=splits, symbol=sym)
+    if sym in ADS_RATIOS and not _usable_ads_eps(companyfacts, pit_eps):
+        logging.warning("No reliable USD earnings per ADS for %s.", sym)
+        pit_eps = []
+    annuals = extract_annual_fundamentals(companyfacts, symbol=sym, split_events=splits)
     return {
         "symbol": sym,
         "pitEps": pit_eps,
