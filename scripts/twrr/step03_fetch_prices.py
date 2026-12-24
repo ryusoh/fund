@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import sys
 import time
 from datetime import datetime, timedelta, timezone
 from datetime import time as dtime
 from pathlib import Path
-from typing import Dict, FrozenSet, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Sequence, Tuple
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -21,6 +22,7 @@ sys.path.append(str(Path(__file__).parent))
 from utils import append_changelog_entry, load_delisted_tickers
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.portfolio.dividend_sources import fetch_vanguard_dividends
 from scripts.utils.security_utils import scrub_secrets
 
 try:
@@ -143,6 +145,77 @@ def chunked(iterable: Sequence[str], size: int) -> Iterable[List[str]]:
         yield list(iterable[i : i + size])
 
 
+def apply_missing_dividend_adjustments(
+    adjusted: pd.Series, close: pd.Series, dividends: Sequence[Sequence[Any]]
+) -> Tuple[pd.Series, List[str]]:
+    """Add only issuer dividends absent from Yahoo's adjusted-close series.
+
+    Yahoo's pre-ex adjustment ratio should be the post-ex ratio multiplied by
+    (previous close - dividend) / previous close. Equal pre/post ratios prove
+    the event is missing; any other inconsistent ratio is left untouched.
+    """
+    result = adjusted.copy()
+    raw_close = close.reindex(result.index)
+    applied: List[str] = []
+    for raw_ex_date, raw_amount in sorted(dividends, key=lambda event: str(event[0])):
+        ex_date = pd.Timestamp(str(raw_ex_date))
+        if ex_date not in result.index:
+            continue
+        previous = raw_close.loc[raw_close.index < ex_date].dropna()
+        if previous.empty:
+            continue
+        previous_date = previous.index[-1]
+        raw_previous = float(previous.iloc[-1])
+        raw_ex = float(raw_close.loc[ex_date])
+        adjusted_previous = float(result.loc[previous_date])
+        adjusted_ex = float(result.loc[ex_date])
+        amount = float(raw_amount)
+        values = [raw_previous, raw_ex, adjusted_previous, adjusted_ex, amount]
+        if not all(math.isfinite(value) for value in values):
+            continue
+        if min(raw_previous, raw_ex, adjusted_previous, adjusted_ex) <= 0:
+            continue
+        if amount < 0 or raw_previous <= amount:
+            continue
+
+        pre_ratio = adjusted_previous / raw_previous
+        post_ratio = adjusted_ex / raw_ex
+        expected_pre_ratio = post_ratio * (1.0 - amount / raw_previous)
+        if math.isclose(pre_ratio, expected_pre_ratio, rel_tol=1e-4, abs_tol=1e-6):
+            continue
+        if not math.isclose(pre_ratio, post_ratio, rel_tol=1e-4, abs_tol=1e-6):
+            logging.warning(
+                'Skipping uncertain dividend adjustment for %s: pre/post ratios %.8f/%.8f',
+                ex_date.date(),
+                pre_ratio,
+                post_ratio,
+            )
+            continue
+
+        result.loc[result.index < ex_date] *= 1.0 - amount / raw_previous
+        applied.append(ex_date.date().isoformat())
+    return result, applied
+
+
+def apply_issuer_dividend_adjustments(
+    ticker: str, adjusted: pd.Series, close: pd.Series
+) -> pd.Series:
+    """Repair missing adjusted-price dividends using the issuer fallback."""
+    if adjusted.empty or close.empty:
+        return adjusted
+    try:
+        dividends = fetch_vanguard_dividends(ticker)
+    except Exception as exc:
+        logging.warning('Unable to fetch issuer dividends for %s: %s', ticker, exc)
+        return adjusted
+    if not dividends:
+        return adjusted
+    result, applied = apply_missing_dividend_adjustments(adjusted, close, dividends)
+    if applied:
+        logging.info('Applied issuer dividend adjustments for %s: %s', ticker, applied)
+    return result
+
+
 def fetch_yfinance_prices(tickers: List[str], date_index: pd.DatetimeIndex):
     import contextlib
     import io
@@ -209,6 +282,15 @@ def fetch_yfinance_prices(tickers: List[str], date_index: pd.DatetimeIndex):
             fetch_symbol = request_map[norm]
             use_close = norm.endswith('X')
             series = pick_series(fetch_symbol, use_close)
+            raw_close = pick_series(fetch_symbol, True)
+            if (
+                not use_close
+                and series is not None
+                and not series.empty
+                and raw_close is not None
+                and not raw_close.empty
+            ):
+                series = apply_issuer_dividend_adjustments(norm, series, raw_close)
 
             if series is None or series.empty or not series.notna().any():
                 # An all-NaN column is a failed fetch in disguise: yfinance

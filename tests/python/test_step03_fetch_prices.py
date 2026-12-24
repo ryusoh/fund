@@ -75,7 +75,10 @@ def test_all_nan_batch_column_counts_as_failure():
     attempt_fallbacks() gets a chance to rescue it."""
     frame = _batch_frame({'ANET': None, 'VT': [100.0, 101.0, 102.0]})
 
-    with patch.object(step03.yf, 'download', return_value=frame):
+    with (
+        patch.object(step03.yf, 'download', return_value=frame),
+        patch.object(step03, 'fetch_vanguard_dividends', return_value=[]),
+    ):
         combined, successes, failures = step03.fetch_yfinance_prices(['ANET', 'VT'], DATE_INDEX)
 
     assert 'ANET' in failures
@@ -1204,3 +1207,31 @@ def test_main_skips_yahoo_fetch_for_frozen_closed_positions() -> None:
     assert 'VT' in fetched_tickers and '^GSPC' in fetched_tickers
     assert written['raw']['AAPL'].dropna().tolist() == [150.0, 151.0, 152.0, 153.0, 154.0]
     assert written['pq']['AAPL'].iloc[-1] == 154.0
+
+
+def test_missing_issuer_dividend_adjusts_pre_ex_prices_once():
+    dates = pd.date_range('2026-12-17', periods=3, freq='D')
+    close = pd.Series([100.0, 99.0, 98.0], index=dates)
+    unadjusted = close.copy()
+
+    adjusted, applied = step03.apply_missing_dividend_adjustments(
+        unadjusted, close, [['2026-12-18', 1.0]]
+    )
+
+    assert applied == ['2026-12-18']
+    assert adjusted.tolist() == [99.0, 99.0, 98.0]
+    # The $1 price drop is offset by the $1 dividend on the ex-date.
+    assert adjusted.iloc[1] / adjusted.iloc[0] == 1.0
+
+
+def test_existing_yahoo_dividend_adjustment_is_not_applied_twice():
+    dates = pd.date_range('2026-12-17', periods=3, freq='D')
+    close = pd.Series([100.0, 99.0, 98.0], index=dates)
+    already_adjusted = pd.Series([99.0, 99.0, 98.0], index=dates)
+
+    adjusted, applied = step03.apply_missing_dividend_adjustments(
+        already_adjusted, close, [['2026-12-18', 1.0]]
+    )
+
+    assert applied == []
+    assert adjusted.equals(already_adjusted)

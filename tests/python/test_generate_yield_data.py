@@ -285,7 +285,10 @@ def test_fetch_dividends_updates_stale():
 
     mock_div_series = pd.Series([1.5, 2.0], index=pd.to_datetime(['2020-01-01', '2026-03-20']))
 
-    with patch('yfinance.Ticker') as mock_ticker:
+    with (
+        patch('yfinance.Ticker') as mock_ticker,
+        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
+    ):
         mock_ticker.return_value.dividends = mock_div_series
 
         with patch('scripts.generate_yield_data.save_dividend_cache') as mock_save:
@@ -306,6 +309,7 @@ def test_fetch_dividends_skips_delisted_and_cached_closed_tickers() -> None:
     with (
         patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
         patch('scripts.generate_yield_data.save_dividend_cache') as mock_save,
+        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
     ):
         mock_ticker.return_value.dividends = mock_div_series
         updated = generate_yield_data.fetch_dividends(
@@ -329,6 +333,7 @@ def test_fetch_dividends_preserves_nonempty_cache_on_empty_or_error() -> None:
     with (
         patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
         patch('scripts.generate_yield_data.save_dividend_cache') as mock_save,
+        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
     ):
         empty_ticker = MagicMock()
         empty_ticker.dividends = pd.Series(dtype=float)
@@ -341,3 +346,38 @@ def test_fetch_dividends_preserves_nonempty_cache_on_empty_or_error() -> None:
     assert updated['VT'] == [['2026-01-01', 1.25]]
     assert updated['GOOG'] == [['2026-01-01', 0.2]]
     mock_save.assert_not_called()
+
+
+def test_fetch_dividends_issuer_fallback_fills_stale_yahoo_without_losing_history() -> None:
+    cache = {'VT': [['2025-12-19', 1.115], ['2026-09-18', 0.408]]}
+    yahoo = pd.Series([0.408], index=pd.to_datetime(['2026-09-18']))
+    issuer = [['2026-09-18', 0.4084], ['2026-12-18', 1.1642]]
+
+    with (
+        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=issuer),
+        patch('scripts.generate_yield_data.save_dividend_cache'),
+    ):
+        mock_ticker.return_value.dividends = yahoo
+        updated = generate_yield_data.fetch_dividends(['VT'], cache, held_tickers=frozenset({'VT'}))
+
+    assert updated['VT'] == [
+        ['2025-12-19', 1.115],
+        ['2026-09-18', 0.4084],
+        ['2026-12-18', 1.1642],
+    ]
+
+
+def test_fetch_dividends_stale_yahoo_cannot_erase_newer_cached_event() -> None:
+    cache = {'VT': [['2026-09-18', 0.4084], ['2026-12-18', 1.1642]]}
+    yahoo = pd.Series([0.408], index=pd.to_datetime(['2026-09-18']))
+
+    with (
+        patch('scripts.generate_yield_data.yf.Ticker') as mock_ticker,
+        patch('scripts.generate_yield_data.fetch_vanguard_dividends', return_value=[]),
+        patch('scripts.generate_yield_data.save_dividend_cache'),
+    ):
+        mock_ticker.return_value.dividends = yahoo
+        updated = generate_yield_data.fetch_dividends(['VT'], cache, held_tickers=frozenset({'VT'}))
+
+    assert ['2026-12-18', 1.1642] in updated['VT']

@@ -12,6 +12,7 @@ import csv
 import json
 import logging
 import shutil
+import sys
 import tempfile
 from datetime import timedelta
 from pathlib import Path
@@ -29,6 +30,14 @@ atexit.register(shutil.rmtree, _yf_cache_dir, ignore_errors=True)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from scripts.portfolio.dividend_sources import (  # noqa: E402
+    fetch_vanguard_dividends,
+    merge_dividend_histories,
+)
+
 DATA_DIR = PROJECT_ROOT / "data"
 OUTPUT_DIR = DATA_DIR / "output" / "figures"
 CHECKPOINT_DIR = DATA_DIR / "checkpoints"
@@ -122,14 +131,29 @@ def fetch_dividends(
                     cache[ticker_symbol] = []
                     updated = True
             else:
-                # Store as list of [date_str, amount]
-                cache[ticker_symbol] = [[d.strftime("%Y-%m-%d"), float(v)] for d, v in divs.items()]
+                # Never let a stale non-empty Yahoo response erase cached events.
+                yahoo_history = [[d.strftime("%Y-%m-%d"), float(v)] for d, v in divs.items()]
+                cache[ticker_symbol] = merge_dividend_histories(
+                    cache.get(ticker_symbol, []), yahoo_history
+                )
                 updated = True
         except Exception as e:
             logging.error(f"Error fetching {ticker_symbol}: {e}")
             if ticker_symbol not in cache:
                 cache[ticker_symbol] = []
                 updated = True
+
+        try:
+            issuer_history = fetch_vanguard_dividends(ticker_symbol)
+            if issuer_history:
+                merged_history = merge_dividend_histories(
+                    cache.get(ticker_symbol, []), issuer_history
+                )
+                if merged_history != cache.get(ticker_symbol):
+                    cache[ticker_symbol] = merged_history
+                    updated = True
+        except Exception as e:
+            logging.warning(f"Error fetching issuer dividends for {ticker_symbol}: {e}")
 
     if updated:
         save_dividend_cache(cache)
