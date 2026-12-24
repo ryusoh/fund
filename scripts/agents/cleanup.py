@@ -1,6 +1,6 @@
 """Preview and retire expired workers after checking delivery on main.
 
-The module CLI is for a superseded SKIPPED draft only. Before using it,
+The module CLI supports superseded drafts and squashed parent branches. Before using it,
 verify the replacement PR and its intent, authorization, ownership, idle
 checkout and absence of active dependencies. Path coverage alone cannot
 establish supersession. Review the preview before repeating with --apply.
@@ -42,15 +42,29 @@ def replacement_tree(repo: Path, g: GateItem, replacement: str, patch: bytes) ->
     return draft
 
 
+def eligible(g: GateItem, handoff: str | None) -> bool:
+    if handoff and g.status == "REVIEW":
+        return bool(g.submitted and g.expires > 0 and not g.checker and not g.commit)
+    return g.status == "SKIPPED" or bool(handoff and g.status == "DONE")
+
+
+def check_digest(repo: Path, g: GateItem, draft_digest: str | None) -> None:
+    if g.digest and hashlib.sha256(wt.patch_path(repo, g).read_bytes()).hexdigest() != g.digest:
+        raise ValueError("Handoff mismatch")
+    expected = draft_digest or g.digest
+    if expected and hashlib.sha256(wt.snapshot(g)).hexdigest() != expected:
+        raise ValueError("Worker changed after preview")
+
+
 def validate(
-    repo: Path, g: GateItem, head: str, handoff: str | None, replacement: str | None = None
+    repo: Path,
+    g: GateItem,
+    head: str,
+    handoff: str | None,
+    replacement: str | None = None,
+    draft_digest: str | None = None,
 ) -> Path:
-    if (
-        (g.status != "SKIPPED" and not (handoff and g.status == "DONE"))
-        or g.expires > time.time()
-        or g.session
-        or g.pending_check
-    ):
+    if not eligible(g, handoff) or g.expires > time.time() or g.session or g.pending_check:
         raise ValueError("Expected an expired, retired host assignment")
     tree = Path(g.worktree)
     parent = repo.parent / (repo.name + "-worktrees")
@@ -82,23 +96,18 @@ def validate(
     if head != wt.ref(tree, "HEAD") or head != wt.ref(repo, "refs/heads/" + g.branch):
         raise ValueError("Worker tip changed")
     if replacement:
-        if head != g.base or not g.digest or handoff:
+        if head != g.base or not (g.digest or draft_digest) or handoff:
             raise ValueError("Expected an original superseded handoff")
         wt.git(tree, "diff", "--cached", "--quiet")
     elif handoff:
         if g.base != head or not g.digest or wt.ref(repo, handoff) != handoff:
             raise ValueError("Expected original worker base and full handoff commit ID")
-        wt.verify_commit(repo, replace(g, commit=handoff), "main")
         wt.git(tree, "diff", "--cached", "--quiet")
     elif wt.git(tree, "status", "--porcelain", "-uall", "--ignore-submodules=none"):
         raise ValueError("Dirty worker")
     if any(line[:1] != b"H" for line in wt.git(tree, "ls-files", "-v", "-z").split(b"\0") if line):
         raise ValueError("Hidden index entries")
-    if g.digest and (
-        hashlib.sha256(wt.snapshot(g)).hexdigest() != g.digest
-        or hashlib.sha256(wt.patch_path(repo, g).read_bytes()).hexdigest() != g.digest
-    ):
-        raise ValueError("Handoff mismatch")
+    check_digest(repo, g, draft_digest)
     return tree
 
 
@@ -131,9 +140,9 @@ def archive(tree: Path, folder: Path) -> None:
         (tree / name).rename(dest)
 
 
-def verified_patch(repo: Path, g: GateItem, tree: Path) -> bytes:
-    patch = wt.patch_path(repo, g).read_bytes()
-    if hashlib.sha256(patch).hexdigest() != g.digest or wt.snapshot(g) != patch:
+def verified_patch(repo: Path, g: GateItem, tree: Path, draft_digest: str | None) -> bytes:
+    patch = wt.snapshot(g) if draft_digest else wt.patch_path(repo, g).read_bytes()
+    if hashlib.sha256(patch).hexdigest() != (draft_digest or g.digest) or wt.snapshot(g) != patch:
         raise ValueError("Worker changed since handoff")
     wt.git(tree, "apply", "--reverse", "--check", patch=patch)
     return patch
@@ -149,12 +158,19 @@ def retire(
     handoff: str | None = None,
     *,
     replacement: str | None = None,
+    draft_digest: str | None = None,
 ) -> str:
+    if draft_digest and not replacement:
+        raise ValueError("Working copies require a replacement")
     if replacement and squash:
         raise ValueError("Separate squash and supersession checks")
-    tree = validate(repo, g, head, handoff, replacement)
+    if g.status == "REVIEW" and len(snapshot(repo, task=task)[task].gates) != 1:
+        raise ValueError("Preserve grouped reviews")
+    tree = validate(repo, g, head, handoff, replacement, draft_digest)
     tip = delivery(repo, head, squash)
-    patch = verified_patch(repo, g, tree) if handoff or replacement else None
+    if handoff:
+        wt.verify_commit(repo, replace(g, base=squash or g.base, commit=handoff), "main")
+    patch = verified_patch(repo, g, tree, draft_digest) if handoff or replacement else None
     draft = replacement_tree(repo, g, replacement, patch) if replacement and patch else None
     if not apply:
         return f"Would archive {len(ignored(tree))} ignored paths and remove {tree}"
@@ -166,28 +182,36 @@ def retire(
         saved.write_bytes(patch)
         if draft:
             metadata = dict(
-                branch=g.branch, base=head, draft=draft, sha256=g.digest, replacement=replacement
+                branch=g.branch,
+                base=head,
+                draft=draft,
+                sha256=draft_digest or g.digest,
+                replacement=replacement,
             )
             (folder / "restore.json").write_text(json.dumps(metadata, indent=2))
     evidence = folder / "ignored"
     evidence.mkdir()
     with registry(repo, task=task) as states:
         current = states[task].gate(g.number)
+        if current.status == "REVIEW" and len(states[task].gates) != 1:
+            raise ValueError("Preserve grouped reviews")
         if current != g or synced_tip(repo) != tip:
             raise ValueError("Assignment or tip changed")
-        validate(repo, current, head, handoff, replacement)
+        validate(repo, current, head, handoff, replacement, draft_digest)
         archive(tree, evidence)
         if synced_tip(repo) != tip or ignored(tree):
             raise ValueError(f"Main or ignored files changed. Archive retained in {folder}")
         if patch:
-            if saved.read_bytes() != patch or verified_patch(repo, current, tree) != patch:
+            if (
+                saved.read_bytes() != patch
+                or verified_patch(repo, current, tree, draft_digest) != patch
+            ):
                 raise ValueError("Saved patch changed")
             if replacement and replacement_tree(repo, current, replacement, patch) != draft:
                 raise ValueError("Archive replay changed")
-            if replacement:
-                if synced_tip(repo) != tip or wt.ref(tree, "HEAD") != head:
-                    raise ValueError("Checkout changed during archive replay")
-                wt.git(tree, "diff", "--cached", "--quiet")
+            if synced_tip(repo) != tip or wt.ref(tree, "HEAD") != head:
+                raise ValueError("Checkout changed during archive replay")
+            wt.git(tree, "diff", "--cached", "--quiet")
             wt.git(tree, "apply", "--reverse", patch=patch)
         wt.ensure_worker(current)
         if wt.ref(tree, "HEAD") != head or wt.git(
@@ -195,6 +219,10 @@ def retire(
         ):
             raise ValueError(f"Worker changed. Archive retained in {folder}")
         wt.git(repo, "worktree", "remove", str(tree))
+        if handoff and current.status == "REVIEW":
+            current.status = "SKIPPED"
+            current.commit = handoff
+            current.notes = f"Externally delivered in {handoff}. {current.notes}".rstrip()
         current.worktree = ""
     return f"Removed {tree}. Archive in {folder}"
 
@@ -205,18 +233,35 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("task")
     parser.add_argument("gate", type=int)
-    parser.add_argument("--replacement", required=True)
-    parser.add_argument("--digest", required=True)
+    proof = parser.add_mutually_exclusive_group(required=True)
+    proof.add_argument("--replacement")
+    proof.add_argument("--handoff")
+    parser.add_argument("--base-squash")
+    pins = parser.add_mutually_exclusive_group(required=True)
+    pins.add_argument("--digest")
+    pins.add_argument("--draft-digest", help="SHA-256 of the independently verified local patch")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args(argv)
     repo = Path.cwd()
     try:
         worker = snapshot(repo, task=args.task)[args.task].gate(args.gate)
-        if not args.replacement or worker.digest != args.digest:
+        if bool(args.handoff) != bool(args.base_squash):
+            raise ValueError("Supply both handoff and parent squash")
+        if not (args.handoff or args.replacement) or not (
+            args.draft_digest or (args.digest and worker.digest == args.digest)
+        ):
             raise ValueError("Expected the verified handoff digest and replacement")
         print(
             retire(
-                repo, worker, worker.base, None, args.apply, args.task, replacement=args.replacement
+                repo,
+                worker,
+                worker.base,
+                args.base_squash,
+                args.apply,
+                args.task,
+                args.handoff,
+                replacement=args.replacement,
+                draft_digest=args.draft_digest,
             )
         )
     except (ValueError, KeyError, OSError) as exc:

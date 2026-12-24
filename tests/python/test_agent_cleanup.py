@@ -224,3 +224,124 @@ def test_superseded_draft(worker, monkeypatch, case):
     archived = harness.snapshot(repo)["sample"].gate(1)
     assert archived.status == "SKIPPED" and not archived.commit and not archived.worktree
     assert (repo / "source").read_text() == "final version"
+
+
+def test_expired_submitted_review_is_delivered_without_approval(worker):
+    repo, tree, g = worker
+    (tree / "source").write_text("submitted")
+    patch = wt.snapshot(g)
+    wt.patch_path(repo, g).write_bytes(patch)
+    with harness.registry(repo) as states:
+        task = states["sample"]
+        task.base_branch = "integration"
+        gate = task.gate(1)
+        gate.status = "REVIEW"
+        gate.submitted = 1
+        gate.expires = 2
+        gate.digest = hashlib.sha256(patch).hexdigest()
+        gate.evidence = "passed"
+    wt.git(repo, "apply", "--index", patch=patch)
+    wt.git(repo, "commit", "-qm", "squash")
+    commit = wt.ref(repo, "HEAD")
+    (repo / "source").write_text("later")
+    wt.git(repo, "commit", "-qam", "later edit")
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", wt.ref(repo, "HEAD"))
+    args = ["--repo", str(repo), "cleanup", "sample", "--delivered", g.base, "--handoff", commit]
+    assert harness.main(args) == 0
+    assert harness.snapshot(repo)["sample"].gate(1).status == "REVIEW"
+    assert harness.main([*args, "--apply"]) == 0
+    retired = harness.snapshot(repo)["sample"].gate(1)
+    assert retired.status == "SKIPPED" and retired.commit == commit
+    assert not retired.approval and not retired.worktree and not tree.exists()
+    assert (repo / "source").read_text() == "later"
+
+
+@pytest.mark.parametrize("case", ["missing", "earlier", "late", "wrong", "tampered"])
+def test_pin_superseded_working_copy(worker, monkeypatch, case):
+    repo, tree, g = worker
+    monkeypatch.chdir(repo)
+    source = tree / "source"
+    source.write_text("earlier")
+    original = wt.snapshot(g)
+    if case in ("earlier", "tampered"):
+        with harness.registry(repo) as states:
+            states["sample"].gate(1).digest = hashlib.sha256(original).hexdigest()
+        wt.patch_path(repo, g).write_bytes(original if case == "earlier" else b"corrupt")
+    source.write_text("working copy")
+    patch = wt.snapshot(g)
+    digest = hashlib.sha256(patch).hexdigest()
+    (repo / "source").write_text("replacement")
+    wt.git(repo, "add", "source")
+    wt.git(repo, "commit", "-qm", "replacement")
+    commit = wt.ref(repo, "HEAD")
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", commit)
+    args = ["sample", "1", "--replacement", commit, "--draft-digest", digest]
+    if case == "wrong":
+        args[-1] = "0" * 64
+    if case in ("wrong", "tampered"):
+        with pytest.raises(SystemExit):
+            cleanup.main([*args, "--apply"])
+        assert source.read_text() == "working copy"
+        return
+    assert cleanup.main(args) == 0
+    if case == "late":
+        source.write_text("additional edit")
+        with pytest.raises(SystemExit):
+            cleanup.main([*args, "--apply"])
+        assert source.read_text() == "additional edit"
+        return
+    assert cleanup.main([*args, "--apply"]) == 0
+    saved = next((wt.common(repo) / "fund-agents/archive").iterdir())
+    assert (saved / "handoff.patch").read_bytes() == patch
+    assert json.loads((saved / "restore.json").read_text())["sha256"] == digest
+    if case == "earlier":
+        assert wt.patch_path(repo, g).read_bytes() == original
+    assert not tree.exists()
+
+
+def test_handoff_from_squashed_parent(worker, monkeypatch):
+    repo, tree, g = worker
+    monkeypatch.chdir(repo)
+    for root in tree, repo:
+        (root / "parent").write_text("same change")
+        wt.git(root, "add", "parent")
+        wt.git(root, "commit", "-qm", root.name)
+    parent = wt.ref(repo, "HEAD")
+    head = wt.ref(tree, "HEAD")
+    assert parent != head
+    (tree / "source").write_text("child")
+    g.base = head
+    patch = wt.snapshot(g)
+    digest = hashlib.sha256(patch).hexdigest()
+    wt.patch_path(repo, g).write_bytes(patch)
+    with harness.registry(repo) as states:
+        gate = states["sample"].gate(1)
+        gate.base = head
+        gate.evidence = "verified"
+        gate.digest = digest
+    wt.git(repo, "apply", "--index", patch=patch)
+    wt.git(repo, "commit", "-qm", "child squash")
+    child = wt.ref(repo, "HEAD")
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", child)
+    args = ["sample", "1", "--handoff", child, "--digest", digest, "--base-squash"]
+    with pytest.raises(SystemExit):
+        cleanup.main([*args, child, "--apply"])
+    assert tree.exists()
+    assert cleanup.main([*args, parent, "--apply"]) == 0
+    assert not tree.exists()
+
+
+def test_assigned_reviewer_and_grouped_work_block_retirement(worker):
+    repo, tree, gate = worker
+    gate.status = "REVIEW"
+    gate.submitted = 1
+    gate.expires = 2
+    gate.checker = "independent"
+    with pytest.raises(ValueError, match="expired"):
+        cleanup.retire(repo, gate, gate.base, None, True, "sample", gate.base)
+    gate.checker = ""
+    with harness.registry(repo) as states:
+        states["sample"].gates.append(GateItem(2, "other", ["second"], "check", ""))
+    with pytest.raises(ValueError, match="grouped"):
+        cleanup.retire(repo, gate, gate.base, None, True, "sample", gate.base)
+    assert tree.exists()
