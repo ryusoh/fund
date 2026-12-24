@@ -3,7 +3,7 @@
     "name": "Photronics, Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T02:27:50.253262+00:00",
+        "asOf": "2026-12-24T08:11:45.948018+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -25,8 +25,8 @@
             "kellyScale": 0.35,
             "targetCagr": 0.12,
             "overrides": {
-                "eps": 2.09,
-                "epsAsOf": "2026-12-23"
+                "eps": 1.92,
+                "epsAsOf": "2026-12-24"
             }
         }
     },
@@ -45,7 +45,7 @@
         "ebitda": 270035008.0,
         "evToEbitda": 3.5803,
         "averageVolume": 1191834.0,
-        "consensusEpsCagr2y": -0.0064,
+        "consensusEpsCagr2y": 0.0816,
         "consensus": {
             "fy0": {
                 "epsAvg": 2.01,
@@ -155,62 +155,260 @@
             "prob": 0.2,
             "macroState": "global_expansion",
             "growth": {
-                "epsCagr": 0.13,
+                "epsCagr": 0.153,
                 "epsCagrSigma": 0.06,
-                "nearTermCagr": -0.1,
+                "nearTermCagr": 0.06,
                 "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
-                "exitPe": 18.0,
+                "exitPe": 15.0,
                 "exitPeSigma": 3.0
             },
-            "notes": "Allen, Korea, Boise, Taiwan, and display investments convert into utilized high-end capacity; Q1 FY2027 proves cyclical rather than structural, margins recover, and FCF inflects after the buildout. Terminal EPS is about $3.0669 from $2.09 after -10% in Year 1 and +13% for four years; 18x credits a durable qualified merchant-mask franchise without assuming EUV leadership."
+            "notes": "Rapid Allen qualification, Korea node migration and Taiwan volume lift utilization. At 26% EBIT margin, $14M net interest, 21% tax and 24% minority participation, parent EPS reaches $3.60. Premium requires sustained growth after FY31.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "ic-high",
+                        "label": "High-end IC",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.268636,
+                            "cagr": 0.189606
+                        },
+                        "valueB": 0.64,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "ic-main",
+                        "label": "Mainstream IC",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.35706,
+                            "cagr": 0.0060541
+                        },
+                        "valueB": 0.368,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "fpd-high",
+                        "label": "High-end display",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.203864,
+                            "cagr": 0.072288
+                        },
+                        "valueB": 0.289,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "fpd-main",
+                        "label": "Mainstream display",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.041824,
+                            "cagr": 0.0101955
+                        },
+                        "valueB": 0.044,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 1.341,
+                "netMargin": 0.1623722,
+                "sharesM": 60.5,
+                "derivedEps": 3.599,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "plab-ic-2028",
+                    "plab-cash-2029"
+                ],
+                "asOf": "2026-12-24"
+            }
         },
         {
             "id": "base",
             "name": "Base – Investment Digestion and Gradual Recovery",
-            "prob": 0.5,
+            "prob": 0.55,
             "macroState": "global_normal",
             "growth": {
-                "epsCagr": 0.07,
+                "epsCagr": 0.1275,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": -0.2,
+                "nearTermCagr": -0.215,
                 "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 14.0,
+                "exitPe": 11.0,
                 "exitPeSigma": 2.5
             },
-            "notes": "Q1 FY2027 is the low point, followed by partial recovery as high-end IC outgrows mainstream and new capacity is absorbed. Terminal EPS is about $2.1917 from $2.09 after -20% in Year 1 and +7% for four years; 14x reflects moderate growth, customer concentration, and capital intensity without stacking a separate FCF penalty."
+            "notes": "FY27 absorbs startup costs and memory constraints. One trough year then improving load, 22% EBIT margin, $14M interest, 21% tax and 28% minority participation. Recovery ends at $2.44 with replacement investment still required.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "ic-high",
+                        "label": "High-end IC",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.268636,
+                            "cagr": 0.1332035
+                        },
+                        "valueB": 0.502,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "ic-main",
+                        "label": "Mainstream IC",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.35706,
+                            "cagr": -0.0097439
+                        },
+                        "valueB": 0.34,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "fpd-high",
+                        "label": "High-end display",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.203864,
+                            "cagr": 0.0323132
+                        },
+                        "valueB": 0.239,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "fpd-main",
+                        "label": "Mainstream display",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.041824,
+                            "cagr": -0.0349974
+                        },
+                        "valueB": 0.035,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 1.116,
+                "netMargin": 0.1322715,
+                "sharesM": 60.6,
+                "derivedEps": 2.4359,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "plab-ic-2028",
+                    "plab-cash-2029"
+                ],
+                "asOf": "2026-12-24"
+            }
         },
         {
             "id": "bear",
             "name": "Bear – Capital Intensity Outruns Mask Economics",
-            "prob": 0.3,
+            "prob": 0.25,
             "macroState": "global_recession",
             "growth": {
-                "epsCagr": -0.02,
+                "epsCagr": 0.0675,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": -0.35,
-                "nearTermYears": 1.0,
+                "nearTermCagr": -0.23,
+                "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.07
             },
             "valuation": {
-                "exitPe": 10.0,
+                "exitPe": 8.0,
                 "exitPeSigma": 2.0
             },
-            "notes": "Low growth, customer design delays, underutilization, depreciation and overhead keep returns below the cost of the enlarged asset base. Terminal EPS is about $1.2530 from $2.09 after -35% in Year 1 and -2% for four years; 10x is a cyclical capital-intensive multiple. No insolvency, fraud, or terminal photomask obsolescence is required."
+            "notes": "Two years of design delays and local substitution. Modest rebuilding thereafter, 16% EBIT margin, $10M interest, 21% tax and 30% minority participation. Lower payout reflects persistent replacement needs.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "ic-high",
+                        "label": "High-end IC",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.268636,
+                            "cagr": 0.045144
+                        },
+                        "valueB": 0.335,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "ic-main",
+                        "label": "Mainstream IC",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.35706,
+                            "cagr": -0.0222904
+                        },
+                        "valueB": 0.319,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "fpd-high",
+                        "label": "High-end display",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.203864,
+                            "cagr": 0.0134987
+                        },
+                        "valueB": 0.218,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    },
+                    {
+                        "id": "fpd-main",
+                        "label": "Mainstream display",
+                        "formula": "fy26B * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26B": 0.041824,
+                            "cagr": -0.0706175
+                        },
+                        "valueB": 0.029,
+                        "sources": [
+                            "FY2026 10-K Note 11 product revenue. FY31 assumption in thesis section 4."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 0.901,
+                "netMargin": 0.0946176,
+                "sharesM": 61.6,
+                "derivedEps": 1.3839,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "plab-ic-2028",
+                    "plab-cash-2029"
+                ],
+                "asOf": "2026-12-24"
+            }
         }
     ],
     "derived": {
-        "expectedCagr": 0.0961,
-        "expectedMultiple": 1.5822,
+        "expectedCagr": 0.0824,
+        "expectedMultiple": 1.4854,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0439,
-            "scaledKelly": 0.0154
+            "fullKelly": 0.0251,
+            "scaledKelly": 0.0088
         }
     },
     "industry_thesis": null,
@@ -242,7 +440,8 @@
             "What are realized pricing-versus-mix effects and quantified AI, advanced-packaging, EUV, silicon-photonics, or <=8 nm revenue?",
             "Will JV dividends be upstreamed and buybacks restarted while parent liquidity remains adequate?",
             "What covenants does the new revolver contain, and which Xiamen facility expiry date is correct?",
-            "Can a complete annual TMC filing supply a comparable two-year revenue CAGR in the next peer refresh?"
+            "Can a complete annual TMC filing supply a comparable two-year revenue CAGR in the next peer refresh?",
+            "Can annual replacement spending settle near $165M and the minority earnings share fall to 28% by FY2031?"
         ],
         "as_of": "2026-12-24T00:00:00Z",
         "thesis_intact_probability": 0.68
@@ -351,114 +550,144 @@
             "notes": "Explicit unconditional Bear-path downside test: $2.09 starting EPS after the modeled 35% Year-1 decline is $1.3585, rounded to $1.36. Resolve from the FY2027 10-K GAAP diluted EPS attributable to Photronics shareholders; the Q1 non-GAAP guidance prediction is a separate basis and event."
         },
         {
-            "id": "checkpoint:PLAB:fy2027:base",
-            "claim": "FY2027 GAAP diluted EPS attributable to Photronics shareholders >= 1.67 (base-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.7,
+            "id": "plab-ic-2028",
+            "claim": "FY2028 high-end IC revenue reaches $350M or more",
+            "target_date": "2028-12-31",
+            "probability": 0.55,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 1.67,
+            "resolved_date": null,
+            "notes": "Check product revenue in the 10-K against the $356M recovery path."
+        },
+        {
+            "id": "plab-cash-2029",
+            "claim": "FY2029 consolidated operating cash flow less cash PP&E purchases exceeds $100M",
+            "target_date": "2029-12-31",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Use annual GAAP cash flows. A miss challenges the projected taper in expansion spending."
+        },
+        {
+            "id": "checkpoint:PLAB:fy2027:base",
+            "claim": "FY2027 GAAP diluted EPS attributable to Photronics shareholders >= 1.51 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 1.51,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'base'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 70% probability is the unconditional Base-or-better tail weight (Base 50% + Bull 20%), not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2028:base",
-            "claim": "FY2028 GAAP diluted EPS attributable to Photronics shareholders >= 1.79 (base-path checkpoint)",
+            "claim": "FY2028 GAAP diluted EPS attributable to Photronics shareholders >= 1.7 (base-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.7,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 1.79,
+            "modeled_value": 1.7,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'base'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 70% probability is the unconditional Base-or-better tail weight (Base 50% + Bull 20%), not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2029:base",
-            "claim": "FY2029 GAAP diluted EPS attributable to Photronics shareholders >= 1.91 (base-path checkpoint)",
+            "claim": "FY2029 GAAP diluted EPS attributable to Photronics shareholders >= 1.92 (base-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.7,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 1.91,
+            "modeled_value": 1.92,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'base'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 70% probability is the unconditional Base-or-better tail weight (Base 50% + Bull 20%), not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2030:base",
-            "claim": "FY2030 GAAP diluted EPS attributable to Photronics shareholders >= 2.05 (base-path checkpoint)",
+            "claim": "FY2030 GAAP diluted EPS attributable to Photronics shareholders >= 2.16 (base-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.7,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.05,
+            "modeled_value": 2.16,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'base'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 70% probability is the unconditional Base-or-better tail weight (Base 50% + Bull 20%), not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2031:base",
-            "claim": "FY2031 GAAP diluted EPS attributable to Photronics shareholders >= 2.19 (base-path checkpoint)",
+            "claim": "FY2031 GAAP diluted EPS attributable to Photronics shareholders >= 2.44 (base-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.7,
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.19,
+            "modeled_value": 2.44,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'base'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 70% probability is the unconditional Base-or-better tail weight (Base 50% + Bull 20%), not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2027:bull",
-            "claim": "FY2027 GAAP diluted EPS attributable to Photronics shareholders >= 1.88 (bull-path checkpoint)",
+            "claim": "FY2027 GAAP diluted EPS attributable to Photronics shareholders >= 2.04 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 1.88,
+            "modeled_value": 2.04,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'bull'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 20% probability is the unconditional Bull tail weight, not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2028:bull",
-            "claim": "FY2028 GAAP diluted EPS attributable to Photronics shareholders >= 2.13 (bull-path checkpoint)",
+            "claim": "FY2028 GAAP diluted EPS attributable to Photronics shareholders >= 2.35 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.13,
+            "modeled_value": 2.35,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'bull'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 20% probability is the unconditional Bull tail weight, not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2029:bull",
-            "claim": "FY2029 GAAP diluted EPS attributable to Photronics shareholders >= 2.4 (bull-path checkpoint)",
+            "claim": "FY2029 GAAP diluted EPS attributable to Photronics shareholders >= 2.71 (bull-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 2.4,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'bull'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 20% probability is the unconditional Bull tail weight, not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
-        },
-        {
-            "id": "checkpoint:PLAB:fy2030:bull",
-            "claim": "FY2030 GAAP diluted EPS attributable to Photronics shareholders >= 2.71 (bull-path checkpoint)",
-            "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 2.71,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'bull'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 20% probability is the unconditional Bull tail weight, not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PLAB:fy2030:bull",
+            "claim": "FY2030 GAAP diluted EPS attributable to Photronics shareholders >= 3.12 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 3.12,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:PLAB:fy2031:bull",
-            "claim": "FY2031 GAAP diluted EPS attributable to Photronics shareholders >= 3.07 (bull-path checkpoint)",
+            "claim": "FY2031 GAAP diluted EPS attributable to Photronics shareholders >= 3.6 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 3.07,
+            "modeled_value": 3.6,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-23 from scenario 'bull'. Resolve from the corresponding fiscal-year 10-K GAAP diluted EPS attributable to Photronics shareholders. The 20% probability is the unconditional Bull tail weight, not a conditional path probability or calibrated hit rate; automatic checkpoints are excluded from Brier scoring."
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'. Resolve from the annual 10-K. Unconditional scenario tail weight, excluded from Brier scoring.",
+            "registered_date": "2026-12-24"
         }
     ],
     "decision_journal": [
@@ -573,6 +802,24 @@
                 "high_end_ramp_earns_returns": 0.2,
                 "investment_digestion_and_gradual_recovery": 0.5,
                 "capital_intensity_outruns_mask_economics": 0.3
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/PLAB.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Independent five-year registration. Replace reported $2.09 with $1.92 mid-cycle parent EPS. FY27 reset to $1.51, FY31 recovery to $2.44. Cash remains the constraint until equipment deliveries slow. Require both the 12% hurdle and evidence of utilization.",
+            "alternatives_rejected": [
+                "No annualization of Q1 or reliance on two FY1 analysts.",
+                "No credit for consolidated cash or separate penalty on trailing FCF."
+            ],
+            "expected_outcomes": {
+                "high_end_ramp_earns_returns": 0.2,
+                "investment_digestion_and_gradual_recovery": 0.55,
+                "capital_intensity_outruns_mask_economics": 0.25
             },
             "review_date": "2027-03-15",
             "artifact_path": "docs/thesis/PLAB.md"
