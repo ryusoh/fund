@@ -519,3 +519,77 @@ def test_owner_release_rechecks_lease_before_writing(direct, monkeypatch):
     monkeypatch.setattr(retire, "clean_direct", expire)
     assert retire.main([*args, "--apply"]) == 1
     assert retire.snapshot(repo)["sample"].gate(1) == gate
+
+
+def historical_args(repo, commit):
+    with harness.registry(repo) as states:
+        for name in ("sample", "docs"):
+            states[name].gate(1).expires = 1
+    return ["sample", commit, "--also", "docs", "--pr", "17", "--historical", "--apply"]
+
+
+def test_historical_release_preserves_later_edits_and_workers(mixed):
+    repo, first, second, _, commit = mixed
+    args = historical_args(repo, commit)
+    (repo / "source").write_text("later")
+    wt.git(repo, "commit", "-qam", "later edits")
+    wt.git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    assert retire.main([arg for arg in args if arg != "--historical"]) == 1
+    assert retire.main(args) == 0
+    assert (repo / "source").read_text() == "later"
+    with harness.registry(repo) as states:
+        for name, gate in (("sample", first), ("docs", second)):
+            after = states[name].gate(1)
+            assert after.status == "SKIPPED" and after.commit == commit and not after.approval
+            assert wt.snapshot(gate) == wt.patch_path(repo, gate).read_bytes()
+
+
+@pytest.mark.parametrize("case", ["delivered", "missing", "moved", "different"])
+def test_historical_stack_requires_pinned_delivered_parent(mixed, case):
+    repo, first, _, head, commit = mixed
+    tree = wt.ref(repo, head) if case == "missing" else first.base
+    parent = (
+        wt.git(repo, "commit-tree", tree + "^{tree}", "-p", first.base, "-m", "stack")
+        .decode()
+        .strip()
+    )
+    source = (
+        wt.git(repo, "commit-tree", head + "^{tree}", "-p", parent, "-m", "pr").decode().strip()
+    )
+    wt.git(repo, "update-ref", "refs/pull/17/head", source)
+    wt.git(repo, "branch", "stack", first.base if case == "moved" else parent)
+    wt.git(repo, "update-ref", "refs/heads/agent/test", parent)
+    with harness.registry(repo) as states:
+        states["sample"].base_branch = "stack"
+        states["sample"].gate(1).base = parent
+    if case == "different":
+        (repo / "coordinator").write_text("different")
+        wt.git(repo, "commit", "--amend", "-qam", "other (#17)")
+        commit = wt.ref(repo, "HEAD")
+        wt.git(repo, "update-ref", "refs/remotes/origin/main", commit)
+    args = historical_args(repo, commit)
+    assert retire.main(args) == (0 if case == "delivered" else 1)
+    with harness.registry(repo) as states:
+        assert states["docs"].gate(1).status == ("SKIPPED" if case == "delivered" else "REVIEW")
+
+
+@pytest.mark.parametrize("case", ["no-pr", "live", "pending", "edited", "advanced"])
+def test_historical_rejects_uncertain_handoffs(mixed, case):
+    repo, first, _, head, commit = mixed
+    args = historical_args(repo, commit)
+    if case == "no-pr":
+        del args[4:6]
+    elif case == "edited":
+        (Path(first.worktree) / "source").write_text("unsaved")
+    elif case == "advanced":
+        wt.git(repo, "update-ref", "refs/heads/agent/test", head)
+    else:
+        with harness.registry(repo) as states:
+            gate = states["sample"].gate(1)
+            if case == "live":
+                gate.expires = 10**12
+            else:
+                gate.pending_check = "running"
+    assert retire.main(args) == 1
+    with harness.registry(repo) as states:
+        assert states["sample"].gate(1).status == states["docs"].gate(1).status == "REVIEW"
