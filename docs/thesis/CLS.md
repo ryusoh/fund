@@ -47,7 +47,7 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2026 8-K Exhibits 99.1):
 
 - **Reporting & trading currency parity:** Both SEC reporting currency and equity trading currency are **USD** (`currency == financialCurrency == USD`), avoiding cross-currency EV distortions.
-- **`model.preferences.overrides.eps` is pinned at `$8.70`:** Over Q4 2025 – Q3 2026, GAAP Net Earnings (`$1,245.8M`; `$10.57` 4Q diluted EPS sum) included **`+$144.6M` net pre-tax Total Return Swap (`TRS`) fair value gains** (`+$253.0M` in FY2025) from share-price appreciation. Meanwhile, Celestica's reported Non-GAAP Adjusted Net Earnings (`$1,165.8M`; `$9.89` 4Q diluted EPS sum) strips `$84.1M` of real Employee SBC (`$68.1M` after tax at quarterly Non-GAAP tax rates). Subtracting `$68.1M` after-tax SBC yields **`$1,097.7M`** 4Q Normalized Operating Net Income; dividing by post-August-2026 outstanding shares (`126,111,808` as of Oct 21, 2026 after the `11.13M`-share offering) gives **`$8.70`/share**.
+- **Normalized EPS** uses FY26 operating earnings after employee compensation on the post-offering share count. See §4 for the swap and cash adjustments.
 
 ---
 
@@ -105,102 +105,105 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 
 ### 4.1 Shared baseline assumptions
 
-- Starting EPS: **`$8.70`** (`model.preferences.overrides.eps` — 4-quarter Normalized Operating Net Income `$1,097.7M` ex-TRS/restructuring/amortization and incl. `$68.1M` after-tax SBC, divided by `126.11M` post-offering shares).
-- Starting PE: computed by the engine from live pipeline price divided by `$8.70`; dated snapshots belong strictly in §8.2.
-- Time horizon: 5 years (FY26–FY31).
-- Share count: assumes `~126.1M` flat net share count (NCIB buybacks roughly offset ongoing RSU/PSU equity grants).
-- Macro: `ai_capex_*` regime shared with `ANET`, `GOOG`, `NVDA`, `AEHR`, and `CBRS` in `portfolio_kelly.py`.
+The [September 10-Q](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000050/cls-20260930.htm) anchors the build in Note 3, Note 4, the cash flow statement and MD&A. Figures below are independent estimates in USD millions except EPS, percentages and days. FY26 combines nine months of results with a $6,425M fourth quarter. FY31 connects the five fiscal forecasts to the December 2026 decision date.
 
----
+| Fiscal year | Networking | Custom AI compute | Other compute/storage |   CCS |  ATS | Sales | CCS margin | ATS margin |
+| ----------- | ---------: | ----------------: | --------------------: | ----: | ---: | ----: | ---------: | ---------: |
+| 2026        |      11900 |              4240 |                  1200 | 17340 | 3660 | 21000 |      8.85% |       6.4% |
+| 2027        |      19400 |             13300 |                  1450 | 34150 | 4000 | 38150 |      9.25% |       6.5% |
+| 2028        |      24700 |             18700 |                  1600 | 45000 | 4360 | 49360 |      9.50% |       6.6% |
+| 2029        |      28400 |             22100 |                  1730 | 52230 | 4700 | 56930 |      9.60% |       6.5% |
+| 2030        |      30900 |             24400 |                  1850 | 57150 | 5000 | 62150 |      9.50% |       6.5% |
+| 2031        |      33100 |             26100 |                  1950 | 61150 | 5300 | 66450 |      9.25% |       6.4% |
 
-### 4.2 Bull Case – $40B AI Ramp Executed & Positive 2028+ FCF Inflection
+AI infrastructure overlaps both CCS lines. HPS accounts for 40% of Q3 sales and is included once. The custom split assumes $300M per quarter of other compute/storage in FY26. The company reports only the combined category. Q3 networking of $3,263M and compute/storage of $1,609M imply Q4 of $3,573M and $1,843M from nine-month totals. FY27 requires quarterly averages of $4,850M and $3,688M, respectively. At flat content per system, the latter requires twice Q4 throughput. A 25% richer rack still requires 60% more units. A quarter delay on half the $9,060M incremental custom ramp costs about $1,133M of sales.
+
+Switch design, thermal validation, firmware integration and factory yields make switching costly during a generation. Hyperscalers can reclaim design work or split the next build between Accton, Quanta and Foxconn. The [FY25 10-K](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000011/cls-20251231.htm) describes program bidding, limited price and volume protection, some scheduled price cuts and majority coverage for unused forecast inventory. Those terms leave collection timing and idle lines exposed. Q3 customers represented 35%, 17% and 14%. Transferring a quarter of the largest allocation would remove 8.75% of sales at unchanged mix. Thailand and US expansion must qualify on schedule. FY27 sales per dollar of cumulative FY26–27 capex reach 13.9, a throughput test that includes legacy plants and purchased components.
+
+#### Networking revenue bridge
+
+The [October Investor Day presentation](https://celestica.gcs-web.com/static-files/eae1cdfa-c5fe-40df-84d4-fa8f145491aa#page=27) splits FY26 guidance into $10.6B networking technology and $1.2B optical and other. Nine-month sales of $8.327B plus 65% growth on Q4 FY25 sales of $2.1146B imply $11.816B. The $11.90B estimate requires 69% Q4 growth. The difference sits in the assumed switch mix.
+
+The table allocates the sales above in USD billions. Scale-out equals the four speed groups, with 1.6T split by use. Only the new sale enters revenue on replacement. Scale-up is the residual after scale-out and other networking. Its steep implied growth from a small starting point is a check on required awards. Exclude trays already in compute and optics already in switch prices.
+
+| FY  |  400G |  800G | 1.6T replacement | 1.6T new |   3.2T | Scale-out | Scale-up | Other |  Total |
+| --- | ----: | ----: | ---------------: | -------: | -----: | --------: | -------: | ----: | -----: |
+| 26  |  .400 | 5.600 |             .140 |     .910 |      0 |     7.050 |     .250 | 4.600 | 11.900 |
+| 27  |  .400 | 6.660 |             .975 |    4.875 |      0 |    12.910 |    1.290 | 5.200 | 19.400 |
+| 28  | .2625 | 4.800 |            2.900 |    7.540 |      0 |   15.5025 |   3.4475 | 5.750 | 24.700 |
+| 29  |  .160 | 2.700 |            3.500 |    8.500 |  2.300 |    17.160 |    4.990 | 6.250 | 28.400 |
+| 30  |  .135 | 1.500 |            3.080 |    7.480 |  6.400 |    18.595 |    5.505 | 6.800 | 30.900 |
+| 31  |  .090 |  .960 |            2.430 |    6.075 | 10.080 |    19.635 |    6.215 | 7.250 | 33.100 |
+
+Networking grows 22.7% annually over five years but only 10.3% after FY28. Modeled 1.6T scale-out ports rise from 18M in FY28 to 24M in FY29–30 and ease to 21M in FY31. Revenue per port falls from $580 to $405 as customers renegotiate. The 3.2T ramp reaches 14M ports at $720 in FY31. Delaying one quarter of FY30 3.2T volume puts $1.6B at risk before substitution or work-in-progress recognition. Management identified six scale-out and four scale-up 1.6T wins in the [Q3 call](https://www.fool.com/earnings/call-transcripts/2026/10/27/celestica-cls-q3-2026-earnings-call-transcript/). No award sizes or factory throughput limits were disclosed.
+
+FY30 other networking assumes $1.80B optical and other, $3.10B front-end, $0.85B inter-site and $1.05B of other manufacturing. Assuming comparable manufacturer revenue, the annual Ethernet pools on slide 32 imply 22.1% scale-out share ($18.595B of $84B) and 10.0% scale-up ($5.505B of $55B). Include UALink over Ethernet once and exclude native UALink and NVLink. [Dell’Oro](https://www.delloro.com/research/data-center-infrastructure/data-center-switch-ai-back-end-networks/) includes scale-across in its broader coverage. Moving all $0.85B inside scale-out raises its share to 23.1% without changing revenue. Attribution of branded resale versus ODM invoices remains uncertain. Count one sale per switch. Slide 36 customer and port statistics cannot establish global scale-up share.
+
+The [HPE Helios specification](https://www.hpe.com/us/en/collaterals/collateral.a50014674enw.html) illustrates six dual-chip trays for 72 GPUs. Slide 33 identifies Celestica’s DS6010 design. Assume 65,000 eligible rack equivalents across architectures, 97% accepted, 90% separately recognized and $50,000 per tray. The FY30 residual needs 32.3% allocation. At 45% it reaches $7.66B. Extending that sensitivity to 78,000 equivalent racks and $47,000 per tray produces $8.64B in FY31, or $35.53B networking. Keep $33–36B as the central planning range pending allocation and yield data.
+
+#### CCS operating leverage
+
+Q3 CCS margin rose 60 bp to 8.9% through leverage. Management expects FY27 gross margins around 11% and sees networking as accretive. The base assumes more engineering revenue per design and better absorption of factory and administrative costs. It reaches 9.60% CCS margin in FY29 before price cuts and second sourcing give back 35 bp. The [optics roadmap](https://celestica.gcs-web.com/static-files/eae1cdfa-c5fe-40df-84d4-fa8f145491aa#page=34) includes XPO, CPO and NPO. The hyperscaler CPO award targets late FY27 production. Clean-room investment and rework can delay the benefit.
+
+At an assumed 8% compute/storage operating margin, networking needs about 10.77% in FY30 and 10.31% in FY31 to support the blended path. These are inferred operating margins. Supplier price reductions or silicon pass-through could prevent that outcome. Each 50 bp on FY30 CCS changes operating profit by $286M and after-tax EPS by $1.73. At unchanged sales, FY31 CCS margins of 8.65%, 9.25% and 10.50% imply normalized EPS of $32.28, $34.50 and $39.14. The $35.53B networking sensitivity at 9.25% adds about $1.36 to base EPS before extra financing. No multiple or probability uplift accompanies these estimates.
+
+| FY  | Adjusted operating % | GAAP operating % | Net finance |             Tax | Net income | Shares M | GAAP EPS | Adjusted EPS | Normalized EPS |
+| --- | -------------------: | ---------------: | ----------: | --------------: | ---------: | -------: | -------: | -----------: | -------------: |
+| 26  |                 8.42 |             8.18 |        43.8 | actual + Q4 20% |       1395 |      120 |    11.63 |        11.59 |          10.95 |
+| 27  |                 8.96 |             8.47 |          85 |             20% |       2518 |      127 |    19.83 |        21.00 |          20.05 |
+| 28  |                 9.24 |             8.81 |         110 |             21% |       3348 |      127 |    26.36 |        27.70 |          26.55 |
+| 29  |                 9.34 |             8.93 |          98 |             22% |       3890 |      127 |    30.63 |        32.07 |          30.78 |
+| 30  |                 9.26 |             8.86 |          83 |             23% |       4178 |      127 |    32.90 |        34.38 |          33.02 |
+| 31  |                 9.02 |             8.64 |          65 |             23% |       4370 |      127 |    34.41 |        35.96 |          34.50 |
+
+Nine-month GAAP $978.3M plus SBC $71.1M, less swap gains $83.2M, plus amortization $29.9M, less recoveries and miscellaneous income $1.7M and tax adjustments $47.4M yields adjusted $947M. Q4 adds $561M segment profit before $23.9M SBC, $10M amortization and $6M finance. Normalize by charging SBC at an assumed 19% FY26 tax shield, then annual rates above. Thai holidays expire in stages during 2027–29. The four-point tax increase is a stress assumption including mix, worth about $1.71 per FY30 share versus 19%. Assume zero further swap gains and $35/30/25/20/15M annual excluded amortization after FY26. The August issue of 11.13M shares raised $3,391M. Divide $1,314M normalized FY26 earnings by 127M prospective diluted shares for $10.35 at inception. Assume cash offsets for awards and no net repurchases. The larger denominator already reflects issuance.
+
+| FY  | Gross AR | Sold AR | Inventory | Payables | Deposits | Change in gross working capital |  D&A | SBC |  OCF | Gross capex |  FCF | Owner cash | Incremental ROIC |
+| --- | -------: | ------: | --------: | -------: | -------: | ------------------------------: | ---: | --: | ---: | ----------: | ---: | ---------: | ---------------: |
+| 26  |     4545 |     750 |      4762 |     5274 |      563 |                             917 |  190 |  95 | 1607 |        1000 |  607 |       −238 |              39% |
+| 27  |     6794 |     900 |      6512 |     7070 |      837 |                            1929 |  367 | 151 | 1258 |        1750 | -492 |       -793 |            38.0% |
+| 28  |     8520 |     900 |      7944 |     8906 |     1083 |                            1075 |  599 | 185 | 3057 |        1500 | 1557 |       1372 |            42.7% |
+| 29  |     9670 |     900 |      8745 |     9995 |     1111 |                             837 |  800 | 210 | 4063 |        1350 | 2713 |       2503 |            38.0% |
+| 30  |    10387 |     900 |      9244 |    10608 |     1212 |                             500 |  970 | 225 | 4873 |        1250 | 3623 |       3398 |            34.9% |
+| 31  |    11105 |     900 |      9884 |    11342 |     1296 |                             540 | 1070 | 240 | 5140 |        1260 | 3880 |       3640 |            23.9% |
+
+Gross AR uses 79/65/63/62/61/61 days of sales. Inventory, payables and deposits use 93/70/66/63/61/61, 103/76/74/72/70/70 and 11/9/9/8/8/8 days on 89% cost of sales. These ending balances use annual throughput. Rapid growth inflates FY26 ratios relative to quarterly average days. Q3 reported cycle improvement from 61 days at FY25 close to 42 includes supplier credit and receivable sales. D&A lags commissioning, with roughly $180–230M annual additions as $1.35–1.75B cohorts enter service over roughly seven years.
+
+OCF equals earnings plus D&A and SBC less gross working capital growth plus change in outstanding sold AR. FY26 retains actual nine-month OCF of $1,156.9M and models only Q4 changes from September. Gross capex of $767.4M through September gives $389.5M cash versus company FCF $412.5M including disposal proceeds. Deduct the $700.8M increase in outstanding sales once, then SBC, leaving −$382.4M. Deducting all $2,176.9M of receivables turnover would count collections twice. Owner cash applies this same convention annually. The $3,961M September cash balance covers the modeled FY27 deficit, subject to operating liquidity needs.
+
+Incremental ROIC divides change in tax-adjusted segment profit after SBC by gross working capital investment plus capex less D&A. FY25 starts at ($927M − $69.8M) × 80%. FY26 uses 19%. This proxy excludes acquisition capital and lease changes. Supplier credit can inflate it. A ten-day FY27 payment acceleration costs $930M, ten extra inventory days another $930M and ten extra collection days $1,045M. Together they nearly exhaust September cash after the base deficit. A factoring unwind removes $900M from reported year-end funding versus plan with no second charge to owner cash.
+
+### 4.2 Bull Case – Repeat design wins
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.11 (2-stage: `nearTermCagr` `0.65` × `2.0y` → `0.11` fade to `$32.39` FY31 normalized EPS)
-    - `valuation.exitPe`: 22
+    - `growth.epsCagr`: 0.14
+    - `valuation.exitPe`: 20
 
-#### 4.2.1 Narrative (world description)
+- EPS CAGR rationale (`0.14`): Two years at 78% followed by three at 14% require $85B sales and 7.26% normalized net margin on 127M shares. Success requires share gains across two product transitions and pricing for design content.
+- Exit PE rationale (`20`): Ten further years near 10% earnings growth at 80% cash conversion, improving to 90% in maturity, support about 20×. Failure to generate positive organic cash in FY28 invalidates this premium.
 
-- Hyperscaler AI infrastructure capex remains elevated through 2028–2031 (corroborated by Broadcom's `$22.3B` Q4 FY26 AI semi revenue `+245% YoY` and long-term Google TPU supply agreement through 2031); Celestica delivers the FY2027 `$40.0B+` / `9.0%` adjusted operating margin ramp cleanly across Google TPU, OpenAI `Jalapeño`, AMD `Helios`, and `1.6T/3.2T` HPS Ethernet switches.
-- Facility expansions in Texas and Thailand reach high utilization, CapEx normalizes below `3%` of revenue in 2028+, and organic FCF inflects strongly positive, enabling meaningful NCIB buybacks.
-
-#### 4.2.2 Key assumptions
-
-- Revenue / volume: Revenue scales past `$40B` in FY27 (`$42.55B` sandbagger-calibrated) and compounds ~`9%`/yr thereafter (`~$60B` by FY31).
-- Margin structure: High HPS/JDM mix defends `~8.5%` post-SBC operating margin (`~6.8%` post-SBC net margin at `~20%` ETR) on `126.1M` shares, reaching **`~$32.39` FY31 normalized Operating EPS** (`+30.0%` 5Y blended CAGR from `$8.70`).
-- Capital allocation: Cash hoard (`$3.96B`) funds 2027 working capital cleanly without new equity issuance; 2028+ FCF funds share repurchases.
-
-#### 4.2.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (`0.11`): After a `+65%/yr` Stage-1 ramp (`$8.70` → `$23.69` Y2), Stage-2 fades to `+11%/yr` through FY31 (`$32.39`, ~`1.5x` FY27 Non-GAAP `$21.50` over four years), fixing the accidental `$42.51` inflation created by the Dec 22 two-stage migration.
-- Exit PE rationale (`22`): Credits a hybrid HPS/JDM AI-networking re-rating if elevated post-tax ROIC (`~45.4%` 9M'26 ann.; `~40–41%` Q3 exit unfactored) and positive 2028+ FCF prove durable, while remaining below `ANET` Base (`30x`) and Yahoo's 95-week AI-peak P25 (`31.9x`).
-
-#### 4.2.4 Evidence & supporting material (Bull)
-
-- `Dell'Oro 3Q 2026` `#1`-tied AI Ethernet switch rank, FY2027 `$40.0B` / `$21.50` outlook (`Oct 26, 2026` 8-K Ex. 99.1), `Oct 27, 2026` 8-K Ex. 99.1 (`56.7%` headline pre-tax/ex-SBC 9M'26 ROIC), Broadcom Q4 FY26 `8-K Ex. 99.1` (`$22.3B` AI semi `+245% YoY`, Q1 FY27 `$26.0B` guide) & Apr 6, 2026 `8-K` (Google TPU agreement through 2031), and named OpenAI `Jalapeño` / AMD `Helios` / Broadcom TH6 programs (`docs/research/tickers/cls-initial-thesis.md`).
-
----
-
-### 4.3 Base Case – $40B FY27 Ramp Followed by Moderate Post-2027 Growth & Margin Normalization
+### 4.3 Base Case – Utilization catches up
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.0513 (2-stage: `nearTermCagr` `0.5` × `2.0y` → `0.0513` fade to `$22.74` FY31 normalized EPS)
-    - `valuation.exitPe`: 15
+    - `growth.epsCagr`: 0.091289
+    - `valuation.exitPe`: 14
 
-#### 4.3.1 Narrative (world description)
+- EPS CAGR rationale (`0.091289`): Two years at 60.1554% reach $26.55. The smoothed first checkpoint of $16.58 understates FY27 operating EPS of $20.05. Use annual operating results for monitoring. Subsequent sales growth of 15%, 9% and 7%, utilization and tax normalization lead to $34.50.
+- Exit PE rationale (`14`): [Flex FY26](https://www.sec.gov/Archives/edgar/data/866374/000086637426000009/flexex991-3312026.htm) earned 6.3% adjusted operating margin and [Jabil FY26](https://investors.jabil.com/news/news-details/2026/Jabil-Posts-Fourth-Quarter-and-Fiscal-Year-2026-Results/default.aspx) earned 5.8% core. Allow about 300 bp over their midpoint for engineering and CCS mix. At 10.5% required return, ten years of 5.5% growth and 80% owner conversion followed by 3% growth and 90% conversion yield roughly 14×. Recent trailing multiples reflect a smaller earnings denominator before the ramp.
 
-- Near-term AI switching and custom-rack programs ramp into the FY2027 `$40.0B` outlook before decelerating sharply to **`+5.4%/yr`** post-FY27 as hyperscaler digestion, multi-sourcing (`Foxconn`, `Quanta`, `Inventec`, `Accton`), `NVIDIA Spectrum-X` competition, and scheduled price-downs moderate growth and normalize operating margins.
-
-#### 4.3.2 Key assumptions
-
-- Revenue / volume: Clean-sheet Base `drivers.revenueBuild` models FY26E `$21.0B` → FY31E **`$49.45B`** (`1.23x` Street FY+1 `$40.27B`): `CCS Networking $11.6B` @ `+17.5%` → **`$25.98B`** (`52.5%` share); `CCS Compute & Storage $5.8B` @ `+26.0%` → **`$18.42B`** (`37.2%` share); `ATS $3.6B` @ `+7.0%` → **`$5.05B`** (`10.2%` share).
-- Margin structure: Rising D&A (`~$450M+`), price-downs, and Thailand tax-holiday expirations (2027–2029) compress post-SBC operating margin toward `~7.39%` (`~-110 bps` vs. FY27 `~8.5%` post-SBC OPM implied; **`5.8%` post-SBC net margin** at `~21.5%` ETR, `~-76 bps` vs. FY27 `~6.56%` post-SBC net margin implied) on `126.1M` shares = **`$22.74` `derivedEps`** (`0.0%` drift; `+21.2%` 5Y blended CAGR from `$8.70`, `+1.4%/yr` vs. FY27 Non-GAAP `$21.50`).
-- Capital allocation: `$3.96B` cash absorbs 2027 negative FCF (`net use of cash`), leaving modest post-2028 FCF for NCIB offset of SBC.
-
-#### 4.3.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (`0.0513`): Stage-2 post-2027 growth fades to `+5.13%/yr` after a `+50.0%/yr` Stage-1 ramp (`$8.70` → `$19.57` Y2 `FY2028` label, conservatively below FY27 Non-GAAP `$21.50` / FY+1 Street `$21.78` for SBC and execution haircut; note checkpoint year-label lag since FY2026 ends in 9 days while TTM `overrides.eps` ends Q3 2026). Clears `REV_HORIZON_INVERSION` (`1.23x` FY+1 Street) without assuming hyper-growth persists past 2027.
-- Exit PE rationale (`15`): Terminal PEG `2.92` (`< 3.5`). Reflects a disciplined hardware/JDM discount below `VT`/`GOOG`/`NVDA` (`20x`) and `TSM` (`22x`) given `85%` customer concentration and capital intensity (`-53%` vs. Yahoo's 95-week AI-peak P25 `31.9x`, which spans <2 years of AI re-rating). Trailing `q_fcf = 50%` (`FCF/NI = 44%`) depresses the mechanical H-model band (`5.8x–9.6x`) due to peak-buildout growth CapEx and is not applied mechanically to avoid double-penalizing steady-state FY31 valuation.
-
-#### 4.3.4 Evidence & supporting material (Base)
-
-- Q3 2026 10-Q Note 3 (`CCS` `$4.87B`, `ATS` `$0.96B`), FY26 `$21.0B` / FY27 `$40.0B` outlook, `$1.5B–$2.0B` 2027 CapEx / net use of cash warning, Thailand 2027–2029 tax-holiday expiration, Broadcom Q4 FY26 `8-K Ex. 99.1` & Apr 6 `8-K` Google TPU pact through 2031, and `Oct 27, 2026` 8-K Ex. 99.1 ROIC table (`docs/research/tickers/cls-initial-thesis.md`).
-
----
-
-### 4.4 Bear Case – AI Capex Pause, Margin Reversion & Working-Capital Bullwhip
+### 4.4 Bear Case – Allocation loss
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: -0.05
-    - `valuation.exitPe`: 11
+    - `growth.epsCagr`: -0.025
+    - `valuation.exitPe`: 10
 
-#### 4.4.1 Narrative (world description)
+- EPS CAGR rationale (`-0.025`): Two years at 25% capture existing orders before annual declines of 2.5%. At $40B sales, 4.95% normalized margin and 132M shares after a hypothetical 5M-share funding round, EPS is $15. Complete cancellation could produce a deeper loss.
+- Exit PE rationale (`10`): At 3% growth and 73% conversion, the same discount rate implies 10×. Lower utilization hits margins. Poorer collection and replacement spending reduce cash conversion. Use the common discount rate throughout.
 
-- Hyperscaler AI capex digestion or top-customer program churn (`35%` #1 account) hits cancellable POs just as CLS carries `$4.51B` inventory, `$5.04B` stretched A/P, `$700.8M` off-BS sold A/R, and `$2.5B–$3.0B` of newly built Texas/Thailand fixed assets.
-
-#### 4.4.2 Key assumptions
-
-- Revenue / volume: Revenue stagnates or retreats toward `$18B–$24B` as custom compute programs multi-source and switching slows.
-- Margin structure: Unabsorbed fixed D&A, inventory write-downs, and price concessions compress operating margin back toward `~4.5%–5.0%`, cutting Operating EPS `-5%`/yr (`~$6.73` by FY31).
-- Capital allocation: Working-capital unwind (`A/P` normalization + A/R factoring withdrawal) consumes cash reserves; buybacks remain suspended.
-
-#### 4.4.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (`-0.05`): Consistent with historical EMS cyclical down-cycles amplified by new fixed PP&E depreciation without triple-counting an extreme left tail alongside Bear probability and multiple compression.
-- Exit PE rationale (`11`): Low-band EMS/JDM cyclical multiple (`7.7x–12x` historical trough band).
-
-#### 4.4.4 Evidence & supporting material (Bear)
-
-- `FY25 10-K` Item 1/1A non-binding MSAs and cancellable POs; `Q3 2026 10-Q` `$700.8M` A/R factoring surge, `12.4%` inventory deposit coverage, `85%` top-10 concentration, and `2019–2022` `2.2%–3.6%` historical margin baseline (`docs/research/tickers/cls-initial-thesis.md`).
-
-#### 4.4.5 Tail risks beyond modeled Bear
-
-- Simultaneous cancellation by two top-3 hyperscalers triggering severe inventory impairment (`>$500M`), liquidity covenant tightening if uncommitted A/R facilities freeze, or adverse U.S. Section 301 / export-control trade disruptions on Thailand/Asian production (`59%` of FY25 revenue).
-
----
+The central state requires one successful ramp. The 25% downside allows for a program reset despite inventory protections. The 20% upside requires both successive wins and cash recovery. These judgmental weights are close to the portfolio regime check of 24/55/21 for bear/base/bull. Four guidance beats support the upside but provide little evidence about funding a near doubling.
 
 ## 5. Quantitative Summary & Model Check
 
@@ -263,7 +266,9 @@ Pipeline-owned outputs computed by `scripts/analysis/sync_configs.py --ticker CL
 - Signals toward Bear:
     - FY2027 guide cut below `$35.0B` / `$18.50`, `CCS` margin `< 8.0%`, `> $150M` inventory write-downs, or `>= 10%` customer attrition.
 - Signals we remain in Base:
-    - FY2027 ramps near `$34B–$40B` with modest margin compression (`7.8%–8.7%`) and elevated CapEx/working capital as projected.
+    - FY2027 sales of $35B–$40B with adjusted operating margin near 9% and elevated investment. Check FY28 CCS margin against 9.25% and the 9.50% plan.
+
+Score FY28 owner cash above $1B independently. A miss triggers a review of customer allocations, overdue receivables, inventory aging, deposits and line utilization. A faster ramp can consume cash through qualified tooling and order-backed inventory. Recheck conversion within two quarters. Cut the margin path if lost awards or aging stock coincide with weaker utilization and continued cash shortfalls.
 
 ---
 
@@ -277,6 +282,18 @@ Detailed evidence stream is maintained in `data/analysis/CLS.evidence.jsonl`; re
 - Initial deep-research dossier: `docs/research/tickers/cls-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-24 – Networking and CCS margin review
+
+The $33.10B FY31 networking base includes scale-up. Compared with the initial registration below, FY31 CCS margin rises from 8.65% to 9.25% and normalized EPS from $32.28 to $34.50. Correcting the earlier incremental ROIC calculation gives 28.3%, 24.1% and 27.4% for FY29–31 under the original margins. Section 4 uses the revised path.
+
+At the same $227.075 snapshot, mean CAGR reaches 16.98%, geometric CAGR 12.80%, full Kelly 11.20% and scaled Kelly 3.92%. Buy and fair thresholds reach $282.28 and $363.10. FY27–31 owner cash discounted at 10.5% with 3% perpetual growth supports $292 per share, falling to $248 with $500M recurring additional investment from FY28. WATCH pending conversion evidence.
+
+#### 2026-12-24 – Owner earnings and the capacity cycle
+
+At the December 23 stored quote of $227.075, expected CAGR rose from 8.96% to 16.17%, geometric CAGR reached 11.97% and scaled Kelly moved from 0.29% to 3.55%. The model buy and fair thresholds reached $272.56 and $350.60. Maintain WATCH pending conversion evidence. FY27 adjusted EPS of $20.79 trails the $21.50 guide because average compute throughput must double. The original FY28 owner-cash test is $1B. See the revised interpretation in §7.2. Revisit at the January results and after each capacity qualification.
+
+Discounting FY27–31 owner cash at 10.5% with 3% perpetual growth gives $268 per share before separate cash or debt adjustments. A $500M recurring investment increase from FY28 lowers this to $224. The five-fiscal-year FY26–30 gross FCF control gives $256, versus $150 on historical economics. Gross FCF grew from $303M in FY24 to $458M in FY25. A higher structural margin and lower growth investment support recovery, but annual cash remains much less certain than recognized sales.
 
 #### 2026-12-22 – Clean-Sheet Gap Audit & Re-Underwriting (`/thesis-update CLS gap`)
 

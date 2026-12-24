@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-23T15:15:35.452329+00:00",
+        "asOf": "2026-12-24T08:10:07.738179+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -25,8 +25,8 @@
             "kellyScale": 0.35,
             "targetCagr": 0.12,
             "overrides": {
-                "eps": 8.7,
-                "epsAsOf": "2026-12-14"
+                "eps": 10.35,
+                "epsAsOf": "2026-12-24"
             }
         }
     },
@@ -52,7 +52,7 @@
         "fiftyTwoWeekLow": 169.54,
         "evToEbitda": 15.0693,
         "nextEarningsDate": "2027-01-27",
-        "consensusEpsCagr2y": 1.5637,
+        "consensusEpsCagr2y": 1.155,
         "netShareChange3y": -0.0204,
         "fundamentalStability": {
             "revenue": 75.5,
@@ -151,65 +151,91 @@
     "scenarios": [
         {
             "id": "bull",
-            "name": "Bull – $40B AI Ramp Executed & Positive 2028+ FCF Inflection",
+            "name": "Bull – Design wins compound",
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.11,
+                "epsCagr": 0.14,
                 "epsCagrSigma": 0.08,
-                "nearTermCagr": 0.65,
+                "nearTermCagr": 0.78,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.1
             },
             "valuation": {
-                "exitPe": 22.0,
+                "exitPe": 20.0,
                 "exitPeSigma": 4.0
             },
-            "notes": "Hyperscaler AI capex sustains multi-year expansion (corroborated by Broadcom Q4 FY26 $22.3B AI semi rev +245% YoY & Google TPU pact through 2031); CLS executes the FY2027 $40.0B+ / 9.0% adj. OPM ramp and scales toward ~$60B FY2031 revenue at ~6.8% post-SBC net margin on 126.1M shares (~$32.39 FY31 EPS, +30.0% 5Y blended CAGR from $8.70 via +65%/yr x2y -> +11%/yr x3y) at a 22x exit P/E (hybrid HPS/JDM re-rating on durable ROIC and 2028+ FCF inflection, below ANET Base 30x and 95w AI-peak P25 31.9x)."
+            "notes": "FY31 $85B at 7.26% normalized net on 127M shares. Multiple generations of 1.6T and rack wins sustain premium returns and cash conversion above 85%."
         },
         {
             "id": "base",
-            "name": "Base – $40B FY27 Ramp Followed by Moderate Post-2027 Growth & Margin Normalization",
+            "name": "Base – Rack ramp and cash recovery",
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.0513,
+                "epsCagr": 0.091289,
                 "epsCagrSigma": 0.06,
-                "nearTermCagr": 0.5,
+                "nearTermCagr": 0.601554,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.08
             },
             "valuation": {
-                "exitPe": 15.0,
+                "exitPe": 14.0,
                 "exitPeSigma": 3.0
             },
-            "notes": "Clean-sheet zero-base build: hyperscaler AI switching and custom compute scale through the FY2027 $40.0B guide before decelerating to +5.4%/yr post-FY27 under multi-sourcing (Foxconn, Quanta, Accton), NVIDIA Spectrum-X bundling, contractual price-downs, rising D&A on $2.5B-$3.0B cumulative CapEx, and Thailand 2027-2029 tax-holiday expirations. Revenue reaches $49.45B by FY2031 (1.23x Street FY+1 $40.27B) at 5.8% post-SBC net margin (~7.39% post-SBC OPM at 21.5% ETR, ~-110 bps vs FY27 ~8.5% post-SBC OPM / ~-76 bps vs ~6.56% post-SBC net margin), producing $22.74 FY31 normalized Operating EPS (+21.2% 5Y blended CAGR from $8.70 via +50%/yr x2y to $19.57 Y2 -> +5.13%/yr x3y fade; +1.4%/yr vs FY27 Non-GAAP $21.50). Exit P/E 15x (terminal PEG 2.92) sits below VT/GOOG/NVDA 20x given concentration and capital intensity; trailing peak-CapEx q_fcf=50% H-model band (5.8x-9.6x) is not applied mechanically to avoid double-penalizing growth CapEx at steady state.",
+            "notes": "FY28 normalized EPS $26.55 on $49.36B sales. CCS margin peaks at 9.60% in FY29 and normalizes to 9.25% in FY31. On $66.45B sales and 127M shares, post-SBC EPS reaches $34.50. FY27 working capital absorbs $1.93B. Check award retention and inventory aging if FY28 owner cash misses $1B.",
             "drivers": {
                 "revenueBuild": [
                     {
-                        "id": "ccs-networking",
-                        "label": "CCS – Networking (800G/1.6T HPS switches & optical interconnect)",
+                        "id": "ccs-scale-out",
+                        "label": "CCS – Scale-out Ethernet",
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
-                            "fy26EstB": 11.6,
-                            "cagr": 0.175
+                            "fy26EstB": 7.05,
+                            "cagr": 0.227349804
                         },
-                        "valueB": 25.98,
+                        "valueB": 19.635,
                         "sources": [
-                            "9M 2026 10-Q Note 3 Networking $8.33B ($3.26B Q3 = $13.05B ann.) scaled to FY26E $11.6B baseline; +17.5% 5Y CAGR reflects 1.6T/3.2T Tomahawk 6 HPS ramp toward ~$21B in FY27-28 then ~+5-6%/yr post-2027 amid Spectrum-X and Accton competition"
+                            "2026-10-27 Investor Day slides 27–36. Port mix and price erosion across 400G through 3.2T. Each replacement is counted once. Modeled allocation and annual bridge in thesis §4.1."
+                        ]
+                    },
+                    {
+                        "id": "ccs-scale-up",
+                        "label": "CCS – Separately recognized scale-up Ethernet",
+                        "formula": "fy26EstB * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26EstB": 0.25,
+                            "cagr": 0.901517054
+                        },
+                        "valueB": 6.215,
+                        "sources": [
+                            "2026-10-27 Investor Day slides 27–36. Residual within networking after scale-out and other sales. Exclude switches embedded in custom compute. Modeled allocation and annual bridge in thesis §4.1."
+                        ]
+                    },
+                    {
+                        "id": "ccs-other-networking",
+                        "label": "CCS – Front-end, inter-site, optics and other manufacturing",
+                        "formula": "fy26EstB * (1 + cagr)^5",
+                        "inputs": {
+                            "fy26EstB": 4.6,
+                            "cagr": 0.095256994
+                        },
+                        "valueB": 7.25,
+                        "sources": [
+                            "2026-10-27 Investor Day slides 27–36. FY26 optical and other $1.2B plus estimated front-end, inter-site and non-comparable content. Modeled allocation and annual bridge in thesis §4.1."
                         ]
                     },
                     {
                         "id": "ccs-compute-storage",
-                        "label": "CCS – Compute & Storage (TPU, Jalapeno, Helios AI server racks)",
+                        "label": "CCS – Custom compute and remaining compute/storage",
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
-                            "fy26EstB": 5.8,
-                            "cagr": 0.26
+                            "fy26EstB": 5.44,
+                            "cagr": 0.3882472
                         },
-                        "valueB": 18.42,
+                        "valueB": 28.05,
                         "sources": [
-                            "9M 2026 10-Q Note 3 Compute & Storage $3.60B ($1.61B Q3 = $6.44B ann.); +26.0% 5Y CAGR reflects FY27 TPU, OpenAI Jalapeno, and AMD Helios ramps (corroborated by Broadcom Google TPU pact through 2031) followed by ~+5%/yr post-2027 under Foxconn/Quanta/Inventec second-sourcing"
+                            "Q3 2026 10-Q Note 3. 9M26 $3.597B. FY31 modeled custom compute $26.1B plus other compute and storage $1.95B. Annual path in thesis section 4."
                         ]
                     },
                     {
@@ -217,52 +243,57 @@
                         "label": "ATS – Aerospace & Defense, Industrial, HealthTech & Capital Equipment",
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
-                            "fy26EstB": 3.6,
-                            "cagr": 0.07
+                            "fy26EstB": 3.66,
+                            "cagr": 0.0768593
                         },
-                        "valueB": 5.05,
+                        "valueB": 5.3,
                         "sources": [
-                            "9M 2026 10-Q Note 3 ATS $2.65B ($0.96B Q3 = $3.83B ann., +23% YoY); +7.0% 5Y cyclical steady-state CAGR"
+                            "Q3 2026 10-Q Note 3. 9M26 $2.652B. Capital equipment recovery slows toward mid-single digits. Annual path in thesis section 4."
                         ]
                     }
                 ],
-                "derivedRevenueB": 49.45,
-                "netMargin": 0.058,
-                "sharesM": 126.1,
-                "derivedEps": 22.74,
+                "derivedRevenueB": 66.45,
+                "netMargin": 0.06594045,
+                "sharesM": 127,
+                "derivedEps": 34.5,
                 "horizonYears": 5.0,
                 "falsifiers": [
                     "cls-fy27-rev-guide-cut",
                     "cls-ccs-margin-ceiling",
                     "cls-unfactored-fcf-drain",
-                    "cls-customer-disengagement"
+                    "cls-customer-disengagement",
+                    "cls-cash-recovery",
+                    "cls-ccs-leverage"
                 ],
-                "asOf": "2026-12-22"
+                "asOf": "2026-12-24"
             }
         },
         {
             "id": "bear",
-            "name": "Bear – AI Capex Pause, Margin Reversion & Working-Capital Bullwhip",
+            "name": "Bear – Allocation loss after buildout",
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.05,
-                "epsCagrSigma": 0.06
+                "epsCagr": -0.025,
+                "epsCagrSigma": 0.06,
+                "nearTermCagr": 0.25,
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.15
             },
             "valuation": {
-                "exitPe": 11.0,
+                "exitPe": 10.0,
                 "exitPeSigma": 2.5
             },
-            "notes": "Hyperscaler capex digestion or top-customer in-sourcing/multi-sourcing hits cancellable POs against $4.51B inventory (12.4% deposit-backed), $5.04B stretched A/P, $700.8M off-BS sold A/R, and $450M+ annual D&A; operating margins revert toward ~4.5%-5.0%, compressing Operating EPS at -5%/yr (~$6.73) at an 11x trough-to-low EMS/JDM multiple."
+            "notes": "FY31 $40B at 4.95% normalized net on 132M shares. The installed ramp partly survives second sourcing. Spare capacity and an equity raise erode per-share returns. Complete program cancellation is a separate tail."
         }
     ],
     "derived": {
-        "expectedCagr": 0.0896,
-        "expectedMultiple": 1.5356,
+        "expectedCagr": 0.1698,
+        "expectedMultiple": 2.1908,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0082,
-            "scaledKelly": 0.0029
+            "fullKelly": 0.112,
+            "scaledKelly": 0.0392
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
@@ -276,14 +307,16 @@
             "Oct 26, 2026 8-K Ex. 99.1 raised FY2026 outlook to $21.0B revenue / $11.55 Non-GAAP EPS and issued initial FY2027 outlook of $40.0B revenue, 9.0% Non-GAAP operating margin, and $21.50 Non-GAAP EPS [Oct 26, 2026 8-K Ex. 99.1].",
             "Post-offering balance sheet holds $3,961.3M cash vs $735.6M Term Loans principal and $88.0M finance leases ($3,142.5M net cash; $2,930.2M net of $212.3M operating lease liabilities), plus $1,739.3M undrawn revolver availability [Q3 2026 10-Q Notes 6, 8, 9].",
             "Oct 27, 2026 Investor & Analyst Day 8-K Ex. 99.1 reports headline 'Non-GAAP adjusted ROIC' (pre-tax, ex-SBC numerator) expanded from 20.7% (FY23) -> 27.2% (FY24) -> 37.1% (FY25) -> 56.7% annualized (9M 2026; 64.7% Q3'26) on $3,220.4M ending Net Invested Capital (post-tax ~45.4% 9M'26 ann.; ~40-41% Q3 exit after adding back $700.8M sold A/R), with Adjusted ETR 19%-20% [Oct 27, 2026 8-K Ex. 99.1].",
-            "Primary customer/supplier corroboration: Broadcom Q4 FY2026 8-K Ex. 99.1 (Dec 9, 2026) posted $22.3B AI semiconductor revenue (+245% YoY) and guided Q1 FY2027 AI semi revenue to $26.0B, following its Apr 6, 2026 8-K long-term Google TPU & networking agreement through up to 2031 [AVGO 8-K filings]."
+            "Primary customer/supplier corroboration: Broadcom Q4 FY2026 8-K Ex. 99.1 (Dec 9, 2026) posted $22.3B AI semiconductor revenue (+245% YoY) and guided Q1 FY2027 AI semi revenue to $26.0B, following its Apr 6, 2026 8-K long-term Google TPU & networking agreement through up to 2031 [AVGO 8-K filings].",
+            "Investor Day slides 33–35 identify the DS6010 Helios design and a hyperscaler CPO award with production expected in late 2027. Unit allocations and realized margins remain unreported."
         ],
         "evidence_against": [
             "Cash conversion and balance-sheet engineering deterioration: FY2026 Non-GAAP FCF outlook was cut 23% ($600M to $460M), Q3 2026 10-Q MD&A explicitly projects a 'net use of cash in 2027' on $1.5B-$2.0B CapEx, and sold A/R outstanding under the A/R sales program jumped from $nil (YE2025) to $700.8M at Sept 30, 2026 ($1,297.5M Q3 / $2,176.9M YTD sold under A/R + SFPs), which also flatters headline Net Invested Capital / ROIC [Q3 2026 10-Q Note 4, MD&A].",
             "Inventory more than doubled in 9 months to $4,509.7M (78.4% raw materials) while customer inventory deposits ($560.7M) cover only 12.4% of inventory and A/P stretched +170% to $5,040.6M [Q3 2026 10-Q Balance Sheet, Note 5, Note 7].",
             "Extreme customer concentration and non-binding contracts: Top-10 customers rose to 85% of Q3 2026 revenue (from 64% in FY23), with three CCS customers at 35%, 17%, and 14% under cancellable POs, non-guaranteed volumes, and scheduled price-down provisions [FY25 10-K Item 1/1A; Q3 2026 10-Q Note 3].",
             "Dilution and GAAP TRS distortion: Aug 7, 2026 offering issued 11,129,031 shares at $310/sh ($3,391.3M net), lifting share count +9.7% to 126.11M; trailing 4Q GAAP EPS ($10.57) included +$144.6M net pre-tax TRS fair value gains (+$253.0M in FY25), and 1.25M TRS notional shares at a $288.87 strike reverse into GAAP losses below strike [Q3 2026 10-Q Notes 9, 15, Item 3].",
-            "Historical EMS margin ceiling (2.2%-3.6% non-IFRS OPM in 2019-2022), 59% FY25 manufacturing revenue concentration in Thailand (tax holidays expiring 2027-2029), and 52.41% existing portfolio ai_capex overlap across ANET, GOOG, and NVDA [FY25 10-K Note 21; Q3 2026 10-Q; holdings_details.json]."
+            "Historical EMS margin ceiling (2.2%-3.6% non-IFRS OPM in 2019-2022), 59% FY25 manufacturing revenue concentration in Thailand (tax holidays expiring 2027-2029), and 52.41% existing portfolio ai_capex overlap across ANET, GOOG, and NVDA [FY25 10-K Note 21; Q3 2026 10-Q; holdings_details.json].",
+            "At September 2026 the bank limit rose from $450M to $1B. Removing the increase in outstanding sold receivables from nine-month OCF less gross PP&E leaves negative $311.3M before SBC (Q3 10-Q Notes 4 and cash flow statement)."
         ],
         "open_questions": [
             "Transcript-only claims awaiting SEC 10-K/10-Q disclosure: exact OpenAI Jalapeno dual-rack 128-accelerator architecture, customer-level 2027 $40B revenue attribution, and formalization of the Oct 27 call commentary targeting positive FCF return in 2028.",
@@ -291,7 +324,7 @@
             "Identities and contractual termination/inventory protections of the 35%, 17%, and 14% CCS customers, and extent of Google TPU v7/8th-gen multi-sourcing to Foxconn, Quanta, and Inventec.",
             "Post-2027 effective tax rate trajectory as Thailand income tax holidays expire in 2027-2029 alongside U.S. capacity ramp in Fort Worth and Richardson, Texas."
         ],
-        "as_of": "2026-12-22T00:00:00Z",
+        "as_of": "2026-12-24",
         "thesis_intact_probability": 0.72
     },
     "reviewed_filings": [
@@ -393,114 +426,150 @@
             "notes": "Linked to Base scenario drivers. Resolves FALSE if a flagship hyperscale customer churns or the $4.51B inventory book suffers material obsolescence write-downs."
         },
         {
+            "id": "cls-cash-recovery",
+            "claim": "FY2028 operating cash less gross PP&E purchases, increase in outstanding derecognized receivables and employee SBC exceeds USD 1 billion.",
+            "target_date": "2028-12-31",
+            "probability": 0.66,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Score the $1B threshold as written. Separately assess award retention, receivable days, inventory aging and deposits before attributing a miss to structural impairment. Recheck cash and utilization within two quarters."
+        },
+        {
+            "id": "cls-tax-fade",
+            "claim": "FY2030 GAAP tax expense divided by positive pretax earnings reaches at least 22% following the Thai incentive expiry window.",
+            "target_date": "2030-12-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null
+        },
+        {
+            "id": "cls-ccs-leverage",
+            "claim": "FY2028 CCS segment income divided by CCS revenue reaches at least 9.25% in the annual results.",
+            "target_date": "2028-12-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Tests whether the forecast 9.50% margin has at least a 25 bp cushion over this threshold. Review pricing and utilization after a miss."
+        },
+        {
             "id": "checkpoint:CLS:fy2027:base",
-            "claim": "FY2027 EPS >= 13.05 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 16.58 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.05,
+            "modeled_value": 16.58,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2028:base",
-            "claim": "FY2028 EPS >= 19.57 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 26.55 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.57,
+            "modeled_value": 26.55,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2029:base",
-            "claim": "FY2029 EPS >= 20.58 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 28.97 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 20.58,
+            "modeled_value": 28.97,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2030:base",
-            "claim": "FY2030 EPS >= 21.63 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 31.62 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 21.63,
+            "modeled_value": 31.62,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2031:base",
-            "claim": "FY2031 EPS >= 22.74 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 34.5 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 22.74,
+            "modeled_value": 34.5,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2027:bull",
-            "claim": "FY2027 EPS >= 14.35 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 18.42 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.35,
+            "modeled_value": 18.42,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2028:bull",
-            "claim": "FY2028 EPS >= 23.69 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 32.79 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 23.69,
+            "modeled_value": 32.79,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2029:bull",
-            "claim": "FY2029 EPS >= 26.29 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 37.38 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 26.29,
+            "modeled_value": 37.38,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2030:bull",
-            "claim": "FY2030 EPS >= 29.18 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 42.62 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 29.18,
+            "modeled_value": 42.62,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:CLS:fy2031:bull",
-            "claim": "FY2031 EPS >= 32.39 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 48.58 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 32.39,
+            "modeled_value": 48.58,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         }
     ],
     "decision_journal": [
@@ -573,6 +642,43 @@
                 "ai_ramp_fcf_inflection": 0.2
             },
             "review_date": "2027-02-05",
+            "artifact_path": "docs/thesis/CLS.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Rebuilt FY26–31 on post-SBC EPS and gross working capital. FY26 normalized income $1.314B on 127M fully issued shares replaces the stale trailing basis. Q3 10-Q Note 4 and cash flows imply negative $311.3M nine-month pre-SBC unfactored cash. FY27 modeled $1.93B working capital absorption postpones recovery. Section 4 reconciles capacity and valuation.",
+            "alternatives_rejected": [
+                "Extrapolating the recent trailing P/E through maturity would capitalize ramp growth twice.",
+                "Flat historical cash margins miss the FY27 investment trough and utilization gains."
+            ],
+            "expected_outcomes": {
+                "utilization_recovery": 0.55,
+                "allocation_loss": 0.25,
+                "design_wins": 0.2
+            },
+            "review_date": "2027-01-28",
+            "artifact_path": "docs/thesis/CLS.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Networking and CCS margin review after the original owner-cash registration. Split FY31 $33.1B networking into $19.635B scale-out, $6.215B scale-up and $7.25B other. Investor Day slides 27–36 and Q3 MD&A support testing durable engineering and fixed-cost leverage. Raise FY31 CCS margin from 8.65% to 9.25%, taking post-SBC EPS from $32.28 to $34.50. Keep FY28 cash test independently scored.",
+            "alternatives_rejected": [
+                "Adding full tray sales to rack revenue duplicates integrated content.",
+                "A $35.53B networking case needs unverified allocation and pricing. Keep it as a sensitivity.",
+                "Raising exit multiples or probabilities alongside operating leverage would credit the same evidence twice."
+            ],
+            "expected_outcomes": {
+                "utilization_recovery": 0.55,
+                "allocation_loss": 0.25,
+                "design_wins": 0.2
+            },
+            "review_date": "2027-01-28",
             "artifact_path": "docs/thesis/CLS.md"
         }
     ],
