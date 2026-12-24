@@ -126,3 +126,108 @@ def test_single_certified_loss_survives_unavailable_xbrl(monkeypatch):
     empty = sync.build_ticker_history("XYZ", existing_history=captured)
     assert empty["eps"] == cache
     assert empty["epsPointInTimeCertified"] is False
+
+
+def test_unusable_fresh_eps_clears_stale_multiples_but_outage_keeps_them():
+    market = {"historicalMultiples": {"peP25": 37.12}, "eps": 9.02}
+    assert not sync._apply_xbrl_fundamentals(market, [], None)
+    assert sync._apply_xbrl_fundamentals(market, [], {"pitEps": [{"d": "2025-04-01", "v": 9.44}]})
+    assert market == {"eps": 9.02}
+
+
+def test_ads_cache_requires_traded_units_and_never_scales_vendor_eps(monkeypatch):
+    monkeypatch.setattr(sync, "yf", None)
+    monkeypatch.setattr(sync, "_load_legacy_weekly_prices", lambda _: [])
+    monkeypatch.setattr(sync, "_build_extended_weekly_prices", lambda *_: [])
+    vendor = [{"d": "2026-04-29", "v": 9.02}]
+    monkeypatch.setattr(sync, "_load_cached_eps", lambda _: vendor)
+    legacy = {
+        "eps": [{"d": "2026-04-29", "v": 2.36}],
+        "epsPointInTimeCertified": True,
+        "peReferenceHistory": [{"d": "2026-05-01", "p25": 1}],
+    }
+    offline = sync.build_ticker_history("PDD", existing_history=legacy)
+    assert not offline["epsPointInTimeCertified"]
+    assert offline["eps"] == vendor and not offline["peReferenceHistory"]
+    points = [{"d": "2026-04-29", "v": 9.44}]
+    fresh = sync.build_ticker_history("PDD", existing_history=legacy, xbrl_eps=points)
+    retry = sync.build_ticker_history("PDD", existing_history=fresh)
+    assert retry["epsPointInTimeCertified"] and retry["eps"] == points
+
+
+def test_ads_sync_expires_unmarked_cache_and_preserves_corrected_retry(sync_sandbox, monkeypatch):
+    import json
+
+    (sync_sandbox / "watchlist.json").write_text('{"tickers":["PDD"]}')
+    config = sync_sandbox / "PDD.json"
+    history = sync_sandbox / "PDD.history.json"
+    market = {"eps": 9.02, "historicalMultiples": {"peMedian": 40}, "fcfPerShare": 0.75}
+    config.write_text(json.dumps({"symbol": "PDD", "market": market}))
+    history.write_text(
+        json.dumps({"epsPointInTimeCertified": True, "eps": [{"d": "2025-04-29", "v": 2.36}]})
+    )
+    sync.main()
+    offline = json.loads(config.read_text())["market"]
+    assert "historicalMultiples" not in offline and "fcfPerShare" not in offline
+    prices = [{"d": f"2026-05-0{i}", "c": 94.4} for i in range(1, 5)]
+    monkeypatch.setattr(sync, "_load_legacy_weekly_prices", lambda _: prices)
+    bundle = {"pitEps": [{"d": "2026-04-29", "v": 9.44}], "fcfPerShare": 3}
+    monkeypatch.setattr(
+        sync, "fetch_xbrl_fundamentals", lambda sym: bundle if sym == "PDD" else None
+    )
+    sync.main()
+    assert json.loads(history.read_text())["xbrlShareBasis"] == "USD/ADS"
+    monkeypatch.setattr(sync, "fetch_xbrl_fundamentals", lambda _: None)
+    sync.main()
+    saved = json.loads(config.read_text())["market"]
+    assert saved["historicalMultiples"]["peMedian"] == 10
+    assert saved["fcfPerShare"] == 3 and saved["eps"] == 9.02
+
+
+def test_missing_eps_then_offline_keeps_normalized_cash_flows(sync_sandbox, monkeypatch):
+    import json
+
+    (sync_sandbox / "watchlist.json").write_text('{"tickers":["LI"]}')
+    bundle = {"pitEps": [], "fcfPerShare": -1.71, "sbcAdjustedFcfPerShare": -1.88}
+    monkeypatch.setattr(
+        sync, "fetch_xbrl_fundamentals", lambda sym: bundle if sym == "LI" else None
+    )
+    sync.main()
+    monkeypatch.setattr(sync, "fetch_xbrl_fundamentals", lambda _: None)
+    sync.main()
+    market = json.loads((sync_sandbox / "LI.json").read_text())["market"]
+    assert market["fcfPerShare"] == -1.71 and market["sbcAdjustedFcfPerShare"] == -1.88
+    assert "historicalMultiples" not in market
+
+
+def test_unreconciled_share_count_blocks_certification_bands_and_multiples(
+    sync_sandbox, monkeypatch
+):
+    import json
+
+    (sync_sandbox / "watchlist.json").write_text('{"tickers":["XYZ"]}')
+    history = sync_sandbox / "XYZ.history.json"
+    points = [{"d": "2026-03-15", "v": 0.5}]
+    history.write_text(
+        json.dumps(
+            {
+                "epsPointInTimeCertified": True,
+                "eps": points,
+                "peReferenceHistory": [{"d": "2026-03-16", "p25": 10}],
+            }
+        )
+    )
+    prices = [{"d": f"2026-04-{i:02d}", "c": 10} for i in range(1, 29)]
+    market = {"marketCap": 1000, "price": 10, "eps": 2.0}
+    bundle = {"ttmShares": 400, "pitEps": points, "fcfPerShare": 0.3, "fcfConversion": 0.6}
+    monkeypatch.setattr(sync, "fetch_market_metadata", lambda _: dict(market))
+    monkeypatch.setattr(
+        sync, "fetch_xbrl_fundamentals", lambda sym: bundle if sym == "XYZ" else None
+    )
+    monkeypatch.setattr(sync, "_load_legacy_weekly_prices", lambda _: prices)
+    sync.main()
+    saved = json.loads((sync_sandbox / "XYZ.json").read_text())["market"]
+    assert "historicalMultiples" not in saved and "fcfPerShare" not in saved
+    assert saved["eps"] == 2 and saved["fcfConversion"] == 0.6
+    h = json.loads(history.read_text())
+    assert not h["epsPointInTimeCertified"] and not h["eps"] and not h["peReferenceHistory"]

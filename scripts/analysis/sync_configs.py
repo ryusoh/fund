@@ -35,6 +35,7 @@ from scripts.analysis.kelly_math import (
     is_finite_number as _is_finite_number,
 )
 from scripts.analysis.xbrl_fundamentals import (
+    ADS_RATIOS,
     compute_historical_multiples,
     compute_pit_pe_reference_bands,
     fetch_xbrl_fundamentals,
@@ -1508,6 +1509,11 @@ def build_ticker_history(
             if day_str is not None and eps_num is not None:
                 pit_eps.append({"d": day_str.isoformat(), "v": maybe_round(eps_num)})
 
+    # Pre-conversion SEC histories stored USD per ordinary share, even when certified.
+    ads = symbol_upper in ADS_RATIOS
+    cached_ads = (existing_history or {}).get("xbrlShareBasis") == "USD/ADS"
+    if (ads and not cached_ads) or xbrl_eps == []:
+        existing_history = None
     if pit_eps:
         eps_series = pit_eps
         eps_certified = True
@@ -1543,12 +1549,23 @@ def build_ticker_history(
         "priceBasis": price_basis,
         "priceBasisVerified": price_basis_verified,
         "epsPointInTimeCertified": eps_certified,
+        **({"xbrlShareBasis": "USD/ADS"} if ads and (cached_ads or xbrl_eps is not None) else {}),
         "prices": prices,
         "eps": eps_series,
         "valuationHistoryFrozen": True,
         "valuationHistory": valuation_history if valuation_history is not None else [],
         "peReferenceHistory": pe_ref_history,
     }
+
+
+def _share_unit_mismatch(market: dict[str, Any], bundle: dict[str, Any]) -> bool:
+    """Use the share-count check only to reject inconsistent units, never to infer a ratio."""
+    shares = _to_positive_float(bundle.get("ttmShares"))
+    cap = _to_positive_float(market.get("marketCap"))
+    price = _to_positive_float(market.get("price"))
+    if shares is None or cap is None or price is None:
+        return False
+    return not 0.67 <= shares * price / cap <= 1.5
 
 
 def _apply_xbrl_fundamentals(
@@ -1560,21 +1577,7 @@ def _apply_xbrl_fundamentals(
     if not isinstance(xbrl_bundle, dict):
         return False
     changed = False
-    share_unit_mismatch = False
-    ttm_shares = xbrl_bundle.get("ttmShares")
-    mc = market.get("marketCap")
-    px = market.get("price")
-    if (
-        _is_finite_number(ttm_shares)
-        and _is_finite_number(mc)
-        and _is_finite_number(px)
-        and float(ttm_shares) > 0
-        and float(mc) > 0
-        and float(px) > 0
-    ):
-        traded_shares = float(mc) / float(px)
-        ratio = float(ttm_shares) / traded_shares
-        share_unit_mismatch = ratio > 1.5 or ratio < 0.67
+    share_unit_mismatch = _share_unit_mismatch(market, xbrl_bundle)
 
     for key in ("fcfPerShare", "sbcAdjustedFcfPerShare", "fcfConversion", "netShareChange3y"):
         if share_unit_mismatch and key in ("fcfPerShare", "sbcAdjustedFcfPerShare"):
@@ -1598,14 +1601,14 @@ def _apply_xbrl_fundamentals(
             market["fundamentalStability"] = stability
             changed = True
 
-    points = xbrl_bundle.get("pitEps") or []
-    if points and (_to_finite_opt(points[-1].get("v")) or 0) <= 0:
-        if "historicalMultiples" in market:
-            del market["historicalMultiples"]
-            changed = True
+    if "pitEps" not in xbrl_bundle and not share_unit_mismatch:
         return changed
-    hist_mults = compute_historical_multiples(prices, points)
-    if hist_mults is not None and market.get("historicalMultiples") != hist_mults:
+    points = [] if share_unit_mismatch else xbrl_bundle.get("pitEps") or []
+    latest = _to_finite_opt(points[-1].get("v")) if points else None
+    hist_mults = compute_historical_multiples(prices, points) if latest and latest > 0 else None
+    if hist_mults is None:
+        return market.pop("historicalMultiples", None) is not None or changed
+    if market.get("historicalMultiples") != hist_mults:
         market["historicalMultiples"] = hist_mults
         changed = True
 
@@ -1780,7 +1783,11 @@ def main() -> None:
 
         existing_history = _load_existing_history(symbol)
         xbrl_bundle = fetch_xbrl_fundamentals(symbol)
-        xbrl_eps = xbrl_bundle.get("pitEps") if isinstance(xbrl_bundle, dict) else None
+        xbrl_eps = None
+        if xbrl_bundle is not None:
+            xbrl_eps = (
+                [] if _share_unit_mismatch(market, xbrl_bundle) else xbrl_bundle.get("pitEps")
+            )
         insider_summary = fetch_insider_activity(symbol)
         if isinstance(insider_summary, dict) and market.get("insiderActivity") != insider_summary:
             market["insiderActivity"] = insider_summary
@@ -1807,6 +1814,13 @@ def main() -> None:
             history_payload["restatedValuationHistory"] = build_valuation_history(
                 symbol, config, existing_history=history_payload, include_git=False, restated=True
             )
+        if (
+            symbol in ADS_RATIOS
+            and xbrl_bundle is None
+            and history_payload.get("xbrlShareBasis") != "USD/ADS"
+        ):
+            # An offline run must not preserve ordinary-share multiples or cash flows.
+            xbrl_bundle = {"pitEps": [], "fcfPerShare": None, "sbcAdjustedFcfPerShare": None}
         if _apply_xbrl_fundamentals(market, history_payload.get("prices") or [], xbrl_bundle):
             changed = True
 

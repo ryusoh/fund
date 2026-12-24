@@ -523,7 +523,8 @@ def test_extract_annual_fundamentals_skips_stale_capex_fcf() -> None:
             }
         }
     }
-    res = xbrl_fundamentals.extract_annual_fundamentals(facts)
+    res = xbrl_fundamentals.extract_annual_fundamentals(facts, symbol="PDD")
+    assert res["ttmShares"] == 1250
     assert res["fcfPerShare"] is None
     assert res["sbcAdjustedFcfPerShare"] is None
     assert res["fcfConversion"] is None
@@ -612,3 +613,121 @@ def test_netflix_earnings_adjust_only_for_subsequent_splits():
     for _ in range(2):
         xbrl_fundamentals._apply_split_adjustments(rows, events)
         assert [r["val"] for r in rows] == [1, 7, 7, 70]
+
+
+def _ads_facts():
+    facts = _sample_companyfacts()
+    gaap = facts["facts"]["us-gaap"]
+    for block in gaap.values():
+        for rows in block["units"].values():
+            for row in rows:
+                row["form"] = "20-F"
+    years = gaap["NetIncomeLoss"]["units"]["USD"]
+    gaap["EarningsPerShareDiluted"]["units"]["USD/shares"] = [
+        dict(year, val=v) for year, v in zip(years, [-1, 1.45, 2.6, 2.36], strict=False)
+    ]
+    return facts
+
+
+def _fetch_fixture(monkeypatch, tmp_path, symbol, facts):
+    async def fetch(*args):
+        return facts
+
+    monkeypatch.setenv(SEC_USER_AGENT_ENV, "offline fixture")
+    monkeypatch.setattr(xbrl_fundamentals, "_fetch_companyfacts", fetch)
+    return xbrl_fundamentals.fetch_xbrl_fundamentals(symbol, workspace=tmp_path)
+
+
+def test_ads_bundle_normalizes_per_share_values_before_pe_and_band_filters(monkeypatch, tmp_path):
+    facts = _ads_facts()
+    bundle = _fetch_fixture(monkeypatch, tmp_path, " pdd ", facts)
+    assert [p["v"] for p in bundle["pitEps"]] == [-4, 5.8, 10.4, 9.44]
+    assert bundle["ttmShares"] == 23.5
+    assert bundle["fcfPerShare"] == round(250 / 23.5, 4)
+    assert bundle["sbcAdjustedFcfPerShare"] == round(200 / 23.5, 4)
+    assert bundle["fcfConversion"] == 1
+    assert (
+        bundle["netShareChange3y"]
+        == xbrl_fundamentals.extract_annual_fundamentals(facts)["netShareChange3y"]
+    )
+    prices = [{"d": f"2026-02-{day}", "c": 94.4} for day in range(20, 24)]
+    assert (
+        xbrl_fundamentals.compute_historical_multiples(prices, bundle["pitEps"])["peMedian"] == 10
+    )
+    # This observation would be above the 200x cutoff using ordinary-share EPS.
+    assert (
+        xbrl_fundamentals.compute_pit_pe_reference_bands(
+            [{"d": "2026-02-21", "c": 944}], bundle["pitEps"], min_samples=1
+        )[0]["median"]
+        == 944
+    )
+    assert _fetch_fixture(monkeypatch, tmp_path, "PDD", facts) == bundle
+
+
+def test_ads_ratio_uses_first_filing_date_and_respects_splits(monkeypatch, tmp_path):
+    facts = _ads_facts()
+    eps = facts["facts"]["us-gaap"]["EarningsPerShareDiluted"]["units"]["USD/shares"]
+    eps[0].update(start="2018-04-01", end="2019-03-31", filed="2019-06-05", val=4.97)
+    eps.append(dict(eps[0], filed="2020-07-09", val=0.62))
+    monkeypatch.setattr(xbrl_fundamentals, "_split_events", lambda _: [(date(2025, 1, 1), 2)])
+    points = _fetch_fixture(monkeypatch, tmp_path, "BABA", facts)["pitEps"]
+    assert [row["v"] for row in points] == [2.485, 5.8, 20.8, 18.88]
+    assert points[0]["d"] == "2019-06-05"
+
+
+def test_ordinary_and_one_to_one_receipts_preserve_units(monkeypatch, tmp_path):
+    for sym, facts in [("XYZ", _sample_companyfacts()), ("NIO", _ads_facts())]:
+        bundle = _fetch_fixture(monkeypatch, tmp_path, sym, facts)
+        assert bundle["pitEps"] == xbrl_fundamentals.extract_pit_ttm_eps(facts)
+        assert bundle["ttmShares"] == 94
+
+
+def test_stale_or_conflicting_ads_eps_cannot_supply_pe(monkeypatch, tmp_path):
+    facts = _ads_facts()
+    units = facts["facts"]["us-gaap"]["EarningsPerShareDiluted"]["units"]
+    latest = units["USD/shares"].pop()
+    assert _fetch_fixture(monkeypatch, tmp_path, "BIDU", facts)["pitEps"] == []
+    units["USD/shares"].append(latest)
+    units["CNY/shares"] = [dict(latest, val=-latest["val"])]
+    assert _fetch_fixture(monkeypatch, tmp_path, "XPEV", facts)["pitEps"] == []
+
+
+def test_ads_comparative_cannot_invalidate_first_filing(monkeypatch, tmp_path):
+    facts = _ads_facts()
+    units = facts["facts"]["us-gaap"]["EarningsPerShareDiluted"]["units"]
+    old = dict(units["USD/shares"][0], filed="2026-02-20")
+    units["USD/shares"].append(old)
+    units["CNY/shares"] = [old]
+    assert _fetch_fixture(monkeypatch, tmp_path, "JD", facts)["pitEps"][0]["v"] == -2
+
+
+def test_ads_subdivision_does_not_imply_dilution_or_restore_stale_cash_flow(monkeypatch, tmp_path):
+    facts = _ads_facts()
+    gaap = facts["facts"]["us-gaap"]
+    shares = gaap["WeightedAverageNumberOfDilutedSharesOutstanding"]["units"]["shares"]
+    shares[0].update(start="2019-01-01", end="2019-12-31", filed="2020-03-01", val=1)
+    for row in shares[1:]:
+        row["val"] = 80
+    gaap["NetCashProvidedByUsedInOperatingActivities"]["units"]["USD"].pop()
+    bundle = _fetch_fixture(monkeypatch, tmp_path, "BIDU", facts)
+    assert bundle["netShareChange3y"] == 0
+    assert bundle["ttmShares"] == 10 and bundle["fcfPerShare"] is None
+    assert bundle["fundamentalStability"]["fcf"] is None
+
+
+def test_missing_ads_eps_does_not_discard_valid_cash_flow(monkeypatch, tmp_path):
+    facts = _ads_facts()
+    del facts["facts"]["us-gaap"]["EarningsPerShareDiluted"]
+    bundle = _fetch_fixture(monkeypatch, tmp_path, "LI", facts)
+    assert not bundle["pitEps"]
+    assert bundle["ttmShares"] == 47
+    assert bundle["fcfPerShare"] == round(250 / 47, 4)
+
+
+def test_split_after_last_filing_adjusts_shares_and_eps_together(monkeypatch, tmp_path):
+    monkeypatch.setattr(xbrl_fundamentals, "_split_events", lambda _: [(date(2026, 3, 1), 2)])
+    bundle = _fetch_fixture(monkeypatch, tmp_path, "PDD", _ads_facts())
+    assert bundle["pitEps"][-1]["v"] == 4.72
+    assert bundle["ttmShares"] == 47
+    assert bundle["fcfPerShare"] == round(250 / 47, 4)
+    assert bundle["netShareChange3y"] == pytest.approx((94 / 100) ** (1 / 3) - 1, abs=1e-4)
