@@ -1,0 +1,386 @@
+# Valuation research and forecast evaluation
+
+**Read the forecast before reading its score.** A company can beat its
+earnings estimate while its shares underperform. A well-calibrated range can
+also be too wide to be useful. The research system tests each claim against
+a separate baseline and keeps the original prediction available for audit.
+
+For current prices, scenario math, position sizing and verdicts, start with
+[the decision architecture](../fermat-pascal-kelly-system.md). This guide covers
+the private experiments in [scripts/analysis](../../scripts/analysis/).
+The module names below omit the common `valuation_` prefix and `.py` suffix.
+
+## Study map
+
+```mermaid
+flowchart LR
+    M["Screen and ticker inputs"] --> C["Monthly comparison"]
+    M --> D["Scenario distributions"]
+    M --> T["Dated thesis claims"]
+    C --> B["Turnover and cost tests"]
+    C --> F["Filing yield portfolios"]
+    S["First filings"] --> A["Annual forecasts"]
+    A --> F
+    A --> I["Ranges and interim revisions"]
+    S --> Q["Quarterly EPS"]
+    S --> X["Separate 20-F panel"]
+    P["Adjusted price histories"] --> R["Portfolio risk forecasts"]
+```
+
+_Fig. 1. Data dependencies. The filing yield study needs both a market plan
+and a filing forecast. The 20-F panel keeps its original currency and share
+units. An arrow represents an input, never a trade._
+
+The [daily runner](../../scripts/analysis/valuation_daily.py) executes the
+following steps serially. A **control** is a fixed comparison method.
+An **adaptive** forecast uses past observations. A **blend** combines them.
+A comparison is informative about learning only when the predictions differ.
+
+| Step                | Question and comparison                                                                                                              | Evidence to inspect                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| 1. `cycle`          | Do valuation ranks predict subsequent returns? Compare adaptive, static, screen, earnings yield and equal weights on the same names. | `plan`, `assessment`, `gaps`, `fees`, `evidence`                                         |
+| 2. `turnover`       | Does faster rebalancing pay after trading? Follow full, half and learned changes with drift between decisions.                       | `registration`, `through`, `intervals`, `summary`                                        |
+| 3. `thesis`         | Do dated binary claims beat both raw probabilities and 50%?                                                                          | `fit`, `issues`, `meanClaimBrier`                                                        |
+| 4. `distribution`   | Does changing scenario probabilities improve the distribution at its own horizon?                                                    | `registered`, `excluded`, `assessment` by month count                                    |
+| 5. `risk_forward`   | Does learning the fast covariance share improve next-month risk forecasts?                                                           | `registration`, `priorScores`, `gaps`                                                    |
+| 6. `drivers`        | Can first filings predict the next annual earnings and owner cash?                                                                   | `historicalAttribution`, `prospective`, `internationalResults`                           |
+| 7. `intervals`      | Do narrower or better-centered forecasts improve both accuracy and coverage?                                                         | `results`, `rangeEvidence`, `boundedIssuers`                                             |
+| 8. `filing_returns` | Do verified forecasts improve 12-month returns over equal weight, last earnings yield and consensus?                                 | `status`, `plan`, `trainingPeriods`, `scores`                                            |
+| 9. `quarterly`      | Does scenario growth beat flat trailing diluted earnings per share (EPS) next quarter?                                               | `configErrors`, `fetchErrors`, `scoredIssuers`, `meanAbsoluteErrorOverBase`              |
+| 10. `interim`       | Does a 10-Q improve the annual forecast beyond a simple update?                                                                      | `margin`, `perShareScaledByForecastSales`, `salesRevisionsScaledByOriginalForecastSales` |
+| 11. `risk`          | How did covariance policies behave in a replay of today's universe?                                                                  | Dated report, including `base.unresolved.start`. Monthly when due.                       |
+
+### What changes when a result arrives?
+
+```mermaid
+flowchart TB
+    A["Screen, forecast or filing"] --> B{"Eligible now?"}
+    B -->|No| C["Record exclusion"]
+    B -->|Yes| D["Freeze inputs, controls and prediction"]
+    D --> E{"Outcome available?"}
+    E -->|Too early| F["Pending"]
+    E -->|Missing or ambiguous| G["Gap or bounded comparison"]
+    E -->|Verified| H["Score the frozen prediction"]
+    H --> I["Select eligible earlier scores"]
+    I --> J["Fit for a future registration"]
+    J -.-> D
+```
+
+_Fig. 2. A forecast is scored before its outcome can train another forecast.
+The dotted edge creates a new record. It cannot overwrite an older one._
+
+**Three times matter.** The fiscal or market period tells you what was
+measured. Filing or quote time tells you when it became available.
+Observation time tells you when the system learned the result. For example,
+a December fiscal close disclosed in February is unavailable to a January
+forecast. The annual learner also excludes a score observed earlier on the
+same UTC day. Using only the fiscal end would leak future information.
+
+**Read the denominator first.** Separate original candidates, eligible
+names, registered predictions, observed pairs and distinct issuers.
+For period studies also count non-overlapping windows. With no outcomes,
+a zero difference between identical predictions says nothing about accuracy.
+A missing metric can coexist with a valid score for another metric.
+
+## Daily run
+
+The persistent checkout must be clean, on `main`, and synchronized with
+`origin/main`. The normal schedule invokes the coordinator once. For an
+operator-initiated run in place of that scheduled invocation, follow the
+[repository workflow](../../AGENTS.md), verify the branch and synchronization,
+then run from the repository root:
+
+```sh
+bin/agent status
+if test -f .agents/state/sec_user_agent.sh; then
+    source .agents/state/sec_user_agent.sh
+fi
+venv/bin/python -m scripts.analysis.valuation_daily
+```
+
+Keep the identity and all reports private. Without a configured SEC identity
+the filing-dependent commands are skipped. Do not launch child commands
+again to fill gaps. A lock conflict means another invocation owns the run.
+
+1. **Pin.** The runner locks `.agents/state/valuation_daily/run.lock`,
+   checks the revision and extracts one temporary Git archive. Each child
+   reads the same tracked code and data, including on retry. Private state
+   persists outside that archive. External provider responses can still change.
+2. **Collect.** Each command has a 1,800-second timeout. Check each step's
+   `status`, `reason`, exit and revision. The runner can accept a fresh partial
+   report and continue. Only a transient verification failure in
+   `filing_returns` gets one same-day retry. The monthly risk replay waits
+   until after the first scheduled session and checks for an existing result.
+3. **Verify.** Match the printed manifest to its timestamped
+   `valuation_daily/runs/` record under `.agents/state/`. All step revisions
+   must equal the manifest revision. Resolve `report` under the private root.
+   Verify the stored digest over the raw dated `drivers` or `risk` JSON, or
+   over `snapshot` in other archived reports, using
+   [the canonical hash](../../scripts/analysis/valuation_replay.py).
+   Report times must belong to this invocation. A `latest.json` left by
+   an earlier run is insufficient.
+4. **Interpret.** Even `ok` can mean no eligible registration. Inspect
+   `status`, `registration`, omissions and missing endpoints inside each
+   report. Distinguish a missing source from a failed command. Preserve
+   original ledgers when a provider recovers.
+
+The daily schedule protects short registration windows. For example, turnover
+needs the parent plan on its UTC registration day, and an interval cannot
+be added to yesterday's forecast. Weekly review is a separate operator
+policy. Examine seven days of verified evidence, allow **zero or one PR**
+for a reproducible issue, and stop after the review. The daily runner has
+no publication step. Changing the review frequency does not create more
+market outcomes.
+
+## Market and return studies
+
+### From the screen to a frozen portfolio
+
+The [cycle](../../scripts/analysis/valuation_cycle.py) uses a daily snapshot
+and the first eligible monthly plan in `valuation_learning/`. Check
+`dailyScenarioCoverage` for configured names outside the screen and invalid
+scenarios. Check the monthly plan separately for peer exclusions. A rejected
+scenario can leave a usable earnings yield. Older plans may lack newer tests.
+
+- A normal screen must be timely. If no candidate has a usable timestamp,
+  a private refresh can reuse the exact membership of a public screen up to
+  31 days old. It preserves groups, checks provider identity, USD prices
+  and market and fetch times, and records the source digest. Inspect
+  `privateRefresh` against the linked snapshot. Never substitute today's
+  quote for a missing earlier quote.
+- A research scenario needs a matching ticker, a USD quote at most seven
+  days old at registration, a positive whole-month horizon, no hypothetical
+  price and a dated, nonfuture EPS override if one is supplied.
+  A historical replay, detailed ticker forecast and eligible peer sample
+  can therefore have different coverage.
+- The [learning module](../../scripts/analysis/valuation_learning.py) removes
+  rejected names, VT, ineligible peers and the duplicate Alphabet class.
+  Each retained theme needs at least three names. A positive forward multiple
+  and a finite operating margin are required. Negative margins are admissible.
+
+For feature $k$ with $m$ observations in a theme, let $L$ count strictly
+lower observations and $E$ count ties including the observation itself.
+The centered rank and adaptive security weight are
+
+$$
+z_{ik}=2(L+E/2)/m-1,\qquad
+w_i=\frac{1+\sum_k a_k z_{ik}}{N}.
+$$
+
+Missing features receive zero. Within each theme, the ranks sum to zero
+even with ties. Nonnegative feature weights summing to one therefore give
+a long-only portfolio of unit mass, with a theme of $n$ names receiving
+$n/N$. For example, three distinct observations get ranks $-2/3,0,2/3$.
+With this single feature and no other theme the weights are $1/9,3/9,5/9$.
+
+The six signals are forward earnings yield, free cash flow yield, EBITDA/EV,
+operating margin, revenue growth and scenario mean-wealth CAGR. In each
+eligible 12-month period, pool within-theme signal and realized-return
+ranks to compute their correlation $IC_{kt}$. For the $n_k$ valid values,
+
+$$
+b_k=1+\frac{\sum_t IC_{kt}}{n_k+4},\qquad
+a_k=b_k/\sum_j b_j .
+$$
+
+Training selects completed, previously observed windows of the same version
+in increasing end-date order. The next start must be strictly after the last
+selected end. With empty history all six weights are $1/6$. A primary gap
+suspends adaptation for a new plan. The 3, 6 and 24 month windows are
+diagnostics. Even five disjoint positive comparisons can only trigger
+[review](../fermat-pascal-kelly-system.md#prospective-valuation-learning).
+
+### Which effect does the strategy isolate?
+
+| Contrast                                                             | Construction                                                                                                                                        | Remaining limitation                                                             |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [Reversal](../../scripts/analysis/valuation_reversal.py)             | Match the absolute active weight of yield and drawdown tilts. Compare value with drawdown, residual value with equal weights and learned with half. | Removes only the linear drawdown-rank component within each theme.               |
+| [Scenario overlay](../../scripts/analysis/valuation_overlay.py)      | Require a scenario plus earnings yield, cash yield and margin. Compare an incremental signal on top of the peer portfolio.                          | The covered subset can be small. A theme need not contain comparable businesses. |
+| [Filing returns](../../scripts/analysis/valuation_filing_returns.py) | Match the same-day parent plan, daily digest and filing report. Verify prices, disclosure and share basis. Require at least three eligible names.   | A better EPS forecast need not improve investment returns.                       |
+| [Turnover](../../scripts/analysis/valuation_turnover.py)             | Compare drifting portfolios, sell removed names and vary the fraction moved to target. Start learned speed at 75% between half and full.            | The final mark excludes liquidation. Proxy costs cannot measure actual fills.    |
+
+For the overlay let $s$ be the centered scenario rank and $p$ the centered
+rank of the three summed peer ranks within one theme. For nondegenerate
+$p$, compute
+
+$$
+u=s-p\frac{p^\top s}{p^\top p},\qquad
+v=\frac{u}{\max(1,\lVert u\rVert_\infty)},\qquad
+w_i^{\rm overlay}=\frac{1+(p_i+v_i)/2}{N_c}.
+$$
+
+Use $u=s$ when the denominator is effectively zero. Drop zero residual
+dispersion. Here $N_c$ counts the covered names after these checks. The
+peer arm omits $v_i$. The stressed increment $D_t$ subtracts one extra
+round-trip cost from overlay minus peer. Check `meanWithoutBest`.
+The learned share stays zero until at least two periods exist and the sum
+excluding the best remains positive within the implementation tolerance.
+
+For signs $S_t$ of the stressed increments, the report computes the log of
+
+$$
+E_n=\frac{1}{3}\sum_{b\in\{0.25,0.5,0.75\}}
+\prod_{t=1}^n(1+b S_t).
+$$
+
+This is a nonnegative supermartingale under the conditional null
+$\mathbb E[S_t\mid\mathcal F_{t-1}]\le0$ with the selected observations
+and prior information represented by $\mathcal F_{t-1}$. It concerns
+direction. It cannot establish a positive mean return. A delayed eligible
+observation blocks the later overlay history.
+
+### Returns, fees and covariance
+
+[Outcome pairing](../../scripts/analysis/valuation_outcomes.py) starts at the
+first scheduled session strictly after registration and ends at the first
+session on or after the anniversary. Use completed UTC days and exact USD
+adjusted closes for the full cohort and VT. Missing endpoints block scoring.
+Delisting proceeds may require independent reconciliation.
+
+With simple returns $R_i$ and illustrative round-trip cost $c=25/10000$,
+net return is $\sum_i w_i R_i-c$. Stressed excess subtracts $2c$ and the
+gross VT return from gross portfolio return. The separate
+[fee sensitivity](../../scripts/analysis/valuation_fees.py) uses explicit
+buy and sell rates from recorded fills. Never add it to the fixed cost.
+Missing fees carry no information about whether execution was free.
+
+[Risk replay](../../scripts/analysis/valuation_risk.py) uses the current
+universe, so historical comparisons are conditional on today's membership.
+[Prospective risk](../../scripts/analysis/valuation_risk_forward.py) freezes
+next month's allocations only in the last ten calendar days. It learns a
+fast covariance share from scaled variance errors, shrunk toward one half
+and clipped to $[0.1,0.9]$. Check forecast error separately from realized
+volatility, drawdown, turnover and net returns. The runner assumes 12.5
+basis points per side for the risk studies.
+
+## Forecasts from filings
+
+### What is being predicted?
+
+[Drivers](../../scripts/analysis/valuation_drivers.py) joins facts from the
+same filing accession and fiscal period. Check the first eligible annual
+report, a 350–380 day year and a filing lag of 1–180 days. A change in tax
+basis, inconsistent comparative shares or a share ratio outside
+$[2/3,1.5]$ can break comparability. A late comparative may establish a
+current input without establishing the original forecast history. Never
+treat a reconstructed input as an observed prediction.
+
+Four consecutive annual rows give three transitions. Compare the median
+driver with the latest transition (trend). The adaptive estimate combines
+them using prior scaled absolute-error improvements clipped to $[-1,1]$.
+For forecast revenue $R$, shares $Q$, profit margin $m$, cash margin $c$
+and stock compensation as a fraction of sales $s$, the outputs are
+
+$$
+E=Rm/Q,\qquad C=R(c-s)/Q.
+$$
+
+$E$ is an earnings proxy. $C$ is owner cash per share under this definition.
+Missing cash inputs leave $C$ unavailable. [Historical attribution](../../scripts/analysis/valuation_attribution.py)
+helps locate the driver responsible for an error. Only predictions registered
+before the target period closes can test prospective accuracy.
+
+| Panel                                                              | Comparison boundary                                                                                                                                                          |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Annual](../../scripts/analysis/valuation_forward.py)              | Compare $E$ with flat earnings and $C$ with the median-driver forecast. Check share basis again at resolution.                                                               |
+| [International](../../scripts/analysis/valuation_international.py) | Keep 20-F issuers by CIK in a separate panel. Compare trend and flat forecasts in consistent reported units and currency. No conversion to US depositary shares.             |
+| [Quarterly](../../scripts/analysis/valuation_quarterly.py)         | Compare scenario growth with flat trailing diluted EPS at the next quarterly update. Keep this denominator separate from $E$.                                                |
+| [Interim](../../scripts/analysis/valuation_interim.py)             | Compare an annual revision after a 10-Q with carrying forward the forecast and simpler updates to margin or sales pace. Keep quarter and year-to-date observations separate. |
+
+### How much weight can the adaptive forecast earn?
+
+For the annual panel, count days from registration to the base fiscal
+year-end plus 351 days. Require positive lead and separate early forecasts
+(at least 180 days) from late ones. Train within the lead group on results
+observed strictly before the current UTC day.
+
+For each metric, let $v_i$ be issuer $i$'s mean vote for smaller adaptive
+absolute error (win 1, tie 0.5, loss 0). With $K$ verified issuers and $U$
+issuers with unresolved evidence, four neutral prior votes give
+
+$$
+d=4+K+U,\quad a=\frac{2+\sum_{i=1}^K v_i}{d},\quad
+w=\min(a+U/d,\max(0.5,a)).
+$$
+
+The blend is $b+w(f-b)$ for control $b$ and adaptive forecast $f$.
+The entire uncertain issuer vote can vary between zero and one. If the
+resulting interval includes 0.5, the two forecasts receive equal weight.
+
+**Magnitude matters too.** `lossFit` compares weights
+$\{0,0.25,0.5,0.75,1\}$ with 0.5 on absolute error divided by frozen
+base sales per share. For an unknown outcome $y$ and predictions $p,q$,
+the reverse triangle inequality gives
+
+$$
+- |p-q| \le |p-y|-|q-y| \le |p-q|.
+$$
+
+Use the adverse endpoint for unresolved comparisons after the earliest
+possible close. Average within issuer, remove the most favorable issuer,
+then average the rest. Retain equal weights unless the remaining gain
+clears the numerical tolerance. In `issuerEvidence`, candidate loss minus
+baseline loss has the opposite orientation to gain. **Negative favors the
+candidate.** These bounds describe missing outcomes, not sampling uncertainty.
+
+### Can we trust the range?
+
+[Intervals](../../scripts/analysis/valuation_intervals.py) uses a frozen
+historical reference with at least ten issuers per metric. Each issuer
+gets equal residual mass. Local residuals receive weight $n/(n+8)$ for
+$n$ local observations. Use the forecast sales per share scale $S>0$.
+For median $m$, central 80% interval $[l,h]$ and realization $y$, the
+normalized weighted interval score is
+
+$$
+\mathrm{WIS}(y)=
+\frac{0.5|m-y|+0.1\left[h-l+10\max(l-y,y-h,0)\right]}{1.5S}.
+$$
+
+Lower is better. At $S=1$ and $y=m=0$, widening $[-1,1]$ to $[-2,2]$
+doubles the score from 0.133 to 0.267 even though both cover. At $y=2$
+the wider interval wins. Read coverage, width and score together.
+
+For an unverified outcome, `coverageBounds` allows both a hit and a miss.
+The **paired** score difference is linear between the six forecast
+quantiles and constant outside their extremes. Evaluating those knots
+bounds the difference for a common realization. Independently assigning
+a different worst outcome to each forecast would lose this pairing.
+Check `wisVsReference` and `wisVsEqual` separately.
+
+## Probabilities and full distributions
+
+- [Thesis](../../scripts/analysis/valuation_thesis.py) scores a dated binary
+  claim with Brier loss $(p-y)^2$, $y\in\{0,1\}$. A 50% forecast always
+  scores 0.25. Compare the original and adaptive probabilities with this
+  benchmark and inspect unresolved mature claims before interpreting a win.
+- [Distribution](../../scripts/analysis/valuation_distribution.py) keeps
+  each whole-month forecast horizon separate. For annualized scenario returns
+  $x_i$, masses $p_i$ and realized annualized return $y$, the continuous
+  ranked probability score for this discrete distribution is
+
+$$
+\mathrm{CRPS}=\sum_i p_i|x_i-y|
+-\frac12\sum_{i,j}p_i p_j|x_i-x_j|.
+$$
+
+The second term accounts for dispersion. Compare original probabilities
+with equal mass on the same outcomes and a fitted mixture. The fit uses
+the quadratic dependence of CRPS on the mixture share and shrinks toward
+the original forecast. Inspect the Brier score for loss probability
+separately. A model can estimate the frequency of losses well while
+underestimating their size.
+
+## Weekly review checklist
+
+1. Reconcile the run records and denominators. Identify the first exclusion
+   or missing endpoint before attributing a change to the model.
+2. Reproduce one discrepancy against the frozen control. Check date, units,
+   share basis, fees and whether enough independent periods have matured.
+3. Test whether a favorable conclusion survives missing outcomes, issuer
+   concentration and the relevant cost stress. State which comparisons
+   were selected after seeing results.
+4. If evidence supports a repair, add a regression case for the failing
+   input and preserve the original records. Otherwise record the open
+   question and finish without a PR. No score automatically changes a
+   trading rule, portfolio cap or live parameter.

@@ -1,13 +1,20 @@
 # Financial Valuation & Portfolio Decision Architecture
 
-Canonical specification of the repository's research-to-decision system across
-`scripts/analysis/` and `js/pages/analysis/`: evidence and data ownership,
-scenario total-return valuation, GH-7/BRB sizing, deterministic decision gates,
-belief and calibration loops, research operations, and portfolio risk attribution.
+**Start with the question you need to answer.** A scenario describes what a
+business could earn. Its probability and terminal value determine a return
+distribution. Sizing asks how much risk to accept. A separate private process
+records forecasts before outcomes arrive and measures how well they worked.
 
-Fermat–Pascal scenarios and Kelly sizing are core components (§§2–4), not the
-entire architecture. The historical filename remains unchanged so existing docs,
-skills, and agent instructions retain stable links.
+- **What is the business worth?** Follow the [worked example](#23-worked-example)
+  and the return equations in §2.
+- **Why did a verdict change?** Check input ownership in §1, then follow
+  [the decision gates](#4-deterministic-3-gate-decision-engine) and sizing in §3.
+- **Is the model improving?** Use the [research guide](operations/valuation-research.md)
+  for the experiment map, denominators, controls and interpretation.
+  A research result cannot issue an order or change the live policy.
+
+This is the canonical specification for the Python pipeline and browser.
+The historical filename keeps existing references stable.
 
 ## System Map
 
@@ -24,59 +31,39 @@ skills, and agent instructions retain stable links.
 ### End-to-End Architecture & Feedback Loop
 
 ```mermaid
-flowchart TD
-    subgraph Upstream["Upstream Data & Research Priors"]
-        EDGAR["SEC EDGAR Filings - filings_adapter.py"]
-        MKT["Market Feeds - yfinance and yahoo_csv.py"]
-        ANKI["Anki Prior & Screener - anki_prior.py, screener.py"]
-        PORTDATA["Portfolio & TWRR Data - fund_data, holdings_details, historical_prices, transactions, performance_series"]
-    end
-
-    subgraph Authoring["1. Authoring & Evidence Layer"]
-        THESIS["Thesis Docs - docs/thesis/*.md"]
-        CFG["Ticker Configs - data/analysis/*.json"]
-        EVID["Evidence & Lessons - *.evidence.jsonl, lessons.jsonl"]
-        SYNC["Config Sync - sync_configs.py -> index.json, *.history.json"]
-    end
-
-    subgraph Engine["2-4. Valuation, Sizing & Decision UI"]
-        VAL["Single-Asset Valuation & GH-7 / BRB - kelly_math.py, decision.js"]
-        JBRB["Joint Multi-Asset BRB - portfolio_kelly.py"]
-        GATES["3-Gate Decision Engine - decision.js"]
-        UI["Frontend Surfaces - decisionChart.js and lab.js"]
-    end
-
-    subgraph Ops["5-6. Monitoring, Calibration & Attribution"]
-        MON["Alerts & Triage - event_scanner.py, risk_alerts.py, triage_brief.py"]
-        GAP["Belief-Gap & Posteriors - belief_gap.py, parameter_posteriors.py, rolling_origin_evaluation.py"]
-        CAL["Calibration & Attribution - calibration_report.py, decision_attribution.py, factor_attribution.py, calculate_ratios.py"]
-    end
-
-    EDGAR --> EVID
-    ANKI --> THESIS
-    MKT --> SYNC
-    PORTDATA --> SYNC
-    PORTDATA --> JBRB
-    PORTDATA --> CAL
-    PORTDATA --> GAP
-
-    THESIS --> CFG
-    EVID --> CFG
-    CFG --> SYNC
-    SYNC --> VAL
-    VAL --> JBRB
-    VAL --> GATES
-    GATES --> UI
-
-    CFG --> MON
-    EDGAR --> MON
-    MON --> GAP
-    CFG --> GAP
-    CFG --> CAL
-    EVID --> GAP
-    CAL --> EVID
-    GAP --> THESIS
+flowchart TB
+    A["Thesis and scenario assumptions"] --> C["Validated ticker configuration"]
+    B["Quotes and holdings"] --> C
+    C --> D["Terminal wealth by scenario"]
+    D --> E["Return and entry thresholds"]
+    D --> F["Kelly sizing and policy cap"]
+    E --> G["Decision gates"]
+    F --> G
+    G --> H["Board and chart"]
+    C -.-> I["Private forecast records"]
+    J["Filings and adjusted closes"] --> I
+    I --> K["Paired scores and uncertainty"]
+    K -.-> L["Research review"]
 ```
+
+_Fig. 1. Decision and research paths. Solid arrows show calculation inputs.
+The dotted branch copies evidence into research and sends results to review.
+A reviewed change to assumptions starts a new decision cycle._
+
+**Trace one symbol.** The pipeline reconciles holdings and the watchlist,
+refreshes market fields and derives metrics in
+[`sync_configs.py`](../scripts/analysis/sync_configs.py). The browser
+[`decision.js`](../js/pages/analysis/decision.js) evaluates the inputs and
+displays a verdict. The joint portfolio optimizer answers a different question
+about correlated positions (§3.4). The monitoring and attribution reports
+in §§5–6 help diagnose a change. Neither a favorable backtest nor a new
+research weight replaces a reviewed ticker assumption.
+
+**Two clocks.** A quote can move a decision today. The private ledger keeps
+the original input, forecast and scoring rule for that decision date.
+A later outcome can inform a future research forecast without revising
+the original. Follow [the study map](operations/valuation-research.md#study-map)
+before comparing two reports.
 
 ## Documentation Map
 
@@ -203,18 +190,19 @@ Cross-layer mathematical and documentation consistency is enforced continuously:
 
 ```mermaid
 flowchart LR
-    PY["Python Math - kelly_math.py, sync_configs.py, portfolio_kelly.py"]
-    JS["JS Math - decision.js"]
-    JSON["Analysis Configs - data/analysis/*.json"]
-    SPEC["Canonical Spec - docs/fermat-pascal-kelly-system.md"]
-    TH["Thesis Docs - docs/thesis/*.md"]
-
-    PY <-->|"test_analysis_math_parity.py (1e-4)"| JS
-    PY -->|"test_math_properties.py (Hypothesis)"| PY
-    SPEC <-->|"test_doc_math_parity.py"| PY
-    SPEC <-->|"test_doc_math_parity.py"| JS
-    TH <-->|"verify_thesis.py & test_doc_math_parity.py"| JSON
+    S["Documented defaults"] --> T["Contract tests"]
+    M["Thesis scenarios"] --> T
+    J["Ticker JSON"] --> T
+    P["Python math"] --> D["Differential tests"]
+    B["Browser math"] --> D
+    P --> I["Property tests"]
+    T --> V["Verification"]
+    D --> V
+    I --> V
 ```
+
+_Fig. 2. Verification checks consistency, implementation agreement and mathematical
+invariants. Forecast accuracy requires separate out-of-sample outcomes._
 
 ---
 
@@ -246,14 +234,23 @@ optional net cash per share $C_{\text{net}} \cdot h_{\text{cash}}$ (`netCashPerS
 and exit multiple $\text{exitPe}_i$:
 
 $$
-\text{eps}_{i,T} = \frac{\text{eps}\,(1 + g_{\text{near},i})^{T_{\text{near},i}}\,(1 + g_i)^{T - T_{\text{near},i}}}{(1 + \delta_{\text{dil}})^T}, \qquad
-P_{i,T} = \text{eps}_{i,T}\,\text{exitPe}_i + C_{\text{net}} h_{\text{cash}}, \qquad
-TV_{i,T} = P_{i,T}\,(1 + d)^T, \qquad
-M_i = \frac{TV_{i,T}}{P_0}, \qquad
-r_i = M_i^{1/T} - 1
+\begin{aligned}
+\text{eps}_{i,T} &=
+\frac{\text{eps}\,(1+g_{\text{near},i})^{T_{\text{near},i}}
+(1+g_i)^{T-T_{\text{near},i}}}{(1+\delta_{\text{dil}})^T},\\
+P_{i,T} &= \text{eps}_{i,T}\,\text{exitPe}_i+C_{\text{net}}h_{\text{cash}},\\
+TV_{i,T} &= P_{i,T}(1+d)^T,\\
+M_i &= TV_{i,T}/P_0,\qquad r_i=M_i^{1/T}-1 .
+\end{aligned}
 $$
 
-(When 2-stage growth, dilution, or cash fields are omitted, they reduce to $0$ and simplify to $\text{eps}\,(1 + g_i)^T\,\text{exitPe}_i$.)
+Use a common currency per share and annual decimal rates. Without a valid
+near-term stage set $T_{\text{near},i}=0$. Dilution defaults to zero and
+must lie in $[0,1)$. The cash coefficient credits the stated fraction of
+net cash only for a finite amount and $0<h_{\text{cash}}\le1$. Otherwise
+the credit is zero. The Python calculation divides dividend percentage
+points by 100 and clamps the rate to $[0,0.25]$. Missing yield defaults
+to zero. Invalid or nonpositive terminal prices invalidate the calculation.
 
 - `terminalPrice` stays price-only ($P_{i,T}$); `terminalTotalValue` ($TV_{i,T}$),
   CAGRs, and Kelly sizing compound reinvested dividends ($d$).
@@ -288,6 +285,33 @@ boundary).
 
 ---
 
+### 2.3 Worked example
+
+Suppose a one-year investment costs 100 currency units per share. Starting
+EPS is 5. With no dividends, dilution or cash credit, two equally probable
+outcomes give the following values.
+
+| Outcome | EPS growth | Terminal EPS | Exit P/E | Terminal value | Return |
+| ------- | ---------: | -----------: | -------: | -------------: | -----: |
+| Down    |         0% |            5 |       15 |             75 |   −25% |
+| Up      |        20% |            6 |       25 |            150 |   +50% |
+
+Expected wealth is 112.50. The mean return is 12.50%, while
+$\sqrt{0.75\times1.50}-1\approx6.07\%$ is the geometric rate. At a
+10% target the entry threshold is $112.50/1.10\approx102.27$.
+Even though 100 clears the price test, a 6.5% benchmark exceeds the
+geometric rate, so Gate 2 assigns FAIR. A favorable expected payoff
+alone cannot establish a buy verdict.
+
+For a 4% cash rate and zero residual volatility, the excess returns are
+$-0.29$ and $0.46$. The first-order condition in §3 gives
+$f^{\ast}=1.04(0.46-0.29)/(2\times0.46\times0.29)\approx0.663$.
+Half-Kelly gives 33.1% before caps. A hypothetical 10% cap limits the
+sizing target to 10%. Gate 3 still uses the valuation zone and current
+holding. These are synthetic inputs for checking units and decision order.
+
+---
+
 ## 3. GH-7 Volatility-Blended Discrete Kelly Sizing
 
 Single source of truth: `solve_gh7_kelly` in
@@ -296,23 +320,26 @@ Single source of truth: `solve_gh7_kelly` in
 
 ### 3.1 Quadrature Expansion & Monotone Bisection
 
-1. **Volatility decomposition (`residualVolatility`):** `overrides.volatility` $\to$ `risk.volatility`
-   $\to$ `market.volatility` resolves total $\sigma$; scenario dispersion
-   $\sigma_{\text{scenarios}}$ is then removed via
-   $\sigma_{\text{resid}} = \sqrt{\max(0, \sigma^2 - \sigma_{\text{scenarios}}^2)}$
-   before GH-7 quadrature so scenario spread and trailing volatility are never
-   double-counted. Missing, negative, or non-finite $\sigma$ fails closed to `null`
-   (never silently `0`).
-2. **7-point probabilists' Gauss–Hermite expansion:** Using fixed nodes $z_k$,
-   weights $w_k$ ($k = 1 \dots 7$), and $\sigma_{\text{resid}}$, perturb each
-   scenario's annualized return $r_i$:
+**Volatility decomposition (`residualVolatility`):** `overrides.volatility` $\to$ `risk.volatility`
+$\to$ `market.volatility` resolves total $\sigma$; scenario dispersion
+$\sigma_{\text{scenarios}}$ is then removed via
+$\sigma_{\text{resid}} = \sqrt{\max(0, \sigma^2 - \sigma_{\text{scenarios}}^2)}$
+before GH-7 quadrature so scenario spread and trailing volatility are never
+double-counted. Missing, negative, or non-finite $\sigma$ fails closed to `null`
+(never silently `0`).
+
+**7-point probabilists' Gauss–Hermite expansion:** Using fixed nodes $z_k$,
+weights $w_k$ ($k = 1 \dots 7$), and $\sigma_{\text{resid}}$, perturb each
+scenario's annualized return $r_i$:
 
 $$
-1 + R_{i,k} = (1 + r_i)\exp\!\left(\sigma z_k - \tfrac{1}{2}\sigma^2\right),
+1 + R_{i,k} = (1 + r_i)\exp\!\left(\sigma_{\text{resid}} z_k - \tfrac{1}{2}\sigma_{\text{resid}}^2\right),
 \qquad p_{i,k} = p_i w_k
 $$
 
-When $\sigma = 0$, the expansion reduces directly to $(p_i, r_i)$. 3. **Long-only log-utility optimization:** With risk-free numeraire
+When $\sigma_{\text{resid}} = 0$, retain $(p_i, r_i)$ directly.
+
+**Long-only log-utility optimization:** With risk-free numeraire
 `DEFAULT_RISK_FREE_RATE = 0.04` and `KELLY_FRACTION_CAP = 1.0`, solve:
 
 $$
@@ -323,7 +350,9 @@ via 80-step monotone bisection on the first-order condition
 $\sum p_{i,k}(R_{i,k} - r_f)/(1 + r_f + f(R_{i,k} - r_f)) = 0$, tightening
 the upper bound below $(1 + r_f)/(r_f - R_{i,k})$ for every losing state
 $R_{i,k} < r_f$. Assets with non-positive excess log-utility derivative at
-$f = 0$ receive $f^{\ast} = 0$. 4. **Scaled & capped recommendation:** $f_{\text{scaled}} = \text{kellyScale} \cdot f^{\ast}$
+$f = 0$ receive $f^{\ast} = 0$.
+
+**Scaled & capped recommendation:** $f_{\text{scaled}} = \text{kellyScale} \cdot f^{\ast}$
 (default `0.5`, Half-Kelly); capped target weight is
 $w_{\text{rec}} = \min(f_{\text{scaled}}, w_{\max})$. Legacy hand-set
 `position.maxKellyWeight` values are never used as overrides.
@@ -352,15 +381,26 @@ $$
 \mathbb{E}\!\left[\bigl(1 + r_f + f(R_{i,k} - r_f)\bigr)^{-\lambda}\right] \le 1
 $$
 
-wealth raised to $-\lambda$ forms a non-negative supermartingale, so Ville's
-maximal inequality guarantees $\mathbb{P}(\inf_{t \ge 0} W_t < (1 - d_{\max})
-W_0) \le \beta$.
+the model gives a bound on the probability of crossing a fixed wealth
+floor **if this inequality holds conditionally at every step**. With
+positive gross wealth factors and a position chosen before each return,
+$(W_t/W_0)^{-\lambda}$ is then a nonnegative supermartingale. Ville's
+inequality yields
 
-- **Parity implementations:** `solve_brb_kelly` and `compute_brb_drawdown_bound`
-  in `scripts/analysis/kelly_math.py`, mirrored 1:1 by `solveBrbKelly` and
-  `computeBrbDrawdownBound` in `js/pages/analysis/decision.js` (gated to
-  `1e-4` parity in `tests/python/test_analysis_math_parity.py`) and surfaced in
-  `scripts/analysis/belief_gap.py`.
+$$
+\Pr\!\left(\inf_{t\ge0} W_t < \alpha W_0\right)
+\le \alpha^\lambda = \beta .
+$$
+
+This concerns initial wealth. A 30% decline from a later peak can occur
+entirely above the floor. A fitted one-period distribution alone cannot
+verify the conditional assumption for future markets.
+
+- **Implementation:** `solve_brb_kelly` and `compute_brb_drawdown_bound` in
+  [kelly_math.py](../scripts/analysis/kelly_math.py) correspond to
+  `solveBrbKelly` and `computeBrbDrawdownBound` in the browser. See the
+  differential tests in §1.4.
+
 - **Single-asset raw vs. excess-over-risk-free behavior:** In 1D isolation against
   $r_f = 4\%$, the raw moment bound is naturally slack on single stocks with
   moderate `fullKelly` (the cash cushion $(1+r_f)^{-\lambda} < 1$ absorbs most
@@ -469,43 +509,17 @@ scenario model outputs, and live portfolio weights into one deterministic
 action verdict.
 
 ```mermaid
-flowchart TD
-    IN["Inputs: P_0, eps, scenarios, kelly, w_curr, w_max, belief_state, flags"]
-    G1{"Gate 1 Broken? (CLOSE_LONG/EXIT, all RETIRED, eps <= 0, or intact_prob < 0.15)"}
-    G1ACT["EXIT · THESIS BROKEN (held) / AVOID · THESIS BROKEN (unheld)"]
-    G2{"Gate 2 Iso-CAGR Zone V(r, 0)"}
-    DV["DEEP_VALUE (P_0 <= V(r_tgt + 0.05) and Geo >= r_tgt)"]
-    BUY["BUY (P_0 <= V(r_tgt))"]
-    FAIR["FAIR (V(r_tgt) < P_0 <= V(r_bench))"]
-    RICH["RICH (V(r_bench) < P_0 <= V(r_f))"]
-    OVER["OVERVALUED (P_0 > V(r_f))"]
-    KCHECK{"Kelly available?"}
-    KNULL["HOLD · DATA (held) / WATCH · DATA (unheld)"]
-    G3["Gate 3 Deadband delta = max(0.005, 0.10 * w_max)"]
-    ACT_BUY["STRONG BUY / BUY · INITIATE / ADD / TRIM / HOLD · AT TARGET / WATCH"]
-    ACT_FAIR["TRIM TO CAP / TRIM · OVER KELLY / HOLD / WATCH"]
-    ACT_RICH["TRIM (if w_curr > w_rich + delta) / HOLD · RICH / PASS"]
-    ACT_OVER["SELL or TRIM (held) / AVOID (unheld)"]
-
-    IN --> G1
-    G1 -->|Yes| G1ACT
-    G1 -->|No| G2
-    G2 --> DV
-    G2 --> BUY
-    G2 --> FAIR
-    G2 --> RICH
-    G2 --> OVER
-    DV --> KCHECK
-    BUY --> KCHECK
-    FAIR --> KCHECK
-    RICH --> KCHECK
-    OVER --> ACT_OVER
-    KCHECK -->|null| KNULL
-    KCHECK -->|finite| G3
-    G3 --> ACT_BUY
-    G3 --> ACT_FAIR
-    G3 --> ACT_RICH
+flowchart TB
+    A{"1. Thesis broken?"} -->|Yes| B["Exit if held, otherwise avoid"]
+    A -->|No| C["2. Classify price and geometric return"]
+    C --> D{"Bands, zone and Kelly available?"}
+    D -->|No| E["Hold or watch for data"]
+    D -->|Yes| F["3. Apply cap and deadband"]
+    F --> G["Verdict for the current position"]
 ```
+
+_Fig. 3. The thesis override precedes price classification. Missing sizing
+inputs suppress a numeric target even in the overvalued zone._
 
 ### Gate 1 — Thesis & Data Validity (Value-Trap Override)
 
@@ -532,13 +546,18 @@ or `EXIT · THESIS BROKEN` ($w_{\text{curr}} > 0$) when **any** condition holds:
 
 ### Gate 2 — Iso-CAGR Valuation Zones (with `Geo` Guard)
 
-| Zone         | Condition                                                                       |
-| ------------ | ------------------------------------------------------------------------------- |
-| `DEEP_VALUE` | $P_0 \le V(r_{\text{tgt}} + 0.05, 0)$ **and** $\text{Geo} \ge r_{\text{tgt}}$   |
-| `BUY`        | $P_0 \le V(r_{\text{tgt}}, 0)$ **and** $\text{Geo} \ge r_{\text{bench}}$        |
-| `FAIR`       | $V(r_{\text{tgt}}, 0) < P_0 \le V(r_{\text{bench}}, 0)$ (or failed `Geo` guard) |
-| `RICH`       | $V(r_{\text{bench}}, 0) < P_0 \le V(r_f, 0)$                                    |
-| `OVERVALUED` | $P_0 > V(r_f, 0)$                                                               |
+Read these tests **in order**. The first match wins. Invalid bands or
+a nonpositive price return `UNAVAILABLE`. The strong hurdle defaults to the
+target plus five percentage points. The browser permits a missing geometric
+rate in BUY, but requires a finite value for DEEP_VALUE.
+
+| Zone         | First matching condition                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| `DEEP_VALUE` | $P_0\le V(r_{\text{strong}},0)$ and finite $\text{Geo}\ge r_{\text{tgt}}$                         |
+| `BUY`        | $P_0\le V(r_{\text{tgt}},0)$ and either missing/nonfinite Geo or $\text{Geo}\ge r_{\text{bench}}$ |
+| `FAIR`       | $P_0\le V(r_{\text{bench}},0)$                                                                    |
+| `RICH`       | $P_0\le V(r_f,0)$                                                                                 |
+| `OVERVALUED` | Remaining valid prices                                                                            |
 
 Directional trigger readout tracks the Buy/Fair boundary ($V_{\text{buy}} = V(r_{\text{tgt}}, 0)$):
 `Fair > V_buy` when $P_0 \le V_{\text{buy}}$, `Buy < V_buy` otherwise, with
@@ -969,6 +988,13 @@ inter-quarter monitoring, and look-through portfolio visibility.
 
 ## Prospective valuation cohorts
 
+**For the normal daily workflow**, use the [private research coordinator](operations/valuation-research.md#daily-run).
+The commands below describe the standalone cohort diagnostic and the
+monthly learning component. Running them in addition to the coordinator
+is unnecessary.
+
+### Standalone matched comparison
+
 Run `venv/bin/python -m scripts.analysis.valuation_replay capture` locally
 after the chosen monthly cutoff. The command stores one private, exclusive
 UTC-day snapshot under `.agents/state/valuation_cohorts/`. Keep the printed file
@@ -994,8 +1020,7 @@ inference. These diagnostics never set weights or change policy.
 
 ### Prospective valuation learning
 
-Run `venv/bin/python -m scripts.analysis.valuation_cycle --round-trip-bps 25`
-once daily from the persistent main checkout after refreshing the screen.
+The coordinator invokes `valuation_cycle` with `--round-trip-bps 25` on its pinned source tree.
 The cost is an illustrative assumption in basis points. The first eligible
 run of each UTC month fixes it for that cohort. This experiment runs in
 shadow mode. It never changes live valuation configs, risk policy or orders.
@@ -1014,7 +1039,7 @@ quote. Use a new version and preserve old records when changing the rule.
 
 The broader experiment includes eligible screen names without a detailed
 scenario. It excludes rejected names, VT, the duplicate GOOGL listing when
-GOOG is eligible, missing positive forward multiples or operating margins,
+GOOG is eligible, missing or nonpositive forward multiples, missing operating margins,
 and groups of fewer than three. The market-wide bucket is heterogeneous.
 For each group, center fractional ranks of forward earnings yield, free cash
 flow yield, EBITDA/EV, operating margin, revenue growth and scenario CAGR
@@ -1025,7 +1050,7 @@ screen rank, single inputs and equal weighting. These research portfolios
 do not model trade capacity or guarantee point-in-time provider data.
 
 The outcome adapter requests daily USD adjusted closes for VT and the
-frozen names. Use the first available VT session strictly after registration
+frozen names. Use the first scheduled US session strictly after registration, verified against VT,
 and the first session on or after each 3, 6, 12 and 24 month anniversary.
 Only completed UTC days are eligible. Missing endpoints, unverified currencies
 or provider failures block the cohort. Adjusted closes are a total-return
@@ -1057,6 +1082,7 @@ Only prior, fully observed, non-overlapping 12-month windows train the next
 plan. For each input start with one, add the sum of within-group rank
 correlations divided by the number of valid observations plus four, then
 normalize across inputs. Missing primary outcomes suspend adaptation.
+A blocked cycle can still freeze a new plan using empty training history.
 The other horizons are diagnostic. After five disjoint windows a review
 flag requires positive mean net differences against all four controls and
 positive mean stressed excess over VT. This is a triage heuristic. It does
