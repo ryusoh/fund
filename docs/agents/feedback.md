@@ -1,5 +1,25 @@
 # Agent feedback and evaluation
 
+Use the [architecture overview](../agentic-harness-architecture.md) to
+locate each decision. Fig. 1 shows why a successful check, a delivered
+patch and an observed clean outcome have different meanings.
+
+```mermaid
+flowchart TD
+    accTitle: From local work to measured outcomes
+    accDescr: A delivery match connects a handoff to Git history. Inspections supply outcomes. Historical routing and paired trials answer different questions.
+    A[Saved patch] --> M[Match changed paths]
+    B[Git history] --> M
+    M -->|Unique match| I[Inspect the delivery]
+    M -->|Uncertain| U[Keep outcome unknown]
+    I --> O[Record observed result]
+    O --> R[Compare delivery profiles]
+    O -->|Reproduce a failure| T[Regression test]
+```
+
+**Fig. 1.** Evidence for external deliveries. A later change can trigger
+another inspection. Only an explicit observation changes the recorded outcome.
+
 ## Command reference
 
 Run `bin/agent status` before editing. Its compact list includes open plans.
@@ -63,6 +83,23 @@ local. Custom log destinations are excluded. Review `invalid_events` before
 interpreting totals. Inspect the chronological ingestion history with
 `bin/agent feedback --events`. Keep it local.
 
+### Interpret a delivery match
+
+`bin/agent delivery` compares each submitted patch with first-parent changes
+on the same paths after its pinned base. The [matcher](../../scripts/agents/delivery.py)
+reports `truncated` above 100 relevant commits. Zero matches are `unmatched`,
+multiple matches are `ambiguous` and missing history can be `unavailable`.
+For a recorded external squash, replay can verify a patch shifted by earlier
+edits. A skipped order without a handoff can supply separate evidence from
+its surviving worker branch. The dashboard saves `delivery.json` privately.
+
+For a unique match, `predates_handoff` flags a commit timestamp earlier than
+submission. The `reversal` field identifies the first later exact inverse on
+those paths. Neither field establishes attribution or a defect. Handoff time
+runs from first claim to latest submission. Delivery latency ends at commit
+time. Profile comparisons sum worker time, so two concurrent ten-minute
+assignments can contribute twenty minutes of effort to one delivery.
+
 When checking deliveries, reconcile confirmed external squashes that still
 hold reservations. Group standalone host assignments on main by squash SHA.
 After synchronizing a clean main, preview each group with
@@ -92,17 +129,42 @@ seven days old. The list shows at most ten recent touching commits per
 assignment. Inspect the full interval before renewing an observation.
 No follow-up changes an outcome automatically.
 
-The `quality` summary counts each delivered commit once. A defect or
-reversal takes precedence. Clean requires an observation for every accepted
-or externally delivered part. A failed attempt matching a subset of its
-replacement's paths counts against first pass. First pass measures observed
-clean deliveries without recorded retries, failures or repairs. Historical
-records may omit attempts. The defect denominator includes only observed
-commits. Reversals are separate. Elapsed seconds run from the earliest
-recorded assignment start to commit time. Inspect the sample counts for
-missing timestamps or measurements. Missing costs, minutes or outcomes
-prevent corresponding whole-cohort ratios. Supply each order's share of
-cost and human time once for a combined squash.
+### Read the quality summary
+
+The [quality calculation](../../scripts/agents/monitor.py) groups rows by
+commit. For the delivered parts of one commit, `reverted` takes precedence
+over `defect`. A clean result requires every part to be clean. A recorded
+failure, repair, repeat attempt or multiple claims disqualify first pass,
+including a matched failed attempt on a subset of the replacement paths.
+Historical records may omit attempts.
+
+Let $N$ count distinct commits, $O$ observed commits, $C$ clean commits,
+$D$ defects, $R$ reverts and $F$ clean first passes. For $O>0$,
+
+$$
+O=C+D+R,\qquad
+\mathrm{defect\ rate}=\frac{D}{O},\qquad
+\mathrm{first\ pass\ rate}=\frac{F}{O}.
+$$
+
+Both rates are unavailable when $O=0$. For example, six first-pass clean
+commits, one repaired clean commit, one defect, one revert and one unknown
+give $N=10$, $O=9$, a defect rate of $1/9$ and a first-pass rate of $6/9$.
+Report the observed fraction $9/10$ alongside them.
+
+Cost per verified delivery divides **all** recorded delivery cost by $C$.
+It requires $O=N$, positive $C$ and complete costs. Human minutes per
+delivery divide complete minutes by $N$ even if outcomes are missing.
+Allocate each part’s share once in a combined squash. Median latency uses
+available observations only. Report sample counts.
+
+For a [fixed weekly comparison](../../scripts/agents/cohort.py), save the
+`through` sequence from `python3 -m scripts.agents.cohort` and rerun with
+`--through SEQUENCE`. The baseline requires dated inspections for every
+linked part. Follow-up is due seven days after the last baseline inspection
+for that commit. An earlier adverse inspection of an initially clean commit
+can flag a new finding while follow-up is still pending. Keep missing and
+incomplete records visible.
 
 Inspect `regression_candidates` after a defect, revert or repeated repair.
 An exact inverse patch also triggers inspection. It does not set an outcome.
@@ -146,23 +208,50 @@ submissions, including measurements, must still match. A checker failure
 that returns a negative decision has no retry. A new grader requires a
 new experiment. Never edit checkpoints to replace missing results.
 
-The comparison counts the whole workflow as one matched repetition.
-`effects.quality` measures the difference in fractions of checks passed.
-Resource effects divide each paired change by the larger of 5% of that
-baseline and a floor of 2 seconds, 0.25 human minutes or 0.01 cost units.
-These are policy thresholds. A value of one is one material increase.
-The median interval uses binomial order statistics with at least 95%
-coverage per metric for independent pairs. It is unavailable below six
-pairs. Repetition of one task measures repeatability on that task only.
-Use separate campaigns for new workflows and avoid selecting winners
-across many trials without confirmation on unseen tasks.
+### Interpret paired effects
 
-Lost checks and additional abandonment recommend rollback immediately.
-A resource increase requires an interval above the threshold. Review
-requires complete measurements, all candidate checks passing without
-abandonment, no material regression within the intervals, and evidence
-of better quality or a material saving. Otherwise hold. Recommendations
-never change live policy, remove guidance or grant approvals.
+The [scorer](../../scripts/agents/comparison.py) treats each complete pair
+of workflows as one repetition. In pair $i$, both arms have the same
+$m_i>0$ distinct phase and check keys. Let $g_i$ count newly passed checks
+and $\ell_i$ newly failed checks. For resource $r$, let $a$ and $b$ be
+baseline and candidate totals within this pair. The effects are
+
+$$
+q_i=\frac{g_i-\ell_i}{m_i},\qquad
+e_{i,r}=\frac{b-a}{\max(0.05a,f_r)}.
+$$
+
+Higher quality $q_i$ is better. Positive $e_{i,r}$ means higher resource
+use. The policy floors $f_r$ are 2 seconds, 0.25 human minutes and 0.01
+cost units. A change from 20 to 23 seconds gives $3/2=1.5$. Missing
+measurements exclude that pair from the affected resource estimate.
+
+The scorer rounds effects within a relative tolerance of $10^{-12}$ of
+$1$ or $-1$ to that boundary. For each metric, sort the $n$ available effects as $x_{(1)}\leq\cdots\leq x_{(n)}$.
+Use the largest integer $k$ from 1 through $\lfloor n/2\rfloor$ satisfying
+
+$$
+2^{1-n}\sum_{j=0}^{k-1}\binom{n}{j}\leq 0.05.
+$$
+
+The median interval is $[x_{(k)},x_{(n-k+1)}]$. With six pairs it spans
+the minimum and maximum, with at least $1-2/64=96.875\%$ coverage.
+Below six pairs there is no such interval. The binomial guarantee assumes
+independent draws from the same distribution and applies per metric.
+Checks within a workflow share history. Repeating one task measures
+repeatability on that task. Confirm broader claims on unseen tasks.
+
+Apply the following rules in order. Bounds refer to the intervals above.
+
+1. **Rollback** if any check is lost, abandonment increases, or a resource
+   lower bound exceeds $1$. Gaining another check cannot cancel a loss.
+2. **Hold** if any candidate check fails, any candidate submission is
+   abandoned, the quality interval is unavailable, a resource has missing
+   pairs, or a resource upper bound exceeds $1$.
+3. **Review** if the quality lower bound is positive or any resource upper
+   bound is below $-1$. Otherwise **hold**.
+
+These recommendations leave live policy, guidance and approvals unchanged.
 
 ### Repeat a comparison
 
