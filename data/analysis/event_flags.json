@@ -1,13 +1,6 @@
 {
-  "generatedAt": "2026-12-24T02:05:21.110183+00:00",
+  "generatedAt": "2026-12-24T02:28:51.993734+00:00",
   "flags": [
-    {
-      "ticker": "TSM",
-      "kind": "filing",
-      "form": "6-K",
-      "date": "2026-12-23",
-      "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000884/tsm-monthend6kx20261223.htm"
-    },
     {
       "ticker": "VT",
       "kind": "review-date",

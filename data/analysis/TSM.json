@@ -3,7 +3,7 @@
     "name": "Taiwan Semiconductor Manufacturing Company Limited",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-23T15:16:28.453794+00:00",
+        "asOf": "2026-12-24T02:26:31.583587+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -29,22 +29,22 @@
     },
     "market": {
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-23T15:16:22.099423+00:00",
-        "price": 344.46,
+        "marketDataUpdatedAt": "2026-12-24T02:26:06.392972+00:00",
+        "price": 349.85,
         "eps": 14.96,
         "forwardEps": 23.4245,
-        "pe": 23.0254,
-        "forwardPe": 14.7051,
+        "pe": 23.3857,
+        "forwardPe": 14.9352,
         "pegRatio": 0.66,
         "beta": 1.236,
-        "marketCap": 1786532462592.0,
-        "enterpriseValue": 11499482382336.0,
+        "marketCap": 1814487629824.0,
+        "enterpriseValue": 11614000513024.0,
         "ebitda": 3600238510080.0,
         "dividendYield": 1.13,
-        "fiftyDayAverage": 381.4908,
-        "twoHundredDayAverage": 401.9495,
-        "averageVolume": 14331266.0,
-        "averageDailyVolume10Day": 14015500.0,
+        "fiftyDayAverage": 379.5456,
+        "twoHundredDayAverage": 401.9414,
+        "averageVolume": 14270441.0,
+        "averageDailyVolume10Day": 13720000.0,
         "fiftyTwoWeekHigh": 487.47,
         "fiftyTwoWeekLow": 296.23,
         "nextEarningsDate": "2027-01-14",
@@ -93,9 +93,9 @@
                 "high": 1000.0
             }
         },
-        "evToEbitda": 3.1941,
+        "evToEbitda": 3.2259,
         "insiderActivity": {
-            "asOf": "2026-12-23",
+            "asOf": "2026-12-24",
             "buys90d": 26,
             "sells90d": 0,
             "netShares90d": 2593.0,
@@ -113,7 +113,7 @@
         }
     },
     "risk": {
-        "volatility": 0.4753,
+        "volatility": 0.4757,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -185,12 +185,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1595,
-        "expectedMultiple": 2.0955,
+        "expectedCagr": 0.1559,
+        "expectedMultiple": 2.0632,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.3996,
-            "scaledKelly": 0.1399
+            "fullKelly": 0.3843,
+            "scaledKelly": 0.1345
         }
     },
     "belief_state": {
@@ -211,12 +211,12 @@
             "Severe supply interruption, export restrictions, competitor execution, and customer in-sourcing remain material risks outside or beyond the ordinary Bear path [FY2025 20-F risk factors]."
         ],
         "open_questions": [
-            "What incremental ROIC and normalized FCF conversion will the 2026-2028 capacity wave earn after overseas dilution and N2/A14 depreciation?",
+            "How much of the November authorization turns into cash CapEx in 2027 and beyond, and what utilization, FCF conversion and incremental ROIC follow after overseas dilution and N2/A14 depreciation?",
             "How durable are leading-node pricing and advanced-packaging margins if customers multi-source or AI accelerator orders digest?",
             "What customer identities and contractual protections sit behind the 19%/17% FY2025 concentration disclosures?",
             "What are the final IFRS 18 effects beyond presentation and the indirect cash-flow starting point, and what is the Marlin contingency outcome?"
         ],
-        "as_of": "2026-12-21T00:00:00Z",
+        "as_of": "2026-12-24T00:00:00Z",
         "thesis_intact_probability": 0.8
     },
     "reviewed_filings": [
@@ -254,6 +254,11 @@
             "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000870/tsm-revenue20261210.htm",
             "reviewed_date": "2026-12-21",
             "note": "6-K filed 2026-12-10: November revenue NT$561.907bn (-4.3% MoM, +63.5% YoY) and January-November revenue NT$5,047.524bn (+45.3% YoY); existing demand evidence retained with no scenario change."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000884/tsm-monthend6kx20261223.htm",
+            "reviewed_date": "2026-12-24",
+            "note": "November monthly report, items 1 and 4–6. The appropriation breakdown reconciles to the November 10 board release. Bond issuance and reclaimed awards leave the investment case unchanged."
         }
     ],
     "predictions": [
@@ -316,6 +321,16 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Tests whether growth broadens without excessive single-customer dependence."
+        },
+        {
+            "id": "tsm-q4-26-fcf",
+            "claim": "Q4 2026 consolidated free cash flow is at least NT$350bn, measured as operating cash flow less cash capital expenditures in the quarterly management report.",
+            "target_date": "2027-01-22",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Quarter only. At the annual CapEx guide midpoint and NT$31.8/US$, this needs roughly NT$1,029bn of Q4 operating cash flow. Exclude other investing inflows. Resolve from the Q4 management report, sections IV–V."
         },
         {
             "id": "checkpoint:TSM:fy2027:base",
@@ -446,6 +461,23 @@
             },
             "review_date": "2027-01-22",
             "artifact_path": "docs/research/tickers/tsm-initial-thesis.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Neutral. The December 23 6-K breaks down November approvals already announced by the board. No new customer commitment, cash spending schedule or evidence of better fab returns. At the December 23 close of US$349.85, BUY with 15.59% expected CAGR, 12.90% geometric, V_buy US$409.58 and 13.45% scaled Kelly. Sensitivity spans 8.8–18.8% scaled Kelly before the 5% cap. JOURNAL_ACTION_CONFLICT is intentional. Keep zero shares pending Q4 cash conversion and the 2027 capacity plan. FWD_EPS_DIVERGENCE compares US$14.96 trailing with US$23.42 FY2027 consensus. The rolling Base reaches US$22.84 in FY2028, a year later than the consensus reference. EV_MC_DISTORTION mixes TWD and USD. Recheck quarterly cash CapEx, margin and utilization at results.",
+            "alternatives_rejected": [
+                "Decline the 22/55/23 macro tilt. The approval leaves Bear utilization and margin risks intact.",
+                "Using FY2027 EPS at inception would count the near-term ramp twice. Moving only Base to FY2027 consensus in Year 1 and fading at 10% for four years raises expected CAGR to 17.14% with the same cap."
+            ],
+            "expected_outcomes": {
+                "durable_ai_ramp_capital_efficiency": 0.2,
+                "consensus_ramp_then_profitable_normalization": 0.55,
+                "capacity_digestion_margin_reversion": 0.25
+            },
+            "review_date": "2027-01-22",
+            "artifact_path": "docs/thesis/TSM.md"
         }
     ],
     "guidance_history": [
