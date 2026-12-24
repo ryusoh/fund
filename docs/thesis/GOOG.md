@@ -2,8 +2,8 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-24 (FY2027 earnings timing and position sizing review, §8.2)
-- **Time Horizon**: 10 years
+- **Last updated**: 2026-12-24 (cash conversion and financing review, §8.2)
+- **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
 - **Industry Layer**: [Cloud AI & Hyperscale Infrastructure](industry/cloud-ai-ecosystem.md)
@@ -131,7 +131,7 @@ Valuation-relevant context (as of thesis initiation, Nov 2025): net cash >$100B.
 
 ## 3. Key Drivers & Risk Map
 
-### 3.1 Core value drivers (next 10 years)
+### 3.1 Core value drivers (next 5 years)
 
 - Volume drivers:
     - Continual growth in global digital ad spend and shift from offline → online.
@@ -194,208 +194,46 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 ### 4.1 Shared baseline assumptions
 
-- Starting EPS: pinned in `data/analysis/GOOG.json` (`model.preferences.overrides.eps`) to the SEC-verified 4-quarter normalized operating EPS bridge (stripping equity-securities marks at the 21% US statutory DTL rate and deducting annualized 6.25% mandatory convertible preferred dividends); never hard-copy live figures here.
-- Starting PE: pipeline-owned live valuation; dated observations belong only in §8.2 and the decision journal.
-- Time horizon: 10 years
-- Balance sheet / share count:
-    - Liquidity remains substantial, but external financing and negative FCF can coexist with strong operating income.
-    - Bull: FCF recovery funds buybacks and share count falls ~10–15% over ten years.
-    - Base: near-term dilution gives way to a roughly flat to ~5% lower share count over ten years.
-    - Bear: persistent external funding produces net dilution.
-- Macro / regime assumptions (mid-cycle):
-    - Global nominal GDP ~3–4%.
-    - Digital ad share of total ad spend continues to rise.
-    - Cloud and AI spending grow faster than GDP.
+Use FY26 estimated operating earnings after tax, net funding costs and preferred dividends. Strip volatile equity gains. FY27–31 spans a commissioning cycle and the preferred conversion. A ten-year projection would extend accelerating EPS through another server replacement cycle. Review annually. The separate cash check starts with the first unreported fiscal year, FY26.
 
-- For macro-linked names (optional split):
-    - Macro layer: normal business cycles, no permanent depression/war; a couple of recessions possible.
-    - Company layer: Alphabet continues to invest heavily in AI and infra; execution quality remains broadly solid.
+With no calibrated frequencies for this shift, start from a diversified 20/60/20 prior. Allocate five central points each to upside from contracted Cloud demand and downside from single-company capital commitments. These are judgmental weights. Search resilience and contracted work support the 85% business survival assessment. Confidence in timing falls to 70%.
 
----
-
-### 4.2 Bull Case – AI Powerhouse Unleashed
-
-- JSON mapping:
-    - `prob`: 0.20
-    - `growth.epsCagr`: 0.15
-    - `growth.nearTermCagr`: 0.26 (`nearTermYears`: 2.0)
-    - `valuation.exitPe`: 25
-
-#### 4.2.1 Narrative (world description)
-
-- Google successfully integrates generative AI and agents into Search and YouTube with **no major monetization damage**; engagement and ad effectiveness improve.
-- YouTube becomes the dominant global video/CTV platform, with strong ad and subscription growth; Shorts is fully monetized.
-- Google Cloud compounds >20% for many years on AI/analytics leadership and reaches ~30% operating margins.
-- At least one Other Bet (e.g. Waymo) reaches meaningful scale and turns profitable, adding a new leg of growth.
-- Alphabet is viewed as the dominant AI and cloud platform of the 2030s, with multiple strong franchises and high ROIC.
-
-#### 4.2.2 Key assumptions
-
-- Revenue / volume:
-    - Consolidated revenue CAGR ~11–12%.
-    - Ads: ~7–8% CAGR, aided by AI optimization and new formats.
-    - YouTube: low-teens CAGR, driven by CTV, Shorts, and subscriptions.
-    - Cloud: ~20–25% CAGR for much of the decade.
-    - Other Bets: reach mid-single-digit % of revenue.
-
-- Margin structure:
-    - Group operating margin holds in high-20s to low-30s despite heavy AI investment.
-    - Cloud EBIT margin ~30% at mid-decade; Other Bets breakeven or slightly profitable.
-
-- Capital allocation:
-    - FCF recovery funds buybacks that retire ~10–15% of shares over ten years.
-    - R&D and capex remain high but realized ROIC comfortably exceeds capital cost after depreciation and infrastructure operating costs.
-
-- Optionality realized:
-    - Waymo operates profitable robotaxi networks in multiple large cities or licenses its stack widely.
-    - Enterprise AI products (Workspace AI, developer platforms) become material contributors.
-
-#### 4.2.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (15%):
-    - Revenue ~13–15% CAGR on `$560.8B` Cloud RPO acceleration (`~31%` 5y Cloud CAGR), durable Search/YouTube monetization, Waymo turning profitable, and renewed buybacks → ~15% long-term EPS CAGR (26% × 2y Stage 1).
-- Exit PE rationale (25x):
-    - Wide-moat, double-digit grower with diversified AI/cloud/ads streams; 25x is consistent with premium large-cap tech in strong regimes.
-
-#### 4.2.4 Evidence & supporting material (Bull)
-
-- Company:
-    - Q3 2026 Search revenue remained resilient while Cloud growth and margin exceeded the Bull quarterly thresholds.
-    - Gemini adoption and TPU-system sales broaden AI distribution, although their unit economics remain undisclosed.
-- Industry / macro:
-    - Consensus expectations for multi-year growth in AI infra and cloud workloads.
-- My interpretation:
-    - The Bull case requires durable ex-TPU Cloud economics and FCF recovery, not merely another strong revenue quarter.
-- Links / files:
-    - `data/analysis/GOOG.evidence.jsonl`
-    - `docs/research/tickers/goog-q3-2026-earnings.md`
-
----
-
-### 4.3 Base Case – Steady Compounder
-
-- JSON mapping:
-    - `prob`: 0.55
-    - `growth.epsCagr`: 0.10
-    - `growth.nearTermCagr`: 0.20 (`nearTermYears`: 2.0)
-    - `valuation.exitPe`: 20
-
-#### 4.3.1 Narrative (world description)
-
-- Search and YouTube remain dominant but mature; AI protects the franchise more than it expands it.
-- Cloud monetizes its `$560.8B` RPO backlog strongly in the near term before moderating to low-teens growth; it is an important, profitable #3 hyperscaler.
-- Other Bets remain a moderate cash drag before gradually narrowing; no “second Google,” but no catastrophic cash drain.
-- Alphabet becomes a stable, high-quality compounder: high-single to low-double-digit revenue growth and ~10% consolidated EPS compounding off the `$10.68` normalized operating base while heavy investment constrains near-term buybacks.
-
-#### 4.3.2 Key assumptions
-
-- Revenue / volume:
-    - Consolidated revenue CAGR ~9–10%.
-    - Ads: ~5–7% CAGR; Search + YouTube roughly in line with digital ad market growth.
-    - Cloud: ~18–22% CAGR in early years on `$560.8B` RPO conversion, slowing over time.
-    - Subscriptions: high-single to low-teens CAGR off a smaller base.
-
-- Margin structure:
-    - Operating margin ~27–30%.
-    - Cloud margin improves, Other Bets’ drag diminishes but doesn’t disappear.
-
-- Capital allocation:
-    - Near-term dilution gives way to a roughly flat to ~5% lower share count over the decade.
-    - Dividend grows slowly; buybacks resume only as FCF allows and no longer supply most of the EPS bridge.
-
-#### 4.3.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (10%):
-    - Clean-sheet FY2026E → FY2031E 6-leg bottom-up build (`$929.81B` rev: Search `$364.65B`, YouTube `$72.47B`, Network `$28.05B`, Subs/Plat/Dev `$91.84B`, Cloud `$362.04B` at 26% 5y CAGR, Other Bets `$10.76B`; `32.2%` OPM / `26.42%` net margin; `12.0B` shares → `$20.47` FY31E EPS) reconciles `20% × 2y` Stage 1 (`$15.38` Year 2) into `10%` Stage 2 fade (`$20.47` Year 5, `0.0%` drift).
-- Exit PE rationale (20x):
-    - Reasonable multiple for a mega-cap with ~10% EPS growth, a strong moat, and substantial but more capital-intensive infrastructure.
-
-#### 4.3.4 Evidence & supporting material (Base)
-
-- Company:
-    - Q3 2026 operating growth supports Search and Cloud resilience, but negative FCF and zero YTD repurchases contradict the former capital-allocation bridge.
-- Industry / macro:
-    - Digital ad and cloud markets expected to grow mid-single to mid-teens.
-- My interpretation:
-    - This remains the anchor scenario, with operating resilience offset by lower per-share compounding.
-- Links / files:
-    - `data/analysis/GOOG.evidence.jsonl`
-    - `docs/research/tickers/goog-q3-2026-earnings.md`
-
----
-
-### 4.4 Bear Case – Moat Erosion and Stagnation
+### 4.2 Bull Case – Rapid capacity absorption
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: 0.0128
+    - `growth.epsCagr`: 0.165
+    - `growth.nearTermCagr`: 0.21 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 28
+
+- EPS CAGR rationale (16.5%) — Faster Cloud deployment could support $1.15T revenue at 26% net margin. Alternatively, stronger ad yield and software mix could earn 29.4% on Base sales. Either delivers about $24.1 on 12.4B shares. Early operating leverage supports 21% growth before scale slows it. No Waymo profit required.
+- Exit PE rationale (28x) — Near the historical upper quartile, reserved for high utilization with durable post-replacement cash generation.
+
+### 4.3 Base Case – Commissioning precedes cash recovery
+
+- JSON mapping:
+    - `prob`: 0.50
+    - `growth.epsCagr`: 0.137223
+    - `growth.nearTermCagr`: 0.095641 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 22
+
+- EPS CAGR rationale (13.7223%) — Rentals, depreciation and issuance initially limit annual growth to 9.56% through FY28. Slower issuance and improving Cloud margins then lift growth through FY31.
+- Exit PE rationale (22x) — Above the diversified 20x anchor on faster earnings growth and below the historical median given replacement costs. This requires further cash improvement beyond FY31. Revisit if FCF stays below 15% of sales.
+
+### 4.4 Bear Case – Persistently high capital intensity
+
+- JSON mapping:
+    - `prob`: 0.25
+    - `growth.epsCagr`: 0.055
+    - `growth.nearTermCagr`: 0.025 (`nearTermYears`: 2)
     - `valuation.exitPe`: 15
 
-#### 4.4.1 Narrative (world description)
-
-- AI agents/search alternatives steadily eat into Google’s search usage and/or monetization.
-- YouTube growth slows sharply as competition intensifies and regulatory/content-cost pressures mount.
-- Cloud growth slows into high single digits with margin pressure from price competition and customer bargaining power.
-- Regulatory actions significantly constrain defaults, data use, or ad targeting; compliance costs rise.
-- Persistent infrastructure spending and external funding weaken per-share returns even while revenue grows.
-- Other Bets continue to bleed cash or are written down; no meaningful positive option.
-
-#### 4.4.2 Key assumptions
-
-- Revenue / volume:
-    - Consolidated revenue CAGR ~5–6%.
-    - Ads: ~1–3% CAGR; Search and YouTube barely outpace inflation.
-    - Cloud: ~8–10% CAGR, with occasional weak years.
-- Margin structure:
-    - Operating margin slips into mid-20s due to competitive and regulatory pressures.
-- Capital allocation:
-    - Persistent external funding produces net dilution; buybacks do not offset new issuance.
-    - Dividend grows modestly; no major M&A.
-
-#### 4.4.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (1.28%):
-    - Revenue ~5–6% + margin compression + net dilution + correlated AI-capex contingent backstop/guarantee tail risk (Bayesian posterior update from 2.0%) → ~1.28% EPS CAGR.
-- Exit PE rationale (15x):
-    - Reflects a capital-intensive, low-growth business with structural headwinds and higher regulatory/disruption risk.
-
-#### 4.4.4 Evidence & supporting material (Bear)
-
-- Company:
-    - Q3 2026 negative FCF, rapidly rising depreciation, zero YTD repurchases, and diluted-share growth demonstrate the capital-intensity mechanism, although Search/Cloud strength does not yet confirm the full Bear case.
-- Industry / macro:
-    - Strong traction of competing AI search/agent platforms; adverse regulations limiting targeting or defaults.
-- My interpretation:
-    - The Bear case now includes both moat erosion and the risk that strong headline growth produces weak incremental per-share returns.
-- Links / files:
-    - `data/analysis/GOOG.evidence.jsonl`
-    - `docs/research/tickers/goog-q3-2026-earnings.md`
-
-#### 4.4.5 Tail risks beyond modeled Bear
-
-- Forced breakup of core units in a value-destructive way.
-- Severe legal/AI liability events (e.g. major data/privacy scandal).
-- Large-scale geopolitical disruption that hits global internet usage or ad markets.
-
----
+- EPS CAGR rationale (5.5%) — Underused accelerators or lower contribution per search could leave $850B revenue at 20.4% net margin on 13.5B shares, about $12.85. Funding absorbs most growth initially, followed by modest pricing and volume gains.
+- Exit PE rationale (15x) — Use the diversified downside multiple for recurring replacement needs. No additional trough cash discount. A forced breakup or major guarantee calls could produce worse outcomes.
 
 ## 5. Quantitative Summary & Model Check
 
-- Scenario inputs: `data/analysis/GOOG.json` is canonical for probabilities, EPS CAGRs, exit multiples, and the ten-year horizon.
-- Expected CAGR, expected multiple, fair-value range, and Kelly outputs: pipeline-owned — see the JSON `derived` block and analysis lab after `sync_configs`; do not transcribe stale engine outputs here.
-- Valuation hygiene: `data/analysis/GOOG.json` (`model.preferences.overrides.eps`) pins the engine's starting EPS to the SEC-verified trailing normalized operating baseline (ex-equity securities marks at 21% statutory DTL, net of annualized preferred dividends) rather than raw GAAP EPS or forward consensus.
-
-### 5.1 Interpretation vs benchmark and hurdle
-
-- Benchmark return: 6.5%
-- Target (hurdle) CAGR: 12%
-
-- Commentary:
-    - Compare the current pipeline-derived expected CAGR with the benchmark and hurdle at each decision; the former static ~8% summary was stale and has been removed.
-    - Q3 2026 lowered all three EPS-growth assumptions because buybacks no longer provide the former per-share tailwind; probabilities and exit multiples remain unchanged.
-    - Alphabet remains a **core compounder** only if Search/Cloud operating resilience ultimately translates into FCF and per-share value.
-
----
+The canonical scenario engine uses diluted earnings, with zero additional dilution. Compare its return with the 6.5% benchmark and 12% hurdle. Check the dated cash bridge in §8.2 before sizing. An exit multiple capitalizes growth beyond the explicit period and can materially exceed a perpetual-growth cash valuation.
 
 ## 6. Position Sizing & Trading Plan
 
@@ -408,7 +246,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 - Entry / add rules:
     - Consider adding / overweighting when:
-        - Scenario-weighted 10-yr expected CAGR ≥ 10–12% (e.g. price corrects materially with thesis intact).
+        - Scenario-weighted 5-yr expected CAGR ≥ 10–12% (e.g. price corrects materially with thesis intact).
         - Multiple compresses (e.g. forward PE low-20s or below) without structural deterioration.
         - Evidence shifts probabilities toward Bull (Cloud/AI outperformance, Waymo/Other Bets traction).
 
@@ -486,6 +324,42 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 - Q3 2026 earnings dossier: `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-24 – Funding the gap between profit and cash
+
+**Base, USD billions except EPS and margins.** The [September filing](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) shows $121.0B operating income but only $127.1B OCF against $132.0B investment over nine months. Receivables and inventory alone absorbed $21.8B. The [October call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) supports the $200B spending midpoint, higher FY27 investment and a temporary rental burden.
+
+| FY  | Search | YouTube ads | Cloud | Network + subscriptions, platforms and devices | Bets | Sales | EBIT margin | Diluted shares B | Core EPS |
+| --- | -----: | ----------: | ----: | ---------------------------------------------: | ---: | ----: | ----------: | ---------------: | -------: |
+| 26  |    260 |          45 |   112 |                                             86 |    2 |   505 |      31.96% |            12.35 |    10.42 |
+| 27  |    286 |          50 |   180 |                                             93 |    3 |   612 |      29.02% |            12.55 |    10.98 |
+| 28  |    309 |          55 |   252 |                                            101 |    4 |   721 |      28.79% |            12.72 |    12.51 |
+| 29  |    331 |          60 |   320 |                                            109 |    6 |   826 |      29.20% |            12.86 |    14.41 |
+| 30  |    351 |          65 |   380 |                                            117 |    9 |   922 |      29.80% |            12.93 |    16.44 |
+| 31  |    372 |          70 |   437 |                                            125 |   13 |  1017 |      29.95% |            12.92 |    18.40 |
+
+FY26 implies holiday-quarter Search of $73B, YouTube ads of $12.9B and Cloud of $36.5B. Search growth fades from 10% to 6% as AI traffic monetizes more slowly. Connected TV supports YouTube. Network declines from $29B to $27B while the subscription and device group grows from $57B to $98B. Assume neutral hedging. Cloud needs new orders as well as delivery. Just over 55% of $561B backlog implies roughly $309B over two years against about $406B modeled from Q4 through Q3 FY28 using even FY28 quarters. Some commitments involve supported counterparties.
+
+| FY  |   EBIT | Core common profit | Depreciation | SBC | Working capital and other cash uses |    OCF | CapEx |    FCF |
+| --- | -----: | -----------------: | -----------: | --: | ----------------------------------: | -----: | ----: | -----: |
+| 26  | 161.39 |             128.73 |           32 |  32 |                                  20 | 172.73 |   200 | -27.27 |
+| 27  | 177.60 |             137.86 |           54 |  38 |                                  30 | 199.86 |   265 | -65.14 |
+| 28  | 207.60 |             159.16 |           82 |  43 |                                  22 | 262.16 |   276 | -13.84 |
+| 29  | 241.20 |             185.37 |          111 |  48 |                                  17 | 327.37 |   265 |  62.37 |
+| 30  | 274.80 |             212.59 |          138 |  52 |                                  15 | 387.59 |   249 | 138.59 |
+| 31  | 304.64 |             237.76 |          158 |  56 |                                  14 | 437.76 |   239 | 198.76 |
+
+Services earns 41% then 40%. Cloud earns 34/30/30/31/32/32% as rented capacity gives way to owned equipment. Deduct Bets losses of 8/9/10/10/9/8 and central costs of 29/39/44/48/51/54. Allow 19% normalized tax and 2/6/9/10/10/9 for after-tax net financing and preferred payouts through conversion. FY26 common profit includes an estimated additional $103B on a reported basis, approximately the nine-month $126.8B securities gain after tax. Assume no further marks. Exclude that amount from operating cash and normalized earnings.
+
+Cash uses include assumed operating working capital of 25/27/21/17/15/14 and residual uses of -5/3/1/0/0/0 including tax timing and preferred dividend reclassification. FY26 assumes some Q4 collections after the nine-month build. TPU sales require inventory and transfer capacity to buyers. Hosted units retain power, depreciation and utilization risk. At the Q3 65/35 equipment and facility mix, six and assumed twenty-year lives imply about 12.6% annual depreciation on a commissioned dollar. Model net annual depreciation additions of $22–29B as the $145B construction pipeline and new purchases enter service, allowing for retirements. At 60% productive use versus 80%, fixed cost per productive hour rises one third. Neither fleet utilization nor TPU contribution margins are disclosed.
+
+FY27–31 incremental NOPAT of $116B divided by $751B cumulative net PP&E investment plus $94B operating working capital implies roughly 14% incremental return across Alphabet. This includes Search growth and omits lease capital. It cannot establish TPU returns. FY27–28 needs $79B before common dividends, or about $101B including $11B annually. September liquid cash and debt securities of $174.7B cover that mechanically but leave less flexibility against $125.1B long-term debt. Exclude restricted and private marks. Purchase commitments and leases overlap future spending assumptions. Gross backstops are contingent, with the $48B credit exposure carried at about $0.6B liability. Do not sum these as funded debt.
+
+Assume no material repurchases before recovery. Net issuance includes grants, external capital and roughly 50M conversion shares in 2029. FY29 leaves about $51B after common dividends before debt reduction, close to $48B SBC. Sustained shrinkage needs stronger cash conversion. At 35% minimum capital intensity FY30 FCF falls to $64.9B and FY31 to $81.8B. A 40% floor leaves FY29 cash flow negative.
+
+**Decision.** At $285.48 the five-year model gives $311.15 fair and $241.90 at the hurdle, 8.35% expected CAGR and 7.73% scaled Kelly. The prior range test spans 0.4–16.8% against 18% held. Review concentration without changing the cap or executing a trade. A mechanical ten-year extension raises CAGR to 11.4% by carrying the recovery slope too far. VT, ANET and PDD Base growth/multiples are 5%/20x, 15%/30x and 12%/11.4x respectively. Alphabet lies between the index and the networking supplier, with lower policy discount than PDD.
+
+FY27's smoothed checkpoint is $11.42 versus $10.98 operationally. Both paths meet in FY28. Vendor FY27 EPS of $15.47 would need roughly 38.7% operating margin at $639B under these tax and funding assumptions. The vendor basis is uncertain. No calibrated guidance hit rate is available. Recheck inventory and Cloud conversion on February 15, 2027.
 
 #### 2026-12-24 – How much does earlier earnings growth justify?
 

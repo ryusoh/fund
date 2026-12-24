@@ -246,6 +246,7 @@ describe('decisionChart (WO4)', () => {
 
     it('handles full horizon scale break, valid t=T samples, log-ratio symmetry, and yMax_full >= terminalBullTotalValue', () => {
         const goog = loadJson('data/analysis/GOOG.json');
+        goog.model.preferences.horizon = 10;
         const googHistory = loadJson('data/analysis/GOOG.history.json');
         const metrics = computeMetrics(goog);
         const decision = evaluateTickerDecision(
