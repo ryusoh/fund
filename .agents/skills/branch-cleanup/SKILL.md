@@ -20,12 +20,35 @@ gh pr list --state all --limit 100 --json number,title,headRefName,state,mergedA
 
 Protect registered worktrees and worker branches first, including expired
 and failed assignments. Use `bin/agent cleanup <task> <number>` for accepted
-clean worktrees only. Preserve pending patches and foreign indexes.
+clean worktrees. Preserve pending patches and foreign indexes.
+
+### Follow up after delivery
+
+After reconciliation, automatically revisit expired SKIPPED workers from the
+primary checkout. Confirm ownership, check for active writers, holds, stacked
+or open PRs and retain dirty workers. For a clean disposable worker, preview
+`bin/agent cleanup <task> <number> --delivered <full-worker-sha>`. For a
+single-commit squash also supply `--squash <full-main-sha>` after confirming
+the PR head and merge on GitHub.
+
+Only when the user explicitly requests retirement of verified handoffs, use
+`--handoff <full-main-sha>` with `--delivered <full-worker-sha>` for an expired
+SKIPPED or DONE worker at its initial base. The unstaged patch must match both
+the saved handoff and the scoped change in that main commit. Preserve any
+additional work.
+
+Recheck eligibility and repeat the preview with `--apply`. This moves ignored
+paths into the shared Git directory under `fund-agents/archive/`. Handoff
+mode also archives and reverses the verified patch. A failed final check can
+leave evidence in the archive and the checkout registered. Inspect both before
+retrying. Handoffs and registry history remain. Recheck the exact local branch tip and use only
+`git branch -d` for local cleanup. Keep branches Git refuses to delete.
+Never delete remote branches during automatic cleanup.
 
 ### Reconcile reservations
 
 Run this section independently after merges and when inspecting expired
-leases. Leave branches and worktrees in place. Check GitHub for the merged
+leases. Reconciliation itself leaves branches and worktrees in place. Check GitHub for the merged
 PR, its head and its squash on main. Never infer approval from a merge.
 
 After a confirmed squash, fetch and fast-forward a clean `main`. For standalone

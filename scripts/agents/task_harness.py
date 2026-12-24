@@ -296,6 +296,8 @@ def update(task: TaskState, args: argparse.Namespace) -> None:
             raise ValueError("Only a deferred, unclaimed order with files and checks can reopen")
         g.status = "PENDING"
     elif op == "cleanup":
+        if args.squash or args.handoff or args.apply:
+            raise ValueError("Specify --delivered for delivery options")
         if g.status != "DONE" or not g.worktree:
             raise ValueError("Only accepted worktrees can be removed")
         wt.verify_commit(args.repo, g, task.base_branch)
@@ -383,6 +385,12 @@ def parser() -> argparse.ArgumentParser:
         if name in ("verdict", "approve"):
             cmd.add_argument("--digest", required=True)
             cmd.add_argument("--reason", required=True)
+        if name == "cleanup":
+            cmd.add_argument("--delivered", metavar="FULL_WORKER_SHA")
+            proof = cmd.add_mutually_exclusive_group()
+            proof.add_argument("--squash", metavar="FULL_MAIN_SHA")
+            proof.add_argument("--handoff", metavar="FULL_MAIN_SHA")
+            cmd.add_argument("--apply", action="store_true")
         if name == "verdict":
             cmd.add_argument("--reviewer", required=True)
             cmd.add_argument("--result", choices=("pass", "repair"), required=True)
@@ -538,6 +546,21 @@ def main(argv: list[str] | None = None) -> int:
             if task.base_branch != "main":
                 raise ValueError("Only main is eligible")
             release.merge(args.repo, states, task.gate(args.gate), args.pr, args.authorized_head)
+        elif args.command == "cleanup" and args.delivered:
+            from scripts.agents.cleanup import retire
+
+            gate = snapshot(args.repo, task=args.task)[args.task].gate(args.gate)
+            print(
+                retire(
+                    args.repo,
+                    gate,
+                    args.delivered,
+                    args.squash,
+                    args.apply,
+                    args.task,
+                    args.handoff,
+                )
+            )
         elif args.command == "outcome":
             feedback.observe(args)
         elif args.command == "feedback" and args.queue:
