@@ -2,6 +2,13 @@
 
 ## Operating model
 
+Start with the [architecture overview](../agentic-harness-architecture.md).
+For a single change, read [session entry](#session-entry) and the
+[review policy](#review-policy-and-reports). For concurrent changes, also
+[register a plan](#register-a-plan-once) and check the [reservations](#ownership-progress-and-recovery).
+For a published change, use [PR repair](#local-pr-repair) and the
+[merge criteria](#automatic-merge-for-nonvisual-agent-prs).
+
 The coordinator follows [the repository rules](../../AGENTS.md). Workers
 return local handoffs. For substantive changes, the coordinator verifies
 the proposed diff, pushes a dedicated branch and opens a draft PR unless
@@ -165,6 +172,30 @@ Use reconciliation to verify accepted commits.
   Only verified, accepted commits supply prerequisites. Reopen an unclaimed,
   specified deferral with the `reopen` subcommand or revise the plan.
 
+### When two writers can start
+
+The [scheduler](../../scripts/agents/task_harness.py) checks three conditions
+inside the claim transaction. For order $i$, let $D_i$ be its prerequisites,
+$V$ the orders verified as DONE on its registered branch, and $S_i$ its
+declared paths. Let $A$ contain all IN_PROGRESS, REVIEW and ESCALATED
+orders across the clone. The scheduling test is
+
+$$
+\begin{aligned}
+\mathrm{eligible}(i) \iff {}&
+s_i \in \{\mathrm{PENDING},\mathrm{FAILED}\} \\
+&\land D_i \subseteq V \\
+&\land \forall j \in A,\quad \neg \mathrm{overlap}(S_i,S_j).
+\end{aligned}
+$$
+
+Here $s_i$ is the recorded state. [Overlap](../../scripts/agents/worktrees.py)
+means some pair of paths is equal or one contains the other at a directory
+boundary after case folding. A reservation for `docs/agents` blocks
+`docs/agents/feedback.md` but permits `docs/README.md`. A lease expiring
+does not remove an order from $A$. Eligibility can change before the claim
+and provisioning can still fail afterward.
+
 ### Handoff, review and integration
 
 1. Run all scoped checks in the assigned worktree. Use the final check for
@@ -256,7 +287,8 @@ to the PR body with the full reviewed commit ID substituted for `HEAD_SHA`.
 Remove the line to withdraw. Recheck and renew it after any new commit.
 
 Keep explicit holds out of enrollment. Remove the marker for a hold, or use
-the `hold`, `do-not-merge`, `manual` or `no-auto-merge` label. Never enroll a
+the `hold`, `do not merge`, `do-not-merge`, `manual` or `no-auto-merge` label.
+The `coverage-exempt` label also blocks automatic merge. Never enroll a
 change to permissions, deployment, review requirements or the merger itself.
 Use human sign-off for these and for uncertain effects or public UI. Permission
 to merge grants no deployment authority.
@@ -275,6 +307,27 @@ alone cannot establish correctness. After delivery, record observed defects,
 reverts and clean outcomes by tier with the existing feedback workflow.
 Reproduce escaped defects in regression tests before repair.
 
+Fig. 1 shows the two commits the [merge sweep](../../scripts/agents/merge_sweep.py)
+tracks. Let $b$ be the selected main tip and $h$ the reviewed PR head.
+The preview must have parents $(b,h)$ in that order. A squash has a new
+commit ID, so compare its changes with the reviewed work when confirming
+delivery.
+
+```mermaid
+flowchart TD
+    accTitle: Read and write permissions during automatic merge
+    accDescr: Selection pins main and the reviewed head. Read-only integration tests the pair. A separate job rechecks both revisions and policy before requesting a squash.
+    S[Select one eligible PR] -->|Pin b and h| T[Read-only preview tests]
+    T -->|Pass| R{Still eligible at b and h?}
+    T -->|Fail| F[Inspect failed preview]
+    R -->|Yes| M[Request squash pinned to h]
+    R -->|No| W[Defer to a later sweep]
+```
+
+**Fig. 1.** The trusted write job rechecks the main tip $b$ and reviewed
+head $h$ after continuous integration (CI) succeeds. The GitHub squash
+request pins the head only.
+
 All reported checks must succeed, including `web-ci`, `page-smoke`,
 `diff-coverage`, `pr-title`, `review` and `audit`. The risk check routes work.
 Every tier needs a completed Codex review without outstanding findings on the
@@ -282,14 +335,16 @@ current commit or a current independent human approval with verified write
 access. A stale, ambiguous, incomplete or unresolved bot summary blocks even
 an approved PR. Recheck findings and renew review after repairs.
 
-The default-branch action wakes on review and CI events, every ten minutes
-and on dispatch. Serialize one candidate per run in each repo. Wait for main
+The default-branch action runs on qualifying workflow completions,
+Codex review comments, a ten-minute schedule and manual dispatch. Serialize one candidate per run in each repo. Wait for main
 push CI and audit runs when present. A workflow token squash can omit push
 runs, so always run read-only CI on the exact merge preview with current main
 and the reviewed head as parents. Only the separate trusted main job can
 squash. It rechecks the base, tested head, eligibility, reviews, comments,
 all threads and green checks and pins the merge request to the tested head.
-Skip drafts, missing evidence and changes over 100 files or threads. Repair
+The [eligibility check](../../scripts/agents/auto_merge.py)
+skips drafts, missing evidence, more than 100 files or review threads,
+and 100 or more status entries. Repair
 a failed integration against current main before retrying. Independent repos
 can proceed concurrently.
 
@@ -463,35 +518,31 @@ freshness checks render into temporary directories. See the
 
 ## Quality gates
 
-Scoped checks give workers feedback while the integration owner verifies the combined result.
+Fig. 2 shows which check produces each result. The local gate checks the
+integrated tree. On a pull request, the [CI workflow](../../.github/workflows/ci.yml)
+also checks commit hygiene, rejects formatter drift and runs browser tests.
 
 ```mermaid
-graph TD
-    subgraph Static_And_Hygiene["1. Static & Behavioral Hygiene Gates"]
-        ThinkingCheck["Stream-of-Consciousness Scan<br/>(scripts/check_thinking_comments.py)"]
-        BotHygiene["Bot Commit Hygiene Gate<br/>(scripts/agents/check_bot_pr_hygiene.py)"]
-        CommitMsg["Commit Message Checker<br/>(scripts/agents/check_commit_message.py)"]
-        GateGuard["Gate Guard Idempotency<br/>(scripts/agents/gate_guard.py)"]
-        PriorPRs["Prior PR Deduplicator<br/>(scripts/agents/prior_prs.py)"]
-    end
-
-    subgraph Structural_And_Coverage["2. Structural, Coverage & Complexity Gates"]
-        DiffCov["Diff-Coverage Gate (>= 90%)<br/>(.github/workflows/diff-coverage.yml)"]
-        DepCruiser["Dependency-Cruiser Isolation<br/>(.dependency-cruiser.cjs)"]
-        ComplexityRatchet["Complexity Ratchet<br/>(Xenon + ESLint Bulk Suppressions)"]
-        MutationTesting["Mutation Testing Ratchet<br/>(StrykerJS + Mutmut)"]
-        SchemaGate["Data Contracts<br/>(schemas/*.schema.json -> .d.ts)"]
-        SecurityAST["AST Security & CVE Gates<br/>(ESLint + Ruff S + Bandit + pip/npm-audit)"]
-        DocTruth["Doc-Truth & Context Budget<br/>(AGENTS.md <= 10KB, always-on <= 16KB)"]
-    end
-
-    subgraph CI_Composite["3. Composite CI Gates"]
-        VerifyTarget["make verify<br/>(lint + type + sec + test)"]
-        PrecommitFixTarget["make precommit-fix<br/>(web-ci CI Parity Gate: --max-warnings=0)"]
-    end
-
-    Static_And_Hygiene --> Structural_And_Coverage --> CI_Composite
+flowchart TD
+    accTitle: Local checks and pull request checks
+    accDescr: Local scoped checks feed the integrated gate. GitHub runs a web job and a separate browser job. The coverage job consumes the web job result.
+    A[Worker checks] --> B[Local full gate]
+    B --> C[Published pull request]
+    C --> D[web-ci]
+    C --> E[page-smoke]
+    D --> F[Check both coverage reports]
+    F --> G[diff-coverage status]
 ```
+
+**Fig. 2.** Selected verification steps. The browser job tests pages and
+charts independently of the coverage result. Review, title checks and
+dependency audits run separately.
+
+On ordinary PRs, `web-ci` runs `make ci-diff-coverage` against `origin/main`
+using the JavaScript and Python reports from that run. Each language must
+meet the 90% threshold on measured changed lines. The `diff-coverage` job
+checks the reported success. Weekly or on-demand mutation testing measures
+whether tests detect altered behavior.
 
 ### Detailed Gate Specifications
 
@@ -567,41 +618,23 @@ graph TD
 
 ## Skills, reviewers and generated commands
 
-The repository organizes reusable workflows into **Agent Skills** (`.agents/skills/`) and read-only **Subagent Definitions** (`.agents/agents/`):
+Fig. 3 traces the shared configuration to each host. Edit the canonical
+sources and follow the [command sync guide](command-skill-sync.md).
 
 ```mermaid
-graph TD
-    SkillSource[".agents/skills/<name>/SKILL.md<br/>(Canonical Skills)"]
-    AgentSource[".agents/agents/<role>.md<br/>(Canonical Read-Only Subagents)"]
-
-    subgraph Compilation_Pipeline["Autonomous Compilation Pipeline"]
-        SyncScript["scripts/sync_commands.py<br/>(Compilation Engine)"]
-        ValidateHarness["scripts/agents/validate_harness.py<br/>(Budget, Refs & Hooks Schema)"]
-        TestSkills["tests/python/test_skills.py<br/>(Skill & Subagent Validator)"]
-    end
-
-    subgraph Targets["Generated Targets & Discovery"]
-        ClaudeCommands[".claude/commands/<name>.md<br/>(Claude Slash Commands)"]
-        ClaudeAgents[".claude/agents/<role>.md<br/>(Claude Subagents)"]
-        ClaudeConfig[".claude/rules/ & .claude/settings.json<br/>(Mirrored Rules & Settings)"]
-        ClaudeSymlink[".claude/skills<br/>(Symlinked to ../.agents/skills)"]
-    end
-
-    subgraph CI_Gate["CI Freshness Verification"]
-        SyncCheck["make sync-check<br/>(Fails if .claude/ is stale or validate_harness fails)"]
-    end
-
-    SkillSource --> SyncScript --> ClaudeCommands
-    AgentSource --> SyncScript --> ClaudeAgents
-    SyncScript --> ClaudeConfig
-    SkillSource --> ClaudeSymlink
-    SkillSource --> TestSkills
-    AgentSource --> TestSkills
-    ClaudeCommands --> SyncCheck
-    ClaudeAgents --> SyncCheck
-    ClaudeConfig --> SyncCheck
-    ValidateHarness --> SyncCheck
+flowchart TD
+    accTitle: Agent configuration sources
+    accDescr: Shared files supply the generator and a direct skills link. Codex hooks are maintained separately. Sync checks compare generated files with sources.
+    A[".agents/ sources"] --> G[sync_commands.py]
+    A -->|Direct link| L[".claude/skills"]
+    G --> C[Generated Claude files]
+    C --> S[make sync-check]
+    H[Harness validation] --> S
 ```
+
+**Fig. 3.** Claude configuration and freshness checks. Codex reads its
+own `.codex/hooks.json`. Both session hooks invoke `bin/agent session`
+when enabled.
 
 ### Canonical Read-Only Subagents (`.agents/agents/`)
 

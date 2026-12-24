@@ -45,8 +45,10 @@ live. There was no shared record of repairs, acceptance or escaped defects.
 The design draws on [OpenAI's worktree and review loop](https://openai.com/index/harness-engineering/),
 [Anthropic's independent evaluator](https://www.anthropic.com/research/harness-design-long-running-apps),
 [Stripe's bounded retries](https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents)
-and [Faire's review routing](https://cursor.com/blog/faire). This repo keeps
-the existing human approval boundary for publication.
+and [Faire's review routing](https://cursor.com/blog/faire). The original
+proposal retained human approval for publication. The current
+[merge rules](../agents/parallel-work.md#automatic-merge-for-nonvisual-agent-prs)
+allow a narrower automated path for reviewed nonvisual changes.
 
 | Stage     | Agent responsibility                                                                                                                            | Evidence for the developer                                              |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -577,34 +579,47 @@ separated intent, durable state and replaceable workers. That separation
 matters whenever a chat ends in the middle of a change. The next agent
 needs to know what was promised, what was attempted and what Git can prove.
 
+Fig. 1 follows the three records a replacement coordinator can inspect.
+They have different lifetimes. A new patch invalidates a verdict. A squash
+can change the commit ID while preserving the patch.
+
 ```mermaid
 flowchart TD
-    Plan[Work orders and policy] --> Coordinator[Coordinating agent]
-    Coordinator --> Registry[(Task registry in the common Git directory)]
-    Registry -->|Disjoint scope A| A[Worktree A]
-    Registry -->|Disjoint scope B| B[Worktree B]
-    A --> Replay[Check patch against pinned base]
-    B --> Replay
-    Replay --> Reviewer[Review evidence and decide]
-    Reviewer -->|Request repair| Coordinator
-    Reviewer -->|Accept| Integrator[One integration owner]
-    Integrator --> Git[Accepted Git history]
-    Git -->|Verify completion| Registry
+    accTitle: Records available after an interrupted session
+    accDescr: The registry records the assignment, the saved patch identifies the reviewed change and Git records delivery. The coordinator reconciles the three.
+    A[Task registry] -->|Order and base| C[Reconcile evidence]
+    B[Saved patch] -->|Digest| C
+    G[Git history] -->|Commit delta| C
+    C --> D{Acceptance verified?}
+    D -->|Yes| V[Record DONE]
+    D -->|No| I[Inspect discrepancy]
 ```
+
+**Fig. 1.** Evidence for acceptance. A verified external delivery can
+release a standalone reservation separately through retirement.
 
 ### Reliability and context
 
-A useful thought experiment from the original design is a workflow of 15
-independent steps, each with a 96% chance of success. If every step must
-succeed on the first attempt, the chance of success is $0.96^{15}$, about
-54%. That number is illustrative. A missing requirement can mislead every
-worker and reviewer. A checkpoint reduces the cost of retrying an earlier
-step, and an independent behavioral test can expose a shared mistake.
-Neither guarantees success.
+Let $E_i$ denote success at step $i$ on the first attempt. For a workflow
+that requires all $n$ steps, the probability chain rule gives
 
-Replaying a growing transcript at every step can require reading a total
-of $1 + 2 + \dots + N$ turns. A focused assignment can omit most of that
-history. Its size still depends on the relevant code, rules and dependencies.
+$$
+P\left(\bigcap_{i=1}^{n} E_i\right)
+= P(E_1)\prod_{i=2}^{n} P\left(E_i\mid\bigcap_{j=1}^{i-1}E_j\right).
+$$
+
+For 15 independent steps with success probability 0.96 each, this is
+$0.96^{15}\approx 0.5421$. Equal marginal success rates alone are
+insufficient. If every step succeeds exactly when the same requirement is
+understood, the joint probability in this example is 0.96. These are
+illustrations. A checkpoint reduces the work repeated after a failure.
+An independent behavioral test can expose a shared mistake.
+
+If turn $i$ adds $t_i$ tokens and every step reads the complete history
+including that turn, total input is $\sum_{i=1}^{n}(n-i+1)t_i$ tokens.
+For constant $t_i=t$ this is $tn(n+1)/2$. This model omits caching,
+compaction and tool output outside the transcript. A focused assignment
+still needs relevant code, rules and dependencies.
 The earlier inverse attention curve and constant context budget had no
 measurements behind them. Use observed cost, time and rework to evaluate
 the tradeoff. Keep the plan preamble and prior findings available to a
@@ -612,34 +627,40 @@ replacement worker.
 
 ### Scheduling and recovery
 
-The old design used the first unresolved order as a program counter. That
-serialized independent work. The scheduler now considers every pending
-order whose dependencies have been resolved and whose paths do not overlap
-an active reservation. Readiness can change between inspection and claim.
-The transaction that reserves the paths makes the final decision.
+The old design used the first unresolved order as a program counter.
+The [claim test](../agents/parallel-work.md#when-two-writers-can-start)
+now admits pending orders and failed orders being retried. Fig. 2 shows
+the transitions that matter when a handoff needs another decision.
 
 ```mermaid
-stateDiagram-v2
-    [*] --> PENDING
-    PENDING --> IN_PROGRESS: claim
-    IN_PROGRESS --> PENDING: release or recover expired lease
-    IN_PROGRESS --> FAILED: setup or worker failure
-    FAILED --> IN_PROGRESS: retry
-    IN_PROGRESS --> REVIEW: verified handoff
-    REVIEW --> IN_PROGRESS: repair within budget
-    REVIEW --> ESCALATED: repair budget exhausted
-    ESCALATED --> FAILED: reject
-    REVIEW --> FAILED: reject
-    REVIEW --> DONE: verify accepted commit
-    PENDING --> SKIPPED: explicit reason
-    FAILED --> SKIPPED: explicit reason
+flowchart TD
+    accTitle: Review and recovery transitions
+    accDescr: A claim starts work. Handoff enters review. Two repairs are possible before escalation. Rejection allows retry. Only accepted work becomes done.
+    P[PENDING] -->|Claim| I[IN_PROGRESS]
+    I -->|Handoff| R[REVIEW]
+    R -->|Repair 1 or 2| I
+    R -->|Third request| E[ESCALATED]
+    E -->|Reject| F[FAILED]
+    R -->|Reject| F
+    F -->|Retry| I
+    R -->|Verify commit| D[DONE]
 ```
 
-A failed verification leaves the writer in progress. A repair keeps the
-same worktree. A new attempt gets a new token so an old process cannot
-submit a late result. A skipped order releases dependencies without
-claiming implementation. Completion checks revalidate accepted commits
-against Git. A branch rewrite can therefore invalidate an earlier result.
+**Fig. 2.** Review paths in the [task harness](../../scripts/agents/task_harness.py).
+IN_PROGRESS, REVIEW and ESCALATED retain the reservation. Integration
+stages a patch while the order remains in REVIEW.
+
+Other transitions explain why a closed plan may have unmet prerequisites.
+
+- A failed handoff check leaves the writer in progress. Repair reuses the
+  worktree. A setup failure or explicit failure enters FAILED.
+- Release or explicit recovery of an expired lease returns the order to
+  PENDING. A fresh claim issues a different token.
+- A reasoned skip takes PENDING or FAILED to SKIPPED. Only an unclaimed
+  deferral with a scope and check and no branch or commit can reopen.
+  Verified external retirement can also record SKIPPED.
+- Only a revalidated DONE commit satisfies a prerequisite. A skip never
+  supplies one. A branch rewrite can invalidate earlier acceptance evidence.
 
 ### What remains local
 

@@ -8,6 +8,10 @@ layered checks. Its recommendations below include later implementation notes.
 
 ## What changed since the original audit
 
+- **Coverage.** The [CI workflow](../../.github/workflows/ci.yml) now checks
+  both coverage reports in `web-ci` and publishes the result through
+  `diff-coverage`. The [gate inventory](parallel-work.md#quality-gates)
+  describes the current checks. The separate workflow below is historical.
 - **Review.** The [Jules fleet retired](../research/jules-retirement-plan.md).
   The [risk workflow](../../.github/workflows/pr-risk-assessment.yml) classifies
   changes and can require a current approval. [Native Codex review](#native-codex-pr-review-setup)
@@ -375,7 +379,7 @@ testing.
 | Security/QA             | `bandit` (`make sec`), `npm-audit.yml`, Sentinel persona for error-handling                                                                  | ✅               |
 | Spec stage              | `AGENTS.md` + per-subsystem `docs/` + subsystem landmines section; personas must read them before touching an area                           | ✅ partial       |
 
-The workflow-level machinery also already matches the philosophy:
+The following inventory describes the original audit revision. The retired\nJules roles and publication rules below are historical examples.
 
 - `AGENTS.md` — PRs must be "self-evidently correct and approvable at a glance";
   the PR body must paste verification output; the human does a binary
