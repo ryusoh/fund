@@ -54,6 +54,22 @@ const ALLOWLIST = [
 
 const isAllowed = (text) => ALLOWLIST.some((pattern) => pattern.test(text));
 
+async function checkCursor(page, failures) {
+    for (const [x, y] of [
+        [720, 450],
+        [120, 80],
+        [1320, 810],
+        [720, 80],
+    ]) {
+        await page.mouse.move(x, y);
+        const box = await page.locator('.custom-cursor__core').boundingBox({ timeout: 2000 });
+        if (!box || Math.hypot(box.x + box.width / 2 - x, box.y + box.height / 2 - y) > 1) {
+            failures.push(`[cursor] expected center at (${x}, ${y}), got ${JSON.stringify(box)}`);
+            return;
+        }
+    }
+}
+
 async function checkPage(browser, base, path, runId) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const failures = [];
@@ -74,6 +90,9 @@ async function checkPage(browser, base, path, runId) {
             timeout: 20000,
         });
         await page.waitForTimeout(WAIT_MS[path] ?? DEFAULT_WAIT_MS);
+        if (await page.locator('script[src$="/js/cursor-init.js"]').count()) {
+            await checkCursor(page, failures);
+        }
     } catch (error) {
         report.navigationError();
         failures.push(`[navigation] ${error.message}`);

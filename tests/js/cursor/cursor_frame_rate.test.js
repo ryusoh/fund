@@ -67,6 +67,37 @@ describe('CustomCursor frame-rate independent easing', () => {
 
     const createCursor = () => new CustomCursor({ root: document.body, hoverTargets: '.none' });
 
+    test('direct tracking centers on every sample without waiting for a frame', () => {
+        document.body.innerHTML = '<button>Home</button>';
+        const cursor = new CustomCursor({ followEase: 1 });
+        const canvas = document.createElement('canvas');
+        document.body.appendChild(canvas);
+        canvas.addEventListener('pointermove', (event) => event.stopPropagation());
+        const move = (target, x) => {
+            target.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+            target.dispatchEvent(
+                new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: 24 })
+            );
+            expect(cursor.element.style.transform).toBe(
+                `translate3d(${x}px, 24px, 0) translate(-50%, -50%)`
+            );
+            expect(target.style.cursor).toBe('');
+        };
+        move(document.querySelector('button'), 800);
+        move(canvas, 0);
+        window.dispatchEvent(new MouseEvent('mouseout', { relatedTarget: canvas }));
+        expect(cursor.element.style.opacity).not.toBe('0');
+        window.dispatchEvent(new MouseEvent('mouseout'));
+        expect(cursor.element.style.opacity).toBe('0');
+        move(canvas, 420);
+        expect(cursor.element.style.opacity).toBe('1');
+        expect(window.requestAnimationFrame).not.toHaveBeenCalled();
+        cursor.destroy();
+        window.dispatchEvent(new MouseEvent('pointermove', { clientX: 9 }));
+        expect(cursor.coords.x.current).toBe(420);
+        expect(document.documentElement.classList.contains('force-hide-cursor')).toBe(false);
+    });
+
     test('converges within the same wall time at 30fps as at 60fps', () => {
         const cursor = createCursor();
         cursor.coords.x.current = 1000;

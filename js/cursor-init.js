@@ -6,8 +6,7 @@ function initCursorOnce() {
     const { cursor } = initCursor({
         cursor: {
             hoverTargets: 'a, button, .container li',
-            followEase: 0.75,
-            fadeEase: 0.1,
+            followEase: 1,
             hoverScale: 3,
         },
     });

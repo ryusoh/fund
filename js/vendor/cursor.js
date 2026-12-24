@@ -7,13 +7,8 @@ const isTouchDevice =
 const lerp = (start, end, alpha) => start + (end - start) * alpha;
 
 const htmlElement = typeof document !== 'undefined' ? document.documentElement : null;
-const getBody = () => (typeof document !== 'undefined' ? document.body : null);
 let forceHideRefCount = 0;
 const FORCE_HIDE_CLASS = 'force-hide-cursor';
-const HIDDEN_CURSOR_VALUE =
-    'url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==") 0 0, none';
-const overriddenElements = new Set();
-let pointerListenersBound = false;
 const CURSOR_POSITION_STORAGE_KEY = 'customCursorLastPosition';
 
 const getSessionStorage = () => {
@@ -61,86 +56,13 @@ const persistCursorPosition = (x, y) => {
     }
 };
 
-const applyInlineCursorToElement = (element) => {
-    if (
-        !element ||
-        !element.style ||
-        overriddenElements.has(element) ||
-        element.classList?.contains('custom-cursor')
-    ) {
-        return;
-    }
-    try {
-        element.style.setProperty('cursor', HIDDEN_CURSOR_VALUE, 'important');
-        overriddenElements.add(element);
-    } catch (e) {
-        // eslint-disable-next-line no-console
-        console.warn('Failed to apply inline cursor style to element:', e);
-    }
-};
-
-const clearInlineCursorOverrides = () => {
-    overriddenElements.forEach((element) => {
-        try {
-            if (element.style?.cursor === HIDDEN_CURSOR_VALUE) {
-                element.style.removeProperty('cursor');
-            }
-        } catch (e) {
-            // eslint-disable-next-line no-console
-            console.warn('Failed to remove inline cursor style from element:', e);
-        }
-    });
-    overriddenElements.clear();
-};
-
-const pointerEventHandler = (event) => {
-    if (!htmlElement || !htmlElement.classList?.contains(FORCE_HIDE_CLASS)) return;
-    applyInlineCursorToElement(event.target);
-};
-
-const bindPointerListeners = () => {
-    if (pointerListenersBound || typeof document === 'undefined') return;
-    document.addEventListener('pointerover', pointerEventHandler, true);
-    document.addEventListener('pointerdown', pointerEventHandler, true);
-    document.addEventListener('focusin', pointerEventHandler, true);
-    pointerListenersBound = true;
-};
-
-const unbindPointerListeners = () => {
-    if (!pointerListenersBound || typeof document === 'undefined') return;
-    document.removeEventListener('pointerover', pointerEventHandler, true);
-    document.removeEventListener('pointerdown', pointerEventHandler, true);
-    document.removeEventListener('focusin', pointerEventHandler, true);
-    pointerListenersBound = false;
-};
-
+// cursor.css covers descendants, including dynamically rendered cells and charts.
 const applyForceHideCursor = () => {
-    if (!htmlElement || !htmlElement.classList) return;
-    forceHideRefCount += 1;
-    if (forceHideRefCount === 1) {
-        htmlElement.classList.add(FORCE_HIDE_CLASS);
-        htmlElement.style.setProperty('cursor', HIDDEN_CURSOR_VALUE, 'important');
-        const body = getBody();
-        if (body) {
-            body.style.setProperty('cursor', HIDDEN_CURSOR_VALUE, 'important');
-        }
-        bindPointerListeners();
-    }
+    if (++forceHideRefCount === 1) htmlElement.classList.add(FORCE_HIDE_CLASS);
 };
 
 const releaseForceHideCursor = () => {
-    if (!htmlElement || !htmlElement.classList) return;
-    forceHideRefCount = Math.max(0, forceHideRefCount - 1);
-    if (forceHideRefCount === 0) {
-        htmlElement.classList.remove(FORCE_HIDE_CLASS);
-        htmlElement.style.removeProperty('cursor');
-        const body = getBody();
-        if (body) {
-            body.style.removeProperty('cursor');
-        }
-        clearInlineCursorOverrides();
-        unbindPointerListeners();
-    }
+    if (forceHideRefCount && --forceHideRefCount === 0) htmlElement.classList.remove(FORCE_HIDE_CLASS);
 };
 
 // ---------------------------------------------------------------------------
@@ -207,25 +129,41 @@ export class CustomCursor {
             window.addEventListener('beforeunload', this.persistPosition);
         }
 
-        window.addEventListener('pointermove', this.onMouseMove, { passive: true });
+        window.addEventListener('pointermove', this.onMouseMove, { passive: true, capture: true });
         window.addEventListener('mouseout', this.onMouseOut);
         this.attachHoverTargets();
 
-        this.rafId = requestAnimationFrame(this.loop);
+        if (this.followEase === 1) {
+            this.place(initialX, initialY);
+        } else {
+            this.rafId = requestAnimationFrame(this.loop);
+        }
     }
 
     attachHoverTargets() {
         if (this.disabled) return;
         const nodes = this.root.querySelectorAll(this.hoverTargets);
         nodes.forEach((node) => {
-            node.style.setProperty('cursor', HIDDEN_CURSOR_VALUE, 'important');
             node.addEventListener('mouseenter', this.onMouseEnter);
             node.addEventListener('mouseleave', this.onMouseLeave);
             node.addEventListener('click', this.onMouseLeave);
         });
     }
 
+    place(x, y) {
+        this.coords.x.value = x;
+        this.coords.y.value = y;
+        this.element.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+    }
+
     onMouseMove(event) {
+        if (this.followEase === 1) {
+            this.place(event.clientX, event.clientY);
+            if (!this.coords.opacity.current) {
+                this.element.style.transition = '';
+                this.element.style.opacity = '1';
+            }
+        }
         this.coords.x.current = event.clientX;
         this.coords.y.current = event.clientY;
         this.coords.opacity.current = 1;
@@ -234,6 +172,10 @@ export class CustomCursor {
     onMouseOut(event) {
         if (event.relatedTarget === null) {
             this.coords.opacity.current = 0;
+            if (this.followEase === 1) {
+                this.element.style.transition = 'opacity 350ms ease-out';
+                this.element.style.opacity = '0';
+            }
         }
     }
 
@@ -277,19 +219,16 @@ export class CustomCursor {
 
     destroy() {
         if (this.disabled || !this.element) return;
-        cancelAnimationFrame(this.rafId);
+        if (this.rafId != null) cancelAnimationFrame(this.rafId);
         this.persistPosition();
         if (typeof window !== 'undefined') {
             window.removeEventListener('pagehide', this.persistPosition);
             window.removeEventListener('beforeunload', this.persistPosition);
         }
-        window.removeEventListener('pointermove', this.onMouseMove);
+        window.removeEventListener('pointermove', this.onMouseMove, true);
         window.removeEventListener('mouseout', this.onMouseOut);
 
         this.root.querySelectorAll(this.hoverTargets).forEach((node) => {
-            if (node.style?.cursor === HIDDEN_CURSOR_VALUE) {
-                node.style.removeProperty('cursor');
-            }
             node.removeEventListener('mouseenter', this.onMouseEnter);
             node.removeEventListener('mouseleave', this.onMouseLeave);
             node.removeEventListener('click', this.onMouseLeave);
