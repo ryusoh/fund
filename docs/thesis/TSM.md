@@ -1,7 +1,7 @@
 # TSM – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: TSM – Taiwan Semiconductor Manufacturing Company Limited
-- **Date**: 2026-12-21
+- **Date**: 2026-12-24
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (SP500)
 - **Target CAGR (Hurdle)**: 12%
@@ -37,7 +37,7 @@
 - Thesis type:
     - High-quality, capital-intensive compounder with cyclical and concentration risk; zero-share `WATCH` onboarding.
 - My edge / variant perception vs market:
-    - The debate is not whether present AI demand is real. Official growth, margins, guidance, and capacity plans establish strong near-term demand. The differentiated view is to accept the FY2027 consensus ramp but not extrapolate peak conditions through five years of exceptional capital spending. Base fades EPS growth to 10% in Years 3–5; Bear still permits 15% near-term growth before a mild decline. Conversely, TSMC's superior returns, balance sheet, yield, scale, and roadmap justify assigning real value to unproven AI upside rather than treating it as zero.
+    - TSMC’s process lead and customer relationships support strong near-term demand. The model allows a slower ramp than FY2027 consensus. Base EPS growth slows to 10% in Years 3–5 as new fabs come online. The key question is how much cash each new fab earns after equipment and operating costs.
 
 ### 1.3 Current valuation snapshot
 
@@ -46,7 +46,7 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 Valuation basis controls:
 
 - The ADR trades in USD while the company reports in TWD; one ADS represents five common shares. FX conversion must be explicit in any enterprise-value or per-share cross-check.
-- No EPS override is used. Official trailing quarterly ADR EPS sums to US$15.54 versus Yahoo US$15.34, only −1.287% for the vendor series; FX translation, rounding, and vendor timing adequately explain the small gap. Forward EPS is never substituted for trailing EPS.
+- Use trailing ADR EPS without an override. Compare the sum of quarterly ADR earnings with common-share earnings translated at a single exchange rate (§8.2). Keep forward earnings at their forecast date.
 - Yahoo enterprise-value ratios are not used for TSM or UMC because their market caps are USD while the EV fields are TWD.
 
 ---
@@ -112,7 +112,7 @@ Common conventions: fiscal 2025 issuer filings; FCF = OCF − PP&E purchases; RO
 | 2025-Q4         | N2 execution               | N2 entered high-volume manufacturing in Q4 2025 with good yield; N2P and A16 volume production scheduled for 2H 2026                                             | N2 reached 8% of Q3 2026 wafer revenue; N2 annual capacity expected to more than double in 2027 | `strengthened`                                           |
 | 2026-Q3         | AI accelerator outlook     | Demand described as extremely robust; prior CAGR “probably will be higher,” but no new numerical range issued                                                    | November revenue remained +63.5% YoY; no formal replacement CAGR located                        | `unverified` as a numeric raise; qualitative `continued` |
 | 2026-Q3         | A14 roadmap                | Risk production on track for 2027 and volume production in 2028                                                                                                  | Future commitment; no subsequent annual report yet                                              | `continued`, outcome pending                             |
-| 2026-Q3         | Capital efficiency         | CapEx from 2026–2028 expected to be significantly higher than the prior three years; if execution is successful, revenue growth should outpace CapEx growth      | FY2026 spending and revenue increased; multi-year FCF and incremental ROIC outcome pending      | `continued`, outcome pending                             |
+| 2026-Q3         | Capital efficiency         | CapEx from 2026–2028 expected to be significantly higher than the prior three years; if execution is successful, revenue growth should outpace CapEx growth      | December 23 filing details November approvals. Timing and returns remain open.                  | `continued`, outcome pending                             |
 
 ---
 
@@ -205,7 +205,7 @@ This section documents the JSON `scenarios` block. Each scenario applies a two-y
 
 #### 4.2.3 Why these numbers are reasonable
 
-- EPS CAGR rationale: 30% near-term growth reaches approximately US$25.92 in Year 2, close to the current analyst-high FY2027 estimate rather than far above it. The subsequent 20% fade credits durable demand and operating leverage without extrapolating Q3 growth.
+- EPS CAGR rationale: 30% near-term growth targeted the high end of the original FY2027 analyst range in Year 2. The subsequent 20% fade credits durable demand and operating leverage without extrapolating Q3 growth.
 - Exit PE rationale: 28× matches the upper cross-sectional NVDA anchor and requires still-exceptional growth and returns at the horizon. It is not justified by current momentum alone.
 
 #### 4.2.4 Evidence & supporting material (Bull)
@@ -221,7 +221,7 @@ This section documents the JSON `scenarios` block. Each scenario applies a two-y
 
 #### 4.3.1 Narrative (world description)
 
-- TSMC reaches the FY2027 consensus earnings ramp, then AI/HPC growth normalizes while smartphones and other platforms contribute moderately. Leading-edge share remains strong, but new-node depreciation and overseas costs prevent permanent peak margins.
+- TSMC approaches the original FY2027 consensus earnings level in Year 2, then AI/HPC growth normalizes while smartphones and other platforms contribute moderately. Leading-edge share remains strong, but new-node depreciation and overseas costs prevent permanent peak margins.
 
 #### 4.3.2 Key assumptions
 
@@ -231,7 +231,7 @@ This section documents the JSON `scenarios` block. Each scenario applies a two-y
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale: the exact near-term CAGR is `sqrt(FY2027 consensus EPS / trailing EPS) − 1`; the 10% stage-two fade is an explicit alternative to linear extrapolation. At the December 2026 onboarding date, the engine labels Year 2 as FY2028, so the FY2027 vendor-consensus EPS level is applied one year later. This timing lag is conservative and is recorded in §8.2. The fade is consistent with durable franchise growth but recognizes capital intensity and eventual AI-capex normalization.
+- EPS CAGR rationale: the original near-term CAGR was set using `sqrt(FY2027 consensus EPS / trailing EPS) − 1`; the 10% stage-two fade is an explicit alternative to linear extrapolation. At the December 2026 onboarding date, the engine labels Year 2 as FY2028, so the FY2027 vendor-consensus EPS level is applied one year later. This timing lag is conservative and is recorded in §8.2. The fade is consistent with durable franchise growth but recognizes capital intensity and eventual AI-capex normalization.
 - Exit PE rationale: 22× is a modest premium to VT's 20× Base anchor for superior margins, ROIC, net cash, and moat, while remaining below Bull and avoiding an aggressive terminal assumption against a high static EV/FCF cross-check.
 
 #### 4.3.4 Evidence & supporting material (Base)
@@ -344,6 +344,17 @@ Detailed evidence is maintained in `data/analysis/TSM.evidence.jsonl`; the initi
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-24 – November capital approvals and Q4 cash flow
+
+**Neutral · WATCH at 0%.** The [December 23 6-K](https://www.sec.gov/Archives/edgar/data/1046179/000104617926000884/tsm-monthend6kx20261223.htm) reports November activity. Item 4 allocates US$19.442bn to advanced technology equipment, US$4.626bn to packaging and mature or specialty equipment, US$6.051bn to R&D and sustaining equipment, and US$10.807bn to real estate and capitalized leases. The four rounded amounts total US$40.926bn, just US$0.7m below the [November 10 approval of US$40.9267bn](https://pr.tsmc.com/english/news/3352). The board explicitly included 2027 investment. Adding this amount to FY2026 cash CapEx or stacking the Texas project on top would assume timing and overlap the filings do not establish.
+
+- **Financing and dilution.** Items 5–6 report NT$12.4bn of 2031 bonds at 2.30% and NT$2.4bn of 2036 bonds at 2.42%. Annual coupons total about NT$343m. The 5,097 reclaimed employee shares are immaterial to dilution. Neither item changes the risk of weak utilization after expansion. Keep Bull/Base/Bear at 20/55/25 and decline the proposed 22/55/23 tilt. A budget supplies no evidence that customers have committed enough volume to reduce Bear risk.
+- **Insider activity.** Across 322 [EDGAR Form 4 filings](https://data.sec.gov/submissions/CIK0001046179.json), the 90-day window had 100 purchase rows and no sales. Of those, 93 referenced the [employee purchase plan](https://www.sec.gov/Archives/edgar/data/1046179/000104617926000824/wk-form4_1796815865.xml). At [five ordinary shares per ADS](https://www.sec.gov/Archives/edgar/data/1046179/000104617926000882/wk-form4_1798023628.xml), 11,856 ordinary shares plus 2,515 ADSs equal +24,431 ordinary shares. Over 365 days, 320 purchases and two sales netted −131,916 ordinary shares (50,249 + 5 × 3,577 − 200,050). The dashboard samples the latest 25 Form 4 filings and adds 2,293 ordinary shares to 300 ADSs without conversion. Give the cluster little weight. Item 1 includes related parties and reports changes in holdings, so do not add these to transaction totals.
+- **Earnings basis.** [Q4 2025](https://www.sec.gov/Archives/edgar/data/1046179/000104617926000008/a4q25e_withguidancexfinal.htm), [Q1](https://www.sec.gov/Archives/edgar/data/1046179/000104617926000199/a1q26e_withguidancexfinal.htm), [Q2](https://www.sec.gov/Archives/edgar/data/1046179/000104617926000451/a2q26e_withguidancexfinal.htm) and [Q3 2026](https://pr.tsmc.com/english/news/3346) diluted earnings sum to US$15.54 per ADR. Translating NT$98.26 per common share at the December 23 USD/TWD rate of 33.0779 gives US$14.85 per ADS, close to the vendor's US$14.96. The 56.6% gap to US$23.42 compares trailing and FY2027 EPS. FY2027 growth versus FY2026 consensus of US$17.50 is 33.8%. Exclude the vendor's 6.40× EV/market cap ratio because its numerator is in TWD and denominator in USD.
+- **Timing sensitivity.** Rolling Base EPS is US$18.49 in FY2027 and US$22.84 in FY2028. The original US$18.96 and US$23.42 checkpoints remain dated forecasts. Moving only Base to US$23.42 in FY2027 and applying four years of 10% growth gives 17.14% expected CAGR and 15.68% scaled Kelly with Bull and Bear fixed. Substituting forward EPS today would count growth twice and inflate scaled Kelly to 28.3%.
+- **Sizing.** At the December 23 close of US$349.85, the model shows BUY below US$409.58, with expected CAGR of 15.59%, geometric CAGR of 12.90% and scaled Kelly of 13.45%. Varying Bear probability by ±10 points and Base growth by ±3 points gives 12.9–18.8% expected CAGR and 8.8–18.8% scaled Kelly. The 5% cap binds throughout. Keep zero shares until the Q4 review tests cash generation and the 2027 investment plan.
+- **Next test.** Assign 55% to Q4 free cash flow of at least NT$350bn. The [Q3 management report, p. 5](https://investor.tsmc.com/chinese/encrypt/files/encrypt_file/reports/2026-10/f83780000ddc0c3b48e57a87eab6814c4ab35058/3Q26%20ManagementReport.pdf) shows US$40.64bn spent through September. The US$60–64bn annual guide implies US$19.36–23.36bn in Q4. At the midpoint and guidance FX of 31.8, this test needs NT$1,029bn of operating cash flow, about 12% above Q3. Guided revenue growth could cover that increase, but working capital and payment timing make it a close call. The [calendar](https://investor.tsmc.com/english/financial-calendar) lists December sales on January 8. January 14 is a vendor estimate for earnings. Review by January 22.
+
 #### 2026-12-21 – Initial Watchlist Onboarding (`/watchlist-add TSM`)
 
 - What happened:
@@ -370,7 +381,7 @@ Detailed evidence is maintained in `data/analysis/TSM.evidence.jsonl`; the initi
     - Durability of leading-node price/mix and packaging margins under customer multi-sourcing or AI-capex digestion.
     - Customer identities and contractual protections behind the 19%/17% concentration disclosures.
     - Final IFRS 18 impact beyond presentation and the indirect cash-flow starting point; Marlin contingency outcome.
-    - Official Q4/FY2026 earnings date was not announced in the reviewed calendar; January 22 is an internal review date only.
+    - Confirm Q4 results timing against the [issuer calendar](https://investor.tsmc.com/english/financial-calendar). January 22 is an internal review date.
     - March/April 2026 and June 2025 price shocks have no sufficiently verified single catalyst.
 - Planned research:
     - Read Q4/FY2026 release, management report, transcript, and FY2027 Form 20-F when available; reconcile guidance, cash flow, CapEx, customer concentration, and scenario checkpoints.
