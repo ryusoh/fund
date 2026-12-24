@@ -295,7 +295,20 @@ to merge grants no deployment authority.
 
 Check both sides of renames with `scripts/agents/review.py`. Eligible paths
 include ordinary Markdown docs, Python scripts and tests, JS tests and
-nonvisual JS utilities and services. Treat presentation changes confined to
+nonvisual JS utilities and services. Routine skill instructions in
+`.agents/skills/<name>/SKILL.md`, Markdown directly in their `references/`
+directory and matching generated `.claude/commands/<name>.md` files can
+also qualify. A changed generated command requires its source in the diff.
+Run `make sync-check` and inspect the instructions for changes to authority,
+review, deployment or public UI before enrolling. Keep those changes under
+human review regardless of filename. Other agent configuration, rules,
+hooks, scripts inside skills and the generator remain excluded.
+
+Skill Markdown retains R3 independent review. It does not by itself require
+new Python tests. If the diff also touches R3 code, the existing regression
+requirement applies. Check both paths of renames.
+
+Treat presentation changes confined to
 the private agent dashboard or local reports as nonvisual harness work.
 Verify that approval requirements, recorded evidence and decisions stay
 intact. Keep changes to those safeguards, gate controls, trusted merge code

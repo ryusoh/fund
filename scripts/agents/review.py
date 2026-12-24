@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import shlex
 import subprocess
 import tempfile
@@ -118,12 +119,23 @@ PROTECTED = POLICY | {
 }
 
 
+def skill_markdown(path: str) -> bool:
+    """Only skill instructions, Markdown references and generated commands."""
+    slug = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+    reference = r"[a-z0-9]+(?:[.-][a-z0-9]+)*"
+    return bool(
+        re.fullmatch(rf"\.agents/skills/{slug}/(?:SKILL\.md|references/{reference}\.md)", path)
+        or re.fullmatch(rf"\.claude/commands/{slug}\.md", path)
+    )
+
+
 def nonvisual(path: str) -> bool:
     """Upper bound for enrollment. The coordinator checks public UI effects and approval semantics."""
     if path in PROTECTED or path.startswith(("docs/agents/", "docs/thesis/")):
         return False
     return (
-        (path.startswith("docs/") and path.endswith(".md"))
+        skill_markdown(path)
+        or (path.startswith("docs/") and path.endswith(".md"))
         or (path.startswith(("scripts/", "tests/python/")) and path.endswith(".py"))
         or (path.startswith("tests/js/") and path.endswith(".test.js"))
         or path in {"js/utils/date.js", "js/utils/logger.js", "js/services/dataService.js"}
@@ -131,6 +143,12 @@ def nonvisual(path: str) -> bool:
 
 
 def needs_human(paths: list[str]) -> bool:
+    for path in paths:
+        if (
+            path.startswith(".claude/commands/")
+            and f".agents/skills/{Path(path).stem}/SKILL.md" not in paths
+        ):
+            return True
     return bool(pages(paths)) or any(
         p in PROTECTED
         or p.startswith("assets/")

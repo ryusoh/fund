@@ -343,3 +343,30 @@ def test_private_report_only_is_nonvisual_and_keeps_review_controls():
     ):
         assert review.needs_human([*paths, extra])
         assert not review.nonvisual(extra)
+
+
+def test_skill_markdown_keeps_high_risk_review_and_limits_mirrors():
+    source = ".agents/skills/branch-cleanup/SKILL.md"
+    mirror = ".claude/commands/branch-cleanup.md"
+    reference = ".agents/skills/sibling-repo-sync/references/ryusoh.github.io.md"
+    for path in (source, mirror, reference):
+        assert review.risk(path) == 3
+        assert review.nonvisual(path)
+    assert not review.needs_human([source, mirror])
+    assert not review.needs_human([source, reference])
+    assert review.needs_human([mirror])
+    assert review.needs_human([source, ".claude/commands/other.md"])
+    for path in (
+        ".agents/skills/branch-cleanup/run.py",
+        ".agents/skills/branch-cleanup/settings.json",
+        ".agents/skills/branch-cleanup/references/../policy.md",
+        ".agents/skills/branch-cleanup/other.md",
+        ".agents/rules/approval.md",
+        ".claude/commands/nested/skill.md",
+        ".claude/agents/reviewer.md",
+        "scripts/sync_commands.py",
+        "scripts/agents/auto_merge.py",
+        "index.html",
+    ):
+        assert not review.nonvisual(path)
+        assert review.needs_human([source, mirror, path])
