@@ -67,6 +67,7 @@
         "glob": "14.0.6",
         "katex": "0.18.10",
         "minimatch": "11.0.12",
+        "parse5": "8.1.1",
         "test-exclude": "8.0.0"
     },
     "lint-staged": {
