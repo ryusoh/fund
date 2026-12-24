@@ -3,7 +3,7 @@
     "name": "Photronics, Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T08:11:45.948018+00:00",
+        "asOf": "2026-12-24T15:09:39.861765+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,21 +31,21 @@
         }
     },
     "market": {
-        "price": 19.05,
-        "eps": 2.84,
-        "forwardEps": 2.0767,
-        "pe": 6.7077,
-        "forwardPe": 9.1733,
+        "price": 19.215,
+        "eps": 2.09,
+        "forwardEps": 1.73,
+        "pe": 9.1938,
+        "forwardPe": 11.1069,
         "beta": 1.415,
-        "marketCap": 1119337728.0,
+        "marketCap": 1129032832.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-24T02:27:23.025864+00:00",
+        "marketDataUpdatedAt": "2026-12-24T15:09:30.030306+00:00",
         "dividendYield": 0.0,
         "enterpriseValue": 966805760.0,
         "ebitda": 270035008.0,
         "evToEbitda": 3.5803,
-        "averageVolume": 1191834.0,
-        "consensusEpsCagr2y": 0.0816,
+        "averageVolume": 1196441.0,
+        "consensusEpsCagr2y": -0.099,
         "consensus": {
             "fy0": {
                 "epsAvg": 2.01,
@@ -91,9 +91,9 @@
             }
         },
         "pegRatio": 0.51,
-        "fiftyDayAverage": 25.773,
-        "twoHundredDayAverage": 33.3365,
-        "averageDailyVolume10Day": 2755250.0,
+        "fiftyDayAverage": 25.5716,
+        "twoHundredDayAverage": 33.2612,
+        "averageDailyVolume10Day": 2047770.0,
         "fiftyTwoWeekHigh": 56.0,
         "fiftyTwoWeekLow": 18.48,
         "nextEarningsDate": "2027-02-24",
@@ -133,7 +133,7 @@
         }
     },
     "risk": {
-        "volatility": 0.7548,
+        "volatility": 0.752,
         "estimateSource": null,
         "correlations": null
     },
@@ -403,12 +403,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0824,
-        "expectedMultiple": 1.4854,
+        "expectedCagr": 0.0805,
+        "expectedMultiple": 1.4726,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0251,
-            "scaledKelly": 0.0088
+            "fullKelly": 0.0229,
+            "scaledKelly": 0.008
         }
     },
     "industry_thesis": null,

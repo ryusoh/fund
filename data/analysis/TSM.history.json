@@ -1,6 +1,6 @@
 {
     "symbol": "TSM",
-    "asOf": "2026-12-24T02:26:31.583424+00:00",
+    "asOf": "2026-12-24T15:09:46.757641+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": false,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-21",
-            "c": 349.85
+            "c": 352.4
         }
     ],
     "eps": [],

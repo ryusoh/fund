@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T08:10:07.738179+00:00",
+        "asOf": "2026-12-24T15:08:56.592464+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 227.075,
+        "price": 230.0,
         "eps": 10.6,
         "forwardEps": 22.3045,
-        "pe": 21.4222,
-        "forwardPe": 10.1807,
+        "pe": 21.6981,
+        "forwardPe": 10.3118,
         "pegRatio": 0.32,
         "beta": 1.412,
-        "marketCap": 28636837888.0,
-        "enterpriseValue": 25637369856.0,
+        "marketCap": 29005715456.0,
+        "enterpriseValue": 25787441152.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-23T15:15:25.607156+00:00",
-        "fiftyDayAverage": 244.408,
-        "twoHundredDayAverage": 319.8386,
-        "averageVolume": 3015845.0,
-        "averageDailyVolume10Day": 2566010.0,
+        "marketDataUpdatedAt": "2026-12-24T15:08:47.290605+00:00",
+        "fiftyDayAverage": 239.3946,
+        "twoHundredDayAverage": 319.4243,
+        "averageVolume": 2984382.0,
+        "averageDailyVolume10Day": 2454250.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
-        "evToEbitda": 15.0693,
+        "evToEbitda": 15.1575,
         "nextEarningsDate": "2027-01-27",
         "consensusEpsCagr2y": 1.155,
         "netShareChange3y": -0.0204,
@@ -68,7 +68,7 @@
             "currentPePercentile": 0.074
         },
         "insiderActivity": {
-            "asOf": "2026-12-23",
+            "asOf": "2026-12-24",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -133,7 +133,7 @@
         "fcfConversion": 0.4378
     },
     "risk": {
-        "volatility": 0.8141,
+        "volatility": 0.8125,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -288,12 +288,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1698,
-        "expectedMultiple": 2.1908,
+        "expectedCagr": 0.1668,
+        "expectedMultiple": 2.1629,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.112,
-            "scaledKelly": 0.0392
+            "fullKelly": 0.109,
+            "scaledKelly": 0.0381
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",

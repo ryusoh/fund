@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-23T15:14:53.985199+00:00",
+        "asOf": "2026-12-24T15:08:17.369258+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 50.9,
-        "eps": -0.21,
+        "price": 52.25,
+        "eps": -0.23,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 30.2526,
+        "forwardPe": 31.055,
         "beta": 3.361,
-        "marketCap": 1669254912.0,
+        "marketCap": 1713527936.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-23T15:14:44.225797+00:00",
+        "marketDataUpdatedAt": "2026-12-24T15:08:07.441928+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1612198784.0,
+        "enterpriseValue": 1631219840.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 54.9582,
-        "twoHundredDayAverage": 77.8681,
-        "averageVolume": 2509320.0,
-        "averageDailyVolume10Day": 1601190.0,
+        "fiftyDayAverage": 53.9384,
+        "twoHundredDayAverage": 77.9775,
+        "averageVolume": 2485619.0,
+        "averageDailyVolume10Day": 1401680.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -142.1191,
+        "evToEbitda": -143.7958,
         "nextEarningsDate": "2027-02-04",
         "fcfPerShare": -0.1753,
         "sbcAdjustedFcfPerShare": -0.3957,
@@ -61,7 +61,7 @@
             "fcf": 0.0
         },
         "insiderActivity": {
-            "asOf": "2026-12-23",
+            "asOf": "2026-12-24",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -123,7 +123,7 @@
         }
     },
     "risk": {
-        "volatility": 1.3687,
+        "volatility": 1.3638,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -186,8 +186,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0819,
-        "expectedMultiple": 1.4826,
+        "expectedCagr": 0.0763,
+        "expectedMultiple": 1.4443,
         "fairValueRange": [
             45.0,
             50.0
