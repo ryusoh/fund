@@ -25,16 +25,34 @@ clean worktrees. Preserve pending patches and foreign indexes.
 
 After reconciliation, automatically revisit expired SKIPPED workers from the
 primary checkout. Confirm ownership, check for active writers, holds, stacked
-or open PRs and retain dirty workers. For a clean disposable worker, preview
+or open PRs. Preserve unverified edits and unrelated work. For a clean disposable worker, preview
 `bin/agent cleanup <task> <number> --delivered <full-worker-sha>`. For a
 single-commit squash also supply `--squash <full-main-sha>` after confirming
 the PR head and merge on GitHub.
 
-Only when the user explicitly requests retirement of verified handoffs, use
-`--handoff <full-main-sha>` with `--delivered <full-worker-sha>` for an expired
-SKIPPED or DONE worker at its initial base. The unstaged patch must match both
-the saved handoff and the scoped change in that main commit. Preserve any
-additional work.
+Automatically revisit verified handoffs after merge and at lease expiry.
+Use `--handoff <full-main-sha>` with `--delivered <full-worker-sha>` for an
+expired SKIPPED or DONE worker at its initial base. An expired, submitted,
+single-gate REVIEW with no pending reviewer is also eligible after independent
+confirmation of the merged PR and its scoped changes, even if the worker
+started on an integration branch or main advanced later. The unstaged patch
+must match both the saved handoff and the scoped change in that main commit.
+This records external delivery as SKIPPED without granting approval.
+If the base is itself a PR head squashed into main, independently verify the
+parent PR head and squash on GitHub. Use
+`python3 -m scripts.agents.cleanup <task> <number> --handoff <child-main-sha> --base-squash <parent-main-sha> --digest <recorded-sha256>`.
+Both replay and merge must reproduce the full parent squash before checking
+the child patch.
+
+For an expired SKIPPED draft, verify that the merged replacement actually
+supersedes the work. Inspect the complete diff and confirm authorship,
+including changes since handoff. Matching paths alone are insufficient.
+Preview `python3 -m scripts.agents.cleanup <task> <number> --replacement <full-main-sha> --digest <recorded-sha256>`.
+If no handoff was submitted or the local draft differs, preserve any original
+handoff and use `--draft-digest <verified-local-sha256>` instead. Compute
+that digest with `hashlib.sha256(worktrees.snapshot(gate)).hexdigest()`
+from the inspected registry entry. Pin the same digest through apply.
+Never refresh it automatically after a mismatch. Keep uncertain work intact.
 
 Recheck eligibility and repeat the preview with `--apply`. This moves ignored
 paths into the shared Git directory under `fund-agents/archive/`. Handoff
