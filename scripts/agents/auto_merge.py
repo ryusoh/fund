@@ -5,7 +5,7 @@ import subprocess
 from typing import Any
 
 from scripts.agents.release import attributed_body
-from scripts.agents.review import nonvisual, risk
+from scripts.agents.review import needs_human, nonvisual, risk, skill_markdown
 
 FIELDS = (
     "state,isDraft,isCrossRepository,author,baseRefName,baseRefOid,headRefName,"
@@ -219,13 +219,13 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
     paths = {p for f in files for p in (f["filename"], f.get("previous_filename")) if p}
     if not paths or len(files) != pr["changedFiles"]:
         return "incomplete changed file list"
-    if not all(map(nonvisual, paths)):
+    if not all(map(nonvisual, paths)) or needs_human(list(paths)):
         return "file outside the nonvisual allowlist"
     reviews, comments = review_data(repo, number)
     level = max(map(risk, paths))
     if reason := review_hold(reviews, head, level, repo, comments):
         return reason
-    if level == 3 and not any(
+    if any(risk(path) == 3 and not skill_markdown(path) for path in paths) and not any(
         f["filename"].startswith("tests/python/test_")
         and f["filename"].endswith(".py")
         and f.get("additions", 0) > 0

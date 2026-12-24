@@ -494,3 +494,56 @@ def test_incomplete_rename_cannot_hide_protected_path(monkeypatch):
     api = Mock(side_effect=[candidate(), [{"filename": "docs/topic.md", "status": "renamed"}]])
     monkeypatch.setattr(merge, "gh", api)
     assert not merge.attempt("owner/repo", 8, "base", "abc")
+
+
+@pytest.mark.parametrize(
+    "extra, resolved, expected",
+    [
+        ([], True, True),
+        ([], False, False),
+        ([{"filename": "scripts/agents/cleanup.py"}], True, False),
+        (
+            [
+                {"filename": "scripts/agents/cleanup.py"},
+                {"filename": "tests/python/test_agent_cleanup.py", "additions": 1},
+            ],
+            True,
+            True,
+        ),
+        ([{"filename": ".claude/commands/other.md"}], True, False),
+        (
+            [
+                {
+                    "filename": "docs/note.md",
+                    "previous_filename": ".agents/rules/review.md",
+                    "status": "renamed",
+                }
+            ],
+            True,
+            False,
+        ),
+    ],
+)
+def test_skill_review_through_merge(monkeypatch, extra, resolved, expected):
+    files = [
+        {"filename": ".agents/skills/branch-cleanup/SKILL.md"},
+        {"filename": ".claude/commands/branch-cleanup.md"},
+        *extra,
+    ]
+    pr = candidate() | {"changedFiles": len(files)}
+    reviews = [[[]], [[summary()]]]
+    api = Mock(
+        side_effect=[
+            pr,
+            files,
+            *reviews,
+            pr,
+            *reviews,
+            threads(resolved),
+            {"object": {"sha": "base"}},
+            {"merged": True, "sha": "x"},
+        ]
+    )
+    monkeypatch.setattr(merge, "gh", api)
+    assert merge.attempt("owner/repo", 8, "base", "abc") is expected
+    assert ("PUT" in api.call_args.args) is expected
