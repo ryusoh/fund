@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.agents import benchmarks as suite
-from scripts.agents import comparison, grading, isolated, trial_metrics
+from scripts.agents import comparison, grading, isolated, trial_metrics, usage
 from scripts.agents import worktrees as wt
 from scripts.agents.registry import append, database
 
@@ -34,6 +34,7 @@ def options(cli: argparse.ArgumentParser) -> None:
     cli.add_argument("--job")
     cli.add_argument("--cost", type=float)
     cli.add_argument("--minutes", type=float)
+    cli.add_argument("--usage-receipt", type=Path, action="append")
     cli.add_argument("--abandoned", action="store_true")
 
 
@@ -47,6 +48,7 @@ def version() -> str:
                 comparison.__file__,
                 grading.__file__,
                 isolated.__file__,
+                usage.__file__,
             )
         )
     ).hexdigest()
@@ -91,7 +93,10 @@ def jobs(plan: Row) -> list[tuple[int, str, int]]:
 
 
 def summarize(scores: list[Row]) -> Row:
-    return comparison.summarize(scores)
+    return dict(
+        **comparison.summarize(scores),
+        usage={arm: usage.summary([r for r in scores if r["arm"] == arm]) for arm in ARMS},
+    )
 
 
 @isolated.grading()
@@ -166,6 +171,9 @@ def step(args: argparse.Namespace, folder: Path, plan: Row, records: list[Row]) 
         abandoned=args.abandoned,
         digest=hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest(),
     )
+    if getattr(args, "receipt", None) is not None:
+        record["usage"] = args.receipt
+        record["usage_digest"] = usage.fingerprint(record)
     trial_metrics.freeze(folder / f"submission-{index}.json", record)
     return dict(job=job, digest=record["digest"], remaining=len(sequence) - index - 1)
 
@@ -173,6 +181,8 @@ def step(args: argparse.Namespace, folder: Path, plan: Row, records: list[Row]) 
 def execute(args: argparse.Namespace) -> Row:
     from scripts.agents import campaign
 
+    if getattr(args, "usage_receipt", None) is not None:
+        args = usage.attach(args)
     if args.operation == "audit":
         return campaign.audit(args.repo, args.name)
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", args.name):
@@ -199,6 +209,9 @@ def execute(args: argparse.Namespace) -> Row:
             record["digest"],
         ):
             raise ValueError("Submission changed")
+        if "usage" in record or "usage_digest" in record:
+            if record.get("usage_digest") != usage.fingerprint(record):
+                raise ValueError("Submission measurements changed")
         records.append(record)
     if args.operation == "score":
         return score(args.repo, folder, plan, records)

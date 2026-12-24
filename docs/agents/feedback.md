@@ -208,6 +208,40 @@ submissions, including measurements, must still match. A checker failure
 that returns a negative decision has no retry. A new grader requires a
 new experiment. Never edit checkpoints to replace missing results.
 
+### Record a job’s usage
+
+The coordinator can supply one local JSON receipt with `submit` or
+`cycle --job`. Keep it outside the worker workspace. For example, use
+`bin/agent experiment submit sample --job 0-baseline-0 --usage-receipt scratch/usage.json`
+with the following illustrative values.
+
+```json
+{
+    "experiment": "sample",
+    "job": "0-baseline-0",
+    "input_tokens": 4200,
+    "cached_input_tokens": 900,
+    "output_tokens": 600,
+    "estimated_usd": 0.02,
+    "billed_usd": null,
+    "intervention_seconds": 45
+}
+```
+
+Copy the exact experiment name and job ID. Record the job’s measured
+token counts across calls. Input includes cached input. Track active
+human seconds spent clarifying, correcting or reviewing that job.
+Exclude unattended waiting and avoid charging overlapping time twice.
+Use zero only for observed zero effort. Omit unknown measurements or
+use `null`. Do not include prompts, transcripts or unrelated fields.
+
+The submission freezes the receipt. Each arm’s `usage` report gives
+sample counts per measurement and totals only for complete coverage.
+Only billed USD and intervention seconds converted to minutes enter the
+resource comparison. Estimates remain separate. Record the rate source
+and assumptions privately alongside the receipt. To enter measured USD
+and human minutes manually, use `--cost` and `--minutes` without a receipt.
+
 ### Interpret paired effects
 
 The [scorer](../../scripts/agents/comparison.py) treats each complete pair
