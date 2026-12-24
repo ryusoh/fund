@@ -26,7 +26,9 @@ resolve.
 ### Core references (`docs/`)
 
 - [Fermat–Pascal–Kelly investment system](fermat-pascal-kelly-system.md) —
-  canonical portfolio math, valuation engine, and decision rules.
+  start with the system map, then follow a worked valuation through sizing and the three decision gates.
+- [Valuation research and forecast evaluation](operations/valuation-research.md) —
+  study map, daily run, reproducible scores, missing outcomes and weekly review.
 - [Agentic harness architecture](agentic-harness-architecture.md) — canonical
   agent-control and automation architecture.
 - [Testing notes](testing-notes.md) — cross-cutting JavaScript and Python
