@@ -27,6 +27,13 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   Private agent reports count as tooling. Require explicit human sign-off
   for public UI changes, uncertain effects, deployment,
   permission changes and changes to merge or review safeguards.
+- **Live visual review:** After coding or revising any visual PR, the coordinator
+  automatically opens each affected dashboard page in a visible browser tab
+  for manual testing before handoff. Use a verified preview of the PR head
+  or run `make serve PORT=<free-port>` from the matching checkout. Confirm
+  the pages load, leave them open and running, and share the URLs. If blocked,
+  explain why and give the shortest working fallback. Keep human sign-off
+  separate from previewing, merging and deployment.
 - **Review PRs:** Unless local-only, the coordinator opens or updates a
   draft from a dedicated branch off current `origin/main`. Commit and push verified
   work with check results. Keep private reports local. Resolve clear base
