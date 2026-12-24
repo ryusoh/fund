@@ -1,0 +1,440 @@
+"""Independent five-year cash-flow benchmarks for private thesis review."""
+
+import argparse
+import json
+import re
+from datetime import date, datetime, timezone
+from pathlib import Path
+from statistics import median
+from urllib.parse import urlparse
+
+from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
+from scripts.analysis.valuation_attribution import includes_tax
+from scripts.analysis.valuation_consensus import (
+    Row,
+    number,
+    public_annual,
+    public_forecast,
+    read_export,
+    revenue_proxy,
+    validate_export,
+)
+from scripts.analysis.valuation_scorecard import apply_weights, freeze, score_archive
+
+
+def dcf(cash: list[float], required: float, perpetual: float) -> float | None:
+    """Equity proxy using annual OCF less capex per share and flat net borrowing."""
+    if len(cash) != 5 or not all(map(number, [*cash, required, perpetual])):
+        raise ValueError("expected five annual cash flows and finite rates")
+    if not -1 < perpetual < required or required <= 0:
+        raise ValueError("required equity return must exceed perpetual growth and zero")
+    if cash[-1] <= 0:
+        return None
+    terminal = cash[-1] * (1 + perpetual) / (required - perpetual)
+    return (
+        sum(c / (1 + required) ** t for t, c in enumerate(cash, 1)) + terminal / (1 + required) ** 5
+    )
+
+
+def reverse_dcf(price: float, start: float, required: float, perpetual: float) -> float | None:
+    """Constant per-share growth implied by the price within [-95%, 200%]."""
+    if not all(number(v) and v > 0 for v in (price, start)):
+        return None
+
+    def value(rate: float) -> float:
+        result = dcf([start * (1 + rate) ** t for t in range(1, 6)], required, perpetual)
+        assert result is not None
+        return result
+
+    low, high = -0.95, 2.0
+    if not value(low) <= price <= value(high):
+        return None
+    for _ in range(70):
+        mid = (low + high) / 2
+        if value(mid) < price:
+            low = mid
+        else:
+            high = mid
+    return (low + high) / 2
+
+
+def _window(statements: list[Row], today: date) -> list[Row]:
+    history: list[Row] = []
+    for row in reversed(statements):
+        if date.fromisoformat(row["filed"]) > today:
+            continue
+        if (
+            history
+            and (date.fromisoformat(history[-1]["start"]) - date.fromisoformat(row["end"])).days
+            != 1
+        ):
+            break
+        if any(not number(row.get(field)) or row[field] <= 0 for field in ("shares", "revenue")):
+            raise ValueError("invalid filing units")
+        if history and (
+            includes_tax(row) != includes_tax(history[-1])
+            or not 2 / 3 <= history[-1]["shares"] / row["shares"] <= 1.5
+        ):
+            break
+        history.append(row)
+        if len(history) == 6 or row.get("comparativeMismatch"):
+            break
+    if not history or (today - date.fromisoformat(history[0]["filed"])).days > 400:
+        raise ValueError("no recent filing")
+    return history
+
+
+def historical(statements: list[Row], today: date, industry: Row | None = None) -> Row:
+    """Estimate annual economics from up to six consecutive first filings."""
+    history = _window(statements, today)
+    latest = history[0]
+    drivers: dict[str, list[float]] = {"growth": [], "dilution": [], "margin": [], "cashMargin": []}
+    for newer, older in zip(history, history[1:], strict=False):
+        for field, target in (("revenue", "growth"), ("shares", "dilution")):
+            drivers[target].append(newer[field] / older[field] - 1)
+    for key in ("margin", "cashMargin"):
+        drivers[key] = [r[key] for r in history if number(r.get(key))]
+    assumptions = {}
+    fallback = []
+    for key, samples in drivers.items():
+        if len(samples) < 2 and industry and number(industry.get(key)) and industry.get("source"):
+            assumptions[key] = industry[key]
+            fallback.append(key)
+        elif samples:
+            assumptions[key] = median(samples)
+        else:
+            raise ValueError(f"missing historical or industry {key}")
+    if min(assumptions["growth"], assumptions["dilution"]) <= -1:
+        raise ValueError("invalid historical growth")
+    path = []
+    for t in range(1, 6):
+        revenue = latest["revenue"] * (1 + assumptions["growth"]) ** t
+        shares = latest["shares"] * (1 + assumptions["dilution"]) ** t
+        path.append(
+            dict(
+                revenue=revenue,
+                shares=shares,
+                eps=revenue * assumptions["margin"] / shares,
+                fcf=revenue * assumptions["cashMargin"],
+            )
+        )
+    return dict(
+        assumptions=assumptions,
+        path=path,
+        industryFields=fallback,
+        limitedHistory=min(map(len, drivers.values())) < 3,
+        base=latest,
+    )
+
+
+def cash_value(path: list[Row], required: float, perpetual: float) -> float | None:
+    return dcf([row["fcf"] / row["shares"] for row in path], required, perpetual)
+
+
+def analyst_path(feed: Row, history: list[Row]) -> list[Row]:
+    """Use the independent share path for all analyst cash-flow projections."""
+    return [
+        dict(shares=h["shares"], **{k: v["mean"] for k, v in period.items() if v["analysts"] >= 5})
+        for period, h in zip(feed["periods"].values(), history, strict=True)
+    ]
+
+
+def _validate_calendar(ends: list[str], base: Row, today: date) -> None:
+    dates = [date.fromisoformat(x) for x in [base["end"], *ends]]
+    if (
+        len(ends) != 5
+        or not dates[0] <= today < dates[1]
+        or any(not 350 <= (b - a).days <= 380 for a, b in zip(dates, dates[1:], strict=False))
+    ):
+        raise ValueError("expected next five fiscal ends from latest annual filing")
+
+
+def prepare(
+    config: Row,
+    settings: Row,
+    statements: list[Row],
+    today: date,
+    feed: Row | None = None,
+    public: Row | None = None,
+    annual: Row | None = None,
+) -> Row:
+    market = config["market"]
+    symbol = config["symbol"]
+    if market["currency"] != "USD" or settings["basis"] != "USD per listed share; USD totals":
+        raise ValueError("require converted USD filings on listed share basis")
+    if not settings.get("source"):
+        raise ValueError("missing input provenance")
+    required, perpetual = settings["required"], settings["perpetual"]
+    history = historical(statements, today, settings.get("industry"))
+    base = history["base"]
+    ends = settings["ends"]
+    _validate_calendar(ends, base, today)
+    paths = {"history": history["path"]}
+    issues = []
+    proxy = revenue_proxy(market.get("consensus") or {}, history)
+    if proxy:
+        paths["modeledFromYahooSales"] = proxy
+    if annual:
+        paths["publicAnnual"] = [
+            dict(values, shares=h["shares"])
+            for values, h in zip(annual["rows"], paths["history"], strict=True)
+        ]
+        issues.append("public fiscal labels only, analyst count and vintage unknown")
+    if public and public.get("error"):
+        issues.append(public["error"])
+    consensus = None
+    if feed is not None:
+        consensus = validate_export(feed, symbol, "USD", ends, today)
+        paths["consensus"] = analyst_path(consensus, paths["history"])
+        issues.extend(consensus["issues"])
+    else:
+        issues.append("no verified analyst export")
+    if history["limitedHistory"]:
+        issues.append("limited filing history")
+    if "consensus" not in paths or any("fcf" not in x for x in paths["consensus"]):
+        issues.append("incomplete five-year FCF coverage")
+    values = {
+        k: cash_value(path, required, perpetual)
+        for k, path in paths.items()
+        if all("fcf" in row for row in path)
+    }
+    price = market["price"]
+    if (
+        not number(price)
+        or price <= 0
+        or not 0 <= (today - date.fromisoformat(market["marketDataUpdatedAt"][:10])).days <= 7
+    ):
+        raise ValueError("invalid or stale price")
+    start = (
+        base["cashMargin"] * base["revenue"] / base["shares"]
+        if number(base.get("cashMargin"))
+        else None
+    )
+    return dict(
+        symbol=symbol,
+        observed=today.isoformat(),
+        ends=ends,
+        settings=settings,
+        history=history,
+        paths=paths,
+        consensus=consensus,
+        public=public,
+        annual=annual,
+        fiveYearMeanFcf={k: sum(y["fcf"] for y in paths[k]) / 5 for k in values},
+        values=values,
+        price=price,
+        priceAsOf=market["marketDataUpdatedAt"],
+        impliedGrowth=reverse_dcf(price, start, required, perpetual) if start is not None else None,
+        historicalPe=(market.get("historicalMultiples") or {}).get("peMedian"),
+        issues=issues,
+        uncertainty="elevated" if issues else "standard",
+    )
+
+
+def _agent_year(row: Row) -> Row:
+    fields = ("revenue", "shares", "netMargin", "operatingMargin", "ocf", "capex", "epsBridge")
+    if (
+        not all(number(row.get(k)) for k in fields)
+        or min(row["shares"], row["revenue"]) <= 0
+        or row["capex"] < 0
+    ):
+        raise ValueError("invalid agent operating drivers")
+    eps = row["revenue"] * row["netMargin"] / row["shares"]
+    return dict(row, eps=eps, modelEps=eps + row["epsBridge"], fcf=row["ocf"] - row["capex"])
+
+
+def _gap(
+    gaps: Row, key: str, value: float, anchor: float, tolerance: float, absolute: bool = False
+) -> None:
+    delta = value - anchor
+    if abs(delta) > (tolerance if absolute else tolerance * abs(anchor)):
+        gaps[key] = dict(agent=value, anchor=anchor, delta=delta)
+
+
+def _compare(path: list[Row], controls: Row, gaps: Row) -> None:
+    for label, control in controls.items():
+        for year, (row, ref) in enumerate(zip(path, control, strict=True), 1):
+            for k in ("revenue", "eps", "fcf", "capex", "ocf", "operatingMargin"):
+                if k in ref:
+                    margin = k == "operatingMargin"
+                    _gap(
+                        gaps, f"{label}.{year}.{k}", row[k], ref[k], 0.05 if margin else 0.2, margin
+                    )
+            if ref.get("revenue", 0) > 0 and "fcf" in ref:
+                _gap(
+                    gaps,
+                    f"{label}.{year}.cashMargin",
+                    row["fcf"] / row["revenue"],
+                    ref["fcf"] / ref["revenue"],
+                    0.05,
+                    True,
+                )
+
+
+def _scenario_checks(config: Row, path: list[Row], gaps: Row) -> Row:
+    prefs = config["model"]["preferences"]
+    horizon = prefs.get("horizon", 5)
+    eps = prefs.get("overrides", {}).get("eps", config["market"].get("eps"))
+    scenarios = {s["id"]: s for s in config["scenarios"]}
+    base = scenarios["base"]
+    if not number(eps) or eps <= 0 or horizon < 5:
+        raise ValueError("five-year reconciliation requires positive model EPS and horizon >= 5")
+    for t, row in enumerate(path, 1):
+        model = resolve_scenario_eps_at_time(eps, base["growth"], t, horizon)
+        if model is None:
+            raise ValueError("invalid scenario EPS")
+        model /= (1 + prefs.get("dilutionRate", 0)) ** t
+        _gap(gaps, f"scenario.{t}.eps", row["modelEps"], model, 0.05)
+        if row["epsBridge"]:
+            gaps[f"bridge.{t}"] = row["epsBridge"]
+    return dict(
+        scenarios=scenarios, eps=eps, horizon=horizon, dilution=prefs.get("dilutionRate", 0)
+    )
+
+
+def audit(reference: Row, config: Row, proposal: Row) -> Row:
+    if (
+        config["symbol"] != reference["symbol"]
+        or proposal["ends"] != reference["ends"]
+        or len(proposal["path"]) != 5
+    ):
+        raise ValueError("unmatched forecast")
+    path = [_agent_year(r) for r in proposal["path"]]
+    gaps: Row = {
+        "probabilities": "outside-view base rates",
+        "rates": "equity return and perpetual growth",
+    }
+    snapshot = _scenario_checks(config, path, gaps)
+    settings = reference["settings"]
+    agent = cash_value(path, settings["required"], settings["perpetual"])
+    _compare(path, reference["paths"], gaps)
+    if reference["public"]:
+        public = [reference["public"]["periods"].get(e, {}) for e in reference["ends"]]
+        _compare(path, {"indicative": public}, gaps)
+    for key, value in reference["values"].items():
+        if agent is None or value is None:
+            gaps[f"{key}.value"] = "nonpositive terminal cash flow"
+        else:
+            _gap(gaps, f"{key}.value", agent, value, 0.2)
+    pe = snapshot["scenarios"]["base"]["valuation"]["exitPe"]
+    for name, anchor in (("history", reference["historicalPe"]), ("peers", settings.get("peerPe"))):
+        if number(anchor) and anchor > 0:
+            _gap(gaps, f"{name}.exitPe", pe, anchor, 0.2)
+        else:
+            gaps[f"{name}.exitPe"] = "missing multiple anchor"
+    start = reference["history"]["base"]
+    if reference["impliedGrowth"] is not None and path[-1]["fcf"] > 0:
+        first = start["revenue"] * start["cashMargin"] / start["shares"]
+        growth = ((path[-1]["fcf"] / path[-1]["shares"]) / first) ** 0.2 - 1
+        _gap(gaps, "market.growth", growth, reference["impliedGrowth"], 0.05, True)
+    elif not number(start.get("cashMargin")) or start["cashMargin"] <= 0:
+        gaps["market.growth"] = "no positive starting cash flow"
+    elif reference["impliedGrowth"] is None:
+        gaps["market.growth"] = "price outside reverse DCF bracket"
+    else:
+        gaps["market.growth"] = "no positive terminal cash flow"
+    if reference["issues"]:
+        gaps["coverage"] = reference["issues"]
+    return dict(
+        reference,
+        paths=dict(reference["paths"], agent=path),
+        snapshot=snapshot,
+        values=dict(reference["values"], agent=agent),
+        requiresEvidence=gaps,
+    )
+
+
+def review(record: Row, evidence: Row, today: date) -> list[str]:
+    """Require a dated, attributable explanation for each individual departure."""
+    unresolved = []
+    for key in record["requiresEvidence"]:
+        item = evidence.get(key, {})
+        url = urlparse(str(item.get("source", "")))
+        reason = item.get("reason")
+        when = date.fromisoformat(item.get("date", "9999-12-31"))
+        if (
+            url.scheme != "https"
+            or not url.hostname
+            or url.path in ("", "/")
+            or when > today
+            or not isinstance(reason, str)
+            or len(reason.split()) < 6
+            or not item.get("locator")
+        ):
+            unresolved.append(key)
+    return unresolved
+
+
+def _read(path: Path) -> Row:
+    return read_export(str(path))
+
+
+def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
+    archive = Path(args.archive)
+    if args.action == "score":
+        return score_archive(archive, _read(Path(args.drivers))["issuers"], today)
+    if not args.symbol or not re.fullmatch("[A-Z][A-Z0-9.-]*", args.symbol):
+        raise ValueError("supply a listed ticker")
+    symbol = args.symbol
+    config = _read(root / "data" / "analysis" / f"{symbol}.json")
+    run = archive / symbol / today.isoformat()
+    ref = run / "reference.json"
+    forecast = run / "forecast.json"
+    if args.action == "prepare":
+        settings = _read(Path(args.input))
+        issuers = _read(Path(args.drivers))["issuers"]
+        statements = issuers[symbol]["statements"]
+        export = read_export(args.feed) if args.feed else None
+        try:
+            visible = public_forecast(symbol, settings["ends"], today) if args.public else None
+        except (OSError, ValueError, IndexError, KeyError):
+            visible = {"periods": {}, "error": "public quote unavailable"}
+        annual = public_annual(archive, symbol, settings["ends"], today)
+        reference = prepare(config, settings, statements, today, export, visible, annual)
+        reference["calibration"] = score_archive(archive, issuers, today)
+        freeze(ref, reference)
+        return {"prepared": symbol}
+    if args.action == "register":
+        result = audit(_read(ref), config, _read(Path(args.input)))
+        result["paths"].update(apply_weights(result["paths"], result["calibration"]))
+        freeze(forecast, result)
+        return result
+    original = _read(forecast)
+    current = audit(_read(ref), config, _read(Path(args.input)))
+    evidence = _read(Path(args.evidence))
+    if (
+        current["snapshot"] != original["snapshot"]
+        or current["paths"]["agent"] != original["paths"]["agent"]
+    ):
+        current["requiresEvidence"]["revision"] = "change since blind registration"
+    missing = review(current, evidence, today)
+    if missing:
+        return {"unresolved": missing}
+    freeze(
+        run / "review.json", dict(original=original["values"], reviewed=current, evidence=evidence)
+    )
+    return {"reviewed": symbol, "values": current["values"]}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["prepare", "register", "review", "score"])
+    parser.add_argument("--symbol")
+    parser.add_argument("--input")
+    parser.add_argument("--drivers")
+    parser.add_argument("--feed")
+    parser.add_argument("--public", action="store_true")
+    parser.add_argument("--evidence")
+    parser.add_argument("--archive", default=".agents/state/valuation_anchors")
+    args = parser.parse_args()
+    try:
+        result = _run(args, Path(__file__).resolve().parents[2], datetime.now(timezone.utc).date())
+    except (OSError, KeyError, ValueError, TypeError, IndexError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result, indent=2, allow_nan=False))
+    if result.get("unresolved"):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

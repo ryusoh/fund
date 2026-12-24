@@ -51,6 +51,32 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
 
 ## Protocol
 
+### Independent cash-flow check
+
+For every initial company thesis and full update, follow the
+private forecast protocol in `docs/operations/valuation-research.md`
+with `python -m scripts.analysis.valuation_anchors`. Before Phase A, run
+`prepare` and leave the private output unopened. Keep the market block and
+analyst forecasts out of the independent driver build. Freeze five annual
+operating projections and provisional scenarios with `register` before
+Phase B, including before inspecting any consensus or running gap checks.
+Explicit price-gap investigations are diagnostic only and cannot stand in
+for independent registration.
+
+For preparation, collect dated public fiscal estimates from annual tables
+such as finanzen.net Schätzungen using the account-free format in the guide.
+Keep observations separate from confirmed consensus and record missing
+periods. Use an independent collector or a previously archived snapshot to
+avoid showing the forecast author any reference figures before freezing.
+
+After final edits, run `review` on the revised path and current scenarios.
+Require dated evidence for every flagged difference, both optimistic and
+pessimistic. Inspect source passages, reconcile GAAP to modeled EPS, and
+explain the probability base rates and exit multiple. Treat an incomplete
+registration or unresolved review as a research hold before sizing. Report
+missing data and unsupported company types explicitly. Keep the archive
+private. Run `score` against new first filings and report paired counts.
+
 ### 1. Gather inputs & confirm facts (Phase A: Price-Blind Fundamental Posterior)
 
 Except in explicit `/thesis-update <TICKER> gap` mode, complete **Phase A before
@@ -58,7 +84,7 @@ inspecting live `market.price`, `derived.expectedCagr`, `V_buy`, or running
 `belief_gap`** so current price does not anchor parameter estimates toward
 false neutrality. Read `docs/thesis/<TICKER>.md` (especially §4.1 baseline
 `overrides.eps` rationale before treating an `EPS_OVERRIDE_DRIFT` /
-`FWD_EPS_DIVERGENCE` flag as stale), `data/analysis/<TICKER>.json` (scenarios,
+`FWD_EPS_DIVERGENCE` flag as stale), `data/analysis/<TICKER>.json` (read only scenarios,
 prior sigmas, `belief_state`, `predictions`, `open_questions`), and
 `data/analysis/<TICKER>.evidence.jsonl`, and load active cross-ticker lessons
 from `data/analysis/lessons.jsonl` first (`venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`).

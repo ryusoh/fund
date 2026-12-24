@@ -384,3 +384,132 @@ underestimating their size.
    input and preserve the original records. Otherwise record the open
    question and finish without a PR. No score automatically changes a
    trading rule, portfolio cap or live parameter.
+
+## Independent cash-flow check
+
+Run this private check on company onboarding and every full thesis update.
+It compares the first agent estimate with history, analyst forecasts and
+price-implied growth. The portfolio engine continues to use scenario EPS
+and exit P/E. The check neither writes ticker data nor changes Kelly sizing.
+Use a separate methodology for funds and financial companies. Hold the
+research decision when a comparable five-year operating build is unavailable.
+
+### Sequence
+
+Use the same private archive across checkouts. The default is
+`.agents/state/valuation_anchors`. Set `DRIVERS` to the dated, verified
+`valuation_drivers` report from the daily runner. Confirm the first filings
+use USD totals and diluted listed shares, including splits and ADR ratios.
+Supply a consistently converted report for other bases. Keep exports,
+assumptions, proposals and evidence outside tracked files.
+
+1. Prepare the baseline before Phase A. Keep the generated file closed.
+   The CLI prints only the ticker. Use `--feed` for a local or HTTPS JSON
+   export and optionally `--public` for visible Stock Analysis rows.
+   Omit an unavailable source and document the resulting coverage gap.
+2. Build the annual path and provisional scenarios independently. Register
+   them before reading the private reference, prices or consensus. Archive
+   paths use the UTC registration date. Complete review the same UTC day.
+3. Inspect `requiresEvidence`, compare the implied economics with primary
+   sources, and revise the proposal and ticker scenarios if warranted.
+   Run review against the final proposal. Missing evidence exits 1. Invalid
+   inputs exit 2. Review the sources independently before accepting a pass.
+4. Run score whenever fresh first filings arrive. This reads every private
+   registration, including earlier dates. Files are created exclusively.
+   Never remove the original registration to improve the score.
+
+```sh
+python -m scripts.analysis.valuation_anchors prepare --symbol "$TICKER" --drivers "$DRIVERS" --input "$SETTINGS" --feed "$EXPORT" --public
+python -m scripts.analysis.valuation_anchors register --symbol "$TICKER" --input "$PROPOSAL"
+python -m scripts.analysis.valuation_anchors review --symbol "$TICKER" --input "$PROPOSAL" --evidence "$EVIDENCE"
+python -m scripts.analysis.valuation_anchors score --drivers "$DRIVERS"
+```
+
+### Input contracts
+
+The settings example uses illustrative rates. Choose and justify rates
+before seeing the benchmark. Use the next five **fiscal** ends after the
+last reported year. A stale price, incomplete calendar or reporting lag
+across an already ended period requires fresh inputs.
+
+```json
+{
+    "ends": ["2027-12-31", "2028-12-31", "2029-12-31", "2030-12-31", "2031-12-31"],
+    "basis": "USD per listed share; USD totals",
+    "required": 0.12,
+    "perpetual": 0.025,
+    "peerPe": 18,
+    "source": "Dated peer group, share basis and rate rationale"
+}
+```
+
+- An optional `industry` object holds sourced decimal `growth`, `dilution`,
+  `margin` and `cashMargin` with a `source`. These replace estimates with
+  fewer than two samples. Otherwise use medians from up to six consecutive
+  filings. Thin samples and missing coverage elevate uncertainty.
+- The export has `symbol`, `currency` (USD), `provider`, ISO `asOf`,
+  `basis` equal to `OCF-capex;absolute;diluted-GAAP-EPS`, and `periods`
+  keyed by fiscal end. Each available `revenue`, `eps`, `fcf`, `ocf`,
+  `capex` and `operatingMargin` is an object with `mean`, `low`, `high`,
+  `analysts` and optional `mean90dAgo`. Use positive capex outlays.
+  Use the metric's own contributor count. Exports expire after 45 days.
+  Estimates below five contributors remain descriptive. Large OCF less
+  capex inconsistencies exclude FCF. Public estimates are indicative only
+  because the metric coverage and vintage are unverified.
+- The proposal has the same `ends` and five ordered `path` rows. Supply
+  `revenue`, `shares`, `netMargin`, `operatingMargin`, `ocf`, `capex` and
+  `epsBridge` in each. Use decimal margins and absolute totals. The signed
+  per-share bridge converts GAAP EPS to the scenario basis. Explain each
+  adjustment and timing difference. Use zero when identical.
+- Evidence maps each flagged key to an ISO `date`, HTTPS deep link
+  `source`, passage `locator` and a `reason` of at least six words.
+  Substantiate the amount, direction and mechanism. Address outside-view
+  probabilities, rate assumptions, any coverage gaps and subsequent changes.
+  The CLI checks structure. The reviewer checks the factual support.
+
+### Account-free sources
+
+The normal ticker sync already fetches Yahoo revenue estimates. When FY0
+and FY1 each have at least five analysts and implied growth matches reported
+growth within two percentage points, `modeledFromYahooSales` applies the
+historical cash margin. Years three through five use historical revenue
+growth. Every row records the sales source. Yahoo's historical free cash
+flow and long-term earnings growth are not forward FCF estimates.
+
+For a dated public cross-check, an independent researcher can save a JSON
+object keyed by symbol in `public/YYYY-MM-DD.json` under the private archive.
+Each record has `symbol`, `currency` (USD), HTTPS `source`, ISO `observed`
+matching the filename and `years` keyed by four-digit fiscal ending year.
+Include only reported numeric forecasts of `fcf`, `revenue`, `ocf` and
+`ebit` in absolute USD. Omit unavailable cells. Confirm currency, fiscal
+year and identity on the public page. The seven-day observation window
+does not certify provider freshness. This comparison matches fiscal labels
+only and stays separate from verified consensus. Only complete series
+produce a five-year mean and DCF. The optional live public request records
+a gap on failure. Neither public path requires credentials.
+
+### Reading the result
+
+The DCF discounts annual OCF less capex per share at the required equity
+return, assumes flat net borrowing and uses perpetual growth below that
+return. Treat it as a proxy. Each fiscal period gets one full discount
+step, so partial-year timing, debt changes and repurchase funding need
+separate review. Consensus uses historical share projections. The reverse
+calculation solves for constant annual per-share growth from positive
+trailing cash flow. Missing FCF years suppress the consensus value.
+Nonpositive terminal cash flow has no perpetual value estimate.
+
+Review differences above 20% of the reference level, five percentage
+points for margins and implied growth, and 5% for scenario EPS reconciliation.
+These are review thresholds, not empirically calibrated bounds. The first
+registered revenue and FCF forecasts are scored against first filings.
+Errors scale by realized sales. Fit separate agent weights for each metric,
+horizon and control on earlier observations only, counting each issuer and
+period once. The squared-error fit needs ten pairs across three issuers
+and distinct predictions. Ten equal-weight pseudo-observations shrink it
+toward 50%. Report sample sizes and absolute errors alongside weights.
+
+Preparation refreshes scores from the supplied filing report. Registration
+stores the fitted weights and the prospective blended forecasts alongside
+the original forecasts. Missing weights or estimates produce no blend.
+These estimates remain private and do not feed live sizing.
