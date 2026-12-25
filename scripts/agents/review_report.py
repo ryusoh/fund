@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 import statistics
 import tempfile
@@ -130,20 +131,32 @@ def _duration(value: Any) -> bool:
     return type(value) in (int, float) and 0 <= value <= timedelta.max.total_seconds()
 
 
+def _p90(seconds: list[float]) -> str:
+    """Nearest-rank 90th percentile across at least ten timed runs."""
+    if len(seconds) < 10:
+        return "—"
+    rank = math.ceil(0.9 * len(seconds))
+    return f"{sorted(seconds)[rank - 1]:.1f} s"
+
+
 def _gate_row(name: str, runs: list[dict[str, Any]]) -> str:
     timed = [
         run
         for run in runs
         if _duration(run.get("wait_seconds")) and _duration(run.get("run_seconds"))
     ]
-    queued = [r["wait_seconds"] for r in timed if r["wait_seconds"] > 0]
+    wait_times = [r["wait_seconds"] for r in timed]
+    runtimes = [r["run_seconds"] for r in timed]
+    elapsed = [r["wait_seconds"] + r["run_seconds"] for r in timed]
+    queued = [wait for wait in wait_times if wait > 0]
     waits = f"{statistics.median(queued):.1f} s" if queued else "—"
     total = f"{sum(queued) / 60:.1f} min" if timed else "—"
-    runtime = f"{statistics.median(r['run_seconds'] for r in timed):.1f} s" if timed else "—"
+    runtime = f"{statistics.median(runtimes):.1f} s" if timed else "—"
     count = f"{len(queued)}/{len(timed)}" if timed else "—"
     return (
         f'<tr><th scope="row">{escape(name)}</th><td>{len(timed)}/{len(runs)}</td>'
-        f"<td>{count}</td><td>{waits}</td><td>{total}</td><td>{runtime}</td></tr>"
+        f"<td>{count}</td><td>{waits}</td><td>{total}</td><td>{runtime}</td>"
+        f"<td>{_p90(wait_times)}</td><td>{_p90(runtimes)}</td><td>{_p90(elapsed)}</td></tr>"
     )
 
 
@@ -162,11 +175,14 @@ def gate_timing(history: list[dict[str, Any]]) -> str:
     return f"""<h2>Local gate timing</h2>
 <p>All recorded passes and failures across worktrees. Only runs with both timings
 count toward queue and runtime statistics. Total wait adds up time across callers,
-including overlapping waits.</p>
+including overlapping waits. P90 requires ten timed runs per gate and includes
+zero waits. End-to-end time adds the wait and runtime for each run.</p>
 <div tabindex="0" role="region" aria-label="Local gate timing"><table>
 <thead><tr><th scope="col">Gate</th><th scope="col">Timed / runs</th>
 <th scope="col">Queued / timed</th><th scope="col">Median if queued</th>
-<th scope="col">Total wait</th><th scope="col">Median runtime</th></tr></thead>
+<th scope="col">Total wait</th><th scope="col">Median runtime</th>
+<th scope="col">P90 wait</th><th scope="col">P90 runtime</th>
+<th scope="col">P90 end-to-end</th></tr></thead>
 <tbody>{rows}</tbody></table></div>"""
 
 
