@@ -480,6 +480,7 @@ def test_cli_check_record_and_stats(tmp_path: Path, capsys: pytest.CaptureFixtur
     payload = json.loads(capsys.readouterr().out)
     assert payload["passed"] is True
     assert payload["tickerCount"] == 2
+    assert payload["baseRef"] is payload["resolvedBaseRef"] is None
 
     rc_missing = verify_thesis.main(
         [
@@ -532,6 +533,73 @@ def test_live_repo_read_only_smoke() -> None:
         assert item["hardFailures"] == []
         parity = next(c for c in item["checks"] if c["gate"] == "THESIS_MD_SCENARIO_PARITY")
         assert parity["status"] == "PASS"
+
+
+def test_git_diff_requires_a_commit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analysis, data = _setup_synthetic_repo(tmp_path)
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(key, raising=False)
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    git("init", "-q", "-b", "baseline")
+    git("add", "data/analysis/TEST.json", "data/analysis/risk_policy.json")
+    git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "base")
+    commit = git("rev-parse", "HEAD")
+    blob = git("rev-parse", "HEAD:data/analysis/TEST.json")
+    args = [
+        "--all",
+        "--json",
+        "--repo-root",
+        str(tmp_path),
+        "--data-dir",
+        str(analysis),
+        "--root-data-dir",
+        str(data),
+    ]
+    for ref in ("absent-branch", blob, "--help"):
+        with pytest.raises(ValueError):
+            verify_thesis.verify_universe(
+                analysis_dir=analysis, root_data_dir=data, repo_root=tmp_path, base_ref=ref
+            )
+        assert verify_thesis.main([*args, f"--base-ref={ref}"]) == 2
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert ref in captured.err
+
+    assert verify_thesis.main([*args, "--base-ref=baseline"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["baseRef"] == "baseline"
+    assert report["resolvedBaseRef"] == commit
+    assert verify_thesis.main([*args, "--base-ref", commit]) == 0
+    assert report["tickers"] == json.loads(capsys.readouterr().out)["tickers"]
+    caps = {
+        t["ticker"]: c["status"]
+        for t in report["tickers"]
+        for c in t["checks"]
+        if c["gate"] == "POSITION_CAP_IMMUTABLE"
+    }
+    assert caps == {"TEST": "PASS", "WATCH": "SKIP"}
+
+    (analysis / "TEST.json").write_text(json.dumps(_base_config(max_weight=0.5)))
+    assert verify_thesis.main(args) == 1
+    assert (
+        "POSITION_CAP_IMMUTABLE"
+        in json.loads(capsys.readouterr().out)["tickers"][0]["hardFailures"]
+    )
+
+
+def test_git_diff_resolution_errors(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with pytest.raises(ValueError):
+        verify_thesis.verify_universe(repo_root=tmp_path / "missing")
+    monkeypatch.setattr(
+        subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(a, 0, stdout="")
+    )
+    with pytest.raises(ValueError):
+        verify_thesis.verify_universe(repo_root=tmp_path)
 
 
 def test_git_diff_baseline_resolution_and_edge_branches(
