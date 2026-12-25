@@ -15,7 +15,7 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
 
 ## 1. Command Grammar & Pane Lifecycle
 
-- **Commands (`js/transactions/terminal/handlers/analysis.js`):**
+- **Commands (`js/transactions/terminal/handlers/analysis.js` and `stats.js`):**
     - `plot valuation` (alias `p val`) — prints the full Portfolio Decision
       Board (`PORT`) as a dynamically sized monospace table in
       `#terminalOutput`, including per-ticker warning details and the budget
@@ -234,3 +234,47 @@ Gate 1 tickers render that snapshot as text in the pane instead (see Mode 2):
   tracked dates, or `Hist P/E` on untracked dates) or future (`Date (+X.Xy) ·
 Bull/Base/Bear · Sell/Rich/Buy/Deep`) readouts via `updateCrosshairUI`
   (`js/transactions/chart/interaction.js`).
+
+## Daily rate sensitivity
+
+- `stats rates` (alias `s rates`) shows daily Treasury yields, moves since
+  the previous observation, benchmark shocks and scaled Kelly sensitivity
+  before portfolio limits. Holdings with positive synced shares appear
+  above the watchlist. Each group keeps its analysis index order. Closed
+  theses and unavailable prices appear below both groups with the reason
+  for exclusion.
+- `stats rates <ticker>` (alias `s rates <ticker>`) shows all six benchmark
+  shocks for an eligible USD ticker. `s rates ANET` also shows the
+  independent operating curve.
+
+The weekday analysis sync writes `data/rate_sensitivity.json` and a GitHub
+Actions summary. Run `venv/bin/python -m scripts.analysis.rate_sensitivity`
+for a read-only JSON report. Use `--csv scratch/yields.csv` for a manual
+[US Treasury par yield](https://home.treasury.gov/resource-center/data-chart-center/interest-rates)
+input. Supply `Date,3 Mo,10 Yr,20 Yr` with dates such as `12/24/2026` and
+percentages such as `4.46,5.04,5.46`. Use `--summary scratch/rates.md` for
+the table. The feed uses the latest complete observation on or before the
+UTC run date. The terminal suppresses observations and price snapshots
+older than four calendar days. A failed refresh shows an availability warning.
+
+The three-month yield proxies annual cash return in the GH-7 calculation.
+The benchmark stress holds each ticker's scenario proceeds fixed. Both
+calculations use the dated USD config snapshot, so terminal live quotes
+may differ. The monitor leaves all decisions, caps and model files unchanged.
+
+The separate seven-year ANET calculation uses the frozen FY2026–33
+[research case in #959](https://github.com/ryusoh/fund/pull/959).
+It rescales each rounded FY2033 operating value by the ratio of new to
+reference discounted cash flow per unit of operating profit, then adds
+the case's sale-date liquidity once. The market case substitutes the
+ten-year Treasury for the 4.96% starting yield and the three-month yield
+for cash. The ten-year input fades to 2.88% over ten years from FY2026.
+The twenty-year yield is a review reference only. Parallel shocks shift
+every remaining operating discount rate including the perpetuity. Break-even
+solves for fair value equal to the dated price within ±300 bp.
+
+Review the frozen case, forecast horizon, risk premium, beta path,
+normalization targets and terminal assumptions manually when revising the
+thesis. The inputs live in
+[rate_sensitivity.py](../../scripts/analysis/rate_sensitivity.py).
+The benchmark and hurdle remain under portfolio policy.

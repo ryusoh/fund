@@ -115,8 +115,21 @@ describe('autocomplete.js', () => {
         test('should list all stats subcommands starting with letter', () => {
             input.value = 'stats r';
             autocompleteCommand(input);
-            expect(autocompleteState.matches).toEqual(['return', 'ratio']);
+            expect(autocompleteState.matches).toEqual(['return', 'ratio', 'rates']);
             expect(input.value).toBe('stats return');
+        });
+
+        test.each(['stats', 's'])('completes %s rates and its ticker', (command) => {
+            setAnalysisAutocompleteSymbols(['ANET', 'GOOG']);
+            input.value = `${command} rate`;
+            autocompleteCommand(input);
+            expect(input.value).toBe(`${command} rates `);
+            autocompleteCommand(input);
+            expect(autocompleteState.matches).toEqual(['ANET', 'GOOG']);
+            input.value = `${command} rates go`;
+            autocompleteCommand(input);
+            expect(input.value).toBe(`${command} rates GOOG `);
+            setAnalysisAutocompleteSymbols([]);
         });
 
         test('should autocomplete stats screen subcommand uniquely', () => {

@@ -62,7 +62,21 @@ export function resetAutocompleteState() {
     autocompleteState.index = -1;
 }
 
+function isRatesTicker(parts) {
+    return ['stats', 's'].includes(parts[0]) && parts[1] === 'rates' && parts.length === 3;
+}
+
+function tickerMatches(prefix) {
+    ensureAnalysisAutocompleteSymbols();
+    return prefix
+        ? analysisTickerSymbols.filter((item) => item.toLowerCase().startsWith(prefix))
+        : analysisTickerSymbols;
+}
+
 function getStatsMatches(parts) {
+    if (isRatesTicker(parts)) {
+        return tickerMatches(parts[2]);
+    }
     const subPrefix = parts[1] ? parts[1].toLowerCase() : '';
     return subPrefix
         ? STATS_SUBCOMMANDS.filter((cmd) => cmd.startsWith(subPrefix))
@@ -92,17 +106,13 @@ function isPlotValuationSubcommand(parts) {
 
 function getPlotMatches(parts) {
     if (isPlotValuationSubcommand(parts)) {
-        ensureAnalysisAutocompleteSymbols();
         if (parts.length >= 4) {
             const flagPrefix = parts[3] ? parts[3].toLowerCase() : '';
             return flagPrefix
                 ? VALUATION_HORIZON_FLAGS.filter((flag) => flag.startsWith(flagPrefix))
                 : VALUATION_HORIZON_FLAGS;
         }
-        const tickerPrefix = parts[2] ? parts[2].toLowerCase() : '';
-        return tickerPrefix
-            ? analysisTickerSymbols.filter((item) => item.toLowerCase().startsWith(tickerPrefix))
-            : analysisTickerSymbols;
+        return tickerMatches(parts[2]);
     }
     const subPrefixRaw = parts.slice(1).join(' ').toLowerCase();
     const normalizedSubPrefix = subPrefixRaw.replace(/\s+/g, '-');
@@ -181,7 +191,7 @@ function applyAutocomplete(input, matches, hasSpace, parts) {
 
     if (hasSpace && isPlotValuationSubcommand(parts) && parts.length >= 4) {
         input.value = `${parts[0]} ${parts[1]} ${resolveCanonicalTicker(parts[2])} ${completed}${suffix}`;
-    } else if (hasSpace && isPlotValuationSubcommand(parts)) {
+    } else if (hasSpace && (isPlotValuationSubcommand(parts) || isRatesTicker(parts))) {
         input.value = `${parts[0]} ${parts[1]} ${completed}${suffix}`;
     } else if (hasSpace && isValuationPaneVisible() && isStandaloneValuationTicker(parts[0])) {
         input.value = `${resolveCanonicalTicker(parts[0])} ${completed}${suffix}`;
@@ -210,6 +220,9 @@ export function autocompleteCommand(input) {
 
     const hasSpace = searchPrefix.includes(' ');
     const parts = searchPrefix.split(' ');
+    if (/^(stats|s) rates $/i.test(val)) {
+        parts.push('');
+    }
     let matches = [];
 
     if (hasSpace) {

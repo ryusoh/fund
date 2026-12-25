@@ -14,6 +14,7 @@ import {
 } from '../../terminalStats.js';
 import { getGeographySummaryText } from './geographySummary.js';
 import { getLookthroughSummaryText } from './lookthroughSummary.js';
+import { getRateSummary } from './rateSummary.js';
 import { getScreenerSummaryText } from './screenerSummary.js';
 import { STATS_SUBCOMMANDS } from '../constants.js';
 import { wrapTerminalText } from '../textWrap.js';
@@ -31,6 +32,7 @@ const STATS_DISPATCH = {
     lifespan: () => getLifespanStatsText(),
     concentration: () => getConcentrationText(),
     geography: () => getGeographySummaryText(),
+    rates: getRateSummary,
     screen: (extraArgs) => getScreenerSummaryText(extraArgs),
     lookthrough: () => getLookthroughSummaryText(),
 };
@@ -51,6 +53,7 @@ export async function handleStatsCommand(args, { appendMessage }) {
             '  stats return        - Show annual returns for portfolio and benchmarks\n' +
             '  stats ratio         - Show Sharpe, Sortino, CAPM alpha, beta, and info ratio\n' +
             '  stats geography     - Show geographic allocation by continent/region\n' +
+            '  stats rates [ticker] - Show Treasury yields and rate sensitivity (s rates [ticker])\n' +
             '  stats screen        - Show weekly public Munger quality & fat-pitch screen\n' +
             '  stats lookthrough   - Show look-through holding-company earnings & FCF\n' +
             '\nUsage: stats <subcommand> or s <subcommand>';
