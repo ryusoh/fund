@@ -3,13 +3,26 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
+import tempfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 _LOCAL_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", ""})
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Give each worker private filing caches before third-party imports at collection."""
+    root = tempfile.TemporaryDirectory(prefix="fund-pytest-")
+    config.add_cleanup(root.cleanup)
+    env = pytest.MonkeyPatch()
+    config.add_cleanup(env.undo)
+    for name in ("EDGAR_LOCAL_DATA_DIR", "FILINGS_WORKSPACE"):
+        if not os.environ.get(name):
+            env.setenv(name, str(Path(root.name) / name))
 
 
 def _is_local_address(addr: object) -> bool:
