@@ -162,7 +162,7 @@
                 "nearTermCagrSigma": 0.07
             },
             "valuation": {
-                "exitPe": 37.47429,
+                "exitPe": 32.24734,
                 "exitPeSigma": 5.0
             },
             "notes": "Repeat production wins across multiple accelerators lift FY33 scale-out and Ethernet scale-up shares to 16% and 14%. On $62B sales, 44.62% GAAP operating margin allows rack pricing pressure. Require repeat deployment and EOS retention."
@@ -180,7 +180,7 @@
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
-                "exitPe": 31.23406,
+                "exitPe": 27.63532,
                 "exitPeSigma": 3.5
             },
             "notes": "Fit FY27 and FY33 EPS. Commercial Ethernet racks reach $6.4B and campus $5.1B by FY33. Security influences renewals. Assume 52% scale-up and 65% campus gross margins.",
@@ -297,19 +297,19 @@
                 "nearTermCagrSigma": 0.09
             },
             "valuation": {
-                "exitPe": 23.51961,
+                "exitPe": 21.91299,
                 "exitPeSigma": 3.0
             },
             "notes": "Customer substitution stalls fabric growth. $24B sales and 34% operating margin by FY33. Cash accumulation supports equity value."
         }
     ],
     "derived": {
-        "expectedCagr": 0.0928,
-        "expectedMultiple": 1.8612,
+        "expectedCagr": 0.073,
+        "expectedMultiple": 1.6378,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0851,
-            "scaledKelly": 0.0298
+            "fullKelly": 0.0423,
+            "scaledKelly": 0.0148
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
@@ -922,14 +922,14 @@
             "action": "TRIM",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "Keep earnings through FY33, 20/60/20 and all limits. Correct the rolling cutoff. Price the full remaining calendar runway for each buyer. Discount five operating flows plus resale at 10%, add cash once. No trade.",
+            "situation": "Preserve annual operations through FY2053, 20/60/20 and human limits. Reprice annual flows and FY2054 continuation with a calendar discount curve. Add exit cash once. No trade.",
             "alternatives_rejected": [
-                "Splunk-comparable sales CAGR of 3.78% over FY22–26 is sensitive to the start year (1.34% from FY23). It cannot establish organic EBIT. Anchor mature growth to 1.6% real plus 2% inflation, 3.6% nominal. Use 3.5% in bear. Cisco 15.63x implies 8.36% for market pricing only.",
-                "EOS workflows and historical port gains support renewal, but concentration and open alternatives bound duration. After 12/9.5/4% and 8/6.5/3.5% five-year NOPAT growth, halve excess for two more bull cycles, one base, none bear. Earlier exits credit remaining calendar growth. FY33 equity PE 37.47/31.23/23.52x versus accelerating P25 47.1x. Persistent wins could exceed this. Without extra cycles fair falls to $267.05.",
-                "FY33 bear includes $44.74 cash and assumes continued earnings growth. Bear impairment could be worse. At 31.2% exposure projected NAV loss is 13.42%, still 10.75% at 25% versus a 10% budget. At 13x bear fair is $273.98 with scaled Kelly 1.75%."
+                "The Dec 1 matched Treasury and ERP pair fades over ten years to paired 2006–25 means. Monthly operating beta 1.68 fades to peer median 1.20 by FY43. Terminal cost 9.0696%. Across 28 pre-AI closes the reconstructed DCF improves absolute percentage error to 31.8% from 41.8% but flat 10% scores 29.1%. Guidance duration dominates and the test cannot validate the current forecast.",
+                "FY33 operating value plus cash gives 32.25/27.64/21.91x equity. Lower than recent 47.1x P25 despite explicit adoption cycles. One point lower rates give $295.87 fair. No additional historical rerating. Flat 10% gives $226.55 and 4.3% normalized Treasury with historical ERP gives $204.61.",
+                "At 31.2% exposure bear NAV loss is 14.63%, still 11.72% at the 25% cap against a 10% budget. Continued growth and full cash accessibility could flatter the bear. At 13x bear, fair is $241.34 and scaled Kelly 0.44%."
             ],
             "expected_outcomes": [
-                "Check same-market revenue and port share, repeat qualifications, working capital and service margins. Remove extra cycles if retention fails."
+                "Recheck matched yields and premia, operating betas, concentration, treasury access and repeat customer wins."
             ],
             "review_date": "2027-02-28",
             "artifact_path": "docs/thesis/ANET.md"
