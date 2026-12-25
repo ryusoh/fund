@@ -1,7 +1,7 @@
 # CBRS – Investment Thesis
 
 - **Ticker / Name**: CBRS – Cerebras Systems (Nasdaq; wafer-scale AI inference)
-- **Date**: 2026-11-13 (long thesis closed; research tracking only)
+- **Date**: 2026-12-25 (long thesis closed November 13, research tracking only)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5%
 - **Target CAGR (Hurdle)**: 12%
@@ -43,7 +43,7 @@
 
 Live valuation data is pipeline-owned and intentionally **not transcribed into this document** — see `data/analysis/CBRS.json` (`market` block auto-refreshed by `sync_configs`; `derived` block auto-recomputed from scenarios + market data) and the analysis lab. Dated prices/valuations belong only in §8.2 log entries and `decision_journal` entries as historical records.
 
-Valuation-relevant context (as of 2026-10-23; Q2 2026 10-Q fundamentals):
+See §5.2 for the Q3 funding bridge and §8.2 for the December review. Historical context as of October 23 follows.
 
 - IPO 2026-05-14/15 at $185; debuted +68% at $311. The slide below the IPO price had **no company-originated catalyst** (zero SEC filings since 2026-08-12): Maia 300 reveal (Oct 12), Oct 14 lockup tranche, TD Cowen target cut $275→$175 (Oct 19), pre-Nov-9 positioning. ~171M-share lockup expiry ~2026-11-09.
 - Trailing GAAP EPS deeply negative (IPO SBC + warrant amortization); P/E n.m.
@@ -189,12 +189,54 @@ Valuation-relevant context (as of 2026-10-23; Q2 2026 10-Q fundamentals):
 ## 5. Retired Quantitative Summary & Model Check
 
 - The former +2.5% expected CAGR, ~1.13× expected multiple, and **$50–70** fair-value range were pre-kill estimates anchored to the retired scenarios. They are **not live post-Q3 outputs**.
-- `data/analysis/CBRS.json` now carries `fairValueRange: null`; Kelly remains 0%. Scenario names are prefixed `RETIRED` so their preserved probabilities cannot be mistaken for an active recommendation.
-- No replacement CAGR, fair value, or probability set is estimated here: the old EPS base assumed timely delivery, and the Q3 filing does not provide the tranche-level delivery/credit/cancellation data needed for a sound rebuild.
+- `data/analysis/CBRS.json` now carries `fairValueRange: null`; Kelly is undefined and the allowed weight remains 0%. Scenario names are prefixed `RETIRED` so their preserved probabilities cannot be mistaken for an active recommendation.
+- The research paths below cannot replace the retired engine inputs because the old EPS base assumed timely delivery, and the Q3 filing does not provide the tranche-level delivery/credit/cancellation data needed for a sound rebuild.
 
 ### 5.1 Re-engagement rule
 
 A new long thesis—not merely a lower price—is required before re-engagement. Minimum inputs: delivered/accepted MW and final excused-delay/credit treatment; tranche cancellations and RPO bridge; cash conversion and funding needs; evidence that new hyperscaler revenue and margins can absorb fixed costs. The unresolved SemiAnalysis question remains a separate required check.
+
+### 5.2 Can inference revenue fund the fleet?
+
+**Research hold.** The [September 10-Q](https://www.sec.gov/Archives/edgar/data/2021728/000162828026073494/cbrs-20260930.htm) shows $42.1M gross profit against $177.8M R&D and $266.2M total operating expenses in Q3. Even removing the entire $155M quarterly equity compensation charge from the $224M operating loss leaves a loss. Nine-month SBC of $542M includes IPO effects. Neither a positive normalized EPS nor a meaningful starting P/E follows. The [Q3 release](https://investors.cerebras.ai/news-releases/news-release-details/cerebras-systems-delivers-record-revenue-third-quarter-2026) reports 41% core gross margin versus about 20% GAAP. Core guidance excludes costs that affect common shareholders.
+
+**Demand and acceptance.** [The December 1 NVIDIA collaboration](https://investors.cerebras.ai/news-releases/news-release-details/cerebras-and-nvidia-collaborate-accelerate-agentic-inference) pairs GPU prefill with wafer-scale decode. Faster serial generation can shorten agent loops. Batch throughput, energy per paid token, model support and customer pricing decide whether the latency gain pays for a second fleet. GPU-only serving can still win on those dimensions. No incremental contract dollars enter from the announcement alone.
+
+The following are annual averages and assumptions in USD millions, except MW, percentages and millions of shares. A is accepted, billable OpenAI MW, capped at the committed 750. B is other installed service MW, excluding systems sold. H is hardware recognized on delivery and acceptance. Sales equal A times annual net yield plus B times utilization times $8M plus H. Take-or-pay capacity earns once accepted even if idle. Utilization affects renewals and variable capacity. The $20B contract scale over 750 MW and three to four years suggests roughly $6.7–8.9M per MW-year before credits and mix. This is a proxy, not a disclosed tariff. Net yields include warrant reductions. B requires separate power and equipment. No 1.25GW option exercise assumed.
+
+- **Scale (25%)** uses $7.5M and 80% utilization. Fast acceptance, additional hyperscalers and renewals sustain pricing. By 2031 the fleet requires 1.85GW, well beyond the anchor contract.
+- **Delay (45%)** uses $6.5M and 60%. Partial credits and slower acceptance leave fixed costs underabsorbed. At FY2029 costs, operating break-even requires $1,470M / 39% = $3,769M of sales.
+- **Impairment (30%)** uses $5M and 35%. Lost tranches and price competition strand leases. Equity receives zero after wind-down claims even if bridge capital is available.
+
+These are judgment weights. The signed commitment and actual Q3 OpenAI revenue support conversion. The filed shortfall, concentration and lease exposure make delay the largest path. Scale requires both prompt delivery and diversification. There is no measured failure frequency for this issuer. The two surviving paths imply a 70% unconditional chance of positive operating income and FCF in both 2030 and 2031. Necessary financing failure belongs in the impairment bucket. Moving the whole delay path to failure cuts success to 25%. The 5% intact probability concerns the original timely-delivery thesis only.
+
+| Path  |   FY |   A |    B |    H | Sales | GM % |  R&D | Other OpEx | SBC | EBIT |  D&A | ΔWC |  OCF | CapEx |   FCF | Equity |  Cash | Shares |
+| ----- | ---: | --: | ---: | ---: | ----: | ---: | ---: | ---------: | --: | ---: | ---: | --: | ---: | ----: | ----: | -----: | ----: | -----: |
+| scale | 2027 | 220 |  150 |  400 |  3010 |   38 |  900 |        400 | 400 | -156 |  600 | 301 |  843 |  3200 | -2357 |      0 |  3324 |    253 |
+| scale | 2028 | 510 |  350 |  550 |  6615 |   46 | 1070 |        510 | 450 | 1463 | 1400 | 505 | 2801 |  3700 |  -899 |      0 |  2425 |    263 |
+| scale | 2029 | 725 |  600 |  700 |  9978 |   51 | 1240 |        620 | 500 | 3229 | 2200 | 471 | 5080 |  3200 |  1880 |      0 |  4305 |    299 |
+| scale | 2030 | 750 |  850 |  850 | 11915 |   54 | 1410 |        730 | 550 | 4294 | 2750 | 271 | 6721 |  2800 |  3921 |      0 |  8226 |    311 |
+| scale | 2031 | 750 | 1100 | 1000 | 13665 |   55 | 1580 |        840 | 600 | 5096 | 2900 | 245 | 7581 |  2900 |  4681 |      0 | 12907 |    323 |
+| delay | 2027 | 130 |  100 |  350 |  1675 |   25 |  800 |        350 | 350 | -731 |  500 | 114 |  205 |  3000 | -2795 |      0 |  2886 |    255 |
+| delay | 2028 | 320 |  180 |  410 |  3354 |   33 |  900 |        410 | 350 | -203 | 1050 | 235 | 1162 |  3400 | -2238 |    102 |   750 |    272 |
+| delay | 2029 | 510 |  260 |  470 |  5033 |   39 | 1000 |        470 | 350 |  493 | 1600 | 235 | 2304 |  2800 |  -496 |    496 |   750 |    318 |
+| delay | 2030 | 620 |  350 |  530 |  6240 |   43 | 1100 |        530 | 350 | 1053 | 1950 | 169 | 3163 |  2100 |  1063 |      0 |  1813 |    334 |
+| delay | 2031 | 660 |  430 |  590 |  6944 |   45 | 1200 |        590 | 350 | 1335 | 2050 |  99 | 3556 |  1850 |  1706 |      0 |  3519 |    350 |
+| loss  | 2027 |  70 |   60 |  250 |   768 |    5 |  700 |        300 | 260 | -962 |  400 | -13 | -199 |  2900 | -3099 |      0 |  2583 |    258 |
+| loss  | 2028 | 120 |   80 |  220 |  1044 |    8 |  630 |        275 | 230 | -821 |  750 |  39 |  210 |  2100 | -1890 |     57 |   750 |    276 |
+| loss  | 2029 | 130 |   90 |  190 |  1092 |    0 |  560 |        250 | 200 | -810 |  850 |   7 |  323 |  1200 |  -877 |    877 |   750 |    327 |
+| loss  | 2030 | 110 |   90 |  160 |   962 |  -10 |  490 |        225 | 170 | -811 |  750 | -18 |  217 |   450 |  -233 |    233 |   750 |    356 |
+| loss  | 2031 |  80 |   80 |  130 |   754 |  -15 |  420 |        200 | 140 | -733 |  550 | -29 |   76 |   300 |  -224 |    224 |   750 |    387 |
+
+**Cash bridge.** September cash plus investments of $7,360.8M excludes $444.0M restricted cash. Reserve all $829.1M loan principal once for foregone collections or repayment, then allow $850M Q4 burn (roughly Q3 burn). This leaves $5,681.7M modeled at year-end. The $850M undrawn facility is separate. The $8.5B of uncommenced leases and Note 17's subsequent $217.8M enter through occupancy costs in margins over time. Subtracting all nominal rents today would count them twice. Actual lease commencement schedules and termination recoveries remain unknown.
+
+EBIT equals sales times GM less both expense columns. SBC and depreciation are embedded across costs. OCF approximates EBIT less 21% tax on positive EBIT plus D&A, SBC and noncash customer warrant amortization ($300/200/90M annually in table order), less 14% of incremental sales for working capital from an assumed $860M FY2026 GAAP base ($584M through September). No loss tax credit, interest income, incremental borrowing or cash return on retained balances. FCF deducts cash PP&E. CapEx peaks before full acceptance. Delayed deployment spends $9.2B through 2029 for 770 average service MW by then, about $12M per MW including replacement and advance purchases. These are budget constraints, not vendor quotes. Depreciation lags installation and approaches replacement spending. Shorter lives, slower collection or unmodeled lease ramps erode returns.
+
+**Funding and ownership.** Maintain $750M minimum cash by issuing at a stressed $25 net per share. The delay and impairment paths breach that buffer late in 2028, roughly 23 months from January 2027 under uniform burn. Without funding, impairment exhausts cash in 2029. Delay bottoms near $152M that year if spending stays on plan. Required raises total $598M and $1,391M respectively. A revolver could bridge the former if available, with interest and refinancing risk. [CoreWeave's December financing](https://investors.coreweave.com/news/news-details/2026/CoreWeave-Advances-Financing-Strategy-to-Fund-Existing-Backlog-Through-2027/default.aspx) combines equity, warrants and asset funding even against contracted demand. Its [Q3 results](https://investors.coreweave.com/news/news-details/2026/CoreWeave-Reports-Strong-Third-Quarter-2026-Results/default.aspx) show $207M operating income on $3,661M revenue and $846M net interest expense. Even delay assumes 19% FY2031 EBIT margin versus that peer’s 6%. This requires a premium from proprietary silicon and high utilization. Debt-funded deployment could absorb most operating profit.
+
+Start from 243.29M outstanding across A/B/N at September end. Grow prior shares by 4/5/6% annually for employee issuance and legacy awards, then add financing and 25/12/0M contingent shares in 2029. This approximates vesting, with no credit for strike proceeds. Loss-period diluted EPS excludes antidilutive awards. Do not stack every reserve on top. SBC is added back during explicit years and paid through dilution. Terminal cash margins charge ongoing awards economically with no further share growth.
+
+**Separate engine work.** Support signed EBIT and OCF paths with dated capacity acceptance, net cash, credit offsets, minimum liquidity, contingent awards, financing waterfalls, insolvency and zero recovery. Test loss-to-profit transitions, no-financing failure and dilution before enabling per-share distributions. Block CAGR, exit P/E and Kelly when the starting basis is invalid. The private anchor preparation found no recent annual filing in the driver dataset. Registration and review lacked their prerequisite files, and scenario reconciliation independently requires positive EPS. No comparable scored pairs. Keep §4 historical.
 
 ---
 
@@ -262,6 +304,31 @@ Append-only log. Machine-readable records: `data/analysis/CBRS.evidence.jsonl`.
     - **2026-11-13 Q3 miss:** Kill trigger fired on disclosed OpenAI capacity-delivery shortfall (no tranche/full-MRA termination or loan default disclosed). 9M OCF **$(388.894)M**, capex **$1,046.059M**, simple FCF **$(1,434.953)M**; uncommenced leases rose to **~$8.5B** undiscounted. Q3 named revenue shares: MBZUAI **38%**, OpenAI **34%**, G42 **7%**; two customers **80%** of AR. OpenAI loan principal **$829.082M** after **$175.489M** cumulative non-cash credits (no cash payments). Core net income **$29.823M** vs core operating loss **$(33.108)M**; disclosure controls remained ineffective (no material misstatement disclosed). Transcript-only claims remain **UNVERIFIED** [Findings `6fa19047`].
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-25 – Seven-year specialist review
+
+**Keep the research hold.** A separate analyst built new operating paths without the old model, prices or consensus. The coordinator had seen the December 24 comparison and set the 14% hurdle, terminal margins and financing stresses. The seven-year record was frozen separately before comparison. Independent calculation reproduced $33.93 per share, versus $22.64 in yesterday's five-year exercise. Neither is a registered fair value. The new base ramps to 535 accepted MW by 2028 versus 320 previously, assumes $11M gross annual revenue per accepted MW including pass-through, extends retention by two years and models specific award counts. The change cannot be attributed to duration alone.
+
+| FY2033 outcome     | Weight | Sales ($B) | EBIT ($B) | FCF ($B) | Shares (M) | Discounted common recovery |
+| ------------------ | -----: | ---------: | --------: | -------: | ---------: | -------------------------: |
+| Impairment         |    30% |       2.07 |     −0.44 |    −0.04 |      272.6 |                         $0 |
+| Partial renewal    |    50% |      10.57 |      2.09 |     2.03 |      295.1 |                     $29.97 |
+| Expanded purchases |    20% |      28.61 |      9.92 |     8.44 |      329.2 |                     $94.72 |
+
+The impairment stress assumes wind-down claims exhaust $3.39B of modeled cash despite no funding default. Returning all of it would add about $1.49 to weighted PV. The bull path supplies 56% of value and requires 1,800 average accepted MW by 2033, beyond the 750MW commitment. No incremental MW is booked solely from the NVIDIA announcement. The surviving paths assume 13% and 22% terminal after-tax operating margins before reinvestment, 3% and 3.5% growth and 14% and 20% incremental returns respectively. Discount accumulated cash plus the operating residual once on exit shares. At 13% and 15% weighted PV is $38.21 and $30.36. Matching the December 24 snapshot of $131.7539 requires a 6.42% flat discount rate with these cash flows and weights fixed. This inversion does not estimate the cost of capital.
+
+**Funding.** Begin with $5.53B after reserving the loan once and allowing $1B Q4 burn. Maintain $500M cash, sweep surplus against up to $850M credit at an assumed 8% on opening draws and retire by 2031. No central path needs equity. Base cash bottoms at $909M in 2028. Bull draws $191M in 2028 and repays in 2029. A 25% increase in 2027–28 CapEx with unchanged output requires $678M base and $1.77B bull equity at $25 net per share, cutting weighted PV to $28.36. Without equity both breach the modeled floor in 2028. Annual timing can miss earlier deficits.
+
+**Accounting sensitivity.** On the original December 24 paths, treating employee SBC as cash replacement instead of employee dilution increases required equity from $598M to $1.65B in delay and $1.39B to $2.39B in impairment. Omitting noncash customer warrant addbacks increases those estimates further to $2.25B and $2.84B. The new analysis keeps customer warrant amortization in reported sales, adds it back once in OCF and accounts separately for issued shares. These tests use different deployment and funding assumptions from today's paths.
+
+**What would change the view.** The [public annual comparison](https://simplywall.st/stocks/us/semiconductors/nasdaq-cbrs/cerebras-systems/future) shows 2027/28 revenue of $2.985/7.292B and FCF of −$1.800/+$1.452B. New base sales of $2.983/6.755B produce −$3.319/−$1.303B FCF. The 2028 gap comes from $1.54B lower OCF and $1.21B more investment. Look for supplier financing, customer advances or lower deployed cost per MW before assuming earlier cash recovery. Check 220 average accepted MW in 2027, 535 in 2028, net credits, billable yield and positive FCF in 2029. Keep prior predictions intact for scoring. No positive EPS override, approved sizing, or change to the closed thesis. The ordinary joint review lacks an eligible annual anchor record and cannot represent a loss exit.
+
+#### 2026-12-24 – Cash recovery under alternative deployment schedules
+
+- Frozen before external comparison, §5.2 assumes no interim distributions. Discount year-five retained cash plus a growing perpetuity of sustainable owner cash at 14% for five years. The 2-point premium over the portfolio hurdle tests capital intensity. Explicit failure stays in scenario weights. Mature growth is 2.5%. Scale and delay retain 22% and 10.5% of sales after replacement, tax and compensation, below 2031 after-tax operating margins of 29.5% and 15.2%. These require renewals beyond current contracts. At 1.025 / (0.14 − 0.025) times cash margin, operating values are 1.96× and 0.94× sales. A separate flat-sales check capitalizing after-tax EBIT at 14% with maintenance equal to depreciation and no growth reinvestment gives 2.10× and 1.09×.
+- Discounted recoveries per existing share are $63.83, $14.85 and $0. Weighted recovery is $22.64, or $28.21 at 12% and $15.77 at 18%. Issuance at $10 reduces delay to $13.33. Using the December 23 repository snapshot of $131, even scale would need $7.69B sustainable 2031 owner cash at unchanged ending cash and shares, equivalent to 56% of sales or ~$35B sales at 22%. A longer period of rapid growth could narrow this gap. No live target or inferred trading weight.
+- The December 23 sales feed has $2.985B FY2027 (13 contributors), close to scale. At delay pricing and other sales this requires about 332 accepted MW versus 130. FY2027 vendor EPS lacks a comparable GAAP bridge. The [public annual table](https://simplywall.st/stocks/us/semiconductors/nasdaq-cbrs/cerebras-systems/future) observed December 24 shows FY2027/28 sales of $2.985/7.292B and FCF of −$1.800/+$1.452B. FY2028 implied CapEx is $2.739B on $4.191B OCF. Even scale trails by $2.35B ($1.39B less OCF and $0.96B more spending). Customer prepayments or partner-funded equipment could close that gap. Per-metric samples and later FCF years remain unverified. No consensus DCF.
+- Of $26.1B September RPO, 33% suggests $8.61B within 24 months. Using $276M Q4 and uniform FY2028 timing, all sales through September 2028 reach $8.25B in scale and $4.47B in delay. Even those totals include new business. Delay requires material slippage or cancellations. Revisit at the FY2026 filing, then test FY2027 sales of $2.5B with 35% GAAP GM and burn above $2.5B separately. Require net credits, accepted MW, renewal pricing and funding disclosures before reopening.
 
 #### 2026-11-23 – Explicit thesis-intact probability review (WO8 migration)
 
