@@ -34,6 +34,8 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   the pages load, leave them open and running, and share the URLs. If blocked,
   explain why and give the shortest working fallback. Keep human sign-off
   separate from previewing, merging and deployment.
+- Standing user approval across sessions for requested feature-branch pushes
+  and review PRs to `ryusoh/fund`. Verify origin and proceed without re-asking.
 - **Review PRs:** Unless local-only, the coordinator opens or updates a
   draft from a dedicated branch off current `origin/main`. Commit and push verified
   work with check results. Keep private reports local. Resolve clear base

@@ -22,6 +22,28 @@ failed checks, unresolved defects or uncertain ownership. Recheck the
 open PR and head before and after the transition. Readiness requests
 review and grants no permission to approve, merge or deploy.
 
+### Cloud publication checks
+
+The owner authorizes routine dedicated branch pushes and review PRs for
+requested changes to [ryusoh/fund](https://github.com/ryusoh/fund) across
+sessions. Honor local-only requests. Keep private reports and unrelated files
+local. This permission leaves review, deployment and main protections intact.
+
+Use `make agent-preflight` to inspect the proposed destination, branch and
+commit without contacting GitHub or printing unexpected remote URLs.
+Verify the connected repository and push permission separately. The local
+check cannot establish account access. Use a single explicit branch refspec
+and verify the remote head against the intended commit before opening the PR.
+If platform review blocks publication, respect that decision and report the
+specific action and reason. A local permission record cannot change platform
+policy.
+
+The same diagnostic checks loopback TCP separately. Blocked sockets affect
+local server fixtures and can stall asynchronous formatters. Use an approved
+environment for those tests. Run Black on individual changed files to check
+formatting independently. A socket warning does not change publication
+authority. The diagnostic is optional and does not replace the full gate.
+
 ### Local PR repair
 
 The local coordinator checks open PRs in `ryusoh/fund`, including drafts.

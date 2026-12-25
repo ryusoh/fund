@@ -526,6 +526,10 @@ ensure-playwright:
 images:
 	node scripts/build-images.mjs
 
+.PHONY: agent-preflight
+agent-preflight:
+	@$(PY) -m scripts.agents.preflight
+
 # Confirm js/ui/cal-heatmap-src/*.ts still compiles (esbuild bundle succeeds).
 # Builds to a throwaway temp file so the committed bundle is never touched or
 # diffed — source↔bundle drift (stale or intentional) is intentionally tolerated;
@@ -533,7 +537,9 @@ images:
 # *committed* bundle still paints. Catches a broken .ts before anyone rebuilds.
 verify-calendar-build:
 	@echo "Verifying cal-heatmap-src compiles..."
-	@CALHEATMAP_OUT="$$(mktemp -t calheatmap)" npm run --silent vendor:build-calendar >/dev/null
+	@out=$$(mktemp "$${TMPDIR:-/tmp}/calheatmap.XXXXXXXX") || exit 1; \
+	trap 'rm -f "$$out"' EXIT; \
+	CALHEATMAP_OUT="$$out" npm run --silent vendor:build-calendar >/dev/null
 
 fund:
 	$(PY) -m scripts.cli --help
