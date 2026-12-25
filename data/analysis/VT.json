@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T15:09:47.688980+00:00",
+        "asOf": "2026-12-25T06:56:16.851804+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -24,7 +24,10 @@
             },
             "kellyScale": 0.35,
             "targetCagr": 0.08,
-            "overrides": {}
+            "overrides": {
+                "eps": 7.347304,
+                "epsAsOf": "2026-09-30"
+            }
         }
     },
     "market": {
@@ -61,73 +64,74 @@
         {
             "id": "bull",
             "name": "Bull",
-            "prob": 0.2,
+            "prob": 0.25,
             "macroState": "global_expansion",
             "growth": {
-                "epsCagr": 0.08,
+                "epsCagr": 0.07409491,
                 "epsCagrSigma": 0.02
             },
             "valuation": {
-                "exitPe": 25.0,
+                "exitPe": 23.46,
                 "exitPeSigma": 2.0
             },
-            "notes": "Global productivity super-cycle: strong real growth, healthy inflation, high margins, and supportive valuations."
+            "notes": "Productivity spreads across regions. Net share retirement and a weaker dollar lift per-unit growth. Portfolio valuation expands 15% over a decade."
         },
         {
             "id": "base",
             "name": "Base",
-            "prob": 0.6,
+            "prob": 0.5,
             "macroState": "global_normal",
             "growth": {
-                "epsCagr": 0.05,
+                "epsCagr": 0.04923334,
                 "epsCagrSigma": 0.015
             },
             "valuation": {
-                "exitPe": 20.0,
+                "exitPe": 18.36,
                 "exitPeSigma": 1.5
             },
-            "notes": "Decent but not heroic global growth: mid-single-digit nominal EPS and modest valuation mean reversion."
+            "notes": "Steady real profit growth, modest net share retirement and neutral FX. Portfolio valuation falls 10% over a decade."
         },
         {
             "id": "bear",
             "name": "Bear",
-            "prob": 0.2,
+            "prob": 0.25,
             "macroState": "global_recession",
             "growth": {
-                "epsCagr": 0.02,
+                "epsCagr": 0.00352409,
                 "epsCagrSigma": 0.02
             },
             "valuation": {
-                "exitPe": 15.0,
+                "exitPe": 13.26,
                 "exitPeSigma": 1.5
             },
-            "notes": "Stagnation & de-rating: low nominal growth, margin pressure, and higher risk premiums compress multiples."
+            "notes": "Real profits stagnate, issuance exceeds repurchases and the dollar strengthens. Portfolio valuation falls 35% over a decade."
         }
     ],
     "derived": {
-        "expectedCagr": 0.1029,
-        "expectedMultiple": 2.6631,
+        "expectedCagr": 0.0562,
+        "expectedMultiple": 1.7272,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 1.0,
-            "scaledKelly": 0.35
+            "fullKelly": 0.2646,
+            "scaledKelly": 0.0926
         }
     },
     "belief_state": {
         "probability": 0.5,
         "confidence": 0.9,
         "evidence_for": [
-            "Global diversification across >9,000 holdings across developed and emerging equity markets.",
-            "Ultra-low expense ratio (0.07%) eliminating managerial friction."
+            "FTSE Global All Cap exposure spans developed and emerging markets across capitalization tiers.",
+            "Annual fund expenses are 0.06%."
         ],
         "evidence_against": [
-            "High concentration in US megacap technology (~65% US equity weight).",
+            "US exposure exceeds three fifths of assets. Large technology holdings overlap active positions.",
             "Broad equity risk premium sensitive to global central bank interest rate trajectory."
         ],
         "open_questions": [
-            "Will ex-US developed and emerging equities begin outperforming US large-cap equities?"
+            "How much of gross repurchasing survives issuance across the index?",
+            "Can productivity gains offset a higher required earnings yield?"
         ],
-        "as_of": "2026-11-23T00:00:00Z",
+        "as_of": "2026-12-24T00:00:00Z",
         "thesis_intact_probability": 0.95
     },
     "predictions": [
@@ -142,114 +146,24 @@
             "notes": "Tests global equity risk premium baseline."
         },
         {
-            "id": "checkpoint:VT:fy2027:base",
-            "claim": "FY2027 EPS >= 10.59 (base-path checkpoint)",
+            "id": "checkpoint:VT:tracking:2027",
+            "claim": "Absolute difference between calendar 2027 VT NAV total return and its published FTSE benchmark return is below 0.50 percentage point.",
             "target_date": "2027-12-31",
-            "probability": 0.8,
+            "probability": 0.9,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.59,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
+            "resolved_date": null,
+            "notes": "Compare Vanguard annual USD returns including distributions. Review sampling, withholding and costs on a miss."
         },
         {
-            "id": "checkpoint:VT:fy2028:base",
-            "claim": "FY2028 EPS >= 11.12 (base-path checkpoint)",
-            "target_date": "2028-12-31",
-            "probability": 0.8,
+            "id": "vt-usd-decade-2036",
+            "claim": "VT USD NAV total return with reinvestment exceeds 5% annualized from year-end 2026 through year-end 2036.",
+            "target_date": "2036-12-31",
+            "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.12,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:VT:fy2029:base",
-            "claim": "FY2029 EPS >= 11.67 (base-path checkpoint)",
-            "target_date": "2029-12-31",
-            "probability": 0.8,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 11.67,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:VT:fy2030:base",
-            "claim": "FY2030 EPS >= 12.26 (base-path checkpoint)",
-            "target_date": "2030-12-31",
-            "probability": 0.8,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 12.26,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:VT:fy2031:base",
-            "claim": "FY2031 EPS >= 12.87 (base-path checkpoint)",
-            "target_date": "2031-12-31",
-            "probability": 0.8,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 12.87,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:VT:fy2027:bull",
-            "claim": "FY2027 EPS >= 10.89 (bull-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 10.89,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
-        },
-        {
-            "id": "checkpoint:VT:fy2028:bull",
-            "claim": "FY2028 EPS >= 11.76 (bull-path checkpoint)",
-            "target_date": "2028-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 11.76,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
-        },
-        {
-            "id": "checkpoint:VT:fy2029:bull",
-            "claim": "FY2029 EPS >= 12.7 (bull-path checkpoint)",
-            "target_date": "2029-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 12.7,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
-        },
-        {
-            "id": "checkpoint:VT:fy2030:bull",
-            "claim": "FY2030 EPS >= 13.72 (bull-path checkpoint)",
-            "target_date": "2030-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 13.72,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
-        },
-        {
-            "id": "checkpoint:VT:fy2031:bull",
-            "claim": "FY2031 EPS >= 14.82 (bull-path checkpoint)",
-            "target_date": "2031-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 14.82,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "resolved_date": null,
+            "notes": "Two of three discrete states clear this threshold by scenario weight. Use Vanguard NAV returns."
         }
     ],
     "decision_journal": [
@@ -278,6 +192,20 @@
                 "long-term global compound growth ~6-8%": 0.85
             },
             "review_date": "2026-12-31"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "VT total-return reset. Repository fund price 149.885 divided by Sep 30 Vanguard portfolio P/E 20.4 gives 7.347304 look-through earnings units, replacing an incompatible vendor 14.78x basis. Rebase when fresh paired data arrive. Prior mean-wealth CAGR 10.43%. See thesis §8.2 for return decomposition. https://workplace.vanguard.com/assets/corp/fund_communications/pdf_publish/us-products/fact-sheet/F3141.pdf",
+            "alternatives_rejected": [
+                "Capitalizing provider EPS as a single issuer or assuming a permanent US valuation premium."
+            ],
+            "expected_outcomes": {
+                "Ten-year annualized NAV total return above 5%": 0.75
+            },
+            "review_date": "2027-03-31"
         }
     ]
 }

@@ -1,14 +1,14 @@
 # VT – Investment Thesis
 
 - **Ticker / Name**: VT – Vanguard Total World Stock ETF
-- **Date**: 2025-11-15
+- **Date**: 2026-12-24
 - **Time Horizon**: 10+ years
 - **Benchmark (annual)**: S&P 500 total return (USD)
 - **Target CAGR (Hurdle)**: 8% nominal
 
 - **Model Settings**
     - Engine: fermat-pascal-kelly
-    - Monte Carlo: true, paths: 10000
+    - Monte Carlo disabled
     - Kelly scale: 0.35
 
 - **Position**
@@ -24,7 +24,7 @@
 
 - Core business / segments:
     - Global equity index ETF tracking the FTSE Global All Cap Index (large, mid, small caps, developed + emerging).
-    - One-ticket world allocation across ~10,000 stocks, representing >98% of global investable market cap.
+    - One-ticket world allocation across thousands of listed stocks.
 - Geography / customer concentration:
     - ~63% U.S. equities, ~37% ex-U.S. (Japan, UK, China, Canada, Europe, EM).
     - Investor base is diversified, mostly long-term index investors; no single “customer” dependence.
@@ -47,7 +47,7 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 Fund-specific valuation notes (durable):
 
 - Forward EPS / EV / EBITDA are not meaningful at fund level (index-level forward EPS not consistently published; no operating EV).
-- Volatility assumption: 13% annualized (conservative, based on 3–5Y VT/ACWI vol) — a model input, not live data.
+- Volatility assumption: use the pipeline historical estimate.
 
 ---
 
@@ -121,7 +121,7 @@ Fund-specific valuation notes (durable):
     - Deglobalization, capital controls, sanctions impacting cross-border investments.
     - Climate transition shocks or extreme physical risks.
 - Financial risks:
-    - Starting valuations (P/E ~22.5×) leave room for significant multiple compression.
+    - High starting valuations leave room for significant multiple compression.
     - Equity risk premium could shrink if bond yields stay attractive.
     - Currency risk (strong USD periods) hurting ex-U.S. returns.
 - Governance / headline risks:
@@ -133,166 +133,59 @@ Fund-specific valuation notes (durable):
 
 ---
 
-## 4. Scenario Design – Fermat–Pascal Three States
+## 4. Scenario Design
 
 ### 4.1 Shared baseline assumptions
 
-- Starting EPS: ≈ $6.2 (implied)
-- Starting PE: 22.5×
-- Time horizon: 10 years (for modeling)
-- Balance sheet / share count:
-    - VT share count changes with flows but irrelevant to per-share economics.
-    - Assume no structural dilution; focus on index-level EPS.
-- Macro / regime assumptions (if relevant):
-    - Base regime: real global GDP 2–3%, inflation ~2%, nominal GDP 4–5%.
-    - No extreme regime shift (no permanent ZIRP, no 1970s-style sustained stagflation baked into the base).
+Estimate ten-year geometric USD returns with reinvestment, before investor taxes. Use the underlying portfolio as the unit of analysis. A company DCF, analyst EPS checkpoints and issuer cash-flow registration have no economic interpretation here.
 
-- For macro-linked names (optional split):
-    - Macro layer: global GDP growth, inflation, rates, FX, trade regime.
-    - Company layer: aggregate corporate margins, capex discipline, capital returns.
+For each state, calculate the annual factor G from the following inputs in decimal form.
 
----
+    G = [0.624 × (1 + US) + 0.376 × (1 + foreign) × (1 + FX)]
+        × (1 + inflation) × (1 − expenses) / (1 + issuance − repurchases)
+    Final wealth = [G × (1 + dividend yield)]^10 × valuation ratio
 
-### 4.2 Bull Case – Global Productivity Super-Cycle
+US and foreign are real aggregate profit growth at constant composition. FX is foreign currency appreciation against USD after relative inflation, using a common USD inflation assumption. Constant weights approximate annual rebalancing. Profit growth already includes returns on retained capital. Gross repurchases and new issuance (including compensation) approximate fractions of outstanding corporate shares. ETF creations and redemptions have no such effect. Count net retirement once. Assume constant reinvestment yield and charge six basis points annually.
 
-- JSON mapping:
-    - `prob`: 0.20
-    - `growth.epsCagr`: 0.08
-    - `valuation.exitPe`: 25
+| Annual assumptions except last row    | Bull | Base |  Bear |
+| ------------------------------------- | ---: | ---: | ----: |
+| US real profits                       | 3.5% |   2% | −0.5% |
+| Foreign real profits                  |   3% | 2.3% |    0% |
+| Inflation                             | 2.5% | 2.3% |    2% |
+| Gross repurchases                     |   2% | 1.5% |    1% |
+| Issuance                              | 0.9% |   1% |  1.5% |
+| FX                                    |   1% |   0% |   −2% |
+| Ending / starting portfolio valuation | 1.15 | 0.90 |  0.65 |
 
-#### 4.2.1 Narrative (world description)
+The engine stores G minus one in growth.epsCagr. The EPS override converts the reference fund price into look-through units at the sponsor portfolio P/E. The exitPe field stores that same P/E times the valuation ratio. These fields encode the return identity. The override is a dated proxy and drifts as prices change. Refresh against a paired price and portfolio snapshot each quarter. Ignore issuer valuation bands and automated EPS checkpoints for fund decisions.
 
-- Strong global growth driven by AI, automation, and energy tech.
-- EM reforms and investment unlock higher sustained growth; DM avoids deep recessions.
-- Corporate margins remain high; tax/regulatory drag manageable.
-- Investor risk appetite healthy, real rates moderate; equities remain attractive vs bonds.
+### 4.2 Bull Case – Broad productivity gains
 
-#### 4.2.2 Key assumptions
+- `prob`: 0.25
+- `growth.epsCagr`: 0.07409491
+- `valuation.exitPe`: 23.46
 
-- Revenue / volume:
-    - Global nominal revenue/EPS growth ~8% annually.
-- Margin structure:
-    - Margins stable to slightly expanding as productivity outpaces wage/regulatory pressure.
-- Capital allocation:
-    - Continued buybacks + dividends in DM; high reinvestment in EM at good ROIC.
-- Optionality realized:
-    - EM convergence and AI/productivity optionality both pay off.
+Automation lifts profits across regions and supports buybacks. A falling dollar and sustained margins allow the earnings yield to fall about 64 basis points. This outcome requires both broad diffusion and continued demand for equities.
 
-#### 4.2.3 Why these numbers are reasonable
+### 4.3 Base Case – Stable profit share
 
-- EPS CAGR rationale (8%):
-    - 3–4% real growth + 2–3% inflation + 1–2% from margin + buybacks/leverage.
-- Exit PE rationale (25):
-    - High but plausible for a global index in a benign macro regime with strong growth and moderate real yields.
+- `prob`: 0.50
+- `growth.epsCagr`: 0.04923334
+- `valuation.exitPe`: 18.36
 
-#### 4.2.4 Evidence & supporting material (Bull)
+Assume listed profits roughly keep pace with real output, modest foreign catch-up and inflation slightly above 2%. A roughly 55 bp rise in required earnings yield partially unwinds the premium for US growth stocks. Neutral currency avoids extrapolating dollar cycles.
 
-- Historical periods of strong global or U.S. growth produced similar return/growth regimes.
-- Current tech wave provides a plausible mechanism for above-trend productivity.
+### 4.4 Bear Case – Capital pressure
 
----
+- `prob`: 0.25
+- `growth.epsCagr`: 0.00352409
+- `valuation.exitPe`: 13.26
 
-### 4.3 Base Case – Decent but Not Heroic Global Growth
-
-- JSON mapping:
-    - `prob`: 0.60
-    - `growth.epsCagr`: 0.05
-    - `valuation.exitPe`: 20
-
-#### 4.3.1 Narrative (world description)
-
-- World muddles through: decent growth, normal recessions, no collapse.
-- EPS grows mid-single digits; some regions do well, some lag.
-- Valuations normalize mildly from today’s levels.
-
-#### 4.3.2 Key assumptions
-
-- Revenue / volume:
-    - Nominal EPS growth ~5% per year.
-- Margin structure:
-    - Margins roughly flat; mild give-and-take between tech and other sectors.
-- Capital allocation:
-    - Balanced: steady dividends, moderate buybacks, capex that broadly matches opportunities.
-
-#### 4.3.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (5%):
-    - 2–3% real + ~2% inflation + small buyback effect → 4–6%, anchor at 5%.
-- Exit PE rationale (20):
-    - Classic “normal” multiple given mid-single-digit growth and non-extreme macro.
-
-#### 4.3.4 Evidence & supporting material (Base)
-
-- Most institutional capital market assumptions now put global equity returns in the mid-single-digit range from current valuations.
-
----
-
-### 4.4 Bear Case – Stagnation & De-Rating
-
-- JSON mapping:
-    - `prob`: 0.20
-    - `growth.epsCagr`: 0.02
-    - `valuation.exitPe`: 15
-
-#### 4.4.1 Narrative (world description)
-
-- Structural stagnation: aging demographics, deglobalization, repeated shocks.
-- Profit margins grind lower; political/regulatory pressure on capital rises.
-- Real rates stay elevated or volatile, risk premiums widen.
-- Equities de-rate as an asset class.
-
-#### 4.4.2 Key assumptions
-
-- Revenue / volume:
-    - Nominal EPS growth only ~2%/yr (near-stagnant in real terms).
-- Margin structure:
-    - Sustained margin compression; some sectors structurally impaired.
-- Capital allocation:
-    - Weaker buybacks, more defensive balance-sheet moves, occasional dilutive equity issuance.
-
-#### 4.4.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (2%):
-    - 0–1% real GDP in DM, 2–3% EM but offset by margins and shocks.
-- Exit PE rationale (15):
-    - In line with historic trough/mid-cycle valuations in tougher macro regimes.
-
-#### 4.4.4 Evidence & supporting material (Bear)
-
-- Historical periods (1970s, “lost decade” 2000–2010 for U.S.) show such low-return environments are possible.
-
-#### 4.4.5 Tail risks beyond modeled Bear
-
-- Major great-power wars or systemic conflict.
-- Capital controls, nationalization, widespread expropriation.
-- Severe climate catastrophe.
-- Systemic political backlash against capital leading to much lower profit share.
-
----
+Weak pricing power depresses US margins. Refinancing drives equity issuance. A stronger dollar compounds foreign weakness and investors demand roughly 264 bp more earnings yield. Capital controls, wars or a deeper crash could produce worse losses.
 
 ## 5. Quantitative Summary & Model Check
 
-- Expected annualized return (CAGR): ≈ 5.7%
-- Expected exit multiple: ≈ 20×
-- Fair value range today: ≈ $120 – $155 per share
-
-- Kelly outputs:
-    - Full Kelly weight: ≈ 0.60 (rough ballpark for VT as a single asset vs cash, given modest excess return and vol).
-    - Scaled Kelly weight (× kellyScale = 0.35): ≈ 0.21
-
-### 5.1 Interpretation vs benchmark and hurdle
-
-- Benchmark return: S&P 500 forward expectation ≈ 6–7%/yr (total return).
-- VT expected total return (scenarios + yield): ≈ 6%/yr in the current calibration, i.e. roughly in line with S&P with wide error bars.
-- Target (hurdle) CAGR: 8%/yr (portfolio-level ambition, not a forecast for VT or S&P).
-
-- Commentary:
-    - Expected VT CAGR (~5–6% in the scenarios, ~6% including dividends) is below the 8% hurdle but broadly consistent with realistic global equity forecasts from today’s valuation starting point.
-    - Relative to the S&P 500, my macro view is that VT’s long-run expected return is roughly similar, with a small chance of modest outperformance if non-U.S. markets and FX partially mean-revert, and a small chance of modest underperformance if U.S. dominance persists.
-    - Any small negative "Edge vs S&P 500" that appears in the JSON/config should be interpreted as a conservative modeling choice, not a strong conviction that the international/small-cap sleeve will structurally underperform U.S. large caps by 1–2%/yr.
-    - VT is mainly a beta + diversification tool; I am not relying on a large, persistent alpha vs S&P 500 in this thesis, only on global capitalism continuing to compound earnings over the next 10+ years.
-
----
+Assign half the probability to normal conditions and a quarter to each joint tail. This is a judgment about dispersion. At roughly 16.5% annual volatility, independent shocks imply about 5.2 points of annualized log dispersion over ten years. These states give about 4.5 points, versus 4.0 under the portfolio’s 20/60/20 prior. The symmetric weights still allow asymmetric losses. See §8.2 for the dated comparison. Compare like horizons and return statistics before measuring excess return.
 
 ## 6. Position Sizing & Trading Plan
 
@@ -301,7 +194,7 @@ Fund-specific valuation notes (durable):
 - Target weight range:
     - Normal target: 25% – 30%
     - Max allowed (constraints): 30% (`broad_etf` tier)
-    - Model-justified max (scaled Kelly): ≈ 30%
+    - Check the separate policy cap before interpreting standalone Kelly.
 
 - Entry / add rules:
     - Maintain VT around 25–30% as the core equity allocation.
@@ -374,6 +267,28 @@ Machine-readable records: `data/analysis/VT.evidence.jsonl`.
 - Confirmed primary evidence JSONL: `data/analysis/VT.evidence.jsonl`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-25 – Market refresh
+
+The December 24 sync moved the price to USD 150.89. Holding the dated look-through earnings anchor fixed, the same-price comparison moves mean-wealth CAGR from 10.29% to 5.62% and scaled Kelly from 35% to 9.26%. The original calculation below records the earlier price snapshot.
+
+#### 2026-12-24 – Global equity return reset
+
+[Vanguard September fact sheet](https://workplace.vanguard.com/assets/corp/fund_communications/pdf_publish/us-products/fact-sheet/F3141.pdf) reports 62.4% US and 20.4× portfolio earnings. The reciprocal 4.90% is an approximate earnings yield. [Vanguard fund data](https://advisors.vanguard.com/investments/products/vt/vanguard-total-world-stock-etfp) show 0.06% expenses and 1.64% November dividend yield. Allowing 1.5% gross buybacks leaves about 1.76% of capitalization for reinvestment, requiring roughly 6% incremental real return on retained earnings to sustain 2.11% real aggregate growth. Issuance and repurchases are stress assumptions without matched global share-flow data. [Janus Henderson](https://www.janushenderson.com/corporate/press-releases/global-share-buybacks-fell-by-one-seventh-in-2023-while-dividends-rose-to-new-record/) found a 14% drop in global buybacks in 2023 and 70% US participation by value. A US-heavy rebound would support the base assumption. Treat it as uncertain.
+
+The old base moved from vendor 14.78× to 20×, adding 3.07% annual appreciation before profit growth. The old document used 22.5×. Neither basis matches the sponsor observation. The new reference uses the repository price of USD 149.885 divided by 20.4, or 7.347304 earnings units. The dates differ. A 10% higher starting P/E with fixed endpoints cuts annual return by about one point.
+
+| Ten-year USD outcome            |          Old |      Revised |
+| ------------------------------- | -----------: | -----------: |
+| Bull / base / bear weights      | 20 / 60 / 20 | 25 / 50 / 25 |
+| Mean terminal wealth per dollar |        2.696 |        1.739 |
+| CAGR of mean wealth             |       10.43% |        5.69% |
+
+At the synced 1.60% dividend yield, bull, base and bear return 10.66%, 5.48% and −2.34% annually. Expected log growth expressed as a compound rate is 4.72%. The independent 1.64% yield gives 5.73% mean-wealth CAGR. Base real return of 3.11% compares with [UBS global equities](https://www.ubs.com/global/en/wealthmanagement/insights/2025/global-investment-returns-yearbook.html) at 3.5% real over 2000–24. [J.P. Morgan 2027 assumptions](https://am.jpmorgan.com/us/en/asset-management/institutional/about-us/media/press-releases/jp-morgan-releases-2027-long-term-capital-market-assumptions/) project 7.5% USD over 10–15 years. Removing base compression gives 6.60%. Annual foreign appreciation of 1% adds about 40 bp and another half point of real profit growth nearly closes the rest.
+
+The portfolio’s original 20/60/20 weights would yield 5.65%. Widening both tails reflects dispersion, with no directional signal from neutral evidence. The 75% threshold probability is especially fragile because the base clears 5% by only 48 bp. Scaled standalone Kelly fell from 35% to 10.13%. Maintain the strategic diversification role pending portfolio review. Single-asset Kelly ignores overlap with active holdings and the impact of reallocating to concentrated alternatives.
+
+Flat net share count costs about 53 bp in base. Holding the same cumulative valuation changes over five or fifteen years gives 4.46% or 6.18% mean-wealth CAGR. Ten years limits dependence on short-run repricing while allowing a full investment cycle. Review if annual NAV tracking differs from the index by 50 bp, the fee changes or observed net issuance exceeds 0.5% for two years. Preserve the separate S&P comparator, hurdle and position policy.
 
 #### 2026-11-23 – Explicit thesis-intact probability review (WO8 migration)
 
