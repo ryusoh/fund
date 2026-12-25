@@ -29,7 +29,7 @@ jobs:
               with:
                   python-version: '3.11'
             - name: Install dependencies
-              run: pip install yfinance httpx jsonschema
+              run: pip install yfinance httpx jsonschema requests beautifulsoup4
             - name: Run sync script
               env:
                   SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
@@ -39,6 +39,8 @@ jobs:
                   python -m scripts.analysis.risk_alerts --write --github-out /tmp/risk_alerts
                   python -m scripts.analysis.triage_brief --from-alerts-state /tmp/risk_alerts/state.json --markdown-out /tmp/risk_alerts/triage_brief.md
                   python -m scripts.agents.validate_data_schemas
+            - name: Report rate sensitivity
+              run: python -m scripts.analysis.rate_sensitivity --output data/rate_sensitivity.json --summary "$GITHUB_STEP_SUMMARY"
             - name: Commit changes
               id: autocommit
               run: |

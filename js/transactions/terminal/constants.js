@@ -50,6 +50,7 @@ export const STATS_SUBCOMMANDS = [
     'return',
     'ratio',
     'geography',
+    'rates',
     'screen',
     'lookthrough',
 ];
