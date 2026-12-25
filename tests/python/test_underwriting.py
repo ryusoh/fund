@@ -355,3 +355,78 @@ def test_blind_market_observation():
     p["rates"]["through"] = p["asOf"]
     with pytest.raises(ValueError, match="lagged"):
         u.validate(p)
+
+
+def test_parent_income_cash_and_non_sbc_trades():
+    p = plan()
+    cfg = inputs()[1]
+    before = deepcopy(p)
+    p["cashBasis"] = "parent"
+    for case in p["cases"].values():
+        for y in case["years"]:
+            y.update(minorityFraction=0.25, minorityInvestmentFraction=0.5)
+    y = p["cases"]["base"]["years"][0]
+    y.update(shareChange=-1, executionPrice=5, **{"yield": 0.15})
+    data = u.paths(p)["base"]
+    row = data[0]
+    assert row["operatingIncome"] == 30
+    assert row["minorityIncome"] == 5
+    assert row["netIncome"] == 16
+    assert row["eps"] == pytest.approx(16 / 9)
+    assert (row["ocf"], row["capex"], row["fcf"]) == (13, 1, 12)
+    assert (row["netCash"], row["flow"], row["nopatPS"]) == pytest.approx((15, 1, 15 / 9))
+    assert data[-1]["flow"] == pytest.approx(15 / 9)
+    assert v.attribute(before, p, cfg, 10)["operations"]["5"] != 0
+    assert v.attribute(p, before, cfg, 10)["operations"]["5"] != 0
+    del y["minorityInvestmentFraction"]
+    assert u.paths(p)["base"][0]["capex"] == 1.5
+    with pytest.raises(ValueError, match="invalid"):
+        y["minorityFraction"] = 1.1
+        u.paths(p)
+    del y["minorityFraction"]
+    with pytest.raises(ValueError, match="incomplete"):
+        u.paths(p)
+    del p["cashBasis"]
+    with pytest.raises(ValueError, match="opening"):
+        u.paths(p)
+    before["cases"]["bear"]["years"][0]["sbcShareChange"] = 1
+    with pytest.raises(ValueError, match="SBC"):
+        u.paths(before)
+
+
+def test_missing_disclosure_and_quarterly_regimes():
+    p = plan()
+    p["evidence"]["box"]["strength"] = "undisclosed"
+    u.validate(p)
+    cfg = inputs()[1]
+    c = controls()
+    c["history"][1]["regime"] = "boom"
+    item = dict(plan=p, price=10, valuation=u.evaluate(p, cfg, 10))
+    d = r.diagnostics(item, item, cfg, c)
+    assert "missing disclosure: box" in d["holds"]
+    h = d["history"]
+    assert h["missingHoldoutRegimes"] == ["boom"]
+    assert h["development"]["curve"]["n"] == 3
+    assert h["holdoutByRegime"]["slow"]["curve"]["n"] == 4
+    assert h["developmentByRegime"]["slow"]["curve"]["n"] == 2
+
+
+def test_parent_forecast_does_not_score_or_blend_consolidated_cash():
+    from scripts.analysis.valuation_scorecard import registration_blends, settle
+
+    forecast = dict(
+        symbol="ABC",
+        ends=["2025-12-31"],
+        observed="2025-01-01",
+        underwriting={"plan": {"cashBasis": "parent"}},
+        paths=dict(agent=[dict(revenue=100, fcf=5)], history=[dict(revenue=90, fcf=10)]),
+        calibration={f"{metric}.1.history": {"agentWeight": 0.5} for metric in ("revenue", "fcf")},
+    )
+    statement = dict(
+        end="2025-12-31", filed="2026-02-01", revenue=110, cashMargin=0.1, accession="a"
+    )
+    assert registration_blends(forecast)["blend_history"] == [{"revenue": 95}]
+    assert [s["metric"] for s in settle(forecast, statement, date(2026, 3, 1))] == ["revenue"]
+    del forecast["underwriting"]
+    assert registration_blends(forecast)["blend_history"] == [{"revenue": 95, "fcf": 7.5}]
+    assert len(settle(forecast, statement, date(2026, 3, 1))) == 2

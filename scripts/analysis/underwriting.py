@@ -76,6 +76,22 @@ def segment_sales(line: Row) -> float:
     return amount(line["units"]) * amount(line["price"])
 
 
+def parent_bridge(plan: Row, y: Row, nopat: float, net: float, wc: float, capex: float) -> Row:
+    """Allocate operating profit and investment, retaining parent-only financing."""
+    part = fraction(y["minorityFraction"])
+    invest = fraction(y.get("minorityInvestmentFraction", part))
+    need(plan.get("cashBasis") == "parent", "require parent opening balances")
+    minority = nopat * part
+    return dict(
+        minorityIncome=minority,
+        parentNopat=nopat - minority,
+        parentIncome=net - minority,
+        parentDa=y["da"] * (1 - invest),
+        parentWC=wc * (1 - invest),
+        parentCapex=capex * (1 - invest),
+    )
+
+
 def operations(plan: Row, case: Row) -> list[Row]:
     """SBC is expensed as replacement cost. No addback or duplicate SBC dilution."""
     cash = amount(plan["cash"])
@@ -98,8 +114,18 @@ def operations(plan: Row, case: Row) -> list[Row]:
         net = pretax - max(0, pretax) * tax
         wc = amount(y["deltaWC"], -math.inf)
         capex = amount(y["capex"])
-        op = nopat + y["da"] - wc - capex
-        ocf = net + y["da"] + y["sbc"] - wc
+        allocation: Row = {}
+        da = y["da"]
+        if "minorityFraction" in y:
+            allocation = parent_bridge(plan, y, nopat, net, wc, capex)
+            nopat, net = allocation["parentNopat"], allocation["parentIncome"]
+            da, wc, capex = (
+                allocation["parentDa"],
+                allocation["parentWC"],
+                allocation["parentCapex"],
+            )
+        op = nopat + da - wc - capex
+        ocf = net + da + y["sbc"] - wc
         fcf = ocf - capex
         # Model the cash equivalent of replacing SBC awards. Other issuance
         # and buybacks change shares and cash at the stated execution price.
@@ -111,6 +137,7 @@ def operations(plan: Row, case: Row) -> list[Row]:
         need(cash >= 0, "cash deficit requires explicit financing")
         out.append(
             dict(
+                **allocation,
                 year=y["year"],
                 dividendsPS=payout / shares,
                 sales=sales,
@@ -193,6 +220,17 @@ def bridge(
     )
 
 
+def validate_ownership(plan: Row) -> None:
+    years = [y for c in plan["cases"].values() for y in c["years"]]
+    if "cashBasis" in plan or any(
+        "minorityFraction" in y or "minorityInvestmentFraction" in y for y in years
+    ):
+        need(plan.get("cashBasis") == "parent", "require parent opening balances")
+        need(all("minorityFraction" in y for y in years), "incomplete minority schedule")
+    for y in years:
+        need(y.get("sbcShareChange", 0) == 0, "cash replacement precludes SBC issuance")
+
+
 def paths(plan: Row) -> dict[str, list[Row]]:
     need(plan["profile"] in PROFILES, "unsupported company type: specialist review required")
     need(set(plan["cases"]) == set(CASES), "three scenarios required")
@@ -202,6 +240,7 @@ def paths(plan: Row) -> dict[str, list[Row]]:
     )
     keys = [d["scope"] for d in plan["drivers"].values()]
     need(len(set(keys)) == len(keys) and all(keys), "overlapping market scopes")
+    validate_ownership(plan)
     result = {k: extend(operations(plan, c), c) for k, c in sorted(plan["cases"].items())}
     need(len({len(v) for v in result.values()}) == 1, "mismatched terminal years")
     return result
@@ -275,7 +314,7 @@ def validate(plan: Row) -> None:
         )
         need(
             all(item[k].strip() for k in ("locator", "reason", "countercase", "falsifier"))
-            and item["strength"] in ("direct", "proxy", "weak"),
+            and item["strength"] in ("direct", "proxy", "weak", "undisclosed"),
             "incomplete evidence",
         )
     cap = amount(plan["rates"]["marketCap"], 1e-12)
