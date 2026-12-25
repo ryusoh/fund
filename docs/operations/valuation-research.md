@@ -532,7 +532,7 @@ shares, fiscal years and decimal fractions throughout.
 - Provide version 1, author, symbol, profile, asOf, baseYear, cash, debt,
   shares and holdout start. Use hardware, semiconductor, manufacturing,
   software, platform or industrial only for compatible operating companies.
-  Route financials, resource cycles, property, loss exits and
+  Route financials, resource cycles, property, unrecoverable losses and
   complex financing to specialist review. Keep sizing on hold.
 - Use distinct driver scopes including geography, year basis, value chain,
   unit and currency. Define the launch year. For each segment forecast units
@@ -570,6 +570,32 @@ shares, fiscal years and decimal fractions throughout.
   (direct, proxy, weak or undisclosed). Quantify guidance errors across available quarters,
   serial dependence, concentration, mix and substitution. Distinguish
   judgment from disclosed facts. Explain why each material alternative lost.
+
+### Interim losses and fiscal transitions
+
+When a reported stub separates two fiscal years, put a `transition` object
+in the preparation settings. Supply its ISO `end`, `filed`, HTTPS filing
+`source` and passage `locator`. The first forecast starts after the stub.
+Use the stub closing balance sheet and exclude its flows. The historical
+control still uses the last full annual statement.
+
+An interim loss leaves P/E undefined. The remaining cash flows and exit
+net cash still determine equity. A positive exit value and positive terminal
+operating earnings remain mandatory. Reconcile the recovery and any
+discounted issuance explicitly. A cash deficit fails without funding.
+The opening operating DCF excludes financing transfers. Use the horizon
+bridge after the raise to inspect proceeds and per-share dilution.
+
+Optional plan-level `totalLossProbability` assigns unconditional probability
+to a wipeout before distributions. The three operating cases are conditional
+on survival and must still sum to one. Include `impairment` evidence.
+For dated plans, annualize the expected multiple and discount the expected
+terminal value over the actual time to the fiscal exit, including when
+wipeout risk is positive.
+A positive wipeout probability makes the geometric return −100%.
+The private check withholds Kelly because its solver excludes zero wealth.
+Both loss exits and wipeout risks require specialist review and keep sizing
+on hold. The framework does not waive any approval.
 
 ### After registration
 

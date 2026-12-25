@@ -15,6 +15,7 @@ from scripts.analysis.underwriting import (
     dated,
     elapsed,
     evaluate,
+    fraction,
     need,
     paths,
     rates,
@@ -48,7 +49,8 @@ def present(plan: Row, flat: float | None = None) -> float:
             rows[0]["flow"] -= plan["elapsedFlow"] / rows[0]["shares"]
     return float(
         sum(
-            plan["cases"][k]["prob"]
+            (1 - fraction(plan.get("totalLossProbability", 0)))
+            * plan["cases"][k]["prob"]
             * bridge([initial, *rows], [0.0, *curve], plan["cases"][k]["terminal"], 1, signed=True)[
                 "equity"
             ]
@@ -203,6 +205,8 @@ def attribute(before: Row, after: Row, config: Row, price: float) -> Row:
             if dated(after):
                 for key in ("access", "currentNetCash", "elapsedFlow", "paidDividends"):
                     work[key] = after[key]
+        if name == "probabilities":
+            work["totalLossProbability"] = after.get("totalLossProbability", 0)
         if name == "discount":
             work["rates"] = after["rates"]
         for k in CASES:
