@@ -11,7 +11,7 @@ from scripts.analysis import underwriting_review as r
 from scripts.analysis import underwriting_validation as v
 from scripts.analysis import valuation_anchors as a
 from scripts.analysis import verify_thesis as gate
-from tests.python.test_valuation_anchors import inputs, rows
+from tests.python.test_valuation_anchors import inputs, outlook, rows
 
 
 def plan():
@@ -266,6 +266,10 @@ def test_review(tmp_path, monkeypatch, capsys):
         allow_cap_edit=False,
         underwriting_run=tmp_path,
     )
+    assert gate._handle_check(args) == 2
+    assert "unresolved anchors" in capsys.readouterr().err
+    evidence["outlook"] = outlook()
+    (tmp_path / "review.json").write_text(json.dumps(data["review"]))
     assert gate._handle_check(args) == 1
     check = json.loads(capsys.readouterr().out)["underwriting"]
     assert len(check["holds"]) == 6 and "shadowHorizons" not in check

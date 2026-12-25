@@ -1,6 +1,7 @@
 import json
 from argparse import Namespace
 from datetime import date
+from unittest.mock import Mock
 
 import pytest
 
@@ -156,7 +157,122 @@ def test_verified_forecast_and_mismatch():
         a.prepare(config, settings, rows(), today)
 
 
-def test_private_workflow(tmp_path):
+def outlook():
+    return dict(
+        symbol="ABC",
+        asOf="2025-03-01",
+        sources=[
+            dict(source="https://example.org/release", date="2025-02-10", locator="Outlook"),
+            dict(source="https://example.org/call", date="2025-02-11", locator="Q&A, p. 5"),
+        ],
+        claims=[
+            dict(
+                id="chips",
+                sourceIndex=0,
+                period="FY2026",
+                metric="chip revenue",
+                unit="USD million",
+                basis="segment sales",
+                kind="indication",
+                stated=40,
+                modeled=35,
+                rationale="Customer testing pushes five million into FY2027.",
+            ),
+            dict(
+                id="eps",
+                sourceIndex=1,
+                period="FY2026",
+                metric="EPS",
+                unit="USD/share",
+                basis="adjusted",
+                kind="ambition",
+                stated=3,
+                modeled=None,
+                rationale="The forecast retains diluted GAAP earnings per share.",
+                nonComparable="Management did not disclose the stock compensation adjustment.",
+            ),
+        ],
+    )
+
+
+def gaps(item):
+    return a.outlook_gaps({"outlook": item}, "ABC", date(2025, 3, 1))
+
+
+def test_outlook_review():
+    item = outlook()
+    assert not gaps(item)
+    assert gaps(item | dict(symbol="XYZ")) == ["outlook.symbol"]
+    assert gaps(item | dict(asOf="2025-03-02")) == ["outlook.asOf"]
+    assert gaps(item | dict(asOf="2025-02-30")) == ["outlook.asOf"]
+    assert gaps(item | dict(claims=[])) == ["outlook.noGuidanceReason"]
+    reason = "Management withdrew the prior target on the call."
+    no_guide = item | dict(claims=[], noGuidanceReason=reason)
+    assert not gaps(no_guide)
+    assert gaps(no_guide | dict(sources=[])) == ["outlook.sources"]
+    assert gaps(item | dict(noGuidanceReason=reason)) == ["outlook.noGuidanceReason"]
+    assert gaps(item | dict(claims=item["claims"] * 2)) == [
+        "outlook.claim.chips",
+        "outlook.claim.eps",
+    ]
+    del item["claims"][0]["rationale"]
+    del item["claims"][1]["nonComparable"]
+    assert gaps(item) == ["outlook.claim.chips", "outlook.claim.eps"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"source": "http://example.org/earnings"},
+        {"source": "https://example.org/"},
+        {"source": "https://[invalid"},
+        {"source": "https://example.org:bad/call"},
+        {"source": "https://example.org:65537/call"},
+        {"source": "https://example.org:0/call"},
+        {"source": "https://example.org:/call"},
+        {"locator": " "},
+        {"date": "2025-03-02"},
+        {"date": None},
+    ],
+)
+def test_outlook_invalid_source(bad):
+    item = outlook()
+    item["sources"][1].update(bad)
+    assert gaps(item) == ["outlook.source.1", "outlook.claim.eps"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"stated": float("nan")},
+        {"modeled": float("inf")},
+        {"modeled": True},
+        {"stated": 10**400},
+        {"modeled": -(10**400)},
+        {"kind": "unverified"},
+        {"metric": " "},
+        {"sourceIndex": -1},
+        {"sourceIndex": 2},
+        {"sourceIndex": True},
+    ],
+)
+def test_outlook_invalid_claim(bad):
+    item = outlook()
+    item["claims"][0].update(bad)
+    assert gaps(item) == ["outlook.claim.chips"]
+
+
+def test_outlook_missing_fields():
+    item = outlook()
+    del item["claims"][1]["modeled"]
+    assert gaps(item) == ["outlook.claim.eps"]
+    del item["claims"][1]["id"]
+    assert gaps(item) == ["outlook.claim[1]"]
+    del item["claims"]
+    assert gaps(item) == ["outlook.claims"]
+
+
+def test_private_workflow(tmp_path, monkeypatch, capsys):
     today = date(2025, 3, 1)
     settings, config, proposal = inputs()
     data = tmp_path / "data" / "analysis"
@@ -186,25 +302,61 @@ def test_private_workflow(tmp_path):
     assert set(report["requiresEvidence"]) == {"rates", "probabilities", "coverage"}
     with pytest.raises(FileExistsError):
         a._run(args, tmp_path, today)
+    run = tmp_path / "ABC" / today.isoformat()
+    original = (run / "forecast.json").read_bytes()
     args.action = "review"
     proposal["path"][0]["ocf"] = 13
     file.write_text(json.dumps(proposal))
     missing = a._run(args, tmp_path, today)["unresolved"]
-    assert "revision" in missing
-    evidence.write_text(
-        json.dumps(
-            {
-                key: dict(
-                    source="https://example.org/filing",
-                    reason="The signed contract raises next year's backlog",
-                    date="2025-02-01",
-                    locator="page 17",
-                )
-                for key in missing
-            }
+    assert {"revision", "outlook"} <= set(missing)
+    reasons = {
+        key: dict(
+            source="https://example.org/filing",
+            reason="The signed contract raises next year's backlog",
+            date="2025-02-01",
+            locator="page 17",
         )
+        for key in missing
+        if key != "outlook"
+    }
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "anchors",
+            "review",
+            "--archive",
+            str(tmp_path),
+            "--input",
+            str(file),
+            "--evidence",
+            str(evidence),
+            "--symbol",
+            "ABC",
+        ],
     )
-    assert a._run(args, tmp_path, today)["reviewed"] == "ABC"
+    monkeypatch.setattr(a, "__file__", str(tmp_path / "scripts/analysis/valuation_anchors.py"))
+    clock = Mock()
+    clock.now.return_value.date.return_value = today
+    monkeypatch.setattr(a, "datetime", clock)
+    evidence.write_text(json.dumps(reasons))
+    with pytest.raises(SystemExit) as err:
+        a.main()
+    assert err.value.code == 1
+    assert json.loads(capsys.readouterr().out) == {"unresolved": ["outlook"]}
+    assert not (run / "review.json").exists()
+    for bad in ("{", '{"outlook": []}', '{"outlook": {"claims": [null]}}', '{"coverage": null}'):
+        evidence.write_text(bad)
+        with pytest.raises(SystemExit) as err:
+            a.main()
+        assert err.value.code == 2
+        captured = capsys.readouterr()
+        assert captured.err and not captured.out
+        assert not (run / "review.json").exists()
+    evidence.write_text(json.dumps(reasons | {"outlook": outlook()}))
+    a.main()
+    assert json.loads(capsys.readouterr().out)["reviewed"] == "ABC"
+    assert json.loads((run / "review.json").read_text())["evidence"]["outlook"] == outlook()
+    assert (run / "forecast.json").read_bytes() == original
     args.action = "score"
     result = a._run(args, tmp_path, date(2026, 2, 11))
     assert result["fcf.1.history"]["pairs"] == 0

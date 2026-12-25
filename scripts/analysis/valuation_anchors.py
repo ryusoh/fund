@@ -427,25 +427,109 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
     return result
 
 
+def _text(value: object, words: int = 1) -> bool:
+    return isinstance(value, str) and len(value.split()) >= words
+
+
+def _source_ok(item: Row, as_of: date) -> bool:
+    link = item.get("source")
+    if not isinstance(link, str) or re.search(r"\s", link):
+        return False
+    try:
+        url = urlparse(link)
+        if url.port == 0 or url.netloc.endswith(":"):
+            return False
+        when = date.fromisoformat(item["date"])
+    except (KeyError, ValueError, TypeError):
+        return False
+    return (
+        url.scheme == "https"
+        and bool(url.hostname and url.path.strip("/"))
+        and when <= as_of
+        and _text(item.get("locator"))
+    )
+
+
+def _claim_amount(value: object) -> bool:
+    try:
+        return number(value)
+    except OverflowError:
+        return False
+
+
+def _claim_ok(claim: Row, sources: set[int]) -> bool:
+    index = claim.get("sourceIndex")
+    if (
+        type(index) is not int
+        or index not in sources
+        or claim.get("kind") not in ("guide", "indication", "ambition")
+        or not all(_text(claim.get(k)) for k in ("period", "metric", "unit", "basis", "rationale"))
+        or not _claim_amount(claim.get("stated"))
+        or "modeled" not in claim
+    ):
+        return False
+    if claim["modeled"] is None:
+        return _text(claim.get("nonComparable"), 6)
+    return _claim_amount(claim["modeled"]) and "nonComparable" not in claim
+
+
+def _claim_gaps(claims: list[Row], sources: set[int]) -> list[str]:
+    seen: set[str] = set()
+    gaps: dict[str, None] = {}
+    for i, claim in enumerate(claims):
+        identity = claim.get("id")
+        if not isinstance(identity, str) or not identity.strip():
+            gaps[f"outlook.claim[{i}]"] = None
+            continue
+        identity = identity.strip()
+        if identity in seen or not _claim_ok(claim, sources):
+            gaps[f"outlook.claim.{identity}"] = None
+        seen.add(identity)
+    return list(gaps)
+
+
+def outlook_gaps(evidence: Row, symbol: str, today: date) -> list[str]:
+    """Identify missing or unsupported management claims in the private review."""
+    if "outlook" not in evidence:
+        return ["outlook"]
+    item = evidence["outlook"]
+    if not isinstance(item, dict):
+        raise ValueError("expected an outlook object")
+    sources = item.get("sources", [])
+    claims = item.get("claims", [])
+    for rows in (sources, claims):
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise ValueError("outlook sources and claims must be arrays of objects")
+    if item.get("symbol") != symbol:
+        return ["outlook.symbol"]
+    if item.get("asOf") != today.isoformat():
+        return ["outlook.asOf"]
+
+    if not sources:
+        return ["outlook.sources"]
+    valid = {i for i, source in enumerate(sources) if _source_ok(source, today)}
+    gaps = [f"outlook.source.{i}" for i in range(len(sources)) if i not in valid]
+    if "claims" not in item:
+        gaps.append("outlook.claims")
+    elif claims:
+        gaps.extend(_claim_gaps(claims, valid))
+        if "noGuidanceReason" in item:
+            gaps.append("outlook.noGuidanceReason")
+    elif not _text(item.get("noGuidanceReason"), 6):
+        gaps.append("outlook.noGuidanceReason")
+    return gaps
+
+
 def review(record: Row, evidence: Row, today: date) -> list[str]:
     """Require a dated, attributable explanation for each individual departure."""
     unresolved = []
     for key in record["requiresEvidence"]:
         item = evidence.get(key, {})
-        url = urlparse(str(item.get("source", "")))
-        reason = item.get("reason")
-        when = date.fromisoformat(item.get("date", "9999-12-31"))
-        if (
-            url.scheme != "https"
-            or not url.hostname
-            or url.path in ("", "/")
-            or when > today
-            or not isinstance(reason, str)
-            or len(reason.split()) < 6
-            or not item.get("locator")
-        ):
+        if not isinstance(item, dict):
+            raise ValueError(f"expected an evidence object for {key}")
+        if not _source_ok(item, today) or not _text(item.get("reason"), 6):
             unresolved.append(key)
-    return unresolved
+    return unresolved + outlook_gaps(evidence, record["symbol"], today)
 
 
 def _read(path: Path) -> Row:
