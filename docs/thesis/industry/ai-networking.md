@@ -1,8 +1,8 @@
 # AI Data Center Networking – Industry Thesis
 
 - **Domain**: Cloud & AI Data Center Interconnect Infrastructure
-- **Related Portfolios**: ANET (Arista Networks), GOOG (Google Cloud / TPU Infrastructure), NVDA (Spectrum-X / Photonics CPO), CLS (Watchlist, AI Switch/Rack ODM)
-- **As of Date**: 2026-12-14
+- **Related Portfolios**: ANET (Arista Networks), GOOG (Google Cloud / TPU Infrastructure), NVDA (Spectrum-X / Photonics CPO), CLS (Switch/Rack ODM), AVGO (custom compute and switching), MRVL (optics and silicon)
+- **As of Date**: 2026-12-25
 - **Time Horizon**: 3–7 Years
 - **Key Standards**: IEEE 802.3, Ultra Ethernet Consortium (UEC), RoCEv2, PCIe Gen 6/7
 
@@ -14,8 +14,43 @@ AI infrastructure is transitioning from compute-bound scaling to communication-b
 
 The industry is defined by two interlocking structural dynamics:
 
-1. **The Ethernet vs. InfiniBand Architectural Battle**: Hyperscalers (Meta, Microsoft, Google) reject closed, single-vendor proprietary fabrics (Nvidia InfiniBand) in favor of high-performance, open Ethernet enhanced with RoCEv2 and Ultra Ethernet Consortium (UEC) standards.
+1. **The Ethernet vs. InfiniBand Architectural Battle**: Buyers can mix proprietary scale-up fabrics with Ethernet scale-out. Spectrum-X also uses Ethernet, so protocol adoption alone does not identify the winning supplier.
 2. **Optics & Bandwidth Density Migration**: Rapid port-speed transition from 400G to 800G and 1.6T, accompanied by physical-layer disruption across DSP-based optical transceivers, Linear Pluggable Optics (LPO), and Co-Packaged Optics (CPO).
+
+### 1.1 Can the supplier forecasts coexist?
+
+Run `venv/bin/python -m scripts.analysis.ai_infrastructure` from the repository root. This dated December 25, 2026 stress test compares 2030 orders of magnitude. A conflict means the named assumptions cannot all hold together. Passing the arithmetic leaves demand, margins, funding and market definitions open. The script uses explicit estimates below and does not refresh from the dashboard.
+
+Use [Arista](../ANET.md) and [Celestica](../CLS.md) for systems, [Broadcom](../AVGO.md) for semiconductor content and custom racks, [Marvell](../MRVL.md) for alternative silicon, [NVIDIA](../NVDA.md) for the integrated platform and [Alphabet](../GOOG.md) as a buyer and TPU designer. Treat AMD as an alternative accelerator supplier. Microsoft, Amazon, Meta, Oracle, sovereign buyers and independent clouds belong on the demand side. Intermediaries can be both buyers and sellers. Count each installation once, independent of how many parties finance or rent it.
+
+**Switches.** The [Celestica Investor Day forecast, slide 32](https://celestica.gcs-web.com/static-files/eae1cdfa-c5fe-40df-84d4-fa8f145491aa#page=32) covers Ethernet systems. Exclude $34B of front-end switches, scale-across routing, optics, adapter cards, InfiniBand and NVLink from the two back-end pools. [Dell’Oro’s Q3 ranking](https://www.delloro.com/newsroom/ai-back-end-ethernet-sales-3q-2026/) provides direction, without fixing future share.
+
+| 2030 USD billions                                     | Scale-out | Scale-up |
+| ----------------------------------------------------- | --------: | -------: |
+| Ethernet equipment                                    |        84 |       55 |
+| Arista at 12% and 7%                                  |    10.080 |    3.850 |
+| Celestica estimated equivalent systems                |    18.595 |    5.505 |
+| Available to other systems assuming disjoint sales    |    55.325 |   45.645 |
+| Switch silicon as fraction of system price            |       25% |      32% |
+| Broadcom switch silicon                               |        16 |       11 |
+| Marvell switch silicon stress assumption              |         1 |        1 |
+| Maximum NVIDIA captive systems after merchant silicon |        16 |     17.5 |
+
+The binding test is the smaller of available equipment sales and equipment sales left after merchant chips. In scale-out, $17B of chips divided by 25% needs $68B of boxes. This assumes average content and no merchant switch chips inside the NVIDIA boxes. A $24B NVIDIA win needs at least 28.33% content on the remaining $60B or $2B less merchant silicon at the table’s $17B load. The bundled row below uses $16.5B, requiring 27.5% content or $1.5B less silicon. At $15B of NVIDIA wins the cushion is only $0.25B of silicon before other merchants. The dollar test permits vendor shares to change. Keeping Broadcom’s 85% merchant penetration caps captive sales at $12.6B. NVIDIA at $15B instead limits merchant penetration to 82.14%, requiring Broadcom to capture at least 92.75% of merchant silicon versus its 90% assumption. Negative captive headroom flags this separate mix tension even when the dollar test passes. Increasing Marvell to $2B turns that cushion into a $0.75B deficit. Count only incremental switch ASICs. [Marvell’s December release](https://investor.marvell.com/sec-filings/all-sec-filings/content/0001104659-26-133817/tm2630233d7_425.htm) combines several businesses. Its custom accelerators and optical DSPs cannot be assigned to this switch pool. The $1B inputs are sensitivities, not guidance.
+
+**Deployment.** Compare calendar 2030 with NVIDIA FY31 ending January 2031 and Broadcom FY30 ending around October 2030. These are approximate annual proxies, with different recognition dates and a 53-week Broadcom year. Use the [NVDA draft](https://github.com/ryusoh/fund/pull/953) for the mixed path. The other rows shock equipment mix while keeping ANET, CLS and AVGO switch claims fixed. Weights describe a shared cycle stress. They do not estimate stock correlations or independently calibrated probabilities.
+
+| State               | Weight | NVDA units M × $k | Network $B | NVDA switches out/up $B | MRVL chips out/up $B | AVGO custom $B | Other compute $B | Gross GW | Minimum CapEx $B |
+| ------------------- | -----: | ----------------: | ---------: | ----------------------: | -------------------: | -------------: | ---------------: | -------: | ---------------: |
+| Bundled             |    20% |           24 × 37 |        185 |                  24 / 8 |            0.5 / 0.5 |            170 |              100 |       36 |            2,231 |
+| Mixed               |    55% |           20 × 34 |        159 |                  15 / 4 |                1 / 1 |            207 |              120 |       30 |            1,978 |
+| Open, weaker demand |    25% |         13.5 × 29 |         86 |                   8 / 1 |                2 / 2 |            240 |              140 |    20.25 |            1,519 |
+
+The mixed case counts $680B NVIDIA compute, $140B NVIDIA networking outside back-end Ethernet switches, $207B custom hardware, $120B other compute and $139B back-end Ethernet equipment. The $140B residual is the largest unresolved networking claim. Validate it against NVLink, InfiniBand, NIC, DPU and other disclosed content before relying on it. If included in compute, subtract bundled content there. One GW of delayed installations corresponds to roughly $22.7B of compute at 1.5 kW per equivalent and $34k content. Delivery can precede commissioning.
+
+The $1,286B subtotal assumes no embedded switch overlap in custom racks. Pass `overlap` to `budget` for switches already in rack revenue. Separately pass manufacturing overlap to `Fabric.reconcile` when CLS builds a branded ANET box. Neither adjustment creates silicon demand. AVGO's $33B across and connectivity line may sit inside other equipment. Do not stack it or MRVL optics on top without a bill of materials. Google TPU demand through Broadcom and AMD through other compute are counted once. Supplier sales are not incremental customer budgets.
+
+[Alphabet’s Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) puts servers and networking at roughly 65% of technical investment. Applying that mix globally is a stress assumption. The illustrative $2.5T budget leaves $339B for omitted equipment at 65% but falls $36B short at 50%. Four-year annual capital recovery at 12% requires $423B of yearly customer contribution from this cohort before electricity, staffing and other infrastructure. Test incremental gross profit or avoided costs against that requirement. An order financed by the supplier is not independent evidence of that return. A common budget miss pressures all three systems vendors even if their relative shares move in opposite directions.
 
 ---
 
