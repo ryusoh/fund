@@ -3,7 +3,7 @@
     "name": "Arista Networks",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T15:08:27.190383+00:00",
+        "asOf": "2026-12-25T02:58:18.254345+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -24,7 +24,10 @@
             },
             "kellyScale": 0.35,
             "targetCagr": 0.12,
-            "overrides": {}
+            "overrides": {
+                "eps": 4.04,
+                "epsAsOf": "2026-12-24"
+            }
         }
     },
     "market": {
@@ -49,7 +52,7 @@
         "pegRatio": 1.43,
         "dividendYield": 0.0,
         "nextEarningsDate": "2027-02-09",
-        "consensusEpsCagr2y": 0.6262,
+        "consensusEpsCagr2y": 0.5014,
         "fcfPerShare": 3.9321,
         "sbcAdjustedFcfPerShare": 3.5305,
         "fcfConversion": 1.0559,
@@ -152,121 +155,118 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.24,
+                "epsCagr": 0.20808675,
                 "epsCagrSigma": 0.05,
-                "nearTermCagr": 0.42,
-                "nearTermYears": 2.0,
+                "nearTermCagr": 0.47724745,
+                "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.07
             },
             "valuation": {
-                "exitPe": 45.0,
+                "exitPe": 37.47429,
                 "exitPeSigma": 5.0
             },
-            "notes": "Ethernet and ESUN/XPO scale-up convert strongly in 2028+; sandbagged initial guidance beats persist near term; Arista leads branded AI Ethernet alongside scale-across DCI, classic DC, and campus/security refresh."
+            "notes": "Repeat production wins across multiple accelerators lift FY33 scale-out and Ethernet scale-up shares to 16% and 14%. On $62B sales, 44.62% GAAP operating margin allows rack pricing pressure. Require repeat deployment and EOS retention."
         },
         {
             "id": "base",
             "name": "Base – Strong but Shared AI Winner",
-            "prob": 0.55,
+            "prob": 0.6,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.15,
+                "epsCagr": 0.169538,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": 0.33,
-                "nearTermYears": 2.0,
+                "nearTermCagr": 0.40325,
+                "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
-                "exitPe": 30.0,
+                "exitPe": 31.23406,
                 "exitPeSigma": 3.5
             },
-            "notes": "Shared AI Ethernet winner with sandbag-aware near-term compounding, multi-region scale-across DCI, probability-weighted ESUN/XPO scale-up ramp, classic DC growth, and campus/cybersecurity refresh.",
+            "notes": "Fit FY27 and FY33 EPS. Commercial Ethernet racks reach $6.4B and campus $5.1B by FY33. Security influences renewals. Assume 52% scale-up and 65% campus gross margins.",
             "drivers": {
                 "revenueBuild": [
                     {
                         "id": "ai-scale-out",
-                        "label": "AI fabrics — back-end scale-out (EtherLink)",
-                        "formula": "fy2027AdjBaseB * (1 + cagr)^4",
+                        "label": "EtherLink scale-out",
+                        "formula": "fy2031B + increment2032B + increment2033B",
                         "inputs": {
-                            "fy2027AdjBaseB": 5.0,
-                            "cagr": 0.12
+                            "fy2031B": 11.52,
+                            "increment2032B": 1.44,
+                            "increment2033B": 1.44
                         },
-                        "valueB": 7.8676,
+                        "valueB": 14.4,
                         "sources": [
-                            "+7.1% uplift vs ~$4.67B (2/3 of ~$7B FY2027 AI fabrics guide; Arista 2027 Outlook p15; Q3'26 captions C1431-1455), conservative vs +10.9% 4y mean beat; fades to 12% post-2027 under Spectrum-X/ODM competition"
+                            "Two-thirds of modeled FY27 fabric revenue. Merchant silicon and bundled Ethernet limit share.",
+                            "FY33 scale-out at 12% of a projected $120B Ethernet pool. Inter-site sales excluded."
                         ]
                     },
                     {
                         "id": "ai-scale-across",
-                        "label": "AI fabrics — multi-region scale-across DCI (7800R4 / Jericho)",
-                        "formula": "fy2027AdjBaseB * (1 + cagr)^4",
+                        "label": "Multi-region DCI",
+                        "formula": "fy2031B + increment2032B + increment2033B",
                         "inputs": {
-                            "fy2027AdjBaseB": 2.6,
-                            "cagr": 0.18
+                            "fy2031B": 5.2,
+                            "increment2032B": 0.5,
+                            "increment2033B": 0.5
                         },
-                        "valueB": 5.0408,
+                        "valueB": 6.2,
                         "sources": [
-                            "+11.4% uplift vs ~$2.33B (1/3 of ~$7B FY2027 AI target; Q3'26 captions C1431-1455; combined AI FY27 $7.60B is +8.6% vs $7.0B guide); $15-20B 2030 TAM (Q2'26 call, Ullal); higher routing/EOS stickiness supports 18% post-2027 CAGR"
-                        ]
-                    },
-                    {
-                        "id": "ai-scale-up-xpo",
-                        "label": "AI fabrics — ESUN scale-up & XPO chassis ramp (2028-2031)",
-                        "formula": "scaleUpTam2031B * aristaShare",
-                        "inputs": {
-                            "scaleUpTam2031B": 50.0,
-                            "aristaShare": 0.06
-                        },
-                        "valueB": 3.0,
-                        "sources": [
-                            "Probability-weighted/margin-haircutted 2028-2031 ESUN (SU-144) + XPO liquid-cooled pluggable chassis ramp (~6% share of $50B+ scale-up switch TAM; larger upside retained in Bull)"
-                        ]
-                    },
-                    {
-                        "id": "classic-dc",
-                        "label": "Core DC front-end switching + routing adjacencies",
-                        "formula": "fy2026BaseB * (1 + cagr)^5",
-                        "inputs": {
-                            "fy2026BaseB": 6.7866,
-                            "cagr": 0.11
-                        },
-                        "valueB": 11.4358,
-                        "sources": [
-                            "FY2026 base derived: ~$13.3B fourth-raised guide (Q3'26 captions 1090-1095) - $3.5B implied AI base - $1.25B implied campus base - $1.7634B service estimate; 11% CAGR through cloud upgrades"
+                            "Remaining third of FY27 fabrics. Routing and congestion control support higher retention.",
+                            "Inter-site routing and telemetry retention. FY32 and FY33 are estimates in thesis section 4.3."
                         ]
                     },
                     {
                         "id": "campus-security",
-                        "label": "Campus, Wi-Fi, SD-WAN (VeloCloud) & cybersecurity refresh",
-                        "formula": "fy2027AdjGoalB * (1 + cagr)^4",
+                        "label": "Campus and Wi-Fi",
+                        "formula": "fy2031B + increment2032B + increment2033B",
                         "inputs": {
-                            "fy2027AdjGoalB": 2.1,
-                            "cagr": 0.16
+                            "fy2031B": 4.15,
+                            "increment2032B": 0.5,
+                            "increment2033B": 0.45
                         },
-                        "valueB": 3.8023,
+                        "valueB": 5.1,
                         "sources": [
-                            "FY2027 ~$2B campus target (Arista 2027 Outlook p15) + 5% sandbag adjustment; 16% post-2027 CAGR reflects enterprise campus, VeloCloud SD-WAN, and cybersecurity hardware refresh (AGNI, Awake NDR, MSS)"
+                            "Arista Q3 deck p16 FY27 target. Component price inflation fades.",
+                            "Scheduled campus refreshes and EOS wins. No incremental PQC box sales."
                         ]
                     },
                     {
-                        "id": "service",
-                        "label": "Services (PCS support + CloudVision subscriptions)",
-                        "formula": "fy2026EstimatedB * (1 + cagr)^5",
+                        "id": "core-services",
+                        "label": "Front-end, other routing and support",
+                        "formula": "fy2031B + increment2032B + increment2033B",
                         "inputs": {
-                            "fy2026EstimatedB": 1.7634,
-                            "cagr": 0.16
+                            "fy2031B": 14.7,
+                            "increment2032B": 1.35,
+                            "increment2033B": 1.35
                         },
-                        "valueB": 3.7037,
+                        "valueB": 17.4,
                         "sources": [
-                            "FY2026 estimate = 9M service revenue $1,295.8M + flat-Q4 assumption $467.6M (Q3'26 SEC Ex-99.1 income statement); 16% CAGR tracks faster installed-base expansion"
+                            "Residual after fabrics and campus. Includes service only once.",
+                            "Front-end and support, service counted once. FY32 and FY33 are estimates in thesis section 4.3."
+                        ]
+                    },
+                    {
+                        "id": "ai-scale-up-xpo",
+                        "label": "ESUN rack switching",
+                        "formula": "fy2031B + increment2032B + increment2033B",
+                        "inputs": {
+                            "fy2031B": 4.8,
+                            "increment2032B": 0.8,
+                            "increment2033B": 0.8
+                        },
+                        "valueB": 6.4,
+                        "sources": [
+                            "SU-144 announcement, October 7. Illustrative 2031 volume and switch content, no committed orders assumed.",
+                            "FY33 $80B Ethernet scale-up pool times 8% direct share. See section 4.3."
                         ]
                     }
                 ],
-                "derivedRevenueB": 34.8502,
-                "netMargin": 0.385,
-                "sharesM": 1285.0,
-                "derivedEps": 10.44,
-                "horizonYears": 5.0,
+                "derivedRevenueB": 49.5,
+                "netMargin": 0.388634,
+                "sharesM": 1326.0,
+                "derivedEps": 14.508,
+                "horizonYears": 7.0,
                 "falsifiers": [
                     "anet-ai-fabrics-fy26",
                     "anet-campus-fy26",
@@ -276,37 +276,40 @@
                     "anet-fy27-ai-fabrics",
                     "anet-fy27-campus",
                     "anet-fy26-sbc-fcf-conversion",
-                    "anet-esun-scaleup-pilots-2027"
+                    "anet-esun-scaleup-pilots-2027",
+                    "anet-fy27-fcf",
+                    "anet-fy28-product-gm",
+                    "anet-fy27-realization"
                 ],
-                "asOf": "2026-12-22"
+                "asOf": "2026-12-24"
             }
         },
         {
             "id": "bear",
             "name": "Bear – Capex Hangover & Competition Bite",
-            "prob": 0.25,
+            "prob": 0.2,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": 0.03,
-                "epsCagrSigma": 0.04
+                "epsCagr": 0.0466,
+                "epsCagrSigma": 0.04,
+                "nearTermCagr": 0.0601,
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.09
             },
             "valuation": {
-                "exitPe": 18.0,
+                "exitPe": 23.51961,
                 "exitPeSigma": 3.0
             },
-            "notes": "Hyperscaler capex slows after AI boom; NVDA/white-box/in-house designs take share; campus penetration disappoints; Arista becomes a slow-growing cyclical with margin compression."
+            "notes": "Customer substitution stalls fabric growth. $24B sales and 34% operating margin by FY33. Cash accumulation supports equity value."
         }
     ],
     "derived": {
-        "expectedCagr": 0.0929,
-        "expectedMultiple": 1.8625,
-        "fairValueRange": [
-            100.0,
-            130.0
-        ],
+        "expectedCagr": 0.0928,
+        "expectedMultiple": 1.8612,
+        "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0313,
-            "scaledKelly": 0.011
+            "fullKelly": 0.0851,
+            "scaledKelly": 0.0298
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
@@ -341,7 +344,7 @@
             "What do third-party share data (Dell'Oro/Crehan/IDC) show for exact Spectrum-X vs EtherLink port and revenue share percentages in 2026–2027 AI back-end builds after adjusting for Arista's deferred revenue, and how does Meta split Vera Rubin networking between Spectrum-X and EtherLink?",
             "Does the FY2026 10-K disclose a third >=10% customer (prediction anet-third-10pct-customer-fy26)?"
         ],
-        "as_of": "2026-12-22T00:00:00Z",
+        "as_of": "2026-12-24T00:00:00Z",
         "thesis_intact_probability": 0.8
     },
     "reviewed_filings": [
@@ -503,158 +506,205 @@
             "notes": "Monitors true owner-earnings cash conversion through the inventory/commitment build. Verified TTM Q3 FY2026 SBC-adjusted FCF conversion was 94.8% ($4,504.9M / $4,752.0M) and 9M 2026 alone was 89.9% ($3,413.1M / $3,796.2M)."
         },
         {
-            "id": "checkpoint:ANET:fy2027:base",
-            "claim": "FY2027 EPS >= 5.11 (base-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.75,
+            "id": "anet-fy27-fcf",
+            "claim": "FY2027 operating cash flow less cash purchases of property and equipment reaches $6.0B.",
+            "target_date": "2028-02-29",
+            "probability": 0.65,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 5.11,
+            "modeled_value": 6000000000.0,
+            "unit": "USD",
+            "notes": "Check FY2027 cash flow statement. Review acceptance delays and vendor advances on a miss."
+        },
+        {
+            "id": "anet-fy28-product-gm",
+            "claim": "FY2028 product gross margin is at least 59% on GAAP product sales and related costs.",
+            "target_date": "2029-02-28",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.59642,
+            "unit": "ratio",
+            "notes": "Reassess product pricing and service offset using FY2028 annual statements."
+        },
+        {
+            "id": "anet-fy27-realization",
+            "claim": "Reported FY2027 revenue reaches $19.46B, about 5.2% above the initial $18.5B reference.",
+            "target_date": "2028-02-29",
+            "probability": 0.5,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 19.46,
+            "unit": "USD billions",
+            "notes": "Compare reported FY2027 revenue with the calibrated estimate and initial guide separately."
+        },
+        {
+            "id": "checkpoint:ANET:fy2027:base",
+            "claim": "FY2027 EPS >= 5.67 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 5.67,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:ANET:fy2028:base",
-            "claim": "FY2028 EPS >= 6.79 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 6.63 (base-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.75,
+            "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 6.79,
+            "modeled_value": 6.63,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:ANET:fy2029:base",
-            "claim": "FY2029 EPS >= 7.81 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 7.75 (base-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.75,
+            "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 7.81,
+            "modeled_value": 7.75,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:ANET:fy2030:base",
-            "claim": "FY2030 EPS >= 8.98 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 9.07 (base-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.75,
+            "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 8.98,
+            "modeled_value": 9.07,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:ANET:fy2031:base",
-            "claim": "FY2031 EPS >= 10.33 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 10.61 (base-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.75,
+            "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.33,
+            "modeled_value": 10.61,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:ANET:fy2032:base",
-            "claim": "FY2032 EPS >= 11.88 (base-path checkpoint)",
+            "claim": "FY2032 EPS >= 12.4 (base-path checkpoint)",
             "target_date": "2032-12-31",
-            "probability": 0.75,
+            "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.88,
+            "modeled_value": 12.4,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:ANET:fy2033:base",
-            "claim": "FY2033 EPS >= 13.66 (base-path checkpoint)",
+            "claim": "FY2033 EPS >= 14.51 (base-path checkpoint)",
             "target_date": "2033-12-31",
-            "probability": 0.75,
+            "probability": 0.8,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.66,
+            "modeled_value": 14.51,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:ANET:fy2027:bull",
-            "claim": "FY2027 EPS >= 5.45 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 5.97 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 5.45,
+            "modeled_value": 5.97,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:ANET:fy2028:bull",
-            "claim": "FY2028 EPS >= 7.74 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 7.21 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 7.74,
+            "modeled_value": 7.21,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:ANET:fy2029:bull",
-            "claim": "FY2029 EPS >= 9.6 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 8.71 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 9.6,
+            "modeled_value": 8.71,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:ANET:fy2030:bull",
-            "claim": "FY2030 EPS >= 11.91 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 10.52 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.91,
+            "modeled_value": 10.52,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:ANET:fy2031:bull",
-            "claim": "FY2031 EPS >= 14.76 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 12.71 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.76,
+            "modeled_value": 12.71,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:ANET:fy2032:bull",
-            "claim": "FY2032 EPS >= 18.31 (bull-path checkpoint)",
+            "claim": "FY2032 EPS >= 15.36 (bull-path checkpoint)",
             "target_date": "2032-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 18.31,
+            "modeled_value": 15.36,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:ANET:fy2033:bull",
-            "claim": "FY2033 EPS >= 22.7 (bull-path checkpoint)",
+            "claim": "FY2033 EPS >= 18.55 (bull-path checkpoint)",
             "target_date": "2033-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 22.7,
+            "modeled_value": 18.55,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         }
     ],
     "decision_journal": [
@@ -849,6 +899,39 @@
                 "Capex digestion, Spectrum-X/ODM share pressure, or inventory bullwhip drives a cyclical slowdown toward 3% EPS growth and 18x multiple": 0.25
             },
             "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/ANET.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Recalibrate FY27 from 31 quarterly forecasts and three completed annual guides. Let the revenue uplift fade by FY30. Blend pre-generative-AI observations with cash-backed terminal values at FY33. Existing exposure exceeds policy. No trade. MRC implementation and Meta integration support retaining roughly FY26 scale-out penetration. No verified Google TPU bundle or Maia volumes. Use direct Ethernet shares without a second NVLink exclusion. Model SU-144 as a competitor for future accelerator designs. Include campus refresh share gains, haircut incremental margins and allow extra working capital.",
+            "alternatives_rejected": [
+                "Compounding quarterly errors or extending them permanently overstates the evidence. Using only historical P/E or only the 10% return model ignores valuation uncertainty.",
+                "Avoid stacking UALink over Ethernet, XPO, security and PQC on overlapping purchases. No verified year-long optics lead or committed rack volumes."
+            ],
+            "expected_outcomes": [
+                "Test FY27 cash conversion and rack qualifications before increasing exposure."
+            ],
+            "review_date": "2027-02-28",
+            "artifact_path": "docs/thesis/ANET.md"
+        },
+        {
+            "date": "2026-12-25",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Keep earnings through FY33, 20/60/20 and all limits. Correct the rolling cutoff. Price the full remaining calendar runway for each buyer. Discount five operating flows plus resale at 10%, add cash once. No trade.",
+            "alternatives_rejected": [
+                "Splunk-comparable sales CAGR of 3.78% over FY22–26 is sensitive to the start year (1.34% from FY23). It cannot establish organic EBIT. Anchor mature growth to 1.6% real plus 2% inflation, 3.6% nominal. Use 3.5% in bear. Cisco 15.63x implies 8.36% for market pricing only.",
+                "EOS workflows and historical port gains support renewal, but concentration and open alternatives bound duration. After 12/9.5/4% and 8/6.5/3.5% five-year NOPAT growth, halve excess for two more bull cycles, one base, none bear. Earlier exits credit remaining calendar growth. FY33 equity PE 37.47/31.23/23.52x versus accelerating P25 47.1x. Persistent wins could exceed this. Without extra cycles fair falls to $267.05.",
+                "FY33 bear includes $44.74 cash and assumes continued earnings growth. Bear impairment could be worse. At 31.2% exposure projected NAV loss is 13.42%, still 10.75% at 25% versus a 10% budget. At 13x bear fair is $273.98 with scaled Kelly 1.75%."
+            ],
+            "expected_outcomes": [
+                "Check same-market revenue and port share, repeat qualifications, working capital and service margins. Remove extra cycles if retention fails."
+            ],
+            "review_date": "2027-02-28",
             "artifact_path": "docs/thesis/ANET.md"
         }
     ],

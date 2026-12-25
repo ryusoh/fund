@@ -98,7 +98,7 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
     - Capex intensity is low; fabless, outsourced manufacturing.
 
 - Returns on capital:
-    - Very high ROIC: minimal physical assets, strong margins, low working capital.
+    - Very high ROIC: minimal physical assets, strong margins, material inventory funding needs.
     - Cash pile plus buybacks → capital-light compounding.
 
 - Cyclicality:
@@ -183,212 +183,251 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
 
 ### 4.1 Shared baseline assumptions
 
-- Starting EPS: forward-normalized EPS for 2025 (from market data).
-- Starting PE: current price / forward EPS.
-- Time horizon: 7 years.
-- Balance sheet / share count:
-    - Net cash, no debt.
-    - Diluted shares approximately flat in bull/base: buybacks at most offset SBC until repurchases resume (zero in 9M 2026; Q4 diluted-share guide 1.280B).
-    - No equity issuance assumed.
+FY2026E is time zero. The five-year operating forecast covers FY2027–31. Two explicit extension years take the investment horizon to FY2033. The first five fiscal periods required by the filing comparison are FY2026–30. FY2026 is almost complete. Treating it as the first full forward year understates value.
 
-- Macro / regime assumptions:
-    - Interest rates roughly stable vs today.
-    - Global AI/data-center capex grows, with normal cycles.
-    - No long-lasting global recession that permanently derails cloud/AI demand.
+[Arista Q3 financial tables, pp. 3–6](https://s21.q4cdn.com/861911615/files/doc_news/Arista-Networks-Inc--Reports-Third-Quarter-2026-Financial-Results-2026.pdf) show nine-month net income of $3.7962B. Add Q4 sales of $3.95B at 44.5% operating margin plus $110M interest, taxed at 21%. On 1,277M diluted shares this yields $4.13 GAAP. Remove the $143.3M nine-month investment gain at 21% tax to get **$4.04**. Keep SBC and amortization expensed. The printed p. 4 reconciliation in millions is 3,796.2 + 379.4 + 45.9 − 143.3 − 105.3 − 32.2 = 3,940.7 adjusted. Revisit award tax benefits at the annual print.
 
-- Macro vs company layer:
-    - Macro: AI infra capex grows high-teens to mid-20s % for several years, then slows; general DC/campus mid-single to low-double digits.
-    - Company: Arista keeps up with silicon roadmaps, maintains top-tier status with cloud titans, executes competently in campus.
+#### Guidance calibration
 
----
+Each linked cell gives prior guidance / actual revenue in USD millions, using the release's headline precision and the Q3 2026 financial table. The preceding release supplies guidance, starting with the [Q4 2018 outlook](https://www.sec.gov/Archives/edgar/data/1596532/000159653219000023/ex991earningsreleaseq418.htm). Use midpoints for ranges and the stated amount for approximate targets. Keep this quarterly series separate from the annual rolling window.
 
-### 4.2 Bull Case – “AI Ethernet Champion”
+| Fiscal year | Q1                                                                                                                                                                                                 | Q2                                                                                                                                                                                                  | Q3                                                                                                                                                                                                 | Q4                                                                                                                                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2019        | [588–598 / 595.4](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2019/Arista-Networks-Inc-Reports-First-Quarter-2019-Financial-Results/default.aspx)   | [600–610 / 608.3](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2019/Arista-Networks-Inc-Reports-Second-Quarter-2019-Financial-Results/)               | [647–657 / 654.4](https://www.arista.com/zh/company/news/press-release/8757-pr-20191031)                                                                                                           | [540–560 / 552.5](https://www.arista.com/en/company/news/press-release/10107-pr-20200213)                                                                                                                          |
+| 2020        | [522–532 / 523](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2020/Arista-Networks-Inc-Reports-First-Quarter-2020-Financial-Results/)                 | [520–540 / 540.6](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2020/Arista-Networks-Inc.-Reports-Second-Quarter-2020-Financial-Results/default.aspx)  | [570–590 / 605.4](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2020/Arista-Networks-Inc.-Reports-Third-Quarter-2020-Financial-Results/default.aspx)  | [615–635 / 648.5](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2021/Arista-Networks-Inc.-Reports-Fourth-Quarter-and-Year-End-2020-Financial-Results/)                |
+| 2021        | [630–650 / 667.6](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2021/Arista-Networks-Inc.-Reports-First-Quarter-2021-Financial-Results/)              | [675–695 / 707.3](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2021/Arista-Networks-Inc.-Reports-Second-Quarter-2021-Financial-Results/default.aspx)  | [725–745 / 748.7](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2021/Arista-Networks-Inc.-Reports-Third-Quarter-2021-Financial-Results/default.aspx)  | [775–795 / 824.5](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2022/Arista-Networks-Inc.-Reports-Fourth-Quarter-and-Year-End-2021-Financial-Results/)                |
+| 2022        | [840–860 / 877.1](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2022/Arista-Networks-Inc.-Reports-First-Quarter-2022-Financial-Results/default.aspx)  | [950–1000 / 1052](https://www.arista.com/en/company/news/press-release/15867-pr-20220801)                                                                                                           | [1025–1075 / 1177](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2022/Arista-Networks-Inc.-Reports-Third-Quarter-2022-Financial-Results/default.aspx) | [1175–1200 / 1275.6](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2023/Arista-Networks-Inc.-Reports-Fourth-Quarter-and-Year-End-2022-Financial-Results/default.aspx) |
+| 2023        | [1275–1325 / 1351](https://www.arista.com/jp/company/news/press-release/17252-pr-20230501)                                                                                                         | [1350–1400 / 1459](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2023/Arista-Networks-Inc.-Reports-Second-Quarter-2023-Financial-Results/default.aspx) | [1450–1500 / 1509](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2023/Arista-Networks-Inc.-Reports-Third-Quarter-2023-Financial-Results/default.aspx) | [1500–1550 / 1540.4](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2024/Arista-Networks-Inc.-Reports-Fourth-Quarter-and-Year-End-2023-Financial-Results/default.aspx) |
+| 2024        | [1520–1560 / 1571](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2024/Arista-Networks-Inc.-Reports-First-Quarter-2024-Financial-Results/default.aspx) | [1620–1650 / 1690](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2024/Arista-Networks-Inc.-Reports-Second-Quarter-2024-Financial-Results/default.aspx) | [1720–1750 / 1811](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2024/Arista-Networks-Inc.-Reports-Third-Quarter-2024-Financial-Results/default.aspx) | [1850–1900 / 1930](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2025/Arista-Networks-Inc.-Reports-Fourth-Quarter-and-Year-End-2024-Financial-Results/default.aspx)   |
+| 2025        | [1930–1970 / 2005](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2025/Arista-Networks-Inc--Reports-First-Quarter-2025-Financial-Results/default.aspx) | [~2100 / 2205](https://www.arista.com/en/company/news/press-release/22035-pr-20250805)                                                                                                              | [~2250 / 2308](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2025/Arista-Networks-Inc--Reports-Third-Quarter-2025-Financial-Results/)                 | [2300–2400 / 2488](https://www.arista.com/en/company/news/press-release/23416-pr-20260212)                                                                                                                         |
+| 2026        | [~2600 / 2709](https://www.arista.com/company/news/press-release/24017-pr-20260505)                                                                                                                | [~2800 / 3036](https://www.arista.com/company/news/press-release/24401-pr-20260804)                                                                                                                 | [~3300 / 3657.6](https://www.arista.com/en/company/news/press-release/25025-pr-20261103)                                                                                                           | Pending                                                                                                                                                                                                            |
+
+From Q1 2019 through Q3 2026 revenue exceeded the midpoint or point estimate 30 times in 31 quarters, including 20 above 26 upper bounds. Q1 2020 missed by 0.76%. The simple mean of actual divided by guidance less one was 3.93%, the median 3.36%. The mean was 3.51% through FY2022 and 4.38% thereafter. Common customers and shared budget cycles limit independence. This supports a forecasting bias without establishing intent.
+
+The initial annual revenue references in the ledger for FY2023–25 imply beats of 7.00%, 7.66% and 10.86%, averaging 8.51%. Exclude unfinished FY2026. Weight the quarterly mean by eight calendar cohorts and the annual mean by three complete years. This judgmental blend gives (8 × 3.9349% + 3 × 8.5078%) / 11 = 5.18%. It limits the influence of overlapping quarters and treats partial 2026 as one cohort. It is neither a count of independent trials nor a second uplift on top of the dashboard calibration. The quarterly mean alone gives $19.23B, the annual mean alone $20.07B.
+
+Apply the blended factor once to $18.50B for **$19.46B**. Relative to the unadjusted build, incremental $0.55B fabrics, $0.10B campus and $0.31B other sales require $0.16B extra working capital and $0.02B incremental CapEx. Extra revenue halves to $0.48B then $0.24B and expires in FY2030. This allows for earlier acceptance without assuming durable share gains. Bull reaches $20.5B, roughly the largest completed annual beat. Bear allows a miss.
+
+#### Annual operating model
+
+USD billions except diluted shares in millions and EPS in dollars. WC is incremental cash absorbed by working capital, including taxes. FY2026 EPS is reported-basis estimated earnings before the normalization above.
+
+| FY    | Revenue | GAAP operating margin | Net income |   EPS |    SBC | Shares |     WC |   OCF |  CapEx |   FCF | FCF less SBC/share |
+| ----- | ------: | --------------------: | ---------: | ----: | -----: | -----: | -----: | ----: | -----: | ----: | -----------------: |
+| 2026E |   13.35 |                44.45% |       5.27 |  4.13 |   .525 |   1277 |   .740 |  5.38 |    .26 |  5.12 |               3.60 |
+| 2027E |   19.46 |                44.83% |       7.28 |  5.67 | 0.7500 |   1284 | 1.0000 |  7.20 | 0.4100 |  6.79 |               4.70 |
+| 2028E |   23.88 |                44.56% |       8.96 |  6.94 | 0.9038 |   1291 | 0.7000 |  9.38 | 0.4728 |  8.91 |               6.20 |
+| 2029E |   29.16 |                44.14% |      10.94 |  8.43 | 1.0771 |   1298 | 0.7530 | 11.54 | 0.5287 | 11.02 |               7.66 |
+| 2030E |   35.28 |                43.69% |      13.22 | 10.13 | 1.2993 |   1305 | 0.8340 | 14.02 | 0.5897 | 13.43 |               9.30 |
+| 2031E |   40.37 |                43.56% |      15.28 | 11.65 | 1.4757 |   1312 | 0.6335 | 16.52 | 0.6503 | 15.87 |              10.97 |
+| 2032E |   44.96 |                43.65% |      17.26 | 13.09 | 1.6370 |   1319 | 0.5385 | 18.82 | 0.7198 | 18.10 |              12.48 |
+| 2033E |   49.50 |                43.56% |      19.24 | 14.51 | 1.7782 |   1326 | 0.5285 | 21.01 | 0.7892 | 20.22 |              13.91 |
+
+Nine-month OCF of $3.9774B includes $1.4671B of deferred revenue inflows against $962.8M of inventory builds and $440.9M of receivables growth. Q4 adds $1.476B earnings, $145.6M SBC and $29.7M depreciation/other less $250M WC. A slowdown in acceptance can strand inventory even with high RPO. The $11.4B procurement exposure overlaps planned cost of sales. Charging it again as debt would overstate leverage.
+
+Forecast OCF equals net income plus SBC and depreciation/other noncash items of $0.17/0.22/0.28/0.34/0.39/0.46/0.52B less WC use. Supplier terms and maturing inventory turns reduce that use from 16% to 11% of incremental revenue. No repeat of the nine-month $369M deferred tax add-back. Labs and validation require 1.6% of sales by FY2033. Allow 7M additional diluted shares a year. FCF less SBC is a separate replacement-cost stress. Deducting that cost from retained cash as well as modeling dilution would charge twice.
+
+#### Treasury and operating margins
+
+September cash and marketable securities of $14.36B plus Q4 FCF near $1.33B suggest roughly $15.7B. Use $15.8B as a rounded starting estimate including $0.11B of assumed other net inflows. With no nine-month repurchases, model full FCF retention, no acquisitions, no new borrowing or distributions and a 3.1% yield on opening balances. This is a transparent capital-allocation scenario with substantial uncertainty. Tax operating profit and interest at 21%.
+
+| FY   | Product GM | Service sales ($B) | Blended GM | OpEx / sales | Interest ($B) | Closing liquidity ($B) |
+| ---- | ---------: | -----------------: | ---------: | -----------: | ------------: | ---------------------: |
+| 2027 |     60.00% |               2.19 |     62.53% |        17.7% |          0.49 |                  22.59 |
+| 2028 |     59.64% |               2.63 |     62.16% |        17.6% |          0.70 |                  31.50 |
+| 2029 |     59.14% |               3.12 |     61.64% |        17.5% |          0.98 |                  42.51 |
+| 2030 |     58.62% |               3.65 |     61.09% |        17.4% |          1.32 |                  55.95 |
+| 2031 |     58.39% |               4.25 |     60.93% |        17.3% |          1.73 |                  71.81 |
+| 2032 |     58.20% |               4.90 |     60.85% |        17.2% |          2.23 |                  89.92 |
+| 2033 |     58.02% |               5.55 |     60.76% |        17.2% |          2.79 |                 110.13 |
+
+Nine-month product and service gross margins were 59.73% and 82.64%. Keep service at 82.5% and model gross profit separately on all product sales. [Management at UBS in 2025](https://stockanalysis.com/stocks/anet/transcripts/422398-ubs-s-2025-global-technology-and-ai-conference/) linked stronger campus margins to enterprise mix. [At UBS in 2026](https://stockanalysis.com/stocks/anet/transcripts/801108-30th-annual-ubs-global-technology-and-ai-conference/) management described demand for full EOS and monitoring even among customers considering a third-party NOS. The [SU-144 discussion on the Q3 call](https://stockanalysis.com/stocks/anet/transcripts/723971-q3-2026/) reaffirmed a consolidated range. None of these disclosures supplies segment margins.
+
+Use 60% FY2027 product gross margin as the reference. For a product costing $40 per $100 of reference sales, an equivalent net price of $83.33 gives 52% gross margin and $114.29 gives 65%. These price and cost relationships illustrate the assumptions. Bid data is unavailable. Use **52% for scale-up** given hyperscaler bargaining power, cooling and integration costs, with telemetry mitigating some pressure. Use **65% for campus** for smaller enterprise deals and easier patch management. Channel selling and support can absorb part of this advantage below gross profit. Both estimates are assumptions. FY2027 campus contributes $2.10B at 65%, so the other $15.17B of products must earn 59.31% to match the reference. Erode that residual alone by 20 bp annually for price pressure. Do not apply a second mix discount.
+
+FY2033 gross profit equals $6.40B × 52% + $5.10B × 65% + $32.45B × 58.11% + $5.55B × 82.5%. Relative to earning the residual margin on both categories, scale-up costs 79 bp and campus adds 71 bp of company gross margin. The result is 60.76%. Nine-month R&D, sales and administration were 12.54%, 4.77% and 1.14% of sales. Model 12%, 4.2% and 1% at exit. Operating margin is 43.56% and net margin 38.86%, including interest. A further two-point product margin loss costs $0.52 per share before treasury effects.
+
+| FY2028–33 margin sensitivity | Scale-up GM | Campus GM | FY2033 operating margin | FY2033 EPS |
+| ---------------------------- | ----------: | --------: | ----------------------: | ---------: |
+| Higher discounts             |         47% |       62% |                  42.61% |     $14.21 |
+| Base                         |         52% |       65% |                  43.56% |     $14.51 |
+| Strong software demand       |         57% |       68% |                  44.52% |     $14.81 |
+
+Keep volumes and expense ratios fixed in this test. Each additional $100M of gross profit yields $79M of earnings at a 21% tax rate before interest. Relative to original combined fabric, scale-up and campus sales of $12.05/14.53/16.90/19.40/22.05/24.65B for FY2028–33, include SBC of 3.6% within operating costs and 1.6% CapEx on added revenue. Reserve 15% of the annual change in added sales for WC.
+
+### 4.2 Bull Case – AI Ethernet champion
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.24 (2-stage: `nearTermCagr` `0.42` × `2.0y` → `0.24` fade on `7y` horizon)
-    - `valuation.exitPe`: 45
+    - `growth.epsCagr`: 0.20808675
+    - `valuation.exitPe`: 37.47429
 
-#### 4.2.1 Narrative (world description)
+This path requires repeated orders across accelerator generations and continued use of EOS for operations, fault isolation and telemetry. The §4.3 market sizes stay fixed. Arista wins more of the available spend. [At Barclays on December 10](https://www.investing.com/news/transcripts/arista-networks-at-barclays-conference-growth-stays-strong-but-eases-93CH-5080174), CTO Ken Duda described the need to demonstrate ESUN interoperability in 2027. [Maia and Raptor engineering work](https://solutions.arista.com/rack-scale-architectures-for-scale-up-and-scale-out-ai-fabrics-quotes) supplies two possible paths. Neither establishes an allocation. The upside depends on moving from trials to multiple production programs, then defending them against integrated NVIDIA systems and merchant hardware running customers' own software.
 
-- Ethernet becomes the default fabric for AI clusters.
-- Arista becomes the leading AI Ethernet vendor; AI networking is a very large share of revenue.
-- Cloud titans keep Arista as primary vendor for AI clusters; non-NVDA accelerators pair with Arista by default.
-- Classic DC networking grows well as digestion ends and Arista gains more share from Cisco.
-- Campus adoption accelerates; Arista becomes clear #2 in campus/enterprise switching.
-- Margins stay close to best-in-class, with some upside from more software.
+| FY   | Scale-out | Across | Scale-up | Campus | Other incl. service | Of which service | Total | OpEx / sales |
+| ---- | --------: | -----: | -------: | -----: | ------------------: | ---------------: | ----: | -----------: |
+| 2027 |      5.50 |   2.60 |        0 |   2.20 |               10.20 |             2.30 | 20.50 |        17.5% |
+| 2028 |      7.40 |   3.30 |     0.90 |   2.90 |               11.30 |             2.85 | 25.80 |        17.3% |
+| 2029 |      9.80 |   4.10 |     2.80 |   3.50 |               12.40 |             3.50 | 32.60 |        17.1% |
+| 2030 |     12.60 |   5.00 |     5.50 |   4.10 |               13.50 |             4.20 | 40.70 |        16.9% |
+| 2031 |     14.64 |   5.90 |     7.20 |   4.80 |               15.00 |             4.95 | 47.54 |        16.7% |
+| 2032 |     16.74 |   6.70 |     9.10 |   5.40 |               16.55 |             5.70 | 54.49 |        16.6% |
+| 2033 |     19.20 |   7.50 |    11.20 |   6.00 |               18.10 |             6.45 | 62.00 |        16.5% |
 
-#### 4.2.2 Key assumptions
+Amounts in USD billions. Count service once. Relative to the $49.50B base in FY2033, scale-out and scale-up each add $4.8B, across adds $1.3B, campus $0.9B and the remaining portfolio $0.7B.
 
-- Revenue / volume:
-    - AI networking TAM in 2030 ~60–70B; Arista share ~30%+ → ~15–21B AI networking revenue.
-    - Classic DC revenues grow high-teens %.
-    - Campus grows 25–30% CAGR, reaching multi-billion scale.
+- **Scale-out.** From a 12.25% proxy, require 15% of $84B by FY2030 and 16% of $120B by FY2033. A sustained gain of roughly three points followed by one more needs multiple customers retaining EOS across fabric upgrades. The reported quarterly two-point gain covers a broader market. It is evidence of competitive movement only. Do not add it mechanically. Across stays near 28% of out plus across, consistent with the starting mix.
+- **Scale-up.** Assume two thirds of scale-out penetration in FY2030, rising to seven eighths by FY2033 as more designs qualify. This gives 10% of $55B and 14% of $80B, equivalent to 55,000 and 112,000 racks at $100k each. A separate XPO revenue stream would double count hardware. Fall back to shared growth if silicon slips, a second customer fails to ship or repeat orders go to white boxes. Returning both Ethernet shares to base removes $9.6B in FY2033 before secondary effects.
+- **Margins.** [At Wells Fargo](https://ca.investing.com/news/stock-market-news/arista-networks-at-wells-fargo-tmt-summit-ai-campus-growth-drive-outlook-93CH-4999937) management described lower gross margin but stronger operating leverage on large accounts. Use 54% for scale-up with better integration yield than base, 65% campus, 82.5% services and 59% remaining hardware. These are estimates. OpEx including SBC falls one point of sales as volume spreads fixed engineering expense. The mix implies 61.12% gross and 44.62% operating margins in FY2033. A five-point shortfall on scale-up gross margin alone costs $560M of operating profit or $0.34 of EPS before interest.
+- **Duration.** Hold shares and margin flat after FY2033. Assume five years at 13% growth in scale-out and across, 15% scale-up, 12% campus and 8% other. The two AI switching rates roughly extend the FY2030–33 market growth rates of 12.6% and 13.3%, with faster rack adoption. Campus slows as the refresh matures. Compounding each segment gives 11.92% consolidated growth, rounded to 12% for operating profit. Fade to 8% for the next five years as open interfaces facilitate substitution, then 5.8% and 4.7% for five years each before 3.6% in perpetuity (§5.2). This replaces a 15%/10% extension that would require more gains even after the higher FY2033 share. These are scenario assumptions beyond the published industry forecast.
 
-- Margin structure:
-    - Gross margin mid-60s to high-60s.
-    - Operating margin mid-40s.
-
-- Capital allocation:
-    - Strong, steady buybacks funded by high FCF.
-    - Only small, focused acquisitions.
-
-- Optionality realized:
-    - Arista as de facto AI Ethernet standard.
-    - CloudVision/EOS subscriptions more meaningful.
-
-#### 4.2.3 Why these numbers are reasonable
-
-- AI build-out and networking intensity are very large.
-- Arista is already winning fast-port and AI share.
-- Campus is a big market; single-digit share is enough for multi-billion revenue.
-- Combined, revenue and margin assumptions support a 24% Stage-2 EPS CAGR after 42% near-term growth (matching the JSON bull scenario).
-
-#### 4.2.4 Evidence & supporting material (Bull)
-
-- Company:
-    - Upward revisions to AI revenue expectations.
-    - High-share AI design wins and strong commentary in calls and investor days.
-    - Launch of R4 family (7020R4/7280R4/7700R4/7800R4) with Jericho 3-AI/3+ and HyperPort-capable 7800R4 modular chassis, explicitly targeting large AI clusters and scale-across DC/region networking (Arista press + The Next Platform coverage, Nov 2025).
-- Industry / macro:
-    - DC/AI Ethernet TAM forecasts with strong growth.
-    - Trend of AI clusters moving from InfiniBand toward Ethernet.
-    - Growing ecosystem focus on Ethernet-based “scale-up” and “scale-across” fabrics (e.g., large two-tier Clos topologies) for 50k–100k+ GPU/XPUs clusters and cross-datacenter AI complexes.
-- Links / files:
-    - `data/analysis/ANET.evidence.jsonl`
-
----
-
-### 4.3 Base Case – “Strong but Shared AI Winner”
+### 4.3 Base Case – Shared AI growth
 
 - JSON mapping:
-    - `prob`: 0.55
-    - `growth.epsCagr`: 0.15 (2-stage: `nearTermCagr` `0.33` × `2.0y` → `0.15` fade on `7y` horizon; hits `$10.44` FY2031 driver target at Y5)
-    - `valuation.exitPe`: 30
+    - `prob`: 0.60
+    - `growth.epsCagr`: 0.169538
+    - `valuation.exitPe`: 31.23406
 
-#### 4.3.1 Narrative (world description)
+| FY    | Scale-out and inter-site | Scale-up | Campus | Front-end, other routing and service |
+| ----- | -----------------------: | -------: | -----: | -----------------------------------: |
+| 2026E |                     3.50 |        0 |   1.30 |                                 8.55 |
+| 2027E |                     7.45 |     0.00 |   2.10 |                                 9.91 |
+| 2028E |                     9.60 |     0.60 |   2.65 |                                11.03 |
+| 2029E |                    11.90 |     1.90 |   3.15 |                                12.21 |
+| 2030E |                    14.38 |     3.85 |   3.65 |                                13.40 |
+| 2031E |                    16.72 |     4.80 |   4.15 |                                14.70 |
+| 2032E |                    18.66 |     5.60 |   4.65 |                                16.05 |
+| 2033E |                    20.60 |     6.40 |   5.10 |                                17.40 |
 
-- AI networking is big and growing; share is split among Arista, NVDA, Cisco, ODMs.
-- Arista remains a top-tier player with solid share, but not a monopoly.
-- Classic DC grows modestly as cloud expands through cycles.
-- Campus grows nicely from a small base; Arista is important but not dominant.
-- Margins normalize slightly below peak but still strong.
+These are mutually exclusive estimates. [Management’s targets, slides 15–16](https://s21.q4cdn.com/861911615/files/doc_financials/2026/q3/ANET_Earnings_Presentation_Q326.pdf) imply roughly $7B AI and $2B campus in 2027. The FY2027 estimate gives $4.97B to scale-out and $2.48B to inter-site.
 
-#### 4.3.2 Key assumptions
+#### Matching the market to the revenue
 
-- Revenue / volume:
-    - AI networking TAM in 2030 ~40–50B; Arista share ~20% → ~8–10B AI revenue.
-    - Classic DC revenue grows ~10–12% CAGR.
-    - Campus grows ~15% CAGR; routing/adjacencies add incremental revenue.
+[Celestica Investor Day, slide 32, sourcing Dell’Oro](https://celestica.gcs-web.com/static-files/eae1cdfa-c5fe-40df-84d4-fa8f145491aa#page=32) shows annual data center Ethernet switch revenue. In 2026 the $44B total comprises $23B front-end, $20B scale-out and $1B scale-up. In 2030 the $173B forecast comprises $34B, $84B and $55B respectively. Scale-up is 40% of the $139B Ethernet back end. [Dell’Oro’s broader forecast](https://www.delloro.com/newsroom/ai-back-end-switch-sales-to-approach-1-trillion-over-the-next-five-years/) covers multiple protocols and quotes cumulative spending over five years. Its forecast that scale-up exceeds half by 2030 uses a different denominator. NVLink and native UALink already fall outside Ethernet. Count competition from NVIDIA Ethernet and white boxes once through direct share.
 
-- Margin structure:
-    - Gross margin ~62–64%.
-    - Operating margin low- to mid-40s.
+[Arista’s Q3 call](https://stockanalysis.com/stocks/anet/transcripts/723971-q3-2026/) put the 2026 mix near 70/30. Applying it to the $3.5B AI target gives $2.45B scale-out, or 12.25% of $20B. This proxy compares guidance to an industry forecast. Recognition timing, optics and product scope can differ. Use only in-cluster switches for scale-out. Model inter-site routing separately and count no order twice. The slide does not specify the treatment of inter-site switches. If all our inter-site sales were in scope, implied broad shares would be 17.5% in 2026 and 17.1% in 2030. Those are upper-bound comparisons only.
 
-- Capital allocation:
-    - Buybacks + R&D.
-    - Occasional small acquisitions.
+| FY    | Scale-out | Inter-site | Scale-up | Scale-out share | Scale-up share |
+| ----- | --------: | ---------: | -------: | --------------: | -------------: |
+| 2026E |      2.45 |       1.05 |        0 |          12.25% |             0% |
+| 2027E |      4.97 |       2.48 |        0 |               — |              — |
+| 2028E |      6.50 |       3.10 |     0.60 |               — |              — |
+| 2029E |      8.20 |       3.70 |     1.90 |               — |              — |
+| 2030E |     10.08 |       4.30 |     3.85 |             12% |             7% |
+| 2031E |     11.52 |       5.20 |     4.80 |             12% |              — |
+| 2032E |     12.96 |       5.70 |     5.60 |             12% |              — |
+| 2033E |     14.40 |       6.20 |     6.40 |             12% |             8% |
 
-#### 4.3.2a Driver-based revenue build (Option A FY2031 re-anchor, 2026-12-22)
+#### What the partnerships establish
 
-Machine-readable version lives in `data/analysis/ANET.json` base-scenario `drivers`
-(survives nightly sync per WO-4a). FY2026 → FY2031 (`horizonYears: 5.0`), six legs
-incorporating modest guidance-sandbag adjustments, scale-across DCI, probability-weighted
-ESUN/XPO scale-up, and campus/cybersecurity refresh:
+[OpenAI’s MRC paper, p. 2](https://cdn.openai.com/pdf/resilient-ai-supercomputer-networking-using-mrc-and-srv6.pdf#page=2) identifies Arista’s role in implementing SRv6 in EOS on Tomahawk 5. It also describes competing NVIDIA implementations. The NIC handles multipath transport. [OpenAI’s production deployments](https://openai.com/index/mrc-supercomputer-networking/) validate the architecture, while supplier allocations remain undisclosed. [Arista’s partner statements](https://solutions.arista.com/rack-scale-architectures-for-scale-up-and-scale-out-ai-fabrics-quotes) tie Meta to 102.4T scale-out and AMD to Pensando NIC integration. These provide evidence of access to multiple designs, with potential price pressure from open interfaces.
 
-| Driver                                 | Formula               | Inputs           | FY2031 value | Source                                                                                                    |
-| -------------------------------------- | --------------------- | ---------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
-| AI fabrics — scale-out (EtherLink)     | Adj FY27 base × 1.12⁴ | $5.0B × 1.12⁴    | **$7.9B**    | +7.1% vs ~$4.67B (2/3 of ~$7B FY27 AI guide); Spectrum-X/ODM ceiling post-2027                            |
-| AI fabrics — scale-across DCI (7800R4) | Adj FY27 base × 1.18⁴ | $2.6B × 1.18⁴    | **$5.0B**    | +11.4% vs ~$2.33B (1/3 of ~$7B; combined $7.60B = +8.6% vs guide); $15–20B 2030 TAM                       |
-| AI fabrics — ESUN scale-up & XPO       | 2031 TAM × share      | $50B × 6%        | **$3.0B**    | Probability-weighted/margin-haircutted 2028–2031 ESUN (`SU-144`) + XPO ramp; larger upside kept in Bull   |
-| Core DC front-end + routing            | FY26 residual × 1.11⁵ | $6.7866B × 1.11⁵ | **$11.4B**   | FY26 residual: ~$13.3B fourth-raised guide − $3.5B AI − $1.25B campus − $1.7634B service estimate         |
-| Campus, Wi-Fi, SD-WAN & cybersecurity  | Adj FY27 goal × 1.16⁴ | $2.1B × 1.16⁴    | **$3.8B**    | FY2027 ~$2B campus target (+5% sandbag) + VeloCloud SD-WAN & cybersecurity refresh (`AGNI`/`Awake`/`MSS`) |
-| Services (PCS + CloudVision)           | FY26 estimate × 1.16⁵ | $1.7634B × 1.16⁵ | **$3.7B**    | 9M'26 actual $1,295.8M + flat-Q4 assumption $467.6M (Q3 SEC Ex-99.1); tracks faster installed-base growth |
+For scale-out, hold the 12.25% proxy approximately flat at 12% instead of assuming erosion to 11%. Engineering participation and the recent two-point back-end share gain make retention plausible. The gain covers the wider back end, so do not add it to the proxy. Keep FY2027 fixed. FY2028–30 scale-out sales rise by $0.20/0.50/0.84B over the preceding path, requiring 26.6% annual growth from FY2027. The $84B industry forecast requires 43.2% from 2026, including the initial ramp. Add $12B annually to that market after 2030, reaching an assumed $120B in FY2033. A sustained loss of adoption or price realization would favor the prior path. Require volume or allocation evidence before modeling gains beyond the starting proxy.
 
-- **Derived**: revenue **$34.850B** (FY2031) × net margin **38.5%** ÷ **1,285M** diluted shares = **EPS ~$10.44**.
-- **Reconciliation**: Matches the Base 2-stage path (`33.0% × 2y → 15.0%` fade) at `horizonYears = 5.0` (`$10.33` checkpoint, `+1.1%` drift at `$3.84` EPS; FY+1 Street `$6.07` vs Base Y2 `$6.79`, `-10.7%` — `SCENARIO_CONSENSUS_GAP: PASS`).
-- **Falsification drivers** (registered as dated predictions, swept by `prediction_sweeper.py`): `anet-ai-fabrics-fy26` (≥$3.5B), `anet-campus-fy26` (≥$1.25B), `anet-fy26-revenue-guide` (≥$12.6B), `anet-third-10pct-customer-fy26`, `anet-fy27-revenue-guide` (≥$18.5B), `anet-fy27-ai-fabrics` (≥$7B), `anet-fy27-campus` (≥$2B), `anet-fy26-sbc-fcf-conversion` (≥80% SBC-adjusted FCF / GAAP NI), and `anet-esun-scaleup-pilots-2027`.
-- **Scale-up Ethernet (ESUN / XPO):** Base carries only a modest, probability-weighted **$3.0B** FY2031 leg (~6% of a `$50B+` switch TAM) reflecting 2028–2031 production ramp via `Etherlink SU-144`and the Arista-led XPO MSA; outsized share or margin capture remains in **Bull** until H2 2027 pilots convert (`anet-esun-scaleup-pilots-2027`).
-- **Network security (`AGNI`, `Awake NDR`, `MSS`, `VeloCloud` SD-WAN)** stays embedded in `campus-security` + `service` (no standalone security revenue disclosure; acts as moat/refresh catalyst against Cisco/HPE, with post-Broadcom VeloCloud MSP contract integration as a watch item).
+**Google TPU bundle check, December 24.** [Alphabet’s Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) confirms that TPU systems include networking. [Broadcom’s April disclosure, p. 2](https://investors.broadcom.com/static-files/c906d370-921b-4bc2-bb7b-57877dfcf1ae#page=2) covers component supply. [Anthropic’s agreement](https://www.anthropic.com/news/google-broadcom-partnership-compute) concerns capacity beginning in 2027. [Arista’s MRC paper, p. 3](https://www.arista.com/assets/data/pdf/Whitepapers/MRC-Whitepaper.pdf#page=3) lists the 7060XE7 as a supported platform. None establishes a 7060XE switch bundle, unit content or Arista allocation. Assign zero incremental TPU bundle revenue. Reopen on a named bill of materials, supplier confirmation or attributable orders. Count only volume beyond existing share assumptions. [Anthropic’s separate work with Arista](https://www.arista.com/company/news/press-release/25025-pr-20261103) relates to software security.
 
-#### 4.3.3 Why these numbers are reasonable
+[Dell’Oro’s Q3 ranking](https://www.delloro.com/newsroom/ai-back-end-ethernet-sales-3q-2026/) puts Arista third, gaining two points despite deferrals. NVIDIA bundles Spectrum-X with accelerators. Celestica lets large buyers pair merchant silicon with their own NOS. Both can win Ethernet ports. EOS saves engineering effort across heterogeneous estates, while hyperscalers can amortize an internal stack across millions of ports. FY2025’s two largest end customers represented 42% together. Losing half of the larger account at a similar mix would cost 13% of sales before operating leverage.
 
-- Anchored to verified operating history: pre-AI FY2016–FY2022 XBRL CAGR was **25.4% rev / 39.4% NI**, and FY2023–FY2026E initial revenue guides beat by **+7.0% to +18.4%**.
-- Matches a balanced “shared AI winner” path: modest sandbagging credit near term, scale-across compounding faster than scale-out, small probability-weighted ESUN/XPO ramp, and campus/cybersecurity refresh.
-- Yields **33.0% near-term** fading to **15.0% Stage-2 EPS CAGR** (matching the JSON base scenario and **`30.0x` exit P/E**, inside the H-model **`20.8x–34.7x`** band at verified ~95% owner-FCF conversion, below the 10-year `~37–41x` historical median).
+#### Which scale-up sales can Arista win?
 
-#### 4.3.4 Evidence & supporting material (Base)
+[Etherlink SU-144](https://www.arista.com/en/company/news/press-release/24818-pr-20261007) competes with NVLink for future rack designs. Existing NVLink systems do not become switch orders. [Marvell’s Q3 FY2027 call](https://stockanalysis.com/stocks/mrvl/transcripts/740045-q3-2027/) describes moving customers toward UALink over Ethernet. That broadens the potential Ethernet market. SU-144 interoperability and customer awards remain unverified. [Arista at UBS](https://www.investing.com/news/transcripts/arista-networks-at-ubs-tech-conference-ai-growth-plan-stays-bold-93CH-5059355) targeted second-half 2027 silicon before trials. Allow $0.60B in FY2028 and $1.90B in FY2029, equivalent to 6,000 and 19,000 racks at an assumed $100k of switching per rack. A year of slippage removes $600M from FY2028 and about $0.13 of EPS before any cost of idle capacity.
 
-- Company:
-    - Current guidance and revenue mix.
-    - AI and campus targets.
-- Industry / macro:
-    - DC/AI networking forecasts with multiple strong vendors.
-- Links / files:
-    - `data/analysis/ANET.evidence.jsonl`
+Microsoft identifies Maia scale-up co-design, d-Matrix describes a 128-XPU Raptor ESUN design and Broadcom confirms ESUN collaboration in the partner statements above. These reduce the risk of having no eligible designs. Neither purchase volumes nor repeat deployments are disclosed. [Celestica’s qualified Helios switch](https://cls.celestica.com/hardware-platforms/ds6010/) shows that competing suppliers can qualify early. Retain 7% in FY2030. As a check, 60% of spending reaching qualification times 12% penetration within that subset gives 7.2%. This is a judgment about timing, independent of the number of partners. The $3.85B target needs 38,500 rack equivalents. At 4% sales would be $2.20B, at parity $6.60B. Reassess on silicon timing, actual Maia and Raptor shipments and repeat orders. Keep UALink over Ethernet and ESUN inside one market.
 
----
+Extend scale-up spending to an assumed $80B by FY2033. A broader set of qualified designs supports two thirds of scale-out penetration, or 8%. The bull needs $11.2B or 14%, approaching the bull scale-out share of 16%. [Arista’s XPO initiative](https://www.arista.com/en/company/news/press-release/23697-pr-20260311) gives it early experience integrating liquid cooling and dense optics. EOS telemetry and a choice of NOS can help qualification. Copper links need no XPO, the standard is open and a one-year shipping lead remains unverified. Count each switch once. Require production qualification in 2028 and a second customer before underwriting the bull. If deployments slip, revisit the spending curve and share separately.
 
-### 4.4 Bear Case – “Capex Hangover & Competition Bite”
+#### Campus refresh and security
+
+[Arista’s CFO at Citi](https://www.investing.com/news/transcripts/arista-at-citis-2026-global-tmt-conference-ai-growth-stays-strong-93CH-4896672) described roughly 5% share, $1.25B of campus sales targeted for FY2026 and five to nine years between upgrades. These imply a rough $25B starting pool if the definitions align. Grow it 5% nominally per year, far below the [18% Q3 switch price jump](https://www.delloro.com/newsroom/campus-switch-market-record-revenue-2027/). The calibrated $2.10B FY2027 implies 8% share. Assume roughly one point of share gain a year through 2030 and slower gains thereafter. $3.65B in FY2030 and $5.10B in FY2033 require 12.0% and 14.5%. The former $4.50B assumed 12.8% share of the same FY2033 market. An additional 1.7 percentage points on $35.2B explains the $600M revision. Holding share at 8% gives just $2.81B in FY2033. Check reported campus sales against $2.65B in FY2028 and separate price effects from new accounts.
+
+Security concerns around AI-enabled threats make patching a dispersed fleet more important. One EOS across sites can help win replacements during scheduled refreshes. [Arista’s post-quantum readiness guide, p. 1](https://www.arista.com/assets/data/pdf/Arista-PQC-Readiness.pdf) says EOS and CloudVision software upgrades can deliver CNSA 2.0 compliance. No forced universal hardware swap, separate security revenue or second service uplift is assumed. Revisit if customers disclose hardware retirements or separate paid subscriptions.
+
+Scale-up reaches 56,000 then 64,000 equivalent racks in FY2032–33. Campus adds $0.50B then $0.45B. Other hardware and services add $0.70B and $0.65B each year, respectively.
+
+FY2027 sales grow 45.7%. Management's 49% adjusted operating target less 3.85 points of SBC and roughly 0.32 points of amortization implies 44.83% GAAP. The engine fits FY2027 and FY2033 in base and bull. Base EPS grows 40.325% then 16.9538% for six years. Calendar checkpoints smooth the ramp ($6.63 in FY2028 versus $6.94 in the operating build). Bull fits 47.724745% then 20.808675% over six years. Its FY2029/30/31 smoothed checkpoints of $8.71/$10.52/$12.71 differ from the direct operating values of $9.55/$11.92/$14.06 used at sale. Bear retains the two-year 6.01% rate followed by 4.66% as customer substitution can interrupt execution.
+
+### 4.4 Bear Case – Acceptance delays and share loss
 
 - JSON mapping:
-    - `prob`: 0.25
-    - `growth.epsCagr`: 0.03
-    - `valuation.exitPe`: 18
+    - `prob`: 0.20
+    - `growth.epsCagr`: 0.0466
+    - `valuation.exitPe`: 23.51961
 
-#### 4.4.1 Narrative (world description)
+Customer substitution cuts operating margin to 34%. FY2031 fabrics of $7B and other sales of $15B grow by $1B annually in other sales alone, with no scale-up wins. The cash balance cushions this scenario. Major inventory losses or capital destruction could produce a lower floor.
 
-- Hyperscaler capex slows sharply after an AI boom; multi-year digestion.
-- NVDA Spectrum-X, white-box switches, and in-house designs take meaningful share in AI and classic DC.
-- Campus penetration disappoints.
-- Arista is still profitable but looks more like a mature cyclical.
+#### Extension years in the tails
 
-#### 4.4.2 Key assumptions
+USD billions except EPS and shares in millions. For reproducibility, §4.2 supplies the annual bull segments and cost structure. Bear sales are 16.5/17.5/18.8/20.4 at 44/39/36/35% on 1,290/1,305/1,320/1,330M shares. Use the same yield and taxes throughout. Bull cash flow adds 1.2% of sales to earnings after investment, versus base 2.0% in FY2033, allowing faster deployment to absorb more working capital. Bear deducts 1% for slower inventory turns.
 
-- Revenue / volume:
-    - AI networking TAM grows, but Arista’s share stagnates or declines into low/mid-teens.
-    - Classic DC revenues are flat to low-single-digit growth, with occasional declines.
-    - Campus remains sub-scale.
+| Case | FY   | Sales | Operating margin | Shares |   EPS |   FCF | Closing liquidity |
+| ---- | ---- | ----: | ---------------: | -----: | ----: | ----: | ----------------: |
+| Bull | 2027 | 20.50 |           44.78% |   1280 |  5.97 |  7.89 |             23.69 |
+| Bull | 2028 | 25.80 |           44.80% |   1285 |  7.56 | 10.02 |             33.71 |
+| Bull | 2029 | 32.60 |           44.64% |   1290 |  9.55 | 12.71 |             46.42 |
+| Bull | 2030 | 40.70 |           44.45% |   1295 | 11.92 | 15.92 |             62.34 |
+| Bull | 2031 | 47.54 |           44.60% |   1300 | 14.06 | 18.85 |             81.18 |
+| Bull | 2032 | 54.49 |           44.62% |   1307 | 16.22 | 21.85 |            103.03 |
+| Bull | 2033 | 62.00 |           44.62% |   1314 | 18.55 | 25.12 |            128.15 |
+| Bear | 2031 |    22 |              34% |   1340 |  5.13 |  6.66 |             46.25 |
+| Bear | 2032 |    23 |              34% |   1350 |  5.42 |  7.08 |             53.33 |
+| Bear | 2033 |    24 |              34% |   1360 |  5.70 |  7.51 |             60.84 |
 
-- Margin structure:
-    - Gross margin high-50s to about 60%.
-    - Operating margin mid-30s.
+#### Probability and terminal economics
 
-- Capital allocation:
-    - Slower buybacks; focus on preserving cash and R&D.
+The outside evidence supports a shared market. [Ethernet took about two-thirds of Q1 AI cluster switch sales](https://www.delloro.com/newsroom/ethernet-extends-lead-in-ai-scale-out-networks-despite-strong-infiniband-rebound/) and two rivals still led in Q3. Three completed annual beats and the quarterly record support execution but cannot estimate a seven-year win rate. Center 60% on shared growth and split residual uncertainty equally. Reduce the former 25% bear weight given adoption and order visibility. Reserve the bull for simultaneous rack qualification and durable pricing. These are judgmental probabilities. Margin loss sits inside the scenarios. No additional concentration haircut applies to the discount rate.
 
-#### 4.4.3 Why these numbers are reasonable
+[Cisco FY2026](https://newsroom.cisco.com/c/r/newsroom/en/us/a/y2026/m08/cisco-reports-fourth-quarter-earnings.html) earned 24.3% GAAP operating margin versus 34.8% adjusted. The modeled margins still require substantial differentiation. For the perpetual-growth DCF cross-check, value operating profit after tax (NOPAT) independently of treasury. For each year after FY2033, grow NOPAT and deduct reinvestment equal to that year's NOPAT times growth divided by incremental ROIC. Discount at 10% (4% nominal plus 6% equity risk). For ten years assume 130% incremental ROIC, below the FY2033 operating proxy of about 192% ($1.53B additional NOPAT on $0.80B incremental WC and net CapEx). From FY2044 use the mature capital returns in §5.2 even during the remaining fade, then a Gordon terminal value.
 
-- Networking history includes long capex hangovers and price wars.
-- Customer concentration makes share loss from a few large decisions hurt.
-- EPS CAGR around 3% (matching the JSON bear scenario) reflects sluggish revenue and margin compression in a cyclical digestion.
+| Case | FY34–38 | FY39–43 | FY44–48 | FY49–53 | Perpetual | FY33 EV/NOPAT | FY33 equity P/E |
+| ---- | ------: | ------: | ------: | ------: | --------: | ------------: | --------------: |
+| Bull |     12% |      8% |    5.8% |    4.7% |      3.6% |         26.68 |           29.17 |
+| Base |    9.5% |    6.5% |   5.05% |    3.6% |      3.6% |         22.12 |           25.31 |
+| Bear |      4% |    3.5% |    3.5% |    3.5% |      3.5% |         15.35 |           20.62 |
 
-#### 4.4.4 Evidence & supporting material (Bear)
+Base growth remains near the FY2033 sales pace for one refresh cycle, then fades as penetration saturates. Bull retains its higher rack penetration as adoption expands. Bear converges to nominal economic growth. Convert to equity P/E by adding closing liquidity to the operating valuation and dividing by net income including interest. Base is (22.115 × $17.035B + $110.13B) / $19.237B. Cash is counted once. A large unproductive cash balance is the biggest capital-allocation sensitivity. Exit assumes all accumulated cash is accessible to owners.
 
-- Company:
-    - Signals of weaker bookings, price pressure, or share loss.
-- Industry / macro:
-    - Rapid NVDA/ODM share gains, DC capex slowdown.
-- Links / files:
-    - `data/analysis/ANET.evidence.jsonl`
-    - §8.1 below (archived 2026-10-28 red-team pass and 2026-11-04 Q3 reconciliation)
-    - `docs/research/tickers/anet-deep-research-2026-10.md`
-    - `docs/research/tickers/anet-q3-2026-deep-research.md`
+#### Pre-AI quarterly pricing test (historical diagnostic)
 
-#### 4.4.5 Tail risks beyond modeled Bear
+Use all 28 March, June, September and December [split-adjusted closes](https://www.digrin.com/stocks/detail/ANET/price) in 2016–22. Divide by trailing diluted GAAP EPS from [Arista filings](https://www.sec.gov/edgar/browse/?CIK=1596532) in the filing-dated ANET history. The available column uses the last filing by the close. The matched column uses earnings through the quarter just ended, published later. Only the matched series has the same denominator as a modeled fiscal close divided by that fiscal year's EPS. Never use contemporaneous matched earnings as known inputs.
 
-- Major EOS security or stability event requiring recalls or mass replacements.
-- Regulatory or geopolitical events that disrupt manufacturing or customer operations.
-- Structural shift to alternative fabrics that make Ethernet less relevant for AI.
+Keep SBC. Approximate each discrete adjustment in dollars per share by dividing USD millions by 1,280M split-adjusted diluted shares, then carry it for four trailing windows from the affected period. Use the filing date for the available series. [FY18 reconciliation](https://www.sec.gov/Archives/edgar/data/1596532/000159653219000023/ex991earningsreleaseq418.htm) gives Q4 2017 +51.812, Q2 2018 +405 × 79% for the settlement at an assumed 21% tax rate, and Q4 2018 −12.632. [FY19 reconciliation](https://www.sec.gov/Archives/edgar/data/1596532/000159653220000019/ex991q419-earningsrele.htm) gives Q2 2019 +9.781 for Altera and Q4 2019 −85.819 for the IP transfer. FY18 reported EPS of $4.06 before the two four-for-one splits implies about 51.9× at $13.17, correcting the prior vendor figure of 54.2×.
+
+Each cell lists Q1 through Q4. Start the available series with FY15 EPS of $0.1044. Each subsequent available denominator is the prior quarter's matched EPS. Round only for display.
+
+| FY   | Close ($)                     | Matched normalized EPS ($)        | Available P/E             | Matched P/E               |
+| ---- | ----------------------------- | --------------------------------- | ------------------------- | ------------------------- |
+| 2016 | 3.94 / 4.02 / 5.32 / 6.05     | 0.1131 / 0.1256 / 0.1444 / 0.1562 | 37.7 / 35.5 / 42.4 / 41.9 | 34.8 / 32.0 / 36.8 / 38.7 |
+| 2017 | 8.27 / 9.36 / 11.85 / 14.72   | 0.1931 / 0.2413 / 0.3031 / 0.3749 | 52.9 / 48.5 / 49.1 / 48.6 | 42.8 / 38.8 / 39.1 / 39.3 |
+| 2018 | 15.96 / 16.09 / 16.62 / 13.17 | 0.4199 / 0.4679 / 0.4929 / 0.4938 | 42.6 / 38.3 / 35.5 / 26.7 | 38.0 / 34.4 / 33.7 / 26.7 |
+| 2019 | 19.65 / 16.23 / 14.93 / 12.71 | 0.5363 / 0.5603 / 0.5909 / 0.6050 | 39.8 / 30.3 / 26.6 / 21.5 | 36.6 / 29.0 / 25.3 / 21.0 |
+| 2020 | 12.66 / 13.13 / 12.93 / 18.16 | 0.5587 / 0.5199 / 0.4911 / 0.4994 | 20.9 / 23.5 / 24.9 / 37.0 | 22.7 / 25.3 / 26.3 / 36.4 |
+| 2021 | 18.87 / 22.64 / 21.48 / 35.94 | 0.5331 / 0.5725 / 0.6156 / 0.6575 | 37.8 / 42.5 / 37.5 / 58.4 | 35.4 / 39.5 / 34.9 / 54.7 |
+| 2022 | 34.74 / 23.44 / 28.22 / 30.34 | 0.7281 / 0.8119 / 0.9163 / 1.0675 | 52.8 / 32.2 / 34.8 / 33.1 | 47.7 / 28.9 / 30.8 / 28.4 |
+
+The median available multiple falls from 42.13× reported to 37.63× normalized. Matched normalized P10/P25/P50/P75 are 25.26/28.76/34.86/38.75×. Omitting any one calendar year leaves a 34.1–35.1× median. Four adjacent observations share much of the same earnings. Seven calendar years include one pronounced cloud slowdown.
+
+**Growth and visibility.** Use the lower of next-year EPS growth and two-year EPS CAGR. This limits credit for an initial surge that fades. Among the 20 observations with both years completed by FY22, growth below 10%, 10–20% and at least 20% corresponds to median matched P/Es of 27.82×, 31.63× and 37.79× (8, 2 and 10 observations). These are retrospective outcomes. The middle group is too small for a precise regression.
+
+Use a coarse rule. Assign 0%, 5%, 15% and 25% growth to percentiles 10, 25, 50 and 75. The positive knots represent low, medium and rapid growth. Reserve the lower tail for stagnation. Interpolate the percentile linearly, clip outside the knots, then take the empirical quantile by linear interpolation at index (N − 1) × percentile expressed as a fraction. Round the final P/E to a whole turn. These knots are judgments informed by the sample. They do not estimate a universal growth premium.
+
+**Walk-forward check.** At each 2019–22 close use the previously published current-quarter revenue outlook midpoint divided by prior-year same-quarter sales less one as a public growth proxy. See the guidance table above. FY18 comparables are $472.5/519.8/563.3/595.7M. This tests the ranking rule using an observable signal. Archived two-year EPS expectations were unavailable. Revenue guidance can differ from sustainable EPS growth, especially during margin changes.
+
+Rebuild the distribution each quarter from 2016 onward. Use prior closes for available P/E and through two quarters earlier for matched P/E, excluding results still unreported. Compare unrounded predictions to that quarter's multiple against an expanding median with the same cutoff. Mean absolute errors in P/E turns follow.
+
+| Test           |   N | Available rule | Available median | Matched rule | Matched median |
+| -------------- | --: | -------------: | ---------------: | -----------: | -------------: |
+| 2019–22        |  16 |           7.24 |             9.23 |         6.39 |           7.99 |
+| 2021–22 subset |   8 |           8.02 |             6.79 |         7.55 |           7.00 |
+| 2022 subset    |   4 |           9.48 |             7.07 |         9.39 |           7.60 |
+
+The rule overpredicted matched P/E by 2.28 turns on average. The improvement depends on the slowdown. In 2022 accelerating guidance coexisted with multiple compression. A separate test using only prior matched medians for the same guidance bracket (negative, 0–20%, ≥20%, fallback to all eligible quarters) scored 7.96× over 16 quarters. A rule calibrated directly on subsequent one-year EPS buckets scored 8.72× using the same guidance proxy and only fully reported training outcomes. These comparisons are exploratory, with choices evaluated on the same sample. There is no independent holdout, no reconstruction of historical analyst consensus and no demonstrated trading advantage. Keep the rank rule as a historical diagnostic. Section 5.2 determines the active exits.
 
 ---
 
 ## 5. Quantitative Summary & Model Check
 
 - Expected annualized return (CAGR): live value in `derived.expectedCagr` (`data/analysis/ANET.json`, auto-recomputed by `sync_configs` from refreshed price, EPS and scenario parameters).
-- Expected exit multiple: ~30.0x probability-weighted across 45x / 30x / 18x (a function of scenario parameters only — does not drift with price; the 7-year expected price multiple lives in `derived.expectedMultiple`)
-- Fair value range today: ~100–130 USD per share (historical thesis band; live `V_buy` / `V_fair` are computed dynamically by the engine in `belief_gap.py` and the analysis lab)
-
+- Use the current hurdle and benchmark values from the belief gap report.
 - Kelly outputs:
     - Full Kelly weight: live value in `derived.kelly.fullKelly`.
     - Scaled Kelly weight (× kellyScale = 0.35): live value in `derived.kelly.scaledKelly`.
@@ -400,8 +439,108 @@ ESUN/XPO scale-up, and campus/cybersecurity refresh:
 
 - Commentary:
     - Compare the live `derived.expectedCagr` against the 6.5% benchmark and 12% hurdle after every market-data refresh; do not carry a pre-earnings expected return forward after new actuals.
-    - Upside depends on some combination of: (a) the bull outcome (“AI Ethernet champion”) being realised or getting repriced sooner, and/or (b) the market sustaining a structurally higher exit multiple than the probability-weighted ~30.0x we are using here.
-    - Downside in the bear case remains meaningful (slower growth plus multiple compression toward ~18x); going materially above live scaled-Kelly sizing is a discretionary conviction call rather than what the math alone recommends.
+    - Test both the market exit and operating value. Higher ratings require sustained earnings growth and repeated qualifications.
+    - The bear multiple depends on customer retention. The downside stresses in §8.2 exceed the portfolio loss budget.
+
+### 5.2 What earnings can a buyer still see at exit?
+
+Compare fiscal closes in 2029, 2030, 2031 and 2033 from the same FY2026 starting point. Use the annual operating estimates in §4, including the annual sales, margins, share counts and retained cash for both tails. The dashboard's generic horizon sensitivity holds exit multiples fixed and smooths intermediate EPS. Here both earnings and multiples depend on the sale date. Keep seven years as the configured holding period. These are alternative exits on the same paths.
+
+[Management’s Q3 discussion of visibility](https://stockanalysis.com/stocks/anet/transcripts/723971-q3-2026/) distinguishes two quarters of order visibility from several years of design work. [Maia and Raptor](https://solutions.arista.com/rack-scale-architectures-for-scale-up-and-scale-out-ai-fabrics-quotes) support engineering access. Purchase volumes remain uncertain. The following assumes a buyer observes the stated scenario through the sale date. Future cash flows are conditional estimates. No contract covers the modeled runway.
+
+- **FY2029.** A buyer has four explicit years left. Base EPS grows 20.2% the next year if scale-up expands from $1.90B to $3.85B alongside campus renewals and scale-out upgrades. The premium depends on repeat orders after qualification.
+- **FY2030.** Three years remain. The forecast now needs proof of 12% scale-out and 7% scale-up share. Base EPS growth slows to 15.0% the next year. A large share of the initial rack opportunity is already in current earnings.
+- **FY2031.** Two years remain. Base EPS growth slows to 12.3% the next year. Sales rely more heavily on continued deployments and the assumed market extension beyond the 2030 industry forecast. The campus refresh still contributes.
+- **FY2033.** No explicit years remain. Use the remaining growth stages in §4 for after-tax operating profit. The base begins at 9.5%. The bull must retain its gains through at least one further refresh. The bear reflects lost allocation, with cash supporting more of the later multiple.
+
+#### One buyer model for all twelve exits
+
+The same calculation applies to every sale year and scenario. Value the five annual operating cash flows the buyer receives and the business they can sell in year five. Credit only the net cash already held on the original sale date. The buyer's discount rate of 10% is common across cases. Use 6.5% separately to translate our probability-weighted sale proceeds into present fair value. Keep the 12% investment hurdle separate.
+
+**Mature networking reference.** [Cisco fiscal year-end EV/EBIT](https://stockanalysis.com/stocks/csco/financials/ratios/) was 12.71, 12.73, 15.63, 22.88 and 29.00× in FY2022–26. A full five-year median limits dependence on the recent AI rerating. Apply the same 21% normalized tax as ANET. The median of 15.63× EBIT is 19.785× after-tax operating profit (NOPAT). [Standardized Cisco operating income](https://stockanalysis.com/stocks/csco/financials/) grew from $14.024B to $16.079B over four intervals, or 3.48% annually. That includes acquisitions and changing margins. It cannot identify organic growth.
+
+**Cisco on a comparable operating perimeter.** Include Splunk throughout to remove the discontinuity in reported sales. Figures in USD billions use [Cisco FY2024](https://www.sec.gov/Archives/edgar/data/858877/000085887724000017/csco-20240727.htm) and [FY2026](https://www.sec.gov/Archives/edgar/data/858877/000085887726000132/csco-20260725.htm), revenue tables and acquisition notes.
+
+| Fiscal year | Reported | With Splunk throughout | Reported change | Comparable change |
+| ----------- | -------: | ---------------------: | --------------: | ----------------: |
+| 2022        |   51.557 |                 54.596 |               — |                 — |
+| 2023        |   56.998 |                 60.841 |          10.55% |            11.44% |
+| 2024        |   53.803 |                 56.761 |          −5.61% |            −6.71% |
+| 2025        |   56.654 |                 56.654 |           5.30% |            −0.19% |
+| 2026        |   63.325 |                 63.325 |          11.77% |            11.77% |
+| CAGR        |          |                        |           5.27% |             3.78% |
+
+FY2022 approximates consolidated sales by adding Splunk's July trailing year, [January FY2022](https://www.sec.gov/Archives/edgar/data/1353283/000135328322000006/a1312022ex-991.htm) 2.673664 plus [July six months](https://www.sec.gov/Archives/edgar/data/1353283/000135328322000026/a7312022ex-991.htm) 1.472834 less 1.107794 a year earlier. Minor calendar differences and possible intercompany sales remain. FY2023–24 use Cisco’s disclosed unaudited combined figures. FY2025–26 already consolidate Splunk for both full years. Cisco deemed other FY2024–26 deals immaterial for separate pro forma disclosure. This method retains acquired businesses' subsequent growth. It cannot recover standalone Cisco EBIT or fully remove smaller deals. From FY2023 the comparable CAGR is only 1.34%. The FY2026 rebound also makes extrapolating FY2025 stagnation misleading.
+
+**Terminal growth and duration.** Anchor nominal growth to [CBO's 2025–55 real GDP estimate](https://www.cbo.gov/system/files/2025-03/61187-Long-Term-Outlook-2025.pdf) of 1.6% and the [Fed's longer-run PCE projection](https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm) of 2%, or 3.63% compounded, rounded to 3.6%. US demand and consumer inflation are imperfect proxies for global switching in dollars. At stable share and margins, higher bandwidth volumes must offset lower prices per bit. Comparable Cisco growth is a reasonableness check. Use 3.6% for the peer and for Arista after its gains end. Bear holds the existing 3.5% second-stage pace to avoid assuming reacceleration after displacement. The ten-basis-point gap is a modeling convention.
+
+[Crehan's high-speed data center series in Arista's FY2025 deck](https://s21.q4cdn.com/861911615/files/doc_financials/2025/q4/ANET_Investor_Presentation_Q425.pdf#page=23) shows both dollar and port gains since 2012. That narrower market supports persistence across generations. The broader IDC data below temper extrapolation. Operational tooling is costly to replace but hardware generations create opportunities to switch. Use five-year planning intervals, not contracted backlog. From FY2044 halve the remaining excess over 3.6% per interval.
+
+- **Base.** One further renewal interval for installed fabrics and campus. Half of the 2.9-point excess gives 5.05% through FY2048, then parity. That adds roughly 7% to operating earnings versus immediate convergence.
+- **Bull.** Repeated rack wins plus scale-out and campus coverage provide two overlapping renewal opportunities. Half of 4.4 points gives 5.8%, then 4.7% through FY2053. This requires roughly 17% cumulative excess earnings versus parity.
+- **Bear.** No further premium after substitution. The 3.5% floor remains optimistic if earnings contract.
+
+These durations are conditional judgments. The 2012–25 record cannot establish a further two decades of gains. Cut the extra intervals if same-segment port share and revenue share deteriorate over a refresh, customers qualify alternative operating systems at scale or service margins erode. Longer duration needs repeat wins across independent buyers.
+
+The standardized series best fits an operating forecast without explicit restructuring. FY2024 EV of $206.594B divided by $13.219B standardized operating income reproduces the median. [Cisco's FY2026 annual report, consolidated statements of operations](https://www.cisco.com/c/dam/en_us/about/annual-report/2026-cisco-full-annual-report.pdf#page=76) shows $12.181B FY2024 operating income after $789M restructuring and other charges. Restructuring explains only part of the difference. Using reported earnings gives 16.96× for that year. Test this alternative and both empirical quartiles in §8.2.
+
+**How much more than Cisco?** The base case pays 16.09× mature EBIT, a 0.46× premium. Only the cash saved on reinvestment earns this increment. The operating scenarios already price retention, margins and share gains.
+
+- **EOS.** Replacing a fleet requires revalidating automation, monitoring and incident response. This favors repeat purchases. [Arista's license terms](https://www.arista.com/en/support/product-documentation/eos-feature-licensing/eos-platform-licensing) distinguish perpetual per-system EOS from CloudVision subscriptions. [FY2025 service](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2026/Arista-Networks-Inc--Reports-Fourth-Quarter-and-Year-End-2025-Financial-Results/default.aspx) earned 81.9% gross margin but accounted for 15.9% of sales versus 16.0% in FY2024. That category includes support. We lack standalone renewal economics for EOS. Cisco also sells software. No additional subscription multiple.
+- **Share.** From [IDC Q4 2025](https://www.idc.com/resource-center/blog/ethernet-switch-market-size-and-growth-datacenter-segment-surges-60-in-q4-as-ai-workloads-expand/) to [Q3 2026](https://www.idc.com/resource-center/blog/ethernet-switch-market-surges-51-4-to-22-3b-in-3q26-as-ai-infrastructure-demand-drives-record-datacenter-spending/), total Ethernet switching revenue share rose from 12.6% to 13.9% while data center share slipped from 19.0% to 18.5%, ahead of Cisco at 17.6% and behind NVIDIA at 20.3%. Faster data center growth lifts the blended share. Dell’Oro’s narrower AI back-end gains support the explicit runway. Neither comparison establishes permanent outgrowth. Concentrated buyers can switch suppliers or adopt white boxes.
+- **Capital.** Compare the last two common fiscal years (December and July ends differ). Use standardized [Arista balances](https://stockanalysis.com/stocks/anet/financials/balance-sheet/) and [income](https://stockanalysis.com/stocks/anet/financials/) alongside [Cisco balances](https://stockanalysis.com/stocks/csco/financials/balance-sheet/) and operating income above. Exclude goodwill to avoid charging Cisco for past acquisition premiums. Keep wasting identifiable intangibles and expense R&D. Add back all current and long-term unearned revenue including deposits to avoid assuming that customers permanently fund expansion.
+
+In USD millions, K = equity − net cash − goodwill + unearned revenue. Net debt is negative net cash. Use the sum of two annual averages as the denominator.
+
+| Company |  K FY23 |  K FY24 |  K FY25 | Sum of averages | EBIT FY24 + FY25 | 79% × EBIT / capital |
+| ------- | ------: | ------: | ------: | --------------: | ---------------: | -------------------: |
+| Arista  | 3647.91 | 4374.50 | 6924.90 |        9660.905 |      2945 + 3856 |               55.61% |
+| Cisco   |   14486 |   28911 |   29456 |           50882 |    13219 + 12516 |               39.96% |
+
+A three-year R&D asset (current spending plus two thirds of last year's and one third of the prior year's) yields 44.16% versus 27.63% after adding average assets to K and the change in assets to EBIT. FY2021–25 spending was 587/728/855/997/1237 and 6549/6774/7551/7983/9300 respectively, rounded. See Arista [2022](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2023/Arista-Networks-Inc.-Reports-Fourth-Quarter-and-Year-End-2022-Financial-Results/default.aspx), [2024](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2025/Arista-Networks-Inc.-Reports-Fourth-Quarter-and-Year-End-2024-Financial-Results/) and 2025 above, Cisco [2022](https://www.cisco.com/c/dam/en_us/about/annual-report/cisco-annual-report-2022.pdf#page=80), [2024](https://www.cisco.com/c/dam/en_us/about/annual-report/2024-cisco-full-annual-report.pdf#page=62) and 2026 above. Conversely, excluding other intangibles too reduces the denominators by 250.785 and 16715.5. Returns then reach 57.10% and 59.50%. Acquisition accounting can explain the entire advantage.
+
+Use Arista turnover (7003 + 9006) / 9660.905 = 1.657× times each FY2033 operating margin times 79% as a proxy for the return R on mature reinvestment. Hold Cisco at 39.96%. Solve the constant-growth formula for the peer's implied capitalization rate including growth, r = 3.6% + 0.79 × 1.036 × (1 − 0.036 / R Cisco) / 15.63 = 8.3646%. Use this market-implied return only in the resale calculation. Mature EV/NOPAT = (1 + g) × (1 − g / R) / (r − g). Base frees 93.69% of NOPAT versus Cisco's 90.99%. This assumes organic reinvestment from maturity. Recurring acquisitions would require including their purchase costs.
+
+| Case | Mature R | EV/EBIT | Mature EV/NOPAT |
+| ---- | -------: | ------: | --------------: |
+| Bull |   58.41% |  16.119 |          20.404 |
+| Base |   57.03% |  16.093 |          20.371 |
+| Bear |   44.51% |  15.487 |          19.603 |
+
+These are average-capital proxies for incremental returns. Sustained inventory growth or slower acceptance can break the assumption. At the base margin the advantage disappears below 1.16× turnover. Recheck after each refresh cycle.
+
+**Cash and dilution.** [Arista's September 2026 balance sheet](https://investors.arista.com/Communications/Press-Releases-and-Events/Press-Release-Detail/2026/Arista-Networks-Inc--Reports-Third-Quarter-2026-Financial-Results/) lists $2.2881B cash and $12.0709B marketable securities with no separate borrowings line. The model assumes zero financial debt and treats operating leases as operating costs. Start at the §4 FY2026 estimate of $15.8B, retain annual FCF including earned interest through the sale and subtract any financial debt. No separate subtraction for operating liabilities already reflected in working capital. Full cash availability is an assumption. Test 75% accessibility below.
+
+Let N be operating profit × 79% per diluted share and F be FCF less 3.1% × opening liquidity × 79%, divided by that year's diluted shares. Through FY2033 use the operating tables. Thereafter hold shares flat, compound N using the §4 growth stages, and set F = N × (1 − growth / 1.30) over the buyer's explicit window. Operating profit includes SBC. The liquidity balance never enters N or the buyer's F. The original investor receives no additional pre-sale distribution.
+
+1. **Five years of cash generation.** At sale date t, discount F in years t+1 through t+5 at 10%. This includes reinvestment and dilution. The buyer receives those flows, so no accumulated year-five cash enters the resale.
+2. **Competitive durability.** At t+10 compute the continuing EV/NOPAT M from the remaining calendar path. Starting with the mature multiple, work back one year at a time using M prior = (1 + growth) × (M next + 1 − growth / incremental ROIC) / (1 + r). Use §4 returns and the peer-implied r. A FY2029 exit reaches FY2039 at t+10, leaving four years of the second growth stage plus any subsequent fade. A FY2033 exit reaches FY2043 and retains only the fade. At t+5 use the existing relative growth rule, M at t+10 × (N at t+10 / N at t+5) / 1.036⁵. This approximates the market premium for years six through ten. Those years earn no separate payout in this calculation. §8.2 also tests explicit cash flows for that interval.
+3. **Equity bridge.** Discount the year-five resale by 1.10⁵. Sum with step 1 for operating value. Add sale-date net cash per share once. Divide that equity price by total EPS including interest solely to encode the equivalent P/E in the dashboard. The dashboard stores five decimals and fits annual EPS growth, so a refreshed operating path requires a fresh bridge.
+
+The first window reflects deployment and the next purchase cycle. Durability depends on renewals after that. Repeated rack and scale-out wins preserve a growth premium in bull. Base requires continued deployments with partial qualification, a maturing campus refresh and retained fabric share. Bear assumes lost allocation and no meaningful rack wins. Its small remaining growth premium disappears as operating growth reaches 3.5%. No fixed equity P/E floor protects it. A lasting loss of pricing power could also reduce the operating earnings themselves.
+
+Growth below is annualized per-share NOPAT growth. EV/N is operating value divided by current N. Dollar amounts are per share at the sale date. Calculations use unrounded amounts.
+
+| Exit | Case | Years 1–5 | Years 6–10 | Resale EV/N | Exit EV/N | Operations | Net cash | Equity | Equity P/E |
+| ---- | ---- | --------: | ---------: | ----------: | --------: | ---------: | -------: | -----: | ---------: |
+| 2029 | Bull |    15.89% |     11.19% |       37.78 |     55.21 |     492.04 |    35.98 | 528.02 |      55.28 |
+| 2029 | Base |    12.42% |      8.89% |       30.52 |     39.70 |     311.02 |    32.75 | 343.77 |      40.79 |
+| 2029 | Bear |     4.01% |      3.90% |       20.08 |     19.27 |      78.07 |    25.26 | 103.33 |      22.65 |
+| 2030 | Bull |    13.58% |     10.38% |       35.26 |     46.91 |     517.75 |    48.14 | 565.88 |      47.49 |
+| 2030 | Base |    10.55% |      8.29% |       29.02 |     34.92 |     325.79 |    42.87 | 368.66 |      36.40 |
+| 2030 | Bear |     3.87% |      3.80% |       19.94 |     19.04 |      80.74 |    29.77 | 110.51 |      22.76 |
+| 2031 | Bull |    12.65% |      9.58% |       32.88 |     42.21 |     543.87 |    62.45 | 606.31 |      43.13 |
+| 2031 | Base |     9.73% |      7.69% |       27.56 |     32.10 |     340.42 |    54.74 | 395.15 |      33.92 |
+| 2031 | Bear |     3.87% |      3.70% |       19.79 |     18.94 |      83.50 |    34.52 | 118.02 |      22.99 |
+| 2033 | Bull |    12.00% |      8.00% |       28.46 |     35.94 |     597.75 |    97.53 | 695.28 |      37.47 |
+| 2033 | Base |     9.50% |      6.50% |       24.79 |     28.81 |     370.08 |    83.06 | 453.14 |      31.23 |
+| 2033 | Bear |     4.00% |      3.50% |       19.51 |     18.85 |      89.33 |    44.74 | 134.07 |      23.52 |
+
+**FY2033 base example.** N rises from $12.847 to $20.225 by FY2038. The FY2043 multiple of 21.596× includes one more interval of above-market growth. Resale at FY2038 is 21.596 × (1.065 / 1.036)⁵ = 24.79×. Five flows contribute $58.73 and resale contributes $311.35. Adding $83.06 cash to $370.08 operations gives $453.14, or 31.23× on $14.508 total EPS. Bear EV/N is 18.85× and equity P/E is 23.52× because cash represents a third of equity.
+
+**Historical comparison.** FY2029 bull at 55.28× requires stronger pricing than the pre-AI matched P90 of 40.53×. By FY2033 bull remains above the 34.86× median and base is close to the 28.76× lower quartile. These observations and the recent 47.1× lower quartile flag possible under-crediting if growth persists. The market model already gives credit for the specified deployments. Further upside requires a richer mature reference, another acceleration or lower required returns. The quarterly guidance test does not validate this method.
+
+**DCF cross-check.** Use the same per-share operating cash flows and 10% rate but discount every subsequent §4 flow at 10% through the fade and capitalize the scenario perpetuity at 10%. Add the same sale-date net cash once. This isolates the residual value assumption. No averaging of methods.
 
 ---
 
@@ -511,6 +650,139 @@ Machine-readable records: `data/analysis/ANET.evidence.jsonl`.
 - **Process notes (as of 2026-10-28):** The former `ANET-bear-evidence.md` was an empty stub until 2026-10-28 (predating red-team review, 0.10 bear weight was an assertion rather than evidence-weighted); prediction track record at that time was 0-for-2 resolved, both bear-direction.
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-25 – Organic growth and calendar duration
+
+Retain the December 24 price of $235.20, FY2027–33 operations, 20/60/20 weights and risk policy. The old rolling cutoff discarded modeled earnings growth after year ten for earlier sellers. The middle column restores the calendar through FY2043 and updates mature assumptions, with immediate convergence thereafter. The final value includes the extra renewal intervals. Discount expected exits at 6.5% for fair value. CAGR annualizes expected exit proceeds. Scale full Kelly by 0.35.
+
+| Years | Prior fair | Through FY43 | New fair | Expected exit | CAGR before → after | Full Kelly | Scaled before → after | DCF fair | Entry at 12% |
+| ----: | ---------: | -----------: | -------: | ------------: | ------------------: | ---------: | --------------------: | -------: | -----------: |
+|     3 |    $240.38 |      $261.62 |  $275.29 |       $332.53 |      7.28% → 12.24% |     12.94% |         0.95% → 4.53% |  $208.90 |      $236.69 |
+|     4 |    $247.29 |      $263.20 |  $277.10 |       $356.48 |      7.84% → 10.96% |     10.72% |         1.57% → 3.75% |  $213.76 |      $226.55 |
+|     5 |    $254.20 |      $264.64 |  $278.78 |       $381.96 |      8.17% → 10.18% |      9.62% |         1.98% → 3.37% |  $218.34 |      $216.73 |
+|     7 |    $267.95 |      $267.05 |  $281.70 |       $437.75 |       8.50% → 9.28% |      8.51% |         2.47% → 2.98% |  $226.55 |      $198.02 |
+
+Only the three-year estimate clears 12%, and only narrowly. Replacing the relative growth rule for years six to ten with the same cash-flow recursion as later years gives fair values of $264.52/$268.07/$271.35/$276.97 and CAGRs of 10.75/10.04/9.59/9.02%. No horizon then clears 12%. The earlier exit depends most on the market recognizing distant earnings.
+
+Seven-year fair is $265.81/$295.02 at 3%/4% terminal growth for all Arista paths holding peer pricing and intermediate growth fixed. Another halving interval for both winning paths gives $285.57. Raising the peer-implied return for continuation by 25 bp gives $271.79. Equal mature reinvestment returns with Cisco give $275.47. Crediting 75% of cash gives $269.10. A 13× bear exit gives $273.98 and 1.75% scaled Kelly. Permanent impairment could be worse.
+
+Bear NAV losses are 17.49/16.54/15.54/13.42% at 31.2% exposure, still 14.02/13.25/12.46/10.75% at the 25% cap against a 10% budget. Zero eligible resolutions leave the probabilities judgmental. No trade or policy change.
+
+#### 2026-12-25 – Mature reinvestment premium
+
+At the same December 24 snapshot of $235.20, change only the mature pricing bridge in §5.2 and align the perpetual DCF return assumptions. Keep operating paths, 20/60/20 weights, treasury treatment and human limits. Zero eligible calibration outcomes leave probabilities judgmental. Fair discounts expected proceeds at 6.5%. CAGR annualizes the probability-weighted exit value relative to the snapshot price. Kelly uses the repository's 0.35 scale.
+
+| Years | Fair before → after | Expected exit | CAGR before → after | Full Kelly | Scaled before → after | DCF fair | Entry at 12% |
+| ----: | ------------------: | ------------: | ------------------: | ---------: | --------------------: | -------: | -----------: |
+|     3 |   $235.45 → $240.38 |       $290.37 |       6.54% → 7.28% |      2.71% |         0.41% → 0.95% |  $201.08 |      $206.68 |
+|     4 |   $242.35 → $247.29 |       $318.13 |       7.30% → 7.84% |      4.49% |         1.17% → 1.57% |  $205.68 |      $202.18 |
+|     5 |   $249.24 → $254.20 |       $348.28 |       7.74% → 8.17% |      5.66% |         1.67% → 1.98% |  $210.00 |      $197.63 |
+|     7 |   $262.94 → $267.95 |       $416.39 |       8.21% → 8.50% |      7.06% |         2.26% → 2.47% |  $217.65 |      $188.35 |
+
+Seven-year fair is $262.68 excluding identifiable intangibles too and $313.33 retaining goodwill. The latter burdens Cisco disproportionately. Adding 25 bp to Arista's implied mature capitalization spread (79% × 1.035 × Cisco payout / 15.63) reduces fair to $258.88. A flat 20× mature EBIT would give $312.46 but needs a lower required return or faster perpetual growth. Even zero reinvestment at matched risk and growth supports only 17.13×. The premium is fragile.
+
+Shortening the second growth window to three years gives $256.80. Removing it gives $241.47. Crediting 75% of liquidity gives $255.35. A 13× bear equity exit gives $260.01 and 1.23% scaled Kelly. Neither stress includes permanent earnings impairment. The standard bear implies NAV losses of 17.37/16.40/15.38/13.19% at 31.2% exposure, or 13.92/13.14/12.32/10.57% at the 25% cap. All exceed the 10% budget. No trade or limit change.
+
+#### 2026-12-25 – Common five-year operating valuation
+
+Reprice all three paths under §5.2. Supersede the previous asymmetric exits in the next log entry. The operating builds from the bull review, 20/60/20 probabilities, seven-year dashboard horizon and human limits are unchanged. The live quote refresh failed. Compare both revisions on the verified December 24 analysis snapshot of $235.20. Prior values use the same annual estimates.
+
+| Years |  Prior → new fair | Expected exit | Entry at 12% | Prior → new CAGR | Geometric CAGR | Full Kelly | Prior → new scaled Kelly |
+| ----: | ----------------: | ------------: | -----------: | ---------------: | -------------: | ---------: | -----------------------: |
+|     3 | $235.25 → $235.45 |       $284.42 |      $202.44 |     6.51 → 6.54% |          3.30% |      1.17% |             0.56 → 0.41% |
+|     4 | $257.54 → $242.35 |       $311.77 |      $198.14 |     8.94 → 7.30% |          4.74% |      3.34% |             2.51 → 1.17% |
+|     5 | $271.47 → $249.24 |       $341.48 |      $193.76 |     9.60 → 7.74% |          5.60% |      4.77% |             3.11 → 1.67% |
+|     7 | $282.82 → $262.94 |       $408.60 |      $184.83 |     9.34 → 8.21% |          6.54% |      6.45% |             3.10 → 2.26% |
+
+Annualize expected exit wealth. Geometric CAGR uses weighted log returns. Discount expected exits at 6.5% for fair value. Run GH-7 separately on each distribution using 60.19% volatility, 4% risk-free and 0.35 scaling. Alternative horizons are mutually exclusive. The seven-year case leads on expected CAGR but only narrowly beats 6.5% geometrically. All four miss 12%. The three-year mean is nearly unchanged while weaker bear proceeds reduce Kelly.
+
+| Years | DCF fair | Three years of durability after resale | 75% of net cash | Peer P25–P75 fair | FY24 reported basis | Base P/E needed for 12% |
+| ----: | -------: | -------------------------------------: | --------------: | ----------------: | ------------------: | ----------------------: |
+|     3 |  $201.81 |                                $220.19 |         $228.85 |    $202.97–316.67 |             $250.36 |                  44.70× |
+|     4 |  $206.44 |                                $231.71 |         $234.32 |    $209.77–323.79 |             $257.29 |                  42.02× |
+|     5 |  $210.78 |                                $238.54 |         $239.71 |    $216.57–330.91 |             $264.22 |                  41.28× |
+|     7 |  $218.49 |                                $252.11 |         $250.34 |    $230.08–345.09 |             $278.01 |                  42.32× |
+
+Vary one assumption at a time. The duration test uses only years six through eight for the relative growth factor. The peer range uses 12.73× and 22.88× EBIT across every case. The reported basis substitutes 16.96×. At seven years immediate convergence at resale yields $237.21, compared with $262.94 if competitive differences persist for the full following cycle. The dominant uncertainty is the operating multiple available at resale. No resolved paired forecasts establish its accuracy.
+
+The bear implies 17.46/16.48/15.46/13.28% losses of NAV at 31.2% exposure, versus 13.99/13.21/12.39/10.64% at the unchanged 25% cap. All exceed the 10% budget. A 13× bear equity exit cuts seven-year fair value to $255.09 and scaled Kelly to 1.03%. This stress overrides the full bear equity value, so cash is not added again. No trade.
+
+#### 2026-12-25 – Bull earnings and duration review
+
+At the same December 24 snapshot of $235.20, replace the constant 35× bull exit with the relative five-year calculation in §5.2. A live refresh failed. Retain verified history. Only the bull operating path, its pricing and associated checkpoints change. Simultaneous adoption, share gains and pricing remain necessary for the 20% tail. Design access was already known. No volume disclosure warrants changing 20/60/20 probabilities or narrowing uncertainty. The base and bear retain the previous market assumptions.
+
+FY2033 bull sales rise from $55B to $62B, operating margin falls from 45.5% to 44.62%, EPS rises from $16.92 to $18.55 and FCF from $22.89B to $25.12B. FY2029 bull EPS falls from $9.71 to $9.55 despite higher sales. Use the annual build for earlier exits. The dashboard's fitted FY2027–33 growth rates smooth the intervening years.
+
+| Years |  Prior → new fair | Expected exit | 12% entry | Prior → new expected CAGR | Geometric CAGR | Full Kelly | Prior → new scaled Kelly |
+| ----: | ----------------: | ------------: | --------: | ------------------------: | -------------: | ---------: | -----------------------: |
+|     3 | $225.09 → $235.25 |       $284.17 |   $202.27 |              4.95 → 6.51% |          3.62% |      1.59% |             0.00 → 0.56% |
+|     4 | $245.57 → $257.54 |       $331.32 |   $210.56 |              7.65 → 8.94% |          6.37% |      7.16% |             1.66 → 2.51% |
+|     5 | $258.86 → $271.47 |       $371.94 |   $211.05 |              8.56 → 9.60% |          7.31% |      8.89% |             2.45 → 3.11% |
+|     7 | $273.07 → $282.82 |       $439.50 |   $198.81 |              8.80 → 9.34% |          7.53% |      8.86% |             2.77 → 3.10% |
+
+Discount expected wealth at 6.5% for fair value. Size each alternative separately with GH-7 at 60.19% volatility, 4% risk-free rate and 0.35 multiplier. These are raw outputs. The configured maxKellyWeight remains 3% and the reported scaled weights can exceed it. Five years leads in expected wealth CAGR and hurdle entry. Seven leads in geometric CAGR. All four miss the 12% hurdle.
+
+| Years | Updated earnings at 35× bull, fair | Three-year premium, bull P/E | Three-year premium, expected CAGR | DCF fair | DCF CAGR | Base P/E needed for 12% |
+| ----: | ---------------------------------: | ---------------------------: | --------------------------------: | -------: | -------: | ----------------------: |
+|     3 |                            $224.18 |                          39× |                             5.79% |  $201.81 |    1.20% |                  45.15× |
+|     4 |                            $248.28 |                          38× |                             8.55% |  $206.44 |    3.08% |                  41.38× |
+|     5 |                            $263.26 |                          37× |                             9.27% |  $210.78 |    4.19% |                  40.09× |
+|     7 |                            $280.43 |                          34× |                             9.08% |  $218.49 |    5.38% |                  41.24× |
+
+The early valuation improvement depends on premium pricing. At seven years $7.36 of the $9.75 increase comes from earnings alone. Removing excess post-FY2033 growth lowers seven-year fair value to $273.27. The DCF cross-check declines because the slower maturity assumptions reduce terminal value. At five years, lowering all three P/Es by five turns cuts fair value to $231.95 and scaled Kelly to 0.25%.
+
+No trade. Exposure of 31.2% exceeds the unchanged 25% cap. The unchanged seven-year bear at 24× implies a 13.1% NAV loss, or 10.5% even at the cap, above the 10% budget. At a 13× bear exit, seven-year fair value is $274.75 and scaled Kelly 1.83%. See the preceding review below for the full bear comparison.
+
+#### 2026-12-25 – Quarterly exit repricing
+
+At the unchanged December 24 analysis snapshot of $235.20, replace equal weights on seven historical closes and DCF with the quarterly growth rule in §4–5. A live refresh failed. Retain the verified price series. Use identical operating paths, 20/60/20 probabilities, 6.5% benchmark, 12% hurdle and seven-year dashboard default. The FY2033 fitted dashboard and annual calculation both round to $273.07 fair value.
+
+| Years | Prior fair | Revised fair | Expected exit | 12% entry | Prior → revised CAGR | Geometric CAGR | Full Kelly | Prior → scaled Kelly |
+| ----: | ---------: | -----------: | ------------: | --------: | -------------------: | -------------: | ---------: | -------------------: |
+|     3 |    $224.84 |      $225.09 |       $271.89 |   $193.53 |         4.91 → 4.95% |          2.48% |      0.00% |         0.00 → 0.00% |
+|     4 |    $241.18 |      $245.57 |       $315.92 |   $200.77 |         7.17 → 7.65% |          5.43% |      4.75% |         0.81 → 1.66% |
+|     5 |    $252.50 |      $258.86 |       $354.67 |   $201.25 |         8.02 → 8.56% |          6.57% |      6.99% |         1.61 → 2.45% |
+|     7 |    $272.26 |      $273.07 |       $424.34 |   $191.95 |         8.75 → 8.80% |          7.16% |      7.92% |         2.44 → 2.77% |
+
+Annualize probability-weighted exit wealth. Separately exponentiate weighted log returns for geometric CAGR. Kelly uses GH-7, 60.19% volatility, 4% risk-free rate and a 0.35 multiplier. Each row is a separate alternative. The spread narrows as the bull already earns more by exit and the bear retains a profitable installed base. Five years offers the highest hurdle entry. Seven years adds only 0.24 percentage points of expected CAGR over five.
+
+| Years | DCF fair | DCF CAGR | All exits −5 turns, fair | Bear 13×, fair | Base P/E needed for 12% |
+| ----: | -------: | -------: | -----------------------: | -------------: | ----------------------: |
+|     3 |  $205.38 |    1.79% |                  $192.34 |        $216.78 |                  47.58× |
+|     4 |  $210.11 |    3.54% |                  $209.30 |        $237.27 |                  43.91× |
+|     5 |  $214.57 |    4.56% |                  $219.98 |        $250.62 |                  42.56× |
+|     7 |  $222.56 |    5.66% |                  $230.50 |        $265.00 |                  42.98× |
+
+The DCF row uses unrounded scenario multiples from annual cash flows. The earlier 5.88% DCF estimate below is superseded. A 47.1× base exit (recent P25, holding the tails fixed for sensitivity only) yields 13.07% at seven years. That exceeds the pre-AI matched P75 of 38.75×. Verify repeat deployments, guidance and margin retention before assuming that rerating.
+
+At 31.2% exposure, bear exits of $109.46/$116.52/$123.20/$136.81 imply 16.7/15.7/14.9/13.1% losses of NAV. At seven years, 24/21/13× on $5.70 implies losses of 13.1/15.3/21.4% at current exposure and 10.5/12.3/17.1% at the 25% cap. All exceed the 10% budget. At 13× scaled Kelly drops to 1.50%. No trade or policy change.
+
+#### 2026-12-25 – Alternative exit dates
+
+Use the December 24 analysis snapshot of $235.20. A live quote refresh failed. The prior PR’s $231.80 produced 8.98% expected CAGR and 2.62% scaled Kelly for seven years. At the updated quote the same investment case yields 8.75% and 2.44%. The separate fund snapshot at $234.605 gives 8.79% and 2.47%. FY2033 annual EPS versus the dashboard's fitted growth rates explains the one-cent fair value difference ($272.26 versus $272.27).
+
+For each row, weight the three terminal prices at 20/60/20%, then annualize the expected wealth multiple. Geometric CAGR uses weighted log returns. Discount expected terminal wealth at 6.5% for fair value and 12% for the hurdle entry. Apply repository GH-7 Kelly independently to the three annualized returns with 60.19% volatility, a 4% risk-free rate and 0.35 sizing multiplier. These alternative allocations are mutually exclusive.
+
+| Years | Expected exit ($) | Fair ($) | Hurdle ($) | Expected CAGR | Geometric CAGR | Full Kelly | Scaled Kelly |
+| ----: | ----------------: | -------: | ---------: | ------------: | -------------: | ---------: | -----------: |
+|     3 |            271.59 |   224.84 |     193.31 |         4.91% |          1.34% |      0.00% |        0.00% |
+|     4 |            310.27 |   241.18 |     197.18 |         7.17% |          4.16% |      2.33% |        0.81% |
+|     5 |            345.94 |   252.50 |     196.30 |         8.02% |          5.40% |      4.59% |        1.61% |
+|     7 |            423.09 |   272.26 |     191.39 |         8.75% |          6.68% |      6.97% |        2.44% |
+
+With the FY2033 multiples held fixed on the annual EPS paths, fair values are $207.03, $230.04, $247.43 and $272.26. Giving credit for the remaining runway helps the shortest exit most. Using only cash-backed multiples yields $205.38, $210.11, $214.57 and $222.56. Cutting only the base multiple by five turns gives $203.90, $217.56, $226.99 and $244.25. Differences reflect the assumed sale date and discount rates. They are not independent estimates to average.
+
+The three-year case misses the benchmark. Seven years produces the highest expected CAGR, but all four miss 12%. The four-year exit has the highest entry price compatible with that hurdle. Bear exit prices of $93.50, $99.53, $105.24 and $119.71 would cost roughly 19%, 18%, 17% and 15% of NAV at approximately 31% exposure, above the 10% budget. Exposure also exceeds the unchanged 25% cap. No trade.
+
+#### 2026-12-24 – Guidance and exit valuation review
+
+- **Partnership review.** At cached $231.80, scale-out retention raises FY2033 revenue from $48.30B to $49.50B and EPS from $14.19 to $14.51. Fair value rises from $268.58 to $272.27, hurdle price from $188.80 to $191.39, expected CAGR from 8.76% to 8.98%, geometric CAGR from 6.71% to 6.91%, full Kelly from 7.00% to 7.49% and scaled Kelly from 2.45% to 2.62%. No new scale-up volumes, Google allocation, incremental margin premium or probability uplift. Retain 20/60/20 weights and 39.5/30.5/21× exits.
+- With tails fixed, phase in relative changes to both Ethernet sales paths in equal steps over FY2028–30, then maintain through FY2033. A 20% market miss yields $260.14 fair and 8.27% CAGR. Scaling by 11/12 and 4/7 gives $261.53 and 8.35%. Scaling by 13/12 and 9/7 gives $280.65 and 9.45%. The previous 11% scale-out path alone, with unchanged scale-up, gives $268.58.
+- Benchmark and hurdle require 23.3× and 40.8× respectively in base holding tails fixed. A historical-only 47/36.4/20.95× distribution gives roughly $322 and 11.60%. The operating DCF multiples alone give $223 and 5.88%. At 13× in bear, fair value falls to $266.40. Flat bear EPS at $4.04 and 13× lowers it to $263.62. The modeled $119.7 bear exit implies 15.0% NAV loss at 31% exposure and 12.1% at the unchanged 25% cap. A 10% budget alone implies about 20.7% exposure. No trade.
+
+- The frozen fiscal comparison covered FY2026–30. The revised path corrects the rounded FY2026 baseline and uses service mix, explicit expenses and interest on retained liquidity. Each fiscal row maps to a scenario one year earlier than the automated comparison. This is a revision after benchmark disclosure. The original registration remains unchanged.
+- FY2027 revenue exceeds the cached 28-analyst $18.74B mean by 3.9%. At 49% adjusted operating margin the EPS bridge gives $6.17 versus the vendor's $6.07 with unverified basis. The post-SBC model uses $5.67.
+- [Public fiscal estimates](https://www.finanzen.net/schaetzungen/arista_networks) observed December 24 imply FY2026–29 FCF of $5.40/7.33/9.05/10.59B. Our estimates differ by roughly −5/−7/−2/+4% given WC and reinvestment. FY2030 FCF and contributor counts are absent. No verified consensus DCF. At 10%/3.5% the FY2026–30 proxy is $127.16 versus $99.65 historical and $125.10 sales-based. FY2027–31 gives $150.99 or $136.54 after removing after-tax interest and SBC and adding starting liquidity once. The frozen $232.18 quote requires 42.5% annual FCF/share growth under immediate maturity.
 
 #### 2026-12-22 – Clean-sheet re-underwrite (Option A): 6-leg FY2031 drivers, `45x / 30x / 18x` exit P/Es, TTM FCF fix (`FAIR`, `10.05%` E[CAGR])
 
