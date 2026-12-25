@@ -245,36 +245,92 @@ Bull/Base/Bear · Sell/Rich/Buy/Deep`) readouts via `updateCrosshairUI`
   for exclusion.
 - `stats rates <ticker>` (alias `s rates <ticker>`) shows all six benchmark
   shocks for an eligible USD ticker. `s rates ANET` also shows the
-  independent operating curve.
+  operating curve, parallel shocks and break-even shift.
+- `p val <ticker>` prints the same dated USD comparison alongside the live
+  decision. Hover over a board valuation to see the comparison. The live
+  quote, trading verdict, portfolio caps and recorded history retain their
+  existing rules.
 
-The weekday analysis sync writes `data/rate_sensitivity.json` and a GitHub
-Actions summary. Run `venv/bin/python -m scripts.analysis.rate_sensitivity`
-for a read-only JSON report. Use `--csv scratch/yields.csv` for a manual
+The weekday `sync_configs` run reads Treasury yields once and writes each
+ticker's approved valuation (`derived.fundamental`), daily comparison
+(`derived.marketAdjusted`) and dated inputs and shocks
+(`derived.rateSensitivity`) into `data/analysis/<ticker>.json`.
+The dashboard and both rate commands read these fields. The GitHub Actions
+summary uses the same calculations. Each refresh starts from approved
+scenarios, so successive rate moves never compound.
+
+Run `venv/bin/python -m scripts.analysis.sync_configs --rates-only` to refresh
+just these fields. Use `--ticker ANET` to scope the run and
+`--rate-summary scratch/rates.md` to append the table. For a manual
 [US Treasury par yield](https://home.treasury.gov/resource-center/data-chart-center/interest-rates)
-input. Supply `Date,3 Mo,10 Yr,20 Yr` with dates such as `12/24/2026` and
-percentages such as `4.46,5.04,5.46`. Use `--summary scratch/rates.md` for
-the table. The feed uses the latest complete observation on or before the
-UTC run date. The terminal suppresses observations and price snapshots
-older than four calendar days. A failed refresh shows an availability warning.
+input, pass `--rates-csv scratch/yields.csv` with columns
+`Date,3 Mo,10 Yr,20 Yr` and rows such as `12/24/2026,4.46,5.04,5.46`.
+For a read-only preview, run
+`venv/bin/python -m scripts.analysis.rate_sensitivity` with optional `--csv`.
 
-The three-month yield proxies annual cash return in the GH-7 calculation.
-The benchmark stress holds each ticker's scenario proceeds fixed. Both
-calculations use the dated USD config snapshot, so terminal live quotes
-may differ. The monitor leaves all decisions, caps and model files unchanged.
+The feed selects the latest complete observation through the UTC run date.
+The UI suppresses price or yield snapshots older than four calendar days.
+A failed Treasury refresh clears the daily valuation and records the reason.
+The portfolio view separates tickers with different Treasury observations.
 
-The separate seven-year ANET calculation uses the frozen FY2026–33
-[research case in #959](https://github.com/ryusoh/fund/pull/959).
-It rescales each rounded FY2033 operating value by the ratio of new to
-reference discounted cash flow per unit of operating profit, then adds
-the case's sale-date liquidity once. The market case substitutes the
-ten-year Treasury for the 4.96% starting yield and the three-month yield
-for cash. The ten-year input fades to 2.88% over ten years from FY2026.
-The twenty-year yield is a review reference only. Parallel shocks shift
-every remaining operating discount rate including the perpetuity. Break-even
-solves for fair value equal to the dated price within ±300 bp.
+The three-month yield proxies annual cash return for scaled GH-7 Kelly.
+The benchmark stress holds approved scenario proceeds fixed. Without an
+approved operating curve, fair value and CAGR stay fixed as rates change.
 
-Review the frozen case, forecast horizon, risk premium, beta path,
-normalization targets and terminal assumptions manually when revising the
-thesis. The inputs live in
-[rate_sensitivity.py](../../scripts/analysis/rate_sensitivity.py).
-The benchmark and hurdle remain under portfolio policy.
+The seven-year ANET case uses the
+[research assumptions in #959](https://github.com/ryusoh/fund/pull/959).
+It subtracts each case's FY2033 liquidity from the configured exit value,
+rescales the operating portion by the ratio of new to reference discounted
+cash flow per unit of operating profit, then adds the liquidity back once.
+The market case substitutes the ten-year Treasury for the 4.96% starting
+yield and the three-month yield for cash. The ten-year yield fades to its estimated long-run mean
+over ten years from FY2026. The twenty-year yield is a review reference only.
+Parallel shocks shift every remaining operating discount rate including the
+perpetuity. Break-even solves for fair value equal to the dated price within
+±300 bp.
+
+### Automatic valuation inputs
+
+The weekday workflow runs `sync_configs --auto` (also `-auto`, enabled by
+default). Valid estimates immediately enter `derived.marketAdjusted`.
+The thesis in `derived.fundamental` and the yield-only calculation in
+`derived.rateSensitivity.ratesOnly` provide separate comparisons. Pass
+`--no-auto` to use only daily yields. Benchmark, hurdle, operating cash,
+terminal growth, fade durations and position limits stay fixed.
+
+An asterisk on `stats rates` flags divergence or unavailable inputs.
+The ticker command, dashboard, Actions summary and rolling risk monitor
+show details. Inspect `derived.rateSensitivity.auto` for source dates,
+estimates, applied values and fallback reasons. The next run retries
+automatically. These thresholds bound model changes and have no statistical
+confidence interpretation.
+
+- **Rates and equity risk premium (ERP).** ANET is currently the only
+  model with an operating discount curve. Use the latest 20 complete paired
+  [year-end Treasury and FCFE implied ERP observations](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histimpl.html).
+  Compare each mean with its ten-year counterpart. Use the latest
+  [trailing adjusted payout ERP](https://pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm)
+  within 45 days for the starting premium. Flag deviations of 25 bp from
+  the thesis and 50 bp between windows. An outage reuses only a still-valid
+  estimate, otherwise the thesis input. If the mature spread fails the
+  −300 bp break-even stress, restore the thesis curve.
+- **Beta.** Fit ANET to the S&P 500 with an intercept using 60 complete
+  monthly returns, with matching closes near month-end. Require a positive
+  slope exceeding twice its standard error. Multiply by market cap / EV.
+  The mature beta uses the median of similarly adjusted Cisco, F5, HPE and
+  Ciena betas. Refresh the four-company sample every 90 days from Yahoo
+  Finance, starting with the December 24 sample in #959. Flag a 0.15 gap.
+- **EPS growth.** Combine quantified estimates using the existing Bayesian
+  estimator. Require two independent groups and exclude conflicts. Limit
+  updates to 5 percentage points for near-term growth and 2 for subsequent
+  growth. Otherwise, for eligible base cases with a near-term stage, blend
+  one quarter of the FY1/FY0 EPS growth gap into one forecast year, capped
+  at 5 points. Require five analysts per year, dispersion at most 30%,
+  positive paired means and a gap at most 25 points. Flag gaps of 5 points.
+- **Scenario probabilities.** Start from the thesis weights each time.
+  Use directional evidence from at least three groups over 180 days,
+  excluding incorporated and quantified records. Add signed forecast
+  surprises only with at least ten eligible resolutions. Cap the log-odds
+  adjustment at ±0.20 and preserve the existing bear floors. Flag moves of
+  2 percentage points and reject moves above 3 points. Reject scenarios
+  that lose their bull, base and bear exit ordering.

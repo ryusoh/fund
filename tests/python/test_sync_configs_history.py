@@ -120,7 +120,7 @@ def test_build_ticker_history_legacy_fallback_disclosure(tmp_path, monkeypatch):
     ]
 
 
-def test_orphan_cleanup_preserves_history_and_metadata(tmp_path, monkeypatch):
+def test_orphan_cleanup_preserves_history_and_metadata(tmp_path, monkeypatch, offline_treasury):
     data_dir = tmp_path / "data"
     analysis_dir = data_dir / "analysis"
     analysis_dir.mkdir(parents=True)

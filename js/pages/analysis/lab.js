@@ -11,6 +11,7 @@ import {
 import { attachDecisionChartInteractions, renderDecisionChart } from './decisionChart.js';
 import { fetchRealTimeData } from '../../transactions/realtimeData.js';
 import { isLocalhost } from '../../utils/host.js';
+import { readRateSnapshot, rateComparison } from '../../utils/valuationRates.js';
 import { logger } from '../../utils/logger.js';
 import {
     convertValueToCurrency,
@@ -600,6 +601,9 @@ function renderDecisionBoard() {
             verdictCell.title = decision.verdictDisplay;
         }
         const sparkCell = makeEl('span', 'board-cell board-val-cell');
+        if (config.derived?.rateSensitivity && !decision.gate1Broken) {
+            sparkCell.title = rateComparison(readRateSnapshot(config.derived));
+        }
         sparkCell.appendChild(createValuationSpark(decision, config.metrics?.price));
         const meanCell = makeEl(
             'span',
@@ -774,10 +778,14 @@ function buildConfigSnapshot(config) {
         deltaUsd !== null
             ? `${deltaUsd >= 0 ? '+' : '-'}${formatCompactCurrency(Math.abs(deltaUsd))}`
             : null;
-    return buildDecisionSnapshot(config, config.decision, config.metrics, {
+    const snapshot = buildDecisionSnapshot(config, config.decision, config.metrics, {
         deltaUsdFormatted,
         formatPrice: formatSnapshotPrice,
     });
+    if (config.derived?.rateSensitivity && !config.decision.gate1Broken) {
+        snapshot.text += '\n' + rateComparison(readRateSnapshot(config.derived));
+    }
+    return snapshot;
 }
 
 export function getTickerDecisionSnapshot(symbol) {

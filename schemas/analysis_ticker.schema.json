@@ -181,6 +181,25 @@
                     "type": ["array", "null"],
                     "items": { "type": "number" }
                 },
+                "fundamental": {
+                    "type": ["object", "null"],
+                    "required": ["fair", "cagr", "kelly"],
+                    "properties": {
+                        "fair": { "type": "number" },
+                        "cagr": { "type": "number" },
+                        "kelly": { "type": ["number", "null"] }
+                    }
+                },
+                "marketAdjusted": {
+                    "type": ["object", "null"],
+                    "required": ["fair", "cagr", "kelly"],
+                    "properties": {
+                        "fair": { "type": "number" },
+                        "cagr": { "type": "number" },
+                        "kelly": { "type": ["number", "null"] }
+                    }
+                },
+                "rateSensitivity": { "$ref": "#/$defs/RateSensitivity" },
                 "kelly": {
                     "type": "object",
                     "required": ["fullKelly", "scaledKelly"],
@@ -342,6 +361,130 @@
                     }
                 }
             }
+        },
+        "RateSensitivity": {
+            "type": "object",
+            "required": ["asOf", "maxAgeDays"],
+            "properties": {
+                "asOf": { "type": "string" },
+                "ratesOnly": {
+                    "type": "object",
+                    "required": ["fair", "cagr", "kelly"],
+                    "properties": {
+                        "fair": { "type": "number" },
+                        "cagr": { "type": "number" },
+                        "kelly": { "type": ["number", "null"] }
+                    }
+                },
+                "auto": {
+                    "type": "object",
+                    "required": ["alerts"],
+                    "properties": {
+                        "alerts": {
+                            "type": "object",
+                            "additionalProperties": { "type": "string" }
+                        },
+                        "consensus": { "type": "object" },
+                        "probabilities": { "type": "object" },
+                        "curve": {
+                            "type": "object",
+                            "required": ["rf", "erp", "startErp", "startBeta", "beta"],
+                            "properties": {
+                                "rf": { "type": "number" },
+                                "erp": { "type": "number" },
+                                "startErp": { "type": "number" },
+                                "startBeta": { "type": "number" },
+                                "beta": { "type": "number" }
+                            }
+                        }
+                    }
+                },
+                "maxAgeDays": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "error": { "type": "string" },
+                "rates": {
+                    "type": "object",
+                    "required": ["date", "source", "cash", "ten", "twenty"],
+                    "properties": {
+                        "date": { "type": "string" },
+                        "source": { "type": "string" },
+                        "cash": { "type": "number" },
+                        "ten": { "type": "number" },
+                        "twenty": { "type": "number" },
+                        "previousDate": { "type": "string" },
+                        "changeBp": {
+                            "type": "object",
+                            "required": ["cash", "ten", "twenty"],
+                            "properties": {
+                                "cash": { "type": "number" },
+                                "ten": { "type": "number" },
+                                "twenty": { "type": "number" }
+                            }
+                        }
+                    }
+                },
+                "held": { "type": "boolean" },
+                "price": { "type": "number" },
+                "priceDate": { "type": "string" },
+                "horizon": { "type": "number" },
+                "cash": { "type": "number" },
+                "benchmark": { "type": "number" },
+                "benchmarkStress": {
+                    "type": "array",
+                    "minItems": 6,
+                    "maxItems": 6,
+                    "items": {
+                        "type": "object",
+                        "required": ["bp", "fair"],
+                        "properties": {
+                            "bp": { "type": "number" },
+                            "fair": { "type": "number" }
+                        }
+                    }
+                },
+                "curve": {
+                    "type": "object",
+                    "required": ["referenceTen", "breakEvenBp", "parallel"],
+                    "properties": {
+                        "referenceTen": { "type": "number" },
+                        "breakEvenBp": { "type": ["number", "null"] },
+                        "parallel": {
+                            "type": "array",
+                            "minItems": 6,
+                            "maxItems": 6,
+                            "items": {
+                                "type": "object",
+                                "required": ["bp", "fair", "cagr", "kelly"],
+                                "properties": {
+                                    "bp": { "type": "number" },
+                                    "fair": { "type": "number" },
+                                    "cagr": { "type": "number" },
+                                    "kelly": { "type": ["number", "null"] }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "anyOf": [
+                {
+                    "required": ["error"]
+                },
+                {
+                    "required": [
+                        "rates",
+                        "price",
+                        "priceDate",
+                        "held",
+                        "cash",
+                        "benchmark",
+                        "benchmarkStress",
+                        "horizon"
+                    ]
+                }
+            ]
         }
     }
 }

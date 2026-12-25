@@ -1040,6 +1040,29 @@ def evaluate_price_shock_alerts(
     return alerts
 
 
+def evaluate_reference_alerts(
+    configs: dict[str, dict[str, Any]], today: datetime.date
+) -> list[dict[str, Any]]:
+    """Route current reference drift through the rolling monitor."""
+    alerts = []
+    for symbol, config in configs.items():
+        snapshot = (config.get("derived") or {}).get("rateSensitivity") or {}
+        if snapshot.get("asOf") != today.isoformat() or snapshot.get("error"):
+            continue
+        for key, detail in snapshot.get("auto", {}).get("alerts", {}).items():
+            alerts.append(
+                _make_alert(
+                    f"REFERENCE:{symbol}:{key}",
+                    "WARN",
+                    "valuation",
+                    symbol,
+                    f"{symbol} automatic valuation · {key}",
+                    detail,
+                )
+            )
+    return alerts
+
+
 def evaluate_insider_alerts(configs: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
     """Emit OPPORTUNITY alerts when Form 4 open-market cluster buying is detected."""
     alerts: list[dict[str, Any]] = []
@@ -1343,6 +1366,7 @@ def evaluate_all_alerts(
             *evaluate_liquidity_alerts(reports, configs, holdings, policy),
             *evaluate_price_shock_alerts(reports, analysis_dir, today),
             *evaluate_insider_alerts(configs),
+            *evaluate_reference_alerts(configs, today),
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),
             *evaluate_calibration_alerts(configs, policy, today),

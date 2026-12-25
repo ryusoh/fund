@@ -61,7 +61,9 @@ def test_legacy_recovery_runs_once_and_keeps_recorded_snapshot(monkeypatch):
     assert sync.build_valuation_history("XYZ", cfg, existing_history=frozen) == [old]
 
 
-def test_sync_removes_expired_event_and_preserves_prior_day(monkeypatch, tmp_path):
+def test_sync_removes_expired_event_and_preserves_prior_day(
+    monkeypatch, tmp_path, offline_treasury
+):
     import json
 
     for key, name in [

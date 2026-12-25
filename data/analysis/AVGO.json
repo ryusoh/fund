@@ -485,6 +485,98 @@
         "kelly": {
             "fullKelly": 0.0432,
             "scaledKelly": 0.0151
+        },
+        "fundamental": {
+            "fair": 444.66,
+            "cagr": 0.088014,
+            "kelly": 0.015103
+        },
+        "marketAdjusted": {
+            "fair": 460.07,
+            "cagr": 0.095454,
+            "kelly": 0.019816
+        },
+        "rateSensitivity": {
+            "asOf": "2026-12-25",
+            "maxAgeDays": 4,
+            "rates": {
+                "date": "2026-12-24",
+                "cash": 0.0446,
+                "ten": 0.0504,
+                "twenty": 0.0546,
+                "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
+                "previousDate": "2026-12-23",
+                "changeBp": {
+                    "cash": 0.0,
+                    "ten": 1.0,
+                    "twenty": 1.0
+                }
+            },
+            "held": false,
+            "price": 399.58,
+            "priceDate": "2026-12-24",
+            "horizon": 5.0,
+            "cash": 0.04,
+            "benchmark": 0.065,
+            "benchmarkStress": [
+                {
+                    "bp": -100,
+                    "fair": 466.14
+                },
+                {
+                    "bp": -50,
+                    "fair": 455.25
+                },
+                {
+                    "bp": -25,
+                    "fair": 449.92
+                },
+                {
+                    "bp": 25,
+                    "fair": 439.48
+                },
+                {
+                    "bp": 50,
+                    "fair": 434.37
+                },
+                {
+                    "bp": 100,
+                    "fair": 424.36
+                }
+            ],
+            "ratesOnly": {
+                "fair": 444.66,
+                "cagr": 0.088014,
+                "kelly": 0.009372
+            },
+            "auto": {
+                "alerts": {
+                    "odds": "Scenario weight gap 2.0%"
+                },
+                "consensus": {
+                    "status": "missing paired EPS"
+                },
+                "probabilities": {
+                    "prior": {
+                        "bull": 0.2,
+                        "base": 0.55,
+                        "bear": 0.25
+                    },
+                    "estimate": {
+                        "bull": 0.22,
+                        "base": 0.55,
+                        "bear": 0.23
+                    },
+                    "applied": {
+                        "bull": 0.22,
+                        "base": 0.55,
+                        "bear": 0.23
+                    },
+                    "groups": 8,
+                    "resolved": 0,
+                    "status": "adopted"
+                }
+            }
         }
     },
     "belief_state": {

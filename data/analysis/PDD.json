@@ -388,6 +388,101 @@
         "kelly": {
             "fullKelly": 1.0,
             "scaledKelly": 0.35
+        },
+        "fundamental": {
+            "fair": 167.92,
+            "cagr": 0.204486,
+            "kelly": 0.35
+        },
+        "marketAdjusted": {
+            "fair": 165.96,
+            "cagr": 0.201663,
+            "kelly": 0.343529
+        },
+        "rateSensitivity": {
+            "asOf": "2026-12-25",
+            "maxAgeDays": 4,
+            "rates": {
+                "date": "2026-12-24",
+                "cash": 0.0446,
+                "ten": 0.0504,
+                "twenty": 0.0546,
+                "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
+                "previousDate": "2026-12-23",
+                "changeBp": {
+                    "cash": 0.0,
+                    "ten": 1.0,
+                    "twenty": 1.0
+                }
+            },
+            "held": true,
+            "price": 90.75,
+            "priceDate": "2026-12-24",
+            "horizon": 5.0,
+            "cash": 0.04,
+            "benchmark": 0.065,
+            "benchmarkStress": [
+                {
+                    "bp": -100,
+                    "fair": 176.03
+                },
+                {
+                    "bp": -50,
+                    "fair": 171.92
+                },
+                {
+                    "bp": -25,
+                    "fair": 169.91
+                },
+                {
+                    "bp": 25,
+                    "fair": 165.96
+                },
+                {
+                    "bp": 50,
+                    "fair": 164.04
+                },
+                {
+                    "bp": 100,
+                    "fair": 160.26
+                }
+            ],
+            "ratesOnly": {
+                "fair": 167.92,
+                "cagr": 0.204486,
+                "kelly": 0.35
+            },
+            "auto": {
+                "alerts": {
+                    "growth": "FY1 EPS growth 17.1% vs base 11.6%"
+                },
+                "consensus": {
+                    "prior": 0.11617,
+                    "fy1Growth": 0.17141,
+                    "applied": 0.11617,
+                    "status": "thin or dispersed consensus"
+                },
+                "probabilities": {
+                    "prior": {
+                        "bull": 0.2,
+                        "base": 0.55,
+                        "bear": 0.25
+                    },
+                    "estimate": {
+                        "bull": 0.19,
+                        "base": 0.55,
+                        "bear": 0.26
+                    },
+                    "applied": {
+                        "bull": 0.19,
+                        "base": 0.55,
+                        "bear": 0.26
+                    },
+                    "groups": 8,
+                    "resolved": 0,
+                    "status": "adopted"
+                }
+            }
         }
     },
     "belief_state": {

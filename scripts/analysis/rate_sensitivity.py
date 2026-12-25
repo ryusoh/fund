@@ -1,4 +1,4 @@
-"""Read-only rate scenarios for the weekday analysis sync and terminal."""
+"""Daily rate scenarios for the weekday analysis sync and terminal."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from typing import Any
 
 import requests
 
+from scripts.analysis import auto_references as refs
 from scripts.analysis import belief_gap as model
 
 Row = dict[str, Any]
@@ -68,25 +69,28 @@ def load_rates(today: date, source: Path | None) -> Row:
 
 
 # Manual reference inputs from ANET #959, sections 4 and 5.2 (fcb2e6dff).
-# Probability, FY2033 operating value and net cash per share, mature ROIC,
-# four five-year NOPAT growth stages and perpetual growth. Independent of live P/Es.
-ANET = (
-    (0.20, 500.77, 97.53, 0.5841, (0.12, 0.08, 0.058, 0.047, 0.036)),
-    (0.60, 317.87, 83.06, 0.5703, (0.095, 0.065, 0.0505, 0.036, 0.036)),
-    (0.20, 80.17, 44.74, 0.4451, (0.04, 0.035, 0.035, 0.035, 0.035)),
-)
+# FY2033 net cash per share, mature ROIC and growth stages. Scenario
+# probabilities and total exit values always come from the approved config.
+ANET = {
+    "bull": (97.53, 0.5841, (0.12, 0.08, 0.058, 0.047, 0.036)),
+    "base": (83.06, 0.5703, (0.095, 0.065, 0.0505, 0.036, 0.036)),
+    "bear": (44.74, 0.4451, (0.04, 0.035, 0.035, 0.035, 0.035)),
+}
 REFERENCE_TEN = 0.0496
 
 
-def operating_multiple(ten: float, bp: float, roic: float, growth: tuple[float, ...]) -> float:
-    """FY2033 EV/NOPAT. Only the starting Treasury follows the market."""
+def operating_multiple(
+    ten: float, bp: float, roic: float, growth: tuple[float, ...], curve: Row | None = None
+) -> float:
+    """FY2033 EV/NOPAT under the supplied discount curve."""
+    curve = curve or refs.REFERENCE
     pv = 0.0
     discount = nopat = 1.0
     for j in range(8, 28):  # FY2034–53 relative to FY2026
         w = min(j / 10, 1)
-        beta = 1.68 - 0.48 * min(j / 17, 1)
-        erp = 0.0462 * (1 - w) + 0.05158 * w
-        rate = ten * (1 - w) + 0.0288 * w + beta * erp + bp / 10000
+        beta = curve["startBeta"] + (curve["beta"] - curve["startBeta"]) * min(j / 17, 1)
+        erp = curve["startErp"] * (1 - w) + curve["erp"] * w
+        rate = ten * (1 - w) + curve["rf"] * w + beta * erp + bp / 10000
         discount /= 1 + rate
         g = growth[(j - 8) // 5]
         nopat *= 1 + g
@@ -97,28 +101,34 @@ def operating_multiple(ten: float, bp: float, roic: float, growth: tuple[float, 
     return pv + discount * nopat * (1 + g) * (1 - g / roic) / (rate - g)
 
 
-def exits(ten: float, bp: float, price: float) -> list[Row]:
-    outcomes = []
-    for prob, operations, cash, roic, growth in ANET:
+def exits(
+    outcomes: list[Row], ten: float, bp: float, price: float, curve: Row | None = None
+) -> list[Row]:
+    adjusted = []
+    for scenario in outcomes:
+        cash, roic, growth = ANET[scenario["id"]]
+        operations = scenario["terminalTotalValue"] - cash
         base = operating_multiple(REFERENCE_TEN, 0, roic, growth)
-        value = cash + operations * operating_multiple(ten, bp, roic, growth) / base
+        value = cash + operations * operating_multiple(ten, bp, roic, growth, curve) / base
         multiple = value / price
-        outcomes.append(
+        adjusted.append(
             dict(
-                prob=prob,
+                prob=scenario["prob"],
                 terminalTotalValue=value,
                 multiple=multiple,
                 totalReturnCagr=multiple ** (1 / 7) - 1,
             )
         )
-    return outcomes
+    return adjusted
 
 
-def breakeven(ten: float, inputs: Row) -> float | None:
+def breakeven(
+    outcomes: list[Row], ten: float, inputs: Row, curve: Row | None = None
+) -> float | None:
     """Parallel shift from today's operating curve to fair = price, in bp."""
 
     def above(bp: float) -> bool:
-        values = exits(ten, bp, inputs["price"])
+        values = exits(outcomes, ten, bp, inputs["price"], curve)
         expected = sum(v["prob"] * v["terminalTotalValue"] for v in values)
         return bool(expected / (1 + inputs["benchmark"]) ** 7 > inputs["price"])
 
@@ -137,22 +147,33 @@ def metrics(outcomes: list[Row], inputs: Row) -> Row:
     )
 
 
-def curve_report(rates: Row, inputs: Row) -> Row:
-    price = inputs["price"]
-    ten = rates["ten"]
-    daily = dict(inputs, riskFreeRate=rates["cash"])
+def curve_report(outcomes: list[Row], ten: float, daily: Row, curve: Row | None = None) -> Row:
+    def shifted(bp: float) -> Row:
+        return metrics(exits(outcomes, ten, bp, daily["price"], curve), daily)
+
     return {
         "referenceTen": REFERENCE_TEN,
-        "reference": metrics(exits(REFERENCE_TEN, 0, price), inputs),
-        "market": metrics(exits(ten, 0, price), daily),
-        "breakEvenBp": breakeven(ten, inputs),
-        "parallel": [dict(bp=bp, **metrics(exits(ten, bp, price), daily)) for bp in SHOCKS],
+        "breakEvenBp": breakeven(outcomes, ten, daily, curve),
+        "parallel": [dict(bp=bp, **shifted(bp)) for bp in SHOCKS],
     }
 
 
-def ticker(config: Row, rates: Row, today: date) -> Row:
+def compatible_curve(outcomes: list[Row]) -> bool:
+    return (
+        len(outcomes) == len(ANET)
+        and {o["id"] for o in outcomes} == ANET.keys()
+        and all(
+            o["terminalTotalValue"] > ANET[o["id"]][0]
+            and o["cashTotalValue"] == 0
+            and o["dilutionFactor"] == 1
+            for o in outcomes
+        )
+    )
+
+
+def ticker(config: Row, rates: Row, today: date, data: Path | None = None) -> Row:
     market = config["market"]
-    stamp = date.fromisoformat(market["marketDataUpdatedAt"][:10])
+    stamp = date.fromisoformat((market.get("marketDataUpdatedAt") or "0001-01-01")[:10])
     price, source = model._resolve_effective_price(config, {}, True)
     if price is None or source != "config_snapshot" or not timedelta(0) <= today - stamp <= MAX_AGE:
         return {"error": "Missing, overridden or stale price"}
@@ -170,7 +191,7 @@ def ticker(config: Row, rates: Row, today: date) -> Row:
     if not outcomes:
         return {"error": "Invalid scenarios"}
     base = metrics(outcomes, inputs)
-    daily = metrics(outcomes, dict(inputs, riskFreeRate=rates["cash"]))
+    daily = dict(inputs, riskFreeRate=rates["cash"]) if rates else None
     benchmark = inputs["benchmark"]
     shares = model._dict(config, "position").get("shares")
     result: Row = dict(
@@ -180,36 +201,82 @@ def ticker(config: Row, rates: Row, today: date) -> Row:
         horizon=horizon,
         cash=inputs["riskFreeRate"],
         benchmark=benchmark,
-        base=base,
-        dailyKelly=daily["kelly"],
+        fundamental=base,
     )
     result["benchmarkStress"] = [
         dict(bp=bp, fair=metrics(outcomes, dict(inputs, benchmark=benchmark + bp / 10000))["fair"])
         for bp in SHOCKS
     ]
-    if config["symbol"] == "ANET" and horizon == 7:
-        result["curve"] = curve_report(rates, inputs)
+    if daily is None:
+        return result
+    auto: Row = {"alerts": {}}
+    operating = config["symbol"] == "ANET" and horizon == 7
+    if operating and not compatible_curve(outcomes):
+        return dict(result, error="Incompatible operating curve")
+    if data is not None:
+        rates_only = exits(outcomes, rates["ten"], 0, price) if operating else outcomes
+        result["ratesOnly"] = metrics(rates_only, daily)
+        outcomes = refs.scenario_outcomes(config, inputs, outcomes, data, today, auto)
+        result["auto"] = auto
+    if operating:
+        if not compatible_curve(outcomes):
+            return dict(result, error="Incompatible operating curve")
+        curve = (
+            refs.curve_inputs(config, today, data.parent / "historical_prices.json", auto)
+            if data
+            else None
+        )
+        if curve and curve["rf"] + curve["erp"] * curve["beta"] <= 0.036 + 0.03:
+            auto["alerts"]["spread"] = "Invalid stressed perpetuity spread, using thesis curve"
+            auto["curve"] = refs.REFERENCE
+            curve = None
+        result["curve"] = curve_report(outcomes, rates["ten"], daily, curve)
+        outcomes = exits(outcomes, rates["ten"], 0, price, curve)
+    result["marketAdjusted"] = metrics(outcomes, daily)
     return result
 
 
-def build(today: date, source: Path | None, data: Path) -> Row:
+def start_report(today: date, source: Path | None) -> Row:
     report: Row = {"asOf": today.isoformat(), "maxAgeDays": MAX_AGE.days}
     try:
         rates = load_rates(today, source)
     except (OSError, ValueError, csv.Error) as exc:
         print(f"Rate refresh unavailable ({type(exc).__name__})", file=sys.stderr)
         return dict(report, error="Treasury data unavailable or stale")
-    symbols = {}
+    return dict(report, rates=rates, symbols={})
+
+
+def snapshot(config: Row, report: Row, data: Path | None = None) -> Row:
+    """Return the derived fields and collect the same values for the run summary."""
+    try:
+        row = ticker(config, report.get("rates", {}), date.fromisoformat(report["asOf"]), data)
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        row = {"error": "Invalid ticker snapshot"}
+    if "symbols" in report:
+        report["symbols"][config["symbol"]] = row
+    sensitivity = {k: v for k, v in report.items() if k != "symbols"}
+    sensitivity.update({k: v for k, v in row.items() if k not in ("fundamental", "marketAdjusted")})
+    return {
+        "fundamental": row.get("fundamental"),
+        "marketAdjusted": row.get("marketAdjusted"),
+        "rateSensitivity": sensitivity,
+    }
+
+
+def build(today: date, source: Path | None, data: Path) -> Row:
+    report = start_report(today, source)
+    if "error" in report:
+        return report
     for entry in json.loads((data / "index.json").read_text())["tickers"]:
         symbol = entry["symbol"]
         try:
             config = json.loads((data / f"{symbol}.json").read_text())
             if config["symbol"] != symbol:
                 raise ValueError("Symbol mismatch")
-            symbols[symbol] = ticker(config, rates, today)
+            snapshot(config, report, data)
         except (KeyError, TypeError, ValueError, OSError, ArithmeticError):
-            symbols[symbol] = {"error": "Invalid ticker snapshot"}
-    return dict(report, rates=rates, symbols=symbols)
+            report["symbols"][symbol] = {"error": "Invalid ticker snapshot"}
+    return report
 
 
 def summary(report: Row) -> str:
@@ -220,9 +287,9 @@ def summary(report: Row) -> str:
         f"## Treasury yields · {rates['date']}",
         f"3m {rates['cash']:.2%} · 10y {rates['ten']:.2%} · 20y {rates['twenty']:.2%}",
         "",
-        "Fixed exits, benchmark sensitivity in USD. Scaled Kelly uses the 3m yield before portfolio limits. Policy stays unchanged.",
+        "Benchmark shocks use fixed thesis exits in USD. Market Kelly includes automatic estimates and 3m cash before caps.",
         "",
-        "|Ticker|−100 bp|−50 bp|−25 bp|Fair|+25 bp|+50 bp|+100 bp|Kelly|",
+        "|Ticker|−100 bp|−50 bp|−25 bp|Fair|+25 bp|+50 bp|+100 bp|Market Kelly|",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     if "changeBp" in rates:
@@ -238,8 +305,8 @@ def summary(report: Row) -> str:
             excluded.append(f"- **{symbol}** · {row['error']}")
             continue
         prices = [f"{v['fair']:.2f}" for v in row["benchmarkStress"]]
-        prices.insert(3, f"{row['base']['fair']:.2f}")
-        kelly = row["dailyKelly"]
+        prices.insert(3, f"{row['fundamental']['fair']:.2f}")
+        kelly = row["marketAdjusted"]["kelly"]
         size = "n/a" if kelly is None else f"{kelly:.2%}"
         lines.append(f"|{symbol}|{'|'.join(prices)}|{size}|")
     if excluded:
@@ -255,7 +322,7 @@ def summary(report: Row) -> str:
                 "### ANET · FY2033 research curve (#959)",
                 f"Price ${snapshot['price']:.2f} on {snapshot['priceDate']} · Benchmark {snapshot['benchmark']:.2%}",
                 "",
-                f"Reference ${curve['reference']['fair']:.2f} · Market ${curve['market']['fair']:.2f} · Break-even {label}",
+                f"Reference ${snapshot['fundamental']['fair']:.2f} · Market ${snapshot['marketAdjusted']['fair']:.2f} · Break-even {label}",
                 "",
                 "Parallel shocks to the operating curve, including the perpetuity.",
                 "",
@@ -263,9 +330,16 @@ def summary(report: Row) -> str:
                 "|---:|---:|---:|---:|",
             ]
         )
-        for point in [dict(curve["market"], bp=0), *curve["parallel"]]:
+        for point in [dict(snapshot["marketAdjusted"], bp=0), *curve["parallel"]]:
             size = "n/a" if point["kelly"] is None else f"{point['kelly']:.2%}"
             lines.append(f"|{point['bp']:+}|{point['fair']:.2f}|{point['cagr']:.2%}|{size}|")
+    alerts = [
+        f"- **{sym}** · {msg}"
+        for sym, row in report["symbols"].items()
+        for msg in row.get("auto", {}).get("alerts", {}).values()
+    ]
+    if alerts:
+        lines.extend(["", "### Automatic valuation alerts", *alerts])
     return "\n".join(lines)
 
 

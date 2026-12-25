@@ -179,6 +179,26 @@
         "kelly": {
             "fullKelly": null,
             "scaledKelly": null
+        },
+        "fundamental": null,
+        "marketAdjusted": null,
+        "rateSensitivity": {
+            "asOf": "2026-12-25",
+            "maxAgeDays": 4,
+            "rates": {
+                "date": "2026-12-24",
+                "cash": 0.0446,
+                "ten": 0.0504,
+                "twenty": 0.0546,
+                "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
+                "previousDate": "2026-12-23",
+                "changeBp": {
+                    "cash": 0.0,
+                    "ten": 1.0,
+                    "twenty": 1.0
+                }
+            },
+            "error": "Thesis gate closed"
         }
     },
     "industry_thesis": null,
