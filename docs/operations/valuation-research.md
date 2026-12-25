@@ -690,3 +690,17 @@ the flat-rate bracket. The rate is a diagnostic, never a fitted hurdle.
   Discount retained cash plus the residual on year-seven shares only.
   No interim distributions, intrayear liquidity guarantees or debt rollover
   beyond year seven are modeled. Use separate stress runs for those risks.
+
+### Dated operating plans (version 2)
+
+For new dated research set `version: 2` in both the preparation settings and
+the private plan. Keep old registrations on their original version. The
+historical control uses zero dilution when the issuer lacks two consecutive
+growth samples for shares. It never imports a peer's buyback program. The
+legacy five-row DCF remains a fiscal-period diagnostic.
+
+- Set `fiscalEnds` to the ISO close dates of all explicit years. Supply an eighth year when needed. Each requested horizon uses the nearest fiscal close and actual days divided by 365.2425. The first five dates must match preparation. Use the returned exit date for outcome scoring.
+- Keep the full first fiscal year for the annual bridge. For direct DCF set `stubThrough` equal to `asOf`, `currentNetCash` to the observed or explicitly estimated signed balance on that date, and `elapsedFlow` to operating owner cash already earned this fiscal year in USD. Supply `paidDividends` for total USD dividends already paid. Only remaining operating cash gets the fractional first discount period. Document estimates for the gap after the last filing. Use current net cash for the beta adjustment and the first cash roll. Include beginning-of-year trades and paid dividends in that balance. Add only remaining operating flow and prorated after-tax financing income using as-of gross cash and debt, then subtract unpaid dividends.
+- Supply `access` at the plan level and in each explicit year. Subtract `operating` and `restricted` reserves in USD from signed net cash. Include reserves only once. Positive excess receives `recovery` times the ratio of one plus `yield` to one plus `required`, compounded for `delay` years. Deficits are charged in full. Recovery is a fraction. Access affects valuation only, so cash remains available in the accounting roll-forward.
+- In validation supply two or more distinct `terminalPeers` with symbol, source, ISO `available`, `incrementalNOPAT`, `organicInvestment`, `acquisitionCost` and `roic`. Use matching periods and currency, remove acquired profit if its cost is excluded, and reconcile the denominator to organic investment plus acquisition cost. Investigate terminal returns outside the observed range.
+- Historical plans must use version 2 on their close date. Record `peerAvailable`, `priorAvailable` and `epsAvailable` alongside the existing vintage dates. Do not backfill today's plan into old quarters. Mark structurally unreported weak evidence with `undisclosed: true`. Structural gaps, missing research and model inconsistencies remain blocking.

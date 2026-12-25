@@ -430,3 +430,173 @@ def test_parent_forecast_does_not_score_or_blend_consolidated_cash():
     del forecast["underwriting"]
     assert registration_blends(forecast)["blend_history"] == [{"revenue": 95, "fcf": 7.5}]
     assert len(settle(forecast, statement, date(2026, 3, 1))) == 2
+
+
+def dated_plan():
+    p = plan()
+    access = dict(operating=2, restricted=1, delay=2, required=0.1, recovery=0.8, **{"yield": 0})
+    p.update(
+        version=2,
+        asOf="2025-12-25",
+        stubThrough="2025-12-25",
+        currentNetCash=10,
+        access=access,
+        elapsedFlow=7,
+        paidDividends=0,
+        fiscalEnds=[f"{i}-12-31" for i in range(2025, 2033)],
+    )
+    for case in p["cases"].values():
+        case["years"].append(dict(case["years"][-1], year=2032))
+        for y in case["years"]:
+            y["access"] = access
+    return p
+
+
+def test_stub_access_and_controls():
+    p = dated_plan()
+    u.validate(p)
+    assert u.accessible(10, p["access"]) == pytest.approx(7 * 0.8 / 1.21)
+    assert u.accessible(-1, p["access"]) == -4
+    cfg = inputs()[1]
+    data = u.evaluate(p, cfg, 10)
+    h = data["horizons"]["7"]
+    assert h["exitDate"] == "2032-12-31"
+    assert h["elapsedYears"] == pytest.approx(7.02, abs=0.01)
+    assert h["cases"]["base"]["cash"] == pytest.approx((10 + 8 * 8 - 7 - 3) * 0.8 / 1.21 / 10)
+    assert v.reverse(p, v.present(p)) == pytest.approx(0.10)
+    assert v.present(p | dict(elapsedFlow=0)) - v.present(p) == pytest.approx(
+        0.7 / 1.1 ** (6 / 365.2425)
+    )
+    record = dict(plan=p, valuation=data, observed=p["asOf"], price=10, symbol="ABC")
+    event = dict(
+        horizon=7,
+        symbol="ABC",
+        end="2032-12-31",
+        filed="2033-01-10",
+        distributedPS=0,
+        price=20,
+        eps=2,
+    )
+    assert len(v.outcomes(record, [event], date(2033, 2, 1))) == 1
+    c = dict(shared=[], history=[], holdout=p["holdout"])
+    p["evidence"]["box"].update(strength="weak", undisclosed=True)
+    check = r.diagnostics(record, record, cfg, c)
+    assert "structural: box" in check["holds"]
+    assert "missing: acquisition-adjusted peer returns" in check["holds"]
+    peer = dict(
+        symbol="X",
+        source="https://example.org/10k",
+        available="2024-12-31",
+        organicInvestment=4,
+        acquisitionCost=6,
+        incrementalNOPAT=2,
+        roic=0.2,
+    )
+    c["terminalPeers"] = [peer, peer | dict(symbol="Y")]
+    vintage = dict(
+        plan=p,
+        close=p["asOf"],
+        peerAvailable=p["asOf"],
+        epsAvailable=p["asOf"],
+        priorAvailable=p["asOf"],
+    )
+    c["history"] = [vintage]
+    assert not r.controls_v2(p, c)
+    peer.update(roic=0.3)
+    assert "model: peer return mismatch" in r.controls_v2(p, c)
+    c["terminalPeers"][1]["roic"] = 0.3
+    assert "model: terminal ROIC outside peer range" in r.controls_v2(p, c)
+    vintage.update(epsAvailable="2026-01-01")
+    with pytest.raises(ValueError, match="future quarterly"):
+        r.controls_v2(p, c)
+    with pytest.raises(ValueError, match="missing exit"):
+        u.sale_period(p | dict(fiscalEnds=p["fiscalEnds"][:-1]), 7)
+    with pytest.raises(ValueError, match="invalid stub"):
+        u.sale_period(p | dict(asOf="2026-01-01"), 7)
+
+
+def test_dated_registration():
+    settings, cfg, proposal = inputs()
+    settings.update(
+        version=2,
+        industry=dict(source="peer", growth=0.1, dilution=-0.05, margin=0.2, cashMargin=0.1),
+    )
+    day = date(2025, 3, 1)
+    p = dated_plan()
+    p.update(asOf=day.isoformat(), stubThrough=day.isoformat())
+    proposal["underwriting"] = p
+    ref = a.prepare(cfg, settings, rows()[-2:], day)
+    assert ref["paths"]["history"][0]["shares"] == 10
+    a.audit(ref, cfg, proposal)
+    ref["settings"]["version"] = 1
+    with pytest.raises(ValueError, match="prepare with matching version"):
+        a.audit(ref, cfg, proposal)
+
+
+def test_dated_boundaries():
+    p = dated_plan()
+    p["paidDividends"] = 10
+    case = p["cases"]["base"]
+    case["years"][0].update(dividends=10, shareChange=2, executionPrice=1)
+    first = u.operations(p, case)[0]
+    assert first["dividendsPS"] == 0
+    assert first["netCash"] == pytest.approx(11)
+    case["years"][0]["yield"] = 0.15
+    assert u.operations(p, case)[0]["netCash"] == pytest.approx(11 + 6 / 365.2425)
+    with pytest.raises(ValueError, match="missing exit"):
+        u.sale_period(p | dict(asOf="2025-07-05", fiscalEnds=p["fiscalEnds"][:-1]), 7)
+    for names in (["A", " a "], ["abc "], [" "]):
+        with pytest.raises(ValueError, match="peer identities"):
+            r.controls_v2(p, dict(terminalPeers=[dict(symbol=s) for s in names]))
+    settings, cfg, proposal = inputs()
+    sparse = rows()[-3:]
+    sparse[1]["shares"] = 9
+    ref = a.prepare(cfg, settings | dict(version=2), sparse, date(2025, 3, 1))
+    assert ref["paths"]["history"][0]["shares"] == 9
+    with pytest.raises(ValueError, match="matching version"):
+        a.audit(ref, cfg, proposal | dict(underwriting=plan()))
+
+
+@pytest.mark.parametrize("trade", [-2, 2])
+def test_dated_opening_share_equivalence(trade):
+    p = dated_plan()
+    settled = deepcopy(p)
+    settled["shares"] += trade
+    for case in p["cases"].values():
+        case["years"][0].update(shareChange=trade, executionPrice=1)
+    assert v.present(p) == pytest.approx(v.present(settled))
+    assert v.reverse(p, v.present(settled)) == pytest.approx(0.1)
+    p["cases"]["bear"]["years"][0].update(shareChange=0)
+    with pytest.raises(ValueError, match="inconsistent as-of shares"):
+        v.present(p)
+
+
+@pytest.mark.parametrize(("growth", "dilution"), [(0.2, 0), (0, 0.2)])
+def test_shadow_eps_at_dated_exit(growth, dilution):
+    settings, cfg, proposal = inputs()
+    day = date(2025, 7, 1)
+    p = dated_plan()
+    p.update(asOf=day.isoformat(), stubThrough=day.isoformat())
+    proposal["underwriting"] = p
+    cfg["market"]["marketDataUpdatedAt"] = day.isoformat()
+    cfg["scenarios"][0].update(prob=0.6, growth=dict(epsCagr=growth))
+    years = (date(2029, 12, 31) - day).days / 365.2425
+    eps = 2 * ((1 + dilution) / (1 + growth)) ** years
+    cfg["model"]["preferences"].update(dilutionRate=dilution, overrides=dict(eps=eps))
+    ref = a.prepare(cfg, settings | dict(version=2), rows(), day)
+    result = a.audit(ref, cfg, proposal)
+    assert result["underwriting"]["valuation"]["horizons"]["5"]["elapsedYears"] == years
+    assert "shadow.base.eps" not in result["requiresEvidence"]
+
+
+@pytest.mark.parametrize("debt", [0, 20])
+def test_stub_interest_uses_current_gross_cash(debt):
+    p = dated_plan()
+    p.update(asOf="2025-07-01", stubThrough="2025-07-01", currentNetCash=100, debt=debt)
+    case = p["cases"]["base"]
+    case["years"][0].update(coupon=0.05, **{"yield": 0.15})
+    row = u.operations(p, case)[0]
+    annual = u.operations(p | dict(currentNetCash=10), case)[0]
+    assert row["eps"] == annual["eps"]
+    interest = ((100 + debt) * 0.15 - debt * 0.05) * 2 / 3
+    assert row["netCash"] == pytest.approx(101 + interest * 183 / 365.2425)

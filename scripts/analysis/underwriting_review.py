@@ -30,6 +30,8 @@ def register(reference: Row, config: Row, proposal: Row) -> Row:
         and config["market"]["marketDataUpdatedAt"] == reference["priceAsOf"],
         "market changed since preparation",
     )
+    if plan["version"] == 2:
+        need(plan["fiscalEnds"][:5] == reference["ends"], "anchor fiscal mismatch")
     value = evaluate(plan, config, reference["price"])
     for end, row, annual in zip(
         reference["ends"], proposal["path"], value["annual"]["base"][:5], strict=True
@@ -74,16 +76,59 @@ def conflicts(plan: Row, shared: list[Row]) -> list[str]:
     return holds
 
 
+def controls_v2(plan: Row, controls: Row) -> list[str]:
+    holds = []
+    peers = controls.get("terminalPeers", [])
+    names = {p["symbol"].strip().upper() for p in peers}
+    need(
+        "" not in names
+        and len(names) == len(peers)
+        and plan["symbol"].strip().upper() not in names,
+        "invalid peer identities",
+    )
+    if len(names) < 2:
+        holds.append("missing: acquisition-adjusted peer returns")
+    for peer in peers:
+        need(
+            peer["symbol"] != plan["symbol"]
+            and peer["source"].startswith("https://")
+            and date.fromisoformat(peer["available"]) <= date.fromisoformat(plan["asOf"]),
+            "invalid terminal peer",
+        )
+        capital = peer["organicInvestment"] + peer["acquisitionCost"]
+        need(capital > 0 and peer["acquisitionCost"] >= 0, "invalid invested capital")
+        if not math.isclose(peer["incrementalNOPAT"] / capital, peer["roic"], abs_tol=1e-6):
+            holds.append("model: peer return mismatch")
+    if peers:
+        lo = min(p["roic"] for p in peers)
+        hi = max(p["roic"] for p in peers)
+        if any(not lo <= case["terminal"]["roic"] <= hi for case in plan["cases"].values()):
+            holds.append("model: terminal ROIC outside peer range")
+    for row in controls["history"]:
+        need(
+            row["plan"]["version"] == 2 and row["plan"]["asOf"] == row["close"], "unaligned vintage"
+        )
+        for key in ("peerAvailable", "priorAvailable", "epsAvailable"):
+            need(
+                date.fromisoformat(row[key]) <= date.fromisoformat(row["close"]),
+                "future quarterly control",
+            )
+    return holds
+
+
 def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
     plan = current["plan"]
     price = current["price"]
     holds = conflicts(plan, controls["shared"])
+    if plan["version"] == 2:
+        holds.extend(controls_v2(plan, controls))
     need(controls["holdout"] == original["plan"]["holdout"] == plan["holdout"], "changed holdout")
     if any(h["summary"]["fullKelly"] is None for h in current["valuation"]["horizons"].values()):
         holds.append("missing risk inputs")
     for k, source in plan["evidence"].items():
         if source["strength"] == "weak":
-            holds.append(f"weak evidence: {k}")
+            kind = "structural" if source.get("undisclosed") else "missing"
+            holds.append(f"{kind}: {k}" if plan["version"] == 2 else f"weak evidence: {k}")
         if source["strength"] == "undisclosed":
             holds.append(f"missing disclosure: {k}")
     for t, h in current["valuation"]["horizons"].items():
