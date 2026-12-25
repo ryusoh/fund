@@ -446,7 +446,7 @@ def test_malformed_risk_block_preserves_wealth_metrics_but_clears_kelly():
     assert config["derived"]["kelly"] == {"fullKelly": None, "scaledKelly": None}
 
 
-def test_main_derives_vt_eps_when_metadata_omits_it(tmp_path, monkeypatch):
+def test_main_derives_vt_eps_when_metadata_omits_it(tmp_path, monkeypatch, offline_treasury):
     data_dir = tmp_path / "data"
     analysis_dir = data_dir / "analysis"
     analysis_dir.mkdir(parents=True)

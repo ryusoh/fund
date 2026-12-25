@@ -111,6 +111,71 @@ export interface AnalysisScenario {
     [key: string]: unknown;
 }
 
+export interface RateSensitivity {
+    asOf: string;
+    ratesOnly?: {
+        fair: number;
+        cagr: number;
+        kelly: number | null;
+        [key: string]: unknown;
+    };
+    auto?: {
+        alerts: Record<string, string>;
+        consensus?: Record<string, unknown>;
+        probabilities?: Record<string, unknown>;
+        curve?: {
+            rf: number;
+            erp: number;
+            startErp: number;
+            startBeta: number;
+            beta: number;
+            [key: string]: unknown;
+        };
+        [key: string]: unknown;
+    };
+    maxAgeDays: number;
+    error?: string;
+    rates?: {
+        date: string;
+        source: string;
+        cash: number;
+        ten: number;
+        twenty: number;
+        previousDate?: string;
+        changeBp?: {
+            cash: number;
+            ten: number;
+            twenty: number;
+            [key: string]: unknown;
+        };
+        [key: string]: unknown;
+    };
+    held?: boolean;
+    price?: number;
+    priceDate?: string;
+    horizon?: number;
+    cash?: number;
+    benchmark?: number;
+    benchmarkStress?: Array<{
+        bp: number;
+        fair: number;
+        [key: string]: unknown;
+    }>;
+    curve?: {
+        referenceTen: number;
+        breakEvenBp: number | null;
+        parallel: Array<{
+            bp: number;
+            fair: number;
+            cagr: number;
+            kelly: number | null;
+            [key: string]: unknown;
+        }>;
+        [key: string]: unknown;
+    };
+    [key: string]: unknown;
+}
+
 /** Synced per-ticker Fermat-Pascal-Kelly valuation, market, risk, and thesis payload. */
 export interface AnalysisTickerPayload {
     symbol: string;
@@ -207,6 +272,19 @@ export interface AnalysisTickerPayload {
         expectedCagr: number | null;
         expectedMultiple: number | null;
         fairValueRange?: number[] | null;
+        fundamental?: {
+            fair: number;
+            cagr: number;
+            kelly: number | null;
+            [key: string]: unknown;
+        } | null;
+        marketAdjusted?: {
+            fair: number;
+            cagr: number;
+            kelly: number | null;
+            [key: string]: unknown;
+        } | null;
+        rateSensitivity?: RateSensitivity;
         kelly: {
             fullKelly: number | null;
             scaledKelly: number | null;

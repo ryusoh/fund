@@ -195,6 +195,93 @@
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
+        },
+        "fundamental": {
+            "fair": 55.08,
+            "cagr": 0.076288,
+            "kelly": 0.0
+        },
+        "marketAdjusted": {
+            "fair": 55.08,
+            "cagr": 0.076288,
+            "kelly": 0.0
+        },
+        "rateSensitivity": {
+            "asOf": "2026-12-25",
+            "maxAgeDays": 4,
+            "rates": {
+                "date": "2026-12-24",
+                "cash": 0.0446,
+                "ten": 0.0504,
+                "twenty": 0.0546,
+                "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
+                "previousDate": "2026-12-23",
+                "changeBp": {
+                    "cash": 0.0,
+                    "ten": 1.0,
+                    "twenty": 1.0
+                }
+            },
+            "held": false,
+            "price": 52.25,
+            "priceDate": "2026-12-24",
+            "horizon": 5.0,
+            "cash": 0.04,
+            "benchmark": 0.065,
+            "benchmarkStress": [
+                {
+                    "bp": -100,
+                    "fair": 57.74
+                },
+                {
+                    "bp": -50,
+                    "fair": 56.39
+                },
+                {
+                    "bp": -25,
+                    "fair": 55.73
+                },
+                {
+                    "bp": 25,
+                    "fair": 54.44
+                },
+                {
+                    "bp": 50,
+                    "fair": 53.8
+                },
+                {
+                    "bp": 100,
+                    "fair": 52.56
+                }
+            ],
+            "ratesOnly": {
+                "fair": 55.08,
+                "cagr": 0.076288,
+                "kelly": 0.0
+            },
+            "auto": {
+                "alerts": {},
+                "probabilities": {
+                    "prior": {
+                        "bull": 0.2,
+                        "base": 0.55,
+                        "bear": 0.25
+                    },
+                    "estimate": {
+                        "bull": 0.2,
+                        "base": 0.55,
+                        "bear": 0.25
+                    },
+                    "applied": {
+                        "bull": 0.2,
+                        "base": 0.55,
+                        "bear": 0.25
+                    },
+                    "groups": 6,
+                    "resolved": 0,
+                    "status": "baseline"
+                }
+            }
         }
     },
     "industry_thesis": null,

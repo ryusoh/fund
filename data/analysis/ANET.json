@@ -310,6 +310,178 @@
         "kelly": {
             "fullKelly": 0.0423,
             "scaledKelly": 0.0148
+        },
+        "fundamental": {
+            "fair": 247.88,
+            "cagr": 0.073019,
+            "kelly": 0.014821
+        },
+        "marketAdjusted": {
+            "fair": 247.22,
+            "cagr": 0.072607,
+            "kelly": 0.010761
+        },
+        "rateSensitivity": {
+            "asOf": "2026-12-25",
+            "maxAgeDays": 4,
+            "rates": {
+                "date": "2026-12-24",
+                "cash": 0.0446,
+                "ten": 0.0504,
+                "twenty": 0.0546,
+                "source": "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
+                "previousDate": "2026-12-23",
+                "changeBp": {
+                    "cash": 0.0,
+                    "ten": 1.0,
+                    "twenty": 1.0
+                }
+            },
+            "held": true,
+            "price": 235.2,
+            "priceDate": "2026-12-24",
+            "horizon": 7.0,
+            "cash": 0.04,
+            "benchmark": 0.065,
+            "benchmarkStress": [
+                {
+                    "bp": -100,
+                    "fair": 264.8
+                },
+                {
+                    "bp": -50,
+                    "fair": 256.18
+                },
+                {
+                    "bp": -25,
+                    "fair": 251.99
+                },
+                {
+                    "bp": 25,
+                    "fair": 243.85
+                },
+                {
+                    "bp": 50,
+                    "fair": 239.89
+                },
+                {
+                    "bp": 100,
+                    "fair": 232.18
+                }
+            ],
+            "ratesOnly": {
+                "fair": 247.84,
+                "cagr": 0.072993,
+                "kelly": 0.01106
+            },
+            "auto": {
+                "alerts": {},
+                "consensus": {
+                    "prior": 0.40325,
+                    "fy1Growth": 0.386002,
+                    "applied": 0.39893805,
+                    "status": "adopted"
+                },
+                "probabilities": {
+                    "prior": {
+                        "bull": 0.2,
+                        "base": 0.6,
+                        "bear": 0.2
+                    },
+                    "estimate": {
+                        "bull": 0.2,
+                        "base": 0.6,
+                        "bear": 0.2
+                    },
+                    "applied": {
+                        "bull": 0.2,
+                        "base": 0.6,
+                        "bear": 0.2
+                    },
+                    "groups": 13,
+                    "resolved": 0,
+                    "status": "baseline"
+                },
+                "annual": {
+                    "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histimpl.html",
+                    "through": 2025,
+                    "rf": 0.0288,
+                    "erp": 0.05158,
+                    "rf10": 0.02842,
+                    "erp10": 0.04999
+                },
+                "monthly": {
+                    "date": "2026-12-01",
+                    "startErp": 0.0462,
+                    "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm"
+                },
+                "regression": {
+                    "through": "2026-11-30",
+                    "months": 60,
+                    "equity": 1.6002,
+                    "standardError": 0.2795,
+                    "startBeta": 1.7071
+                },
+                "peers": {
+                    "date": "2026-12-24",
+                    "source": "ANET #959 §5.2",
+                    "betas": [
+                        0.9808499426838739,
+                        1.1506054365733114,
+                        1.2444651162790696,
+                        1.3553125803961925
+                    ]
+                },
+                "curve": {
+                    "rf": 0.0288,
+                    "erp": 0.05158,
+                    "startErp": 0.0462,
+                    "startBeta": 1.7071,
+                    "beta": 1.1975
+                }
+            },
+            "curve": {
+                "referenceTen": 0.0496,
+                "breakEvenBp": 32.7,
+                "parallel": [
+                    {
+                        "bp": -100,
+                        "fair": 295.16,
+                        "cagr": 0.100116,
+                        "kelly": 0.032015
+                    },
+                    {
+                        "bp": -50,
+                        "fair": 268.73,
+                        "cagr": 0.085471,
+                        "kelly": 0.020576
+                    },
+                    {
+                        "bp": -25,
+                        "fair": 257.45,
+                        "cagr": 0.07884,
+                        "kelly": 0.015487
+                    },
+                    {
+                        "bp": 25,
+                        "fair": 237.9,
+                        "cagr": 0.066736,
+                        "kelly": 0.006366
+                    },
+                    {
+                        "bp": 50,
+                        "fair": 229.37,
+                        "cagr": 0.061191,
+                        "kelly": 0.002269
+                    },
+                    {
+                        "bp": 100,
+                        "fair": 214.35,
+                        "cagr": 0.050971,
+                        "kelly": 0.0
+                    }
+                ]
+            }
         }
     },
     "industry_thesis": "docs/thesis/industry/ai-networking.md",

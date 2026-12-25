@@ -110,6 +110,21 @@ function makeFixtureConfig({
             constraints: { minWeight: 0, maxWeight },
         },
         scenarios,
+        derived: {
+            fundamental: { fair: 250, cagr: 0.074, kelly: 0.015 },
+            marketAdjusted: { fair: 249, cagr: 0.073, kelly: 0.01 },
+            rateSensitivity: {
+                rates: {
+                    date: new Date().toISOString().slice(0, 10),
+                    ten: 0.05,
+                    cash: 0.04,
+                    twenty: 0.054,
+                },
+                maxAgeDays: 4,
+                priceDate: new Date().toISOString().slice(0, 10),
+                price: 235,
+            },
+        },
         belief_state: {
             probability: 0.5,
             confidence: 0.75,
@@ -525,6 +540,9 @@ describe('analysis lab 2-view controller (WO5)', () => {
         const snap2y = lab.showTickerDecision('goog', { horizonMode: '2y' });
         expect(snap2y.symbol).toBe('GOOG');
         expect(snap2y.text).toContain('Mean ');
+        expect(snap2y.text).toContain('Fair $250.00 → $249.00');
+        expect(snap2y.text).toContain('Scaled Kelly before caps 1.50% → 1.00%');
+        expect(snap2y.text).toContain('$235.00 on');
         expect(snap2y.text).toContain('Scenarios');
         expect(snap2y.text).toContain('Sizing:');
         expect(lab.getActiveAnalysisConfig().symbol).toBe('GOOG');

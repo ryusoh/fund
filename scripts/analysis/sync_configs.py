@@ -1,29 +1,26 @@
 from __future__ import annotations
 
 import argparse
-import atexit
 import copy
 import json
 import logging
 import math
-import shutil
 import subprocess
-import tempfile
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, cast
 
+from scripts.utils.yf_cache import configure_yfinance_cache
+
 try:
     import yfinance as yf
 
-    # Configure yfinance to use a temporary directory for timezone cache
-    _yf_cache_dir = tempfile.mkdtemp(prefix="yf-cache-")
-    yf.set_tz_cache_location(_yf_cache_dir)
-    atexit.register(shutil.rmtree, _yf_cache_dir, ignore_errors=True)
+    configure_yfinance_cache(yf)
 except Exception as e:
     logging.warning(f"Error: {e}")
     yf = None
 
+from scripts.analysis import rate_sensitivity
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.analysis.insider_activity import fetch_insider_activity
 from scripts.analysis.kelly_math import (
@@ -889,6 +886,11 @@ def ensure_structure(symbol: str, config: dict) -> dict:
         'expectedMultiple': derived.get('expectedMultiple'),
         'fairValueRange': derived.get('fairValueRange'),
         'kelly': kelly,
+        **{
+            key: derived[key]
+            for key in ('fundamental', 'marketAdjusted', 'rateSensitivity')
+            if key in derived
+        },
     }
 
     if 'industry_thesis' in config and config['industry_thesis'] is not None:
@@ -1644,6 +1646,28 @@ def _apply_xbrl_fundamentals(
     return changed
 
 
+def _remove_orphans(tracked_symbols: list[str]) -> None:
+    for path in ANALYSIS_DIR.glob('*.json'):
+        if path.name in NON_TICKER_ANALYSIS_FILES:
+            continue
+        if path.name.endswith('.history.json'):
+            history_symbol = path.name[: -len('.history.json')]
+            if history_symbol not in tracked_symbols:
+                path.unlink()
+            continue
+        if path.stem not in tracked_symbols:
+            path.unlink()
+
+
+def _sync_rates(config: dict, report: dict, auto: bool) -> bool:
+    derived = config.setdefault("derived", {})
+    updates = rate_sensitivity.snapshot(config, report, ANALYSIS_DIR if auto else None)
+    if all(derived.get(k) == v for k, v in updates.items()):
+        return False
+    derived.update(updates)
+    return True
+
+
 def main() -> None:
     # parse_known_args (not parse_args): direct main() callers in tests run
     # under pytest's argv, which must not abort the sync.
@@ -1657,6 +1681,20 @@ def main() -> None:
         "ticker; other configs are read (for index/timeline rebuilds) but never "
         "modified. Use after a single-ticker thesis update to avoid dirtying "
         "unrelated configs with incidental market refreshes.",
+    )
+    parser.add_argument(
+        "--rates-only",
+        action="store_true",
+        help="Refresh rates on existing snapshots without refreshing market data or history",
+    )
+    parser.add_argument("--rates-csv", type=Path, help="Official Treasury CSV in percent units")
+    parser.add_argument("--rate-summary", type=Path, help="Append a Markdown rate report")
+    parser.add_argument(
+        "-auto",
+        "--auto",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Adopt validated estimates in the market case (default)",
     )
     args = parser.parse_known_args()[0]
     scoped = args.ticker.upper() if args.ticker else None
@@ -1674,22 +1712,24 @@ def main() -> None:
     if scoped and scoped not in tracked_symbols:
         raise SystemExit(f"--ticker {scoped} is not in holdings ∪ watchlist {tracked_symbols}")
 
-    for path in ANALYSIS_DIR.glob('*.json'):
-        if path.name in NON_TICKER_ANALYSIS_FILES:
-            continue
-        if path.name.endswith('.history.json'):
-            history_symbol = path.name[: -len('.history.json')]
-            if history_symbol not in tracked_symbols:
-                path.unlink()
-            continue
-        if path.stem not in tracked_symbols:
-            path.unlink()
+    report = rate_sensitivity.start_report(datetime.now(timezone.utc).date(), args.rates_csv)
+    if not args.rates_only:
+        _remove_orphans(tracked_symbols)
 
     updated = 0
     configs_cache: Dict[str, dict] = {}
 
     for symbol in tracked_symbols:
         config_path = ANALYSIS_DIR / f"{symbol}.json"
+        if args.rates_only:
+            if config_path.exists() and (not scoped or symbol == scoped):
+                config = load_json(config_path)
+                if config.get("symbol") != symbol:
+                    raise ValueError(f"Symbol mismatch in {config_path}")
+                if _sync_rates(config, report, args.auto):
+                    save_json(config_path, config)
+                    updated += 1
+            continue
         if scoped and symbol != scoped:
             # Scoped mode: read-only for other tickers — no default-config
             # creation, no market refresh, no rewrite.
@@ -1751,6 +1791,12 @@ def main() -> None:
                 market['price'] = market_price
                 changed = True
 
+        if (
+            market_metadata.get("marketDataUpdatedAt")
+            and not market_metadata.get("consensus")
+            and isinstance(market.get("consensus"), dict)
+        ):
+            market["consensus"].setdefault("asOf", market.get("marketDataUpdatedAt"))
         for key, value in market_metadata.items():
             if value in (None, 'None'):
                 continue
@@ -1858,6 +1904,7 @@ def main() -> None:
 
         if changed:
             config['meta']['asOf'] = datetime.now(timezone.utc).isoformat()
+        if _sync_rates(config, report, args.auto) or changed:
             save_json(config_path, config)
             updated += 1
         configs_cache[symbol] = config
@@ -1865,6 +1912,12 @@ def main() -> None:
         save_json(ANALYSIS_DIR / f"{symbol}.history.json", history_payload)
 
     print(f"Updated {updated} analysis config(s)")
+
+    if args.rate_summary:
+        with args.rate_summary.open("a", encoding="utf-8") as output:
+            print(rate_sensitivity.summary(report), file=output)
+    if args.rates_only:
+        return
 
     index_payload = {
         'tickers': [

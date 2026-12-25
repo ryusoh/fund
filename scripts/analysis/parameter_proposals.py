@@ -306,7 +306,7 @@ def _signed_surprises(config: dict[str, Any], as_of: date) -> list[float]:
 
 
 def _compute_evidence_and_checkpoint_tilt(
-    config: dict[str, Any], evidence_path: Path, as_of: date
+    config: dict[str, Any], evidence_path: Path, as_of: date, *, unincorporated_only: bool = False
 ) -> tuple[float, dict[str, Any]]:
     pred_surprises = _signed_surprises(config, as_of)
     pred_signal = (sum(pred_surprises) / len(pred_surprises)) if pred_surprises else 0.0
@@ -317,6 +317,13 @@ def _compute_evidence_and_checkpoint_tilt(
         rows, _ = parse_posterior_evidence(evidence_path.read_text(encoding="utf-8"))
         for row in rows:
             rec = row.record
+            if unincorporated_only and (
+                rec.get("incorporated_at")
+                or rec.get("parameter")
+                or not rec.get("source_url")
+                or not rec.get("claim")
+            ):
+                continue
             if not _visible_evidence(rec, as_of):
                 continue
             dt = _parse_iso_day(rec.get("date"))

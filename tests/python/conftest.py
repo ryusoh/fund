@@ -55,7 +55,21 @@ def _block_outbound_network(
 
 
 @pytest.fixture()
-def sync_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def offline_treasury(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "scripts.analysis.rate_sensitivity.load_rates",
+        lambda today, source: {
+            "date": today.isoformat(),
+            "cash": 0.04,
+            "ten": 0.05,
+            "twenty": 0.055,
+            "source": "CSV",
+        },
+    )
+
+
+@pytest.fixture()
+def sync_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, offline_treasury: None) -> Path:
     """Keep ticker sync tests on local inputs, including weekly history and filings."""
     from scripts.analysis import sync_configs
 
