@@ -123,7 +123,9 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
     if plan["version"] == 2:
         holds.extend(controls_v2(plan, controls))
     need(controls["holdout"] == original["plan"]["holdout"] == plan["holdout"], "changed holdout")
-    if any(h["summary"]["fullKelly"] is None for h in current["valuation"]["horizons"].values()):
+    if plan.get("totalLossProbability"):
+        holds.append("zero recovery requires specialist sizing")
+    elif any(h["summary"]["fullKelly"] is None for h in current["valuation"]["horizons"].values()):
         holds.append("missing risk inputs")
     for k, source in plan["evidence"].items():
         if source["strength"] == "weak":
@@ -132,6 +134,8 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
         if source["strength"] == "undisclosed":
             holds.append(f"missing disclosure: {k}")
     for t, h in current["valuation"]["horizons"].items():
+        if any(c["pe"] is None for c in h["cases"].values()):
+            holds.append(f"specialist recovery review at {t}")
         for field in ("equity", "eps"):
             ordered = [h["cases"][k][field] for k in CASES]
             if ordered != sorted(ordered):

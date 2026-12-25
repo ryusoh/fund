@@ -147,8 +147,25 @@ def analyst_path(feed: Row, history: list[Row]) -> list[Row]:
     ]
 
 
-def _validate_calendar(ends: list[str], base: Row, today: date) -> None:
+def _validate_calendar(
+    ends: list[str], base: Row, today: date, transition: Row | None = None
+) -> None:
     dates = [date.fromisoformat(x) for x in [base["end"], *ends]]
+    if transition is not None:
+        stub = date.fromisoformat(transition["end"])
+        link = urlparse(transition["source"])
+        if not (
+            dates[0] < stub <= today
+            and (stub - dates[0]).days < 350
+            and date.fromisoformat(transition["filed"]) <= today
+            and date.fromisoformat(transition["filed"]) >= stub
+            and link.scheme == "https"
+            and link.hostname
+            and link.path.strip("/")
+            and transition["locator"].strip()
+        ):
+            raise ValueError("invalid fiscal transition")
+        dates[0] = stub
     if (
         len(ends) != 5
         or not dates[0] <= today < dates[1]
@@ -177,7 +194,7 @@ def prepare(
     history = historical(statements, today, industry, neutral_dilution=settings.get("version") == 2)
     base = history["base"]
     ends = settings["ends"]
-    _validate_calendar(ends, base, today)
+    _validate_calendar(ends, base, today, settings.get("transition"))
     paths = {"history": history["path"]}
     issues = []
     proxy = revenue_proxy(market.get("consensus") or {}, history)
@@ -373,19 +390,28 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         exit_row = record["valuation"]["horizons"].get(horizon, {})
         exit_cases = exit_row.get("cases", {})
         duration = exit_row.get("elapsedYears", int(horizon))
+        loss = record["plan"].get("totalLossProbability", 0)
+        if loss:
+            gaps["shadow.totalLossProbability"] = "no standalone live wipeout state"
         for case, assumptions in record["plan"]["cases"].items():
             live = snapshot["scenarios"].get(case, {})
             if case not in exit_cases or not number(live.get("prob")):
                 gaps[f"shadow.{case}"] = "missing comparable live scenario or horizon"
                 continue
-            _gap(gaps, f"shadow.{case}.prob", assumptions["prob"], live["prob"], 0.001, True)
             _gap(
                 gaps,
-                f"shadow.{case}.exitPe",
-                exit_cases[case]["pe"],
-                live["valuation"]["exitPe"],
-                0.05,
+                f"shadow.{case}.prob",
+                (1 - loss) * assumptions["prob"],
+                live["prob"],
+                0.001,
+                True,
             )
+            pe = exit_cases[case]["pe"]
+            key = f"shadow.{case}.exitPe"
+            if pe is None:
+                gaps[key] = "nonpositive EPS: reconcile remaining cash flows"
+            else:
+                _gap(gaps, key, pe, live["valuation"]["exitPe"], 0.05)
             eps = resolve_scenario_eps_at_time(
                 snapshot["eps"], live["growth"], duration, snapshot["horizon"]
             )

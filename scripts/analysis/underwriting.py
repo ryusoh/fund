@@ -270,7 +270,7 @@ def bridge(
     tail = residual(rows[-1], terminal, curve[-1]) * factor * rows[-1]["shares"] / sale["shares"]
     equity = flows + tail + sale["cashPS"]
     need(
-        math.isfinite(equity) and (signed or equity > 0) and sale["eps"] > 0,
+        math.isfinite(equity) and (signed or equity > 0) and math.isfinite(sale["eps"]),
         "nonpositive exit needs specialist valuation",
     )
     return dict(
@@ -280,7 +280,7 @@ def bridge(
         cash=sale["cashPS"],
         eps=sale["eps"],
         equity=equity,
-        pe=equity / sale["eps"],
+        pe=equity / sale["eps"] if sale["eps"] > 0 else None,
     )
 
 
@@ -308,6 +308,24 @@ def paths(plan: Row) -> dict[str, list[Row]]:
     result = {k: extend(operations(plan, c), c) for k, c in sorted(plan["cases"].items())}
     need(len({len(v) for v in result.values()}) == 1, "mismatched terminal years")
     return result
+
+
+def loss_summary(outcomes: list[Row], inputs: Row, loss: float) -> Row:
+    """Zero recovery before any payout. The live log-return solver excludes zero."""
+    value = (1 - loss) * sum(x["prob"] * x["terminalTotalValue"] for x in outcomes)
+    multiple = value / inputs["price"]
+    t = inputs["horizon"]
+    return dict(
+        totalLossProbability=loss,
+        expectedTerminalTotalValue=value,
+        expectedMultiple=multiple,
+        expectedCagr=multiple ** (1 / t) - 1,
+        geometricCagr=-1.0,
+        bands=dict(fair=value / (1 + inputs["benchmark"]) ** t),
+        fullKelly=None,
+        scaledKelly=None,
+        recommendedWeight=None,
+    )
 
 
 def evaluate(
@@ -341,8 +359,12 @@ def evaluate(
                     totalReturnCagr=multiple ** (1 / years) - 1,
                 )
             )
-        summary = _compute_valuation_summary(
-            outcomes, dict(inputs, horizon=years if dated(plan) else t)
+        params = dict(inputs, horizon=years if dated(plan) else t)
+        loss = fraction(plan.get("totalLossProbability", 0))
+        summary = (
+            loss_summary(outcomes, params, loss)
+            if loss
+            else _compute_valuation_summary(outcomes, params)
         )
         horizons[str(t)] = dict(cases=cases, summary=summary)
         if dated(plan):
@@ -371,6 +393,8 @@ def validate(plan: Row) -> None:
         "guidance",
         *plan["drivers"],
     }
+    if fraction(plan.get("totalLossProbability", 0)):
+        required.add("impairment")
     need(required <= plan["evidence"].keys(), "missing driver evidence")
     for item in plan["evidence"].values():
         link = urlparse(item["source"])

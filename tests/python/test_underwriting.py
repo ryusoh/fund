@@ -600,3 +600,104 @@ def test_stub_interest_uses_current_gross_cash(debt):
     assert row["eps"] == annual["eps"]
     interest = ((100 + debt) * 0.15 - debt * 0.05) * 2 / 3
     assert row["netCash"] == pytest.approx(101 + interest * 183 / 365.2425)
+
+
+def test_loss_year_exit_and_dilutive_rescue():
+    settings, cfg, proposal = inputs()
+    cfg["scenarios"].append(dict(cfg["scenarios"][0], id="bear", prob=0.2))
+    p = plan()
+    years = p["cases"]["bear"]["years"]
+    years[2]["cashOpex"] = 60
+    with pytest.raises(ValueError, match="cash deficit"):
+        u.paths(p)
+    years[2].update(shareChange=10, executionPrice=8)
+    years[4]["cashOpex"] = 40
+    proposal["underwriting"] = p
+    ref = a.prepare(cfg, settings, rows(), date(2025, 3, 1))
+    result = a.audit(ref, cfg, proposal)
+    record = result["underwriting"]
+    h = record["valuation"]["horizons"]
+    bear = h["3"]["cases"]["bear"]
+    assert bear["eps"] < 0 and bear["pe"] is None
+    assert bear["equity"] == pytest.approx(bear["cash"] + bear["flowPV"] + bear["tailPV"])
+    assert record["valuation"]["annual"]["bear"][2]["shares"] == 20
+    assert h["7"]["cases"]["bear"]["pe"] > 0
+    assert "shadow.bear.exitPe" in result["requiresEvidence"]
+    assert (
+        "specialist recovery review at 3" in r.diagnostics(record, record, cfg, controls())["holds"]
+    )
+    years[-1]["cashOpex"] = 100
+    with pytest.raises(ValueError, match="terminal|cash deficit"):
+        u.evaluate(p, cfg, 10)
+
+
+def test_total_loss_has_no_log_sizing():
+    _, cfg, _ = inputs()
+    p = plan()
+    q = deepcopy(p)
+    q["totalLossProbability"] = 0.1
+    with pytest.raises(ValueError, match="driver evidence"):
+        u.validate(q)
+    q["evidence"]["impairment"] = q["evidence"]["probabilities"]
+    u.validate(q)
+    data = u.evaluate(q, cfg, 10)
+    record = dict(plan=q, price=10, valuation=data)
+    assert (
+        'zero recovery requires specialist sizing'
+        in r.diagnostics(record, record, cfg, controls())["holds"]
+    )
+    s = data["horizons"]["5"]["summary"]
+    old = u.evaluate(p, cfg, 10)["horizons"]["5"]["summary"]
+    assert s["expectedMultiple"] == pytest.approx(0.9 * old["expectedMultiple"])
+    assert s["geometricCagr"] == -1 and s["fullKelly"] is None
+    assert v.present(q) == pytest.approx(0.9 * v.present(p))
+    assert v.attribute(p, q, cfg, 10)["probabilities"]["5"] == pytest.approx(
+        -0.1 * old["bands"]["fair"]
+    )
+    with pytest.raises(ValueError):
+        u.evaluate(q | dict(totalLossProbability=1.1), cfg, 10)
+
+
+def test_transition_requires_dated_filing_and_preserves_annual_base():
+    settings, cfg, _ = inputs()
+    settings["ends"] = [f"{y}-01-31" for y in range(2026, 2031)]
+    today = date(2025, 3, 1)
+    stub = dict(
+        end="2025-01-31", filed="2025-02-28", source="https://example.org/filing", locator="Note 1"
+    )
+    ref = a.prepare(cfg, settings | dict(transition=stub), rows(), today)
+    assert ref["history"]["base"]["end"] == "2024-12-31"
+    for bad in (
+        None,
+        stub | dict(source="https://example.org"),
+        stub | dict(filed="2025-03-02"),
+        stub | dict(end="2024-12-31"),
+    ):
+        with pytest.raises(ValueError):
+            a.prepare(cfg, settings | dict(transition=bad), rows(), today)
+
+
+def test_shadow_probabilities_are_unconditional():
+    settings, cfg, proposal = inputs()
+    cfg["scenarios"][0]["prob"] = 0.6
+    p = plan()
+    p["totalLossProbability"] = 0.1
+    p["evidence"]["impairment"] = p["evidence"]["probabilities"]
+    ref = a.prepare(cfg, settings, rows(), date(2025, 3, 1))
+    gaps = a.audit(ref, cfg, proposal | dict(underwriting=p))["requiresEvidence"]
+    assert "shadow.totalLossProbability" in gaps
+    assert gaps["shadow.base.prob"]["agent"] == pytest.approx(0.54)
+
+
+def test_dated_impairment_uses_fiscal_exit_duration():
+    _, cfg, _ = inputs()
+    p = dated_plan()
+    p.update(asOf="2025-07-01", stubThrough="2025-07-01")
+    baseline = u.evaluate(p, cfg, 10)["horizons"]["5"]
+    impaired = u.evaluate(p | dict(totalLossProbability=0.1), cfg, 10)["horizons"]["5"]
+    years = (date(2029, 12, 31) - date(2025, 7, 1)).days / 365.2425
+    summary = impaired["summary"]
+    assert impaired["elapsedYears"] == pytest.approx(years)
+    assert summary["expectedCagr"] == pytest.approx(summary["expectedMultiple"] ** (1 / years) - 1)
+    assert summary["bands"]["fair"] == pytest.approx(0.9 * baseline["summary"]["bands"]["fair"])
+    assert summary["fullKelly"] is None
