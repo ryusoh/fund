@@ -12,7 +12,11 @@ import argparse
 import datetime
 import json
 import os
+import re
+import sqlite3
+import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +26,7 @@ from scripts.analysis.calibration_report import build_calibration_report
 from scripts.analysis.investment_lessons import DEFAULT_LESSONS_PATH, load_lessons
 from scripts.analysis.parameter_proposals import propose_ticker_parameters
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
-from scripts.analysis.risk_alerts import evaluate_all_alerts
+from scripts.analysis.risk_alerts import SEVERITY_RANK, diff_alerts, evaluate_all_alerts
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -51,6 +55,168 @@ def extract_triage_triggers(alerts: list[dict[str, Any]]) -> dict[str, list[dict
         sym = raw_ticker.strip().upper()
         grouped.setdefault(sym, []).append(alert)
     return {sym: grouped[sym] for sym in sorted(grouped)}
+
+
+_TASK_KIND = {
+    "GATE1": "human_review",
+    "FILING": "source_review",
+    "PRED_OVERDUE": "adjudication",
+    "ZONE": "gap_diagnosis",
+}
+_ALERTS_PATH = "data/analysis/alerts.json"
+
+
+def research_tasks(
+    before: list[dict[str, Any]], after: list[dict[str, Any]], commit: str
+) -> list[dict[str, Any]]:
+    """Group new and escalated research signals by ticker in a single revision."""
+    transitions = diff_alerts(before, after)
+    groups = extract_triage_triggers(transitions["new"] + transitions["escalated"])
+    tasks = []
+    priority = list(_TASK_KIND)
+    for ticker, alerts in groups.items():
+        ids = sorted(
+            {a["id"] for a in alerts},
+            key=lambda aid: (priority.index(aid.partition(":")[0]), aid),
+        )
+        tasks.append(
+            dict(
+                commit=commit,
+                ticker=ticker,
+                alertIds=ids,
+                kind=_TASK_KIND[ids[0].partition(":")[0]],
+            )
+        )
+    return tasks
+
+
+def _git(*args: str) -> str:
+    try:
+        return subprocess.check_output(
+            ["git", *args], cwd=ROOT, stderr=subprocess.PIPE, encoding="utf-8"
+        ).strip()
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError("Cannot read the requested commit or analysis snapshot") from exc
+
+
+def _rows(commit: str, path: str, key: str) -> list[dict[str, Any]]:
+    data = json.loads(_git("show", f"{commit}:{path}"))
+    rows = data.get(key) if isinstance(data, dict) else None
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError(f"Invalid {key} at {commit}")
+    return rows
+
+
+def _valid_trigger(aid: str, ticker: Any, symbols: set[str]) -> bool:
+    if not aid.isprintable() or aid != aid.strip():
+        return False
+    prefix, _, suffix = aid.partition(":")
+    if prefix not in _TASK_KIND:
+        return True
+    if any(not part.strip() for part in suffix.split(":")):
+        return False
+    if not isinstance(ticker, str) or ticker not in symbols:
+        return False
+    if prefix == "GATE1":
+        return suffix == ticker
+    if prefix == "FILING":
+        return suffix.startswith(ticker + ":")
+    if prefix == "ZONE":
+        return suffix in (ticker + zone for zone in TRIAGE_ZONE_SUFFIXES)
+    return True
+
+
+def _snapshot(commit: str) -> list[dict[str, Any]]:
+    symbols: set[str] = set()
+    for item in _rows(commit, "data/analysis/index.json", "tickers"):
+        symbol = item.get("symbol")
+        if (
+            not isinstance(symbol, str)
+            or not re.fullmatch(r"[A-Z0-9][A-Z0-9.-]*", symbol)
+            or symbol in symbols
+        ):
+            raise ValueError(f"Invalid tracked symbol at {commit}")
+        symbols.add(symbol)
+    alerts = _rows(commit, _ALERTS_PATH, "alerts")
+    seen: set[str] = set()
+    for alert in alerts:
+        aid, severity = alert.get("id"), alert.get("severity")
+        if (
+            not isinstance(aid, str)
+            or not aid.strip()
+            or aid in seen
+            or not isinstance(severity, str)
+            or severity not in SEVERITY_RANK
+            or not _valid_trigger(aid, alert.get("ticker"), symbols)
+        ):
+            raise ValueError(f"Invalid alert at {commit}")
+        seen.add(aid)
+    return alerts
+
+
+def research_history(since: str) -> dict[str, Any]:
+    """Read first-parent alert transitions through a pinned HEAD without live data."""
+    if not re.fullmatch(r"[0-9a-fA-F]{4,64}", since):
+        raise ValueError("Supply a commit SHA for --changes-since")
+    head = _git("rev-parse", "--verify", "HEAD^{commit}")
+    base = _git("rev-parse", "--verify", "--end-of-options", f"{since}^{{commit}}")
+    if (
+        not base.startswith(since.lower())
+        or base not in _git("rev-list", "--first-parent", head).splitlines()
+    ):
+        raise ValueError("Cursor is not on the first-parent history of HEAD")
+    before = _snapshot(base)
+    revisions = _git(
+        "rev-list", "--first-parent", "--reverse", f"{base}..{head}", "--", _ALERTS_PATH
+    )
+    tasks = []
+    last_checked = base
+    for commit in revisions.splitlines():
+        after = _snapshot(commit)
+        tasks.extend(research_tasks(before, after, commit))
+        before = after
+        last_checked = commit
+    if head != last_checked:
+        # The cursor must remain a valid baseline after index-only changes.
+        _snapshot(head)
+    return {"base": base, "head": head, "tasks": tasks}
+
+
+def capture_inbox(journal: Path, initial: str | None = None) -> list[dict[str, Any]]:
+    """Atomically capture transitions and return unfinished items oldest first."""
+    with closing(sqlite3.connect(journal)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS cursor (id INTEGER PRIMARY KEY, revision TEXT NOT NULL)"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS tasks (revision TEXT, ticker TEXT, payload TEXT, done INTEGER DEFAULT 0, PRIMARY KEY (revision,ticker))"
+        )
+        row = db.execute("SELECT revision FROM cursor WHERE id=1").fetchone()
+        start = row[0] if row else initial
+        if not start:
+            raise ValueError("An explicit initial commit is required for a new inbox")
+        history = research_history(start)
+        for task in history["tasks"]:
+            db.execute(
+                "INSERT INTO tasks (revision,ticker,payload) VALUES (?,?,?) ON CONFLICT(revision,ticker) DO NOTHING",
+                (task["commit"], task["ticker"], json.dumps(task)),
+            )
+        db.execute("INSERT OR REPLACE INTO cursor VALUES (1,?)", (history["head"],))
+        return [
+            json.loads(r[0])
+            for r in db.execute("SELECT payload FROM tasks WHERE done=0 ORDER BY rowid")
+        ]
+
+
+def finish_research(journal: Path, commit: str, ticker: str) -> None:
+    """Acknowledge one completed assignment without consuming other pending work."""
+    with closing(sqlite3.connect(journal)) as db, db:
+        changed = db.execute(
+            "UPDATE tasks SET done=1 WHERE revision=? AND ticker=?", (commit, ticker)
+        )
+        if not changed.rowcount:
+            raise ValueError("Unknown research assignment")
 
 
 def _maybe_ingest_filings(ticker: str, enabled: bool) -> str:
@@ -388,6 +554,11 @@ def format_triage_markdown(brief: dict[str, Any]) -> str:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--changes-since",
+        metavar="SHA",
+        help="Replay committed alert transitions as JSON without live inputs.",
+    )
     parser.add_argument("--ticker", type=str, default=None)
     parser.add_argument("--from-alerts-state", type=Path, default=None)
     parser.add_argument("--active-alerts", action="store_true")
@@ -404,6 +575,26 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for event-driven pre-research triage briefs."""
     args = _build_parser().parse_args(argv)
+    if args.changes_since is not None:
+        try:
+            if (
+                args.ticker is not None
+                or args.active_alerts
+                or args.from_alerts_state is not None
+                or args.ingest_filings
+                or args.markdown_out is not None
+                or args.as_of is not None
+                or args.data_dir != DEFAULT_ANALYSIS_DIR
+                or args.root_data_dir != DEFAULT_ROOT_DATA_DIR
+                or args.lessons_path != DEFAULT_LESSONS_PATH
+            ):
+                raise ValueError("--changes-since accepts only --json")
+            result = research_history(args.changes_since)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+        print(json.dumps(result, indent=2))
+        return 0
     as_of_date: datetime.date | None = None
     if args.as_of:
         try:

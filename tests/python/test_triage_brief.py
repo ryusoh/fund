@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import sqlite3
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -299,3 +301,209 @@ def test_triage_brief_surfaces_parameter_proposal_when_drift_detected(tmp_path: 
     md = triage_brief.format_triage_markdown(brief)
     assert "Parameter Proposal (read-only):" in md
     assert "$" not in md
+
+
+@pytest.fixture
+def inbox_repo(tmp_path, monkeypatch):
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(triage_brief, "ROOT", tmp_path)
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=tmp_path, text=True).strip()
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "Inbox test")
+    git("config", "user.email", "test@example.org")
+    data = tmp_path / "data/analysis"
+    data.mkdir(parents=True)
+    (data / "index.json").write_text(
+        json.dumps({"tickers": [{"symbol": "AAA"}, {"symbol": "BBB"}]})
+    )
+
+    day = 0
+
+    def save(alerts):
+        nonlocal day
+        path = data / "alerts.json"
+        if alerts is None:
+            path.unlink()
+        else:
+            path.write_text(json.dumps({"alerts": alerts, "day": day}))
+        day += 1
+        git("add", "data")
+        git("commit", "-qm", "snapshot")
+        return git("rev-parse", "HEAD")
+
+    return git, save, save([])
+
+
+def test_inbox_replays_each_transition_and_resumes(inbox_repo, tmp_path, capsys):
+    git, save, base = inbox_repo
+    journal = tmp_path / "inbox.sqlite"
+    with pytest.raises(ValueError):
+        triage_brief.capture_inbox(journal)
+    save([])
+    save([])
+    assert triage_brief.main(["--changes-since", base]) == 0
+    assert json.loads(capsys.readouterr().out)["tasks"] == []
+    filing = dict(id="FILING:AAA:10-Q", ticker="AAA", severity="WARN", title="untrusted text")
+    zone = dict(id="ZONE:AAA:DEEP_VALUE", ticker="AAA", severity="OPPORTUNITY")
+    pred = dict(id="PRED_OVERDUE:p1", ticker="BBB", severity="WARN")
+    gate = dict(id="GATE1:AAA", ticker="AAA", severity="CRITICAL")
+    first = save([pred, zone, filing])
+    save([zone, filing])
+    raised = save([zone, dict(filing, severity="CRITICAL"), gate])
+    save([])
+    initial = triage_brief.capture_inbox(journal, base)
+    assert [r["kind"] for r in initial] == ["source_review", "adjudication", "human_review"]
+    assert initial[0]["alertIds"] == [filing["id"], zone["id"]]
+    assert initial[2]["alertIds"] == [gate["id"], filing["id"]]
+    assert initial[2]["commit"] == raised
+    assert "untrusted text" not in json.dumps(initial)
+    assert triage_brief.capture_inbox(journal) == initial
+    with pytest.raises(ValueError, match="Unknown research assignment"):
+        triage_brief.finish_research(journal, base, "AAA")
+    triage_brief.finish_research(journal, first, "AAA")
+    reopened = save([zone])
+    pending = triage_brief.capture_inbox(journal)
+    assert pending[:-1] == initial[1:]
+    assert pending[-1] == dict(
+        commit=reopened, ticker="AAA", alertIds=[zone["id"]], kind="gap_diagnosis"
+    )
+    assert triage_brief.capture_inbox(journal, base) == pending
+    report = triage_brief.research_history(base)
+    assert report == triage_brief.research_history(base)
+    assert report["tasks"] == [initial[0], *pending]
+    assert report["head"] == reopened
+    assert not triage_brief.research_history(reopened)["tasks"]
+    assert triage_brief.main(["--changes-since", base[:10], "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == report
+
+
+def test_inbox_rejects_non_first_parent_and_walks_merged_changes(inbox_repo):
+    git, save, base = inbox_repo
+    git("checkout", "-qb", "side")
+    side = save([dict(id="GATE1:AAA", ticker="AAA", severity="CRITICAL")])
+    git("checkout", "-q", "main")
+    git("merge", "--no-ff", "-qm", "merge", "side")
+    for invalid in (
+        side,
+        "a" * 40,
+        "--all",
+        "HEAD",
+        git("rev-parse", "HEAD:data/analysis/index.json"),
+    ):
+        with pytest.raises(ValueError):
+            triage_brief.research_history(invalid)
+    rows = triage_brief.research_history(base)["tasks"]
+    assert len(rows) == 1 and rows[0]["commit"] == git("rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        {},
+        [None],
+        [{}],
+        [dict(id="GATE1:AAA", severity="WARN")],
+        [dict(id="GATE1:CCC", ticker="CCC", severity="WARN")],
+        [dict(id="GATE1:BBB", ticker="AAA", severity="CRITICAL")],
+        [dict(id="FILING:AAA:", ticker="AAA", severity="WARN")],
+        [dict(id="FILING:AAA:  :form", ticker="AAA", severity="WARN")],
+        [dict(id="FILING:AAA:form\nnew", ticker="AAA", severity="WARN")],
+        [dict(id="PRED_OVERDUE:a\x00b", ticker="BBB", severity="WARN")],
+        [dict(id="PRED_OVERDUE:p", ticker="BBB", severity="bad")],
+        [dict(id="PRED_OVERDUE: ", ticker="BBB", severity="WARN")],
+        [dict(id="ZONE:BBB:INVALID", ticker="BBB", severity="WARN")],
+        [dict(id="GATE1:BBB", ticker="BBB", severity="WARN")] * 2,
+    ],
+)
+def test_inbox_malformed_history_never_falls_back(inbox_repo, tmp_path, bad, capsys):
+    git, save, base = inbox_repo
+    journal = tmp_path / "inbox.sqlite"
+    assert triage_brief.capture_inbox(journal, base) == []
+    save([dict(id="GATE1:BBB", ticker="BBB", severity="WARN")])
+    save(bad)
+    save([])
+    with pytest.raises(ValueError):
+        triage_brief.capture_inbox(journal)
+    with sqlite3.connect(journal) as db:
+        assert db.execute("SELECT revision FROM cursor").fetchone() == (base,)
+        assert db.execute("SELECT * FROM tasks").fetchall() == []
+    assert triage_brief.main(["--changes-since", base, "--json"]) == 2
+    out = capsys.readouterr()
+    assert not out.out and out.err
+
+
+def test_inbox_exclusive_mode(inbox_repo, capsys):
+    _, _, base = inbox_repo
+    for flag in (
+        "--ticker=AAA",
+        "--from-alerts-state=x",
+        "--active-alerts",
+        "--ingest-filings",
+        "--markdown-out=out",
+    ):
+        assert triage_brief.main(["--changes-since", base, flag]) == 2
+        out = capsys.readouterr()
+        assert not out.out and out.err
+
+
+def test_inbox_validates_historical_universe(inbox_repo, tmp_path):
+    _, save, base = inbox_repo
+    index = tmp_path / "data/analysis/index.json"
+    index.write_text(json.dumps({"tickers": [{"symbol": "NEW"}]}))
+    save([dict(id="FILING:NEW:quarter", ticker="NEW", severity="WARN")])
+    index.write_text(json.dumps({"tickers": [{"symbol": "LATER"}]}))
+    save([dict(id="CAP_BREACH:LATER", ticker="LATER", severity="WARN")])
+    assert [t["ticker"] for t in triage_brief.research_history(base)["tasks"]] == ["NEW"]
+    index.write_text(json.dumps({"tickers": [{"symbol": "--bad"}]}))
+    save([])
+    with pytest.raises(ValueError, match="symbol"):
+        triage_brief.research_history(base)
+
+
+def test_inbox_groups_all_task_kinds_in_priority_order():
+    ids = [
+        "GATE1:AAA",
+        "FILING:AAA:10-Q",
+        "PRED_OVERDUE:a",
+        "PRED_OVERDUE:b",
+        "ZONE:AAA:OVERVALUED",
+    ]
+    rows = [dict(id=aid, ticker="AAA", severity="WARN") for aid in reversed(ids)]
+    assert triage_brief.research_tasks([], rows + [rows[0]], "a" * 40) == [
+        dict(commit="a" * 40, ticker="AAA", kind="human_review", alertIds=ids)
+    ]
+
+
+@pytest.mark.parametrize("bad_index", [None, "{", '{"tickers": []}'])
+def test_inbox_rejects_unusable_head_and_recovers(inbox_repo, tmp_path, bad_index, capsys):
+    git, save, base = inbox_repo
+    journal = tmp_path / "inbox.sqlite"
+    assert not triage_brief.capture_inbox(journal, base)
+    origin = save([dict(id="GATE1:AAA", ticker="AAA", severity="CRITICAL")])
+    index = tmp_path / "data/analysis/index.json"
+    original = index.read_bytes()
+    if bad_index is None:
+        index.unlink()
+    else:
+        index.write_text(bad_index)
+    git("commit", "-qam", "break index only")
+    with pytest.raises(ValueError):
+        triage_brief.capture_inbox(journal)
+    with sqlite3.connect(journal) as db:
+        assert db.execute("SELECT revision FROM cursor").fetchone() == (base,)
+        assert db.execute("SELECT * FROM tasks").fetchall() == []
+    assert triage_brief.main(["--changes-since", base, "--json"]) == 2
+    out = capsys.readouterr()
+    assert not out.out and out.err
+
+    index.write_bytes(original)
+    git("add", "data")
+    git("commit", "-qm", "restore index only")
+    pending = triage_brief.capture_inbox(journal)
+    assert [task["commit"] for task in pending] == [origin]
+    assert triage_brief.capture_inbox(journal) == pending
