@@ -655,3 +655,38 @@ Use evidence strength `undisclosed` for missing company disclosures and
 separate development errors from holdout errors by regime and list regimes
 absent from the holdout. Keep empty history when no contemporary plans exist.
 A changed diagnostic payload requires renewed digest attestations.
+
+### Specialist diagnostic for loss-making companies
+
+Use [loss_underwriting](../../scripts/analysis/loss_underwriting.py) in a
+private checkout for a seven-year, retained-cash analysis. It shares the
+operating framework's segment and probability conventions. It cannot
+clear the joint review or supply a position size. Keep the ordinary
+research hold when registration, signed losses or evidence coverage
+prevent a complete review.
+
+Start with the [synthetic contract](../../tests/python/test_loss_underwriting.py).
+Use USD totals and actual shares. Call `freeze(plan, path)` once before
+opening comparison prices. Archive sources, observation dates, rate
+rationale, case weights, funding terms and impairment triggers alongside
+the record. On the reloaded record call `evaluate(plan, plan["rate"])`
+and `reverse(plan, price)`. A missing root means the price lies outside
+the flat-rate bracket. The rate is a diagnostic, never a fitted hurdle.
+
+- Start with usable cash after reserved obligations, no outstanding draws,
+  and a minimum liquidity floor. Enter segments net of customer warrant
+  amortization. Gross margin less operating expenses already includes
+  depreciation and SBC. Add back noncash charges once. Model customer
+  shares separately from amortization. Assume no strike proceeds.
+- Use dilution with employee shares or replacement with zero employee
+  shares. Replacement consumes the annual SBC addback in cash. Opening
+  draws accrue interest. Each year sweeps surplus to debt or draws up to
+  that year's total credit limit before raising equity at a net price.
+  Lower the limit to zero at maturity. Failure to restore the floor within
+  the annual equity limit ends the path at zero common recovery.
+- Explicit wipeout also gives zero. Document why claims exhaust remaining
+  cash and test liquidation alternatives. For survivors use after-tax
+  owner margin before growth reinvestment, including recurring compensation.
+  Discount retained cash plus the residual on year-seven shares only.
+  No interim distributions, intrayear liquidity guarantees or debt rollover
+  beyond year seven are modeled. Use separate stress runs for those risks.
