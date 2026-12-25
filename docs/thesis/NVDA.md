@@ -110,6 +110,8 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 ### 4.1 Shared baseline assumptions
 
+**December 25, 2026 [optical market check](industry/ai-networking.md).** January FY32 hyperscale plus ACIE totals $931.64B. If networking accounts for 10% and comparable Ethernet switches for 40% of networking, $37.27B requires 23.9% of a $156B pool or 31.9% after a quarter cut. These are tests of embedded sales. Do not add a networking segment. Track Spectrum-X acceptance separately from native NVLink and recognize that nonexclusive laser sourcing does not guarantee supply to any one switch vendor.
+
 - Starting EPS: **`$8.36`** (`model.preferences.overrides.eps` — 4-quarter Operating Non-GAAP diluted EPS including SBC, excluding `$30,965M` TTM pre-tax equity-securities gains).
 - Starting PE: computed by the engine from live pipeline price divided by `$8.36`; dated snapshots belong strictly in §8.2.
 - Time horizon: 5 years (FY27–FY32).

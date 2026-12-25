@@ -52,6 +52,32 @@ The $1,286B subtotal assumes no embedded switch overlap in custom racks. Pass `o
 
 [Alphabet’s Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) puts servers and networking at roughly 65% of technical investment. Applying that mix globally is a stress assumption. The illustrative $2.5T budget leaves $339B for omitted equipment at 65% but falls $36B short at 50%. Four-year annual capital recovery at 12% requires $423B of yearly customer contribution from this cohort before electricity, staffing and other infrastructure. Test incremental gross profit or avoided costs against that requirement. An order financed by the supplier is not independent evidence of that return. A common budget miss pressures all three systems vendors even if their relative shares move in opposite directions.
 
+### 1.2 Optical capacity and overlapping sales, December 25, 2026
+
+Run `python -m scripts.analysis.optical_constraints` to reproduce this sensitivity. Use a common 2031 annual pace. Marvell January FY31 ends almost a year earlier than December FY31 peers. NVIDIA January FY32 is closer to December FY31. The exercise tests the scale required, with an optimistic timing allowance for Marvell. The [Celestica investor deck, slide 32](https://celestica.gcs-web.com/static-files/eae1cdfa-c5fe-40df-84d4-fa8f145491aa#page=32) gives $84B scale-out and $55B scale-up Ethernet in 2030. Extend to $96B and $60B as a test. Exclude inter-site, native NVLink and native UALink. [Dell’Oro](https://www.delloro.com/newsroom/ai-back-end-switch-market-will-push-past-100-billion-by-2030/) uses a broader back-end market. Do not stack the forecasts.
+
+#### How much bandwidth would support the component cases?
+
+Assume 60M new accelerator equivalents, four scale-out and six scale-up links at 1.6T per accelerator across all tiers. Each link has two ends. These are reverse requirements, neither shipment guidance nor installed base. At $15,000 per accelerator this would require $900B of annual compute purchases before networking. One lost tier taking scale-out links from four to three has the same effect on DSP units as 25% fewer accelerators.
+
+| Share of bandwidth at each end | Copper | DSP pluggable | Linear | XPO | Near package | Co-packaged |
+| ------------------------------ | -----: | ------------: | -----: | --: | -----------: | ----------: |
+| Scale-out, 480M ends           |     5% |           75% |     5% |  5% |           4% |          6% |
+| Scale-up, 720M ends            |    80% |            2% |     1% |  7% |           4% |          6% |
+
+Classify XPO first regardless of its electronics and give it no separate DSP win. [Arista’s 12.8T XPO](https://www.arista.com/en/company/news/press-release/23697-pr-20260311) represents eight equivalents at full utilization. The 74.4M XPO ends would consume 9.3M such modules. [Broadcom Davisson](https://www.broadcom.com/company/news/product-releases/63626) and [NVIDIA photonics](https://blogs.nvidia.com/blog/nvidia-gtc-taipei-computex-2026-news/) give customers competing integrated routes. The mixes, prices, attach rates and yields below are sensitivities. Announcements establish technical alternatives only.
+
+- Marvell needs 225M of 360M eligible DSP ends at $80 and 20M of 72M integrated scale-up ends at $200. At 45M accelerators those shares rise from 62.5% and 27.8% to 83.3% and 37.0%. At fixed share, the two lines lose $5.5B sales and $3.415B contribution before depreciation. Below 37.5M accelerators even all scale-out DSP sockets cannot support the case.
+- Two continuous-wave laser equivalents per integrated end and 25% merchant share give Lumentum 60M of 240M at $40. This leaves 135M of 195M component equivalents for other demand. At 80% yield the 60M require 75M starts. At 60% yield the same line ships 45M, losing $600M before mitigation. Shared lasers or captive sourcing can halve content. Count no optical circuit switch as a transceiver.
+- Transfer 15 points of scale-out bandwidth from DSP to CPO. Marvell loses 45M sockets or $3.6B and $2.268B contribution. Lumentum could gain 36M lasers worth $1.44B and $821M contribution at 57% if capacity and incremental orders exist. Inside a fixed component budget those lasers crowd out other units. Even full external sales leave a $1.45B joint contribution loss. Eliminate internal transfers before taking credit.
+- A deal-specific test adds 8M external package wins at $200 and 50% contribution but removes 5M DSP sockets and 4M independent laser sales. Net revenue increases $1.04B. After 16% tax, 10% equipment spending on gross wins and 16% working capital on the $800M annual ramp, only $96M remains. This is an alternative to the migration test. Count no separate cost synergy in this calculation.
+
+#### Which sales compete?
+
+ANET needs 12% and 8% of the two Ethernet pools. At 10% networking attach and 40% comparable Ethernet content, NVIDIA needs $37.27B, or 23.9% of both pools together. Deduct these two final vendor claims once. Of $156B, $102.41B remains for independent white boxes and other brands. If every dollar of CLS manufacturing were instead a separate final sale at factory price, the remaining pool would fall to $76.56B. [A Celestica system built on Broadcom silicon](https://corporate.celestica.com/news-releases/news-release-details/celestica-introduces-ds6005-data-center-switch-co-packaged) illustrates why adding all four companies overcounts spend.
+
+AVGO and MRVL would need $23B of scale-out silicon if all modeled switching is comparable. At 30% silicon content that absorbs 80% of the $28.8B bill of materials, leaving $5.8B for captive and other suppliers. A 25% spending cut brings the pool to $21.6B, below both claims together. Revisit merchant share, content and system scope before carrying both forecasts through such a cut. This constraint applies only to overlapping Ethernet sales. No portfolio probability or risk limit follows mechanically.
+
 ---
 
 ## 2. Value Chain & Competitive Landscape
