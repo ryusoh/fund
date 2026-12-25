@@ -4,7 +4,7 @@
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T15:08:37.001168+00:00",
+        "asOf": "2026-12-25T02:44:06.813981+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -26,8 +26,8 @@
             "kellyScale": 0.35,
             "targetCagr": 0.12,
             "overrides": {
-                "eps": 11.72,
-                "epsAsOf": "2026-12-22"
+                "eps": 10.33,
+                "epsAsOf": "2026-12-25"
             }
         }
     },
@@ -52,7 +52,7 @@
         "fiftyTwoWeekLow": 278.0,
         "marketDataUpdatedAt": "2026-12-24T15:08:27.715309+00:00",
         "nextEarningsDate": "2027-03-03",
-        "consensusEpsCagr2y": 1.6287,
+        "consensusEpsCagr2y": 1.9824,
         "consensus": {
             "fy0": {
                 "revAvg": 179121678000.0,
@@ -143,17 +143,112 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.18,
+                "epsCagr": 0.219874,
                 "epsCagrSigma": 0.05,
-                "nearTermCagr": 0.65,
-                "nearTermYears": 2.0,
+                "nearTermCagr": 0.887706,
+                "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.07
             },
             "valuation": {
-                "exitPe": 26.0,
+                "exitPe": 27.0,
                 "exitPeSigma": 4.0
             },
-            "notes": "Two years of 65% non-GAAP EPS growth exceed FY2028 consensus as custom XPUs scale across four-plus hyperscalers and frontier labs, Tomahawk 6 / Jericho 4 / scale-up Ethernet ramp cleanly, operating leverage offsets pass-through rack gross margin dilution, SPE/RVG financing clears without credit losses, and VMware VCF sustains low-double-digit ARR expansion post-TFC normalization; 18% Years 3-5 fade and 26x exit P/E reflect durable high-ROIC leadership tempered by multi-trillion scale and hardware mix."
+            "notes": "Multiple hyperscalers renew at premium content or higher network attach offsets concessions.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "xpu",
+                        "label": "Custom AI including rack content",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 103,
+                            "cagr": 0.272423364
+                        },
+                        "valueB": 270,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "scale-out",
+                        "label": "AI scale-out",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 9,
+                            "cagr": 0.351200155
+                        },
+                        "valueB": 30,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "scale-up",
+                        "label": "AI scale-up",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 2,
+                            "cagr": 0.898828922
+                        },
+                        "valueB": 26,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "connectivity",
+                        "label": "Scale-across and optics",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 27,
+                            "cagr": 0.129853741
+                        },
+                        "valueB": 44,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "other",
+                        "label": "Other semiconductors",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 18,
+                            "cagr": 0.063197221
+                        },
+                        "valueB": 23,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "software",
+                        "label": "Infrastructure software",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 35,
+                            "cagr": 0.082164538
+                        },
+                        "valueB": 48,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 441,
+                "netMargin": 0.47,
+                "sharesM": 4800,
+                "derivedEps": 43.181,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "avgo-q1-fy27-guide",
+                    "avgo-fcf-margin-sub-38-fy27",
+                    "avgo-rvg-or-loan-stress-fy28",
+                    "avgo-network-28",
+                    "avgo-helios-28"
+                ],
+                "asOf": "2026-12-25"
+            }
         },
         {
             "id": "base",
@@ -161,17 +256,112 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.1,
+                "epsCagr": 0.119152,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": 0.5,
-                "nearTermYears": 2.0,
+                "nearTermCagr": 0.574742,
+                "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
-                "exitPe": 20.0,
+                "exitPe": 19.5,
                 "exitPeSigma": 3.0
             },
-            "notes": "Strong two-year 50% non-GAAP EPS growth captures most of the committed RPO ramp while applying a modest haircut to FY2028 consensus for rack pass-through gross margin dilution, Singapore global minimum tax, and post-TFC software deceleration; Years 3-5 fade to 10% as custom-silicon dual-sourcing and AI capex normalization temper growth, while VMware cash flows, networking silicon dominance, and buybacks support a 20x exit P/E bounded by SBC, leverage, and off-balance-sheet RVG credit exposure."
+            "notes": "Custom volume grows as rack content compresses mix. Software renewals slow and cash conversion improves.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "xpu",
+                        "label": "Custom AI including rack content",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 95,
+                            "cagr": 0.186065193
+                        },
+                        "valueB": 188,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "scale-out",
+                        "label": "AI scale-out",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 7,
+                            "cagr": 0.266320438
+                        },
+                        "valueB": 18,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "scale-up",
+                        "label": "AI scale-up",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 1,
+                            "cagr": 0.898828922
+                        },
+                        "valueB": 13,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "connectivity",
+                        "label": "Scale-across and optics",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 22,
+                            "cagr": 0.071504081
+                        },
+                        "valueB": 29,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "other",
+                        "label": "Other semiconductors",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 17,
+                            "cagr": 0.054247533
+                        },
+                        "valueB": 21,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "software",
+                        "label": "Infrastructure software",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 34,
+                            "cagr": 0.054247533
+                        },
+                        "valueB": 42,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 311,
+                "netMargin": 0.39796785,
+                "sharesM": 4850,
+                "derivedEps": 25.519,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "avgo-q1-fy27-guide",
+                    "avgo-fcf-margin-sub-38-fy27",
+                    "avgo-rvg-or-loan-stress-fy28",
+                    "avgo-network-28",
+                    "avgo-helios-28"
+                ],
+                "asOf": "2026-12-25"
+            }
         },
         {
             "id": "bear",
@@ -179,26 +369,121 @@
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.05,
+                "epsCagr": -0.067439,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": 0.2,
-                "nearTermYears": 2.0,
+                "nearTermCagr": 0.355276,
+                "nearTermYears": 1.0,
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
-                "exitPe": 15.0,
+                "exitPe": 14.0,
                 "exitPeSigma": 2.5
             },
-            "notes": "Near-term backlog supports 20% annualized two-year EPS growth before hyperscaler capex digestion collides with FY2028 unconditional supply commitments, rack BOM pass-through and customer dual-sourcing push gross margins lower, Infrastructure Software stalls post-TFC pull-forward amid EU remedies/churn, and partial vendor-financing RVG/loan reserves weigh on owner earnings; -5% Years 3-5 EPS fade and 15x exit P/E reflect cyclical hardware re-rating without assuming an extreme catastrophic wipeout."
+            "notes": "A lost socket or financing interruption leaves excess commitments and flat software.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "xpu",
+                        "label": "Custom AI including rack content",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 74,
+                            "cagr": 0.035253724
+                        },
+                        "valueB": 85,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "scale-out",
+                        "label": "AI scale-out",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 6,
+                            "cagr": 0.136219366
+                        },
+                        "valueB": 10,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "scale-up",
+                        "label": "AI scale-up",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 1,
+                            "cagr": 0.414213562
+                        },
+                        "valueB": 4,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "connectivity",
+                        "label": "Scale-across and optics",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 21,
+                            "cagr": -0.065724045
+                        },
+                        "valueB": 16,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "other",
+                        "label": "Other semiconductors",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 16,
+                            "cagr": 0.029883572
+                        },
+                        "valueB": 18,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    },
+                    {
+                        "id": "software",
+                        "label": "Infrastructure software",
+                        "formula": "fy27B * (1 + cagr)^4",
+                        "inputs": {
+                            "fy27B": 32,
+                            "cagr": -0.016005164
+                        },
+                        "valueB": 30,
+                        "sources": [
+                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 163,
+                "netMargin": 0.33,
+                "sharesM": 5080,
+                "derivedEps": 10.589,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "avgo-q1-fy27-guide",
+                    "avgo-fcf-margin-sub-38-fy27",
+                    "avgo-rvg-or-loan-stress-fy28",
+                    "avgo-network-28",
+                    "avgo-helios-28"
+                ],
+                "asOf": "2026-12-25"
+            }
         }
     ],
     "derived": {
-        "expectedCagr": 0.1311,
-        "expectedMultiple": 1.8513,
+        "expectedCagr": 0.0715,
+        "expectedMultiple": 1.4124,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2209,
-            "scaledKelly": 0.0773
+            "fullKelly": 0.0,
+            "scaledKelly": 0.0
         }
     },
     "belief_state": {
@@ -224,9 +509,11 @@
             "How much of FY2028's US$96.5bn unconditional purchase commitments are covered by firm take-or-pay contracts with investment-grade hyperscalers versus frontier AI labs?",
             "What is underlying organic Infrastructure Software ARR growth once the remaining 51% of legacy TFC contracts finish converting, and will DG COMP issue remedies in Case AT.40924?",
             "How rapidly do Google TPU v8/v9 dual-sourcing (MediaTek) and customer-owned tooling (COT) architectures compress Broadcom's custom-silicon gross margins?",
-            "Where will normalized FY2027-FY2028 FCF conversion settle after working-capital absorption, higher CapEx, the Q2 FY2027 RSU grant reset, and Singapore global minimum tax cash payments?"
+            "Where will normalized FY2027-FY2028 FCF conversion settle after working-capital absorption, higher CapEx, the Q2 FY2027 RSU grant reset, and Singapore global minimum tax cash payments?",
+            "Do FY2028 inventory purchases clear through deliveries or absorb over USD 25bn of incremental working capital?",
+            "Will incremental Ethernet attach exceed loss of standalone optical DSPs and custom rack bundling?"
         ],
-        "as_of": "2026-12-22T00:00:00Z",
+        "as_of": "2026-12-25",
         "thesis_intact_probability": 0.78
     },
     "reviewed_filings": [
@@ -274,6 +561,16 @@
             "url": "https://www.sec.gov/Archives/edgar/data/1730168/000119312525199281/d58273d8k.htm",
             "reviewed_date": "2026-12-22",
             "note": "September 9, 2025 Form 8-K Item 5.02: Hock Tan FY2030 PSU extension award tied to FY2028-FY2030 four-quarter AI revenue milestones (US$60bn/90bn/105bn/120bn)."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+            "reviewed_date": "2026-12-24",
+            "note": "Notes 7, 10 and 14. Rebuilt amortization, maturities and inventory financing."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm",
+            "reviewed_date": "2026-12-24",
+            "note": "Reconciled separate share counts, acquisition expense, SBC, tax and outlook."
         }
     ],
     "predictions": [
@@ -338,114 +635,151 @@
             "notes": "Tests counterparty credit stress as off-balance-sheet RVGs peak at US$28bn (Q3 FY2027) and US$40bn (Q2 FY2028); resolves from FY2027-FY2028 Note 14 and rating-agency releases."
         },
         {
+            "id": "avgo-fy28-cash",
+            "claim": "FY2028 operating cash flow less purchases of PP&E exceeds USD 100bn.",
+            "target_date": "2028-12-31",
+            "probability": 0.35,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Use FY2028 annual consolidated cash flows. Tests inventory conversion through the supply peak."
+        },
+        {
+            "id": "avgo-network-28",
+            "claim": "FY2028 Broadcom AI networking revenue reaches USD 40bn, measured from full-year disclosure or the sum of quarterly AI sales less separately quantified XPU sales.",
+            "target_date": "2028-12-31",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Require direct disclosure. Leave unresolved if quantification or shipment status is unavailable."
+        },
+        {
+            "id": "avgo-helios-28",
+            "claim": "By FY2028 year-end Celestica or AMD publicly confirms volume deliveries of Broadcom-powered Helios scale-up switches.",
+            "target_date": "2028-12-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Require direct disclosure. Leave unresolved if quantification or shipment status is unavailable."
+        },
+        {
             "id": "checkpoint:AVGO:fy2027:base",
-            "claim": "FY2027 EPS >= 17.58 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 16.27 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 17.58,
+            "modeled_value": 16.27,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2028:base",
-            "claim": "FY2028 EPS >= 26.37 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 18.21 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 26.37,
+            "modeled_value": 18.21,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2029:base",
-            "claim": "FY2029 EPS >= 29.01 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 20.37 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 29.01,
+            "modeled_value": 20.37,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2030:base",
-            "claim": "FY2030 EPS >= 31.91 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 22.8 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 31.91,
+            "modeled_value": 22.8,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2031:base",
-            "claim": "FY2031 EPS >= 35.1 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 25.52 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 35.1,
+            "modeled_value": 25.52,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2027:bull",
-            "claim": "FY2027 EPS >= 19.34 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 19.5 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.34,
+            "modeled_value": 19.5,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2028:bull",
-            "claim": "FY2028 EPS >= 31.91 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 23.79 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 31.91,
+            "modeled_value": 23.79,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2029:bull",
-            "claim": "FY2029 EPS >= 37.65 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 29.02 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 37.65,
+            "modeled_value": 29.02,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2030:bull",
-            "claim": "FY2030 EPS >= 44.43 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 35.4 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 44.43,
+            "modeled_value": 35.4,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2031:bull",
-            "claim": "FY2031 EPS >= 52.43 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 43.18 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 52.43,
+            "modeled_value": 43.18,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         }
     ],
     "decision_journal": [
@@ -466,6 +800,40 @@
             },
             "review_date": "2027-03-15",
             "artifact_path": "docs/research/tickers/avgo-initial-thesis.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "At the Dec 23 snapshot of $397.92, FY0 EPS mean 19.7517 exceeds 12.38 high with zero coverage. Exclude it and unbridged FY2028 forward EPS. Reset FY2026 to $10.33 after SBC. Fiscal checkpoints smooth the FY2028 ramp and use normalized earnings. See §4 and §8.2 for the independent path and cash test.",
+            "alternatives_rejected": [
+                "Using adjusted EPS removes recurring pay. Capitalizing the FY2028 revenue proxy at historical conversion misses inventory funding."
+            ],
+            "expected_outcomes": {
+                "custom_xpu_ethernet_scale": 0.2,
+                "backlog_ramp_then_mix_normalization": 0.55,
+                "ai_digestion_margin_credit_friction": 0.25
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/AVGO.md"
+        },
+        {
+            "date": "2026-12-25",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Cross-checking Ethernet system budgets against dual-chip trays and separate optics yields FY2031 networking of USD 60bn versus 70bn previously. Explicit FY2032–33 growth trims the normalized exit to 19.5x. Keep five-year sizing and the zero position. See §4 and §8.2.",
+            "alternatives_rejected": [
+                "Counting complete TPU racks again as switch sales or treating design qualifications as production allocations."
+            ],
+            "expected_outcomes": {
+                "custom_xpu_ethernet_scale": 0.2,
+                "backlog_ramp_then_mix_normalization": 0.55,
+                "ai_digestion_margin_credit_friction": 0.25
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/AVGO.md"
         }
     ],
     "guidance_history": [

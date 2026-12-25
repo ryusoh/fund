@@ -1,7 +1,7 @@
 # AVGO – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: AVGO – Broadcom Inc.
-- **Date**: 2026-12-22
+- **Date**: 2026-12-25
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (SP500)
 - **Target CAGR (Hurdle)**: 12%
@@ -46,9 +46,8 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 
 Valuation basis controls:
 
-- `model.preferences.overrides.eps = 11.72` uses sourced FY2026 Non-GAAP diluted EPS (`Q4 FY2026 Form 8-K Exhibit 99.1`), compared with GAAP diluted EPS of `US$9.31` (depressed by `US$7.948bn` of acquisition intangible amortization stepping down steeply through FY2031).
-- Non-GAAP EPS excludes recurring SBC (`US$8.328bn` GAAP; `US$25.217bn` FY2026 vested RSU market value) and is therefore **not** owner earnings; secondary FCF and SBC-adjusted FCF cross-checks are mandatory.
-- Yahoo Finance `forwardEps` has rolled forward to **FY2028** consensus because FY2026 ended November 1, 2026; it is never substituted for trailing EPS because the 2-stage scenarios already model the two-year forward ramp.
+- FY2026 normalized diluted EPS is US$10.33. Section 4 reconciles GAAP, adjusted and cash measures.
+- Exclude inconsistent FY0 EPS and any unbridged forward EPS. Use the dated sales checks in §8.2 only as diagnostics.
 
 ---
 
@@ -167,110 +166,122 @@ Two-year weekly volatility was 6.92% (`2024-12-20` to `2026-12-21`).
 
 ## 4. Scenario Design – Fermat–Pascal Three States
 
-Each scenario uses a 2-stage path over 5 years (2-year near-term ramp followed by a 3-year fade), without an optional `drivers` block.
-
 ### 4.1 Shared baseline assumptions
 
-- Starting EPS: `model.preferences.overrides.eps = 11.72` (sourced FY2026 Non-GAAP diluted EPS).
-- Starting PE: pipeline-computed from live price and effective EPS; dated snapshots live strictly in §8.2.
-- Time horizon: 5 years.
-- Balance sheet / share count:
-    - Modest net buyback offset against recurring SBC and Q2 FY2027 RSU grant reset (FY2026 basic shares rose +0.9% despite `US$10.29bn` buybacks/withholdings); no aggressive net share-shrinkage tailwind is assumed.
-- Macro / regime assumptions:
-    - Global hyperscaler AI capex continues expanding in the near term, normalizing after FY2028 while enterprise software grows modestly.
-- Secondary valuation cross-check (sanity check against EPS × Exit P/E):
-    - Backward-looking dated `EV/EBITDA`, `EV/FCF`, `EV/(FCF − SBC)`, and `EV/(FCF − vested RSU MV)` are logged in §8.2 and the research dossier. Because GAAP/Non-GAAP EPS diverge sharply from vested-RSU-adjusted FCF, exit P/Es are anchored conservatively at `26× / 20× / 15×` rather than historical peak software multiples.
+The [FY2026 release](https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm) reconciles GAAP income of 45.466 to adjusted 57.903 (USD bn). Add 7.948 acquisition amortization, 8.328 SBC, 0.380 restructuring, 0.002 deal costs, 0.161 debt extinguishment and 0.173 investment losses. Subtract 0.315 excise reversal and 4.240 tax adjustments. GAAP uses 4.883bn shares ($9.31), adjusted uses 4.941bn ($11.72). For repeatable earnings, take GAAP EBIT 54.742 plus amortization only, subtract 2.656 cash interest and tax at 16%, then divide by 4.883bn. This gives $10.33 with recurring compensation and restructuring expensed. No interest on excess cash or future M&A assumed.
 
----
+OCF 47.239 less 1.958 CapEx yields $9.27 per share, or $7.57 after SBC. The latter is a replacement-cost sensitivity. Using vested value of 25.217 instead gives $4.11, sensitive to past appreciation. Do not charge both or deduct buybacks again. Amortization runoff alone adds about $0.94 per share by FY2031 at fixed tax and shares, distorting GAAP growth. FY2024 GAAP $1.23 versus adjusted $4.87 also makes a historical GAAP P/E floor inappropriate.
+
+#### Annual operating and cash model
+
+| USD bn except as marked                 |    FY27 |    FY28 |    FY29 |    FY30 |    FY31 |    FY32 |    FY33 |
+| --------------------------------------- | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
+| Custom AI incl. rack content            |   95.00 |  130.00 |  154.00 |  173.00 |  188.00 |  201.00 |  213.00 |
+| AI networking                           |   30.00 |   41.00 |   49.00 |   55.00 |   60.00 |   65.00 |   71.00 |
+| Scale-out                               |    7.00 |   10.00 |   13.00 |   16.00 |   18.00 |   20.00 |   22.00 |
+| Scale-up                                |    1.00 |    4.00 |    7.00 |   11.00 |   13.00 |   14.00 |   16.00 |
+| Across and connectivity                 |   22.00 |   27.00 |   29.00 |   28.00 |   29.00 |   31.00 |   33.00 |
+| Other semiconductors                    |   17.00 |   18.00 |   19.00 |   20.00 |   21.00 |   22.00 |   23.00 |
+| Infrastructure software                 |   34.00 |   36.00 |   38.00 |   40.00 |   42.00 |   44.00 |   46.00 |
+| Revenue                                 |  176.00 |  225.00 |  260.00 |  288.00 |  311.00 |  332.00 |  353.00 |
+| Adjusted operating profit               |  108.13 |  131.30 |  148.10 |  162.15 |  173.05 |  183.62 |  194.16 |
+| Custom adjusted profit                  |   55.57 |   70.20 |   80.08 |   88.23 |   94.00 |   99.50 |  104.37 |
+| Scale-out adjusted profit               |    4.55 |    6.50 |    8.45 |   10.40 |   11.70 |   13.00 |   14.30 |
+| Scale-up adjusted profit                |    0.60 |    2.40 |    4.20 |    6.60 |    7.80 |    8.40 |    9.60 |
+| Across and connectivity adjusted profit |   11.88 |   14.58 |   15.66 |   15.12 |   15.66 |   16.74 |   17.82 |
+| Other chips adjusted profit             |    8.67 |    9.18 |    9.69 |   10.20 |   10.71 |   11.22 |   11.73 |
+| Software adjusted profit                |   26.86 |   28.44 |   30.02 |   31.60 |   33.18 |   34.76 |   36.34 |
+| Acquisition amortization                |    6.98 |    5.83 |    4.69 |    3.49 |    2.48 |    0.65 |    0.33 |
+| SBC                                     |   10.00 |   12.00 |   14.00 |   16.00 |   18.00 |   20.00 |   22.00 |
+| GAAP EBIT                               |   90.75 |  113.07 |  129.01 |  142.26 |  152.17 |  162.56 |  171.43 |
+| GAAP operating margin (%)               |   51.57 |   50.25 |   49.62 |   49.40 |   48.93 |   48.97 |   48.56 |
+| Interest                                |    2.65 |    2.55 |    2.37 |    2.16 |    1.85 |    1.71 |    1.71 |
+| Tax rate (%)                            |   16.00 |   16.00 |   17.00 |   17.00 |   19.00 |   19.00 |   19.00 |
+| GAAP net income                         |   74.01 |   92.83 |  105.11 |  116.28 |  121.76 |  130.29 |  137.47 |
+| Diluted shares (M)                      | 4910.00 | 4925.00 | 4920.00 | 4895.00 | 4850.00 | 4800.00 | 4750.00 |
+| GAAP EPS                                |   15.07 |   18.85 |   21.36 |   23.76 |   25.11 |   27.14 |   28.94 |
+| Adjusted proxy on GAAP shares           |   18.05 |   21.96 |   24.58 |   27.13 |   28.59 |   30.70 |   32.82 |
+| Normalized EPS                          |   16.27 |   19.84 |   22.16 |   24.35 |   25.52 |   27.25 |   29.00 |
+| Working capital and other use           |   23.00 |   36.00 |    5.00 |    3.00 |   10.00 |   10.00 |   11.00 |
+| Operating cash flow                     |   70.46 |   77.97 |  122.65 |  137.17 |  137.19 |  146.44 |  154.85 |
+| CapEx                                   |    4.50 |    6.00 |    7.00 |    8.00 |    9.00 |   10.00 |   11.00 |
+| FCF                                     |   65.96 |   71.97 |  115.65 |  129.17 |  128.19 |  136.44 |  143.85 |
+| FCF per share                           |   13.43 |   14.61 |   23.51 |   26.39 |   26.43 |   28.43 |   30.29 |
+| FCF less SBC per share                  |   11.40 |   12.18 |   20.66 |   23.12 |   22.72 |   24.26 |   25.65 |
+| Principal paid                          |    0.00 |    5.13 |    2.40 |    6.41 |    6.86 |    0.00 |    0.00 |
+| Closing principal                       |   58.83 |   53.70 |   51.29 |   44.89 |   38.03 |   38.03 |   38.03 |
+| Dividends                               |   14.00 |   16.00 |   19.00 |   22.00 |   25.00 |   28.00 |   31.00 |
+| Total buybacks incl. withholding        |   18.00 |   35.00 |   50.00 |   65.00 |   80.00 |   90.00 |   95.00 |
+| Closing cash                            |   62.59 |   78.43 |  122.67 |  158.44 |  174.77 |  193.22 |  211.07 |
+
+Fiscal years end on the Sunday nearest October 31. FY2030 includes 53 weeks. All splits within semiconductors are estimates. See the [10-K](https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm), Notes 7, 10, 11, 13 and 14.
+
+- FY2027 AI needs quarterly sales of 26, 29, 33 and 37 versus Q4’s 22.3. Only about 65.1 of 186 RPO converts within twelve months across the company. The remaining 111 of total sales needs other orders or short contracts. Never add RPO to guidance. Eight recent revenue beats support execution over one quarter only.
+- The [December call](https://backpack.exchange/stocks/AVGO/earnings/transcripts/fy2026-q4) describes three high-volume customers becoming four. Model FY2027 program sales of 48/23/15/9, with Google as the illustrative lead. Five programs averaging 26 yield 130 in FY2028. Thereafter 10% annual volume and about 2% content growth give roughly 188. A 30% second-source shift on half of that book costs 28.2 sales or $2.35 normalized EPS at 50% contribution. These are assumptions. The 49% distributor and 68% receivable exposures identify neither the end buyer nor necessarily the same entity.
+- Other silicon starts near 4.1 quarterly and grows about 5% on storage recovery. FY2032–33 extend the operating check. Assume refinancing at par after FY2031, with $38.033bn still outstanding at 4.5%. The remaining 0.983 amortization is allocated over two years as an estimate.
+- Software starts near 8.6 quarterly. A 96% retained revenue base times 1.10 for pricing and expansion gives 5.6% annual growth. VCF migration costs help renewals, while bundling can drive smaller estates away. Double-digit ARR growth does not validate cash receipts. Upfront license sales rose from 7.8 to 10.8 as contract assets rose 4.3 and liabilities fell 0.9. At 90% retention and unchanged expansion, FY2031 software falls to about 33.
+- Adjusted operating contributions assume 58.5/54/52/51/50/49.5/49% on custom as pass-through content rises, 65/60/54% on scale-out, scale-up and connectivity, 51% on legacy and 79% on software versus 81.3% reported segment profitability. Subtract amortization, SBC including new grants, and 0.4 annual restructuring. FY2027 implies 61.4% adjusted margin versus Q1 guidance of 66%. Holding 66% through FY2031 adds $5.38 normalized EPS. Tax rises as Singapore incentives expire. Adjusted EPS proxies hold GAAP shares constant within each year for comparability.
+- OCF adds amortization, SBC and depreciation at 55% of CapEx to net income, less the indicated cash use. CapEx rises from Q4’s 3.78 annual pace toward 2.8% of sales. FY2028 adjusted costs of 93.70 less an illustrative 18 operating expenses imply 75.70 cost of sales. Against 96.50 binding purchases, allow about 21 inventory build plus 15 receivables and other net uses. Timing, supplier terms and customer prepayments could differ. Release 8 in each of FY2029–30 against underlying uses of 13 and 11. No release in terminal cash. Purchases are not deducted twice.
+- Interest is already in OCF. Retire scheduled principal without refinancing. Cash starts at 28.624 and funds payouts after CapEx, without another acquisition or guarantee draw. Only 20 of repurchases authorized through December 2027. At illustrative prices of 400/450/500/550/600 the budgets retire 45/78/100/118/133 million shares. Implied annual diluted issuance and timing offsets are about 72/93/95/93/88 million. The projected counts already include dilution. Halving buying without changing grants adds roughly 237M shares by exit. No separate cash premium in the multiple.
+- The 43 and 29 guarantee caps exceed actual exposure at year-end (zero and 1.5, respectively, with immaterial measured exposure on the latter). The separate 1.5 SPE facility and 5.5 swap cap add contingent exposure. Swap fair value was immaterial. Both the 15.7 loan and 42 convertible facility were undrawn. The 42 convertible backstop overlaps lease exposure. A 15.7 secured draw plus a 10 loss uses 25.7 cash, nearly FY2026 liquidity. Loans tie up cash before any impairment. Avoid treating all caps as debt.
+
+#### Ethernet capture across system vendors
+
+[Celestica Investor Day](https://celestica.gcs-web.com/static-files/eae1cdfa-c5fe-40df-84d4-fa8f145491aa#page=32), slides 27 and 32–36, shows annual Ethernet systems, front-end/out/up 23/20/1 in 2026 and 34/84/55 in 2030. Keep front-end in other silicon. [Dell’Oro’s broader forecast](https://www.delloro.com/newsroom/ai-back-end-switch-sales-to-approach-1-trillion-over-the-next-five-years/) approaches a trillion cumulatively across back-end fabrics including proprietary technologies and inter-site links. Its scale-up share can exceed half while Ethernet alone is 55/139. Do not add the two forecasts. Map calendar demand to the nearby October fiscal year without a supplier lead premium. A one-year delay moves FY2031 switch sales from 31 to 27.
+
+| Annual estimates                               | 2027 | 2028 | 2029 | 2030 | 2031 | 2032 | 2033 |
+| ---------------------------------------------- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scale-out systems                              |   35 |   50 |   67 |   84 |   96 |  107 |  118 |
+| Scale-up systems                               |    5 |   20 |   35 |   55 |   65 |   72 |   80 |
+| Out ASIC content per system, USD thousands     |   10 |   11 |   12 |   13 |   14 |   15 |   16 |
+| Up ASICs per dual tray, USD thousands combined |   14 |   15 |   16 |   16 |   17 |   18 |   19 |
+
+These are equivalent boxes, not price disclosures. Assume processing silicon is 25% of scale-out price and 32% of scale-up. Thus 2030 requires 1.62M equivalent $52k switches and 1.10M $50k trays. At 85% merchant penetration and 90% share of merchant out, capture 16.1. At 80% and 78% respectively in up, capture 11.0. Round to the operating path. Annual implied combined shares are out 80/80/78/76/75/75/75% and up 63/63/63/63/63/61/63%. These are demanding assumptions. At 60% combined out and 45% up, FY2031 switch revenue falls to 23.8. If throughput doubles from 102.4 to 204.8 Tb/s as out content rises from 10 to 13, price per bit falls 35%.
+
+[ANET #954](https://github.com/ryusoh/fund/pull/954) assumes 12% out and 7% up by 2030. [CLS #952](https://github.com/ryusoh/fund/pull/952) implies 18.595/5.505 in sales. Together that is 28.675/9.355, leaving 55.325/45.645 for others if comparable and disjoint. Embedded Broadcom economics at average penetration are about 5.5/1.9 inside those two vendors, leaving 10.5/9.1 via others. If an ODM builds a branded box, eliminate its overlapping sale before addition. CLS slide 27 includes 1.2 optical and other within 11.8. Slide 36’s 31% revenue and 44% ports cover 800G+ only. The CLS 65k rack model at six trays, 97% acceptance and 90% recognition yields 340k eligible trays, about 31% of the modeled worldwide equivalent volume. Its allocation cannot be applied worldwide.
+
+[DS6010](https://cls.celestica.com/hardware-platforms/ds6010/) and slide 33 demonstrate two [Tomahawk 6](https://www.broadcom.com/company/news/product-releases/63146) devices supporting 72 GPUs at rack level via UALink over Ethernet. [Tomahawk Ultra](https://docs.broadcom.com/doc/78920-PB) targets low latency at 51.2 Tb/s. TH7 at 200T is a roadmap assumption from the call. [Marvell’s December pivot](https://www.sdxcentral.com/news/marvell-ditches-ualink-switches-to-double-down-on-ethernet/) reduces dedicated switch fragmentation while bringing another Ethernet competitor. Ethernet carriage can support multiple transaction protocols. Common framing alone does not establish ESUN interoperability, ordering, flow control or collectives. [Arista SU-144](https://blogs.arista.com/blog/next-gen-scale-up-networking-for-ai-fabrics) and [Maia co-design and Raptor’s 128-XPU plan](https://solutions.arista.com/rack-scale-architectures-for-scale-up-and-scale-out-ai-fabrics-quotes) establish paths to qualification only. [NVLink Fusion](https://nvidianews.nvidia.com/news/nvidia-nvlink-fusion-semi-custom-ai-infrastructure-partner-ecosystem) can retain custom accelerators outside Ethernet scale-up. Spectrum-X, [Silicon One](https://newsroom.cisco.com/c/r/newsroom/en/us/a/y2026/m02/cisco-announces-new-silicon-one-g300.html) and customer designs can displace the ASIC even when Ethernet wins.
+
+[OpenAI MRC](https://cdn.openai.com/pdf/resilient-ai-supercomputer-networking-using-mrc-and-srv6.pdf#page=2) documents SRv6 in EOS on TH5. Endpoint path choice reduces dependence on proprietary adaptive routing. It expands interchangeable supplier options while weakening the premium for the switch itself. Buffering, telemetry, radix and time to qualification still matter. Count Jericho inter-site routing once, outside the out estimate. Embedded inter-site sales would require a matching deduction.
+
+[Alphabet](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) describes external TPU systems with networking. [Broadcom](https://investors.broadcom.com/static-files/c906d370-921b-4bc2-bb7b-57877dfcf1ae#page=2) covers future TPU development and rack components through up to 2031. [Anthropic](https://www.anthropic.com/news/google-broadcom-partnership-compute) expects capacity starting in 2027. The roughly 3.5 GW arrangement is part of this build, with no separate revenue increment. No confirmed universal 7060XE bundle, Broadcom-only network or supplier allocation. Custom includes non-network rack pass-through. Carve any separately modeled switch and optical value out of rack billings.
+
+#### Connectivity economics
+
+Q4’s approximately 75% XPU mix leaves 5.58 quarterly for all AI networking. The FY2027 residual of 30 after 95 custom implies 24% of AI sales. After 8 of switching, 22 must come from other connections. Model inter-site routing and endpoint controllers at 7/9/10/10/11/12/13, leaving optics and discrete PHY at 15/18/19/18/18/19/20. A demanding FY2031 check is 200M eligible optical ends × 50% capture × $180 component content. As a physical check, 96bn at 56k per box and 64 ports gives 110M switch ports. Two ends per port would yield 220M only if every link were optical and single-ended at a switch. Inter-switch links consume two ports, so 200M needs additional inter-site or higher-radix connectivity. At 35% and $140 this drops to 9.8. Volumes, content and channel splits are unverified. The residual is a material risk even in Base.
+
+[XPO](https://www.arista.com/en/company/news/press-release/23697-pr-20260311) extends pluggable density. Near-package optics shorten electrical paths. [Co-packaging](https://docs.broadcom.com/doc/BCM78919-PB) may exchange standalone [DSP](https://www.broadcom.com/company/news/apj/product-releases/64016) and retimer revenue for optical engines, with [Marvell](https://www.marvell.com/company/newsroom/marvell-unveils-industrys-first-3nm-1-6tbps-pam4-interconnect-platform.html) competing on pluggables. Embedded SerDes stays in ASIC content. Only incremental optical engine value counts outside it. CLS expects late 2027 production on a 1.6T award and broader adoption at 3.2T, without identifying chip supplier. Assume co-packaging displaces 20% of a 20 optical pool and recaptures half, yielding 18 by FY2031. Copper trays receive no optical attach.
+
+The engine fits FY2027 and FY2031 normalized EPS. Its single subsequent rate smooths the FY2028 program step, understating intermediate EPS by about 1.63, 1.79 and 1.55 respectively. Predictions use these smoothed levels. No fiscal year is skipped. Exit multiples assume 90% cash conversion with ten further years of 14%, 10% or 5% per-share growth before 3% perpetual growth, discounted at 10.5%. This yields 27.6×, 20.6× and 14.3×. Using the explicit FY2032–33 levels then 10% for eight years reduces Base to 19.37×, rounded to 19.5×. That reacceleration needs continued software retention and an additional product cycle. The immediate steady-state DCF tests a shorter moat.
+
+These are judgmental probabilities with no resolved manual sample. One material disruption in four paths reflects dependence on a few programs through one procurement peak. Assign roughly one in four remaining paths to superior pricing or network share and the rest to ordinary execution. No evidence supports precise odds or a change in the independent thesis-intact assessment.
 
 ### 4.2 Bull Case – Custom XPU & Ethernet Franchise Scale
 
-- JSON mapping:
-    - `prob`: 0.20
-    - `growth.epsCagr`: 0.18
-    - `valuation.exitPe`: 26
+- `prob`: 0.2
+- `growth.epsCagr`: 0.219874
+- `valuation.exitPe`: 27.0
+- Year one grows 88.77%, then the fade rate applies for four years.
 
-_(Two-stage: `nearTermCagr` 0.65 for 2.0 years, then `epsCagr` 0.18 for Years 3–5.)_
-
-#### 4.2.1 Narrative (world description)
-
-- Custom XPUs scale across four-plus hyperscalers and frontier labs ahead of consensus, `Tomahawk 6`, `Jericho 4`, scale-up Ethernet, and CPO ramp cleanly, AI-rack SPE/RVG financing clears with zero credit losses, and VMware VCF sustains low-double-digit ARR growth after TFC normalization.
-
-#### 4.2.2 Key assumptions
-
-- Revenue / volume: AI semiconductor revenue exceeds current outlook on sustained training and inference cluster buildouts; core non-AI semiconductors recover steadily.
-- Margin structure: operating leverage and networking/software mix keep Non-GAAP operating margins near mid-60s% despite lower percentage rack gross margins.
-- Capital allocation: strong FCF retires debt maturities and executes aggressive share repurchases well above SBC dilution.
-- Optionality realized: intra-rack scale-up Ethernet and CPO expand wallet share inside hyperscaler clusters.
-
-#### 4.2.3 Why these numbers are reasonable
-
-- EPS CAGR rationale: 65% near-term EPS CAGR for two years modestly beats FY2028 consensus, reflecting strong backlog execution; fading to 18% in Years 3–5 avoids linear extrapolation at multi-trillion scale.
-- Exit PE rationale: 26× sits between `VT` Bull (25×) and `NVDA`/`TSM` Bull (28×), reflecting durable high-ROIC leadership tempered by hardware mix and balance-sheet contingencies.
-
-#### 4.2.4 Evidence & supporting material (Bull)
-
-- `US$186.0bn` RPO, multi-year Google/Anthropic/Meta/Apple agreements, Q4 AI revenue `+245%` YoY, Q1 FY2027 guide, `US$45.3bn` FY2026 FCF, `US$20bn` buyback, and Tomahawk 6/Jericho 4 volume shipping. See `data/analysis/AVGO.evidence.jsonl` and [avgo-initial-thesis.md](../research/tickers/avgo-initial-thesis.md).
-
----
+Multiple hyperscalers renew at premium content or higher network attach offsets concessions. FY2031 custom/network/other/software sales of 270/100/23/48 billion at 47.00% normalized net margin on 4800M shares imply $43.18 EPS.
 
 ### 4.3 Base Case – Backlog Ramp Then Hardware-Mix Normalization
 
-- JSON mapping:
-    - `prob`: 0.55
-    - `growth.epsCagr`: 0.10
-    - `valuation.exitPe`: 20
+- `prob`: 0.55
+- `growth.epsCagr`: 0.119152
+- `valuation.exitPe`: 19.5
+- Year one grows 57.47%, then the fade rate applies for four years.
 
-_(Two-stage: `nearTermCagr` 0.50 for 2.0 years, then `epsCagr` 0.10 for Years 3–5.)_
-
-#### 4.3.1 Narrative (world description)
-
-- Broadcom delivers most of its committed RPO ramp over the next two years while absorbing rack pass-through gross margin dilution, Singapore global minimum tax, and post-TFC software deceleration. Growth normalizes thereafter as hyperscaler dual-sourcing and AI capex maturity moderate upside, while VMware cash flows and Ethernet silicon sustain durable compounding.
-
-#### 4.3.2 Key assumptions
-
-- Revenue / volume: strong near-term custom-XPU and networking delivery, with Year-2 EPS slightly below street consensus (haircut for margin/tax/timing friction); software settles at mid-single-digit organic growth.
-- Margin structure: consolidated Non-GAAP gross margin compresses into the high-60s% range while OpEx leverage supports ~60–65% operating margins.
-- Capital allocation: steady dividends, debt-maturity management, and buybacks offsetting most employee equity issuance without material RVG credit losses.
-
-#### 4.3.3 Why these numbers are reasonable
-
-- EPS CAGR rationale: 50% near-term EPS CAGR for two years captures the committed backlog ramp without taking peak consensus blindly; fading to 10% in Years 3–5 matches `TSM` Base fade and passes `SCENARIO_CONSENSUS_GAP`.
-- Exit PE rationale: 20× matches `VT` and `NVDA` Base exit multiples, reflecting mature scale, recurring software cushion, SBC drag, and off-balance-sheet vendor-financing exposure; passes `TERMINAL_PEG_CONSISTENCY`.
-
-#### 4.3.4 Evidence & supporting material (Base)
-
-- FY2026 audited baseline, Q4/Q1 guidance, `US$186.0bn` RPO, balanced against margin compression, Singapore GMT, TFC pull-forward, and concentration risks. See `data/analysis/AVGO.evidence.jsonl` and [avgo-initial-thesis.md](../research/tickers/avgo-initial-thesis.md).
-
----
+Custom volume grows as rack content compresses mix. Software renewals slow and cash conversion improves. FY2031 custom/network/other/software sales of 188/60/21/42 billion at 39.80% normalized net margin on 4850M shares imply $25.52 EPS.
 
 ### 4.4 Bear Case – AI Digestion, Margin Compression & Credit Friction
 
-- JSON mapping:
-    - `prob`: 0.25
-    - `growth.epsCagr`: -0.05
-    - `valuation.exitPe`: 15
+- `prob`: 0.25
+- `growth.epsCagr`: -0.067439
+- `valuation.exitPe`: 14.0
+- Year one grows 35.53%, then the fade rate applies for four years.
 
-_(Two-stage: `nearTermCagr` 0.20 for 2.0 years, then `epsCagr` -0.05 for Years 3–5.)_
-
-#### 4.4.1 Narrative (world description)
-
-- Committed backlog sustains modest near-term growth before hyperscaler capex digestion collides with FY2028 unconditional purchase commitments. Rack pass-through and MediaTek/COT dual-sourcing push margins lower, Infrastructure Software stalls post-TFC pull-forward amid EU remedies/churn, and partial vendor-financing RVG/loan reserves weigh on owner earnings.
-
-#### 4.4.2 Key assumptions
-
-- Revenue / volume: FY2027 grows on backlog before FY2028 flattens/slips; software growth stalls near low single digits.
-- Margin structure: consolidated Non-GAAP gross margin compresses into low-to-mid 60s%; partial RVG/credit accruals and refinancing of FY2028–FY2031 debt drag earnings.
-- Capital allocation: buybacks slow sharply to preserve liquidity during working-capital digestion and contingent-guarantee pressure.
-
-#### 4.4.3 Why these numbers are reasonable
-
-- EPS CAGR rationale: 20% near-term EPS CAGR reflects committed backlog before a −5% Years 3–5 fade matching `NVDA` and `MRVL` Bear anchors.
-- Exit PE rationale: 15× matches `NVDA`, `TSM`, and `VT` Bear floors — a modest +1× cushion over `MRVL` (14×) for VMware cash flows, bounded by negative tangible equity and credit contingencies.
-
-#### 4.4.4 Evidence & supporting material (Bear)
-
-- `US$72bn` RVG caps, `US$15.7bn` loan, `US$42bn` convertible-note backstop, `US$96.5bn` FY2028 purchase commitments, 49%/68% concentration, Non-GAAP GM slide, Q3 TFC pull-forward, and EU Case AT.40924. See `data/analysis/AVGO.evidence.jsonl` and [avgo-initial-thesis.md](../research/tickers/avgo-initial-thesis.md).
+A lost socket or financing interruption leaves excess commitments and flat software. FY2031 custom/network/other/software sales of 85/30/18/30 billion at 33.00% normalized net margin on 5080M shares imply $10.59 EPS.
 
 #### 4.4.5 Tail risks beyond modeled Bear
 
@@ -351,6 +362,21 @@ Machine-readable confirmed records live in `data/analysis/AVGO.evidence.jsonl`; 
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-25 – Networking review
+
+At the Dec 24 $399.58 snapshot the prior draft gives $442.97 fair, $344.38 buy, 8.72% CAGR and 4.36/1.53% full/scaled Kelly. The new path gives $411.91, $320.23, 7.15% and zero for both. The unchanged 5% limit is a ceiling. Retain WATCH. Using 21× alone gives $427.86 and 7.97%. Raising Base networking alone to 70 or 100 at 60% incremental margin gives $420.05 or $444.47 and 7.57% or 8.79%. Reaching 70 with 29 connectivity requires 41/44.8 or 92% combined chip capture. Scale-up adds 13 through FY2031 but only 3 more by FY2033.
+
+A simultaneous shock cuts custom sales 20% from insourcing and margin to 42%, switch demand 20% for delays and relative share 25% for NVIDIA or other losses, connectivity 20% at 50% margin and shares rise to 5.08bn. At blended 59.5% switching margin and unchanged other operations, normalized EPS falls to $17.46. Replacing Base alone gives $346.42 fair and 3.50% CAGR without another probability or multiple cut.
+
+FY0 EPS is now absent. FY2028 vendor 30.81 remains unbridged. Compare the annual normalized 19.84 with the smoothed 18.21 checkpoint only on the same basis. Ignore the generated forward ratio, which mixes accounting bases and is not annualized. Against the sales observations in the previous entry FY2027/28 are 1.7/19.7% lower. FY2028 requires 185.28 custom at unchanged other sales versus 130 modeled. At that higher total, 311 by FY2031 needs only 3.5% annual growth. Revisit if programs reach that scale without margin erosion. Public FY2027–30 FCF exceeds this model by 19.40/63.35/62.11/72.74. The missing fifth observation still precludes a comparable public DCF. Historical and extrapolated sales controls give $299.11 and $508.90. The frozen FCF path gives $295.62 at 10.5% and 3% perpetual growth, $343.55/$259.02 at 9.5/11.5%, or $254.29 after SBC at 10.5%. Reverse DCF needs 32.59% versus 23.3% modeled per share. No paired forecast outcomes yet.
+
+#### 2026-12-24 – Fiscal-year and owner earnings rebuild
+
+- December 23 snapshot $397.92. Starting EPS $11.72 → $10.33. Bull/Base/Bear move from 65/50/20% for two years and 18/10/−5% thereafter to 88.8/62.4/35.5% for one year and 22.0/12.8/−5.9% thereafter. Exit P/E changes from 26/20/15 to 27/21/14. Probabilities remain 20/55/25%. Mean wealth multiple 1.859 → 1.5252, CAGR 13.20% → 8.81%, full Kelly 22.48% → 4.69%, 0.35× Kelly 7.87% → 1.64%. Buy/fair thresholds $419.74/$539.91 → $344.38/$442.97. WATCH with zero shares. The 5% cap is unchanged.
+- Supersedes the December 22 EPS comparison. FY0 mean 19.7517 exceeds 11.35–12.38 with zero contributors. FY2028 30.8086 has 49 and lies within 24.71–34.12 but lacks a confirmed bridge. Exclude both, the dependent growth rate and the vendor forward ratio. FY2027/28 revenue 179.12/280.28 (38/48 contributors) reconciles to reported growth. Base is 1.2/17.9% lower. FY2028 requires 226.28 AI at unchanged non-AI sales, or five 36.06 programs at unchanged networking. If durable, $321bn by FY2031 implies just 4.6% growth from that higher level and merits upward review. [Reuters](https://www.reuters.com/business/broadcom-forecasts-first-quarter-revenue-above-estimates-ai-demand-2026-12-09/) corroborates the $125bn AI outlook against our independently modeled 126.
+- Frozen annual FCF was 68.46/92.97/113.37/127.98/136.00. Rephasing $16bn through inventory reduces the DCF from $313.46 to $313.11 at 10.5% required return and 3% perpetual growth. Treating SBC as a cash replacement cost gives $271.77. At 9.5/11.5% required the standard values are $363.95/$274.28. These full-period proxies assume flat borrowing and no separate cash add-back. Actual principal repayment uses $20.8bn. Reverse DCF requires 32.47% annual FCF/share growth versus 24.77% modeled. Reaching the 12% scenario hurdle at spot requires about 27.1× Base exit or 20.2% fade, one variable at a time.
+- [Public fiscal table](https://www.finanzen.net/schaetzungen/broadcom), observed December 24, shows FY2027–30 FCF 85.37/135.32/177.76/201.91, respectively 16.91/58.35/56.39/65.93 above the revised model. FY2028 sales explain 25.87 of the gap at the public 47.6% cash margin, conversion the remaining 32.48. FY2031 sales of 501.21 require 438.21 AI holding other sales fixed, versus 258 modeled. FY2031 OCF of 261.08 lacks matching FCF. Contributor counts and forecast vintage are unverified. No five-year public DCF or validated consensus DCF. The $508.90 sales extrapolation assumes 45.5% historical conversion and growth beyond two visible years. The history-only control gives $299.11. Neither determines the position.
+
 #### 2026-12-22 – Initial Watchlist Onboarding (`/watchlist-add AVGO`)
 
 - What happened:
@@ -377,7 +403,7 @@ Machine-readable confirmed records live in `data/analysis/AVGO.evidence.jsonl`; 
     - True organic Infrastructure Software ARR growth post-TFC conversion and EU Case AT.40924 / CISPE Case T-503/25 outcomes.
     - Google TPU v8/v9 dual-sourcing (MediaTek) and COT margin pressure.
     - Normalized FY2027–FY2028 FCF conversion after working-capital absorption, rising CapEx, Q2 FY2027 RSU grant reset, and Singapore global minimum tax cash payments.
-    - Official primary confirmation of FY2027 full-year AI semiconductor guidance and Q1 FY2027 Non-GAAP gross margin guidance (currently quarantined `UNVERIFIED`).
+    - Track actual deliveries against the corroborated FY2027 AI outlook. Direct confirmation of the mix and Q1 gross margin remains open.
 - Planned research:
     - Review Q1 FY2027 Form 8-K Ex. 99.1 and Form 10-Q (~March 2027), tracking AI revenue, Non-GAAP/Semi gross margins, Software YoY growth, Note 14 RVG/loan updates, AR/inventory, and EU antitrust developments.
     - Re-evaluate `ai_capex` cluster trade-offs before any future initiation request.

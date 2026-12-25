@@ -1,6 +1,6 @@
 {
     "symbol": "AVGO",
-    "asOf": "2026-12-24T15:08:37.000786+00:00",
+    "asOf": "2026-12-25T02:44:06.813977+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -585,6 +585,14 @@
             "fair": 539.9143,
             "sell": 608.0036,
             "eps": 11.72
+        },
+        {
+            "d": "2026-12-25",
+            "strongBuy": 257.4094,
+            "buy": 320.2311,
+            "fair": 411.9131,
+            "sell": 463.8601,
+            "eps": 10.33
         }
     ],
     "peReferenceHistory": [
