@@ -944,3 +944,13 @@ depreciation. Assume uniform accrual with elapsed cash retained. Subsequent
 reinvestment equals growth divided by incremental returns fading from
 20% to 12%. Beta and paired rates fade over seven and five years respectively.
 These are fixed comparison assumptions. Use the same flows at flat 10%.
+
+### Conditional events and operating checkpoints
+
+Use the private Python module `scripts.analysis.underwriting_events` with a separate dated archive per outcome. Each split has a `reason` and at least two `branches` with positive conditional `prob` summing to one. Each leaf names one `run`. Each run supplies its own three conditional operating probabilities. Match calendars, symbol and vintage across the tree.
+
+Call `distribution(tree, plans, config, price)` for unsized diagnostics. Each annual operating EPS threshold uses all paths that clear that rounded level in that year, including ties. Use those explicit checkpoints for operating monitoring. The dashboard's smoothed growth interpolation serves a different purpose. Keep statutory and adjusted EPS comparisons on their own bases.
+
+Call `reviewed(tree, runs, config)` with a mapping of run names to private archive paths. Review the branch evidence and conditional weights independently. Supply a fourth argument with reviewer name, digest, verdict and reason. Changing the tree or a branch digest requires fresh review. Any unresolved branch holds back the joint Kelly calculation. A total-loss event requires specialist review.
+
+To build prospective history, call `record_quarter(directory, run, observation)` with the original forecast archive directory and the quarterly control fields above on a common closing date. Use a separate private directory per issuer and branch. The first observation for each quarter is exclusive. Load those rows in order into the existing validation history. Never fill missing vintages from the current forecast.
