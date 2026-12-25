@@ -701,3 +701,58 @@ def test_dated_impairment_uses_fiscal_exit_duration():
     assert summary["expectedCagr"] == pytest.approx(summary["expectedMultiple"] ** (1 / years) - 1)
     assert summary["bands"]["fair"] == pytest.approx(0.9 * baseline["summary"]["bands"]["fair"])
     assert summary["fullKelly"] is None
+
+
+def test_swap_per_share_cash_and_reverse():
+    p = plan()
+    for case in p["cases"].values():
+        case["years"][3]["stockSwap"] = dict(issued=10, cash=10, debt=3, paid=1)
+    annual = u.paths(p)["base"]
+    before, after = annual[2:4]
+    assert before["netCash"] == pytest.approx(34)
+    assert after["netCash"] == pytest.approx(48)
+    assert after["shares"] == 20
+    curve = [0.1] * len(annual)
+    terminal = p["cases"]["base"]["terminal"]
+    exit3 = u.bridge(annual, curve, terminal, 3)
+    assert exit3["equity"] == pytest.approx((34 + 6) / 20 + 4 + 6 / 1.1**4)
+    assert u.bridge(annual, curve, terminal, 4)["equity"] == pytest.approx(48 / 20 + 4 + 6 / 1.1**3)
+    value = v.present(p)
+    assert v.reverse(p, value) == pytest.approx(0.1)
+    assert value == pytest.approx(
+        sum(
+            case["prob"]
+            * (
+                1
+                + sum(rows[i]["flow"] / 1.1 ** (i + 1) for i in range(3))
+                + ((rows[2]["netCash"] + 6) / 20 - rows[2]["netCash"] / 10) / 1.1**3
+                + sum(rows[i]["flow"] / 1.1 ** (i + 1) for i in range(3, len(rows)))
+                + rows[-1]["nopatPS"] / 0.1 / 1.1 ** len(rows)
+            )
+            for key, case in p["cases"].items()
+            for rows in [u.paths(p)[key]]
+        )
+    )
+
+
+def test_swap_cash_policy_and_guards():
+    p = dated_plan()
+    years = p["cases"]["base"]["years"]
+    trade = dict(issued=5, cash=1, debt=2, paid=0)
+    years[0]["stockSwap"] = trade
+    with pytest.raises(ValueError, match="dated opening"):
+        u.paths(p)
+    years[1]["stockSwap"] = years[0].pop("stockSwap")
+    a, b = u.paths(p)["base"][:2]
+    assert b["balanceDeltaPS"] == pytest.approx(
+        u.accessible(a["netCash"] - 1, years[0]["access"]) / 15 - a["cashPS"]
+    )
+    trade["paid"] = 1000
+    with pytest.raises(ValueError, match="unfunded"):
+        u.paths(p)
+    years[1].update(shareChange=1, executionPrice=3)
+    with pytest.raises(ValueError, match="separate financing"):
+        u.paths(p)
+    del trade["paid"]
+    with pytest.raises(ValueError, match="invalid stock swap"):
+        u.paths(p)

@@ -126,6 +126,26 @@ def accessible(net: float, policy: Row) -> float:
     return float(min(free, 0) + max(free, 0) * factor * fraction(policy["recovery"]))
 
 
+def stock_swap(y: Row, shares: float, cash: float, debt: float, policy: Row | None) -> Row:
+    """Beginning-of-year transfer. Consideration shares raise no financing cash."""
+    if "stockSwap" not in y:
+        return {}
+    swap = y["stockSwap"]
+    need(
+        isinstance(swap, dict) and set(swap) == {"issued", "cash", "debt", "paid"},
+        "invalid stock swap",
+    )
+    need(y["shareChange"] == y["executionPrice"] == 0, "separate financing from stock swap")
+    issued = amount(swap["issued"], 1e-12)
+    net = cash - debt
+    after = net + amount(swap["cash"]) - amount(swap["debt"]) - amount(swap["paid"])
+    if policy is not None:
+        net, after = accessible(net, policy), accessible(after, policy)
+    return dict(
+        retained=shares / (shares + issued), balanceDeltaPS=after / (shares + issued) - net / shares
+    )
+
+
 def operations(plan: Row, case: Row) -> list[Row]:
     """SBC is expensed as replacement cost. No addback or duplicate SBC dilution."""
     cash = amount(plan["cash"])
@@ -134,6 +154,15 @@ def operations(plan: Row, case: Row) -> list[Row]:
     out: list[Row] = []
     for i, y in enumerate(case["years"], 1):
         need(y["year"] == plan["baseYear"] + i, "non-contiguous fiscal path")
+        policy = case["years"][i - 2]["access"] if dated(plan) and i > 1 else None
+        transfer = stock_swap(y, shares, cash, debt, policy)
+        if transfer:
+            need(i > 1 or not dated(plan), "dated opening already includes completed swaps")
+            swap = y["stockSwap"]
+            shares += swap["issued"]
+            cash += swap["cash"] - swap["paid"]
+            debt += swap["debt"]
+            need(cash >= 0, "unfunded stock swap")
         lines = y["segments"]
         need(set(lines) == set(plan["drivers"]), "missing or duplicate segment")
         sales = {k: segment_sales(v) for k, v in sorted(lines.items())}
@@ -186,6 +215,7 @@ def operations(plan: Row, case: Row) -> list[Row]:
         out.append(
             dict(
                 **allocation,
+                **transfer,
                 year=y["year"],
                 dividendsPS=payout / shares,
                 sales=sales,
@@ -264,10 +294,21 @@ def bridge(
     sale = rows[t - 1]
     factor = 1.0
     flows = 0.0
+    ownership = 1.0
     for row, r in zip(rows[t:], curve[t:], strict=True):
+        if "retained" in row:
+            # Transfer opening balances before discounting the new year's operations.
+            ownership *= row["retained"]
+            flows += factor * ownership * row["balanceDeltaPS"] * row["shares"] / sale["shares"]
         factor /= 1 + r
-        flows += row["flow"] * factor * row["shares"] / sale["shares"]
-    tail = residual(rows[-1], terminal, curve[-1]) * factor * rows[-1]["shares"] / sale["shares"]
+        flows += row["flow"] * factor * row["shares"] * ownership / sale["shares"]
+    tail = (
+        residual(rows[-1], terminal, curve[-1])
+        * factor
+        * rows[-1]["shares"]
+        * ownership
+        / sale["shares"]
+    )
     equity = flows + tail + sale["cashPS"]
     need(
         math.isfinite(equity) and (signed or equity > 0) and math.isfinite(sale["eps"]),

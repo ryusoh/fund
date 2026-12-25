@@ -816,6 +816,12 @@ opening net cash separately. The two discount conventions answer different
 questions. Report holds and uncovered cases explicitly. No live promotion
 is automatic.
 
+### Stock-funded acquisitions
+
+For a beginning-of-year closing, put `"stockSwap": {"issued": 20, "cash": 7, "debt": 3, "paid": 1}` on that operating year. Use absolute new share count, acquired cash, assumed debt and cash consideration in the plan's units. Set both `shareChange` and `executionPrice` to zero. Include the target's operations after closing, eliminate internal sales and supply combined cash yields and blended coupons. The new shares create no financing proceeds. For dated forecasts the first stub already reflects completed transactions. Model later closings on fiscal boundaries and stress timing separately.
+
+An investor before the swap retains old shares divided by combined shares of subsequent operating cash and residual. At closing add the change in accessible net cash per share, using the prior cash policy on both balances. An exit on or after closing already carries combined shares and net cash. Direct DCF, reverse rates and horizon exits share this calculation. Keep market-price financing and repurchases separate. Re-register old stock deals encoded as financing in a fresh vintage. Do not rewrite earlier snapshots.
+
 ### Parent economics and quarterly coverage
 
 For a consolidated issuer with outside owners, set `cashBasis` to `parent`.
