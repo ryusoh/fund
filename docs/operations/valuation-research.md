@@ -513,3 +513,109 @@ Preparation refreshes scores from the supplied filing report. Registration
 stores the fitted weights and the prospective blended forecasts alongside
 the original forecasts. Missing weights or estimates produce no blend.
 These estimates remain private and do not feed live sizing.
+
+## Shadow underwriting for new and revised theses
+
+Keep the dated archive private. It includes frozen configuration snapshots. Run this alongside the existing forecast protocol
+on every new or material valuation. A legacy verification alone cannot clear
+this research hold. The shadow calculation never updates a position, risk
+policy, live scenario or price. Use the
+[synthetic example](../../tests/python/test_underwriting.py) for a complete
+plan and validation input. Its numbers are test data.
+
+### Before opening any reference figures
+
+Add `underwriting` to the proposal for both register and review. Freeze the
+five annual rows and all three scenarios together. Use USD totals, listed
+shares, fiscal years and decimal fractions throughout.
+
+- Provide version 1, author, symbol, profile, asOf, baseYear, cash, debt,
+  shares and holdout start. Use hardware, semiconductor, manufacturing,
+  software, platform or industrial only for compatible operating companies.
+  Route financials, resource cycles, property, loss exits and
+  complex financing to specialist review. Keep sizing on hold.
+- Use distinct driver scopes including geography, year basis, value chain,
+  unit and currency. Define the launch year. For each segment forecast units
+  times price or TAM times addressable fraction times conditional share.
+  Explain exclusions once. Separate protocol adoption from vendor wins,
+  bundled from standalone revenue and supplier from customer economics.
+- Give bear, base and bull positive probabilities summing to one. Build seven
+  or more consecutive years for each. Reconcile segment gross margins, cash
+  opex, depreciation, expensed SBC, tax, cash yield, coupon, working capital
+  changes and capex. Share changes are beginning-of-period non-SBC trades
+  at execution price, settled in the cash roll-forward at year end. Assume
+  no interest on in-year changes. Replace SBC in cash once. Reconcile the
+  first five base rows to the anchor path and explain any EPS bridge.
+  Supply annual total cash `dividends` for payers. Deduct them from retained
+  cash and accumulate per-share payments without reinvestment for total
+  returns. Keep exit P/E ex-dividend. Score on the same basis with observed
+  cumulative `distributedPS` and the split-adjusted exit price.
+- State remaining advantage in years and incremental returns for each
+  growth stage. Expand every year to a common mature date. Estimate
+  terminal growth and ROIC separately from acquisition-adjusted peers.
+  Test competitive erosion and share ceilings. Never capitalize temporary
+  gains forever. Reinvestment equals growth divided by incremental ROIC.
+- Supply current Treasury, ERP and equity beta, lagged equity market cap,
+  signed opening net cash fraction of that equity value,
+  observation cutoff, paired historical annual rates and at least two
+  comparable peer equity betas, market caps and EVs. Strip zero-beta net
+  cash. Fade operating beta to the peer median and paired rates to their
+  historical means on separate justified calendars. Explain windows, peer
+  selection and normalization before seeing market fit. The issuer rate
+  cutoff (`through`) must precede the forecast date. Document the lag and
+  reconcile basic market capitalization separately from diluted EPS shares.
+- Key evidence by driver and by probabilities, rates, duration, terminal,
+  accounting, competition and guidance. Include dated HTTPS source, passage
+  locator, quantitative reason, countercase, falsifier and strength
+  (direct, proxy or weak). Quantify guidance errors across available quarters,
+  serial dependence, concentration, mix and substitution. Distinguish
+  judgment from disclosed facts. Explain why each material alternative lost.
+
+### After registration
+
+Review the public, analyst, history and reverse anchors. Attribute revisions
+in fixed order to operations, duration, terminal economics, probabilities and
+rates. Later steps absorb interactions. Keep the same fiscal calendar.
+Document live EPS, probability and exit multiple gaps. Compare implied P/E
+with earlier regimes. No automatic historical weighting applies.
+
+Place `validation.json` beside the frozen forecast and review. Supply these
+inputs independently of the forecast author.
+
+- `history` contains chronological quarterly closes, contemporaneous EPS,
+  growth, peer P/E, prior model value, regime, price, source, vintage plan
+  and availability dates for filings, guidance, beta and rates. Include
+  delisted peers where relevant and adjust all series for splits. Exclude
+  unavailable vintages. Freeze `holdout` before fitting. Test against flat
+  10%, peer, prior, expanding median and growth-conditioned multiples on
+  common quarters. Report bias, errors, sample counts and missing regimes.
+  Price fit measures market replication. Score realized operating errors
+  separately with the first-filing score and `underwriting_validation.outcomes`.
+- `shared` lists other issuers' base claims by exact scope and fiscal year,
+  date, symbol, TAM and effective share of the total. Reconcile foreign
+  definitions before comparing. Missing comparable TAM claims, inconsistent
+  totals or aggregate shares above one require investigation.
+- Start with empty `reviews`. Run the following from the repository root.
+
+```sh
+venv/bin/python -m scripts.analysis.verify_thesis --ticker "$ticker" --underwriting-run "$run" --json
+```
+
+Give independent reviewers the frozen inputs and digest. Record distinct
+names, digest, verdict and reason under bull, bear, accounting, industry,
+valuation and replication. Require the last reviewer to reproduce seven-year
+fair value (`fair7`) within half a cent from source inputs. These are local
+attestations. Reviewers must check sources, dates, denominator choices and
+independence themselves. Rerun after recording reviews. Changed inputs
+invalidate approvals. Investigate weak evidence, inverted scenarios, a
+missing reverse solution, fewer than four holdout observations or a curve
+that trails the flat control. Do not retune on the holdout.
+
+Only a passing joint check releases shadow results. At years 3, 4, 5 and 7,
+discount all remaining operating flows and residual at calendar rates on the
+exit share count. Add exit net cash once. Report implied P/E, fair band at
+the portfolio benchmark, expected and geometric CAGR, full, scaled and
+capped Kelly, and ±100 bp sensitivity. Compare the direct operating DCF at
+opening net cash separately. The two discount conventions answer different
+questions. Report holds and uncovered cases explicitly. No live promotion
+is automatic.

@@ -63,6 +63,22 @@ Phase B, including before inspecting any consensus or running gap checks.
 Explicit price-gap investigations are diagnostic only and cannot stand in
 for independent registration.
 
+For new and materially revised valuations, include the private
+`underwriting` plan at registration and review. Follow the shadow review
+in `docs/operations/valuation-research.md`.
+Require `verify_thesis --ticker <TICKER> --underwriting-run <dated-run> --json`
+before sizing. A plain check only verifies legacy invariants. Missing
+coverage, a specialist business model, or a failed review means report
+a research hold. Preserve position constraints and live risk policy.
+
+Before publishing financial JSON, verify the destination is the intended
+public repo. Compare against its current public base by field. Identify
+unchanged holdings and constraints separately from new position, policy
+or journal disclosures. Give the reviewer the base SHA and changed field
+names. Keep private research local. Respect upload review and request
+specific authorization for any blocked disclosure. Prior publication of
+one snapshot does not authorize future disclosures.
+
 For preparation, collect dated public fiscal estimates from annual tables
 such as finanzen.net Schätzungen using the account-free format in the guide.
 Keep observations separate from confirmed consensus and record missing
