@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T15:08:17.369258+00:00",
+        "asOf": "2026-12-25T15:13:43.139862+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 52.25,
+        "price": 50.7,
         "eps": -0.23,
         "forwardEps": 1.6825,
         "pe": null,
-        "forwardPe": 31.055,
+        "forwardPe": 30.1337,
         "beta": 3.361,
-        "marketCap": 1713527936.0,
+        "marketCap": 1662695936.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-24T15:08:07.441928+00:00",
+        "marketDataUpdatedAt": "2026-12-25T15:13:32.572574+00:00",
         "pegRatio": 0.38,
-        "enterpriseValue": 1631219840.0,
+        "enterpriseValue": 1567597952.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
-        "fiftyDayAverage": 53.9384,
-        "twoHundredDayAverage": 77.9775,
-        "averageVolume": 2485619.0,
-        "averageDailyVolume10Day": 1401680.0,
+        "fiftyDayAverage": 53.5226,
+        "twoHundredDayAverage": 78.0187,
+        "averageVolume": 2452433.0,
+        "averageDailyVolume10Day": 1321370.0,
         "fiftyTwoWeekHigh": 147.4,
         "fiftyTwoWeekLow": 19.9,
-        "evToEbitda": -143.7958,
+        "evToEbitda": -138.1874,
         "nextEarningsDate": "2027-02-04",
         "fcfPerShare": -0.1753,
         "sbcAdjustedFcfPerShare": -0.3957,
@@ -61,7 +61,7 @@
             "fcf": 0.0
         },
         "insiderActivity": {
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -123,7 +123,7 @@
         }
     },
     "risk": {
-        "volatility": 1.3638,
+        "volatility": 1.3668,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -186,8 +186,8 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0763,
-        "expectedMultiple": 1.4443,
+        "expectedCagr": 0.0828,
+        "expectedMultiple": 1.4884,
         "fairValueRange": [
             45.0,
             50.0
@@ -198,12 +198,12 @@
         },
         "fundamental": {
             "fair": 55.08,
-            "cagr": 0.076288,
+            "cagr": 0.08279,
             "kelly": 0.0
         },
         "marketAdjusted": {
             "fair": 55.08,
-            "cagr": 0.076288,
+            "cagr": 0.08279,
             "kelly": 0.0
         },
         "rateSensitivity": {
@@ -223,8 +223,8 @@
                 }
             },
             "held": false,
-            "price": 52.25,
-            "priceDate": "2026-12-24",
+            "price": 50.7,
+            "priceDate": "2026-12-25",
             "horizon": 5.0,
             "cash": 0.04,
             "benchmark": 0.065,
@@ -256,7 +256,7 @@
             ],
             "ratesOnly": {
                 "fair": 55.08,
-                "cagr": 0.076288,
+                "cagr": 0.08279,
                 "kelly": 0.0
             },
             "auto": {

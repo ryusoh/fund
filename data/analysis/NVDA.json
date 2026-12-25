@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T15:09:25.814988+00:00",
+        "asOf": "2026-12-25T15:14:50.046047+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,28 +31,28 @@
         }
     },
     "market": {
-        "price": 142.52,
+        "price": 141.83,
         "eps": 9.31,
-        "forwardEps": 16.6224,
-        "pe": 15.3083,
-        "forwardPe": 8.574,
+        "forwardEps": 16.6406,
+        "pe": 15.2342,
+        "forwardPe": 8.5231,
         "pegRatio": 0.16,
         "beta": 2.318,
-        "marketCap": 3420480077824.0,
-        "enterpriseValue": 3341421903872.0,
+        "marketCap": 3403919917056.0,
+        "enterpriseValue": 3365901959168.0,
         "ebitda": 243280003072.0,
-        "dividendYield": 0.73,
+        "dividendYield": 0.71,
         "currency": "USD",
-        "fiftyDayAverage": 168.7996,
-        "twoHundredDayAverage": 198.2895,
-        "averageVolume": 232216390.0,
-        "averageDailyVolume10Day": 278918940.0,
+        "fiftyDayAverage": 167.2102,
+        "twoHundredDayAverage": 198.0685,
+        "averageVolume": 232675095.0,
+        "averageDailyVolume10Day": 263900880.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 118.25,
-        "marketDataUpdatedAt": "2026-12-24T15:09:16.363535+00:00",
-        "evToEbitda": 13.7349,
+        "marketDataUpdatedAt": "2026-12-25T15:14:40.186703+00:00",
+        "evToEbitda": 13.8355,
         "nextEarningsDate": "2027-02-24",
-        "consensusEpsCagr2y": 0.9883,
+        "consensusEpsCagr2y": 0.9905,
         "netShareChange3y": -0.0074,
         "fundamentalStability": {
             "revenue": 0.0,
@@ -68,7 +68,7 @@
             "currentPePercentile": 0.019
         },
         "insiderActivity": {
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "buys90d": 0,
             "sells90d": 19,
             "netShares90d": -68353.0,
@@ -86,14 +86,14 @@
         },
         "consensus": {
             "fy0": {
-                "epsAvg": 9.6492,
+                "epsAvg": 9.6531,
                 "epsLow": 9.31,
                 "epsHigh": 10.1,
-                "epsDispersionPct": 0.0819,
-                "analysts": 53,
-                "epsGrowth": 1.0229,
-                "rev30dPct": 0.0322,
-                "rev90dPct": 0.0368,
+                "epsDispersionPct": 0.0818,
+                "analysts": 54,
+                "epsGrowth": 1.0237,
+                "rev30dPct": 0.0,
+                "rev90dPct": 0.0372,
                 "up30d": 43,
                 "down30d": 1,
                 "up7d": 42,
@@ -103,14 +103,14 @@
                 "revAnalysts": 57
             },
             "fy1": {
-                "epsAvg": 16.6224,
+                "epsAvg": 16.6406,
                 "epsLow": 12.27,
                 "epsHigh": 18.785,
-                "epsDispersionPct": 0.3919,
-                "analysts": 56,
-                "epsGrowth": 0.7227,
-                "rev30dPct": 0.0497,
-                "rev90dPct": 0.0599,
+                "epsDispersionPct": 0.3915,
+                "analysts": 57,
+                "epsGrowth": 0.7239,
+                "rev30dPct": -0.0025,
+                "rev90dPct": 0.0611,
                 "up30d": 41,
                 "down30d": 4,
                 "up7d": 1,
@@ -133,7 +133,7 @@
         "fcfConversion": 0.6573
     },
     "risk": {
-        "volatility": 0.5504,
+        "volatility": 0.5513,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -257,22 +257,22 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.2445,
-        "expectedMultiple": 2.9855,
+        "expectedCagr": 0.2455,
+        "expectedMultiple": 2.9971,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.4903,
-            "scaledKelly": 0.1716
+            "fullKelly": 0.4914,
+            "scaledKelly": 0.172
         },
         "fundamental": {
-            "fair": 310.56,
-            "cagr": 0.244528,
-            "kelly": 0.171598
+            "fair": 310.26,
+            "cagr": 0.245489,
+            "kelly": 0.171983
         },
         "marketAdjusted": {
-            "fair": 305.21,
-            "cagr": 0.240208,
-            "kelly": 0.16084
+            "fair": 304.91,
+            "cagr": 0.241166,
+            "kelly": 0.161257
         },
         "rateSensitivity": {
             "asOf": "2026-12-25",
@@ -291,49 +291,49 @@
                 }
             },
             "held": true,
-            "price": 142.52,
-            "priceDate": "2026-12-24",
+            "price": 141.83,
+            "priceDate": "2026-12-25",
             "horizon": 5.0,
             "cash": 0.04,
             "benchmark": 0.065,
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 325.56
+                    "fair": 325.24
                 },
                 {
                     "bp": -50,
-                    "fair": 317.96
+                    "fair": 317.64
                 },
                 {
                     "bp": -25,
-                    "fair": 314.23
+                    "fair": 313.92
                 },
                 {
                     "bp": 25,
-                    "fair": 306.94
+                    "fair": 306.64
                 },
                 {
                     "bp": 50,
-                    "fair": 303.37
+                    "fair": 303.07
                 },
                 {
                     "bp": 100,
-                    "fair": 296.38
+                    "fair": 296.09
                 }
             ],
             "ratesOnly": {
-                "fair": 310.56,
-                "cagr": 0.244528,
-                "kelly": 0.166039
+                "fair": 310.26,
+                "cagr": 0.245489,
+                "kelly": 0.166441
             },
             "auto": {
                 "alerts": {
-                    "growth": "FY1 EPS growth 72.3% vs base 31.5%"
+                    "growth": "FY1 EPS growth 72.4% vs base 31.5%"
                 },
                 "consensus": {
                     "prior": 0.315,
-                    "fy1Growth": 0.722671,
+                    "fy1Growth": 0.723861,
                     "applied": 0.315,
                     "status": "thin or dispersed consensus"
                 },

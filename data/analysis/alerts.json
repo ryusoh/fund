@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-24T15:10:00.053958+00:00",
-  "asOf": "2026-12-24",
+  "generatedAt": "2026-12-25T15:15:22.243834+00:00",
+  "asOf": "2026-12-25",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "dff7565c50b40854404b596ddbf8e3d6974bcc4419e2c80b14d73cb88a8737eb",
+  "valuationDigest": "a74fcd5172824ad4398aba646b6f07fc6b849c415c3c98ce5e4c25711d99e1cf",
   "priceBasis": "fund_then_snapshot",
   "alerts": [
     {
@@ -10,16 +10,16 @@
       "severity": "WARN",
       "category": "sizing",
       "ticker": "ANET",
-      "title": "ANET weight 31.0% breaches cap (FAIR)",
-      "detail": "weight 31.0% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
+      "title": "ANET weight 31.1% breaches cap (FAIR)",
+      "detail": "weight 31.1% exceeds cap 25% + deadband 2.5% (zone: FAIR)"
     },
     {
       "id": "CAP_BREACH:PDD",
       "severity": "WARN",
       "category": "sizing",
       "ticker": "PDD",
-      "title": "PDD weight 18.1% breaches cap (DEEP_VALUE)",
-      "detail": "weight 18.1% exceeds cap 15% + deadband 1.5% (zone: DEEP_VALUE)"
+      "title": "PDD weight 17.9% breaches cap (DEEP_VALUE)",
+      "detail": "weight 17.9% exceeds cap 15% + deadband 1.5% (zone: DEEP_VALUE)"
     },
     {
       "id": "CAP_POLICY_DRIFT:ANET",
@@ -27,7 +27,7 @@
       "category": "sizing",
       "ticker": "ANET",
       "title": "ANET cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 16.2% (25% x -65%) > 10%+2%"
+      "detail": "bear NAV hit 12.0% (25% x -48%) > 10%+2%"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:ai_capex_boom",
@@ -38,12 +38,28 @@
       "detail": "AEHR=20%, ANET=20%, AVGO=20%, CLS=20%, GOOG=25%, MRVL=20%, NVDA=20%, TSM=20%"
     },
     {
+      "id": "MACRO_STATE_PROB_DRIFT:ai_capex_bust",
+      "severity": "WARN",
+      "category": "macro-coherence",
+      "ticker": null,
+      "title": "Shared macroState 'ai_capex_bust' probability diverges (5% spread)",
+      "detail": "AEHR=25%, ANET=20%, AVGO=25%, CLS=25%, GOOG=25%, MRVL=25%, NVDA=25%, TSM=25%"
+    },
+    {
       "id": "MACRO_STATE_PROB_DRIFT:ai_capex_normal",
       "severity": "WARN",
       "category": "macro-coherence",
       "ticker": null,
-      "title": "Shared macroState 'ai_capex_normal' probability diverges (5% spread)",
-      "detail": "AEHR=55%, ANET=55%, AVGO=55%, CLS=55%, GOOG=50%, MRVL=55%, NVDA=55%, TSM=55%"
+      "title": "Shared macroState 'ai_capex_normal' probability diverges (10% spread)",
+      "detail": "AEHR=55%, ANET=60%, AVGO=55%, CLS=55%, GOOG=50%, MRVL=55%, NVDA=55%, TSM=55%"
+    },
+    {
+      "id": "MACRO_STATE_PROB_DRIFT:global_expansion",
+      "severity": "WARN",
+      "category": "macro-coherence",
+      "ticker": null,
+      "title": "Shared macroState 'global_expansion' probability diverges (5% spread)",
+      "detail": "PLAB=20%, VT=25%"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:global_normal",
@@ -51,15 +67,87 @@
       "category": "macro-coherence",
       "ticker": null,
       "title": "Shared macroState 'global_normal' probability diverges (5% spread)",
-      "detail": "PLAB=55%, VT=60%"
+      "detail": "PLAB=55%, VT=50%"
     },
     {
-      "id": "MACRO_STATE_PROB_DRIFT:global_recession",
+      "id": "REFERENCE:AVGO:odds",
       "severity": "WARN",
-      "category": "macro-coherence",
-      "ticker": null,
-      "title": "Shared macroState 'global_recession' probability diverges (5% spread)",
-      "detail": "PLAB=25%, VT=20%"
+      "category": "valuation",
+      "ticker": "AVGO",
+      "title": "AVGO automatic valuation · odds",
+      "detail": "Scenario weight gap 2.0%"
+    },
+    {
+      "id": "REFERENCE:CLS:growth",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "CLS",
+      "title": "CLS automatic valuation · growth",
+      "detail": "FY1 EPS growth 88.2% vs base 60.2%"
+    },
+    {
+      "id": "REFERENCE:CLS:odds",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "CLS",
+      "title": "CLS automatic valuation · odds",
+      "detail": "Scenario weight gap 2.0%"
+    },
+    {
+      "id": "REFERENCE:GOOG:growth",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "GOOG",
+      "title": "GOOG automatic valuation · growth",
+      "detail": "FY1 EPS growth 20.2% vs base 9.6%"
+    },
+    {
+      "id": "REFERENCE:MRVL:growth",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "MRVL",
+      "title": "MRVL automatic valuation · growth",
+      "detail": "FY1 EPS growth 99.5% vs base 54.1%"
+    },
+    {
+      "id": "REFERENCE:NVDA:growth",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "NVDA",
+      "title": "NVDA automatic valuation · growth",
+      "detail": "FY1 EPS growth 72.4% vs base 31.5%"
+    },
+    {
+      "id": "REFERENCE:PDD:growth",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "PDD",
+      "title": "PDD automatic valuation · growth",
+      "detail": "FY1 EPS growth 17.1% vs base 11.6%"
+    },
+    {
+      "id": "REFERENCE:PLAB:growth",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "PLAB",
+      "title": "PLAB automatic valuation · growth",
+      "detail": "FY1 EPS growth -14.9% vs base -21.5%"
+    },
+    {
+      "id": "REFERENCE:TSM:growth",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "TSM",
+      "title": "TSM automatic valuation · growth",
+      "detail": "FY1 EPS growth 33.8% vs base 23.6%"
+    },
+    {
+      "id": "REFERENCE:TSM:odds",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "TSM",
+      "title": "TSM automatic valuation · odds",
+      "detail": "Scenario weight gap 2.0%"
     },
     {
       "id": "INSIDER_CLUSTER:TSM",
@@ -67,7 +155,7 @@
       "category": "insider",
       "ticker": "TSM",
       "title": "TSM Form 4 cluster buy (23 insiders / 90d)",
-      "detail": "buys90d=26, sells90d=0 (asOf 2026-12-24)"
+      "detail": "buys90d=26, sells90d=0 (asOf 2026-12-25)"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
@@ -75,7 +163,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 6.8%, E[CAGR] 24.8%, Geo 19.2%"
+      "detail": "weight 6.8%, E[CAGR] 24.5%, Geo 19.0%"
     },
     {
       "id": "ZONE:PDD:DEEP_VALUE",
@@ -83,7 +171,7 @@
       "category": "valuation",
       "ticker": "PDD",
       "title": "PDD entered DEEP_VALUE zone",
-      "detail": "weight 18.1%, E[CAGR] 20.7%, Geo 17.8%"
+      "detail": "weight 17.9%, E[CAGR] 20.6%, Geo 17.7%"
     }
   ]
 }

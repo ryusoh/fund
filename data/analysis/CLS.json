@@ -3,7 +3,7 @@
     "name": "Celestica Inc.",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-24T15:08:56.592464+00:00",
+        "asOf": "2026-12-25T15:14:20.126038+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -31,26 +31,26 @@
         }
     },
     "market": {
-        "price": 230.0,
+        "price": 228.99,
         "eps": 10.6,
         "forwardEps": 22.3045,
-        "pe": 21.6981,
-        "forwardPe": 10.3118,
+        "pe": 21.6028,
+        "forwardPe": 10.2665,
         "pegRatio": 0.32,
         "beta": 1.412,
-        "marketCap": 29005715456.0,
-        "enterpriseValue": 25787441152.0,
+        "marketCap": 28878344192.0,
+        "enterpriseValue": 25946343424.0,
         "ebitda": 1701299968.0,
         "dividendYield": 0.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-24T15:08:47.290605+00:00",
-        "fiftyDayAverage": 239.3946,
-        "twoHundredDayAverage": 319.4243,
-        "averageVolume": 2984382.0,
-        "averageDailyVolume10Day": 2454250.0,
+        "marketDataUpdatedAt": "2026-12-25T15:14:11.454695+00:00",
+        "fiftyDayAverage": 237.508,
+        "twoHundredDayAverage": 319.2402,
+        "averageVolume": 2960695.0,
+        "averageDailyVolume10Day": 2181510.0,
         "fiftyTwoWeekHigh": 474.03,
         "fiftyTwoWeekLow": 169.54,
-        "evToEbitda": 15.1575,
+        "evToEbitda": 15.2509,
         "nextEarningsDate": "2027-01-27",
         "consensusEpsCagr2y": 1.155,
         "netShareChange3y": -0.0204,
@@ -68,7 +68,7 @@
             "currentPePercentile": 0.074
         },
         "insiderActivity": {
-            "asOf": "2026-12-24",
+            "asOf": "2026-12-25",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -133,7 +133,7 @@
         "fcfConversion": 0.4378
     },
     "risk": {
-        "volatility": 0.8125,
+        "volatility": 0.8139,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -288,22 +288,22 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.1668,
-        "expectedMultiple": 2.1629,
+        "expectedCagr": 0.1679,
+        "expectedMultiple": 2.1725,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.109,
-            "scaledKelly": 0.0381
+            "fullKelly": 0.1097,
+            "scaledKelly": 0.0384
         },
         "fundamental": {
             "fair": 363.1,
-            "cagr": 0.166832,
-            "kelly": 0.038135
+            "cagr": 0.16786,
+            "kelly": 0.038396
         },
         "marketAdjusted": {
             "fair": 375.09,
-            "cagr": 0.174443,
-            "kelly": 0.039571
+            "cagr": 0.175477,
+            "kelly": 0.03983
         },
         "rateSensitivity": {
             "asOf": "2026-12-25",
@@ -322,8 +322,8 @@
                 }
             },
             "held": false,
-            "price": 230.0,
-            "priceDate": "2026-12-24",
+            "price": 228.99,
+            "priceDate": "2026-12-25",
             "horizon": 5.0,
             "cash": 0.04,
             "benchmark": 0.065,
@@ -355,8 +355,8 @@
             ],
             "ratesOnly": {
                 "fair": 363.1,
-                "cagr": 0.166832,
-                "kelly": 0.035981
+                "cagr": 0.16786,
+                "kelly": 0.036248
             },
             "auto": {
                 "alerts": {

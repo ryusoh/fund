@@ -1,6 +1,6 @@
 {
     "symbol": "ANET",
-    "asOf": "2026-12-25T02:58:18.254345+00:00",
+    "asOf": "2026-12-25T15:13:52.480327+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-21",
-            "c": 235.135
+            "c": 234.54
         }
     ],
     "eps": [

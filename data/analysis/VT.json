@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-25T06:56:16.851804+00:00",
+        "asOf": "2026-12-25T15:15:17.277183+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -31,21 +31,21 @@
         }
     },
     "market": {
-        "pe": 14.9626,
+        "pe": 14.9656,
         "dividendYield": 1.6,
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-24T15:09:47.062093+00:00",
-        "price": 150.89,
+        "marketDataUpdatedAt": "2026-12-25T15:15:16.790247+00:00",
+        "price": 150.92,
         "eps": 10.0845,
-        "fiftyDayAverage": 152.1474,
-        "twoHundredDayAverage": 153.6705,
-        "averageVolume": 3458411.0,
-        "averageDailyVolume10Day": 5134230.0
+        "fiftyDayAverage": 152.0124,
+        "twoHundredDayAverage": 153.7099,
+        "averageVolume": 3438819.0,
+        "averageDailyVolume10Day": 4841610.0
     },
     "risk": {
-        "volatility": 0.1653,
+        "volatility": 0.1656,
         "estimateSource": "historical",
         "correlations": null
     },
@@ -108,22 +108,22 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0562,
-        "expectedMultiple": 1.7272,
+        "expectedCagr": 0.0561,
+        "expectedMultiple": 1.7268,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.2646,
-            "scaledKelly": 0.0926
+            "fullKelly": 0.2629,
+            "scaledKelly": 0.092
         },
         "fundamental": {
             "fair": 160.0,
-            "cagr": 0.056171,
-            "kelly": 0.092613
+            "cagr": 0.05615,
+            "kelly": 0.092016
         },
         "marketAdjusted": {
             "fair": 160.0,
-            "cagr": 0.056171,
-            "kelly": 0.0358
+            "cagr": 0.05615,
+            "kelly": 0.035414
         },
         "rateSensitivity": {
             "asOf": "2026-12-25",
@@ -142,8 +142,8 @@
                 }
             },
             "held": true,
-            "price": 150.89,
-            "priceDate": "2026-12-24",
+            "price": 150.92,
+            "priceDate": "2026-12-25",
             "horizon": 10.0,
             "cash": 0.04,
             "benchmark": 0.05,
@@ -175,8 +175,8 @@
             ],
             "ratesOnly": {
                 "fair": 160.0,
-                "cagr": 0.056171,
-                "kelly": 0.0358
+                "cagr": 0.05615,
+                "kelly": 0.035414
             },
             "auto": {
                 "alerts": {},

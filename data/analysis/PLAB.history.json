@@ -1,6 +1,6 @@
 {
     "symbol": "PLAB",
-    "asOf": "2026-12-24T15:09:39.861276+00:00",
+    "asOf": "2026-12-25T15:15:10.485927+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -423,7 +423,7 @@
         },
         {
             "d": "2026-12-21",
-            "c": 19.215
+            "c": 19.02
         }
     ],
     "eps": [
@@ -697,6 +697,14 @@
             "fair": 21.9998,
             "sell": 24.7742,
             "eps": 2.09
+        },
+        {
+            "d": "2026-12-25",
+            "strongBuy": 12.9064,
+            "buy": 16.0563,
+            "fair": 20.6532,
+            "sell": 23.2578,
+            "eps": 1.92
         }
     ],
     "peReferenceHistory": [
