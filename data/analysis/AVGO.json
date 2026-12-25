@@ -4,7 +4,7 @@
     "industry_thesis": "docs/thesis/industry/ai-networking.md",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-25T02:44:06.813981+00:00",
+        "asOf": "2026-12-25T02:55:04.173273+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -143,10 +143,10 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.219874,
+                "epsCagr": 0.116804,
                 "epsCagrSigma": 0.05,
-                "nearTermCagr": 0.887706,
-                "nearTermYears": 1.0,
+                "nearTermCagr": 0.73233,
+                "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.07
             },
             "valuation": {
@@ -256,10 +256,10 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.119152,
+                "epsCagr": 0.053079,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": 0.574742,
-                "nearTermYears": 1.0,
+                "nearTermCagr": 0.56511,
+                "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
@@ -275,11 +275,11 @@
                         "formula": "fy27B * (1 + cagr)^4",
                         "inputs": {
                             "fy27B": 95,
-                            "cagr": 0.186065193
+                            "cagr": 0.236395291
                         },
-                        "valueB": 188,
+                        "valueB": 222,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
                         ]
                     },
                     {
@@ -292,7 +292,7 @@
                         },
                         "valueB": 18,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
                         ]
                     },
                     {
@@ -305,7 +305,7 @@
                         },
                         "valueB": 13,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
                         ]
                     },
                     {
@@ -314,11 +314,11 @@
                         "formula": "fy27B * (1 + cagr)^4",
                         "inputs": {
                             "fy27B": 22,
-                            "cagr": 0.071504081
+                            "cagr": 0.114972251
                         },
-                        "valueB": 29,
+                        "valueB": 34,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
                         ]
                     },
                     {
@@ -331,7 +331,7 @@
                         },
                         "valueB": 21,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
                         ]
                     },
                     {
@@ -344,21 +344,22 @@
                         },
                         "valueB": 42,
                         "sources": [
-                            "FY26 Note 13, Q4 mix and Celestica Investor Day slide 32. Modeled capture in §4.1."
+                            "FY26 Q3 and Q4 calls, FY28 program timing and system content assumptions in thesis §4.1"
                         ]
                     }
                 ],
-                "derivedRevenueB": 311,
-                "netMargin": 0.39796785,
+                "derivedRevenueB": 350,
+                "netMargin": 0.40948971,
                 "sharesM": 4850,
-                "derivedEps": 25.519,
+                "derivedEps": 29.551,
                 "horizonYears": 5,
                 "falsifiers": [
                     "avgo-q1-fy27-guide",
                     "avgo-fcf-margin-sub-38-fy27",
                     "avgo-rvg-or-loan-stress-fy28",
                     "avgo-network-28",
-                    "avgo-helios-28"
+                    "avgo-helios-28",
+                    "avgo-ai-fy28-215"
                 ],
                 "asOf": "2026-12-25"
             }
@@ -478,12 +479,12 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0715,
-        "expectedMultiple": 1.4124,
+        "expectedCagr": 0.088,
+        "expectedMultiple": 1.5247,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0,
-            "scaledKelly": 0.0
+            "fullKelly": 0.0432,
+            "scaledKelly": 0.0151
         }
     },
     "belief_state": {
@@ -662,109 +663,118 @@
             "notes": "Require direct disclosure. Leave unresolved if quantification or shipment status is unavailable."
         },
         {
+            "id": "avgo-ai-fy28-215",
+            "claim": "FY2028 reported AI semiconductor sales reach at least USD 215bn.",
+            "target_date": "2028-12-31",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Use reported full year or four reported quarters, excluding non-AI chips and infrastructure software. Review versus 230bn outlook."
+        },
+        {
             "id": "checkpoint:AVGO:fy2027:base",
-            "claim": "FY2027 EPS >= 16.27 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 16.17 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 16.27,
+            "modeled_value": 16.17,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'base'",
             "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2028:base",
-            "claim": "FY2028 EPS >= 18.21 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 25.3 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 18.21,
+            "modeled_value": 25.3,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'base'",
             "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2029:base",
-            "claim": "FY2029 EPS >= 20.37 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 26.65 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 20.37,
+            "modeled_value": 26.65,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'base'",
             "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2030:base",
-            "claim": "FY2030 EPS >= 22.8 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 28.06 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 22.8,
+            "modeled_value": 28.06,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'base'",
             "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2031:base",
-            "claim": "FY2031 EPS >= 25.52 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 29.55 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 25.52,
+            "modeled_value": 29.55,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'base'",
             "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2027:bull",
-            "claim": "FY2027 EPS >= 19.5 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 17.89 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.5,
+            "modeled_value": 17.89,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
             "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2028:bull",
-            "claim": "FY2028 EPS >= 23.79 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 31.0 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 23.79,
+            "modeled_value": 31.0,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
             "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2029:bull",
-            "claim": "FY2029 EPS >= 29.02 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 34.62 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 29.02,
+            "modeled_value": 34.62,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
             "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:AVGO:fy2030:bull",
-            "claim": "FY2030 EPS >= 35.4 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 38.66 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 35.4,
+            "modeled_value": 38.66,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
             "registered_date": "2026-12-25"
@@ -826,6 +836,24 @@
             "situation": "Cross-checking Ethernet system budgets against dual-chip trays and separate optics yields FY2031 networking of USD 60bn versus 70bn previously. Explicit FY2032–33 growth trims the normalized exit to 19.5x. Keep five-year sizing and the zero position. See §4 and §8.2.",
             "alternatives_rejected": [
                 "Counting complete TPU racks again as switch sales or treating design qualifications as production allocations."
+            ],
+            "expected_outcomes": {
+                "custom_xpu_ethernet_scale": 0.2,
+                "backlog_ramp_then_mix_normalization": 0.55,
+                "ai_digestion_margin_credit_friction": 0.25
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/AVGO.md"
+        },
+        {
+            "date": "2026-12-25",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Follow-up to the networking review. September management trajectory was omitted. Raise FY2028 AI sales from 171 to 215bn versus 230bn outlook and align the two-year checkpoint to normalized EPS. See §4.1 and §8.2. No position change.",
+            "alternatives_rejected": [
+                "Using the stated EPS ambition as normalized earnings without a reconciliation.",
+                "Treating purchase commitments as additive expenses after expensing components."
             ],
             "expected_outcomes": {
                 "custom_xpu_ethernet_scale": 0.2,

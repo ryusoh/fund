@@ -176,52 +176,55 @@ OCF 47.239 less 1.958 CapEx yields $9.27 per share, or $7.57 after SBC. The latt
 
 | USD bn except as marked                 |    FY27 |    FY28 |    FY29 |    FY30 |    FY31 |    FY32 |    FY33 |
 | --------------------------------------- | ------: | ------: | ------: | ------: | ------: | ------: | ------: |
-| Custom AI incl. rack content            |   95.00 |  130.00 |  154.00 |  173.00 |  188.00 |  201.00 |  213.00 |
-| AI networking                           |   30.00 |   41.00 |   49.00 |   55.00 |   60.00 |   65.00 |   71.00 |
+| Custom AI incl. rack content            |   95.00 |  165.00 |  191.00 |  207.00 |  222.00 |  236.00 |  250.00 |
+| AI networking                           |   30.00 |   50.00 |   55.00 |   60.00 |   65.00 |   70.00 |   76.00 |
 | Scale-out                               |    7.00 |   10.00 |   13.00 |   16.00 |   18.00 |   20.00 |   22.00 |
 | Scale-up                                |    1.00 |    4.00 |    7.00 |   11.00 |   13.00 |   14.00 |   16.00 |
-| Across and connectivity                 |   22.00 |   27.00 |   29.00 |   28.00 |   29.00 |   31.00 |   33.00 |
+| Across and connectivity                 |   22.00 |   36.00 |   35.00 |   33.00 |   34.00 |   36.00 |   38.00 |
 | Other semiconductors                    |   17.00 |   18.00 |   19.00 |   20.00 |   21.00 |   22.00 |   23.00 |
 | Infrastructure software                 |   34.00 |   36.00 |   38.00 |   40.00 |   42.00 |   44.00 |   46.00 |
-| Revenue                                 |  176.00 |  225.00 |  260.00 |  288.00 |  311.00 |  332.00 |  353.00 |
-| Adjusted operating profit               |  108.13 |  131.30 |  148.10 |  162.15 |  173.05 |  183.62 |  194.16 |
-| Custom adjusted profit                  |   55.57 |   70.20 |   80.08 |   88.23 |   94.00 |   99.50 |  104.37 |
+| Revenue                                 |  176.00 |  269.00 |  303.00 |  327.00 |  350.00 |  372.00 |  395.00 |
+| Adjusted operating profit               |  111.46 |  163.31 |  179.18 |  188.40 |  197.19 |  207.18 |  217.49 |
+| Custom adjusted profit                  |   58.90 |   97.35 |  107.91 |  111.78 |  115.44 |  120.36 |  125.00 |
 | Scale-out adjusted profit               |    4.55 |    6.50 |    8.45 |   10.40 |   11.70 |   13.00 |   14.30 |
 | Scale-up adjusted profit                |    0.60 |    2.40 |    4.20 |    6.60 |    7.80 |    8.40 |    9.60 |
-| Across and connectivity adjusted profit |   11.88 |   14.58 |   15.66 |   15.12 |   15.66 |   16.74 |   17.82 |
+| Across and connectivity adjusted profit |   11.88 |   19.44 |   18.90 |   17.82 |   18.36 |   19.44 |   20.52 |
 | Other chips adjusted profit             |    8.67 |    9.18 |    9.69 |   10.20 |   10.71 |   11.22 |   11.73 |
 | Software adjusted profit                |   26.86 |   28.44 |   30.02 |   31.60 |   33.18 |   34.76 |   36.34 |
 | Acquisition amortization                |    6.98 |    5.83 |    4.69 |    3.49 |    2.48 |    0.65 |    0.33 |
 | SBC                                     |   10.00 |   12.00 |   14.00 |   16.00 |   18.00 |   20.00 |   22.00 |
-| GAAP EBIT                               |   90.75 |  113.07 |  129.01 |  142.26 |  152.17 |  162.56 |  171.43 |
-| GAAP operating margin (%)               |   51.57 |   50.25 |   49.62 |   49.40 |   48.93 |   48.97 |   48.56 |
+| GAAP EBIT                               |   94.08 |  145.07 |  160.08 |  168.51 |  176.31 |  186.13 |  194.76 |
+| GAAP operating margin (%)               |   53.45 |   53.93 |   52.83 |   51.53 |   50.38 |   50.03 |   49.31 |
 | Interest                                |    2.65 |    2.55 |    2.37 |    2.16 |    1.85 |    1.71 |    1.71 |
 | Tax rate (%)                            |   16.00 |   16.00 |   17.00 |   17.00 |   19.00 |   19.00 |   19.00 |
-| GAAP net income                         |   74.01 |   92.83 |  105.11 |  116.28 |  121.76 |  130.29 |  137.47 |
+| GAAP net income                         |   76.80 |  119.72 |  130.90 |  138.07 |  141.32 |  149.38 |  156.37 |
 | Diluted shares (M)                      | 4910.00 | 4925.00 | 4920.00 | 4895.00 | 4850.00 | 4800.00 | 4750.00 |
-| GAAP EPS                                |   15.07 |   18.85 |   21.36 |   23.76 |   25.11 |   27.14 |   28.94 |
-| Adjusted proxy on GAAP shares           |   18.05 |   21.96 |   24.58 |   27.13 |   28.59 |   30.70 |   32.82 |
-| Normalized EPS                          |   16.27 |   19.84 |   22.16 |   24.35 |   25.52 |   27.25 |   29.00 |
-| Working capital and other use           |   23.00 |   36.00 |    5.00 |    3.00 |   10.00 |   10.00 |   11.00 |
-| Operating cash flow                     |   70.46 |   77.97 |  122.65 |  137.17 |  137.19 |  146.44 |  154.85 |
-| CapEx                                   |    4.50 |    6.00 |    7.00 |    8.00 |    9.00 |   10.00 |   11.00 |
-| FCF                                     |   65.96 |   71.97 |  115.65 |  129.17 |  128.19 |  136.44 |  143.85 |
-| FCF per share                           |   13.43 |   14.61 |   23.51 |   26.39 |   26.43 |   28.43 |   30.29 |
-| FCF less SBC per share                  |   11.40 |   12.18 |   20.66 |   23.12 |   22.72 |   24.26 |   25.65 |
+| GAAP EPS                                |   15.64 |   24.31 |   26.61 |   28.21 |   29.14 |   31.12 |   32.92 |
+| Adjusted proxy on GAAP shares           |   18.62 |   27.42 |   29.83 |   31.58 |   32.62 |   34.67 |   36.80 |
+| Normalized EPS                          |   16.84 |   25.30 |   27.40 |   28.80 |   29.55 |   31.23 |   32.98 |
+| Working capital and other use           |   23.00 |   29.00 |   10.00 |    9.00 |   10.00 |   10.00 |   11.00 |
+| Operating cash flow                     |   73.86 |  112.68 |  144.27 |  153.51 |  157.29 |  166.08 |  174.30 |
+| CapEx                                   |    5.60 |    7.50 |    8.50 |    9.00 |   10.00 |   11.00 |   12.00 |
+| FCF                                     |   68.26 |  105.18 |  135.77 |  144.51 |  147.29 |  155.08 |  162.30 |
+| FCF per share                           |   13.90 |   21.36 |   27.60 |   29.52 |   30.37 |   32.31 |   34.17 |
+| FCF less SBC per share                  |   11.87 |   18.92 |   24.75 |   26.25 |   26.66 |   28.14 |   29.54 |
 | Principal paid                          |    0.00 |    5.13 |    2.40 |    6.41 |    6.86 |    0.00 |    0.00 |
 | Closing principal                       |   58.83 |   53.70 |   51.29 |   44.89 |   38.03 |   38.03 |   38.03 |
 | Dividends                               |   14.00 |   16.00 |   19.00 |   22.00 |   25.00 |   28.00 |   31.00 |
 | Total buybacks incl. withholding        |   18.00 |   35.00 |   50.00 |   65.00 |   80.00 |   90.00 |   95.00 |
-| Closing cash                            |   62.59 |   78.43 |  122.67 |  158.44 |  174.77 |  193.22 |  211.07 |
+| Closing cash                            |   64.89 |  113.94 |  178.30 |  229.41 |  264.84 |  301.92 |  338.22 |
 
 Fiscal years end on the Sunday nearest October 31. FY2030 includes 53 weeks. All splits within semiconductors are estimates. See the [10-K](https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm), Notes 7, 10, 11, 13 and 14.
 
 - FY2027 AI needs quarterly sales of 26, 29, 33 and 37 versus Q4’s 22.3. Only about 65.1 of 186 RPO converts within twelve months across the company. The remaining 111 of total sales needs other orders or short contracts. Never add RPO to guidance. Eight recent revenue beats support execution over one quarter only.
-- The [December call](https://backpack.exchange/stocks/AVGO/earnings/transcripts/fy2026-q4) describes three high-volume customers becoming four. Model FY2027 program sales of 48/23/15/9, with Google as the illustrative lead. Five programs averaging 26 yield 130 in FY2028. Thereafter 10% annual volume and about 2% content growth give roughly 188. A 30% second-source shift on half of that book costs 28.2 sales or $2.35 normalized EPS at 50% contribution. These are assumptions. The 49% distributor and 68% receivable exposures identify neither the end buyer nor necessarily the same entity.
+- The [September call](https://www.roic.ai/quote/AVGO/transcripts/2026-year/3-quarter) identified supply for 230 of FY2028 AI sales, comparable networking and XPU growth and an ambition above $30 EPS. The [December call](https://stockanalysis.com/stocks/avgo/transcripts/742996-q4-2026/) raised FY2027 AI to 125 and retained the prior direction. Tan declined to update the FY2028 figure in Q&A. Neither 250 from doubling the new base nor a numerical FY2029 target follows from that exchange.
+- At the September estimate of $20–30bn content per GW, 230 implies 7.7–11.5 equivalent GW if applied to the entire mix. This is a rough capacity check. Anthropic’s prospective 10 incremental GW alone illustrates why adding customer power roadmaps as annual shipments would overstate sales. Four customers and at least five high-volume designs leave meaningful timing risk. The December call already assumed about 60% of 40 prospective sites deploy. Do not discount the entire outlook again for the other sites. Model one further quarter of acceptance slippage on a 60 annual program including connectivity, about a quarter of the book. That takes 230 to 215. Two such slips give 200. The previous 171 required nearly a full year lost on that program despite management’s supply and site-readiness statements. Neither orders nor acceptance dates are guaranteed.
+- Allocate FY2028 custom sales of 165 across five illustrative programs at 46/39/32/28/20. The largest two represent 52%. The 49% distributor and 68% receivables exposures do not identify end users. FY2029 includes the 15 timing recovery in aggregate AI sales, with only 16 additional organic AI growth on top of 230. FY2031 custom of 222 implies 10.4% compound growth from FY2028 as dual sourcing and internal development limit capture. Losing 30% of half the book costs 33.3 sales and $2.89 normalized EPS at 52% contribution.
+- The EPS ambition has no explicit long-term GAAP bridge. Test it as an adjusted sensitivity. At 230 AI plus 18 legacy and 36 software, interest 2.55, tax 16% and 4.93bn shares, $30 needs 62.9% operating margin. At 215 AI it needs 66.4%. At 60.7% and 269 revenue the adjusted proxy is $27.42 on 4.925bn shares. Deduct 12 SBC and 0.4 restructuring after tax to reach $25.30 normalized, then 5.835 amortization after tax to reach $24.31 GAAP. Under the same costs $30 adjusted corresponds to roughly $27.89 normalized. Do not put forward earnings at time zero.
 - Other silicon starts near 4.1 quarterly and grows about 5% on storage recovery. FY2032–33 extend the operating check. Assume refinancing at par after FY2031, with $38.033bn still outstanding at 4.5%. The remaining 0.983 amortization is allocated over two years as an estimate.
 - Software starts near 8.6 quarterly. A 96% retained revenue base times 1.10 for pricing and expansion gives 5.6% annual growth. VCF migration costs help renewals, while bundling can drive smaller estates away. Double-digit ARR growth does not validate cash receipts. Upfront license sales rose from 7.8 to 10.8 as contract assets rose 4.3 and liabilities fell 0.9. At 90% retention and unchanged expansion, FY2031 software falls to about 33.
-- Adjusted operating contributions assume 58.5/54/52/51/50/49.5/49% on custom as pass-through content rises, 65/60/54% on scale-out, scale-up and connectivity, 51% on legacy and 79% on software versus 81.3% reported segment profitability. Subtract amortization, SBC including new grants, and 0.4 annual restructuring. FY2027 implies 61.4% adjusted margin versus Q1 guidance of 66%. Holding 66% through FY2031 adds $5.38 normalized EPS. Tax rises as Singapore incentives expire. Adjusted EPS proxies hold GAAP shares constant within each year for comparability.
-- OCF adds amortization, SBC and depreciation at 55% of CapEx to net income, less the indicated cash use. CapEx rises from Q4’s 3.78 annual pace toward 2.8% of sales. FY2028 adjusted costs of 93.70 less an illustrative 18 operating expenses imply 75.70 cost of sales. Against 96.50 binding purchases, allow about 21 inventory build plus 15 receivables and other net uses. Timing, supplier terms and customer prepayments could differ. Release 8 in each of FY2029–30 against underlying uses of 13 and 11. No release in terminal cash. Purchases are not deducted twice.
+- Adjusted operating contributions assume 62/59/56.5/54/52/51/50% on custom as pass-through content rises, 65/60/54% on scale-out, scale-up and connectivity, 51% on legacy and 79% on software versus 81.3% reported segment profitability. Subtract amortization, SBC including new grants, and 0.4 annual restructuring. FY2027 implies 63.3% adjusted margin versus Q1 guidance of 66%. Holding 66% through FY2031 adds $5.65 normalized EPS. Tax rises as Singapore incentives expire. Adjusted EPS proxies hold GAAP shares constant within each year for comparability.
+- OCF adds amortization, SBC and depreciation at 55% of CapEx to net income, less the indicated cash use. FY2027 CapEx assumes four quarters at the Q1 outlook of 1.4. FY2028 adjusted costs of 105.69 less illustrative operating expenses of 18 imply 87.69 cost of sales. Against 96.50 binding purchases, allow 9 of inventory build plus 20 of receivables and other uses (about 22% of incremental sales). Purchase timing and contract coverage differ from recognized costs. Supply secured supports deliveries but is not guaranteed demand. Expense components once. FY2028 FCF is 105.18, or 93.18 after SBC. A further 15 of delayed collections lowers both dollar figures by 15 without changing EPS. FY2029 onward assumes positive working capital uses without a forced inventory release.
 - Interest is already in OCF. Retire scheduled principal without refinancing. Cash starts at 28.624 and funds payouts after CapEx, without another acquisition or guarantee draw. Only 20 of repurchases authorized through December 2027. At illustrative prices of 400/450/500/550/600 the budgets retire 45/78/100/118/133 million shares. Implied annual diluted issuance and timing offsets are about 72/93/95/93/88 million. The projected counts already include dilution. Halving buying without changing grants adds roughly 237M shares by exit. No separate cash premium in the multiple.
 - The 43 and 29 guarantee caps exceed actual exposure at year-end (zero and 1.5, respectively, with immaterial measured exposure on the latter). The separate 1.5 SPE facility and 5.5 swap cap add contingent exposure. Swap fair value was immaterial. Both the 15.7 loan and 42 convertible facility were undrawn. The 42 convertible backstop overlaps lease exposure. A 15.7 secured draw plus a 10 loss uses 25.7 cash, nearly FY2026 liquidity. Loans tie up cash before any impairment. Avoid treating all caps as debt.
 
@@ -248,31 +251,31 @@ These are equivalent boxes, not price disclosures. Assume processing silicon is 
 
 #### Connectivity economics
 
-Q4’s approximately 75% XPU mix leaves 5.58 quarterly for all AI networking. The FY2027 residual of 30 after 95 custom implies 24% of AI sales. After 8 of switching, 22 must come from other connections. Model inter-site routing and endpoint controllers at 7/9/10/10/11/12/13, leaving optics and discrete PHY at 15/18/19/18/18/19/20. A demanding FY2031 check is 200M eligible optical ends × 50% capture × $180 component content. As a physical check, 96bn at 56k per box and 64 ports gives 110M switch ports. Two ends per port would yield 220M only if every link were optical and single-ended at a switch. Inter-switch links consume two ports, so 200M needs additional inter-site or higher-radix connectivity. At 35% and $140 this drops to 9.8. Volumes, content and channel splits are unverified. The residual is a material risk even in Base.
+Q4’s approximately 75% XPU mix leaves 5.58 quarterly for all AI networking. The FY2027 residual of 30 after 95 custom implies 24% of AI sales. After 8 of switching, 22 must come from other connections. Model inter-site routing and endpoint controllers at 7/16/16/15/16/17/18, leaving optics and discrete PHY at 15/20/19/18/18/19/20. FY2028 networking of 50 grows 67% versus 74% custom. Holding FY2027 mix exactly gives 51.6. The principal uncertainty is the increase from 7 to 16 in non-optical connectivity, including PCIe scale-in. It requires roughly 40M equivalent controllers at $400 each, an assumption without unit disclosure. Holding that pool at 9 cuts normalized EPS by $0.64. A demanding FY2031 check is 200M eligible optical ends × 50% capture × $180 component content. As a physical check, 96bn at 56k per box and 64 ports gives 110M switch ports. Two ends per port would yield 220M only if every link were optical and single-ended at a switch. Inter-switch links consume two ports, so 200M needs additional inter-site or higher-radix connectivity. At 35% and $140 this drops to 9.8. Volumes, content and channel splits are unverified. The residual is a material risk even in Base.
 
 [XPO](https://www.arista.com/en/company/news/press-release/23697-pr-20260311) extends pluggable density. Near-package optics shorten electrical paths. [Co-packaging](https://docs.broadcom.com/doc/BCM78919-PB) may exchange standalone [DSP](https://www.broadcom.com/company/news/apj/product-releases/64016) and retimer revenue for optical engines, with [Marvell](https://www.marvell.com/company/newsroom/marvell-unveils-industrys-first-3nm-1-6tbps-pam4-interconnect-platform.html) competing on pluggables. Embedded SerDes stays in ASIC content. Only incremental optical engine value counts outside it. CLS expects late 2027 production on a 1.6T award and broader adoption at 3.2T, without identifying chip supplier. Assume co-packaging displaces 20% of a 20 optical pool and recaptures half, yielding 18 by FY2031. Copper trays receive no optical attach.
 
-The engine fits FY2027 and FY2031 normalized EPS. Its single subsequent rate smooths the FY2028 program step, understating intermediate EPS by about 1.63, 1.79 and 1.55 respectively. Predictions use these smoothed levels. No fiscal year is skipped. Exit multiples assume 90% cash conversion with ten further years of 14%, 10% or 5% per-share growth before 3% perpetual growth, discounted at 10.5%. This yields 27.6×, 20.6× and 14.3×. Using the explicit FY2032–33 levels then 10% for eight years reduces Base to 19.37×, rounded to 19.5×. That reacceleration needs continued software retention and an additional product cycle. The immediate steady-state DCF tests a shorter moat.
+The two-year Base ramp fits FY2028 normalized EPS. Smoothing gives $16.17 for FY2027 versus $16.84 modeled. Bull assumes $31 normalized in FY2028, requiring sales of about 305 at 64.5% adjusted operating margin with Base costs. The existing Bear retains the one-year ramp and execution failure. Exit multiples assume 90% cash conversion with ten further years of 14%, 10% or 5% per-share growth before 3% perpetual growth, discounted at 10.5%. This yields 27.6×, 20.6× and 14.3×. Using the explicit FY2032–33 levels then 10% for eight years reduces Base to 19.02×, within half a turn of the retained 19.5×. That reacceleration needs continued software retention and an additional product cycle. The immediate steady-state DCF tests a shorter moat.
 
 These are judgmental probabilities with no resolved manual sample. One material disruption in four paths reflects dependence on a few programs through one procurement peak. Assign roughly one in four remaining paths to superior pricing or network share and the rest to ordinary execution. No evidence supports precise odds or a change in the independent thesis-intact assessment.
 
 ### 4.2 Bull Case – Custom XPU & Ethernet Franchise Scale
 
 - `prob`: 0.2
-- `growth.epsCagr`: 0.219874
+- `growth.epsCagr`: 0.116804
 - `valuation.exitPe`: 27.0
-- Year one grows 88.77%, then the fade rate applies for four years.
+- First two years grow at 73.23% compounded, then the fade applies for three years.
 
 Multiple hyperscalers renew at premium content or higher network attach offsets concessions. FY2031 custom/network/other/software sales of 270/100/23/48 billion at 47.00% normalized net margin on 4800M shares imply $43.18 EPS.
 
 ### 4.3 Base Case – Backlog Ramp Then Hardware-Mix Normalization
 
 - `prob`: 0.55
-- `growth.epsCagr`: 0.119152
+- `growth.epsCagr`: 0.053079
 - `valuation.exitPe`: 19.5
-- Year one grows 57.47%, then the fade rate applies for four years.
+- First two years grow at 56.51% compounded, then the fade applies for three years.
 
-Custom volume grows as rack content compresses mix. Software renewals slow and cash conversion improves. FY2031 custom/network/other/software sales of 188/60/21/42 billion at 39.80% normalized net margin on 4850M shares imply $25.52 EPS.
+Custom volume grows as rack content compresses mix. Software renewals slow and cash conversion improves. FY2031 custom/network/other/software sales of 222/65/21/42 billion at 40.95% normalized net margin on 4850M shares imply $29.55 EPS.
 
 ### 4.4 Bear Case – AI Digestion, Margin Compression & Credit Friction
 
@@ -361,6 +364,14 @@ Machine-readable confirmed records live in `data/analysis/AVGO.evidence.jsonl`; 
 - Initial deep-research dossier: `docs/research/tickers/avgo-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-25 – FY2028 guidance correction
+
+The earlier networking review omitted September’s supply-backed outlook. This revision preserves the original registration. At $399.58, FY2028 AI sales rise from 171 to 215 and adjusted EPS proxy from $21.96 to $27.42. Sales of 269 are 4% below the 280.28 analyst observation. The unbridged 30.81 vendor EPS remains excluded, as does the automated mixed-basis forward growth ratio. The reported 56% vendor growth rate cannot be compared directly with the normalized checkpoint. The historical GAAP P/E band still embeds acquisition accounting. The H-model range of 9.9–16.5× uses trailing 73% cash conversion versus 90% modeled at maturity. At 16.5× Base the blended fair value falls to $407.73, CAGR to 6.93% and Kelly to zero. Retaining 19.5× depends on the post-2033 reacceleration in §4.
+
+FY2031 normalized EPS rises from $25.52 to $29.55. At unchanged probability weights and exits, fair value rises from $411.91 to $444.66, hurdle value from $320.23 to $345.69, expected CAGR from 7.15% to 8.80%, full Kelly from zero to 4.32% and scaled Kelly from zero to 1.51%. WATCH at zero shares. The same-day historical band retains the first snapshot by design.
+
+The revised 10.5%/3% DCF rises from $295.62 to $341.92 or $300.59 after SBC. FCF/share compounds at 26.8% versus 32.6% required. Public FY2028 FCF of 135.32 requires 30.14 more cash, including roughly 5.4 from higher sales at the public margin. Collection speed, pass-through and capacity spending explain why the full public conversion assumption remains outside Base. Recheck on Q1 delivery, site acceptance and cash receipts. Reopen if management withdraws its trajectory or annual AI deliveries fall below 200.
 
 #### 2026-12-25 – Networking review
 
