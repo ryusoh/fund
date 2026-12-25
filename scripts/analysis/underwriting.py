@@ -92,6 +92,40 @@ def parent_bridge(plan: Row, y: Row, nopat: float, net: float, wc: float, capex:
     )
 
 
+def dated(plan: Row) -> bool:
+    return bool(plan["version"] == 2)
+
+
+def elapsed(plan: Row, end: str) -> float:
+    return (date.fromisoformat(end) - date.fromisoformat(plan["asOf"])).days / 365.2425
+
+
+def sale_period(plan: Row, horizon: int) -> tuple[int, float]:
+    if not dated(plan):
+        return horizon, float(horizon)
+    ends = plan["fiscalEnds"]
+    times = [elapsed(plan, end) for end in ends]
+    need(0 < times[0] <= 1.02, "invalid stub period")
+    need(
+        all(0.95 < b - a < 1.05 for a, b in zip(times, times[1:], strict=False)),
+        "invalid fiscal spacing",
+    )
+    i = min(range(len(times)), key=lambda i: abs(times[i] - horizon))
+    need(times[-1] >= horizon - 0.5, "missing exit year")
+    need(abs(times[i] - horizon) <= 0.52, "missing exit year")
+    return i + 1, times[i]
+
+
+def accessible(net: float, policy: Row) -> float:
+    """Reserve operating and legally unavailable balances before applying delay."""
+    free = net - amount(policy["operating"]) - amount(policy["restricted"])
+    factor = ((1 + fraction(policy["yield"])) / (1 + fraction(policy["required"]))) ** amount(
+        policy["delay"]
+    )
+    need(factor <= 1, "cash credit above par")
+    return float(min(free, 0) + max(free, 0) * factor * fraction(policy["recovery"]))
+
+
 def operations(plan: Row, case: Row) -> list[Row]:
     """SBC is expensed as replacement cost. No addback or duplicate SBC dilution."""
     cash = amount(plan["cash"])
@@ -132,7 +166,21 @@ def operations(plan: Row, case: Row) -> list[Row]:
         change = amount(y["shareChange"], -math.inf)
         price = amount(y["executionPrice"], 1e-12 if change else 0)
         payout = amount(y.get("dividends", 0))
-        cash += fcf - y["sbc"] + change * price - payout
+        if i == 1 and dated(plan):
+            # The current balance already includes trades and paid dividends.
+            remaining = elapsed(plan, plan["fiscalEnds"][0])
+            current = amount(plan["currentNetCash"] + debt)
+            financed = ebit + current * y["yield"] - debt * y["coupon"]
+            interest = financed - max(0, financed) * tax - (ebit - max(0, ebit) * tax)
+            cash = (
+                current
+                + op
+                - plan["elapsedFlow"]
+                + interest * remaining
+                - (payout - plan["paidDividends"])
+            )
+        else:
+            cash += fcf - y["sbc"] + change * price - payout
         shares = amount(shares + change, 1e-12)
         need(cash >= 0, "cash deficit requires explicit financing")
         out.append(
@@ -161,6 +209,22 @@ def operations(plan: Row, case: Row) -> list[Row]:
             )
         )
     need(len(out) >= max(HORIZONS), "seven explicit operating years required")
+    if dated(plan):
+        ends = plan["fiscalEnds"]
+        need(
+            len(out) == len(ends)
+            and all(
+                date.fromisoformat(e).year == y["year"] for e, y in zip(ends, out, strict=True)
+            ),
+            "wrong operating calendar",
+        )
+        sale_period(plan, 7)
+        for row, y in zip(out, case["years"], strict=True):
+            row["cashPS"] = accessible(row["netCash"], y["access"]) / row["shares"]
+        paid = amount(plan["paidDividends"])
+        total = case["years"][0].get("dividends", 0)
+        need(paid <= total, "paid dividends exceed annual total")
+        out[0]["dividendsPS"] = (total - paid) / out[0]["shares"]
     return out
 
 
@@ -262,10 +326,11 @@ def evaluate(
     curve = [amount((flat if flat is not None else r) + shift, 1e-12) for r in curve]
     horizons: Row = {}
     for t in HORIZONS:
-        cases = {k: bridge(data[k], curve, plan["cases"][k]["terminal"], t) for k in CASES}
+        index, years = sale_period(plan, t)
+        cases = {k: bridge(data[k], curve, plan["cases"][k]["terminal"], index) for k in CASES}
         outcomes = []
         for k, v in cases.items():
-            v["distributed"] = sum(y["dividendsPS"] for y in data[k][:t])
+            v["distributed"] = sum(y["dividendsPS"] for y in data[k][:index])
             total = v["equity"] + v["distributed"]
             multiple = total / price
             outcomes.append(
@@ -273,18 +338,22 @@ def evaluate(
                     prob=plan["cases"][k]["prob"],
                     terminalTotalValue=total,
                     multiple=multiple,
-                    totalReturnCagr=multiple ** (1 / t) - 1,
+                    totalReturnCagr=multiple ** (1 / years) - 1,
                 )
             )
-        summary = _compute_valuation_summary(outcomes, dict(inputs, horizon=t))
+        summary = _compute_valuation_summary(
+            outcomes, dict(inputs, horizon=years if dated(plan) else t)
+        )
         horizons[str(t)] = dict(cases=cases, summary=summary)
+        if dated(plan):
+            horizons[str(t)].update(exitDate=plan["fiscalEnds"][index - 1], elapsedYears=years)
     return dict(curve=curve, annual=data, horizons=horizons)
 
 
 def validate(plan: Row) -> None:
     as_of = date.fromisoformat(plan["asOf"])
     need(
-        plan["version"] == 1 and plan["author"].strip() and plan["baseYear"] <= as_of.year,
+        plan["version"] in (1, 2) and plan["author"].strip() and plan["baseYear"] <= as_of.year,
         "invalid plan header",
     )
     need(
@@ -317,10 +386,17 @@ def validate(plan: Row) -> None:
             and item["strength"] in ("direct", "proxy", "weak", "undisclosed"),
             "incomplete evidence",
         )
+    if dated(plan):
+        sale_period(plan, 7)
+        need(plan["stubThrough"] == plan["asOf"], "stale opening cash")
+        amount(plan["elapsedFlow"], -math.inf)
+        accessible(plan["currentNetCash"], plan["access"])
     cap = amount(plan["rates"]["marketCap"], 1e-12)
     need(
         math.isclose(
-            (plan["cash"] - plan["debt"]) / cap, plan["rates"]["cashFraction"], abs_tol=1e-8
+            (plan["currentNetCash"] if dated(plan) else plan["cash"] - plan["debt"]) / cap,
+            plan["rates"]["cashFraction"],
+            abs_tol=1e-8,
         ),
         "inconsistent net cash fraction",
     )

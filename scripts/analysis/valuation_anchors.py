@@ -84,7 +84,13 @@ def _window(statements: list[Row], today: date) -> list[Row]:
     return history
 
 
-def historical(statements: list[Row], today: date, industry: Row | None = None) -> Row:
+def historical(
+    statements: list[Row],
+    today: date,
+    industry: Row | None = None,
+    *,
+    neutral_dilution: bool = False,
+) -> Row:
     """Estimate annual economics from up to six consecutive first filings."""
     history = _window(statements, today)
     latest = history[0]
@@ -97,7 +103,9 @@ def historical(statements: list[Row], today: date, industry: Row | None = None) 
     assumptions = {}
     fallback = []
     for key, samples in drivers.items():
-        if len(samples) < 2 and industry and number(industry.get(key)) and industry.get("source"):
+        if neutral_dilution and key == "dilution" and len(samples) < 2:
+            assumptions[key] = 0.0
+        elif len(samples) < 2 and industry and number(industry.get(key)) and industry.get("source"):
             assumptions[key] = industry[key]
             fallback.append(key)
         elif samples:
@@ -165,7 +173,8 @@ def prepare(
     if not settings.get("source"):
         raise ValueError("missing input provenance")
     required, perpetual = settings["required"], settings["perpetual"]
-    history = historical(statements, today, settings.get("industry"))
+    industry = settings.get("industry")
+    history = historical(statements, today, industry, neutral_dilution=settings.get("version") == 2)
     base = history["base"]
     ends = settings["ends"]
     _validate_calendar(ends, base, today)
@@ -271,7 +280,9 @@ def _compare(path: list[Row], controls: Row, gaps: Row) -> None:
                 )
 
 
-def _scenario_checks(config: Row, path: list[Row], gaps: Row) -> Row:
+def _scenario_checks(
+    config: Row, path: list[Row], gaps: Row, times: list[float] | None = None
+) -> Row:
     prefs = config["model"]["preferences"]
     horizon = prefs.get("horizon", 5)
     eps = prefs.get("overrides", {}).get("eps", config["market"].get("eps"))
@@ -280,10 +291,11 @@ def _scenario_checks(config: Row, path: list[Row], gaps: Row) -> Row:
     if not number(eps) or eps <= 0 or horizon < 5:
         raise ValueError("five-year reconciliation requires positive model EPS and horizon >= 5")
     for t, row in enumerate(path, 1):
-        model = resolve_scenario_eps_at_time(eps, base["growth"], t, horizon)
+        age = times[t - 1] if times else t
+        model = resolve_scenario_eps_at_time(eps, base["growth"], age, horizon)
         if model is None:
             raise ValueError("invalid scenario EPS")
-        model /= (1 + prefs.get("dilutionRate", 0)) ** t
+        model /= (1 + prefs.get("dilutionRate", 0)) ** age
         _gap(gaps, f"scenario.{t}.eps", row["modelEps"], model, 0.05)
         if row["epsBridge"]:
             gaps[f"bridge.{t}"] = row["epsBridge"]
@@ -304,7 +316,17 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         "probabilities": "outside-view base rates",
         "rates": "equity return and perpetual growth",
     }
-    snapshot = _scenario_checks(config, path, gaps)
+    times = None
+    if "underwriting" in proposal and proposal["underwriting"]["version"] != reference[
+        "settings"
+    ].get("version", 1):
+        raise ValueError("prepare with matching version")
+    if proposal.get("underwriting", {}).get("version") == 2:
+        times = [
+            (date.fromisoformat(e) - date.fromisoformat(reference["observed"])).days / 365.2425
+            for e in reference["ends"]
+        ]
+    snapshot = _scenario_checks(config, path, gaps, times)
     settings = reference["settings"]
     agent = cash_value(path, settings["required"], settings["perpetual"])
     _compare(path, reference["paths"], gaps)
@@ -348,7 +370,9 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         record = register(reference, config, proposal)
         result["underwriting"] = record
         horizon = str(int(snapshot["horizon"]))
-        exit_cases = record["valuation"]["horizons"].get(horizon, {}).get("cases", {})
+        exit_row = record["valuation"]["horizons"].get(horizon, {})
+        exit_cases = exit_row.get("cases", {})
+        duration = exit_row.get("elapsedYears", int(horizon))
         for case, assumptions in record["plan"]["cases"].items():
             live = snapshot["scenarios"].get(case, {})
             if case not in exit_cases or not number(live.get("prob")):
@@ -363,7 +387,7 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
                 0.05,
             )
             eps = resolve_scenario_eps_at_time(
-                snapshot["eps"], live["growth"], int(horizon), snapshot["horizon"]
+                snapshot["eps"], live["growth"], duration, snapshot["horizon"]
             )
             if eps is None:
                 raise ValueError("invalid live exit EPS")
@@ -371,7 +395,7 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
                 gaps,
                 f"shadow.{case}.eps",
                 exit_cases[case]["eps"],
-                eps / (1 + snapshot["dilution"]) ** int(horizon),
+                eps / (1 + snapshot["dilution"]) ** duration,
                 0.05,
             )
     return result

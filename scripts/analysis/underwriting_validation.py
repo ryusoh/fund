@@ -9,8 +9,11 @@ from statistics import mean, median
 from scripts.analysis.underwriting import (
     CASES,
     HORIZONS,
+    accessible,
     amount,
     bridge,
+    dated,
+    elapsed,
     evaluate,
     need,
     paths,
@@ -32,6 +35,17 @@ def present(plan: Row, flat: float | None = None) -> float:
         eps=1,
         cashPS=(plan["cash"] - plan["debt"]) / plan["shares"],
     )
+    if dated(plan):
+        current_shares = data["base"][0]["shares"]
+        need(
+            all(rows[0]["shares"] == current_shares for rows in data.values()),
+            "inconsistent as-of shares",
+        )
+        initial["shares"] = current_shares
+        initial["cashPS"] = accessible(plan["currentNetCash"], plan["access"]) / current_shares
+        curve[0] = (1 + curve[0]) ** elapsed(plan, plan["fiscalEnds"][0]) - 1
+        for rows in data.values():
+            rows[0]["flow"] -= plan["elapsedFlow"] / rows[0]["shares"]
     return float(
         sum(
             plan["cases"][k]["prob"]
@@ -165,6 +179,11 @@ def values(plan: Row, config: Row, price: float) -> Row:
 
 def attribute(before: Row, after: Row, config: Row, price: float) -> Row:
     """Ordered substitutions. Interactions belong to the later step."""
+    need(
+        before["version"] == after["version"]
+        and before.get("fiscalEnds") == after.get("fiscalEnds"),
+        "changed calendar",
+    )
     work = deepcopy(before)
     previous = values(work, config, price)
     deltas: Row = {}
@@ -181,6 +200,9 @@ def attribute(before: Row, after: Row, config: Row, price: float) -> Row:
                 work["cashBasis"] = after["cashBasis"]
             for key in ("cash", "debt", "shares", "drivers", "baseYear"):
                 work[key] = after[key]
+            if dated(after):
+                for key in ("access", "currentNetCash", "elapsedFlow", "paidDividends"):
+                    work[key] = after[key]
         if name == "discount":
             work["rates"] = after["rates"]
         for k in CASES:
@@ -208,7 +230,12 @@ def outcomes(record: Row, actuals: list[Row], today: date) -> list[Row]:
             "future or stale outcome",
         )
         need(
-            date.fromisoformat(a["end"]).year == record["plan"]["baseYear"] + t, "wrong fiscal end"
+            (
+                a["end"] == record["valuation"]["horizons"][str(t)]["exitDate"]
+                if dated(record["plan"])
+                else date.fromisoformat(a["end"]).year == record["plan"]["baseYear"] + t
+            ),
+            "wrong fiscal end",
         )
         if t in used:
             continue
@@ -216,7 +243,7 @@ def outcomes(record: Row, actuals: list[Row], today: date) -> list[Row]:
         exit_row = record["valuation"]["horizons"][str(t)]
         price = amount(a["price"], 1e-12)
         payout = amount(a["distributedPS"])
-        realized = ((price + payout) / record["price"]) ** (1 / t) - 1
+        realized = ((price + payout) / record["price"]) ** (1 / exit_row.get("elapsedYears", t)) - 1
         forecast = exit_row["summary"]
         results.append(
             dict(
