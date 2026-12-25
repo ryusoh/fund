@@ -122,15 +122,39 @@ def _make_check(gate: str, status: str, severity: str, detail: str) -> dict[str,
     }
 
 
+def _validated_ref(base_ref: str) -> str:
+    ref = base_ref.strip()
+    if not ref or ref.startswith("-") or not SAFE_GIT_REF_RE.match(ref):
+        raise ValueError(f"Unsafe or invalid git ref: {base_ref!r}")
+    return ref
+
+
+def _resolve_base(repo_root: Path, base_ref: str) -> str:
+    """Pin the comparison commit before interpreting absent files as new tickers."""
+    ref = _validated_ref(base_ref)
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise ValueError(f"Cannot resolve git base {ref!r}: {exc}") from exc
+    sha = proc.stdout.strip()
+    if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha):
+        raise ValueError(f"Cannot resolve git base {ref!r} to a commit")
+    return sha
+
+
 def load_git_file(
     rel_path: str,
     base_ref: str,
     repo_root: Path = ROOT,
 ) -> str | None:
     """Read a file from git history safely without shell expansion."""
-    ref = base_ref.strip()
-    if not ref or ref.startswith("-") or not SAFE_GIT_REF_RE.match(ref):
-        raise ValueError(f"Unsafe or invalid git ref: {base_ref!r}")
+    ref = _validated_ref(base_ref)
     clean_rel = Path(rel_path).as_posix().lstrip("/")
     if not clean_rel or clean_rel.startswith("-") or ".." in Path(clean_rel).parts:
         raise ValueError(f"Unsafe relative path: {rel_path!r}")
@@ -2257,6 +2281,7 @@ def verify_universe(
     allow_cap_edit: bool = False,
 ) -> dict[str, Any]:
     """Run deterministic verification across one ticker or the full tracked universe."""
+    resolved_base = _resolve_base(repo_root, base_ref) if use_git_diff else None
     configs, _fund, holdings = load_analysis_universe(
         analysis_dir,
         fund_file=root_data_dir / "fund_data.json",
@@ -2269,7 +2294,7 @@ def verify_universe(
             analysis_dir=analysis_dir,
             root_data_dir=root_data_dir,
             repo_root=repo_root,
-            base_ref=base_ref,
+            base_ref=resolved_base or base_ref,
             use_git_diff=use_git_diff,
             drift_threshold=drift_threshold,
             sec_confirm_threshold=sec_confirm_threshold,
@@ -2289,6 +2314,7 @@ def verify_universe(
         "asOf": datetime.datetime.now(datetime.timezone.utc).date().isoformat(),
         "mode": "git-diff" if use_git_diff else "static",
         "baseRef": base_ref if use_git_diff else None,
+        "resolvedBaseRef": resolved_base,
         "passed": passed,
         "tickerCount": len(ticker_reports),
         "hardFailureCount": hard_failure_count,
