@@ -40,6 +40,25 @@ def _run_main(skills_dir: Path, claude_dir: Path) -> None:
         main()
 
 
+def test_verify_skill_matches_generated_command(tmp_path: Path) -> None:
+    root = Path(__file__).resolve().parents[2]
+    path = Path(".agents/skills/verify/SKILL.md")
+    source = (root / path).read_text(encoding="utf-8")
+    skill = tmp_path / path
+    skill.parent.mkdir(parents=True)
+    skill.write_text(source, encoding="utf-8")
+    commands = tmp_path / ".claude/commands"
+    _run_main(tmp_path / ".agents/skills", commands)
+
+    generated = (commands / "verify.md").read_text(encoding="utf-8")
+    meta, body = parse_markdown(generated)
+    assert meta["argument-hint"] == "<base> [ticker]"
+    assert "$ARGUMENTS" in body and "{{args}}" not in body
+    assert body == parse_markdown(source)[1].replace("{{args}}", "$ARGUMENTS")
+    checked_in = (root / ".claude/commands/verify.md").read_text(encoding="utf-8")
+    assert (meta, body) == parse_markdown(checked_in)
+
+
 def test_main_generates_commands_from_skills(tmp_path: Path) -> None:
     skills_dir = tmp_path / ".agents" / "skills"
     claude_dir = tmp_path / ".claude" / "commands"
