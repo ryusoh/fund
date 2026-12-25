@@ -9,7 +9,14 @@ from datetime import date
 from pathlib import Path
 
 from scripts.analysis.underwriting import CASES, evaluate, fraction, need, validate
-from scripts.analysis.underwriting_validation import attribute, backtest, present, reverse
+from scripts.analysis.underwriting_replay import reconstruct
+from scripts.analysis.underwriting_validation import (
+    attribute,
+    backtest,
+    present,
+    reverse,
+    score_quarters,
+)
 from scripts.analysis.valuation_anchors import audit, review
 from scripts.analysis.valuation_consensus import Row
 from scripts.analysis.valuation_scorecard import registration_blends
@@ -146,6 +153,16 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
     history = controls["history"]
     need(all(r["plan"]["symbol"] == plan["symbol"] for r in history), "wrong historical issuer")
     test = backtest(history, plan["asOf"], controls["holdout"]) if history else {}
+    if "reconstruction" in controls:
+        need(not history, "cannot mix actual and reconstructed vintages")
+        need(
+            all(end.endswith("-12-31") for end in plan.get("fiscalEnds", [])),
+            "replay requires December fiscal years",
+        )
+        panel = controls["reconstruction"]
+        rows = reconstruct(panel, plan["symbol"], plan["asOf"])
+        test = score_quarters(rows, plan["asOf"], controls["holdout"])
+        test.update(kind="retrospective", method=panel["method"], builtOn=panel["builtOn"])
     if not test or test["holdout"]["curve"]["n"] < 4:
         holds.append("limited quarterly holdout")
     elif test["holdout"]["curve"]["mape"] > test["holdout"]["flat"]["mape"]:

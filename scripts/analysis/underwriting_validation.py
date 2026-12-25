@@ -129,15 +129,19 @@ def _errors(rows: list[Row]) -> Row:
 
 def backtest(history: list[Row], through: str, holdout: str) -> Row:
     """Use only earlier multiples for the expanding and growth-conditioned controls."""
+    rows = [historical_price(item) for item in history]
+    return score_quarters(rows, through, holdout)
+
+
+def score_quarters(rows: list[Row], through: str, holdout: str) -> Row:
     past: list[Row] = []
     scored = []
     quarters = set()
-    for item in history:
-        close = date.fromisoformat(item["close"])
+    for row in rows:
+        close = date.fromisoformat(row["close"])
         key = (close.year, (close.month - 1) // 3)
         need(key not in quarters, "duplicate quarter")
         quarters.add(key)
-        row = historical_price(item)
         need(
             (not past or date.fromisoformat(past[-1]["close"]) < close)
             and close <= date.fromisoformat(through),
