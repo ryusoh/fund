@@ -884,6 +884,12 @@ opening net cash separately. The two discount conventions answer different
 questions. Report holds and uncovered cases explicitly. No live promotion
 is automatic.
 
+### Retrospective price controls
+
+Use `scripts.analysis.valuation_pit_controls.replay(history, issuer, through, split)` with certified ticker history, the matching first-filing valuation drivers issuer, and two Python dates. Confirm that prices, earnings and annual shares use the same split basis before running. Limit the cutoff to both source snapshots. The first weekly bar starting strictly after an EPS filing is eligible only once seven days have elapsed. Missing weeks are skipped. Use annual cash after equipment and SBC per diluted share from the latest filing before the week starts.
+
+Compare the prior eligible price against expanding median multiples of positive trailing EPS and positive annual owner cash. Report the prior week, eligible counts and errors on common observations. The split is retrospective. One annual filing may support several quarters. A historical price control has no archived operating assumptions, guidance, deal probabilities or rate curve. Never pass these rows to the prospective validation gate.
+
 ### Stock-funded acquisitions
 
 For a beginning-of-year closing, put `"stockSwap": {"issued": 20, "cash": 7, "debt": 3, "paid": 1}` on that operating year. Use absolute new share count, acquired cash, assumed debt and cash consideration in the plan's units. Set both `shareChange` and `executionPrice` to zero. Include the target's operations after closing, eliminate internal sales and supply combined cash yields and blended coupons. The new shares create no financing proceeds. For dated forecasts the first stub already reflects completed transactions. Model later closings on fiscal boundaries and stress timing separately.
