@@ -36,9 +36,10 @@ th{position:sticky;top:0;background:#111a26}tbody th{left:0}
 """
 
 
-def page(title: str, content: str, path: Path) -> Path:
+def page(title: str, content: str, path: Path, *, refresh: bool = False) -> Path:
+    reload = '<meta http-equiv="refresh" content="3">' if refresh else ""
     path.parent.mkdir(parents=True, exist_ok=True)
-    html = f"""<!doctype html><html lang="en"><meta charset="utf-8">
+    html = f"""<!doctype html><html lang="en"><meta charset="utf-8">{reload}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <title>{escape(title)}</title><style>{STYLE}</style><body><main>
@@ -107,6 +108,18 @@ def report(repo: Path, g: GateItem) -> Path:
             "Human approval": g.approval or "None recorded",
         }
     )
+    for finding in g.findings:
+        body += cards(
+            {
+                "Location": f'{finding["file"]} · line {finding["line"]}',
+                "Finding": f'{finding["severity"]} · {finding["category"]}',
+                "Problem": finding["problem"],
+                "Expected": finding["expected"],
+                "Regression test": finding["regression_test"],
+                "Opened": finding["opened"],
+                "Resolved": finding["resolved"] or "Open",
+            }
+        )
     if g.builder_image:
         body += cards(
             {
@@ -215,8 +228,20 @@ def dashboard(repo: Path, states: dict[str, TaskState], feedback: dict[str, Any]
         }
     )
     from scripts.agents.registry import events as journal
+    from scripts.agents.registry import pauses
 
     history = journal(repo)
+    from scripts.agents import progress
+
+    active = [
+        r for r in progress.routes(states, pauses(repo)) if r["status"] not in {"DONE", "SKIPPED"}
+    ]
+    summary = (
+        "<h2>Open assignments</h2>"
+        + progress.render(active)
+        + "<h2>Delivery history</h2>"
+        + summary
+    )
     summary += gate_timing(history)
     log = wt.common(repo) / "fund-agents" / "events.jsonl"
     if log.exists():

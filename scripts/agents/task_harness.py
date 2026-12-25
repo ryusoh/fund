@@ -20,13 +20,14 @@ from scripts.agents import (
     experiments,
     feedback,
     isolated,
+    lifecycle,
     policy,
     release,
     review,
     review_report,
 )
 from scripts.agents import worktrees as wt
-from scripts.agents.registry import ACTIVE, events, harness_version, registry, snapshot
+from scripts.agents.registry import ACTIVE, events, harness_version, pauses, registry, snapshot
 from scripts.agents.work_orders import (
     GateItem,
     TaskState,
@@ -169,6 +170,7 @@ def setup(args: argparse.Namespace, g: GateItem) -> None:
 
 
 def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) -> int:
+    paused = pauses(repo)
     tasks = [states[args.task]] if args.task else list(states.values())
     rows = []
     for task in tasks:
@@ -184,7 +186,14 @@ def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) 
             return 0 if complete else 1
         for g in task.gates:
             reason = blocker(states, g, done)
-            row = {"task": task.task_id, **asdict(g), "blocked": reason}
+            mode, action = lifecycle.route(g, reason, paused.get(g.branch))
+            row = {
+                "task": task.task_id,
+                **asdict(g),
+                "blocked": reason,
+                "mode": mode,
+                "next": action,
+            }
             row["age_seconds"] = int(time.time()) - g.started if g.started else 0
             del row["token"], row["body"]
             if args.command == "current" and not reason and g.status == "PENDING":
@@ -199,6 +208,8 @@ def inspect(repo: Path, states: dict[str, TaskState], args: argparse.Namespace) 
                         "owner",
                         "status",
                         "blocked",
+                        "mode",
+                        "next",
                         "files",
                         "age_seconds",
                     )
@@ -224,7 +235,7 @@ def handoff(args: argparse.Namespace) -> None:
     review.agreed_check(g, args.check)
     patch = wt.snapshot(g)
     if g.pending_check and review.patch_digest(patch) != g.pending_check:
-        raise ValueError("Patch changed since builder checkpoint")
+        raise lifecycle.Stale("Patch changed since builder checkpoint")
     try:
         isolated.verify(Path(g.worktree), g.files, g.checker, args.check)
         review.replay(args.repo, g, patch)
@@ -333,7 +344,10 @@ def parser() -> argparse.ArgumentParser:
         "Also available: bin/agent run --help, bin/agent eval --help and bin/agent history --help"
     )
     commands.add_parser("session")
-    commands.add_parser("dashboard")
+    dashboard = commands.add_parser("dashboard")
+    dashboard.add_argument(
+        "--watch", action="store_true", help="Refresh live progress and emit JSON route changes"
+    )
     experiments.options(commands.add_parser("experiment", help="Compare two pinned workflows"))
     route = commands.add_parser("route", help="Recommend a workflow for these paths")
     route.add_argument("--files", nargs="+", required=True)
@@ -392,6 +406,7 @@ def parser() -> argparse.ArgumentParser:
             proof.add_argument("--handoff", metavar="FULL_MAIN_SHA")
             cmd.add_argument("--apply", action="store_true")
         if name == "verdict":
+            cmd.add_argument("--findings", type=json.loads, default=argparse.SUPPRESS)
             cmd.add_argument("--reviewer", required=True)
             cmd.add_argument("--result", choices=("pass", "repair"), required=True)
         if name == "merge":
@@ -487,8 +502,15 @@ def dispatch(args: argparse.Namespace) -> None:
 
 
 def session(repo: Path, states: dict[str, TaskState]) -> None:
+    paused = pauses(repo)
     active = [
-        (t.task_id, g.number, g.status, Path(g.worktree) == repo)
+        (
+            t.task_id,
+            g.number,
+            g.status,
+            lifecycle.route(g, pause=paused.get(g.branch))[0],
+            Path(g.worktree) == repo,
+        )
         for t in states.values()
         for g in t.gates
         if g.status in ACTIVE
@@ -496,9 +518,11 @@ def session(repo: Path, states: dict[str, TaskState]) -> None:
     active.sort(key=lambda assignment: not assignment[-1])
     message = (
         "Handle bin/agent yourself. For concurrent writes dispatch declared scopes before editing. "
-        "Resume the assigned worktree if the last field is true. Follow docs/agents/parallel-work.md. "
-        "Return the review report. No implicit publication. Active assignments "
-        + json.dumps(active[:15])
+        "The last fields give the suggested mode and whether this is the assigned worktree. Inspect pauses before resuming. Follow docs/agents/parallel-work.md. "
+        "Return the private review report locally. Workers hand off locally. "
+        "Unless the user requests local-only work, the coordinator follows AGENTS.md to "
+        "push verified feature branches and open review PRs to ryusoh/fund without re-asking. "
+        "Keep existing merge and deployment rules. Active assignments " + json.dumps(active[:15])
     )
     print(
         json.dumps(
@@ -565,6 +589,13 @@ def main(argv: list[str] | None = None) -> int:
             feedback.observe(args)
         elif args.command == "feedback" and args.queue:
             print(json.dumps(policy.queue(snapshot(args.repo, active=True))))
+        elif args.command == "dashboard" and args.watch:
+            from scripts.agents.progress import watch
+
+            try:
+                watch(args.repo)
+            except KeyboardInterrupt:
+                return 0
         elif args.command in ("dashboard", "delivery", "feedback"):
             states = snapshot(args.repo)
             report = delivery.measure(args.repo, states)

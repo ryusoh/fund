@@ -43,6 +43,38 @@ for scope reservations, review and approval.
 | Contracts & structure     | `make schema-check`, `make depcheck`, `make docs-check`, `make sync-check` |
 | Dev server & visual gates | `make serve`, `make screenshot URL=/terminal/`, `make smoke`               |
 
+## Live progress and recovery
+
+Run `bin/agent dashboard --watch` in the coordinator checkout. Open the
+private `progress.html` path printed on stderr. The browser refreshes every
+three seconds while the watcher rewrites the file. Stop with Ctrl-C.
+The ordinary `bin/agent dashboard` writes a static report with delivery
+history. Both views show the suggested action, elapsed time, risk,
+checkpoint or submitted digest, failed checks and open and resolved counts.
+
+The watcher emits one JSON line per open order on startup and then only
+changed rows, including a final observed completion or skip. It samples
+committed registry changes and reevaluates lease expiry every three seconds.
+Short intermediate states can coalesce. Use `bin/agent feedback --events`
+for history. Keep stdout private. It omits tokens and finding descriptions.
+A session start also surfaces the suggested mode for active assignments.
+Use `bin/agent status` for current `mode` and `next` fields.
+
+| Situation                                   | Coordinator response                                                        |
+| ------------------------------------------- | --------------------------------------------------------------------------- |
+| Waiting or expired                          | Check dependencies, reservations or lease recovery before dispatch          |
+| Saved builder checkpoint                    | Resume verification on the matching patch                                   |
+| Review or repair                            | Inspect the digest and [open findings](parallel-work.md#structured-repairs) |
+| Invalid output                              | Correct the adapter response before resuming the same phase                 |
+| Timeout or environment failure              | Check cleanup and dependencies, then repeat the supervised invocation       |
+| Stale evidence, permission failure or guard | Stop and inspect the assignment and patch                                   |
+| Escalation or approval hold                 | Resolve the outstanding decision explicitly                                 |
+
+The offline runner journals the failing phase and recovery advice separately
+from the assignment. A later assignment update supersedes that pause.
+Routes are advisory. A status change never grants write access, invokes a
+command from a review, authorizes integration or triggers deployment.
+
 ## Layout & Routing
 
 - `js/` (`pages/`, `transactions/`, `ui/`, `charts/`, `config.js`, `vendor/`), `css/`,

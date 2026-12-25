@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 HEADING = re.compile(r"^#{2,5}[ \t]+(?:Work Order\s+|Item\s+|WO[- ]?)(\d+)\b(.*)$", re.I | re.M)
 FIELD = re.compile(r"^(?:[-*] )?\*\*([\w ]+?):?\*\*:?\s*", re.M)
@@ -54,6 +55,7 @@ class GateItem:
     session: str = ""
     attempts: int = 0
     pending_check: str = ""
+    findings: list[dict[str, Any]] = field(default_factory=list)
     screenshots: list[str] = field(default_factory=list)
 
     @property
@@ -171,6 +173,8 @@ def parse_work_orders(markdown_content: str, source_doc: str = "") -> TaskState:
 
 
 def render_worker_prompt(state: TaskState, gate_query: str) -> str:
+    from scripts.agents.findings import reminder
+
     g = state.gate(int(gate_query.removeprefix("gate-")))
     return f"""# Work Order Execution Task: Gate {g.number}
 
@@ -180,7 +184,7 @@ Worktree {g.worktree or 'unassigned'} at {g.base or state.base_branch}
 Write scope only {g.file}
 Dependencies {g.depends}
 Acceptance {g.acceptance}
-Previous findings {g.notes or 'none'}
+Previous findings {g.notes or 'none'}{reminder(g)}
 Run scoped checks and report exact results. Leave shared status updates,
 full gates and integration to the coordinator. Preserve commit permissions.
 

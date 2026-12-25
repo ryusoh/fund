@@ -16,6 +16,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, BinaryIO
 
+from scripts.agents import findings
 from scripts.agents import worktrees as wt
 
 LIMIT = 1_000_000
@@ -199,9 +200,18 @@ def files(tree: Path, paths: list[str]) -> dict[str, str]:
     return selected
 
 
+class CheckFailed(subprocess.CalledProcessError):
+    """A scoped verification command returned a failing exit status."""
+
+
 def verify(tree: Path, paths: list[str], image: str, command: list[str]) -> None:
     if image:
-        run(image, {"files": files(tree.resolve(), paths), "check": command}, True)
+        try:
+            run(image, {"files": files(tree.resolve(), paths), "check": command}, True)
+        except subprocess.CalledProcessError as exc:
+            if not 0 < exc.returncode < 125:
+                raise
+            raise CheckFailed(exc.returncode, exc.cmd) from exc
     else:
         subprocess.run(command, cwd=tree, stdout=2, check=True)
 
@@ -220,7 +230,7 @@ def ask(repo: Path, image: str, job: dict[str, Any], **meta: Any) -> dict[str, A
     try:
         response = json.loads(run(image, job))
         if not isinstance(response, dict):
-            raise ValueError("Expected a JSON object")
+            raise findings.InvalidOutput("Expected a JSON object")
         status = "returned"
         return response
     finally:

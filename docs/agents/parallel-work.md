@@ -297,6 +297,37 @@ The report embeds the diff and screenshots. Keep it private.
   Worker's expected validation response. Consult [deployment operations](../operations/pages-deploy.md)
   before retrying a failed deployment.
 
+### Structured repairs
+
+For a reproducible defect, add a JSON array to an independent verdict.
+Here the reviewer has already checked the submitted digest and reproduced
+a missing assertion. Substitute the current paths, lines and evidence.
+
+```sh
+bin/agent verdict guide 1 --reviewer qa --digest "$DIGEST" --result repair \
+  --reason "The empty case passes even when the parser returns a row" \
+  --findings '[{"severity":"high","category":"correctness","file":"tests/parser.py","line":12,"problem":"Empty input is unchecked","expected":"Return no rows","regression_test":"Assert an empty result for an empty file"}]'
+```
+
+The entire array must validate before the verdict takes effect. Supply
+1–50 objects with exactly the seven fields shown. Use a positive integer
+line in a new-side diff hunk of a changed file, including context lines.
+Use nonempty strings of up to 2,000 characters for other fields. Severity
+is `low`, `medium`, `high` or `critical`. For deleted files, binary patches
+or feedback outside the hunks, omit the array and give precise evidence in
+`--reason`. Existing text-only verdicts remain valid.
+
+The registry collapses exact repeats after trimming whitespace. Distinct
+observations on the same line survive. Subsequent repair prompts and review
+briefs include all open items as evidence. Verify each one before passing
+the new digest. A pass closes all open items together and records that digest.
+Omitting a finding on a later repair never closes it. A pass cannot contain
+findings or reuse a digest rejected with structured evidence. A reviewer
+must still check behavior and proposed tests independently. The harness
+never executes a proposed test from a finding. Keep the report private.
+Use the updated harness in linked worktrees before recording structured
+findings so all readers understand the additional registry field.
+
 ### Automatic merge for nonvisual agent PRs
 
 Unless the user opts out, the coordinator enrolls eligible owner-authored
@@ -419,7 +450,11 @@ dependencies. Repeat the same invocation after integration or interruption.
 A pending verdict resumes from the submitted patch. A saved builder patch resumes at verification if its digest still matches.
 An interruption before the checkpoint requires inspection of partial edits.
 An expired lease requires explicit recovery. The budget is three builder
-calls per reservation, with up to two reviewer-requested repairs. A nonzero test exit returns to the builder within that budget.
+attempts per reservation, with up to two reviewer-requested repairs. An
+adapter timeout or process failure before edits return refunds the builder
+attempt only if the reservation is unchanged. Invalid responses spend an
+attempt. A checker exit from 1 through 124 returns to the builder within
+the budget. Git replay failures and container launch failures pause instead.
 Infrastructure errors pause execution and preserve the worktree. Only the runner can
 record a managed verdict. A passing verdict still leaves the order in REVIEW.
 Approval, integration and publication remain separate decisions.
@@ -438,8 +473,9 @@ that fits these limits. No paid inference endpoint is configured.
 - A `builder` or `candidate` receives `prompt`, `files` and `format`. For edits
   return `{"files":{"sample.txt":"complete replacement text"}}`. For a
   question follow the requested JSON fields.
-- A `reviewer` receives `digest`, `acceptance`, `check`, `patch`, `files` and
-  `format`. Return the same `digest`, a `result` of `pass` or `repair` and a
+- A `reviewer` receives `digest`, `acceptance`, `check`, `patch`, `files`,
+  `open_findings` and `format`. Include `findings` as described in
+  [structured repairs](#structured-repairs), using an empty list for a pass. Return the same `digest`, a `result` of `pass` or `repair` and a
   nonempty `reason` citing observable evidence. The runner verifies the patch
   again. Use a separately calibrated reviewer. A fresh session alone does
   not guarantee independent judgment.

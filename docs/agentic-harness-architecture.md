@@ -50,6 +50,14 @@ Linked worktrees share a SQLite registry in Git’s common directory and a
 lock for full local gates. Scoped checks can run concurrently. Separate
 clones need their own coordination.
 
+The reviewer can submit [structured findings](agents/parallel-work.md#structured-repairs)
+against the verified patch. The coordinator validates the batch, carries open
+items into repairs and records the resolving digest after a fresh pass.
+The [live dashboard](agents/feedback.md#live-progress-and-recovery) derives
+next steps from assignment changes, interruptions and lease expiry. Session
+hooks and the local event stream expose those suggestions without changing
+review or publication authority.
+
 ## What can reach main
 
 Fig. 2 separates a request for review from permission to merge. The
