@@ -335,13 +335,46 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         gaps["market.growth"] = "no positive terminal cash flow"
     if reference["issues"]:
         gaps["coverage"] = reference["issues"]
-    return dict(
+    result = dict(
         reference,
         paths=dict(reference["paths"], agent=path),
         snapshot=snapshot,
         values=dict(reference["values"], agent=agent),
         requiresEvidence=gaps,
     )
+    if "underwriting" in proposal:
+        from scripts.analysis.underwriting_review import register
+
+        record = register(reference, config, proposal)
+        result["underwriting"] = record
+        horizon = str(int(snapshot["horizon"]))
+        exit_cases = record["valuation"]["horizons"].get(horizon, {}).get("cases", {})
+        for case, assumptions in record["plan"]["cases"].items():
+            live = snapshot["scenarios"].get(case, {})
+            if case not in exit_cases or not number(live.get("prob")):
+                gaps[f"shadow.{case}"] = "missing comparable live scenario or horizon"
+                continue
+            _gap(gaps, f"shadow.{case}.prob", assumptions["prob"], live["prob"], 0.001, True)
+            _gap(
+                gaps,
+                f"shadow.{case}.exitPe",
+                exit_cases[case]["pe"],
+                live["valuation"]["exitPe"],
+                0.05,
+            )
+            eps = resolve_scenario_eps_at_time(
+                snapshot["eps"], live["growth"], int(horizon), snapshot["horizon"]
+            )
+            if eps is None:
+                raise ValueError("invalid live exit EPS")
+            _gap(
+                gaps,
+                f"shadow.{case}.eps",
+                exit_cases[case]["eps"],
+                eps / (1 + snapshot["dilution"]) ** int(horizon),
+                0.05,
+            )
+    return result
 
 
 def review(record: Row, evidence: Row, today: date) -> list[str]:
@@ -401,9 +434,12 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         return result
     original = _read(forecast)
     current = audit(_read(ref), config, _read(Path(args.input)))
+    if ("underwriting" in original) != ("underwriting" in current):
+        raise ValueError("inconsistent registration")
     evidence = _read(Path(args.evidence))
     if (
-        current["snapshot"] != original["snapshot"]
+        current.get("underwriting") != original.get("underwriting")
+        or current["snapshot"] != original["snapshot"]
         or current["paths"]["agent"] != original["paths"]["agent"]
     ):
         current["requiresEvidence"]["revision"] = "change since blind registration"

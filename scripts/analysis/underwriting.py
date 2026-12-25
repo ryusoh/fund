@@ -1,0 +1,293 @@
+"""Private operating-company underwriting. No production configuration writes."""
+
+from __future__ import annotations
+
+import math
+from datetime import date
+from statistics import mean, median
+from urllib.parse import urlparse
+
+from scripts.analysis.belief_gap import _compute_valuation_summary, _extract_model_inputs
+from scripts.analysis.valuation_consensus import Row, number
+
+CASES = ("bear", "base", "bull")
+HORIZONS = (3, 4, 5, 7)
+PROFILES = {"hardware", "semiconductor", "manufacturing", "software", "platform", "industrial"}
+
+
+def need(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def amount(x: float, minimum: float = 0, maximum: float = math.inf) -> float:
+    need(number(x) and minimum <= x <= maximum, "invalid operating input")
+    return x
+
+
+def fraction(x: float) -> float:
+    return amount(x, 0, 1)
+
+
+def slope(start: float, end: float, year: int, duration: int) -> float:
+    need(type(duration) is int and duration > 0, "invalid fade duration")
+    return start + min(year / duration, 1) * (end - start)
+
+
+def calibrate(spec: Row, year: int) -> Row:
+    """Keep Treasury and premium observations paired. Neutral debt and cash betas."""
+    peers = spec["peers"]
+    pairs = spec["pairs"]
+    need(len(peers) >= 2 and len(pairs) >= 2, "insufficient rate controls")
+    need(len({p["symbol"] for p in peers}) == len(peers), "duplicate peer")
+    need(len({p["year"] for p in pairs}) == len(pairs), "duplicate rate year")
+    need(all(type(p["year"]) is int and p["year"] < year for p in pairs), "future rate observation")
+    betas = [
+        amount(p["beta"]) * amount(p["marketCap"], 1e-12) / amount(p["ev"], 1e-12) for p in peers
+    ]
+    start = amount(spec["equityBeta"]) / (1 - amount(spec["cashFraction"], -math.inf, 0.999999))
+    return dict(
+        start=start,
+        target=median(betas),
+        peerBetas=betas,
+        rf=mean(fraction(p["rf"]) for p in pairs),
+        erp=mean(fraction(p["erp"]) for p in pairs),
+    )
+
+
+def rates(spec: Row, year: int, length: int) -> list[float]:
+    c = calibrate(spec, year)
+    need(max(spec["betaYears"], spec["rateYears"]) <= length, "rate fade extends beyond terminal")
+
+    def rate(t: int) -> float:
+        b = slope(c["start"], c["target"], t, spec["betaYears"])
+        rf = slope(fraction(spec["rf"]), c["rf"], t, spec["rateYears"])
+        erp = slope(fraction(spec["erp"]), c["erp"], t, spec["rateYears"])
+        return amount(rf + b * erp, 1e-12)
+
+    return [rate(i + 1) for i in range(length)]
+
+
+def segment_sales(line: Row) -> float:
+    if "tam" in line:
+        need("units" not in line and "price" not in line, "ambiguous demand model")
+        return amount(line["tam"]) * fraction(line["addressable"]) * fraction(line["share"])
+    need("share" not in line and "addressable" not in line, "ambiguous share")
+    return amount(line["units"]) * amount(line["price"])
+
+
+def operations(plan: Row, case: Row) -> list[Row]:
+    """SBC is expensed as replacement cost. No addback or duplicate SBC dilution."""
+    cash = amount(plan["cash"])
+    debt = amount(plan["debt"])
+    shares = amount(plan["shares"], 1e-12)
+    out: list[Row] = []
+    for i, y in enumerate(case["years"], 1):
+        need(y["year"] == plan["baseYear"] + i, "non-contiguous fiscal path")
+        lines = y["segments"]
+        need(set(lines) == set(plan["drivers"]), "missing or duplicate segment")
+        sales = {k: segment_sales(v) for k, v in sorted(lines.items())}
+        for k, v in sales.items():
+            need(not v or y["year"] >= plan["drivers"][k]["launch"], "pre-launch revenue")
+        revenue = amount(sum(sales.values()), 1e-12)
+        gross = sum(sales[k] * fraction(v["grossMargin"]) for k, v in sorted(lines.items()))
+        ebit = gross - amount(y["cashOpex"]) - amount(y["da"]) - amount(y["sbc"])
+        tax = fraction(y["tax"])
+        nopat = ebit - max(0, ebit) * tax
+        pretax = ebit + cash * fraction(y["yield"]) - debt * fraction(y["coupon"])
+        net = pretax - max(0, pretax) * tax
+        wc = amount(y["deltaWC"], -math.inf)
+        capex = amount(y["capex"])
+        op = nopat + y["da"] - wc - capex
+        ocf = net + y["da"] + y["sbc"] - wc
+        fcf = ocf - capex
+        # Model the cash equivalent of replacing SBC awards. Other issuance
+        # and buybacks change shares and cash at the stated execution price.
+        change = amount(y["shareChange"], -math.inf)
+        price = amount(y["executionPrice"], 1e-12 if change else 0)
+        payout = amount(y.get("dividends", 0))
+        cash += fcf - y["sbc"] + change * price - payout
+        shares = amount(shares + change, 1e-12)
+        need(cash >= 0, "cash deficit requires explicit financing")
+        out.append(
+            dict(
+                year=y["year"],
+                dividendsPS=payout / shares,
+                sales=sales,
+                revenue=revenue,
+                grossProfit=gross,
+                sbc=y["sbc"],
+                operatingIncome=ebit,
+                operatingMargin=ebit / revenue,
+                netIncome=net,
+                netMargin=net / revenue,
+                eps=net / shares,
+                shares=shares,
+                ocf=ocf,
+                capex=capex,
+                deltaWC=wc,
+                fcf=fcf,
+                netCash=cash - debt,
+                cashPS=(cash - debt) / shares,
+                nopatPS=nopat / shares,
+                flow=op / shares,
+            )
+        )
+    need(len(out) >= max(HORIZONS), "seven explicit operating years required")
+    return out
+
+
+def extend(path: list[Row], case: Row) -> list[Row]:
+    rows = list(path)
+    for stage in case["stages"]:
+        n = stage["years"]
+        need(type(n) is int and 0 < n <= 100, "invalid duration")
+        g = amount(stage["growth"], -0.99)
+        reinvest = g / amount(stage["roic"], 1e-12)
+        for _ in range(n):
+            prior = rows[-1]
+            profit = prior["nopatPS"] * (1 + g)
+            rows.append(
+                dict(
+                    year=prior["year"] + 1,
+                    shares=prior["shares"],
+                    nopatPS=profit,
+                    flow=profit * (1 - reinvest),
+                )
+            )
+    return rows
+
+
+def residual(last: Row, terminal: Row, rate: float) -> float:
+    g = fraction(terminal["growth"])
+    roic = amount(terminal["roic"], 1e-12)
+    need(rate > g and roic > g and last["nopatPS"] > 0, "invalid terminal economics")
+    return float(last["nopatPS"] * (1 + g) * (1 - g / roic) / (rate - g))
+
+
+def bridge(
+    rows: list[Row], curve: list[float], terminal: Row, t: int, *, signed: bool = False
+) -> Row:
+    """Ex-date value. The buyer never receives pre-sale flows a second time."""
+    need(len(curve) == len(rows) and 0 < t <= len(rows), "calendar mismatch")
+    sale = rows[t - 1]
+    factor = 1.0
+    flows = 0.0
+    for row, r in zip(rows[t:], curve[t:], strict=True):
+        factor /= 1 + r
+        flows += row["flow"] * factor * row["shares"] / sale["shares"]
+    tail = residual(rows[-1], terminal, curve[-1]) * factor * rows[-1]["shares"] / sale["shares"]
+    equity = flows + tail + sale["cashPS"]
+    need(
+        math.isfinite(equity) and (signed or equity > 0) and sale["eps"] > 0,
+        "nonpositive exit needs specialist valuation",
+    )
+    return dict(
+        exitYear=sale["year"],
+        flowPV=flows,
+        tailPV=tail,
+        cash=sale["cashPS"],
+        eps=sale["eps"],
+        equity=equity,
+        pe=equity / sale["eps"],
+    )
+
+
+def paths(plan: Row) -> dict[str, list[Row]]:
+    need(plan["profile"] in PROFILES, "unsupported company type: specialist review required")
+    need(set(plan["cases"]) == set(CASES), "three scenarios required")
+    need(
+        math.isclose(sum(amount(c["prob"], 1e-12, 1) for c in plan["cases"].values()), 1),
+        "probabilities must sum to one",
+    )
+    keys = [d["scope"] for d in plan["drivers"].values()]
+    need(len(set(keys)) == len(keys) and all(keys), "overlapping market scopes")
+    result = {k: extend(operations(plan, c), c) for k, c in sorted(plan["cases"].items())}
+    need(len({len(v) for v in result.values()}) == 1, "mismatched terminal years")
+    return result
+
+
+def evaluate(
+    plan: Row, config: Row, price: float, *, shift: float = 0, flat: float | None = None
+) -> Row:
+    need(config["symbol"] == plan["symbol"], "ticker mismatch")
+    data = paths(plan)
+    inputs = _extract_model_inputs(config, amount(price, 1e-12))
+    if inputs["divRate"]:
+        need(
+            all("dividends" in y for c in plan["cases"].values() for y in c["years"]),
+            "explicit dividends required",
+        )
+    length = len(data["base"])
+    curve = rates(plan["rates"], plan["baseYear"], length)
+    curve = [amount((flat if flat is not None else r) + shift, 1e-12) for r in curve]
+    horizons: Row = {}
+    for t in HORIZONS:
+        cases = {k: bridge(data[k], curve, plan["cases"][k]["terminal"], t) for k in CASES}
+        outcomes = []
+        for k, v in cases.items():
+            v["distributed"] = sum(y["dividendsPS"] for y in data[k][:t])
+            total = v["equity"] + v["distributed"]
+            multiple = total / price
+            outcomes.append(
+                dict(
+                    prob=plan["cases"][k]["prob"],
+                    terminalTotalValue=total,
+                    multiple=multiple,
+                    totalReturnCagr=multiple ** (1 / t) - 1,
+                )
+            )
+        summary = _compute_valuation_summary(outcomes, dict(inputs, horizon=t))
+        horizons[str(t)] = dict(cases=cases, summary=summary)
+    return dict(curve=curve, annual=data, horizons=horizons)
+
+
+def validate(plan: Row) -> None:
+    as_of = date.fromisoformat(plan["asOf"])
+    need(
+        plan["version"] == 1 and plan["author"].strip() and plan["baseYear"] <= as_of.year,
+        "invalid plan header",
+    )
+    need(
+        not {"price", "consensus", "exitPe", "target"} & plan.keys(),
+        "keep controls out of blind plan",
+    )
+    need(date.fromisoformat(plan["holdout"]) <= as_of, "future holdout")
+    required = {
+        "probabilities",
+        "rates",
+        "duration",
+        "terminal",
+        "accounting",
+        "competition",
+        "guidance",
+        *plan["drivers"],
+    }
+    need(required <= plan["evidence"].keys(), "missing driver evidence")
+    for item in plan["evidence"].values():
+        link = urlparse(item["source"])
+        need(
+            link.scheme == "https"
+            and link.hostname
+            and link.path.strip("/")
+            and date.fromisoformat(item["date"]) <= as_of,
+            "invalid evidence vintage",
+        )
+        need(
+            all(item[k].strip() for k in ("locator", "reason", "countercase", "falsifier"))
+            and item["strength"] in ("direct", "proxy", "weak"),
+            "incomplete evidence",
+        )
+    cap = amount(plan["rates"]["marketCap"], 1e-12)
+    need(
+        math.isclose(
+            (plan["cash"] - plan["debt"]) / cap, plan["rates"]["cashFraction"], abs_tol=1e-8
+        ),
+        "inconsistent net cash fraction",
+    )
+    for peer in plan["rates"]["peers"]:
+        need(
+            peer["symbol"] != plan["symbol"] and date.fromisoformat(peer["through"]) <= as_of,
+            "invalid peer vintage",
+        )
+    need(date.fromisoformat(plan["rates"]["through"]) < as_of, "use lagged issuer market data")

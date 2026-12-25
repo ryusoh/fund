@@ -2497,6 +2497,11 @@ def format_verdict_stats(stats: dict[str, Any]) -> str:
 
 
 def _add_check_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--underwriting-run",
+        type=Path,
+        help="Verify a private registration and its independent reviews.",
+    )
     parser.add_argument("--ticker", type=str, default=None, help="Single ticker symbol to verify.")
     parser.add_argument("--all", action="store_true", help="Verify all tracked tickers.")
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_ANALYSIS_DIR)
@@ -2608,6 +2613,29 @@ def _handle_check(args: argparse.Namespace) -> int:
         sys.stderr.write(f"Error: {exc}\n")
         return 2
 
+    if getattr(args, "underwriting_run", None):
+        from scripts.analysis.underwriting_review import verify
+
+        try:
+            if not args.ticker or not args.json:
+                raise ValueError("private verification requires --ticker and --json")
+            config = json.loads((args.data_dir / f"{args.ticker}.json").read_text())
+            check = verify(args.underwriting_run, config)
+            report["passed"] = report["passed"] and not check["holds"]
+            if not report["passed"]:
+                check.pop("shadowHorizons", None)
+            report["underwriting"] = check
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            ArithmeticError,
+            AttributeError,
+            IndexError,
+        ) as exc:
+            sys.stderr.write(f"Underwriting hold: {exc}\n")
+            return 2
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:
