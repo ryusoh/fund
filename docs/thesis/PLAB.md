@@ -1,7 +1,7 @@
 # PLAB – Investment Thesis (Fermat–Pascal + Kelly System)
 
 - **Ticker / Name**: PLAB – Photronics, Inc.
-- **Date**: 2026-12-24
+- **Date**: 2026-12-25
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (SP500)
 - **Target CAGR (Hurdle)**: 12%
@@ -386,6 +386,16 @@ Machine-readable records live in `data/analysis/PLAB.evidence.jsonl`; the dated 
 - Dated manual predictions: `plab-q1fy27-guide`, `plab-q1fy27-high-end-ic`, `plab-fy27-capex-range`, `plab-fy27-ocf-exceeds-capex`, `plab-fy27-us-share`, and `plab-fy27-bear-eps`.
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-25 – Parent cash and utilization review
+
+**Research hold.** Keep the published five-year scenarios as the comparison case. Do not use their Kelly output for a new allocation until independent validation clears. The available quarterly history lacks contemporaneous operating plans and discount-rate inputs. Historical prices and reported EPS alone cannot reconstruct those forecasts.
+
+**Who owns the cash?** The [December earnings release](https://www.sec.gov/Archives/edgar/data/810136/000114036126047453/ef20087395_ex99-1.htm) attributes USD 528.8M of the USD 639.9M in cash and short-term investments to 50.01%-owned joint ventures. The implied parent economic share is 111.1 + 528.8 × 50.01% = **USD 375.55M**, before finance leases. Only USD 111.1M sits outside those ventures. Neither amount establishes distributable excess. A transfer restriction on half the parent's JV interest would put another USD 132.2M out of immediate reach. The restriction is a sensitivity, not a reported covenant.
+
+**Who funds the tools?** The [10-K](https://www.sec.gov/Archives/edgar/data/810136/000114036126048501/ef20083462_10k.htm) reports USD 55.352M of minority income on USD 178.055M consolidated net income. The 31.1% earnings share need not match the funding share. Applying 31% to the FY27 spending midpoint allocates USD 224.25M to the parent. If wholly owned sites bear more of the build and outside owners fund only 20%, the parent outlay rises to USD 260M. That uses another USD 35.75M before any working capital difference. Do not deduct minority income again from attributable EPS.
+
+**What must utilization deliver?** The live FY31 case requires USD 245.52M EBIT on USD 1,116M sales. If EBIT margin instead settles at 16%, keeping sales, interest, tax, ownership and shares fixed, attributable EPS falls from USD 2.44 to USD 1.81. A six-point margin miss costs about USD 0.63 per share. Record qualified mask shipments and realized mix alongside depreciation. Look for project-level commissioning dates, JV distributions and separately disclosed replacement spending before upgrading the case. Cash replacement of stock awards and issuing shares for the same awards are alternative assumptions. Count compensation once.
 
 #### 2026-12-24 – Independent cycle rebuild
 
