@@ -710,8 +710,10 @@ def ensure_structure(symbol: str, config: dict) -> dict:
             overrides.setdefault(field, legacy_manual[field])
     norm_overrides: dict[str, Any] = {}
     for key, value in overrides.items():
-        if key == 'epsAsOf' and isinstance(value, str) and value.strip():
-            norm_overrides['epsAsOf'] = value.strip()
+        if key in ('epsAsOf', 'epsBasis') and isinstance(value, str) and value.strip():
+            norm_overrides[key] = value.strip()
+        elif key == 'epsBridge' and isinstance(value, list):
+            norm_overrides[key] = value
         elif isinstance(value, (int, float)) and not isinstance(value, bool):
             norm_overrides[key] = float(value)
     overrides = norm_overrides

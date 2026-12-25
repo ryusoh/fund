@@ -1020,6 +1020,13 @@ inference. These diagnostics never set weights or change policy.
 
 ### Prospective valuation learning
 
+The [worked inference example](operations/valuation-research.md#how-a-forecast-earns-weight)
+follows a two-year investment from earnings through a 75% price decline,
+then computes the next forecast weights. The monthly distribution study
+compares historical growth, operating drivers, grouped evidence and macro
+downside against the original valuation. This study retains the authored
+horizon and runs separately from live decisions.
+
 The coordinator invokes `valuation_cycle` with `--round-trip-bps 25` on its pinned source tree.
 The cost is an illustrative assumption in basis points. The first eligible
 run of each UTC month fixes it for that cohort. This experiment runs in
