@@ -15,6 +15,11 @@ def freeze(path: Path, record: Row) -> None:
         output.write(payload + "\n")
 
 
+def parent_cash(record: Row) -> bool:
+    """Filing cash controls are consolidated, unlike ownership-adjusted plans."""
+    return bool(record.get("underwriting", {}).get("plan", {}).get("cashBasis") == "parent")
+
+
 def settle(forecast: Row, statement: Row, observed: date) -> list[Row]:
     """Use first annual filings on the original share basis, scaling errors by sales."""
     end = statement["end"]
@@ -27,7 +32,7 @@ def settle(forecast: Row, statement: Row, observed: date) -> list[Row]:
     if not number(sales) or sales <= 0:
         raise ValueError("invalid realized revenue")
     metrics = {"revenue": sales}
-    if number(statement.get("cashMargin")):
+    if not parent_cash(forecast) and number(statement.get("cashMargin")):
         metrics["fcf"] = sales * statement["cashMargin"]
     result = []
     for metric, actual in metrics.items():
@@ -121,3 +126,11 @@ def apply_weights(paths: Row, fit: Row) -> Row:
         if any(blended):
             result[f"blend_{control}"] = blended
     return result
+
+
+def registration_blends(record: Row) -> Row:
+    """Keep only comparable controls for registration and independent replay."""
+    fit = record.get("calibration", {})
+    if parent_cash(record):
+        fit = {k: v for k, v in fit.items() if k.startswith("revenue.")}
+    return apply_weights(record["paths"], fit)

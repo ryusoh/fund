@@ -136,10 +136,24 @@ def backtest(history: list[Row], through: str, holdout: str) -> Row:
     cutoff = date.fromisoformat(holdout)
     test = [r for r in scored if date.fromisoformat(r["close"]) >= cutoff]
     need(0 < len(test) < len(scored), "require both development and holdout quarters")
-    regimes = {
-        k: _errors([r for r in scored if r["regime"] == k]) for k in {r["regime"] for r in scored}
-    }
-    return dict(rows=scored, overall=_errors(scored), holdout=_errors(test), regimes=regimes)
+    development = scored[: -len(test)]
+
+    def by_regime(rows: list[Row]) -> Row:
+        return {
+            k: _errors([r for r in rows if r["regime"] == k]) for k in {r["regime"] for r in rows}
+        }
+
+    regimes = by_regime(scored)
+    return dict(
+        rows=scored,
+        overall=_errors(scored),
+        holdout=_errors(test),
+        regimes=regimes,
+        development=_errors(development),
+        developmentByRegime=by_regime(development),
+        missingHoldoutRegimes=sorted(set(regimes) - {r["regime"] for r in test}),
+        holdoutByRegime=by_regime(test),
+    )
 
 
 def values(plan: Row, config: Row, price: float) -> Row:
@@ -162,6 +176,9 @@ def attribute(before: Row, after: Row, config: Row, price: float) -> Row:
         ("discount", ()),
     ):
         if name == "operations":
+            work.pop("cashBasis", None)
+            if "cashBasis" in after:
+                work["cashBasis"] = after["cashBasis"]
             for key in ("cash", "debt", "shares", "drivers", "baseYear"):
                 work[key] = after[key]
         if name == "discount":

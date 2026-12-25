@@ -19,7 +19,7 @@ from scripts.analysis.valuation_consensus import (
     revenue_proxy,
     validate_export,
 )
-from scripts.analysis.valuation_scorecard import apply_weights, freeze, score_archive
+from scripts.analysis.valuation_scorecard import freeze, registration_blends, score_archive
 
 
 def dcf(cash: list[float], required: float, perpetual: float) -> float | None:
@@ -429,7 +429,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         return {"prepared": symbol}
     if args.action == "register":
         result = audit(_read(ref), config, _read(Path(args.input)))
-        result["paths"].update(apply_weights(result["paths"], result["calibration"]))
+        result["paths"].update(registration_blends(result))
         freeze(forecast, result)
         return result
     original = _read(forecast)

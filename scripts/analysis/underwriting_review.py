@@ -12,7 +12,7 @@ from scripts.analysis.underwriting import CASES, evaluate, fraction, need, valid
 from scripts.analysis.underwriting_validation import attribute, backtest, present, reverse
 from scripts.analysis.valuation_anchors import audit, review
 from scripts.analysis.valuation_consensus import Row
-from scripts.analysis.valuation_scorecard import apply_weights
+from scripts.analysis.valuation_scorecard import registration_blends
 
 ROLES = ("bull", "bear", "accounting", "industry", "valuation", "replication")
 
@@ -84,6 +84,8 @@ def diagnostics(original: Row, current: Row, config: Row, controls: Row) -> Row:
     for k, source in plan["evidence"].items():
         if source["strength"] == "weak":
             holds.append(f"weak evidence: {k}")
+        if source["strength"] == "undisclosed":
+            holds.append(f"missing disclosure: {k}")
     for t, h in current["valuation"]["horizons"].items():
         for field in ("equity", "eps"):
             ordered = [h["cases"][k][field] for k in CASES]
@@ -160,7 +162,7 @@ def verify(run: Path, config: Row) -> Row:
         first["frozenConfig"],
         dict(ends=original["ends"], path=original["paths"]["agent"], underwriting=first["plan"]),
     )
-    blind["paths"].update(apply_weights(blind["paths"], blind.get("calibration", {})))
+    blind["paths"].update(registration_blends(blind))
     need(blind == original, "inconsistent original registration")
     replay = audit(ref, config, proposal)
     if (

@@ -567,7 +567,7 @@ shares, fiscal years and decimal fractions throughout.
 - Key evidence by driver and by probabilities, rates, duration, terminal,
   accounting, competition and guidance. Include dated HTTPS source, passage
   locator, quantitative reason, countercase, falsifier and strength
-  (direct, proxy or weak). Quantify guidance errors across available quarters,
+  (direct, proxy, weak or undisclosed). Quantify guidance errors across available quarters,
   serial dependence, concentration, mix and substitution. Distinguish
   judgment from disclosed facts. Explain why each material alternative lost.
 
@@ -619,3 +619,39 @@ capped Kelly, and ±100 bp sensitivity. Compare the direct operating DCF at
 opening net cash separately. The two discount conventions answer different
 questions. Report holds and uncovered cases explicitly. No live promotion
 is automatic.
+
+### Parent economics and quarterly coverage
+
+For a consolidated issuer with outside owners, set `cashBasis` to `parent`.
+Supply only the parent's economic share of cash and debt, including in
+the rate calibration. Exclude trapped balances unless the forecast can
+support their use. Give every explicit year of every scenario a
+`minorityFraction` between zero and one. This estimates the outside
+owners' share of after-tax operating income. The minority charge excludes
+interest because the financing inputs already belong to the parent.
+Describe the ownership estimate, tax basis and transfer restrictions in
+the accounting evidence. Use specialist review when joint ventures have
+materially different losses, tax rates or distribution waterfalls that a
+proportional estimate cannot capture.
+
+The annual `minorityInvestmentFraction` defaults to the income fraction.
+Override it when investment is distributed differently across subsidiaries.
+It allocates depreciation, cash capital expenditure and working capital.
+Keep segment sales, operating margin and annual operating inputs consolidated.
+Use parent earnings, cash flows and capital expenditure in the five anchor
+rows. The model retains parent cash after financing and distributions and
+extends parent NOPAT beyond year seven. Do not subtract minority earnings
+again in `epsBridge`. Compare historical consolidated cash flows separately
+and document the difference in scope. Revenue remains comparable. Parent cash flows are excluded from consolidated filing scores and blends. Do not use the consolidated reverse growth rate as an ownership-adjusted control.
+
+Assume parent-issued SBC with cash replacement. Allocate subsidiary awards separately before using this approach. The full expense is added back in operating
+cash flow and deducted once from cash retained. Set `sbcShareChange` to zero
+or omit it. Record other share issuance and buybacks in `shareChange` at
+the transaction price. Do not include employee awards there. Without
+ownership fields the original operating calculations apply.
+
+Use evidence strength `undisclosed` for missing company disclosures and
+`weak` for unsupported estimates. Both block release. Quarterly diagnostics
+separate development errors from holdout errors by regime and list regimes
+absent from the holdout. Keep empty history when no contemporary plans exist.
+A changed diagnostic payload requires renewed digest attestations.
