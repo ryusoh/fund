@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable
 
+from scripts.analysis import valuation_inference as inference
 from scripts.analysis import valuation_outcomes as market
 from scripts.analysis.valuation_cycle import _read, _save
 from scripts.analysis.valuation_learning import Row
@@ -115,6 +116,73 @@ def _learn(periods: list[Row]) -> float:
     return min(1.0, max(0.0, -b / (2 * a))) * len(periods) / (4 + len(periods))
 
 
+def _compare(rows: Row, results: Row) -> Row:
+    if not all(r.get("inference", {}).get("version") == inference.VERSION for r in rows.values()):
+        return {}
+    families: dict[str, list[int]] = defaultdict(list)
+    scores: list[Row] = []
+    for name, row in rows.items():
+        arms = row["inference"]["arms"]
+        y = results[name]["annualized"]
+        family = row["inference"]["inputs"]["regime"]["family"]
+        if family:
+            families[family].append(int(y < 0))
+        scores.append(
+            dict(
+                squaredError={k: (a["point"] - y) ** 2 for k, a in arms.items()},
+                crps={k: _crps(a["values"], a["mass"], y) for k, a in arms.items()},
+                brier={
+                    k: (
+                        sum(p for x, p in zip(a["values"], a["mass"], strict=True) if x < 0)
+                        - int(y < 0)
+                    )
+                    ** 2
+                    for k, a in arms.items()
+                },
+            )
+        )
+    return dict(
+        version=inference.VERSION,
+        squaredError=_mean(scores, "squaredError"),
+        leaveOneOutGain=(
+            {
+                k: min(
+                    statistics.mean(
+                        r["crps"]["authored"] - r["crps"][k] for j, r in enumerate(scores) if j != i
+                    )
+                    for i in range(len(scores))
+                )
+                for k in inference.ARMS[1:]
+            }
+            if len(scores) > 1
+            else {}
+        ),
+        families={k: statistics.mean(v) for k, v in families.items()},
+        crps=_mean(scores, "crps"),
+        brier=_mean(scores, "brier"),
+    )
+
+
+def _attach(directory: Path, state: Path, rows: Row, periods: list[Row], now: datetime) -> None:
+    mix = inference.weights(periods)
+    panel = None
+    for symbol, row in rows.items():
+        try:
+            cfg = json.loads((directory / f"{symbol}.json").read_text())
+            if _hash(cfg) != row["configDigest"]:
+                raise ValueError("Changed config")
+            if panel is None:
+                panel = inference.panel_at(state, now)
+            frozen = inference.frozen_claims(state, cfg, now.date())
+            info = inference.inputs(directory, frozen, now, panel.get("issuers", {}))
+            info["regime"] = inference.regime(cfg, periods)
+            info["rmse"] = inference.uncertainty(periods)
+            info["panelDigest"] = panel.get("digest")
+            row["inference"] = inference.forecast(cfg, info, mix)
+        except (KeyError, TypeError, AttributeError, ValueError, ArithmeticError, OSError) as exc:
+            row["inferenceExcluded"] = str(exc)
+
+
 def _settle(group: Row, provider: market.Provider) -> Row:
     start, end = (date.fromisoformat(group[k]) for k in ("start", "end"))
     results = {}
@@ -131,6 +199,7 @@ def _settle(group: Row, provider: market.Provider) -> Row:
         "end": str(end),
         "months": group["months"],
         "rows": results,
+        "inference": _compare(group["rows"], results),
         "crps": _mean(items, "crps"),
         "lossBrier": _mean(items, "lossBrier"),
     }
@@ -201,6 +270,7 @@ def run(
         summary[str(months)] = {
             "disjoint": len(periods),
             "completed": len(scores),
+            "inferenceScores": [p["inference"] for p in periods if p.get("inference")],
             "crps": _mean(periods, "crps"),
             "lossBrier": _mean(periods, "lossBrier"),
         }
@@ -212,6 +282,7 @@ def run(
         for months, rows in sorted(inputs.items()):
             periods = [] if months in gaps else _periods(history.get(months, []))
             share = _learn(periods)
+            _attach(directory, state, rows, periods, now)
             for row in rows.values():
                 row["adaptive"] = _mix(row["raw"], share)
             groups.append(
@@ -239,6 +310,20 @@ def run(
                 k: group[k] for k in ("start", "end", "equalShare", "suspended")
             }
             registered[str(group["months"])]["count"] = len(group["rows"])
+            registered[str(group["months"])]["inference"] = {
+                symbol: (
+                    dict(
+                        weights=a["weights"],
+                        points={k: v["point"] for k, v in a["arms"].items()},
+                        bridge=a["inputs"]["bridge"],
+                        rmse=a["inputs"].get("rmse", {}),
+                        conditionalSize=a["conditionalSize"],
+                    )
+                    if (a := row.get("inference"))
+                    else dict(excluded=row.get("inferenceExcluded", "legacy"))
+                )
+                for symbol, row in group["rows"].items()
+            }
     report = {
         "researchOnly": True,
         "asOf": now.isoformat(),

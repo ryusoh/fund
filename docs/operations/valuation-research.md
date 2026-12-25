@@ -371,6 +371,176 @@ the original forecast. Inspect the Brier score for loss probability
 separately. A model can estimate the frequency of losses well while
 underestimating their size.
 
+## How a forecast earns weight
+
+The [inference module](../../scripts/analysis/valuation_inference.py)
+adds four challengers to the monthly distribution study. Each sees the
+same issuer, price, dividend convention and holding period. Run the
+[offline demonstration](../../tests/python/test_valuation_inference.py)
+from the repository root.
+
+```bash
+venv/bin/python -m pytest -v tests/python/test_valuation_inference.py
+```
+
+### A profitable business and a painful investment
+
+Imagine buying ABC at \$100 with earnings of \$10 a share. Over two years
+its earnings grow 10% annually in every authored state. The business
+delivers \$12.10 a share. What price will the next investor pay?
+
+```mermaid
+flowchart LR
+    A["$100 today<br/>$10 EPS × 10"] --> B["Year 1<br/>$11 EPS"]
+    B --> C["Year 2<br/>$12.10 EPS"]
+    C -->|"20% · 15×"| U["$181.50<br/>+34.72% a year"]
+    C -->|"55% · 10×"| M["$121.00<br/>+10.00% a year"]
+    C -->|"25% · 5×"| D["$60.50<br/>−22.22% a year"]
+    A -. "Synthetic adjusted closes" .-> X["$25.00<br/>−50% a year"]
+    style U fill:#d1fae5,color:#064e3b
+    style D fill:#ffedd5,color:#7c2d12
+    style X fill:#ffe4e6,color:#881337
+```
+
+The example assumes zero dividends and cash adjustments. The probability
+weighted terminal value is \$117.975. Annualizing that wealth gives
+$\sqrt{117.975/100}-1=8.6163\%$. The average of the three annualized
+returns answers a different question.
+
+**Now break the forecast.** The test provider returns adjusted closes
+of 100 and 25. Even the bear case missed the severity of the loss.
+If earnings really reached \$12.10, the exit multiple would have been
+$25/12.10=2.07$ times earnings. At a 5× multiple, earnings would instead
+have been \$5. A price alone cannot distinguish these explanations.
+Use the filing studies above to resolve the earnings side.
+
+| Frozen forecast                          | Mean-wealth CAGR |   CRPS ↓ | Loss Brier ↓ |
+| ---------------------------------------- | ---------------: | -------: | -----------: |
+| Authored                                 |          8.6163% | 0.468934 |       0.5625 |
+| History                                  |          5.6866% | 0.433719 |       0.5625 |
+| Drivers                                  |          8.6669% | 0.467042 |       0.5625 |
+| Evidence, regime and initial learned mix |          8.6163% | 0.468934 |       0.5625 |
+
+All assign 25% probability to loss, so each pays $(0.25-1)^2=0.5625$.
+CRPS also measures distance. History moved the bear return to −26.21%
+and earned a smaller penalty. Neither score identifies the cause.
+The fixture is intentionally extreme and supplies no evidence of real-world skill.
+
+### What changes inside each forecast?
+
+- **History.** Only certified, positive trailing EPS endpoints 320–410 days
+  apart contribute annualized log changes. At least three changes give a
+  median and a robust scale of 1.4826 times median absolute deviation.
+  Bull, base and bear use offsets of +1, 0 and −1 scale units. With at least
+  four observations, test half-lives of 0.5, 1, 2 and 4 years by expanding-window
+  one-step absolute error. For half-life $h$, the next log-growth estimate
+  is $2^{-1/h}z_t+(1-2^{-1/h})\mathrm{median}(z_1,\dots,z_t)$.
+  Limit an existing first stage to the selected duration within the horizon,
+  leaving a year for the second stage on integer multi-year forecasts.
+  Historical P/E quartiles apply only without an EPS override.
+- **Drivers.** ABC's base build implies \$6 billion of sales, a 20% net
+  margin and 100 million shares. That gives \$12 EPS. With year-one EPS of
+  \$11, the remaining growth is $12/11-1=9.09\%$. In general solve
+  $g_2=(E_T/[E_0(1+g_1)^n])^{1/(T-n)}-1$. When the build is absent,
+  estimate log growth from up to five contiguous annual transitions,
+  requiring three. Subtract median log share growth from median log sales
+  growth and add $\log(m_{median}/m_{latest})/T$ for margin normalization.
+  The fallback is median certified log EPS growth, then the authored rate.
+  A separate nonzero dilution drag blocks inference to prevent duplicate charges.
+- **Evidence.** Use the existing independence-group posterior for fresh
+  same-unit estimates. For directional tilts, require a matching frozen
+  thesis claim and score observed before today. Use the original probability
+  and direction. Average Brier loss within each independence group, falling
+  back to target date. With $G$ groups and losses $b_g$, multiply the existing
+  log-odds tilt by $\max(0,1-4(1+\sum_g b_g)/(4+G))$. Four neutral
+  pseudo-observations shrink the estimate. Without history the tilt is zero.
+- **Regime.** Count one loss fraction per disjoint period for the base
+  scenario's macro family. For prior bear mass $b$ and observed fractions
+  $f_t$, propose $(4b+\sum_t f_t)/(4+N)$ within the available tail mass
+  and stock bear floor. Hold base mass fixed. ABC moves from 25% to
+  $(4\times0.25+1)/5=40\%$ in this challenger. This estimates a downside
+  proxy. A negative return alone does not establish a macroeconomic event.
+
+Historical growth, historical multiples, dated consensus and fallback
+growth move halfway toward the estimate with movement capped at one
+authored sigma per parameter. Missing scales leave those values unchanged.
+An inferred improvement to the bear return restores the original bear
+growth and multiple. The candidates retain paired growth and multiple
+states. A finite scenario grid can miss events beyond every state.
+
+### The next forecast
+
+```mermaid
+flowchart LR
+    F["Freeze five models<br/>and the current mix"] --> O["Wait for both<br/>scheduled closes"]
+    O --> S["Score every model<br/>on the same outcome"]
+    S --> V{"Complete disjoint<br/>periods available?"}
+    V -->|"No or missing close"| A["Use authored weights"]
+    V -->|"Yes"| W["Check downside and<br/>issuer concentration"]
+    W --> N["Freeze next month's mix"]
+    A --> N
+    N --> O
+```
+
+For each horizon average losses across issuers first, then across $N$
+disjoint periods observed before registration day. Let $d_k$ be mean
+authored CRPS minus candidate CRPS. Require positive gain, no increase
+in mean loss Brier and positive average worst leave-one-issuer-out gain
+where available. A one-name period cannot test issuer concentration.
+It uses the aggregate gain in this check.
+
+Give each passing candidate raw weight $N d_k$. Give the authored
+forecast $4\max_k d_k$ including zero, or 1 if all gains are zero.
+Normalize to sum to one. With no eligible evidence the authored share
+is 100%. ABC's synthetic gains of 0.035215 and 0.001892 imply about
+79.15% authored, 19.79% history and 1.06% drivers in the next mix.
+The regime proposal earns zero until it improves a later score.
+
+For model mass $w_k$, scenario mass $p_{ki}$ and annualized return
+$x_{ki}$, preserve the entire mixture when computing the point estimate.
+
+$$
+r=\left[\sum_{k,i}w_kp_{ki}(1+x_{ki})^T\right]^{1/T}-1.
+$$
+
+After two eligible periods the report also gives root mean squared
+point errors. Historical log-growth dispersion, selected-model fitting
+error and realized return error have different units and interpretations.
+None alone supplies a calibrated parameter standard error.
+
+### Reproduce and inspect a registration
+
+```bash
+venv/bin/python -m scripts.analysis.valuation_distribution
+```
+
+This command writes private state and can request market prices for
+mature plans. The daily runner includes it. Check
+`.agents/state/valuation_distribution/latest.json` under
+`snapshot.registered[months].inference[symbol]`. Inspect the matching
+monthly plan for inputs, candidate parameters, masses and returns.
+Existing plans stay frozen. A legacy plan first gains challengers in a
+new month. Scores require complete comparisons across the registered
+group. An excluded challenger leaves the original study available.
+A missing scheduled price suspends training for that horizon.
+
+| Input                   | Eligibility and fallback                                                                                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overrides.epsBridge[]` | Signed per-share `delta`, `source`, `basis` and `available` date. Reported EPS plus adjustments must match within half a cent. An absent bridge leaves the override marked for review. Arithmetic reconciliation cannot verify accounting judgment. |
+| `market.consensus.fy1`  | Require positive `epsAvg`, `baseEnd`, `fiscalEnd` and matching `basis` against `overrides.epsBasis` or reported EPS. Annualize by actual elapsed days divided by 365.25. Only an existing base first stage can move.                                |
+| `market.cashRecovery`   | Dated `available`, `source`, nonnegative `restrictedPerShare` and `taxPerShare`. Reduce an existing cash credit by limiting its fraction to recoverable net cash.                                                                                   |
+| `predictions[]`         | Register the unresolved claim with a future target and `direction` before the answer. Supply `outcome_available_date`, `resolved_date` and boolean outcome on resolution. Preserve the claim and deadline.                                          |
+| Filings and rates       | Use the latest available private annual panel and a strictly prior annual rate within seven days. No fresh rate means no conditional size.                                                                                                          |
+
+The conditional size uses residual volatility
+$\sqrt{\max(0,\sigma^2-\mathrm{Var}(x))}$, the existing GH-7
+drawdown-constrained solver, the configured Kelly scale and the position
+cap. It omits joint portfolio constraints and execution costs. Keep it
+separate from executable weights. The [risk](../../scripts/analysis/valuation_risk_forward.py)
+and [turnover](../../scripts/analysis/valuation_turnover.py) studies evaluate
+those additional questions. No experiment writes a live thesis, changes a
+risk limit, chooses an investment mandate or places an order.
+
 ## Weekly review checklist
 
 1. Reconcile the run records and denominators. Identify the first exclusion
