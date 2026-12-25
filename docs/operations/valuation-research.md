@@ -580,7 +580,8 @@ assumptions, proposals and evidence outside tracked files.
 2. Build the annual path and provisional scenarios independently. Register
    them before reading the private reference, prices or consensus. Archive
    paths use the UTC registration date. Complete review the same UTC day.
-3. Inspect `requiresEvidence`, compare the implied economics with primary
+3. Collect the [management outlook](#management-outlook-after-registration).
+   Inspect `requiresEvidence`, compare the implied economics with primary
    sources, and revise the proposal and ticker scenarios if warranted.
    Run review against the final proposal. Missing evidence exits 1. Invalid
    inputs exit 2. Review the sources independently before accepting a pass.
@@ -636,6 +637,73 @@ across an already ended period requires fresh inputs.
   Substantiate the amount, direction and mechanism. Address outside-view
   probabilities, rate assumptions, any coverage gaps and subsequent changes.
   The CLI checks structure. The reviewer checks the factual support.
+
+### Management outlook after registration
+
+After freezing the independent forecast, have a separate reader inventory
+management's latest results release, earnings call including Q&A, and any
+multi-year targets still in effect. Check the inventory against the original
+passages for omissions, withdrawals and changes of basis. A complete JSON
+object cannot prove the reader found every claim.
+
+Add an `outlook` field to the private evidence file alongside the flagged
+keys. Use the ticker and UTC review date. Give each source its publication
+date (no later than the review), HTTPS deep link and passage locator.
+In this fictional example the model discounts an indication to allow for
+delayed shipments. The adjusted EPS ambition has no reliable GAAP bridge.
+
+```json
+{
+    "outlook": {
+        "symbol": "ABC",
+        "asOf": "2025-03-01",
+        "sources": [
+            { "source": "https://example.org/release", "date": "2025-02-10", "locator": "Outlook" },
+            { "source": "https://example.org/call", "date": "2025-02-11", "locator": "Q&A, p. 5" }
+        ],
+        "claims": [
+            {
+                "id": "chips",
+                "sourceIndex": 0,
+                "period": "FY2026",
+                "metric": "chip revenue",
+                "unit": "USD million",
+                "basis": "segment sales",
+                "kind": "indication",
+                "stated": 40,
+                "modeled": 35,
+                "rationale": "Customer testing pushes five million into FY2027."
+            },
+            {
+                "id": "eps",
+                "sourceIndex": 1,
+                "period": "FY2026",
+                "metric": "EPS",
+                "unit": "USD/share",
+                "basis": "adjusted",
+                "kind": "ambition",
+                "stated": 3,
+                "modeled": null,
+                "nonComparable": "Management did not disclose the stock compensation adjustment.",
+                "rationale": "The forecast retains diluted GAAP earnings per share."
+            }
+        ]
+    }
+}
+```
+
+Use a unique ID per claim, a zero-based `sourceIndex` and a `kind` of
+`guide`, `indication` or `ambition`. Record finite amounts in the same
+units and basis. Explain each difference on its merits. If no comparison
+is possible, set `modeled` to null and give a specific `nonComparable`
+explanation of at least six words. Omit that field for numeric comparisons.
+
+When no material targets apply, retain the dated sources, use `claims: []`
+and give an `outlook.noGuidanceReason` of at least six words grounded in
+those passages. Unavailable sources leave the review unresolved. Review
+reports missing coverage, source indices and claim IDs alongside other
+evidence gaps. Resolve them before freezing the review. Keep the original
+registration unchanged for scoring.
 
 ### Account-free sources
 

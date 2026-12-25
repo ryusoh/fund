@@ -85,6 +85,15 @@ Keep observations separate from confirmed consensus and record missing
 periods. Use an independent collector or a previously archived snapshot to
 avoid showing the forecast author any reference figures before freezing.
 
+After registration, have an independent reader check the latest results
+release, call including Q&A and still-current multi-year targets. Follow
+the guide's “Management outlook after registration” format for the private
+`evidence.outlook` inventory. Reconcile each guide, indication and ambition
+to the model on a consistent basis. Explain any disagreement or missing
+bridge. If no material claims apply, cite the passages supporting that
+conclusion. Check the inventory for omitted claims before accepting a pass.
+Keep the independent forecast frozen.
+
 After final edits, run `review` on the revised path and current scenarios.
 Require dated evidence for every flagged difference, both optimistic and
 pessimistic. Inspect source passages, reconcile GAAP to modeled EPS, and
