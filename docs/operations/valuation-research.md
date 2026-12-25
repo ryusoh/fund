@@ -906,3 +906,41 @@ legacy five-row DCF remains a fiscal-period diagnostic.
 - Supply `access` at the plan level and in each explicit year. Subtract `operating` and `restricted` reserves in USD from signed net cash. Include reserves only once. Positive excess receives `recovery` times the ratio of one plus `yield` to one plus `required`, compounded for `delay` years. Deficits are charged in full. Recovery is a fraction. Access affects valuation only, so cash remains available in the accounting roll-forward.
 - In validation supply two or more distinct `terminalPeers` with symbol, source, ISO `available`, `incrementalNOPAT`, `organicInvestment`, `acquisitionCost` and `roic`. Use matching periods and currency, remove acquired profit if its cost is excluded, and reconcile the denominator to organic investment plus acquisition cost. Investigate terminal returns outside the observed range.
 - Historical plans must use version 2 on their close date. Record `peerAvailable`, `priorAvailable` and `epsAvailable` alongside the existing vintage dates. Do not backfill today's plan into old quarters. Mark structurally unreported weak evidence with `undisclosed: true`. Structural gaps, missing research and model inconsistencies remain blocking.
+
+### Retrospective price replication for missing plan archives
+
+For December-year profitable USD operating companies without historical plans,
+leave `history` empty and optionally supply `reconstruction` in private validation.
+This tests discount curves against the same historical closes using a fixed
+operating rule. It cannot establish author forecasting skill. Never add these
+calculations to prospective registrations, outcome counts or blending weights.
+The diagnostic is labelled `retrospective`. All inputs enter the review digest.
+Keep the frozen holdout date, minimum four test quarters, flat-rate comparison,
+specialist holds and six independent reviews. Never switch methods after
+observing holdout fit.
+
+Use the [synthetic panel](../../tests/python/test_underwriting_replay.py)
+for the field layout. Record actual construction date in `builtOn`, method
+`annual-v1`, basis `USD-split-adjusted`, and contiguous `quarters` ending
+in the last completed calendar quarter before the as-of quarter. Freeze
+the sample window and source choices before scoring. Use original release
+dates and deep links on each input, including peers and historical rate
+pairs. Check filing timestamps, final trading days, stale quotes, share
+classes, split adjustments and survivorship independently. Dates alone
+cannot establish source authenticity. Exclude a panel with missing releases.
+
+Use preceding calendar-year first-filed sales, prior sales, operating income,
+depreciation, working capital cash use, net cash, shares, EPS and initial
+CapEx guidance. Keep the annual inputs identical within the year. Rates,
+betas, issuer capitalization, earnings and filings must precede each close.
+Use the quarter close only for scoring. The peer multiple times available
+TTM EPS and 20 times prior annual EPS provide separate controls.
+
+The [replay](../../scripts/analysis/underwriting_replay.py) holds margins
+constant and taxes operating earnings at 21%. Sales growth starts at the
+last annual rate bounded to 2.5–15% and fades to 2.5% over ten years.
+Year one subtracts guided investment and working capital after adding
+depreciation. Assume uniform accrual with elapsed cash retained. Subsequent
+reinvestment equals growth divided by incremental returns fading from
+20% to 12%. Beta and paired rates fade over seven and five years respectively.
+These are fixed comparison assumptions. Use the same flows at flat 10%.
