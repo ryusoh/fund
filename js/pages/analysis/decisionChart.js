@@ -438,6 +438,7 @@ function buildForwardCurvesAndRays({ todayPrice, futureYears, bandOpts, outcomes
         scenarioRays.push({
             id: outcome.id || String(outcome.name || 'scenario').toLowerCase(),
             name: outcome.name || outcome.id || 'Scenario',
+            branch: outcome.branch,
             prob: Number(outcome.prob ?? 0),
             totalReturnCagr: cagr,
             endValue,
@@ -513,7 +514,9 @@ function formatEdgePrice(usdValue) {
 }
 
 function formatEdgeLabel(ray) {
-    return formatEdgePrice(ray.endValue);
+    return (
+        (ray.branch ? (ray.branch === 'close' ? 'C ' : 'S ') : '') + formatEdgePrice(ray.endValue)
+    );
 }
 
 function packRightEdgeLabels(scenarioRays, yScale, plotTop, plotBottom) {
@@ -788,6 +791,14 @@ function findNearestPastPoint(pastPoints, pointerX) {
     return pastPoints[lo];
 }
 
+function outerRays(scenarioRays) {
+    const ordered = scenarioRays.some((ray) => ray.branch)
+        ? [...scenarioRays].sort((a, b) => b.endValue - a.endValue)
+        : null;
+    const bullRay = ordered ? ordered[0] : findScenarioRay(scenarioRays, 'bull');
+    const bearRay = ordered ? ordered[ordered.length - 1] : findScenarioRay(scenarioRays, 'bear');
+    return { bullRay, bearRay };
+}
 function findScenarioRay(rays, role) {
     return rays.find((ray) =>
         String(ray.id || ray.name || '')
@@ -858,6 +869,14 @@ export function resolveCrosshairHit(pointerX, geometry) {
         side: 'future',
         x: pointerX,
         yearsAhead,
+        events: geometry.scenarioRays
+            .filter((ray) => ray.branch)
+            .map((ray) => ({
+                id: ray.id,
+                name: ray.name,
+                prob: ray.prob,
+                value: geometry.todayPrice * (1 + ray.totalReturnCagr) ** yearsAhead,
+            })),
         bullValue: rayValue('bull'),
         baseValue: rayValue('base'),
         bearValue: rayValue('bear'),
@@ -1259,8 +1278,7 @@ function paintCurvesAndRays(ctx, geometry, colors) {
     const baseDarkBlue = baseBlueGradient[0];
     const baseLightBlue = colors.blue || baseBlueGradient[1];
 
-    const bullRay = findScenarioRay(scenarioRays, 'bull');
-    const bearRay = findScenarioRay(scenarioRays, 'bear');
+    const { bullRay, bearRay } = outerRays(scenarioRays);
     if (bullRay && bearRay && bullRay.points.length >= 2 && bearRay.points.length >= 2) {
         ctx.save();
         ctx.fillStyle =
@@ -1614,14 +1632,26 @@ function buildPastCrosshairSnapshot(crosshairHit, geometry, symbol, colors) {
     };
 }
 
-function buildFutureCrosshairSnapshot(crosshairHit, colors) {
-    const futureLabel = `+${crosshairHit.yearsAhead.toFixed(1)}Y${crosshairHit.hasDividends ? ' · TR' : ''}`;
-    const series = [];
-    const specs = [
+function crosshairScenarios(crosshairHit, colors) {
+    if (crosshairHit.events?.length) {
+        return crosshairHit.events.map((row) => [
+            row.id,
+            row.name + ' ' + Number((100 * row.prob).toFixed(1)) + '%',
+            row.id.startsWith('base') ? colors.blue || '#64b5f6' : colors.line || '#c9d1d9',
+            row.value,
+        ]);
+    }
+    return [
         ['bull', 'Bull', colors.line || '#c9d1d9', crosshairHit.bullValue],
         ['base', 'Base', colors.blue || '#64b5f6', crosshairHit.baseValue],
         ['bear', 'Bear', colors.line || '#c9d1d9', crosshairHit.bearValue],
     ];
+}
+
+function buildFutureCrosshairSnapshot(crosshairHit, colors) {
+    const futureLabel = `+${crosshairHit.yearsAhead.toFixed(1)}Y${crosshairHit.hasDividends ? ' · TR' : ''}`;
+    const series = [];
+    const specs = crosshairScenarios(crosshairHit, colors);
     for (const [key, label, color, value] of specs) {
         if (isFinitePositive(value)) {
             series.push({ key, label, color, formatted: formatPriceValue(value) });
@@ -1673,12 +1703,7 @@ function paintCrosshair(ctx, geometry, crosshairHit, colors) {
         const color = colors.line || '#c9d1d9';
         drawCrosshairPoint(ctx, cx, y, color);
     } else {
-        const rays = [
-            { val: crosshairHit.bullValue, color: colors.line || '#c9d1d9' },
-            { val: crosshairHit.baseValue, color: colors.blue || '#64b5f6' },
-            { val: crosshairHit.bearValue, color: colors.line || '#c9d1d9' },
-        ];
-        rays.forEach(({ val, color }) => {
+        crosshairScenarios(crosshairHit, colors).forEach(([, , color, val]) => {
             if (isFinitePositive(val)) {
                 drawCrosshairPoint(ctx, cx, clamp(yScale(val), plotTop, plotBottom), color);
             }

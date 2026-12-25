@@ -1,0 +1,218 @@
+{
+    "symbol": "MRVL",
+    "asOf": "2026-12-25",
+    "reviewBy": "2027-03-15",
+    "hold": "Quarterly validation pending",
+    "eps": 3.65,
+    "anchors": {
+        "bull": [
+            0.22,
+            0.550950017,
+            0.489476617,
+            19.244037
+        ],
+        "base": [
+            0.5,
+            0.439764125,
+            0.311143306,
+            16.271992
+        ],
+        "bear": [
+            0.28,
+            0.314106134,
+            -0.001461843,
+            12.893931
+        ]
+    },
+    "exits": {
+        "3": {
+            "elapsedYears": 3.107524452931956,
+            "outcomes": [
+                {
+                    "branch": "open",
+                    "case": "bear",
+                    "prob": 0.07,
+                    "value": 71.55940010232256
+                },
+                {
+                    "branch": "open",
+                    "case": "base",
+                    "prob": 0.125,
+                    "value": 243.08582724656898
+                },
+                {
+                    "branch": "open",
+                    "case": "bull",
+                    "prob": 0.055,
+                    "value": 488.9812360576032
+                },
+                {
+                    "branch": "close",
+                    "case": "bear",
+                    "prob": 0.21,
+                    "value": 67.05547904034523
+                },
+                {
+                    "branch": "close",
+                    "case": "base",
+                    "prob": 0.375,
+                    "value": 225.966200601057
+                },
+                {
+                    "branch": "close",
+                    "case": "bull",
+                    "prob": 0.165,
+                    "value": 451.25683043077845
+                }
+            ]
+        },
+        "4": {
+            "elapsedYears": 4.104122603475773,
+            "outcomes": [
+                {
+                    "branch": "open",
+                    "case": "bear",
+                    "prob": 0.07,
+                    "value": 78.86551795316743
+                },
+                {
+                    "branch": "open",
+                    "case": "base",
+                    "prob": 0.125,
+                    "value": 270.3685830496194
+                },
+                {
+                    "branch": "open",
+                    "case": "bull",
+                    "prob": 0.055,
+                    "value": 545.3071903361212
+                },
+                {
+                    "branch": "close",
+                    "case": "bear",
+                    "prob": 0.21,
+                    "value": 74.04329318267075
+                },
+                {
+                    "branch": "close",
+                    "case": "base",
+                    "prob": 0.375,
+                    "value": 251.35716905711547
+                },
+                {
+                    "branch": "close",
+                    "case": "bull",
+                    "prob": 0.165,
+                    "value": 503.26053689332724
+                }
+            ]
+        },
+        "5": {
+            "elapsedYears": 5.10072075401959,
+            "outcomes": [
+                {
+                    "branch": "open",
+                    "case": "bear",
+                    "prob": 0.07,
+                    "value": 86.27586504928662
+                },
+                {
+                    "branch": "open",
+                    "case": "base",
+                    "prob": 0.125,
+                    "value": 298.38382260442364
+                },
+                {
+                    "branch": "open",
+                    "case": "bull",
+                    "prob": 0.055,
+                    "value": 603.5759805205912
+                },
+                {
+                    "branch": "close",
+                    "case": "bear",
+                    "prob": 0.21,
+                    "value": 81.13361861099386
+                },
+                {
+                    "branch": "close",
+                    "case": "base",
+                    "prob": 0.375,
+                    "value": 277.4166646423816
+                },
+                {
+                    "branch": "close",
+                    "case": "bull",
+                    "prob": 0.165,
+                    "value": 557.0706674321802
+                }
+            ]
+        },
+        "7": {
+            "elapsedYears": 7.093917055107223,
+            "outcomes": [
+                {
+                    "branch": "open",
+                    "case": "bear",
+                    "prob": 0.07,
+                    "value": 101.41207907616362
+                },
+                {
+                    "branch": "open",
+                    "case": "base",
+                    "prob": 0.125,
+                    "value": 356.8475567855539
+                },
+                {
+                    "branch": "open",
+                    "case": "bull",
+                    "prob": 0.055,
+                    "value": 726.730916239195
+                },
+                {
+                    "branch": "close",
+                    "case": "bear",
+                    "prob": 0.21,
+                    "value": 95.62874260813581
+                },
+                {
+                    "branch": "close",
+                    "case": "base",
+                    "prob": 0.375,
+                    "value": 331.7711491843341
+                },
+                {
+                    "branch": "close",
+                    "case": "bull",
+                    "prob": 0.165,
+                    "value": 670.8428987449093
+                }
+            ]
+        }
+    },
+    "originalAnchors": {
+        "bull": [
+            0.2,
+            0.65,
+            0.45,
+            30.0
+        ],
+        "base": [
+            0.55,
+            0.540849258804,
+            0.18,
+            22.0
+        ],
+        "bear": [
+            0.25,
+            0.35,
+            -0.05,
+            14.0
+        ]
+    },
+    "distribution": {
+        "date": "2027-01-08",
+        "amount": 0.06
+    },
+    "closeProbability": 0.75
+}

@@ -390,7 +390,11 @@ describe('analysis lab 2-view controller (WO5)', () => {
     let mockWhenReady;
     let mockSelectedCurrency;
 
-    async function setupLab({ realTimeData = null, hostname = 'localhost' } = {}) {
+    async function setupLab({
+        realTimeData = null,
+        hostname = 'localhost',
+        eventTicker = false,
+    } = {}) {
         jest.resetModules();
         mockSelectedCurrency = 'USD';
         mockFetchRealTimeData = jest.fn(async () => realTimeData);
@@ -425,6 +429,47 @@ describe('analysis lab 2-view controller (WO5)', () => {
         const holdingsPayload = cloneJson(FIXTURE_HOLDINGS);
         const flagsPayload = cloneJson(FIXTURE_FLAGS);
 
+        const scenarios = ['bear', 'base', 'bull'].map((id, i) => ({
+            id,
+            name: id,
+            prob: [0.25, 0.5, 0.25][i],
+            growth: { nearTermYears: 2, nearTermCagr: 0.1, epsCagr: 0.1 },
+            valuation: { exitPe: 15 },
+        }));
+        const eventCfg = makeFixtureConfig({
+            symbol: 'MRVL',
+            name: 'Test',
+            price: 100,
+            eps: 3,
+            dividendYield: 5,
+            volatility: 0.5,
+            scenarios,
+        });
+        if (eventTicker) {
+            indexPayload.tickers.push({ symbol: 'MRVL', path: '../data/analysis/MRVL.json' });
+        }
+        const eventData = {
+            symbol: 'MRVL',
+            eps: 3,
+            asOf: '2026-11-25',
+            reviewBy: '2027-02-01',
+            distribution: { date: '2027-01-08', amount: 0.06 },
+            closeProbability: 0.75,
+            anchors: Object.fromEntries(scenarios.map((x) => [x.id, [x.prob, 0.1, 0.1, 15]])),
+            exits: {
+                5: {
+                    elapsedYears: 5.1,
+                    outcomes: ['open', 'close'].flatMap((branch, j) =>
+                        scenarios.map((x, i) => ({
+                            branch,
+                            case: x.id,
+                            prob: x.prob * (j ? 0.75 : 0.25),
+                            value: (i + 1) * 100 - j * 20,
+                        }))
+                    ),
+                },
+            },
+        };
         global.fetch = /** @type {any} */ (
             jest.fn(async (urlStr) => {
                 const url = String(urlStr);
@@ -437,9 +482,12 @@ describe('analysis lab 2-view controller (WO5)', () => {
                 if (url.includes('event_flags.json')) {
                     return { ok: true, json: async () => cloneJson(flagsPayload) };
                 }
+                if (url.includes('/events/MRVL.json')) {
+                    return { ok: true, json: async () => eventData };
+                }
                 for (const entry of indexPayload.tickers) {
                     const sym = entry.symbol;
-                    const cfg = FIXTURE_CONFIGS[sym];
+                    const cfg = sym === 'MRVL' ? eventCfg : FIXTURE_CONFIGS[sym];
                     if (url.includes(`${sym}.history.json`)) {
                         return {
                             ok: true,
@@ -474,6 +522,82 @@ describe('analysis lab 2-view controller (WO5)', () => {
     afterEach(() => {
         jest.clearAllMocks();
         document.body.innerHTML = '';
+    });
+
+    it('shows both dated acquisition paths and holds sizing through chart and board', async () => {
+        const { root } = await setupLab({ eventTicker: true });
+        const cfg = lab.__analysisLabTesting.state.configs.find((c) => c.symbol === 'MRVL');
+        const m = cfg.metrics;
+        expect(m.outcomes).toHaveLength(6);
+        expect(m.horizon).toBe(5.1);
+        expect(m.expectedTerminalTotalValue).toBeCloseTo(185, 8);
+        expect(m.expectedCagr).toBeCloseTo(1.85 ** (1 / 5.1) - 1, 8);
+        expect(m.entryPriceForTarget).toBeCloseTo(185 / 1.12 ** 5.1, 8);
+        expect(m.geometricCagr).toBeLessThan(m.expectedCagr);
+        expect(m.kellyReturns).toHaveLength(6);
+        expect(m.scaledKelly).toBeNull();
+        expect(cfg.decision.targetWeight).toBeNull();
+        expect(root.textContent).toContain('Research hold');
+        expect(root.textContent).toContain('75% close');
+        const { computeMetrics, buildDecisionSnapshot } =
+            await import('../../../../js/pages/analysis/decision.js');
+        const snapshot = buildDecisionSnapshot(cfg, cfg.decision, m);
+        expect(snapshot.text).toContain('Standalone base 12.5%');
+        expect(snapshot.text).toContain('Close base 37.5%');
+        const chart = await import('../../../../js/pages/analysis/decisionChart.js');
+        const payload = {
+            config: cfg,
+            history: cfg.history,
+            decision: cfg.decision,
+            metrics: m,
+            horizonMode: 'full',
+            width: 672,
+            height: 192,
+        };
+        const geo = chart.buildDecisionChartGeometry(payload);
+        expect(geo.scenarioRays).toHaveLength(6);
+        const hit = chart.resolveCrosshairHit(geo.plotRight, geo);
+        expect(
+            chart
+                .buildValuationCrosshairSnapshot(hit, geo, cfg)
+                .series.slice(0, 6)
+                .map((row) => row.label)
+        ).toContain('Close base 37.5%');
+        const jan = computeMetrics({ ...cfg, priceAsOf: '2027-01-08' });
+        expect(jan.horizon).toBeCloseTo(5.1 - 44 / 365.2425, 9);
+        expect(jan.expectedTerminalTotalValue).toBeCloseTo(184.94, 9);
+        cfg.market.price = 200;
+        expect(computeMetrics(cfg).expectedMultiple).toBeCloseTo(0.925);
+        for (const change of [
+            (x) => {
+                x.eventForecast.closeProbability = 0.6;
+            },
+            (x) => {
+                x.eventForecast.distribution = null;
+            },
+            (x) => {
+                x.eventForecast = null;
+            },
+            (x) => {
+                x.eventForecast.exits[5].outcomes.pop();
+            },
+            (x) => {
+                x.scenarios[1].prob = 0.6;
+            },
+            (x) => {
+                x.eventForecast.exits[5].outcomes[0].value = -1;
+            },
+            (x) => {
+                x.eventForecast.exits[5].outcomes[0].branch = 'close';
+            },
+            (x) => {
+                x.priceAsOf = '2027-03-01';
+            },
+        ]) {
+            const bad = cloneJson(cfg);
+            change(bad);
+            expect(computeMetrics(bad).expectedCagr).toBeNull();
+        }
     });
 
     it('renders sorted 6-row Decision Board + residual target cash footer and returns null active config on board', async () => {

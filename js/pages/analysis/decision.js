@@ -1,3 +1,4 @@
+import { eventView } from './eventModel.js';
 import { computeBrierScore } from './bayes.js';
 
 /** @typedef {import('@js/types/data-contracts').AnalysisTickerPayload} AnalysisTickerPayload */
@@ -729,6 +730,18 @@ export function computeMetrics(config) {
         return buildEmptyMetrics(baseMeta, []);
     }
 
+    if ('eventForecast' in config) {
+        const view = eventView(config, activeScenarios, baseMeta);
+        if (!view) {
+            return { ...buildEmptyMetrics(baseMeta, []), eventHold: 'Event forecast unavailable' };
+        }
+        return summarizeMetrics(
+            { ...baseMeta, horizon: view.horizon },
+            view.outcomes,
+            preferences,
+            view.hold
+        );
+    }
     const market = getObjectField(config, 'market');
     const dilutionRate = pickFiniteNumber([preferences.dilutionRate], 0);
     const cashHaircut = pickFiniteNumber([preferences.cashHaircut], 0);
@@ -745,6 +758,19 @@ export function computeMetrics(config) {
             cashHaircut,
         })
     );
+    return summarizeMetrics(baseMeta, outcomes, preferences, null);
+}
+
+function summarizeMetrics(baseMeta, outcomes, preferences, eventHold) {
+    const {
+        price,
+        horizon: safeHorizon,
+        benchmark,
+        volatility,
+        riskFreeRate,
+        kellyScale,
+        targetCagr,
+    } = baseMeta;
     const agg = aggregateOutcomes(outcomes);
     if (!agg) {
         return buildEmptyMetrics(baseMeta, outcomes);
@@ -784,10 +810,11 @@ export function computeMetrics(config) {
         expectedCagr,
         geometricCagr,
         edge: expectedCagr - benchmark,
-        fullKelly,
-        scaledKelly,
-        brbKelly,
-        brbDrawdownBound,
+        eventHold,
+        fullKelly: eventHold ? null : fullKelly,
+        scaledKelly: eventHold ? null : scaledKelly,
+        brbKelly: eventHold ? null : brbKelly,
+        brbDrawdownBound: eventHold ? null : brbDrawdownBound,
         scenarioVolatility,
         residualVolatility,
         kellyReturns,
@@ -1250,6 +1277,24 @@ function summarizeScenarioSplit(scenarios, allRetired) {
     return active.map((s) => Math.round((toFiniteNumber(s.prob) ?? 0) * 100)).join('/');
 }
 
+function describeSplit(metrics, gate1, scenarios) {
+    return metrics?.eventHold && !gate1.allScenariosRetired
+        ? eventSplit(metrics.outcomes)
+        : summarizeScenarioSplit(scenarios, gate1.allScenariosRetired);
+}
+function sizingWarning(metrics) {
+    return metrics?.eventHold || 'KELLY UNAVAILABLE';
+}
+function eventSplit(outcomes) {
+    if (!outcomes?.length) {
+        return 'No forecast';
+    }
+    const close = outcomes
+        .filter((row) => row.branch === 'close')
+        .reduce((sum, row) => sum + row.prob, 0);
+    return (100 * close).toFixed(1).replace(/\.0$/, '') + '% close';
+}
+
 function resolveBandInputs(config, metrics) {
     const prefs = getPreferences(config);
     const m = metrics && typeof metrics === 'object' ? metrics : {};
@@ -1353,7 +1398,7 @@ export function evaluateTickerDecision(
     const constraints = getObjectField(getObjectField(config, 'position'), 'constraints');
     const maxWeight = pickFiniteNumber([constraints.maxWeight], 0.3);
     const safeMaxWeight = maxWeight >= 0 ? maxWeight : 0.3;
-    const scenarioSplit = summarizeScenarioSplit(scenarios, gate1.allScenariosRetired);
+    const scenarioSplit = describeSplit(metrics, gate1, scenarios);
     const confidencePct =
         flagState.confidence !== null ? Math.round(flagState.confidence * 100) : null;
     const symbol = config && config.symbol ? config.symbol : '';
@@ -1400,7 +1445,7 @@ export function evaluateTickerDecision(
     });
 
     const tickerWarnings = gate3.kellyUnavailable
-        ? [...flagState.tickerWarnings, 'KELLY UNAVAILABLE']
+        ? [...flagState.tickerWarnings, sizingWarning(metrics)]
         : [...flagState.tickerWarnings];
     const hasTickerFlag = tickerWarnings.length > 0;
 
@@ -1456,6 +1501,9 @@ function defaultFormatPrice(value) {
 }
 
 function shortOutcomeLabel(out) {
+    if (out.branch) {
+        return out.name;
+    }
     const raw = String(out?.name || out?.id || 'Case').trim();
     return raw.split(/[\s–-]+/)[0] || 'Case';
 }
@@ -1480,7 +1528,9 @@ function formatSnapshotScenarios(metrics, dec, formatPrice) {
         return '';
     }
     const items = outcomes.map((out) => {
-        const probPct = isFiniteNumber(out?.prob) ? `${Math.round(out.prob * 100)}%` : '';
+        const probPct = isFiniteNumber(out?.prob)
+            ? `${Number((out.prob * 100).toFixed(out.branch ? 1 : 0))}%`
+            : '';
         const range = formatOutcomeRange(out, formatPrice);
         return `${shortOutcomeLabel(out)} ${probPct} ${range}`.trim();
     });
@@ -1636,7 +1686,7 @@ function formatSnapshotText(
     );
     const qualityLine = qualitySummary ? `Quality: ${qualitySummary}` : '';
     const refLine = latestArtifactPath ? `Ref: ${latestArtifactPath}` : '';
-    return [headline, gateLine, scenariosLine, sizingLine, qualityLine, refLine]
+    return [headline, gateLine, metrics.eventHold, scenariosLine, sizingLine, qualityLine, refLine]
         .filter(Boolean)
         .join('\n');
 }
