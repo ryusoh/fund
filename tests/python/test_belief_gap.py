@@ -303,6 +303,32 @@ def test_hygiene_flags_and_eig_sensitivities() -> None:
     assert math.isclose(drv[0]["revenueShare"], 0.70, rel_tol=1e-6)
 
 
+@pytest.mark.parametrize("first", [4.0, 9.0])
+def test_first_year_eps_changes_timing_only(first: float) -> None:
+    growth = dict(epsCagr=0.10, nearTermYears=2.0, nearTermCagr=0.20)
+    anchored = dict(growth, firstYearEps=first)
+    project = belief_gap.resolve_scenario_eps_at_time
+    assert project(5.0, anchored, 0, 5) == 5.0
+    assert project(5.0, anchored, 0.5, 5) == pytest.approx(math.sqrt(5 * first))
+    assert project(5.0, anchored, 1, 5) == pytest.approx(first)
+    assert project(5.0, anchored, 1.5, 5) == pytest.approx(math.sqrt(first * 7.2))
+    assert project(5.0, anchored, 1, 5, dg=0.06) == pytest.approx(first * 1.05)
+    for elapsed in (2, 3, 5):
+        for shock in (-0.01, 0.0, 0.01):
+            assert project(5.0, anchored, elapsed, 5, dg=shock) == project(
+                5.0, growth, elapsed, 5, dg=shock
+            )
+
+
+def test_first_year_driver_uses_anchored_earnings() -> None:
+    cfg = _make_config(horizon=5, with_drivers=True)
+    base = cfg["scenarios"][1]
+    base["growth"].update(nearTermYears=2.0, nearTermCagr=0.20, firstYearEps=7.5)
+    base["drivers"].update(horizonYears=1.0, derivedEps=7.5)
+    result = belief_gap.analyze_ticker_gap("TST", {"TST": cfg}, {}, {}, as_of=date(2026, 11, 29))
+    assert "DRIVER_SCENARIO_DRIFT" not in {f["code"] for f in result["hygieneFlags"]}
+
+
 def test_driver_drift_uses_explicit_horizon_and_two_stage_growth() -> None:
     cfg = _make_config(horizon=7, with_drivers=True)
     base = cfg["scenarios"][1]

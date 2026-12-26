@@ -108,7 +108,12 @@ def _proposal(cfg: Row, base: Row, now: datetime) -> Row:
         if _is_retired_scenario(scenario):
             continue
         p = _number(scenario.get("prob"))
-        projected = resolve_scenario_eps_at_time(base["v"], scenario.get("growth"), 0.25, horizon)
+        # First-filed diluted EPS can differ from the basis of absolute model forecasts.
+        growth = scenario.get("growth")
+        if not isinstance(growth, dict):
+            raise ValueError("invalid scenario")
+        rates = {k: growth.get(k) for k in ("epsCagr", "nearTermCagr", "nearTermYears")}
+        projected = resolve_scenario_eps_at_time(base["v"], rates, 0.25, horizon)
         if p is None or not 0 <= p <= 1 or projected is None:
             raise ValueError("invalid scenario")
         paths.append(

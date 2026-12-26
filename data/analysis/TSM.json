@@ -138,7 +138,8 @@
                 "epsCagrSigma": 0.05,
                 "nearTermCagr": 0.24,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.07
+                "nearTermCagrSigma": 0.07,
+                "firstYearEps": 23.42
             },
             "valuation": {
                 "exitPe": 23.0,
@@ -156,7 +157,8 @@
                 "epsCagrSigma": 0.04,
                 "nearTermCagr": 0.163501,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.06
+                "nearTermCagrSigma": 0.06,
+                "firstYearEps": 20.69
             },
             "valuation": {
                 "exitPe": 18.0,
@@ -351,7 +353,7 @@
             "FY2026 CapEx guidance of US$60-64bn and the disclosed Texas 2nm investment create material utilization, depreciation, FCF-conversion, and incremental-ROIC risk if demand normalizes [Q3 2026 transcript; 2026-12-17 6-K].",
             "Two customers represented 19% and 17% of FY2025 revenue, while North American customers represented 75%, creating concentration and bargaining-power exposure [FY2025 20-F].",
             "Overseas-fab gross-margin dilution is expected to widen to 3-4 percentage points in the next few years, while initial N2 ramp also dilutes margin [Q3 2026 official transcript].",
-            "Current AI/HPC strength and management's customer discussions do not guarantee five-year utilization, pricing, or cash returns; Base therefore fades after reaching FY2027 consensus rather than extrapolating the current ramp.",
+            "Current AI/HPC strength and management's customer discussions do not guarantee five-year utilization, pricing, or cash returns. Base assumes $20.69 per ADS in FY2027, below the $23.42 vendor estimate.",
             "Severe supply interruption, export restrictions, competitor execution, and customer in-sourcing remain material risks outside or beyond the ordinary Bear path [FY2025 20-F risk factors]."
         ],
         "open_questions": [
@@ -513,15 +515,15 @@
         },
         {
             "id": "checkpoint:TSM:fy2027:base",
-            "claim": "FY2027 EPS >= 19.94 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 20.69 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.94,
+            "modeled_value": 20.69,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
-            "registered_date": "2026-12-24"
+            "notes": "Reforecast from FY27 per ADS EPS. Use $219B sales at 49% net in Base. Test the vendor estimate in Bull only pending fiscal period and ADS basis confirmation. Preserve FY28 targets.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:TSM:fy2028:base",
@@ -573,15 +575,15 @@
         },
         {
             "id": "checkpoint:TSM:fy2027:bull",
-            "claim": "FY2027 EPS >= 21.25 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 23.42 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 21.25,
+            "modeled_value": 23.42,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
-            "registered_date": "2026-12-24"
+            "notes": "Reforecast from FY27 per ADS EPS. Use $219B sales at 49% net in Base. Test the vendor estimate in Bull only pending fiscal period and ADS basis confirmation. Preserve FY28 targets.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:TSM:fy2028:bull",
@@ -682,6 +684,22 @@
                 "durable_ai_ramp_capital_efficiency": 0.25,
                 "process_ramp_then_normalization": 0.5,
                 "capacity_digestion_margin_reversion": 0.25
+            },
+            "review_date": "2027-01-22",
+            "artifact_path": "docs/thesis/TSM.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Use $219B sales at 49% net in Base. Test the vendor estimate in Bull only pending fiscal period and ADS basis confirmation. Preserve FY28 targets.",
+            "alternatives_rejected": [
+                "Applying the first-year growth rate again would change the existing second-year earnings target."
+            ],
+            "expected_outcomes": {
+                "bull": 0.25,
+                "base": 0.5,
+                "bear": 0.25
             },
             "review_date": "2027-01-22",
             "artifact_path": "docs/thesis/TSM.md"
@@ -837,7 +855,8 @@
                             "epsCagrSigma": 0.05,
                             "nearTermCagr": 0.24,
                             "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.07
+                            "nearTermCagrSigma": 0.07,
+                            "firstYearEps": 23.42
                         },
                         "valuation": {
                             "exitPe": 23.0,
@@ -852,7 +871,8 @@
                             "epsCagrSigma": 0.04,
                             "nearTermCagr": 0.163501,
                             "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.06
+                            "nearTermCagrSigma": 0.06,
+                            "firstYearEps": 20.69
                         },
                         "valuation": {
                             "exitPe": 18.0,

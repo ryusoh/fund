@@ -247,6 +247,10 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-26 – First-year earnings checkpoints
+
+Use the FY28 operating build below. Base sales of $580B yield $12.66 per share. At approximately $741B of pre-leasing sales, Bull earns $16.62 using the same 72% gross margin, $47B of expenses, 18% tax and 24B shares. The faster path assumes timely acceptance and recognition. FY29 earnings stay at $15.50 and $18.00, leaving only about 8% second-year growth in Bull.
+
 #### 2026-12-26 – Who earns the savings from specialist models?
 
 **Base case unchanged.** [Mistral](https://mistral.ai/news/mistral-ai-and-nvidia-partner-to-accelerate-open-frontier-models/) plans to co-develop the base model. [Perplexity](https://blogs.nvidia.com/blog/perplexity-computer-accelerated-computing-productivity/) already routes searches across models including Nemotron. [Cognition joined the coalition](https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries), but [SWE-2.1](https://cognition.com/blog/swe-2-1) uses Kimi K3 and offers a Cerebras option. Each partner can choose its model and hardware separately. NVIDIA’s robotics, driving and biology releases show breadth. Leadership in each field remains an open question.

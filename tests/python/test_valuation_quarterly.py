@@ -69,6 +69,19 @@ def test_diluted_first_filing_and_ambiguous_facts():
     assert not q._series("ABC", facts(FY | {"form": "10-Q"}), NOW.date())
 
 
+def test_reported_eps_calibration_uses_rates_only():
+    growth = dict(epsCagr=0.31, nearTermYears=2, nearTermCagr=0.44, firstYearEps=4.33)
+    cfg = {
+        "model": {"preferences": {"horizon": 5, "overrides": {"eps": 3.65}}},
+        "scenarios": [{"id": "base", "prob": 1.0, "growth": growth}],
+    }
+    proposed = q._proposal(cfg, series()[0] | {"v": 1.60}, NOW)
+    assert proposed["scenario"] == pytest.approx(1.60 * 1.44**0.25)
+    assert growth["firstYearEps"] == 4.33
+    with pytest.raises(ValueError, match="invalid scenario"):
+        q._proposal(cfg | {"scenarios": [{"prob": 1.0}]}, series()[0], NOW)
+
+
 def test_freeze_growth_and_score_next_quarter_only(tmp_path):
     cfg = {"ABC": CFG}
     first = q._advance(tmp_path, cfg, {"ABC": series()}, NOW)

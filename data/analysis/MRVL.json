@@ -160,7 +160,8 @@
                 "epsCagrSigma": 0.07,
                 "nearTermCagr": 0.550950017,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.1
+                "nearTermCagrSigma": 0.1,
+                "firstYearEps": 4.42
             },
             "valuation": {
                 "exitPe": 19.244037,
@@ -269,7 +270,8 @@
                 "epsCagrSigma": 0.07,
                 "nearTermCagr": 0.439764125,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.1
+                "nearTermCagrSigma": 0.1,
+                "firstYearEps": 4.33
             },
             "valuation": {
                 "exitPe": 16.271992,
@@ -378,7 +380,8 @@
                 "epsCagrSigma": 0.07,
                 "nearTermCagr": 0.314106134,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.1
+                "nearTermCagrSigma": 0.1,
+                "firstYearEps": 4.24
             },
             "valuation": {
                 "exitPe": 12.893931,
@@ -662,15 +665,15 @@
         },
         {
             "id": "checkpoint:MRVL:fy2027:base",
-            "claim": "FY2027 EPS >= 5.26 (base-path checkpoint)",
-            "target_date": "2027-12-31",
+            "claim": "FY2027 EPS >= 4.33 (base-path checkpoint)",
+            "target_date": "2027-03-31",
             "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 5.26,
+            "modeled_value": 4.33,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
-            "registered_date": "2026-12-25"
+            "notes": "Reforecast from FY27 adjusted EPS. Replace the implied fourth quarter with the guidance range on the existing nine-month adjusted basis. Preserve FY28, all conditional transaction payoffs and the sizing hold.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:MRVL:fy2028:base",
@@ -722,15 +725,15 @@
         },
         {
             "id": "checkpoint:MRVL:fy2027:bull",
-            "claim": "FY2027 EPS >= 5.66 (bull-path checkpoint)",
-            "target_date": "2027-12-31",
+            "claim": "FY2027 EPS >= 4.42 (bull-path checkpoint)",
+            "target_date": "2027-03-31",
             "probability": 0.22,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 5.66,
+            "modeled_value": 4.42,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
-            "registered_date": "2026-12-25"
+            "notes": "Reforecast from FY27 adjusted EPS. Replace the implied fourth quarter with the guidance range on the existing nine-month adjusted basis. Preserve FY28, all conditional transaction payoffs and the sizing hold.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:MRVL:fy2028:bull",
@@ -816,6 +819,22 @@
             "reanchor": true,
             "situation": "Rebuild the three operating regimes with close and standalone branches. Use 75% eventual completion, 458M incremental equivalents and cash-derived equity. Keep $3.65 trailing adjusted EPS and reconcile FY28 and FY31, with FY27 smoothed. Research hold pending historical validation and cross-checks. No position or policy change. Use the January 2032 payoff at 5.101 years with explicit noncash consideration and discounted cash access. No incremental CPO win in Base.",
             "review_date": "2027-03-15"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Replace the implied fourth quarter with the guidance range on the existing nine-month adjusted basis. Preserve FY28, all conditional transaction payoffs and the sizing hold.",
+            "alternatives_rejected": [
+                "Applying the first-year growth rate again would change the existing second-year earnings target."
+            ],
+            "expected_outcomes": {
+                "bull": 0.22,
+                "base": 0.5,
+                "bear": 0.28
+            },
+            "review_date": "2027-03-15",
+            "artifact_path": "docs/thesis/MRVL.md"
         }
     ],
     "guidance_history": [

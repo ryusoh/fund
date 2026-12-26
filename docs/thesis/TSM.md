@@ -251,7 +251,7 @@ USD billions except percentages and diluted USD per ADS. FY2026 is an estimate a
 
 #### 4.3.3 Why these numbers are reasonable
 
-- The two stages reproduce 2028 and 2031 operating earnings. Smoothing understates 2027 by $0.75. Cash conversion recovers with slower reinvestment.
+- The model uses the 2027 operating estimate and preserves the 2028 and 2031 earnings targets. Cash conversion recovers with slower reinvestment.
 
 #### 4.3.4 Evidence & supporting material (Base)
 
@@ -361,6 +361,10 @@ Detailed evidence is maintained in `data/analysis/TSM.evidence.jsonl`; the initi
 - Initial deep-research dossier: `docs/research/tickers/tsm-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-26 – First-year earnings checkpoints
+
+The FY27 base checkpoint uses $219B of sales at 49% net divided by 5.18612B ADS equivalents, or $20.69. Use the $23.42 analyst estimate as an upside test pending confirmation of the fiscal period and earnings basis. At the same margin that requires about $248B in sales. Both paths include the N2 ramp and return to $23.20 and $26.35 in FY28.
 
 #### 2026-12-25 – Research hold on sizing
 

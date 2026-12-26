@@ -263,3 +263,18 @@ def test_two_stage_annual_and_quarterly_checkpoints() -> None:
     assert q_by_id["checkpoint:GROW:q1fy2026:base"]["modeled_value"] == pytest.approx(
         round(4.0 * (1.3**0.25), 2)
     )
+
+    # Move earnings forward within stage one without compounding the same gain twice.
+    anchored = json.loads(json.dumps(cfg))
+    anchored["scenarios"][1]["growth"]["firstYearEps"] = 6.0
+    updated = build_checkpoints(anchored, date(2026, 1, 1))
+    for row in updated:
+        if row["id"] == "checkpoint:GROW:fy2027:base":
+            assert row["modeled_value"] == 6.0
+        else:
+            assert row == by_id[row["id"]]
+    quarters = build_quarterly_checkpoints(anchored, date(2026, 1, 1), quarters=8)
+    base = [q["modeled_value"] for q in quarters if q["id"].endswith(":base")]
+    assert base[3] == 6.0
+    assert base[5] == round((6.0 * 6.76) ** 0.5, 2)
+    assert base[7] == 6.76

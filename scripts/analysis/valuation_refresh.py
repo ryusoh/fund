@@ -108,6 +108,7 @@ def _review_drivers(cfg: Row, today: date) -> None:
         if (
             set(s) - {"id", "name", "notes", "macroState", "prob", "growth", "valuation", "drivers"}
             or set(s["growth"])
+            - {"firstYearEps"}
             - {"nearTermYears", "nearTermCagr", "nearTermCagrSigma", "epsCagr", "epsCagrSigma"}
             or set(s["valuation"]) - {"exitPe", "exitPeSigma"}
         ):

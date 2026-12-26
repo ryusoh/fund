@@ -98,6 +98,7 @@ export interface AnalysisScenario {
     growth: {
         epsCagr: number;
         epsCagrSigma?: number | null;
+        firstYearEps?: number;
         nearTermCagr?: number | null;
         nearTermYears?: number | null;
         nearTermCagrSigma?: number | null;

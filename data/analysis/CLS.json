@@ -160,7 +160,8 @@
                 "epsCagrSigma": 0.08,
                 "nearTermCagr": 0.78,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.1
+                "nearTermCagrSigma": 0.1,
+                "firstYearEps": 20.55
             },
             "valuation": {
                 "exitPe": 20.0,
@@ -178,7 +179,8 @@
                 "epsCagrSigma": 0.06,
                 "nearTermCagr": 0.601554,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.08
+                "nearTermCagrSigma": 0.08,
+                "firstYearEps": 20.05
             },
             "valuation": {
                 "exitPe": 14.0,
@@ -554,15 +556,15 @@
         },
         {
             "id": "checkpoint:CLS:fy2027:base",
-            "claim": "FY2027 EPS >= 16.58 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 20.05 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 16.58,
+            "modeled_value": 20.05,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
-            "registered_date": "2026-12-24"
+            "notes": "Reforecast from FY27 after stock compensation EPS. Use the FY27 operating build in Base and the adjusted outlook in Bull, each less $0.95 for stock compensation. Preserve FY28 earnings and the subsequent fade.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:CLS:fy2028:base",
@@ -614,15 +616,15 @@
         },
         {
             "id": "checkpoint:CLS:fy2027:bull",
-            "claim": "FY2027 EPS >= 18.42 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 20.55 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 18.42,
+            "modeled_value": 20.55,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
-            "registered_date": "2026-12-24"
+            "notes": "Reforecast from FY27 after stock compensation EPS. Use the FY27 operating build in Base and the adjusted outlook in Bull, each less $0.95 for stock compensation. Preserve FY28 earnings and the subsequent fade.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:CLS:fy2028:bull",
@@ -778,6 +780,22 @@
                 "utilization_recovery": 0.55,
                 "allocation_loss": 0.25,
                 "design_wins": 0.2
+            },
+            "review_date": "2027-01-28",
+            "artifact_path": "docs/thesis/CLS.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Use the FY27 operating build in Base and the adjusted outlook in Bull, each less $0.95 for stock compensation. Preserve FY28 earnings and the subsequent fade.",
+            "alternatives_rejected": [
+                "Applying the first-year growth rate again would change the existing second-year earnings target."
+            ],
+            "expected_outcomes": {
+                "bull": 0.2,
+                "base": 0.55,
+                "bear": 0.25
             },
             "review_date": "2027-01-28",
             "artifact_path": "docs/thesis/CLS.md"
@@ -972,7 +990,8 @@
                             "epsCagrSigma": 0.08,
                             "nearTermCagr": 0.78,
                             "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.1
+                            "nearTermCagrSigma": 0.1,
+                            "firstYearEps": 20.55
                         },
                         "valuation": {
                             "exitPe": 20.0,
@@ -987,7 +1006,8 @@
                             "epsCagrSigma": 0.06,
                             "nearTermCagr": 0.601554,
                             "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.08
+                            "nearTermCagrSigma": 0.08,
+                            "firstYearEps": 20.05
                         },
                         "valuation": {
                             "exitPe": 14.0,
@@ -1032,7 +1052,8 @@
                             "epsCagrSigma": 0.08,
                             "nearTermCagr": 0.78,
                             "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.1
+                            "nearTermCagrSigma": 0.1,
+                            "firstYearEps": 20.55
                         },
                         "valuation": {
                             "exitPe": 20.0,
@@ -1047,7 +1068,8 @@
                             "epsCagrSigma": 0.06,
                             "nearTermCagr": 0.601554,
                             "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.08
+                            "nearTermCagrSigma": 0.08,
+                            "firstYearEps": 20.05
                         },
                         "valuation": {
                             "exitPe": 14.0,

@@ -372,6 +372,11 @@
                     "properties": {
                         "epsCagr": { "type": "number" },
                         "epsCagrSigma": { "type": ["number", "null"] },
+                        "firstYearEps": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "description": "First fiscal year EPS within a multi-year growth stage, on the same basis as starting EPS. Changes interim checkpoints only."
+                        },
                         "nearTermCagr": { "type": ["number", "null"] },
                         "nearTermYears": { "type": ["number", "null"] },
                         "nearTermCagrSigma": { "type": ["number", "null"] }

@@ -368,6 +368,10 @@ Detailed evidence is maintained in `data/analysis/MRVL.evidence.jsonl`; the init
 
 ### 8.2 High-level update entries (reverse chronological)
 
+#### 2026-12-26 – First-year earnings checkpoints
+
+Nine months of adjusted EPS of $2.86 plus Q4 guidance of $1.47 ± $0.09 gives $4.24, $4.33 and $4.42 in Bear, Base and Bull. The independent $4.02 cost build remains a downside comparison. Base needs about 75% growth from $4.33 to reach $7.57 in FY28. Bull reaches $8.78. Keep the transaction payoffs, probabilities and sizing hold unchanged.
+
 #### 2026-12-25 – Lumentum completion and standalone cases
 
 At the December 24 snapshot of $163.395, January 2032 is 5.101 years from the December 25 review. The 12% hurdle gives $171.74 standalone versus $159.31 on completion. Across six outcomes, 3/4/5/7-year hurdle values are $165.64/164.65/162.42/155.24. The five-year expected payoff implies 11.87% annualized and $209.98 at 6.5%. The dashboard yields $162.42 hurdle, $208.92 benchmark value and 11.87% expected CAGR. WATCH. No position change.
