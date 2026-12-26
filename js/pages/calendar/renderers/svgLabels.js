@@ -1,3 +1,4 @@
+import { renderDisclosure } from '@pages/calendar/disclosures.js';
 import { CALENDAR_SELECTORS } from '@js/config.js';
 import { updateMonthLabels } from '@ui/calendarMonthLabelManager.js';
 import { ensureEntryDisplay } from '@pages/calendar/displayCache.js';
@@ -32,7 +33,7 @@ export function renderLabels(byDate, state, currencySymbols) {
         .each(function () {
             const el = d3.select(this);
             el.attr('dominant-baseline', 'middle');
-            const parent = this.parentNode;
+            const parent = /** @type {Element} */ (this.parentNode);
             const datum = parent ? d3.select(parent).datum() : null;
             if (!datum || !datum.t) {
                 el.selectAll('tspan').remove();
@@ -42,6 +43,9 @@ export function renderLabels(byDate, state, currencySymbols) {
             const dt = new Date(datum.t);
             const dateStr = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
             const entry = byDate.get(dateStr);
+            if (this.hasAttribute?.('aria-label')) {
+                el.attr('aria-label', null).text('');
+            }
 
             const dateText = dt.getUTCDate();
             /* istanbul ignore next: defensive attribute fallback in render labels */
@@ -53,9 +57,10 @@ export function renderLabels(byDate, state, currencySymbols) {
                 state.rates,
                 currencySymbols
             );
-            const changeText = display.changeText;
-            const totalText = display.totalText;
-            const showDetails = display.showDetails;
+            const items =
+                !display.showDetails || dateStr === state.today
+                    ? state.disclosures?.get(dateStr)
+                    : null;
 
             const ensureLine = (cls, dy) => {
                 let line = el.select(`tspan.${cls}`);
@@ -69,9 +74,12 @@ export function renderLabels(byDate, state, currencySymbols) {
 
             ensureLine('subdomain-line0', '-1.0em').text(dateText);
 
-            if (showDetails) {
-                ensureLine('subdomain-line1', '1.2em').text(changeText);
-                ensureLine('subdomain-line2', '1.2em').text(totalText);
+            if (display.showDetails || items) {
+                ensureLine('subdomain-line1', '1.2em').text(display.changeText);
+                ensureLine('subdomain-line2', '1.2em').text(display.totalText);
+                if (items) {
+                    renderDisclosure(this, dateStr, items, display);
+                }
             } else {
                 el.select('tspan.subdomain-line1').remove();
                 el.select('tspan.subdomain-line2').remove();
@@ -82,19 +90,16 @@ export function renderLabels(byDate, state, currencySymbols) {
 }
 
 function hideLabels(state) {
+    const textNodes = d3.select(CALENDAR_SELECTORS.heatmap).selectAll('text.ch-subdomain-text');
+    textNodes.attr('aria-label', null);
     if (state.isAnimating) {
         // Smooth fade-out animation when toggling off
-        /* istanbul ignore next: style method availability in test environment */
-        const allTextElements = d3
-            .select(CALENDAR_SELECTORS.heatmap)
-            .selectAll('text.ch-subdomain-text');
-
         /* istanbul ignore next: filter method availability in test environment */
-        const fadeOutSelection = allTextElements.filter
-            ? allTextElements.filter(function () {
+        const fadeOutSelection = textNodes.filter
+            ? textNodes.filter(function () {
                   return this.textContent && this.textContent.trim() !== '';
               })
-            : allTextElements;
+            : textNodes;
         /* istanbul ignore next: style method availability in test environment */
         if (fadeOutSelection.style) {
             fadeOutSelection
@@ -113,7 +118,6 @@ function hideLabels(state) {
         }
     } else {
         // Immediate clear without animation (navigation)
-        const textNodes = d3.select(CALENDAR_SELECTORS.heatmap).selectAll('text.ch-subdomain-text');
         textNodes.text('');
     }
 }

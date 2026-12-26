@@ -21,6 +21,7 @@ import { initCalendarResponsiveHandlers } from '@ui/responsive.js';
 import { logger } from '@utils/logger.js';
 import { getValueFieldForCurrency } from '@pages/calendar/colorUtils.js';
 import { precomputeDisplayCaches } from '@pages/calendar/displayCache.js';
+import { loadDisclosures } from '@pages/calendar/disclosures.js';
 import { createCalendarRenderer } from '@pages/calendar/renderers/index.js';
 
 // --- STATE ---
@@ -37,6 +38,8 @@ const appState = {
     labelsVisible: false,
     rates: {},
     monthlyPnl: new Map(),
+    disclosures: new Map(),
+    today: null,
     highlightMonthKey: null,
     isAnimating: false,
     isCalendarTransition: false,
@@ -191,6 +194,7 @@ function rebuildFetchedMonthIndex(byDate) {
             cachedMonthRange.max = index;
         }
     };
+    appState.disclosures.forEach((_items, day) => addKey(day));
     if (byDate instanceof Map) {
         byDate.forEach((_value, key) => {
             addKey(key);
@@ -234,6 +238,85 @@ function hasDataForDomain(startDate, endDate) {
     return hasData;
 }
 
+function utcDay(date) {
+    return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+}
+
+async function loadCalendar() {
+    const todayNy = getNyDate();
+    const today = utcDay(todayNy).toISOString().slice(0, 10);
+    const [data, disclosures] = await Promise.all([
+        getCalendarData(DATA_PATHS),
+        loadDisclosures(today).catch(() => new Map()),
+    ]);
+    appState.disclosures = disclosures;
+    appState.today = today;
+    return { ...data, todayNy };
+}
+
+// Keep the opening view anchored to P&L. Only months with disclosures can
+// extend its right edge, and a multi-month view must not straddle a gap.
+let homeMonth;
+let visibleEnd;
+let futureMonths = [];
+
+function monthStart(index) {
+    return new Date(Date.UTC(Math.floor(index / 12), index % 12, 1));
+}
+
+function setCalendarBounds(config, todayNy, lastDataDate) {
+    const today = utcDay(todayNy);
+    homeMonth = Math.max(dateToMonthIndex(today), dateToMonthIndex(utcDay(lastDataDate)));
+    const months = Array.from(appState.disclosures.keys(), monthKeyToIndex);
+    futureMonths = [...new Set(months.filter((m) => m > homeMonth))].sort((a, b) => a - b);
+    const last = futureMonths[futureMonths.length - 1] ?? homeMonth;
+    config.date.max = new Date(Date.UTC(Math.floor(last / 12), (last % 12) + 1, 0));
+    config.date.highlight = [today];
+}
+
+function setVisibleEnd(end) {
+    const config = basePaintConfig;
+    const min = dateToMonthIndex(config.date.min);
+    const range = Math.max(1, getCalendarRange() || 1);
+    let start = end;
+    while (start > min && end - start + 1 < range) {
+        if (start - 1 > homeMonth && !futureMonths.includes(start - 1)) {
+            break;
+        }
+        start--;
+    }
+    visibleEnd = end;
+    config.range = end - start + 1;
+    config.date.start = monthStart(start);
+}
+
+function navigateMonth(cal, direction) {
+    const previousEnd = visibleEnd;
+    const range = basePaintConfig.range;
+    let end = previousEnd + direction;
+    if (direction === 0) {
+        end = homeMonth;
+    } else if (direction > 0 && previousEnd >= homeMonth) {
+        end = futureMonths.find((m) => m > previousEnd) ?? previousEnd;
+    } else if (direction < 0 && previousEnd > homeMonth) {
+        end = futureMonths[futureMonths.indexOf(previousEnd) - 1] ?? homeMonth;
+    } else {
+        end = Math.max(end, dateToMonthIndex(basePaintConfig.date.min) + range - 1);
+    }
+    setVisibleEnd(end);
+    if (
+        basePaintConfig.range !== range ||
+        (direction && Math.abs(end - previousEnd) > 1) ||
+        (!direction && previousEnd > homeMonth)
+    ) {
+        return cal.paint(basePaintConfig);
+    }
+    if (!direction) {
+        return cal.jumpTo(utcDay(getNyDate()));
+    }
+    return direction > 0 ? cal.next() : cal.previous();
+}
+
 async function refreshCalendarData(domainStart) {
     if (!calendarInstance || !basePaintConfig) {
         return null;
@@ -241,8 +324,8 @@ async function refreshCalendarData(domainStart) {
     if (pendingDataRefresh) {
         return pendingDataRefresh;
     }
-    pendingDataRefresh = getCalendarData(DATA_PATHS)
-        .then(async ({ processedData, byDate, rates, monthlyPnl }) => {
+    pendingDataRefresh = loadCalendar()
+        .then(async ({ processedData, byDate, rates, monthlyPnl, todayNy }) => {
             calendarByDate = byDate;
             appState.rates = rates;
             appState.monthlyPnl = monthlyPnl instanceof Map ? monthlyPnl : new Map();
@@ -255,18 +338,12 @@ async function refreshCalendarData(domainStart) {
                     source: processedData,
                 },
             };
-            const domainStartDate =
-                domainStart instanceof Date && !Number.isNaN(domainStart.getTime())
-                    ? domainStart
-                    : basePaintConfig?.date?.start;
-            const repaintConfig = {
-                ...basePaintConfig,
-                date: {
-                    ...basePaintConfig.date,
-                    start: domainStartDate,
-                },
-            };
-            await calendarInstance.paint(repaintConfig);
+            const { lastDataDate } = computeDataBounds(processedData);
+            setCalendarBounds(basePaintConfig, todayNy, lastDataDate);
+            const start = dateToMonthIndex(domainStart ?? basePaintConfig.date.start);
+            const end = start + basePaintConfig.range - 1;
+            setVisibleEnd(end <= homeMonth || futureMonths.includes(end) ? end : homeMonth);
+            await calendarInstance.paint(basePaintConfig);
             lastFetchedAt = Date.now();
             schedulePostPaintUpdates(calendarInstance, calendarByDate, appState, CURRENCY_SYMBOLS);
         })
@@ -380,16 +457,19 @@ function handleCalendarArrowKeys(
 /**
  * Sets up event listeners for the calendar and other UI elements.
  * @param {CalHeatmap} cal The CalHeatmap instance.
- * @param {Map<string, object>} byDate A map of data by date string.
  * @param {object} state The application state.
  * @param {object} currencySymbols The currency symbols object.
  */
-function setupEventListeners(cal, byDate, state, currencySymbols) {
+function setupEventListeners(cal, state, currencySymbols) {
     attachDateChangeHandler(cal);
+    // Cal-Heatmap emits boundary events, while the DOM renderer calls the
+    // callbacks on its paint config directly.
+    cal.on('maxDateReached', () => basePaintConfig.onMaxDomainReached(true));
+    cal.on('maxDateNotReached', () => basePaintConfig.onMaxDomainReached(false));
     cal.on('fill', () => {
         state.isCalendarTransition = false;
         state.isAnimating = false;
-        schedulePostPaintUpdates(cal, byDate, state, currencySymbols);
+        schedulePostPaintUpdates(cal, calendarByDate, state, currencySymbols);
         flushPostPaintAfterTransition();
         // Reset touch navigation state when calendar updates
         if (touchNavigationState.isNavigating) {
@@ -401,7 +481,7 @@ function setupEventListeners(cal, byDate, state, currencySymbols) {
     });
 
     window.addEventListener('calendar-zoom-end', () => {
-        schedulePostPaintUpdates(cal, byDate, state, currencySymbols);
+        schedulePostPaintUpdates(cal, calendarByDate, state, currencySymbols);
     });
 
     // Navigation
@@ -414,12 +494,12 @@ function setupEventListeners(cal, byDate, state, currencySymbols) {
         touchNavigationState.isNavigating = true;
         /* istanbul ignore next: event handler execution in test environment */
         // Remove focus to prevent shimmer during subsequent swipes on mobile
-        e.target.blur();
+        /** @type {HTMLElement} */ (e.target).blur();
         /* istanbul ignore next: event handler execution in test environment */
         state.isAnimating = true;
         state.isCalendarTransition = true;
 
-        cal.previous();
+        navigateMonth(cal, -1);
         /* istanbul ignore next: event handler execution in test environment */
         // Release navigation lock after a short delay
         setTimeout(() => {
@@ -436,12 +516,12 @@ function setupEventListeners(cal, byDate, state, currencySymbols) {
         touchNavigationState.isNavigating = true;
         /* istanbul ignore next: event handler execution in test environment */
         // Remove focus to prevent shimmer during subsequent swipes on mobile
-        e.target.blur();
+        /** @type {HTMLElement} */ (e.target).blur();
         /* istanbul ignore next: event handler execution in test environment */
         state.isAnimating = true;
         state.isCalendarTransition = true;
 
-        cal.next();
+        navigateMonth(cal, 1);
         /* istanbul ignore next: event handler execution in test environment */
         // Release navigation lock after a short delay
         setTimeout(() => {
@@ -456,7 +536,7 @@ function setupEventListeners(cal, byDate, state, currencySymbols) {
         e.preventDefault();
         /* istanbul ignore next: event handler execution in test environment */
         // Remove focus to prevent shimmer during subsequent swipes on mobile
-        e.target.blur();
+        /** @type {HTMLElement} */ (e.target).blur();
 
         /* istanbul ignore next: event handler execution in test environment */
         if (clickTimer) {
@@ -475,9 +555,10 @@ function setupEventListeners(cal, byDate, state, currencySymbols) {
                 state.isCalendarTransition = true;
 
                 state.labelsVisible = !state.labelsVisible;
+                todayBtnEl?.setAttribute?.('aria-pressed', String(state.labelsVisible));
                 /* istanbul ignore next: event handler execution in test environment */
-                cal.jumpTo(getNyDate());
-                schedulePostPaintUpdates(cal, byDate, state, currencySymbols);
+                navigateMonth(cal, 0);
+                schedulePostPaintUpdates(cal, calendarByDate, state, currencySymbols);
                 /* istanbul ignore next: event handler execution in test environment */
                 // Release navigation lock after a short delay
                 setTimeout(() => {
@@ -491,12 +572,12 @@ function setupEventListeners(cal, byDate, state, currencySymbols) {
 
     // Currency toggle
     document.addEventListener('currencyChangedGlobal', (event) => {
-        const newCurrency = event?.detail?.currency;
+        const newCurrency = /** @type {CustomEvent} */ (event)?.detail?.currency;
         if (!newCurrency) {
             return;
         }
         state.selectedCurrency = newCurrency;
-        schedulePostPaintUpdates(cal, byDate, state, currencySymbols);
+        schedulePostPaintUpdates(cal, calendarByDate, state, currencySymbols);
     });
 
     // Keyboard navigation: Left/Right for prev/next, Down for today button behavior,
@@ -576,8 +657,12 @@ function _resetTouchState(container) {
 }
 
 function _executeTouchNavigation(horizontalDistance, cal, state) {
-    const prevBtn = document.querySelector(CALENDAR_SELECTORS.prevButton);
-    const nextBtn = document.querySelector(CALENDAR_SELECTORS.nextButton);
+    const prevBtn = /** @type {HTMLButtonElement} */ (
+        document.querySelector(CALENDAR_SELECTORS.prevButton)
+    );
+    const nextBtn = /** @type {HTMLButtonElement} */ (
+        document.querySelector(CALENDAR_SELECTORS.nextButton)
+    );
     touchNavigationState.isNavigating = true;
 
     /* istanbul ignore next: touch event handling in test environment */
@@ -586,13 +671,13 @@ function _executeTouchNavigation(horizontalDistance, cal, state) {
         state.isCalendarTransition = true;
         state.isAnimating = true;
 
-        cal.previous();
+        navigateMonth(cal, -1);
     } else if (horizontalDistance <= 0 && nextBtn && !nextBtn.disabled) {
         logger.log('Touch swipe left detected - navigating to next month');
         state.isCalendarTransition = true;
         state.isAnimating = true;
 
-        cal.next();
+        navigateMonth(cal, 1);
     } else {
         logger.log('Swipe ignored - button disabled');
     }
@@ -605,7 +690,9 @@ function _executeTouchNavigation(horizontalDistance, cal, state) {
 }
 
 function setupTouchNavigation(cal, state) {
-    const calendarContainer = document.querySelector(CALENDAR_SELECTORS.container);
+    const calendarContainer = /** @type {HTMLElement} */ (
+        document.querySelector(CALENDAR_SELECTORS.container)
+    );
     if (!calendarContainer) {
         return;
     }
@@ -704,7 +791,7 @@ function handleViewportChange() {
             );
 
             // Update the stored config
-            basePaintConfig.range = currentRange;
+            setVisibleEnd(visibleEnd);
             appState.isCalendarTransition = true;
             appState.isAnimating = true;
 
@@ -861,48 +948,6 @@ function computeDataBounds(processedData) {
 }
 
 /**
- * Calculates visible month bounds and effective display range.
- *
- * @param {Date} firstMonthWithLabels
- * @param {Date} lastDataDate
- * @param {Date} todayNy
- * @returns {{lastVisibleMonth: Date, effectiveRange: number, calendarStartDate: Date}}
- */
-function computeCalendarRangeConfig(firstMonthWithLabels, lastDataDate, todayNy) {
-    const currentMonthStart = new Date(Date.UTC(todayNy.getFullYear(), todayNy.getMonth(), 1));
-    const lastDataMonthStart = new Date(
-        Date.UTC(lastDataDate.getFullYear(), lastDataDate.getMonth(), 1)
-    );
-    const lastVisibleMonth = new Date(
-        Math.max(currentMonthStart.getTime(), lastDataMonthStart.getTime())
-    );
-
-    /* istanbul ignore next: calendar range configuration calculation */
-    const configuredRange = Math.max(1, getCalendarRange() || 1);
-    /* istanbul ignore next: calendar range configuration calculation */
-    const firstLabelIndex = dateToMonthIndex(firstMonthWithLabels);
-    /* istanbul ignore next: calendar range configuration calculation */
-    const lastVisibleIndex = dateToMonthIndex(lastVisibleMonth);
-    /* istanbul ignore next: calendar range configuration calculation */
-    const maxAvailableSpan = Math.max(1, lastVisibleIndex - firstLabelIndex + 1);
-    /* istanbul ignore next: calendar range configuration calculation */
-    const effectiveRange = Math.min(configuredRange, maxAvailableSpan);
-
-    /* istanbul ignore next: calendar range configuration calculation */
-    let startIndex = lastVisibleIndex - (effectiveRange - 1);
-    /* istanbul ignore next: calendar range configuration calculation */
-    if (startIndex < firstLabelIndex) {
-        /* istanbul ignore next: mathematical edge case for very constrained date ranges */
-        startIndex = firstLabelIndex;
-    }
-
-    /* istanbul ignore next: calendar range configuration calculation */
-    const calendarStartDate = new Date(Date.UTC(Math.floor(startIndex / 12), startIndex % 12, 1));
-
-    return { lastVisibleMonth, effectiveRange, calendarStartDate };
-}
-
-/**
  * Builds CalHeatmap tooltip configuration.
  *
  * @param {Array<Object>} processedData
@@ -947,26 +992,13 @@ function createCalendarTooltip(processedData) {
  */
 function buildCalendarPaintConfig({
     processedData,
-    effectiveRange,
     valueField,
-    calendarStartDate,
     firstMonthWithLabels,
     todayNy,
     lastDataDate,
 }) {
-    /* istanbul ignore next: mathematical calculation for max date in calendar config */
-    const endOfCurrentMonth = new Date(Date.UTC(todayNy.getFullYear(), todayNy.getMonth() + 1, 0));
-    /* istanbul ignore next: mathematical calculation for max date in calendar config */
-    const maxDate = new Date(
-        Math.max(
-            endOfCurrentMonth.getTime(),
-            Date.UTC(lastDataDate.getFullYear(), lastDataDate.getMonth(), lastDataDate.getDate())
-        )
-    );
-
-    return {
+    const config = {
         ...CALENDAR_CONFIG,
-        range: effectiveRange,
         data: {
             source: processedData,
             x: 'date',
@@ -974,20 +1006,16 @@ function buildCalendarPaintConfig({
             groupY: 'max',
         },
         date: {
-            start: calendarStartDate,
             min: firstMonthWithLabels,
-            // Allow viewing through the current month even if data isn't present yet
-            max: maxDate,
-            highlight: [
-                new Date(Date.UTC(todayNy.getFullYear(), todayNy.getMonth(), todayNy.getDate())),
-            ],
             timezone: 'utc',
         },
         tooltip: createCalendarTooltip(processedData),
         /* istanbul ignore next: calendar domain navigation callback in test environment */
         onMinDomainReached: (isMin) => {
             /* istanbul ignore next: calendar domain navigation callback in test environment */
-            const el = document.querySelector(CALENDAR_SELECTORS.prevButton);
+            const el = /** @type {HTMLButtonElement} */ (
+                document.querySelector(CALENDAR_SELECTORS.prevButton)
+            );
             if (el) {
                 el.disabled = isMin;
             }
@@ -995,12 +1023,16 @@ function buildCalendarPaintConfig({
         /* istanbul ignore next: calendar domain navigation callback in test environment */
         onMaxDomainReached: (isMax) => {
             /* istanbul ignore next: calendar domain navigation callback in test environment */
-            const el = document.querySelector(CALENDAR_SELECTORS.nextButton);
+            const el = /** @type {HTMLButtonElement} */ (
+                document.querySelector(CALENDAR_SELECTORS.nextButton)
+            );
             if (el) {
                 el.disabled = isMax;
             }
         },
     };
+    setCalendarBounds(config, todayNy, lastDataDate);
+    return config;
 }
 
 /**
@@ -1068,7 +1100,7 @@ export async function initCalendar() {
         // d3 and CalHeatmap are now loaded globally via script tags
         initCalendarCurrency();
 
-        const { processedData, byDate, rates, monthlyPnl } = await getCalendarData(DATA_PATHS);
+        const { processedData, byDate, rates, monthlyPnl, todayNy } = await loadCalendar();
         appState.rates = rates;
         appState.monthlyPnl = monthlyPnl instanceof Map ? monthlyPnl : new Map();
         precomputeDisplayCaches(byDate, CURRENCY_SYMBOLS, appState.rates);
@@ -1077,39 +1109,23 @@ export async function initCalendar() {
         calendarByDate = byDate; // Store globally for resize handling
 
         const { firstMonthWithLabels, lastDataDate } = computeDataBounds(processedData);
-        const todayNy = getNyDate();
-        const { lastVisibleMonth, effectiveRange, calendarStartDate } = computeCalendarRangeConfig(
-            firstMonthWithLabels,
-            lastDataDate,
-            todayNy
-        );
-
-        if (typeof latestMonthlyKey === 'string') {
-            appState.highlightMonthKey = latestMonthlyKey;
-        } else {
-            appState.highlightMonthKey = formatMonthKey(lastVisibleMonth);
-        }
-
         const cal = createCalendarRenderer();
         calendarInstance = cal; // Store for resize handling
 
-        setupEventListeners(cal, byDate, appState, CURRENCY_SYMBOLS);
+        setupEventListeners(cal, appState, CURRENCY_SYMBOLS);
 
         const valueField = getValueFieldForCurrency(appState.selectedCurrency);
-        const paintConfig = buildCalendarPaintConfig({
+        basePaintConfig = buildCalendarPaintConfig({
             processedData,
-            effectiveRange,
             valueField,
-            calendarStartDate,
             firstMonthWithLabels,
             todayNy,
             lastDataDate,
         });
 
-        // Store the base configuration for resize handling
-        basePaintConfig = { ...paintConfig };
-
-        await cal.paint(paintConfig);
+        setVisibleEnd(homeMonth);
+        appState.highlightMonthKey = latestMonthlyKey ?? formatMonthKey(monthStart(homeMonth));
+        await cal.paint(basePaintConfig);
         lastFetchedAt = Date.now();
         // The entrance (wrapper slide + nav fade-in) starts only once the
         // initial render — including its staggered passes — has completed, so
@@ -1142,7 +1158,9 @@ let zoomLensOverlay = null;
 const ZOOM_SETTLE_MS = 600; // 0.55s CSS transition + 50ms buffer
 
 function initCalendarZoomPane() {
-    const wrapper = document.querySelector(CALENDAR_SELECTORS.pageWrapper);
+    const wrapper = /** @type {HTMLElement} */ (
+        document.querySelector(CALENDAR_SELECTORS.pageWrapper)
+    );
     if (!wrapper) {
         return;
     }
@@ -1154,7 +1172,7 @@ function initCalendarZoomPane() {
         let node = wrapper;
         while (node) {
             layoutTop += node.offsetTop;
-            node = node.offsetParent;
+            node = /** @type {HTMLElement} */ (node.offsetParent);
         }
         const layoutCenterY = layoutTop + wrapper.offsetHeight / 2 - window.scrollY;
         const shiftY = Math.round(window.innerHeight / 2 - layoutCenterY);
