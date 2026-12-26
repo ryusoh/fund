@@ -363,6 +363,37 @@ def _validate_cached_consensus(market: dict[str, Any]) -> bool:
     return changed
 
 
+def _cached_earnings_trend(ticker: Any) -> list[Any]:
+    """yfinance projects endDate out of the table. Reuse only the same default response."""
+    cache = getattr(getattr(ticker, "_analysis", None), "_earnings_trend", None)
+    module = cache.get(None) if isinstance(cache, dict) else None
+    trend = module.get("trend") if isinstance(module, dict) else None
+    return trend if isinstance(trend, list) else []
+
+
+def _earnings_end(earn: dict[str, Any], period: str, trend: list[Any]) -> str | None:
+    raw = earn.get("endDate")
+    if raw is None:
+        matches = [r for r in trend if isinstance(r, dict) and r.get("period") == period]
+        if len(matches) != 1:
+            return None
+        estimate = matches[0].get("earningsEstimate")
+        if not isinstance(estimate, dict):
+            return None
+        avg = estimate.get("avg")
+        if (
+            not isinstance(avg, dict)
+            or _to_finite_opt(avg.get("raw")) is None
+            or _to_finite_opt(avg["raw"]) != _to_finite_opt(earn.get("avg"))
+            or not earn.get("currency")
+            or estimate.get("earningsCurrency") != earn["currency"]
+        ):
+            return None
+        raw = matches[0].get("endDate")
+    end = _parse_iso_date(raw)
+    return str(end) if end and str(end) == str(raw) else None
+
+
 def _build_consensus_period(
     period: str,
     tables: dict[str, Any],
@@ -387,9 +418,14 @@ def _build_consensus_period(
     eps_high = _convert_consensus_amount(
         _to_finite_opt(earn.get("high")), earn_curr, trading_currency, fx_rates_cache
     )
-    fiscal_end = _parse_iso_date(str(earn.get("endDate", "")))
+    methodology = earn.get("methodology")
+    if isinstance(methodology, str) and methodology in ("gaap", "normalized"):
+        out["vendorMethodology"] = methodology
+    fiscal_end = _earnings_end(earn, period, tables.get("earnings_trend", []))
     if fiscal_end:
         out["fiscalEnd"] = str(fiscal_end)
+    if "methodology" in earn or (fiscal_end and earn.get("endDate") is None):
+        out.setdefault("vendorMethodology", "unverified")
     if eps_avg is not None:
         out["epsAvg"] = eps_avg
     if eps_low is not None:
@@ -487,6 +523,7 @@ def _extract_yfinance_consensus(
             tables[attr] = None
 
     fx_rates_cache: dict[str, dict[str, float]] = {}
+    tables["earnings_trend"] = _cached_earnings_trend(ticker)
     consensus: dict[str, Any] = {}
     for yf_period, out_key in (("0y", "fy0"), ("+1y", "fy1")):
         entry = _build_consensus_period(

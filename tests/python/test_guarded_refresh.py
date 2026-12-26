@@ -203,6 +203,20 @@ def test_history_and_fiscal_contract(tmp_path: Path) -> None:
     auto: Row = {"alerts": {}}
     auto_references.update_growth(cfg, {"base": base}, tmp_path / "e", DAY, auto)
     assert base["growth"]["nearTermCagr"] == 0.2
+    market["consensus"]["fy1"]["vendorMethodology"] = "unverified"
+    assert not refresh.fiscal_anchor(cfg, DAY)
+    prefs["consensusAnchor"]["vendorMethodology"] = "unverified"
+    assert not refresh.fiscal_anchor(cfg, DAY)
+    market["consensus"]["fy1"]["vendorMethodology"] = "normalized"
+    assert not refresh.fiscal_anchor(cfg, DAY)
+    assert "matchedGrowth" not in state
+    prefs["consensusAnchor"]["vendorMethodology"] = "normalized"
+    assert not refresh.fiscal_anchor(cfg, DAY)
+    state["eps"]["status"] = "reconciled"
+    assert refresh.fiscal_anchor(cfg, DAY)
+    market["consensus"]["fy1"]["vendorMethodology"] = "gaap"
+    assert not refresh.fiscal_anchor(cfg, DAY)
+    market["consensus"]["fy1"]["vendorMethodology"] = "normalized"
     market["consensus"]["fy1"]["epsAvg"] = 120
     assert not refresh.fiscal_anchor(cfg, DAY)
     base["growth"]["nearTermYears"] = 1
@@ -389,3 +403,95 @@ def test_publication_recheck(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     payload["dependencyDigest"] = "updated"
     with pytest.raises(SystemExit, match="changed dependencies"):
         risk_alerts.main(args)
+
+
+def test_vendor_period_provenance() -> None:
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    row = dict(avg=7.2, currency="USD", methodology="normalized", numberOfAnalysts=9)
+    source = dict(
+        period="+1y",
+        endDate="2027-09-30",
+        earningsEstimate=dict(avg=dict(raw=7.2), earningsCurrency="USD"),
+    )
+    trend = [source]
+    ticker = SimpleNamespace(
+        earnings_estimate=pd.DataFrame([row], index=["+1y"]),
+        _analysis=SimpleNamespace(_earnings_trend={None: dict(trend=trend)}),
+    )
+
+    def period() -> Row:
+        return dict(sync_configs._extract_yfinance_consensus(ticker, "USD")["fy1"])
+
+    assert period()["fiscalEnd"] == "2027-09-30"
+    assert period()["vendorMethodology"] == "normalized"
+    assert "basis" not in period()
+    ticker.earnings_estimate["methodology"] = "unexpected"
+    assert period()["vendorMethodology"] == "unverified"
+    assert period()["epsAvg"] == 7.2
+    del ticker.earnings_estimate["methodology"]
+    assert period()["vendorMethodology"] == "unverified"
+    ticker.earnings_estimate["methodology"] = "normalized"
+    trend.append(source)
+    assert "fiscalEnd" not in period()
+    trend.pop()
+    bad: Row
+    for bad in (
+        dict(period="0y"),
+        dict(endDate="2027-09-30garbage"),
+        dict(earningsEstimate={}),
+        dict(earningsEstimate=dict(avg=dict(raw=8), earningsCurrency="USD")),
+        dict(earningsEstimate=dict(avg=dict(raw=7.2), earningsCurrency="CAD")),
+    ):
+        trend[0] = {**source, **bad}
+        assert "fiscalEnd" not in period()
+    ticker._analysis = None
+    assert "fiscalEnd" not in period()
+    ticker.earnings_estimate["endDate"] = "2027-10-31"
+    assert period()["fiscalEnd"] == "2027-10-31"
+
+
+def test_fund_review_uses_paired_sponsor_inputs(tmp_path: Path) -> None:
+    cfg = sample()
+    cfg["symbol"] = "VT"
+    cfg["refresh"]["matchedGrowth"] = 0.8
+    refresh.prepare(cfg, tmp_path, DAY)
+    refresh.estimate(cfg, {})
+    assert any("sponsor" in issue for issue in cfg["refresh"]["issues"])
+    assert not any("consensus fiscal" in issue for issue in cfg["refresh"]["issues"])
+    auto: Row = {"alerts": {}}
+    auto_references.update_growth(cfg, {}, tmp_path / "e", DAY, auto)
+    assert "sponsor" in auto["alerts"]["basis"]
+    assert "consensus" not in auto
+    prefs = cfg["model"]["preferences"]
+    pair = prefs["fundSnapshot"] = dict(
+        asOf="2026-12-01",
+        priceDate="2026-12-01",
+        reviewed=str(DAY),
+        price=100,
+        portfolioPe=20,
+        source="sponsor",
+        priceSource="close",
+        currency="USD",
+    )
+    for key, bad in (
+        ("priceDate", "2026-12-02"),
+        ("price", 101),
+        ("portfolioPe", 0),
+        ("source", ""),
+        ("currency", "CAD"),
+        ("reviewed", "2027-01-01"),
+    ):
+        prefs["fundSnapshot"] = {**pair, key: bad}
+        assert not refresh._fund_basis(prefs, DAY)
+    prefs["fundSnapshot"] = pair
+    assert not refresh._fund_basis(prefs, DAY + timedelta(days=96))
+    refresh._review_basis(cfg, DAY)
+    auto = {"alerts": {}}
+    auto_references.update_growth(cfg, {}, tmp_path / "e", DAY, auto)
+    assert not auto["alerts"]
+    cfg["derived"] = dict(rateSensitivity=dict(asOf=str(DAY), auto=auto))
+    assert risk_alerts.reference_status(cfg, str(DAY), "basis") == "paired sponsor inputs"
+    assert risk_alerts.reference_status(cfg, str(DAY), "growth") == "unavailable"

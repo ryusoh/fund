@@ -276,7 +276,12 @@ def update_growth(config: Row, cases: Row, path: Path, today: date, auto: Row) -
         "base.nearTermCagr" not in auto.get("growth", {})
         and ("base", "nearTermCagr") not in blocked
     ):
-        if "refresh" in config:
+        if config.get("symbol") == "VT":
+            if config.get("refresh", {}).get("eps", {}).get("status") == "paired sponsor inputs":
+                auto["fundBasis"] = "paired sponsor inputs"
+            else:
+                auto["alerts"]["basis"] = "Review paired sponsor portfolio P/E and fund price"
+        elif "refresh" in config:
             street = config["refresh"].get("matchedGrowth")
             if street is not None:
                 growth = cases["base"]["growth"]

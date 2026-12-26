@@ -1104,6 +1104,12 @@ def reference_status(config: dict[str, Any], day: str, key: str) -> str:
     if key in ("odds", "cases"):
         status = _as_dict(auto.get("probabilities")).get("status")
         return str(status) if status in ("adopted", "baseline") else "unavailable"
+    if (
+        key == "basis"
+        and config.get("symbol") == "VT"
+        and auto.get("fundBasis") == "paired sponsor inputs"
+    ):
+        return "paired sponsor inputs"
     if key not in ("growth", "basis"):
         return "observed" if _has_reference(auto, key) else "unavailable"
     status = _as_dict(auto.get("consensus")).get("status")

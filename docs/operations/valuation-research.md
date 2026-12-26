@@ -1206,6 +1206,19 @@ anchor needs a dated `overrides.baseEnd`, explicit `epsBasis`, and a reviewed
 agree, with at least five analysts, dispersion at most 30% and a change no
 larger than five percentage points. Unmapped FY labels remain comparisons.
 
+Sync recovers a missing year end from the same earnings response only when
+one period matches the estimate and currency. A vendor label such as
+`normalized` must agree with the reviewed anchor's `vendorMethodology`.
+A recovered period with unknown methodology remains comparison-only.
+The vendor label cannot establish the issuer's adjustments. Reconcile those separately
+with the dated EPS bridge before using normalized forecasts.
+
+For VT use `preferences.fundSnapshot` with `portfolioPe`, `price`, USD
+`currency`, `source`, `priceSource` and a `reviewed` date. The sponsor
+`asOf`, `priceDate` and override `epsAsOf` must match within one snapshot
+no older than 95 days. Require price divided by portfolio P/E to reproduce
+the look-through units. This check never authorizes a growth update.
+
 Inspect `refresh.drivers` for rebuilt revenue and EPS, and `refresh.estimates`
 for guidance-independent growth, historical multiples, annual margins,
 issuance and alternative valuations where available. Reported multiples
