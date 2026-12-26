@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T18:31:37.810750+00:00",
+        "asOf": "2026-12-26T23:45:10.203673+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -62,7 +62,7 @@
         "beta": 3.361,
         "marketCap": 1662695936.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-26T18:30:51.684001+00:00",
+        "marketDataUpdatedAt": "2026-12-26T23:44:23.418640+00:00",
         "enterpriseValue": 1567597952.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
@@ -120,7 +120,7 @@
                 "median": 120.0,
                 "high": 140.0
             },
-            "asOf": "2026-12-26T18:30:51.870636+00:00"
+            "asOf": "2026-12-26T23:44:23.748896+00:00"
         },
         "insiderActivity": {
             "asOf": "2026-12-26",
@@ -164,18 +164,18 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.539918194,
                 "epsCagrSigma": 0.09,
                 "interimEps": [
                     0.768571,
                     1.39568914,
                     2.04947792,
                     2.96437947
-                ]
+                ],
+                "epsCagr": 0.539918194
             },
             "valuation": {
-                "exitPe": 24.886771,
                 "exitPeSigma": 3.0,
+                "exitPe": 24.886771,
                 "exitCashPerShare": 9.66701906
             },
             "notes": "Multi-hyperscaler AI WLBI (physically sized from wafer/die throughput) plus HBM/GaN/CPO wins offset Sonoma share moderation under Advantest 6037 and Teradyne Titan HP competition. Taxed at 25% federal+CA with 70% IRC 83(h) excess-vesting deductibility, price-consistent cash SBC (~1.25x GAAP in a rising-stock bull), and 10.0% CoE / 45% ROIC fade.",
@@ -186,14 +186,14 @@
                         "label": "Sonoma package burn-in",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 456,
-                            "unitB": 0.0003
+                            "unitB": 0.0003,
+                            "equivalents": 456
                         },
-                        "valueB": 0.1368,
                         "sources": [
                             "Aehr FY27 Q1 release (>12/mo pace) moderated for Advantest 6037 (3 kW), Teradyne Titan HP, AEM and Chroma competition plus WLBI overlap per thesis §4",
                             "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
-                        ]
+                        ],
+                        "valueB": 0.1368
                     },
                     {
                         "id": "ai-wlbi-fox",
@@ -213,26 +213,26 @@
                             "prior": 30,
                             "unitB": 0.003
                         },
-                        "valueB": 0.102,
                         "sources": [
                             "FOX-XP 3.5 kW/wafer 9-slot 300 mm configuration, ~55 good reticle-limit AI dies/wafer, 24h screen, multi-hyperscaler HVM ramp per thesis §4.1"
-                        ]
+                        ],
+                        "valueB": 0.102
                     },
                     {
                         "id": "ai-wlbi-waferpak",
                         "label": "AI processor high-power WaferPaks",
                         "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
-                            "newCells": 34,
                             "designSets": 17,
                             "cardsPerCell": 9,
                             "unitB": 0.00015,
+                            "newCells": 34,
                             "paidDesignSets": 17
                         },
-                        "valueB": 0.06885,
                         "sources": [
                             "High-power fine-pitch 300 mm AI WaferPaks ($150k modeled ASP) across new tools and annual die-revision refreshes per thesis §4.1"
-                        ]
+                        ],
+                        "valueB": 0.06885
                     },
                     {
                         "id": "photonics-fox",
@@ -242,10 +242,10 @@
                             "equivalents": 14.0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.042,
                         "sources": [
                             "OpenLight Dec 2026 order, networking leader silicon photonics, and external-laser CW InP wafer stabilization per thesis §4.1"
-                        ]
+                        ],
+                        "valueB": 0.042
                     },
                     {
                         "id": "cpo-fox",
@@ -266,27 +266,27 @@
                             "prior": 0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.009,
                         "sources": [
                             "OpenLight, Dec 1 2026, up to nine slots. Workload, assumed 36 mm² die, yield, site buffer, shared capacity and pricing per thesis §4.1.",
                             "NVIDIA, Aug 26 2025, external laser source modules excluded from integrated-laser PIC screen."
-                        ]
+                        ],
+                        "valueB": 0.009
                     },
                     {
                         "id": "cpo-waferpak",
                         "label": "CPO WaferPaks (initial and design sets)",
                         "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
-                            "newCells": 3,
                             "designSets": 1,
                             "cardsPerCell": 9,
                             "unitB": 0.0001,
+                            "newCells": 3,
                             "paidDesignSets": 1
                         },
-                        "valueB": 0.0036,
                         "sources": [
                             "Aehr and OpenLight, Dec 1 2026, production configuration. Initial contactors plus incremental PIC reticle design set modeled in thesis §4.1."
-                        ]
+                        ],
+                        "valueB": 0.0036
                     },
                     {
                         "id": "power-wlbi",
@@ -296,10 +296,10 @@
                             "equivalents": 10.0,
                             "unitB": 0.002
                         },
-                        "valueB": 0.02,
                         "sources": [
                             "SiC 200 mm recovery and 800V DC AI rack GaN power, tempered in China by Suzhou Semight WLBI IP dismissal (Q1 10-Q Note 6)"
-                        ]
+                        ],
+                        "valueB": 0.02
                     },
                     {
                         "id": "memory-wlbi",
@@ -309,24 +309,24 @@
                             "equivalents": 8.0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.024,
                         "sources": [
                             "HBM4 logic base-die and NAND flash WLBI production adoption optionality per thesis §4.1"
-                        ]
+                        ],
+                        "valueB": 0.024
                     },
                     {
                         "id": "contactors",
                         "label": "Other contactors (BIBs, sockets, photonics/power WaferPaks)",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 1279.0,
-                            "unitB": 0.0001
+                            "unitB": 0.0001,
+                            "equivalents": 1279.0
                         },
-                        "valueB": 0.1279,
                         "sources": [
                             "Sonoma package burn-in boards/sockets plus photonics, power and memory contactors per thesis §4",
                             "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
-                        ]
+                        ],
+                        "valueB": 0.1279
                     },
                     {
                         "id": "service",
@@ -336,17 +336,13 @@
                             "equivalents": 1300.0,
                             "unitB": 2e-05
                         },
-                        "valueB": 0.026,
                         "sources": [
                             "Installed fleet service and maintenance equivalents per thesis §4"
-                        ]
+                        ],
+                        "valueB": 0.026
                     }
                 ],
-                "derivedRevenueB": 0.56015,
-                "netMargin": 0.22591047,
                 "sharesM": 33.52,
-                "derivedEps": 3.77517154,
-                "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
                     "aehr-fy27-cash",
@@ -459,6 +455,10 @@
                         "waferWear": 45
                     }
                 },
+                "derivedRevenueB": 0.56015,
+                "netMargin": 0.22591047,
+                "derivedEps": 3.77517154,
+                "horizonYears": 4.5,
                 "ownerDcf": 68.428492
             }
         },
@@ -468,18 +468,18 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.327855155,
                 "epsCagrSigma": 0.09,
                 "interimEps": [
                     0.64662888,
                     1.15419899,
                     1.48809666,
                     1.74858294
-                ]
+                ],
+                "epsCagr": 0.327855155
             },
             "valuation": {
-                "exitPe": 17.553602,
                 "exitPeSigma": 3.0,
+                "exitPe": 17.553602,
                 "exitCashPerShare": 8.32162059
             },
             "notes": "Reconciled to FY27 $150M guide and FY28 $214.6M (-6.6% vs Street $229.9M for Advantest 6037 and Teradyne Titan HP share capture at 55% win rate), scaling to $332.8M in FY31 (1.45x Street FY28) with 4-year power-obsolescence retirements, price-consistent cash SBC, and 10.0% CoE / 40% ROIC fade.",
@@ -490,14 +490,14 @@
                         "label": "Sonoma package burn-in",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 321,
-                            "unitB": 0.0003
+                            "unitB": 0.0003,
+                            "equivalents": 321
                         },
-                        "valueB": 0.0963,
                         "sources": [
                             "Lead hyperscaler multi-generation Sonoma fleet moderated for Advantest 6037 / Teradyne Titan HP / AEM / Chroma competition per thesis §4",
                             "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
-                        ]
+                        ],
+                        "valueB": 0.0963
                     },
                     {
                         "id": "ai-wlbi-fox",
@@ -517,26 +517,26 @@
                             "prior": 16,
                             "unitB": 0.003
                         },
-                        "valueB": 0.039,
                         "sources": [
                             "Measured AI WLBI expansion across lead hyperscaler and selective second-supplier adoption per thesis §4.1"
-                        ]
+                        ],
+                        "valueB": 0.039
                     },
                     {
                         "id": "ai-wlbi-waferpak",
                         "label": "AI processor high-power WaferPaks",
                         "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
-                            "newCells": 13,
                             "designSets": 8,
                             "cardsPerCell": 9,
                             "unitB": 0.00015,
+                            "newCells": 13,
                             "paidDesignSets": 8
                         },
-                        "valueB": 0.02835,
                         "sources": [
                             "High-power fine-pitch 300 mm AI WaferPaks ($150k modeled ASP) for new tools and design refreshes per thesis §4.1"
-                        ]
+                        ],
+                        "valueB": 0.02835
                     },
                     {
                         "id": "photonics-fox",
@@ -546,10 +546,10 @@
                             "equivalents": 10.0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.03,
                         "sources": [
                             "OpenLight, silicon photonics networking leader, and CW external-laser wafer stabilization per thesis §4.1"
-                        ]
+                        ],
+                        "valueB": 0.03
                     },
                     {
                         "id": "cpo-fox",
@@ -570,26 +570,26 @@
                             "prior": 0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.0,
                         "sources": [
                             "OpenLight, Dec 1 2026, up to nine slots. Shared capacity covers base integrated-laser CPO load per thesis §4.1."
-                        ]
+                        ],
+                        "valueB": 0.0
                     },
                     {
                         "id": "cpo-waferpak",
                         "label": "CPO WaferPaks (initial and design sets)",
                         "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
-                            "newCells": 0,
                             "designSets": 0,
                             "cardsPerCell": 9,
                             "unitB": 0.0001,
+                            "newCells": 0,
                             "paidDesignSets": 0
                         },
-                        "valueB": 0.0,
                         "sources": [
                             "Zero dedicated CPO WaferPaks under shared base capacity per thesis §4.1."
-                        ]
+                        ],
+                        "valueB": 0.0
                     },
                     {
                         "id": "power-wlbi",
@@ -599,10 +599,10 @@
                             "equivalents": 6.0,
                             "unitB": 0.002
                         },
-                        "valueB": 0.012,
                         "sources": [
                             "Ex-China SiC and 800V DC GaN power WLBI, capped in China by Suzhou Semight IP loss (Q1 10-Q Note 6)"
-                        ]
+                        ],
+                        "valueB": 0.012
                     },
                     {
                         "id": "memory-wlbi",
@@ -612,24 +612,24 @@
                             "equivalents": 3.0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.009,
                         "sources": [
                             "Initial pilot-to-early-production HBM/NAND WLBI tools per thesis §4.1"
-                        ]
+                        ],
+                        "valueB": 0.009
                     },
                     {
                         "id": "contactors",
                         "label": "Other contactors (BIBs, sockets, photonics/power WaferPaks)",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 991.0,
-                            "unitB": 0.0001
+                            "unitB": 0.0001,
+                            "equivalents": 991.0
                         },
-                        "valueB": 0.0991,
                         "sources": [
                             "Sonoma package burn-in boards/sockets plus photonics and power WaferPaks per thesis §4",
                             "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
-                        ]
+                        ],
+                        "valueB": 0.0991
                     },
                     {
                         "id": "service",
@@ -639,17 +639,13 @@
                             "equivalents": 950.0,
                             "unitB": 2e-05
                         },
-                        "valueB": 0.019,
                         "sources": [
                             "Installed fleet service equivalents per thesis §4"
-                        ]
+                        ],
+                        "valueB": 0.019
                     }
                 ],
-                "derivedRevenueB": 0.33275,
-                "netMargin": 0.195236664,
                 "sharesM": 33.52,
-                "derivedEps": 1.93809666,
-                "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
                     "aehr-fy27-cash",
@@ -762,6 +758,10 @@
                         "waferWear": 45
                     }
                 },
+                "derivedRevenueB": 0.33275,
+                "netMargin": 0.195236664,
+                "derivedEps": 1.93809666,
+                "horizonYears": 4.5,
                 "ownerDcf": 28.537051
             }
         },
@@ -771,18 +771,18 @@
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.259134364,
                 "epsCagrSigma": 0.09,
                 "interimEps": [
                     -0.1149463,
                     -0.38931981,
                     -0.38931981,
                     0.14028938
-                ]
+                ],
+                "epsCagr": -0.259134364
             },
             "valuation": {
-                "exitPe": 10.0,
                 "exitPeSigma": 3.0,
+                "exitPe": 10.0,
                 "exitCashPerShare": 2.74508221
             },
             "notes": "Design loss and SLT/Semight competitive erosion after Q1. Collects investment-grade AR rather than draining WC, offsets interest tax against operating losses, resets downturn SBC to $4M (matching FY25) and cash OpEx to $22.5M in FY30-31, values recovery at 10x plus accessible cash ($10M reserve), and enforces a $25M realizable-NWC orderly liquidation floor.",
@@ -796,10 +796,10 @@
                             "equivalents": 80.0,
                             "unitB": 0.0003
                         },
-                        "valueB": 0.024,
                         "sources": [
                             "Sonoma share loss to multi-kW SLT/burn-in (Advantest 6037 / Teradyne Titan HP / Chroma) per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.024
                     },
                     {
                         "id": "ai-wlbi-fox",
@@ -819,26 +819,26 @@
                             "prior": 2,
                             "unitB": 0.003
                         },
-                        "valueB": 0.0,
                         "sources": [
                             "Sampling shift and prior installed base absorb bear AI WLBI demand per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.0
                     },
                     {
                         "id": "ai-wlbi-waferpak",
                         "label": "AI processor high-power WaferPaks",
                         "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
-                            "newCells": 0,
                             "designSets": 0,
                             "cardsPerCell": 9,
                             "unitB": 0.00015,
+                            "newCells": 0,
                             "paidDesignSets": 0
                         },
-                        "valueB": 0.0,
                         "sources": [
                             "Zero incremental AI WaferPak sets in bear downturn per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.0
                     },
                     {
                         "id": "photonics-fox",
@@ -848,10 +848,10 @@
                             "equivalents": 4.0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.012,
                         "sources": [
                             "Maintenance photonics demand per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.012
                     },
                     {
                         "id": "cpo-fox",
@@ -872,26 +872,26 @@
                             "prior": 0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.0,
                         "sources": [
                             "Bear loses integrated-laser CPO socket per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.0
                     },
                     {
                         "id": "cpo-waferpak",
                         "label": "CPO WaferPaks (initial and design sets)",
                         "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
-                            "newCells": 0,
                             "designSets": 0,
                             "cardsPerCell": 9,
                             "unitB": 0.0001,
+                            "newCells": 0,
                             "paidDesignSets": 0
                         },
-                        "valueB": 0.0,
                         "sources": [
                             "Zero CPO WaferPaks in bear downturn per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.0
                     },
                     {
                         "id": "power-wlbi",
@@ -901,10 +901,10 @@
                             "equivalents": 2.0,
                             "unitB": 0.002
                         },
-                        "valueB": 0.004,
                         "sources": [
                             "China SiC substitution by Suzhou Semight limits recovery to ex-China niches per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.004
                     },
                     {
                         "id": "memory-wlbi",
@@ -914,10 +914,10 @@
                             "equivalents": 0.0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.0,
                         "sources": [
                             "Zero memory WLBI wins in bear case per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.0
                     },
                     {
                         "id": "contactors",
@@ -927,10 +927,10 @@
                             "equivalents": 360.0,
                             "unitB": 0.0001
                         },
-                        "valueB": 0.036,
                         "sources": [
                             "Installed-base replacement contactors per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.036
                     },
                     {
                         "id": "service",
@@ -940,17 +940,13 @@
                             "equivalents": 300.0,
                             "unitB": 2e-05
                         },
-                        "valueB": 0.006,
                         "sources": [
                             "Reduced active fleet service per thesis §4.4"
-                        ]
+                        ],
+                        "valueB": 0.006
                     }
                 ],
-                "derivedRevenueB": 0.082,
-                "netMargin": 0.057347561,
                 "sharesM": 33.52,
-                "derivedEps": 0.14028938,
-                "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
                     "aehr-fy27-cash",
@@ -1035,7 +1031,11 @@
                     },
                     "remainingOnly": true,
                     "nwcRecoveryM": 25.0
-                }
+                },
+                "derivedRevenueB": 0.082,
+                "netMargin": 0.057347561,
+                "derivedEps": 0.14028938,
+                "horizonYears": 4.5
             }
         }
     ],
@@ -1681,28 +1681,28 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-26T18:30:51.870636+00:00",
+        "observedAt": "2026-12-26T23:44:23.748896+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-26T18:30:51.870636+00:00",
-            "averageVolume": "2026-12-26T18:30:51.870636+00:00",
-            "beta": "2026-12-26T18:30:51.870636+00:00",
-            "consensus": "2026-12-26T18:30:51.870636+00:00",
-            "currency": "2026-12-26T18:30:51.870636+00:00",
-            "dividendYield": "2026-12-26T18:30:51.870636+00:00",
-            "ebitda": "2026-12-26T18:30:51.870636+00:00",
-            "enterpriseValue": "2026-12-26T18:30:51.870636+00:00",
-            "eps": "2026-12-26T18:30:51.870636+00:00",
-            "fiftyDayAverage": "2026-12-26T18:30:51.870636+00:00",
-            "fiftyTwoWeekHigh": "2026-12-26T18:30:51.870636+00:00",
-            "fiftyTwoWeekLow": "2026-12-26T18:30:51.870636+00:00",
-            "forwardEps": "2026-12-26T18:30:51.870636+00:00",
-            "forwardPe": "2026-12-26T18:30:51.870636+00:00",
-            "marketCap": "2026-12-26T18:30:51.870636+00:00",
-            "price": "2026-12-26T18:30:51.870636+00:00",
-            "twoHundredDayAverage": "2026-12-26T18:30:51.870636+00:00",
+            "averageDailyVolume10Day": "2026-12-26T23:44:23.748896+00:00",
+            "averageVolume": "2026-12-26T23:44:23.748896+00:00",
+            "beta": "2026-12-26T23:44:23.748896+00:00",
+            "consensus": "2026-12-26T23:44:23.748896+00:00",
+            "currency": "2026-12-26T23:44:23.748896+00:00",
+            "dividendYield": "2026-12-26T23:44:23.748896+00:00",
+            "ebitda": "2026-12-26T23:44:23.748896+00:00",
+            "enterpriseValue": "2026-12-26T23:44:23.748896+00:00",
+            "eps": "2026-12-26T23:44:23.748896+00:00",
+            "fiftyDayAverage": "2026-12-26T23:44:23.748896+00:00",
+            "fiftyTwoWeekHigh": "2026-12-26T23:44:23.748896+00:00",
+            "fiftyTwoWeekLow": "2026-12-26T23:44:23.748896+00:00",
+            "forwardEps": "2026-12-26T23:44:23.748896+00:00",
+            "forwardPe": "2026-12-26T23:44:23.748896+00:00",
+            "marketCap": "2026-12-26T23:44:23.748896+00:00",
+            "price": "2026-12-26T23:44:23.748896+00:00",
+            "twoHundredDayAverage": "2026-12-26T23:44:23.748896+00:00",
             "quote": "2026-12-24T18:00:01+00:00",
             "volatility": "2026-12-24",
-            "insiderActivity": "2026-12-26T18:30:51.870636+00:00"
+            "insiderActivity": "2026-12-26T23:44:23.748896+00:00"
         },
         "issues": [
             "forecasts need review (1 unscorable, 9 unsigned)",
@@ -1730,28 +1730,28 @@
             "model.preferences.overrides.epsAsOf",
             "model.preferences.overrides.epsBasis",
             "scenarios.bull.drivers.revenueBuild",
-            "scenarios.bull.drivers.netMargin",
             "scenarios.bull.drivers.sharesM",
-            "scenarios.bull.drivers.horizonYears",
             "scenarios.bull.drivers.falsifiers",
             "scenarios.bull.drivers.asOf",
             "scenarios.bull.drivers.burnIn",
+            "scenarios.bull.drivers.netMargin",
+            "scenarios.bull.drivers.horizonYears",
             "scenarios.bull.drivers.ownerDcf",
             "scenarios.base.drivers.revenueBuild",
-            "scenarios.base.drivers.netMargin",
             "scenarios.base.drivers.sharesM",
-            "scenarios.base.drivers.horizonYears",
             "scenarios.base.drivers.falsifiers",
             "scenarios.base.drivers.asOf",
             "scenarios.base.drivers.burnIn",
+            "scenarios.base.drivers.netMargin",
+            "scenarios.base.drivers.horizonYears",
             "scenarios.base.drivers.ownerDcf",
             "scenarios.bear.drivers.revenueBuild",
-            "scenarios.bear.drivers.netMargin",
             "scenarios.bear.drivers.sharesM",
-            "scenarios.bear.drivers.horizonYears",
             "scenarios.bear.drivers.falsifiers",
             "scenarios.bear.drivers.asOf",
             "scenarios.bear.drivers.burnIn",
+            "scenarios.bear.drivers.netMargin",
+            "scenarios.bear.drivers.horizonYears",
             "predictions",
             "guidance_history"
         ],
@@ -1822,18 +1822,18 @@
                         "id": "bull",
                         "prob": 0.2,
                         "growth": {
-                            "epsCagr": 0.5399181929141001,
                             "epsCagrSigma": 0.09,
                             "interimEps": [
                                 0.768571,
                                 1.39568914,
                                 2.04947792,
                                 2.96437947
-                            ]
+                            ],
+                            "epsCagr": 0.5399181929141001
                         },
                         "valuation": {
-                            "exitPe": 24.886771,
                             "exitPeSigma": 3.0,
+                            "exitPe": 24.886771,
                             "exitCashPerShare": 9.66701906
                         }
                     },
@@ -1841,18 +1841,18 @@
                         "id": "base",
                         "prob": 0.55,
                         "growth": {
-                            "epsCagr": 0.32785515475958915,
                             "epsCagrSigma": 0.09,
                             "interimEps": [
                                 0.64662888,
                                 1.15419899,
                                 1.48809666,
                                 1.74858294
-                            ]
+                            ],
+                            "epsCagr": 0.32785515475958915
                         },
                         "valuation": {
-                            "exitPe": 17.553602,
                             "exitPeSigma": 3.0,
+                            "exitPe": 17.553602,
                             "exitCashPerShare": 8.32162059
                         }
                     },
@@ -1860,18 +1860,18 @@
                         "id": "bear",
                         "prob": 0.25,
                         "growth": {
-                            "epsCagr": -0.2591343642594026,
                             "epsCagrSigma": 0.09,
                             "interimEps": [
                                 -0.1149463,
                                 -0.38931981,
                                 -0.38931981,
                                 0.14028938
-                            ]
+                            ],
+                            "epsCagr": -0.2591343642594026
                         },
                         "valuation": {
-                            "exitPe": 10.0,
                             "exitPeSigma": 3.0,
+                            "exitPe": 10.0,
                             "exitCashPerShare": 2.74508221
                         }
                     }
@@ -1894,18 +1894,18 @@
                         "id": "bull",
                         "prob": 0.2,
                         "growth": {
-                            "epsCagr": 0.539918194,
                             "epsCagrSigma": 0.09,
                             "interimEps": [
                                 0.768571,
                                 1.39568914,
                                 2.04947792,
                                 2.96437947
-                            ]
+                            ],
+                            "epsCagr": 0.539918194
                         },
                         "valuation": {
-                            "exitPe": 24.886771,
                             "exitPeSigma": 3.0,
+                            "exitPe": 24.886771,
                             "exitCashPerShare": 9.66701906
                         }
                     },
@@ -1913,18 +1913,18 @@
                         "id": "base",
                         "prob": 0.55,
                         "growth": {
-                            "epsCagr": 0.327855155,
                             "epsCagrSigma": 0.09,
                             "interimEps": [
                                 0.64662888,
                                 1.15419899,
                                 1.48809666,
                                 1.74858294
-                            ]
+                            ],
+                            "epsCagr": 0.327855155
                         },
                         "valuation": {
-                            "exitPe": 17.553602,
                             "exitPeSigma": 3.0,
+                            "exitPe": 17.553602,
                             "exitCashPerShare": 8.32162059
                         }
                     },
@@ -1932,18 +1932,18 @@
                         "id": "bear",
                         "prob": 0.25,
                         "growth": {
-                            "epsCagr": -0.259134364,
                             "epsCagrSigma": 0.09,
                             "interimEps": [
                                 -0.1149463,
                                 -0.38931981,
                                 -0.38931981,
                                 0.14028938
-                            ]
+                            ],
+                            "epsCagr": -0.259134364
                         },
                         "valuation": {
-                            "exitPe": 10.0,
                             "exitPeSigma": 3.0,
+                            "exitPe": 10.0,
                             "exitCashPerShare": 2.74508221
                         }
                     }
