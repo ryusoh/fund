@@ -3,7 +3,7 @@
     "name": "Pinduoduo",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-25T15:14:53.605450+00:00",
+        "asOf": "2026-12-26T10:49:22.687694+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -41,7 +41,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 125.36,
         "fiftyTwoWeekLow": 71.94,
-        "marketDataUpdatedAt": "2026-12-25T15:14:50.213903+00:00",
+        "marketDataUpdatedAt": "2026-12-26T10:49:19.449839+00:00",
         "evToEbitda": 3.8506,
         "eps": 9.07,
         "price": 90.13,
@@ -52,15 +52,9 @@
         "pegRatio": 0.39,
         "dividendYield": 0.0,
         "nextEarningsDate": "2027-03-25",
-        "consensusEpsCagr2y": 0.4471,
         "netShareChange3y": 0.0096,
-        "fundamentalStability": {
-            "revenue": 8.6,
-            "netIncome": 0.0,
-            "fcf": null
-        },
         "insiderActivity": {
-            "asOf": "2026-12-25",
+            "asOf": "2026-12-26",
             "buys90d": 0,
             "sells90d": 0,
             "netShares90d": 0.0,
@@ -68,13 +62,14 @@
             "clusterBuySignal": false,
             "buys365d": 0,
             "sells365d": 3,
-            "netShares365d": -3798.0,
+            "netShares365d": -15192.0,
             "form144Count90d": 1,
             "form144Shares90d": 950000.0,
             "form144Value90d": 83087000.0,
             "form144Count365d": 4,
             "form144Shares365d": 953798.0,
-            "form144Value365d": 83436138.58
+            "form144Value365d": 83436138.58,
+            "complete": true
         },
         "consensus": {
             "fy0": {
@@ -112,13 +107,14 @@
                 "revAnalysts": 34
             },
             "priceTarget": {
-                "mean": 114.23,
+                "mean": 114.06,
                 "analysts": 33,
                 "currency": "USD",
-                "low": 85.05,
-                "median": 112.46,
-                "high": 152.11
-            }
+                "low": 84.93,
+                "median": 112.29,
+                "high": 151.88
+            },
+            "asOf": "2026-12-26T10:49:19.698035+00:00"
         },
         "historicalMultiples": {
             "peMedian": 10.12,
@@ -127,6 +123,11 @@
             "peP90": 18.11,
             "sampleCount": 105,
             "currentPePercentile": 0.305
+        },
+        "fundamentalStability": {
+            "revenue": 8.6,
+            "netIncome": 0.0,
+            "fcf": null
         }
     },
     "risk": {
@@ -400,7 +401,7 @@
             "kelly": 0.346715
         },
         "rateSensitivity": {
-            "asOf": "2026-12-25",
+            "asOf": "2026-12-26",
             "maxAgeDays": 4,
             "rates": {
                 "date": "2026-12-24",
@@ -417,7 +418,7 @@
             },
             "held": true,
             "price": 90.13,
-            "priceDate": "2026-12-25",
+            "priceDate": "2026-12-26",
             "horizon": 5.0,
             "cash": 0.04,
             "benchmark": 0.065,
@@ -454,13 +455,7 @@
             },
             "auto": {
                 "alerts": {
-                    "growth": "FY1 EPS growth 17.1% vs base 11.6%"
-                },
-                "consensus": {
-                    "prior": 0.11617,
-                    "fy1Growth": 0.171408,
-                    "applied": 0.11617,
-                    "status": "thin or dispersed consensus"
+                    "basis": "Review consensus fiscal period and EPS basis"
                 },
                 "probabilities": {
                     "prior": {
@@ -544,7 +539,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Slashed from 0.55 to 0.15 after FY2025 20-F Note 15 revealed a -RMB 6.12B Non-PRC pre-tax loss, Q3 2026 Transaction Services fell -11.7% YoY post-EU €3 duty / US CBP suspension, EU €2 handling fee stacked Nov 1, and EC issued DSA Art. 35 breach notice Nov 17. Single-segment opacity means final resolution will proxy via FY2026 20-F Note 15 Non-PRC PBT."
+            "notes": "Slashed from 0.55 to 0.15 after FY2025 20-F Note 15 revealed a -RMB 6.12B Non-PRC pre-tax loss, Q3 2026 Transaction Services fell -11.7% YoY post-EU €3 duty / US CBP suspension, EU €2 handling fee stacked Nov 1, and EC issued DSA Art. 35 breach notice Nov 17. Single-segment opacity means final resolution will proxy via FY2026 20-F Note 15 Non-PRC PBT.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-q4-2026-rev-growth-positive",
@@ -554,7 +550,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Falsifier #1 from Q3 2026 deep research: Q4 2026 is the first full quarter with both the EU €3 flat duty and Nov 1 €2 handling fee."
+            "notes": "Falsifier #1 from Q3 2026 deep research: Q4 2026 is the first full quarter with both the EU €3 flat duty and Nov 1 €2 handling fee.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-fy2026-nonprc-pbt-loss",
@@ -564,7 +561,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Falsifier #2 from Q3 2026 deep research: tracks whether Temu's local-to-local pivot stops overseas losses after FY2025's -RMB 6.12B Non-PRC PBT."
+            "notes": "Falsifier #2 from Q3 2026 deep research: tracks whether Temu's local-to-local pivot stops overseas losses after FY2025's -RMB 6.12B Non-PRC PBT.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-capital-return-by-fy26",
@@ -574,7 +572,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Lowered from 0.25 to 0.15 following the Dec 18 2026 AGM Form 6-K (0001104659-26-138825; zero buyback/dividend resolution) and March 2026 Stage 3 3-year RMB 100B Xinpinmu reinvestment commitment."
+            "notes": "Lowered from 0.25 to 0.15 following the Dec 18 2026 AGM Form 6-K (0001104659-26-138825; zero buyback/dividend resolution) and March 2026 Stage 3 3-year RMB 100B Xinpinmu reinvestment commitment.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-hnte-renewal-etr-cap",
@@ -584,7 +583,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Falsifier #5 from Q3 2026 deep research: both Shanghai Xunmeng and Walnut Street Shanghai 15% HNTE certificates expire in 2026 (RMB 9.60B FY25 benefit)."
+            "notes": "Falsifier #5 from Q3 2026 deep research: both Shanghai Xunmeng and Walnut Street Shanghai 15% HNTE certificates expire in 2026 (RMB 9.60B FY25 benefit).",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-q4-2026-online-mktg-growth",
@@ -594,7 +594,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether domestic ad monetization sustains HSD+ growth after Q3 2026's +12.1% YoY. The 2026-12-23 raw-research central estimate is ~+10%, with an unverified hypothesis that smart-coupon contraction and overseas ad recovery help; the registered >=8% threshold and model-assigned p=0.65 are unchanged."
+            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether domestic ad monetization sustains HSD+ growth after Q3 2026's +12.1% YoY. The 2026-12-23 raw-research central estimate is ~+10%, with an unverified hypothesis that smart-coupon contraction and overseas ad recovery help; the registered >=8% threshold and model-assigned p=0.65 are unchanged.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-q4-2026-gaap-opm-floor",
@@ -604,7 +605,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether Q3 2026's 28.8% GAAP OPM / S&M discipline holds through Q4 peak promotion spend."
+            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether Q3 2026's 28.8% GAAP OPM / S&M discipline holds through Q4 peak promotion spend.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-q4-2026-operating-profit-growth",
@@ -614,7 +616,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Raw research on 2026-12-23 estimates ~20% YoY growth on ~10% Online Marketing growth and lower marketing expense. The >=20% threshold and p=0.60 are model-assigned calibration choices, not company guidance; the separate >=22% GAAP OPM forecast remains active."
+            "notes": "Raw research on 2026-12-23 estimates ~20% YoY growth on ~10% Online Marketing growth and lower marketing expense. The >=20% threshold and p=0.60 are model-assigned calibration choices, not company guidance; the separate >=22% GAAP OPM forecast remains active.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-temu-breakeven-2027",
@@ -624,7 +627,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Raw research says 2026 remains loss-making, 2027 reaches breakeven, 2028 begins profit contribution, and 2030 recovers cumulative investment since 2022. Probability p=0.55 is model-assigned rather than user-supplied or company guidance. Single-segment opacity requires resolution from explicit management disclosure or a clearly labeled FY2027 20-F Non-PRC proxy."
+            "notes": "Raw research says 2026 remains loss-making, 2027 reaches breakeven, 2028 begins profit contribution, and 2030 recovers cumulative investment since 2022. Probability p=0.55 is model-assigned rather than user-supplied or company guidance. Single-segment opacity requires resolution from explicit management disclosure or a clearly labeled FY2027 20-F Non-PRC proxy.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-xinpinmu-domestic-launch-2027",
@@ -634,7 +638,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Raw research gives a 2027 Q2/Q3 domestic launch window and positions self-operation as the long-term domestic/overseas focus. Probability p=0.55 is model-assigned; poor Bemuno tests in Canada and Japan are explicit execution counter-evidence. A limited test without commercial availability does not resolve this as true."
+            "notes": "Raw research gives a 2027 Q2/Q3 domestic launch window and positions self-operation as the long-term domestic/overseas focus. Probability p=0.55 is model-assigned; poor Bemuno tests in Canada and Japan are explicit execution counter-evidence. A limited test without commercial availability does not resolve this as true.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-q4-2026-gm-xinpinmu-floor",
@@ -644,7 +649,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Tests whether Stage 3 Xinpinmu 1P/private-label ramp and rural transit subsidies compress gross margin below 55% after Q3 2026's 58.24% (9M 57.13%)."
+            "notes": "Tests whether Stage 3 Xinpinmu 1P/private-label ramp and rural transit subsidies compress gross margin below 55% after Q3 2026's 58.24% (9M 57.13%).",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-fy27-transaction-growth",
@@ -654,7 +660,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Analyst estimate. Compare FY2027 with the comparable FY2026 line in PDD's annual results. Double-digit growth tests recovery toward the Base 12% path. Domestic activity and gross vs net presentation can move this independently of Temu GMV. Leave unresolved if no comparable line is available."
+            "notes": "Analyst estimate. Compare FY2027 with the comparable FY2026 line in PDD's annual results. Double-digit growth tests recovery toward the Base 12% path. Domestic activity and gross vs net presentation can move this independently of Temu GMV. Leave unresolved if no comparable line is available.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "pdd-fy27-ad-floor",
@@ -1065,5 +1072,408 @@
             "to": "2026-12-13",
             "reason": "Restate Nov 19 Q3-2026 scenario calibration error to Dec 14 ex-cash/falsifier-aligned parameters"
         }
-    ]
+    ],
+    "refresh": {
+        "observedAt": "2026-12-26T10:49:19.698035+00:00",
+        "lastSuccess": {
+            "averageDailyVolume10Day": "2026-12-26T10:49:19.698035+00:00",
+            "averageVolume": "2026-12-26T10:49:19.698035+00:00",
+            "beta": "2026-12-26T10:49:19.698035+00:00",
+            "consensus": "2026-12-26T10:49:19.698035+00:00",
+            "currency": "2026-12-26T10:49:19.698035+00:00",
+            "dividendYield": "2026-12-26T10:49:19.698035+00:00",
+            "ebitda": "2026-12-26T10:49:19.698035+00:00",
+            "enterpriseValue": "2026-12-26T10:49:19.698035+00:00",
+            "eps": "2026-12-26T10:49:19.698035+00:00",
+            "fiftyDayAverage": "2026-12-26T10:49:19.698035+00:00",
+            "fiftyTwoWeekHigh": "2026-12-26T10:49:19.698035+00:00",
+            "fiftyTwoWeekLow": "2026-12-26T10:49:19.698035+00:00",
+            "forwardEps": "2026-12-26T10:49:19.698035+00:00",
+            "forwardPe": "2026-12-26T10:49:19.698035+00:00",
+            "marketCap": "2026-12-26T10:49:19.698035+00:00",
+            "pe": "2026-12-26T10:49:19.698035+00:00",
+            "pegRatio": "2026-12-26T10:49:19.698035+00:00",
+            "price": "2026-12-26T10:49:19.698035+00:00",
+            "twoHundredDayAverage": "2026-12-26T10:49:19.698035+00:00",
+            "quote": "2026-12-24T18:00:00+00:00",
+            "volatility": "2026-12-24",
+            "netShareChange3y": "2026-12-26T10:49:19.698035+00:00",
+            "fundamentalStability": "2026-12-26T10:49:19.698035+00:00",
+            "historicalMultiples": "2026-12-26T10:49:19.698035+00:00",
+            "insiderActivity": "2026-12-26T10:49:19.698035+00:00"
+        },
+        "issues": [
+            "forecasts need review (0 unscorable, 14 unsigned)",
+            "review normalized EPS basis and adjustments",
+            "verify consensus fiscal year and earnings basis"
+        ],
+        "valuationUntil": "2026-12-28T22:00:00+00:00",
+        "sizingUntil": "2026-12-28T22:00:00+00:00",
+        "volatilityMethod": "annual",
+        "manualReview": [
+            "model.preferences.horizon",
+            "model.preferences.benchmark",
+            "model.preferences.riskFreeRate",
+            "model.preferences.kellyScale",
+            "model.preferences.targetCagr",
+            "position.constraints",
+            "belief_state",
+            "scenarios.*.prob",
+            "scenarios.*.macroState",
+            "scenarios.*.growth",
+            "scenarios.*.valuation",
+            "model.preferences.overrides.eps",
+            "model.preferences.overrides.epsAsOf",
+            "scenarios.bull.drivers.asOf",
+            "scenarios.bull.drivers.horizonYears",
+            "scenarios.bull.drivers.revenueBuild",
+            "scenarios.bull.drivers.netMargin",
+            "scenarios.bull.drivers.sharesM",
+            "scenarios.bull.drivers.falsifiers",
+            "scenarios.base.drivers.asOf",
+            "scenarios.base.drivers.horizonYears",
+            "scenarios.base.drivers.revenueBuild",
+            "scenarios.base.drivers.netMargin",
+            "scenarios.base.drivers.sharesM",
+            "scenarios.base.drivers.falsifiers",
+            "scenarios.bear.drivers.asOf",
+            "scenarios.bear.drivers.horizonYears",
+            "scenarios.bear.drivers.revenueBuild",
+            "scenarios.bear.drivers.netMargin",
+            "scenarios.bear.drivers.sharesM",
+            "scenarios.bear.drivers.falsifiers",
+            "predictions"
+        ],
+        "drivers": {
+            "bull": {
+                "revenueB": 121.127601,
+                "eps": 19.441062,
+                "aligned": true
+            },
+            "base": {
+                "revenueB": 98.984264,
+                "eps": 14.26581,
+                "aligned": true
+            },
+            "bear": {
+                "revenueB": 68.62555,
+                "eps": 6.719725,
+                "aligned": true
+            }
+        },
+        "eps": {
+            "reported": 9.07,
+            "base": 8.7166,
+            "asOf": "2026-12-24",
+            "status": "review"
+        },
+        "cash": {},
+        "filingThrough": "2026-04-29",
+        "estimates": {
+            "annual": {},
+            "persistence": {
+                "halfLife": 4.0,
+                "rmse": 0.4850684549171761,
+                "trials": 2
+            },
+            "skill": {
+                "groups": 0,
+                "shrunkBrier": 0.25,
+                "weight": 0.0
+            },
+            "logGrowth": 0.5936429933864424,
+            "logGrowthSigma": 0.5221370289576441,
+            "reportedPe": {
+                "peP25": 9.28,
+                "peMedian": 10.12,
+                "peP75": 12.22
+            },
+            "netIssuance": 0.0096,
+            "exCash": {
+                "evToMarketCap": 0.4734,
+                "netCashShareOfMc": 0.5266,
+                "netCashPerShare": 47.46,
+                "corePriceAt50": 66.4,
+                "corePriceAt85": 49.79
+            },
+            "pairedVendorGrowth": 0.171408,
+            "drivers": {
+                "point": 0.20614215946299264,
+                "values": [
+                    0.31152433709532223,
+                    0.23038948343942622,
+                    -0.020246184603555983
+                ],
+                "mass": [
+                    0.2,
+                    0.55,
+                    0.25
+                ],
+                "parameters": [
+                    {
+                        "id": "bull",
+                        "prob": 0.2,
+                        "growth": {
+                            "epsCagr": 0.17448273706855533,
+                            "epsCagrSigma": 0.04,
+                            "nearTermCagr": 0.17332,
+                            "nearTermYears": 2.0,
+                            "nearTermCagrSigma": 0.05
+                        },
+                        "valuation": {
+                            "exitPe": 17.99,
+                            "exitPeSigma": 1.92
+                        }
+                    },
+                    {
+                        "id": "base",
+                        "prob": 0.55,
+                        "growth": {
+                            "epsCagr": 0.09520713087226951,
+                            "epsCagrSigma": 0.0203,
+                            "nearTermCagr": 0.11617,
+                            "nearTermYears": 2.0,
+                            "nearTermCagrSigma": 0.04
+                        },
+                        "valuation": {
+                            "exitPe": 17.815,
+                            "exitPeSigma": 1.56
+                        }
+                    },
+                    {
+                        "id": "bear",
+                        "prob": 0.25,
+                        "growth": {
+                            "epsCagr": 0.01114,
+                            "epsCagrSigma": 0.0257,
+                            "nearTermCagr": -0.13646,
+                            "nearTermYears": 2.0,
+                            "nearTermCagrSigma": 0.08
+                        },
+                        "valuation": {
+                            "exitPe": 12.109,
+                            "exitPeSigma": 1.5
+                        }
+                    }
+                ]
+            },
+            "history": {
+                "point": 0.1987924761605413,
+                "values": [
+                    0.3646205784039944,
+                    0.20851302202105315,
+                    -0.14900227114616427
+                ],
+                "mass": [
+                    0.2,
+                    0.55,
+                    0.25
+                ],
+                "parameters": [
+                    {
+                        "id": "bull",
+                        "prob": 0.2,
+                        "growth": {
+                            "epsCagr": 0.21448,
+                            "epsCagrSigma": 0.04,
+                            "nearTermCagr": 0.22332000000000002,
+                            "nearTermYears": 4,
+                            "nearTermCagrSigma": 0.05
+                        },
+                        "valuation": {
+                            "exitPe": 17.99,
+                            "exitPeSigma": 1.92
+                        }
+                    },
+                    {
+                        "id": "base",
+                        "prob": 0.55,
+                        "growth": {
+                            "epsCagr": 0.1155,
+                            "epsCagrSigma": 0.0203,
+                            "nearTermCagr": 0.07616999999999999,
+                            "nearTermYears": 4,
+                            "nearTermCagrSigma": 0.04
+                        },
+                        "valuation": {
+                            "exitPe": 17.815,
+                            "exitPeSigma": 1.56
+                        }
+                    },
+                    {
+                        "id": "bear",
+                        "prob": 0.25,
+                        "growth": {
+                            "epsCagr": 0.01114,
+                            "epsCagrSigma": 0.0257,
+                            "nearTermCagr": -0.21645999999999999,
+                            "nearTermYears": 4,
+                            "nearTermCagrSigma": 0.08
+                        },
+                        "valuation": {
+                            "exitPe": 12.109,
+                            "exitPeSigma": 1.5
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "pendingReports": [],
+    "forecastOrigins": {
+        "pdd-temu-profitability-2026": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "Temu achieves EBITDA breakeven across major developed markets by end of 2026",
+                "probability": 0.15,
+                "target_date": "2026-12-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-q4-2026-rev-growth-positive": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD consolidated YoY revenue growth returns above 0.0% and Transaction Services YoY decline stays shallower than -15.0% in Q4 2026",
+                "probability": 0.55,
+                "target_date": "2027-03-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-fy2026-nonprc-pbt-loss": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2026 Form 20-F Note 15 reports a second consecutive Non-PRC pre-tax loss worse than -RMB 3.0B or a DTA valuation allowance increase above RMB 1.5B",
+                "probability": 0.65,
+                "target_date": "2027-05-15",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-capital-return-by-fy26": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD announces an inaugural share repurchase program or cash dividend by the release of its FY2026 annual report",
+                "probability": 0.15,
+                "target_date": "2027-05-15",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-hnte-renewal-etr-cap": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD renews 15% HNTE preferential tax status for core PRC entities and keeps consolidated effective tax rate below 22.0% in Q1 2027",
+                "probability": 0.6,
+                "target_date": "2027-06-30",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-q4-2026-online-mktg-growth": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD Q4 2026 Online Marketing & others revenue grows >= +8.0% YoY",
+                "probability": 0.65,
+                "target_date": "2027-03-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-q4-2026-gaap-opm-floor": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD Q4 2026 GAAP operating margin stays >= 22.0% despite seasonal promotions",
+                "probability": 0.6,
+                "target_date": "2027-03-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-q4-2026-operating-profit-growth": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD Q4 2026 GAAP operating profit grows >= 20.0% YoY",
+                "probability": 0.6,
+                "target_date": "2027-03-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-temu-breakeven-2027": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "Temu achieves annual EBITDA breakeven across major developed markets in FY2027",
+                "probability": 0.55,
+                "target_date": "2027-12-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-xinpinmu-domestic-launch-2027": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD commercially launches Xinpinmu self-operated/private-label retail in mainland China by 2027-09-30",
+                "probability": 0.55,
+                "target_date": "2027-09-30",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-q4-2026-gm-xinpinmu-floor": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD Q4 2026 GAAP gross margin stays >= 55.0% despite Stage 3 Xinpinmu self-operated ramp and rural logistics subsidies",
+                "probability": 0.65,
+                "target_date": "2027-03-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-fy27-transaction-growth": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "PDD consolidated Transaction Services revenue grows at least 10% YoY in FY2027 in reported RMB.",
+                "probability": 0.5,
+                "target_date": "2028-04-30",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-fy27-ad-floor": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-24",
+            "fields": {
+                "claim": "FY2027 online marketing services and others revenue reaches RMB225B.",
+                "probability": 0.78,
+                "target_date": "2027-12-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "pdd-fy27-margin-floor": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-24",
+            "fields": {
+                "claim": "FY2027 consolidated GAAP operating margin reaches 19%.",
+                "probability": 0.7,
+                "target_date": "2027-12-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        }
+    }
 }

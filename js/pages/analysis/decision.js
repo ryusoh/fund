@@ -700,10 +700,16 @@ function aggregateOutcomes(outcomes) {
  * @param {AnalysisTickerPayload | Record<string, any>} config
  */
 export function computeMetrics(config) {
+    const refresh = getObjectField(config, 'refresh');
+    const now = Date.now();
+    const guarded = config.refresh !== undefined;
+    const observed = Date.parse(refresh.observedAt);
+    const expired = guarded && !(observed <= now && now < Date.parse(refresh.valuationUntil));
     const preferences = getPreferences(config);
     const price = getEffectivePrice(config);
     const eps = getEffectiveEps(config);
-    const volatility = getEffectiveVolatility(config);
+    const volatility =
+        guarded && !(now < Date.parse(refresh.sizingUntil)) ? null : getEffectiveVolatility(config);
     const divRate = getEffectiveDividendRate(config);
     const horizon = toFiniteNumber(preferences.horizon);
     const safeHorizon = horizon !== null && horizon > 0 ? horizon : null;
@@ -726,11 +732,14 @@ export function computeMetrics(config) {
         dividendRate: divRate ?? 0,
     };
 
+    if (expired) {
+        return { ...buildEmptyMetrics(baseMeta, []), eventHold: 'Valuation inputs need review' };
+    }
     if (activeScenarios.length === 0 || safeHorizon === null || divRate === null || !(price > 0)) {
         return buildEmptyMetrics(baseMeta, []);
     }
 
-    if ('eventForecast' in config) {
+    if (refresh.eventHold || 'eventForecast' in config) {
         const view = eventView(config, activeScenarios, baseMeta);
         if (!view) {
             return { ...buildEmptyMetrics(baseMeta, []), eventHold: 'Event forecast unavailable' };

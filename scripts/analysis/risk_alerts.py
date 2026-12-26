@@ -43,6 +43,7 @@ from scripts.analysis.monitor_report import (
 )
 from scripts.analysis.prediction_sweeper import scan_predictions
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
+from scripts.analysis.valuation_freshness import permitted, recent
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -1266,6 +1267,69 @@ def valuation_digest(
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def review_alerts(configs: dict[str, Any], policy: dict[str, Any]) -> list[dict[str, Any]]:
+    rows = []
+    cluster = next(
+        (
+            set(c["tickers"])
+            for c in policy.get("thematicClusters", [])
+            if c.get("id") == "ai_capex"
+        ),
+        set(),
+    )
+    for sym, cfg in sorted(configs.items()):
+        state = cfg.get("refresh")
+        if not state:
+            continue
+        issues = list(state["issues"])
+        active = any(
+            str(s.get("macroState", "")).startswith("ai_capex_")
+            and not str(s.get("name", "")).upper().startswith("RETIRED")
+            for s in cfg.get("scenarios", [])
+        )
+        if active != (sym in cluster):
+            issues.append("confirm thematic cluster membership")
+        if not permitted(cfg, "valuation"):
+            issues.append("valuation unavailable")
+        elif not permitted(cfg, "sizing"):
+            issues.append("sizing unavailable")
+        if issues:
+            rows.append(
+                _make_alert(
+                    f"INPUT_REVIEW:{sym}",
+                    "WARN",
+                    "valuation",
+                    sym,
+                    f"{sym} valuation input review",
+                    " · ".join(dict.fromkeys(issues)),
+                )
+            )
+    return rows
+
+
+def dependency_digest(analysis: Path, root: Path, policy: Path, events: Path, factors: Path) -> str:
+    paths = [
+        policy,
+        events,
+        factors,
+        root / "fund_sector_allocations.json",
+        root / "ticker_metadata.json",
+        root / "historical_prices.json",
+        root / "output/performance_series.json",
+        root / "fx_data.json",
+        analysis / "screener_public.json",
+        analysis / "index.json",
+        analysis / "watchlist.json",
+    ]
+    for pattern in ("*.history.json", "*.evidence.jsonl", "events/*.json"):
+        paths.extend(sorted(analysis.glob(pattern)))
+    digest = hashlib.sha256()
+    for path in paths:
+        digest.update(path.name.encode())
+        digest.update(hashlib.sha256(path.read_bytes()).digest() if path.is_file() else b"missing")
+    return digest.hexdigest()
+
+
 def _filter_stale_opportunities(
     alerts: list[dict[str, Any]], configs: dict[str, Any], today: datetime.date
 ) -> list[dict[str, Any]]:
@@ -1280,7 +1344,22 @@ def _filter_stale_opportunities(
             age = -1
         if not 0 <= age <= 7:
             stale.add(symbol)
-    result = [a for a in alerts if a["severity"] != "OPPORTUNITY" or a.get("ticker") not in stale]
+
+    def eligible(a: dict[str, Any]) -> bool:
+        sym = a.get("ticker", "")
+        if a["severity"] != "OPPORTUNITY":
+            return True
+        cfg = configs.get(sym, {})
+        if a.get("category") == "insider":
+            info = cfg.get("market", {}).get("insiderActivity", {})
+            return (
+                sym not in stale
+                and recent(info.get("asOf"), today, 2)
+                and info.get("complete") is True
+            )
+        return sym not in stale and permitted(cfg, "sizing")
+
+    result = [a for a in alerts if eligible(a)]
     for sym in sorted(stale):
         result.append(
             _make_alert(
@@ -1308,6 +1387,9 @@ def evaluate_all_alerts(
 ) -> dict[str, Any]:
     """Evaluate all P1 rules and diff against the previous alerts.json state."""
     today = as_of or datetime.datetime.now(datetime.timezone.utc).date()
+    dependencies = dependency_digest(
+        analysis_dir, root_data_dir, policy_path, event_flags_path, factors_csv
+    )
     policy = load_risk_policy(policy_path)
 
     fund_file = root_data_dir / "fund_data.json"
@@ -1364,6 +1446,7 @@ def evaluate_all_alerts(
             *evaluate_price_shock_alerts(reports, analysis_dir, today),
             *evaluate_insider_alerts(configs),
             *evaluate_reference_alerts(configs, today),
+            *review_alerts(configs, policy),
             *event_alerts,
             *evaluate_prediction_alerts(stale_predictions),
             *evaluate_calibration_alerts(configs, policy, today),
@@ -1397,6 +1480,10 @@ def evaluate_all_alerts(
         as_of=today,
     )
 
+    if dependencies != dependency_digest(
+        analysis_dir, root_data_dir, policy_path, event_flags_path, factors_csv
+    ):
+        raise ValueError("Dependencies changed during alert calculation")
     diff = diff_alerts(prev_alerts, current_alerts)
     as_of_str = today.isoformat()
     issue_body = render_issue_body(current_alerts, as_of_str, snapshot=snapshot)
@@ -1408,7 +1495,12 @@ def evaluate_all_alerts(
         "asOf": as_of_str,
         "consecutiveEdgarErrors": next_edgar_errors,
         "valuationDigest": fingerprint,
-        "priceBasis": "snapshot" if snapshot_only else "fund_then_snapshot",
+        "dependencyDigest": dependencies,
+        "priceBasis": (
+            "snapshot"
+            if snapshot_only or all("refresh" in c for c in configs.values())
+            else "fund_then_snapshot"
+        ),
         "alerts": current_alerts,
     }
     state = {
@@ -1441,6 +1533,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--factors-csv", type=Path, default=DEFAULT_FACTORS_CSV)
     parser.add_argument("--as-of", type=str, default=None)
     parser.add_argument("--snapshot-only", action="store_true")
+    parser.add_argument("--check-inputs", action="store_true")
     parser.add_argument("--write", action="store_true", help="Persist alerts.json.")
     parser.add_argument(
         "--github-out",
@@ -1477,6 +1570,14 @@ def main(argv: list[str] | None = None) -> int:
         snapshot_only=args.snapshot_only,
     )
 
+    if args.check_inputs:
+        saved = _load_json_dict(alerts_path)
+        if any(
+            saved.get(k) != result["payload"][k]
+            for k in ("asOf", "valuationDigest", "dependencyDigest")
+        ):
+            raise SystemExit("Alert snapshot has changed dependencies. Run a fresh sync.")
+        return 0
     if args.write:
         alerts_path.parent.mkdir(parents=True, exist_ok=True)
         alerts_path.write_text(

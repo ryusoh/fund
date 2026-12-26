@@ -5,6 +5,7 @@ on:
         workflows:
             - 'TWRR Refresh'
             - 'Sync Analysis Configs'
+            - 'Valuation freshness watchdog'
             - 'Daily Forex Data Update'
             - 'Weekly VT Sector & Country Composition Update'
             - 'Weekly Screener Sync'

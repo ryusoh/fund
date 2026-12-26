@@ -58,6 +58,7 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 - Sources of moat:
     - **CUDA + full-stack ecosystem lock-in:** Deep developer tooling, libraries, and pending acquisition of Hugging Face (`~$11.9B` cash, subject to HSR/EU/DOJ review) reinforce software inertia across training and complex reasoning workloads.
     - **Rack-scale & interconnect co-design:** Annual cadence (Blackwell Ultra → Vera Rubin NVL72) combining GPUs, custom Vera CPUs, NVLink domains, and Spectrum-X Ethernet / Photonics CPO switches raises system-level switching costs.
+    - **Specialist models:** A partner can teach Nemotron one frequent task using proprietary examples and route harder cases to OpenAI or Anthropic. NVIDIA benefits if more customers run those tasks on its systems or pay for its software. The partner may keep most of the savings.
     - **Supply-chain priority:** `$390B` multi-year supply and memory/foundry commitments lock up leading-edge HBM4 and CoWoS capacity.
 - Moat durability / erosion paths:
     - **Custom ASICs at hyperscale:** Broadcom (`$125B` FY27 AI guidance, 4–5 scaling XPU customers), Google external TPUs, and AWS Trainium directly attack inference cost-per-token where CUDA training lock-in is weakest.
@@ -73,6 +74,8 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
     - **Payout & dilution discipline:** Aggressive shareholder returns — `303M` shares repurchased for `$62.1B` in 9M FY27 (`$227.3B` authorization remaining) and dividend raised 25× to `$0.25/qtr` (`$12.3B` paid in 9M) — offset by `$6.04B` 9M SBC, `$60M+` executive retention RSUs (`2026-12-09`), and `$25B` new debt issuance to fund equity investments and buybacks simultaneously.
 
 ### 2.3 Management & capital allocation
+
+**2026-12-26 claim check.** The [Q3 open-model strategy](https://s201.q4cdn.com/141608511/files/content_files/NVDA-3Q27-Earnings-Transcript.pdf#page=4) continued in [Huang’s December 22 interview](https://podcasts.apple.com/us/podcast/a-conversation-with-jensen-huang-rebuilding/id1668002688?i=1000808847691) (19:51–23:30). [Nemotron 4 Super](https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries) is due in early 2027. The ownership plan at 08:15 reinforces the leasing risk in §4.1. The share of new chips covered, lease classification and residual values remain unverified. Track cash collected per retained GPU after idle time, funding and replacement costs. Count a unit once, as a sale or through its rental cash flows.
 
 **2026-12-24 claim check.** Rubin shipments strengthened the ramp case in Q3. The [Q4 outlook](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027) narrows margin expectations to 71–72% and assumes zero China DC compute. Revenue and margin tests remain open. Overseas lease accounting and controls remediation remain unverified.
 
@@ -140,7 +143,7 @@ At $6.86k per equivalent in FY28, flat content removes $21.86B from FY31 and $36
 
 **Cash and credit.** Q3 direct customers represented 14%, 11% and 11% of revenue. Two accounted for 35% of receivables. A quarter of the largest buyer's orders slipping costs 3.5% of sales at constant mix. Note 10 lists $118B maximum guarantees ($105B SB Energy, $9.5B power/systems, $3.5B land/power/shell). Note 8 records a $450M derivative asset and insignificant liability. A hypothetical 10% loss on the maximum is $11.8B before remedies. The $32B neocloud service commitments depend on deployment and financing and can be resold. These exposures, receivables, equity investments and leases can depend on the same tenant. Avoid summing them as debt. Exclude both $44.2B quoted equity and $65.5B non-marketable securities from liquid funds. No equity appreciation funds repurchases.
 
-Under [reported export leasing plans](https://www.opb.org/article/2026/12/10/nvidia-ceo-congress-export-controls-leasing/), retaining $40B of equipment at sales value on four-year straight-line service arrangements could defer $30B of first-year sales even at a full year of rent. At 28% cost, capitalizing $11.2B instead of selling inventory would change cash classification and depreciation. This is a stress test. Contract mix remains unknown. Assume no renewed China compute windfall. Keep enforcement and ICFR failure in the funding tail. Severe denial orders can exceed it.
+Under [Huang’s reported rental plan](https://nypost.com/2026/12/22/business/nvidias-jensen-huang-says-hes-100-back-after-disastrous-capitol-hill-testimony/), retaining $40B of equipment at sales value on four-year straight-line service arrangements could defer $30B of first-year sales even at a full year of rent. At 28% cost, capitalizing $11.2B instead of selling inventory would change cash classification and depreciation. This is a stress test. Contract mix remains unknown. Assume no renewed China compute windfall. Keep enforcement and ICFR failure in the funding tail. Severe denial orders can exceed it.
 
 ### 4.2 Bull Case – Compute or fabric leadership
 
@@ -223,6 +226,7 @@ Pipeline-owned engine outputs live in `data/analysis/NVDA.json` (`derived.*`) an
 - FY27 Form 10-K filing cleanliness (zero restatement, remediation progress on ICFR material weaknesses, PwC audit report).
 - DOJ/NDCA grand jury, SEC, Commerce/BIS, and Taiwan export-control disclosures and any fine/monitorship settlement.
 - Balance sheet & cash conversion: FCF / Non-GAAP net income (`>= 65%`), AR DSO (`64` days baseline), inventory (`$39.72B`), PP&E / leased-hardware expansion under overseas leasing, and any credit-loss accruals on `$118B` guarantees / `$109.75B` equity portfolio.
+- Check for public Nemotron 4 Super weights by March 31, 2027 and a named partner’s post-trained production deployment by September 30. For each deployment, compare cost per successful task, task count and paid NVIDIA GPU-hours.
 - Custom ASIC competitive cadence: Broadcom FY27 AI trajectory (`$125B` guide), Google external TPU sales, and Hyperscale vs. ACIE growth split.
 
 ### 7.2 Scenario update triggers
@@ -242,6 +246,20 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
 - Initial research dossier: [nvda-initial-thesis.md](../research/tickers/nvda-initial-thesis.md)
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-26 – Who earns the savings from specialist models?
+
+**Base case unchanged.** [Mistral](https://mistral.ai/news/mistral-ai-and-nvidia-partner-to-accelerate-open-frontier-models/) plans to co-develop the base model. [Perplexity](https://blogs.nvidia.com/blog/perplexity-computer-accelerated-computing-productivity/) already routes searches across models including Nemotron. [Cognition joined the coalition](https://nvidianews.nvidia.com/news/nvidia-open-models-advance-frontier-for-enterprises-and-industries), but [SWE-2.1](https://cognition.com/blog/swe-2-1) uses Kimi K3 and offers a Cerebras option. Each partner can choose its model and hardware separately. NVIDIA’s robotics, driving and biology releases show breadth. Leadership in each field remains an open question.
+
+[Google’s Gemini Titanium](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-titanium-frontier-cyber-defense/) shows that general model providers can specialize too. The strongest evidence comes from tasks customers can score. [Scale and Skydance](https://scale.com/blog/scale-partners-with-nvidia) matched an unnamed frontier model on vendor credit memos at about one-fortieth the inference cost. [Glean](https://www.glean.com/blog/waldo-launch) used a Nemotron search planner alongside a general model and reported about 25% fewer tokens at comparable quality. At constant GPU time per token and hardware share, task volume must rise **more than one-third** just to increase GPU-hours. Test game play against held-out opponents, sports forecasts on future games and chip layouts against timing and power targets before assuming similar gains.
+
+**Check against the upside case.** [Management](https://s201.q4cdn.com/141608511/files/content_files/NVDA-3Q27-Earnings-Transcript.pdf#page=4) reported token prices down nearly 60% since May and B300 rentals up over 60% since launch. The periods differ, so we cannot estimate how much cheaper tokens raised demand.
+
+The [FY28 outlook](https://s201.q4cdn.com/141608511/files/content_files/NVDA-3Q27-Earnings-Transcript.pdf#page=7) of roughly 75% growth implies $741B sales. Eight consecutive guide beats make that a credible challenge to Base. From the [14-week Q4 guide](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027), assume $9B Edge and normalize Data Center to $121B × 13/14. With $36B FY28 Edge, four quarters of 8% sequential Data Center growth produce $583B sales and $12.73 EPS at 72% gross margin, $47B expenses, 18% tax and 24B shares. At 18% growth sales reach $727B, near consensus, and EPS reaches $16.29. At 18.9% the same economics reach $16.64 FY28 EPS. From that level, reaching $19.89 in FY32 requires 4.6% annual growth over four years. The model’s $15.50 checkpoint falls in FY29.
+
+Under the Edge assumption, Q4 guided revenue per week in Data Center is only 4.4% above Q3. Revisit the faster path when [site readiness, financing and offtake](https://s201.q4cdn.com/141608511/files/content_files/NVDA-3Q27-Earnings-Transcript.pdf#page=13) translate into accepted systems and collections.
+
+The December 24 cash-flow test gives 20.2× at 9% growth for ten years after exit. Reaching the historical 32.3× lower quartile takes 15.4% annually even at 95% conversion. Partner savings alone establish neither that duration nor higher conversion. Keep the sizing hold pending the March filing review.
 
 #### 2026-12-25 – Separating discount rates from cash flow assumptions
 
@@ -327,5 +345,6 @@ Keep the AI cycle prior 20/55/25 shared by ANET and GOOG versus VT 20/60/20. Con
     - Standalone counterparty credit quality of OpenAI (`$105B` SB Energy Ohio guarantee + indirect revenue concentration) and neocloud partners (`$32B` agreements, `$109.75B` equity book), plus cancelability of `$390B` supply commitments.
     - HSR/EU/DOJ antitrust disposition of the pending `$11.9B` Hugging Face acquisition and DOJ scrutiny of the `$17B` Groq license/acqui-hire.
     - Whether the `2026-12-10` overseas regional-cloud retained-ownership leasing overhaul forces management to revise its pre-leasing `2026-11-17` FY28 outlook (`~75% YoY` revenue growth, `72%–73%` GM).
+    - Do specialist deployments increase paid NVIDIA GPU-hours after efficiency gains and routing to other chips? What return do retained GPUs earn after idle time, financing and replacement?
 - Planned research:
     - Audit FY27 10-K ICFR remediation and leasing disclosures on filing (`2027-03-05` review window); cross-ticker `ai_capex` cluster (`5f35abceb`) and `ANET` `>$21B` citation audit completed `2026-12-11`.

@@ -2,12 +2,25 @@ name: Sync Analysis Configs
 
 on:
     workflow_dispatch:
+    push:
+        branches: [main]
+        paths:
+            - 'data/analysis/**'
+            - 'data/holdings_details.json'
+            - 'data/fund_data.json'
+            - 'data/fund_sector_allocations.json'
+            - 'data/ticker_metadata.json'
+            - 'data/historical_prices.json'
+            - 'data/fx_data.json'
+            - 'data/output/performance_series.json'
+            - 'scripts/analysis/**'
+            - '.github/workflows/analysis-sync.yml'
     schedule:
         - cron: '45 7 * * 1-5'
 
 concurrency:
     group: ${{ github.workflow }}
-    cancel-in-progress: true
+    cancel-in-progress: false
 
 permissions:
     contents: write # Required to commit changes back to the repository
@@ -24,6 +37,7 @@ jobs:
               uses: actions/checkout@v7
               with:
                   fetch-depth: 0
+                  ref: main
             - name: Set up Python
               uses: actions/setup-python@v7
               with:
@@ -34,8 +48,9 @@ jobs:
               env:
                   SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
               run: |
-                  python -m scripts.analysis.sync_configs --auto --rate-summary "$GITHUB_STEP_SUMMARY"
                   python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json
+                  python -m scripts.analysis.sync_configs --auto --guarded --rate-summary "$GITHUB_STEP_SUMMARY"
+                  python -m scripts.analysis.verify_thesis --all --no-git-diff
                   python -m scripts.analysis.risk_alerts --write --github-out /tmp/risk_alerts
                   python -m scripts.analysis.triage_brief --from-alerts-state /tmp/risk_alerts/state.json --markdown-out /tmp/risk_alerts/triage_brief.md
                   python -m scripts.agents.validate_data_schemas
@@ -44,7 +59,7 @@ jobs:
               run: |
                   git config user.name "github-actions[bot]"
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                  git add -A
+                  git add -- data/analysis
                   if git diff --cached --quiet; then
                     echo 'No changes to commit.'
                   else
@@ -52,13 +67,14 @@ jobs:
                     # Retry push with rebase in case another workflow pushed in the meantime
                     pushed=''
                     for i in 1 2 3; do
-                      if git push; then
+                      python -m scripts.analysis.risk_alerts --check-inputs
+                      if git push origin HEAD:main; then
                         pushed=true
                         echo "changes_detected=true" >> "$GITHUB_OUTPUT"
                         break
                       fi
                       echo "Push failed (attempt $i), rebasing and retrying..."
-                      git pull --rebase
+                      git pull --rebase origin main
                     done
                     if [ -z "$pushed" ]; then
                       echo 'Push failed after 3 attempts.'

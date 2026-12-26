@@ -37,7 +37,7 @@
 - Thesis type:
     - High-quality, capital-intensive compounder with cyclical and concentration risk; zero-share `WATCH` onboarding.
 - My edge / variant perception vs market:
-    - TSMC’s process lead and customer relationships support strong near-term demand. The model allows a slower ramp than FY2027 consensus. Base EPS growth slows to 10% in Years 3–5 as new fabs come online. The key question is how much cash each new fab earns after equipment and operating costs.
+    - TSMC’s process lead and customer relationships support strong near-term demand. The model allows a slower ramp than FY2027 consensus. Base EPS growth slows to 8.13% in Years 3–5 as new fabs come online. The key question is how much cash each new fab earns after equipment and operating costs.
 
 ### 1.3 Current valuation snapshot
 
@@ -46,7 +46,7 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 Valuation basis controls:
 
 - The ADR trades in USD while the company reports in TWD; one ADS represents five common shares. FX conversion must be explicit in any enterprise-value or per-share cross-check.
-- Use trailing ADR EPS without an override. Compare the sum of quarterly ADR earnings with common-share earnings translated at a single exchange rate (§8.2). Keep forward earnings at their forecast date.
+- Use FY2026 estimated diluted ADS earnings at time zero. Compare the sum of quarterly ADR earnings with common-share earnings translated at a single exchange rate (§8.2). Keep forward earnings at their forecast date.
 - Yahoo enterprise-value ratios are not used for TSM or UMC because their market caps are USD while the EV fields are TWD.
 
 ---
@@ -173,7 +173,7 @@ This section documents the JSON `scenarios` block. Each scenario applies a two-y
 
 ### 4.1 Shared baseline assumptions
 
-- Starting EPS: pipeline-owned Yahoo trailing ADR EPS; no override. Official/vendor reconciliation is dated in §8.2.
+- Starting EPS: FY2026E override of $17.1381 per ADS from the operating bridge below. Replace after results. Official/vendor reconciliation is dated in §8.2.
 - Starting PE: computed by the engine from live pipeline price and EPS; dated snapshots belong only in §8.2.
 - Time horizon: 5 years.
 - Balance sheet / share count:
@@ -184,12 +184,33 @@ This section documents the JSON `scenarios` block. Each scenario applies a two-y
     - A unified-USD EV/FCF calculation uses ADR-equivalent market cap less Q3 net cash and FY2025 FCF translated at the dated USD/TWD rate. The dated result is recorded in §8.2: it is backward-looking, not a normalized forward yield during the CapEx ramp.
     - This check warns against combining aggressive EPS growth with an aggressive exit multiple and avoids Yahoo's mixed-currency ADR EV fields.
 
+#### Annual operating bridge
+
+USD billions except percentages and diluted USD per ADS. FY2026 is an estimate at time zero. The annual filing anchor begins in FY2026, while the rolling investment horizon runs from FY2027 through FY2031.
+
+| FY | Advanced wafers | Other wafers | Packaging & other | Sales | GM | EBIT margin | Net margin | D&A | Cash uses | OCF | CapEx | FCF | EPS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|2026E|120|32|24|176|66.5%|58%|50.5%|26|4|110.88|62|48.88|17.14|
+|2027E|153|33|33|219|65%|56%|49%|35|6|136.31|80|56.31|20.69|
+|2028E|181|34|41|256|63%|54%|47%|46|7|159.32|90|69.32|23.20|
+|2029E|204|35|48|287|62%|53%|46%|56|7|181.02|95|86.02|25.46|
+|2030E|222|37|54|313|61%|52%|45%|64|6|198.85|98|100.85|27.16|
+|2031E|239|38|61|338|61%|52%|45%|70|6|216.10|100|116.10|29.33|
+
+- **Units.** [20-F, translation note and diluted EPS table](https://www.sec.gov/Archives/edgar/data/1046179/000162828026025362/tsm-20251231.htm) gives 25,930.6m diluted ordinary shares / 5 = 5,186.12m equivalent ADS. Hold flat given small historic issuance. Translate totals once, divide earnings by ADS equivalents. FY2025 IASB EPS NT$65.47 × 5 / 31.37 = $10.44 at the convenience rate. [Local reporting](https://www.sec.gov/Archives/edgar/data/1046179/000104617926000201/tsm_20260416.htm) gives NT$66.25 diluted. Use local quarterly economics prospectively, with no addbacks or second dilution adjustment. Q3 NT$29.43 × 5 / (1494.24 / 46.72) rounds to $4.60. The pipeline takes vendor trailing EPS and lacks TSM in its XBRL ADS map. Exclude unverified EV and XBRL ratios.
+- **Starting point.** [Eleven months](https://pr.tsmc.com/english/news/3361) plus NT$549.28bn December gives NT$5,596.8bn at a constant planning rate of NT$31.8/USD from the [Q4 outlook](https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf). This implies roughly $53.4bn Q4. Applying 50.5% to full-year sales yields $88.88bn. Against nine-month sales, EBIT and parent income of NT$3,898.727bn, NT$2,302.014bn and NT$2,042.106bn, Q4 implies 55.6% operating and 46.2% net margins. This stresses the operating guide floor by 0.9 points for ramp costs. At midpoint operating margin and 16% marginal tax, EPS rises roughly $0.16. FX is a scenario assumption, not the actual full-year average. NT$33 at fixed local earnings reduces USD EPS 3.6%.
+- **Output and pricing.** These are modeled buckets within one segment. Apply Q3's 79% advanced wafer mix to an assumed $152bn wafer pool. Packaging and other services take the residual, so HPC demand never adds a second revenue stream. N2 more than doubling from a small base supports 2027 advanced shipments +15% and blended price/mix +10.9% ($153bn). Annual volume growth then fades to 11%, 8%, 6%, 5%, requiring roughly 6.6%, 4.4%, 2.7%, 2.5% mix gains. CoWoS area per accelerator and greater attach drive services faster until competing integration limits pricing. Test this path against actual wafer shipments and outsourced assembly. A 10% shortfall in 2031 advanced output costs $23.9bn sales before fixed-cost leverage.
+- **Margins.** Start near Q3 utilization, assume a decline from 95% to 90% by 2030. Overseas drag widens from about two to 3–4 points, with another two points from lower absorption and two from mix and successive ramps net of yield learning. These effects include depreciation. Operating costs settle at 9% of revenue. Model a roughly 16% tax rate and about two points of pretax net nonoperating income, rounded. Retain SBC. Incremental after-tax EBIT from 2026 to 2031 is $61.8bn at 16%. Divide by $192bn cumulative 2027–31 net CapEx plus $32bn cash uses for a rough 28% return. This proxy omits construction lags and treats all uses as invested capital.
+- **Cash.** OCF equals parent earnings plus D&A less working capital and other net uses. [Q3 report, p.5](https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/f83780000ddc0c3b48e57a87eab6814c4ab35058/3Q26%20ManagementReport.pdf) separates US tax credits in investing flows. Exclude these from recurring OCF and gross PP&E spending. [Nine-month financial statements, pp. 3–4](https://investor.tsmc.com/schinese/encrypt/files/encrypt_file/qr/phase4_reports/2026-10/e18db1d00f041c8d37a90dedbcb150518d8277d9/FS.pdf) show OCF NT$2,402.117bn and D&A NT$584.192bn, implying Q4 NT$1,123.87bn and NT$242.61bn at planning FX. FY2026 budget midpoint requires $21.36bn Q4 spending after $40.64bn. The 20-F PP&E policy uses five-year straight-line machinery lives. Assuming three quarters of spending is short-lived equipment gives a 15% gross annual charge per cohort. Model about 15% of prior spend enters incremental annual depreciation through 2029, then smaller net increases as older tools roll off. CapEx falls from 36.5% of sales in 2027 to 29.6% in 2031 as utilization normalizes.
+- **State weights.** One segment with concentrated buyers and lumpy fabrication cycles allows either order digestion or price pressure to produce Bear. N2 demand, packaging and repeated guidance upside support Bull. Allocate half to normalization and split the residual equally. These are subjective cycle priors with few observations. Keep existing within-state sigmas given sparse calibration. No blockade premium in any state or rate.
+- **Exit economics.** Discount ten further years of 80% earnings conversion at 10% (4% nominal assumption plus six points for equity and cycle risk), then 85% conversion with 3% nominal growth (2% inflation plus 1% real). Growth of 4%, 8% or 11.8% during the transition supports roughly 13×, 18× or 23×. This requires continued high incremental returns. A direct perpetual fade is the stricter cash check in §8.2.
+
 ### 4.2 Bull Case – Durable AI Ramp & Capital Efficiency
 
 - JSON mapping:
-    - `prob`: 0.20
-    - `growth.epsCagr`: 0.20 (Years 3–5; `nearTermCagr` 0.30 for 2 years)
-    - `valuation.exitPe`: 28
+    - `prob`: 0.25
+    - `growth.epsCagr`: 0.125 (Years 3–5; `nearTermCagr` 0.24 for 2 years)
+    - `valuation.exitPe`: 23
 
 #### 4.2.1 Narrative (world description)
 
@@ -205,23 +226,22 @@ This section documents the JSON `scenarios` block. Each scenario applies a two-y
 
 #### 4.2.3 Why these numbers are reasonable
 
-- EPS CAGR rationale: 30% near-term growth targeted the high end of the original FY2027 analyst range in Year 2. The subsequent 20% fade credits durable demand and operating leverage without extrapolating Q3 growth.
-- Exit PE rationale: 28× matches the upper cross-sectional NVDA anchor and requires still-exceptional growth and returns at the horizon. It is not justified by current momentum alone.
+- Sustained utilization and larger packages lift earnings to $37.52 by 2031. Continued technological leadership supports the longest premium growth runway.
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
 - Q3 2026 results and guidance, N2/A14 roadmap, official long-term targets, current customer demand signals, and superior peer returns. See `data/analysis/TSM.evidence.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
 
-### 4.3 Base Case – Consensus Ramp Then Profitable Normalization
+### 4.3 Base Case – Process Ramp Then Normalization
 
 - JSON mapping:
-    - `prob`: 0.55
-    - `growth.epsCagr`: 0.10 (Years 3–5; `nearTermCagr` 0.235727646436 for 2 years)
-    - `valuation.exitPe`: 22
+    - `prob`: 0.50
+    - `growth.epsCagr`: 0.081261 (Years 3–5; `nearTermCagr` 0.163501 for 2 years)
+    - `valuation.exitPe`: 18
 
 #### 4.3.1 Narrative (world description)
 
-- TSMC approaches the original FY2027 consensus earnings level in Year 2, then AI/HPC growth normalizes while smartphones and other platforms contribute moderately. Leading-edge share remains strong, but new-node depreciation and overseas costs prevent permanent peak margins.
+- N2 scales through FY2028, then AI/HPC growth normalizes while smartphones and other platforms contribute moderately. Leading-edge share remains strong, but new-node depreciation and overseas costs prevent permanent peak margins.
 
 #### 4.3.2 Key assumptions
 
@@ -231,23 +251,22 @@ This section documents the JSON `scenarios` block. Each scenario applies a two-y
 
 #### 4.3.3 Why these numbers are reasonable
 
-- EPS CAGR rationale: the original near-term CAGR was set using `sqrt(FY2027 consensus EPS / trailing EPS) − 1`; the 10% stage-two fade is an explicit alternative to linear extrapolation. At the December 2026 onboarding date, the engine labels Year 2 as FY2028, so the FY2027 vendor-consensus EPS level is applied one year later. This timing lag is conservative and is recorded in §8.2. The fade is consistent with durable franchise growth but recognizes capital intensity and eventual AI-capex normalization.
-- Exit PE rationale: 22× is a modest premium to VT's 20× Base anchor for superior margins, ROIC, net cash, and moat, while remaining below Bull and avoiding an aggressive terminal assumption against a high static EV/FCF cross-check.
+- The two stages reproduce 2028 and 2031 operating earnings. Smoothing understates 2027 by $0.75. Cash conversion recovers with slower reinvestment.
 
 #### 4.3.4 Evidence & supporting material (Base)
 
-- FY2025 financial baseline, Q3 2026 trajectory, consensus ramp, official through-cycle margin target, overseas-dilution guidance, and large net-cash position. See `data/analysis/TSM.evidence.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
+- FY2025 financial baseline, Q3 2026 trajectory, capacity plans, official through-cycle margin target, overseas-dilution guidance, and large net-cash position. See `data/analysis/TSM.evidence.jsonl` and the [research dossier](../research/tickers/tsm-initial-thesis.md).
 
 ### 4.4 Bear Case – Capacity Digestion & Margin Reversion
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: -0.02 (Years 3–5; `nearTermCagr` 0.15 for 2 years)
-    - `valuation.exitPe`: 15
+    - `growth.epsCagr`: 0.045 (Years 3–5; `nearTermCagr` -0.04 for 2 years)
+    - `valuation.exitPe`: 13
 
 #### 4.4.1 Narrative (world description)
 
-- Near-term demand remains firm, but AI orders or leading-edge pricing normalizes after capacity is committed. Utilization falls, depreciation remains fixed, overseas dilution persists, and customers gain bargaining power.
+- AI orders or leading-edge pricing normalizes after capacity is committed. Utilization falls, depreciation remains fixed, overseas dilution persists, and customers gain bargaining power.
 
 #### 4.4.2 Key assumptions
 
@@ -257,8 +276,7 @@ This section documents the JSON `scenarios` block. Each scenario applies a two-y
 
 #### 4.4.3 Why these numbers are reasonable
 
-- EPS CAGR rationale: 15% near-term growth avoids assuming an immediate collapse; −2% thereafter models digestion and operating deleverage. This is an adverse but non-apocalyptic path.
-- Exit PE rationale: 15× matches VT/NVDA Bear anchors and reflects a lower-growth, more capital-intensive earnings stream. It is not an extreme crisis multiple.
+- Underloading initially reduces earnings before modest recovery. Lower post-horizon pricing power limits returns on replacement tools.
 
 #### 4.4.4 Evidence & supporting material (Bear)
 
@@ -297,7 +315,7 @@ Pipeline-owned outputs computed by `scripts/analysis/sync_configs.py --ticker TS
     - Max allowed: 5% (`position.constraints.maxWeight = 0.05`, probation watchlist tier)
     - Model-justified max: see `data/analysis/TSM.json` `derived.kelly.scaledKelly`
 - Entry / add rules:
-    - Consider a starter only below the current Gate 2 `V_buy` with expected CAGR at least 12%, positive scaled Kelly, and no deterioration in N2 execution, customer commitments, or through-cycle margin/ROIC.
+    - Require clearance of the §8.2 research hold. Consider a starter only below the current Gate 2 `V_buy` with expected CAGR at least 12%, positive scaled Kelly, and no deterioration in N2 execution, customer commitments, or through-cycle margin/ROIC.
     - Recalculate after Q4/FY2026 results rather than anchoring to the onboarding snapshot.
 - Trim / exit rules:
     - Any future holding would be reassessed on a Gate 1 thesis break, structural margin/share loss, persistent capital-efficiency deterioration, or expected CAGR below the 6.5% benchmark.
@@ -343,6 +361,23 @@ Detailed evidence is maintained in `data/analysis/TSM.evidence.jsonl`; the initi
 - Initial deep-research dossier: `docs/research/tickers/tsm-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-25 – Research hold on sizing
+
+Keep the watchlist position unchanged. The historical model outputs below are diagnostics only. The independent operating check lacks four out-of-sample quarters backed by dated plans. Coverage began in December 2026. Reconstructing earlier plans from today's assumptions would introduce hindsight. Reassess the scenario weights, duration of excess returns and terminal reinvestment before using Kelly for a position decision.
+
+- **Capacity test.** [TSMC's capacity disclosure](https://www.tsmc.com/english/dedicatedFoundry/manufacturing/fab_capacity) puts 2025 annual capacity above 17 million twelve-inch equivalents. Taking 17 million as a conservative reference, shipping 26 million in 2032 at 95% loading requires 7.0% annual capacity growth. Shipping 29 million requires 8.7%. [Management's N2 outlook](https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf) covers a single node family. It cannot establish that pace across all fabs. At 7% expansion and 95% loading, $16,200 of consolidated revenue per shipped equivalent gives about $420bn, $102bn short of the $522bn high case. This measure includes packaging once and cannot identify a wafer price increase separately.
+- **Quarterly test.** A $55.54bn upside quarter would exceed the [Q4 guide](https://investor.tsmc.com/english/quarterly-results/2026/q3) by $1.24bn at the upper bound. After October and November, it requires about NT$617bn in December at 31.8, almost 10% above November. Treat that as an upside stress. A print outside the guide triggers a review in either direction.
+- **Return on capital.** Using the [peer calculations](../research/tickers/tsm-initial-thesis.md) with tax normalized to 20%, [GFS](https://www.sec.gov/Archives/edgar/data/1709048/000170904826000022/gfs-20251231.htm) earns 6.0% on $10.64bn invested. Excluding all $1.368bn of goodwill and intangibles at unchanged EBIT raises it to 6.9%. [UMC](https://www.sec.gov/Archives/edgar/data/1033767/000119312526193757/d91630d20f.htm) moves from 11.1% to 11.3% excluding NT$4.743bn on NT$316.517bn invested. These are denominator sensitivities. They cannot isolate all acquired earnings or establish incremental returns. Sustaining 13% requires a durable process or packaging premium even after the advantage fades.
+- **Rate sensitivity.** Mature foundries expose the model to cyclical specialty-node risk. Their operating betas can push the required return higher even as Treasury yields normalize. Compare against a constant 10% rate until an independent quarterly test can distinguish those cases. Do not add a Taiwan interruption premium to either case.
+
+#### 2026-12-24 – Independent capital cycle review
+
+- **Decision.** WATCH, zero shares. At the same $349.85 snapshot, buy threshold $409.58 → $323.08, fair threshold $526.85 → $415.58, mean-wealth CAGR 15.59% → 10.23%, full Kelly 38.43% → 17.93%, 0.35 Kelly 13.45% → 6.27%. Preserve the 5% ceiling. Moving Bear ±10 points and Base growth ±3 points spans 7.8–13.1% CAGR and 2.3–11.2% scaled Kelly. No change to volatility, risk policy or intact probability.
+- **Timing.** Freeze precedes benchmark inspection. The FY2026–30 annual anchor charges five full discount steps, giving $228.66 versus $288.14 for constant-FX 2023–25 median economics. At December year-end the FY2027–31 path gives $265.10 per ADS at 10% and 3% perpetual growth, flat net borrowing and no separate cash add. The latter comprises $60.56 explicit and $204.53 terminal. The engine allows a further decade of excess returns. The historical control repeats 32.7% revenue growth through $500.5bn in FY2030. Even with a higher 32.2% cash margin versus 26.3%, our $313bn sales generate $100.85bn versus $131.74bn FCF. The reverse anchor requires 38.34% annual FCF/ADS growth from FY2025 versus 25.84% modeled. No compatible historical P/E series or scored pairs.
+- **Post-freeze comparisons.** Vendor FY2026/27 EPS $17.50/$23.42 (11/13 analysts) exceed $17.14/$20.69. At 49% net, matching FY2027 requires $247.9bn sales or 55.5% net on $219bn. The two-year smooth path starts at $19.94 in FY2027 and reaches $23.20 in FY2028. Despite its name, sync computes `consensusEpsCagr2y` as $23.4245 / $17.1381 − 1 = 36.68%, a one-year gap. FY2027 over FY2026 vendor growth is 33.8%. Vendor revenue appears in TWD (FY2026 5.59tn, FY2027 7.72tn). At 31.8 that implies $175.8bn/$242.8bn. Exclude this unlabeled series from the USD model and disregard the resulting horizon inversion. No verified analyst cash export.
+- **Cash challenge.** Public annual estimates observed December 24 cover only FY2026–28. FCF $45.40bn/$73.78bn/$99.95bn versus $48.88bn/$56.31bn/$69.32bn. FY2027/28 public OCF $153.48bn/$193.55bn less implied spend $79.70bn/$93.60bn. Our lower sales and ramp costs cut OCF $17.17bn/$34.23bn. A faster yield ramp could close this gap. Prior guidance beats and N2 capacity support raising Bull five points, while new evidence rows only clarify units and capability. No extra beat multiplier on revised guidance. No verified contributor counts or full public DCF.
+- **Stress tests.** Five additional CapEx points on FY2027–31 sales lower cash value $10.12 if temporary or $39.90 if permanent, all else equal. Five points less permanently lifts it to $304.99. An illustrative independent 5% cumulative interruption probability with 20% recovery reduces expected terminal wealth 4%, taking CAGR to 9.33% and the cash proxy to $254.49 if applied to the entire claim. No event frequency is inferred. No geographic discount appears elsewhere. Trading restrictions and loss timing could change recovery. Revisit after Q4 cash spending and 2027 guidance.
 
 #### 2026-12-24 – November capital approvals and Q4 cash flow
 

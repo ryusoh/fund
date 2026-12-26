@@ -11,7 +11,7 @@ from typing import Any, cast
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from scripts.analysis import sync_configs
+from scripts.analysis import sync_configs, valuation_freshness
 from scripts.analysis.kelly_math import (
     DEFAULT_DRAWDOWN_TOLERANCE,
     DEFAULT_MAX_DRAWDOWN,
@@ -221,7 +221,13 @@ def _assert_config_parity(cfg: dict[str, Any], js_out: dict[str, Any]) -> None:
     _assert_parity(py_kelly["scaledKelly"], js_out["scaledKelly"], f"{sym}.scaledKelly")
 
     metrics = sync_configs._compute_scenario_metrics(py_cfg)
-    if metrics is None:
+    # BRB is computed from raw outcomes below. Respect the same publication
+    # holds as the derived returns and sizing before comparing to the dashboard.
+    if (
+        metrics is None
+        or py_derived["expectedMultiple"] is None
+        or not valuation_freshness.permitted(py_cfg, "sizing")
+    ):
         py_brb = None
         py_dd_bound = None
     else:

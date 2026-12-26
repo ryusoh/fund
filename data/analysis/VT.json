@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-25T15:15:17.277183+00:00",
+        "asOf": "2026-12-26T10:49:37.852164+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -36,7 +36,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-25T15:15:16.790247+00:00",
+        "marketDataUpdatedAt": "2026-12-26T10:49:37.348725+00:00",
         "price": 150.92,
         "eps": 10.0845,
         "fiftyDayAverage": 152.0124,
@@ -126,7 +126,7 @@
             "kelly": 0.035414
         },
         "rateSensitivity": {
-            "asOf": "2026-12-25",
+            "asOf": "2026-12-26",
             "maxAgeDays": 4,
             "rates": {
                 "date": "2026-12-24",
@@ -143,7 +143,7 @@
             },
             "held": true,
             "price": 150.92,
-            "priceDate": "2026-12-25",
+            "priceDate": "2026-12-26",
             "horizon": 10.0,
             "cash": 0.04,
             "benchmark": 0.05,
@@ -179,7 +179,9 @@
                 "kelly": 0.035414
             },
             "auto": {
-                "alerts": {},
+                "alerts": {
+                    "basis": "Review consensus fiscal period and EPS basis"
+                },
                 "probabilities": {
                     "prior": {
                         "bull": 0.25,
@@ -230,7 +232,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Tests global equity risk premium baseline."
+            "notes": "Tests global equity risk premium baseline.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:VT:tracking:2027",
@@ -250,7 +253,8 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Two of three discrete states clear this threshold by scenario weight. Use Vanguard NAV returns."
+            "notes": "Two of three discrete states clear this threshold by scenario weight. Use Vanguard NAV returns.",
+            "registered_date": "2026-12-26"
         }
     ],
     "decision_journal": [
@@ -294,5 +298,189 @@
             },
             "review_date": "2027-03-31"
         }
-    ]
+    ],
+    "refresh": {
+        "observedAt": "2026-12-26T10:49:37.756772+00:00",
+        "lastSuccess": {
+            "averageDailyVolume10Day": "2026-12-26T10:49:37.756772+00:00",
+            "averageVolume": "2026-12-26T10:49:37.756772+00:00",
+            "currency": "2026-12-26T10:49:37.756772+00:00",
+            "dividendYield": "2026-12-26T10:49:37.756772+00:00",
+            "fiftyDayAverage": "2026-12-26T10:49:37.756772+00:00",
+            "fiftyTwoWeekHigh": "2026-12-26T10:49:37.756772+00:00",
+            "fiftyTwoWeekLow": "2026-12-26T10:49:37.756772+00:00",
+            "pe": "2026-12-26T10:49:37.756772+00:00",
+            "price": "2026-12-26T10:49:37.756772+00:00",
+            "twoHundredDayAverage": "2026-12-26T10:49:37.756772+00:00",
+            "quote": "2026-12-24T18:00:00+00:00",
+            "volatility": "2026-12-24"
+        },
+        "issues": [
+            "forecasts need review (0 unscorable, 2 unsigned)",
+            "review normalized EPS basis and adjustments"
+        ],
+        "valuationUntil": "2026-12-28T22:00:00+00:00",
+        "sizingUntil": "2026-12-28T22:00:00+00:00",
+        "volatilityMethod": "annual",
+        "manualReview": [
+            "model.preferences.horizon",
+            "model.preferences.benchmark",
+            "model.preferences.riskFreeRate",
+            "model.preferences.kellyScale",
+            "model.preferences.targetCagr",
+            "position.constraints",
+            "belief_state",
+            "scenarios.*.prob",
+            "scenarios.*.macroState",
+            "scenarios.*.growth",
+            "scenarios.*.valuation",
+            "model.preferences.overrides.eps",
+            "model.preferences.overrides.epsAsOf",
+            "predictions"
+        ],
+        "drivers": {},
+        "eps": {
+            "reported": 10.0845,
+            "base": 7.347304,
+            "asOf": "2026-09-30",
+            "status": "review"
+        },
+        "cash": {},
+        "estimates": {
+            "annual": {},
+            "persistence": {},
+            "skill": {
+                "groups": 0,
+                "shrunkBrier": 0.25,
+                "weight": 0.0
+            },
+            "exCash": null,
+            "drivers": {
+                "point": 0.05614961137226682,
+                "values": [
+                    0.1058781785423557,
+                    0.054122732233978565,
+                    -0.024080526478635567
+                ],
+                "mass": [
+                    0.25,
+                    0.5,
+                    0.25
+                ],
+                "parameters": [
+                    {
+                        "id": "bull",
+                        "prob": 0.25,
+                        "growth": {
+                            "epsCagr": 0.07409491,
+                            "epsCagrSigma": 0.02
+                        },
+                        "valuation": {
+                            "exitPe": 23.46,
+                            "exitPeSigma": 2.0
+                        }
+                    },
+                    {
+                        "id": "base",
+                        "prob": 0.5,
+                        "growth": {
+                            "epsCagr": 0.04923334,
+                            "epsCagrSigma": 0.015
+                        },
+                        "valuation": {
+                            "exitPe": 18.36,
+                            "exitPeSigma": 1.5
+                        }
+                    },
+                    {
+                        "id": "bear",
+                        "prob": 0.25,
+                        "growth": {
+                            "epsCagr": 0.00352409,
+                            "epsCagrSigma": 0.02
+                        },
+                        "valuation": {
+                            "exitPe": 13.26,
+                            "exitPeSigma": 1.5
+                        }
+                    }
+                ]
+            },
+            "history": {
+                "point": 0.05614961137226682,
+                "values": [
+                    0.1058781785423557,
+                    0.054122732233978565,
+                    -0.024080526478635567
+                ],
+                "mass": [
+                    0.25,
+                    0.5,
+                    0.25
+                ],
+                "parameters": [
+                    {
+                        "id": "bull",
+                        "prob": 0.25,
+                        "growth": {
+                            "epsCagr": 0.07409491,
+                            "epsCagrSigma": 0.02
+                        },
+                        "valuation": {
+                            "exitPe": 23.46,
+                            "exitPeSigma": 2.0
+                        }
+                    },
+                    {
+                        "id": "base",
+                        "prob": 0.5,
+                        "growth": {
+                            "epsCagr": 0.04923334,
+                            "epsCagrSigma": 0.015
+                        },
+                        "valuation": {
+                            "exitPe": 18.36,
+                            "exitPeSigma": 1.5
+                        }
+                    },
+                    {
+                        "id": "bear",
+                        "prob": 0.25,
+                        "growth": {
+                            "epsCagr": 0.00352409,
+                            "epsCagrSigma": 0.02
+                        },
+                        "valuation": {
+                            "exitPe": 13.26,
+                            "exitPeSigma": 1.5
+                        }
+                    }
+                ]
+            }
+        }
+    },
+    "forecastOrigins": {
+        "vt-global-cagr-5y": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "VT annualized 5-year total return matches or exceeds 6.5% benchmark",
+                "probability": 0.7,
+                "target_date": "2029-12-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "vt-usd-decade-2036": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "VT USD NAV total return with reinvestment exceeds 5% annualized from year-end 2026 through year-end 2036.",
+                "probability": 0.75,
+                "target_date": "2036-12-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        }
+    }
 }
