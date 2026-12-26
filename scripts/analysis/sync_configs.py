@@ -2084,13 +2084,11 @@ def main() -> None:
 
         existing_history = _load_existing_history(symbol)
         xbrl_bundle = fetch_xbrl_fundamentals(symbol)
-        xbrl_eps = None
-        if xbrl_bundle is not None:
-            xbrl_eps = (
-                []
-                if _share_units_match(market, xbrl_bundle.get("ttmShares")) is False
-                else xbrl_bundle.get("pitEps")
-            )
+        share_mismatch = (
+            xbrl_bundle is not None
+            and _share_units_match(market, xbrl_bundle.get("ttmShares")) is False
+        )
+        xbrl_eps = [] if share_mismatch else (xbrl_bundle or {}).get("pitEps")
         insider_summary = fetch_insider_activity(symbol)
         if isinstance(insider_summary, dict) and market.get("insiderActivity") != insider_summary:
             market["insiderActivity"] = insider_summary
@@ -2139,7 +2137,7 @@ def main() -> None:
                 xbrl_bundle,
                 insider_summary,
                 datetime.now(timezone.utc).date(),
-                share_mismatch=bool(xbrl_bundle and _share_unit_mismatch(market, xbrl_bundle)),
+                share_mismatch=share_mismatch,
             )
             from scripts.analysis.valuation_refresh import estimate
 
