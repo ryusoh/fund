@@ -457,7 +457,7 @@
             "2026-11-03": 3.91
         },
         "currency": "USD",
-        "current_ttm": 3.84
+        "current_ttm": 3.73
     },
     "BA": {
         "points": {
@@ -1912,7 +1912,7 @@
             "2026-10-28": 19.39
         },
         "currency": "USD",
-        "current_ttm": 19.16
+        "current_ttm": 19.15
     },
     "GOOGL": {
         "points": {
