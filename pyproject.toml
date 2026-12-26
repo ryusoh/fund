@@ -61,6 +61,23 @@ also_copy = [
   "data/",
   "js/",
   "schemas/",
+  "valuation/assumptions/",
+  "index.html",
+  "calendar/",
+  "position/",
+  "terminal/",
+  "docs/",
+  "stryker.config.mjs",
+  ".python-version",
+  ".nvmrc",
+  ".pre-commit-config.yaml",
+  # The directory entries create parents before mutmut copies nested files.
+  # Keep private .agents/state outside the sandbox.
+  ".agents/skills/verify/",
+  ".agents/settings.json",
+  ".claude/commands/",
+  ".codex/agents/",
+  ".codex/hooks.json",
 ]
 # These four test files patch os.environ.get globally; mutmut's trampoline reads
 # MUTANT_UNDER_TEST through os.environ.get at call time and crashes with
