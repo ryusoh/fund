@@ -21,8 +21,22 @@ query($endCursor:String) {
         number isDraft isCrossRepository author { login }
         headRefName headRefOid baseRefName baseRef { target { oid } }
         mergeable reviewDecision reviewRequests(first:1) { totalCount }
-        commits(last:1) { totalCount nodes { commit { oid messageBody statusCheckRollup { state } } } }
+        commits(last:1) { totalCount nodes { commit { oid messageBody authors(first:1) { totalCount nodes { user { login } } } statusCheckRollup { state } } } }
         reviewThreads(first:100) { totalCount nodes { id isResolved } }
+      }
+    }
+  }
+}
+"""
+HISTORY = """
+query($number:Int!, $endCursor:String) {
+  repository(owner:"ryusoh", name:"fund") {
+    pullRequest(number:$number) {
+      headRefOid
+      commits(first:100,after:$endCursor) {
+        totalCount
+        pageInfo { hasNextPage endCursor }
+        nodes { commit { oid authors(first:1) { totalCount nodes { user { login } } } } }
       }
     }
   }
@@ -75,23 +89,57 @@ def threads(pr: Row) -> list[str]:
     return [r["id"] for r in rows if r["isResolved"] is not True]
 
 
-def inspect(pr: Row) -> Row:
-    commit = pr["commits"]["nodes"][0]["commit"]
-    candidate = (
+def owner_commit(commit: Row) -> bool:
+    authors = commit["authors"]
+    if authors["totalCount"] != 1 or len(authors["nodes"]) != 1:
+        return False
+    return (authors["nodes"][0]["user"] or {}).get("login") == "ryusoh"
+
+
+def owner_history(pr: Row) -> bool:
+    """Check every commit against the same PR head, including earlier pages."""
+    count = pr["commits"]["totalCount"]
+    commits: list[Row] = []
+    for page in pages(HISTORY, "-F", f"number={pr['number']}"):
+        current = page["pullRequest"]
+        if current["headRefOid"] != pr["headRefOid"] or current["commits"]["totalCount"] != count:
+            raise ValueError("PR changed during commit pagination")
+        commits.extend(row["commit"] for row in current["commits"]["nodes"])
+    if len(commits) != count or len({c["oid"] for c in commits}) != count:
+        raise ValueError("incomplete commit history")
+    if commits[-1]["oid"] != pr["headRefOid"]:
+        raise ValueError("unexpected commit at head")
+    return all(map(owner_commit, commits))
+
+
+def repair_mode(pr: Row, commit: Row) -> str | None:
+    if not (
         (pr["author"] or {}).get("login") == "ryusoh"
         and pr["isCrossRepository"] is False
         and pr["baseRefName"] == "main"
         and pr["headRefName"].startswith(("codex/", "agent/", "research/"))
-        and pr["commits"]["totalCount"] == 1
-        and bool(attributed_body(dict(pr, commits=[commit])))
-    )
+        and commit["oid"] == pr["headRefOid"]
+        and owner_commit(commit)
+    ):
+        return None
+    if pr["commits"]["totalCount"] == 1:
+        return "amend" if attributed_body(dict(pr, commits=[commit])) else "append"
+    if pr["commits"]["totalCount"] > 1 and owner_history(pr):
+        return "append"
+    return None
+
+
+def inspect(pr: Row) -> Row:
+    commit = pr["commits"]["nodes"][0]["commit"]
+    mode = repair_mode(pr, commit)
     comments = fetch(f"repos/{REPO}/issues/{pr['number']}/comments?per_page=100")
     return dict(
         number=pr["number"],
         head=pr["headRefOid"],
         base=pr["baseRef"]["target"]["oid"],
         draft=pr["isDraft"],
-        repair_candidate=candidate,
+        repair_candidate=mode is not None,
+        repair_mode=mode,
         mergeable=pr["mergeable"],
         checks=(commit["statusCheckRollup"] or {}).get("state"),
         decision=pr["reviewDecision"],
