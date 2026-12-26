@@ -555,3 +555,145 @@ def test_refresh_checks_physical_drivers_without_mutating_stale_inputs():
     assert cfg["refresh"]["drivers"]["base"]["aligned"] is False
     assert "require review" in cfg["refresh"]["issues"][0]
     assert model.rebuild(cfg)
+
+
+def _opportunity_fixture() -> dict[str, Any]:
+    cfg = fixture()
+    cfg["model"]["preferences"].update(benchmark={"value": 0.065}, targetCagr=0.12)
+    cfg["market"]["consensus"] = {"fy1": {"revAvg": 150e6}}
+    base = cfg["scenarios"][0]
+    base["prob"] = 0.5
+    drivers = base["drivers"]
+    plan = drivers["burnIn"]
+    plan["fade"]["roic"] = 0.4
+    plan["fleet"] = dict(
+        openingTools=0,
+        sites=10,
+        utilization=0.5,
+        hours=43.8,
+        packageOnly=0.45,
+        dual=0.05,
+        winRate=0.5,
+        packageKits=1,
+        foxKits=9,
+        powerKits=18,
+        packageWear=1,
+        packageDesign=2,
+        waferWear=3,
+        waferDesign=4,
+    )
+    plan["years"][0].update(devicesM=0.05, retired=0, otherSalesM=100)
+    plan["years"][-1]["retired"] = 0
+    tools = dict(
+        acceleratorsM=0.1,
+        diesPerPkg=1,
+        wlbiShare=0.2,
+        winRate=0.5,
+        utilization=0.5,
+        slots=1,
+        goodPerWafer=10,
+        hours=43.8,
+        siteBuffer=2,
+        shared=0,
+        prior=6,
+        unitB=0.003,
+    )
+    drivers["revenueBuild"] = [
+        dict(id="ai-wlbi-fox", inputs=tools),
+        dict(id="ai-wlbi-waferpak", inputs=dict(designSets=3, cardsPerCell=1, unitB=0.0002)),
+    ] + [
+        dict(id=k, inputs=dict(equivalents=q, unitB=0.001))
+        for k, q in [
+            ("photonics-fox", 1),
+            ("memory-wlbi", 1),
+            ("power-wlbi", 1),
+            ("sonoma", 0),
+            ("service", 50),
+            ("contactors", 0),
+        ]
+    ]
+    # Add an earlier year so the FY28 bridge has a separate non-package budget.
+    plan["years"].insert(0, plan["years"][0] | dict(devicesM=0.01))
+    cfg["model"]["preferences"].update(
+        horizon=2.5, fiscalEnds=["2027-06-25", "2028-06-30", "2029-06-29"]
+    )
+    model.project(cfg["model"], base)
+    high = deepcopy(base) | dict(id="bull", prob=0.2)
+    high["drivers"]["sharesM"] = 5
+    cfg["scenarios"].extend([high, deepcopy(base) | dict(id="bear", prob=0.3)])
+    return cfg
+
+
+def test_preinstalled_tools_move_sales_earlier_and_can_earn_refresh_orders():
+    from scripts.analysis import burn_in_stress as stress
+
+    cfg = _opportunity_fixture()
+    drivers = cfg["scenarios"][0]["drivers"]
+    opening = cfg["model"]["burnIn"]
+    saved = deepcopy(cfg)
+    # 1,000 dies per tool-year and 10,000 screened dies. Hold two spare cells.
+    original = stress.production_case(opening, drivers, 43.8)
+    early = stress.production_case(opening, drivers, 87.6)
+    late = stress.production_case(opening, drivers, 87.6, late=True)
+    assert original["orders"] == 6
+    assert original["sales"] == pytest.approx(drivers["derivedRevenueB"] * 1000)
+    assert original["terminal"] == pytest.approx(
+        stress._terminal(opening, drivers, original["sales"])
+    )
+    assert early["prior"] == 10 and early["orders"] == 12 and early["refresh"] == 5
+    assert late["prior"] == 6 and late["orders"] == 16 and late["refresh"] == 3
+    assert early["priorSales"] - late["priorSales"] == pytest.approx(4 * 3.2)
+    assert late["sales"] - early["sales"] == pytest.approx(4 * 3.2 - 2 * 0.2)
+    # Same wafer load via adoption. Losing package-only work also removes its first fills.
+    assert early == stress.production_case(opening, drivers, 43.8, adoption=2)
+    displaced = stress.production_case(opening, drivers, 43.8, adoption=2, substitute=True)
+    assert early["orders"] == displaced["orders"]
+    assert early["priorSales"] - displaced["priorSales"] == pytest.approx(5 * 2)
+    assert early["sales"] - displaced["sales"] == pytest.approx(5 * 2)
+    assert displaced["terminal"] < early["terminal"] < late["terminal"]
+    # Half of tests at half the parallelism takes 50% more tool time from year two.
+    hot = stress.production_case(opening, drivers, 43.8, positions=5)
+    assert hot["rampSales"] - original["rampSales"] == pytest.approx((19 - 13) * 2)
+    assert hot["packageOrders"] == 38 - 19
+    assert hot["orders"] == original["orders"]
+    assert stress.production_case(opening, drivers, 43.8, positions=5, mix=0) == original
+    with pytest.raises(ValueError, match="positions"):
+        stress.production_case(opening, drivers, 43.8, positions=0)
+    assert stress.overlap_sales(drivers, 2, 1) == pytest.approx(100 + 24 * 2 + 3.2)
+    assert stress.customer_cost(drivers, 43.8) == pytest.approx(
+        10 + (3200 * 0.1 / (1 - 1.1**-5) + 100)
+    )
+    assert cfg == saved
+    for kwargs in (dict(adoption=0), dict(adoption=3), dict(adoption=4, substitute=True)):
+        with pytest.raises(ValueError):
+            stress.production_case(opening, drivers, 43.8, **kwargs)
+    with pytest.raises(ValueError):
+        stress.production_case(opening, drivers, 0)
+
+
+def test_bull_weight_solves_both_price_tests_and_reports_impossibility():
+    from scripts.analysis import burn_in_stress as stress
+
+    cfg = _opportunity_fixture()
+    prefs = cfg["model"]["preferences"]
+    values = dict(bull=120.0, base=35.0, bear=2.0)
+    for loss in (0, 0.10):
+        weight = stress.required_bull_weight(prefs, values, 50, loss)
+        _, guard = stress._prices(
+            prefs, values, dict(bull=weight, base=1 - loss - weight, bear=loss)
+        )
+        assert guard == pytest.approx(50)
+    assert stress.required_bull_weight(prefs, values, 50, 0.8) == float("inf")
+
+
+def test_opportunity_report_is_read_only(monkeypatch, capsys):
+    from scripts.analysis import burn_in_stress as stress
+
+    cfg = _opportunity_fixture()
+    saved = deepcopy(cfg)
+    monkeypatch.setattr(stress, "load_config", lambda ticker: cfg)
+    stress.main()
+    report = capsys.readouterr().out
+    assert "FY28 Sonoma" in report and "2x, 36h, substitution" in report
+    assert "minimum bull weight" in report
+    assert cfg == saved
