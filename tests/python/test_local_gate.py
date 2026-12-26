@@ -12,7 +12,28 @@ import pytest
 from scripts.agents import local_gate
 
 
-@pytest.mark.parametrize("cpus, workers", [(None, 0), (2, 0), (4, 2), (6, 2), (8, 3), (64, 3)])
+def test_available_cpus_uses_same_quota_as_jest(monkeypatch):
+    def node(command, **kwargs):
+        assert command == ["node", "-p", "require('node:os').availableParallelism()"]
+        return b"4\n"
+
+    monkeypatch.setattr(subprocess, "check_output", node)
+    monkeypatch.setattr(os, "cpu_count", lambda: 64)
+    assert local_gate.available_cpus() == 4
+
+
+def test_available_cpus_falls_back_without_node(monkeypatch):
+    def missing(*args, **kwargs):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(subprocess, "check_output", missing)
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    assert local_gate.available_cpus() == 2
+
+
+@pytest.mark.parametrize(
+    "cpus, workers", [(None, 0), (2, 0), (3, 0), (4, 3), (7, 3), (8, 4), (64, 4)]
+)
 def test_worker_budget(monkeypatch, cpus, workers):
     monkeypatch.delenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", raising=False)
     monkeypatch.setattr(local_gate, "find_spec", lambda name: name == "xdist" or None)
@@ -132,17 +153,24 @@ def test_worker_arguments_reach_pytest(monkeypatch):
 
 
 @pytest.mark.parametrize("target", ["_locked-test", "_locked-precommit-fix"])
-def test_full_targets_keep_coverage_and_ci_settings(target):
+def test_full_targets_keep_coverage_and_ci_settings(target, monkeypatch):
+    for key in ("MAKEFLAGS", "MAKELEVEL", "JEST_WORKERS"):
+        monkeypatch.delenv(key, raising=False)
+
     def commands(*args):
         return subprocess.check_output(["make", "-n", target, *args], text=True)
 
     shared = "--cov=scripts --cov-report=term-missing"
     local = commands("CI_PARALLEL=0")
     assert local.count(f"-m scripts.agents.local_gate {shared}") == 1
+    passes = 3 if target == "_locked-precommit-fix" else 1
+    assert local.count("--maxWorkers=34%") == passes
+    assert commands("CI_PARALLEL=0", "JEST_WORKERS=2").count("--maxWorkers=2") == passes
     if target == "_locked-precommit-fix":
         ci = commands("CI_PARALLEL=1")
         assert f"-m pytest {shared} -n 2 --dist=loadfile" in ci
         assert "--cov-report=xml:scratch/coverage.xml" in ci
+        assert ci.count("--maxWorkers=50%") == 3
 
 
 def test_readonly_alias_has_only_known_source_readers():
@@ -167,7 +195,9 @@ def test_readonly_alias_has_only_known_source_readers():
     }
 
 
-@pytest.mark.parametrize("failure", ["none", "fixer", "reader", "jest", "pytest", "ci"])
+@pytest.mark.parametrize(
+    "failure", ["none", "fixer", "reader", "jest", "pytest", "schema", "thinking", "ci"]
+)
 def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypatch, failure):
     """Drive the real Make targets and pre-commit selector with offline fixture hooks."""
     root = Path.cwd()
@@ -187,22 +217,28 @@ def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypa
     Path("probe").write_text(
         'echo "$1" >> calls\n'
         'test "$1" != "$FAIL" || exit 1\n'
-        'case "$1" in reader|jest|pytest)\n'
-        '  test -e fixer || exit 2\n'
-        '  touch "$1"\n'
-        '  if test "$FAIL" = none; then\n'
-        '    for i in $(seq 100); do\n'
-        '      if test -e jest && test -e pytest && test -e reader; then exit 0; fi\n'
-        '      sleep 0.05\n'
-        '    done\n'
-        '    exit 3\n'
-        '  fi;;\n'
-        'fixer) touch fixer;; esac\n'
+        'case "$1" in\n'
+        '  schema|thinking) peers="schema thinking";;\n'
+        '  reader|jest|pytest) test -e fixer || exit 2; peers="jest pytest reader";;\n'
+        '  fixer) touch fixer; exit;;\n'
+        '  *) exit 0;;\n'
+        'esac\n'
+        'touch "$1"\n'
+        'test "$FAIL" = none || exit 0\n'
+        'for i in $(seq 100); do\n'
+        '  ready=yes\n'
+        '  for peer in $peers; do test -e "$peer" || ready=no; done\n'
+        '  test "$ready" = yes && exit 0\n'
+        '  sleep 0.05\n'
+        'done\n'
+        'exit 3\n'
     )
     Path("Makefile").write_text(
         (root / "Makefile").read_text() + "\n"
-        'hooks fmt-check reconcile-holdings docs-check schema-check bot-pr-check '
-        'thinking-check sync-check verify-calendar-build: ; @true\n'
+        'hooks fmt-check reconcile-holdings docs-check bot-pr-check '
+        'sync-check verify-calendar-build: ; @true\n'
+        'schema-check: ; @sh probe schema\n'
+        'thinking-check: ; @sh probe thinking\n'
         '_js-all-tests: ; @sh probe jest\n'
         '_pytest: ; @sh probe pytest\n'
     )
@@ -217,13 +253,18 @@ def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypa
         check=False,
     )
     calls = Path("calls").read_text().splitlines()
-    assert calls[0] == "fixer"
+    if failure in ("schema", "thinking"):
+        assert result.returncode != 0 and failure in calls
+        assert set(calls) <= {"schema", "thinking"}
+        return
+    assert sorted(calls[:2]) == ["schema", "thinking"]
+    assert calls[2] == "fixer"
     if failure == "ci":
-        assert result.returncode == 0 and calls == ["fixer", "reader", "reader2"]
+        assert result.returncode == 0 and calls[2:] == ["fixer", "reader", "reader2"]
     elif failure == "none":
         assert result.returncode == 0, result
-        assert sorted(calls) == ["fixer", "jest", "pytest", "reader", "reader2"]
+        assert sorted(calls[2:]) == ["fixer", "jest", "pytest", "reader", "reader2"]
     else:
         assert failure in calls and result.returncode != 0
         if failure == "fixer":
-            assert calls == ["fixer"]
+            assert calls[2:] == ["fixer"]
