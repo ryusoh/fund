@@ -105,6 +105,8 @@ Valuation-relevant accounting basis (from FY2025 10-K, Q1–Q3 2026 10-Qs, and 2
 
 ### 4.1 Shared baseline assumptions
 
+**December 25, 2026 [optical market check](industry/ai-networking.md).** FY31 scale-out and scale-up of $19.635B and $6.215B equal 20.5% and 10.4% of illustrative system spending at factory prices. With 25% less spending those ratios rise to 27.3% and 13.8%. The 21M 1.6T and 14M 3.2T scale-out ports alone require 49M bandwidth equivalents. Check accepted shipments and test yields. A packaged optical switch can contain Broadcom silicon and be resold under another brand.
+
 The [September 10-Q](https://www.sec.gov/Archives/edgar/data/1030894/000103089426000050/cls-20260930.htm) anchors the build in Note 3, Note 4, the cash flow statement and MD&A. Figures below are independent estimates in USD millions except EPS, percentages and days. FY26 combines nine months of results with a $6,425M fourth quarter. FY31 connects the five fiscal forecasts to the December 2026 decision date.
 
 | Fiscal year | Networking | Custom AI compute | Other compute/storage |   CCS |  ATS | Sales | CCS margin | ATS margin |

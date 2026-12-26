@@ -183,6 +183,8 @@ This section documents how the JSON `scenarios` block maps to the thesis and why
 
 ### 4.1 Shared baseline assumptions
 
+**December 25, 2026 [optical market check](industry/ai-networking.md).** FY31 scale-out and scale-up need $11.52B and $4.80B, or 12% and 8% of $96B and $60B. A 25% spending cut raises those hurdles to 16% and 10.7%. Exclude $5.20B inter-site. Track customer reorders of serviceable XPO systems against integrated alternatives. Count no automatic share gain from a change of laser supplier.
+
 FY2026E is time zero. The five-year operating forecast covers FY2027–31. Two explicit extension years take the investment horizon to FY2033. The first five fiscal periods required by the filing comparison are FY2026–30. FY2026 is almost complete. Treating it as the first full forward year understates value.
 
 [Arista Q3 financial tables, pp. 3–6](https://s21.q4cdn.com/861911615/files/doc_news/Arista-Networks-Inc--Reports-Third-Quarter-2026-Financial-Results-2026.pdf) show nine-month net income of $3.7962B. Add Q4 sales of $3.95B at 44.5% operating margin plus $110M interest, taxed at 21%. On 1,277M diluted shares this yields $4.13 GAAP. Remove the $143.3M nine-month investment gain at 21% tax to get **$4.04**. Keep SBC and amortization expensed. The printed p. 4 reconciliation in millions is 3,796.2 + 379.4 + 45.9 − 143.3 − 105.3 − 32.2 = 3,940.7 adjusted. Revisit award tax benefits at the annual print.

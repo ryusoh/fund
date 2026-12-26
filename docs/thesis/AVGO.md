@@ -168,6 +168,8 @@ Two-year weekly volatility was 6.92% (`2024-12-20` to `2026-12-21`).
 
 ### 4.1 Shared baseline assumptions
 
+**December 25, 2026 [optical market check](industry/ai-networking.md).** FY31 scale-out and scale-up at $18B and $13B consume 18.75% and 21.7% of assumed Ethernet system spending if fully comparable. Adding $5B of Marvell switching pushes scale-out silicon to 24% before captive parts. A 25% spending cut would require 32% content, above the 30% test. Separate the $34B connectivity line and custom XPUs. Check merchant chip orders against actual system deployments before raising either forecast.
+
 The [FY2026 release](https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm) reconciles GAAP income of 45.466 to adjusted 57.903 (USD bn). Add 7.948 acquisition amortization, 8.328 SBC, 0.380 restructuring, 0.002 deal costs, 0.161 debt extinguishment and 0.173 investment losses. Subtract 0.315 excise reversal and 4.240 tax adjustments. GAAP uses 4.883bn shares ($9.31), adjusted uses 4.941bn ($11.72). For repeatable earnings, take GAAP EBIT 54.742 plus amortization only, subtract 2.656 cash interest and tax at 16%, then divide by 4.883bn. This gives $10.33 with recurring compensation and restructuring expensed. No interest on excess cash or future M&A assumed.
 
 OCF 47.239 less 1.958 CapEx yields $9.27 per share, or $7.57 after SBC. The latter is a replacement-cost sensitivity. Using vested value of 25.217 instead gives $4.11, sensitive to past appreciation. Do not charge both or deduct buybacks again. Amortization runoff alone adds about $0.94 per share by FY2031 at fixed tax and shares, distorting GAAP growth. FY2024 GAAP $1.23 versus adjusted $4.87 also makes a historical GAAP P/E floor inappropriate.
