@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis import watchlist_news
 from scripts.analysis.belief_gap import analyze_portfolio_gaps, load_analysis_universe
 from scripts.analysis.calibration_report import build_calibration_report
 from scripts.analysis.investment_lessons import DEFAULT_LESSONS_PATH, load_lessons
@@ -415,6 +416,7 @@ def build_ticker_triage_packet(
     lessons_path: Path = DEFAULT_LESSONS_PATH,
     as_of: datetime.date | None = None,
     ingest_filings: bool = False,
+    news: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Assemble a read-only pre-research triage packet for one ticker."""
     sym = ticker.strip().upper()
@@ -469,6 +471,7 @@ def build_ticker_triage_packet(
             }
             for a in alerts
         ],
+        **({"watchlistNews": news} if news is not None else {}),
         "filingsIngestStatus": ingest_status,
         "snapshot": snapshot_block,
         "calibration": {
@@ -522,6 +525,7 @@ def build_triage_brief(
     lessons_path: Path = DEFAULT_LESSONS_PATH,
     as_of: datetime.date | None = None,
     ingest_filings: bool = False,
+    news: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build triage packets from a single ticker, a transition state file, or live alerts."""
     today = as_of or datetime.datetime.now(datetime.timezone.utc).date()
@@ -536,6 +540,7 @@ def build_triage_brief(
             lessons_path=lessons_path,
             as_of=today,
             ingest_filings=ingest_filings,
+            news=news.get(sym) if news else None,
         )
         return {
             "asOf": today.isoformat(),
@@ -559,6 +564,11 @@ def build_triage_brief(
         alerts = list((res.get("payload") or {}).get("alerts") or [])
 
     grouped = extract_triage_triggers(alerts)
+    if news:
+        if not active_alerts and alerts_state_path is None:
+            mode = "watchlist-news"
+        for sym in news:
+            grouped.setdefault(sym, [])
     packets = [
         build_ticker_triage_packet(
             sym,
@@ -568,6 +578,7 @@ def build_triage_brief(
             lessons_path=lessons_path,
             as_of=today,
             ingest_filings=ingest_filings,
+            news=news.get(sym) if news else None,
         )
         for sym, sym_alerts in grouped.items()
     ]
@@ -618,6 +629,14 @@ def format_triage_markdown(brief: dict[str, Any]) -> str:
                 ),
             ]
         )
+        if "watchlistNews" in pkt:
+            news = pkt["watchlistNews"]
+            verified = sum(r["verified"] for r in news["reviews"])
+            lines.append(
+                f"- **Watchlist news** ({news['collected']}): {verified} verified, "
+                f"{len(news['reviews'])-verified} unverified, {news['pending']} pending, "
+                f"{len(news['gaps'])} coverage gaps"
+            )
         signal_bits: list[str] = []
         if snap.get("nextEarningsDate"):
             signal_bits.append(f"next earnings `{snap['nextEarningsDate']}`")
@@ -673,6 +692,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--from-alerts-state", type=Path, default=None)
     parser.add_argument("--active-alerts", action="store_true")
     parser.add_argument("--ingest-filings", action="store_true")
+    parser.add_argument(
+        "--news-dir", type=Path, help="Include local watchlist news and coverage gaps"
+    )
     parser.add_argument("--markdown-out", type=Path, default=None)
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_ANALYSIS_DIR)
     parser.add_argument("--root-data-dir", type=Path, default=DEFAULT_ROOT_DATA_DIR)
@@ -695,6 +717,7 @@ def main(argv: list[str] | None = None) -> int:
                 or args.active_alerts
                 or args.from_alerts_state is not None
                 or args.ingest_filings
+                or args.news_dir is not None
                 or args.markdown_out is not None
                 or args.as_of is not None
                 or args.data_dir != DEFAULT_ANALYSIS_DIR
@@ -716,7 +739,19 @@ def main(argv: list[str] | None = None) -> int:
             sys.stderr.write(f"Error: invalid --as-of date: {args.as_of}\n")
             return 2
 
-    use_active = args.active_alerts or (not args.ticker and args.from_alerts_state is None)
+    news = None
+    if args.news_dir:
+        try:
+            as_of_date = as_of_date or datetime.datetime.now(datetime.timezone.utc).date()
+            news = watchlist_news.triage(args.news_dir, as_of_date)
+            if args.ticker and args.ticker.strip().upper() not in news:
+                raise ValueError("Ticker absent from news collection")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            print(f"News error: {exc}", file=sys.stderr)
+            return 2
+    use_active = args.active_alerts or (
+        not args.ticker and args.from_alerts_state is None and not news
+    )
     brief = build_triage_brief(
         ticker=args.ticker,
         alerts_state_path=args.from_alerts_state,
@@ -726,6 +761,7 @@ def main(argv: list[str] | None = None) -> int:
         lessons_path=args.lessons_path,
         as_of=as_of_date,
         ingest_filings=args.ingest_filings,
+        news=news,
     )
     markdown = format_triage_markdown(brief)
     if args.markdown_out is not None:

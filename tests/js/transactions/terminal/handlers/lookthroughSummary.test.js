@@ -116,3 +116,78 @@ describe('lookthroughSummary', () => {
         expect(logger.warn).toHaveBeenCalled();
     });
 });
+
+describe('reported look-through', () => {
+    const report = {
+        currency: 'USD',
+        periodStart: '2025-10-01',
+        periodEnd: '2026-09-30',
+        filed: '2026-10-31',
+        dilutedShares: 1000,
+        revenue: 10000,
+        operatingIncome: -50,
+        netIncome: 0,
+        operatingCashFlow: null,
+        freeCashFlow: 1200,
+    };
+    const market = { ...SAMPLE_CONFIGS.NVDA.market, currency: 'USD', lookthrough: report };
+    it('uses reported diluted ownership independently of the market cap estimate', () => {
+        const configs = { NVDA: { market }, VT: { market } };
+        const rows = buildLookthroughRows(SAMPLE_HOLDINGS, configs);
+        expect(rows.find((r) => r.symbol === 'NVDA').reported).toMatchObject({
+            fraction: 0.1,
+            revenue: 1000,
+            operatingIncome: -5,
+            netIncome: 0,
+            operatingCashFlow: null,
+            freeCashFlow: 120,
+        });
+        const output = formatLookthroughSummaryText(SAMPLE_HOLDINGS, configs);
+        for (const expected of [
+            '-$5',
+            '$0',
+            '1/2',
+            '0/2',
+            'No eligible XBRL report: VT',
+            'pre-IPO',
+            '2026-09-30',
+        ]) {
+            expect(output).toContain(expected);
+        }
+    });
+    it('excludes unknown, invalid and non-USD ownership without imputing zero', () => {
+        for (const lookthrough of [
+            null,
+            { ...report, dilutedShares: 0 },
+            { ...report, currency: 'EUR' },
+        ]) {
+            const rows = buildLookthroughRows(
+                { TEST: { shares: 10 } },
+                { TEST: { market: { ...market, lookthrough } } }
+            );
+            expect(rows[0].reported.fraction).toBeNull();
+            expect(rows[0].reported.netIncome).toBeNull();
+        }
+        const text = formatLookthroughSummaryText(
+            { X: { shares: 3, assetType: 'PRE-IPO' }, Y: { shares: 50 }, Z: { shares: 8 } },
+            { X: { market }, Y: { market: { ...market, currency: 'EUR' } } }
+        );
+        expect(text).toContain('unavailable for all holdings');
+        expect(text).toContain('X, Y, Z');
+    });
+});
+
+it('keeps non-USD overrides and unpriced amounts out of covered USD yields', () => {
+    const configs = {
+        USD: { market: { currency: 'USD', price: 100, eps: 5, fcfPerShare: 3 } },
+        EUR: {
+            market: { currency: 'EUR', price: 20 },
+            model: { preferences: { overrides: { eps: 2 } } },
+        },
+        UNPRICED: { market: { currency: 'USD', eps: 10, fcfPerShare: 3 } },
+    };
+    const holdings = { USD: { shares: 1 }, EUR: { shares: 10 }, UNPRICED: { shares: 1 } };
+    const parsed = buildLookthroughRows(holdings, configs);
+    expect(parsed.find((row) => row.symbol === 'EUR').ltmEarnings).toBeNull();
+    expect(formatLookthroughSummaryText(holdings, configs)).toContain('Earnings 5.00% | FCF 3.00%');
+});

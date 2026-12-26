@@ -33,6 +33,7 @@ from scripts.analysis.kelly_math import (
 from scripts.analysis.kelly_math import is_finite_number as _is_finite_number
 from scripts.analysis.valuation_consensus import eps_issue
 from scripts.analysis.valuation_freshness import permitted
+from scripts.utils import strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = ROOT / "data" / "analysis"
@@ -63,12 +64,14 @@ TERMINAL_PEG_MAX_LOW_FCF = 2.5
 TERMINAL_PEG_MAX_GENERAL = 3.5
 
 
-def _load_json(path: Path) -> Any:
+def _load_json(path: Path, *, strict: bool = False) -> Any:
     if not path.is_file():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        return strict_json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        if strict:
+            raise ValueError(f"Invalid {path.name}: {exc}") from exc
         return None
 
 
@@ -1894,20 +1897,23 @@ def load_analysis_universe(
     data_dir: Path = DEFAULT_DATA_DIR,
     fund_file: Path | None = None,
     holdings_file: Path | None = None,
+    *,
+    strict: bool = False,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
     """Load all tracked ticker configs plus sibling fund_data and holdings_details."""
     configs: dict[str, dict[str, Any]] = {}
     for sym in _tracked_symbols(data_dir):
-        data = _load_json(data_dir / f"{sym}.json")
+        data = _load_json(data_dir / f"{sym}.json", strict=strict)
         if isinstance(data, dict):
             data.setdefault("symbol", sym)
             configs[sym] = data
 
     fund_raw = _load_json(
-        fund_file if fund_file is not None else data_dir.parent / "fund_data.json"
+        fund_file if fund_file is not None else data_dir.parent / "fund_data.json", strict=strict
     )
     holdings_raw = _load_json(
-        holdings_file if holdings_file is not None else data_dir.parent / "holdings_details.json"
+        holdings_file if holdings_file is not None else data_dir.parent / "holdings_details.json",
+        strict=strict,
     )
     return (
         configs,

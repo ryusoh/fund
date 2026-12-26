@@ -7,11 +7,13 @@ float round-off tolerance. Standard library only.
 """
 
 import argparse
-import json
 import math
 import re
 import sys
 from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+from scripts.utils import strict_json
 
 FIGURE_FILENAMES = ('composition.json', 'sectors.json', 'marketcap.json')
 
@@ -126,7 +128,7 @@ def validate_figure_directory(figure_dir):
     for filename in FIGURE_FILENAMES:
         path = figure_dir / filename
         try:
-            payload = json.loads(path.read_text(encoding='utf-8'))
+            payload = strict_json.loads(path.read_text(encoding='utf-8'))
             validate_figure(payload, filename)
         except (OSError, ValueError) as exc:
             errors.append(str(exc))

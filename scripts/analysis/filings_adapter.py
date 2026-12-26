@@ -953,6 +953,12 @@ def main() -> None:
     cand_p.add_argument("--doc", default=None)
     cand_p.add_argument("--workspace", default=None)
 
+    index_p = subparsers.add_parser(
+        "index", help="Unpack and index a local submission or HTML/PDF file"
+    )
+    index_p.add_argument("--source", required=True, type=Path)
+    index_p.add_argument("--out", required=True, type=Path, help="New output directory")
+
     # ingest
     ing_p = subparsers.add_parser(
         "ingest", help="Download latest filings for a ticker from SEC EDGAR"
@@ -973,6 +979,18 @@ def main() -> None:
 
 
 def _run_cli_command(args: argparse.Namespace) -> None:
+    if args.command == "index":
+        from scripts.analysis.filing_exhibits import index_local
+
+        try:
+            receipt = index_local(args.source, args.out)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"Cannot index filing: {exc}") from exc
+        documents = receipt["documents"]
+        gaps = sum(bool(doc["issues"]) for doc in documents)
+        print(f"{len(documents)} payloads ({gaps} with index gaps): {args.out / 'index.json'}")
+        return
+
     if args.command == "ingest":
         forms = tuple(f.strip() for f in args.forms.split(",") if f.strip())
         ingested = ingest_ticker(args.ticker, forms=forms, workspace_root=args.workspace)

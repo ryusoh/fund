@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import io
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -32,7 +31,11 @@ from typing import Dict, FrozenSet, List, Optional, Sequence
 
 import pandas as pd
 
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.utils import strict_json
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+
 DATA_DIR = PROJECT_ROOT / 'data'
 HISTORICAL_PRICES_PATH = DATA_DIR / 'historical_prices.parquet'
 HISTORICAL_PRICES_JSON_PATH = DATA_DIR / 'historical_prices.json'
@@ -330,7 +333,7 @@ def load_previous_raw_prices() -> Optional[Dict[str, Dict[str, float]]]:
             capture_output=True,
             check=True,
         ).stdout
-        payload = json.loads(blob.decode('utf-8'))
+        payload = strict_json.loads(blob.decode('utf-8'))
         return payload if isinstance(payload, dict) else None
     except Exception as exc:
         print(f'NOTE: no committed raw prices at HEAD ({exc}); skipping raw regression check')
@@ -355,14 +358,14 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     prices = pd.read_parquet(HISTORICAL_PRICES_PATH)
     raw_prices = (
-        json.loads(HISTORICAL_PRICES_JSON_PATH.read_text(encoding='utf-8'))
+        strict_json.loads(HISTORICAL_PRICES_JSON_PATH.read_text(encoding='utf-8'))
         if HISTORICAL_PRICES_JSON_PATH.exists()
         else {}
     )
     holdings_daily = pd.read_parquet(HOLDINGS_DAILY_PATH)
     market_value = pd.read_parquet(MARKET_VALUE_PATH)['market_value']
-    holdings_details = json.loads(HOLDINGS_DETAILS_PATH.read_text())
-    latest_prices = json.loads(FUND_DATA_PATH.read_text())
+    holdings_details = strict_json.loads(HOLDINGS_DETAILS_PATH.read_text())
+    latest_prices = strict_json.loads(FUND_DATA_PATH.read_text())
 
     held = held_tickers(holdings_daily)
     delisted = load_delisted_tickers()

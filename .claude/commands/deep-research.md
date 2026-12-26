@@ -21,6 +21,13 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    first and establish business comprehension from 10-K Item 1 before anchoring
    on valuation multiples (if clearly outside circle of competence or
    structurally unattractive, stop and log via `passed_tickers record`).
+   Before collecting evidence, pin `as_of` (the decision date) and
+   `cutoff` (the inclusive UTC timestamp for public information) in the
+   run record. Give every worker and the confirm pass those same values.
+   Check both when resuming across days. If either is absent or differs,
+   stop synthesis and recover the original pair or register a new run.
+   Cite publication times, quarantine later or undated evidence, and include
+   both pins in the dossier. Never roll the cutoff forward during a run.
 1. **Rank questions before allocating search time.** For an investment
    decision follow the blind build in `docs/operations/valuation-research.md`.
    Start with a provisional segment model. Run

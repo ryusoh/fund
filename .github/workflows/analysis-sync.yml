@@ -48,6 +48,7 @@ jobs:
               env:
                   SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
               run: |
+                  python -m scripts.agents.validate_data_schemas
                   python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json
                   python -m scripts.analysis.sync_configs --auto --guarded --rate-summary "$GITHUB_STEP_SUMMARY"
                   python -m scripts.analysis.verify_thesis --all --no-git-diff

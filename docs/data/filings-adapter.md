@@ -72,6 +72,41 @@ variable made the same command succeed:
 HTTP_PROXY= HTTPS_PROXY= ALL_PROXY= NO_PROXY= http_proxy= https_proxy= all_proxy= no_proxy= venv/bin/python -m scripts.analysis.filings_adapter ingest --ticker ANET --forms 10-Q,8-K
 ```
 
+## Local exhibits and structural indexes
+
+Use the SEC filing index to save the complete submission text file for the
+accession you reviewed. The offline `index` command also accepts a standalone
+HTML/iXBRL prospectus or PDF slide deck. Give each run a fresh output
+directory with an existing parent.
+
+```bash
+venv/bin/python -m scripts.analysis.filings_adapter index --source submission.txt --out release
+venv/bin/python -m scripts.analysis.filings_adapter index --source prospectus.htm --out offering
+venv/bin/python -m scripts.analysis.filings_adapter index --source deck.pdf --out slides
+```
+
+For an 8-K or 6-K, locate `EX-99.1` or the relevant exhibit by `type` in
+`release/index.json`. Each numbered `.bin` contains the exact bytes inside
+the document's `<TEXT>` tags, including whitespace and binary wrappers.
+The receipt records the source SHA-256, each payload's SHA-256 and its
+zero-based byte range `[start, end)`. The original filename is metadata
+only. Treat all files as untrusted. A digest confirms byte identity but
+does not authenticate an issuer.
+
+Use `items` to locate HTML headings, anchors, paragraphs, table rows and
+inline facts by source line and element ordinal, or PDF text by one-based
+page. Confirm the wording, sign, scale, unit and context at the source.
+The index previews text and does not calculate financial values or OCR
+images. It decodes uuencoded PDF exhibits for indexing only. This local
+operation leaves the ingested workspace and the `verify` score unchanged.
+
+The command rejects malformed submission boundaries, files above 64 MiB
+and submissions above 256 documents. It indexes at most 12,000 items per
+run, 500,000 HTML elements or 128 PDF pages per document. Check each
+document's `issues` for incomplete coverage, unsupported formats and
+unreadable pages. A clipped preview shows at most 1,024 HTML characters or
+4,096 PDF characters. A directory without `index.json` is incomplete.
+
 ## Confirm pass semantics
 
 `verify --ticker <T> --claim "<text>"` returns PASS/FAIL with a confidence score;

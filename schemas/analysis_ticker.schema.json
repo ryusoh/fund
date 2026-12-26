@@ -47,6 +47,11 @@
                 "estimates": { "type": "object" }
             }
         },
+        "disclosures": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/Disclosure" }
+        },
         "pendingReports": { "type": "array", "items": { "type": "string" } },
         "forecastOrigins": { "type": "object" },
         "meta": {
@@ -107,6 +112,10 @@
                             "type": "object",
                             "additionalProperties": true
                         },
+                        "accounting_notes": {
+                            "type": "array",
+                            "items": { "$ref": "#/$defs/AccountingNote" }
+                        },
                         "eps_adjustments": {
                             "type": "array",
                             "items": { "$ref": "#/$defs/EpsAdjustment" }
@@ -153,6 +162,7 @@
                 "sbcAdjustedFcfPerShare": { "type": ["number", "null"] },
                 "netShareChange3y": { "type": ["number", "null"] },
                 "marketDataUpdatedAt": { "type": ["string", "null"] },
+                "lookthrough": { "$ref": "#/$defs/Lookthrough" },
                 "nextEarningsDate": { "type": ["string", "null"] }
             }
         },
@@ -343,24 +353,133 @@
                 "notes": { "type": ["string", "null"] }
             }
         },
+        "Lookthrough": {
+            "type": "object",
+            "required": [
+                "currency",
+                "periodStart",
+                "periodEnd",
+                "filed",
+                "dilutedShares",
+                "revenue",
+                "operatingIncome",
+                "netIncome",
+                "operatingCashFlow",
+                "freeCashFlow"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "currency": { "type": "string", "const": "USD" },
+                "periodStart": { "type": "string", "format": "date" },
+                "periodEnd": { "type": "string", "format": "date" },
+                "filed": { "type": "string", "format": "date" },
+                "dilutedShares": { "type": "number", "exclusiveMinimum": 0 },
+                "revenue": { "type": ["number", "null"] },
+                "operatingIncome": { "type": ["number", "null"] },
+                "netIncome": { "type": ["number", "null"] },
+                "operatingCashFlow": { "type": ["number", "null"] },
+                "freeCashFlow": { "type": ["number", "null"] }
+            }
+        },
+        "Disclosure": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "date", "timezone", "source_url"],
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "enum": ["earnings_release", "10-Q", "20-F", "10-K", "call", "AGM"]
+                },
+                "date": {
+                    "type": ["string", "null"],
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "format": "date"
+                },
+                "timezone": { "type": ["string", "null"], "minLength": 1 },
+                "source_url": { "type": ["string", "null"], "pattern": "^https://[^/\\s]+/\\S+" }
+            },
+            "if": { "properties": { "date": { "type": "string" } } },
+            "then": { "properties": { "source_url": { "type": "string" } } }
+        },
+        "AccountingNote": {
+            "type": "object",
+            "required": ["id", "item", "period", "kind", "source_ref"],
+            "additionalProperties": false,
+            "properties": {
+                "id": { "type": "string", "pattern": "\\S" },
+                "item": { "type": "string", "pattern": "\\S" },
+                "period": { "type": "string", "pattern": "\\S" },
+                "kind": { "type": "string", "enum": ["basis_change", "not_disclosed"] },
+                "source_ref": { "type": "string", "pattern": "^https://[^/\\s]+/\\S+" },
+                "quote": { "type": "string", "pattern": "\\S" },
+                "comparable_from": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "comparable_to": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                }
+            },
+            "if": { "properties": { "kind": { "const": "basis_change" } } },
+            "then": { "required": ["quote", "comparable_from", "comparable_to"] },
+            "else": {
+                "not": {
+                    "anyOf": [
+                        { "required": ["comparable_from"] },
+                        { "required": ["comparable_to"] }
+                    ]
+                }
+            }
+        },
         "EpsAdjustment": {
             "type": "object",
             "required": ["id", "item", "period", "direction", "adjust", "fact_status"],
             "additionalProperties": true,
             "properties": {
-                "id": { "type": "string", "minLength": 1 },
-                "item": { "type": "string", "minLength": 1 },
-                "period": { "type": "string", "minLength": 1 },
+                "id": { "type": "string", "pattern": "\\S" },
+                "item": { "type": "string", "pattern": "\\S" },
+                "period": { "type": "string", "pattern": "\\S" },
                 "direction": { "type": "string", "enum": ["add", "subtract"] },
                 "amount": { "type": ["number", "null"], "minimum": 0 },
                 "source_kind": { "type": "string", "enum": ["reported", "derived"] },
                 "formula": { "type": ["string", "null"] },
                 "adjust": { "type": "boolean" },
                 "fact_status": { "type": "string", "enum": ["complete", "gap"] },
-                "as_of": { "type": ["string", "null"] },
-                "source_ref": { "type": ["string", "null"] },
-                "quote": { "type": ["string", "null"] }
-            }
+                "as_of": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                },
+                "source_ref": { "type": "string", "pattern": "^https://[^/\\s]+/\\S+" },
+                "quote": { "type": "string", "pattern": "\\S" }
+            },
+            "allOf": [
+                {
+                    "if": { "properties": { "fact_status": { "const": "complete" } } },
+                    "then": { "required": ["source_kind", "quote", "source_ref"] },
+                    "else": { "properties": { "adjust": { "const": false } } }
+                },
+                {
+                    "if": {
+                        "required": ["source_kind"],
+                        "properties": { "source_kind": { "const": "derived" } }
+                    },
+                    "then": {
+                        "required": ["formula"],
+                        "properties": { "formula": { "type": "string", "pattern": "\\S" } }
+                    }
+                },
+                {
+                    "if": { "properties": { "adjust": { "const": true } } },
+                    "then": {
+                        "required": ["amount"],
+                        "properties": { "amount": { "type": "number" } }
+                    }
+                }
+            ]
         },
         "AnalysisScenario": {
             "type": "object",

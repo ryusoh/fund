@@ -73,6 +73,37 @@ export interface GuidanceHistoryItem {
     [key: string]: unknown;
 }
 
+export interface Lookthrough {
+    currency: "USD";
+    periodStart: string;
+    periodEnd: string;
+    filed: string;
+    dilutedShares: number;
+    revenue: number | null;
+    operatingIncome: number | null;
+    netIncome: number | null;
+    operatingCashFlow: number | null;
+    freeCashFlow: number | null;
+}
+
+export interface Disclosure {
+    type: "earnings_release" | "10-Q" | "20-F" | "10-K" | "call" | "AGM";
+    date: string | null;
+    timezone: string | null;
+    source_url: string | null;
+}
+
+export interface AccountingNote {
+    id: string;
+    item: string;
+    period: string;
+    kind: "basis_change" | "not_disclosed";
+    source_ref: string;
+    quote?: string;
+    comparable_from?: string;
+    comparable_to?: string;
+}
+
 export interface EpsAdjustment {
     id: string;
     item: string;
@@ -83,9 +114,9 @@ export interface EpsAdjustment {
     formula?: string | null;
     adjust: boolean;
     fact_status: "complete" | "gap";
-    as_of?: string | null;
-    source_ref?: string | null;
-    quote?: string | null;
+    as_of?: string;
+    source_ref?: string;
+    quote?: string;
     [key: string]: unknown;
 }
 
@@ -196,6 +227,7 @@ export interface AnalysisTickerPayload {
         estimates: Record<string, unknown>;
         [key: string]: unknown;
     };
+    disclosures?: Disclosure[];
     pendingReports?: string[];
     forecastOrigins?: Record<string, unknown>;
     meta: {
@@ -228,6 +260,7 @@ export interface AnalysisTickerPayload {
             targetCagr: number;
             thesis_broken?: boolean | null;
             overrides?: Record<string, unknown>;
+            accounting_notes?: AccountingNote[];
             eps_adjustments?: EpsAdjustment[];
             [key: string]: unknown;
         };
@@ -264,6 +297,7 @@ export interface AnalysisTickerPayload {
         sbcAdjustedFcfPerShare?: number | null;
         netShareChange3y?: number | null;
         marketDataUpdatedAt: string | null;
+        lookthrough?: Lookthrough;
         nextEarningsDate?: string | null;
         [key: string]: unknown;
     };
