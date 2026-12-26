@@ -770,7 +770,9 @@ def check_checkpoint_scenario_parity(config: dict[str, Any]) -> dict[str, Any]:
             issues.append(f"{sid} prob={bad_p} vs live {exp_p:.2f}")
         y1_val = _positive_float(items[0][1].get("modeled_value"))
         if eff_eps is not None and y1_val is not None:
-            exp_y1 = resolve_scenario_eps_at_time(eff_eps, growths[sid], 1.0, horizon)
+            rem = horizon % 1.0
+            y1_t = rem if rem > 1e-6 else 1.0
+            exp_y1 = resolve_scenario_eps_at_time(eff_eps, growths[sid], y1_t, horizon)
             if exp_y1 is not None and exp_y1 > 0:
                 drift = y1_val / exp_y1 - 1.0
                 if abs(drift) > CHECKPOINT_EPS_DRIFT_TOL:
@@ -961,6 +963,28 @@ def check_scenario_edit_evidence(
                 "scenario edits backed only by neutral-direction evidence",
             )
         )
+    journal = config.get("decision_journal")
+    latest_entry = journal[-1] if isinstance(journal, list) and journal else None
+    if isinstance(latest_entry, dict) and latest_entry.get("reanchor") is True:
+        unincorporated = [
+            r
+            for r in non_circular
+            if str(r.get("direction") or "").strip().lower() in {"bullish", "bearish"}
+            and not r.get("incorporated_at")
+        ]
+        if unincorporated:
+            checks.append(
+                _make_check(
+                    "SCENARIO_EVIDENCE_UNINCORPORATED",
+                    "WARN",
+                    "WARN",
+                    (
+                        f"{len(unincorporated)} new directional evidence record(s) lack "
+                        "incorporated_at on a re-anchor edit — stamp incorporated_at to "
+                        "prevent unintended auto-probability tilt"
+                    ),
+                )
+            )
     _append_sec_confirm_check(checks, new_active, sec_confirm_threshold)
     return checks
 

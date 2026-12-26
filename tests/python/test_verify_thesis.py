@@ -1682,3 +1682,57 @@ def test_decision_journal_integrity_checks_duplicates_and_order() -> None:
     res = verify_thesis.check_decision_journal_integrity(dup_cfg)
     assert res["status"] == "WARN"
     assert "duplicate" in res["detail"] and "out-of-order" in res["detail"]
+
+
+def test_reanchor_unincorporated_evidence_and_fractional_horizon_checkpoint() -> None:
+    # 1. Re-anchor scenario edit with new directional evidence missing incorporated_at -> WARN
+    base_cfg = _base_config()
+    curr_cfg = _base_config()
+    curr_cfg["scenarios"][1]["growth"]["epsCagr"] = 0.20
+    curr_cfg["decision_journal"] = [
+        {"date": "2026-12-26", "action": "WATCH", "reanchor": True, "situation": "rebuild"}
+    ]
+    uninc = [
+        {
+            "date": "2026-12-26",
+            "claim": "New order announced",
+            "source_url": "https://example.com/order",
+            "direction": "bullish",
+            "strength": 0.4,
+            "valid_from": "2026-12-26",
+            "valid_to": None,
+        }
+    ]
+    res_warn = {
+        c["gate"]: c
+        for c in verify_thesis.check_scenario_edit_evidence(
+            curr_cfg, uninc, baseline_config=base_cfg, baseline_evidence=[]
+        )
+    }
+    assert res_warn["SCENARIO_EDIT_EVIDENCE"]["status"] == "PASS"
+    assert res_warn["SCENARIO_EVIDENCE_UNINCORPORATED"]["status"] == "WARN"
+
+    # Stamping incorporated_at clears the warning
+    inc = [{**uninc[0], "incorporated_at": "2026-12-26"}]
+    res_clean = {
+        c["gate"]: c
+        for c in verify_thesis.check_scenario_edit_evidence(
+            curr_cfg, inc, baseline_config=base_cfg, baseline_evidence=[]
+        )
+    }
+    assert "SCENARIO_EVIDENCE_UNINCORPORATED" not in res_clean
+
+    # 2. Fractional horizon (4.5y) evaluates first annual checkpoint at t = 0.5y
+    frac_cfg = _base_config()
+    frac_cfg["model"]["preferences"]["horizon"] = 4.5
+    frac_cfg["market"] = {"eps": 4.0, "price": 100.0}
+    # Base cagr=0.15 -> t=0.5 gives 4.0 * 1.15**0.5 = 4.2895
+    frac_cfg["predictions"] = [
+        {
+            "id": "checkpoint:TEST:fy2027:base",
+            "probability": 0.85,
+            "modeled_value": 4.29,
+            "resolved": False,
+        }
+    ]
+    assert verify_thesis.check_checkpoint_scenario_parity(frac_cfg)["status"] == "PASS"

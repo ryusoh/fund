@@ -16,7 +16,7 @@
             "useBayesianUpdate": false
         },
         "preferences": {
-            "horizon": 5,
+            "horizon": 4.5,
             "benchmark": {
                 "type": "annualReturn",
                 "value": 0.065,
@@ -26,7 +26,7 @@
             "targetCagr": 0.12,
             "overrides": {
                 "eps": 0.57,
-                "epsAsOf": "2026-12-24"
+                "epsAsOf": "2026-12-26"
             }
         }
     },
@@ -145,14 +145,14 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.36,
+                "epsCagr": 0.4395,
                 "epsCagrSigma": 0.09
             },
             "valuation": {
-                "exitPe": 24.0,
+                "exitPe": 19.93,
                 "exitPeSigma": 3.0
             },
-            "notes": "Several qualified AI customers sustain production orders and higher contactor usage.",
+            "notes": "Several qualified AI customers sustain production orders and higher contactor usage. 16.97x operating P/E (8y fade 16%->3.5% at 10.5% CoE, 28% ROIC) plus 2.95x FY31 excess accessible cash ($8.68/sh on 33.52M flat shares).",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -173,10 +173,10 @@
                         "label": "Other FOX AI and photonics",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 28.6667,
+                            "equivalents": 28.0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.086,
+                        "valueB": 0.084,
                         "sources": [
                             "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
                         ]
@@ -184,7 +184,7 @@
                     {
                         "id": "cpo-fox",
                         "label": "Dedicated CPO FOX-XP",
-                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) - shared - prior) * unitB",
+                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) + siteBuffer - shared - prior) * unitB",
                         "inputs": {
                             "endsM": 28.0,
                             "integrated": 0.2,
@@ -192,17 +192,18 @@
                             "winRate": 0.75,
                             "hours": 48,
                             "endsPerPic": 2,
-                            "goodPerWafer": 677.25,
+                            "goodPerWafer": 561.75,
                             "slots": 9,
                             "utilization": 0.75,
+                            "siteBuffer": 1,
                             "shared": 1,
                             "prior": 0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.006,
+                        "valueB": 0.009,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1.",
-                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and independent capacity stress."
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, 36 mm^2 die area with 3 mm edge exclusion, multi-site buffer, and ASP modeled in thesis §4.1.",
+                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and 300 mm sensitivity."
                         ]
                     },
                     {
@@ -223,26 +224,27 @@
                         "label": "Other contactors",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 1432.0,
+                            "equivalents": 1404.0,
                             "unitB": 0.0001
                         },
-                        "valueB": 0.1432,
+                        "valueB": 0.1404,
                         "sources": [
                             "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
                         ]
                     },
                     {
                         "id": "cpo-waferpak",
-                        "label": "Initial CPO WaferPaks",
-                        "formula": "newCells * cardsPerCell * unitB",
+                        "label": "CPO WaferPaks (initial and design sets)",
+                        "formula": "(newCells + designSets) * cardsPerCell * unitB",
                         "inputs": {
-                            "newCells": 2,
+                            "newCells": 3,
+                            "designSets": 1,
                             "cardsPerCell": 9,
                             "unitB": 0.0001
                         },
-                        "valueB": 0.0018,
+                        "valueB": 0.0036,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1."
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. Initial contactors plus incremental PIC reticle design set modeled in thesis §4.1."
                         ]
                     },
                     {
@@ -261,9 +263,9 @@
                 ],
                 "derivedRevenueB": 0.46,
                 "netMargin": 0.214,
-                "sharesM": 37,
-                "derivedEps": 2.6605,
-                "horizonYears": 5,
+                "sharesM": 33.52,
+                "derivedEps": 2.9368,
+                "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
                     "aehr-fy27-cash",
@@ -280,17 +282,17 @@
             "prob": 0.5,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.2265,
+                "epsCagr": 0.2512,
                 "epsCagrSigma": 0.09,
-                "nearTermCagr": -0.104,
-                "nearTermYears": 1.0,
+                "nearTermCagr": -0.165,
+                "nearTermYears": 0.5,
                 "nearTermCagrSigma": 0.12
             },
             "valuation": {
-                "exitPe": 16.0,
+                "exitPe": 16.79,
                 "exitPeSigma": 3.0
             },
-            "notes": "Two existing programs expand before a third qualifies. Contactors lag system growth initially and SiC recovers slowly.",
+            "notes": "Two existing programs expand before a third qualifies. 12.30x operating P/E (5y fade 8%->3.0% at 10.5% CoE, 20% ROIC) plus 4.49x FY31 excess accessible cash ($5.73/sh on 33.52M flat shares after $13.9M federal NOL/credit shield and SBC cash replacement).",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -322,7 +324,7 @@
                     {
                         "id": "cpo-fox",
                         "label": "Dedicated CPO FOX-XP",
-                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) - shared - prior) * unitB",
+                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) + siteBuffer - shared - prior) * unitB",
                         "inputs": {
                             "endsM": 14.0,
                             "integrated": 0.05,
@@ -330,17 +332,18 @@
                             "winRate": 0.5,
                             "hours": 24,
                             "endsPerPic": 2,
-                            "goodPerWafer": 677.25,
+                            "goodPerWafer": 561.75,
                             "slots": 9,
                             "utilization": 0.75,
+                            "siteBuffer": 0,
                             "shared": 1,
                             "prior": 0,
                             "unitB": 0.003
                         },
                         "valueB": 0.0,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1.",
-                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and independent capacity stress."
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, 36 mm^2 die area with 3 mm edge exclusion, and ASP modeled in thesis §4.1.",
+                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and 300 mm sensitivity."
                         ]
                     },
                     {
@@ -371,16 +374,17 @@
                     },
                     {
                         "id": "cpo-waferpak",
-                        "label": "Initial CPO WaferPaks",
-                        "formula": "newCells * cardsPerCell * unitB",
+                        "label": "CPO WaferPaks (initial and design sets)",
+                        "formula": "(newCells + designSets) * cardsPerCell * unitB",
                         "inputs": {
                             "newCells": 0,
+                            "designSets": 0,
                             "cardsPerCell": 9,
                             "unitB": 0.0001
                         },
                         "valueB": 0.0,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1."
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. Initial and design-set contactors modeled in thesis §4.1."
                         ]
                     },
                     {
@@ -399,9 +403,9 @@
                 ],
                 "derivedRevenueB": 0.242,
                 "netMargin": 0.1768033,
-                "sharesM": 37.009,
-                "derivedEps": 1.1561,
-                "horizonYears": 5,
+                "sharesM": 33.52,
+                "derivedEps": 1.2764,
+                "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
                     "aehr-fy27-cash",
@@ -414,18 +418,18 @@
         },
         {
             "id": "bear",
-            "name": "Design loss and financing",
+            "name": "Design loss and downturn",
             "prob": 0.3,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.27,
+                "epsCagr": -0.1856,
                 "epsCagrSigma": 0.09
             },
             "valuation": {
-                "exitPe": 7.0,
+                "exitPe": 13.68,
                 "exitPeSigma": 3.0
             },
-            "notes": "Lead design loss requires a discounted issue. Earnings represent residual recovery across survivors and permanent losses.",
+            "notes": "Three-year $60M-sales downturn burns $13.7M/yr (self-funded from $104.9M cash, zero debt), recovering to $80M sales / 9.48% net margin ($0.226 EPS on 33.52M shares). 8.70x operating P/E (g=0%, 100% payout, 11.5% CoE) plus 4.98x FY31 accessible net cash ($1.13/sh after $20M operating and $15M obsolescence reserves).",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -446,10 +450,10 @@
                         "label": "Other FOX AI and photonics",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 4.3333,
+                            "equivalents": 4.0,
                             "unitB": 0.003
                         },
-                        "valueB": 0.013,
+                        "valueB": 0.012,
                         "sources": [
                             "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
                         ]
@@ -457,7 +461,7 @@
                     {
                         "id": "cpo-fox",
                         "label": "Dedicated CPO FOX-XP",
-                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) - shared - prior) * unitB",
+                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) + siteBuffer - shared - prior) * unitB",
                         "inputs": {
                             "endsM": 14.0,
                             "integrated": 0.0,
@@ -465,17 +469,18 @@
                             "winRate": 0,
                             "hours": 24,
                             "endsPerPic": 2,
-                            "goodPerWafer": 677.25,
+                            "goodPerWafer": 561.75,
                             "slots": 9,
                             "utilization": 0.75,
+                            "siteBuffer": 0,
                             "shared": 1,
                             "prior": 0,
                             "unitB": 0.003
                         },
                         "valueB": 0.0,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1.",
-                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and independent capacity stress."
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, 36 mm^2 die area with 3 mm edge exclusion, and ASP modeled in thesis §4.1.",
+                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and 300 mm sensitivity."
                         ]
                     },
                     {
@@ -496,26 +501,27 @@
                         "label": "Other contactors",
                         "formula": "equivalents * unitB",
                         "inputs": {
-                            "equivalents": 270.0,
+                            "equivalents": 280.0,
                             "unitB": 0.0001
                         },
-                        "valueB": 0.027,
+                        "valueB": 0.028,
                         "sources": [
                             "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
                         ]
                     },
                     {
                         "id": "cpo-waferpak",
-                        "label": "Initial CPO WaferPaks",
-                        "formula": "newCells * cardsPerCell * unitB",
+                        "label": "CPO WaferPaks (initial and design sets)",
+                        "formula": "(newCells + designSets) * cardsPerCell * unitB",
                         "inputs": {
                             "newCells": 0,
+                            "designSets": 0,
                             "cardsPerCell": 9,
                             "unitB": 0.0001
                         },
                         "valueB": 0.0,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1."
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. Initial and design-set contactors modeled in thesis §4.1."
                         ]
                     },
                     {
@@ -533,10 +539,10 @@
                     }
                 ],
                 "derivedRevenueB": 0.08,
-                "netMargin": 0.066,
-                "sharesM": 45,
-                "derivedEps": 0.1173,
-                "horizonYears": 5,
+                "netMargin": 0.0948,
+                "sharesM": 33.52,
+                "derivedEps": 0.2263,
+                "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
                     "aehr-fy27-cash",
@@ -549,28 +555,29 @@
         }
     ],
     "derived": {
-        "expectedCagr": -0.1521,
-        "expectedMultiple": 0.4383,
+        "expectedCagr": -0.1583,
+        "expectedMultiple": 0.4605,
         "fairValueRange": [
-            8,
-            13
+            11,
+            15
         ],
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
         },
         "fundamental": {
-            "fair": 16.22,
-            "cagr": -0.152069,
+            "fair": 17.59,
+            "cagr": -0.158271,
             "kelly": 0.0
         },
         "marketAdjusted": {
-            "fair": 16.68,
-            "cagr": -0.147329,
+            "fair": 17.59,
+            "cagr": -0.158271,
             "kelly": 0.0
         },
         "rateSensitivity": {
             "asOf": "2026-12-25",
+            "maxAgeDays": 4,
             "rates": {
                 "date": "2026-12-24",
                 "cash": 0.0446,
@@ -584,54 +591,45 @@
                     "twenty": 1.0
                 }
             },
-            "maxAgeDays": 4,
             "held": false,
             "price": 50.7,
             "priceDate": "2026-12-25",
-            "horizon": 5.0,
+            "horizon": 4.5,
             "cash": 0.04,
             "benchmark": 0.065,
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 17.0
+                    "fair": 18.35
                 },
                 {
                     "bp": -50,
-                    "fair": 16.61
+                    "fair": 17.96
                 },
                 {
                     "bp": -25,
-                    "fair": 16.41
+                    "fair": 17.77
                 },
                 {
                     "bp": 25,
-                    "fair": 16.03
+                    "fair": 17.4
                 },
                 {
                     "bp": 50,
-                    "fair": 15.84
+                    "fair": 17.22
                 },
                 {
                     "bp": 100,
-                    "fair": 15.48
+                    "fair": 16.86
                 }
             ],
             "ratesOnly": {
-                "fair": 16.22,
-                "cagr": -0.152069,
+                "fair": 17.59,
+                "cagr": -0.158271,
                 "kelly": 0.0
             },
             "auto": {
-                "alerts": {
-                    "growth": "FY1 EPS growth 67.7% vs base -10.4%"
-                },
-                "consensus": {
-                    "prior": -0.104,
-                    "fy1Growth": 0.676966,
-                    "applied": -0.104,
-                    "status": "thin or dispersed consensus"
-                },
+                "alerts": {},
                 "probabilities": {
                     "prior": {
                         "bull": 0.2,
@@ -639,18 +637,18 @@
                         "bear": 0.3
                     },
                     "estimate": {
-                        "bull": 0.21,
+                        "bull": 0.2,
                         "base": 0.5,
-                        "bear": 0.29
+                        "bear": 0.3
                     },
                     "applied": {
-                        "bull": 0.21,
+                        "bull": 0.2,
                         "base": 0.5,
-                        "bear": 0.29
+                        "bear": 0.3
                     },
-                    "groups": 7,
+                    "groups": 6,
                     "resolved": 0,
-                    "status": "adopted"
+                    "status": "baseline"
                 }
             }
         }
@@ -764,11 +762,11 @@
             "id": "aehr-fy27-cash",
             "claim": "FY2027 operating cash flow less PP&E purchases exceeds zero, excluding the June 2026 transition month.",
             "target_date": "2027-09-30",
-            "probability": 0.48,
+            "probability": 0.58,
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Resolve against FY2027 annual financial statements for the year ending June 25."
+            "notes": "Resolve against FY2027 annual financial statements for the year ending June 25. Base models +$3.17M GAAP FCF including $3.71M federal NOL/credit cash tax shield."
         },
         {
             "id": "aehr-fy27-attach",
@@ -781,135 +779,135 @@
             "notes": "Resolve against FY2027 annual financial statements for the year ending June 25."
         },
         {
-            "id": "checkpoint:AEHR:fy2027:base",
-            "claim": "FY2027 EPS >= 0.51 (base-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.7,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 0.51,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2028:base",
-            "claim": "FY2028 EPS >= 0.63 (base-path checkpoint)",
-            "target_date": "2028-12-31",
-            "probability": 0.7,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 0.63,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2029:base",
-            "claim": "FY2029 EPS >= 0.77 (base-path checkpoint)",
-            "target_date": "2029-12-31",
-            "probability": 0.7,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 0.77,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2030:base",
-            "claim": "FY2030 EPS >= 0.94 (base-path checkpoint)",
-            "target_date": "2030-12-31",
-            "probability": 0.7,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 0.94,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2031:base",
-            "claim": "FY2031 EPS >= 1.16 (base-path checkpoint)",
-            "target_date": "2031-12-31",
-            "probability": 0.7,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 1.16,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2027:bull",
-            "claim": "FY2027 EPS >= 0.78 (bull-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 0.78,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2028:bull",
-            "claim": "FY2028 EPS >= 1.05 (bull-path checkpoint)",
-            "target_date": "2028-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 1.05,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2029:bull",
-            "claim": "FY2029 EPS >= 1.43 (bull-path checkpoint)",
-            "target_date": "2029-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 1.43,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2030:bull",
-            "claim": "FY2030 EPS >= 1.95 (bull-path checkpoint)",
-            "target_date": "2030-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 1.95,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
-            "registered_date": "2026-12-24"
-        },
-        {
-            "id": "checkpoint:AEHR:fy2031:bull",
-            "claim": "FY2031 EPS >= 2.65 (bull-path checkpoint)",
-            "target_date": "2031-12-31",
-            "probability": 0.2,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 2.65,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
-            "registered_date": "2026-12-24"
-        },
-        {
             "id": "aehr-cpo-production",
-            "claim": "By December 31, 2028 Aehr or a customer publicly announces a production FOX-XP order specifically for wafer burn-in of integrated-laser PICs for co-packaged optics.",
-            "target_date": "2028-12-31",
-            "probability": 0.25,
+            "claim": "By June 30, 2030 Aehr or a customer publicly announces a production FOX-XP order specifically for wafer burn-in of integrated-laser PICs for co-packaged optics.",
+            "target_date": "2030-06-30",
+            "probability": 0.15,
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
             "registered_date": "2026-12-26",
-            "notes": "Resolve true only on a dated company release or filing linking all three elements. Exclude samples, evaluation tools, general photonics and pluggables. No qualifying public disclosure by the deadline resolves false. Assumes a one-in-two chance of qualification and one-in-two conditional chance of specific order disclosure."
+            "notes": "Aligned with FY31 modeled Bull CPO shipments (6-12 month equipment lead time). Resolve true only on a dated company release or filing linking all three elements. Exclude samples, evaluation tools, general photonics and pluggables. Assumes 20% Bull qualification probability times 75% conditional public disclosure."
+        },
+        {
+            "id": "checkpoint:AEHR:fy2027:base",
+            "claim": "FY2027 EPS >= 0.52 (base-path checkpoint)",
+            "target_date": "2027-09-30",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.52,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2028:base",
+            "claim": "FY2028 EPS >= 0.74 (base-path checkpoint)",
+            "target_date": "2028-09-30",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.74,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2029:base",
+            "claim": "FY2029 EPS >= 0.97 (base-path checkpoint)",
+            "target_date": "2029-09-30",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.97,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2030:base",
+            "claim": "FY2030 EPS >= 1.15 (base-path checkpoint)",
+            "target_date": "2030-09-30",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 1.15,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2031:base",
+            "claim": "FY2031 EPS >= 1.28 (base-path checkpoint)",
+            "target_date": "2031-09-30",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 1.28,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2027:bull",
+            "claim": "FY2027 EPS >= 0.68 (bull-path checkpoint)",
+            "target_date": "2027-09-30",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.68,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2028:bull",
+            "claim": "FY2028 EPS >= 0.98 (bull-path checkpoint)",
+            "target_date": "2028-09-30",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.98,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2029:bull",
+            "claim": "FY2029 EPS >= 1.42 (bull-path checkpoint)",
+            "target_date": "2029-09-30",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 1.42,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2030:bull",
+            "claim": "FY2030 EPS >= 2.04 (bull-path checkpoint)",
+            "target_date": "2030-09-30",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 2.04,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2031:bull",
+            "claim": "FY2031 EPS >= 2.94 (bull-path checkpoint)",
+            "target_date": "2031-09-30",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 2.94,
+            "unit": "USD/share",
+            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "registered_date": "2026-12-26"
         }
     ],
     "decision_journal": [
@@ -1001,14 +999,18 @@
             "date": "2026-12-26",
             "action": "WATCH",
             "shares_changed": 0,
-            "situation": "Aehr and OpenLight disclosed integrated-laser screening. NVIDIA uses external laser modules. Allocate two FY31 bull cells and their first contactors inside the existing sales forecast. Recheck installation and customer qualification.",
+            "reanchor": true,
+            "situation": "Cash-inclusive 4.5-year rebuild ($0.57 taxed Q1 operating EPS, 33.52M flat shares with SBC cash replacement, $13.9M federal NOL/credit shield, excess FY31 net cash in exitPe, unified 10.5% fade multiples, filing-grounded cash-funded Bear downturn, and 36 mm^2 multi-site CPO allocation). At $50.70, fair value is $17.59 and 12% hurdle $14.02; Kelly remains zero.",
             "alternatives_rejected": [
-                "Counting each CPO end as a laser burn-in socket ignores external light sources.",
-                "Adding a second allowance for the same photonics equipment duplicates projected sales."
+                "Excluding opening $104.9M net cash and 5-year retained FCF while stripping interest income from EPS understates equity value.",
+                "Double-counting SBC via GAAP OpEx plus 2% dilution with zero cash credit understates per-share earnings.",
+                "Compressing an ungrounded zero-debt wipeout into a three-state Bear mean distorts Kelly sizing at lower prices.",
+                "Counting each CPO end as an integrated-laser socket or adding CPO on top of existing photonics sales duplicates demand."
             ],
             "expected_outcomes": {
-                "public_cpo_production_order_by_end_2028": 0.25,
-                "no_such_disclosure": 0.75
+                "multiple_wins": 0.2,
+                "measured_deployments": 0.5,
+                "design_loss_downturn": 0.3
             },
             "review_date": "2027-07-31",
             "artifact_path": "docs/thesis/AEHR.md"
