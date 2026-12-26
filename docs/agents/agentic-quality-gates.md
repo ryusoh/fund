@@ -126,6 +126,23 @@ Ratchet: `mutation-ratchet.json` floors + `scripts/check_mutation_ratchet.py`
 (report-only) until seeded from real scheduled runs via
 `make mutate-ratchet-update`.
 
+The scheduled Codex cloud task checks completed scheduled runs on `main`.
+It investigates failed jobs first, including timeouts and missing reports.
+On success it checks Stryker JSON and mutmut results for meaningful gaps in
+changed code. Python totals may include cached results, so confirm each
+candidate against the run's scope. A skipped empty scope needs no repair.
+Keep the runner read-only and restore only incremental state. A previous
+week's report must never count as a fresh result.
+
+Verify a proposed test against the original and the mutant. Open at most one
+PR on `codex/mutation-<run-id>` per run, including reruns. The cloud task
+can automatically merge focused tests and low-risk runner repairs after
+targeted mutation testing, CI and automated review pass on the verified
+revision. Respect branch protections, holds and unresolved findings.
+Keep assertions, mutation scope, score floors and gates intact. Report
+suspected production defects and equivalent mutants for review.
+Use the existing agent merge workflow for eligible PRs.
+
 **Verified smoke runs (2026-07-25, this machine):**
 
 - `TZ=UTC npx stryker run --mutate js/utils/host.js` → 62 mutants, **91.94%**
@@ -173,6 +190,10 @@ Ratchet: `mutation-ratchet.json` floors + `scripts/check_mutation_ratchet.py`
   files/dirs tests read relative to the copied sandbox root (`AGENTS.md`,
   `Makefile`, `package.json`, `.github/`, `data/`, `js/`, `schemas/` — the
   latter two for `test_analysis_math_parity.py` and `test_data_schemas.py`).
+  The stats pass also reads HTML entry points, research and thesis documents,
+  valuation assumptions, version pins, and agent configuration fixtures.
+  Keep those fixture paths in `also_copy` when moving them. The mutation
+  sandbox has no need for local agent state.
   A cold local `mutmut` run copies and instruments all of `scripts/` silently
   before running the filtered scope, so the first run can look hung for
   several minutes.

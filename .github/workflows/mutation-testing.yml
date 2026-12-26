@@ -65,9 +65,9 @@ jobs:
             - name: Restore Stryker incremental cache
               uses: actions/cache@v6
               with:
-                  path: reports/
-                  key: stryker-${{ github.run_id }}
-                  restore-keys: stryker-
+                  path: reports/stryker-incremental.json
+                  key: stryker-state-${{ github.run_id }}
+                  restore-keys: stryker-state-
 
             - name: Determine JS diff scope (changed line ranges in the last 7 days)
               id: scope
@@ -95,15 +95,11 @@ jobs:
                   TZ=UTC npx stryker run --mutate "$JS_SCOPE"
 
             - name: Ratchet check (report-only until floors are seeded)
-              if: always()
-              run: |
-                  if [ -f reports/mutation/mutation.json ]; then
-                      python scripts/check_mutation_ratchet.py stryker \
-                          --score-file reports/mutation/mutation.json
-                  fi
+              if: steps.scope.outputs.js_scope != ''
+              run: python scripts/check_mutation_ratchet.py stryker --score-file reports/mutation/mutation.json
 
             - name: Upload JS mutation reports
-              if: always()
+              if: always() && steps.scope.outputs.js_scope != ''
               uses: actions/upload-artifact@v7
               with:
                   name: mutation-reports-js
@@ -142,9 +138,11 @@ jobs:
             - name: Restore mutmut incremental cache
               uses: actions/cache@v6
               with:
-                  path: mutants/
-                  key: mutmut-${{ github.run_id }}
-                  restore-keys: mutmut-
+                  path: |
+                      mutants/**/*.meta
+                      mutants/mutmut-stats.json
+                  key: mutmut-state-${{ github.run_id }}
+                  restore-keys: mutmut-state-
 
             - name: Determine Python diff scope (files changed in the last 7 days)
               id: scope
@@ -166,23 +164,25 @@ jobs:
 
             - name: Run mutmut (Python)
               if: steps.scope.outputs.py_scope != ''
+              env:
+                  PY_SCOPE: ${{ steps.scope.outputs.py_scope }}
               run: |
-                  python -m mutmut run ${{ steps.scope.outputs.py_scope }}
+                  read -r -a targets <<< "$PY_SCOPE"
+                  python -m mutmut run -- "${targets[@]}"
                   python -m mutmut export-cicd-stats
+                  python -m mutmut results > mutants/mutmut-results.txt
 
             - name: Ratchet check (report-only until floors are seeded)
-              if: always()
-              run: |
-                  if [ -f mutants/mutmut-cicd-stats.json ]; then
-                      python scripts/check_mutation_ratchet.py mutmut \
-                          --score-file mutants/mutmut-cicd-stats.json
-                  fi
+              if: steps.scope.outputs.py_scope != ''
+              run: python scripts/check_mutation_ratchet.py mutmut --score-file mutants/mutmut-cicd-stats.json
 
             - name: Upload Python mutation reports
-              if: always()
+              if: always() && steps.scope.outputs.py_scope != ''
               uses: actions/upload-artifact@v7
               with:
                   name: mutation-reports-py
                   retention-days: 30
                   if-no-files-found: warn
-                  path: mutants/mutmut-cicd-stats.json
+                  path: |
+                      mutants/mutmut-cicd-stats.json
+                      mutants/mutmut-results.txt

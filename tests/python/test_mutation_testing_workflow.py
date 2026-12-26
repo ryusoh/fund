@@ -38,6 +38,31 @@ def test_mutmut_also_copy_includes_cross_language_and_schema_dirs() -> None:
     assert "schemas/" in also_copy
 
 
+def test_mutmut_sandbox_supplies_repository_fixtures() -> None:
+    """The stats pass runs repository checks before testing any mutant."""
+    config = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
+    copied = [Path(path) for path in config["tool"]["mutmut"]["also_copy"]]
+    for fixture in (
+        ".python-version",
+        ".nvmrc",
+        ".pre-commit-config.yaml",
+        "stryker.config.mjs",
+        "index.html",
+        "calendar/index.html",
+        "position/index.html",
+        "terminal/index.html",
+        "valuation/assumptions/GOOG.json",
+        ".agents/settings.json",
+        ".agents/skills/verify/SKILL.md",
+        ".claude/commands/verify.md",
+        ".codex/hooks.json",
+        "docs/research/analysis-pane-visual-design.md",
+    ):
+        path = Path(fixture)
+        assert any(path.is_relative_to(root) for root in copied), fixture
+        assert path.is_file(), fixture
+
+
 def test_stryker_uses_per_test_coverage_and_ignores_incompatible_suites() -> None:
     """perTest avoids full-suite runs per mutant; docblock/source suites are excluded."""
     config = STRYKER_CONFIG.read_text(encoding="utf-8")
@@ -75,3 +100,22 @@ def test_mutmut_pytest_args_exclude_sandbox_incompatible_tests() -> None:
     )
     for item in required_filters:
         assert item in args, f"[tool.mutmut].pytest_add_cli_args missing {item}"
+
+
+def test_cloud_review_receives_only_current_run_reports() -> None:
+    """No cached reports or uploads for jobs with an empty scope."""
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    for language, report in (
+        ("js", "reports/mutation/mutation.json"),
+        ("py", "mutants/mutmut-cicd-stats.json"),
+    ):
+        job = workflow.split(f"    mutation-{language}:\n", 1)[1].split("\n    mutation-", 1)[0]
+        cache = job.split("uses: actions/cache@", 1)[1].split("key:", 1)[0]
+        assert report not in cache
+        assert f"path: {report.split('/')[0]}/\n" not in cache
+        ratchet = job.split("- name: Ratchet check", 1)[1]
+        assert f"if: steps.scope.outputs.{language}_scope != ''" in ratchet
+        assert f"--score-file {report}" in ratchet
+        assert f"if: always() && steps.scope.outputs.{language}_scope != ''" in ratchet
+    assert "python -m mutmut results > mutants/mutmut-results.txt" in workflow
+    assert "mutants/mutmut-results.txt" in workflow.split("name: mutation-reports-py")[1]
