@@ -1,5 +1,98 @@
 # Alphabet | What would make the stock outperform?
 
+## How much of the new capacity must Alphabet sell?
+
+**26 December 2026 · GOOG · $289.20 on December 24.** Keep the published valuation pending Alphabet’s Q4 investment outlook. Analysts expect about $50B more FY28 sales than Base, yet both forecast panels show negative free cash flow. How much Alphabet spends to earn those sales determines whether the higher revenue improves the five-year return.
+
+### Where analyst coverage thins
+
+The figures below are December 26 observations for December year-ends. Dollar amounts are billions except EPS. [FactSet via finanzen.net][gc-fact] gives a five-year table. [S&P Global via Simply Wall St][gc-sp] reports average analyst counts across its forecast table. [Nasdaq][gc-nq] gives separate EPS counts, ranges and four-week revisions. These panels can overlap.
+
+| FY   | FactSet sales |   EBIT | Reported EPS | Operating cash | Free cash | S&P sales / average count | S&P free cash | Nasdaq EPS range / count |
+| ---- | ------------: | -----: | -----------: | -------------: | --------: | ------------------------: | ------------: | -----------------------: |
+| 2026 |        499.54 | 167.45 |        19.55 |         195.55 |    −14.02 |               499.61 / 51 |        −19.03 |         18.89–22.00 / 19 |
+| 2027 |        636.80 | 217.41 |        14.94 |         276.86 |    −45.80 |               638.94 / 53 |        −55.68 |         13.15–17.27 / 19 |
+| 2028 |        785.19 | 273.32 |        18.42 |         361.28 |    −11.33 |               787.48 / 45 |         −3.92 |         16.94–21.99 / 12 |
+| 2029 |        930.92 | 337.71 |        21.95 |         508.71 |     69.94 |                         — |             — |          21.37–23.63 / 5 |
+| 2030 |      1,040.31 | 379.75 |        24.33 |         643.09 |    168.59 |                         — |             — |                        — |
+
+FactSet shows 58/56 sales contributors and 56/57 EPS contributors for FY26/27. Later metric counts are missing. Nasdaq FY27–29 EPS means are $14.85/$18.28/$22.38 with zero upward and 3/1/0 downward revisions in four weeks. The [saved FY+1 feed](../../../data/analysis/GOOG.json) has $638.94B sales (53) and $15.47 EPS (25). Its FY0 EPS of $12.87 differs materially from reported-basis $19.55. Equity marks affect net income. Keep normalized starting EPS of $11.22931 and rebuild profits from operations. Do not splice EPS growth across these series.
+
+### What the contracts cover
+
+- [Management][gc-call] reaffirmed $195–205B of FY26 CapEx and expected a significant increase in FY27. More details are due on the Q4 call. Management expects a meaningful TPU sales ramp and margin pressure from rentals and depreciation. The call gives no numeric FY28 spending cut or multiyear group EPS target.
+- [Q3 Note 2][gc-q] gives $567.7B remaining obligations, $560.8B in Cloud and just over 55% recognition within 24 months for the group. Applying 55% to Cloud gives a $308.44B proxy. From October 2026 through September 2028, $36B of modeled Q4 sales plus FY27 and three quarters of FY28 require $418.16B in published Base or $475.53B in the higher-sales test. That leaves $109.72B or $167.09B for additional usage, orders, renewals or faster recognition. This approximation assumes even FY28 sales.
+- [Broadcom][gc-avgo] describes access to roughly 3.5 GW starting in 2027, dependent on Anthropic’s continued commercial success. [Anthropic][gc-ai] confirms the start window. A [filed lease][gc-lease] identifies Google as equipment seller. Signed sales enter backlog, consume inventory and then generate collections. Customer-owned equipment earns no hosted billings in the model.
+- [The 10-Q][gc-q] lists $924.4B of purchases, $213.4B due within twelve months and $711B later. The $802.1B multiyear subset includes inventory, equipment, energy and content. Separate $130.5B uncommenced leases and $21.9B equity funding have different schedules. Adding these totals to CapEx would duplicate spending. The [November 5][gc-eur] and [November 24][gc-cad] 8-Ks disclose financing, with no revised operating outlook.
+
+### Rebuilding the cash flows
+
+Published Base FCF increases $113.30B from FY27 to FY28. Operating cash rises $54.05B and CapEx falls $59.25B. The latter consists of $46.04B less hosted investment and $13.21B less other spending. Holding FY28 spending at FY27 levels still produces $97.58B FCF.
+
+**The larger disagreement is investment.** Using S&P FY28 operating cash of $353.74B and FCF of −$3.92B implies a $357.65B spread. Relative to Base, $32.80B more operating cash less $193.55B more spending explains the $160.74B FCF gap. FactSet's spread is $372.61B. These are proxies derived from separate averages. Contributor sets and cash definitions may differ. For FY26, the two spreads are $200.90B and $209.57B, and the latter exceeds management's range.
+
+The paired test scales each Base path's original mix of investment to match the S&P spreads on average. Equipment ordered this year enters service next year. After funding the fleet, allocate only the gap to S&P sales, first to unused hosted hours up to 85% paid utilization, then to transferred systems. Assigning the whole gap to Cloud tests the burden on that segment. Keep FY28 incremental units flat thereafter. Resume the original planned purchases in FY29, retaining depreciation, refresh requirements, financing costs and working capital. This tests a sharp spending reversal in FY29. A separate test extends the FactSet inputs through FY30.
+
+| FY   | Base sales | Paired sales | Base EPS | Paired EPS | Base CapEx | Paired CapEx | Base FCF | Paired FCF |
+| ---- | ---------: | -----------: | -------: | ---------: | ---------: | -----------: | -------: | ---------: |
+| 2027 |     619.57 |       638.94 |    14.15 |      14.66 |     223.36 |       325.60 |    43.53 |     −56.33 |
+| 2028 |     736.81 |       787.48 |    16.73 |      18.01 |     164.11 |       357.65 |   156.83 |      −8.70 |
+| 2029 |     835.45 |       884.46 |    18.98 |      18.17 |     142.50 |       142.50 |   221.50 |     249.49 |
+| 2030 |     908.23 |       956.66 |    20.81 |      19.11 |     131.64 |       131.64 |   267.34 |     278.37 |
+| 2031 |     969.51 |     1,015.73 |    22.27 |      20.49 |     126.70 |       126.70 |   302.25 |     312.47 |
+
+FY28 paired operating cash of $348.96B includes $222.39B net income, $75.91B D&A, $37.60B stock awards, $21.93B deferred tax and an $8.87B working capital use. The model deducts awards once for owners. Net cash falls from $96.36B to −$169.02B. The $4.78B gap to S&P FCF remains visible. The FY30 extension produces $336.31B EBIT and about $11.4B FCF on $1,040.31B sales, well below FactSet's $379.75B and $168.59B. The roughly $157.2B of additional operating cash would need separate evidence on margins, noncash costs, taxes and collections.
+
+### Five-year outcomes at fixed odds
+
+These are December 26 sensitivity calculations. The [published operating model](../../../scripts/analysis/goog_cash_flows.py) supplies the original seven paths. Only the four Base paths change. Bull and Bear FY31 prices stay at $747.54587 and $108.63910. The Base column shows the FY31 price before dividends, conditional on Base. Extra digits preserve the rounding of the returns.
+
+| Scenario                                     |      FY31 Base |  Fair value |  Direct DCF |      CAGR | Scaled Kelly |
+| -------------------------------------------- | -------------: | ----------: | ----------: | --------: | -----------: |
+| Published                                    |     $416.27824 |     $300.52 |     $266.24 |     7.32% |        0.57% |
+| Hold FY28 capital spending flat              |     $396.45089 |     $292.44 |     $258.89 |     6.74% |           0% |
+| FY27–28 sales only                           |     $444.33022 |     $311.95 |     $276.37 |     8.13% |        2.73% |
+| FY27–28 investment only                      |     $320.18138 |     $261.36 |     $230.36 |     4.37% |           0% |
+| **Paired sales and investment**              | **$360.45573** | **$277.78** | **$244.90** | **5.64%** |       **0%** |
+| Paired, all incremental sales via systems    |     $344.35203 |     $271.21 |     $239.06 |     5.14% |           0% |
+| Paired, incremental orders expire after FY28 |     $322.97253 |     $262.50 |     $231.53 |     4.46% |           0% |
+| Paired, sustain 85% paid utilization to FY33 |     $454.82730 |     $316.23 |     $278.49 |     8.42% |        3.52% |
+| FactSet sales and cash spreads through FY30  |        $262.03 |     $237.67 |     $208.90 |     2.40% |           0% |
+
+**Check the paired return.** Weight the three FY31 prices by 20%, 55% and 25%. The result is $374.9196. Compound the 0.30% dividend yield for five years to get $380.5772. Divide by $289.20 and take the fifth root less one for CAGR. Discount the same wealth at 6.5% for fair value. For sizing, annualize each price separately with the same dividend yield. Pass each probability and its corresponding annual return as a pair to [compute_residual_volatility and solve_gh7_kelly](../../../scripts/analysis/kelly_math.py) with 34.22% total volatility and a 4% cash return. Multiply full Kelly by 0.35.
+
+### Reconstructing the operating cases
+
+Use the [December model at 1dc81ae00](https://github.com/ryusoh/fund/blob/1dc81ae00d12bea01c3a5d66de434fdcbfbf33fb/scripts/analysis/goog_cash_flows.py) for historical comparisons. For every Base average below, divide each path weight by 55%. Start each case from the original paths.
+
+1. **Fund the fleet.** The S&P cash spreads imply $325.596B and $357.654B of FY27 and FY28 spending. For each year, divide the target by original average CapEx from `operating`. Multiply both `ai_gw_adds` and `non_ai_capex` in every Base path by that ratio. The flat-spending control instead repeats each path’s FY27 dollar amounts in FY28, converting hosted dollars to GW at FY28 cost.
+2. **Fill the sales gap once.** Subtract average sales on the funded fleet from $638.935B and $787.484B respectively. In each path, spare hours equal 85% of capacity in chip-hours less billed hours. Multiply by the path’s yield per hour and average. Divide the gap by average spare revenue and cap the fraction at one. When spare revenue is zero, use zero. Add that fraction of each path’s spare hours to its demand. Divide the remaining dollars by the system price ($28B/GW in FY27, $27B/GW in FY28) and add that volume to each path’s deliveries. For FY28 the gap is $49.786B, of which hosting supplies $27.195B and systems supply 0.837 GW.
+3. **Carry units forward.** Add the final covered year’s incremental hours and deliveries to each later year’s original demand and deliveries, except in the expiry case. For the FactSet case, use each year’s sales and operating cash less free cash from the first table through FY30. The systems-only case skips spare hours. Sales-only skips step 1 and investment-only skips step 2.
+4. **Reprice each path.** Run `forecast` after all changes so next year’s deliveries enter this year’s inventory. Average the prices from `exit_components` within each state. The direct DCF column weights all seven `direct_operating_dcf` results at their original probabilities and each path’s `path_wacc`.
+5. **Find the crossings.** Bisect the equal annual budget between $220B and $350B. Separately, keep the paired budgets and vary a common utilization floor between 0% and 85%. In FY29–33 raise demand to at least the floor times available chip-hours in each path, leaving deliveries fixed. For either test, solve for a Base price of $416.27824 to match the published return or $388.49054 to earn the benchmark.
+
+### What to look for in the next budget
+
+**How much spending absorbs the sales upside?** Hold S&P sales at $638.94B in FY27 and $787.48B in FY28. Set the same average Base CapEx in both years, preserve each year’s investment mix and allocate incremental sales to spare hosted capacity first. Resume planned purchases in FY29. Varying annual CapEx from $220B to $350B gives two thresholds.
+
+- At **$244.8B per year**, the five-year CAGR matches the published 7.32%. At $260B, FY28 EPS still reaches $18.19 versus $16.73 in Base, yet CAGR falls to 7.10% and scaled Kelly reaches zero.
+- At **$297.2B per year**, CAGR falls to the 6.5% benchmark. These thresholds depend on spending the same amount in both years. The FY27 budget alone cannot establish either outcome.
+
+**How much usage would offset higher spending?** With the larger, uneven investment amounts in the paired case, paid utilization averages 66% in FY29 and 61% in FY31. The benchmark crossing is 66.78% across FY29–33. A 75.23% floor recovers the published CAGR. Check the Q4 budget, inventory and collections against the implied spending, then track paid usage and realized yield per hour. The FY29–30 figures are sensitivities given thinner coverage. None of these cases receives additional probability.
+
+[gc-fact]: https://www.finanzen.net/schaetzungen/alphabet
+[gc-sp]: https://simplywall.st/stocks/us/media/nasdaq-goog/alphabet/future
+[gc-nq]: https://api.nasdaq.com/api/analyst/GOOG/earnings-forecast
+[gc-q]: https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm
+[gc-call]: https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx
+[gc-avgo]: https://www.sec.gov/Archives/edgar/data/1730168/000119312526144028/d87999d8k.htm
+[gc-ai]: https://www.anthropic.com/news/google-broadcom-partnership-compute
+[gc-lease]: https://www.sec.gov/Archives/edgar/data/2130357/000162828026067168/exhibit1011-sx1.htm
+[gc-eur]: https://www.sec.gov/Archives/edgar/data/1652044/000119312526449835/d174184d8k.htm
+[gc-cad]: https://www.sec.gov/Archives/edgar/data/1652044/000119312526475973/d91615d8k.htm
+
+## Earlier review of reinvestment returns
+
 **26 December 2026 · GOOG · PR #977 · USD per share unless specified.** This review starts from `8db88da1a` at the December 24 close of $289.20. It is price-aware. Keep the 20/55/25 odds, near-term forecasts, equity stakes, dividends and loss limits fixed. The older reviews below preserve their original assumptions and results.
 
 ## How long can Google keep earning excess returns?
