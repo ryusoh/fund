@@ -92,6 +92,49 @@ For each affected issuer, require fresh, complete insider data and confirm
 the coverage warning is absent in both places. Other input concerns can
 keep the issuer review open.
 
+### Routing recurring warnings
+
+The [warning policy](../scripts/analysis/monitor_warnings.py) is shared by
+the issue renderer and the hourly read-only `research_inbox warnings`
+command. It groups matching fiscal or fund-basis diagnostics under one
+issuer row. Every original ID remains visible. Counts, transitions and the
+journal still use the individual conditions. A pending observation keeps
+its own row. No grouping can clear an alert.
+
+The hourly coordinator checks all active warnings against a validated
+publication, including those unchanged since the last research slot.
+`OWNER_DECISION` routes limits and unknowns to the owner. `AUTO_FIX` sends
+stale data to pipeline diagnosis. `RESEARCH_PENDING` queues source checks.
+`MONITOR` retains model comparisons for new evidence. These routes grant
+no authority.
+
+### Parallel research for pending warnings
+
+The scheduled Codex Cloud coordinator follows the
+[research procedure](../.agents/skills/research-inbox/SKILL.md) for every
+`RESEARCH_PENDING` case and follow-up. At each research slot it pins the
+publication and divides new and due work among read-only workers. Workers
+run in parallel in waves as capacity allows. They can reuse evidence for
+one issuer while keeping each alert and reason distinct. A later pass
+resumes unfinished checks from the private handoff. The two-issuer and
+one-draft limits apply only to other research. The pipeline repair limit
+is independent.
+
+Workers receive scoped inputs and return dated evidence and open questions.
+Only the coordinator accesses credentials and the private journal. It
+checks primary sources, saves evidence and runs the full gates serially.
+Each independent verified correction gets a dedicated branch and draft PR.
+For example, one parser defect affecting several issuers gets one PR.
+An unrelated fiscal-period correction gets its own PR. Overlapping edits
+wait for revalidation against the latest main.
+
+Each journal assignment can link to one PR. The private handoff maps any
+additional PRs to their reasons without replacing that link. For each
+fix, verify the merge in a successful analysis sync and compare fresh
+inputs, the publication digest and the live issue. Report partial
+recoveries separately. The case stays open while any original condition
+remains unresolved or lacks comparable evidence.
+
 ### When a pipeline fails before publication
 
 The [failure watcher](../.github/workflows/pipeline-failure-alert.yml) posts

@@ -15,6 +15,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+from scripts.analysis import monitor_warnings
 from scripts.analysis import triage_brief as triage
 from scripts.analysis.price_shocks import compute_latest_move, parse_price_series
 from scripts.analysis.risk_alerts import reference_status, valuation_digest
@@ -250,6 +251,10 @@ def _rank(task: Row) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser(
+        "warnings",
+        help="Read active WARNs at the last validated publication without opening the journal.",
+    )
     capture = commands.add_parser("capture")
     capture.add_argument("--backfill", action="store_true")
     update = commands.add_parser("record")
@@ -261,6 +266,21 @@ def main(argv: list[str] | None = None) -> int:
     update.add_argument("--merge", default="")
     args = parser.parse_args(argv)
     try:
+        if args.command == "warnings":
+            head = triage._git("rev-parse", "HEAD")
+            rev, report, _ = _publication(head)
+            print(
+                json.dumps(
+                    dict(
+                        head=head,
+                        publication=rev,
+                        asOf=report["asOf"],
+                        warnings=monitor_warnings.queue(report["alerts"]),
+                    ),
+                    indent=2,
+                )
+            )
+            return 0
         journal = _journal()
         if args.command == "capture":
             head = triage._git("rev-parse", "HEAD")
