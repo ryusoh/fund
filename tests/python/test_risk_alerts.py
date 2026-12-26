@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from scripts.analysis import risk_alerts
 
 
@@ -939,3 +941,37 @@ def test_stale_marks_suppress_opportunities_only() -> None:
     )
     filtered = risk_alerts._filter_stale_opportunities(alerts, configs, datetime.date(2026, 12, 19))
     assert filtered[0] == alerts[0] and filtered[1]["id"] == "STALE_MARK:A"
+
+
+def test_bear_cap_uses_dashboard_terminal_wealth_and_distinguishes_exposures():
+    from scripts.analysis.sync_configs import _compute_scenario_metrics
+
+    cfg = {
+        "model": {"preferences": {"horizon": 5, "overrides": {"eps": 11.22931, "price": 289.2}}},
+        "market": {"eps": 19.38, "price": 300.0, "dividendYield": 0.3},
+        "belief_state": {"thesis_intact_probability": 0.85},
+        "scenarios": [
+            {
+                "id": "bear",
+                "prob": 1.0,
+                "growth": {"epsCagr": -0.07012335, "nearTermCagr": -0.12486862, "nearTermYears": 2},
+                "valuation": {"exitPe": 16.616842},
+            }
+        ],
+    }
+    metrics = _compute_scenario_metrics(cfg)
+    assert metrics is not None
+    loss = risk_alerts._compute_bear_drawdown(cfg)
+    assert loss == pytest.approx(1 - metrics[0])
+    assert round(289.2 * metrics[0], 2) == 116.63
+    reports = [dict(symbol="ABC", maxWeight=0.25, currentWeight=0.18)]
+    (alert,) = risk_alerts.evaluate_cap_policy_alerts(reports, {"ABC": cfg}, {}, _base_policy())
+    assert "bear NAV hit 14.9%" in alert["detail"]
+    assert "at current weight 18.0%, bear NAV hit 10.7%" in alert["detail"]
+    cfg["model"]["preferences"].update(dilutionRate=0.02, cashHaircut=0.5)
+    cfg["market"]["netCashPerShare"] = 10
+    metrics = _compute_scenario_metrics(cfg)
+    assert metrics is not None
+    assert risk_alerts._compute_bear_drawdown(cfg) == pytest.approx(1 - metrics[0])
+    cfg["model"]["preferences"]["dilutionRate"] = -1
+    assert risk_alerts._compute_bear_drawdown(cfg) is None

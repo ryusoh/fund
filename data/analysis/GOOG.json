@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T09:10:00+00:00",
+        "asOf": "2026-12-26T10:40:45+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -156,17 +156,17 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.19614583,
+                "epsCagr": 0.15303049,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": 0.33214365,
+                "nearTermCagr": 0.28870085,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 19.022485,
+                "exitPe": 18.997624,
                 "exitPeSigma": 4.0
             },
-            "notes": "12% Hosted and 8% Systems (20% ai_capex_boom). Physical owned-silicon cash opex, sticky Note 4 leases, -5%/yr net yield deflation, 45% TPU GM, 17% tax + OBBBA float, and 9.25% WACC."
+            "notes": "12% Hosted and 8% Systems. Finite paid-hour demand capped at 85% of capacity. Systems substitutes customer-hosted TPU transfers for some owned buildout. Strong Search, 9.25% operating WACC."
         },
         {
             "id": "base",
@@ -174,17 +174,17 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.10614361,
+                "epsCagr": 0.10586752,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": 0.19195013,
+                "nearTermCagr": 0.19148701,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 17.269319,
+                "exitPe": 17.113585,
                 "exitPeSigma": 4.0
             },
-            "notes": "33% Build and 22% Restraint (55% ai_capex_normal, 60/40 split). Planned GW additions keep FY31 paid utilization at 70.8%-73.3%. Physical opex, sticky Note 4 leases, 17% tax + OBBBA float, and 9.25% WACC reconcile identically to SOTP.",
+            "notes": "19.8% Build, 13.2% Overbuild, 13.2% Tight and 8.8% Restraint. Independent 60/40 plan and order splits within Normal. Six-year server refresh, separate Search contribution, 9.25% WACC. Annual checkpoints interpolate FY28 and FY31.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -193,9 +193,9 @@
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
                             "fy26EstB": 258.52,
-                            "cagr": 0.0699323109
+                            "cagr": 0.073075666
                         },
-                        "valueB": 362.473,
+                        "valueB": 367.828927,
                         "sources": [
                             "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
                         ]
@@ -245,9 +245,9 @@
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
                             "fy26EstB": 101.505,
-                            "cagr": 0.2554274291
+                            "cagr": 0.2532130923
                         },
-                        "valueB": 316.55232,
+                        "valueB": 313.770458,
                         "sources": [
                             "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and revenue recognition. Modeled units, service yield and transfer economics in §8.2, December 26 correction."
                         ]
@@ -279,10 +279,10 @@
                         ]
                     }
                 ],
-                "derivedRevenueB": 944.403385,
-                "netMargin": 0.2804623636,
-                "sharesM": 12266.717,
-                "derivedEps": 21.5925429,
+                "derivedRevenueB": 946.97745,
+                "netMargin": 0.2793351394,
+                "sharesM": 12269.425,
+                "derivedEps": 21.5596153,
                 "horizonYears": 5,
                 "falsifiers": [
                     "goog-search-rev-growth-fy25",
@@ -312,35 +312,35 @@
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.07012335,
+                "epsCagr": -0.07500839,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": -0.12486862,
+                "nearTermCagr": -0.10616774,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 16.616842,
+                "exitPe": 15.300572,
                 "exitPeSigma": 4.0
             },
-            "notes": "Erosion (25% ai_capex_bust) carries 1-yr committed FY27 Build spending, sticky Note 4 leases, $25B guarantee calls, -5%/yr yield deflation, flat corporate overhead, dividend pause under cash stress, 10.75% Bear WACC, and 50% Anthropic / 85% uncorrelated SpaceX & Waymo recovery."
+            "notes": "25% Erosion. Search falls 4% annually. One year at Build spending is an assumption. Sticky leases, $25B guarantee calls and a 10.75% WACC. Stress up to three years of delayed cuts. Review loss budget before sizing."
         }
     ],
     "derived": {
-        "expectedCagr": 0.05,
-        "expectedMultiple": 1.2761,
+        "expectedCagr": 0.0352,
+        "expectedMultiple": 1.1889,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
         },
         "fundamental": {
-            "fair": 269.36,
-            "cagr": 0.049971,
+            "fair": 250.95,
+            "cagr": 0.035206,
             "kelly": 0.0
         },
         "marketAdjusted": {
-            "fair": 269.36,
-            "cagr": 0.049971,
+            "fair": 250.95,
+            "cagr": 0.035206,
             "kelly": 0.0
         },
         "rateSensitivity": {
@@ -368,40 +368,40 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 282.37
+                    "fair": 263.07
                 },
                 {
                     "bp": -50,
-                    "fair": 275.78
+                    "fair": 256.92
                 },
                 {
                     "bp": -25,
-                    "fair": 272.55
+                    "fair": 253.91
                 },
                 {
                     "bp": 25,
-                    "fair": 266.22
+                    "fair": 248.02
                 },
                 {
                     "bp": 50,
-                    "fair": 263.13
+                    "fair": 245.14
                 },
                 {
                     "bp": 100,
-                    "fair": 257.06
+                    "fair": 239.49
                 }
             ],
             "ratesOnly": {
-                "fair": 269.36,
-                "cagr": 0.049971,
+                "fair": 250.95,
+                "cagr": 0.035206,
                 "kelly": 0.0
             },
             "auto": {
                 "alerts": {},
                 "consensus": {
-                    "prior": 0.19195013,
+                    "prior": 0.19148701,
                     "fy1Growth": 0.201778,
-                    "applied": 0.19195013,
+                    "applied": 0.19148701,
                     "status": "thin or dispersed consensus"
                 },
                 "probabilities": {
@@ -420,7 +420,7 @@
                         "base": 0.55,
                         "bear": 0.25
                     },
-                    "groups": 9,
+                    "groups": 12,
                     "resolved": 0,
                     "status": "baseline"
                 }
@@ -445,7 +445,7 @@
             "Off-balance-sheet obligations escalated in the Q3 10-Q: $924.4 billion material purchase commitments ($802.1 billion multi-year category, $711 billion due beyond one year) and $130.5 billion uncommenced data-center/energy leases (up $45.3 billion QoQ). On the balance sheet, inventory reached $13.308 billion, 5.46 times year-end, primarily TPU hardware and devices.",
             "YTD repurchases were zero versus $39.810 billion in the prior-year period while Q3 diluted shares increased 1.352% YoY; 2026 financing includes $42.9 billion common issuance ($20.5 billion public, $10.0 billion Berkshire private placement, $12.4 billion Q3 ATM), $19.0 billion 6.25% mandatory convertible preferred stock (43.6M-54.5M common shares on May 15, 2029 conversion), $125.102 billion long-term debt at Sept 30, plus €6 billion (Nov 5) and C$6 billion (Nov 24) senior notes.",
             "TTM GAAP diluted EPS ($19.15 as of Q3 2026 10-Q) is distorted by $129.584 billion of pre-tax net equity-securities gains ($127.282 billion in 9M 2026) versus $10.68 of SEC-verified TTM normalized operating EPS.",
-            "Q3 2026 10-Q Note 3/Note 10 contingent infrastructure exposures reached $101.903 billion gross maximum notional (with potential scenario overlap across Crux AI, data-center, and power backstops): $48.012 billion credit derivatives backstopping third-party data-center leases and energy costs (from $16.940 billion YE25, terms up to 15 years), $21.091 billion equity-derivative contingent funding commitments (from $0 YE25, through 2030), up to $10.0 billion Crux AI JV backstops, $16.2 billion power-equipment procurement guarantees (through Jan 2049), and $6.6 billion maximum potential TPU hardware/embedded-software repurchase guarantees — offset against small current balance-sheet fair-value liabilities ($606M credit derivatives, $445M equity derivatives vs $579M asset; power/TPU guarantees FV not material). Liquid cash and marketable debt ($174.714 billion vs $125.102 billion LT debt, +$49.612 billion liquid net cash before $19.0 billion preferred and Nov €6B/C$6B notes) are distinct from $225.614 billion of concentrated equity securities ($90.384 billion marketable incl. $75.2 billion restricted SpaceX shares + $135.230 billion non-marketable incl. $79.574 billion net upward marks, against $27.833 billion non-current DTL). Separately, on Dec 16, 2026, the FTC announced a record $1.0 billion COPPA settlement mandating a 'Google Search Web mode' AI off-switch for K-12 schools and Family Link under-13 accounts.",
+            "Q3 2026 10-Q pp. 58–59 report $75.7B in data-center backstops ($48.0B executed and $27.7B future, including $10B Crux AI) and $22.8B in guarantees (including $6.6B TPU repurchases). Treat equity funding separately. Liquid cash and marketable debt ($174.714 billion vs $125.102 billion LT debt, +$49.612 billion liquid net cash before $19.0 billion preferred and Nov €6B/C$6B notes) are distinct from $225.614 billion of concentrated equity securities ($90.384 billion marketable incl. $75.2 billion restricted SpaceX shares + $135.230 billion non-marketable incl. $79.574 billion net upward marks, against $27.833 billion non-current DTL). Separately, on Dec 16, 2026, the FTC announced a record $1.0 billion COPPA settlement mandating a 'Google Search Web mode' AI off-switch for K-12 schools and Family Link under-13 accounts.",
             "The September 2026 nine-month cash flow statement shows $10.959B absorbed by inventory and $10.821B by receivables. Neither represents owned compute depreciation.",
             "The September filing discloses up to $6.6B in conditional TPU repurchase exposure. Customer financing and revenue recognition can diverge from billed third-party capacity.",
             "Q3 2026 10-Q Note 4 and Note 7 add sticky fixed obligations: $130.5B uncommenced 1-to-26-year data-center/energy leases, $13.807B current accrued legal fines and $98.5B MD&A contingent commitments ($75.7B data-center backstops + $22.8B guarantees) alongside $20.0B equity-derivative funding commitments.",
@@ -458,7 +458,9 @@
             "Can TTM FCF recover as $145.270 billion of assets not yet in service enter depreciation and $924.4 billion of purchase commitments plus $130.5 billion of uncommenced leases come due?",
             "Will FY2027 normalized operating EPS scale toward FY2027 Street consensus after higher depreciation, senior-note interest expense, and $1.192 billion annualized preferred dividends?",
             "Will commissioned capacity earn its capital charge after idle time, power and replacement costs? Track inventory turns and incremental after-tax operating profit against cumulative net investment.",
-            "How much delivered TPU capacity qualifies as Alphabet product sales? Compare inventory collection with hosted utilization, cash returns and external equity needs."
+            "How much delivered TPU capacity qualifies as Alphabet product sales? Compare inventory collection with hosted utilization, cash returns and external equity needs.",
+            "What share of FY27–31 purchases is fixed by delivery date, volume and price, and what share is inventory, energy or content? Reconcile new orders, collections and related-party backstops with backlog conversion.",
+            "Can internal replacement and growth budgets support Search, Gemini and video at unchanged contribution margins? Track refresh cost separately from new capacity."
         ],
         "as_of": "2026-12-26",
         "thesis_intact_probability": 0.85
@@ -697,115 +699,115 @@
             "outcome": null,
             "modeled_value": 13.38,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2028:base",
-            "claim": "FY2028 EPS >= 15.95 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 15.94 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 15.95,
+            "modeled_value": 15.94,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2029:base",
-            "claim": "FY2029 EPS >= 17.65 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 17.63 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 17.65,
+            "modeled_value": 17.63,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2030:base",
-            "claim": "FY2030 EPS >= 19.52 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 19.5 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.52,
+            "modeled_value": 19.5,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2031:base",
-            "claim": "FY2031 EPS >= 21.59 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 21.56 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 21.59,
+            "modeled_value": 21.56,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2027:bull",
-            "claim": "FY2027 EPS >= 14.96 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 14.47 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.96,
+            "modeled_value": 14.47,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2028:bull",
-            "claim": "FY2028 EPS >= 19.93 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 18.65 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.93,
+            "modeled_value": 18.65,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2029:bull",
-            "claim": "FY2029 EPS >= 23.84 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 21.5 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 23.84,
+            "modeled_value": 21.5,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2030:bull",
-            "claim": "FY2030 EPS >= 28.51 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 24.79 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 28.51,
+            "modeled_value": 24.79,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2031:bull",
-            "claim": "FY2031 EPS >= 34.1 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 28.59 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 34.1,
+            "modeled_value": 28.59,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         }
     ],
@@ -1074,13 +1076,36 @@
             },
             "review_date": "2027-02-15",
             "artifact_path": "docs/thesis/GOOG.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Supersedes the same-day five-path draft. Crossed fleet plans and orders, separated Search volume, CPC and incremental costs, capped demand, funded internal refresh and reversed the tax float. At $289.20, fair value is $250.95 and the Bear exit is $108.64 before dividends. Loss at the illustrative 18% weight exceeds budget and a three-year spending delay breaches tolerance. Keep trim and underwriting review open. No trade.",
+            "alternatives_rejected": [
+                "Treat installed capacity as contracted usage. Deliveries can substitute for hosting.",
+                "Treat September commitments as a one-year FY27 spending floor. Payment timing and volume relief are unquantified.",
+                "Increase shared boom odds to close the benchmark gap. Business outcomes belong within the existing macro states."
+            ],
+            "expected_outcomes": {
+                "Hosted": 0.12,
+                "Systems": 0.08,
+                "Build": 0.198,
+                "Restraint": 0.088,
+                "Overbuild": 0.132,
+                "Tight": 0.132,
+                "Erosion": 0.25
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/GOOG.md"
         }
     ],
     "valuation_restatements": [
         {
             "from": "2026-12-26",
             "to": "2026-12-26",
-            "reason": "December 26 two-sided alpha-audit recalibration: physical hosted-AI opex, sticky Note 4 leases, planned GW pacing, 45% TPU GM, -5%/yr yield deflation, 9.25%/10.75% WACC, 17% tax + OBBBA float, symmetric stakes/Waymo, Erosion financing hierarchy and 20/55/25 macro coherence."
+            "reason": "December 26 seven-path revision. Separate plans from orders and Search from Cloud, fund replacements, recognize tax at commissioning and reverse the remaining float."
         }
     ]
 }

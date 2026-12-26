@@ -29,6 +29,8 @@ BRIDGE_DEBT_RATE = 0.050
 MAX_NET_DEBT_EBITDA = 1.0
 RESERVE = 20.0
 WAYMO_CASH = 8.0
+CLOUD_LEGACY_SHARE = 0.35
+CLOUD_CAPITAL_SHARE = 0.53
 BETS_SHARE = 0.01  # SOTP share of D&A, capital spending, deferred tax and non-product WC
 MIN_CASH = 35.0
 BENCHMARK = 0.065
@@ -127,6 +129,30 @@ def waymo_value_fy31(multiplier: float = 1.0) -> float:
 
 
 @dataclass(frozen=True)
+class Search:
+    """Paid clicks proxy monetized volume. CPC includes commercial mix and ad load effects."""
+
+    clicks: Series
+    cpc: Series
+    extra_tac: float = 0.0
+    extra_inference: float = 0.0
+
+    def revenue(self, i: int) -> float:
+        return 258.52 * prod(
+            (1 + volume) * (1 + price)
+            for volume, price in zip(self.clicks[: i + 1], self.cpc[: i + 1], strict=True)
+        )
+
+
+# Scenario assumptions, not issuer guidance. Q3 FY26 clicks +8%, CPC +4%.
+STRONG_SEARCH = Search((0.08, 0.075, 0.07, 0.065, 0.06, 0.055, 0.05), (0.023,) * 7)
+NORMAL_SEARCH = Search((0.06, 0.055, 0.05, 0.045, 0.04, 0.035, 0.03), (0.022,) * 7)
+WEAK_SEARCH = Search((-0.02,) * 7, (0.96 / 0.98 - 1,) * 7)
+# Anchor FY26 Services pre-D&A at 46%, with a standalone 54% Search contribution.
+OTHER_SERVICES_MARGIN = 0.46 - 0.08 * 258.52 / (46.145 + 29.229 + 57.585)
+
+
+@dataclass(frozen=True)
 class Path:
     name: str
     state: str
@@ -136,9 +162,12 @@ class Path:
     non_ai_capex: Series
     delivered: Series
     price_factor: float
-    # Billions of chip-hours. None means capacity constrained.
-    ai_demand: Series | None
+    # Billions of requested chip-hours, independent of the paid utilization ceiling.
+    ai_demand: Series
+    search: Search
     awards: Series
+    buybacks: bool = False
+    cloud_margin_cap: float | None = None
     guarantee_calls: Series = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
 
@@ -154,6 +183,7 @@ RESTRAINT_NON_AI = (122.0, 105.0, 96.0, 92.0, 90.0, 92.0, 94.0)
 EROSION_GW_ADDS = (1.50, 0.70, 0.45, 0.35, 0.45, 0.55, 0.55)
 EROSION_NON_AI = (115.0, 92.0, 80.0, 72.0, 68.0, 68.0, 68.0)
 
+HOSTED_DEMAND_HOURS = (16.0, 36.0, 59.0, 76.0, 91.0, 102.0, 109.0)
 BUILD_DEMAND_HOURS = (16.0, 29.5, 42.5, 51.5, 58.0, 62.5, 65.0)
 RESTRAINT_DEMAND_HOURS = (15.5, 28.0, 37.5, 43.0, 47.0, 49.5, 50.5)
 EROSION_DEMAND_HOURS = (12.5, 16.5, 19.0, 20.0, 21.0, 22.0, 22.5)
@@ -170,7 +200,7 @@ def delayed_spend(years: int) -> tuple[Series, Series]:
 
 
 # Macro-state weights align with risk_policy.json (20% boom / 55% normal / 25% bust).
-PATHS = (
+HOSTED, SYSTEMS, BUILD, RESTRAINT, EROSION = (
     Path(
         "Hosted",
         "bull",
@@ -179,41 +209,46 @@ PATHS = (
         HIGH_NON_AI_CAPEX,
         (1.60, 2.00, 2.40, 2.80, 3.20, 3.40, 3.60),
         1.08,
-        None,
+        HOSTED_DEMAND_HOURS,
+        STRONG_SEARCH,
         HIGH_AWARDS,
     ),
     Path(
         "Systems",
         "bull",
         0.08,
-        HIGH_GW_ADDS,
+        BUILD_GW_ADDS,
         HIGH_NON_AI_CAPEX,
         (2.90, 3.30, 3.90, 4.50, 5.20, 5.50, 5.80),
         1.00,
-        None,
+        RESTRAINT_DEMAND_HOURS,
+        STRONG_SEARCH,
         HIGH_AWARDS,
     ),
     Path(
         "Build",
         "base",
-        0.33,
+        0.198,
         BUILD_GW_ADDS,
         BUILD_NON_AI,
         (1.45, 1.85, 2.25, 2.65, 3.00, 3.20, 3.40),
         0.96,
         BUILD_DEMAND_HOURS,
+        NORMAL_SEARCH,
         (35.0, 38.0, 41.0, 44.0, 47.0, 50.0, 53.0),
     ),
     Path(
         "Restraint",
         "base",
-        0.22,
+        0.088,
         RESTRAINT_GW_ADDS,
         RESTRAINT_NON_AI,
         (1.25, 1.60, 1.95, 2.30, 2.60, 2.75, 2.90),
         0.96,
         RESTRAINT_DEMAND_HOURS,
+        NORMAL_SEARCH,
         (35.0, 37.0, 39.0, 41.0, 43.0, 45.0, 47.0),
+        buybacks=True,
     ),
     Path(
         "Erosion",
@@ -223,10 +258,32 @@ PATHS = (
         (0.90, 1.00, 1.05, 1.10, 1.15, 1.20, 1.25),
         0.82,
         EROSION_DEMAND_HOURS,
+        WEAK_SEARCH,
         (33.0, 34.0, 35.0, 36.0, 37.0, 38.0, 39.0),
         # Correlated contingent backstop calls (Q3 10-Q $98.5B contingent / Anthropic Ex 10.11).
         guarantee_calls=(0.0, 12.5, 12.5, 0.0, 0.0, 0.0, 0.0),
     ),
+)
+
+
+# Conditional on Normal, cross 60/40 plan and 60/40 orders independently.
+# Staffing, buyback policy and gross capex follow the plan. Sales follow orders.
+PATHS = (
+    HOSTED,
+    SYSTEMS,
+    BUILD,
+    RESTRAINT,
+    replace(
+        BUILD,
+        name="Overbuild",
+        weight=0.132,
+        ai_demand=RESTRAINT.ai_demand,
+        delivered=RESTRAINT.delivered,
+    ),
+    replace(
+        RESTRAINT, name="Tight", weight=0.132, ai_demand=BUILD.ai_demand, delivered=BUILD.delivered
+    ),
+    EROSION,
 )
 
 
@@ -237,6 +294,9 @@ class Vintage:
     buildings: float
     ai_capex: float
     non_ai_capex: float
+    active_gw: float = 0.0
+    internal_servers: float = 0.0
+    refresh: float = 0.0
 
 
 def depreciation_split(
@@ -267,47 +327,56 @@ def vintages(
     cost_ratio: float = PRODUCT_COST_RATIO,
     server_life: int = SERVER_LIFE,
 ) -> tuple[Vintage, ...]:
-    """FY26-33 spend commissions next year. Planned GW pacing preserves monotonic unit economics."""
-    assets = [Vintage(1.82, 130.0, 70.0, 67.7, 132.3)]
-    cohorts = [1.05, assets[0].gw]
+    """Hold the six-year plan's operating fleet fixed across useful-life tests.
+
+    Track server purchases separately from powered space. Retire surplus oldest
+    machines first. Reuse empty shells, retaining their original depreciation.
+    Internal servers have a flat-dollar replacement floor inside the budget.
+    """
+    if server_life < 2:
+        raise ValueError("Server life must be at least two years")
+    active = peak = 1.05 + 1.82
+    internal = 130.0 - (67.7 - 1.82 * SHELL_COST)
+    assets = [Vintage(1.82, 130.0, 70.0, 67.7, 132.3, active, internal)]
+    plan = [1.05, 1.82]
+    purchases = plan.copy()
     for i, (planned_gw, other) in enumerate(zip(path.ai_gw_adds, path.non_ai_capex, strict=True)):
-        retiring_6 = cohorts[i - 4] if i >= 4 else 0.0
-        retire_idx = i - (server_life - 2)
-        retiring_act = cohorts[retire_idx] if retire_idx >= 0 else 0.0
-        # Replace extra retirements when stressing shorter server_life so net fleet stays matched.
-        gw = planned_gw + max(0.0, retiring_act - retiring_6)
-        server = server_cost_per_gw(i, cost_ratio)
-        reused = min(gw, retiring_act)
-        greenfield = max(0.0, gw - reused)
-        ai_capex = reused * server + greenfield * (server + SHELL_COST)
+        plan.append(planned_gw)
+        target = sum(plan[-SERVER_LIFE:])
+        surviving = min(active, sum(purchases[-(server_life - 1) :]))
+        gw = max(0.0, target - surviving)
+        active = target
+        purchases.append(gw)
+        shell = max(0.0, target - peak) * SHELL_COST
+        peak = max(peak, target)
+        hosted = gw * server_cost_per_gw(i, cost_ratio)
+        refresh = assets[-server_life].internal_servers if len(assets) >= server_life else 0.0
+        internal = max(0.65 * other, refresh)
         assets.append(
             Vintage(
                 gw=gw,
-                servers=gw * server + 0.65 * other,
-                buildings=greenfield * SHELL_COST + 0.35 * other,
-                ai_capex=ai_capex,
-                non_ai_capex=other,
+                servers=hosted + internal,
+                buildings=shell + 0.35 * other,
+                ai_capex=hosted + shell,
+                non_ai_capex=internal + 0.35 * other,
+                active_gw=active,
+                internal_servers=internal,
+                refresh=refresh,
             )
         )
-        cohorts.append(gw)
     return tuple(assets)
 
 
-def capacity(assets: tuple[Vintage, ...], year: int, *, server_life: int = SERVER_LIFE) -> float:
-    """Midyear commissions, server_life server cohorts with shell reuse and temporary rentals."""
-    cohorts = (1.05, *(asset.gw for asset in assets))
-    return RENTAL[year] + sum(
-        gw * (0.5 if year - birth in (0, server_life) else 1.0)
-        for birth, gw in enumerate(cohorts, -1)
-        if 0 <= year - birth <= server_life
-    )
+def capacity(assets: tuple[Vintage, ...], year: int) -> float:
+    """Average operating GW across midyear commissioning and retirement."""
+    opening = assets[year - 1].active_gw if year else 1.05
+    return RENTAL[year] + (opening + assets[year].active_gw) / 2
 
 
 def non_compute(state: str, i: int) -> Series:
-    """Search, video, network, subscriptions/devices (+Gemini AI), Bets and non-AI Cloud (+Wiz)."""
+    """Video, network, subscriptions/devices (+Gemini AI), Bets and non-AI Cloud (+Wiz)."""
     if state == "bull":
         return (
-            258.52 * prod(1.105 - 0.005 * j for j in range(i + 1)),
             46.145 * prod((1.14, 1.13, 1.12, 1.115, 1.11, 1.10, 1.09)[: i + 1]),
             29.229,
             57.585 * prod((1.15, 1.145, 1.14, 1.13, 1.12, 1.11, 1.10)[: i + 1]) + 4.0 * (i + 1),
@@ -316,7 +385,6 @@ def non_compute(state: str, i: int) -> Series:
         )
     if state == "base":
         return (
-            (280.303, 301.920, 323.048, 343.349, 362.473, 380.075, 397.0)[i],
             (50.598, 55.223, 59.988, 64.859, 69.795, 74.751, 79.7)[i],
             (28.614, 28.080, 27.624, 27.240, 26.925, 26.675, 26.5)[i],
             (63.628, 69.920, 76.409, 83.039, 89.740, 96.438, 103.0)[i] + 1.6 * (i + 1),
@@ -326,8 +394,8 @@ def non_compute(state: str, i: int) -> Series:
     return tuple(
         start * (1 + rate) ** (i + 1)
         for start, rate in zip(
-            (258.52, 46.145, 29.229, 57.585, 1.565, 70.0),
-            (-0.04, 0.03, -0.06, 0.03, 0.08, 0.08),
+            (46.145, 29.229, 57.585, 1.565, 70.0),
+            (0.03, -0.06, 0.03, 0.08, 0.08),
             strict=True,
         )
     )
@@ -345,25 +413,27 @@ def operating(
     yield_series: Series = YIELD,
 ) -> dict[str, float]:
     """FY27 is index zero. Physical hosted opex, sticky Note 4 leases and OBBBA tax float."""
-    search, video, network, consumer, bets, other = non_compute(path.state, i)
+    search = path.search.revenue(i)
+    video, network, consumer, bets, other = non_compute(path.state, i)
     assets = vintages(path, cost_ratio=cost_ratio, server_life=server_life)
-    gw = capacity(assets, i, server_life=server_life)
+    gw = capacity(assets, i)
     owned_gw = max(0.0, gw - RENTAL[i])
     potential = gw * CHIP_HOURS
     rate = yield_series[i] * path.price_factor
     ceiling = potential * PAID[i]
-    demand = path.ai_demand[i] if path.ai_demand else ceiling
+    demand = path.ai_demand[i]
     billed = min(ceiling, max(0.0, min(ceiling, demand) + potential * hours))
     ai = billed * rate * price
     fixed = owned_gw * OWNED_FIXED_PER_GW + RENTAL[i] * RENTED_FIXED_PER_GW + LEASE_OPEX[i]
-    variable = billed * yield_series[i] * HOSTED_VAR_RATIO
+    variable = billed * YIELD[i] * HOSTED_VAR_RATIO
     services = other * OTHER_CLOUD_MARGIN[i] + ai - fixed - variable
     systems = path.delivered[i] * (28 - i)
     forward = min(i + 1, 6)
     inventory_cost = path.delivered[forward] * (28 - forward) * (1 - product_margin)
     product_wc = (45 * systems + (90 - 45) * inventory_cost) / 365
     ads = search + video + network + consumer
-    margin = {"bull": min(0.48, 0.46 + 0.005 * i), "base": 0.46, "bear": 0.44}[path.state]
+    search_profit = search * (0.54 - path.search.extra_tac - path.search.extra_inference)
+    services_profit = search_profit + (video + network + consumer) * OTHER_SERVICES_MARGIN
     corp_growth = {"bull": 1.08, "base": 1.05, "bear": 1.00}[path.state]
     corporate = 24.76 * corp_growth ** (i + 1)
     # Cash operating loss ex non-cash Waymo valuation-based comp (FY25 10-K Note 15).
@@ -371,12 +441,26 @@ def operating(
     systems_profit = systems * (product_margin - 0.08)
     new_da, new_server_da = depreciation_split(assets[: i + 1], server_life=server_life)
     da = LEGACY_DA[i] + new_da
-    deferred_tax = US_BONUS_DEPR_RATE * (assets[i + 1].servers - new_server_da)
-    ebit = ads * margin + services + systems_profit - (corporate + bets_loss) - da
+    if path.cloud_margin_cap is not None:
+        # Keep the SOTP depreciation allocation fixed. Charge any margin shortfall
+        # as additional Cloud cash costs before tax, funding and terminal fade.
+        cloud_da = 32.0 * CLOUD_LEGACY_SHARE + (da - 32.0) * CLOUD_CAPITAL_SHARE
+        limit = (ai + other + systems) * path.cloud_margin_cap
+        services -= max(0.0, services + systems_profit - cloud_da - limit)
+    deferred_tax = US_BONUS_DEPR_RATE * (assets[i].servers - new_server_da)
+    ebit = services_profit + services + systems_profit - (corporate + bets_loss) - da
     capex = assets[i + 1].ai_capex + assets[i + 1].non_ai_capex
     return dict(
         gw=gw,
         search=search,
+        search_profit=search_profit,
+        billed=billed,
+        variable_cost=variable,
+        commissioned_servers=assets[i].servers,
+        purchased_servers=assets[i + 1].servers,
+        server_life=server_life,
+        internal_refresh=assets[i + 1].refresh,
+        internal_expansion=assets[i + 1].internal_servers - assets[i + 1].refresh,
         video=video,
         network=network,
         consumer=consumer,
@@ -396,7 +480,7 @@ def operating(
         ebit=ebit,
         core_ebit=ebit + bets_loss + BETS_SHARE * da,
         product_wc=product_wc,
-        google_services_profit=ads * margin,
+        google_services_profit=services_profit,
         cloud_services_profit=services,
         systems_profit=systems_profit,
         corporate=corporate,
@@ -582,7 +666,7 @@ def _simulate_funding(
         buyback = 0.0
         years_to_exit = max(0, 4 - i)
         intrinsic_t = exit_price_guess / (1 + rate_p) ** years_to_exit
-        if path.name == "Restraint" and i >= 3 and gross_debt <= DEBT + 1e-6:
+        if path.buybacks and i >= 3 and gross_debt <= DEBT + 1e-6:
             buyback = max(0.0, min(0.5 * available, net_cash - RESERVE, authority))
         authority -= buyback
         net_cash -= buyback
@@ -619,6 +703,30 @@ def _simulate_funding(
     return rows
 
 
+def tax_runoff(rows: list[dict[str, float]]) -> Series:
+    """FY34 onward, settle all FY26–33 bonus deductions, including FY34 commissioning.
+
+    Later cohorts receive no incremental tax float in the steady-state fade.
+    """
+    life = int(rows[-1]["server_life"])
+    cohorts = [row["commissioned_servers"] for row in rows] + [rows[-1]["purchased_servers"]]
+    result = []
+    for year in range(len(rows), len(rows) + life + 1):
+        book = sum(
+            basis / life * (0.5 if year - placed in (0, life) else 1.0)
+            for placed, basis in enumerate(cohorts)
+            if 0 <= year - placed <= life
+        )
+        deduction = cohorts[-1] if year == len(rows) else 0.0
+        result.append(US_BONUS_DEPR_RATE * (deduction - book))
+    return tuple(result)
+
+
+def tax_tail_pv(rows: list[dict[str, float]], rate: float) -> float:
+    """Consolidated FY33 PV of the remaining temporary tax differences."""
+    return sum(amount / (1 + rate) ** t for t, amount in enumerate(tax_runoff(rows), 1))
+
+
 def exit_components(
     path: Path,
     rows: list[dict[str, float]],
@@ -642,7 +750,8 @@ def exit_components(
     profit = rows[-1]["core_nopat"]
     earned = core_return(rows)
     explicit_mult, residual_mult = tail_multipliers(path, rows, rate_p, term_r, prior_returns)
-    explicit = explicit_32_33 + profit * explicit_mult / (1 + rate_p) ** 2
+    tax_tail = (1 - BETS_SHARE) * tax_tail_pv(rows, rate_p)
+    explicit = explicit_32_33 + (profit * explicit_mult + tax_tail) / (1 + rate_p) ** 2
     residual = profit * residual_mult / (1 + rate_p) ** 2
     liquidity = closing["cash"] - RESERVE
     stakes_fy31 = stakes_fy31_value(
@@ -729,7 +838,8 @@ def direct_operating_dcf(
     )
     profit = sim[-1]["core_nopat"]
     exp_m, res_m = tail_multipliers(path, sim, rate_p)
-    pv_34_on = profit * (exp_m + res_m) / (1 + rate_p) ** 7
+    tax_tail = (1 - BETS_SHARE) * tax_tail_pv(sim, rate_p)
+    pv_34_on = (profit * (exp_m + res_m) + tax_tail) / (1 + rate_p) ** 7
     if path.state == "bull":
         stakes_0 = stakes_scale * (
             ANTHROPIC * ((1 + BULL_ANTHROPIC_CAGR) / (1 + rate_p)) ** 5 + UNCORRELATED_STAKES
@@ -808,7 +918,7 @@ if __name__ == "__main__":
             {
                 "scenarios": out,
                 "directWaccDcf": wacc_dcf,
-                "spendingStress": [spending_stress(n) for n in range(3)],
+                "spendingStress": [spending_stress(n) for n in range(4)],
             },
             indent=2,
         )

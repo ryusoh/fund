@@ -1,6 +1,6 @@
 {
     "symbol": "GOOG",
-    "asOf": "2026-12-26T09:10:00+00:00",
+    "asOf": "2026-12-26T10:40:45+00:00",
     "priceBasis": "rawClose",
     "priceBasisVerified": true,
     "epsPointInTimeCertified": true,
@@ -2844,10 +2844,10 @@
         },
         {
             "d": "2026-12-26",
-            "strongBuy": 168.3276,
-            "buy": 209.4086,
-            "fair": 269.3621,
-            "sell": 303.3318,
+            "strongBuy": 156.8202,
+            "buy": 195.0927,
+            "fair": 250.9477,
+            "sell": 282.595,
             "eps": 11.2293
         }
     ],

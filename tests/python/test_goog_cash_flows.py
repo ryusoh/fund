@@ -85,8 +85,8 @@ def test_monotonicity_in_tpu_cost_server_life_margin_yield_and_wacc(path):
 
 
 def test_committed_spend_delay_and_loss_limits():
-    stresses = [model.spending_stress(n) for n in range(3)]
-    assert [s["price"] for s in stresses] == pytest.approx([129.61, 114.90, 103.64], abs=0.01)
+    stresses = [model.spending_stress(n) for n in range(4)]
+    assert [s["price"] for s in stresses] == pytest.approx([124.00, 108.64, 97.29, 87.52], abs=0.01)
     assert model.PATHS[-1].ai_gw_adds[:1] == model.PATHS[2].ai_gw_adds[:1]
     assert model.PATHS[-1].non_ai_capex[:1] == model.PATHS[2].non_ai_capex[:1]
     for s in stresses:
@@ -125,13 +125,13 @@ def test_distinguish_hosted_hours_from_hardware_and_macro_weights():
             if passes:
                 weights[key] += path.weight
     assert by_state == pytest.approx(dict(bull=0.20, base=0.55, bear=0.25))
-    assert weights == pytest.approx(dict(hosted=0.12, systems=0.08, sales=0.20))
+    assert weights == pytest.approx(dict(hosted=0.12, systems=0.08, sales=0.12))
     hosted, systems = model.PATHS[:2]
     assert model.checkpoints(model.forecast(hosted)[0]) == dict(
         hosted=True, systems=False, sales=True
     )
     stress = model.forecast(systems, price=0.9, hours=-0.10)[0]
-    assert model.checkpoints(stress) == dict(hosted=False, systems=True, sales=True)
+    assert model.checkpoints(stress) == dict(hosted=False, systems=True, sales=False)
     assert stress["ai"] + stress["systems"] + stress["other"] > 200.0
 
 
@@ -253,7 +253,7 @@ def test_exits_smooth_fade_and_residual_sensitivity():
         with pytest.raises(ValueError):
             model.exit_components(path, rows, terminal_rate=0.03)
         assert comp["earned"] > model.WACC
-    bear = model.PATHS[4]
+    bear = model.EROSION
     bear_rows = model.forecast(bear)
     bear_comp = model.exit_components(bear, bear_rows)
     assert bear_comp["earned"] < 0
@@ -261,22 +261,22 @@ def test_exits_smooth_fade_and_residual_sensitivity():
     exp_m, res_m = model.post_fy33_multiplier("bear", bear_comp["earned"])
     assert exp_m + res_m == pytest.approx(1.0 / bear_rate)
     for options, expected in [
-        ({}, 269.36),
-        ({"wacc": 0.0825}, 309.18),
-        ({"wacc": 0.1025}, 240.78),
-        ({"terminal_rate": 0.0825}, 294.18),
-        ({"terminal_rate": 0.1025}, 253.03),
-        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 271.33),
-        ({"stakes_scale": 0.0}, 248.81),
-        ({"product_margin": 0.28}, 260.25),
-        ({"server_life": 4}, 261.02),
+        ({}, 250.95),
+        ({"wacc": 0.0825}, 287.73),
+        ({"wacc": 0.1025}, 224.53),
+        ({"terminal_rate": 0.0825}, 273.92),
+        ({"terminal_rate": 0.1025}, 235.86),
+        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 252.92),
+        ({"stakes_scale": 0.0}, 230.40),
+        ({"product_margin": 0.28}, 241.66),
+        ({"server_life": 4}, 237.01),
     ]:
         buckets = model.scenarios(**options)
         price = sum(r["price"] * r["prob"] for r in buckets.values())
         assert price * (1.003 / 1.065) ** 5 == pytest.approx(expected, abs=0.02)
 
 
-def test_dashboard_matches_independent_five_path_valuation():
+def test_dashboard_matches_independent_seven_path_valuation():
     outcomes = model.scenarios()
     # Strict Bear <= Base <= Bull ordering on both growth and exit multiples.
     assert outcomes["bear"]["epsCagr"] <= outcomes["base"]["epsCagr"] <= outcomes["bull"]["epsCagr"]
@@ -309,3 +309,71 @@ def test_dashboard_matches_independent_five_path_valuation():
     )
     assert config["derived"]["expectedCagr"] == round((value / 289.2) ** 0.2 * 1.003 - 1, 4)
     assert config["derived"]["kelly"] == dict(fullKelly=0, scaledKelly=0)
+
+
+@pytest.mark.parametrize("path", model.PATHS, ids=lambda p: p.name)
+def test_matched_fleet_shells_replacements_and_tax_basis(path):
+    baseline = model.forecast(path)
+    for life in (4, 6, 7):
+        assets = model.vintages(path, server_life=life)
+        rows = model.forecast(path, server_life=life)
+        for i, row in enumerate(rows):
+            assert row["gw"] == pytest.approx(baseline[i]["gw"])
+            assert row["billed"] == pytest.approx(baseline[i]["billed"])
+            assert row["billed"] <= path.ai_demand[i]
+            assert row["commissioned_servers"] == assets[i].servers
+            assert row["purchased_servers"] == assets[i + 1].servers
+            due = assets[i + 1 - life].internal_servers if i + 1 >= life else 0
+            assert row["internal_refresh"] == due
+            assert row["non_ai_capex"] == pytest.approx(
+                max(0.65 * path.non_ai_capex[i], due) + 0.35 * path.non_ai_capex[i]
+            )
+            assert row["internal_expansion"] >= 0
+            book = model.depreciation_split(assets[: i + 1], server_life=life)[1]
+            assert row["deferred_tax"] == pytest.approx(
+                model.US_BONUS_DEPR_RATE * (assets[i].servers - book)
+            )
+        # FY33 additions commission in FY34. Last reversal is half a year of D&A.
+        tail = model.tax_runoff(rows)
+        assert tail[-1] == pytest.approx(
+            -model.US_BONUS_DEPR_RATE * assets[-1].servers / (2 * life)
+        )
+        assert sum(r["deferred_tax"] for r in rows) + sum(tail) == pytest.approx(0, abs=1e-9)
+    extended = model.forecast(path, server_life=7)
+    assert sum(r["capex"] for r in extended) < sum(r["capex"] for r in baseline)
+    assert (
+        model.exit_components(path, extended)["price"]
+        > model.exit_components(path, baseline)["price"]
+    )
+    with pytest.raises(ValueError, match="Server life"):
+        model.vintages(path, server_life=1)
+
+
+def test_plan_order_independence_and_search_costs():
+    hosted, systems, build, restraint, overbuild, tight, _ = model.PATHS
+    assert model.operating(systems, 4)["paid"] < model.operating(hosted, 4)["paid"] < 0.85
+    for planned, other in ((build, overbuild), (restraint, tight)):
+        assert planned.ai_demand != other.ai_demand
+        assert planned.delivered != other.delivered
+        assert model.vintages(planned) == model.vintages(other)
+    assert tight.ai_demand == build.ai_demand
+    assert overbuild.ai_demand == restraint.ai_demand
+    assert model.operating(tight, 4)["paid"] == pytest.approx(0.85)
+    stressed = replace(build, search=replace(build.search, extra_tac=0.01, extra_inference=0.02))
+    for i in range(7):
+        base = model.operating(build, i)
+        cheaper = model.operating(build, i, yield_series=tuple(v * 0.8 for v in model.YIELD))
+        assert cheaper["variable_cost"] == base["variable_cost"]
+        assert cheaper["ebit"] - base["ebit"] == pytest.approx(-0.2 * base["ai"])
+        row = model.operating(stressed, i)
+        assert row["ebit"] - base["ebit"] == pytest.approx(-0.03 * base["search"])
+        assert row["cloud_services_profit"] == base["cloud_services_profit"]
+
+
+def test_annual_earnings_are_distinct_from_dashboard_interpolation():
+    for state, annual_eps, checkpoint in (("base", 13.9145, 13.38), ("bull", 15.2218, 14.47)):
+        case = model.scenarios()[state]
+        paths = [p for p in model.PATHS if p.state == state]
+        annual = sum(p.weight * model.forecast(p)[0]["eps"] for p in paths) / case["prob"]
+        assert annual == pytest.approx(annual_eps, abs=0.0001)
+        assert model.EPS0 * (1 + case["nearTermCagr"]) == pytest.approx(checkpoint, abs=0.005)

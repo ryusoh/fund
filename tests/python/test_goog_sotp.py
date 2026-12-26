@@ -7,12 +7,18 @@ from scripts.analysis import goog_sotp as sotp
 
 
 def test_parts_recover_each_central_forecast_year():
-    build, restraint = cash.PATHS[2:4]
-    assert sotp.central_paths() == [(pytest.approx(0.6), build), (pytest.approx(0.4), restraint)]
+    paths = sotp.central_paths()
+    assert {p.name: w for w, p in paths} == pytest.approx(
+        dict(Build=0.36, Restraint=0.16, Overbuild=0.24, Tight=0.24)
+    )
+    forecasts = [(w, cash.forecast(p)) for w, p in paths]
     years = sotp.central_years()
     prior_product_wc = 6.05
-    for parts, b, r in zip(years, cash.forecast(build), cash.forecast(restraint), strict=True):
-        group = {k: 0.6 * b[k] + 0.4 * r[k] for k in b}
+    for i, parts in enumerate(years):
+        group = {k: sum(w * rows[i][k] for w, rows in forecasts) for k in forecasts[0][1][i]}
+        assert parts["Search"]["ebit"] + parts["Search"]["da"] == pytest.approx(
+            group["search_profit"]
+        )
         for key in ("sales", "ebit", "da", "capex", "deferred_tax", "wc", "nopat"):
             assert sum(p[key] for p in parts.values()) == pytest.approx(group[key])
         assert sum(p["fcff"] for p in parts.values()) == pytest.approx(
@@ -29,13 +35,13 @@ def test_parts_recover_each_central_forecast_year():
         prior_product_wc = group["product_wc"]
     assert [
         y["Cloud services"]["sales"] + y["TPU systems"]["sales"] for y in years[4:6]
-    ] == pytest.approx([384.712, 400.986], abs=0.01)
+    ] == pytest.approx([381.931, 396.876], abs=0.01)
     assert sotp.ALLOCATION["YouTube"][1] == 0.04
     assert sotp.ALLOCATION["Platforms and devices"][1] == 0.02
     assert sotp.ALLOCATION["Cloud services"][1] == 0.53
 
 
-@pytest.mark.parametrize(("rate", "price"), [(0.085, 280.81), (cash.WACC, 248.09), (0.10, 222.43)])
+@pytest.mark.parametrize(("rate", "price"), [(0.085, 278.22), (cash.WACC, 245.62), (0.10, 220.08)])
 def test_direct_dcf_linearity_and_bets_replacement(rate, price):
     direct = 0.0
     for weight, path in sotp.central_paths():
@@ -65,10 +71,10 @@ def test_direct_dcf_linearity_and_bets_replacement(rate, price):
 
 def test_central_to_all_paths_bridge():
     bridge = sotp.bridge()
-    assert bridge["sotp_85pct"] == pytest.approx(280.81, abs=0.01)
+    assert bridge["sotp_85pct"] == pytest.approx(278.22, abs=0.01)
     assert bridge["sotp_wacc"] == pytest.approx(bridge["central_wacc_dcf"])
-    assert bridge["sotp_10pct"] == pytest.approx(222.43, abs=0.01)
-    assert bridge["all_paths_wacc_dcf"] == pytest.approx(238.89, abs=0.01)
+    assert bridge["sotp_10pct"] == pytest.approx(220.08, abs=0.01)
+    assert bridge["all_paths_wacc_dcf"] == pytest.approx(223.06, abs=0.01)
     assert bridge["central_5y_ex_div"] * (1 + sotp.DIVIDEND_YIELD) ** 5 == pytest.approx(
         bridge["central_canonical"]
     )
@@ -76,16 +82,69 @@ def test_central_to_all_paths_bridge():
         cash.exit_components(p, cash.forecast(p))["price"] * (1.003 / 1.065) ** 5
         for p in cash.PATHS
     ]
-    central = 0.6 * prices[2] + 0.4 * prices[3]
+    central = (
+        sum(
+            p.weight * price
+            for p, price in zip(cash.PATHS, prices, strict=True)
+            if p.state == "base"
+        )
+        / 0.55
+    )
     assert bridge["central_canonical"] == pytest.approx(central)
     assert bridge["canonical"] == pytest.approx(
-        0.12 * prices[0] + 0.08 * prices[1] + 0.55 * central + 0.25 * prices[4]
+        0.12 * prices[0] + 0.08 * prices[1] + 0.55 * central + 0.25 * prices[-1]
     )
-    assert bridge["canonical"] == pytest.approx(269.36, abs=0.01)
+    assert bridge["canonical"] == pytest.approx(250.95, abs=0.01)
+    expected = sum(
+        p.weight * v * (1.065 / (1 + cash.path_wacc(p.state))) ** 5
+        for p, v in zip(cash.PATHS, prices, strict=True)
+    )
+    assert bridge["five_year_wacc"] == pytest.approx(expected)
+    assert bridge["spread_effect"] == pytest.approx(1.17, abs=0.01)
     assert bridge["rate_effect"] == pytest.approx(
         bridge["proceeds"] * (1 / 1.065**5 - 1 / (1 + cash.WACC) ** 5)
     )
-    assert bridge["cash_flow_effect"] == pytest.approx(-1.76, abs=0.01)
+    assert bridge["cash_flow_effect"] == pytest.approx(-3.31, abs=0.01)
     assert bridge["all_paths_wacc_dcf"] + bridge["cash_flow_effect"] + bridge[
-        "rate_effect"
-    ] == pytest.approx(bridge["canonical"])
+        "spread_effect"
+    ] + bridge["rate_effect"] == pytest.approx(bridge["canonical"])
+
+
+def test_independent_margin_cap_changes_funding_and_earnings():
+    from dataclasses import replace
+
+    path = replace(cash.BUILD, cloud_margin_cap=0.30)
+    capped = cash.forecast(path)
+    for row in capped:
+        parts = sotp.split_year(row)
+        segments = [parts["Cloud services"], parts["TPU systems"]]
+        assert sum(p["ebit"] for p in segments) <= 0.30 * sum(p["sales"] for p in segments) + 1e-8
+    assert capped[4]["cash"] < cash.forecast(cash.BUILD)[4]["cash"]
+
+
+def test_repricing_shocks_and_reverse_expectations():
+    from scripts.analysis import goog_sensitivities as stress
+
+    cases = stress.cases()
+    assert cases["reference"]["fair"] == pytest.approx(sotp.bridge()["canonical"])
+    assert (
+        cases["prior_plan_and_paired"]["fair"]
+        < cases["paired"]["fair"]
+        < cases["external_only"]["fair"]
+    )
+    assert cases["prior_plan_and_paired"]["nav_loss"] > 0.12
+    assert cases["two_years_and_paired"]["nav_loss"] > 0.12
+    assert cases["search_flat_in_bear"]["bear"] > cases["reference"]["bear"]
+    assert cases["cloud_30"]["fair"] < cases["cloud_q3"]["fair"] < cases["reference"]["fair"]
+    assert cases["half_systems_after_27"]["fair"] < cases["reference"]["fair"]
+    points = stress.break_even()
+    assert stress.evaluate(price=points["hosted_price_factor"])["fair"] == pytest.approx(
+        stress.QUOTE
+    )
+    assert stress.evaluate(wacc=points["wacc"])["fair"] == pytest.approx(stress.QUOTE)
+    assert stress.evaluate(wacc=points["direct_wacc"])["direct"] == pytest.approx(stress.QUOTE)
+    shifted = tuple(stress.search_shift(p, points["search_growth_delta"]) for p in cash.PATHS)
+    assert stress.evaluate(shifted)["fair"] == pytest.approx(stress.QUOTE)
+    assert 0.20 < points["bull_weight"] < 0.75 < points["bull_weight_at_12pct"]
+    with pytest.raises(ValueError, match="outside"):
+        stress.solve(lambda x: x, 0, 1)

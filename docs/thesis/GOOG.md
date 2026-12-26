@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-26 (two-sided alpha-audit recalibration in §8.2)
+- **Last updated**: 2026-12-26 (seven-path cash-flow review in §8.2)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -43,14 +43,12 @@
 ### 1.2 Why this is in my universe
 
 - Thesis type:
-    - Quality compounder with AI/cloud growth and embedded options, priced like a mature mega-cap tech name.
+    - Quality compounder with capital-intensive Cloud growth and embedded options.
 
 - My edge / variant perception vs market:
-    - Market still values Alphabet primarily as a maturing search/ads business; I see:
-        - Under-appreciated **Cloud** earnings power and AI platform value.
-        - **YouTube** as a structurally advantaged TV/streaming + subscription asset.
-        - **Waymo/Other Bets** as cheap long-dated options with non-zero probability of becoming the next large leg.
-        - Regulatory risk as serious but more likely to result in behavioral remedies and fines than value-destroying breakups.
+    - Test whether profitable AI queries, recurring Cloud orders or customer-financed TPU deployments can beat the expectations implied by the price. The latest reverse valuation is in §8.2.
+    - Measure YouTube subscription contribution after content costs. Value Waymo separately after ownership dilution and funding.
+    - Watch for behavioral remedies that change distribution economics even if regulators leave the company intact.
 
 ### 1.3 Current valuation snapshot
 
@@ -89,7 +87,7 @@ Valuation-relevant context (as of thesis initiation, Nov 2025): net cash >$100B.
         - Very high incremental margins on additional ad revenue.
     - Cloud:
         - High upfront capex and R&D; strong operating leverage as utilization grows.
-        - Margins scale into high-teens to ~30% range at mature scale.
+        - Track Cloud EBIT after rental and depreciation costs. The central path exceeds Q3 FY26’s 36.2% margin early on. Test a 30% ceiling and the reported margin independently in §8.2.
     - Subscriptions:
         - High gross margin, relatively low incremental cost per subscriber.
     - Hardware:
@@ -198,52 +196,52 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 Use $11.22931 of normalized FY26 earnings. Start with $168.59B EBIT plus $2.60B net financing income, apply 19% tax and divide by 12.348B fully converted shares. Exclude volatile investment gains, including $127.282B through September. Reserve preferred payments in the financing bridge and avoid a second deduction on the converted basis. FY26 is an estimate. The next five years run through FY31, covering commissioning without assuming a second successful replacement cycle. Two growth stages reproduce FY28 and FY31 diluted EPS. Additional dilution is zero because issuance enters shares.
 
-Align scenario macro-state probabilities with `data/analysis/risk_policy.json` (`macroRegimes.ai_capex`: **20% boom / 55% normal / 25% bust**) and sibling AI-infrastructure holdings (`NVDA`, `AVGO`, `ANET`, `CLS`, `TSM`) so shared external AI-capex regime beliefs stay coherent across the portfolio. Within the 20% boom state, split 12% to higher hosted yield and 8% to faster delivered TPU systems; within the 55% normal state, weight Build (33%) and Restraint (22%) 60/40; assign 25% to Erosion. Alphabet-specific TPU systems, Gemini consumer AI, Wiz security and Waymo economics enter each state's conditional payoffs rather than inflating the shared macro boom weight. The five paths and their valuation tests appear in §8.2. Business survival remains a separate question.
+Keep the shared AI capex regimes in `data/analysis/risk_policy.json` at 20% boom, 55% normal and 25% bust. Within boom, allocate 60% to hosted demand and 40% to higher TPU transfers. Within Normal, independently cross a 60% chance of continued construction with a 60% chance of stronger orders. Each split expresses a modest tilt toward management’s capacity and backlog outlook. They are judgments without empirical joint frequencies. Re-estimate the dependence when contract-specific minimum builds and collections become visible.
 
-Weight FY31 ex-dividend prices within each state. Add post-FY31 core operating value (including reversible OBBBA bonus-depreciation cash-tax float), closing liquidity after a $20B reserve, public and marketable stakes (Anthropic, SpaceX and other Q3 10-Q Note 3 marketable equities) and standalone Waymo less remaining Bets costs. Divide by each path’s closing shares after financing. Fit the exit multiple to the weighted price and pooled earnings per share. The latest December 26 entry in §8.2 shows the physical hosted-AI cost model, realistic 9.25% WACC (10.75% in Bear), vintage yield deflation, financing hierarchy and SOTP reconciliation.
+Limit paid hours to the smaller of explicit orders and 85% of available chip-hours. Price transfers separately at delivery. Deduct internal server replacements, inventory, cash taxes and the cost of offsetting stock awards. Capitalize funded core cash flows after FY31. Add net liquidity after a $20B reserve, equity stakes and attributable Waymo less remaining Bets. Divide by each path’s closing shares after financing. Aggregate prices within each state and solve the exit P/E using pooled FY31 income and shares. §8.2 reconciles the seven paths and the value of unproven assumptions.
 
-### 4.2 Bull Case – High utilization and system deliveries
+### 4.2 Bull Case – Hosted demand or system deliveries
 
 - JSON mapping:
     - `prob`: 0.20
-    - `growth.epsCagr`: 0.19614583
-    - `growth.nearTermCagr`: 0.33214365 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 19.022485
+    - `growth.epsCagr`: 0.15303049
+    - `growth.nearTermCagr`: 0.28870085 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 18.997624
 
-- EPS CAGR rationale (19.614583%) — Both routes fill 85% of available hosted hours at physical owned-silicon cash opex and −5%/yr net yield deflation. FY31 Cloud services reach $523.10B and delivered systems $96.00B. Neither route issues common equity. On $1,270.16B sales, a 33.16% net margin and 12.348B shares give FY31 EPS of $34.10.
-- Exit PE rationale (19.022485x) — Per share at 9.25% WACC, core flows through FY40 contribute $198.28, the residual $332.40, liquidity after reserves $69.58, public and marketable stakes $37.30 and Waymo less remaining Bets $11.19. The exit is $648.75 before dividends.
+- EPS CAGR rationale (15.303049%) — Hosted targets 91B paid hours by FY31. Systems transfers 5.2 GW in FY31 while requesting 47B hosted hours. Neither path issues common equity. FY28 EPS is $18.65. FY31 Search reaches $406.20B, Cloud services $432.56B and systems $96.00B. Sales of $1,178.94B at a 29.94% net margin on 12.3485B shares imply $28.59 EPS.
+- Exit PE rationale (18.997624x) — At 9.25% operating WACC, core flows through FY40 contribute $159.28 per share, the residual $274.51, liquidity $60.83, stakes $37.30 and Waymo net of remaining Bets $11.19. The FY31 exit is $543.10 before dividends.
 
-### 4.3 Base Case – Two paths to cash recovery
+### 4.3 Base Case – Four combinations of spending and orders
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.10614361
-    - `growth.nearTermCagr`: 0.19195013 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 17.269319
+    - `growth.epsCagr`: 0.10586752
+    - `growth.nearTermCagr`: 0.19148701 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 17.113585
 
-- EPS CAGR rationale (10.614361%) — Weight Build (33%) and Restraint (22%) 60/40. Planned GW pacing keeps FY31 paid utilization at 70.8%–73.3% (higher under Restraint). FY31 Search reaches $362.47B, Cloud services $316.55B and delivered systems $68.16B. Only Restraint repurchases shares, priced at discounted intrinsic value. On $944.40B sales, a 28.05% net margin and 12.267B shares give FY31 EPS of $21.59.
-- Exit PE rationale (17.269319x) — Per share at 9.25% WACC, core flows through FY40 contribute $113.95, the residual $166.45, liquidity after reserves $51.70, public and marketable stakes $31.02 and Waymo less remaining Bets $9.77. The exit is $372.89 before dividends.
+- EPS CAGR rationale (10.586752%) — Build and Overbuild share one spending plan. Tight and Restraint share the lean plan and may repurchase stock at discounted intrinsic value. Orders vary independently. FY28 EPS is $15.94. FY31 Search reaches $367.83B, Cloud services $313.77B and systems $68.16B. Sales of $946.98B at a 27.93% net margin on 12.2694B shares imply $21.56 EPS.
+- Exit PE rationale (17.113585x) — At 9.25% operating WACC, core flows through FY40 contribute $109.27 per share, the residual $166.76, liquidity $52.15, stakes $31.01 and Waymo net of remaining Bets $9.77. The FY31 exit is $368.96 before dividends.
 
 ### 4.4 Bear Case – Persistent underutilization
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: -0.07012335
-    - `growth.nearTermCagr`: -0.12486862 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 16.616842
+    - `growth.epsCagr`: -0.07500839
+    - `growth.nearTermCagr`: -0.10616774 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 15.300572
 
-- EPS CAGR rationale (-7.012335%) — Weaker Search (−4%/yr) and idle capacity (34.2% FY31 paid) coincide with one year of committed FY27 Build spending ($234.6B), sticky Note 4 leases and $25B of guarantee calls. Management freezes corporate overhead, suspends dividends under cash stress and keeps net leverage within 0.24× EBITDA without equity issuance. Core profit stays flat after FY33 at a 10.75% distressed WACC. On $545.00B sales, a 15.67% net margin and 12.348B shares give FY31 EPS of $6.91.
-- Exit PE rationale (16.616842x) — Per share at 10.75% Bear WACC, core flows through FY40 contribute $45.84, the residual $28.68, liquidity after reserves $18.83, public and marketable stakes $13.32 (50% Anthropic, 85% uncorrelated SpaceX/other equities) and Waymo less remaining Bets $8.23. The exit is $114.90 before dividends.
+- EPS CAGR rationale (-7.500839%) — Search falls 4% annually. Erosion keeps Build spending for one year, pays sticky lease costs, absorbs $25B in calls and pauses dividends under stress. After FY33 the core earns no growth credit. FY28 EPS is $8.97. FY31 Search reaches $210.79B, Cloud services $162.61B and systems $27.60B. Sales of $545.00B at a 16.09% net margin on 12.3485B shares imply $7.10 EPS.
+- Exit PE rationale (15.300572x) — At 10.75% operating WACC, core flows through FY40 contribute $38.13 per share, the residual $27.67, liquidity $21.28, stakes $13.32 and Waymo net of remaining Bets $8.23. The FY31 exit is $108.64 before dividends.
 
 ## 5. Quantitative Summary & Model Check
 
-The canonical scenario engine uses diluted earnings, with zero additional dilution. Compare its return with the 6.5% benchmark and 12% hurdle. Check the dated cash bridge and sum-of-the-parts valuation in §8.2 before sizing. The sum of the parts uses the same 60/40 central forecast and separates hosted services from TPU sales. Its reconciliation isolates the effects of discounting, ownership, financing and scenario weights.
+The canonical scenario engine uses diluted earnings, with zero additional dilution. Compare its return with the 6.5% benchmark and 12% hurdle. Check the dated cash bridge and sum-of-the-parts valuation in §8.2 before sizing. The sum of the parts uses the same four conditional Base forecasts and separates hosted services from TPU sales. Its reconciliation isolates the effects of discounting, ownership, financing and scenario weights.
 
 ## 6. Position Sizing & Trading Plan
 
 ### 6.1 Position policy
 
-At $289.20, the recalibrated $114.90 Bear exit implies a 60.27% loss before dividends, setting the 10% NAV loss-budget ceiling at 16.59% (**19.91% with two-point tolerance** — within tolerance for the ~18% holding, resolving the prior 12.09% artificial crisis breach). Expected mean-wealth CAGR (+5.00%) places GOOG in **RICH** ($269.36 fair vs. $303.33 risk-free boundary) with zero full and scaled Kelly against the 4% cash rate. Keep the modest governance trim review active pending Q4 2026 results (`2027-02-03`); no trade or policy change.
+Keep the governance trim review open. Test the actual portfolio weight and the permitted maximum separately against the 10% NAV loss budget and 12% tolerance. A breach under slower spending cuts requires review of commitments and financing before sizing. The dated tests in §8.2 authorize no trade or cap change.
 
 - Target weight range:
     - Normal target: 5–10% of portfolio.
@@ -313,7 +311,7 @@ At $289.20, the recalibrated $114.90 Bear exit implies a 60.27% loss before divi
 
 - Signals we remain in Base:
     - Search/YouTube growth roughly in line with digital ad market.
-    - Cloud growing mid-teens with gradual margin improvement.
+    - FY27 Cloud around $186B (+67% on the FY26 estimate), including about $38B of transferred systems. Revisit the thesis if rented compute and depreciation prevent the modeled margin or inventory fails to turn into cash.
     - FCF gradually recovers and share count stabilizes without a return to the former buyback tailwind.
     - Regulatory noise but no game-changing remedies.
 
@@ -331,7 +329,119 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
-#### 2026-12-26 – Two-sided alpha-audit recalibration: physical hosted opex, realistic WACC and Bear discipline
+#### 2026-12-26 – Orders, replacement spending and the loss budget
+
+**Decision. Keep the trim review open.** At the December 25 reference of $289.20, the model gives **$250.95** at the 6.5% benchmark, **$223.06** on the direct operating DCF and **$195.09** at the 12% hurdle. Mean five-year wealth of $343.82 implies **3.52% annualized**, below the 4% cash assumption. Averaging the seven individual annualized returns gives 1.26%. The dashboard uses three grouped returns for Kelly, with both full and scaled Kelly at zero. The reference price exceeds the $282.60 cash-return boundary. No trade, cap or risk-policy change. Review the FY26 results and commitments by February 15, 2027. The independent forecast archive and specialist financing review remain outstanding before sizing.
+
+**What could the market be right about?** The central allocation values Cloud services at $72.68 and TPU systems at $18.55 per share. Holding the rest of the $245.62 central DCF fixed, $289.20 requires $134.81 from Cloud and systems, almost 48% more. A lower discount rate, higher Search contribution or higher equity marks could also explain the premium. Price alone cannot identify a market view on AI.
+
+At $289.20 the benchmark needs $396.23 of FY31 wealth and the hurdle needs $509.67. Holding the other inputs fixed, each of the following changes independently reaches the benchmark.
+
+| Input                            | Current case               | Break-even assumption                           |
+| -------------------------------- | -------------------------- | ----------------------------------------------- |
+| Annual Search revenue growth     | Paid clicks × CPC by state | +3.80 percentage points annually via CPC        |
+| Hosted realized price            | $4.08 per FY27 Base hour   | +28.15% every year, or $5.23 in FY27 Base       |
+| Operating WACC with Bear spread  | 9.25%                      | 8.22% for five-year value, 7.83% for direct DCF |
+| Bull probability drawn from Base | 20%                        | 49.65%, holding Bear at 25%                     |
+
+The 12% hurdle would require 113.8% Bull on the same arithmetic. Even transferring all 55 points of Base to Bull cannot fund it. These are diagnostics. The portfolio probabilities stay fixed. The [Iowa three-year Ironwood list price](https://cloud.google.com/tpu/pricing) of $5.40 gives limited headroom at the break-even realization after discounts, availability and vintage mix. A public configuration or contract duration supplies no fleet-wide paid-hour observation.
+
+##### Search can diverge from Cloud
+
+The [Q3 filing](https://abc.xyz/files/doc_financials/2026/q3/GOOG-10-Q-Q3-2026.pdf) reports paid clicks up 8% and CPC up 4%. On the [earnings call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx), management described mostly incremental AI Mode queries, lower monetization, expanding ads, currency pressure and tougher Q4 comparisons. Count monetized clicks separately from total queries. Model annual paid-click growth fading from 8% to 5% in Bull and 6% to 3% in Base through FY33, with 2.3% and 2.2% CPC growth respectively. Bear combines 2% click declines with about 2.04% lower CPC. Mix and ad load enter realized CPC. Measure incremental traffic acquisition and inference costs after those embedded in the assumed 54% pre-depreciation Search margin. The other Services businesses retain the residual margin that reconciles to 46% in FY26.
+
+Flat Search during Erosion raises that exit from $108.64 to **$135.34**. Slowing Search growth four points only during the infrastructure boom cuts weighted fair value to $241.92. Moving annual Search growth two points either way across all paths gives $233.64–270.15. Adding one point of traffic acquisition and two of inference costs as a share of Search revenue gives $241.81. Track paid clicks, commercial mix, CPC and contribution per query together.
+
+##### Orders, installed capacity and capital returns
+
+Read [the cash model](../../scripts/analysis/goog_cash_flows.py) with the [segment allocation](../../scripts/analysis/goog_sotp.py). Each row funds its own working capital and replacements before weighting. Capex covers FY27–33. Paid hours, earnings and the ex-dividend exit refer to FY31. ROIC measures incremental **group core** after-tax profit over cumulative net investment from FY26 to FY33.
+
+| Path      | Weight | Capex $B | Paid utilization | Core ROIC |    EPS |    Exit | Direct DCF |
+| --------- | -----: | -------: | ---------------: | --------: | -----: | ------: | ---------: |
+| Hosted    |    12% |    1,424 |            78.1% |     41.2% | $31.34 | $586.21 |    $382.92 |
+| Systems   |     8% |    1,187 |            57.4% |     35.9% | $24.47 | $478.43 |    $314.05 |
+| Build     |  19.8% |    1,137 |            70.8% |     29.9% | $21.90 | $373.87 |    $248.54 |
+| Overbuild |  13.2% |    1,137 |            57.4% |     23.1% | $19.56 | $335.54 |    $223.64 |
+| Tight     |  13.2% |      972 |            85.0% |     40.1% | $23.15 | $393.38 |    $261.94 |
+| Restraint |   8.8% |      972 |            73.3% |     35.8% | $21.45 | $371.41 |    $247.56 |
+| Erosion   |    25% |      835 |            34.2% |    −24.4% |  $7.10 | $108.64 |     $67.56 |
+
+**The next dollar of construction needs a customer.** Holding requested hours and transfers fixed, the lean plan beats Build by $13.40 per share on stronger demand and $23.92 on softer demand. The group earns returns on existing Search and other franchises. Those returns cannot establish the profitability of a new GW. Check contracted minimum capacity, incremental revenue, power, idle time, replacement cost and collections before crediting a higher build rate.
+
+Hosted targets 16/36/59/76/91/102/109B paid hours over FY27–33, tapering as the fleet scales. Systems uses the leaner order curve for hosting and the Build fleet, with $81.2B of FY27 transfers. The [Anthropic announcement](https://www.anthropic.com/news/google-broadcom-partnership-compute) supports capacity coming online from 2027. [Blackstone’s venture](https://www.blackstone.com/news/press-releases/blackstone-announces-joint-venture-with-google-to-create-new-tpu-cloud/) supports third-party deployment. Neither validates billable hours, yield or margin. Substituting Build hosted demand in both boom paths gives $241.49. Halving all transfers after FY27 gives $241.74. [Page 47](https://abc.xyz/files/doc_financials/2026/q3/GOOG-10-Q-Q3-2026.pdf#page=47) places the significant majority of revenue from the limited agreements signed to date in FY27. Renewal and follow-on orders remain unproven. Track control transfer, return rights, collections and support separately.
+
+**Booked business.** [Note 2](https://abc.xyz/files/doc_financials/2026/q3/GOOG-10-Q-Q3-2026.pdf#page=15) reports $560.8B of Cloud backlog within $567.7B total, including shorter contracts since Q1. Management expects just over 55% of the total within 24 months. That implies over $305.3B of Cloud if all $6.9B outside Cloud converts promptly. Applying 55% directly to Cloud gives a $308.44B proxy. Add $36B Q4 FY26 to FY27 and three quarters of evenly phased FY28. Base needs $413.67B and Bull $483.65B, leaving about $105B and $175B respectively to faster conversion, usage, renewals or new orders. Bear’s $302.84B assumes some slippage even against management’s lower implied amount. Avoid adding orders twice. [Crux](https://abc.xyz/files/doc_financials/2026/q3/GOOG-10-Q-Q3-2026.pdf#page=19) accounts for $16.8B within backlog alongside $10B of possible support.
+
+**Margin check.** FY27 Base Cloud of $185.80B includes $83.00B other services, $64.44B hosted AI and $38.36B of systems. The assumed share of incremental D&A is 53%. Cloud EBIT margins including systems are 39.5% in FY27 and 38.1% in FY31. Q3 was 36.2% before material bridging rentals. Management expects pressure from rentals, energy and depreciation, declined to quantify hardware margins and expects cycle returns above cost of capital. Independently capping the segment margin each year at 36.2% or 30% before funding and fade gives **$241.73 or $225.99**. Require ex-hardware growth and evidence on rental costs before relying on early leverage.
+
+##### Funding, commitments and loss limits
+
+[Note 10](https://abc.xyz/files/doc_financials/2026/q3/GOOG-10-Q-Q3-2026.pdf#page=33) and [pages 58–59](https://abc.xyz/files/doc_financials/2026/q3/GOOG-10-Q-Q3-2026.pdf#page=58) give the following September 30 exposures. A one-year spending delay is a scenario judgment. The filing provides neither a calendar FY27 capex floor nor a cut date.
+
+| Exposure                                       | Timing and treatment                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| $924.4B purchases                              | $213.4B due October 2026–September 2027 and $711B later. The overlapping $802.1B multiyear subset includes equipment, inventory, energy and content. Supply maxima run through 2032 with most payments through 2031. Some orders permit partial reductions. Separate fixed units, pricing bands and open orders before assigning cash capex. |
+| Energy, content and $130.5B uncommenced leases | Energy includes take-or-pay and termination costs through 2054. Content runs through 2031. Leases start in 2026–31 for 1–26 years. Treat the modeled $3–9B annual lease expense as incremental to fleet running costs. Check overlap with rental invoices.                                                                                   |
+| $21.9B equity funding                          | Separate from cash capex and guarantees. Reconcile commitments to subsequent placements, including the $10B already deducted in the Q4 bridge, before adding any new calls.                                                                                                                                                                  |
+| $75.7B backstops and $22.8B guarantees         | $48B executed and $27.7B future backstops include Crux. Guarantees include $16.2B of procurement and $6.6B of TPU repurchases. Avoid re-adding derivative notionals. Bear pays $12.5B twice as a stress assumption.                                                                                                                          |
+
+The model pays for stock awards to keep the share count flat before other issuance and repurchases. Fully converted opening shares of 12.348B include preferred conversion. Only Tight and Restraint use the $69.5B repurchase authority after the liquidity and debt tests. They retire 193M and 204M shares respectively, or 79M averaged across Base. Base ends at 12.269B shares. Recheck actual dilution and available authorization. Distress suspends dividends, borrows subject to the leverage ceiling, sells liquid stakes before issuing equity and reduces exit assets for any sales.
+
+| Years at Build spending in Bear | Exit before dividends | NAV loss at 18% | Weight at 10% budget | Weight at 12% tolerance |
+| ------------------------------- | --------------------: | --------------: | -------------------: | ----------------------: |
+| 0                               |               $124.00 |          10.28% |               17.51% |                  21.01% |
+| 1, modeled                      |               $108.64 |          11.24% |               16.02% |                  19.22% |
+| 2                               |                $97.29 |          11.94% |               15.07% |                  18.08% |
+| 3                               |                $87.52 |      **12.55%** |               14.34% |                  17.21% |
+
+At 18% the minimum exit for tolerance is **$96.40**. The static portfolio snapshot rounds to 18.1%, where the two-year case is already around 12.01%. Recompute with exact weights on review. The modeled Bear loses 62.43% before dividends, or 15.61% of NAV at the 25% cap. The dashboard’s two-stage alert uses reinvested 0.30% yield for comparability across tickers. Its $110.28 terminal wealth implies 11.14% loss at 18% and 15.47% at the cap. This convention differs from the cash forecast’s dividend pause. Neither test captures interim drawdowns.
+
+##### Replacement costs and cash taxes
+
+Hold the operating fleet fixed in useful-life tests. Replace retirements as needed, reuse powered space up to the prior peak and charge fixed operating costs on active capacity. The 65% internal server budget must at least replace retiring FY26 and later purchases at original dollars. In Build, FY26 non-hosted servers are $87.78B and FY27 servers $84.50B. The $172.28B refresh over FY32–33 raises the seven-year non-hosted budget from $769B to $808.68B. The funded budget includes $367.25B of other server additions. Legacy depreciation covers earlier assets whose exact refresh dates and workload productivity are unavailable. Check whether the remaining budget can serve Search, Gemini and video.
+
+Apply the assumed 65% domestic eligibility and 21% federal rate only to servers [placed in service](https://www.irs.gov/instructions/i4562) the year after purchase. The eligibility assumption is independent of the CFO’s server share of spending. Against 17% operating tax, Base receives $39.36B of cumulative temporary cash benefit through FY33. Commission FY33 purchases in FY34, then unwind the outstanding differences through FY40. Subsequent cohorts receive no perpetual financing credit. Discount the runoff once in each valuation.
+
+| Sensitivity, all other assumptions held fixed        | Fair value | Bear exit | NAV loss at 18% |
+| ---------------------------------------------------- | ---------: | --------: | --------------: |
+| 45% external TPU gross margin, 55% internal pod cost |    $250.95 |   $108.64 |          11.24% |
+| 28% external margin only                             |    $241.66 |   $104.04 |          11.52% |
+| 28% external margin and 72% internal cost            |    $234.48 |   $100.08 |          11.77% |
+| 55% external margin and 45% internal cost            |    $260.73 |   $114.22 |          10.89% |
+| Earlier non-hosted budgets, including $955B Build    |    $234.65 |    $92.92 |          12.22% |
+| Earlier budgets with 28% / 72% economics             |    $217.25 |    $83.43 |          12.81% |
+| Two years at Build spending with 28% / 72% economics |    $232.02 |    $86.79 |          12.60% |
+| 8% annual hosted price decay at unchanged unit cost  |    $230.51 |   $101.12 |          11.91% |
+| Four-year server lives                               |    $237.01 |    $94.35 |          12.13% |
+| Seven-year server lives                              |    $258.52 |   $116.16 |          10.77% |
+
+The [sensitivity script](../../scripts/analysis/goog_sensitivities.py) restores earlier budgets from `4da3a3742` as a stress. Dollar cost per paid hour follows the original cost curve even under faster sales price declines. Re-run with `python -m scripts.analysis.goog_sensitivities`. The other two commands are `python -m scripts.analysis.goog_cash_flows` and `python -m scripts.analysis.goog_sotp`.
+
+##### Valuation reconciliation and falsifiers
+
+The central SOTP and direct central DCF share cash flows and path-specific fade assumptions. Equality tests the allocation. Search contributes $126.05, YouTube $25.37, Network $2.21, platforms and devices $11.71, Cloud and systems $91.23 and shared AI and corporate costs −$35.00. Net liquidity after reserve and Waymo separation, after-tax investments and standalone Bets bring the total to **$245.62** at 9.25%, versus $278.22 at 8.5% and $220.08 at 10%. The equity marks, capital allocation shares and funding outcomes are estimates.
+
+| All seven paths                                                                                                                    | Change per share |       Value |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------: | ----------: |
+| Direct DCF, 9.25% Bull/Base and 10.75% Bear                                                                                        |                — |     $223.06 |
+| Use five-year shareholder proceeds at the same state rates, including financing, cash retention, ownership and dividend convention |           −$3.31 |     $219.75 |
+| Remove Bear spread from first five years only                                                                                      |           +$1.17 |     $220.91 |
+| Discount those proceeds at the 6.5% benchmark                                                                                      |          +$30.03 | **$250.95** |
+
+Rounded changes may differ by a cent. Of benchmark value, $75.19 comes from FY32–40 core flows including tax runoff, **$113.76 from FY41 onward**, $34.20 from liquidity, $20.63 from stakes and $7.16 from Waymo net of other Bets. Changing only the perpetual discount rate to 8.25% or 10.25% gives $273.92 or $235.86. Removing public stakes gives $230.40. Base’s 17.11× implied P/E sits below the historical 18.72× lower quartile. The cash model already funds reinvestment. Avoid a second FCF haircut. The five-year dashboard horizon aligns with FY31 financing and preserves comparisons. Extending those growth rates mechanically to ten years ignores the modeled fade.
+
+| Normalized EPS or smoothed dashboard checkpoint |   FY27 |   FY28 |   FY29 |   FY30 |   FY31 |
+| ----------------------------------------------- | -----: | -----: | -----: | -----: | -----: |
+| Base operating forecast                         | $13.91 | $15.94 | $18.09 | $20.02 | $21.56 |
+| Base checkpoint                                 | $13.38 | $15.94 | $17.63 | $19.50 | $21.56 |
+| Bull operating forecast                         | $15.22 | $18.65 | $22.40 | $25.55 | $28.59 |
+| Bull checkpoint                                 | $14.47 | $18.65 | $21.50 | $24.79 | $28.59 |
+
+- **Consensus.** The December 25 [yfinance snapshot](../../data/analysis/GOOG.json) in `market.consensus.fy1` gives $638.94B sales (53 analysts) and $15.47 EPS (25). Assuming FY27, weighted sales are $599.69B and normalized EPS $13.41. Base has $612.05B and $13.91. Holding Base non-Cloud sales fixed requires about $213B Cloud to match Street sales, near Bull’s $215B. Verify the fiscal period and treatment of equity gains, tax and preferred conversion before interpreting the EPS gap. FY28 is a different period.
+- **Q4 FY26.** Nine-month Cloud of $75.505B and capex of $131.953B require $36B and $68.05B to reach the model’s annual estimates. The CFO’s $195–205B FY26 capex range implies $63.05–73.05B in Q4. Management expects a significant FY27 increase without a quantified target. The $204B lean plan needs particular scrutiny.
+- **Forecast integrity.** Keep the original probabilities for scoring. Only Hosted crosses $240B FY27 capex (12% modeled versus 65% registered). All paths deliver positive FY28 cash from operations less capex ($116–172B before offsetting awards versus 30% registered probability of positive FCF). This divergence reflects assumed lower non-hosted outlays, operating leverage and accelerated deductions. No new guidance confirms that recovery. Check depreciation, inventory cash use and lease expense. A miss requires re-estimating the cash path. The hosted billing and systems thresholds have 12% and 8% modeled frequencies versus the original 15% and 10%. Insufficient disclosures leave billing tests unresolved.
+
+#### 2026-12-26 – Two-sided alpha-audit recalibration: physical hosted opex, realistic WACC and Bear discipline (superseded)
 
 **Decision.** At $289.20, five-year fair value rises from $214.96 to **$269.36** at the 6.5% benchmark (**$238.89** single-rate Direct Operating DCF across all five paths at 9.25% Bull/Base WACC and 10.75% Bear WACC). Expected wealth is 1.2761× including the 0.30% reinvested yield, or **+5.00% annualized** (**RICH** zone, between $269.36 fair and $303.33 at the 4% risk-free rate). The 12% hurdle buy price is **$209.41**. Full and scaled Kelly remain zero. The recalibrated Bear exit (**$114.90**, −60.27% pre-dividend loss) lifts the 10% NAV loss-budget ceiling from 12.09% to **16.59% (19.91% with tolerance)**, placing the ~18% holding within policy tolerance while keeping a modest governance trim review open. No trade or change to holdings, caps or risk policy. This entry supersedes all earlier December 26 drafts below.
 

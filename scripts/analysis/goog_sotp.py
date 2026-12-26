@@ -1,4 +1,4 @@
-"""December 2026 GOOG sum of the parts and bridge to the five-path model.
+"""December 2026 GOOG sum of the parts and bridge to the seven-path model.
 
 Run python -m scripts.analysis.goog_sotp. USD billions except per-share values.
 """
@@ -20,7 +20,7 @@ ALLOCATION = {
     "YouTube": (0.12, 0.04, 0.06),
     "Network": (0.01, 0.01, 0.01),
     "Platforms and devices": (0.05, 0.02, 0.12),
-    "Cloud services": (0.35, 0.53, 0.60),
+    "Cloud services": (cash.CLOUD_LEGACY_SHARE, cash.CLOUD_CAPITAL_SHARE, 0.60),
     "TPU systems": (0.0, 0.0, 0.0),
     "Shared AI and corporate": (0.07, 0.08, 0.0),
     "Other Bets": (cash.BETS_SHARE, cash.BETS_SHARE, cash.BETS_SHARE),
@@ -47,11 +47,12 @@ def split_year(row: Row) -> dict[str, Row]:
         "Shared AI and corporate": 0.0,
         "Other Bets": row["bets"],
     }
-    # Use relative pre-D&A margins within Google Services only, rescaled to Services profit.
-    margins = {"Search": 0.54, "YouTube": 0.26, "Network": 0.12, "Platforms and devices": 0.23}
+    # Preserve standalone Search profit. Scale the residual Services businesses only.
+    margins = {"YouTube": 0.26, "Network": 0.12, "Platforms and devices": 0.23}
     weights = {k: sales[k] * m for k, m in margins.items()}
-    scale = row["google_services_profit"] / sum(weights.values())
+    scale = (row["google_services_profit"] - row["search_profit"]) / sum(weights.values())
     contributions = {
+        "Search": row["search_profit"],
         **{k: scale * weight for k, weight in weights.items()},
         "Cloud services": row["cloud_services_profit"],
         "TPU systems": row["systems_profit"],
@@ -82,7 +83,7 @@ def split_year(row: Row) -> dict[str, Row]:
 
 
 def central_years() -> list[dict[str, Row]]:
-    """Split each central path (60% Build, 40% Restraint) after physical capacity and TPU cost."""
+    """Split each central path (independent plan and demand) after physical capacity and TPU cost."""
     years: list[dict[str, Row]] = []
     for weight, path in central_paths():
         rows = cash.forecast(path)
@@ -97,7 +98,7 @@ def central_years() -> list[dict[str, Row]]:
 
 
 def central_earned_roic() -> float:
-    """Weighted FY26-33 Core incremental ROIC across the two central paths."""
+    """Weighted FY26-33 Core incremental ROIC across the four central paths."""
     return sum(
         weight * cash.exit_components(path, cash.forecast(path))["earned"]
         for weight, path in central_paths()
@@ -115,8 +116,10 @@ def path_pv(path: cash.Path, rate: float) -> dict[str, Row]:
     years = [split_year(row) for row in rows]
     core_mult = sum(cash.tail_multipliers(path, rows, rate)) / (1 + rate) ** len(years)
     parts = {}
-    for name in ALLOCATION:
+    runoff = cash.tax_tail_pv(rows, rate) / (1 + rate) ** len(years)
+    for name, (_, capital, _) in ALLOCATION.items():
         flows = sum(year[name]["fcff"] / (1 + rate) ** t for t, year in enumerate(years, 1))
+        flows += runoff * capital
         # The consolidated Bets counterfactual is excluded from common equity.
         mult = 1.0 / rate / (1 + rate) ** len(years) if name == "Other Bets" else core_mult
         residual = years[-1][name]["nopat"] * mult
@@ -125,7 +128,7 @@ def path_pv(path: cash.Path, rate: float) -> dict[str, Row]:
 
 
 def segment_pv(rate: float) -> dict[str, Row]:
-    """Apply the nonlinear return cap before weighting Build and Restraint."""
+    """Apply the nonlinear return cap before weighting the four central paths."""
     values = [(weight, path_pv(path, rate)) for weight, path in central_paths()]
     return {
         name: {
@@ -171,7 +174,11 @@ def bridge() -> Row:
     proceeds = (
         sum(r["prob"] * r["price"] for r in cash.scenarios().values()) * (1 + DIVIDEND_YIELD) ** 5
     )
-    five_year_wacc = proceeds / (1 + cash.WACC) ** 5
+    uniform_wacc = proceeds / (1 + cash.WACC) ** 5
+    five_year_wacc = sum(
+        row["prob"] * row["price"] * ((1 + DIVIDEND_YIELD) / (1 + cash.path_wacc(state))) ** 5
+        for state, row in cash.scenarios().items()
+    )
     canonical = proceeds / discount
     return {
         "sotp_85pct": sotp_85,
@@ -184,7 +191,9 @@ def bridge() -> Row:
         "proceeds": proceeds,
         "five_year_wacc": five_year_wacc,
         "cash_flow_effect": five_year_wacc - all_paths_wacc_dcf,
-        "rate_effect": canonical - five_year_wacc,
+        "uniform_wacc": uniform_wacc,
+        "spread_effect": uniform_wacc - five_year_wacc,
+        "rate_effect": canonical - uniform_wacc,
         "canonical": canonical,
     }
 
