@@ -30,8 +30,10 @@ Replace or extend the doc's action-items section with:
 1. **Preamble for the implementer:** sequential by default, independent worktrees for concurrent writers; `Find` strings
    are unique anchors (report mismatches rather than improvising); line
    numbers may drift; exact format/lint commands; `data/` is pipeline output;
-   update each work order's `- **Status:**` line in the doc and commit locally
-   after each item, leaving pushing to the user.
+   have workers hand off locally. The coordinator updates each order's
+   `- **Status:**` line, verifies the integrated diff and follows
+   `/implement-action-items` and `AGENTS.md` for review PR delivery.
+   Honor explicit local-only requests.
 2. **Numbered work orders**, ranked by impact, each tagged:
     - `[trivial]` — markup, attribute, or deletion only (include paste-ready
       snippets)
