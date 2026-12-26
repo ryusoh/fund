@@ -130,7 +130,7 @@ def test_distinguish_hosted_hours_from_hardware_and_macro_weights():
         for key, passes in tests.items():
             if passes:
                 weights[key] += path.weight
-    assert by_state == pytest.approx(dict(bull=0.20, base=0.55, bear=0.25))
+    assert by_state == pytest.approx(dict(bull=0.20, base=0.58, bear=0.22))
     assert weights == pytest.approx(dict(hosted=0.12, systems=0.08, sales=0.12))
     hosted, systems = model.PATHS[:2]
     assert model.checkpoints(model.forecast(hosted)[0]) == dict(
@@ -267,22 +267,22 @@ def test_exits_smooth_fade_and_residual_sensitivity():
     exp_m, res_m = model.post_fy33_multiplier("bear", bear_comp["earned"])
     assert exp_m + res_m == pytest.approx(1.0 / bear_rate)
     for options, expected in [
-        ({}, 300.52),
-        ({"wacc": 0.0825}, 351.04),
-        ({"wacc": 0.1025}, 264.69),
-        ({"terminal_rate": 0.0825}, 320.91),
-        ({"terminal_rate": 0.1025}, 287.30),
-        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 302.49),
-        ({"stakes_scale": 0.0}, 279.97),
-        ({"product_margin": 0.28}, 286.52),
-        ({"server_life": 4}, 283.65),
+        ({}, 332.45),
+        ({"wacc": 0.0825}, 389.24),
+        ({"wacc": 0.1025}, 292.17),
+        ({"terminal_rate": 0.0825}, 355.40),
+        ({"terminal_rate": 0.1025}, 317.53),
+        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 334.18),
+        ({"stakes_scale": 0.0}, 311.51),
+        ({"product_margin": 0.28}, 319.57),
+        ({"server_life": 4}, 315.11),
     ]:
         buckets = model.scenarios(**options)
         price = sum(r["price"] * r["prob"] for r in buckets.values())
         assert price * (1.003 / 1.065) ** 5 == pytest.approx(expected, abs=0.02)
 
 
-def test_dashboard_matches_independent_seven_path_valuation():
+def test_dashboard_matches_independent_ten_path_valuation():
     outcomes = model.scenarios()
     # Strict Bear <= Base <= Bull ordering on both growth and exit multiples.
     assert outcomes["bear"]["epsCagr"] <= outcomes["base"]["epsCagr"] <= outcomes["bull"]["epsCagr"]
@@ -314,7 +314,7 @@ def test_dashboard_matches_independent_seven_path_valuation():
         value * (1.003 / 1.065) ** 5, abs=0.0001
     )
     assert config["derived"]["expectedCagr"] == round((value / 289.2) ** 0.2 * 1.003 - 1, 4)
-    assert config["derived"]["kelly"] == dict(fullKelly=0.0162, scaledKelly=0.0057)
+    assert config["derived"]["kelly"] == dict(fullKelly=0.2265, scaledKelly=0.0793)
 
 
 @pytest.mark.parametrize("path", model.PATHS, ids=lambda p: p.name)
@@ -356,7 +356,7 @@ def test_matched_fleet_shells_replacements_and_tax_basis(path):
 
 
 def test_plan_order_independence_and_search_costs():
-    hosted, systems, build, restraint, overbuild, tight, _ = model.PATHS
+    hosted, systems, build, restraint, overbuild, tight, *_ = model.PATHS
     assert model.operating(systems, 4)["paid"] < model.operating(hosted, 4)["paid"] < 0.85
     for planned, other in ((build, overbuild), (restraint, tight)):
         assert planned.ai_demand != other.ai_demand
@@ -368,7 +368,9 @@ def test_plan_order_independence_and_search_costs():
     stressed = replace(build, search=replace(build.search, extra_tac=0.01, extra_inference=0.02))
     for i in range(7):
         base = model.operating(build, i)
-        cheaper = model.operating(build, i, yield_series=tuple(v * 0.8 for v in model.YIELD))
+        cheaper = model.operating(
+            build, i, yield_series=tuple(v * 0.8 for v in build.hosted_prices)
+        )
         assert cheaper["variable_cost"] == base["variable_cost"]
         assert cheaper["ebit"] - base["ebit"] == pytest.approx(-0.2 * base["ai"])
         row = model.operating(stressed, i)
@@ -377,7 +379,7 @@ def test_plan_order_independence_and_search_costs():
 
 
 def test_annual_earnings_are_distinct_from_dashboard_interpolation():
-    for state, annual_eps, checkpoint in (("base", 14.1519, 13.71), ("bull", 15.6335, 14.88)):
+    for state, annual_eps, checkpoint in (("base", 14.1734, 13.79), ("bull", 15.6335, 14.95)):
         case = model.scenarios()[state]
         paths = [p for p in model.PATHS if p.state == state]
         annual = sum(p.weight * model.forecast(p)[0]["eps"] for p in paths) / case["prob"]
@@ -390,7 +392,7 @@ def test_paid_volume_and_price_are_costed_once_and_fade_separately():
     assert model.reforecast(clicks=0, cpc=0, orders=0) == prior
     pricing = model.reforecast(clicks=0, orders=0)
     volume = model.reforecast(cpc=0, orders=0)
-    for old, new, auction, traffic in zip(prior, model.PATHS, pricing, volume, strict=True):
+    for old, new, auction, traffic in zip(prior, model.JOINT_PATHS, pricing, volume, strict=True):
         assert (new.weight, new.state, new.delivered, new.ai_gw_adds) == (
             old.weight,
             old.state,
@@ -505,3 +507,135 @@ def test_competitive_duration_changes_only_bull_continuation(path):
         level += investment * min(earned, roi)
     residual = level * 0.75 / (0.0925 - 0.035) / 1.0925**19
     assert model.tail_multipliers(path, rows) == pytest.approx((pv / profit, residual / profit))
+
+
+def test_bust_does_not_require_search_erosion():
+    resilient, erosion = model.RESILIENT, model.EROSION
+    assert (resilient.weight, erosion.weight) == pytest.approx((0.0781, 0.0319))
+    for old, new in zip(model.JOINT_PATHS[:-1], model.CYCLE_PATHS[:6], strict=True):
+        assert replace(new, weight=old.weight) == old
+    assert erosion == replace(model.JOINT_PATHS[-1], weight=0.0319)
+    assert (
+        replace(
+            resilient,
+            weight=erosion.weight,
+            name=erosion.name,
+            search=erosion.search,
+            non_ai_capex=erosion.non_ai_capex,
+        )
+        == erosion
+    )
+    for i in range(7):
+        strong = model.operating(resilient, i)
+        weak = model.operating(erosion, i)
+        assert strong["search"] == pytest.approx(258.52 * 1.04 * 1.02**i)
+        assert weak["search"] == pytest.approx(258.52 * 0.96 ** (i + 1))
+        for key in ("billed", "yield_per_hour", "systems", "ai_capex", "variable_cost"):
+            assert strong[key] == weak[key]
+        extra = strong["search"] * (0.96 / 0.98) ** (i + 1) - weak["search"]
+        assert resilient.non_ai_capex[i] - erosion.non_ai_capex[i] == pytest.approx(0.15 * extra)
+        assert strong["search_profit"] == pytest.approx(0.54 * strong["search"] - 0.10 * extra)
+    rows = model.forecast(resilient)
+    assert rows[0]["fcf"] > 0 > model.forecast(erosion)[0]["fcf"]
+    assert model.core_return(rows) < 0
+    exits = [model.exit_components(p, model.forecast(p))["price"] for p in (resilient, erosion)]
+    assert exits == pytest.approx([144.377, 108.639], abs=0.001)
+    assert model.scenarios()["bear"]["price"] == pytest.approx(128.33884)
+
+
+def test_conditional_probabilities_and_spending_commitments():
+    for bad in (dict(bust=-0.01), dict(bust=0.81), dict(erosion_given_bust=1.01)):
+        with pytest.raises(ValueError, match="probability"):
+            model.scenario_paths(**bad)
+    for bust in (0, 0.15, 0.25, 0.35, 0.80):
+        paths = model.scenario_paths(bust=bust, erosion_given_bust=0.75, delay=3)
+        assert sum(p.weight for p in paths) == pytest.approx(1)
+        assert sum(p.weight for p in paths if p.state == "base") == pytest.approx(0.80 - bust)
+        assert [p.weight for p in paths[-2:]] == pytest.approx([0.25 * bust, 0.75 * bust])
+        for p in paths[-2:]:
+            assert p.ai_gw_adds == model.delayed_spend(3)[0]
+            assert p.non_ai_capex[1] == pytest.approx(
+                model.BUILD_NON_AI[1] + 0.15 * p.search.incremental_volume_sales[1]
+            )
+
+
+def test_severe_cuts_use_nonconsecutive_starts_and_complete_windows():
+    from scripts.analysis import goog_cycles as cycles
+
+    assert cycles.starts((10, 11, 20, 22), 2018) == {}
+    assert cycles.starts((10, 11, 20, 22, 12, 5), 2018) == {2020: 2}
+    assert cycles.starts((10, 11, 20, 12, 6), 2018) == {2020: 1}
+    assert cycles.cohorts() == {2007: 2, 2011: 0, 2013: 0, 2015: 0, 2016: 0, 2018: 0, 2022: 0}
+    assert cycles.search_controls() == {2009: False, 2023: False, 2025: False}
+    assert cycles.estimate(0, 0) == 0.5
+    assert cycles.estimate(1, 3, 0.5) == 0.43
+    assert (cycles.CUT_FY28, cycles.CUT_BY_FY29, cycles.SEARCH_LOSS) == (0.11, 0.22, 0.29)
+
+
+@pytest.mark.parametrize(
+    "early,bust,loss",
+    [(0, 0, 0), (0, 0.25, 1), (0.11, 0.22, 0.29), (0.25, 0.25, 0.5), (0.12, 0.8, 0.6)],
+)
+def test_recover_event_probabilities_from_funded_paths(early, bust, loss):
+    paths = model.cycle_paths(early=early, bust=bust, erosion_given_bust=loss)
+    assert sum(p.weight for p in paths) == pytest.approx(1)
+    assert len({p.name for p in paths}) == len(paths)
+    early_cut = any_cut = joint = delayed_joint = 0.0
+    for p in paths:
+        a, b, c = model.forecast(p)[:3]
+        if b["capex"] <= 0.60 * a["capex"]:
+            early_cut += p.weight
+            any_cut += p.weight
+            if b["search"] < a["search"]:
+                joint += p.weight
+        elif c["capex"] <= 0.60 * b["capex"]:
+            any_cut += p.weight
+            if c["search"] < b["search"]:
+                delayed_joint += p.weight
+    assert (early_cut, any_cut, joint, delayed_joint) == pytest.approx(
+        (early, bust, early * loss, (bust - early) * loss)
+    )
+    with pytest.raises(ValueError, match="probabilities"):
+        model.cycle_paths(early=0.30, bust=0.25)
+
+
+def test_billing_and_renewal_discounts_do_not_compound_on_new_hours():
+    from scripts.analysis import goog_monetization as rates
+
+    assert len(rates.SPOT_CHANGES) == 23
+    assert rates.RESET_DISCOUNT == pytest.approx(0.14645)
+    # Two retained hours reset by 10%, two new hours start at 80% of opening.
+    # Contraction keeps only the repriced book. No book survives a year at zero.
+    assert rates.blended_prices((2, 4, 1, 0, 1), (5, 4, 3, 2, 1), 10, 0.5, 0.2) == pytest.approx(
+        (10, 8.5, 7.65, 4, 2)
+    )
+    with pytest.raises(ValueError, match="renewal"):
+        rates.blended_prices((1,), (1,), 1, 1.01)
+    with pytest.raises(ValueError, match="hours"):
+        rates.blended_prices((-1,), (1,), 1)
+    with pytest.raises(ValueError):
+        rates.blended_prices((1,), (1, 2), 1)
+
+
+def test_calibrated_auction_charges_incremental_traffic_once():
+    assert model.monetized_paths(search=False, cloud=False) == model.CYCLE_PATHS
+    assert model.monetized_paths(model.PATHS) == model.PATHS
+    assert model.PATHS[6:] == model.CYCLE_PATHS[6:]
+    assert model.BUILD.search.revenue(0) == pytest.approx(258.52 * 1.07 * 1.04)
+    assert model.HOSTED.search.revenue(0) == pytest.approx(258.52 * 1.11 * 1.04)
+    for p, original, old in zip(
+        model.PATHS[:6], model.PRIOR_PATHS[:6], model.CYCLE_PATHS[:6], strict=True
+    ):
+        assert (p.weight, p.ai_demand, p.delivered) == (old.weight, old.ai_demand, old.delivered)
+        assert p.hosted_prices[0] == model.YIELD[0]
+        for i, capex in enumerate(p.non_ai_capex):
+            traffic = replace(original.search, clicks=p.search.clicks)
+            assert capex == pytest.approx(
+                original.non_ai_capex[i] + 0.15 * (traffic.revenue(i) - original.search.revenue(i))
+            )
+            now, then = model.operating(p, i), model.operating(old, i)
+            assert now["billed"] == then["billed"]
+            assert now["variable_cost"] == then["variable_cost"]
+            assert now["ai"] == pytest.approx(now["billed"] * p.hosted_prices[i] * p.price_factor)
+    assert model.ownership_cost(0) == pytest.approx(2.4334682)
+    assert model.BUILD.hosted_prices[-1] == pytest.approx(3.2735956)
