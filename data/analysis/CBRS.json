@@ -216,7 +216,8 @@
             "Demand-side scaling evidence: core cloud revenue +287% YoY (Q2'26); >600MW data-center capacity live or under contract for delivery by end-2027; manufacturing capacity scaling >10x in 2026 via new Flex/Sanmina/Rocket EMS lines; TSMC wafer supply secured [Q2'26 earnings release, primary].",
             "Bounded physical-reliability evidence: Feldman cites TSMC 105C/10-year qualification, CS-3 junction temperatures <65C average/<=85C maximum, Arrhenius estimates of 33 years at 85C, and <0.5% deployed-wafer decommissioning to rebut Culper's ~2-year physical-life claim. These remain issuer assertions without independent qualification or age-cohort fleet data; they do not establish pricing power, utilization, ROIC, OpenAI decode share, or MRA execution [Cerebras CEO blog 2026-11-05; findings ad06a57b].",
             "Q3 2026 core revenue $230.873M beat the $214-216M guide; core cloud $144.914M (+272% YoY), core GM 41.0%; Q4 core guide $310-330M / 47-49% GM and FY2026 core guide raised to $940-960M / 42-44% GM [Q3 Exhibit 99.1, direct confirm; findings 6fa19047].",
-            "Q3 2026 RPO $26.1B (33% first 24 months / 44% months 25-48 / remainder thereafter); OpenAI arrangement revenue $72.4M; liquidity $7.804820B including restricted cash plus undrawn $850M revolver. These positives do not establish delivery, utilization, or cash returns and do not revive the closed thesis [Q3 10-Q; adapter 80%; arithmetic liquidity total]."
+            "Q3 2026 RPO $26.1B (33% first 24 months / 44% months 25-48 / remainder thereafter); OpenAI arrangement revenue $72.4M; liquidity $7.804820B including restricted cash plus undrawn $850M revolver. These positives do not establish delivery, utilization, or cash returns and do not revive the closed thesis [Q3 10-Q; adapter 80%; arithmetic liquidity total].",
+            "2026-12-01 joint release. NVIDIA and Cerebras announced GB300 prompt processing with CS-3 token generation and initial customer deployments. No accepted OpenAI MW or fleet cash return disclosed."
         ],
         "evidence_against": [
             "Concentration: Q2 2026 Customer A 34% / B 32% / C 10% (A = MBZUAI by AR cross-reference; B matches OpenAI MRA revenue magnitude); two customers = 76% of receivables [10-Q s_0001_c06/07].",
@@ -232,7 +233,8 @@
             "Dilution inventory vs 112.2M Class A (Aug 5 2026): 76.0M anti-dilutive (26.1M warrants, 23.8M options, 16.5M RSUs, 9.0M PRSUs) + 25.8M unvested customer warrants + 42.7M 2026-Plan reserve + 48.9M ESPP; Class N converts 1:1 into voting Class A on transfer; founder PRSUs at $75B/$150B/$250B market-cap hurdles [10-Q cover, Note 5/12 raw; S-1 raw].",
             "THESIS KILL 2026-11-13: Q3 10-Q says delivered OpenAI capacity was below the MRA-contemplated quantity before possible excused-delay adjustments; delays may continue through part of 2027, with credits and conditional tranche-termination mechanics. Resolves cbrs-openai-mra-intact-fy26 FALSE and fires the pre-committed kill trigger; no tranche/full-MRA termination or loan default is established [Q3 10-Q Risk Factors; adapter 80% + direct inspection; findings 6fa19047].",
             "Q3 capital intensity: nine-month OCF $(388.894)M, capex $1,046.059M, analyst simple FCF $(1,434.953)M; signed but uncommenced data-center leases approximately $8.5B undiscounted [Q3 10-Q cash flows/Note 15; adapter 80%].",
-            "Q3 named concentration MBZUAI 38% / OpenAI 34% / G42 7%; two customers 80% of AR. OpenAI loan $829.082M after $175.489M cumulative non-cash credits, no cash payments. Disclosure controls remained ineffective but deficiencies did not result in a material misstatement [Q3 10-Q; adapter 60-80%]."
+            "Q3 named concentration MBZUAI 38% / OpenAI 34% / G42 7%; two customers 80% of AR. OpenAI loan $829.082M after $175.489M cumulative non-cash credits, no cash payments. Disclosure controls remained ineffective but deficiencies did not result in a material misstatement [Q3 10-Q; adapter 60-80%].",
+            "September 2026 cash and equivalents $3,074.752M plus investments $4,286.026M exclude $444.042M restricted cash. Note 17 adds $217.8M undiscounted Q4 lease commitments beyond the September stack [10-Q balance sheet and subsequent events, adapter 80% and 60%]."
         ],
         "open_questions": [
             "What are contemplated vs delivered, energized, customer-accepted and utilized MW by OpenAI tranche, and which delays are contractually excused?",
@@ -244,7 +246,7 @@
             "Can official Q3 supplemental materials/captions substantiate transcript-only claims about land/power/shell causation, 2H27 recovery, RPO credit deductions and cancellations?",
             "When will disclosure-control material weaknesses be remediated and tested effectively, and what independent evidence supports fleet reliability and cash ROIC?"
         ],
-        "as_of": "2026-11-23T00:00:00Z",
+        "as_of": "2026-12-24T00:00:00Z",
         "thesis_intact_probability": 0.05
     },
     "reviewed_filings": [
@@ -309,6 +311,36 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Q3 named-customer disclosures identify MBZUAI/OpenAI/G42, not AWS >=10%; no Q3 AWS warrant-asset additions or Q1 2027 Bedrock-date reaffirmation was found. Leave open; do not infer AWS identity from anonymous/new hyperscaler references."
+        },
+        {
+            "id": "cbrs-fy27-conversion",
+            "claim": "FY2027 GAAP revenue reaches $2.5B and GAAP gross margin reaches 35%.",
+            "target_date": "2028-03-31",
+            "probability": 0.25,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Use FY2027 10-K consolidated statements. Both thresholds required to support accelerated conversion."
+        },
+        {
+            "id": "cbrs-fy27-burn",
+            "claim": "FY2027 operating cash flow less cash purchases of property and equipment is below negative $2.5B.",
+            "target_date": "2028-03-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Use annual cash flow statement, exclude purchases of securities. Revisit financing if true."
+        },
+        {
+            "id": "cbrs-durable-cash",
+            "claim": "GAAP operating profit and operating cash flow less cash PP&E purchases are both positive in each of FY2030 and FY2031.",
+            "target_date": "2032-03-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Require two consecutive annual reports. No core adjustments. Unconditional. Failure to obtain necessary financing or insolvency through FY2031 counts as false."
         }
     ],
     "decision_journal": [
@@ -408,6 +440,38 @@
             ],
             "expected_outcomes": {
                 "No position under the invalidated long thesis; future entry requires a new underwrite": 1.0
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "CLOSE_LONG",
+            "shares_changed": 0,
+            "situation": "Maintain research hold. FY2027–31 cash scenarios in thesis §5.2 imply illustrative discounted common recoveries of $63.83/$14.85/$0, weighted $22.64 at 14%. The NVIDIA integration supports demand but leaves tranche acceptance and financing unresolved. September liquidity excludes restricted cash and Note 17 increases future rent. No registered EPS valuation or sizing.",
+            "alternatives_rejected": [
+                "Forward EPS lacks a GAAP bridge. Compounding a loss cannot represent break-even.",
+                "The scale path captures early RPO conversion. Applying it to every path ignores delivery credits and funding risk."
+            ],
+            "expected_outcomes": {
+                "Scale and renew": 0.25,
+                "Delayed conversion with equity funding": 0.45,
+                "Permanent impairment": 0.3
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-25",
+            "action": "CLOSE_LONG",
+            "shares_changed": 0,
+            "situation": "Separate seven-year research paths in thesis §8.2 imply $33.93 weighted recovery at 14%. A 25% two-year deployment cost overrun requires $678M base equity. No registered valuation or sizing. Retain the delivery kill and monitor funding.",
+            "alternatives_rejected": [
+                "Using a positive EPS override would hide early losses.",
+                "The upside requires capacity purchases beyond committed MW and cannot serve as the central path."
+            ],
+            "expected_outcomes": {
+                "Impairment": 0.3,
+                "Partial renewal": 0.5,
+                "Expanded purchases": 0.2
             },
             "review_date": "2027-03-31"
         }
