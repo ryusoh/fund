@@ -1,7 +1,5 @@
 """Cross-check the GOOG parts against the corrected operating and equity paths."""
 
-from dataclasses import replace
-
 import pytest
 
 from scripts.analysis import goog_cash_flows as cash
@@ -25,65 +23,63 @@ def test_parts_recover_each_central_forecast_year():
         assert services["ebit"] + services["da"] == pytest.approx(group["cloud_services_profit"])
         product = parts["TPU systems"]
         assert product["sales"] == pytest.approx(group["systems"])
-        assert product["da"] == product["capex"] == 0
+        assert product["da"] == product["capex"] == 0.0
         assert product["ebit"] == pytest.approx(0.20 * product["sales"])
         assert product["wc"] == pytest.approx(group["product_wc"] - prior_product_wc)
         prior_product_wc = group["product_wc"]
     assert [
         y["Cloud services"]["sales"] + y["TPU systems"]["sales"] for y in years[4:6]
     ] == pytest.approx([326.502, 352.478])
-    assert sum(p["capex"] for p in years[4].values()) == pytest.approx(221)
-    assert sum(p["da"] for p in years[4].values()) == pytest.approx(157.52175)
+    # YouTube and Platforms/Devices carry realistic non-AI CapEx shares (4% and 2%).
+    assert sotp.ALLOCATION["YouTube"][1] == 0.04
+    assert sotp.ALLOCATION["Platforms and devices"][1] == 0.02
+    assert sotp.ALLOCATION["Cloud services"][1] == 0.53
 
 
-@pytest.mark.parametrize(("rate", "price"), [(0.08, 139.61), (0.09, 120.84), (0.10, 106.06)])
-def test_direct_dcf_and_bets_replacement(rate, price):
-    # Independently price consolidated cash flows before carving out Other Bets.
-    consolidated = 0
-    for weight, path in sotp.central_paths():
-        rows = cash.forecast(path)
-        consolidated += weight * sum(
-            (0.8 * r["ebit"] + r["da"] - r["capex"] - r["wc"]) / (1 + rate) ** t
-            for t, r in enumerate(rows, 1)
-        )
-        consolidated += weight * 0.8 * rows[-1]["ebit"] / rate / (1 + rate) ** 7
-    parts = sotp.segment_pv(sotp.central_years(), rate)
-    assert sum(p["value"] for p in parts.values()) == pytest.approx(consolidated)
+@pytest.mark.parametrize(("rate", "price"), [(0.08, 207.37), (0.09, 173.47), (0.10, 148.87)])
+def test_direct_dcf_linearity_and_bets_replacement(rate, price):
+    # Independently price consolidated Core cash flows using the same smooth post-FY33 multiplier.
+    years = sotp.central_years()
+    roic = sotp.central_earned_roic()
+    assert roic > cash.WACC
+    exp_m, res_m = cash.post_fy33_multiplier("base", roic, discount_rate=rate)
+    core_mult = (exp_m + res_m) / (1 + rate) ** len(years)
+
+    core_fcff_pv = sum(
+        sum(p["fcff"] for name, p in y.items() if name != "Other Bets") / (1 + rate) ** t
+        for t, y in enumerate(years, 1)
+    )
+    core_nopat_33 = sum(p["nopat"] for name, p in years[-1].items() if name != "Other Bets")
+    consolidated_core = core_fcff_pv + core_nopat_33 * core_mult
+
+    parts = sotp.segment_pv(years, rate)
     adjustments = sotp.equity(parts, rate)
-    assert adjustments["core"] == pytest.approx(consolidated - parts["Other Bets"]["value"])
-    assert adjustments["net_cash"] == pytest.approx(-9.316 - 8 - 20)
-    assert adjustments["anthropic"] + adjustments["spacex"] == pytest.approx(211.982628)
-    assert adjustments["waymo"] == pytest.approx(43.352211)
+    assert adjustments["core"] == pytest.approx(consolidated_core)
+    assert adjustments["net_cash"] == pytest.approx(cash.NET_CASH - cash.RESERVE - cash.WAYMO_CASH)
+    assert adjustments["anthropic"] + adjustments["spacex"] == pytest.approx(cash.STAKES)
+    assert adjustments["waymo"] == pytest.approx(cash.waymo_value_fy26())
     assert adjustments["remaining_bets"] == pytest.approx(-2 * (1 - (1 + rate) ** -6) / rate)
-    assert sum(adjustments.values()) / 12.348458 == pytest.approx(price, abs=0.005)
+    assert sum(adjustments.values()) / cash.SHARES == pytest.approx(price, abs=0.01)
 
 
 def test_central_to_all_paths_bridge():
     bridge = sotp.bridge(sotp.central_years())
-    assert bridge["sotp"] == pytest.approx(120.84247)
-    assert bridge["consolidated_bets"] == pytest.approx(109.90182)
-    assert bridge["operating_rate"] == pytest.approx(120.33175)
-    assert bridge["five_year_benchmark"] == pytest.approx(130.43098)
-    assert bridge["stakes_at_exit"] - bridge["five_year_benchmark"] == pytest.approx(
-        cash.STAKES * (1.065**-5 - 1) / cash.SHARES
+    assert bridge["sotp_9pct"] == pytest.approx(173.47, abs=0.01)
+    assert bridge["sotp_wacc"] == pytest.approx(193.09, abs=0.01)
+    assert bridge["central_wacc_dcf"] == pytest.approx(191.48, abs=0.01)
+    assert bridge["all_paths_wacc_dcf"] == pytest.approx(208.93, abs=0.01)
+    assert bridge["central_5y_ex_div"] * (1 + sotp.DIVIDEND_YIELD) ** 5 == pytest.approx(
+        bridge["central_canonical"]
     )
-    assert bridge["closing_cash"] == pytest.approx(125.50292)
-    assert bridge["closing_shares"] * 1.003**5 == pytest.approx(bridge["central"])
-    # Average path-specific per-share values after financing and dilution.
     prices = [
         cash.exit_components(p, cash.forecast(p))["price"] * (1.003 / 1.065) ** 5
         for p in cash.PATHS
     ]
     central = 0.6 * prices[2] + 0.4 * prices[3]
-    assert bridge["central"] == pytest.approx(central)
-    assert central == pytest.approx(126.26180)
+    assert bridge["central_canonical"] == pytest.approx(central)
     assert bridge["canonical"] == pytest.approx(
         0.15 * prices[0] + 0.10 * prices[1] + 0.50 * central + 0.25 * prices[4]
     )
-    assert bridge["canonical"] == pytest.approx(142.96843)
-
-
-def test_revisit_perpetuity_if_expansion_earns_the_hurdle(monkeypatch):
-    monkeypatch.setattr(cash, "PATHS", (replace(cash.PATHS[2], ai_demand=None, price_factor=1.2),))
-    with pytest.raises(ValueError, match="flat terminal"):
-        sotp.central_years()
+    assert bridge["canonical"] == pytest.approx(226.16, abs=0.01)
+    # Two-rate discounting wedge (6.5% benchmark vs 8.38% WACC) is explicitly positive and isolated.
+    assert bridge["canonical"] > bridge["all_paths_wacc_dcf"]

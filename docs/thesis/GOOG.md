@@ -199,40 +199,40 @@ Use $11.22931 of normalized FY26 earnings. Start with $168.59B EBIT plus $2.60B 
 
 Start from a judgmental 20/60/20 prior. Shift five central points to downside because fixed commitments, concentrated ad earnings and financing needs interact. Shift five more to upside because customers can buy complete systems as well as rent compute. Classify joint success under hosted demand first. The five paths and their valuation tests appear in §8.2. Business survival remains a separate question.
 
-For each path, value operating cash after FY31, add net cash after reserves and realizable outside stakes, then divide by closing shares. Weight these prices within each state. Fit the exit multiple to the resulting price and pooled FY31 EPS. Growth after FY33 depends on incremental returns through FY33. See the December 26 correction in §8.2 for the annual assumptions and rate sensitivity.
+For each path, value post-FY31 Core operating cash flows (excluding consolidated Other Bets losses), add net cash after the $20B operating reserve, basis-adjusted public equity stakes and standalone FY31 Waymo value, then divide by closing shares. Weight these prices within each state. Fit the exit multiple to the resulting price and pooled FY31 EPS. Post-FY33 growth fades smoothly to FY41 where full-cycle Core returns exceed WACC. See the December 26 audit-corrected model in §8.2 for annual assumptions, bridge-debt funding and rate sensitivity.
 
 ### 4.2 Bull Case – High utilization and system deliveries
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: 0.15922531
-    - `growth.nearTermCagr`: 0.11955081 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 17.499479
+    - `growth.epsCagr`: 0.19597678
+    - `growth.nearTermCagr`: 0.16856663 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 22.006287
 
-- EPS CAGR rationale (15.922531%) — Cloud services reach $498.30B and systems $84B. At $1,213.41B sales, 23.15% net margin and 12.813B shares, FY31 EPS reaches $21.93.
-- Exit PE rationale (17.499479x) — Operating flows through FY40 add $111.58 per share, residual value $257.78 and stakes $16.54. Deduct $2.23 for debt net of cash after reserves. The weighted exit is $383.68 before dividends.
+- EPS CAGR rationale (19.597678%) — Hosted IT builds scale at own TPU COGS plus $14B/GW shell with 20-year shell reuse and 85% capped paid utilization. Cloud services reach $511.26B and delivered systems $84B. At $1,226.37B sales, 26.41% net margin and 12.348B shares (temporary bridge debt, zero equity issuance), FY31 EPS reaches $26.23.
+- Exit PE rationale (22.006287x) — Core operating flows through FY40 add $173.54 per share, residual value $349.20, net cash after reserves $23.06, benchmark-compounded public stakes $24.68 and standalone Waymo $6.78. The weighted exit is $577.26 before dividends.
 
 ### 4.3 Base Case – Two paths to cash recovery
 
 - JSON mapping:
     - `prob`: 0.50
-    - `growth.epsCagr`: 0.02085262
-    - `growth.nearTermCagr`: 0.00716314 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 14.062855
+    - `growth.epsCagr`: 0.06278165
+    - `growth.nearTermCagr`: 0.04752437 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 18.827014
 
-- EPS CAGR rationale (2.085262%) — A 3 to 2 mix of continued building and restraint gives FY31 sales of $878.19B, including $362.47B Search, $269.50B Cloud services and $57B systems. At 17.23% net margin on 12.484B shares, EPS reaches $12.12.
-- Exit PE rationale (14.062855x) — Cash flows contribute $76.50 per share, residual value $78.93 and stakes $16.99. Deduct $2.00 for funding and reserves. The weighted exit is $170.42.
+- EPS CAGR rationale (6.278165%) — A 3 to 2 mix of Build and Restraint gives FY31 sales of $878.19B, including $362.47B Search, $269.50B Cloud services and $57B delivered systems. At 20.61% net margin on 12.237B shares (Restraint buybacks only), FY31 EPS reaches $14.79.
+- Exit PE rationale (18.827014x) — Core flows through FY40 contribute $83.86 per share, residual value $146.97, net cash after reserves $15.89, public stakes $24.91 and standalone Waymo $6.84. Both central paths earn above the 8.38% WACC (11.80% and 12.92%). The weighted exit is $278.48.
 
 ### 4.4 Bear Case – Persistent underutilization
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: -0.18985753
-    - `growth.nearTermCagr`: -0.24532067 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 13.924608
+    - `growth.epsCagr`: -0.10536286
+    - `growth.nearTermCagr`: -0.18886606 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 16.405189
 
-- EPS CAGR rationale (-18.985753%) — Erosion and idle compute leave a 10.66% EBIT margin. FY31 sales of $547.75B at 7.83% net margin on 12.610B shares give $3.40 EPS. Funding requires $52.4B new equity.
-- Exit PE rationale (13.924608x) — Cash flows contribute $24.07 per share, residual value $20.81 and impaired stakes $8.41. Deduct $5.94 for funding and reserves. The exit is $47.35.
+- EPS CAGR rationale (-10.536286%) — Search erosion, idle compute and $15B of correlated credit and repurchase backstop calls leave a 15.24% EBIT margin. FY31 sales of $547.75B at 11.93% net margin on 12.348B shares give $5.29 EPS.
+- Exit PE rationale (16.405189x) — Negative full-cycle returns collapse post-FY33 core operations to a flat perpetuity. Core flows add $36.98 per share, residual value $34.18, net cash after reserves $3.23, 50%-impaired public stakes $9.01 and 50%-impaired Waymo $3.39 for an $86.79 exit.
 
 ## 5. Quantitative Summary & Model Check
 
@@ -242,7 +242,7 @@ The canonical scenario engine uses diluted earnings, with zero additional diluti
 
 ### 6.1 Position policy
 
-The December 26 stress breaches the single-name loss budget including the two-point tolerance. At the dated reference price in §8.2, an 83.63% loss before dividends limits weight to about 11.96% under the 10% NAV loss budget. This stress ceiling is separate from the 25% hard cap and zero scaled Kelly. Keep the trim decision under review. No trade or change in policy.
+The December 26 stress breaches the single-name loss budget including the two-point tolerance. At the dated reference price in §8.2, a 69.99% loss before dividends limits weight to about 14.29% under the 10% NAV loss budget (17.15% including tolerance). This stress ceiling is separate from the 25% hard cap and zero scaled Kelly. Keep the trim decision under review. No trade or change in policy.
 
 - Target weight range:
     - Normal target: 5–10% of portfolio.
@@ -332,109 +332,93 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 
 #### 2026-12-26 – Refreshed sum of the parts and reconciliation
 
-**The central sum of the parts (SOTP) is $120.84 per diluted share.** The canonical method values the same two paths at **$126.26**. Of the **$22.13** gap to **$142.97**, valuation conventions explain **$5.42** and including the high and low outcomes explains **$16.71**. Keep the SOTP as a cross-check with no additional scenario weight. The research and loss-budget holds remain.
+**The central sum of the parts (SOTP) is $173.47 per diluted share at a 9% hurdle ($193.09 at the 8.38% WACC).** The single-rate Direct Operating DCF at 8.38% gives **$191.48** centrally and **$208.93** across all five paths. The canonical five-year engine discounts exits at the 6.5% benchmark to give **$206.32** centrally and **$226.16** across all five paths (`+$17.23/sh` from the 8.38%-vs.-6.5% two-rate discounting wedge). Keep the SOTP as a cross-check with no additional scenario weight. The loss-budget hold remains.
 
-The previous $132.58 SOTP used an older mix and growth assumptions. The operating businesses after shared costs fall from $114.03 to $103.91 per share. Applying the old liquidity convention to the refreshed forecast gives $122.46. Reserving $20B for operations at FY26 close takes off a further $1.62. This comparison includes the full forecast revision, so changing Cloud sales alone will not reproduce it.
+The refreshed SOTP corrects three distortions in the prior versions: (1) it allocates AI data-center capex realistically rather than burdening YouTube (reduced from 9% to 4%) and Platforms & Devices (5% to 2%), shifting 8 points to Cloud services (53%); (2) it applies the same smooth post-FY33 linear fade multiplier across core businesses (guaranteeing exact linearity to consolidated Core DCF); and (3) it carries the audit-corrected Build/Restraint CapEx, Note 7 legacy D&A, Q4 OCF addbacks and $50B Anthropic tax basis.
 
 **Central forecast.** Run `venv/bin/python -m scripts.analysis.goog_sotp` for the [annual parts and reconciliation](../../scripts/analysis/goog_sotp.py). Calculate capacity, utilization, product costs and investment separately in the [annual model](../../scripts/analysis/goog_cash_flows.py). Then weight Build at 30/50 and Restraint at 20/50 in every year. USD billions. The last two columns show free cash flow to the firm (FCFF) with and without consolidated Other Bets. Both expense recurring awards and exclude financing flows.
 
 | FY   | Cloud services | TPU sales | Total Cloud |   Capex |     D&A |    ΔWC | Group FCFF | Core FCFF |
 | ---- | -------------: | --------: | ----------: | ------: | ------: | -----: | ---------: | --------: |
-| 2027 |        146.242 |    31.360 |     177.602 | 261.000 |  53.583 | 10.172 |    -74.442 |   -65.194 |
-| 2028 |        186.910 |    37.800 |     224.710 | 253.200 |  81.588 |  9.916 |    -35.006 |   -25.628 |
-| 2029 |        219.418 |    43.680 |     263.098 | 234.400 | 109.940 |  8.975 |     15.705 |    25.105 |
-| 2030 |        245.414 |    51.000 |     296.414 | 225.000 | 135.618 |  8.435 |     52.467 |    62.003 |
-| 2031 |        269.502 |    57.000 |     326.502 | 221.000 | 157.522 |  7.805 |     82.946 |    92.698 |
-| 2032 |        294.748 |    57.730 |     352.478 | 222.000 | 178.583 |  7.121 |    105.841 |   115.872 |
-| 2033 |        318.600 |    58.080 |     376.680 | 221.000 | 188.621 |  7.043 |    130.756 |   141.081 |
+| 2027 |        145.957 |    31.360 |     177.317 | 222.000 |  47.083 | 10.172 |    -36.718 |   -27.846 |
+| 2028 |        186.910 |    37.800 |     224.710 | 189.000 |  70.134 |  9.916 |     26.175 |    34.933 |
+| 2029 |        219.418 |    43.680 |     263.098 | 172.000 |  91.493 |  8.975 |     72.755 |    81.567 |
+| 2030 |        245.414 |    51.000 |     296.414 | 162.000 | 109.206 |  8.435 |    109.020 |   117.979 |
+| 2031 |        269.502 |    57.000 |     326.502 | 160.200 | 124.720 |  7.805 |    136.869 |   146.078 |
+| 2032 |        294.748 |    57.730 |     352.478 | 163.000 | 139.492 |  7.121 |    156.358 |   165.877 |
+| 2033 |        318.600 |    58.080 |     376.680 | 165.000 | 145.493 |  7.043 |    175.052 |   184.903 |
 
-**Operating values.** Discount year-end FCFF at 9% to FY26 close. Through FY33 use 80% of EBIT plus depreciation less capex and the increase in working capital. Build earns 3.51% on incremental capital and Restraint earns 6.76%. Both fall short of the 8.38% capital cost. Follow the corrected reinvestment rule from FY34 onward. Replacement capex equals depreciation, working capital stays flat and annual cash flow equals FY33 after-tax operating profit. For the group that is $170.18B versus $130.76B of FY33 FCFF while construction continues.
+**Operating values.** Discount year-end FCFF at 9% to FY26 close. Build earns 11.80% on FY26–33 incremental Core capital and Restraint earns 12.92% (weighted 12.25%), both clearing the 8.38% WACC. From FY34 onward apply the smooth linear fade from 5.5% growth at 14% incremental return (capped at earned 12.25%) to 2.5% perpetual growth at 11% return in FY41.
 
 | Business                | PV FY27–33 | PV FY34 onward | Value ($B) | $/share |
 | ----------------------- | ---------: | -------------: | ---------: | ------: |
-| Search                  |     433.60 |         807.51 |    1241.10 |  100.51 |
-| YouTube                 |       9.30 |          75.82 |      85.12 |    6.89 |
-| Network                 |       3.00 |           7.21 |      10.21 |    0.83 |
-| Platforms and devices   |     -11.10 |          26.37 |      15.27 |    1.24 |
-| Cloud services          |     -54.47 |         413.24 |     358.78 |   29.05 |
-| TPU systems             |      32.51 |          56.48 |      88.99 |    7.21 |
-| Shared AI and corporate |    -224.39 |        -291.91 |    -516.30 |  -41.81 |
-| Core after shared costs |     188.44 |        1094.73 |    1283.17 |  103.91 |
+| Search                  |     515.62 |         996.35 |    1511.97 |  122.44 |
+| YouTube                 |      74.88 |         139.64 |     214.52 |   17.37 |
+| Network                 |       5.65 |          10.63 |      16.27 |    1.32 |
+| Platforms and devices   |      27.19 |          60.99 |      88.18 |    7.14 |
+| Cloud services          |      -7.21 |         507.87 |     500.67 |   40.54 |
+| TPU systems             |      32.51 |          64.50 |      97.01 |    7.86 |
+| Shared AI and corporate |    -203.23 |        -314.18 |    -517.40 |  -41.90 |
+| Core after shared costs |     445.41 |        1465.81 |    1911.22 |  154.77 |
 
-These business splits are estimates. Keep the earlier YouTube subscription share (23.5/57.585 of consumer sales) and the allocation table in the superseded SOTP below. Use 54%, 26%, 12% and 23% as relative pre-depreciation margins for the first four lines, rescaled together to match the 46% Services contribution each year. Allocate the first $32B of depreciation using FY26 shares and the balance using capex shares. Assign Cloud's infrastructure to services. Sold systems earn 20% after direct costs, carry their own inventory, payables and receivables, and receive no fleet capex or depreciation. Allocate only the remaining working capital by the earlier percentages. The split within core changes attribution while preserving consolidated cash flow.
+These business splits preserve consolidated totals in every year. Keep the YouTube subscription share (23.5/57.585 of consumer sales) and relative Services pre-D&A margins (54/26/12/23%) rescaled to 46% Services contribution. Allocate the first $32B of depreciation using FY26 shares and the balance using updated CapEx shares (Search 31%, YouTube 4%, Network 1%, Platforms & Devices 2%, Cloud services 53%, Shared AI & corporate 8%, Other Bets 1%). Sold TPU systems earn 20% after direct costs, carry their own inventory/receivables/payables and receive zero fleet CapEx or depreciation.
 
-**From operations to common equity.** Hold 12.348458B converted shares fixed. Opening net cash of −$9.316B already includes the November Anthropic purchase. Deduct the $20B operating reserve and $8B of Waymo cash once. Include the two restricted equity interests at their December marks after the same 30% and 15% block discounts and 21% tax reserve. Remove all consolidated Other Bets cash flows including their residual (combined PV of −$108.72B). Retain the earlier standalone Waymo assumptions, including 75% ownership, a 12% discount rate and FY29 funding. The remaining Bets cost $2B annually in FY27–32 with no residual. The superseded SOTP below documents the supporting filings and Waymo outcomes.
+**From operations to common equity.** Hold 12.348458B converted shares fixed. Opening net cash of +$1.967B reflects Q3 10-Q cash flows ($11.283B of 9M non-equity deferred-tax and Other non-cash addbacks restored to the Q4 OCF bridge, reducing Q4 burn from $29.531B to $18.248B) and already deducts the $10B November Anthropic placement and $3.309B preferred reserve. Deduct the $20B operating reserve and $8B Waymo cash once (net liquidity −$26.03B). Value Anthropic at $164.66B after a 30% block discount and 21% tax on gains above a conservative $50B cost basis (Q3 10-Q Note 3 discloses $48.595B measurement-alternative cost plus the $10B November placement), and SpaceX at $57.83B after a 15% discount and 21% zero-basis tax. Replace consolidated Other Bets (−$103.98B PV) with standalone Waymo ($43.35B) less remaining Bets (−$8.97B).
 
 | Component                                         |  Value ($B) |    $/share |
 | ------------------------------------------------- | ----------: | ---------: |
-| Core after shared costs                           |     1283.17 |     103.91 |
-| Net liquidity after reserves and Waymo separation |      -37.32 |      -3.02 |
-| Anthropic                                         |      154.16 |      12.48 |
+| Core after shared costs                           |     1911.22 |     154.77 |
+| Net liquidity after reserves and Waymo separation |      -26.03 |      -2.11 |
+| Anthropic                                         |      164.66 |      13.33 |
 | SpaceX                                            |       57.83 |       4.68 |
 | Waymo                                             |       43.35 |       3.51 |
 | Remaining Other Bets                              |       -8.97 |      -0.73 |
-| **Common equity**                                 | **1492.22** | **120.84** |
+| **Common equity**                                 | **2142.05** | **173.47** |
 
-**Why the canonical value is higher.** Change one convention at a time, keeping the central operating paths fixed through the penultimate row. Attribution depends on order. Dollar changes and levels round independently.
+**Reconciliation: SOTP, Direct WACC DCF and Canonical Five-Year Value.** Isolates the discount-rate wedge between the 8.38% operating WACC and the dashboard's 6.5% benchmark (20Y Treasury stood at 5.46% on December 24).
 
-| Step                                                                              | Change per share |  Fair value |
-| --------------------------------------------------------------------------------- | ---------------: | ----------: |
-| Central SOTP at 9%                                                                |                — |     $120.84 |
-| Restore consolidated Bets and $8B cash, remove standalone values                  |          −$10.94 |     $109.90 |
-| Use 8.38% throughout for operations                                               |          +$10.43 |     $120.33 |
-| Use the 6.5% benchmark through FY31 and 8.38% thereafter                          |          +$10.10 |     $130.43 |
-| Credit both stakes at unchanged nominal marks in FY31                             |           −$4.64 |     $125.79 |
-| Replace opening liquidity and interim FCFF with funded FY31 net cash less reserve |           −$0.29 |     $125.50 |
-| Divide by each path's closing shares before averaging                             |           −$1.12 |     $124.38 |
-| Reinvest the dashboard's 0.30% annual dividend yield for five years               |           +$1.88 | **$126.26** |
-| Use 25% Bull, 50% Base and 25% Bear                                               |          +$16.71 | **$142.97** |
+| Valuation convention                                        | Value per share |
+| ----------------------------------------------------------- | --------------: |
+| Central SOTP at 9.0% hurdle                                 |         $173.47 |
+| Central SOTP at 8.38% WACC                                  |         $193.09 |
+| Central Direct Operating DCF at 8.38% WACC (no 6.5% wedge)  |         $191.48 |
+| All-five-paths Direct Operating DCF at 8.38% WACC           |     **$208.93** |
+| Central five-year exit discounted at 6.5% ex-dividend       |         $203.26 |
+| Central canonical (five-year exit + 0.30% reinvested yield) |         $206.32 |
+| All-five-paths canonical fair value at 6.5% benchmark       |     **$226.16** |
 
-Funded cash includes net interest, dividends paid, issuance and repurchases. The last row weights **$284.27 Bull**, **$126.26 Base** and **$35.08 Bear** in today's dollars. Moving a quarter of the weight from Base to Bull adds $39.50 and moving another quarter to Bear costs $22.79. The upside matters more because the high paths earn enough to keep expanding.
+At 8% and 10% hurdles, the central SOTP is **$207.37** and **$148.87**, holding Waymo at 12%.
 
-**Sensitivity.** FY34 onward contributes $88.65 of the $103.91 core value. At 8% and 10% the SOTP is $139.61 and $106.06, holding Waymo at 12% and keeping the same investment policy. Revisit replacement costs and the flat-profit assumption if realized utilization or returns move materially.
+#### 2026-12-26 – Audit-corrected cash flows and equity value
 
-#### 2026-12-26 – Corrected cash flows and equity value
+**Decision.** At the same $289.20 snapshot, the audit-corrected five-year model gives **$226.16 canonical fair value** (and **$208.93** single-rate Direct Operating DCF at 8.38% WACC), **+1.39% mean-wealth CAGR** (`1.0714×` expected multiple) and **zero full and scaled Kelly**. The 12% hurdle buy price is **$175.82**. The Bear exit (`$86.79`) implies a **69.99% pre-dividend loss**, capping weight at **14.29%** under the 10% NAV loss budget (`17.15%` with tolerance). Keep the trim stance and loss-budget hold; no trade.
 
-**Decision.** At the same $289.20 snapshot, the five-year model gives **$142.97 fair value, −7.50% mean-wealth CAGR and zero full and scaled Kelly**. The hurdle value is $111.15. The downside exit implies an 83.63% price loss. Keep the research and loss-budget holds. The previous private review covered a different model. This correction uses the public assumptions below and reconstructs missing annual inputs. It does not inherit that review.
+**What the audit fixed.** Compared with the earlier December 26 drafts (`$167.25` initial draft, `$142.97` first correction), this revision fixes eight modeling defects directly in [scripts/analysis/goog_cash_flows.py](../../scripts/analysis/goog_cash_flows.py) and [scripts/analysis/goog_sotp.py](../../scripts/analysis/goog_sotp.py):
 
-**What changed.** The comparison starts at the actual merge base, `8ec4b671`. The $173.84 figure in the first draft was an intermediate calculation. It never represented the base branch. All rows use the same price, five years, 25/50/25 weights, 0.30% reinvested yield and 6.5% benchmark. The first three rows isolate the original draft's earnings and multiple changes. The remaining rows isolate this correction. Attribution depends on order.
+1. **Eliminated non-AI CapEx leakage:** Split `capex` into explicit hosted AI CapEx and non-AI CapEx (`$150B–$165B/yr` High, `$130B–$154B/yr` Build, `$110B–$148B/yr` Restraint, `$85B–$142B/yr` Erosion) instead of letting 64%–76% of exogenous CapEx surge to `$230B/yr` with no matching revenue build.
+2. **Aligned hosted GW cost with own TPU COGS and 20-year building reuse:** Replaced flat `$48B/GW` (which implied `$31.2B/GW` internal server cost forever versus `$20.16B→$15.84B/GW` external TPU pod COGS) with `0.72 × 1.15 × ($28B→$22B)` server/host/storage cost plus a `$14B/GW` 20-year building/power shell (`$37.18B→$32.22B/GW` greenfield). Retired 6-year fleets in FY32–33 reuse surviving 20-year shells at server-only replacement cost (`$19.0B→$18.2B/GW`).
+3. **Capped legacy D&A to Q3 10-Q Note 7 book value:** Replaced `LEGACY_DA = (41..10)` (`$231B` total FY26–33 D&A out of `$246.60B` YE25 Net PP&E, leaving `$15.6B` for `$157.33B` gross land, offices and buildings) with `(34.5, 31.0, 26.5, 21.5, 16.0, 10.5, 7.0)` (`$179B` total, leaving `$67.6B` NBV in 2033).
+4. **Restored `$11.283B` of 9M actual non-cash OCF addbacks:** Q3 10-Q 9M OCF (`$127.149B`) included `+$6.458B` non-equity deferred taxes and `+$4.825B` Other addbacks omitted from the simplified FY26 OCF bridge, cutting Q4 burn from `$29.531B` to `$18.248B` and lifting opening net cash from `−$9.316B` to `+$1.967B`. (Note 7 also shows unpaid accrued PP&E rose `+$12.52B` YTD; FY27 non-AI CapEx absorbs that cash timing.)
+5. **Replaced debt freeze and phantom equity subsidies with `1.0×` EBITDA bridge debt and self-consistent pricing:** Borrowing temporary bridge debt at 5.0% up to `1.0×` net debt/EBITDA (repaid first from surplus cash) avoids issuing `$150B` of permanent equity at `0.37×` EBITDA in High while eliminating the `+$42B` Bear (`$200` issue vs. `$35` intrinsic) and `+$25B` Base (`$275` issue) phantom subsidies. Whenever a stress exceeds bridge debt capacity, a fixed-point solver issues equity at `0.95 × PV_WACC(exit, t)`.
+6. **Aligned non-operating stakes and Waymo across SOTP and exits:** Credited `$50B` Anthropic cost basis (Q3 10-Q Note 3 `$48.595B` plus `$10B` Nov placement → `$164.66B` Anthropic + `$57.83B` SpaceX = `$222.48B` today), compounded public stakes at `6.5%` to FY31 in Bull/Base (`50%` impaired in Bear) to stop destroying `$4.64/sh` via a `0%` nominal freeze, stripped perpetual Other Bets losses out of post-FY31 operating perpetuity, and added standalone FY31 Waymo (`$85.56B` less `$2B` discounted remaining Bets; `50%` in Bear).
+7. **Grounded utilization, SBC scaling and Bear backstops:** Capped peak paid utilization at `85%` (down from `88%`), scaled replacement awards at `~9.5%` CAGR in High (`$36B→$60B`, aligned with Note 15 employee-comp scaling instead of `$85B`), smoothed the FY34–40 fade linearly to remove step cliffs, and added `$15B` of correlated credit/repurchase guarantee calls (`$7.5B` each in FY28–29) in Erosion per Note 10 and Anthropic Exhibit 10.11.
+8. **Exposed the two-rate discounting wedge:** Reported the single-rate `8.38%` Direct Operating DCF (`$208.93`) alongside the `6.5%` canonical value (`$226.16`).
 
-| Calculation                                                                        |  Fair value |
-| ---------------------------------------------------------------------------------- | ----------: |
-| Main before this PR, 8.05% CAGR and 6.91% scaled Kelly                             |     $310.84 |
-| Original draft earnings at main's 28/22/15× multiples                              |     $242.27 |
-| Original draft at its own exit multiples                                           |     $167.25 |
-| Rebuilt operating and funding paths with the draft's growth and returns, no stakes |     $154.27 |
-| Limit reinvestment to demonstrated returns, still excluding stakes                 |     $132.05 |
-| Add net Anthropic and SpaceX interests at exit                                     | **$142.97** |
+**Five paths.** Figures are FY31 USD billions except percentages and per-share values. Issuance is cumulative FY27–31; `Max ND/EB` is peak FY27–31 net debt to EBITDA. Return measures the FY26–33 increase in Core after-tax operating profit divided by FY27–33 net investment. Run `venv/bin/python -m scripts.analysis.goog_cash_flows` to reproduce every parameter.
 
-**Five paths.** Figures are FY31 USD billions except percentages and per-share values. Issuance is cumulative FY27–31. Return measures the FY26–33 increase in after-tax operating profit divided by FY27–33 net investment. Exit is the FY31 ex-dividend share price. The [annual model](../../scripts/analysis/goog_cash_flows.py) contains each year's inputs. Run `venv/bin/python -m scripts.analysis.goog_cash_flows` to reproduce the scenario parameters. Run `venv/bin/python -m scripts.analysis.belief_gap --ticker GOOG --price 289.20` on this revision to check the dashboard return and Kelly. The prior high-path capacity and system pricing assumptions are retained.
+| Path      | Weight | Cloud services | Systems | Paid hours | Capex |    D&A |   ΔWC |    FCF | Issuance | Max ND/EB |   EPS |  Return |   Exit | Direct DCF (8.38%) |
+| --------- | -----: | -------------: | ------: | ---------: | ----: | -----: | ----: | -----: | -------: | --------: | ----: | ------: | -----: | -----------------: |
+| Hosted    |    15% |          521.9 |    60.0 |      85.0% |   238 | 152.78 | 13.01 | 278.67 |     0.00 |     0.38× | 26.31 |  27.71% | 580.61 |             392.94 |
+| Systems   |    10% |          495.3 |   120.0 |      85.0% |   238 | 152.78 | 13.61 | 275.63 |     0.00 |     0.39× | 26.11 |  26.73% | 572.24 |             387.29 |
+| Build     |    30% |          292.3 |    60.0 |      58.9% |   175 | 131.14 |  7.70 | 181.67 |     0.00 |     0.24× | 15.08 |  11.80% | 279.18 |             191.71 |
+| Restraint |    20% |          235.3 |    52.5 |      49.1% |   138 | 115.09 |  7.96 | 185.30 |     0.00 |     0.16× | 14.35 |  12.92% | 277.43 |             191.13 |
+| Erosion   |    25% |          160.9 |    28.8 |      39.5% |   100 | 105.09 |  5.16 | 102.26 |     0.00 |     0.30× |  5.29 | −24.63% |  86.79 |              62.09 |
 
-| Path      | Weight | Cloud services | Systems | Paid hours | Capex |    D&A |   ΔWC |    FCF | Issuance |   EPS |  Return |   Exit |
-| --------- | -----: | -------------: | ------: | ---------: | ----: | -----: | ----: | -----: | -------: | ----: | ------: | -----: |
-| Hosted    |    15% |          508.6 |    60.0 |      88.0% |   360 | 193.25 | 13.01 | 173.93 |   150.14 | 21.99 |  13.83% | 388.62 |
-| Systems   |    10% |          482.9 |   120.0 |      88.0% |   360 | 193.25 | 13.61 | 171.42 |   152.09 | 21.83 |  13.35% | 376.27 |
-| Build     |    30% |          292.3 |    60.0 |      61.6% |   255 | 169.15 |  7.70 | 113.32 |   107.44 | 11.92 |   3.51% | 159.40 |
-| Restraint |    20% |          235.3 |    52.5 |      50.9% |   170 | 140.08 |  7.96 | 163.53 |     0.00 | 12.43 |   6.76% | 186.94 |
-| Erosion   |    25% |          160.9 |    28.8 |      42.5% |   125 | 131.27 |  5.16 |  84.00 |    52.40 |  3.40 | −25.30% |  47.35 |
+**Sensitivities.** Varying only the perpetual terminal discount rate to `7.38%`, `8.38%` and `9.38%` gives canonical five-year fair values of **$252.94, $226.16 and $207.43**. Crediting 100% Bear recovery on stakes and Waymo gives **$228.46**; stripping public equity stakes entirely gives **$210.69**.
 
-**Why cash changes.** The [Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) identifies six-year equipment lives, a longer facility life, inventory before shipment and near-term rental expense. Management does not disclose product margins or billed hours. The following estimates test the economics of the prior demand paths.
+**Checkpoints.** FY27 operational tests remain unchanged: Hosted clears `>= 85%` paid hours and `>= $4.50/hr` realized yield (`15%`); Systems clears `>= $75B` transferred TPU revenue (`10%`) and the `>= $200B` Cloud / `>= $275B` CapEx scale check (`10%`). Registered predictions `goog-fcf-fy29` (`0.55`) and `goog-util-cash-31` (`0.45`) keep their original probabilities unmodified for calibration scoring, with notes recording that corrected CapEx lifts FY29/FY31 FCF across the four non-erosion paths.
 
-- Allocate 36% of prior capital spending to hosted AI in both high paths, 28% in Build, 24% in Restraint and 18% in Erosion. Use the same $48B/GW and rental schedule below. Cap paid hours at available capacity times 86%, 87.5%, then 88%. Apply 108%, 100%, 95%, 95% and 80% of the annual yield schedule respectively. For the two central paths, split previously forecast Cloud sales into other services, estimated transfers and residual hosted demand. Freeze that demand before testing price or volume. By FY31 this gives $135B of other services in both and $157.31B and $100.29B of hosted demand. These inputs are conditional on earlier forecasts.
-- At normal loading, service contribution before depreciation rises from 46% to 56% including rentals and awards. For each dollar lost to idle capacity assume $0.20 of avoided variable costs. A price cut at unchanged volume saves nothing. Non-Cloud Services contributes 46–48% in the high paths, 46% centrally and 44% under erosion. In erosion Search loses 4% annually, other Cloud services grow 8%, and cash capex falls from $240B in FY27 to $125B in FY31. These are stress judgments.
-- Charge 72% product cost plus 8% direct expense on systems transferred. Fund 45 days of product sales and 45 net days of forward product cost, holding cost flat after FY33. Add the change to other working capital uses. Sold systems never enter hosted hours, PP&E or depreciation. Cash investment in the group's fleet depreciates starting the next year with half charges at both ends of the six- and twenty-year lives. Build and Restraint both record $53.58B D&A in FY27. The FY31 saving under Restraint becomes $29.07B, down from $40.71B.
-- Start every path with −$9.32B net cash after the November investment and preferred reserve. Use 20% tax, 3.2% cash yield and 4.6% on $141.118B debt. Pay the cash equivalent of recurring awards once and grow $0.88 dividends 4% a year, flat in Erosion. Raise equity at $325 in the high paths, $275 centrally and $200 in Erosion to maintain $35B closing cash. These are assumed placement prices. Interim funding must be arranged before the trough. Only Restraint repurchases shares, spending $12.00B, $49.68B and $7.82B in FY30–32 at $250 under the previous limits.
-- At FY31 add net cash less one $20B operating reserve and the two restricted investments from the SOTP below. Hold the $211.98B after-tax, block-discounted value flat in nominal dollars. In Erosion use the SOTP's half-value stress because a compute bust can impair the equity portfolio too. No sale proceeds enter funding. No marks enter EPS. At full recovery in all five paths fair value is $144.53. Waymo and the other consolidated businesses remain in operations.
-
-**After commissioning.** Discount FY32–40 operating cash at 8.38% back to FY31. During FY32–33 deduct capex less depreciation plus working capital from after-tax EBIT. Normalize FY26 EBIT to the same 20% tax for the return comparison. The return proxy includes Search and infrastructure still under construction, so it can understate future productivity and cannot establish standalone TPU returns.
-
-In FY34–36 and FY37–40 the high paths reinvest 40% and 34.375% of profit. Limit returns to the lower of the previous stage assumptions and each path's measured return. The same limit applies to the 14% terminal return supporting 3% growth. Where the measured return falls below 8.38%, assume replacement capex equals depreciation, flat working capital and no nominal profit growth after FY33. This values expansion at zero incremental franchise value. Neither central path demonstrated the 17% return previously assumed. A later recovery from underutilization is the main upside risk. Restoring all prior growth and returns with revised operating paths and stakes gives **$165.18**.
-
-Cash after FY40 supplies **56.5%** of weighted value, down from 69.9%. Varying only the perpetual discount rate to 7.38%, 8.38% and 9.38% gives **$158.35, $142.97 and $131.96**. These sensitivities hold interim discount factors and the investment policy fixed. The refreshed SOTP above replaces the earlier $132.58 estimate and receives no extra weight.
-
-**Checks.** Test FY27 hosted demand against at least 85% paid hours and $4.50 realized per paid equivalent chip-hour (15%). Test transferred systems separately against $75B revenue (10%). Leave either unresolved if management does not disclose enough to measure it. Hosted clears its own test with $196.05B combined Cloud sales. Systems clears the old $200B sales and $275B capex thresholds with $235.35B of sales, and still clears them at $221.28B after ten points less utilization and a 10% price cut. That threshold measures scale alone. The FY31 $160B FCF test also admits Restraint.
-
-The first two years of Base EPS grow 0.72% annually on the smoothed path. Operational FY27 EPS is about $11.44 versus vendor $15.47 on an uncertain basis. The FY27 demand and spending assumptions already produce $53.58B depreciation and idle capacity. Compare Base's later 2.09% growth and 14.06× multiple with VT's 4.92% and 18.36× and ANET's 16.95% and 27.64×. The Bull and Base multiples fall below historical P25 because exit value charges replacement and dilution. The trailing cash conversion screen also penalizes the build period. Do not apply it again. A five-year exit leaves later replacement economics inside discounted cash flows. Revisit the low growth assumption if billed hours or contribution margins materially exceed the path.
+Base EPS grows 4.75% annually through FY28 and 6.28% in FY29–31 (`$14.79` FY31 EPS, `18.83×` exit P/E — above historical P25 `18.72×`). Bull reaches `$26.23` EPS at `22.01×` exit P/E. Despite the upward fair-value revision from `$142.97` to `$226.16` (and `$208.93` Direct WACC DCF), `$289.20` remains `OVERVALUED` relative to both the 6.5% benchmark and 12% hurdle with zero scaled Kelly and an active loss-budget breach.
 
 #### 2026-12-26 – Hosted compute and delivered TPU systems (superseded draft)
 
@@ -731,6 +715,7 @@ The tests leave Bear unchanged. Treating $15.47 as today's earnings and applying
 
     - **Street FY2027E Steel-Man:** Street's `$639.0B` (`+27.9%`) FY27E revenue is credibly explained by `Services +10–11%` (`~$422B`) + `Cloud +85%` (`~$211B`, supported by `>$308B` 24-month RPO). However, Street's `$15.47` FY27E EPS (`~30%` net margin / `~36.5%` OPM) appears aggressive vs Q3'26 `31.8%` OPM and rising depreciation on `$145.3B` assets not yet in service; our clean-sheet Base reaches `$15.38` in Year 2 (`FY2028`) and `$20.47` in Year 5 (`FY2031`).
     - **Post-rebuild valuation & SOTP (`$285.80` static_fund_data):** Zone **`FAIR`**, **`E[CAGR] = 9.20%`** (`Geo 7.05%`, up from `7.95%`), `V_buy = $221.88`, `V_fair = $367.11` (up from `$327.15`), `expectedMultiple = 2.4106`, `fullKelly = 26.28%`, **`0.35×K = 9.2%`** (up from `6.6%`; `Δ +9.0%` vs `18.2%` held; `Prior Sensitivity 7.1%–11.8%` / `scaledK 1.8%–18.3%` [FRAGILE]; `AI Capex` cluster `56.0%`). Read-only SOTP `--price` counterfactuals: 21% full-value tax (`$271.39`) → **`9.77%` / `10.8%` `0.35×K`**; actual `$27.833B` DTL (`$269.81`) → **`9.83%` / `11.0%` `0.35×K`**. `parameter_proposals` now reports `driver_reconciled_fade` (`Drift: none`). (Note: `belief_gap`'s `DRIVER_SCENARIO_DRIFT` compares 10y terminal EPS `$32.97` to 5y driver EPS `$20.47`; horizon-aligned `verify_thesis` `DRIVER_EPS_DRIFT` is `0.0%`.)
+
 - Impact on scenarios and valuation:
     - Re-anchored **Base `nearTermCagr` `0.1506 → 0.20`** (`epsCagr 0.10` unchanged) and **Bull `nearTermCagr` `0.1906 → 0.26` / `epsCagr 0.14 → 0.15`**. Bear (`0.0128`, `σ 0.024`, `15x`), probs (`0.20 / 0.55 / 0.25`), exit P/Es (`25x / 20x / 15x`), `overrides.eps` (`$10.68`), `thesis_intact_probability` (`0.85`), and human-owned `maxWeight` (`0.25`) unchanged.
 - Action & predictions:
