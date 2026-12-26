@@ -207,45 +207,189 @@ def test_cluster_counts_known_owners_once_across_name_changes() -> None:
     assert not summary["clusterBuySignal"]
 
 
-def test_duplicate_accessions_are_fetched_once(tmp_path, monkeypatch):
-    import asyncio
+def _index(forms):
+    return dict(
+        form=forms,
+        filingDate=["2026-12-02"] * len(forms),
+        accessionNumber=[f"0001-{i:06d}" for i in range(len(forms))],
+        primaryDocument=[f"xslF345X05/entry{i}.xml" for i in range(len(forms))],
+    )
 
-    calls = []
 
+@pytest.fixture
+def submissions(monkeypatch, tmp_path):
     class Download:
-        def __init__(self, workspace):
-            pass
+        def __init__(self):
+            self.index = {"recent": _index(["4"]), "files": []}
+            self.history = {}
+            self.requests = []
+            self.broken = None
+            self.closed = False
 
         def normalize_ticker(self, ticker):
             return ticker
 
         async def resolve_company(self, ticker):
-            return 1, "A", "0000000001"
+            return 1, "Sample", "0000000001"
 
         async def fetch_submissions(self, cik):
-            return {
-                "filings": {
-                    "recent": dict(
-                        form=["4"] * 2,
-                        filingDate=["2026-12-02"] * 2,
-                        accessionNumber=["00001-01", "0000101"],
-                        primaryDocument=["a.xml"] * 2,
-                    )
-                }
-            }
+            return {"filings": self.index}
+
+        async def fetch_json(self, url):
+            assert url == "https://data.sec.gov/submissions/CIK0000000001-submissions-001.json"
+            return self.history
 
         async def fetch_file_bytes(self, url):
-            calls.append(url)
-            return _sample_form4_xml("A", [("2026-12-01", "P", 1, 15)]).encode()
+            i = int(url.split("entry")[-1].split(".")[0])
+            assert url == f"https://www.sec.gov/Archives/edgar/data/1/0001{i:06d}/entry{i}.xml"
+            self.requests.append(i)
+            if i == self.broken:
+                raise OSError("Interrupted window")
+            if i < len(self.index["recent"]["form"]) and self.index["recent"]["form"][i] == "144":
+                return (
+                    b"<edgarSubmission><formData><securitiesInformation>"
+                    b"<noOfUnitsSold>3</noOfUnitsSold>"
+                    b"</securitiesInformation></formData></edgarSubmission>"
+                )
+            return _sample_form4_xml(str(i), [("2026-12-01", "P", 2, 15)]).encode()
 
         async def close(self):
-            pass
+            self.closed = True
 
-    monkeypatch.setattr(insider_activity, "SecDownloader", Download)
-    monkeypatch.setattr(insider_activity, "_MAX_FORM4_FETCH", 1)
-    txs, _ = asyncio.run(
-        insider_activity._fetch_recent_insider_filings(
-            "AAA", tmp_path, days=365, as_of=date(2026, 12, 10)
-        )
-    )
-    assert len(txs) == len(calls) == 1
+        def scan(self):
+            return insider_activity.fetch_insider_activity(
+                "ABC", workspace=tmp_path, as_of=date(2026, 12, 10)
+            )
+
+    client = Download()
+    monkeypatch.setattr(insider_activity, "SecDownloader", lambda _: client)
+    monkeypatch.setenv(SEC_USER_AGENT_ENV, "fixture")
+    return client
+
+
+@pytest.mark.parametrize("trades,notices", [(25, 15), (26, 0), (0, 16), (322, 69)])
+def test_complete_window_includes_high_volume_issuers(submissions, trades, notices):
+    submissions.index["recent"] = _index(["4"] * trades + ["144"] * notices)
+    result = submissions.scan()
+    assert result and result["complete"] and submissions.closed
+    assert submissions.requests == list(range(trades + notices))
+    assert result["buys365d"] == result["buys90d"] == trades
+    assert result["netShares365d"] == 2 * trades
+    assert result["form144Count365d"] == notices
+    assert result["form144Shares365d"] == 3 * notices
+
+
+@pytest.mark.parametrize("failure", [None, 41])
+def test_guarded_report_requires_the_last_filing(submissions, failure):
+    from scripts.analysis import risk_alerts, valuation_freshness
+
+    submissions.index["recent"] = _index(["4"] * 26 + ["144"] * 16)
+    submissions.broken = failure
+    day = date(2026, 12, 10)
+    cfg = {
+        "symbol": "ABC",
+        "market": {"insiderActivity": {"clusterBuySignal": True}},
+        "refresh": {"issues": ["other review"], "lastSuccess": {}, "observedAt": day.isoformat()},
+    }
+    summary = submissions.scan()
+    assert submissions.closed and submissions.requests[-1] == 41
+    if summary:
+        cfg["market"]["insiderActivity"] = summary
+    valuation_freshness.filings(cfg, None, summary, day)
+    alerts = risk_alerts.review_alerts({"ABC": cfg}, {})
+    body = risk_alerts.render_issue_body(alerts, day.isoformat())
+    assert "INPUT_REVIEW:ABC" in body and "other review" in body
+    assert ("insider coverage incomplete" in body) == (failure is not None)
+    assert ("insiderActivity" in cfg["market"]) == (failure is None)
+    assert ("insiderActivity" in cfg["refresh"]["lastSuccess"]) == (failure is None)
+
+
+def _archive():
+    return {
+        "name": "CIK0000000001-submissions-001.json",
+        "filingFrom": "2025-12-08",
+        "filingTo": "2026-12-02",
+        "filingCount": 3,
+    }
+
+
+def test_history_covers_inclusive_cutoff_and_deduplicates_across_pages(submissions):
+    submissions.index["files"] = [
+        dict(_archive(), name="old.json", filingTo="2025-12-09"),
+        _archive(),
+    ]
+    submissions.index["recent"] = _index(["4", "8-K", "4"])
+    submissions.index["recent"]["filingDate"][2] = "2026-12-11"
+    submissions.history = _index(["4"] * 3)
+    submissions.history["accessionNumber"][0] = "0001000000"
+    submissions.history["filingDate"] = ["2026-12-02", "2025-12-10", "2025-12-09"]
+    result = submissions.scan()
+    assert result and result["complete"] and result["buys365d"] == 2
+    assert submissions.requests == [0, 1]
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"name": "../outside.json"},
+        {"name": "CIK0000000002-submissions-001.json"},
+        {"filingCount": 4},
+        {"filingTo": "undated"},
+    ],
+)
+def test_invalid_archive_keeps_coverage_incomplete(submissions, invalid):
+    submissions.index["files"] = [dict(_archive(), **invalid)]
+    submissions.history = _index(["4"] * 3)
+    assert submissions.scan() is None and submissions.closed
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("accessionNumber", ""),
+        ("primaryDocument", "bad/../../file.xml"),
+        ("filingDate", "undated"),
+        ("form", None),
+    ],
+)
+def test_unusable_metadata_cannot_hide_a_missing_filing(submissions, field, value):
+    submissions.index["recent"][field][0] = value
+    assert submissions.scan() is None and not submissions.requests
+
+
+@pytest.mark.parametrize(
+    "form,content",
+    [
+        ("4", b""),
+        ("4", b"<html/>"),
+        ("144", b"<ownershipDocument/>"),
+        ("144", b"<edgarSubmission/>"),
+    ],
+)
+def test_wrong_document_is_not_empty_coverage(submissions, form, content):
+    submissions.index["recent"] = _index([form])
+
+    async def unavailable(url):
+        return content
+
+    submissions.fetch_file_bytes = unavailable
+    assert submissions.scan() is None and submissions.closed
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_duplicate_accessions_are_fetched_once_or_rejected(submissions, conflict):
+    page = _index(["4", "4"])
+    page["accessionNumber"][1] = page["accessionNumber"][0].replace("-", "")
+    if not conflict:
+        page["primaryDocument"][1] = page["primaryDocument"][0]
+    submissions.index["recent"] = page
+    result = submissions.scan()
+    if conflict:
+        assert result is None and not submissions.requests
+    else:
+        assert result and result["buys365d"] == 1 and submissions.requests == [0]
+
+
+def test_reversed_filing_interval_fails_closed(submissions):
+    submissions.index["files"] = [dict(_archive(), filingFrom="2026-12-03")]
+    assert submissions.scan() is None and not submissions.requests
