@@ -739,7 +739,7 @@ export function computeMetrics(config) {
         return buildEmptyMetrics(baseMeta, []);
     }
 
-    if ('eventForecast' in config) {
+    if ('eventForecast' in config || refresh.eventHold) {
         const view = eventView(config, activeScenarios, baseMeta);
         if (!view) {
             return { ...buildEmptyMetrics(baseMeta, []), eventHold: 'Event forecast unavailable' };
