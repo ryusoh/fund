@@ -221,11 +221,11 @@ def _assert_config_parity(cfg: dict[str, Any], js_out: dict[str, Any]) -> None:
     _assert_parity(py_kelly["scaledKelly"], js_out["scaledKelly"], f"{sym}.scaledKelly")
 
     metrics = sync_configs._compute_scenario_metrics(py_cfg)
-    # BRB is computed from raw outcomes below. Respect the same publication
-    # holds as the derived returns and sizing before comparing to the dashboard.
+    # The raw scenario helper bypasses the publication gates in recompute_derived.
     if (
         metrics is None
-        or py_derived["expectedMultiple"] is None
+        or py_cfg.get("refresh", {}).get("eventHold")
+        or not valuation_freshness.permitted(py_cfg, "valuation")
         or not valuation_freshness.permitted(py_cfg, "sizing")
     ):
         py_brb = None

@@ -26,7 +26,12 @@ from scripts.analysis.calibration_report import build_calibration_report
 from scripts.analysis.investment_lessons import DEFAULT_LESSONS_PATH, load_lessons
 from scripts.analysis.parameter_proposals import propose_ticker_parameters
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
-from scripts.analysis.risk_alerts import SEVERITY_RANK, diff_alerts, evaluate_all_alerts
+from scripts.analysis.risk_alerts import (
+    SEVERITY_RANK,
+    diff_alerts,
+    evaluate_all_alerts,
+    reference_status,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -59,34 +64,83 @@ def extract_triage_triggers(alerts: list[dict[str, Any]]) -> dict[str, list[dict
 
 _TASK_KIND = {
     "GATE1": "human_review",
+    "CAP_BREACH": "human_review",
+    "CAP_POLICY_DRIFT": "human_review",
+    "INPUT_REVIEW": "input_review",
+    "STALE_MARK": "input_review",
     "FILING": "source_review",
     "PRED_OVERDUE": "adjudication",
     "ZONE": "gap_diagnosis",
+    "REFERENCE": "reference_review",
+    "PRICE_SHOCK": "gap_diagnosis",
+    "REVIEW_DUE": "source_review",
+    "INSIDER_CLUSTER": "insider_review",
+    "MACRO_STATE_PROB_DRIFT": "macro_review",
+    "EDGAR_OUTAGE": "pipeline_review",
+    "DATA_STALE": "pipeline_review",
 }
 _ALERTS_PATH = "data/analysis/alerts.json"
+_MACRO = "MACRO_STATE_PROB_DRIFT"
+
+
+def _scope(alert: dict[str, Any]) -> str:
+    aid = str(alert["id"])
+    prefix, _, suffix = aid.partition(":")
+    if prefix == _MACRO:
+        return "macro/" + suffix.rsplit("_", 1)[0]
+    if prefix in ("CAP_BREACH", "CAP_POLICY_DRIFT"):
+        return "risk/" + suffix
+    if prefix == "INSIDER_CLUSTER":
+        return "insider/" + suffix
+    if prefix in ("DATA_STALE", "EDGAR_OUTAGE"):
+        return "pipeline/" + aid
+    if prefix in _TASK_KIND:
+        return "issuer/" + str(alert["ticker"])
+    return "review/" + aid
 
 
 def research_tasks(
     before: list[dict[str, Any]], after: list[dict[str, Any]], commit: str
 ) -> list[dict[str, Any]]:
-    """Group new and escalated research signals by ticker in a single revision."""
+    """Route private investigations independently of public triage comments."""
     transitions = diff_alerts(before, after)
-    groups = extract_triage_triggers(transitions["new"] + transitions["escalated"])
+    prior = {a["id"]: a for a in before}
+    changed = transitions["new"] + transitions["escalated"]
+    for alert in transitions["unchanged"]:
+        old = prior[alert["id"]]
+        if alert["id"].startswith("REFERENCE:") and alert.get("referenceStatus") != old.get(
+            "referenceStatus"
+        ):
+            changed.append(alert)
+        elif alert["id"].startswith(("INPUT_REVIEW:", "MACRO_STATE_PROB_DRIFT:")) and alert.get(
+            "detail"
+        ) != old.get("detail"):
+            changed.append(alert)
+    groups: dict[str, dict[str, Any]] = {}
+    for alert in changed:
+        groups.setdefault(_scope(alert), {})[alert["id"]] = alert
+
+    priority = {name: i for i, name in enumerate(_TASK_KIND)}
     tasks = []
-    priority = list(_TASK_KIND)
-    for ticker, alerts in groups.items():
+    for scope, group in sorted(groups.items()):
         ids = sorted(
-            {a["id"] for a in alerts},
-            key=lambda aid: (priority.index(aid.partition(":")[0]), aid),
+            group, key=lambda aid: (priority.get(aid.partition(":")[0], len(priority)), aid)
         )
-        tasks.append(
-            dict(
-                commit=commit,
-                ticker=ticker,
-                alertIds=ids,
-                kind=_TASK_KIND[ids[0].partition(":")[0]],
-            )
+        first = ids[0]
+        kind = _TASK_KIND.get(first.partition(":")[0], "manual_triage")
+        task = dict(
+            commit=commit, scope=scope, ticker=group[first].get("ticker"), alertIds=ids, kind=kind
         )
+        statuses = {
+            aid: group[aid]["referenceStatus"]
+            for aid in ids
+            if aid.startswith("REFERENCE:") and "referenceStatus" in group[aid]
+        }
+        if statuses:
+            task["references"] = statuses
+        if any(a["severity"] == "CRITICAL" for a in group.values()):
+            task["urgent"] = True
+        tasks.append(task)
     return tasks
 
 
@@ -112,18 +166,38 @@ def _valid_trigger(aid: str, ticker: Any, symbols: set[str]) -> bool:
         return False
     prefix, _, suffix = aid.partition(":")
     if prefix not in _TASK_KIND:
-        return True
+        return ticker is None or (isinstance(ticker, str) and ticker in symbols)
     if any(not part.strip() for part in suffix.split(":")):
         return False
+    if prefix == _MACRO:
+        return ticker is None and bool(re.fullmatch(r"[a-z0-9]+(?:_[a-z0-9]+)+", suffix))
+    if prefix == "DATA_STALE" or aid == "EDGAR_OUTAGE:SYSTEMIC":
+        return ticker is None
     if not isinstance(ticker, str) or ticker not in symbols:
         return False
-    if prefix == "GATE1":
-        return suffix == ticker
-    if prefix == "FILING":
+    if prefix in ("FILING", "REFERENCE"):
         return suffix.startswith(ticker + ":")
     if prefix == "ZONE":
         return suffix in (ticker + zone for zone in TRIAGE_ZONE_SUFFIXES)
-    return True
+    return prefix == "PRED_OVERDUE" or suffix == ticker
+
+
+def _reference_context(commit: str, alerts: list[dict[str, Any]]) -> None:
+    refs = [a for a in alerts if a["id"].startswith("REFERENCE:")]
+    if not refs:
+        return
+    day = json.loads(_git("show", f"{commit}:{_ALERTS_PATH}")).get("asOf")
+    if not isinstance(day, str):
+        raise ValueError(f"Missing reference date at {commit}")
+    configs = {
+        sym: json.loads(_git("show", f"{commit}:data/analysis/{sym}.json"))
+        for sym in {a["ticker"] for a in refs}
+    }
+    for item in refs:
+        config = configs[item["ticker"]]
+        if not isinstance(config, dict) or config.get("symbol") != item["ticker"]:
+            raise ValueError(f"Invalid reference issuer at {commit}")
+        item["referenceStatus"] = reference_status(config, day, item["id"].split(":", 2)[2])
 
 
 def _snapshot(commit: str) -> list[dict[str, Any]]:
@@ -151,13 +225,22 @@ def _snapshot(commit: str) -> list[dict[str, Any]]:
         ):
             raise ValueError(f"Invalid alert at {commit}")
         seen.add(aid)
+        alert.pop("referenceStatus", None)
     return alerts
 
 
-def research_history(since: str) -> dict[str, Any]:
+def _observation(commit: str) -> list[dict[str, Any]]:
+    alerts = _snapshot(commit)
+    _reference_context(commit, alerts)
+    return alerts
+
+
+def research_history(since: str, *, backfill: bool = False) -> dict[str, Any]:
     """Read first-parent alert transitions through a pinned HEAD without live data."""
     if not re.fullmatch(r"[0-9a-fA-F]{4,64}", since):
         raise ValueError("Supply a commit SHA for --changes-since")
+    if _git("rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("Research replay requires complete Git history")
     head = _git("rev-parse", "--verify", "HEAD^{commit}")
     base = _git("rev-parse", "--verify", "--end-of-options", f"{since}^{{commit}}")
     if (
@@ -165,14 +248,18 @@ def research_history(since: str) -> dict[str, Any]:
         or base not in _git("rev-list", "--first-parent", head).splitlines()
     ):
         raise ValueError("Cursor is not on the first-parent history of HEAD")
-    before = _snapshot(base)
+    # Ticker inputs can change between publications. Use the producing revision.
+    origin = _git("log", "-1", "--first-parent", "--format=%H", base, "--", _ALERTS_PATH)
+    if base != origin:
+        _snapshot(base)
+    before = _observation(origin)
     revisions = _git(
         "rev-list", "--first-parent", "--reverse", f"{base}..{head}", "--", _ALERTS_PATH
     )
-    tasks = []
+    tasks = research_tasks([], before, origin) if backfill else []
     last_checked = base
     for commit in revisions.splitlines():
-        after = _snapshot(commit)
+        after = _observation(commit)
         tasks.extend(research_tasks(before, after, commit))
         before = after
         last_checked = commit
@@ -182,7 +269,13 @@ def research_history(since: str) -> dict[str, Any]:
     return {"base": base, "head": head, "tasks": tasks}
 
 
-def capture_inbox(journal: Path, initial: str | None = None) -> list[dict[str, Any]]:
+def capture_inbox(
+    journal: Path,
+    initial: str | None = None,
+    *,
+    backfill: bool = False,
+    expected_head: str | None = None,
+) -> list[dict[str, Any]]:
     """Atomically capture transitions and return unfinished items oldest first."""
     with closing(sqlite3.connect(journal)) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -190,33 +283,47 @@ def capture_inbox(journal: Path, initial: str | None = None) -> list[dict[str, A
             "CREATE TABLE IF NOT EXISTS cursor (id INTEGER PRIMARY KEY, revision TEXT NOT NULL)"
         )
         db.execute(
-            "CREATE TABLE IF NOT EXISTS tasks (revision TEXT, ticker TEXT, payload TEXT, done INTEGER DEFAULT 0, PRIMARY KEY (revision,ticker))"
+            "CREATE TABLE IF NOT EXISTS tasks (revision TEXT, scope TEXT, payload TEXT, done INTEGER DEFAULT 0, PRIMARY KEY (revision,scope))"
         )
+        if "ticker" in {col[1] for col in db.execute("PRAGMA table_info(tasks)")}:
+            db.execute("ALTER TABLE tasks RENAME COLUMN ticker TO scope")
+            db.execute("UPDATE tasks SET scope = 'issuer/' || scope")
         row = db.execute("SELECT revision FROM cursor WHERE id=1").fetchone()
         start = row[0] if row else initial
         if not start:
             raise ValueError("An explicit initial commit is required for a new inbox")
-        history = research_history(start)
+        db.execute("CREATE TABLE IF NOT EXISTS imports (name TEXT PRIMARY KEY)")
+        seed = (
+            backfill and db.execute("INSERT OR IGNORE INTO imports VALUES ('active')").rowcount == 1
+        )
+        history = research_history(start, backfill=seed)
+        if expected_head and expected_head != history["head"]:
+            raise ValueError("Checkout moved during capture")
         for task in history["tasks"]:
+            key = task["commit"], task["scope"]
+            existing = db.execute(
+                "SELECT payload FROM tasks WHERE revision=? AND scope=?", key
+            ).fetchone()
+            if existing:
+                old = json.loads(existing[0])
+                if set(task["alertIds"]).issubset(old["alertIds"]):
+                    continue
+                # An existing assignment at the import revision may only cover a zone.
+                task["alertIds"] = sorted(set(old["alertIds"]) | set(task["alertIds"]))
+                task["previous"] = old
+                if old.get("pr"):
+                    task["pr"] = old["pr"]
             db.execute(
-                "INSERT INTO tasks (revision,ticker,payload) VALUES (?,?,?) ON CONFLICT(revision,ticker) DO NOTHING",
-                (task["commit"], task["ticker"], json.dumps(task)),
+                "INSERT OR REPLACE INTO tasks (revision,scope,payload) VALUES (?,?,?)",
+                (*key, json.dumps(task)),
             )
         db.execute("INSERT OR REPLACE INTO cursor VALUES (1,?)", (history["head"],))
-        return [
-            json.loads(r[0])
-            for r in db.execute("SELECT payload FROM tasks WHERE done=0 ORDER BY rowid")
-        ]
-
-
-def finish_research(journal: Path, commit: str, ticker: str) -> None:
-    """Acknowledge one completed assignment without consuming other pending work."""
-    with closing(sqlite3.connect(journal)) as db, db:
-        changed = db.execute(
-            "UPDATE tasks SET done=1 WHERE revision=? AND ticker=?", (commit, ticker)
-        )
-        if not changed.rowcount:
-            raise ValueError("Unknown research assignment")
+        pending = []
+        for (payload,) in db.execute("SELECT payload FROM tasks WHERE done=0 ORDER BY rowid"):
+            task = json.loads(payload)
+            task.setdefault("scope", "issuer/" + str(task["ticker"]))
+            pending.append(task)
+        return pending
 
 
 def _maybe_ingest_filings(ticker: str, enabled: bool) -> str:
@@ -559,6 +666,9 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="SHA",
         help="Replay committed alert transitions as JSON without live inputs.",
     )
+    parser.add_argument(
+        "--backfill", action="store_true", help="Include the initial active backlog in replay."
+    )
     parser.add_argument("--ticker", type=str, default=None)
     parser.add_argument("--from-alerts-state", type=Path, default=None)
     parser.add_argument("--active-alerts", action="store_true")
@@ -575,6 +685,9 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for event-driven pre-research triage briefs."""
     args = _build_parser().parse_args(argv)
+    if args.backfill and args.changes_since is None:
+        print("Error: --backfill requires --changes-since", file=sys.stderr)
+        return 2
     if args.changes_since is not None:
         try:
             if (
@@ -589,7 +702,7 @@ def main(argv: list[str] | None = None) -> int:
                 or args.lessons_path != DEFAULT_LESSONS_PATH
             ):
                 raise ValueError("--changes-since accepts only --json")
-            result = research_history(args.changes_since)
+            result = research_history(args.changes_since, backfill=args.backfill)
         except ValueError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 2

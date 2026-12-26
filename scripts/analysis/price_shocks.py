@@ -24,7 +24,11 @@ def load_price_series(path: Path) -> tuple[str, list[tuple[str, float]]]:
     if not path.is_file():
         raise FileNotFoundError(f"History file not found: {path}")
 
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    return parse_price_series(json.loads(path.read_text(encoding="utf-8")), path)
+
+
+def parse_price_series(raw: Any, path: Path) -> tuple[str, list[tuple[str, float]]]:
+    """Parse a working-tree file or its decoded historical Git blob identically."""
     if not isinstance(raw, dict):
         raise ValueError(f"Invalid history payload in {path}: expected JSON object")
 

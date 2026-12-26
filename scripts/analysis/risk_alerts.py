@@ -43,6 +43,7 @@ from scripts.analysis.monitor_report import (
 )
 from scripts.analysis.prediction_sweeper import scan_predictions
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
+from scripts.analysis.valuation_consensus import number
 from scripts.analysis.valuation_freshness import permitted, recent
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -277,15 +278,16 @@ def evaluate_cap_policy_alerts(
             bear_dd = _compute_bear_drawdown(cfg)
             if bear_dd is not None and bear_dd > 0.0:
                 nav_hit = w_max * bear_dd
-                if nav_hit > max_nav_loss + loss_tol + 1e-6:
+                limit = max_nav_loss + loss_tol
+                if nav_hit > limit + 1e-6:
                     reasons.append(
-                        f"bear NAV hit {nav_hit:.1%} ({w_max:.0%} x -{bear_dd:.0%}) "
-                        f"> {max_nav_loss:.0%}+{loss_tol:.0%}"
+                        f"bear NAV hit {nav_hit:.4%} ({w_max:.2%} x -{bear_dd:.4%}) "
+                        f"> {limit:.4%} by {(nav_hit - limit) * 10000:.2f} bp"
                     )
                     current = _to_finite(report.get("currentWeight"))
                     if current is not None and current >= 0:
                         reasons.append(
-                            f"at current weight {current:.1%}, bear NAV hit {current * bear_dd:.1%}"
+                            f"at current weight {current:.4%}, bear NAV hit {current * bear_dd:.4%}"
                         )
         if reasons:
             alerts.append(
@@ -1038,6 +1040,112 @@ def evaluate_price_shock_alerts(
     return alerts
 
 
+def _parameter_observed(auto: dict[str, Any], key: str) -> bool:
+    scenario, _, field = key.partition(".")
+    if scenario not in ("base", "bull", "bear") or field not in (
+        "epsCagr",
+        "nearTermCagr",
+        "exitPe",
+    ):
+        return False
+    group = "valuation" if field == "exitPe" else "growth"
+    estimate = _as_dict(_as_dict(auto.get(group)).get(key)).get("estimate")
+    return number(estimate) and (field != "exitPe" or _to_positive_finite(estimate) is not None)
+
+
+def _has_reference(auto: dict[str, Any], key: str) -> bool:
+    """Check the source used by auto_references, excluding fallback curve values."""
+
+    def measured(source: str, *fields: str) -> bool:
+        row = _as_dict(auto.get(source))
+        return source not in auto["alerts"] and all(number(row.get(k)) for k in fields)
+
+    if "." in key:
+        return _parameter_observed(auto, key)
+    if key == "evidence":
+        return any(
+            _parameter_observed(auto, k)
+            for group in ("growth", "valuation")
+            for k in _as_dict(auto.get(group))
+        )
+    if key in ("peers", "beta", "spread"):
+        betas = _as_dict(auto.get("peers")).get("betas")
+        peers = (
+            "peers" not in auto["alerts"]
+            and isinstance(betas, list)
+            and len(betas) == 4
+            and all(number(b) for b in betas)
+        )
+        return peers and (
+            key != "spread"
+            or measured("annual", "rf", "erp")
+            and measured("curve", "rf", "erp", "beta")
+        )
+    if key in ("rfWindow", "erpWindow"):
+        field = key.removesuffix("Window")
+        return measured("annual", field, field + "10")
+    if key in ("annual", "rf", "erp"):
+        return measured("annual", "rf", "erp")
+    if key in ("monthly", "startErp"):
+        return measured("monthly", "startErp")
+    return key in ("regression", "startBeta") and measured("regression", "startBeta")
+
+
+def reference_status(config: dict[str, Any], day: str, key: str) -> str:
+    """Distinguish a measured gap from a missing observation at the report date."""
+    snapshot = _as_dict(_as_dict(config.get("derived")).get("rateSensitivity"))
+    auto = _as_dict(snapshot.get("auto"))
+    if (
+        snapshot.get("asOf") != day
+        or snapshot.get("error")
+        or not isinstance(auto.get("alerts"), dict)
+    ):
+        return "unavailable"
+    if key in ("odds", "cases"):
+        status = _as_dict(auto.get("probabilities")).get("status")
+        return str(status) if status in ("adopted", "baseline") else "unavailable"
+    if key not in ("growth", "basis"):
+        return "observed" if _has_reference(auto, key) else "unavailable"
+    status = _as_dict(auto.get("consensus")).get("status")
+    if status in (
+        "adopted",
+        "inconsistent growth",
+        "thin or dispersed consensus",
+        "matched fiscal anchor",
+    ):
+        return str(status)
+    return "unavailable"
+
+
+def pending_references(
+    previous: list[dict[str, Any]],
+    current: list[dict[str, Any]],
+    configs: dict[str, dict[str, Any]],
+    today: datetime.date,
+) -> list[dict[str, Any]]:
+    """Keep an unresolved reference visible without repeating stale estimates."""
+    present = {a["id"] for a in current}
+    pending = []
+    for prior in previous:
+        aid = str(prior.get("id") or "")
+        family, _, suffix = aid.partition(":")
+        sym, _, key = suffix.partition(":")
+        if family != "REFERENCE" or aid in present or not key or sym not in configs:
+            continue
+        if reference_status(configs[sym], today.isoformat(), key) == "unavailable":
+            pending.append(
+                _make_alert(
+                    aid,
+                    "WARN",
+                    "valuation",
+                    sym,
+                    f"{sym} automatic valuation · {key}",
+                    "Awaiting a comparable observation. Previous gap remains unverified.",
+                )
+            )
+    return pending
+
+
 def evaluate_reference_alerts(
     configs: dict[str, dict[str, Any]], today: datetime.date
 ) -> list[dict[str, Any]]:
@@ -1456,6 +1564,7 @@ def evaluate_all_alerts(
         ]
     )
 
+    current_alerts.extend(pending_references(prev_alerts, current_alerts, configs, today))
     current_alerts = sort_alerts(_filter_stale_opportunities(current_alerts, configs, today))
     marks = {} if snapshot_only else _fund_prices
     fingerprint = valuation_digest(configs, marks, holdings)

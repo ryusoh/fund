@@ -616,7 +616,7 @@ def test_evaluate_cap_policy_alerts_tiers_bear_budget_and_exemptions() -> None:
         "CAP_POLICY_DRIFT:RETIRED_DRIFT",
     }
     assert "core_compounder tier 25%" in by_id["CAP_POLICY_DRIFT:CORE_DRIFT"]["detail"]
-    assert "bear NAV hit 17.5%" in by_id["CAP_POLICY_DRIFT:BEAR_DRIFT"]["detail"]
+    assert "bear NAV hit 17.5000%" in by_id["CAP_POLICY_DRIFT:BEAR_DRIFT"]["detail"]
     assert "retired tier 0%" in by_id["CAP_POLICY_DRIFT:RETIRED_DRIFT"]["detail"]
     for alert in alerts:
         assert "$" not in f"{alert['title']} {alert['detail']}"
@@ -943,6 +943,93 @@ def test_stale_marks_suppress_opportunities_only() -> None:
     assert filtered[0] == alerts[0] and filtered[1]["id"] == "STALE_MARK:A"
 
 
+def test_cap_policy_precision_near_loss_boundary() -> None:
+    reports = [{"symbol": "AAA", "maxWeight": 0.25}]
+    config: dict[str, Any] = {
+        "market": {"price": 100.0, "eps": 1.0},
+        "belief_state": {"thesis_intact_probability": 0.9},
+        "scenarios": [{"id": "bear", "growth": {"epsCagr": 0}, "valuation": {}}],
+    }
+
+    def alerts(price: float) -> list[dict[str, Any]]:
+        config["scenarios"][0]["valuation"]["exitPe"] = price
+        return risk_alerts.evaluate_cap_policy_alerts(reports, {"AAA": config}, {}, _base_policy())
+
+    assert not alerts(52.1)
+    assert not alerts(52)
+    assert not alerts(51.9999)  # Inside existing numerical tolerance.
+    detail = alerts(51.9195832)[0]["detail"]
+    assert "12.0201%" in detail and "12.0000% by 2.01 bp" in detail
+
+
+def test_missing_reference_is_neither_a_fresh_estimate_nor_a_resolution() -> None:
+    today = datetime.date(2026, 12, 25)
+    snap: dict[str, Any] = dict(
+        asOf=today.isoformat(),
+        auto=dict(
+            alerts={"growth": "old estimate", "odds": "old adjustment"},
+            consensus={"status": "adopted"},
+            probabilities={"status": "baseline"},
+        ),
+    )
+    configs = {"AAA": {"derived": {"rateSensitivity": snap}}}
+    prior = risk_alerts.evaluate_reference_alerts(configs, today)
+    assert len(prior) == 2
+    assert not risk_alerts.pending_references(prior, prior, configs, today)
+    tomorrow = today + datetime.timedelta(days=1)
+    waiting = risk_alerts.pending_references(prior, [], configs, tomorrow)
+    assert len(waiting) == 2 and "old estimate" not in str(waiting)
+    assert not risk_alerts.diff_alerts(prior, waiting)["resolved"]
+    snap["asOf"] = tomorrow.isoformat()
+    snap["auto"]["alerts"] = {}
+    snap["auto"]["consensus"]["status"] = "missing paired EPS"
+    residual = risk_alerts.pending_references(waiting, [], configs, tomorrow)
+    assert [r["id"] for r in residual] == ["REFERENCE:AAA:growth"]
+    snap["error"] = "unavailable"
+    assert len(risk_alerts.pending_references(waiting, [], configs, tomorrow)) == 2
+    del snap["error"]
+    snap["auto"]["consensus"]["status"] = "matched fiscal anchor"
+    assert not risk_alerts.pending_references(residual, [], configs, tomorrow)
+
+
+def test_only_matching_observations_can_clear_reference_alerts() -> None:
+    day = "2026-12-26"
+    auto: dict[str, Any] = {"alerts": {}, "curve": {"rf": 0.02}}
+    cfg = {"derived": {"rateSensitivity": dict(asOf=day, auto=auto)}}
+    keys = (
+        "base.epsCagr",
+        "annual",
+        "rf",
+        "rfWindow",
+        "monthly",
+        "startErp",
+        "regression",
+        "startBeta",
+        "peers",
+        "beta",
+        "cases",
+        "basis",
+        "spread",
+        "evidence",
+    )
+    for key in (*keys, "unknown"):
+        assert risk_alerts.reference_status(cfg, day, key) == "unavailable"
+    auto.update(
+        growth={"base.epsCagr": {"estimate": 0.0}},
+        annual=dict(rf=0.03, erp=0.05, rf10=0.035),
+        monthly=dict(startErp=0.04),
+        regression=dict(startBeta=1.4),
+        peers=dict(betas=[1.2] * 4),
+        probabilities=dict(status="baseline"),
+        consensus=dict(status="matched fiscal anchor"),
+        curve=dict(rf=0.03, erp=0.05, beta=1.2),
+    )
+    for key in keys:
+        assert risk_alerts.reference_status(cfg, day, key) != "unavailable", key
+    auto["alerts"] = {"annual": "outage"}
+    assert risk_alerts.reference_status(cfg, day, "rfWindow") == "unavailable"
+
+
 def test_bear_cap_uses_dashboard_terminal_wealth_and_distinguishes_exposures():
     from scripts.analysis.sync_configs import _compute_scenario_metrics
 
@@ -962,12 +1049,13 @@ def test_bear_cap_uses_dashboard_terminal_wealth_and_distinguishes_exposures():
     metrics = _compute_scenario_metrics(cfg)
     assert metrics is not None
     loss = risk_alerts._compute_bear_drawdown(cfg)
+    assert loss is not None
     assert loss == pytest.approx(1 - metrics[0])
     assert round(289.2 * metrics[0], 2) == 116.63
     reports = [dict(symbol="ABC", maxWeight=0.25, currentWeight=0.18)]
     (alert,) = risk_alerts.evaluate_cap_policy_alerts(reports, {"ABC": cfg}, {}, _base_policy())
-    assert "bear NAV hit 14.9%" in alert["detail"]
-    assert "at current weight 18.0%, bear NAV hit 10.7%" in alert["detail"]
+    assert f"bear NAV hit {0.25 * loss:.4%}" in alert["detail"]
+    assert f"at current weight 18.0000%, bear NAV hit {0.18 * loss:.4%}" in alert["detail"]
     cfg["model"]["preferences"].update(dilutionRate=0.02, cashHaircut=0.5)
     cfg["market"]["netCashPerShare"] = 10
     metrics = _compute_scenario_metrics(cfg)

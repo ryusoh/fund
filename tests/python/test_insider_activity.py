@@ -193,3 +193,59 @@ def test_plan_footnotes_only_exclude_linked_transactions() -> None:
         ("S", 1000),
         ("P", 200),
     ]
+
+
+def test_cluster_counts_known_owners_once_across_name_changes() -> None:
+    rows = []
+    for name, cik in (("A", "000010"), ("A Director", "10"), ("", ""), ("Unknown", "")):
+        xml = _sample_form4_xml(name, [("2026-12-01", "P", 1, 15)])
+        xml = xml.replace("<rptOwnerName>", f"<rptOwnerCik>{cik}</rptOwnerCik><rptOwnerName>")
+        rows.extend(insider_activity.parse_form4_xml(xml))
+    summary = insider_activity.summarize_form4_transactions(rows, as_of=date(2026, 12, 20))
+    assert summary["buys90d"] == 4
+    assert summary["clusterBuys90d"] == 1
+    assert not summary["clusterBuySignal"]
+
+
+def test_duplicate_accessions_are_fetched_once(tmp_path, monkeypatch):
+    import asyncio
+
+    calls = []
+
+    class Download:
+        def __init__(self, workspace):
+            pass
+
+        def normalize_ticker(self, ticker):
+            return ticker
+
+        async def resolve_company(self, ticker):
+            return 1, "A", "0000000001"
+
+        async def fetch_submissions(self, cik):
+            return {
+                "filings": {
+                    "recent": dict(
+                        form=["4"] * 2,
+                        filingDate=["2026-12-02"] * 2,
+                        accessionNumber=["00001-01", "0000101"],
+                        primaryDocument=["a.xml"] * 2,
+                    )
+                }
+            }
+
+        async def fetch_file_bytes(self, url):
+            calls.append(url)
+            return _sample_form4_xml("A", [("2026-12-01", "P", 1, 15)]).encode()
+
+        async def close(self):
+            pass
+
+    monkeypatch.setattr(insider_activity, "SecDownloader", Download)
+    monkeypatch.setattr(insider_activity, "_MAX_FORM4_FETCH", 1)
+    txs, _ = asyncio.run(
+        insider_activity._fetch_recent_insider_filings(
+            "AAA", tmp_path, days=365, as_of=date(2026, 12, 10)
+        )
+    )
+    assert len(txs) == len(calls) == 1

@@ -1156,22 +1156,25 @@ it('withholds new exposure on stale marks and excludes unregistered outcomes', (
     expect(buildDecisionSnapshot(cfg, dec, metrics).text).not.toContain('Brier ');
 });
 
-test('a required event forecast cannot fall back to ordinary EPS scenarios', () => {
+test('an event hold without a forecast cannot fall back to ordinary scenarios', () => {
+    const refresh = {
+        observedAt: '2026-11-20T12:00:00Z',
+        sizingUntil: '2026-11-21T18:00:00Z',
+        valuationUntil: '2026-11-21T18:00:00Z',
+        eventHold: false,
+    };
     const clock = jest.spyOn(Date, 'now').mockReturnValue(SNAPSHOT_NOW_MS);
     try {
-        const refresh = {
-            observedAt: '2026-11-20T12:00:00Z',
-            sizingUntil: '2026-11-21T18:00:00Z',
-            valuationUntil: '2026-11-21T18:00:00Z',
-            eventHold: true,
-        };
-        const metrics = computeMetrics({ ...SNAPSHOT_BASE_CONFIGS.GOOG, refresh });
-        expect(metrics.eventHold).toBe('Event forecast unavailable');
-        expect(metrics.expectedMultiple).toBeNull();
-        expect(metrics.expectedCagr).toBeNull();
-        expect(metrics.scaledKelly).toBeNull();
-        expect(metrics.brbKelly).toBeNull();
-        expect(metrics.brbDrawdownBound).toBeNull();
+        const cfg = { ...SNAPSHOT_BASE_CONFIGS.GOOG, refresh };
+        expect(computeMetrics(cfg).expectedMultiple).toEqual(expect.any(Number));
+        refresh.eventHold = true;
+        const held = computeMetrics(cfg);
+        expect(held.expectedMultiple).toBeNull();
+        expect(held.expectedCagr).toBeNull();
+        expect(held.scaledKelly).toBeNull();
+        expect(held.brbKelly).toBeNull();
+        expect(held.brbDrawdownBound).toBeNull();
+        expect(held.eventHold).toBe('Event forecast unavailable');
     } finally {
         clock.mockRestore();
     }
