@@ -55,18 +55,19 @@ summary. False means the evidence needs inspection. Recheck incomplete
 snapshots directly on GitHub. A partial failure returns a nonzero exit.
 
 The scheduled coordinator checks the latest diff, holds, reviews and CI
-before acting. Repair candidates are owner-authored single-commit agent
-PRs targeting main from this repository's `agent/`, `codex/` or
-`research/` branches. Draft or human merge approval requirements alone
-allow maintenance. Keep draft and research holds intact. Respect explicit
+before acting. Repair PRs targeting main from this repository's `agent/`,
+`codex/` or `research/` branches when GitHub links the PR and every
+commit solely to `ryusoh`. Owner edits need no agent trailer. Monitor
+forks, mixed or unknown authorship and incomplete histories without
+writing. Drafts and PRs awaiting human approval can receive repairs.
+Keep draft and research holds intact. Respect explicit
 no-edit requests. Regenerate derived financial values from verified inputs
 and retain dated observations. Escalate competing assumptions. The task
 cannot grant merge approval. Its schedule lives in Codex and must be
 managed there independently of GitHub Actions.
 
 The local coordinator checks open PRs in `ryusoh/fund`, including drafts.
-Limit automatic repairs to same-repository agent branches or commits with
-explicit agent attribution. Exclude dependency bots and human-only PRs.
+Apply the same ownership checks locally. Exclude dependency bots.
 Treat review comments as findings to verify against the current head.
 Reproduce the defect, add a failing regression test and a negative control
 where applicable, then run affected checks. Skip resolved threads.
@@ -74,10 +75,19 @@ Revisit unresolved findings even when the head is unchanged. An outdated
 line reference alone does not establish that a defect was fixed.
 
 Use a clean worktree outside the repository so Jest cannot index a second
-copy of the manual mocks. Recheck the remote head before pushing. Preserve
-the single-commit PR with a lease pinned to the original SHA. Leave a
-conflicting edit, policy decision or second unsuccessful repair for the
-developer. Resolve a bot thread only after verifying the specific fix on
+copy of the manual mocks. Recheck the PR, branch, head and main before
+pushing. Follow the inventory's `repair_mode`.
+
+- `append` preserves every original commit. Start from the inspected head,
+  merge current main for conflicts and add fixes as needed. Verify the old
+  head is an ancestor of the result and push only a fast-forward update.
+- `amend` allows replacing one attributed agent commit. Preserve one commit.
+- A null mode excludes writes. Stop on concurrent changes in either mode.
+
+Use a lease pinned to the inspected SHA for both modes. Attribute new
+agent commits and preserve existing authorship. Escalate conflicting
+intent, policy decisions and second unsuccessful repairs to the developer.
+Resolve a bot thread only after verifying the specific fix on
 the published head, passing the relevant regression checks and confirming
 no human objection or outstanding request remains. Recheck the head and
 thread immediately before resolving it and verify the result. Leave human
