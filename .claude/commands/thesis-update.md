@@ -239,11 +239,11 @@ shrink the anchor):
       Use the review date and a concise disposition note. Regenerate the derived
       payload with
       `venv/bin/python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json`
-      (prefix `SEC_USER_AGENT="<Name> <email>"` when available), and report any
+      (run `source scripts/agents/sec_user_agent.sh` first), and report any
       `edgarSkippedReason` as skipped EDGAR coverage, not a clean no-filings result.
     - If `scenarios`, `drivers`, or `overrides.eps` changed, re-run
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
-      (prefix `SEC_USER_AGENT="<Name> <email>"` when refreshing SEC XBRL
+      (run `source scripts/agents/sec_user_agent.sh` before refreshing SEC XBRL
       fundamentals such as `fcfPerShare`, `netShareChange3y`,
       `fundamentalStability`, or `historicalMultiples`; `market.eps` always comes
       from Yahoo `trailingEps` rather than XBRL `pitEps`).
@@ -383,9 +383,9 @@ JSON alone:
 1. **Deterministic Step 0 (`belief_gap.py` + `verify_thesis.py` + `anki_prior.py`):**
    If `marketDataUpdatedAt` is stale or `market.price` lags `data/fund_data.json`,
    refresh first via
-   `source .agents/state/sec_user_agent.sh && venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
-   (omitting `source` when that gitignored file is absent skips XBRL
-   fundamentals) **before** drafting dated snapshots so numbers aren't written
+   `source scripts/agents/sec_user_agent.sh && venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
+   (if no approved contact is available, omit `source` and report skipped
+   XBRL fundamentals) **before** drafting dated snapshots so numbers aren't written
    twice (and check `drivers.horizonYears` when `DRIVER_EPS_DRIFT` passes). Then
    run:
     - `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` (Step

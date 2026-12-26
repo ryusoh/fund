@@ -92,13 +92,15 @@ then run from the repository root:
 
 ```sh
 bin/agent status
-if test -f .agents/state/sec_user_agent.sh; then
-    source .agents/state/sec_user_agent.sh
-fi
+source scripts/agents/sec_user_agent.sh || echo "Skipping SEC coverage"
 venv/bin/python -m scripts.analysis.valuation_daily
 ```
 
-Keep the identity and all reports private. Without a configured SEC identity
+The helper uses an existing `SEC_USER_AGENT`, then the gitignored
+`.agents/state/sec_user_agent.sh`, then the local Git name and email only
+when their fingerprint matches the owner-approved contact. It exports the
+value for this shell without writing a file. Keep the contact and reports
+private. Without a configured SEC identity
 the filing-dependent commands are skipped. Do not launch child commands
 again to fill gaps. A lock conflict means another invocation owns the run.
 

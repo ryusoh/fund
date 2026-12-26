@@ -149,7 +149,7 @@ json.dump(data, f, separators=(",", ":"))   # not indent=2
 
 ## Annual earnings research
 
-Use `source .agents/state/sec_user_agent.sh` with the configured private
+Use `source scripts/agents/sec_user_agent.sh` with the configured private
 EDGAR identity, then `venv/bin/python -m scripts.analysis.valuation_drivers`.
 This independent research run writes dated private observations below
 `.agents/state/valuation_drivers/`. It leaves the displayed PER, live EPS,
