@@ -46,7 +46,7 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 
 Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 & Q3 FY27 10-Q):
 
-- `model.preferences.overrides.eps` is pinned at **$8.36** (4-quarter Operating Non-GAAP diluted EPS: `$1.59 + $1.87 + $2.22 + $2.68`). Starting Q1 FY27, NVIDIA includes stock-based compensation in Non-GAAP EPS, while stripping **`+$30,965M`** of TTM pre-tax equity-securities gains (`+$25,474M` in 9M FY27) that inflate GAAP EPS (`$9.31` 4Q sum / `$9.52` vendor trailing).
+- Use normalized 52-week operating earnings including SBC. Section 4 reconciles the GAAP and model bases.
 - Net liquid cash (ex-equity/VC holdings) is **`+$21,141M`** (`$53,512M` cash & marketable debt minus `$32,371M` long-term debt after June 2026 `$25.0B` senior unsecured notes), while correlated marketable/non-marketable equity investments total **`$109,747M`**.
 
 ---
@@ -73,6 +73,8 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
     - **Payout & dilution discipline:** Aggressive shareholder returns — `303M` shares repurchased for `$62.1B` in 9M FY27 (`$227.3B` authorization remaining) and dividend raised 25× to `$0.25/qtr` (`$12.3B` paid in 9M) — offset by `$6.04B` 9M SBC, `$60M+` executive retention RSUs (`2026-12-09`), and `$25B` new debt issuance to fund equity investments and buybacks simultaneously.
 
 ### 2.3 Management & capital allocation
+
+**2026-12-24 claim check.** Rubin shipments strengthened the ramp case in Q3. The [Q4 outlook](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-third-quarter-fiscal-2027) narrows margin expectations to 71–72% and assumes zero China DC compute. Revenue and margin tests remain open. Overseas lease accounting and controls remediation remain unverified.
 
 - **Governance & leadership crisis (Nov–Dec 2026):** Following a `2026-11-08` independent Board probe into undisclosed relationships (with a former Megaspeed executive, NVIDIA employees, and former EVP Ajay K. Puri's Super Micro relationship) and export-control compliance, CEO Jen-Hsun Huang resigned on `2026-11-11` for "lack of candor" (forfeiting `~$189M` unvested equity) and was reinstated 11 days later (`2026-11-22`) at a `$1` base salary through FY28. Reinstating an ousted CEO within two weeks exposes weak succession bench and board-independence tension.
 - **Internal control failures:** Q3 FY27 10-Q Item 4 disclosed `"tone at the top"` ICFR material weaknesses, failure to escalate Speak Up Hotline reports, and non-reliance on FY26 ICFR and PwC's FY26 ICFR audit opinion (historical financial statements stand with no restatement).
@@ -110,101 +112,71 @@ Valuation-relevant accounting basis (from Q4 FY26 – Q3 FY27 SEC Exhibits 99.2 
 
 ### 4.1 Shared baseline assumptions
 
-**December 25, 2026 [optical market check](industry/ai-networking.md).** January FY32 hyperscale plus ACIE totals $931.64B. If networking accounts for 10% and comparable Ethernet switches for 40% of networking, $37.27B requires 23.9% of a $156B pool or 31.9% after a quarter cut. These are tests of embedded sales. Do not add a networking segment. Track Spectrum-X acceptance separately from native NVLink and recognize that nonexclusive laser sourcing does not guarantee supply to any one switch vendor.
+The [Q3 filing](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm) reports $293.681B nine-month sales, $194.791B operating income and $183.297B net income. Q4 at $130B × 71.5% less $11B expenses contributes $81.95B operating income over 14 weeks. At 17% tax and 24.25B diluted shares, estimated reported EPS is $10.36 assuming no new marks. Replace nine-month net income with taxed operating profit to remove net non-operating effects including $25.474B securities gains. Scale Q4 by 13/14 for the starting run rate. The result is $9.2716 including SBC. No forward earnings roll or second share-count adjustment.
 
-- Starting EPS: **`$8.36`** (`model.preferences.overrides.eps` — 4-quarter Operating Non-GAAP diluted EPS including SBC, excluding `$30,965M` TTM pre-tax equity-securities gains).
-- Starting PE: computed by the engine from live pipeline price divided by `$8.36`; dated snapshots belong strictly in §8.2.
-- Time horizon: 5 years (FY27–FY32).
-- Share count: assumes modest net share shrinkage (~4% cumulative over 5 years in Base, `24,186M` → `23,150M`) as buybacks offset SBC/retention RSUs, tempered by leasing/supply cash demands.
-- Macro: `ai_capex_*` regime shared with `ANET`, `GOOG`, `AEHR`, and `CBRS` in `portfolio_kelly.py`.
+**December 25, 2026 [optical market check](industry/ai-networking.md).** The industry sensitivity holds January FY32 hyperscale and ACIE sales fixed at $500.96B and $430.68B ($931.64B combined). If networking accounts for 10% and comparable Ethernet switches for 40% of networking, $37.27B requires 23.9% of a $156B pool or 31.9% after a quarter cut. These are tests of embedded sales. Do not add a networking segment. Track Spectrum-X acceptance separately from native NVLink and recognize that nonexclusive laser sourcing does not guarantee supply to any one switch vendor.
 
----
+**Demand and supply.** The following are estimates in billions of dollars except millions of accelerator equivalents and thousands of dollars per equivalent. Compute includes associated CPU and system content. These are revenue equivalents, not disclosed physical shipments. Workloads divide compute. Customer columns independently divide compute plus networking, with sovereign deployments excluded from enterprise and cloud.
 
-### 4.2 Bull Case – Governance Cleared & Full-Stack AI Dominance
+| FY  | Units × ASP | Training | Inference | Network | Edge | Hyperscale | AI clouds | Sovereign | Enterprise / industrial |
+| --- | ----------- | -------- | --------- | ------- | ---- | ---------- | --------- | --------- | ----------------------- |
+| 27  | 10 × 31.8   | 159      | 159       | 75.681  | 30   | 220        | 100       | 24        | 49.681                  |
+| 28  | 14 × 32     | 202      | 246       | 96      | 36   | 300        | 139       | 35        | 70                      |
+| 29  | 17 × 33     | 225      | 336       | 111     | 42   | 360        | 171       | 47        | 94                      |
+| 30  | 19 × 33.5   | 235      | 401.5     | 136.5   | 47   | 406        | 192       | 58        | 117                     |
+| 31  | 20 × 34     | 238      | 442       | 159     | 52   | 431        | 204       | 66        | 138                     |
+
+Q3 Hyperscale $60.136B and AI clouds, industrial and enterprise $47.474B imply a 56% hyperscaler mix. FY27 assumes $68.1B and $53.7B incremental Q4 revenue respectively. FY28 requires $156.3B incremental sales. Compute contributes $130B ($43B training and $87B inference), networking $20.319B and edge $6B. Volume contributes $127.2B at the previous ASP and richer content contributes $2.8B. With twice the throughput per dollar, inference use must rise roughly 3.1×.
+
+**December 25 mix revision.** [Q1](https://nvidianews.nvidia.com/news/nvidia-announces-financial-results-for-first-quarter-fiscal-2027) reported $14.8B of networking under the earlier classification. [Q2](https://s201.q4cdn.com/141608511/files/content_files/TRANSCRIPT_-NVIDIA-Corp-NVDA-US-Q2-2027-Earnings-Call-26-August-2026-5_00-PM-ET.pdf#page=4) reported 18% sequential growth. [Q3](https://s201.q4cdn.com/141608511/files/content_files/NVDA-3Q27-Earnings-Transcript.pdf#page=6) exceeded $21B. Assuming consistent scope gives a roughly $53.3B nine-month floor. The frozen $63.681B allocation implied at most about $10.4B in the 14-week fourth quarter. Use $21B × 14/13 as a weekly run-rate check and round the annual allocation to roughly $76B. The precise residual keeps consolidated revenue fixed. FY28 assumes $24B per quarter, about 14% above the Q3 floor, then $111B in FY29. A $14B reclassification at a two-point lower segment margin costs only $0.01 of FY28 EPS before any offset. Keep the consolidated margin assumption pending standalone disclosure.
+
+At $6.86k per equivalent in FY28, flat content removes $21.86B from FY31 and $36B from FY32, reducing FY32 EPS by $0.84 at an assumed 66.5% marginal networking gross margin (two points below consolidated), 19% tax and 23B shares. At $32k compute ASP, closing the $145.8B FY28 sales gap now needs 4.56M more units or a $42.4k ASP at fixed volume. The December 24 log preserves the earlier assumptions. TPU and Trainium target predictable workloads. [AMD’s 6 GW agreement](https://newsroom.amd.com/news/amd-and-openai-announce-strategic-partnership-to-d/) provides another route for frontier labs. The announced first GW does not establish acceptance. Losing 10% of FY31 units to either route costs $68B before network effects.
+
+#### Three limits on the ramp
+
+- [Alphabet Q3](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) spent $51.4B with about 65% of technical capex in servers and networks. [Meta](https://investor.atmeta.com/investor-news/press-release-details/2026/Meta-Reports-Third-Quarter-2026-Results/) guides $135–145B including finance lease principal. Using 65% across buyers and 50% NVIDIA content implies $923B aggregate FY28 budgets for $300B sales, rising to $1.33T in FY31. Alphabet annualized plus Meta midpoint covers about $346B before timing differences. Other buyers must fund the rest. A 40% content share needs $1.15T in FY28. Never add cloud tenant reservations to owner budgets.
+- At an illustrative 1.5 kW per deployed equivalent including overhead, FY28 shipments need 21 GW before retirements, reuse and installation lag. Each GW delayed risks $21.33B compute. HBM, advanced packaging, substrates and grid connections constrain the timing. The $390B supply commitments secure inputs and expose inventory if orders slip. They do not guarantee sales.
+- FY31 implies $435B profit. At 25% of incremental ecosystem profit this requires $1.74T annual pool including cost savings. Separately a four-year life and 12% capital cost require about $276B annual contribution on that year's $839B DC purchases alone, before energy. Inferencing must generate paid usage. A 20% miss on the $442B inference line costs about $2.12 EPS at constant gross margin and fixed expenses.
+
+**Cash and credit.** Q3 direct customers represented 14%, 11% and 11% of revenue. Two accounted for 35% of receivables. A quarter of the largest buyer's orders slipping costs 3.5% of sales at constant mix. Note 10 lists $118B maximum guarantees ($105B SB Energy, $9.5B power/systems, $3.5B land/power/shell). Note 8 records a $450M derivative asset and insignificant liability. A hypothetical 10% loss on the maximum is $11.8B before remedies. The $32B neocloud service commitments depend on deployment and financing and can be resold. These exposures, receivables, equity investments and leases can depend on the same tenant. Avoid summing them as debt. Exclude both $44.2B quoted equity and $65.5B non-marketable securities from liquid funds. No equity appreciation funds repurchases.
+
+Under [reported export leasing plans](https://www.opb.org/article/2026/12/10/nvidia-ceo-congress-export-controls-leasing/), retaining $40B of equipment at sales value on four-year straight-line service arrangements could defer $30B of first-year sales even at a full year of rent. At 28% cost, capitalizing $11.2B instead of selling inventory would change cash classification and depreciation. This is a stress test. Contract mix remains unknown. Assume no renewed China compute windfall. Keep enforcement and ICFR failure in the funding tail. Severe denial orders can exceed it.
+
+### 4.2 Bull Case – Compute or fabric leadership
 
 - JSON mapping:
-    - `prob`: 0.20
-    - `growth.epsCagr`: 0.20 (2-stage: `nearTermCagr` `0.41` × `2.0y` → `0.20` fade)
-    - `valuation.exitPe`: 28
+    - `prob`: 0.2
+    - `growth.epsCagr`: 0.180207 (2-stage: `nearTermCagr` `0.393346` × `2.0y` → `0.180207` fade)
+    - `valuation.exitPe`: 28.0
 
-#### 4.2.1 Narrative (world description)
+26M × $38k compute plus $206B networking and $56B edge. Alternatively 28.23M × $35k reaches the same sales. Gross margin 73.5%, expenses $96B, tax 18%, shares 22.8B.
 
-- DOJ/SEC/Commerce/Taiwan reviews conclude with manageable monetary settlements and no severe export or product disruptions; ICFR material weaknesses are remediated in FY27 without restatement.
-- Vera Rubin and Rubin Ultra sustain `70%+` gross margins across hyperscalers, sovereigns, and enterprises while Spectrum-X, Vera CPUs, Groq inference, and Hugging Face (approved with behavioural remedies) deepen full-stack lock-in.
+- EPS CAGR rationale (`0.180207`): FY29 EPS 18. Inference volume or richer rack content supports FY32 revenue of $1.25T. Sustained platform rents after exit. FY32 EPS reaches $29.59.
+- Exit PE rationale (`28.0`): Sustained 13–14% post-exit growth from platform reuse.
 
-#### 4.2.2 Key assumptions
-
-- Revenue / volume: AI factory demand clears `$203B` FY28 supply commitments cleanly; Stage-1 tracks Street FY28 consensus annualized pace from TTM (`+41.0%/yr` → `$16.62` Y2), then Data Center compounds high-teens through FY32.
-- Margin structure: Gross margin stabilizes at `70%–73%`; operating leverage and buybacks drive `20.0%` Stage-2 EPS CAGR (`~$28.72` Y5 EPS, correcting the prior stale `~$22.59` single-stage note).
-- Capital allocation: Retained-ownership overseas leasing earns attractive risk-adjusted returns without starving buybacks (`$227.3B` authorization).
-
-#### 4.2.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (`0.20`): Stage-1 (`+41.0% × 2y`) matches TTM-to-FY28 consensus pace before decelerating to `+20.0%/yr` in Years 3–5 given `$362B` TTM revenue scale.
-- Exit PE rationale (`28`): Above Base (`20x`) for a clean-governance compounder, yet below peak 30–35x multiples given `$360B+` starting scale and capital-intensive commitments.
-
-#### 4.2.4 Evidence & supporting material (Bull)
-
-- Q3 FY27 revenue `$115.84B` (`+103% YoY`), Q4 guide `$130.0B ± 3%`, FY26 Networking `$31.38B`, and `$227.3B` buyback authorization (`docs/research/tickers/nvda-initial-thesis.md`).
-
----
-
-### 4.3 Base Case – Rubin Ramp, Then ASIC Competition & Governance Discount
+### 4.3 Base Case – Rubin ramp and inference mix shift
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.123 (2-stage: `nearTermCagr` `0.315` × `2.0y` → `0.123` fade to `$20.47` Y5 driver EPS)
-    - `valuation.exitPe`: 20
+    - `growth.epsCagr`: 0.086606 (2-stage: `nearTermCagr` `0.293067` × `2.0y` → `0.086606` fade)
+    - `valuation.exitPe`: 20.0
 
-#### 4.3.1 Narrative (world description)
+21M × $34k compute plus $180B networking and $56B edge. Gross margin 68.5%, expenses $86B, tax 19%, shares 23B. Mix lowers margin while ASIC substitution slows units. No additional litigation discount.
 
-- Clean-sheet re-underwrite separating operating demand from legal/governance tail risk: customers do not boycott CUDA/Vera Rubin over leadership/ICFR headlines, so FY28 grows strongly even after applying a **`-$103B` haircut vs Street FY28 (`$725.8B`)** — combining an illustrative **`~$27B–$46B`** overseas retained-ownership leasing deferral haircut (qualitative scenario assumption, since Note 13 geo mix reports direct customer HQ and Taiwan `26.2%` is ODM-heavy rather than end-deployment location) plus **`~$57B–$76B`** for neocloud credit tightening, timing, and conservatism — followed by steady deceleration as hyperscalers shift inference workloads to custom ASICs (Broadcom XPUs, Google external TPUs, AWS Trainium) and AMD MI450/Helios.
-- Regulatory settlements (fines/compliance monitorship) and the overseas leasing transition impose ongoing capital-intensity friction and keep a persistent governance/regulatory multiple discount (`20x`, ~38% below historical P25 `32.3x`), while binary DOJ/ICFR/guarantee tail risk sits explicitly in Bear (`25%`, immediate Y1 `-5%` / `15x`) and the `15%` cap.
+- EPS CAGR rationale (`0.086606`): FY29 EPS 15.50. ASIC substitution slows unit growth while system mix limits gross margin. FY32 sales $950B. Mature cash conversion governs the multiple. FY32 EPS reaches $19.89.
+- Exit PE rationale (`20.0`): About 8.7% post-exit growth as capacity additions slow.
 
-#### 4.3.2 Key assumptions
-
-- Revenue / volume (`drivers` block in `NVDA.json`, `FY27E → FY28E → FY32E`): Starting from FY27E (`~$423.7B` implied by `$293.7B` 9M + `$130B` Q4 guide), **FY28E reaches `$623.0B` (`+47% YoY`, `-$103B` below Street FY28 `$725.8B`)** — Hyperscale `$330B` (`+50%`), ACIE/sovereign `$255B` (`+50%`, absorbing overseas leasing deferrals & neocloud discipline), Edge/Graphics `$38B` (`+13%`). Over the next 4 years (FY28E → FY32E), Hyperscale compounds `+11%` (`$500.96B`), ACIE `+14%` (`$430.68B`), and Edge/Graphics `+10%` (`$55.64B`) = **`$987.28B` FY32E revenue**.
-- Margin structure: Gross margin normalizes `~400–500 bps` below Q4 FY27's `71%–72%` trough to `~67%` (`9%` OpEx, `17%` tax → **`48%` net margin**; `$473.9B` net income ÷ `23,150M` diluted shares = **`$20.47` FY32E EPS**).
-- Rolling-quarter alignment & margin glidepath: Because `Year 0` (`$8.36` TTM `Q4 FY26–Q3 FY27`) trails FY27 (`~$9.59E`, `~54.7%` Operating NM) by ~3 months, intermediate Base glidepath assumes FY28E `$623.0B` at `~50.8%` NM (`~70%` GM, `8.5%` OpEx, `17%` tax ÷ `23.9B` sh = **`$13.24` EPS**) and FY29E `$698.8B` at `~50.0%` NM (`~69%` GM, `8.8%` OpEx, `17%` tax ÷ `23.7B` sh = **`$14.74` EPS**) fading to FY32E **`48.0%` NM**. Blended rolling `Q4 FY28–Q3 FY29` (`1/4 × $13.24 + 3/4 × $14.74 ≈ $14.37`) matches engine `Y2` (`$14.46` at `+31.5%/yr × 2y`).
-- Capital allocation: Cash flow splits between `$390B` supply/lease commitments, overseas leasing CapEx, and disciplined share repurchases.
-
-#### 4.3.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (`0.123`): Stage-2 post-Rubin normalization fade (`+12.3%/yr`) after `+31.5%/yr` Stage-1 ramp (`$8.36` → `$14.46` Y2), landing on `$20.47` Y5 driver EPS (`~19.6%` blended 5Y CAGR) and resolving the prior `PEG 5.42` distortion (`1.53` terminal PEG vs H-model `21.7x [16.3x–27.1x]`). Note: H-model uses default `q_fcf=80%`, above 9M FY27's growth-depressed `69.2%` actual FCF conversion (`nvda-fcf-conversion-fy28` tracks `>= 65%`), so `20.0x` stays conservative relative to both the band and historical P25 (`32.3x`).
-- Exit PE rationale (`20`): Mature mega-cap semiconductor/systems multiple sitting inside the H-model band while carrying a persistent ~38% discount to NVDA's `32.3x` historical P25 for lingering governance, antitrust, and leasing capital intensity.
-
-#### 4.3.4 Evidence & supporting material (Base)
-
-- Q3 FY27 10-Q / Ex. 99.2 geo mix (US `62.9%`, Taiwan `26.2%`, China `9.5%`, Other `1.4%`), Q4 FY27 guide (`$130B`, `71%–72%` GM, `$10.7B` Non-GAAP OpEx, `17%` tax), Broadcom `$125B` FY27 AI guidance, Dec 10 House Intelligence leasing overhaul, and Q3 10-Q commitment/ICFR disclosures (`docs/research/tickers/nvda-initial-thesis.md`).
-
----
-
-### 4.4 Bear Case – Capex Digestion, $668B Commitment Leverage & Enforcement Shock
+### 4.4 Bear Case – Customer funding or utilization reset
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: -0.05
-    - `valuation.exitPe`: 15
+    - `growth.epsCagr`: -0.053972 (2-stage: `nearTermCagr` `0.038539` × `2.0y` → `-0.053972` fade)
+    - `valuation.exitPe`: 17.0
 
-#### 4.4.1 Narrative (world description)
+14M × $29k compute plus $90B networking and $44B edge. Gross margin 60%, expenses $70B, tax 20%, shares 24B. Weak utilization or credit retrenchment can strand orders.
 
-- Hyperscaler/neocloud AI capex enters a multi-year digestion cycle right as `$203B` of FY28 supply commitments come due, while Broadcom/Google/AMD pricing pressure pushes gross margins below `62%` and overseas leasing ties up balance-sheet capital.
-- Concurrently, DOJ/BIS/SEC enforcement imposes heavy fines/export restrictions/monitorship, or OpenAI/neocloud funding stress triggers impairments across the `$109.75B` equity book, `$81.03B` receivables, and `$118.0B` credit-support guarantees.
-
-#### 4.4.2 Key assumptions
-
-- Revenue / volume: Revenue plateaus/contracts toward `~$310B–$340B` by FY32 after a digestion air-pocket.
-- Margin structure: Gross margin compresses toward `~58%–62%` on underutilization, commitment penalties, leasing depreciation, and custom-ASIC competition; Operating EPS contracts `-5%` CAGR to `~$6.47` by FY32.
-- Capital allocation: Buybacks pause to preserve liquidity against debt maturities (`$32.37B`), lease obligations, and credit-support calls.
-
-#### 4.4.3 Why these numbers are reasonable
-
-- EPS CAGR rationale (`-0.05`): Starting from `$8.36` at `66.9%` operating margins, negative operating leverage plus margin normalization shrinks EPS by ~22.6% over 5 years without assuming AI disappears. Keeping `p_bear = 0.25` aligns with `20/55/25` `ai_capex` peers (`GOOG`, `ANET`, `AVGO`, `TSM`) and clears `TAIL_TRIPLE_COUNT` while still imposing an immediate `-5%` Y1 decline below guided FY27E.
-- Exit PE rationale (`15`): Cyclical, capital-intensive hardware vendor exiting a capex bust with legal/governance scars re-rates toward a trough-to-low-band multiple without triple-counting tail risk.
-
-#### 4.4.4 Evidence & supporting material (Bear)
-
-- Red Team synthesis in `docs/research/tickers/nvda-initial-thesis.md`: `$668.0B` commitments/guarantees (`$105B` SB Energy/OpenAI), `69.2%` 9M FCF conversion, ICFR non-reliance, NDCA grand jury subpoena, Taiwan export review (`"reasonably possible and could be material"`), and Dec 10 leasing mandate.
+- EPS CAGR rationale (`-0.053972`): FY29 EPS 10. Funding stress or poor utilization leaves 14M equivalent shipments at $29k by FY32. Margin reflects stranded capacity. Exit allows partial recovery. FY32 EPS reaches $8.47.
+- Exit PE rationale (`17.0`): About 6–7% post-exit growth as excess capacity clears.
 
 #### 4.4.5 Tail risks beyond modeled Bear
 
@@ -270,6 +242,26 @@ Append-only log. Machine-readable records: `data/analysis/NVDA.evidence.jsonl`.
 - Initial research dossier: [nvda-initial-thesis.md](../research/tickers/nvda-initial-thesis.md)
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-25 – Separating discount rates from cash flow assumptions
+
+At the same 10.5% rate, the December 24 scenario distribution discounted from $318.26 at the 6.5% benchmark falls to $264.68. The legacy cash flow calculation on the extended registration gives $207.06, including $157.20 terminal PV. The remaining $57.62 reflects different timing, earnings conversion, probabilities and residual economics. Extending FCF per share by five years at 6%, 8% or 10% before 3% perpetuity gives $228, $244 or $260. These are conditional sensitivities. The growth must be funded after incremental investment. No blended value or new sizing follows from this comparison. Preserve the research hold and the original registration.
+
+#### 2026-12-24 – Independent operating rebuild
+
+The 52-week FY27 proxy starts the rolling model. Calendar-based regeneration initially labels FY28–32 one year early. Corrected the ten active checkpoints to January FY28–32 with March review dates. Reapply this adjustment after refresh. The two-stage curve smooths FY28 to $11.99 versus $12.66 operating EPS and FY29 to $15.50. The engine's 79.28% forward gap is a level change from normalized FY27, not a two-year compound rate. At $725.8B sales, $16.62 EPS needs 55.0% net on 24B shares. At $580B and 52.4%, the $3.96 shortfall splits into $3.34 volume at consensus margin and $0.62 margin. Eight prior guide beats support upside. Even adding $4.6B to Q4 and annualizing on 52 weeks gives only $500B. Closing the FY28 gap at constant network and edge would require 4.42M more units or $43.4k blended content. Closing the gap at unchanged margin adds $3.18 EPS. A permanent impairment at 12× bear earnings yields $101.60 versus $143.93 on recovery. Weighted terminal price $420.47 compounds at 24.47% from $140.74 before 0.73% reinvested yield, 25.38% including it.
+
+The dated operating path is in USD billions except margins, shares in billions and per-share earnings. FY27 tax includes actual nine-month tax. Later years assume zero net non-operating income. OCF starts with net income, removes FY27 equity gains, adds $14/18/23/28/32B of SBC, depreciation and other adjustments and absorbs $49/34/30/24/19B of working capital and other cash uses. Nine-month OCF $122.675B less $8.856B capex implies $64B incremental Q4 FCF. Later collections are a major assumption. FY31 FCF falls $70B at 80% conversion. Net retirements around 250M shares annually require $75B at $300 before offsetting issuance.
+
+| FY  | Sales | GM    | OpEx | Tax   | Shares | EPS   | OCF   | Capex | FCF   |
+| --- | ----- | ----- | ---- | ----- | ------ | ----- | ----- | ----- | ----- |
+| 27  | 423.7 | 73.9% | 36.2 | 51.1  | 24.25  | 10.36 | 190.8 | 13    | 177.8 |
+| 28  | 580   | 72%   | 47   | 66.7  | 24     | 12.66 | 287.9 | 18    | 269.9 |
+| 29  | 714   | 71%   | 58   | 80.8  | 23.75  | 15.50 | 361.1 | 22    | 339.1 |
+| 30  | 820   | 70%   | 68   | 96.1  | 23.5   | 17.44 | 413.9 | 26    | 387.9 |
+| 31  | 891   | 69%   | 78   | 102.0 | 23.25  | 18.70 | 447.8 | 30    | 417.8 |
+
+Keep the AI cycle prior 20/55/25 shared by ANET and GOOG versus VT 20/60/20. Concentrated funding and controls justify five extra downside points versus VT. These are judgments. The provisional 25/55/20 understated that exposure. Discount ten years of 95% conversion at 10.5% followed by 3% nominal growth. At 8.66% earnings growth that supports 19.7× versus provisional 23× and historical P25/median 32.31/43.86×. At 63% conversion it supports only 13.1×. The historical sample reflects earlier scale. Base 20× matches VT and GOOG despite faster growth than VT (5%) given reinvestment risk, below ANET (15%, 30×). Bear 17× allows recovery from depressed profits.
 
 #### 2026-12-22 – Clean-sheet FY27→FY28→FY32 re-underwrite (removing governance double-count)
 
