@@ -1,10 +1,119 @@
 # Alphabet | What would make the stock outperform?
 
-**26 December 2026 · GOOG · PR #977 · USD per share unless specified.** The growth review starts at `1b06dd932`. The earlier traffic study starts at `03d4a661f`. Both hold the 20/55/25 macro odds, capital costs, stake marks and dividend policy fixed. The analyst has seen the price. Evidence and forecast judgments are separated below.
+**26 December 2026 · GOOG · PR #977 · USD per share unless specified.** This review starts from `8db88da1a` at the December 24 close of $289.20. It is price-aware. Keep the 20/55/25 odds, near-term forecasts, equity stakes, dividends and loss limits fixed. The older reviews below preserve their original assumptions and results.
+
+## How long can Google keep earning excess returns?
+
+**Decision.** Extend high-return investment through FY45 only in Bull. A server's six-year accounting life gives us a checkpoint for replacement costs. It says little about how long advertisers keep bidding, enterprise data stay on a platform or the next chip earns more than its cost of capital. The new Bull exit is **24.994×**, driven by $747.55 of FY31 value on $29.91 of earnings. The five-year benchmark value rises **$12.47 to $300.52**. About half of that increase requires Cloud to keep earning high returns too.
+
+### Search has outlasted a platform shift
+
+[Statcounter][moatfaq] measures referrals to participating sites. The 155 monthly observations from January 2014 to November 2026 span most of the transition from desktop to mobile and the launch of answer engines. The table uses simple averages within each window. November can still be revised under the 45-day quality policy.
+
+| Google referral share          | 2014–16 | 2020–22 | 2023–25 | Jan–Nov 2026 | Nov 2026 |
+| ------------------------------ | ------: | ------: | ------: | -----------: | -------: |
+| [World, all devices][scglobal] |  90.81% |  92.06% |  90.98% |       90.53% |   91.07% |
+| [World, mobile][scwm]          |  94.27% |  95.24% |  94.86% |       95.60% |   96.31% |
+| [World, desktop][scwd]         |  88.88% |  86.09% |  81.88% |       82.61% |   77.64% |
+| [US, all devices][scus]        |  82.41% |  87.77% |  87.46% |       85.32% |   84.56% |
+| [US, mobile][scum]             |  90.35% |  94.29% |  94.67% |       93.22% |   93.62% |
+| [US, desktop][scud]            |  78.25% |  79.92% |  76.84% |       79.11% |   73.54% |
+
+**Where the advantage sits.** Global all-device share stayed inside 89.27–93.37%, with a 91.64% median. Habit and mobile distribution have endured. Advertisers bring conversion histories, creative assets and budgets that transfer to new search formats. More competing bidders can support price even as the mix of queries changes. [Reported Search revenue][k25] rose from $148.95B in FY21 to $224.53B in FY25. [Q3 2026 paid clicks rose 8% and CPC rose 4%][q3]. That combination is stronger evidence of monetization than referral rankings alone. Management [reported][call] that most AI Mode queries were incremental and monetization was lower. Serving additional low-intent questions consumes compute before ad conversion improves.
+
+**Where the evidence breaks.** November desktop share in both geographies was the lowest in the sample, even though the 2026 averages improved over 2023–25. Measure the next few months before inferring a trend. Referrals miss searches that end on the results page and requests completed inside an assistant. [Pew][moatpew] examined 68,879 US Google searches from March 2025, including 12,593 with an AI summary. Traditional results received a click in 8% of visits with summaries versus 15% without. Query mix can explain part of that difference. It is neither a paid-ad study nor a causal estimate of lost revenue. The [US remedies][moatdoj] limit exclusivity and require data access and syndication for certain competitors. [Alphabet reports][q3] both sides appealed the December 2025 judgment. Treat distribution as contestable. Test paid traffic and contribution after acquisition and inference costs.
+
+### Cloud could carry the advantage beyond the current fleet
+
+[Synergy's Q3 estimates for 2023][sy23m], [2024][sy24m], [2025][sy25m] and [2026][sy26m] put Google at **11%, 13%, 13% and 16%** of worldwide infrastructure services. The market expanded from $68.1B to $167.7B per quarter. Amazon and Microsoft still held 26% and 19% in Q3 2026. This series covers IaaS, PaaS and hosted private cloud. It cannot be multiplied directly into Alphabet's segment forecast, which includes Workspace and system deliveries.
+
+The [Q3 call][call] gives a reason to expect repeat spending. Nearly 90% of the Fortune 100 used Gemini Enterprise. Customers using it a year earlier more than quadrupled spending with Google, and over 2,600 customers consumed at least 100 billion tokens in twelve months. Connecting BigQuery, permissions and proprietary records to daily workflows raises switching costs. Google can use its own chips across internal and customer demand, learn from deployment and share software improvements across fleets. The case for durable returns is stronger for an embedded workflow than for an interchangeable compute hour.
+
+The cohort starts small and includes expansion. Its spending growth does not measure retention after a price reset. Management cited nearly 100 TPU customers and easier PyTorch migration through Torch TPU. Portability helps adoption and also makes it easier to switch suppliers. Competing custom chips, third-party rentals and rapid cost declines can transfer productivity gains to buyers. A TPU shipment also gives up some future hosted revenue. Model Hosted and Systems as alternative successes. Require collected margins after replacement and guarantees before extrapolating either.
+
+### How much does the second interval buy?
+
+Seven forecast years already run through FY33. The old rule gave both successful and mixed outcomes the same six years before fading. A second six-year interval in Bull allows one more complete replacement test, extending high-return investment **nineteen years from FY26**. That is longer than the referral sample. It assumes another successful adaptation after AI search and today's Cloud deployments. Use this demanding outcome only in the 20% boom state. The underlying weights describe the existing macro regimes, with no independent estimate of renewal odds. Base already includes six funded years, a seven-year transition and a positive perpetual spread. Two future repricings at attractive returns remain unobserved. An eighteen-year Bull runway would require yet another technology generation. The evidence cannot date a cliff in FY45.
+
+| High-return investment after FY33, Bull / Base |   Bull P/E |   Base P/E | Value at 6.5% |  Direct DCF | Annualized wealth return |
+| ---------------------------------------------- | ---------: | ---------: | ------------: | ----------: | -----------------------: |
+| 6 / 6, previous                                |     22.18× |     18.70× |       $288.05 |     $255.42 |                    6.42% |
+| 9 / 6                                          |     23.61× |     18.70× |       $294.37 |     $260.90 |                    6.88% |
+| **12 / 6, selected**                           | **24.99×** | **18.70×** |   **$300.52** | **$266.24** |                **7.32%** |
+| 18 / 6                                         |     27.67× |     18.70× |       $312.37 |     $276.51 |                    8.15% |
+| 12 / 12                                        |     24.99× |     19.74× |       $309.93 |     $274.40 |                    7.98% |
+
+**Funding.** FY33 net investment earns its first return in FY34. Each year from FY34 through FY45 the two boom paths retain 8.5 / 32 = 26.56% of after-tax core operating profit. Commissioned returns of 34.80% and 29.65% permit 32% and 29.65% on this budget. That funds 8.50% and 7.88% growth through FY46. Investment in FY46–52 funds the seven declining growth rates through FY53. The perpetuity starts in FY53 at 3.5% on 14% returns. Base begins the same transition in FY40, reaching 3% on 12% from FY47. Erosion earns no growth premium. All figures are nominal. Terminal returns still exceed the hurdle, so even the shorter cases retain a franchise.
+
+| USD billions, conditional on success | FY34 core profit | FY40 core profit | FY40–45 net investment, old → new | FY46 core profit, old → new |
+| ------------------------------------ | ---------------: | ---------------: | --------------------------------: | --------------------------: |
+| Hosted, 12% weight                   |              447 |              730 |                     1,349 → 1,440 |               1,035 → 1,190 |
+| Systems, 8% weight                   |              355 |              560 |                     1,036 → 1,088 |                   794 → 883 |
+
+The old fade also paid for growth. The extra investment is approximately $91B or $52B over the six years. Much of the uplift requires sustained productivity on the whole budget. The tail uses net investment, assuming maintenance at depreciation after FY33. There is no vintage-by-vintage spending plan out to FY52. Four-year hardware lives at matched capacity through FY33 give $283.65 and seven-year lives give $310.27 with competitive duration unchanged. Reducing both opening growth targets two points gives $279.07, raising them two points gives $326.25.
+
+**Isolate the established franchise.** Allocate the change in each Bull continuation by FY33 core profit after deducting both Cloud services and systems. Assign all shared expenses to the remainder. Services therefore receives 45.05% of the Hosted increment and 59.58% of Systems. This approximation holds common returns within each path and leaves equity ownership and non-core assets fixed. Only extending Services gives $294.22 at 6.5% and $260.77 direct. Of the $12.47 uplift, $6.16 comes from Services and $6.31 depends on extended Cloud economics. Reassess the latter when renewals, usage and realized prices are observable.
+
+**Multiples as a check.** At the selected duration the exact 25× crossing needs 8.504% target growth or 9.249% WACC. The next whole year gives 25.45×. Neither tweak is economically material. Base still needs 32 full years, 11.36% target growth on 45.44% reinvestment or 8.12% WACC for 22×. The [historical comparison](#check-against-public-pe-history) puts Bull close to the recent median. Base remains below the long-run lower quartile. Normalizing away investment gains matters, as does paying for much more capital per dollar of sales.
+
+## What should equity and debt cost?
+
+**Retain 9.25% for operating cash flows.** The previous explanation blended a 5.25% Treasury midpoint with a 1.07 beta and a 4% equity premium. That makes 9.53% equity cost and roughly 9.35% after applying today's weights, tax and spread. It left the final discount unexplained. The [new calculation](../../../scripts/analysis/goog_capital.py) pairs the ten-year Treasury with its matching implied premium, tests beta windows separately and rounds a 9.264% median to the nearest 25 bp. Business durability raises the cash a firm can earn. A lower discount rate requires less exposure to market risk, a cheaper financing mix or lower required market returns.
+
+### Reconstruct the nominal USD hurdle
+
+1. **Market risk.** Match adjusted [GOOG][betagoog] and [S&P 500 total return][betasp] closes on US trading days. Take the last common close each ISO week and regress simple GOOG returns on index returns with an intercept. Over 260 weeks from December 31, 2021 through December 24, 2026, covariance divided by index variance gives **1.1900** with conventional standard error 0.097 and R² 0.37. The feed is 1.197. Using the latest 104 weeks gives 1.237 ± 0.160 and 520 weeks gives 1.075 ± 0.056, with one standard error shown. Sixty full monthly returns through November give 1.179 ± 0.222. Overlapping windows and changing business mix limit inference. Favor five years for coverage of the higher-rate period and the buildout. The longer sample includes a less capital-intensive company.
+2. **Risk premium.** [Damodaran's December 1 update][erpnote] pairs a 4.96% Treasury with 3.97% trailing cash yield ERP, implying 8.93% market return. Use the Treasury basis consistently. His default-adjusted pair is 4.74% and 4.19%. Adding the 22 bp adjustment to the full Treasury would count it twice. [December 24 Treasury yields][treasmoat] were 5.04%, 5.46% and 5.43% at 10, 20 and 30 years. Use the ten-year tenor underlying the premium. Holding the premium fixed to December 24 is a sensitivity to the yield change. The same-day December 1 rate case is also shown.
+3. **Funding.** Use $141.118B of model gross funding over that amount plus $3,555.425B of quoted equity for **3.82% debt**. This is a proxy for market financing weights. The [ICE BofA US AA spread][aaice] of 68 bp on December 23 implies 5.72% borrowing cost and 4.75% after 17% tax. [Q3 dollar notes][q3] carried a 5.55% weighted coupon and 15-year average maturity. The index is a marginal proxy and the coupon a cross-check. The cash budget keeps its separate 5% estimate for bridge borrowing. Operating leases are charged in cash flows. Another 100 bp of borrowing spread adds only 3.2 bp to WACC at this weight. Raising leverage without repricing equity risk would give a misleading benefit.
+4. **Spot.** Equity costs 5.04% + 1.19 × 3.97% = **9.764%**. Weight that by 96.18% and the after-tax debt rate by 3.82% for **9.573%**. At the current yield, 9.25% would need beta **1.105** with that premium or a **3.69%** premium at 1.19. Both are plausible within estimation uncertainty. Neither is the central spot observation.
+5. **Through the cycle.** Use the [monthly workbook][erpbook], first sheet, columns C and J, January 2022 through December 2026, using its 1904 date convention. Preserve the 60 observed rate and premium pairs in basis points in the model. Hold beta, tax, funding weights and spread fixed. The median is **9.264%**, with inclusive quartiles of **8.925% and 9.540%**. Medians over 12, 36 and 120 months are 9.375%, 9.200% and 8.845%. These are hypothetical financing costs for today's mix, distinct from realized historical costs. Five years matches the beta window and avoids placing half the weight on the low-rate period before 2022. This smoothing choice is a judgment. It matters because the current price is near the break-even rate.
+
+**Could the operating business be safer?** Observed equity beta includes stakes, cash and financing. A rough residual check attributes $277.68B of the $3,555.42B equity value to the after-tax investment marks. Holding all remaining leverage and cash with operations, those stakes would need a collective beta of about 2.19 for the rest to have a 1.105 beta. Solve 1.19 = 7.81% × stake beta + 92.19% × residual beta. Recent listings, historical changes in ownership and cash balances make that a sensitivity. There is no matched five-year public history for the present stake mix. Keep the levered equity proxy and avoid a second leverage adjustment. Fixed infrastructure commitments and cyclical ad budgets can increase market exposure even when user retention remains high.
+
+### Separate a cheaper hurdle from a stronger moat
+
+The [sensitivity runner](../../../scripts/analysis/goog_sensitivities.py) recalculates financing and all seven paths at each rate. The two benchmark columns show how much duration adds at the **same** rate. All rows retain the 150 bp Bear spread. The operating rate discounts cash after FY31 in the exit calculation. The benchmark discounts five years of equity proceeds at 6.5%. Direct DCF uses operating rates back to FY26, with stakes and Bets valued separately.
+
+| Rate basis                             |       WACC | Value at 6.5%, prior 6 / 6 | Value at 6.5%, new 12 / 6 | Direct, new |     Bull / Base P/E |
+| -------------------------------------- | ---------: | -------------------------: | ------------------------: | ----------: | ------------------: |
+| 60 pairs with ten-year beta            |     8.808% |                    $306.19 |                   $320.55 |     $288.83 |     27.08× / 19.84× |
+| Dec 24, normalized ERP 3.55%           |     9.092% |                    $294.23 |                   $307.33 |     $273.91 |     25.70× / 19.09× |
+| Dec 24, trailing ERP and ten-year beta |     9.135% |                    $292.52 |                   $305.45 |     $271.79 |     25.50× / 18.98× |
+| **Selected**                           | **9.250%** |                **$288.05** |               **$300.52** | **$266.24** | **24.99× / 18.70×** |
+| 60 pairs, unrounded                    |     9.264% |                    $287.52 |                   $299.94 |     $265.58 |     24.93× / 18.67× |
+| Dec 1 matched Treasury and ERP         |     9.493% |                    $279.15 |                   $290.72 |     $255.20 |     23.98× / 18.14× |
+| Dec 24, trailing ERP 3.97%             |     9.573% |                    $276.39 |                   $287.69 |     $251.78 |     23.67× / 17.97× |
+| Dec 24, sustainable payout ERP 4.62%   |    10.317% |                    $253.57 |                   $262.67 |     $223.66 |     21.13× / 16.53× |
+
+**When could we lower the rate?** If debt-funded commitments roll off and advertising and repeat enterprise payments become less cyclical, test the ten-year beta on the same five-year rate history. Applying 8.808% only to the perpetual streams, while discounting up to the transition end at 9.25%, produces **$308.23 benchmark and $272.91 direct**. Applying the lower rate immediately gives $320.55 and $288.83. Keep this upside separate pending evidence from cash returns across a downturn and a durable drop in measured beta. The reverse test at $289.20 needs **9.533%** to clear the benchmark or **8.802%** for direct DCF. The spread between methods makes it important to show both.
+
+**Monitoring.** At the current hurdle, an annual 0.80 percentage point shortfall in Search growth via CPC or a 5.85% drop in hosted pricing alone erases the benchmark premium. If Cloud yields instead decline 2.5% annually outside Erosion, value reaches $326.01. If Q3 paid Search metrics also persist through FY33, the result is $362.23 and 11.41% annualized. The opposite 8% annual hosted decline across paths gives $265.64. With Bear held at 25%, the current price requires 15.39% Bull for a 6.5% return and 49.12% Bull for 12%, taking the balance from Base. Keep probabilities fixed pending new evidence. At replacement, reconcile net proceeds per comparable productive hour, conversion after acquisition costs and realized returns on commissioned capital. Revisit Base duration only if a renewed cohort still approaches the 25% return ceiling after all costs.
+
+Run `python -m scripts.analysis.goog_sensitivities` for duration, franchise attribution, rates, reverse targets and price tests. Run `python -m scripts.analysis.goog_sotp` for the direct-to-benchmark bridge.
+
+[moatfaq]: https://gs.statcounter.com/faq
+[scglobal]: https://gs.statcounter.com/chart.php?device=Desktop%20%26%20Mobile%20%26%20Tablet%20%26%20Console&device_hidden=desktop%2Bmobile%2Btablet%2Bconsole&statType_hidden=search_engine&region_hidden=ww&granularity=monthly&statType=Search%20Engine&region=Worldwide&fromInt=201401&toInt=202611&fromMonthYear=2014-01&toMonthYear=2026-11&csv=1
+[scwm]: https://gs.statcounter.com/chart.php?device=Mobile&device_hidden=mobile&statType_hidden=search_engine&region_hidden=ww&granularity=monthly&statType=Search%20Engine&region=Worldwide&fromInt=201401&toInt=202611&fromMonthYear=2014-01&toMonthYear=2026-11&csv=1
+[scwd]: https://gs.statcounter.com/chart.php?device=Desktop&device_hidden=desktop&statType_hidden=search_engine&region_hidden=ww&granularity=monthly&statType=Search%20Engine&region=Worldwide&fromInt=201401&toInt=202611&fromMonthYear=2014-01&toMonthYear=2026-11&csv=1
+[scus]: https://gs.statcounter.com/chart.php?device=Desktop%20%26%20Mobile%20%26%20Tablet%20%26%20Console&device_hidden=desktop%2Bmobile%2Btablet%2Bconsole&statType_hidden=search_engine&region_hidden=US&granularity=monthly&statType=Search%20Engine&region=United%20States%20of%20America&fromInt=201401&toInt=202611&fromMonthYear=2014-01&toMonthYear=2026-11&csv=1
+[scum]: https://gs.statcounter.com/chart.php?device=Mobile&device_hidden=mobile&statType_hidden=search_engine&region_hidden=US&granularity=monthly&statType=Search%20Engine&region=United%20States%20of%20America&fromInt=201401&toInt=202611&fromMonthYear=2014-01&toMonthYear=2026-11&csv=1
+[scud]: https://gs.statcounter.com/chart.php?device=Desktop&device_hidden=desktop&statType_hidden=search_engine&region_hidden=US&granularity=monthly&statType=Search%20Engine&region=United%20States%20of%20America&fromInt=201401&toInt=202611&fromMonthYear=2014-01&toMonthYear=2026-11&csv=1
+[moatpew]: https://www.pewresearch.org/short-reads/2025/07/22/google-users-are-less-likely-to-click-on-links-when-an-ai-summary-appears-in-the-results/
+[moatdoj]: https://www.justice.gov/opa/pr/department-justice-wins-significant-remedies-against-google
+[sy23m]: https://www.srgresearch.com/articles/ai-helps-to-stabilize-quarterly-cloud-market-growth-rate-microsoft-market-share-nudges-up-again
+[sy24m]: https://www.srgresearch.com/articles/cloud-market-growth-surge-continues-in-q3-growth-rate-increases-for-the-fourth-consecutive-quarter
+[sy25m]: https://www.srgresearch.com/articles/cloud-market-growth-rate-rises-again-in-q3-biggest-ever-sequential-increase
+[sy26m]: https://www.srgresearch.com/articles/cloud-market-growth-rate-surges-to-well-over-50-per-year-q3-revenues-reach-168-billion
+[betagoog]: https://query1.finance.yahoo.com/v8/finance/chart/GOOG?period1=1262304000&period2=1798243200&interval=1d
+[betasp]: https://query1.finance.yahoo.com/v8/finance/chart/%5ESP500TR?period1=1262304000&period2=1798243200&interval=1d
+[erpnote]: https://pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm
+[treasmoat]: https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value=2026
+[aaice]: https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLC0A2CAA
+[erpbook]: https://pages.stern.nyu.edu/~adamodar/pc/implprem/ERPbymonth.xlsx
 
 ## How much growth must the next fleet earn?
 
-**26 December 2026, current revision.** Bull can reach roughly **25×** if returns survive two more six-year cycles. Base needs **32 years** at its current investment policy to reach **22×** by duration alone. Credit one cycle in the forecast and keep the longer runway as upside. The resulting FY31 exits are **22.18× Bull, 18.70× Base and 15.30× Bear**. Expected annual return at the $289.20 reference rises from 4.19% to **6.42%**. The earlier traffic study below retains its original capital assumptions.
+**Superseded review at `8db88da1a` on December 26, 2026.** This section records the original change from `1b06dd932`. Bull can reach roughly **25×** if returns survive two more six-year cycles. Base needs **32 years** at its current investment policy to reach **22×** by duration alone. Credit one cycle in the forecast and keep the longer runway as upside. The resulting FY31 exits are **22.18× Bull, 18.70× Base and 15.30× Bear**. Expected annual return at the $289.20 reference rises from 4.19% to **6.42%**. The earlier traffic study below retains its original capital assumptions.
 
 ### How productive was the investment?
 

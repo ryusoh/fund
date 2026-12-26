@@ -74,7 +74,7 @@ def test_central_to_all_paths_bridge():
     assert bridge["sotp_85pct"] == pytest.approx(314.62, abs=0.01)
     assert bridge["sotp_wacc"] == pytest.approx(bridge["central_wacc_dcf"])
     assert bridge["sotp_10pct"] == pytest.approx(246.24, abs=0.01)
-    assert bridge["all_paths_wacc_dcf"] == pytest.approx(255.42, abs=0.01)
+    assert bridge["all_paths_wacc_dcf"] == pytest.approx(266.24, abs=0.01)
     assert bridge["central_5y_ex_div"] * (1 + sotp.DIVIDEND_YIELD) ** 5 == pytest.approx(
         bridge["central_canonical"]
     )
@@ -94,7 +94,7 @@ def test_central_to_all_paths_bridge():
     assert bridge["canonical"] == pytest.approx(
         0.12 * prices[0] + 0.08 * prices[1] + 0.55 * central + 0.25 * prices[-1]
     )
-    assert bridge["canonical"] == pytest.approx(288.05, abs=0.01)
+    assert bridge["canonical"] == pytest.approx(300.52, abs=0.01)
     expected = sum(
         p.weight * v * (1.065 / (1 + cash.path_wacc(p.state))) ** 5
         for p, v in zip(cash.PATHS, prices, strict=True)
@@ -104,7 +104,7 @@ def test_central_to_all_paths_bridge():
     assert bridge["rate_effect"] == pytest.approx(
         bridge["proceeds"] * (1 / 1.065**5 - 1 / (1 + cash.WACC) ** 5)
     )
-    assert bridge["cash_flow_effect"] == pytest.approx(-3.01, abs=0.01)
+    assert bridge["cash_flow_effect"] == pytest.approx(-2.85, abs=0.01)
     assert bridge["all_paths_wacc_dcf"] + bridge["cash_flow_effect"] + bridge[
         "spread_effect"
     ] + bridge["rate_effect"] == pytest.approx(bridge["canonical"])
@@ -145,7 +145,7 @@ def test_repricing_shocks_and_reverse_expectations():
     assert stress.evaluate(wacc=points["direct_wacc"])["direct"] == pytest.approx(stress.QUOTE)
     shifted = tuple(stress.search_shift(p, points["search_growth_delta"]) for p in cash.PATHS)
     assert stress.evaluate(shifted)["fair"] == pytest.approx(stress.QUOTE)
-    assert 0.20 < points["bull_weight"] < points["bull_weight_at_12pct"] < 0.75
+    assert 0 < points["bull_weight"] < 0.20 < points["bull_weight_at_12pct"] < 0.75
     for key, rate in (("bull_weight", cash.BENCHMARK), ("bull_weight_at_12pct", 0.12)):
         w = points[key]
         u, b, d = (r["price"] for r in cash.scenarios().values())
@@ -194,8 +194,16 @@ def test_duration_replay_and_reverse_multiples():
     cases = stress.duration_cases()
     assert cases["prior"]["fair"] == pytest.approx(259.18336, abs=0.0001)
     assert cases["prior"]["direct"] == pytest.approx(230.38673, abs=0.0001)
-    assert cases["one_cycle"]["fair"] == pytest.approx(sotp.bridge()["canonical"])
+    assert cases["one_cycle"]["fair"] == pytest.approx(288.05217, abs=0.0001)
+    assert cases["one_cycle"]["direct"] == pytest.approx(255.42297, abs=0.0001)
+    assert cases["underwritten"]["fair"] == pytest.approx(sotp.bridge()["canonical"])
+    assert cases["underwritten"]["bull_pe"] == cases["two_cycles"]["bull_pe"]
+    assert cases["underwritten"]["base_pe"] == cases["one_cycle"]["base_pe"]
     assert len({r["bear"] for r in cases.values()}) == 1
+    bull_only = [cases[n] for n in ("one_cycle", "bull_nine", "underwritten", "bull_eighteen")]
+    assert len({r["base_pe"] for r in bull_only}) == 1
+    for metric in ("fair", "direct", "bull_pe"):
+        assert all(a[metric] < b[metric] for a, b in zip(bull_only, bull_only[1:], strict=False))
     for key in ["bull_pe", "base_pe", "fair", "direct"]:
         assert (
             cases["lagged"][key]
@@ -203,7 +211,7 @@ def test_duration_replay_and_reverse_multiples():
             < cases["one_cycle"][key]
             < cases["two_cycles"][key]
         )
-        assert cases["lower_growth"][key] < cases["one_cycle"][key] < cases["higher_growth"][key]
+        assert cases["lower_growth"][key] < cases["underwritten"][key] < cases["higher_growth"][key]
     assert cases["two_cycles"]["bull_pe"] == pytest.approx(25, abs=0.01)
     assert cases["two_cycles"]["base_pe"] < 20
     pair = stress.target_pair()
@@ -221,3 +229,35 @@ def test_duration_replay_and_reverse_multiples():
         assert cash.scenarios(wacc=answer["wacc"])[state]["exitPe"] == pytest.approx(target)
     with pytest.raises(ValueError, match="duration"):
         stress.reverse_exit("base", 1000)
+
+
+def test_operating_hurdle_and_duration_sensitivities():
+    from scripts.analysis import goog_capital as capital
+    from scripts.analysis import goog_sensitivities as stress
+
+    assert len(capital.MONTHLY_BP) == 60
+    assert capital.DEBT_WEIGHT == pytest.approx(0.03818, abs=0.00001)
+    assert capital.through_cycle() == pytest.approx(0.09263925)
+    assert cash.WACC == sotp.HURDLE == 0.0925
+    rates = stress.cost_of_capital()
+    assert rates["cash_yield"]["wacc"] == pytest.approx(0.09572784)
+    assert rates["paired_long_beta"]["wacc"] == pytest.approx(0.08808436)
+    current = rates["underwritten"]
+    assert current["fair"] == pytest.approx(sotp.bridge()["canonical"])
+    for name, case in rates.items():
+        if name != "mature_perpetuity":
+            assert case["fair"] > case["one_cycle"]
+    assert stress.evaluate(terminal_wacc=capital.WACC) == pytest.approx(stress.evaluate())
+    limited = stress.franchise_only()
+    assert (limited["Hosted"], limited["Systems"]) == pytest.approx((0.45053, 0.59578), abs=0.00001)
+    assert limited["fair"] == pytest.approx(294.22, abs=0.01)
+    assert limited["direct"] == pytest.approx(260.77, abs=0.01)
+    old = stress.evaluate(policy=cash.ONE_CYCLE)
+    for key in ("fair", "direct"):
+        assert old[key] < limited[key] < current[key]
+        assert (
+            rates["cash_yield"][key]
+            < current[key]
+            < rates["mature_perpetuity"][key]
+            < rates["paired_long_beta"][key]
+        )

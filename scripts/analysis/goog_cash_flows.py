@@ -10,6 +10,8 @@ from dataclasses import dataclass, replace
 from math import isfinite, prod
 from typing import TypedDict, Unpack
 
+from scripts.analysis import goog_capital as capital
+
 EPS0 = 11.22931
 SHARES = 12.348458
 # Q3 2026 10-Q 9M OCF ($127.149B) included +$11.283B of non-equity deferred taxes
@@ -24,7 +26,7 @@ ACCRUED_FINES = 13.807
 NET_CASH = (
     174.714 - 129.823 - Q4_BURN - 8.662 - 2.705 - 3.309 - 10.0 + GFIBER_PROCEEDS - ACCRUED_FINES
 )
-DEBT = 141.118
+DEBT = capital.DEBT_B
 BRIDGE_DEBT_RATE = 0.050
 MAX_NET_DEBT_EBITDA = 1.0
 RESERVE = 20.0
@@ -34,12 +36,11 @@ CLOUD_CAPITAL_SHARE = 0.53
 BETS_SHARE = 0.01  # SOTP share of D&A, capital spending, deferred tax and non-product WC
 MIN_CASH = 35.0
 BENCHMARK = 0.065
-# 5.25% UST midpoint (5.04% 10Y / 5.46% 20Y on Dec 24) + ~1.07 beta * 4.0% ERP, ~4% debt.
-WACC = 0.0925
+WACC = capital.WACC
 BEAR_WACC_SPREAD = 0.015  # +150 bps distress/impairment spread in structural Bear
 DIVIDEND_YIELD = 0.003
 # FY23-25 GAAP ETR was 13.9%-16.8% (~16.9% ex-equity in 9M 2026); 17% allows Pillar Two drift.
-TAX_RATE = 0.17
+TAX_RATE = capital.TAX_RATE
 # July 4, 2025 US tax law (OBBBA) 100% bonus depreciation on ~65% US-sited server additions.
 US_BONUS_DEPR_RATE = 0.65 * 0.21
 
@@ -99,13 +100,25 @@ FY26_DA = 32.0
 class Continuation:
     """Post-FY33 investment policy. The seven-year transition follows the renewal years."""
 
-    renewal_years: int = SERVER_LIFE
+    # A specified duration overrides both non-Bear states for matched comparisons.
+    renewal_years: int | None = None
     growth_delta: float = 0.0
     old_returns: bool = False
     lag_capex: bool = True
+    bull_years: int = 12
+    base_years: int = 6
+
+    def years(self, state: str) -> int:
+        if state == "bear":
+            return 0
+        if self.renewal_years is not None:
+            return self.renewal_years
+        # Competitive duration is independent of physical depreciation and refresh.
+        return self.bull_years if state == "bull" else self.base_years
 
 
 POLICY = Continuation()
+ONE_CYCLE = Continuation(renewal_years=6)
 PREVIOUS = Continuation(renewal_years=0, old_returns=True, lag_capex=False)
 
 Series = tuple[float, ...]
@@ -602,7 +615,7 @@ def post_fy33_multiplier(
     disc = path_wacc(state) if discount_rate is None else discount_rate
     term_r = disc if terminal_rate is None else terminal_rate
     (g_start, r_start), (g_end, r_end) = FADE[state]
-    years = 0 if state == "bear" else policy.renewal_years
+    years = policy.years(state)
     if state != "bear":
         g_start += policy.growth_delta
         if policy.old_returns:
@@ -676,7 +689,7 @@ def stakes_fy31_value(
 
 class Sensitivities(TypedDict, total=False):
     wacc: float
-    terminal_rate: float
+    terminal_rate: float | None
     stakes_scale: float
     bear_recovery: float
     bear_uncorr: float
@@ -920,21 +933,22 @@ def direct_operating_dcf(
     rows: list[dict[str, float]] | None = None,
     *,
     discount_rate: float | None = None,
+    terminal_rate: float | None = None,
     policy: Continuation = POLICY,
     bear_recovery: float = 0.5,
     bear_uncorr: float = BEAR_UNCORR_RECOVERY,
     stakes_scale: float = 1.0,
 ) -> float:
-    """Single-rate FY26-close intrinsic value per share (eliminates the 6.5% vs WACC wedge)."""
+    """FY26-close value at operating rates, with optional perpetual rate sensitivity."""
     rate_p = path_wacc(path.state) if discount_rate is None else discount_rate
-    sim = forecast(path, policy=policy) if rows is None else rows
+    sim = forecast(path, policy=policy, terminal_rate=terminal_rate) if rows is None else rows
     pv_27_33 = sum(
         (r["core_nopat"] - r["core_invested"] + r["core_deferred_tax"] - path.guarantee_calls[i])
         / (1 + rate_p) ** (i + 1)
         for i, r in enumerate(sim)
     )
     profit = sim[-1]["core_nopat"]
-    exp_m, res_m = tail_multipliers(path, sim, rate_p, policy=policy)
+    exp_m, res_m = tail_multipliers(path, sim, rate_p, terminal_rate, policy=policy)
     tax_tail = (1 - BETS_SHARE) * tax_tail_pv(sim, rate_p)
     pv_34_on = (profit * (exp_m + res_m) + tax_tail) / (1 + rate_p) ** 7
     if path.state == "bull":

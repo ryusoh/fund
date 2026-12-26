@@ -9,7 +9,7 @@ import json
 
 from scripts.analysis import goog_cash_flows as cash
 
-HURDLE = 0.0925
+HURDLE = cash.WACC
 BENCHMARK = cash.BENCHMARK
 DIVIDEND_YIELD = cash.DIVIDEND_YIELD
 WAYMO_CASH = cash.WAYMO_CASH

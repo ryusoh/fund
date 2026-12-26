@@ -12,7 +12,9 @@ from dataclasses import replace
 from itertools import permutations, product
 from math import prod
 
+from scripts.analysis import goog_capital as capital
 from scripts.analysis import goog_cash_flows as cash
+from scripts.analysis import goog_sotp as sotp
 
 QUOTE = 289.20
 Paths = tuple[cash.Path, ...]
@@ -52,6 +54,7 @@ def evaluate(
     *,
     price: float = 1.0,
     wacc: float = cash.WACC,
+    terminal_wacc: float | None = None,
     margin: float = cash.PRODUCT_MARGIN,
     cost: float = cash.PRODUCT_COST_RATIO,
     yields: cash.Series = cash.YIELD,
@@ -62,10 +65,12 @@ def evaluate(
     """Re-run funding and the return cap on every path before weighting."""
     fair = direct = bear = 0.0
     for path in paths:
+        terminal = None if terminal_wacc is None else cash.path_wacc(path.state, terminal_wacc)
         rows = cash.forecast(
             path,
             price=price,
             wacc=wacc,
+            terminal_rate=terminal,
             product_margin=margin,
             cost_ratio=cost,
             yield_series=(
@@ -76,10 +81,16 @@ def evaluate(
             server_life=life,
             policy=policy,
         )
-        exit_price = cash.exit_components(path, rows, wacc=wacc, policy=policy)["price"]
+        exit_price = cash.exit_components(
+            path, rows, wacc=wacc, policy=policy, terminal_rate=terminal
+        )["price"]
         fair += path.weight * exit_price * ((1 + cash.DIVIDEND_YIELD) / (1 + cash.BENCHMARK)) ** 5
         direct += path.weight * cash.direct_operating_dcf(
-            path, rows, discount_rate=cash.path_wacc(path.state, wacc), policy=policy
+            path,
+            rows,
+            discount_rate=cash.path_wacc(path.state, wacc),
+            policy=policy,
+            terminal_rate=terminal,
         )
         if path.state == "bear":
             bear = exit_price
@@ -226,7 +237,10 @@ def duration_cases() -> dict[str, dict[str, float]]:
         "return_caps": replace(cash.PREVIOUS, old_returns=False),
         "lagged": replace(cash.POLICY, renewal_years=0),
         "half_cycle": replace(cash.POLICY, renewal_years=3),
-        "one_cycle": cash.POLICY,
+        "one_cycle": cash.ONE_CYCLE,
+        "bull_nine": replace(cash.POLICY, bull_years=9),
+        "underwritten": cash.POLICY,
+        "bull_eighteen": replace(cash.POLICY, bull_years=18),
         "two_cycles": replace(cash.POLICY, renewal_years=12),
         "lower_growth": replace(cash.POLICY, growth_delta=-0.02),
         "higher_growth": replace(cash.POLICY, growth_delta=0.02),
@@ -293,6 +307,46 @@ def target_pair() -> dict[str, dict[str, float]]:
     return result
 
 
+def franchise_only() -> dict[str, float]:
+    """Limit the second Bull cycle to Services net of shared costs.
+
+    Attribute the difference between the two group tails by FY33 NOPAT.
+    Bull has no equity financing. Preserve the existing ownership and FY31 assets.
+    """
+    result = evaluate(policy=cash.ONE_CYCLE)
+    for path in cash.PATHS:
+        if path.state != "bull":
+            continue
+        rows = cash.forecast(path)
+        parts = sotp.split_year(rows[-1])
+        cloud = parts["Cloud services"]["nopat"] + parts["TPU systems"]["nopat"]
+        share = 1 - cloud / rows[-1]["core_nopat"]
+        before = cash.exit_components(path, rows, policy=cash.ONE_CYCLE)["price"]
+        after = cash.exit_components(path, rows)["price"]
+        delta = (after - before) * share * path.weight
+        result["fair"] += delta * ((1 + cash.DIVIDEND_YIELD) / (1 + cash.BENCHMARK)) ** 5
+        result["direct"] += delta / (1 + cash.WACC) ** 5
+        result[path.name] = share
+    return result
+
+
+def cost_of_capital() -> dict[str, dict[str, float]]:
+    """Separate operating risk, renewal duration and perpetual funding costs."""
+    results = {}
+    for key, rate in capital.rate_cases().items():
+        states = cash.scenarios(wacc=rate)
+        results[key] = dict(
+            wacc=rate,
+            **evaluate(wacc=rate),
+            bull_pe=states["bull"]["exitPe"],
+            base_pe=states["base"]["exitPe"],
+            one_cycle=evaluate(wacc=rate, policy=cash.ONE_CYCLE)["fair"],
+        )
+    mature = capital.through_cycle(capital.LONG_BETA)
+    results["mature_perpetuity"] = dict(terminal_wacc=mature, **evaluate(terminal_wacc=mature))
+    return results
+
+
 def break_even() -> dict[str, float]:
     states = cash.scenarios()
     bull, base, bear = (states[key]["price"] for key in ("bull", "base", "bear"))
@@ -303,10 +357,10 @@ def break_even() -> dict[str, float]:
 
     return {
         "search_growth_delta": solve(
-            lambda x: evaluate(tuple(search_shift(p, x) for p in cash.PATHS))["fair"], 0, 0.10
+            lambda x: evaluate(tuple(search_shift(p, x) for p in cash.PATHS))["fair"], -0.04, 0.10
         ),
-        "hosted_price_factor": solve(lambda x: evaluate(price=x)["fair"], 1, 2),
-        "wacc": -solve(lambda x: evaluate(wacc=-x)["fair"], -0.10, -0.06),
+        "hosted_price_factor": solve(lambda x: evaluate(price=x)["fair"], 0.85, 2),
+        "wacc": -solve(lambda x: evaluate(wacc=-x)["fair"], -0.11, -0.06),
         "direct_wacc": -solve(lambda x: evaluate(wacc=-x)["direct"], -0.10, -0.06),
         "bull_weight": bull_weight(cash.BENCHMARK),
         "bull_weight_at_12pct": bull_weight(0.12),
@@ -321,6 +375,8 @@ if __name__ == "__main__":
                 "cases": cases(),
                 "break_even": break_even(),
                 "duration": duration_cases(),
+                "capital": cost_of_capital(),
+                "franchise_only": franchise_only(),
                 "targets": target_pair(),
             },
             indent=2,

@@ -267,15 +267,15 @@ def test_exits_smooth_fade_and_residual_sensitivity():
     exp_m, res_m = model.post_fy33_multiplier("bear", bear_comp["earned"])
     assert exp_m + res_m == pytest.approx(1.0 / bear_rate)
     for options, expected in [
-        ({}, 288.05),
-        ({"wacc": 0.0825}, 333.71),
-        ({"wacc": 0.1025}, 255.42),
-        ({"terminal_rate": 0.0825}, 308.88),
-        ({"terminal_rate": 0.1025}, 274.52),
-        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 290.02),
-        ({"stakes_scale": 0.0}, 267.50),
-        ({"product_margin": 0.28}, 275.33),
-        ({"server_life": 4}, 271.69),
+        ({}, 300.52),
+        ({"wacc": 0.0825}, 351.04),
+        ({"wacc": 0.1025}, 264.69),
+        ({"terminal_rate": 0.0825}, 320.91),
+        ({"terminal_rate": 0.1025}, 287.30),
+        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 302.49),
+        ({"stakes_scale": 0.0}, 279.97),
+        ({"product_margin": 0.28}, 286.52),
+        ({"server_life": 4}, 283.65),
     ]:
         buckets = model.scenarios(**options)
         price = sum(r["price"] * r["prob"] for r in buckets.values())
@@ -314,7 +314,7 @@ def test_dashboard_matches_independent_seven_path_valuation():
         value * (1.003 / 1.065) ** 5, abs=0.0001
     )
     assert config["derived"]["expectedCagr"] == round((value / 289.2) ** 0.2 * 1.003 - 1, 4)
-    assert config["derived"]["kelly"] == dict(fullKelly=0, scaledKelly=0)
+    assert config["derived"]["kelly"] == dict(fullKelly=0.0162, scaledKelly=0.0057)
 
 
 @pytest.mark.parametrize("path", model.PATHS, ids=lambda p: p.name)
@@ -474,3 +474,34 @@ def test_reinvestment_budget_and_fade_timing():
     for invalid in [model.Continuation(renewal_years=-1), model.Continuation(growth_delta=0.2)]:
         with pytest.raises(ValueError, match="renewal"):
             model.post_fy33_multiplier("base", earned, policy=invalid)
+
+
+@pytest.mark.parametrize("path", model.PATHS, ids=lambda p: p.name)
+def test_competitive_duration_changes_only_bull_continuation(path):
+    assert model.POLICY.years(path.state) == {"bull": 12, "base": 6, "bear": 0}[path.state]
+    rows = model.forecast(path)
+    prior = model.forecast(path, policy=model.ONE_CYCLE)
+    # Implied equity prices change, but no Bull path issues or retires shares.
+    for new, old in zip(rows, prior, strict=True):
+        assert {k for k in new if new[k] != old[k]} <= {"buyback_price", "issue_price"}
+    before = model.exit_components(path, prior, policy=model.ONE_CYCLE)
+    after = model.exit_components(path, rows)
+    if path.state != "bull":
+        assert before == after
+        return
+    assert after["price"] > before["price"]
+    for key in ("earned", "liquidity", "waymo", "stakes"):
+        assert after[key] == before[key]
+    # Investments through FY45 fund FY46 earnings. The last fade year funds FY53.
+    earned = after["earned"]
+    profit = rows[-1]["core_nopat"]
+    level = profit + rows[-1]["core_invested"] * min(earned, 0.32)
+    pv = 0.0
+    for year in range(2034, 2053):
+        fade = max(0, year - 2045) / 7
+        roi = 0.32 - 0.18 * fade
+        investment = level * (0.085 - 0.05 * fade) / roi
+        pv += (level - investment) / 1.0925 ** (year - 2033)
+        level += investment * min(earned, roi)
+    residual = level * 0.75 / (0.0925 - 0.035) / 1.0925**19
+    assert model.tail_multipliers(path, rows) == pytest.approx((pv / profit, residual / profit))

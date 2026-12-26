@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-26 (growth duration and reinvestment in §8.2)
+- **Last updated**: 2026-12-26 (competitive duration and cost of capital in §8.2)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -63,22 +63,13 @@ Valuation-relevant context (as of thesis initiation, Nov 2025): net cash >$100B.
 
 ### 2.1 Moat / competitive advantage
 
-- Sources of moat:
-    - **Scale and data**: unmatched breadth and depth of search queries, web index, and user signals.
-    - **Network effects**: more users → better results → better ROI for advertisers → more advertisers → better ads ecosystem.
-    - **Distribution and defaults**: Android, Chrome, and paid default deals (e.g. Safari) keep Google front-and-center.
-    - **AI and infra**: in-house TPUs, leading foundation models (Gemini, etc.), best-in-class data center infrastructure.
-    - **Ecosystem**: Maps, Gmail, Drive, Photos, Docs, YouTube, Play Store – all reinforcing each other and increasing switching costs.
-    - **Brand**: “Google” as a verb; strong trust/recognition in search, mail, maps, and video.
+**Search.** Query history, habitual use and repeated conversion measurement connect high-intent traffic to a deep advertiser auction. A new interface can win attention before it can match advertiser returns. Google can take existing campaigns into AI answers, Maps and shopping. The risk is that answer engines intercept commercial intent or require more costly inference per paid action. Monitor desktop and mobile separately. Android and Chrome help Google reach users. US remedies limit exclusivity and compel certain data sharing and syndication.
 
-- Moat durability:
-    - Likely durable over 10+ years:
-        - User habit + default inertia + quality advantage in search and video.
-        - Enormous AI/infra investments are hard to replicate.
-    - Could be eroded by:
-        - Regulation limiting defaults, bundling, or data use.
-        - New AI interfaces/agents that bypass traditional search results pages.
-        - Platform shifts (AR/VR, new OS layers) where Google fails to secure strong distribution.
+**YouTube and the ecosystem.** A large audience attracts creators, whose content can bring viewers back across mobile and connected TV. Shared advertising tools and subscriptions give Google more ways to earn from that attention. Test the economics after creator payouts and content costs before assuming that added viewing time raises profit.
+
+**Cloud.** A workload tied to proprietary data, security permissions, analytics and staff training is costlier to move than rented accelerators. TPUs can improve cost per useful task, while a common software interface also makes competing chips easier to adopt. Credit durable economics only where collected customer revenue pays for power, bridging rentals, software support and hardware renewal.
+
+**Duration.** The [evidence on Search referrals, paid clicks and Cloud share](../research/tickers/goog-upside-underwriting.md#how-long-can-google-keep-earning-excess-returns) supports a longer period of excess returns in Bull. The forecast distinguishes the time to replace equipment from the time competitors need to erode profit. In Base, uncertain pricing on replacement capacity and weaker US desktop distribution bring forward the fade.
 
 ### 2.2 Unit economics & returns
 
@@ -197,7 +188,7 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 ### 4.1 Shared baseline assumptions
 
-Use $11.22931 of normalized FY26 earnings. Start with $168.59B EBIT plus $2.60B net financing income, apply 19% tax and divide by 12.348B fully converted shares. Exclude volatile investment gains, including $127.282B through September. Reserve preferred payments in the financing bridge and avoid a second deduction on the converted basis. FY26 is an estimate. The next five years run through FY31, covering commissioning without assuming a second successful replacement cycle. Two growth stages reproduce FY28 and FY31 diluted EPS. Additional dilution is zero because issuance enters shares.
+Use $11.22931 of normalized FY26 earnings. Start with $168.59B EBIT plus $2.60B net financing income, apply 19% tax and divide by 12.348B fully converted shares. Exclude volatile investment gains, including $127.282B through September. Reserve preferred payments in the financing bridge and avoid a second deduction on the converted basis. FY26 is an estimate. The next five years run through FY31, covering the initial commissioning period. Two growth stages reproduce FY28 and FY31 diluted EPS. Additional dilution is zero because issuance enters shares.
 
 Keep the shared AI capex regimes in `data/analysis/risk_policy.json` at 20% boom, 55% normal and 25% bust. Within boom, allocate 60% to hosted demand and 40% to higher TPU transfers. Within Normal, independently cross a 60% chance of continued construction with a 60% chance of stronger orders. Each split expresses a modest tilt toward management’s capacity and backlog outlook. They are judgments without empirical joint frequencies. Re-estimate the dependence when contract-specific minimum builds and collections become visible.
 
@@ -205,7 +196,7 @@ Limit paid hours to the smaller of explicit orders and 85% of available chip-hou
 
 The [upside review](../research/tickers/goog-upside-underwriting.md) compares paid clicks and CPC with the prior curves. Apply all, two-thirds and one-third of the gap to each annual rate through FY29, then resume prior growth on the larger base. Incremental volume at old CPC bears ten additional points of serving expense against 54% pre-depreciation contribution and fifteen points of capital budget. Auction gains alone add no traffic cost. Strong hosted requests rise for two years, then retain two-thirds and one-third of that increment in FY29–30. Bill only available hours. Keep weak orders, delivery schedules and the joint loss stress intact.
 
-The FY31 exit P/E follows from future cash flows. Use one six-year renewal cycle in Bull and Base, followed by a seven-year fade. Charge reinvestment before crediting growth. Cap the return at the lower of the path's incremental return on commissioned core capital and 32% Bull or 25% Base. Retain 26.56% or 24% of core profit to target 8.5% or 6% growth. By FY47 use 3.5% growth on 14% returns or 3% on 12%. In Bear the earned return is negative. Allow no growth premium. Compare the resulting multiples with reported and normalized earnings separately.
+The FY31 exit P/E follows from cash flows. Charge reinvestment before crediting growth, limiting returns to the lower of commissioned capital productivity and the scenario ceiling. In Bull, retain 26.56% of core operating profit in FY34–45 targeting 8.5% growth at up to 32% returns. Fade over FY46–52 toward perpetual growth of 3.5% on 14% returns from FY53. Base retains 24% in FY34–39 targeting 6% at up to 25%, then fades over FY40–46 toward 3% on 12% from FY47. In Bear the earned return is negative. Allow no growth premium. The [operating hurdle](../../scripts/analysis/goog_capital.py) uses a five-year median of paired nominal Treasury rates and implied equity premiums.
 
 ### 4.2 Bull Case – Hosted demand or system deliveries
 
@@ -213,10 +204,10 @@ The FY31 exit P/E follows from future cash flows. Use one six-year renewal cycle
     - `prob`: 0.20
     - `growth.epsCagr`: 0.14921652
     - `growth.nearTermCagr`: 0.32470166 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 22.180422
+    - `valuation.exitPe`: 24.994418
 
 - EPS CAGR rationale (14.921652%) — Paid clicks and CPC start at 11% and 4%, the nine-month observations. Hosted requests rise 20% above the original curve for two years before fading to 91B hours in FY31. Systems transfers 5.2 GW in FY31 while requesting 47B hosted hours. Neither path issues common equity. FY28 EPS is $19.71. FY31 Search reaches $446.36B, Cloud services $432.56B and systems $96.00B. Sales of $1,219.10B at a 30.29% net margin on 12.3485B shares imply $29.91 EPS.
-- Exit PE rationale (22.180422x) — At 9.25% operating WACC, core flows through FY46 contribute $276.68 per share, the residual $272.17, liquidity $66.05, stakes $37.30 and Waymo net of remaining Bets $11.19. The FY31 exit is $663.38 before dividends.
+- Exit PE rationale (24.994418x) — At 9.25% operating WACC, core flows through FY52 contribute $374.88 per share, the residual $258.14, liquidity $66.05, stakes $37.30 and Waymo net of remaining Bets $11.19. The FY31 exit is $747.55 before dividends.
 
 ### 4.3 Base Case – Four combinations of spending and orders
 
@@ -337,7 +328,30 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
-#### 2026-12-26 – What Alphabet earns after the first equipment refresh
+#### 2026-12-26 – How long the moat can last and what capital costs
+
+**Decision.** Allow two six-year intervals of profitable reinvestment after FY33 in Bull and one in Base. Keep 9.25% operating WACC plus 150 bp in Erosion. At the December 24 close of $289.20, expected FY31 wealth including reinvested dividends rises to **$411.74**. That implies **7.32% annualized**, above the 6.5% benchmark and below the 12% hurdle. The price for 12% is**$233.63**. The stock clears the benchmark only by $11.32 and remains above the $266.24 direct operating valuation.
+
+**Why change Bull?** The old rule used management's six-year useful life as the limit on high returns. That measures replacement timing. The [moat study](../research/tickers/goog-upside-underwriting.md#how-long-can-google-keep-earning-excess-returns) finds almost thirteen years of global referral resilience and independent evidence of Cloud share gains. In the two successful paths, assume advertiser returns and workflows tied to customer data survive two hardware changes. Keep paying for the replacements. Hold FY27–33 economics, 20/55/25 probabilities, non-operating assets and perpetual assumptions fixed. This is a price-aware scenario judgment. Neither contracts nor market share establish a precise expiry date.
+
+| Scope of the extra six years                              |   Bull P/E |   Base P/E | Value at 6.5% |  Direct DCF |
+| --------------------------------------------------------- | ---------: | ---------: | ------------: | ----------: |
+| None, prior revision                                      |     22.18× |     18.70× |       $288.05 |     $255.42 |
+| Bull Services after shared costs, approximate attribution |          — |     18.70× |       $294.22 |     $260.77 |
+| **All Bull core profits**                                 | **24.99×** | **18.70×** |   **$300.52** | **$266.24** |
+| All Bull and Base core profits                            |     24.99× |     19.74× |       $309.93 |     $274.40 |
+
+**What has to persist.** The 12% Hosted path earns 34.80% on commissioned capital, capped at 32%. The 8% Systems path earns 29.65%. Investing 26.56% of profit therefore funds 8.50% and 7.88% growth. The two FY31 exits rise to $819.75 and $639.24. Direct DCFs are $533.41 and $417.63. No shares change hands in either path. The new Bull multiple of 24.9944× nearly matches the proposed 25× and the 2018–25 year-end median of 25.04×. It remains below the 27.46× since-IPO median. Base at 18.70× sits just below the weekly lower quartile of 18.72×. Greater capital intensity and thin evidence on renewed pricing justify that discount for now. Base needs 32 years of elevated returns or an 8.12% operating hurdle to support 22×, varying one input at a time.
+
+**Is WACC too high?** The [rate reconstruction](../research/tickers/goog-upside-underwriting.md#what-should-equity-and-debt-cost) puts the five-year median at 9.26%, the December 24 estimate at 9.57% and a longer-history beta case at 8.81% through the cycle. At 9.57% benchmark value falls to $287.69. At 8.81% it rises to $320.55, or $308.23 if the lower rate first applies to perpetual cash flows. Keep the moat benefit in cash flows. Lower the rate only with evidence of less exposure to systematic risk or a persistently cheaper market cost of capital.
+
+**Reconciliation.** The [seven-path bridge](../../scripts/analysis/goog_sotp.py) starts at $266.24 direct, subtracts $2.85 for timing, financing and ownership, adds $1.17 for taking the Bear spread off the first five years and adds $35.97 for switching those years to 6.5%. Rounding accounts for a cent. The $300.52 comprises $136.35 of explicit cash flows including tax runoff, $100.32 of perpetuities, $36.08 of liquidity, $20.62 of stakes and $7.16 of net Bets value. The conditional Base SOTP still matches its direct DCF at $276.23. Keep the five-year dashboard horizon for FY31 financing comparability. The detailed cash model runs through the fade, addressing the risk that a short horizon misses later compounding. The restated historical series uses its own $10.4231 EPS and gives $278.95. Preserve the published historical series separately.
+
+**What would change the decision.** Review paid clicks, CPC, acquisition costs, inference costs and Cloud collections on February 15, 2027 and each quarter thereafter. Fall back to the Services-only case if paid demand or realized Cloud returns fail at replacement. Remove the second interval if Search also loses contribution after acquisition costs. Test Base upside if a full replacement cohort still earns 25% after all costs. Holding the other paths fixed, weaker Search growth by four points in boom brings benchmark value to $279.15. Sustained Q3 paid metrics through FY33 and 2.5% annual non-Bear hosted yield declines would give $362.23 and 11.41% annualized.
+
+**Sizing.** With a 4% cash rate, full Kelly is 1.62% and scaled Kelly is 0.57%. At the daily 4.46% cash rate, scaled Kelly remains zero. Both valuations use the same odds and price. Erosion at $108.64 still costs 11.24% of NAV at 18% exposure versus a 10% budget. Delaying spending cuts for three years raises that loss to 12.55%, above the 12% tolerance. Retain the governance trim and financing review. No trade or change in policy, holdings or limits.
+
+#### 2026-12-26 – What Alphabet earns after the first equipment refresh (superseded valuation)
 
 **Decision.** At $289.20, one additional cycle of profitable reinvestment raises five-year benchmark value from $259.18 to **$288.05**, direct operating DCF from $230.39 to **$255.42** and annualized expected wealth from 4.19% to **6.42%**. Expected proceeds including reinvested dividends reach $394.66 versus $396.23 required for 6.5%. That small gap is within model uncertainty. The 12% entry price is **$223.94**. Full and scaled Kelly remain zero. Retain the loss-budget and financing review. No trade, odds, policy or holding change.
 
