@@ -1,5 +1,5 @@
 ---
-description: Ship work — verify, commit, push to main; merges branches/worktrees and cleans them up
+description: Verify changes, publish a review PR, and clean up after an authorized merge
 argument-hint: '[branch_name]'
 ---
 
