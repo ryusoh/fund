@@ -241,6 +241,31 @@ def test_event_requires_review_and_reconciliation(tmp_path: Path) -> None:
     assert "drivers" not in cfg["refresh"]["estimates"]
 
 
+@pytest.mark.parametrize(
+    ("shares", "mismatch"), [(10, False), (15, False), (16, True), (50, True), (None, False)]
+)
+def test_guarded_sync_passes_share_basis_to_filings(
+    sync_sandbox: Path, monkeypatch: pytest.MonkeyPatch, shares: int | None, mismatch: bool
+) -> None:
+    cfg = sample()
+    cfg.pop("refresh")
+    cfg["symbol"] = "XYZ"
+    sync_configs.HOLDINGS_FILE.write_text(json.dumps({"XYZ": {"shares": 100}}))
+    path = sync_sandbox / "XYZ.json"
+    path.write_text(json.dumps(cfg))
+    monkeypatch.setattr(sys, "argv", ["sync", "--guarded"])
+    monkeypatch.setattr(
+        sync_configs, "fetch_market_metadata", lambda _: dict(feed(), marketCap=1000)
+    )
+    monkeypatch.setattr(
+        sync_configs, "fetch_xbrl_fundamentals", lambda _: dict(ttmShares=shares, pitEps=[])
+    )
+    sync_configs.main()
+    issues = json.loads(path.read_text())["refresh"]["issues"]
+    assert any("share count mismatch" in issue for issue in issues) is mismatch
+    assert any("no comparable trailing USD EPS" in issue for issue in issues) is (not mismatch)
+
+
 def test_workflow(sync_sandbox: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     d = sync_sandbox
     cfg = sample()
