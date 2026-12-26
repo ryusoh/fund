@@ -261,7 +261,10 @@ a different horizon. A dated model can set `preferences.fiscalEnds` and
 falls after the fractional stub, followed by annual steps. The terminal
 CAGR still determines the final EPS. Annual checkpoints preserve fiscal
 years after resolution. Quarterly monitoring interpolates the observations
-on the modeled 52/53-week calendar.
+on the modeled 52/53-week calendar, using optional `overrides.ttmEps` as the
+starting trailing-four-quarter anchor when `overrides.eps` is an annualized
+run rate. For models with `model.burnIn`, rate-sensitivity curves shift the
+operating fade required return, cash yield, and benchmark in parallel.
 
 - `terminalPrice` stays price-only ($P_{i,T}$); `terminalTotalValue` ($TV_{i,T}$),
   CAGRs, and Kelly sizing compound reinvested dividends ($d$).

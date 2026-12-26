@@ -335,6 +335,7 @@ def resolve_scenario_eps_at_time(
     horizon: float,
     *,
     dg: float = 0.0,
+    start_eps: float | None = None,
 ) -> float | None:
     """Project EPS at elapsed_years using 1-stage or 2-stage scenario growth."""
     if not isinstance(growth, dict) or eps <= 0 or elapsed_years < 0 or horizon <= 0:
@@ -352,7 +353,10 @@ def resolve_scenario_eps_at_time(
             or not all(_is_finite_number(v) for v in interim)
         ):
             return None
-        start, left = 0.0, eps
+        left = eps if start_eps is None else start_eps
+        if not _is_finite_number(left):
+            return None
+        start = 0.0
         for i, right in enumerate([*interim, eps * (1 + fade_cagr + dg) ** horizon]):
             end = horizon - len(interim) + i
             if elapsed_years <= end:

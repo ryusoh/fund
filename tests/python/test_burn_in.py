@@ -8,7 +8,13 @@ import pytest
 
 from scripts.analysis import belief_gap as bg
 from scripts.analysis import burn_in as model
-from scripts.analysis import parameter_proposals, scenario_checkpoints, sync_configs, verify_thesis
+from scripts.analysis import (
+    parameter_proposals,
+    rate_sensitivity,
+    scenario_checkpoints,
+    sync_configs,
+    verify_thesis,
+)
 
 
 def fixture() -> dict[str, Any]:
@@ -235,3 +241,121 @@ def test_dated_checkpoint_refresh_and_rollover():
     assert check(cfg)["status"] == "FAIL"
     with pytest.raises(ValueError, match="fiscal"):
         scenario_checkpoints.build_checkpoints(cfg, day)
+
+
+def test_wlbi_orders_and_equipment_sales_linkage():
+    ai_inputs = dict(
+        acceleratorsM=16.0,
+        diesPerPkg=2.0,
+        wlbiShare=0.12,
+        winRate=0.6,
+        hours=24,
+        goodPerWafer=55.0,
+        slots=9,
+        utilization=0.75,
+        siteBuffer=2,
+        shared=0,
+        prior=12,
+        unitB=0.003,
+    )
+    assert model.wlbi_orders(ai_inputs) == 8
+    assert model.wlbi_orders(ai_inputs | dict(winRate=0)) == 0
+    legs = [
+        dict(id="ai-wlbi-fox", inputs=deepcopy(ai_inputs)),
+        dict(id="ai-wlbi-waferpak", inputs=dict(designSets=6, cardsPerCell=9, unitB=0.00015)),
+        dict(id="sonoma", inputs=dict(equivalents=100, unitB=0.0003)),
+    ]
+    assert model.equipment_sales(legs) == pytest.approx(24.0 + 18.9 + 30.0)
+    assert legs[1]["inputs"]["newCells"] == 8
+    assert legs[1]["inputs"]["paidDesignSets"] == 6
+    # Losing the AI WLBI socket zeros both new cells and paid design sets.
+    legs[0]["inputs"]["winRate"] = 0
+    assert model.equipment_sales(legs) == pytest.approx(30.0)
+    assert legs[1]["inputs"]["paidDesignSets"] == 0
+    # Standalone tool leg without a matching contactor leg still prices cleanly.
+    assert model.equipment_sales([dict(id="ai-wlbi-fox", inputs=deepcopy(ai_inputs))]) == 24.0
+    with pytest.raises(ValueError, match="fraction"):
+        model.wlbi_orders(ai_inputs | dict(wlbiShare=1.5))
+    with pytest.raises(ValueError, match="WLBI"):
+        model.wlbi_orders(ai_inputs | dict(goodPerWafer=0))
+
+
+def test_cogs_split_vesting_sbc_and_uncapped_nol_shield():
+    cfg = fixture()
+    opening = cfg["model"]["burnIn"]
+    opening.update(uncappedShieldM=2.0, shieldM=3.0, q1SbcCashM=3.0, q1OwnerM=-6.0)
+    sc = cfg["scenarios"][0]
+    years = sc["drivers"]["burnIn"]["years"]
+    for y in years:
+        y.update(cogsSbcM=0.5, cogsDaM=1.5, sbcCashM=8.0)
+    a, b = model.project(cfg["model"], sc)
+    # EBIT = 90*0.5 - 20 - (5-0.5) - (3-1.5) = 19.0; tax = 3.8.
+    # Uncapped uses 2.0 at 100%; capped uses min(3.0, 0.8 * (3.8 - 2.0)) = 1.44 -> total 3.44.
+    assert a["ebit"] == pytest.approx(19.0)
+    assert a["shield"] == pytest.approx(3.44)
+    assert b["shield"] == pytest.approx(1.56)
+    # Owner flow strips extra vesting SBC cash cost (sbcM - sbcCashM = -3.0) while reportedFcf adds back sbcCashM.
+    assert a["reportedFcf"] - a["ownerFcf"] == pytest.approx(8.0)
+    assert b["reportedFcf"] - b["ownerFcf"] == pytest.approx(8.0)
+    # Fail-closed validation on invalid COGS shares and negative cash SBC.
+    years[0]["cogsSbcM"] = 6.0
+    with pytest.raises(ValueError, match="COGS share"):
+        model.project(cfg["model"], sc)
+    years[0]["cogsSbcM"] = 0.5
+    years[0]["sbcCashM"] = -1.0
+    with pytest.raises(ValueError, match="SBC cash"):
+        model.project(cfg["model"], sc)
+
+
+def test_quarterly_ttm_start_anchor_and_coupled_burn_in_rate_curve():
+    cfg = fixture()
+    cfg["model"]["preferences"]["overrides"]["ttmEps"] = 0.2
+    cfg["market"].update(currency="USD", marketDataUpdatedAt="2026-12-25T15:00:00Z")
+    cfg["risk"] = dict(volatility=0.8)
+    model.rebuild(cfg)
+    base = cfg["scenarios"][0]
+    base["prob"] = 0.6
+    bear = deepcopy(base)
+    bear.update(id="bear", prob=0.4)
+    bear["drivers"]["revenueBuild"][0]["inputs"]["winRate"] = 0
+    bear["drivers"]["revenueBuild"][2]["inputs"]["equivalents"] = 60
+    bear["drivers"]["burnIn"].update(
+        remainingOnly=True,
+        fade=dict(years=0, initial=0, perpetual=0, required=0.115, roic=0.2),
+    )
+    bear["drivers"]["burnIn"]["years"][0].update(
+        salesM=20, grossMargin=0.3, cashOpexM=20, sbcM=5, daM=3, capexM=3, wcM=0
+    )
+    cfg["scenarios"].append(bear)
+    model.rebuild(cfg)
+    day = date(2026, 12, 26)
+    quarters = scenario_checkpoints.build_quarterly_checkpoints(cfg, day, quarters=2)
+    # Q3 FY27 interpolates from ttmEps (0.2) to FY27 (1.36) -> 0.78 instead of 1.18; Q4 stays 1.36.
+    assert [p["modeled_value"] for p in quarters] == [0.78, 1.36]
+    assert (
+        bg.resolve_scenario_eps_at_time(1.0, base["growth"], 0.25, 1.5, start_eps=float("nan"))
+        is None
+    )
+    assert scenario_checkpoints._finite_float(True) is None
+    assert scenario_checkpoints._finite_float("bad") is None
+    # Coupled rate curve shifts fade.required, burnIn.yield, and benchmark together.
+    rates = dict(date="2026-12-24", cash=0.0446, ten=0.0504, twenty=0.0546)
+    row = rate_sensitivity.ticker(cfg, rates, day)
+    curve = row["curve"]
+    assert curve["referenceTen"] == pytest.approx(0.0504)
+    assert len(curve["parallel"]) == 6
+    bench_span = row["benchmarkStress"][0]["fair"] - row["benchmarkStress"][-1]["fair"]
+    curve_span = curve["parallel"][0]["fair"] - curve["parallel"][-1]["fair"]
+    assert curve_span > bench_span * 1.5
+    # Verify breakEvenBp resolves when price lies inside the ±300 bp coupled band.
+    cfg_near = deepcopy(cfg)
+    cfg_near["market"]["price"] = row["fundamental"]["fair"] * 1.05
+    near_row = rate_sensitivity.ticker(cfg_near, rates, day)
+    assert near_row["curve"]["breakEvenBp"] is not None
+    assert -300 <= near_row["curve"]["breakEvenBp"] <= 0
+    # Lower-bound spread violation falls back cleanly to breakEvenBp = None.
+    cfg_tight = deepcopy(cfg)
+    cfg_tight["scenarios"][0]["drivers"]["burnIn"]["fade"].update(perpetual=0.08, initial=0.085)
+    model.rebuild(cfg_tight)
+    tight_row = rate_sensitivity.ticker(cfg_tight, rates, day)
+    assert tight_row["curve"]["breakEvenBp"] is None

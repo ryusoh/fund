@@ -247,6 +247,7 @@ def _build_quarterly_proposals(
     horizon: float,
     ends: list[date],
     basis: str,
+    ttm_start_eps: float | None = None,
 ) -> list[dict[str, Any]]:
     proposals = []
     growth = scenario["growth"]
@@ -262,7 +263,7 @@ def _build_quarterly_proposals(
         ]
     )
     for year, q_num, q_end, age in calendar:
-        projected = resolve_scenario_eps_at_time(eps, growth, age, horizon)
+        projected = resolve_scenario_eps_at_time(eps, growth, age, horizon, start_eps=ttm_start_eps)
         checkpoint = round(projected if projected is not None else eps * (1 + g) ** age, 2)
         pred_id = f"checkpoint:{symbol}:q{q_num}fy{year}:{sid}"
         if pred_id in existing_ids:
@@ -278,6 +279,16 @@ def _build_quarterly_proposals(
             )
         )
     return proposals
+
+
+def _finite_float(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        val = float(value)
+    except (TypeError, ValueError):
+        return None
+    return val if math.isfinite(val) else None
 
 
 def _extract_config_params(config: dict[str, Any]) -> tuple[str, float, float, list[date], str]:
@@ -342,6 +353,8 @@ def build_quarterly_checkpoints(
 ) -> list[dict[str, Any]]:
     """Build upcoming quarterly TTM EPS path checkpoints above the worst-case scenario."""
     symbol, eps, horizon, ends, basis = _extract_config_params(config)
+    overrides = ((config.get("model") or {}).get("preferences") or {}).get("overrides") or {}
+    ttm_start_eps = _finite_float(overrides.get("ttmEps"))
     scenarios = _extract_valid_scenarios(config, eps=eps, horizon=horizon)
     if eps <= 0 or not scenarios or quarters <= 0:
         return []
@@ -368,6 +381,7 @@ def build_quarterly_checkpoints(
                 horizon=horizon,
                 ends=ends,
                 basis=basis,
+                ttm_start_eps=ttm_start_eps,
             )
         )
     return proposals

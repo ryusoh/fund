@@ -51,9 +51,9 @@ Live valuation data is pipeline-owned and intentionally **not transcribed into t
 
 Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
-- Starting EPS is annualized, taxed operating profit per diluted share. Section 4 tests how much of the quarter can recur.
+- Starting EPS is annualized, taxed operating profit per diluted share (`$0.541` at 25% blended federal+CA tax); quarterly TTM monitoring uses actual trailing-four-quarter operating EPS (`ttmEps = $0.165` at Q2 end). Section 4 tests how much of the quarter can recur.
 - Q1 GAAP net income was $7.181M ($0.21 diluted), but FY2026 GAAP EPS was −$0.23; one profitable quarter does not erase the prior loss history.
-- Cash, equivalents, and restricted cash were $105.052M at Q1. FY2026 reported no debt and +$97.2M financing from dilutive ATM sales; remaining shelf capacity is unverified.
+- Unrestricted cash was $104.902M ($101.1M in Level 1 MMFs; $105.052M incl. restricted) at Q1 with no debt. FY2026 reported +$97.4M net ATM proceeds; on July 27, 2026 Aehr filed an unlimited automatic WKSI [Form S-3ASR](https://www.sec.gov/Archives/edgar/data/1040470/000165495426006922/aehr_s3asr.htm) shelf.
 
 ---
 
@@ -63,26 +63,27 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 - Sources of moat:
     - **WaferPak design-lock**: contactors are custom per device; qualification cycles are long, so consumables recur once a device ramps.
-    - **Full-wafer contact capability**: parallel burn-in of entire 300mm wafers is a hard engineering problem; AEHR is the established supplier for SiC WLBI.
-    - **Only vendor spanning wafer-level + package-level burn-in** (Sonoma) — sell-side claim (Jefferies), not yet verified against named competitors.
+    - **Full-wafer contact capability**: parallel burn-in of entire 300mm wafers (up to 3.5 kW/wafer on 9-wafer FOX-XP) is a hard engineering problem; AEHR is the established ex-China supplier for SiC WLBI.
+    - **Dual wafer-level + package-level portfolio**: FOX-XP/NP/CP paired with Incal's Sonoma/Tahoe/Echo package burn-in platforms (Incal contributed $18.6M revenue and $3.8M GAAP net income in its first ~10 months post-acquisition per [FY26 10-K Note 4](https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm)).
     - Installed base + correlation data with lead customers create switching costs.
 
-- Moat durability / erosion paths:
-    - Customer yield improvements reduce required burn-in intensity (explicit 10-K risk factor).
-    - Lengthy customer qualification cuts both ways: new competitors face the same barrier, but so does AEHR at new accounts.
-    - Named competitors are not established from primary sources — moat breadth is an open question, not a verified fact.
+- Moat durability / erosion paths (named competitors verified from primary sources):
+    - **Multi-kW package burn-in & SLT convergence directly challenges Sonoma**: on December 7, 2026, [Advantest launched the 6037 Burn-In Test System](https://www.advantest.com/en/news/2026/20261207.html) (individual Active Thermal Control up to 3 kW per DUT, up to 192 sites for AI chiplet/HBM packages) alongside its 7038 SLT family; [Teradyne expanded Titan HP](https://investors.teradyne.com/news-events/press-releases/detail/452/teradyne-introduces-titan-hp-platform-with-burn-in-capabilities-for-advanced-ai-data-center-devices) with per-site multi-kW ATC burn-in; AEM Holdings (>2 kW, Intel Foundry ecosystem) and Chroma ATE (1.8 kW 31000R, deeply entrenched at Taiwan OSATs and CPO) target the same AI sockets.
+    - **China WLBI IP loss (Suzhou Semight Instruments)**: [Q1 FY27 10-Q Note 6](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm) discloses that Aehr sued STAR-listed Chinese competitor Suzhou Semight Instruments on two wafer burn-in patents and suffered a first-instance infringement dismissal in December 2025 (appeals heard at China's Supreme People's Court in June and October 2026 alongside Semight invalidation petitions), structurally impairing China SiC WLBI pricing and creating a low-cost Asian photonics rival.
+    - **WLBI vs. package overlap and yield obsolescence**: customer yield improvements or sampling reduce required burn-in intensity (explicit 10-K risk factor), and wider pre-packaging KGD wafer burn-in can partially cannibalize post-package Sonoma burn-in hours.
 
 ### 2.2 Unit economics & returns
 
-- Systems are capital equipment (lumpy, cancellable POs); contactors are recurring consumables — FY2026 contactor revenue fell $19.9M on EV softness, showing consumables are volume-tied, not annuity-tied.
-- Gross margin swung 49.1% → 35.3% (FY2024→FY2026) with mix and volume, then recovered to 47.5% GAAP / 48.5% non-GAAP in Q1 FY2027. Full-year durability remains unproven; Q1 operating cash flow was −$3.054M as receivables and inventory absorbed cash.
-- Capital-light fabless-style model; new subcontractor for Sonoma final integration expands capacity without heavy capex.
+- Systems are capital equipment (lumpy, cancellable POs); contactors (WaferPaks and package BIBs/sockets) are volume- and design-cycle-tied consumables — FY2026 contactor revenue fell $19.9M on EV softness.
+- Gross margin swung 49.1% → 35.3% (FY2024→FY2026) with mix and volume, then recovered to 47.5% GAAP / 48.5% non-GAAP in Q1 FY2027 (with 40.9% contactors). Holding high-40s GAAP margin requires strong WaferPak/contactor attach rather than relying purely on lower-margin package systems.
+- Capital-light fabless-style model ($8.82M net PP&E; subcontractor for Sonoma final integration), but working capital and inventory risk are material: Q1 OCF was −$3.054M as inventory rose to $53.120M ($37.53M raw materials) against $7.529M customer deposits, and auditor BPM LLP flagged excess/obsolete inventory valuation as the sole Critical Audit Matter in the FY26 10-K.
 
 ### 2.3 Management & capital allocation
 
-- Long-tenured team; executed the Incal acquisition that created the AI package-level leg (37% of FY2026 revenue vs 2% in FY2024).
-- Opportunistic ATM issuance into strength ($25.89 → $73.87 tranches) built the cash fortress — good timing, but dilutive and repeated (remaining S-3/ATM shelf capacity unverified).
-- Governance watch item: severance paid in FY2026 "due to the passing of an officer" (unnamed); CEO sold ~40k shares Aug 2026 (Form 4, secondary-source).
+- Long-tenured team; executed the $22.2M Incal acquisition (July 2024) that created the AI package-level leg (37% of FY2026 revenue vs 2% in FY2024).
+- **Hyperscaler board upgrade**: on October 28, 2026 Aehr appointed Narsing "Vijay" Rao — 13 years at Meta Platforms through August 2026 (most recently VP of Infrastructure overseeing AI compute, memory and optical networking) and prior 10 years at AMD — to its Board ([Form 8-K, 2026-10-29](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009242/aehr_8k.htm)).
+- **Opportunistic ATM & asymmetric valuation impact**: FY2026 ATM sales ($25.89 → $73.87) built the cash balance, and the July 27, 2026 automatic WKSI Form S-3ASR provides unlimited shelf capacity. Crucially, issuing equity above intrinsic value (e.g., $100M at $50.70 when fair value is ~$18) is _accretive_ per share (+$1.83/sh expected terminal equity), whereas distressed trough issuance would destroy value.
+- **Compensation & dilution watch**: [Q1 10-Q Note 8](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm) shows 124K RSUs/PRSUs granted in Q1 at $94.37 ($11.70M) and $4.474M cash spent on RSU tax withholdings (2.38× Q1 GAAP SBC of $1.880M) while net shares still rose +172K. Separately, the [Sept 2026 DEF 14A](https://www.sec.gov/Archives/edgar/data/1040470/000165495426008222/aehr_def14a.htm) discloses that Packaged Burn-In EVP Alberto Salamone earned $433.6K in FY26 commissions paid at _booking_ rather than cash collection. (Note: the $0.7M R&D officer-passing severance occurred in FY2025, not FY2026, per FY26 10-K Item 7.)
 
 ---
 
@@ -90,27 +91,28 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 ### 3.1 Core value drivers (next 5 years)
 
-- AI processor burn-in intensity: wafer-level migration for custom ASICs/GPUs (lead hyperscaler ramping; second supplier benchmarked).
-- Silicon photonics: two customers ramping (lead + "global leader in networking" won Mar 2026).
-- SiC recovery: 200mm transition + 800V datacenter power (~2027) re-opening the WLBI installed base; SiC glut clears 2027–28 (Yole).
-- GaN and HBM/memory WLBI as optionality legs.
+- AI processor burn-in intensity: wafer-level KGD migration for reticle-limit custom ASICs/GPUs (lead hyperscaler ramping; second supplier evaluating FOX-XP at Taiwan OSAT; Meta/AMD board network via Vijay Rao).
+- Silicon photonics and optical I/O: OpenLight (Dec 2026 production cell), networking leader, external-laser CW InP stabilization, and longer-dated integrated-laser CPO.
+- Power & memory WLBI optionality: ex-China 200mm SiC + 800V DC AI rack GaN power, plus HBM4 logic base-die and NAND flash WLBI engagements.
 
 ### 3.2 Risk map and thesis killers
 
 - Structural risks:
+    - Multi-kW SLT/burn-in competition from Advantest 6037 (3 kW), Teradyne Titan HP, AEM, and Chroma ATE compressing Sonoma share and margins beyond the lead hyperscaler.
+    - China WLBI IP erosion following the Dec 2025 first-instance dismissal against Suzhou Semight Instruments.
     - Burn-in intensity falls (yield improvement / sampling substitution) — category-level risk stated in the 10-K.
-    - Backlog quality: most POs are cancellable/reschedulable with limited penalties; effective backlog was $109.3M at 2026-11-01, but its fiscal-quarter delivery schedule is undisclosed.
-    - Customer re-concentration into 1–2 hyperscale AI accounts; the second Sonoma processor increases exposure to the same lead customer.
+    - Backlog quality: most POs are cancellable/reschedulable with limited penalties; effective backlog was $109.3M at 2026-11-01, with undisclosed fiscal-quarter delivery dates.
+    - Customer re-concentration: Q1 Customer A and B reached 47.5% and 25.1% of revenue (72.6% combined).
 - Financial risks:
     - Valuation leaves little room for guide slippage; see live engine outputs and the dated §8.2 snapshot.
-    - Q1 operating cash flow was negative despite strong earnings; receivables and inventory amplify downside if orders slip.
-    - Serial dilution via ATM/S-3.
-    - Tariffs raising cost of revenue (59% of FY2026 sales delivered outside the US).
+    - Real vesting-price SBC cash cost ($4.474M Q1 RSU tax withholdings) exceeds grant-date GAAP SBC ($1.880M), and Q1 OCF was negative (−$3.054M) with inventory at $53.120M (auditor E&O CAM).
+    - California/state income taxes (~4.7% net of federal per FY26 10-K Note 6) lift normalized post-shield ETR toward ~25%; no formal Section 382 NOL study completed in FY25–FY26.
+    - Tariffs raising cost of revenue (73.3% of Q1 sales shipped outside the US, 67.2% to Asia).
 - Governance / headline risks:
-    - Key-person: unnamed officer death in FY2026; dismissed-then-stayed securities class action tied to the Lucid litigation.
+    - Booking-based commissions for Packaged Burn-In EVP on cancellable POs; dismissed-then-stayed securities class action tied to Lucid litigation.
 - Explicit thesis-kill triggers (for the watchlist thesis itself):
     - ~~Q1 FY2027 revenue materially below ~$25M~~ — **did not fire**: actual revenue was $33.007M on 2026-11-02.
-    - Evidence of a credible second WLBI supplier winning at the lead hyperscaler.
+    - Evidence of Advantest 6037, Teradyne Titan HP, or a credible second WLBI supplier displacing AEHR at the lead hyperscaler.
     - Lead AI customer pauses/cancels Sonoma or WLBI orders.
 
 ---
@@ -119,40 +121,39 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 
 ### 4.1 Shared baseline assumptions
 
-The [September 10-Q](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm) separates the four weeks ending June 26 from FY27, which ends June 25, 2027. As of December 26, 2026, FY27 is half complete and FY31 (ending June 27, 2031) is **4.5 years** away (`model.preferences.horizon = 4.5`), avoiding a half-year over-discount of terminal equity value.
+The [September 10-Q](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm) separates the four weeks ending June 26 from FY27, which ends June 25, 2027. As of December 26, 2026, FY27 is half complete (Q2 closed December 25) and FY31 (ending June 27, 2031) is **4.5 years** away (`model.preferences.horizon = 4.5`), avoiding a half-year over-discount of terminal equity value.
 
-Starting EPS is **$0.57**. Q1 net income of $7.181M less $0.254M tax benefit and $0.899M net interest, plus $0.019M other loss, leaves $6.047M operating income. Multiply by four and 79%, then divide by 33.520M diluted shares. All annual EPS checkpoints resolve on operating profit less 21% of positive operating profit, divided by actual diluted weighted-average shares. Give losses no tax credit. Use the corresponding trailing four quarters for quarterly checkpoints. Do not substitute reported or adjusted EPS. The FY27 and FY28 sell-side estimates of $1.0033 and $1.6825 imply 67.7% growth on their own basis. The dashboard withholds the ratio to a taxed operating override.
+Starting EPS is **$0.541** at a normalized **25% blended federal + California/state tax rate** (FY26 10-K Note 6 ASU 2023-09 reconciliation shows 4.7% state tax net of federal). Q1 GAAP operating income of $6.047M × 4 × (1 − 0.25) ÷ 33.520M diluted shares = $0.541. All annual EPS checkpoints resolve on operating profit less 25% of positive operating profit, divided by actual diluted weighted-average shares (zero tax credit on losses). Because annualized Q1 EPS ($0.541) overstates actual trailing-four-quarter earnings (Q3 FY26 actual EBIT was −$4.229M per [Q3 FY26 10-Q](https://www.sec.gov/Archives/edgar/data/1040470/000165495426003348/aehr_10q.htm) and Q4 FY26 was −$1.206M per [Ex-99.1](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009385/aehr_ex991.htm)), quarterly TTM monitoring anchors at `overrides.ttmEps = $0.165` (actual Q3'26 + Q4'26 + Q1'27 + Base Q2'27 taxed operating EPS), placing Q3 FY27 TTM checkpoints at $0.38 Base / $0.43 Bull rather than creating a −33% false miss. The FY27 and FY28 sell-side estimates of $1.0033 and $1.6825 imply 67.7% growth on their own non-GAAP basis; the dashboard withholds the ratio against the taxed operating override.
 
-The [operating model](../../scripts/analysis/burn_in.py) projects FY27–31 from the [annual inputs](../../data/analysis/AEHR.json). The first observation is half a year away. The remaining four fall one fiscal year apart. Use June 25, 2027 and assumed last Fridays in June thereafter, including a 53-week FY28. The CAGR summarizes the endpoints. Interim estimates follow the operating schedule, including losses, with linear interpolation for quarterly monitoring. Use the full cost of replacing stock compensation (SBC) in owner cash flow and hold diluted shares at **33.52M**. Explicit financing or a change in compensation policy requires a new share and cash forecast.
+The [operating model](../../scripts/analysis/burn_in.py) projects FY27–31 from the [annual inputs](../../data/analysis/AEHR.json). COGS SBC (~10% of total SBC, matching Q1's $171K / $1,880K = 9.1%) and COGS D&A (~50% of total D&A, reflecting $0.76M/yr Incal developed-technology amortization plus manufacturing depreciation) are stripped from OpEx so GAAP gross margin and GAAP OpEx never double-count. Separately, owner cash flow deducts **vesting-price cash SBC replacement (`sbcCashM`)** above grant-date GAAP SBC to hold diluted shares flat at **33.52M**, grounded in Q1's $4.474M cash RSU tax withholdings and $11.70M Q1 RSU grant at $94.37.
 
-The [November release](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009385/aehr_ex991.htm) puts bookings at $46.7M against $33.007M sales. Quarter-end backlog of $100.9M implies $87.2M opening before adjustments. Effective orders of $109.3M include $8.4M added subsequently. Recognize 80% of that pool, defer 15%, lose 5% and ship $14.55M from newer orders to reach $135M including Q1. The $150M guide needs $29.55M of newer deliveries under identical conversion. A ten-point conversion miss costs $10.93M revenue and $0.118 EPS before inventory losses. Cancellation rates and shipment dates remain undisclosed. [FY26 risk factors](https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm) allow customer delays while some supplier commitments resist cancellation.
+The [November release](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009385/aehr_ex991.htm) puts Q1 bookings at $46.7M against $33.007M sales, backlog at $100.9M, and effective backlog at $109.3M (all 12-month shippable POs). With Q2 already closed and no guide cut, Base FY27 models **$145M** revenue (within 3.3% of the $150M guide, reconciled with the recalibrated 55% `aehr-fy27-revised-guide` prediction). Model Sonoma at $0.30M per equivalent (moderated for Advantest 6037 / Teradyne Titan HP / AEM / Chroma competition), FOX AI/photonics/memory at $3M, power WLBI (SiC/GaN) at $2M, high-power 300mm AI WaferPaks at $150k, and other contactors at $100k per set.
 
-Annual model in USD millions except units, percentages and EPS. Q1 systems, contactors and service were $17.316M, $13.489M and $2.202M. Model Sonoma at $0.30M per equivalent, FOX AI and photonics at $3M, SiC at $2M. These are mix assumptions, not disclosed prices or counts.
+Annual Base model in USD millions except percentages and EPS (Q1 actual cash OpEx annualized was ~$30.4M before Q2–Q4 scaling):
 
-| FY  | Sonoma | FOX | SiC | Sys | Cont | Svc | Sales | GM  | OpEx | EBIT  | EPS   | Shield | FCF   | Owner FCF | End cash |
-| --- | ------ | --- | --- | --- | ---- | --- | ----- | --- | ---- | ----- | ----- | ------ | ----- | --------- | -------- |
-| 27  | 150    | 8   | 2   | 73  | 53   | 9   | 135   | 46% | 40   | 22.10 | 0.521 | 3.71   | 5.75  | −2.25     | 107.63   |
-| 28  | 190    | 10  | 3   | 93  | 62   | 10  | 165   | 47% | 46   | 31.55 | 0.744 | 5.30   | 26.28 | 17.28     | 124.91   |
-| 29  | 230    | 12  | 4   | 113 | 72   | 9   | 194   | 48% | 52   | 41.12 | 0.969 | 4.89   | 35.33 | 25.33     | 150.24   |
-| 30  | 260    | 14  | 5   | 130 | 77   | 13  | 220   | 48% | 57   | 48.60 | 1.145 | 0.00   | 39.45 | 28.45     | 178.69   |
-| 31  | 300    | 16  | 5   | 148 | 80   | 14  | 242   | 48% | 62   | 54.16 | 1.276 | 0.00   | 46.02 | 34.02     | 212.72   |
+| FY  | Sales | GM    | Cash OpEx | GAAP OpEx | SBC (GAAP/Cash) | ΔWC  | EBIT  | EPS   | Shield | Rep FCF | Owner FCF | End cash |
+| --- | ----- | ----- | --------- | --------- | --------------- | ---- | ----- | ----- | ------ | ------- | --------- | -------- |
+| 27  | 145.0 | 46.5% | 31.5      | 41.10     | 9 / 13          | 24.0 | 26.32 | 0.589 | 5.83   | 11.61   | −1.39     | 111.09   |
+| 28  | 175.0 | 47.0% | 35.5      | 46.25     | 10 / 14         | 9.0  | 36.00 | 0.805 | 7.20   | 36.03   | 22.03     | 133.12   |
+| 29  | 200.0 | 47.5% | 39.0      | 50.90     | 11 / 15         | 7.5  | 44.10 | 0.987 | 6.47   | 44.04   | 29.04     | 162.16   |
+| 30  | 222.0 | 47.5% | 42.5      | 55.55     | 12 / 16         | 6.5  | 49.90 | 1.116 | 0.00   | 44.29   | 28.29     | 190.45   |
+| 31  | 243.9 | 47.5% | 45.5      | 59.70     | 13 / 17         | 6.5  | 56.15 | 1.256 | 0.00   | 50.33   | 33.33     | 223.78   |
 
-- Capacity rises from 12.5 to 25 Sonoma installations per month against management's reported pace above twelve. FY28 assumes 150 first-program and 40 second-program equivalents. The [April capacity announcement](https://www.aehr.com/2026/04/aehr-receives-record-41-million-production-order-from-lead-hyperscale-ai-customer-second-half-bookings-exceed-92-million/) supports parallel assembly. Require evidence of sustained deliveries before assuming the added capacity runs full. At unchanged 150 units FY31 loses $45M and $0.509 EPS at fixed costs.
-- Assume 450 active service equivalents initially, $20k service per equivalent, 500/450/650/700 thereafter. Model contactors at $100k per design set with 530/620/720/770/800 sets including initial attach and replacement. The FY29 service dip assumes delayed renewals. Neither fleet nor utilization is disclosed. [OpenLight](https://www.aehr.com/2026/12/aehr-test-systems-receives-first-fox-xp-production-wafer-level-burn-in-order-from-openlight-photonics/) validates bundled attachment. Taiwan OSAT evaluation in early 2027 needs months of validation. Allow production from FY28 only. SiC reaches just $10M equipment sales by FY31.
-- **Cash flow, NOL tax shield, and balance-sheet cash bridge:** Per the [FY26 10-K](https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm) Income Taxes note and Q1 10-Q ($25.12M net DTAs, zero valuation allowance), AEHR holds $51.5M federal NOLs ($13.4M pre-2018 plus $38.1M indefinite with an 80% annual cap) and $3.1M federal R&D credits (~$13.9M cash tax value; $35.9M state NOLs and $7.1M state credits conservatively excluded). While normalized EPS applies a full 21% tax rate, cash flow applies the finite $13.9M federal shield (capped at 80% of annual 21% tax) across FY27–FY29 ($3.71M / $5.30M / $4.89M). Apply the shield **once** to operating cash flow. Charge cash OpEx, SBC and D&A in EBIT. Add D&A ($3M to $5M in $0.5M steps) to taxed operating profit, deduct working capital ($24/13/12/10/9M) and capex ($5–9M), then add the shield. Add net interest after tax to obtain owner FCF. Adding back SBC ($8–12M) gives the forecast of reported OCF less PP&E. The simplified shield cap is a modeling assumption. Verify availability, expiry, taxable income and credit limitations against future filings.
-- **Opening cash and timing.** September unrestricted cash of $104.902M already includes Q1 FCF of −$3.103M. Q1 owner flow was −$4.983M after SBC. Remove the after-tax equivalent of $0.899M net interest from that realized flow to match the operating forecast. Subtract the resulting −$5.693M from full-year operating owner flow of −$4.828M. Add the remaining $0.865M plus nine months of 3% interest taxed at 21% ($1.865M) to September cash. FY28 onward earns 2.37% on opening cash. Allocate the unreported nine months evenly for the December DCF opening estimate. The model assumes no dividends.
-- **Valuation.** Each scenario multiplies taxed operating EPS by an operating P/E and adds accessible FY31 cash per share once. Each fade year steps growth down by an equal amount, compounds earnings and reinvests growth divided by incremental ROIC. Capitalize the mature payout at the required return less perpetual growth. Apply the same post-FY31 economics to the DCF and exit multiple.
+- **Sonoma moderation & mix consistency**: Base Sonoma caps at 220 equivalents ($66M, 27.1% of FY31 sales) vs. >12/month current pace, reflecting Advantest 6037 / Teradyne Titan HP / AEM / Chroma share capture beyond the lead hyperscaler. Total contactors ($18.9M AI WaferPaks + $80.0M BIBs/sockets/other WaferPaks = $98.9M) hold **40.5%** of FY31 sales (consistent with Q1's 40.9%), supporting 47.5% GAAP gross margin without relying on package-system margin inflation.
+- **Physical AI processor WLBI model (`wlbi_orders`)**: Reticle-limit AI accelerator dies (~700–850 mm²) yield ~55 good dies per 300mm wafer (vs. 562 PICs/wafer for CPO). On a 9-wafer 3.5 kW/wafer FOX-XP at 75% utilization and 24-hour screening, each tool processes 2,464 wafers (~135.5K dies) annually (~7–8 tools per 1M dual-die packages). Base FY31 models 16M AI accelerators × 2 dies/package × 12% WLBI adoption × 60% AEHR win rate = 18 fleet tools + 2 site buffer − 12 prior installed = **8 new FY31 AI WLBI FOX-XP tools** ($24.0M) plus 126 high-power WaferPaks ($18.9M across 8 new + 6 annual die-revision sets at $150k). Bull scales to 24M accelerators, 22% WLBI adoption, 65% win rate, 4 site buffer, 26 prior = **29 new AI WLBI tools** ($87.0M) and 396 WaferPaks ($59.4M).
+- **Adjacent TAM legs explicitly tracked**: Broad photonics & external-laser CW InP wafer stabilization ($24M Base / $42M Bull), ex-China Power WLBI covering SiC + 800V DC GaN ($10M Base / $20M Bull, capped in China by Semight), and Memory WLBI covering HBM4 base-die / NAND ($6M Base / $24M Bull).
+- **Cash flow, NOL/DTA tax shield, and working capital**: Per [FY26 10-K Note 6](https://www.sec.gov/Archives/edgar/data/1040470/000165495426006919/aehr_10k.htm) and Q1 10-Q ($25.12M net DTAs, zero valuation allowance), AEHR holds $13.4M pre-2018 uncapped federal NOLs ($2.814M cash value at 100% utilization per IRC §172), $38.1M indefinite federal NOLs ($8.00M at 80% cap), $3.1M federal R&D credits, $3.155M Section 174 capitalized R&D DTA, plus $35.9M state NOLs and $7.1M indefinite CA R&D credits. Cash flow applies **$19.50M total finite shield** ($2.814M uncapped + $16.686M capped at 80% of remaining tax) across FY27–FY29 ($5.83M / $7.20M / $6.47M in Base), still conservative vs. $25.12M net DTA. Working capital absorbs $24M in FY27 (~25% of +$95M ΔSales; Q1 already absorbed $12.6M), then ~25–30% of ΔSales ($9.0/7.5/6.5/6.5M in Base), aligning FY31 NWC/Sales with fabless ATE peers (~35–40% declining from bloated Q1 trough) instead of 49%.
+- **Opening cash, MMF yield, and rate coupling**: September unrestricted cash ($104.902M; $101.1M in Level 1 MMFs) already reflects Q1 GAAP FCF (−$3.103M) and Q1 cash RSU tax withholdings (−$4.474M), totaling −$7.577M (`q1OwnerM`). Cash earns **4.0%** pre-tax (3.0% after 25% tax, anchored to 4.46% live 3-month Treasury). `rate_sensitivity.py` shifts `fade.required`, `burnIn.yield`, and `benchmark` in parallel via `rateSensitivity.curve` so reported duration reflects full operating-multiple rate sensitivity.
+- **Valuation**: Each scenario multiplies taxed operating EPS by `operating_pe` using small-cap semicap required return (**11.5%** Bull/Base, **12.5%** Bear, over 5.04% 10Y Treasury) paired with fabless operating ROIC (**32%** Base, **40%** Bull), then adds accessible FY31 cash per share once.
 
-- FY23–25 guide realization gives zero beats in three observations and a 9.3% shortfall after shrinkage. [FY24 initially targeted $100M](https://www.aehr.com/2023/10/aehr-reports-continued-strong-revenue-and-earnings-for-the-first-quarter-of-fiscal-2024-on-strength-of-production-wafer-level-burn-in-products-for-silicon-carbide-semiconductors/) and delivered $66.2M. Two of five FY22–26 years had negative FCF. Use 30% downside below that 40% frequency given liquidity and orders. Assign 20% upside for simultaneous qualification and margin success (40% production chance times 50% conditional scale), leaving 50% central. These are judgments from small samples.
-- [Cohu FY25](https://ir.cohu.com/node/19416) lost money at 42.7% gross margin. [Teradyne Q4 2025](https://investors.teradyne.com/news-events/press-releases/detail/433/teradyne-reports-fourth-quarter-and-full-year-2025-results) earned 23.7% net at much larger scale. Both bracket operating leverage imperfectly. Profitable quarters alone offer weak historical multiple evidence.
+- FY23–25 guide realization gives zero beats in three observations and a 9.3% shortfall after shrinkage. [FY24 initially targeted $100M](https://www.aehr.com/2023/10/aehr-reports-continued-strong-revenue-and-earnings-for-the-first-quarter-of-fiscal-2024-on-strength-of-production-wafer-level-burn-in-products-for-silicon-carbide-semiconductors/) and delivered $66.2M. Two of five FY22–26 years had negative FCF. Use 30% downside, 50% central, and 20% upside.
+- Peer context (Dec 2026): Teradyne (~18–21× forward P/E, ~46% ROIC), FormFactor (~17–18×), Camtek (~16–19×, ~21% ROIC), Cohu (~17×), Onto (~13–14×). Our 12.6× Base / 17.3× Bull operating multiples sit at a deliberate small-cap concentration discount to ATE peers.
 
 #### Co-packaged optics and wafer burn-in
 
-[OpenLight’s December order](https://openlightphotonics.com/newsroom/aehr-test-systems-receives-first-fox-xp-production-wafer-level-burn-in-order-from-openlight-photonics) covers one production FOX-XP with an initial set of WaferPaks for integrated-laser screening. Installation is scheduled for April–June 2027. Keep it in existing photonics demand. The release does not identify a co-packaged optics (CPO) volume contract. [NVIDIA’s Quantum-X and Spectrum-X designs](https://developer.nvidia.com/blog/how-industry-collaboration-fosters-nvidia-co-packaged-optics) use external laser modules. Those lasers can require their own testing. Assign zero integrated-laser wafer demand to that route unless separate screening wins emerge.
+[OpenLight’s December order](https://openlightphotonics.com/newsroom/aehr-test-systems-receives-first-fox-xp-production-wafer-level-burn-in-order-from-openlight-photonics) covers one production FOX-XP with an initial set of WaferPaks for integrated-laser screening (installation April–June 2027); keep it in broad photonics demand. [NVIDIA’s Quantum-X and Spectrum-X designs](https://developer.nvidia.com/blog/how-industry-collaboration-fosters-nvidia-co-packaged-optics) use external laser modules — assign zero _integrated-laser PIC_ wafer demand to that route, while tracking external CW InP laser wafer stabilization inside broad photonics/ELS FOX demand rather than assuming zero laser-wafer screening TAM.
 
-The [network capacity check](../../scripts/analysis/optical_constraints.py) gives 72M annual 1.6T CPO ends at 60M accelerators × 10 links × two ends × 6% CPO. Use that as an FY33 bull stress and half as base. Exclude near-packaged optics and pluggables. [OpenLight’s 3.2T sample](https://openlightphotonics.com/newsroom/openlight-introduces-3-2t-dr8-silicon-photonics-pics-as-well-as-1-6t-dr8-lro-and-lpo-variants) and [Tower’s PH18DA schedule](https://towersemi.com/wp-content/uploads/2026/10/MPW-Schedule_External_10_20_2026-2.pdf) motivate one photonic integrated circuit (PIC) per two ends on a 200 mm wafer. Assume **36 mm²** per die pending a verified layout with 3 mm wafer edge exclusion (`D_eff = 194 mm`). Rounding `πD_eff²/(4A) − πD_eff/√(2A)` down gives **749 gross die**, or **561.75 good PICs per wafer** at 75% yield.
-
-Allow integration and qualification through FY27. Assume wafer screening of 90% of integrated-laser PICs, with Aehr winning 50% of that workload in base and 75% in bull. Bear loses the socket. Use 24 and 48 hours respectively within [Aehr’s generic range, slide 16](https://www.aehr.com/wp-content/company-presentation/2026/AEHR-June-2026-Company-Presentation.pdf). At 75% utilization, nine slots give 2,464 or 1,232 wafers per year. [Nine-way operation](https://www.aehr.com/2026/03/aehr-receives-follow-on-order-for-fully-automated-wafer-level-burn-in-systems-powering-ai-optical-i-o-and-data-center-interconnects/) is a configuration assumption subject to power and channel limits. Multiply ends by integrated share, screening fraction and win rate, then divide by two, good PICs per wafer and annual wafer throughput.
+The [network capacity check](../../scripts/analysis/optical_constraints.py) gives 72M annual 1.6T CPO ends at 60M accelerators × 10 links × two ends × 6% CPO as an FY33 bull stress (half in base), excluding NPO and pluggables. [OpenLight’s 3.2T sample](https://openlightphotonics.com/newsroom/openlight-introduces-3-2t-dr8-silicon-photonics-pics-as-well-as-1-6t-dr8-lro-and-lpo-variants) and [Tower’s PH18DA schedule](https://towersemi.com/wp-content/uploads/2026/10/MPW-Schedule_External_10_20_2026-2.pdf) motivate one PIC per two ends on a 200 mm wafer (36 mm² die, `D_eff = 194 mm` → **749 gross / 561.75 good PICs per wafer** at 75% yield). Screening 90% of integrated-laser PICs with 50%/75% AEHR win rate and 24h/48h burn-in at 75% utilization across 9 slots gives 2,464 / 1,232 wafers/year per tool:
 
 | FY  | Ends M base / bull | Integrated share base / bull | Cells needed base / bull | New bull cells | CPO WaferPaks | Bull sales included ($M) |
 | --- | ------------------ | ---------------------------- | ------------------------ | -------------- | ------------- | ------------------------ |
@@ -164,55 +165,51 @@ Allow integration and qualification through FY27. Assume wafer screening of 90% 
 | 32  | 24 / 48            | 7% / 25%                     | 0.273 / 5.853            | 3              | 27            | 11.7                     |
 | 33  | 36 / 72            | 10% / 30%                    | 0.585 / 10.535           | 5              | 45            | 19.5                     |
 
-Assume one shared cell equivalent in the installed photonics fleet (`shared = 1`) for OpenLight's existing site, plus a multi-site / N+1 redundancy buffer (`siteBuffer = 1`) in FY31+ Bull to reflect that distinct foundries/OSATs cannot pool wafers onto one tool. With zero qualified load, order no dedicated tools or design sets. Otherwise round required cells up, add `siteBuffer`, subtract shared capacity and all prior purchases, and floor new orders at zero (`ceil(2.731) + 1 − 1 = 3` new Bull cells in FY31). Include nine initial WaferPaks at $100k apiece per $3M tool plus one incremental design-driven WaferPak set (9 cards) in FY31 for distinct PIC reticle layouts (`36` WaferPaks = $3.6M). Base and bear buy zero dedicated cells under shared capacity. Eight effective slots would raise FY31 Bull load to 3.07 cells, requiring four new tools. Without spare shared capacity FY31 base would need one dedicated cell if none had been purchased earlier. Verify site availability and qualification before counting any additional sales. **300 mm migration sensitivity:** if FY31–33 CPO shifts to 300 mm wafers (`D_eff = 294 mm`, 1,776 gross / 1,332 good PICs per wafer), throughput rises 2.37× and FY31 Bull utilization demand drops from 2.73 to 1.15 cells (still requiring 2 new cells with multi-site redundancy).
-
-In FY31 bull, integer equipment counts — 28 other FOX ($84.0M) plus 3 CPO FOX ($9.0M), and 1,404 other contactors ($140.4M) plus 36 CPO WaferPaks ($3.6M) — sum to the $460.0M total cleanly with no fractional tool counts. Later years test scale and earn no separate terminal premium. Reopen the allocation if a customer requires a dedicated line earlier or documents separate screening of external-laser designs.
+With `shared = 1` (OpenLight site) and `siteBuffer = 1` in FY31+ Bull, Bull buys 3 dedicated CPO FOX-XP tools ($9.0M) and 36 CPO WaferPaks ($3.6M = $12.6M total, 2.5% of $497.0M FY31 Bull revenue); Base and Bear buy zero dedicated cells. Eight effective slots raise FY31 Bull load to 3.07 cells (4 tools); 300 mm migration (`1,332` good PICs/wafer) drops load to 1.15 cells (2 tools).
 
 ### 4.2 Bull Case – Multiple production wins
 
-- JSON mapping — `prob`: 0.20, `growth.epsCagr`: 0.439510, `valuation.exitPe`: 16.973764, `valuation.exitCashPerShare`: 6.215730
+- JSON mapping — `prob`: 0.20, `growth.epsCagr`: 0.478566, `valuation.exitPe`: 17.337932, `valuation.exitCashPerShare`: 7.141020
 
-Several production wins take Sonoma to 50 units monthly. Reaching $460M requires $144M contactors, including $3.6M CPO cards. Assume improving mix and fixed-cost absorption lift gross margin to 50%. The forecast charges roughly 40% of incremental revenue to working capital after FY27 and raises capex to support installations. These are stress assumptions pending evidence of collections and sustained throughput.
+Multi-hyperscaler AI WLBI conversion (29 FY31 FOX-XP tools, $87M + $59.4M high-power WaferPaks, supported by second-supplier OSAT validation and Meta/AMD board access) plus Photonics/ELS ($42M), CPO ($12.6M), Power SiC+GaN ($20M), and Memory HBM/NAND ($24M) lift FY31 revenue to **$497.0M** even with Sonoma moderated to 380 equivalents ($114M, 22.9% of sales) under Advantest 6037 / Teradyne Titan HP competition and WLBI overlap. Contactor mix stays 35.8%, supporting 49.5% GAAP gross margin. Vesting-price cash SBC scales to $30M/yr ($20M GAAP) to neutralize equity dilution at Bull share prices.
 
-| FY  | Sales | GM  | Cash OpEx | SBC | D&A | Capex | ΔWC | EPS   | Shield | End cash |
-| --- | ----- | --- | --------- | --- | --- | ----- | --- | ----- | ------ | -------- |
-| 27  | 150   | 47% | 30.5      | 8   | 3   | 5     | 24  | 0.683 | 4.87   | 114.24   |
-| 28  | 200   | 48% | 40        | 10  | 4   | 8     | 20  | 0.990 | 7.06   | 133.19   |
-| 29  | 260   | 49% | 50        | 12  | 5   | 11    | 24  | 1.424 | 1.97   | 156.03   |
-| 30  | 345   | 49% | 61        | 15  | 6   | 14    | 34  | 2.052 | 0      | 186.50   |
-| 31  | 460   | 50% | 80.4      | 18  | 7   | 17    | 46  | 2.937 | 0      | 233.35   |
+| FY  | Sales | GM    | Cash OpEx | GAAP OpEx | SBC (GAAP/Cash) | Capex | ΔWC | EPS   | Shield | End cash |
+| --- | ----- | ----- | --------- | --------- | --------------- | ----- | --- | ----- | ------ | -------- |
+| 27  | 155.0 | 47.0% | 32.5      | 42.10     | 9 / 14          | 5     | 26  | 0.688 | 6.71   | 112.29   |
+| 28  | 215.0 | 48.0% | 42.0      | 53.90     | 11 / 17         | 8     | 16  | 1.103 | 9.86   | 136.49   |
+| 29  | 290.0 | 48.5% | 54.0      | 69.10     | 14 / 21         | 11    | 20  | 1.601 | 2.93   | 164.18   |
+| 30  | 385.0 | 49.0% | 68.0      | 86.30     | 17 / 25         | 14    | 26  | 2.290 | 0      | 203.86   |
+| 31  | 497.0 | 49.5% | 84.0      | 105.50    | 20 / 30         | 17    | 31  | 3.144 | 0      | 264.37   |
 
-The Q2 FY27–FY31 operating owner flows total $112.60M including the $13.90M shield. Opening cash plus those flows and $15.85M after-tax interest less a $25M reserve leaves $208.35M accessible. An eight-year fade from 16% to 3.5% growth at 10.5% cost of equity and 28% incremental ROIC gives $49.84 operating value plus $6.22 cash, or **$56.06** terminal equity per share.
+The Q2 FY27–FY31 operating owner flows total $138.60M including the $19.50M shield. Opening cash plus those flows and $20.86M after-tax interest less a $25M reserve leaves $239.37M accessible ($7.14/share). An eight-year fade from 18% to 4% growth at 11.5% cost of equity and 40% incremental ROIC gives $54.51 operating value plus $7.14 cash, or **$61.65** terminal equity per share (distribution owner DCF **$38.72**).
 
 ### 4.3 Base Case – Measured AI deployments
 
-- JSON mapping — `prob`: 0.50, `growth.epsCagr`: 0.196206, `valuation.exitPe`: 12.303679, `valuation.exitCashPerShare`: 5.749267
+- JSON mapping — `prob`: 0.50, `growth.epsCagr`: 0.205917, `valuation.exitPe`: 12.588000, `valuation.exitCashPerShare`: 6.079235
 
-Q1 contactors were 40.9% of sales versus 33.1% at exit. Assume larger package deployments reuse designs. Holding 40.9% on $162M of other revenue gives $274M sales. At 48% gross margin and $62M costs, EPS reaches $1.640. Holding cash fixed isolates the earnings effect and gives **$25.92** per share. Any change to working capital or cash must be modeled separately.
+FY31 revenue reaches **$243.9M** (220 Sonoma = $66M; 8 physical AI WLBI FOX = $24M + 126 AI WaferPaks = $18.9M; 8 Photonics/ELS FOX = $24M; 5 Power WLBI = $10M; 2 Memory WLBI = $6M; 800 other contactors = $80M; 750 service = $15M). A six-year fade from 9% to 3.5% perpetual growth at 11.5% required return and 32% incremental ROIC gives 12.59× operating P/E ($15.82 operating value) plus $6.08 excess cash ($223.78M less $20M reserve) = **$21.89** terminal equity per share. Discounting retained equity at 11.5% yields **$13.42** today.
 
-The five-year fade from 8% to 3% perpetual growth uses a 10.5% required return and 20% incremental ROIC. FY32 growth starts at 7%, with 35% reinvestment, declining to 15% reinvestment at maturity. Operating value of $15.70 plus $5.75 excess cash ($212.72M less $20M reserve) gives **$21.45** terminal equity value. Discounting retained equity at 10.5% yields **$13.69** today.
-
-For comparison, distribute excess cash immediately and pay out subsequent operating owner flows. The December opening estimate is $105.81M before the $20M reserve. Discount $0.577M, $14.725M, $22.372M, $24.894M and $29.786M at 0.5–4.5 years, plus the same $15.70 operating value at exit. The resulting **$14.59** distribution DCF excludes future interest and accumulated cash. Distributing proceeds sooner avoids holding them at 2.37%. Raising the required return to 11.5% for both the explicit years and the fade gives **$12.96** distributed or **$11.97** retained.
+For comparison, distributing excess cash immediately (December opening estimate $106.96M before the $20M reserve) and discounting subsequent operating owner flows ($2.549M, $18.700M, $25.047M, $23.425M and $27.614M at 0.5–4.5 years) plus the same $15.82 operating exit yields **$14.38** (`ownerDcf`). Raising the required return to 12.5% gives **$12.88** distributed or **$11.82** retained.
 
 ### 4.4 Bear Case – Design loss and downturn
 
-- JSON mapping — `prob`: 0.30, `growth.epsCagr`: -0.496798, `valuation.exitPe`: 8.695652, `valuation.exitCashPerShare`: 0.664863
+- JSON mapping — `prob`: 0.30, `growth.epsCagr`: -0.397669, `valuation.exitPe`: 8.000000, `valuation.exitCashPerShare`: 2.011735
 
-After the reported first quarter, assume a $60M annual sales rate through FY29 at 33% gross margin. Charge $28M cash OpEx, $6M replacement compensation (FY26 OpEx SBC was $5.97M), $2.5M each for depreciation and maintenance capex, and $3M supplier and working-capital drag. The **$19.7M annual owner burn** before interest applies for nine months of FY27 and two full years. FY27 includes $6.047M actual Q1 EBIT. No cash tax benefit is assumed on losses.
+After Q1, multi-kW SLT competition and Semight China erosion trigger a design loss: remaining FY27 runs at a $65M annual sales rate (total FY27 ~$81.8M, reflecting Q1 actuals and closed Q2) and FY28–FY29 drop to $60M at 33% gross margin. Post-ramp cash OpEx stays sticky at $28M (GAAP OpEx $34.65M without COGS SBC/D&A double-counting, vs. $31.8M FY26 actual), burning cash from $104.9M down to an **$81.57M** FY29 trough. Crucially, collapsing sales collect hyperscaler accounts receivable ($26.63M balance with $0 credit-loss allowance) — releasing $6M in Q2–Q4 FY27 (`wcM = −8` annualized) and $2M in FY28 — rather than draining extra cash into WC or deducting non-cash inventory impairment off cash twice (`impairmentM = 0`).
 
-| FY  | Sales | Cash OpEx  | SBC  | D&A           | EBIT   | EPS    | Owner FCF | End cash |
-| --- | ----- | ---------- | ---- | ------------- | ------ | ------ | --------- | -------- |
-| 27  | 78.01 | 21 plus Q1 | 6.38 | 1.875 plus Q1 | −6.478 | −0.193 | −17.89    | 91.99    |
-| 28  | 60    | 28         | 6    | 2.5           | −16.70 | −0.498 | −17.52    | 74.47    |
-| 29  | 60    | 28         | 6    | 2.5           | −16.70 | −0.498 | −17.94    | 56.54    |
-| 30  | 80    | 24         | 6    | 2.5           | 1.10   | 0.026  | −1.61     | 54.93    |
-| 31  | 80    | 24         | 6    | 2.5           | 1.10   | 0.026  | 2.36      | 57.29    |
+| FY  | Sales | Cash OpEx | GAAP OpEx | SBC (GAAP/Cash) | ΔWC    | EBIT   | EPS    | Owner FCF | End cash |
+| --- | ----- | --------- | --------- | --------------- | ------ | ------ | ------ | --------- | -------- |
+| 27  | 81.76 | 28.0 (3Q) | 34.65(3Q) | 6.38 / 8.97     | −8(3Q) | −3.85  | −0.115 | −9.12     | 103.36   |
+| 28  | 60.0  | 28.0      | 34.65     | 6 / 6           | −2.0   | −14.85 | −0.443 | −9.75     | 93.61    |
+| 29  | 60.0  | 28.0      | 34.65     | 6 / 6           | 0.0    | −14.85 | −0.443 | −12.04    | 81.57    |
+| 30  | 82.0  | 24.5      | 31.15     | 6 / 6           | 4.0    | 2.47   | 0.055  | 0.92      | 82.49    |
+| 31  | 82.0  | 24.5      | 31.15     | 6 / 6           | 0.0    | 2.47   | 0.055  | 4.94      | 87.43    |
 
-Recovery needs 100 Sonoma, four FOX, two SiC, 280 contactors and 300 service equivalents. Assume 42% gross margin and $4M of recurring cash cost reductions by FY30, returning cash OpEx to about FY26 levels. This 14.3% cut requires evidence of restructuring. FY30 absorbs $4M working capital for the restart. Retain SBC and depreciation, bringing GAAP OpEx to $32.5M. Maintenance capex equals depreciation. Assume no growth and 100% payout at 11.5%. The operating business is worth $0.225 per share. Reserve $20M for operations and separately haircut $15M against existing inventory and receivable exposure. The remaining $22.29M adds $0.665 per share for **$0.89** total.
+Recovery reaches $82.0M (80 Sonoma, 4 photonics FOX, 2 ex-China power WLBI, 360 contactors, 300 service; 0 incremental AI WLBI/CPO/memory) at 41% gross margin after cutting cash OpEx back to FY26 levels ($24.5M; GAAP OpEx $31.15M vs. FY26 actual $31.8M). Zero-growth 100% payout at 12.5% (8.00× P/E) values operations at $0.44/share; excess cash ($87.43M less $20M reserve) adds $2.01/share for **$2.45** total — eliminating the artificial Kelly deadlock near the 12% entry price (Kelly turns positive below ~$13.60 rather than deadlocking at 0% down to $10.50).
 
-**No-cut stress.** At $28M cash OpEx in FY30–31, EBIT stays negative at −$2.9M. Cash falls to $49.28M. An orderly wind-down with no operating franchise value would leave at most $14.28M ($0.43/share) after the two reserves and before closure costs. Continuing losses or forced financing can exhaust that recovery. Use no P/E in a loss year and keep sizing on hold.
+**No-cut stress.** Holding cash OpEx at $28M in FY30–31 leaves EBIT negative at −$1.03M and cash at $80.33M; an orderly wind-down after the $20M reserve leaves at most $60.33M (**$1.80/share**) before closure costs.
 
-The [10-Q cash flow statement](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm) bridges $112.308M of unrestricted June cash to $104.902M at September 25 after $3.103M negative FCF, $4.298M net financing outflow (mostly $4.474M RSU tax withholdings), and $5k negative FX ($150k restricted excluded throughout).
+The [10-Q cash flow statement](https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm) bridges $112.308M of unrestricted June cash to $104.902M at September 25 after $3.103M negative FCF, $4.298M net financing outflow ($4.474M RSU tax withholdings, +$0.337M employee stock plans, −$0.161M offering fees), and $5k FX ($150k restricted excluded throughout).
 
 ## 5. Quantitative Summary & Model Check
 
@@ -292,15 +289,19 @@ Source: `docs/research/tickers/aehr-initial-thesis.md` (2026-10-12).
 
 ### 8.2 High-level update entries (reverse chronological)
 
-#### 2026-12-26 – Cash-inclusive rebuild and CPO separation
+#### 2026-12-26 – Cash-inclusive rebuild, physical AI WLBI/CPO model, and competitive/filing audit
 
-At the retained $50.70 snapshot over 4.5 years the three scenarios imply **$22.21** expected terminal wealth, **$16.73** at 6.5%, a **$13.34** entry price at 12%, **−16.76%** mean-wealth CAGR and zero Kelly. The $11–16 judgment range rounds outward from the $11.26–15.41 hurdle sensitivity. It also contains both owner DCF estimates. The model uses $0.57 starting EPS and 20/50/30% weights. Keep the research hold. No change to shares or position limits.
+At the retained $50.70 snapshot over 4.5 years the three scenarios imply **$24.01** expected terminal wealth, **$18.09** at 6.5%, a **$14.42** entry price at 12%, **−15.30%** mean-wealth CAGR and zero Kelly. The $12–17 judgment range wraps the $12.03–$16.81 hurdle sensitivity (Bull 10–30%, Bear held at 30%) and spans the Base owner DCF ($14.38). The model uses $0.541 starting EPS (25% federal+CA tax), `ttmEps = $0.165` for quarterly TTM checkpoints (Q3 FY27: $0.38 Base / $0.43 Bull), and 20/50/30% weights. Keep the research hold (FY27 Base reported FCF +$11.61M, owner FCF −$1.39M after $13M vesting-price cash SBC). No change to shares or position limits.
 
-Bull contributes 50.5% of expected terminal wealth. Holding bear at 30% and moving bull to 10% or 30% changes the hurdle to $11.26 or $15.41. Negative annual FCF frequency offers limited evidence on the odds of a multi-year design loss. At the retained quote even the bull outcome earns only 2.26% annually. Clearing 12% needs $84.43 terminal equity, or $6.39 operating EPS at the base multiple with $5.75 cash. That implies $1.21B sales at base margin and share count.
+Bull contributes 51.3% of expected terminal wealth and earns 4.44% annually at $50.70. Clearing 12% from $50.70 needs $84.43 expected terminal equity (roughly $590M–$721M FY31 revenue at 18–22× peer multiples and 20% taxed operating margin). Coupled parallel rate shocks (`rateSensitivity.curve`, shifting `fade.required`, `burnIn.yield`, and `benchmark` together) move fair value from $21.16 (−100 bp) to $15.76 (+100 bp). The $5.40 range is about 3.5× the $1.53 range from benchmark-only shocks with fixed exits.
 
-FY28 sell-side sales of $229.90M in the snapshot exceed the $165M plan by $64.90M. At 48% gross margin, $46M costs and 33.52M shares, those sales support $1.52 taxed operating EPS. Revisit on repeat orders and collections. Keep the historical $150M guide forecast dated November 4 separate from today's $135M base forecast.
+**Alpha blindspots resolved in this pass:**
 
-**CPO sensitivity.** Zero FY31 qualification with no backfill removes $9M tools and $3.6M cards. At 50% incremental margin, 21% tax and fixed costs, capex and working capital, this removes $0.148 EPS and $0.148 retained cash per share. A persistent earnings loss at 16.97× plus this cash effect reduces the probability-weighted hurdle by $0.32. If only one shipment moves to FY32 with no change in recurring earnings, delaying its $4.977M cash contribution one year costs about $0.0019 per share at 12% and 20% probability. Verify timing, design-specific orders and capacity before assuming a permanent loss.
+- Named multi-kW SLT/burn-in competition ([Advantest 6037](https://www.advantest.com/en/news/2026/20261207.html) 3 kW launched Dec 7, 2026; [Teradyne Titan HP](https://investors.teradyne.com/news-events/press-releases/detail/452/teradyne-introduces-titan-hp-platform-with-burn-in-capabilities-for-advanced-ai-data-center-devices); AEM; Chroma) moderates Sonoma to 220 Base / 380 Bull units, while China patent dismissal against Suzhou Semight (Q1 10-Q Note 6) caps China SiC recovery.
+- Added physical `wlbi_orders()` sizing for AI processor WLBI alongside CPO, explicit HBM/NAND, GaN 800V DC, and ELS photonics legs, plus the Oct 29 8-K Board appointment of former Meta VP of Infrastructure Narsing Vijayrao.
+- Removed COGS SBC/D&A double-counting in EBIT, added 25% federal+CA tax + $19.50M IRC §172 shield, separated vesting-price SBC cash replacement ($4.474M Q1 RSU tax withholdings), normalized Bull/Base WC to ~25% ΔSales, fixed Bear AR collection & removed non-cash cash-impairment (unblocking Kelly below ~$13.60), reconciled `aehr-fy27-revised-guide` (0.55) and `aehr-fy27-concentration` (0.15) probabilities, and verified the July 27 WKSI S-3ASR shelf and FY25 officer-severance date.
+
+**CPO sensitivity.** Zero FY31 integrated-laser CPO qualification with no backfill removes $9M tools and $3.6M cards, reducing the 12%-hurdle entry price by **$0.31** ($14.42 → $14.11). Verify timing, design-specific orders and capacity before assuming a permanent loss.
 
 #### 2026-12-25 – Research hold
 
@@ -388,13 +389,12 @@ The [September filing](https://www.sec.gov/Archives/edgar/data/1040470/000165495
 ## 9. Open Questions / Research To-Do
 
 - Unresolved uncertainties (mirrors `belief_state.open_questions`):
-    - Customer A/B identity and relationship durability; whether any single customer remains below 30% of FY2027 full-year revenue.
-    - Identity/durability of lead hyperscale AI relationships; second-supplier evaluation, validation, and HVM conversion.
-    - Remaining S-3/ATM shelf capacity and post-quarter dilution intent.
-    - Named WLBI competitors; validity of the "only vendor offering both" claim.
-    - Official audio/caption confirmation of transcript-only consumables, margin, capacity, and market-opportunity claims.
-    - Deceased-officer identity and key-person exposure (Sep 2026 proxy, DEF 14A filed 2026-09-09).
-    - Which CPO customers need integrated-laser wafer screening, how many hours per lot, and can an installed cell serve more than one design?
+    - Customer A/B identity and whether Sonoma holds share beyond the lead hyperscaler against Advantest 6037, Teradyne Titan HP, AEM, and Chroma ATE.
+    - Second AI supplier FOX-XP installation/validation timeline at Taiwan OSAT and whether high-volume production converts in CY2027.
+    - China Supreme People's Court appeal outcome against Suzhou Semight Instruments and its impact on Asia SiC and photonics WLBI pricing.
+    - Inventory obsolescence exposure within the $53.120M balance ($37.53M raw materials) and whether Q2–Q4 cash conversion turns positive on both reported and owner-FCF bases.
+    - Whether AI WLBI, HBM4 base-die, NAND flash, GaN 800V DC power, or external-laser CW InP stabilization convert into multi-system production orders.
+    - Official audio/caption confirmation of transcript-only consumables, margin, capacity, and market-opportunity claims, plus Section 382 NOL testing after FY26 ATM turnover.
 - Planned research:
     - Track FY2027 concentration and inventory conversion in subsequent filings.
     - Consider authoring `docs/thesis/industry/semiconductor-test.md` if a second test-chain name joins coverage.
