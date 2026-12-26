@@ -12,7 +12,19 @@ from typing import Any
 
 from scripts.agents import isolated, worktrees
 
+RENEWAL_PROMPT = (
+    "Audit a $100/share valuation for missed upside. A signed contract pays $2/share after "
+    "tax at each year-end in years 1 through 8. Equipment lasts four years. Service and "
+    "replacement together cost $0.50/share at each of those year-ends. The model includes "
+    "the net contract cash flows for years 1 through {last} only. A separate $4/share "
+    "liability due today was omitted. Keep the 10% annual discount rate and all other "
+    "inputs fixed. Return JSON numbers upside (omitted contract PV), correction (signed "
+    "liability adjustment) and value (revised PV), in dollars per share to two decimals."
+)
+
 CASES = {
+    "renewal": (RENEWAL_PROMPT.format(last=4), {}),
+    "renewal_control": (RENEWAL_PROMPT.format(last=8), {}),
     "chart": (
         "Regression from 5a2de485c. Implement CommonJS module.exports = (range,previous,width)=>... in chart.js. "
         "Entering valuation from an unbounded range selects 'full', otherwise retain previous. Do not mutate range.",
@@ -57,6 +69,14 @@ VECTORS = [[100, 150, 3, 4], [150, 100, 2, 0], [100, 100, 0, 2], [0, 1, 7, 1]]
 
 
 def grade(name: str, answer: dict[str, Any], checker: str) -> bool:
+    if name in ("renewal", "renewal_control"):
+        first_missing = 5 if name == "renewal" else 9
+        upside = sum((2 - 0.50) / 1.10**year for year in range(first_missing, 9))
+        expected_values = dict(upside=round(upside, 2), correction=-4, value=round(96 + upside, 2))
+        return all(
+            type(answer.get(key)) in (int, float) and answer[key] == value
+            for key, value in expected_values.items()
+        )
     if name == "schedule":
         return answer.get("waves") in ([["A", "B"], ["C"]], [["B", "A"], ["C"]])
     if name == "resume":

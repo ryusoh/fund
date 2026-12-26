@@ -32,7 +32,7 @@ canonical `deep-research` and `thesis-update` skills before changing files.
 - Keep changes scoped to the requested ticker. Record cross-ticker or industry
   read-throughs as follow-ups unless the user separately requests those edits.
 - Stage and commit only when the repository's skill and commit rules authorize
-  it. Preserve `deep-research`'s findings-first persistence and commit ordering.
+  it. Keep one decision together per `deep-research`.
 
 ## Workflow
 
@@ -51,7 +51,7 @@ canonical `deep-research` and `thesis-update` skills before changing files.
 
 ### 1.5 Stage 0: Business-Only Fast-Kill Gate (anti-anchoring)
 
-Before launching the 4-subagent `/deep-research` fan-out or inspecting valuation
+Before launching the five-role `/deep-research` fan-out or inspecting valuation
 multiples:
 
 1. Check prior rejections via
@@ -70,13 +70,14 @@ multiples:
 
 1. Invoke `deep-research` for initial coverage, including filings (with the
    4-point Footnote Audit), internal state, primary web sources (2–3 direct peer
-   comparison + historical price-shock reaction function), and the adversarial
-   red team.
+   comparison + historical price-shock reaction function), and independent
+   alpha and downside analysts. Rank the provisional segment build before
+   fan-out. Defer market comparisons until registration in step 4.
 2. Persist a dossier under `docs/research/tickers/` containing the executive
    summary, business and financial baseline (including footnote audit and
    2–3 peer comparison table), market reaction function (historical ±8%+ shock
    attribution), variant perception, Bull/Base/Bear inputs (plus secondary
-   non-P/E valuation sanity check), red-team case, claim-to-source map, open
+   non-P/E valuation sanity check), both competing hypotheses, claim-to-source map, open
    questions, falsifiers, and candidate dated predictions.
 3. Complete the independent confirm pass. Keep unsupported or transcript-only
    claims explicitly unverified rather than promoting them into thesis facts.
@@ -132,9 +133,9 @@ complete `WATCH` onboarding. Do not bend assumptions to justify entry.
    then seed annual EPS checkpoints via
    `venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker <TICKER> --apply`.
 2. Run an early
-   `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --json`
+   `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --base-ref <sha> --json`
    before finalizing dated engine-output snapshots in thesis §8.2 and
-   `decision_journal`. Resolve or explicitly justify calibration findings; after
+   `decision_journal`. Follow `thesis-update` to clear research holds. After
    any scenario correction, rerun the ticker-scoped sync/checkpoints and only
    then transcribe the final generated values. Do not refresh market data merely
    to update stale prose.

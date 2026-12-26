@@ -573,11 +573,13 @@ use USD totals and diluted listed shares, including splits and ADR ratios.
 Supply a consistently converted report for other bases. Keep exports,
 assumptions, proposals and evidence outside tracked files.
 
-1. Prepare the baseline before Phase A. Keep the generated file closed.
+1. Pin the pre-edit commit as `BASE`. Use the merge base when auditing
+   a PR. Prepare the baseline before Phase A. Keep the generated file closed.
    The CLI prints only the ticker. Use `--feed` for a local or HTTPS JSON
    export and optionally `--public` for visible Stock Analysis rows.
    Omit an unavailable source and document the resulting coverage gap.
-2. Build the annual path and provisional scenarios independently. Register
+2. Build the annual path and provisional scenarios independently. Rank
+   questions before allocating research time. Investigate both tails. Register
    them before reading the private reference, prices or consensus. Archive
    paths use the UTC registration date. Complete review the same UTC day.
 3. Collect the [management outlook](#management-outlook-after-registration).
@@ -591,6 +593,7 @@ assumptions, proposals and evidence outside tracked files.
 
 ```sh
 python -m scripts.analysis.valuation_anchors prepare --symbol "$TICKER" --drivers "$DRIVERS" --input "$SETTINGS" --feed "$EXPORT" --public
+python -m scripts.analysis.valuation_anchors rank --input "$PROPOSAL"
 python -m scripts.analysis.valuation_anchors register --symbol "$TICKER" --input "$PROPOSAL"
 python -m scripts.analysis.valuation_anchors review --symbol "$TICKER" --input "$PROPOSAL" --evidence "$EVIDENCE"
 python -m scripts.analysis.valuation_anchors score --drivers "$DRIVERS"
@@ -752,6 +755,25 @@ stores the fitted weights and the prospective blended forecasts alongside
 the original forecasts. Missing weights or estimates produce no blend.
 These estimates remain private and do not feed live sizing.
 
+### Evaluate the research alongside engineering quality
+
+When first filings arrive, report `score` results alongside the engineering
+outcomes from `bin/agent dashboard`. Keep the private `byAgent` breakdown
+local. Use a stable forecast author identifier across vintages. A prior
+score without an author appears under `unattributed`. Use the earliest
+paired forecast per issuer, fiscal end, metric, horizon and control within
+each group. Never sum overlapping author groups. Observations become
+eligible the following day. Empty samples are unknown.
+
+Compare wins on absolute error, MAE and `agentMisses` with `controlMisses`.
+Missed upside means actual revenue or cash flow exceeded the forecast.
+Missed downside means actual results fell short. Both magnitudes divide
+by realized sales and average across **all** pairs, including hits. They
+sum to MAE. These measure operating errors, not stock returns. Investigate
+recurrent misses on both sides before changing research priorities. Keep
+the holdout intact. Commit count, valuation movement and clean tests
+provide no information about forecast accuracy.
+
 ## Shadow underwriting for new and revised theses
 
 Keep the dated archive private. It includes frozen configuration snapshots. Run this alongside the existing forecast protocol
@@ -835,6 +857,66 @@ The private check withholds Kelly because its solver excludes zero wealth.
 Both loss exits and wipeout risks require specialist review and keep sizing
 on hold. The framework does not waive any approval.
 
+### Decide which questions deserve more research
+
+Work from filings, product constraints and supplier or customer data before
+opening prior estimates. Use a fresh analyst if the previous targets are
+already visible. Add `uncertainty` in (0, 1] and positive `hours` to
+each segment, accounting, rates and terminal evidence entry. A missing
+input defaults to one for equal weighting. Write a testable `countercase`
+and `falsifier` for each. Run `rank` on the provisional plan. It reads only
+the proposal. Reprice one base-case segment at a time with the bull and
+bear paths, holding probability fixed. Repeat for operating costs and
+investment, then stages and terminal economics. Compare operating inputs
+only in shared operating years and stage inputs only in shared stage years.
+Keep the receiving case's inputs where the periods differ and preserve
+the common terminal date. Shift all discount rates
+by ±100 bp. Each delta is per share of probability-weighted direct DCF.
+If a substitution is invalid, for example due to a cash deficit or
+nonpositive terminal operating profit, compare the same two driver
+paths with the other inputs fixed at the alternative case, retaining the
+base probability. `bullContext` and `bearContext` identify which case
+supplied those fixed inputs. If both comparisons fail, the delta is null.
+The context is `unfunded` for two cash deficits and `infeasible` otherwise. A shifted rate outside the valid
+range or a terminal rate at or below any scenario’s terminal growth
+produces a null delta with context `invalidRate`. Only valid deltas contribute to
+priority. A missing delta cannot establish a directional hypothesis.
+An invalid original scenario still fails.
+Prioritize the largest absolute delta times uncertainty divided by hours.
+Do not sum overlapping tests or interpret the ranking as a statistical
+estimate of information value. Add a missing business line with a defensible
+range before ranking. A driver absent from all paths cannot surface here.
+
+Have two analysts independently look for omitted upside and downside.
+Give both the same opportunity to disprove the model. Compare industry
+forecasts and management claims with physical capacity, revenue capture,
+incremental margin, reinvestment and dilution. A larger end market alone
+does not establish incremental cash flow. Freeze `underwriting.investigations`
+with registration. This illustrative pair uses the service segment.
+
+```json
+{
+    "alpha": {
+        "author": "upside-analyst",
+        "driver": "service",
+        "hypothesis": "Renewals accelerate as the installed base leaves warranty",
+        "falsifier": "Paid renewals remain flat through the second half"
+    },
+    "downside": {
+        "author": "downside-analyst",
+        "driver": "service",
+        "hypothesis": "Customers move out-of-warranty repairs to independent providers",
+        "falsifier": "Service attachment remains above the prior peak"
+    }
+}
+```
+
+Each hypothesis and falsifier needs six or more words. Use actual distinct
+analysts separate from the author and subsequent reviewers. The named
+segment must add value in the bull test or subtract it in the bear test,
+respectively. There is no minimum change to the live valuation. Preserve
+the strongest conflicting evidence even when the final forecast is flat.
+
 ### After registration
 
 Review the public, analyst, history and reverse anchors. Attribute revisions
@@ -859,10 +941,71 @@ inputs independently of the forecast author.
   date, symbol, TAM and effective share of the total. Reconcile foreign
   definitions before comparing. Missing comparable TAM claims, inconsistent
   totals or aggregate shares above one require investigation.
-- Start with empty `reviews`. Run the following from the repository root.
+- Provide `terminalPeers` for both plan versions. Independently reconstruct
+  incremental NOPAT divided by organic investment plus acquisition cost
+  for at least two other companies. Match business mix and capital intensity.
+  Check the return range before accepting any exit multiple. Follow the
+  peer field contract below. Explain why margins and duration can persist.
+- Start with empty `reviews`. Run the ticker check against the pinned commit.
 
 ```sh
-venv/bin/python -m scripts.analysis.verify_thesis --ticker "$ticker" --underwriting-run "$run" --json
+venv/bin/python -m scripts.analysis.verify_thesis --ticker "$TICKER" --base-ref "$BASE" --json
+```
+
+A targeted check exits 1 on unresolved research even with zero hard failures.
+Copy `tickers[0].researchBaseline` to `baseline` and
+`tickers[0].researchRequests` to `requests` in `validation.json`. The
+baseline binds the comparison to the resolved Git commit. Initial coverage
+has no prior value. An existing ticker with an unusable prior stays on hold.
+For a live horizon under five years use a dated plan that covers the fifth
+fiscal close within that horizon. Reconcile any difference to the nearest
+operating exit explicitly. The request list
+includes the original and current valuation warnings, including annual
+and recent multiple ranges. The verifier also requests a `weightedExits`
+explanation when a scenario edit offsets strong one-way evidence or its
+effect cannot be calculated. Other requests cover new active
+evidence of strength ≥0.50 or carrying a parameter, newly journaled research,
+and changes to the forecast inputs or thesis. A token probability edit
+or a structured likelihood never clears a separate evidence question.
+Static and universe diagnostics cannot release a hold.
+
+Run the joint check below. Read `underwriting.requiresDecision` and add a
+`decisions` entry per key. These include the top question, each analyst's
+segment, terminal economics, discount rates and every changed driver.
+Map each question to the assumption it actually challenges. Use a segment
+name, `accounting`, `probabilities`, `terminal` or `rates`. Give a dated
+HTTPS source available by registration, an exact locator, a causal reason
+and an observable falsifier of at least six words each. Replace the example
+with verified evidence. The decision compares the frozen and reviewed
+operating inputs. Use `retain` for identical assumptions and `revise` for a
+change. Explain separately how the live forecast should reflect that finding.
+
+```json
+{
+    "driver:service": {
+        "driver": "service",
+        "decision": "retain",
+        "source": "https://example.org/annual-report",
+        "date": "2025-02-10",
+        "locator": "Service backlog, page 42",
+        "reason": "Signed renewals already cover the modeled service volume",
+        "falsifier": "Reopen if cancellations exceed the historical peak"
+    }
+}
+```
+
+Report `valueBridge` from the pre-edit live model through the independent
+and reviewed five-year operating forecasts to the proposed live model.
+Show case contributions, earnings, exit multiples, probabilities and the
+separate effects of operations, duration, terminal assumptions, weights
+and discount rates in `attribution`. Label differences in horizons, share
+bases and discount conventions. Avoid attributing those to new evidence.
+Identify any unclosed gap and what would change the decision. Keep one
+decision's findings, assumptions and model together in a single commit.
+Keep private archives and author identities out of that commit.
+
+```sh
+venv/bin/python -m scripts.analysis.verify_thesis --ticker "$TICKER" --base-ref "$BASE" --underwriting-run "$RUN" --json
 ```
 
 Give independent reviewers the frozen inputs and digest. Record distinct
@@ -875,7 +1018,9 @@ invalidate approvals. Investigate weak evidence, inverted scenarios, a
 missing reverse solution, fewer than four holdout observations or a curve
 that trails the flat control. Do not retune on the holdout.
 
-Only a passing joint check releases shadow results. At years 3, 4, 5 and 7,
+Only a passing joint check with `researchStatus=REVIEWED` releases shadow
+results. Preserve older archives for scoring. Repeat a blind registration
+in a fresh vintage if an old file lacks the investigations or baseline. At years 3, 4, 5 and 7,
 discount all remaining operating flows and residual at calendar rates on the
 exit share count. Add exit net cash once. Report implied P/E, fair band at
 the portfolio benchmark, expected and geometric CAGR, full, scaled and

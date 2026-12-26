@@ -24,12 +24,13 @@ from scripts.analysis.underwriting import (
 from scripts.analysis.valuation_consensus import Row
 
 
-def present(plan: Row, flat: float | None = None) -> float:
+def present(plan: Row, flat: float | None = None, *, shift: float = 0) -> float:
     """Direct operating DCF with opening net cash. No benchmark discount."""
     data = paths(plan)
     curve = rates(plan["rates"], plan["baseYear"], len(data["base"]))
     if flat is not None:
         curve = [amount(flat, 1e-12)] * len(curve)
+    curve = [amount(r + shift, 1e-12) for r in curve]
     initial = dict(
         year=plan["baseYear"],
         shares=plan["shares"],

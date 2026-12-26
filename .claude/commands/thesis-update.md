@@ -1,5 +1,5 @@
 ---
-description: Update an investment thesis and scenario analysis from new filings or raw notes directly in chat with zero external API keys, backed by primary-source confirm pass and sequential evidence logging.
+description: Audit missed upside and downside independently, challenge valuation assumptions and update an investment thesis from primary sources. Log evidence in sequence without external API keys.
 ---
 
 # Thesis Update Skill (/thesis-update)
@@ -50,25 +50,40 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
 
 ## Protocol
 
+**Upside or alpha audit.** Start with the strongest omitted source of cash
+even if every verifier check passes. After the independent forecast is frozen,
+compare it with what the prior model already credits. Label any price-aware
+review. For each material opportunity show the evidence, incremental cash
+after costs and reinvestment, overlap, dollars per share and reversal trigger.
+Hold probabilities and discount rates fixed for this comparison. Reconcile
+the upside separately from required corrections, rate changes and the net
+revision. A lower total can coexist with missed upside. If the prior already
+credits the cash, show where and count zero additional value.
+
 ### Independent cash-flow check
 
-For every initial company thesis and full update, follow the
-private forecast protocol in `docs/operations/valuation-research.md`
-with `python -m scripts.analysis.valuation_anchors`. Before Phase A, run
-`prepare` and leave the private output unopened. Keep the market block and
-analyst forecasts out of the independent driver build. Freeze five annual
-operating projections and provisional scenarios with `register` before
-Phase B, including before inspecting any consensus or running gap checks.
-Explicit price-gap investigations are diagnostic only and cannot stand in
-for independent registration.
+For onboarding, a full update, an alpha audit or a material warning,
+pin the pre-edit commit with `git rev-parse HEAD` (use the merge base for
+an existing PR). Follow `docs/operations/valuation-research.md`. Have the
+coordinator run `valuation_anchors prepare` and leave the output closed.
+If the prior is already visible, give the operating build to a fresh analyst
+with only primary facts. Preserve read-only scope for audit requests.
 
-For new and materially revised valuations, include the private
-`underwriting` plan at registration and review. Follow the shadow review
-in `docs/operations/valuation-research.md`.
-Require `verify_thesis --ticker <TICKER> --underwriting-run <dated-run> --json`
-before sizing. A plain check only verifies legacy invariants. Missing
-coverage, a specialist business model, or a failed review means report
-a research hold. Preserve position constraints and live risk policy.
+Run `rank` on provisional seven-year scenarios before committing search
+time. Use the independent alpha and downside roles in `deep-research`.
+Freeze both hypotheses, falsifiers, operating plan and five-year path with
+`register` before opening the old scenarios, market data or consensus. If
+independent coverage is unavailable, identify it and keep the hold. After
+registration compare the business with two or more peers on incremental
+returns including acquisitions. Derive terminal economics before choosing
+multiples. Report the prior, independent, reviewed and proposed live values,
+the drivers of disagreement and any unmatched horizons. Report the result
+even when the best-supported decision is to leave the model unchanged.
+
+Use the same baseline for every check. Require
+`verify_thesis --ticker <TICKER> --base-ref <sha> --underwriting-run <dated-run> --json`
+and `researchStatus=REVIEWED` before sizing. Preserve risk limits. A gap
+diagnostic can inform the investigation. It cannot release a research hold.
 
 Before publishing financial JSON, verify the destination is the intended
 public repo. Compare against its current public base by field. Identify
@@ -106,7 +121,7 @@ private. Run `score` against new first filings and report paired counts.
 Except in explicit `/thesis-update <TICKER> gap` mode, complete **Phase A before
 inspecting live `market.price`, `derived.expectedCagr`, `V_buy`, or running
 `belief_gap`** so current price does not anchor parameter estimates toward
-false neutrality. Read `docs/thesis/<TICKER>.md` (especially §4.1 baseline
+false neutrality. Only after registration read `docs/thesis/<TICKER>.md` (especially §4.1 baseline
 `overrides.eps` rationale before treating an `EPS_OVERRIDE_DRIFT` /
 `FWD_EPS_DIVERGENCE` flag as stale), `data/analysis/<TICKER>.json` (read only scenarios,
 prior sigmas, `belief_state`, `predictions`, `open_questions`), and
@@ -123,9 +138,9 @@ triaging sharp post-print moves against the ticker's historical reaction
 function.
 Encode substantive new primary evidence as deep-linked numerical observations
 (`scenarioId`, `parameter`, `estimate`, `standardError`, `independenceGroup`),
-run `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02 --apply`,
+run `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02` after registration as a diagnostic,
 and derive any probability shift from outside-view base rates **before** seeing
-price. **Phase B (Market Comparison & Sizing):** only _after_ forming the
+price. Apply an update only after comparing it with the independent build. **Phase B (Market Comparison & Sizing):** only _after_ forming the
 fundamental posterior, run
 `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>` and
 `belief_gap --ticker <TICKER>` + `parameter_proposals --ticker <TICKER>` to
@@ -153,6 +168,13 @@ Present:
    Whenever revising `exitPe` or bear-case durability, sanity-check the 4 QMJ
    quality pillars (profitability & owner-earnings cash conversion vs. accruals,
    profitability growth, balance-sheet safety, and net share issuance/buybacks).
+   For a material exit assumption, test shorter and longer periods of excess
+   returns independently in Bull and Base. Equipment life sets a replacement
+   schedule. Use retention, pricing and returns after replacement to justify
+   competitive duration. Rebuild WACC separately from dated market inputs.
+   Reverse-solve proposed multiples for funded growth, duration or WACC one
+   at a time. Compare the resulting P/Es with basis-matched recent and long-run
+   history where available. Treat outliers as questions, never price targets.
 3. **Scenario impact:** proposed edits to `prob` (summing to 1.0), `epsCagr`,
    exit P/E, `belief_state` (`thesis_intact_probability`, `confidence`,
    `evidence_for`, `evidence_against`, `open_questions`; never overwrite or infer
@@ -270,39 +292,42 @@ shrink the anchor):
 ### 4. Deterministic Gate & Blind Checker Pass
 
 1. **Deterministic gate (`verify_thesis.py`):** Run
-   `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --json`
+   `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --base-ref <sha> --json`
    and resolve any hard failures (`SCENARIO_MONOTONICITY`, `DRIVER_EPS_DRIFT`,
    `DRIVER_ARITHMETIC`, `HOLDING_CHECKPOINT_COVERAGE`,
    `SCENARIO_EDIT_EVIDENCE` (non-circular), `SEC_CONFIRM_GATE`,
    `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
    `PROVENANCE_PRIVACY_GUARD`). Explicitly justify or resolve any calibration
    `WARN` gates (`PROB_SKEW_GUARD`, `EXIT_PE_ANCHOR_DRIFT`, `EXIT_PE_BELOW_P25`,
+   `EXIT_PE_SCENARIO_RANGE`, `EXIT_PE_ANNUAL_RANGE`,
    `TERMINAL_PEG_CONSISTENCY`, `REV_HORIZON_INVERSION`,
    `BASE_UNDER_GUIDE_CHECK`, `HORIZON_TIER_ALIGNMENT`, `TAIL_TRIPLE_COUNT`,
    `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`,
    `DRIVER_HORIZON_IMPLICIT`, `SCENARIO_EVIDENCE_DIRECTION`,
    `SCENARIO_CONSENSUS_GAP`, `SCENARIO_EDIT_SHOCK`, `PRIOR_SIGMA_MISSING`,
    `SEC_CONFIRM_HYGIENE`, `UNABSORBED_EVIDENCE_INERTIA`,
-   `CHECKER_VERDICT_RECORDED`) during the Blind Checker pass (note: splitting an
-   already-incorporated evidence row vs `HEAD` trips `UNABSORBED_EVIDENCE_INERTIA`
-   as a diff artifact — audit it via Blind Checker rather than lowering `strength`). When any under-crediting gate (`SCENARIO_CONSENSUS_GAP`,
-   `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, or
-   `TERMINAL_PEG_CONSISTENCY`) fires, **auto-escalate to Clean-Sheet Zero-Base
-   Re-Underwriting** (hide old `epsCagr`/`exitPe` numbers first) rather than
-   writing a prose defense of the existing anchor — keeping the old anchor
-   requires fresh primary-source refutation **and** a Blind Checker `PASS`
-   explicitly auditing under-crediting.
-2. **Blind Checker subagent:** Whenever **(a)** the update touches `scenarios`,
-   `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`, OR
-   **(b)** any inertia/under-crediting gate fires (`UNABSORBED_EVIDENCE_INERTIA`,
-   `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, or
-   `SCENARIO_CONSENSUS_GAP` with zero parameter movement), launch a fresh-context
+   `CHECKER_VERDICT_RECORDED`) during the Blind Checker pass.
+   When `researchStatus=HOLD`, resolve each `researchRequests` entry and
+   each required driver in private validation. A numerical likelihood,
+   probability edit or disappearance of the original warning leaves the
+   evidence question open until independently reconciled. For a retained
+   assumption require a specific source, mechanism and falsifier. Require
+   the same support for a change. Never target a particular direction or
+   minimum valuation move. Keep any unsupported conclusion on hold.
+   Include all clean-sheet triggers below. Splitting an already-incorporated
+   evidence row vs `HEAD` can trigger `UNABSORBED_EVIDENCE_INERTIA`. Inspect
+   the diff and preserve the evidence strength. Keeping an
+   anchor flagged for under-crediting requires fresh primary-source refutation
+   and a Blind Checker `PASS` explicitly auditing the missing upside.
+2. **Blind Checker subagent:** For any research request, clean-sheet warning
+   or change to `scenarios`, `drivers`, `belief_state.thesis_intact_probability`
+   or `overrides.eps`, launch a fresh-context
    **Blind Checker** subagent (`research` or read-only subagent) with **zero
    maker reasoning prose** — pass only:
     - `git diff data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
       (for brand-new untracked files such as `/watchlist-add`, pass the full file
       contents or `git diff --no-index /dev/null <file>`)
-    - `verify_thesis --ticker <TICKER> --json` output
+    - `verify_thesis --ticker <TICKER> --base-ref <sha> --json` output
     - `belief_gap --ticker <TICKER>` and `calibration_report --ticker <TICKER>`
       outputs
     - Claim-level primary SEC text for every material SEC claim in the diff:
@@ -356,7 +381,8 @@ make check-md FILES="docs/thesis/<TICKER>.md" && npx jest tests/js/pages/analysi
 ```
 
 Unless the user requests local-only work, the coordinator follows the review
-PR workflow in `AGENTS.md`. Stage the verified changes, commit, push and open
+PR workflow in `AGENTS.md`. Group related findings, decision, model and
+checkpoints in one verified commit. Push and open
 or update the PR without waiting for a separate acknowledgment. Return the PR
 link. Workers hand off locally. Keep all required reviews and merge approvals.
 
@@ -382,9 +408,9 @@ JSON alone:
     - `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` (Step
       0A: expectations inversion, Kelly sizing inversion, Terminal-PEG anchor,
       guidance realization line, EIG driver sensitivities, and hygiene flags).
-    - `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --json`
+    - `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --base-ref <sha> --json`
       (Step 0A-gates: surfaces `REV_HORIZON_INVERSION`,
-      `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, and
+      `BASE_UNDER_GUIDE_CHECK`, the exit P/E checks and
       `DECISION_JOURNAL_INTEGRITY` up front, before drafting).
     - `venv/bin/python -m scripts.analysis.guidance_calibration --ticker <TICKER>`
       (when reviewing FY/Q beat-rate history and open-guide adjustment).
@@ -407,7 +433,7 @@ JSON alone:
       `UNCOVERED` against Chinese cards.
 
     Triage Step 0A/0A-gates flags (`FWD_EPS_DIVERGENCE`, `SCENARIO_CONSENSUS_GAP`,
-    `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`,
+    `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, the exit P/E checks,
     `DRIVER_SCENARIO_DRIFT`, `EV_MC_DISTORTION`, `CAP_BREACH`,
     `JOURNAL_ACTION_CONFLICT`) against the
     latest 10-Q/10-K/20-F/6-K via `filings_adapter` (or EDGAR for 6-K exhibits)
@@ -448,13 +474,12 @@ JSON alone:
       `decision_journal`.
     - **Unanchored Sizing Drift:** Neither `金融` priors nor primary filings
       justify `σ*` / `Δg_kelly*` → flag governance `TRIM` / cap override without
-      bending scenario parameters solely to chase price (still fix broken
-      anchors flagged by `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, or
-      `EXIT_PE_BELOW_P25`).
+      bending scenario parameters solely to chase price. Still investigate
+      the clean-sheet triggers below.
 
     If `UNMODELED_LEFT_TAIL` or `UNMODELED_RIGHT_TAIL` fires or evidence spans
     multiple un-ingested filings or peers, **ask the user before escalating** to
-    4-subagent `/deep-research` (`~15×` token cost).
+    five-role `/deep-research` (`~15×` token cost).
 
 3. **Close the loop in canonical git state (Public-Source-Only Privacy Rule):**
    Keep `anki_prior.py` outputs strictly ephemeral in chat and gitignored
@@ -487,21 +512,29 @@ JSON alone:
 Use **automatically** (instead of incremental `parameter_posteriors`
 micro-updates) whenever **any** of `SCENARIO_CONSENSUS_GAP`,
 `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`,
-`TERMINAL_PEG_CONSISTENCY`, or `UNABSORBED_EVIDENCE_INERTIA` fires, on an
-annual rebuild, or when a holding lacks a bottom-up `drivers` block (without
-`drivers`, `parameter_proposals` echoes old authored anchors as `Drift: none`):
+`EXIT_PE_SCENARIO_RANGE`, `EXIT_PE_ANNUAL_RANGE`, `TERMINAL_PEG_CONSISTENCY`
+or `UNABSORBED_EVIDENCE_INERTIA` warns, on an annual rebuild, or when a holding
+lacks a bottom-up `drivers` block. Without drivers, `parameter_proposals` echoes
+old authored anchors as `Drift: none`.
 
-0. **Steel-Man Bull / Alpha Check first:** Before reviewing downside risks, list
-   every public signal that could make the old model too low (guidance beat rate
-   from `guidance_calibration.py`, open FY guide, FY+1 Street rev/margin,
-   historical P25–median P/E band, and backlog/TAM optionality).
-1. **Hide old top-down anchors** and build a bottom-up segment `drivers` block
+0. **Test missed upside first.** Before reviewing downside, identify the
+   strongest ways cash flows could exceed expectations and what would
+   disprove each. Hide prior `epsCagr`, `exitPe` and the quote for a fresh build.
+   Freeze independent alpha and downside investigations before comparison.
+1. **Build and freeze** a bottom-up segment `drivers` block
    (`revenueBuild`, `derivedRevenueB`, `netMargin`, `sharesM`, `derivedEps`,
-   `horizonYears`, `falsifiers`) directly from primary 10-Q/10-K/transcript
-   disclosures.
-2. **Reconcile Stage 1 (`nearTermCagr`) and Stage 2 (`epsCagr`)** against both
-   the driver build and basis-matched FY+1 Street consensus (documenting any
-   checkpoint year-label lag).
+   `horizonYears`, `falsifiers`) from primary 10-Q/10-K/transcript disclosures.
+2. **Reconcile Stage 1 (`nearTermCagr`) and Stage 2 (`epsCagr`)** with the
+   driver build and basis-matched FY+1 Street revenue, margins and earnings.
+   After registration compare guidance accuracy, open guidance, consensus
+   sales and margins, historical multiples and backlog with the rebuilt paths.
+   If a warning emerges after the fact, commission a fresh blind build and
+   preserve the original warning.
+   Document checkpoint year-label lag. Complete the upside audit above using
+   `guidance_calibration.py`, open FY guidance, backlog and addressable demand.
+   Inspect each P/E warning by scenario and window. Low Bull or Base multiples
+   can miss upside. High Base or Bear multiples can overstate resilience.
+   Check both directions against cash flows. Missing history stays `SKIP`.
 3. **Set `"reanchor": true`** on the `decision_journal` entry so
    `SCENARIO_EDIT_SHOCK` records the clean-sheet `drivers`-backed rebuild as
    `PASS` rather than penalizing large justified recalibrations.

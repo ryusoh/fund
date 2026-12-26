@@ -43,3 +43,37 @@ def test_prospective_blend():
     assert apply_weights(paths, {"fcf.1.history": {"agentWeight": 0.75}}) == {
         "blend_history": [dict(fcf=25)]
     }
+
+
+def test_paired_misses_and_author_vintages(tmp_path):
+    from scripts.analysis.valuation_scorecard import score_archive
+
+    for i, (author, estimate) in enumerate((("Alpha", 70), ("Alpha", 99), ("Beta", 110))):
+        vintage = f"2025-01-0{i+1}"
+        freeze(
+            tmp_path / "ABC" / vintage / "forecast.json",
+            dict(
+                symbol="ABC",
+                observed=vintage,
+                ends=["2025-12-31"],
+                underwriting=dict(plan=dict(author=author)),
+                paths=dict(agent=[dict(revenue=estimate)], history=[dict(revenue=105)]),
+            ),
+        )
+    statement = dict(end="2025-12-31", filed="2026-02-10", accession="abc", revenue=100)
+    observed = date(2026, 2, 12)
+    key = "revenue.1.history"
+    initial = score_archive(
+        tmp_path,
+        {"ABC": dict(statements=[dict(statement, filed="2026-02-11", revenue=120), statement])},
+        observed,
+    )
+    assert initial[key]["pairs"] == 0 and "byAgent" not in initial
+    report = score_archive(tmp_path, {}, date(2026, 2, 13), by_agent=True)
+    assert report[key]["pairs"] == 1 and report[key]["wins"] == 0
+    assert report[key]["agentMisses"] == dict(
+        missedUpside=1, missedDownside=0, upsideMAE=0.3, downsideMAE=0
+    )
+    assert report[key]["controlMisses"]["downsideMAE"] == 0.05
+    assert report["byAgent"]["alpha"][key]["agentMAE"] == 0.3
+    assert report["byAgent"]["beta"][key]["agentMisses"]["downsideMAE"] == 0.1

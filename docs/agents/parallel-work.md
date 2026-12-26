@@ -699,12 +699,19 @@ whether tests detect altered behavior.
   The initial formatting and lint fixes may change working files. They must
   preserve the branch, HEAD and index. Use separate worktrees for writers.
   Snapshot comparisons cannot detect changes reverted between samples.
-- **Local scheduling** — `make precommit-fix` runs potential hook writers
-  before the suites. Only hooks with the `gate-readonly` alias run alongside
-  pytest and Jest. Keep that alias off hooks that edit source files. The
+- **Local scheduling** — `make precommit-fix` overlaps independent checks
+  such as schema validation and the source scan. These checks and all
+  hooks that can edit files must pass before the local suites start. Only
+  hooks with the `gate-readonly` alias run alongside pytest and Jest. The
   three Jest time zones run sequentially. CI runs the hooks together in
   its isolated checkout. `make test` and `make verify` overlap the UTC
   Jest and Python suites under the same lock.
+- **Local workers** — When running both suites, Jest uses 34% of available CPUs
+  (rounded down, at least one). Override with `JEST_WORKERS`. On four
+  to seven CPUs pytest uses three file-grouped workers, rising to four on
+  eight or more CPUs. Smaller hosts and environments without an active
+  pytest-xdist installation run Python serially. Scoped checks and CI keep
+  their own worker settings.
 - **Completion Markers (`runmark.py`)**: Reusable helper that atomically writes `.runmark.json` (`tmp` + `os.replace`) with `config_hash` / `inputs_hash` identity checks (`is_complete`) and human-readable invalidation reasons (`why_not`).
 
 #### 4. Complexity Ratchet (Xenon + ESLint Bulk Suppressions)

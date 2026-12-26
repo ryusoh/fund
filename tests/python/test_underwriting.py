@@ -217,11 +217,32 @@ def test_vintage():
     assert len(r.conflicts(plan(), c["shared"])) == 1
 
 
+def discoveries():
+    return {
+        side: dict(
+            author=side + " analyst",
+            driver="service",
+            hypothesis=f"Service renewal volume drives the {side} case",
+            falsifier="Reject if service renewals stay at five units",
+        )
+        for side in ("alpha", "downside")
+    }
+
+
+def decision(driver, action="retain"):
+    return dict(
+        plan()["evidence"][driver],
+        driver=driver,
+        decision=action,
+        falsifier="Revisit if the next filing contradicts these inputs",
+    )
+
+
 def test_review(tmp_path, monkeypatch, capsys):
     settings, cfg, proposal = inputs()
     cfg["market"]["volatility"] = 0.3
-    cfg["scenarios"][0]["prob"] = 0.6
-    proposal["underwriting"] = plan()
+    cfg["scenarios"][0]["prob"] = 1
+    proposal["underwriting"] = dict(plan(), investigations=discoveries())
     day = date(2025, 3, 1)
     ref = a.prepare(cfg, settings, rows(), day)
     original = a.audit(ref, cfg, deepcopy(proposal))
@@ -240,6 +261,29 @@ def test_review(tmp_path, monkeypatch, capsys):
     current["requiresEvidence"]["revision"] = "change since blind registration"
     evidence = dict.fromkeys(current["requiresEvidence"], plan()["evidence"]["rates"])
     c = controls()
+    pre_edit = deepcopy(cfg)
+    pre_edit["scenarios"][0]["valuation"]["exitPe"] = 15
+    baseline = dict(commit="a" * 40, initial=False, prior=gate.live_value(pre_edit))
+    requests = {"REV_HORIZON_INVERSION": "recheck annual service volumes"}
+    peer = dict(
+        source="https://example.org/10k",
+        available="2025-02-10",
+        organicInvestment=4,
+        acquisitionCost=6,
+        incrementalNOPAT=2,
+        roic=0.2,
+    )
+    c.update(
+        terminalPeers=[dict(peer, symbol=k) for k in ("X", "Y")],
+        requests=requests,
+        baseline=baseline,
+        decisions={
+            "REV_HORIZON_INVERSION": decision("service"),
+            "driver:service": decision("service"),
+            "driver:terminal": decision("terminal"),
+            "driver:rates": decision("rates", "revise"),
+        },
+    )
     data = dict(
         reference=ref,
         forecast=original,
@@ -249,7 +293,15 @@ def test_review(tmp_path, monkeypatch, capsys):
     )
     for k, value in data.items():
         (tmp_path / f"{k}.json").write_text(json.dumps(value))
-    monkeypatch.setattr(gate, "verify_universe", lambda **kwargs: dict(passed=True))
+    monkeypatch.setattr(
+        gate,
+        "verify_universe",
+        lambda **kwargs: dict(
+            passed=True,
+            mode="git-diff" if kwargs["use_git_diff"] else "static",
+            tickers=[dict(researchRequests=requests, researchBaseline=baseline)],
+        ),
+    )
     args = gate.argparse.Namespace(
         ticker="ABC",
         all=False,
@@ -267,6 +319,13 @@ def test_review(tmp_path, monkeypatch, capsys):
         underwriting_run=tmp_path,
     )
     assert gate._handle_check(args) == 2
+    assert "requires a git baseline" in capsys.readouterr().err
+    args.no_git_diff = False
+    args.underwriting_run = None
+    assert gate._handle_check(args) == 1
+    assert json.loads(capsys.readouterr().out)["researchStatus"] == "HOLD"
+    args.underwriting_run = tmp_path
+    assert gate._handle_check(args) == 2
     assert "unresolved anchors" in capsys.readouterr().err
     evidence["outlook"] = outlook()
     (tmp_path / "review.json").write_text(json.dumps(data["review"]))
@@ -280,6 +339,25 @@ def test_review(tmp_path, monkeypatch, capsys):
     }
     (tmp_path / "validation.json").write_text(json.dumps(c))
     assert r.verify(tmp_path, cfg)["shadowHorizons"]
+    assert gate._handle_check(args) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["researchStatus"] == "REVIEWED"
+    bridge = result["underwriting"]["valueBridge"]
+    assert bridge["prior"]["fair"] == pytest.approx(30 / 1.065**5)
+    assert bridge["live"]["fair"] == pytest.approx(40 / 1.065**5)
+    for stage in ("independent", "reviewed"):
+        assert sum(r["contribution"] for r in bridge[stage + "Cases"].values()) == pytest.approx(
+            bridge[stage]
+        )
+    assert (
+        "refresh pinned research baseline"
+        in r.verify(tmp_path, cfg, baseline=dict(baseline, commit="b" * 40))["holds"]
+    )
+    assert bridge["independentMinusPrior"] + bridge["revisions"] + bridge[
+        "liveMinusReviewed"
+    ] == pytest.approx(10 / 1.065**5)
+    assert "refresh research requests" in str(r.verify(tmp_path, cfg, requests={})["holds"])
+    assert not r.verify(tmp_path, cfg, requests={"new": "claim"}).get("shadowHorizons")
     c["reviews"]["replication"]["fair7"] = 0
     assert r.approvals(c["reviews"], {"bull"}, check["digest"], fair) == [
         "review required: bull",
@@ -591,6 +669,12 @@ def test_shadow_eps_at_dated_exit(growth, dilution):
     result = a.audit(ref, cfg, proposal)
     assert result["underwriting"]["valuation"]["horizons"]["5"]["elapsedYears"] == years
     assert "shadow.base.eps" not in result["requiresEvidence"]
+    cfg["model"]["preferences"]["horizon"] = years
+    gaps = a.audit(ref, cfg, proposal)["requiresEvidence"]
+    assert "shadow.horizon" in gaps and "shadow.base.eps" not in gaps
+    cfg["model"]["preferences"]["horizon"] = years - 0.01
+    with pytest.raises(ValueError, match="fifth fiscal close"):
+        a.audit(ref, cfg, proposal)
 
 
 @pytest.mark.parametrize("debt", [0, 20])

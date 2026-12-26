@@ -10,13 +10,26 @@ from importlib.util import find_spec
 from pathlib import Path
 
 
+def available_cpus() -> int | None:
+    """Use Jest's CPU count, including container limits on the project's Node version."""
+    try:
+        return int(
+            subprocess.check_output(
+                ["node", "-p", "require('node:os').availableParallelism()"],
+                stderr=subprocess.DEVNULL,
+            )
+        )
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        return os.cpu_count()
+
+
 def worker_args(cpus: int | None) -> list[str]:
     """Leave room for Jest and keep small machines and older venvs serial."""
     if (cpus or 1) < 4 or os.environ.get("PYTEST_DISABLE_PLUGIN_AUTOLOAD"):
         return []
     if find_spec("xdist") is None:
         return []
-    return ["-n", "3" if (cpus or 1) >= 8 else "2", "--dist=loadfile"]
+    return ["-n", "4" if (cpus or 1) >= 8 else "3", "--dist=loadfile"]
 
 
 def test_path(path: str) -> str:
@@ -38,7 +51,7 @@ def test_path(path: str) -> str:
 def main() -> None:
     env = os.environ.copy()
     env["PATH"] = test_path(os.environ["PATH"])
-    args = [sys.executable, "-m", "pytest", *sys.argv[1:], *worker_args(os.cpu_count())]
+    args = [sys.executable, "-m", "pytest", *sys.argv[1:], *worker_args(available_cpus())]
     os.execve(sys.executable, args, env)
 
 
