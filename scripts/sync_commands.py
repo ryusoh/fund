@@ -1,6 +1,7 @@
-"""Generate the Claude mirror from .agents or compare it without touching the checkout."""
+"""Generate Claude files and Codex reviewers from .agents or compare it without touching the checkout."""
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -63,7 +64,28 @@ def format_generated_commands(out: Path) -> None:
         )
 
 
-def render(out: Path) -> None:
+def codex_agent(path: Path) -> str:
+    meta, body = parse_markdown(path.read_text(encoding="utf-8"))
+    if meta.get("name") != path.stem or not meta.get("description") or not body:
+        raise ValueError(f"{path}: expected a matching name, description and instructions")
+    if tools := meta.get("tools"):
+        body += f"\n\nLimit tool use to these operations: {tools}"
+    fields = {
+        "name": meta["name"],
+        "description": meta["description"],
+        "sandbox_mode": "read-only",
+        "developer_instructions": body,
+    }
+    return "".join(
+        f"{key} = {json.dumps(value, ensure_ascii=False)}\n" for key, value in fields.items()
+    )
+
+
+def render(root: Path) -> None:
+    out = root / ".claude"
+    out.mkdir()
+    reviewers = root / ".codex/agents"
+    reviewers.mkdir(parents=True)
     source = Path(WORKSPACE_ROOT) / ".agents"
     for directory in DIRECTORIES:
         (out / directory).mkdir()
@@ -74,28 +96,31 @@ def render(out: Path) -> None:
             shutil.copyfile(path, out / directory / path.name)
     if (source / "settings.json").exists():
         shutil.copyfile(source / "settings.json", out / "settings.json")
+    for agent in (source / "agents").glob("*.md"):
+        (reviewers / f"{agent.stem}.toml").write_text(codex_agent(agent), encoding="utf-8")
     format_generated_commands(out)
 
 
 def generated(root: Path) -> dict[Path, bytes]:
-    paths = [root / "settings.json"]
+    paths = [root / ".claude/settings.json"]
+    paths.extend((root / ".codex/agents").glob("*.toml"))
     for directory in DIRECTORIES:
-        paths.extend((root / directory).rglob("*"))
+        paths.extend((root / ".claude" / directory).rglob("*"))
     return {p.relative_to(root): p.read_bytes() for p in paths if p.is_file()}
 
 
 def main(check: bool = False) -> int:
-    target = Path(WORKSPACE_ROOT) / ".claude"
+    target = Path(WORKSPACE_ROOT)
     with tempfile.TemporaryDirectory() as temp:
         out = Path(temp)
         render(out)
         expected, actual = generated(out), generated(target)
-    link = target / "skills"
+    link = target / ".claude/skills"
     if check:
         if expected != actual or not link.is_symlink() or link.readlink() != LINK:
-            print("Claude mirror stale. Run python3 scripts/sync_commands.py")
+            print("Claude or Codex files stale. Run python3 scripts/sync_commands.py")
             return 1
-        print("Claude mirror up to date")
+        print("Claude and Codex files up to date")
         return 0
     ensure_skills_symlink()
     for path, data in expected.items():
@@ -108,7 +133,7 @@ def main(check: bool = False) -> int:
             os.replace(tmp.name, dest)
     for path in actual.keys() - expected.keys():
         (target / path).unlink()
-    print("Synchronized Claude mirror")
+    print("Synchronized Claude and Codex files")
     return 0
 
 
