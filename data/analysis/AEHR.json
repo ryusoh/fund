@@ -25,8 +25,8 @@
             "kellyScale": 0.35,
             "targetCagr": 0.12,
             "overrides": {
-                "eps": 0.895,
-                "epsAsOf": "2026-12-14"
+                "eps": 0.57,
+                "epsAsOf": "2026-12-24"
             }
         }
     },
@@ -77,7 +77,7 @@
             "form144Shares365d": 157539.0,
             "form144Value365d": 19170466.76
         },
-        "consensusEpsCagr2y": 0.8799,
+        "consensusEpsCagr2y": 1.9518,
         "consensus": {
             "fy0": {
                 "epsAvg": 1.0033,
@@ -141,74 +141,436 @@
     "scenarios": [
         {
             "id": "bull",
-            "name": "Bull – AI Burn-In Standard + SiC Recovery",
+            "name": "Multiple production wins",
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.35,
-                "epsCagrSigma": 0.08
+                "epsCagr": 0.36,
+                "epsCagrSigma": 0.09
             },
             "valuation": {
-                "exitPe": 45.0,
-                "exitPeSigma": 6.0
+                "exitPe": 24.0,
+                "exitPeSigma": 3.0
             },
-            "notes": "Wafer-level burn-in becomes standard for AI accelerator reliability screening (lead hyperscaler ramps, second AI supplier converts); SiC recovers on 200mm transition and 800V datacenter power; HBM/memory WLBI lands. Revenue ~$500M by FY2031."
+            "notes": "Several qualified AI customers sustain production orders and higher contactor usage.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "sonoma",
+                        "label": "Sonoma",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 600.0,
+                            "unitB": 0.0003
+                        },
+                        "valueB": 0.18,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "fox",
+                        "label": "Other FOX AI and photonics",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 28.6667,
+                            "unitB": 0.003
+                        },
+                        "valueB": 0.086,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "cpo-fox",
+                        "label": "Dedicated CPO FOX-XP",
+                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) - shared - prior) * unitB",
+                        "inputs": {
+                            "endsM": 28.0,
+                            "integrated": 0.2,
+                            "screened": 0.9,
+                            "winRate": 0.75,
+                            "hours": 48,
+                            "endsPerPic": 2,
+                            "goodPerWafer": 677.25,
+                            "slots": 9,
+                            "utilization": 0.75,
+                            "shared": 1,
+                            "prior": 0,
+                            "unitB": 0.003
+                        },
+                        "valueB": 0.006,
+                        "sources": [
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1.",
+                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and independent capacity stress."
+                        ]
+                    },
+                    {
+                        "id": "sic",
+                        "label": "Sic",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 10.0,
+                            "unitB": 0.002
+                        },
+                        "valueB": 0.02,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "contactors",
+                        "label": "Other contactors",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 1432.0,
+                            "unitB": 0.0001
+                        },
+                        "valueB": 0.1432,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "cpo-waferpak",
+                        "label": "Initial CPO WaferPaks",
+                        "formula": "newCells * cardsPerCell * unitB",
+                        "inputs": {
+                            "newCells": 2,
+                            "cardsPerCell": 9,
+                            "unitB": 0.0001
+                        },
+                        "valueB": 0.0018,
+                        "sources": [
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1."
+                        ]
+                    },
+                    {
+                        "id": "service",
+                        "label": "Service",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 1150.0,
+                            "unitB": 2e-05
+                        },
+                        "valueB": 0.023,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 0.46,
+                "netMargin": 0.214,
+                "sharesM": 37,
+                "derivedEps": 2.6605,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "aehr-fy27-margin",
+                    "aehr-fy27-cash",
+                    "aehr-fy27-attach",
+                    "aehr-second-ai-supplier",
+                    "aehr-cpo-production"
+                ],
+                "asOf": "2026-12-26"
+            }
         },
         {
             "id": "base",
-            "name": "Base – Guide Met, Then Deceleration",
-            "prob": 0.55,
+            "name": "Measured AI deployments",
+            "prob": 0.5,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.2,
-                "epsCagrSigma": 0.06
+                "epsCagr": 0.2265,
+                "epsCagrSigma": 0.09,
+                "nearTermCagr": -0.104,
+                "nearTermYears": 1.0,
+                "nearTermCagrSigma": 0.12
             },
             "valuation": {
-                "exitPe": 30.0,
-                "exitPeSigma": 5.0
+                "exitPe": 16.0,
+                "exitPeSigma": 3.0
             },
-            "notes": "Revised FY2027 guide ($150M revenue, at least 20% non-GAAP net margin) met on $109.3M effective backlog and a required $39.0M Q2-Q4 quarterly average; AI burn-in grows but stays concentrated in 1-2 hyperscale customers; SiC slow recovery through the 2027-28 correction; growth decelerates to high-teens after FY2027."
+            "notes": "Two existing programs expand before a third qualifies. Contactors lag system growth initially and SiC recovers slowly.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "sonoma",
+                        "label": "Sonoma",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 300.0,
+                            "unitB": 0.0003
+                        },
+                        "valueB": 0.09,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "fox",
+                        "label": "Other FOX AI and photonics",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 16.0,
+                            "unitB": 0.003
+                        },
+                        "valueB": 0.048,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "cpo-fox",
+                        "label": "Dedicated CPO FOX-XP",
+                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) - shared - prior) * unitB",
+                        "inputs": {
+                            "endsM": 14.0,
+                            "integrated": 0.05,
+                            "screened": 0.9,
+                            "winRate": 0.5,
+                            "hours": 24,
+                            "endsPerPic": 2,
+                            "goodPerWafer": 677.25,
+                            "slots": 9,
+                            "utilization": 0.75,
+                            "shared": 1,
+                            "prior": 0,
+                            "unitB": 0.003
+                        },
+                        "valueB": 0.0,
+                        "sources": [
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1.",
+                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and independent capacity stress."
+                        ]
+                    },
+                    {
+                        "id": "sic",
+                        "label": "Sic",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 5.0,
+                            "unitB": 0.002
+                        },
+                        "valueB": 0.01,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "contactors",
+                        "label": "Other contactors",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 800.0,
+                            "unitB": 0.0001
+                        },
+                        "valueB": 0.08,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "cpo-waferpak",
+                        "label": "Initial CPO WaferPaks",
+                        "formula": "newCells * cardsPerCell * unitB",
+                        "inputs": {
+                            "newCells": 0,
+                            "cardsPerCell": 9,
+                            "unitB": 0.0001
+                        },
+                        "valueB": 0.0,
+                        "sources": [
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1."
+                        ]
+                    },
+                    {
+                        "id": "service",
+                        "label": "Service",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 700.0,
+                            "unitB": 2e-05
+                        },
+                        "valueB": 0.014,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 0.242,
+                "netMargin": 0.1768033,
+                "sharesM": 37.009,
+                "derivedEps": 1.1561,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "aehr-fy27-margin",
+                    "aehr-fy27-cash",
+                    "aehr-fy27-attach",
+                    "aehr-second-ai-supplier",
+                    "aehr-cpo-production"
+                ],
+                "asOf": "2026-12-26"
+            }
         },
         {
             "id": "bear",
-            "name": "Bear – Backlog Evaporates / Burn-In Intensity Falls",
-            "prob": 0.25,
+            "name": "Design loss and financing",
+            "prob": 0.3,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.05,
-                "epsCagrSigma": 0.06
+                "epsCagr": -0.27,
+                "epsCagrSigma": 0.09
             },
             "valuation": {
-                "exitPe": 15.0,
+                "exitPe": 7.0,
                 "exitPeSigma": 3.0
             },
-            "notes": "Most customer POs are cancellable/reschedulable with limited penalties; backlog slips or the revised $150M FY2027 guide is cut; lead AI customer insources or qualifies a competitor; device yield improvements cut burn-in intensity; negative cash conversion persists; SiC glut persists past 2028. Re-rating to cyclical multiple."
+            "notes": "Lead design loss requires a discounted issue. Earnings represent residual recovery across survivors and permanent losses.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "sonoma",
+                        "label": "Sonoma",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 100.0,
+                            "unitB": 0.0003
+                        },
+                        "valueB": 0.03,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "fox",
+                        "label": "Other FOX AI and photonics",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 4.3333,
+                            "unitB": 0.003
+                        },
+                        "valueB": 0.013,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "cpo-fox",
+                        "label": "Dedicated CPO FOX-XP",
+                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) - shared - prior) * unitB",
+                        "inputs": {
+                            "endsM": 14.0,
+                            "integrated": 0.0,
+                            "screened": 0.9,
+                            "winRate": 0,
+                            "hours": 24,
+                            "endsPerPic": 2,
+                            "goodPerWafer": 677.25,
+                            "slots": 9,
+                            "utilization": 0.75,
+                            "shared": 1,
+                            "prior": 0,
+                            "unitB": 0.003
+                        },
+                        "valueB": 0.0,
+                        "sources": [
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1.",
+                            "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and independent capacity stress."
+                        ]
+                    },
+                    {
+                        "id": "sic",
+                        "label": "Sic",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 2.0,
+                            "unitB": 0.002
+                        },
+                        "valueB": 0.004,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "contactors",
+                        "label": "Other contactors",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 270.0,
+                            "unitB": 0.0001
+                        },
+                        "valueB": 0.027,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    },
+                    {
+                        "id": "cpo-waferpak",
+                        "label": "Initial CPO WaferPaks",
+                        "formula": "newCells * cardsPerCell * unitB",
+                        "inputs": {
+                            "newCells": 0,
+                            "cardsPerCell": 9,
+                            "unitB": 0.0001
+                        },
+                        "valueB": 0.0,
+                        "sources": [
+                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, utilization and ASP modeled in thesis §4.1."
+                        ]
+                    },
+                    {
+                        "id": "service",
+                        "label": "Service",
+                        "formula": "equivalents * unitB",
+                        "inputs": {
+                            "equivalents": 300.0,
+                            "unitB": 2e-05
+                        },
+                        "valueB": 0.006,
+                        "sources": [
+                            "Aehr FY27 Q1 results and product table, modeled equivalents and prices per thesis section 4"
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 0.08,
+                "netMargin": 0.066,
+                "sharesM": 45,
+                "derivedEps": 0.1173,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "aehr-fy27-margin",
+                    "aehr-fy27-cash",
+                    "aehr-fy27-attach",
+                    "aehr-second-ai-supplier",
+                    "aehr-cpo-production"
+                ],
+                "asOf": "2026-12-26"
+            }
         }
     ],
     "derived": {
-        "expectedCagr": 0.0828,
-        "expectedMultiple": 1.4884,
+        "expectedCagr": -0.1521,
+        "expectedMultiple": 0.4383,
         "fairValueRange": [
-            45.0,
-            50.0
+            8,
+            13
         ],
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
         },
         "fundamental": {
-            "fair": 55.08,
-            "cagr": 0.08279,
+            "fair": 16.22,
+            "cagr": -0.152069,
             "kelly": 0.0
         },
         "marketAdjusted": {
-            "fair": 55.08,
-            "cagr": 0.08279,
+            "fair": 16.68,
+            "cagr": -0.147329,
             "kelly": 0.0
         },
         "rateSensitivity": {
             "asOf": "2026-12-25",
-            "maxAgeDays": 4,
             "rates": {
                 "date": "2026-12-24",
                 "cash": 0.0446,
@@ -222,6 +584,7 @@
                     "twenty": 1.0
                 }
             },
+            "maxAgeDays": 4,
             "held": false,
             "price": 50.7,
             "priceDate": "2026-12-25",
@@ -231,55 +594,63 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 57.74
+                    "fair": 17.0
                 },
                 {
                     "bp": -50,
-                    "fair": 56.39
+                    "fair": 16.61
                 },
                 {
                     "bp": -25,
-                    "fair": 55.73
+                    "fair": 16.41
                 },
                 {
                     "bp": 25,
-                    "fair": 54.44
+                    "fair": 16.03
                 },
                 {
                     "bp": 50,
-                    "fair": 53.8
+                    "fair": 15.84
                 },
                 {
                     "bp": 100,
-                    "fair": 52.56
+                    "fair": 15.48
                 }
             ],
             "ratesOnly": {
-                "fair": 55.08,
-                "cagr": 0.08279,
+                "fair": 16.22,
+                "cagr": -0.152069,
                 "kelly": 0.0
             },
             "auto": {
-                "alerts": {},
+                "alerts": {
+                    "growth": "FY1 EPS growth 67.7% vs base -10.4%"
+                },
+                "consensus": {
+                    "prior": -0.104,
+                    "fy1Growth": 0.676966,
+                    "applied": -0.104,
+                    "status": "thin or dispersed consensus"
+                },
                 "probabilities": {
                     "prior": {
                         "bull": 0.2,
-                        "base": 0.55,
-                        "bear": 0.25
+                        "base": 0.5,
+                        "bear": 0.3
                     },
                     "estimate": {
-                        "bull": 0.2,
-                        "base": 0.55,
-                        "bear": 0.25
+                        "bull": 0.21,
+                        "base": 0.5,
+                        "bear": 0.29
                     },
                     "applied": {
-                        "bull": 0.2,
-                        "base": 0.55,
-                        "bear": 0.25
+                        "bull": 0.21,
+                        "base": 0.5,
+                        "bear": 0.29
                     },
-                    "groups": 6,
+                    "groups": 7,
                     "resolved": 0,
-                    "status": "baseline"
+                    "status": "adopted"
                 }
             }
         }
@@ -287,24 +658,27 @@
     "industry_thesis": null,
     "belief_state": {
         "probability": 0.5,
-        "confidence": 0.6,
+        "confidence": 0.4,
         "evidence_for": [
             "Q1 FY2027 revenue $33.007M (+200% YoY, +75% sequentially); GAAP/non-GAAP gross margin 47.5%/48.5%; GAAP EPS $0.21 and non-GAAP EPS $0.28 [Q1 FY2027 SEC Ex-99.1, 2026-11-02].",
             "Q1 bookings $46.7M (book-to-bill ~1.4); backlog $100.9M at quarter end and effective backlog $109.3M at 2026-11-01 [Q1 FY2027 SEC Ex-99.1].",
             "FY2027 guidance raised to $150M revenue with non-GAAP net income at least 20% of revenue, from $130-150M and 18-22% [Q1 FY2027 SEC Ex-99.1].",
             "Customer diversification improved through FY2026: top customer 67.3% (FY2024) to 26.3% (FY2026); three customers >10% [10-K FY2026 Item 1].",
             "Second AI supplier has decided to purchase a FOX-XP evaluation cell for Taiwan OSAT validation; lead Sonoma customer is shipping/installing >12 systems/month and qualified a second processor [Q1 FY2027 SEC Ex-99.1].",
-            "Cash, equivalents and restricted cash $105.052M at Q1; FY2026 10-K reported no debt [Q1 FY2027 SEC Ex-99.1; 10-K FY2026 Item 8]."
+            "Cash, equivalents and restricted cash $105.052M at Q1; FY2026 10-K reported no debt [Q1 FY2027 SEC Ex-99.1; 10-K FY2026 Item 8].",
+            "OpenLight ordered a FOX-XP production cell for up to nine wafers with WaferPak contactors. This validates photonics attachment without establishing repeat volume or the separate accelerator qualification. [Aehr, 2026-12-01]",
+            "Aehr disclosed a silicon photonics follow-on order with up to nine parallel 300 mm wafers and nine WaferPaks per system. [Aehr, 2026-03-03]"
         ],
         "evidence_against": [
-            "Valuation remains the core constraint: the conservative $0.895 guided-minimum EPS calculation and revised $150M revenue guide do not clear the 12% hurdle at the post-print pipeline price; dated valuation is preserved in the 2026-11-04 decision_journal entry.",
+            "The first quarter included net interest and a tax benefit. Operating profit at a normal tax rate implies materially lower recurring earnings than annualizing reported income.",
             "Q1 operating cash flow was -$3.054M despite $9.357M non-GAAP net income; receivables and inventory consumed $10.686M and $9.037M of cash [Q1 FY2027 SEC Ex-99.1].",
             "Q1 customer concentration re-intensified: Customer A and B were 47.5% and 25.1% of revenue (72.6% combined), and 44.3% and 22.7% of gross accounts receivable [Q1 FY2027 10-Q; confirm pass 80%].",
             "Q1 inventory rose to $53.120M from $44.410M at June 26, reinforcing working-capital and demand-timing exposure [Q1 FY2027 10-Q].",
             "Most customer POs are cancellable/reschedulable with limited penalties; effective backlog includes post-quarter orders and has no fiscal-quarter delivery schedule [10-K FY2026 Item 1A; Q1 FY2027 SEC Ex-99.1].",
             "Q1 stock compensation was $1.880M and shares outstanding rose 0.56% from FYE2026; historical cash was dilution-funded and remaining shelf capacity is unverified.",
             "Structural category risk: customer yield improvements or sampling (vs 100% burn-in) reduce demand [10-K Item 1A].",
-            "SiC overcapacity expected to persist until 2027-2028 (Yole via PCIM 2026-07-29); Q1 supplied no quantified SiC, GaN, HBM, or NAND production revenue."
+            "SiC overcapacity expected to persist until 2027-2028 (Yole via PCIM 2026-07-29); Q1 supplied no quantified SiC, GaN, HBM, or NAND production revenue.",
+            "NVIDIA uses field-replaceable external laser sources for Quantum-X and Spectrum-X Photonics. The light source sits outside the switch optical engines. [NVIDIA, 2025-08-26]"
         ],
         "open_questions": [
             "What are Customer A/B identities and relationship durability, and will any single customer remain below 30% of FY2027 full-year revenue?",
@@ -312,9 +686,10 @@
             "Remaining S-3/ATM shelf capacity and post-quarter dilution intent.",
             "Named wafer-level burn-in competitors and whether the 'only vendor offering both' claim holds.",
             "Official audio/caption confirmation of transcript-only consumables, margin, capacity, and market-opportunity claims.",
-            "Deceased officer identity and key-person exposure (Sep 2026 proxy)."
+            "Deceased officer identity and key-person exposure (Sep 2026 proxy).",
+            "Which CPO customers need integrated-laser wafer screening, how many hours per lot, and can an installed cell serve more than one design?"
         ],
-        "as_of": "2026-11-17T00:00:00Z",
+        "as_of": "2026-12-26T00:00:00Z",
         "thesis_intact_probability": 0.6
     },
     "reviewed_filings": [
@@ -374,6 +749,167 @@
             "outcome": null,
             "resolved_date": null,
             "notes": "Remain OPEN after Q1: the customer has decided to purchase one fully configured FOX-XP cell for production-environment evaluation at a Taiwan OSAT, with installation planned early CY2027 and an HVM decision several months after validation. This is not conservatively classed as a production (pilot or volume) order."
+        },
+        {
+            "id": "aehr-fy27-margin",
+            "claim": "FY2027 reported GAAP gross margin reaches at least 45%.",
+            "target_date": "2027-09-30",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Resolve against FY2027 annual financial statements for the year ending June 25."
+        },
+        {
+            "id": "aehr-fy27-cash",
+            "claim": "FY2027 operating cash flow less PP&E purchases exceeds zero, excluding the June 2026 transition month.",
+            "target_date": "2027-09-30",
+            "probability": 0.48,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Resolve against FY2027 annual financial statements for the year ending June 25."
+        },
+        {
+            "id": "aehr-fy27-attach",
+            "claim": "FY2027 contactor revenue reaches $45M.",
+            "target_date": "2027-09-30",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Resolve against FY2027 annual financial statements for the year ending June 25."
+        },
+        {
+            "id": "checkpoint:AEHR:fy2027:base",
+            "claim": "FY2027 EPS >= 0.51 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.51,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2028:base",
+            "claim": "FY2028 EPS >= 0.63 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.63,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2029:base",
+            "claim": "FY2029 EPS >= 0.77 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.77,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2030:base",
+            "claim": "FY2030 EPS >= 0.94 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.94,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2031:base",
+            "claim": "FY2031 EPS >= 1.16 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 1.16,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2027:bull",
+            "claim": "FY2027 EPS >= 0.78 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.78,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2028:bull",
+            "claim": "FY2028 EPS >= 1.05 (bull-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 1.05,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2029:bull",
+            "claim": "FY2029 EPS >= 1.43 (bull-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 1.43,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2030:bull",
+            "claim": "FY2030 EPS >= 1.95 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 1.95,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:AEHR:fy2031:bull",
+            "claim": "FY2031 EPS >= 2.65 (bull-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 2.65,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "aehr-cpo-production",
+            "claim": "By December 31, 2028 Aehr or a customer publicly announces a production FOX-XP order specifically for wafer burn-in of integrated-laser PICs for co-packaged optics.",
+            "target_date": "2028-12-31",
+            "probability": 0.25,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "registered_date": "2026-12-26",
+            "notes": "Resolve true only on a dated company release or filing linking all three elements. Exclude samples, evaluation tools, general photonics and pluggables. No qualifying public disclosure by the deadline resolves false. Assumes a one-in-two chance of qualification and one-in-two conditional chance of specific order disclosure."
         }
     ],
     "decision_journal": [
@@ -441,6 +977,40 @@
                 "backlog_pause_dilution": 0.25
             },
             "review_date": "2027-01-31",
+            "artifact_path": "docs/thesis/AEHR.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Use taxed operating EPS of $0.57 from September results. FY27 guidance is a test, not a starting year. Two customers represent 72.6% of sales. Require positive cash conversion and production qualification before sizing.",
+            "alternatives_rejected": [
+                "Starting with guided adjusted earnings imports the ramp and removes compensation expense.",
+                "FY27 Q1 operating cash flow was −$3.054M. Subtracting $0.049M of PP&E purchases yields −$3.103M of FCF, so earnings alone cannot establish cash conversion."
+            ],
+            "expected_outcomes": {
+                "multiple_wins": 0.2,
+                "measured_deployments": 0.5,
+                "impairment": 0.3
+            },
+            "review_date": "2027-01-31",
+            "artifact_path": "docs/thesis/AEHR.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "situation": "Aehr and OpenLight disclosed integrated-laser screening. NVIDIA uses external laser modules. Allocate two FY31 bull cells and their first contactors inside the existing sales forecast. Recheck installation and customer qualification.",
+            "alternatives_rejected": [
+                "Counting each CPO end as a laser burn-in socket ignores external light sources.",
+                "Adding a second allowance for the same photonics equipment duplicates projected sales."
+            ],
+            "expected_outcomes": {
+                "public_cpo_production_order_by_end_2028": 0.25,
+                "no_such_disclosure": 0.75
+            },
+            "review_date": "2027-07-31",
             "artifact_path": "docs/thesis/AEHR.md"
         }
     ],
