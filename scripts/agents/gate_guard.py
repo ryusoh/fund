@@ -1,4 +1,4 @@
-"""Worktree snapshot guard: don't rerun a failed gate on an unchanged tree.
+"""Serialize full gates and bind verification to the checkout under test.
 
 A red gate (``make verify``, ``make precommit-fix``) over an untouched worktree
 cannot go green — rerunning it only burns time. Take a snapshot before running
@@ -20,11 +20,15 @@ import datetime
 import fcntl
 import hashlib
 import json
+import math
+import os
+import stat
 import subprocess
 import sys
 import time
 import uuid
 from pathlib import Path
+from typing import NamedTuple
 
 DEFAULT_TELEMETRY_REL = Path(".agents") / "state" / "gate_telemetry.jsonl"
 
@@ -32,7 +36,7 @@ DEFAULT_TELEMETRY_REL = Path(".agents") / "state" / "gate_telemetry.jsonl"
 def _git(repo: Path, *args: str) -> bytes:
     """Run a git command in ``repo`` and return raw stdout."""
     result = subprocess.run(
-        ["git", *args],
+        ["git", "--no-optional-locks", *args],
         cwd=repo,
         capture_output=True,
         check=True,
@@ -40,23 +44,37 @@ def _git(repo: Path, *args: str) -> bytes:
     return result.stdout
 
 
-def worktree_fingerprint(repo: Path) -> str:
-    """Return a hash of the worktree: status, tracked diff, untracked contents."""
+class Snapshot(NamedTuple):
+    index_digest: bytes
+    fingerprint: str
+
+
+def _snapshot(repo: Path) -> Snapshot:
+    """Separate the branch and index from inputs that formatters can rewrite."""
     digest = hashlib.sha256()
+    digest.update(_git(repo, "branch", "--show-current"))
     digest.update(_git(repo, "rev-parse", "HEAD"))
+    digest.update(_git(repo, "diff", "--cached", "--raw", "--no-abbrev", "-z"))
+    index = digest.digest()
     digest.update(_git(repo, "status", "--porcelain=v1", "-z"))
-    digest.update(_git(repo, "diff", "HEAD", "--binary"))
+    digest.update(_git(repo, "diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv"))
     others = _git(repo, "ls-files", "--others", "--exclude-standard", "-z")
     for raw in sorted(others.split(b"\0")):
         if not raw:
             continue
-        path = repo / raw.decode("utf-8", errors="surrogateescape")
-        try:
-            digest.update(raw)
-            digest.update(path.read_bytes())
-        except OSError:
-            continue
-    return digest.hexdigest()
+        path = repo / os.fsdecode(raw)
+        mode = path.lstat().st_mode
+        digest.update(raw + b"\0" + str(mode).encode() + b"\0")
+        if stat.S_ISLNK(mode):
+            digest.update(os.fsencode(os.readlink(path)) + b"\0")
+        elif stat.S_ISREG(mode):
+            with path.open("rb") as stream:
+                digest.update(hashlib.file_digest(stream, "sha256").digest())
+    return Snapshot(index, digest.hexdigest())
+
+
+def worktree_fingerprint(repo: Path) -> str:
+    return _snapshot(repo).fingerprint
 
 
 def record_gate_telemetry(
@@ -98,18 +116,93 @@ def record_gate_telemetry(
     return out_path
 
 
-def acquire_gate(fd: int, target: str) -> float:
+def _wait_for_lock(fd: int, started: float, limit: float | None) -> None:
+    if limit is None:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return
+    deadline = started + limit
+    interval = min(0.25, limit / 10)
+    while (remaining := deadline - time.monotonic()) > 0:
+        time.sleep(min(interval, remaining))
+        if time.monotonic() >= deadline:
+            break
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return
+        except BlockingIOError:
+            continue
+    raise TimeoutError
+
+
+def acquire_gate(fd: int, target: str, limit: float | None = None) -> float:
     """Signal contention before sleeping, while keeping the same lock across make."""
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         return 0.0
     except BlockingIOError:
         started = time.monotonic()
-        print(f"{target} waiting for the shared gate across worktrees", file=sys.stderr, flush=True)
-        fcntl.flock(fd, fcntl.LOCK_EX)
+        if limit != 0:
+            print(
+                f"{target} waiting for the shared gate across worktrees",
+                file=sys.stderr,
+                flush=True,
+            )
+        _wait_for_lock(fd, started, limit)
         waited = time.monotonic() - started
         print(f"{target} acquired the shared gate after {waited:.1f}s", file=sys.stderr, flush=True)
         return waited
+
+
+def run_gate(repo: Path, target: str, limit: float | None) -> int:
+    common = Path(
+        _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip()
+    )
+    requested = _snapshot(repo)
+    with (common / "fund-gate.lock").open("a") as lock:
+        fd = lock.fileno()
+        try:
+            waited = acquire_gate(fd, target, limit)
+        except TimeoutError:
+            print(f"{target} did not run: shared gate busy after {limit}s", file=sys.stderr)
+            return 1
+        if waited and requested != _snapshot(repo):
+            print(f"{target} did not run: checkout changed while waiting", file=sys.stderr)
+            return 1
+
+        def make(goal: str) -> int:
+            return subprocess.run(["make", goal], cwd=repo, check=False, pass_fds=(fd,)).returncode
+
+        started = time.monotonic()
+        code = 0
+        reason = ""
+        if target == "precommit-fix":
+            # Formatters can change sources, but never the branch, HEAD or staging area.
+            code = make("_gate-fix")
+            fixed = _snapshot(repo)
+            if not code and requested.index_digest != fixed.index_digest:
+                reason = "branch or index changed during fixes"
+            requested = fixed
+        if not code and not reason:
+            code = make("_locked-" + target)
+        final = _snapshot(repo)
+        if not code and final != requested:
+            reason = "checkout changed during verification"
+        if reason:
+            print(f"{target} failed: {reason}", file=sys.stderr)
+            code = 1
+        record_gate_telemetry(
+            repo,
+            target,
+            "pass" if code == 0 else "fail",
+            reason,
+            wait_seconds=waited,
+            run_seconds=time.monotonic() - started,
+        )
+        if target == "precommit-fix":
+            from scripts.agents.review_report import local_report
+
+            print(local_report(repo, code, final.fingerprint))
+        return code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -120,6 +213,12 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run", help="Serialize full gates across linked worktrees.")
     run.add_argument("target", choices=["test", "precommit", "precommit-fix", "verify"])
     run.add_argument("--repo", type=Path, default=Path.cwd())
+    run.add_argument(
+        "--wait-seconds",
+        type=float,
+        default=os.environ.get("GATE_WAIT_SECONDS"),
+        help="Limit lock wait (GATE_WAIT_SECONDS). Zero fails immediately if busy.",
+    )
     snap = sub.add_parser("snapshot", help="Print the current worktree fingerprint.")
     snap.add_argument("--repo", type=Path, default=Path.cwd())
     check = sub.add_parser(
@@ -140,32 +239,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "run":
-        common = Path(
-            _git(args.repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
-            .decode()
-            .strip()
-        )
-        with (common / "fund-gate.lock").open("a") as lock:
-            waited = acquire_gate(lock.fileno(), args.target)
-            started = time.monotonic()
-            code = subprocess.run(
-                ["make", "_locked-" + args.target],
-                cwd=args.repo,
-                check=False,
-                pass_fds=(lock.fileno(),),
-            ).returncode
-            record_gate_telemetry(
-                args.repo,
-                args.target,
-                "pass" if code == 0 else "fail",
-                wait_seconds=waited,
-                run_seconds=time.monotonic() - started,
-            )
-            if args.target == "precommit-fix":
-                from scripts.agents.review_report import local_report
-
-                print(local_report(args.repo, code, worktree_fingerprint(args.repo)))
-            return code
+        limit = args.wait_seconds
+        if limit is not None and (not math.isfinite(limit) or limit < 0):
+            parser.error("GATE_WAIT_SECONDS must be finite and nonnegative.")
+        return run_gate(args.repo, args.target, limit)
 
     if args.command == "record":
         try:

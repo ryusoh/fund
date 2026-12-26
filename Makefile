@@ -55,6 +55,8 @@ help:
 	@echo "Targets:"
 	@echo "  install-dev   Install Python and Node dev deps"
 	@echo "  hooks         Install pre-commit git hooks"
+	@echo "  precommit-fix Format, lint, run both suites and verify all hooks"
+	@echo "  GATE_WAIT_SECONDS=<n>  Limit the full gate lock wait (0 if busy, default unlimited)"
 	@echo "  lint          Run ruff and JS/CSS linters"
 	@echo "  design-check  Validate DESIGN.md tokens and WCAG contrast"
 	@echo "  docs-check    Validate documentation structure, index, and references"
@@ -132,24 +134,28 @@ verify:
 	@$(PY) -m scripts.agents.gate_guard run $@
 
 
+HOOK_RUN = $(PY) -m pre_commit run --all-files --show-diff-on-failure --color never
+# The full gate already formats Markdown and runs the entire Jest suite.
+FULL_GATE_DUPLICATES := jest-related,prettier,md-box-align,md-latex-fix,markdownlint-cli2
 _locked-precommit: hooks fmt-check reconcile-holdings docs-check schema-check
 	@# Run pre-commit only if a config exists
 	@if [ -f .pre-commit-config.yaml ]; then \
-		$(PY) -m pre_commit run --all-files --show-diff-on-failure --color never; \
+		$(HOOK_RUN); \
 	else \
 		echo "No .pre-commit-config.yaml; skipping pre-commit."; \
 	fi
 
 # ⚠️ CI PARITY NOTE: This target is called by GitHub Actions CI (.github/workflows/ci.yml)
 # Any new checks added here must work in CI (no local-only tools/paths)
-# Parallelised: format → lint-fix → test → verify (each phase runs sub-tasks concurrently)
-.PHONY: _verify-after-tests _ci-verify ci-browser ci-diff-coverage
-_locked-precommit-fix:
+# The guard keeps the same lock across both makes and snapshots the fixed tree.
+.PHONY: _gate-fix _gate-checks _verify-after-tests _readonly-hooks _ci-verify ci-browser ci-diff-coverage
+_gate-fix:
 	@# Phase 1: Format (black + prettier touch different file types)
 	@$(MAKE) -j2 _fmt-black _fmt-prettier
 	@# Phase 2: Lint-fix (eslint, stylelint, markdownlint, ruff — all different file types)
 	@$(MAKE) -j4 _lintfix-eslint _lintfix-stylelint _lintfix-markdown _lintfix-ruff
-	@# Phase 3: Test (JS + Python in parallel)
+
+_locked-precommit-fix:
 	@# verify-calendar-build first: confirm cal-heatmap-src/*.ts still compiles
 	@# (autonomous agents edit it; the shipped bundle is otherwise only mocked).
 	@$(MAKE) verify-calendar-build
@@ -157,20 +163,25 @@ ifeq ($(CI_PARALLEL),1)
 	@rm -f coverage/lcov.info scratch/coverage.xml
 	@$(MAKE) -j3 _js-all-tests _pytest _ci-verify
 else
-	@$(MAKE) -j2 _js-all-tests _pytest
-	@$(MAKE) _verify-after-tests
+	@# Run all potential writers before starting readers in this checkout.
+	@$(MAKE) _gate-checks
+	@echo "Deferring read-only hooks to run alongside Jest and pytest."
+	@$(MAKE) -j2 _locked-precommit SKIP=$(FULL_GATE_DUPLICATES),gate-readonly
+	@$(MAKE) -j3 _js-all-tests _pytest _readonly-hooks
 endif
+
+_readonly-hooks:
+	@SKIP= PRE_COMMIT_NO_CONCURRENCY=1 $(HOOK_RUN) gate-readonly
 
 # The committed CI tree is immutable. Keep all hook writes away from live tests.
 _ci-verify:
 	$(PY) -m scripts.agents.ci_gate
 
-_verify-after-tests:
-	@# Phase 4: Final verification (skip hooks already executed in Phases 1-3)
-	@$(MAKE) bot-pr-check
-	@$(MAKE) thinking-check
-	@SKIP="$${SKIP:+$${SKIP},}jest-related,prettier,md-box-align,md-latex-fix,markdownlint-cli2" $(MAKE) _locked-precommit
-	@$(MAKE) sync-check
+_gate-checks:
+	@$(MAKE) -j2 bot-pr-check thinking-check sync-check
+
+_verify-after-tests: _gate-checks
+	@$(MAKE) -j2 _locked-precommit SKIP=$(FULL_GATE_DUPLICATES)
 
 _fmt-black:
 	$(PY) -m black .
@@ -367,10 +378,12 @@ test-tz:
 _js-all-tests:
 	@$(MAKE) js-test && $(MAKE) test-tz
 
-_locked-test: js-test
-	@$(MAKE) _pytest
+_locked-test:
+	@$(MAKE) -j2 js-test _pytest
 
-_locked-verify: lint type sec _locked-test sync-check thinking-check bot-pr-check
+_locked-verify:
+	@$(MAKE) -j2 lint type sec sync-check thinking-check bot-pr-check
+	@$(MAKE) _locked-test
 
 sync-check:
 	@$(PY) scripts/sync_commands.py --check

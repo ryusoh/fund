@@ -560,9 +560,16 @@ flags repeated repairs, escaped defects and reverts. During a retrospective
 turn a reproducible case into a small sanitized input and an independent
 grader. Test the bad case and a known good control before relying on it.
 Review time, cost and post-release outcomes still require observations.
-Full gates share one lock across linked worktrees. If another gate is
-running, the wrapper announces the wait and reports when it acquires the
-lock. Keep the waiting process alive. Each checkout records completed runs
+The four full gates (`precommit-fix`, `precommit`, `verify` and `test`) share
+one lock across linked worktrees. Scoped worker checks stay independent.
+The default is to wait and announce contention. For a bounded wait, use
+`make precommit-fix GATE_WAIT_SECONDS=60`. Set the limit to zero to return
+immediately if busy. The limit applies only to lock acquisition.
+
+If the wait expires or the checkout has changed when the lock becomes
+available, the command exits nonzero without running the gate. Check the
+current branch and patch before submitting again. These attempts produce
+no new report or completed run. Each checkout records completed runs
 in `.agents/state/gate_telemetry.jsonl`. Default runs also append a common
 event with the same ID and timing under `fund-agents/gates.jsonl` in the
 common Git directory. Compare `wait_seconds` for contention
@@ -686,7 +693,18 @@ whether tests detect altered behavior.
 
 #### 3. Gate Guard Idempotency & Completion Markers (`scripts/agents/gate_guard.py`, `scripts/agents/runmark.py`)
 
-- **Gate guard** — `snapshot` and `check` detect unchanged retries. The `run` wrapper logs full gate outcomes automatically in `.agents/state/gate_telemetry.jsonl`. Use `record` for additional observations only.
+- **Gate guard** — `snapshot` and `check` detect unchanged retries. The guard
+  compares the branch, HEAD, staged content, tracked edits and non-ignored
+  untracked inputs at verification boundaries. A mismatch fails the run.
+  The initial formatting and lint fixes may change working files. They must
+  preserve the branch, HEAD and index. Use separate worktrees for writers.
+  Snapshot comparisons cannot detect changes reverted between samples.
+- **Local scheduling** — `make precommit-fix` runs potential hook writers
+  before the suites. Only hooks with the `gate-readonly` alias run alongside
+  pytest and Jest. Keep that alias off hooks that edit source files. The
+  three Jest time zones run sequentially. CI runs the hooks together in
+  its isolated checkout. `make test` and `make verify` overlap the UTC
+  Jest and Python suites under the same lock.
 - **Completion Markers (`runmark.py`)**: Reusable helper that atomically writes `.runmark.json` (`tmp` + `os.replace`) with `config_hash` / `inputs_hash` identity checks (`is_complete`) and human-readable invalidation reasons (`why_not`).
 
 #### 4. Complexity Ratchet (Xenon + ESLint Bulk Suppressions)
