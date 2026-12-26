@@ -19,6 +19,7 @@ def pull(**changes):
     pr = dict(
         number=1,
         headRefOid="one",
+        headRef=dict(target=dict(oid="one")),
         headRefName="research/example",
         author=dict(login="ryusoh"),
         baseRefName="main",
@@ -63,7 +64,10 @@ def test_all_pages_and_partial_failure(monkeypatch, capsys):
         dict(author=None),
         dict(isCrossRepository=True),
         dict(baseRefName="release"),
-        dict(headRefName="personal/demo"),
+        dict(headRefName="main"),
+        dict(headRefName=""),
+        dict(headRef=None),
+        dict(headRef=dict(target=dict(oid="moved"))),
         dict(headRefOid="replaced"),
         dict(author=dict(login="someone-else")),
     ],
@@ -107,9 +111,10 @@ def test_partial_graphql_response(monkeypatch):
         queue.main([])
 
 
-def test_owner_commit_without_trailer(monkeypatch):
+@pytest.mark.parametrize("branch", ["research/example", "personal/demo", "fix", "analysis/eps"])
+def test_owner_commit_without_trailer(monkeypatch, branch):
     monkeypatch.setattr(queue, "fetch", Mock(return_value=[]))
-    pr = pull()
+    pr = pull(headRefName=branch)
     assert queue.inspect(pr)["repair_mode"] == "amend"
     pr["commits"]["nodes"][0]["commit"]["messageBody"] = ""
     result = queue.inspect(pr)
@@ -127,7 +132,12 @@ def history_page(oid, login="ryusoh", head="two"):
 
 
 def followup():
-    pr = pull(number=984, headRefName="codex/dated-event-dashboard", headRefOid="two")
+    pr = pull(
+        number=984,
+        headRefName="feat/dated-event-dashboard",
+        headRefOid="two",
+        headRef=dict(target=dict(oid="two")),
+    )
     pr["commits"]["totalCount"] = 2
     pr["commits"]["nodes"][0]["commit"].update(oid="two", messageBody="")
     return pr
@@ -173,8 +183,11 @@ def test_unlinked_or_multiple_authors(monkeypatch):
 
 
 @pytest.mark.parametrize("resolved", [False, True])
-def test_check_threads_is_independent_of_clean_review(monkeypatch, capsys, resolved):
-    pr = pull(headRefName="analysis/example", isDraft=False, mergeable="MERGEABLE")
+@pytest.mark.parametrize(("fork", "mode"), [(False, "amend"), (True, None)])
+def test_check_threads_is_independent_of_clean_review(monkeypatch, capsys, resolved, fork, mode):
+    pr = pull(
+        headRefName="analysis/example", isCrossRepository=fork, isDraft=False, mergeable="MERGEABLE"
+    )
     pr["reviewThreads"]["nodes"][0]["isResolved"] = resolved
     review = dict(commit_sha="one", status="completed", has_unresolved_findings=False)
     summary = dict(
@@ -188,7 +201,7 @@ def test_check_threads_is_independent_of_clean_review(monkeypatch, capsys, resol
     result = queue.main(["--check-threads", "1", "one"])
     row = json.loads(capsys.readouterr().out)
     assert row["checks"] == "SUCCESS" and row["codex_current_and_clear"] is True
-    assert row["repair_mode"] is None
+    assert row["repair_mode"] == mode
     assert row["unresolved"] == ([] if resolved else ["open"])
     assert result == (0 if resolved else 1)
 

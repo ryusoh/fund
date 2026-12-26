@@ -20,7 +20,8 @@ query($endCursor:String) {
       pageInfo { hasNextPage endCursor }
       nodes {
         number isDraft isCrossRepository author { login }
-        headRefName headRefOid baseRefName baseRef { target { oid } }
+        headRefName headRefOid headRef { target { oid } }
+        baseRefName baseRef { target { oid } }
         mergeable reviewDecision reviewRequests(first:1) { totalCount }
         commits(last:1) { totalCount nodes { commit { oid messageBody authors(first:1) { totalCount nodes { user { login } } } statusCheckRollup { state } } } }
         reviewThreads(first:100) { totalCount nodes { id isResolved } }
@@ -118,7 +119,10 @@ def repair_mode(pr: Row, commit: Row) -> str | None:
         (pr["author"] or {}).get("login") == "ryusoh"
         and pr["isCrossRepository"] is False
         and pr["baseRefName"] == "main"
-        and pr["headRefName"].startswith(("codex/", "agent/", "research/"))
+        and pr["headRefName"]
+        and pr["headRefName"] != "main"
+        and pr["headRef"] is not None
+        and pr["headRef"]["target"]["oid"] == pr["headRefOid"]
         and commit["oid"] == pr["headRefOid"]
         and owner_commit(commit)
     ):
