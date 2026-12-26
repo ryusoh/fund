@@ -23,6 +23,32 @@
         "symbol": { "type": "string", "minLength": 1 },
         "name": { "type": "string", "minLength": 1 },
         "industry_thesis": { "type": ["string", "null"] },
+        "refresh": {
+            "type": "object",
+            "required": [
+                "observedAt",
+                "valuationUntil",
+                "sizingUntil",
+                "lastSuccess",
+                "issues",
+                "drivers",
+                "estimates",
+                "manualReview"
+            ],
+            "properties": {
+                "observedAt": { "type": "string", "format": "date-time" },
+                "valuationUntil": { "type": ["string", "null"], "format": "date-time" },
+                "sizingUntil": { "type": ["string", "null"], "format": "date-time" },
+                "lastSuccess": { "type": "object", "additionalProperties": { "type": "string" } },
+                "issues": { "type": "array", "items": { "type": "string" } },
+                "manualReview": { "type": "array", "items": { "type": "string" } },
+                "eventHold": { "type": "boolean" },
+                "drivers": { "type": "object" },
+                "estimates": { "type": "object" }
+            }
+        },
+        "pendingReports": { "type": "array", "items": { "type": "string" } },
+        "forecastOrigins": { "type": "object" },
         "meta": {
             "type": "object",
             "required": ["schemaVersion", "asOf", "timezone", "source"],

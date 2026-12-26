@@ -394,10 +394,16 @@ describe('analysis lab 2-view controller (WO5)', () => {
         realTimeData = null,
         hostname = 'localhost',
         eventTicker = false,
+        guarded = false,
+        deadlines = {},
+        quotes = null,
     } = {}) {
         jest.resetModules();
         mockSelectedCurrency = 'USD';
         mockFetchRealTimeData = jest.fn(async () => realTimeData);
+        jest.doMock('../../../../js/services/dataService.js', () => ({
+            fetchBenchmarkQuotes: jest.fn(async () => quotes),
+        }));
         mockWhenReady = jest.fn(async () => {});
 
         jest.doMock('../../../../js/transactions/realtimeData.js', () => ({
@@ -495,7 +501,14 @@ describe('analysis lab 2-view controller (WO5)', () => {
                         };
                     }
                     if (url.includes(`${sym}.json`)) {
-                        return { ok: true, json: async () => cloneJson(cfg) };
+                        const data = cloneJson(cfg);
+                        if (guarded) {
+                            data.refresh = {
+                                lastSuccess: { quote: '2026-11-23T21:00:00Z' },
+                                ...deadlines,
+                            };
+                        }
+                        return { ok: true, json: async () => data };
                     }
                 }
                 return { ok: false, status: 404 };
@@ -829,6 +842,71 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(anet.weight).toBeCloseTo(0.3, 6);
         expect(anet.market.price).toBe(175.0);
         expect(anet.priceSource).toBe('realtime_feed');
+    });
+
+    it('expires cached sizing and then valuation across terminal and board reads', async () => {
+        const start = Date.now();
+        const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+        try {
+            await setupLab({
+                guarded: true,
+                deadlines: {
+                    observedAt: new Date(start - 1000).toISOString(),
+                    sizingUntil: new Date(start + 1000).toISOString(),
+                    valuationUntil: new Date(start + 2000).toISOString(),
+                },
+            });
+            const original = lab.getTickerDecisionSnapshot('GOOG');
+            expect(original.meanCagr).toEqual(expect.any(Number));
+            expect(original.text).toContain('Scaled Kelly before caps');
+            clock.mockReturnValue(start + 1000);
+            const unsized = lab.getTickerDecisionSnapshot('GOOG');
+            expect(unsized.meanCagr).toEqual(original.meanCagr);
+            expect(unsized.text).not.toContain('Scaled Kelly before caps');
+            expect(unsized.targetWeight).toBeNull();
+            clock.mockReturnValue(start + 2000);
+            const expired = lab.showTickerDecision('GOOG');
+            expect(expired.meanCagr).toBeNull();
+            expect(expired.text).toContain('Valuation inputs need review');
+            expect(lab.getActiveAnalysisConfig().metrics.expectedCagr).toBeNull();
+            const anet = lab.showDecisionBoard().rows.find((row) => row.symbol === 'ANET');
+            expect(anet.config.metrics.expectedCagr).toBeNull();
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
+    it('uses the same-day live observation and keeps older or static marks out', async () => {
+        await setupLab({
+            guarded: true,
+            hostname: 'fund.example.com',
+            realTimeData: { date: '2026-11-23', prices: { GOOG: 99, ANET: 1, VT: 1, PDD: 1 } },
+            quotes: {
+                GOOG: { price: 300, marketTime: Date.parse('2026-11-23T21:02:00Z') / 1000 },
+                ANET: { price: 2, marketTime: Date.parse('2026-11-23T20:00:00Z') / 1000 },
+                PDD: { price: 3, marketTime: Date.now() / 1000 + 86400 },
+            },
+        });
+        const get = (symbol) =>
+            lab.__analysisLabTesting.state.configs.find((c) => c.symbol === symbol);
+        expect(get('GOOG').market.price).toBe(300);
+        expect(get('GOOG').priceAsOf).toBe('2026-11-23T21:02:00.000Z');
+        expect(get('GOOG').priceSource).toBe('realtime_feed');
+        for (const symbol of ['ANET', 'VT', 'PDD']) {
+            expect(get(symbol).priceSource).toBe('config_snapshot');
+            expect(get(symbol).market.price).toBe(FIXTURE_CONFIGS[symbol].market.price);
+        }
+    });
+
+    it('keeps a verified session price when a fund mark is older', async () => {
+        await setupLab({
+            guarded: true,
+            realTimeData: { date: '2026-11-22', prices: { GOOG: 1 } },
+        });
+        const goog = lab.__analysisLabTesting.state.configs.find((c) => c.symbol === 'GOOG');
+        expect(goog.priceSource).toBe('config_snapshot');
+        expect(goog.market.price).toBe(FIXTURE_CONFIGS.GOOG.market.price);
+        expect(goog.priceAsOf).toBe('2026-11-23T21:00:00Z');
     });
 
     it('falls back to holdings_details weights and distinguishes localhost static_fund_data', async () => {

@@ -22,6 +22,7 @@ jobs:
             - uses: actions/setup-python@v7
               with:
                   python-version: '3.13'
+            - run: pip install requests beautifulsoup4
             - name: Evaluate weekly digest from committed analysis state
               run: python -m scripts.analysis.risk_alerts --github-out /tmp/risk_alerts
             - name: Post weekly monitor digest

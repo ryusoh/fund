@@ -1,0 +1,33 @@
+name: Valuation freshness watchdog
+
+on:
+    workflow_dispatch:
+    schedule:
+        - cron: '20 18 * * 1-5'
+
+permissions:
+    contents: read
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - name: Check last completed sync independently
+              run: |
+                  python3 - <<'PY'
+                  import json
+                  from datetime import datetime, timedelta, timezone
+                  from pathlib import Path
+                  now = datetime.now(timezone.utc)
+                  folder = Path('data/analysis')
+                  alerts = json.loads((folder / 'alerts.json').read_text())
+                  stamp = datetime.fromisoformat(alerts['generatedAt'])
+                  if not now - timedelta(hours=26) <= stamp <= now:
+                      raise SystemExit('Analysis sync missed its publication window')
+                  for entry in json.loads((folder / 'index.json').read_text())['tickers']:
+                      cfg = json.loads((folder / (entry['symbol'] + '.json')).read_text())
+                      observed = datetime.fromisoformat(cfg['refresh']['observedAt'])
+                      if not stamp - timedelta(hours=2) <= observed <= stamp:
+                          raise SystemExit(f"{entry['symbol']} missed the last refresh")
+                  PY

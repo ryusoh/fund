@@ -37,6 +37,7 @@ from scripts.analysis.kelly_math import (
     solve_gh7_kelly,
 )
 from scripts.analysis.sync_configs import _compute_scenario_metrics
+from scripts.analysis.valuation_freshness import permitted
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -253,7 +254,7 @@ def _clamp_feasible_weights(
     upper: np.ndarray,
     indexed: list[tuple[np.ndarray, float]],
 ) -> np.ndarray:
-    out = np.clip(weights, 0.0, upper)
+    out: np.ndarray = np.clip(weights, 0.0, upper)
     for idx_arr, cap in indexed:
         cluster_sum = float(np.sum(out[idx_arr]))
         if cluster_sum > cap > 0.0:
@@ -620,6 +621,8 @@ def _select_active_tickers(
         if sym not in configs:
             raise ValueError(f"At least one symbol lacks an analysis configuration: {sym}")
         cfg = configs[sym]
+        if not permitted(cfg, "sizing"):
+            raise ValueError(f"Unavailable sizing inputs for {sym}")
         metrics = _compute_scenario_metrics(cfg)
         if metrics is None:
             raise ValueError(f"Invalid scenario valuation for {sym}")
