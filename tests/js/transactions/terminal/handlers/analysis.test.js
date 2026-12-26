@@ -10,7 +10,7 @@ jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
                 decision: {
                     verdictLabel: 'WATCH',
                     kellyUnavailable: true,
-                    scenarioSplit: '75% close',
+                    scenarioSplit: '22/50/28',
                 },
             },
 

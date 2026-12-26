@@ -735,12 +735,7 @@ export function computeMetrics(config) {
         if (!view) {
             return { ...buildEmptyMetrics(baseMeta, []), eventHold: 'Event forecast unavailable' };
         }
-        return summarizeMetrics(
-            { ...baseMeta, horizon: view.horizon },
-            view.outcomes,
-            preferences,
-            view.hold
-        );
+        return summarizeMetrics({ ...baseMeta, horizon: view.horizon }, preferences, view);
     }
     const market = getObjectField(config, 'market');
     const dilutionRate = pickFiniteNumber([preferences.dilutionRate], 0);
@@ -758,10 +753,14 @@ export function computeMetrics(config) {
             cashHaircut,
         })
     );
-    return summarizeMetrics(baseMeta, outcomes, preferences, null);
+    return summarizeMetrics(baseMeta, preferences, { outcomes });
 }
 
-function summarizeMetrics(baseMeta, outcomes, preferences, eventHold) {
+function summarizeMetrics(
+    baseMeta,
+    preferences,
+    { outcomes, displayOutcomes = outcomes, hold: eventHold = null }
+) {
     const {
         price,
         horizon: safeHorizon,
@@ -805,7 +804,8 @@ function summarizeMetrics(baseMeta, outcomes, preferences, eventHold) {
 
     return {
         ...baseMeta,
-        outcomes,
+        // Only the chart and snapshot use the blended cases. Risk and EV use the full distribution.
+        outcomes: displayOutcomes,
         expectedMultiple,
         expectedCagr,
         geometricCagr,
@@ -1278,21 +1278,16 @@ function summarizeScenarioSplit(scenarios, allRetired) {
 }
 
 function describeSplit(metrics, gate1, scenarios) {
-    return metrics?.eventHold && !gate1.allScenariosRetired
-        ? eventSplit(metrics.outcomes)
-        : summarizeScenarioSplit(scenarios, gate1.allScenariosRetired);
+    if (metrics?.eventHold && !gate1.allScenariosRetired) {
+        return metrics.outcomes.length
+            ? summarizeScenarioSplit(metrics.outcomes, false)
+            : 'No forecast';
+    }
+    return summarizeScenarioSplit(scenarios, gate1.allScenariosRetired);
 }
+
 function sizingWarning(metrics) {
     return metrics?.eventHold || 'KELLY UNAVAILABLE';
-}
-function eventSplit(outcomes) {
-    if (!outcomes?.length) {
-        return 'No forecast';
-    }
-    const close = outcomes
-        .filter((row) => row.branch === 'close')
-        .reduce((sum, row) => sum + row.prob, 0);
-    return (100 * close).toFixed(1).replace(/\.0$/, '') + '% close';
 }
 
 function resolveBandInputs(config, metrics) {
@@ -1501,9 +1496,6 @@ function defaultFormatPrice(value) {
 }
 
 function shortOutcomeLabel(out) {
-    if (out.branch) {
-        return out.name;
-    }
     const raw = String(out?.name || out?.id || 'Case').trim();
     return raw.split(/[\s–-]+/)[0] || 'Case';
 }
@@ -1528,9 +1520,7 @@ function formatSnapshotScenarios(metrics, dec, formatPrice) {
         return '';
     }
     const items = outcomes.map((out) => {
-        const probPct = isFiniteNumber(out?.prob)
-            ? `${Number((out.prob * 100).toFixed(out.branch ? 1 : 0))}%`
-            : '';
+        const probPct = isFiniteNumber(out?.prob) ? `${Math.round(out.prob * 100)}%` : '';
         const range = formatOutcomeRange(out, formatPrice);
         return `${shortOutcomeLabel(out)} ${probPct} ${range}`.trim();
     });

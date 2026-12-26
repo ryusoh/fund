@@ -29,18 +29,26 @@ function validPair(rows, role, anchor) {
     );
 }
 
-function eventOutcome(row, price, years) {
-    const label = row.branch === 'open' ? 'Standalone' : 'Close';
-    const multiple = row.value / price;
+function eventOutcome(prob, value, price, years) {
+    const multiple = value / price;
     return {
-        id: row.case + '-' + row.branch,
-        name: label + ' ' + row.case,
-        branch: row.branch,
-        prob: row.prob,
-        terminalTotalValue: row.value,
+        prob,
+        terminalTotalValue: value,
         terminalPrice: null,
         multiple,
         totalReturnCagr: multiple ** (1 / years) - 1,
+    };
+}
+
+// Condition on the operating case before annualizing. The deal odds can differ by case.
+function displayCase(rows, role, price, horizon) {
+    const pair = rows.filter((row) => row.case === role);
+    const prob = pair.reduce((sum, row) => sum + row.prob, 0);
+    const value = pair.reduce((sum, row) => sum + row.prob * row.value, 0) / prob;
+    return {
+        id: role,
+        name: role[0].toUpperCase() + role.slice(1),
+        ...eventOutcome(prob, value, price, horizon),
     };
 }
 
@@ -127,11 +135,11 @@ function reprice(plan, dates, years, rows, meta) {
         return null;
     }
     const horizon = years - dates.elapsed;
+    const remaining = rows.map((row) => ({ ...row, value: row.value - dates.paid }));
     return {
         horizon,
-        outcomes: rows.map((row) =>
-            eventOutcome({ ...row, value: row.value - dates.paid }, meta.price, horizon)
-        ),
+        outcomes: remaining.map((row) => eventOutcome(row.prob, row.value, meta.price, horizon)),
+        displayOutcomes: roles.map((role) => displayCase(remaining, role, meta.price, horizon)),
         hold: 'Quarterly validation pending · ' + plan.asOf,
     };
 }

@@ -463,8 +463,8 @@ describe('analysis lab 2-view controller (WO5)', () => {
                         scenarios.map((x, i) => ({
                             branch,
                             case: x.id,
-                            prob: x.prob * (j ? 0.75 : 0.25),
-                            value: (i + 1) * 100 - j * 20,
+                            prob: (j ? [0.15, 0.375, 0.225] : [0.1, 0.125, 0.025])[i],
+                            value: [100, 200, 400][i] - j * 20,
                         }))
                     ),
                 },
@@ -524,26 +524,26 @@ describe('analysis lab 2-view controller (WO5)', () => {
         document.body.innerHTML = '';
     });
 
-    it('shows both dated acquisition paths and holds sizing through chart and board', async () => {
+    it('prices six acquisition paths behind the standard three cases and holds sizing', async () => {
         const { root } = await setupLab({ eventTicker: true });
         const cfg = lab.__analysisLabTesting.state.configs.find((c) => c.symbol === 'MRVL');
         const m = cfg.metrics;
-        expect(m.outcomes).toHaveLength(6);
+        expect(m.outcomes.map((o) => o.id)).toEqual(['bull', 'base', 'bear']);
         expect(m.horizon).toBe(5.1);
-        expect(m.expectedTerminalTotalValue).toBeCloseTo(185, 8);
-        expect(m.expectedCagr).toBeCloseTo(1.85 ** (1 / 5.1) - 1, 8);
-        expect(m.entryPriceForTarget).toBeCloseTo(185 / 1.12 ** 5.1, 8);
+        expect(m.expectedTerminalTotalValue).toBeCloseTo(210, 8);
+        expect(m.expectedCagr).toBeCloseTo(2.1 ** (1 / 5.1) - 1, 8);
+        expect(m.entryPriceForTarget).toBeCloseTo(210 / 1.12 ** 5.1, 8);
         expect(m.geometricCagr).toBeLessThan(m.expectedCagr);
         expect(m.kellyReturns).toHaveLength(6);
         expect(m.scaledKelly).toBeNull();
         expect(cfg.decision.targetWeight).toBeNull();
         expect(root.textContent).toContain('Research hold');
-        expect(root.textContent).toContain('75% close');
+        expect(cfg.decision.scenarioSplit).toBe('25/50/25');
         const { computeMetrics, buildDecisionSnapshot } =
             await import('../../../../js/pages/analysis/decision.js');
         const snapshot = buildDecisionSnapshot(cfg, cfg.decision, m);
-        expect(snapshot.text).toContain('Standalone base 12.5%');
-        expect(snapshot.text).toContain('Close base 37.5%');
+        expect(snapshot.text).toContain('Base 50% $185');
+        expect(snapshot.text).not.toMatch(/Standalone|Close base/);
         const chart = await import('../../../../js/pages/analysis/decisionChart.js');
         const payload = {
             config: cfg,
@@ -555,19 +555,47 @@ describe('analysis lab 2-view controller (WO5)', () => {
             height: 192,
         };
         const geo = chart.buildDecisionChartGeometry(payload);
-        expect(geo.scenarioRays).toHaveLength(6);
+        expect(geo.scenarioRays).toHaveLength(3);
         const hit = chart.resolveCrosshairHit(geo.plotRight, geo);
+        expect(hit.bullValue).toBeCloseTo(382, 8);
+        expect(hit.baseValue).toBeCloseTo(185, 8);
+        expect(hit.bearValue).toBeCloseTo(88, 8);
+        expect(hit.bands.fair).toBeCloseTo(210, 8);
         expect(
             chart
                 .buildValuationCrosshairSnapshot(hit, geo, cfg)
-                .series.slice(0, 6)
+                .series.slice(0, 3)
                 .map((row) => row.label)
-        ).toContain('Close base 37.5%');
+        ).toEqual(['Bull', 'Base', 'Bear']);
+        const zoom = chart.buildDecisionChartGeometry({ ...payload, horizonMode: '2y' });
+        expect(zoom.scenarioRays).toHaveLength(3);
+        expect(
+            zoom.scenarioRays.reduce((ev, ray) => ev + ray.prob * ray.terminalTotalValue, 0)
+        ).toBeCloseTo(m.expectedTerminalTotalValue, 8);
         const jan = computeMetrics({ ...cfg, priceAsOf: '2027-01-08' });
         expect(jan.horizon).toBeCloseTo(5.1 - 44 / 365.2425, 9);
-        expect(jan.expectedTerminalTotalValue).toBeCloseTo(184.94, 9);
+        expect(jan.expectedTerminalTotalValue).toBeCloseTo(209.94, 9);
+        expect(jan.outcomes[1].terminalTotalValue).toBeCloseTo(184.94, 9);
         cfg.market.price = 200;
-        expect(computeMetrics(cfg).expectedMultiple).toBeCloseTo(0.925);
+        expect(computeMetrics(cfg).expectedMultiple).toBeCloseTo(1.05);
+    });
+
+    it('uses event probabilities over the original ticker split and hides unavailable forecasts', async () => {
+        await setupLab({ eventTicker: true });
+        const { computeMetrics, evaluateTickerDecision } =
+            await import('../../../../js/pages/analysis/decision.js');
+        const cfg = lab.__analysisLabTesting.state.configs.find((c) => c.symbol === 'MRVL');
+        const clock = { nowMs: Date.parse('2026-11-25') };
+        const original = cloneJson(cfg);
+        original.eventForecast.originalAnchors = {};
+        for (const scenario of original.scenarios) {
+            scenario.prob = scenario.id === 'base' ? 0.6 : 0.2;
+            original.eventForecast.originalAnchors[scenario.id] = [scenario.prob, 0.1, 0.1, 15];
+        }
+        const current = evaluateTickerDecision(original, computeMetrics(original), clock);
+        expect(current.scenarioSplit).toBe('25/50/25');
+        expect(current.bands).toEqual(cfg.decision.bands);
+
         for (const change of [
             (x) => {
                 x.eventForecast.closeProbability = 0.6;
@@ -596,7 +624,10 @@ describe('analysis lab 2-view controller (WO5)', () => {
         ]) {
             const bad = cloneJson(cfg);
             change(bad);
-            expect(computeMetrics(bad).expectedCagr).toBeNull();
+            const metrics = computeMetrics(bad);
+            expect(metrics.expectedCagr).toBeNull();
+            expect(metrics.outcomes).toEqual([]);
+            expect(evaluateTickerDecision(bad, metrics, clock).scenarioSplit).toBe('No forecast');
         }
     });
 
