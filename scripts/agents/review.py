@@ -13,7 +13,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from scripts.agents import isolated
+from scripts.agents import findings, isolated
 from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import GateItem
 
@@ -87,6 +87,8 @@ PROTECTED = POLICY | {
     "scripts/agents/__init__.py",
     "scripts/agents/auto_merge.py",
     "scripts/agents/isolated.py",
+    "scripts/agents/findings.py",
+    "scripts/agents/lifecycle.py",
     "scripts/agents/merge_sweep.py",
     "scripts/agents/release.py",
     "scripts/agents/review.py",
@@ -335,11 +337,13 @@ def decide(repo: Path, g: GateItem, args: argparse.Namespace) -> None:
         return
     if g.reviewer_image and not getattr(args, "session", ""):
         raise ValueError("Managed assignment requires an isolated verdict")
-    g.session = getattr(args, "session", "")
     if not args.reviewer.strip() or args.reviewer.strip().casefold() == g.owner.strip().casefold():
         raise ValueError("Worker cannot review itself")
     if g.reviewer:
         raise ValueError("Review already recorded")
+    if hasattr(args, "findings") or args.result == "pass":
+        findings.record(g, patch, args.result, getattr(args, "findings", []))
+    g.session = getattr(args, "session", "")
     g.reviewer = args.reviewer
     g.verdict = args.reason
     if args.result == "repair":
@@ -354,6 +358,8 @@ def decide(repo: Path, g: GateItem, args: argparse.Namespace) -> None:
 
 
 def ready(g: GateItem) -> None:
+    if findings.pending(g):
+        raise ValueError("Open review findings require re-review")
     if g.risk < 0 or not g.changed or g.risk != max(map(risk, g.changed)):
         raise ValueError("Current risk assessment required")
     if g.reviewer_image and not g.session:
@@ -375,5 +381,6 @@ def brief(g: GateItem) -> str:
         f"Test {g.acceptance} in {g.worktree}. Verify {g.changed}. "
         "Give a pass or repair verdict with observations and reproduction steps. "
         "Do not modify the assignment or accept the builder's summary as evidence."
+        + findings.reminder(g)
         + prior_regressions(g)
     )

@@ -79,6 +79,21 @@ def events(repo: Path) -> list[dict[str, Any]]:
         ]
 
 
+def pauses(repo: Path) -> dict[str, dict[str, str]]:
+    """Only show interruptions since the last assignment change on that branch."""
+    with database(repo) as db:
+        records = db.execute("""
+            WITH latest AS (
+                SELECT max(sequence) FROM observations
+                WHERE kind IN ('assignment','pause')
+                GROUP BY json_extract(payload,'$.branch')
+            )
+            SELECT payload FROM observations WHERE kind='pause'
+            AND sequence IN (SELECT * FROM latest)
+        """)
+        return {p["branch"]: p for (raw,) in records if (p := json.loads(raw))["branch"]}
+
+
 @lru_cache(maxsize=1)
 def harness_version() -> str:
     root = Path(__file__).resolve().parents[2]
@@ -102,7 +117,7 @@ def _record(db: sqlite3.Connection, task: TaskState, old: str, meta: dict[str, A
     for gate in task.gates:
         fields = asdict(gate)
         prior = previous.get(gate.number, {})
-        if fields == prior:
+        if fields == {"findings": [], **prior}:
             continue
         data = {
             key: fields[key]
@@ -134,6 +149,8 @@ def _record(db: sqlite3.Connection, task: TaskState, old: str, meta: dict[str, A
             task=task.task_id,
             harness=harness_version(),
             reviewed=bool(gate.reviewer),
+            open_findings=sum(not f["resolved"] for f in gate.findings),
+            resolved_findings=sum(bool(f["resolved"]) for f in gate.findings),
             approved=bool(gate.approval),
             previous=prior.get("status"),
         )
@@ -187,7 +204,12 @@ def registry(
         states = _decode(original)
         yield states
         for name, state in states.items():
-            payload = json.dumps(asdict(state))
+            record = asdict(state)
+            # Do not migrate unmodified legacy orders when another task changes.
+            for gate in record["gates"]:
+                if not gate["findings"]:
+                    del gate["findings"]
+            payload = json.dumps(record)
             if payload != original.get(name):
                 db.execute("INSERT OR REPLACE INTO tasks VALUES (?,?)", (name, payload))
                 _record(db, state, original.get(name, ""), meta or {})

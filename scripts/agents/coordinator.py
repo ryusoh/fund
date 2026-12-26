@@ -16,7 +16,7 @@ from contextvars import copy_context
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from scripts.agents import isolated, review, review_report
+from scripts.agents import findings, isolated, lifecycle, registry, review, review_report
 from scripts.agents import task_harness as h
 from scripts.agents import worktrees as wt
 from scripts.agents.work_orders import GateItem, render_worker_prompt
@@ -54,7 +54,7 @@ def provision_claim(repo: Path, task: str, g: GateItem) -> list[str]:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
         if current != g:
-            raise ValueError("Assignment changed before provisioning")
+            raise lifecycle.Stale("Assignment changed before provisioning")
         return wt.provision(repo, g, node=False)
 
 
@@ -67,6 +67,7 @@ def setup(worker: argparse.Namespace, g: GateItem) -> None:
             if current == g:
                 current.status = "FAILED"
                 current.notes = str(exc)
+        _pause(worker.repo, worker.task, g, "prepare", exc)
         raise
     print(json.dumps({**asdict(g), "setup": missing, "profile": h.metadata(worker)}), flush=True)
 
@@ -81,7 +82,7 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
     tree = wt.ensure_worker(g)
     if g.digest:
         if review.patch_digest(wt.snapshot(g)) != g.digest:
-            raise ValueError("Repair input drifted since review")
+            raise lifecycle.Stale("Repair input drifted since review")
     elif wt.git(tree, "status", "--porcelain") or wt.ref(tree, "HEAD") != g.base:
         raise ValueError("Inspect existing edits and hand off explicitly before restarting")
     source = isolated.files(tree, g.files)
@@ -89,34 +90,40 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
         if current != g:
-            raise ValueError("Assignment changed during builder preparation")
+            raise lifecycle.Stale("Assignment changed during builder preparation")
         current.attempts += 1
-    result = isolated.ask(
-        repo,
-        g.builder_image,
-        dict(
-            role="builder",
-            prompt=prompt,
-            files=source,
-            format="Return JSON with files mapping changed paths to complete UTF-8 text.",
-        ),
-        task=task,
-        gate=g.number,
-    )
-    edits = result["files"]
-    if (
-        not isinstance(edits, dict)
-        or not set(edits) <= set(source)
-        or not all(isinstance(v, str) for v in edits.values())
-    ):
-        raise ValueError("Invalid builder output")
+    try:
+        result = isolated.ask(
+            repo,
+            g.builder_image,
+            dict(
+                role="builder",
+                prompt=prompt,
+                files=source,
+                format="Return JSON with files mapping changed paths to complete UTF-8 text.",
+            ),
+            task=task,
+            gate=g.number,
+        )
+    except (OSError, subprocess.SubprocessError):
+        # The adapter never returned edits. Refund only this reservation.
+        with h.registry(repo, task=task) as states:
+            current = states[task].gate(g.number)
+            if current == replace(g, attempts=g.attempts + 1):
+                current.attempts -= 1
+        raise
+    edits = result.get("files")
+    if not isinstance(edits, dict) or not all(isinstance(v, str) for v in edits.values()):
+        raise findings.InvalidOutput("Invalid builder output")
+    if not set(edits) <= set(source):
+        raise PermissionError("Builder requested paths outside assignment")
     with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
         if current != replace(g, attempts=g.attempts + 1):
-            raise ValueError("Assignment changed during build")
+            raise lifecycle.Stale("Assignment changed during build")
         if isolated.files(tree, g.files) != source:
-            raise ValueError("Worker changed while building")
+            raise lifecycle.Stale("Worker changed while building")
         for path, text in edits.items():
             target = tree / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -125,6 +132,7 @@ def build(repo: Path, task: str, g: GateItem, prompt: str) -> None:
 
 
 def check_patch(repo: Path, task: str, g: GateItem) -> None:
+    command = shlex.split(g.verification)
     try:
         h.handoff(
             argparse.Namespace(
@@ -132,17 +140,19 @@ def check_patch(repo: Path, task: str, g: GateItem) -> None:
                 task=task,
                 gate=g.number,
                 token=g.token,
-                check=shlex.split(g.verification),
+                check=command,
             )
         )
     except subprocess.CalledProcessError as exc:
-        if not 0 < exc.returncode < 125:
+        # A direct check reports its argv. Container checks carry an explicit type.
+        direct = not g.checker and exc.cmd == command and 0 < exc.returncode < 125
+        if not direct and not isinstance(exc, isolated.CheckFailed):
             raise
         with h.registry(repo, task=task) as states:
             current = states[task].gate(g.number)
             h.require_lease(current, argparse.Namespace(token=g.token, repo=repo))
             if current.pending_check != g.pending_check:
-                raise ValueError("Stale check result") from exc
+                raise lifecycle.Stale("Stale check result") from exc
             current.digest = g.pending_check
             current.pending_check = ""
             current.notes = f"Verification failed with exit {exc.returncode}. Fix the implementation without weakening the check."
@@ -157,15 +167,22 @@ def evaluate(repo: Path, task: str, g: GateItem) -> None:
         check=g.evidence,
         patch=wt.patch_path(repo, g).read_text(),
         files=isolated.files(Path(g.worktree), g.files),
-        format="Independently compare the patch with acceptance. Return JSON digest, result (pass or repair), reason with concrete evidence.",
+        open_findings=findings.pending(g),
+        format=findings.FORMAT,
     )
     if review.patch_digest(wt.snapshot(g)) != g.digest:
-        raise ValueError("Review input drifted since handoff")
+        raise lifecycle.Stale("Review input drifted since handoff")
     answer = isolated.ask(
         repo, g.reviewer_image, job, task=task, gate=g.number, session=session, digest=g.digest
     )
-    if answer["result"] not in ("pass", "repair") or not isinstance(answer["reason"], str):
-        raise ValueError("Invalid review response")
+    if (
+        answer.get("result") not in ("pass", "repair")
+        or not isinstance(answer.get("reason"), str)
+        or not answer["reason"].strip()
+    ):
+        raise findings.InvalidOutput("Invalid review response")
+    if answer.get("digest") != g.digest:
+        raise lifecycle.Stale("Stale review digest")
     args = argparse.Namespace(
         command="verdict",
         digest=answer["digest"],
@@ -173,11 +190,12 @@ def evaluate(repo: Path, task: str, g: GateItem) -> None:
         reviewer="review-" + session,
         session=session,
         reason=answer["reason"],
+        **({"findings": answer["findings"]} if "findings" in answer else {}),
     )
     with h.registry(repo, task=task) as states:
         current = states[task].gate(g.number)
         if current.status != "REVIEW" or current.token != g.token:
-            raise ValueError("Stale review")
+            raise lifecycle.Stale("Stale review")
         review.decide(repo, current, args)
         if args.result == "repair":
             remember_rejection(repo, current)
@@ -193,10 +211,23 @@ def evaluate(repo: Path, task: str, g: GateItem) -> None:
     )
 
 
+def _pause(repo: Path, task: str, g: GateItem, phase: str, exc: Exception) -> None:
+    pause = lifecycle.recovery(phase, exc)
+    isolated.event(
+        repo, "intervention", task=task, gate=g.number, error=type(exc).__name__, **pause
+    )
+    with registry.database(repo) as db:
+        registry.append(db, "pause", dict(task=task, number=g.number, branch=g.branch, **pause))
+
+
 def drive(args: argparse.Namespace, number: int) -> bool:
     repo = args.repo
+    phase = "prepare"
+    assigned: GateItem | None = None
     try:
         while True:
+            phase = "prepare"
+            assigned = None
             with h.registry(repo, task=args.task) as states:
                 task = states[args.task]
                 g = task.gate(number)
@@ -210,7 +241,8 @@ def drive(args: argparse.Namespace, number: int) -> bool:
                     or (g.builder_image, g.reviewer_image, g.checker)
                     != (args.builder, args.reviewer, args.checker)
                 ):
-                    raise ValueError("Assignment changed")
+                    raise lifecycle.Stale("Assignment changed")
+                assigned = g
                 if repeated_repair(repo, g):
                     print(g.notes, file=sys.stderr)
                     return False
@@ -220,15 +252,20 @@ def drive(args: argparse.Namespace, number: int) -> bool:
                     if g.expires <= time.time():
                         raise ValueError("Expired assignment requires inspection")
                     prompt = render_worker_prompt(task, str(number))
-            if g.status == "REVIEW":
+            phase = lifecycle.phase_of(g)
+            if phase == "review":
                 evaluate(repo, args.task, g)
-            elif g.pending_check:
+            elif phase == "check":
                 check_patch(repo, args.task, g)
             else:
                 build(repo, args.task, g, prompt)
     except ERRORS as exc:
-        isolated.event(repo, "intervention", task=args.task, gate=number, error=type(exc).__name__)
-        print(f"Paused {args.task}/{number}: {exc}", file=sys.stderr)
+        pause = lifecycle.recovery(phase, exc)
+        if assigned:
+            _pause(repo, args.task, assigned, phase, exc)
+        print(
+            f"Paused {args.task}/{number} during {phase}: {exc}. {pause['action']}", file=sys.stderr
+        )
         return False
 
 
