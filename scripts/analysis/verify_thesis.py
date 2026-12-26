@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis import burn_in
 from scripts.analysis.belief_gap import (
     _active_scenarios,
     evaluate_scenario_consensus_gap,
@@ -45,6 +46,7 @@ from scripts.analysis.provenance import (
     validate_thesis_commit,
 )
 from scripts.analysis.research_challenge import live_value
+from scripts.analysis.scenario_checkpoints import fiscal_ends
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -91,6 +93,7 @@ THESIS_FIELD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("prob", re.compile(r"`prob`\s*:\s*(-?\d+(?:\.\d+)?)")),
     ("epsCagr", re.compile(r"`growth\.epsCagr`\s*:\s*(-?\d+(?:\.\d+)?)")),
     ("exitPe", re.compile(r"`valuation\.exitPe`\s*:\s*(-?\d+(?:\.\d+)?)")),
+    ("exitCashPerShare", re.compile(r"`valuation\.exitCashPerShare`\s*:\s*(-?\d+(?:\.\d+)?)")),
 )
 THESIS_RATIONALE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("epsCagr", re.compile(r"EPS CAGR rationale\s*\(\s*`?(-?\d+(?:\.\d+)?)(%)?`?\s*\)", re.I)),
@@ -301,6 +304,7 @@ def _compare_md_scenario(
         "prob": _finite_float(json_scen.get("prob")),
         "epsCagr": _finite_float(growth.get("epsCagr")),
         "exitPe": _finite_float(val.get("exitPe")),
+        "exitCashPerShare": _finite_float(val.get("exitCashPerShare")),
     }
     mismatches: list[str] = []
     for field_name, json_val in json_values.items():
@@ -578,6 +582,18 @@ def check_driver_reconciliation(
     eff_eps = _effective_eps(config)
 
     checks: list[dict[str, Any]] = []
+    try:
+        if burn_in.rebuild(dict(config)):
+            checks.append(
+                _make_check(
+                    "BURN_IN_RECONCILIATION",
+                    "FAIL",
+                    "HARD",
+                    "stale equipment, tax, cash or earnings projection; resync the forecast",
+                )
+            )
+    except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+        checks.append(_make_check("BURN_IN_RECONCILIATION", "FAIL", "HARD", str(exc)))
     has_drivers = False
     for scen in config.get("scenarios") or []:
         if not isinstance(scen, dict) or not isinstance(scen.get("drivers"), dict):
@@ -666,6 +682,8 @@ def _scenario_signature(
                 _finite_float(growth.get("firstYearEps")),
                 _finite_float(growth.get("nearTermCagr")),
                 _finite_float(growth.get("nearTermYears")),
+                _finite_float(val.get("exitCashPerShare")),
+                growth.get("interimEps"),
             )
         )
     return sig
@@ -749,13 +767,21 @@ def check_checkpoint_scenario_parity(config: dict[str, Any]) -> dict[str, Any]:
     prefs = (config.get("model") or {}).get("preferences") or {}
     horizon = _positive_float(prefs.get("horizon")) or 5.0
     grouped: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    first_year: dict[str, int] = {}
+    try:
+        ends = fiscal_ends(prefs, horizon)
+    except (TypeError, ValueError) as exc:
+        return _make_check("CHECKPOINT_SCENARIO_PARITY", "FAIL", "HARD", str(exc))
     for pred in config.get("predictions") or []:
-        if not isinstance(pred, dict) or pred.get("resolved") is True:
+        if not isinstance(pred, dict):
             continue
         match = ANNUAL_CHECKPOINT_RE.match(str(pred.get("id") or ""))
         if not match:
             continue
-        grouped.setdefault(match.group(3), []).append((int(match.group(2)), pred))
+        sid, year = match.group(3), int(match.group(2))
+        first_year[sid] = min(year, first_year.get(sid, year))
+        if pred.get("resolved") is not True:
+            grouped.setdefault(sid, []).append((year, pred))
     if not grouped:
         return _make_check(
             "CHECKPOINT_SCENARIO_PARITY", "SKIP", "WARN", "no active annual checkpoints"
@@ -776,13 +802,20 @@ def check_checkpoint_scenario_parity(config: dict[str, Any]) -> dict[str, Any]:
         )
         if bad_p:
             issues.append(f"{sid} prob={bad_p} vs live {exp_p:.2f}")
-        y1_val = _positive_float(items[0][1].get("modeled_value"))
-        if eff_eps is not None and y1_val is not None:
-            exp_y1 = resolve_scenario_eps_at_time(eff_eps, growths[sid], 1.0, horizon)
-            if exp_y1 is not None and exp_y1 > 0:
-                drift = y1_val / exp_y1 - 1.0
-                if abs(drift) > CHECKPOINT_EPS_DRIFT_TOL:
-                    issues.append(f"{sid} Y1 ${y1_val:.2f} vs live ${exp_y1:.2f} ({drift:+.1%})")
+        for year, pred in items:
+            index = year - (ends[0].year if ends else first_year[sid])
+            age = horizon - math.ceil(horizon) + 1 + index
+            actual = _finite_float(pred.get("modeled_value"))
+            if ends and not (0 <= index < len(ends)):
+                issues.append(f"{sid} FY{year} outside fiscal calendar")
+                continue
+            if eff_eps is None or actual is None:
+                continue
+            expected = resolve_scenario_eps_at_time(eff_eps, growths[sid], age, horizon)
+            if expected is None or not math.isclose(
+                actual, expected, abs_tol=0.005001, rel_tol=0 if ends else CHECKPOINT_EPS_DRIFT_TOL
+            ):
+                issues.append(f"{sid} Y{index+1} FY{year} ${actual:.2f} vs live {expected}")
     if issues:
         return _make_check("CHECKPOINT_SCENARIO_PARITY", "WARN", "WARN", "; ".join(issues))
     return _make_check(
@@ -969,6 +1002,28 @@ def check_scenario_edit_evidence(
                 "scenario edits backed only by neutral-direction evidence",
             )
         )
+    journal = config.get("decision_journal")
+    latest_entry = journal[-1] if isinstance(journal, list) and journal else None
+    if isinstance(latest_entry, dict) and latest_entry.get("reanchor") is True:
+        unincorporated = [
+            r
+            for r in non_circular
+            if str(r.get("direction") or "").strip().lower() in {"bullish", "bearish"}
+            and not r.get("incorporated_at")
+        ]
+        if unincorporated:
+            checks.append(
+                _make_check(
+                    "SCENARIO_EVIDENCE_UNINCORPORATED",
+                    "WARN",
+                    "WARN",
+                    (
+                        f"{len(unincorporated)} new directional evidence record(s) lack "
+                        "incorporated_at on a re-anchor edit — stamp incorporated_at to "
+                        "prevent unintended auto-probability tilt"
+                    ),
+                )
+            )
     _append_sec_confirm_check(checks, new_active, sec_confirm_threshold)
     return checks
 

@@ -628,6 +628,8 @@ def _select_active_tickers(
             raise ValueError(f"Invalid scenario valuation for {sym}")
         _, expected_cagr, scenario_returns = metrics
         inputs = _extract_model_inputs(cfg, cfg["market"]["price"])
+        if inputs.get("researchHold"):
+            raise ValueError(f"Research hold for {sym}: {inputs['researchHold']}")
         residual = compute_residual_volatility(inputs["volatility"], scenario_returns)
         full = solve_gh7_kelly(scenario_returns, residual, inputs["riskFreeRate"])
         if full is None or inputs["kellyScale"] < 0:

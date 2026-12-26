@@ -7,6 +7,7 @@ import csv
 import io
 import json
 import sys
+from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ import requests
 
 from scripts.analysis import auto_references as refs
 from scripts.analysis import belief_gap as model
+from scripts.analysis import burn_in
 
 Row = dict[str, Any]
 MAX_AGE = timedelta(days=4)
@@ -147,6 +149,52 @@ def metrics(outcomes: list[Row], inputs: Row) -> Row:
     )
 
 
+def burn_in_shifted(config: Row, bp: float, daily: Row) -> Row:
+    """Shift operating fade required return, cash yield and benchmark together."""
+    shifted = deepcopy(config)
+    delta = bp / 10000
+    shifted["model"]["burnIn"]["yield"] = max(
+        0.0, float(shifted["model"]["burnIn"]["yield"]) + delta
+    )
+    for scen in shifted.get("scenarios") or []:
+        fade = model._dict(model._dict(scen, "drivers"), "burnIn").get("fade")
+        if isinstance(fade, dict) and "required" in fade:
+            fade["required"] = float(fade["required"]) + delta
+    burn_in.rebuild(shifted)
+    outcomes = model._build_scenario_outcomes(
+        shifted, daily["eps"], daily["price"], daily["horizon"], daily["divRate"]
+    )
+    if not outcomes:
+        raise ValueError("Invalid shifted burn-in scenarios")
+    return metrics(
+        outcomes,
+        dict(
+            daily,
+            benchmark=daily["benchmark"] + delta,
+            riskFreeRate=max(0.0, daily["riskFreeRate"] + delta),
+        ),
+    )
+
+
+def burn_in_curve(config: Row, ten: float, daily: Row) -> Row:
+    """Parallel rate shocks coupling burn-in fade discount rate, cash yield and benchmark."""
+
+    def above(bp: float) -> bool:
+        return bool(burn_in_shifted(config, bp, daily)["fair"] > daily["price"])
+
+    break_even: float | None = None
+    try:
+        if above(-300) and not above(300):
+            break_even = round(model._bisect(-300, 300, 25, above), 1)
+    except ValueError:
+        break_even = None
+    return {
+        "referenceTen": ten,
+        "breakEvenBp": break_even,
+        "parallel": [dict(bp=bp, **burn_in_shifted(config, bp, daily)) for bp in SHOCKS],
+    }
+
+
 def curve_report(outcomes: list[Row], ten: float, daily: Row, curve: Row | None = None) -> Row:
     def shifted(bp: float) -> Row:
         return metrics(exits(outcomes, ten, bp, daily["price"], curve), daily)
@@ -236,6 +284,8 @@ def ticker(config: Row, rates: Row, today: date, data: Path | None = None) -> Ro
             curve = None
         result["curve"] = curve_report(outcomes, rates["ten"], daily, curve)
         outcomes = exits(outcomes, rates["ten"], 0, price, curve)
+    elif "burnIn" in model._dict(config, "model") and "ten" in rates:
+        result["curve"] = burn_in_curve(config, rates["ten"], daily)
     result["marketAdjusted"] = metrics(outcomes, daily)
     return result
 

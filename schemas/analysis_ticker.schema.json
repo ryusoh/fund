@@ -83,6 +83,13 @@
                     "additionalProperties": true,
                     "properties": {
                         "horizon": { "type": "number", "exclusiveMinimum": 0 },
+                        "researchHold": { "type": "string", "minLength": 1 },
+                        "fiscalEnds": {
+                            "type": "array",
+                            "items": { "type": "string", "format": "date" },
+                            "minItems": 1,
+                            "uniqueItems": true
+                        },
                         "benchmark": {
                             "type": "object",
                             "required": ["type", "value", "name"],
@@ -371,6 +378,7 @@
                     "additionalProperties": true,
                     "properties": {
                         "epsCagr": { "type": "number" },
+                        "interimEps": { "type": "array", "items": { "type": "number" } },
                         "epsCagrSigma": { "type": ["number", "null"] },
                         "firstYearEps": {
                             "type": "number",
@@ -388,6 +396,10 @@
                     "additionalProperties": true,
                     "properties": {
                         "exitPe": { "type": "number" },
+                        "exitCashPerShare": {
+                            "type": "number",
+                            "description": "Accessible cash per diluted share at exit, replacing the market cash credit. Use operating P/E."
+                        },
                         "exitPeSigma": { "type": ["number", "null"] }
                     }
                 }

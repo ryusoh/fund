@@ -277,7 +277,13 @@ def _extract_model_inputs(config: dict[str, Any], price: float | None) -> dict[s
     return {
         "price": price,
         "eps": _resolve_effective_eps(overrides, market),
-        "forwardEps": _to_finite(market.get("forwardEps")),
+        # A forward sell-side estimate cannot replace the operating run rate at t=0.
+        "forwardEps": (
+            None
+            if overrides.get("epsBasis") == "taxedOperating"
+            else _to_finite(market.get("forwardEps"))
+        ),
+        "researchHold": prefs.get("researchHold"),
         "horizon": _positive_or(prefs.get("horizon"), 5.0),
         "targetCagr": _finite_or(prefs.get("targetCagr"), 0.12),
         "benchmark": _resolve_benchmark(prefs),
@@ -351,6 +357,7 @@ def resolve_scenario_eps_at_time(
     horizon: float,
     *,
     dg: float = 0.0,
+    start_eps: float | None = None,
 ) -> float | None:
     """Project EPS at elapsed_years using 1-stage or 2-stage scenario growth."""
     if not isinstance(growth, dict) or eps <= 0 or elapsed_years < 0 or horizon <= 0:
@@ -358,6 +365,25 @@ def resolve_scenario_eps_at_time(
     fade_cagr = _to_finite(growth.get("epsCagr"))
     if fade_cagr is None or 1.0 + fade_cagr + dg <= 0:
         return None
+    # Signed fiscal observations can cross zero. Interpolate only between
+    # observations. The final point still responds to the authored CAGR.
+    interim = growth.get("interimEps")
+    if interim is not None and elapsed_years < horizon:
+        if (
+            not isinstance(interim, list)
+            or len(interim) != math.ceil(horizon) - 1
+            or not all(_is_finite_number(v) for v in interim)
+        ):
+            return None
+        left = eps if start_eps is None else start_eps
+        if not _is_finite_number(left):
+            return None
+        start = 0.0
+        for i, right in enumerate([*interim, eps * (1 + fade_cagr + dg) ** horizon]):
+            end = horizon - len(interim) + i
+            if elapsed_years <= end:
+                return float(left + (right - left) * (elapsed_years - start) / (end - start))
+            start, left = end, right
     near_cagr, near_years = extract_two_stage_growth(growth, horizon)
     if near_cagr is not None and near_years is not None:
         if 1.0 + near_cagr + dg <= 0:
@@ -405,6 +431,9 @@ def _parse_single_outcome(
         return None
     dilution, cash = adjustments
     terminal_eps /= dilution
+    cash = _dict(scenario, "valuation").get("exitCashPerShare", cash)
+    if not _is_finite_number(cash):
+        return None
     dividend_factor = (1 + div_rate) ** horizon
     tv = (terminal_eps * exit_pe + cash) * dividend_factor
     if not math.isfinite(tv) or tv <= 0:
@@ -556,7 +585,11 @@ def _compute_valuation_summary(
         "brbKelly": brb_k,
         "brbDrawdownBound": brb_dd_bound,
         "persistentBearBrbBound": persistent_bear_brb_bound,
-        "recommendedWeight": w_rec,
+        "buyBoundary": min(
+            bands["buy"], price * ((1 + geo_cagr) / (1 + float(inputs["benchmark"]))) ** horizon
+        ),
+        "researchHold": inputs.get("researchHold"),
+        "recommendedWeight": None if inputs.get("researchHold") else w_rec,
     }
 
 
@@ -675,6 +708,9 @@ def _compute_horizon_sensitivity(
         return []
     r_rf = float(inputs["riskFreeRate"])
     out: list[dict[str, Any]] = []
+    # An explicit exit balance is valid only at the authored fiscal end.
+    if any("exitCashPerShare" in _dict(s, "valuation") for s in _active_scenarios(config)):
+        return []
     for horizon_val in horizons:
         outcomes = _build_scenario_outcomes(
             config,
@@ -1090,6 +1126,12 @@ def evaluate_scenario_consensus_gap(
         eff_eps = _to_positive_finite(_dict(prefs, "overrides").get("eps")) or _to_positive_finite(
             market.get("eps")
         )
+    if _dict(prefs, "overrides").get("epsBasis") == "taxedOperating":
+        return {
+            "status": "SKIP",
+            "detail": "operating and consensus EPS bases differ",
+            "flag": None,
+        }
     base_growth = _extract_base_growth(config)
     base_cagr = _to_finite(base_growth.get("epsCagr")) if base_growth else None
     consensus = _dict(market, "consensus")
@@ -1295,7 +1337,7 @@ def _build_journal_conflict_flag(
     conflicts = [
         item
         for item in (
-            _watch_conflict_text(action, val.get("zone")),
+            None if val.get("researchHold") else _watch_conflict_text(action, val.get("zone")),
             _sizing_conflict_text(action, w_curr, val.get("recommendedWeight"), deadband),
             _stale_belief_text(belief_age),
         )
@@ -2035,7 +2077,7 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             f"Price: {_fmt_price(report['price'])} ({report['priceSource']}) | "
             f"Eff EPS: {_fmt_price(report['effectiveEps'])} | "
             f"Fwd EPS: {_fmt_price(report['forwardEps'])} | "
-            f"Horizon: {int(report['horizon'])}y | "
+            f"Horizon: {report['horizon']:g}y | "
             f"Weight: {report['currentWeight']:.1%} (cap {report['maxWeight']:.0%})"
         ),
     ]
@@ -2053,10 +2095,14 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             )
         lines.append(
             f"Zone: {val['zone']} | E[CAGR] {val['expectedCagr']:.2%} (Geo {val['geometricCagr']:.2%}) | "
-            f"V_buy {_fmt_price(val['bands']['buy'])} | V_fair {_fmt_price(val['bands']['fair'])} | "
+            f"Mean hurdle V_buy {_fmt_price(val['bands']['buy'])} | V_fair {_fmt_price(val['bands']['fair'])} | "
             f"Rec wt {_fmt_pct(val['recommendedWeight'])} ({kelly_label} {_fmt_pct(val['scaledKelly'])})"
             f"{brb_bit}"
         )
+        if val.get("buyBoundary") is not None:
+            lines.append(f"BUY boundary {_fmt_price(val['buyBoundary'])} including geometric guard")
+        if val.get("researchHold"):
+            lines.append(f"Research hold — {val['researchHold']}")
         hs = report.get("horizonSensitivity") or []
         if hs:
             hs_bits = [
@@ -2151,7 +2197,9 @@ def _format_portfolio_row(r: dict[str, Any]) -> str:
     val = r["valuation"] or {}
     bands = val.get("bands") or {}
     inv = r["priceInversions"][0] if r["priceInversions"] else {}
-    zone = "BROKEN" if r["gate1Broken"] else val.get("zone", "N/A")
+    zone = "RESEARCH" if val.get("researchHold") else val.get("zone", "N/A")
+    if r["gate1Broken"]:
+        zone = "BROKEN"
     codes = [f["code"] for f in r["hygieneFlags"]] + list(inv.get("tailFlags") or [])
     return (
         f"{r['symbol']:<6} {zone:<11} {_fmt_price(r['price']):>8} {_fmt_price(bands.get('buy')):>8} "

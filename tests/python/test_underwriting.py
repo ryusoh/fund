@@ -844,3 +844,27 @@ def test_swap_cash_policy_and_guards():
     del trade["paid"]
     with pytest.raises(ValueError, match="invalid stock swap"):
         u.paths(p)
+
+
+def test_fractional_horizon_matches_the_fifth_fiscal_exit_and_separates_cash():
+    settings, cfg, proposal = inputs()
+    day = date(2025, 7, 1)
+    p = dated_plan()
+    p.update(asOf=day.isoformat(), stubThrough=day.isoformat())
+    cfg["market"]["marketDataUpdatedAt"] = day.isoformat()
+    cfg["model"]["preferences"].update(horizon=4.5, fiscalEnds=settings["ends"].copy())
+    cfg["scenarios"][0].update(prob=0.6, growth=dict(epsCagr=0, interimEps=[2] * 4))
+    cfg["scenarios"][0]["valuation"].update(exitCashPerShare=999)
+    ref = a.prepare(cfg, settings | dict(version=2), rows(), day)
+    result = a.audit(ref, cfg, proposal | dict(underwriting=p))
+    fifth = result["underwriting"]["valuation"]["horizons"]["5"]
+    assert result["requiresEvidence"]["shadow.base.cash"]["agent"] == fifth["cases"]["base"]["cash"]
+    assert "shadow.base.operations" in result["requiresEvidence"]
+    assert "shadow.base.eps" not in result["requiresEvidence"]
+    assert not any(key.startswith("scenario.") for key in result["requiresEvidence"])
+    cfg["model"]["preferences"]["horizon"] = 4.0
+    with pytest.raises(ValueError, match="fiscal exit"):
+        a.audit(ref, cfg, proposal)
+    cfg["model"]["preferences"]["fiscalEnds"][0] = "2025-12-24"
+    with pytest.raises(ValueError, match="fiscal ends differ"):
+        a.audit(ref, cfg, proposal)

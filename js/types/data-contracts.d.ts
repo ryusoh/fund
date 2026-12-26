@@ -97,6 +97,7 @@ export interface AnalysisScenario {
     notes?: string | null;
     growth: {
         epsCagr: number;
+        interimEps?: number[];
         epsCagrSigma?: number | null;
         firstYearEps?: number;
         nearTermCagr?: number | null;
@@ -106,6 +107,7 @@ export interface AnalysisScenario {
     };
     valuation: {
         exitPe: number;
+        exitCashPerShare?: number;
         exitPeSigma?: number | null;
         [key: string]: unknown;
     };
@@ -214,6 +216,8 @@ export interface AnalysisTickerPayload {
         };
         preferences: {
             horizon: number;
+            researchHold?: string;
+            fiscalEnds?: string[];
             benchmark: {
                 type: string;
                 value: number;

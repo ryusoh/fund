@@ -1156,6 +1156,27 @@ it('withholds new exposure on stale marks and excludes unregistered outcomes', (
     expect(buildDecisionSnapshot(cfg, dec, metrics).text).not.toContain('Brier ');
 });
 
+it('prices dated exit cash separately from operating EPS and replaces the market credit', () => {
+    const outcome = (eps, exitCashPerShare) =>
+        computeMetrics({
+            market: { price: 30, eps, netCashPerShare: 100 },
+            model: { preferences: { horizon: 4.5, cashHaircut: 0.5 } },
+            scenarios: [
+                {
+                    id: 'base',
+                    prob: 1,
+                    growth: { epsCagr: 0 },
+                    valuation: { exitPe: 12, exitCashPerShare },
+                },
+            ],
+        }).outcomes[0];
+    expect(outcome(1, 5).terminalPrice).toBe(17);
+    expect(outcome(2, 5).terminalPrice).toBe(29);
+    expect(outcome(2, 6).terminalPrice).toBe(30);
+    expect(outcome(2, 0).terminalPrice).toBe(24);
+    expect(outcome(2, NaN).terminalPrice).toBeNull();
+});
+
 test('an event hold without a forecast cannot fall back to ordinary scenarios', () => {
     const refresh = {
         observedAt: '2026-11-20T12:00:00Z',
@@ -1191,10 +1212,60 @@ test('independent refresh deadlines suspend sizing before valuation', () => {
         const cfg = { ...SNAPSHOT_BASE_CONFIGS.GOOG, refresh };
         expect(computeMetrics(cfg).expectedCagr).toEqual(expect.any(Number));
         expect(computeMetrics(cfg).scaledKelly).toBeNull();
+        const held = computeMetrics({ ...cfg, refresh: { ...refresh, eventHold: true } });
+        expect(held.expectedCagr).toBeNull();
+        expect(held.brbKelly).toBeNull();
         clock.mockReturnValue(Date.parse(refresh.valuationUntil));
         expect(computeMetrics(cfg).expectedCagr).toBeNull();
         expect(computeMetrics(cfg).scaledKelly).toBeNull();
     } finally {
         clock.mockRestore();
     }
+});
+
+test('dated operating forecast separates mean hurdle and geometric trigger and enforces hold', () => {
+    const config = {
+        symbol: 'TEST',
+        model: {
+            preferences: {
+                horizon: 4.5,
+                targetCagr: 0.12,
+                overrides: { epsBasis: 'taxedOperating' },
+                researchHold: 'Await collections',
+            },
+        },
+        market: { eps: 1, price: 13.33, marketDataUpdatedAt: '2026-11-20' },
+        risk: { volatility: 0.35 },
+        scenarios: [56.06, 21.45, 0.89].map((exitPe, i) => ({
+            id: ['bull', 'base', 'bear'][i],
+            prob: [0.2, 0.5, 0.3][i],
+            growth: { epsCagr: 0 },
+            valuation: { exitPe },
+        })),
+    };
+    const evaluate = () =>
+        evaluateTickerDecision(config, computeMetrics(config), { nowMs: SNAPSHOT_NOW_MS });
+    const decision = evaluate();
+    expect(decision.zone).toBe('FAIR');
+    expect(decision.nextTrigger?.price).toBeCloseTo(7.54, 2);
+    expect(computeMetrics(config).entryPriceForTarget).toBeCloseTo(13.33, 2);
+    expect(buildDecisionSnapshot(config, decision, computeMetrics(config)).text).toContain(
+        'Await collections'
+    );
+    config.market.price = 7.53;
+    expect(evaluate()).toMatchObject({ zone: 'BUY', targetWeight: null, kellyUnavailable: true });
+    expect(evaluate().verdictLabel).toBe('WATCH · RESEARCH');
+    expect(computeMetrics(config).scaledKelly).toBeGreaterThan(0);
+    const snapshot = buildDecisionSnapshot(config, evaluate(), computeMetrics(config)).text;
+    expect(snapshot).toContain('Mean hurdle $13.33');
+    expect(snapshot).toContain('Review at $7.54');
+    config.market.price = 7.54;
+    expect(evaluate().zone).toBe('FAIR');
+    config.market.price = 7.53;
+    config.market.eps = 2;
+    const doubled = buildDecisionSnapshot(config, evaluate(), computeMetrics(config));
+    expect(doubled.text).toContain('Review at $15.07');
+    config.market.eps = 1;
+    config.model.preferences.researchHold = '';
+    expect(evaluate().verdictCode).toBe('BUY_INITIATE');
 });

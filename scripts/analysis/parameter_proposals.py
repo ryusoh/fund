@@ -100,9 +100,18 @@ def _propose_horizon(
     inputs: dict[str, Any],
     policy: dict[str, Any],
 ) -> dict[str, Any]:
-    current = int(round(float(inputs["horizon"])))
+    current = inputs["horizon"]
     tier = infer_position_tier(config, policy)
     vol = inputs.get("volatility")
+    if _dict(_dict(config, "model"), "preferences").get("fiscalEnds"):
+        return dict(
+            current=current,
+            proposed=current,
+            tier=tier,
+            recommendedBand=None,
+            changed=False,
+            rationale="Preserve dated fiscal exit and cash balance",
+        )
     if tier in ("core_compounder", "broad_etf"):
         band = [7, 10]
         if current < 7:
@@ -434,7 +443,7 @@ def _stability_score(value: Any) -> float | None:
 def _propose_base_stage1(
     base_scen: dict[str, Any],
     eff_eps: float | None,
-    proposed_horizon: int,
+    proposed_horizon: float,
     street: dict[str, Any] | None,
     posteriors: dict[tuple[str, str], dict[str, Any]],
     config: dict[str, Any],
@@ -598,7 +607,7 @@ def _propose_exit_pe_map(
 def _build_scenario_proposals(
     config: dict[str, Any],
     inputs: dict[str, Any],
-    proposed_horizon: int,
+    proposed_horizon: float,
     prob_proposal: dict[str, Any],
     tpeg_eval: dict[str, Any],
     posteriors: dict[tuple[str, str], dict[str, Any]],
@@ -660,6 +669,12 @@ def _build_scenario_proposals(
             sid, scen, eff_eps, float(inputs["horizon"]), scen_near, scen_ny, posteriors
         )
         pe_info = exit_pe_map[sid]
+        if "burnIn" in _dict(scen, "drivers"):
+            # The exit and intervening losses are computed from operating inputs.
+            scen_near, scen_ny = None, None
+            prop_fade = cur_cagr
+            fade_src = scen_stage1_src = "operating_plan"
+            pe_info = dict(pe_info, proposed=pe_info["current"], source=fade_src)
         proposed_list.append(
             {
                 "id": sid,
@@ -686,7 +701,7 @@ def _build_scenario_proposals(
 
 def _apply_proposal_fields(
     config: dict[str, Any],
-    proposed_horizon: int,
+    proposed_horizon: float,
     scenario_proposals: list[dict[str, Any]],
 ) -> bool:
     """Apply proposed horizon and scenario fields in-place; return True if any value changed."""
@@ -731,7 +746,7 @@ def _apply_proposal_fields(
 def _evaluate_counterfactual(
     config: dict[str, Any],
     price: float | None,
-    proposed_horizon: int,
+    proposed_horizon: float,
     scenario_proposals: list[dict[str, Any]],
 ) -> dict[str, Any] | None:
     if price is None or price <= 0 or not scenario_proposals:
@@ -825,12 +840,10 @@ def propose_ticker_parameters(
     posteriors, posterior_conflicts = _collect_posterior_map(config, evidence_path, as_of_date)
     prob_prop = _propose_probabilities(sym, config, configs, risk_policy, evidence_path, as_of_date)
     scenario_props = _build_scenario_proposals(
-        config, inputs, int(horizon_prop["proposed"]), prob_prop, tpeg_eval, posteriors
+        config, inputs, horizon_prop["proposed"], prob_prop, tpeg_eval, posteriors
     )
     current_val = _current_valuation_snapshot(config, inputs, price)
-    proposed_val = _evaluate_counterfactual(
-        config, price, int(horizon_prop["proposed"]), scenario_props
-    )
+    proposed_val = _evaluate_counterfactual(config, price, horizon_prop["proposed"], scenario_props)
 
     stage1_proposed = any(
         p["nearTermCagr"]["proposed"] is not None and p["nearTermCagr"]["current"] is None
@@ -1026,7 +1039,7 @@ def apply_proposal_to_config(
         raise ValueError(f"Expected JSON object in {config_path}")
     changed = _apply_proposal_fields(
         config,
-        int(proposal["horizon"]["proposed"]),
+        proposal["horizon"]["proposed"],
         list(proposal.get("scenarios") or []),
     )
     if changed:

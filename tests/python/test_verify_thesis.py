@@ -1710,6 +1710,63 @@ def test_decision_journal_integrity_checks_duplicates_and_order() -> None:
     assert "duplicate" in res["detail"] and "out-of-order" in res["detail"]
 
 
+def test_reanchor_unincorporated_evidence_and_fractional_horizon_checkpoint() -> None:
+    # 1. Re-anchor scenario edit with new directional evidence missing incorporated_at -> WARN
+    base_cfg = _base_config()
+    curr_cfg = _base_config()
+    curr_cfg["scenarios"][1]["growth"]["epsCagr"] = 0.20
+    curr_cfg["decision_journal"] = [
+        {"date": "2026-12-26", "action": "WATCH", "reanchor": True, "situation": "rebuild"}
+    ]
+    uninc = [
+        {
+            "date": "2026-12-26",
+            "claim": "New order announced",
+            "source_url": "https://example.com/order",
+            "direction": "bullish",
+            "strength": 0.4,
+            "valid_from": "2026-12-26",
+            "valid_to": None,
+        }
+    ]
+    res_warn = {
+        c["gate"]: c
+        for c in verify_thesis.check_scenario_edit_evidence(
+            curr_cfg, uninc, baseline_config=base_cfg, baseline_evidence=[]
+        )
+    }
+    assert res_warn["SCENARIO_EDIT_EVIDENCE"]["status"] == "PASS"
+    assert res_warn["SCENARIO_EVIDENCE_UNINCORPORATED"]["status"] == "WARN"
+
+    # Stamping incorporated_at clears the warning
+    inc = [{**uninc[0], "incorporated_at": "2026-12-26"}]
+    res_clean = {
+        c["gate"]: c
+        for c in verify_thesis.check_scenario_edit_evidence(
+            curr_cfg, inc, baseline_config=base_cfg, baseline_evidence=[]
+        )
+    }
+    assert "SCENARIO_EVIDENCE_UNINCORPORATED" not in res_clean
+
+    # 2. Fractional horizon (4.5y) evaluates first annual checkpoint at t = 0.5y
+    frac_cfg = _base_config(base_cagr=0.44)
+    frac_cfg["scenarios"][0]["growth"]["epsCagr"] = 0.60
+    frac_cfg["model"]["preferences"]["horizon"] = 4.5
+    frac_cfg["market"] = {"eps": 4.0, "price": 100.0}
+    # A full year would give 5.76, outside the 10% tolerance.
+    frac_cfg["predictions"] = [
+        {
+            "id": "checkpoint:TEST:fy2027:base",
+            "probability": 0.85,
+            "modeled_value": 4.80,
+            "resolved": False,
+        }
+    ]
+    assert verify_thesis.check_checkpoint_scenario_parity(frac_cfg)["status"] == "PASS"
+    frac_cfg["predictions"][0]["modeled_value"] = 5.76
+    assert verify_thesis.check_checkpoint_scenario_parity(frac_cfg)["status"] == "WARN"
+
+
 def test_exit_pe_checks_catch_compression_and_expansion_without_spot():
     cfg = _base_config()
     hm = {"peP25": 18.72, "peMedian": 24.82, "peP75": 27.89, "sampleCount": 105}

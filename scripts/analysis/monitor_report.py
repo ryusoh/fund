@@ -262,7 +262,9 @@ def build_universe_rows(
                 "currentWeight": float(report.get("currentWeight") or 0.0),
                 "targetWeight": val.get("recommendedWeight"),
                 "maxWeight": report.get("maxWeight"),
-                "zone": str(val.get("zone") or "N/A"),
+                "zone": (
+                    "RESEARCH HOLD" if val.get("researchHold") else str(val.get("zone") or "N/A")
+                ),
                 "expectedCagr": val.get("expectedCagr"),
                 "geometricCagr": val.get("geometricCagr"),
                 "latestMove": latest_move,
@@ -655,7 +657,7 @@ def _build_single_parameter_row(
     return {
         "symbol": sym,
         "currentWeight": current_weight,
-        "horizon": int(round(horizon)),
+        "horizon": horizon,
         "probs": _format_probs_compact(cfg),
         "basePath": _format_base_path_compact(base_scen, horizon),
         "baseExitPe": metrics.get("baseExitPe"),

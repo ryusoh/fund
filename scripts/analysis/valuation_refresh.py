@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import math
 import re
+from copy import deepcopy
 from datetime import date, datetime
 from pathlib import Path
 from statistics import median
 from typing import Any
 
+from scripts.analysis import burn_in
 from scripts.analysis import valuation_freshness as clocks
 from scripts.analysis import valuation_inference as inference
 from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
@@ -99,25 +101,39 @@ def register(cfg: Row, today: date) -> None:
         )
 
 
+def _burn_in_reference(model: Row, scenario: Row) -> Row:
+    """Rebuild from operating inputs including the shared fleet, cash and fade."""
+    projected = deepcopy(scenario)
+    burn_in.project(model, projected)
+    d = projected["drivers"]
+    return dict(revenueB=d["derivedRevenueB"], eps=d["derivedEps"], aligned=projected == scenario)
+
+
 def _review_drivers(cfg: Row, today: date) -> None:
     state = cfg["refresh"]
     results = state["drivers"] = {}
     for s in cfg["scenarios"]:
         if str(s.get("name", "")).upper().startswith("RETIRED"):
             continue
+        operating = "burnIn" in cfg["model"]
         if (
             set(s) - {"id", "name", "notes", "macroState", "prob", "growth", "valuation", "drivers"}
             or set(s["growth"])
             - {"firstYearEps"}
             - {"nearTermYears", "nearTermCagr", "nearTermCagrSigma", "epsCagr", "epsCagrSigma"}
-            or set(s["valuation"]) - {"exitPe", "exitPeSigma"}
+            - ({"interimEps"} if operating else set())
+            or set(s["valuation"])
+            - {"exitPe", "exitPeSigma"}
+            - ({"exitCashPerShare"} if operating else set())
         ):
             state["issues"].append("unclassified scenario fields")
         d = s.get("drivers")
         if not d:
             continue
         try:
-            result = results[s["id"]] = rebuild(d)
+            result = results[s["id"]] = (
+                _burn_in_reference(cfg["model"], s) if operating else rebuild(d)
+            )
             if result["aligned"] and clocks.recent(d.get("asOf"), today, 120):
                 continue
         except (ValueError, KeyError, TypeError, ArithmeticError):

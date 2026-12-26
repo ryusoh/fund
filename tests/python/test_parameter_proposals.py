@@ -723,3 +723,21 @@ def test_evidence_cutoff_before_later_supersession():
     record = {"date": "2026-01-01", "valid_to": "2026-02-01"}
     assert _visible_evidence(record, date(2026, 1, 3))
     assert not _visible_evidence(record, date(2026, 2, 1))
+
+
+def test_operating_plan_keeps_fiscal_horizon_and_derived_earnings(tmp_path: Path) -> None:
+    cfg = _make_ticker_config("TEST", fy1_eps=8.5)
+    cfg["model"]["preferences"].update(
+        horizon=4.5, fiscalEnds=[f"{year}-06-30" for year in range(2027, 2032)]
+    )
+    for scenario in cfg["scenarios"]:
+        scenario["drivers"] = {"burnIn": {}}
+    proposal = parameter_proposals.propose_ticker_parameters(
+        "TEST", {"TEST": cfg}, {"TEST": 200.0}, analysis_dir=tmp_path, policy={}
+    )
+    assert proposal["horizon"]["proposed"] == 4.5
+    for row in proposal["scenarios"]:
+        assert row["nearTermCagr"]["proposed"] is None
+        for key in ("epsCagr", "exitPe"):
+            assert row[key]["current"] == row[key]["proposed"]
+            assert row[key]["source"] == "operating_plan"
