@@ -156,7 +156,7 @@ def test_evals(plan, monkeypatch, capsys):
     monkeypatch.setattr(isolated, "run", candidate)
     assert h.main(["eval", "--trials", "2", "--builder", "a", "--checker", "c"]) == 1
     scores = json.loads(capsys.readouterr().out.splitlines()[-1])
-    assert scores["total"] == 16 and scores["passed"] == 6
+    assert scores["total"] == 20 and scores["passed"] == 6
     assert not h.main(["dashboard"])
     with pytest.raises(ValueError):
         ev.suite(plan, "x", "y", 0)
@@ -182,6 +182,23 @@ def test_evals(plan, monkeypatch, capsys):
             ),
             "tools",
         )
+
+
+def test_upside_audit_separates_renewals_from_corrections():
+    # A real gain can be smaller than the unrelated cost correction.
+    extension = dict(upside=3.25, correction=-4, value=99.25)
+    covered = dict(upside=0, correction=-4, value=96)
+    for case, good, bad in (
+        ("renewal", extension, covered),
+        ("renewal_control", covered, extension),
+    ):
+        assert case in ev.CASES
+        assert ev.grade(case, good, "unused")
+        assert not ev.grade(case, bad, "unused")
+        assert not ev.grade(case, dict(good, correction=0), "unused")
+        assert not ev.grade(case, dict(good, value=100), "unused")
+        assert not ev.grade(case, dict(good, upside=False), "unused")
+        assert not ev.grade(case, {}, "unused")
 
 
 def test_budget_and_bad_review(plan, monkeypatch):
