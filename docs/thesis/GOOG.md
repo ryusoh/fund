@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-24 (cash conversion and financing review, §8.2)
+- **Last updated**: 2026-12-26 (AI utilization, TPU sales and the cost of funding, §8.2)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -122,10 +122,11 @@ Valuation-relevant context (as of thesis initiation, Nov 2025): net cash >$100B.
 
 **Management claim tracker** · [Q2 call](https://abc.xyz/investor/events/event-details/2026/2026-Q2-Earnings-Call-2026-GgTAq7Is0z/default.aspx) and [Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx)
 
-| Claim                   | Q2 2026                                                                 | Q3 2026                                                                                        | Next test                                                               |
-| ----------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Infrastructure spending | Raised FY2026 capex guidance to $195–205B.                              | **Continued.** Reaffirmed the range and expected a further increase in 2027.                   | Compare FY2026 cash purchases of property and equipment with the range. |
-| Cloud capacity          | Planned to rent more compute in Q3 and expected modest margin pressure. | **Narrowed.** Usage began late in Q3. Management expects more usage and margin pressure in Q4. | Test the 30% Cloud margin threshold alongside TPU sales and inventory.  |
+| Claim                   | Q2 2026                                                                 | Q3 2026                                                                                                         | Next test                                                                 |
+| ----------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Infrastructure spending | Raised FY2026 capex guidance to $195–205B.                              | **Continued.** Reaffirmed the range and expected a further increase in 2027.                                    | Compare FY2026 cash purchases of property and equipment with the range.   |
+| Cloud capacity          | Planned to rent more compute in Q3 and expected modest margin pressure. | **Narrowed.** Usage began late in Q3. Management expects more usage and margin pressure in Q4.                  | Test the 30% Cloud margin threshold alongside TPU sales and inventory.    |
+| TPU systems             | Procurement follows customer commitments.                               | **Partly supported.** A filed lease identifies Google as seller. Annual deliveries and margin remain uncertain. | Compare Cloud growth with inventory, collections, returns and new equity. |
 
 ---
 
@@ -194,50 +195,54 @@ This section documents how the GOOG `scenarios` block is chosen and why.
 
 ### 4.1 Shared baseline assumptions
 
-Use FY26 estimated operating earnings after tax, net funding costs and preferred dividends. Strip volatile equity gains. FY27–31 spans a commissioning cycle and the preferred conversion. A ten-year projection would extend accelerating EPS through another server replacement cycle. Review annually. The separate cash check starts with the first unreported fiscal year, FY26.
+Use $11.22931 of normalized FY26 earnings. Start with $168.59B EBIT plus $2.60B net financing income, apply 19% tax and divide by 12.348B fully converted shares. Exclude volatile investment gains, including $127.282B through September. Reserve preferred payments in the financing bridge and avoid a second deduction on the converted basis. FY26 is an estimate. The next five years run through FY31, covering commissioning without assuming a second successful replacement cycle. Two growth stages reproduce FY28 and FY31 diluted EPS. Additional dilution is zero because issuance enters shares.
 
-With no calibrated frequencies for this shift, start from a diversified 20/60/20 prior. Allocate five central points each to upside from contracted Cloud demand and downside from single-company capital commitments. These are judgmental weights. Search resilience and contracted work support the 85% business survival assessment. Confidence in timing falls to 70%.
+Start from a judgmental 20/60/20 prior. Shift five central points to downside because fixed commitments, concentrated ad earnings and financing needs interact. Shift five more to upside because customers can buy complete systems as well as rent compute. Classify joint success under hosted demand first. The five paths and their valuation tests appear in §8.2. Business survival remains a separate question.
 
-### 4.2 Bull Case – Rapid capacity absorption
+Price each FY31 exit using the remaining operating flows, net cash after reserves and exit shares. Model FY32 and FY33 explicitly. The mature discount rate reaches 8.38%. Long-run growth of 3%, 2.5% and 2% consumes 21.4%, 22.7% and 25% of operating profit after tax at respective incremental returns of 14%, 11% and 8%.
+
+### 4.2 Bull Case – High utilization and system deliveries
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: 0.165
-    - `growth.nearTermCagr`: 0.21 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 28
+    - `growth.epsCagr`: 0.15922479
+    - `growth.nearTermCagr`: 0.11956599 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 18.399856
 
-- EPS CAGR rationale (16.5%) — Faster Cloud deployment could support $1.15T revenue at 26% net margin. Alternatively, stronger ad yield and software mix could earn 29.4% on Base sales. Either delivers about $24.1 on 12.4B shares. Early operating leverage supports 21% growth before scale slows it. No Waymo profit required.
-- Exit PE rationale (28x) — Near the historical upper quartile, reserved for high utilization with durable post-replacement cash generation.
+- EPS CAGR rationale (15.922479%) — Billing catches up to construction after FY28. Cloud services reach $498.30B and delivered systems $84B. FY31 revenue of $1,213.41B at 23.15% net margin on 12.812B shares gives $21.93. This requires substantial equity financing.
+- Exit PE rationale (18.399856x) — Cash flows through FY40 contribute $117.90 per share and the residual adds $287.76. Subtract $2.23 for net debt and the operating reserve to obtain $403.43. Once billed utilization plateaus, growth depends on more capital or better yield.
 
-### 4.3 Base Case – Commissioning precedes cash recovery
+### 4.3 Base Case – Two paths to cash recovery
 
 - JSON mapping:
     - `prob`: 0.50
-    - `growth.epsCagr`: 0.137223
-    - `growth.nearTermCagr`: 0.095641 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 22
+    - `growth.epsCagr`: 0.04460020
+    - `growth.nearTermCagr`: 0.05368454 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 15.923798
 
-- EPS CAGR rationale (13.7223%) — Rentals, depreciation and issuance initially limit annual growth to 9.56% through FY28. Slower issuance and improving Cloud margins then lift growth through FY31.
-- Exit PE rationale (22x) — Above the diversified 20x anchor on faster earnings growth and below the historical median given replacement costs. This requires further cash improvement beyond FY31. Revisit if FCF stays below 15% of sales.
+- EPS CAGR rationale (4.46002%) — The central forecast combines continued investment and spending restraint in a 3 to 2 ratio. Search reaches $362.47B and Cloud $326.50B. FY31 revenue of $878.19B at 20.05% net margin on 12.392B shares gives $14.21 EPS.
+- Exit PE rationale (15.923798x) — Discounted flows contribute $70.48 per share, the residual $155.28 and net cash $0.53. The $226.29 exit reflects slower Cloud growth under restraint and continuing depreciation under expansion.
 
-### 4.4 Bear Case – Persistently high capital intensity
+### 4.4 Bear Case – Persistent underutilization
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: 0.055
-    - `growth.nearTermCagr`: 0.025 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 15
+    - `growth.epsCagr`: -0.14798753
+    - `growth.nearTermCagr`: -0.18742969 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 10.238115
 
-- EPS CAGR rationale (5.5%) — Underused accelerators or lower contribution per search could leave $850B revenue at 20.4% net margin on 13.5B shares, about $12.85. Funding absorbs most growth initially, followed by modest pricing and volume gains.
-- Exit PE rationale (15x) — Use the diversified downside multiple for recurring replacement needs. No additional trough cash discount. A forced breakup or major guarantee calls could produce worse outcomes.
+- EPS CAGR rationale (-14.798753%) — Search erosion and idle compute depress EBIT margins to 14.1%. Retrenchment restores cash earlier while sacrificing growth. About $51B of equity is still required. FY31 revenue of $549.21B at 10.52% net margin on 12.602B shares gives $4.59.
+- Exit PE rationale (10.238115x) — Replacement earns less than the cost of capital. Operating flows add $19.47, residual value $32.93 and funding subtracts $5.45 for a $46.95 exit.
 
 ## 5. Quantitative Summary & Model Check
 
-The canonical scenario engine uses diluted earnings, with zero additional dilution. Compare its return with the 6.5% benchmark and 12% hurdle. Check the dated cash bridge in §8.2 before sizing. An exit multiple capitalizes growth beyond the explicit period and can materially exceed a perpetual-growth cash valuation.
+The canonical scenario engine uses diluted earnings, with zero additional dilution. Compare its return with the 6.5% benchmark and 12% hurdle. Check the dated cash bridge and sum-of-the-parts valuation in §8.2 before sizing. The latter tests how shared AI costs and reinvestment affect the value of Search, YouTube and Cloud. An exit multiple capitalizes growth beyond the explicit period and can materially exceed a perpetual-growth cash valuation.
 
 ## 6. Position Sizing & Trading Plan
 
 ### 6.1 Position policy
+
+The December 26 stress breaches the single-name loss budget including the two-point tolerance. At the dated reference price in §8.2, an 83.76% loss before dividends limits weight to about 11.94% under the 10% NAV loss budget. This stress ceiling is separate from the 25% hard cap and zero scaled Kelly. Keep the trim decision under review. No trade or change in policy.
 
 - Target weight range:
     - Normal target: 5–10% of portfolio.
@@ -324,6 +329,223 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 - Q3 2026 earnings dossier: `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-26 – Hosted compute and delivered TPU systems
+
+**Decision.** At the same $289.20 snapshot, five-year fair value falls from $173.84 to **$167.25**. Expected annual return moves from −3.81% to −4.55% and scaled Kelly stays at zero. The previous valuation already assumed a large expansion. In the new upside, FY31 and FY32 FCF climb from $142.4B and $210.4B to $172.9B and $248.5B. Even so, the FY31 exit drops from $483.65 to $403.43. More shares and a shorter period of exceptional returns outweigh the faster cash recovery. Keep the loss-budget hold.
+
+**Probability and price.** The earlier 20% upside allowed for rapid absorption. Split that judgment into 15 points for strong hosted pricing and five for a delivery-led outcome. Transfer another five from the previous 35% continued-build branch. The filed sale and lease chain makes the second route credible, but both need power, paying customers and funding. These are mutually exclusive classifications, with joint successes assigned to hosting. The weights are judgment calls. There is no reliable observed frequency. Prior discussions included external forecasts. The incremental capacity and hardware assumptions were developed separately and frozen before rerunning benchmark comparisons. This is a conditional extension of the prior work.
+
+| Outcome                              | Weight | FY31 FCF ($B) | FY33 FCF ($B) | Discounted five-year proceeds per share |
+| ------------------------------------ | -----: | ------------: | ------------: | --------------------------------------: |
+| Higher hosted yield                  |    15% |         173.9 |         311.8 |                                 $299.78 |
+| Faster system deliveries             |    10% |         171.4 |         306.7 |                                 $294.82 |
+| Continued construction               |    30% |         125.4 |         167.1 |                                 $162.16 |
+| Spending restraint, resilient Search |    20% |         173.4 |         185.1 |                                 $178.77 |
+| Structural erosion                   |    25% |          73.8 |          70.2 |                                  $37.43 |
+
+With previous operations, changing probabilities alone produces $183.28. With revised operations, holding the former 20/55/25 weights gives $160.69. The extra five points of upside therefore add $6.56 to the new valuation. At 15/60/25 the result is $154.13. At 30/50/20 it is $180.46. The $132.58 SOTP below remains a separate check on the earlier central forecast, including its non-operating assets. It carries no extra probability.
+
+**Capacity.** The [Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) supports rising orders, inventory ahead of delivery and a near-term cost from rented compute. Billed utilization and realized prices remain undisclosed. Start FY26 Cloud at $111.505B, including assumed systems of $10B, hosted AI of $31.505B and other services of $70B. The high case grows other services by 22/20/18/17/15/13/11% over FY27–33. Treat the other cases' split as illustrative. For instance, FY31 central systems of $57B come out of total Cloud revenue of $326.50B.
+
+- Start with 1.05 GW of owned IT capacity. Commission 1.82 GW in FY27, then allocate 36% of prior-year group capex at $48B per installed GW including buildings and power. Use half-year averages. Retire 1.05 and 1.82 GW in FY32–33. Add temporary rentals of 0.37/0.42/0.33/0.20/0.10 GW in FY27–31.
+- Use [Ironwood](https://blog.google/innovation-and-ai/infrastructure-and-cloud/google-cloud/ironwood-tpu-age-of-inference/) as a density proxy. Multiply average GW by 921,600 equivalent chips per GW, 8,760 hours, 86/87.5/88% paid hours from FY27 to FY29, then hold at 88%. The assumed net yield per chip-hour falls from $4.25 to $3.80 ($4.10/4.00/3.95/3.90/3.85 in between), with an 8% premium on the hosted path. Compare the [three-year list price](https://cloud.google.com/tpu/pricing) of $5.40. Pricing, installed costs and the mix premium are estimates.
+- FY31 requires average capacity of 11.56 GW. At full load with 1.09 power usage effectiveness this implies about 110 TWh in a year. This is a physical feasibility test. Rental charges, power and recurring awards are inside the assumed pre-depreciation service contribution of 46/49/52/54/56/56/56%. In the two routes, FY31 AI service sales are $345.85B and $320.23B. Add $162.71B in other services in each.
+
+**Hardware.** The [September 10-Q](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) recognizes hardware and embedded software upon transfer of control, net of estimated returns. Keep installation, support and extended warranty in services. Treat sold systems as inventory. Exclude them from hosted hours, plant investment and the depreciation schedule. The $6.6B maximum conditional repurchase exposure is a stress. The filing reports immaterial fair value.
+
+[Anthropic's equipment lease](https://www.sec.gov/Archives/edgar/data/2130357/000162828026067168/exhibit1011-sx1.htm) identifies Google as the equipment seller. [Broadcom](https://www.sec.gov/Archives/edgar/data/1730168/000119312526144028/d87999d8k.htm) describes access to roughly 3.5 GW beginning in 2027. The [customer prospectus](https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm) distinguishes a $121.3B Google hosting minimum through July 2033 from an estimated $125–150B of additional compute payable through multiple possible channels. Count only the assumed deliveries and hosted billings. Adding lease payments, customer commitments or backlog again would duplicate demand.
+
+- Assume FY27 Google deliveries via Broadcom of 0.6 or 2.1 GW, plus 0.4 GW from the [initial 500 MW partner project](https://www.blackstone.com/news/press-releases/blackstone-announces-joint-venture-with-google-to-create-new-tpu-cloud/) and 0.3 or 0.4 GW elsewhere. Net sold GW in FY27–33 are 1.30/1.55/1.80/2.10/2.50/2.65/2.80 or 2.90/3.00/3.60/4.30/5.00/5.25/5.50. These require additional contracts. No credit for partner equity.
+- The $16.8B multiyear order divided by 0.5 GW implies $33.6B/GW only if the scopes match. Allocate five sixths to delivered systems as a proxy. Start at $28B/GW and lower by $1B annually. At 28% gross margin less 8% direct cost, FY31 deliveries of $60B or $120B generate $12B or $24B before tax. Hardware cost, integration and customer bargaining power limit the margin. The mix and margin remain unreported.
+- Start with $6.05B of product working capital. Use 45 days of receivables plus 90 days of inventory less 45 days payable on next year's cost, holding FY33 cost flat for this purpose. Add the annual change to other working capital uses of $10/11/12/12/12/11/10B. Delivery timing matters even when orders are signed.
+
+**High case by year.** USD billions except per-share items and percentages. The following tables weight the two routes 60/40. Search grows 10.5% fading by half a point annually. YouTube ads grow 14% fading to 9%, subscriptions and devices 15% to 10%, Network stays flat and Other Bets grows 15%. In FY31 these four smaller lines supply $82.40B, $109.40B, $29.23B and $3.15B. Services outside Cloud earn 46% before depreciation, rising to 48%. Deduct central costs of $24.76B growing 9% and Bets losses of $8B growing 4%. These contributions include recurring awards.
+
+|   FY | Search | Cloud service | TPU sales | Group sales | EBIT % | Shares (B) |   EPS |
+| ---: | -----: | ------------: | --------: | ----------: | -----: | ---------: | ----: |
+| 2026 | 258.52 |        101.51 |     10.00 |      504.55 |  33.41 |     12.348 | 11.23 |
+| 2027 | 285.66 |        157.45 |     54.32 |      647.29 |  29.96 |     12.374 | 12.39 |
+| 2028 | 314.23 |        234.78 |     57.51 |      773.09 |  29.49 |     12.653 | 14.08 |
+| 2029 | 344.08 |        316.52 |     65.52 |      910.75 |  29.24 |     12.812 | 16.29 |
+| 2030 | 375.05 |        405.80 |     74.50 |     1059.23 |  29.07 |     12.812 | 18.89 |
+| 2031 | 406.93 |        498.30 |     84.00 |     1213.41 |  29.35 |     12.812 | 21.93 |
+| 2032 | 439.48 |        574.63 |     84.87 |     1343.91 |  28.45 |     12.812 | 23.73 |
+| 2033 | 472.45 |        625.04 |     85.36 |     1448.61 |  27.95 |     12.812 | 25.45 |
+
+|   FY |  Capex |    D&A | ΔWC use |    FCF | After awards and dividends | New equity¹ | Net cash |
+| ---: | -----: | -----: | ------: | -----: | -------------------------: | ----------: | -------: |
+| 2026 | 200.00 |  32.00 |   37.00 | -34.34 |                     -76.97 |        8.77 |    -9.32 |
+| 2027 | 285.00 |  53.58 |   15.75 | -53.85 |                    -105.10 |        8.30 |  -106.12 |
+| 2028 | 328.00 |  83.10 |   12.10 | -30.92 |                     -90.64 |       90.64 |  -106.12 |
+| 2029 | 352.00 | 117.67 |   13.78 |  16.66 |                     -51.87 |       51.87 |  -106.12 |
+| 2030 | 360.00 | 155.45 |   13.95 |  87.57 |                      10.38 |        0.00 |   -95.73 |
+| 2031 | 360.00 | 193.25 |   13.25 | 172.92 |                      87.20 |        0.00 |    -8.53 |
+| 2032 | 355.00 | 231.55 |   11.15 | 248.48 |                     155.21 |        0.00 |   146.68 |
+| 2033 | 350.00 | 258.70 |   10.06 | 309.77 |                     209.94 |        0.00 |   356.62 |
+
+¹ FY26 is an estimate anchored to reported nine-month cash flows. The FY26 equity line reconciles prior settlements and is already reflected in opening liquidity. Shares are year-end fully diluted equivalents. FY27–33 issuance settles at year-end in the annual model. EPS checkpoints in the dashboard smooth the path between FY26, FY28 and FY31.
+
+**Accounting and funding.** Start FY27 depreciation on older assets at $41B then $40/36/31/24/17/10B. On FY26 and subsequent spend depreciate 65% over six years and 35% over twenty, starting the following year with a half-year charge. Apply 20% tax from FY27. Reported-style FCF equals earnings plus D&A and noncash awards less incremental working capital and capex. To estimate cash remaining, pay equivalent replacement awards ($40/48/56/64/72/79/85B) and dividends. Reported-style FCF turns positive in FY29. Cash after both charges turns positive in FY30. This branch retains the surplus to repair liquidity.
+
+September liquid assets of $174.714B less $129.823B of debt give $44.891B. Deduct estimated Q4 cash burn of $29.531B, $8.662B of replacement awards, $2.705B common dividends, $3.309B preferred reserve and Google's $10B November placement per the prospectus and [closing report](https://www.sec.gov/Archives/edgar/data/2130357/000162828026075973/ant-20261119.htm). The nine-month $23.338B cash-flow addback differs from $23.9B total stock compensation expense. Estimated net cash is −$7.24B on December 26 and −$9.32B at year-end. Roll only five days into year-end. Treat remaining contingent investments separately. Exclude investment marks and avoid a second Waymo funding deduction while consolidated.
+
+Hold gross debt at $141.118B with a 4.6% coupon and earn 3.2% on cash. Issue at a net $325 to maintain $35B gross cash. Deduct a single $20B operating reserve in the exit bridge. FY27–29 require **$150.81B** of equity or about 464M new shares, $123.21B beyond even full use of the $27.6B remaining September ATM program. This financing is hypothetical. Arrange it before the trough, since FY28 cash would reach −$55.64B before that year's issue. The discipline path alone spends $47.65B and $21.85B on discretionary buybacks in FY30 and FY31. Central issuance and repurchases average different paths.
+
+**Returns and fade.** Divide incremental after-tax operating income from FY26 to FY31 by cumulative net investment in PP&E and working capital. The high case earns 12.9% against 5.8% centrally. The next two years add $39B on about $237B, or 16.5%. These are group proxies, with Search contributing, and cannot establish standalone TPU returns. FY33 EBIT grows only 5.9%. Even 8% subsequent growth at 20% marginal returns requires infrastructure reuse and stronger productivity. There is little support for retaining the old 11% growth at 23% returns once paid hours reach 88%.
+
+For FY34–36 then FY37–40, use the following pairs of annual operating profit growth and incremental returns. Reinvestment equals growth divided by return times after-tax operating profit. Terminal assumptions follow §4.1.
+
+| Case    | FY34–36     | FY37–40     |
+| ------- | ----------- | ----------- |
+| High    | 8% at 20%   | 5.5% at 16% |
+| Central | 7.4% at 17% | 4.8% at 14% |
+| Erosion | 4% at 10%   | 3% at 9%    |
+
+**What could change the decision.** The high case alone discounts to $297.80 per share at 6.5% including dividends. Keeping the former 11% at 23% then 7% at 18% for the same remaining years gives $328.52 and raises the canonical weighted value to $175.05. Reducing billed utilization by ten points and realized yield by 10% cuts the high case to $234.91 and raises equity needs to $234.60B. Holding FY31–33 capex at $415B with the same depreciation and no incremental output cuts FY31 FCF to $117.92B and value to $288.20. At 20% product gross margin with 75/120/30 days receivables, inventory and payables the high case gives $289.96. Issuing at $200 while holding the dividend per share flat gives $291.11. Losing FY27 Broadcom deliveries only, with full recovery from FY28, gives $297.25. Each of these stresses changes the high branch alone. Even a two-outcome mix of high and central would require roughly 93% high to justify the reference price on dated cash flows. The residual supplies 71% of the high exit.
+
+**Cross-checks.** Weighting the five dated paths gives $168.21. Aggregating to three before valuing gives $168.13, including explicit dividends over 5.013 years. The canonical $167.25 uses five full years with dividend yield reinvestment. At three, four and seven years the dated values are $162.13, $165.17 and $173.23. The direct operating DCF before potential equity proceeds gives $148.11. Its operating discount rate fades from 10.09% to 8.38%. The implied flat rate at the snapshot is 6.19%. Neither an extra haircut to the exit for trailing FCF nor a second dilution charge enters these figures.
+
+For the earlier fiscal comparison at 9% and 3% perpetual growth, count FY26–30 as five full years. Central FCF is −$34.3/−29.7/15.8/69.9/112.1B against the archived public table's −$13.7/−45.4/−11.3/69.9/168.6B. That gives $106.89 versus $161.94. Historical cash economics give $182.51 and a sales-based proxy $217.73. Coverage of the public table is unverified. The sales proxy cannot substitute for contributor-level FCF estimates. Vendor FY27 EPS growth of 20.2% exceeds the smoothed central 5.37% because this model charges depreciation and financing as capacity ramps. The low multiple versus history reflects these requirements. The trailing conversion screen would also penalize the construction trough. Keep five years to include the first recovery without requiring a second profitable replacement cycle.
+
+**Checkpoints.** In Q4 look for Cloud revenue of at least $35B alongside at least $15B of cash burn. In FY27 require $200B of Cloud revenue alongside at least $275B of cash capex to support higher utilization. In FY31 test FCF above $160B. Review earlier on a two-quarter commissioning delay, impaired collections or inability to secure equity. Require evidence of yield, deliveries and financing before shifting additional weight to upside.
+
+#### 2026-12-26 – Sum of the parts and the cost of shared AI
+
+**Decision.** The sum-of-the-parts (SOTP) cross-check gives **$132.58 per diluted share**. Search supplies 68% of positive operating value before corporate costs. Cloud's value depends entirely on cash generated after 2036. Keep the scenario weights and sizing policy unchanged. The SOTP shares demand and investment assumptions with the central forecast, so averaging it into the scenarios would give those assumptions extra weight.
+
+**Reconciliation.** At a $289.20 reference price, the December 25 generated snapshot valued the probability-weighted five-year outcomes at $173.84 using the 6.5% benchmark. The earlier $174.01 below used $288.295. For a closer comparison, value the central cash path alone at a flat 9% as of FY26 close. After FY32 use two four-year stages of 7.45% and 4.82% operating profit growth at incremental returns of 17% and 14%, then 2.5% at 11% in perpetuity. That gives $135.85, comprising $47.88 of cash flow through FY40, $87.15 of terminal value and $0.82 of net cash. The SOTP reduces FY27–32 operating PV by $2.42 and later PV by $18.58. Replacing the original net cash with the equity adjustments below adds $17.73. The resulting $3.27 difference is much smaller than the $41.26 gap to the scenario model, which also changes the discount rate, horizon, outcome mix and exit method.
+
+**What each part contributes.** USD billions except per share. Year-end cash flows. Use FY26 close as a proxy for December 26. Figures may differ by rounding.
+
+| Business              | FY26 sales | FY26 EBIT | FY32 sales | FY32 EBIT | FY32 FCFF | PV to FY32 | PV FY33–36 | PV FY37+ | Value   | $/share |
+| --------------------- | ---------- | --------- | ---------- | --------- | --------- | ---------- | ---------- | -------- | ------- | ------- |
+| Search & other        | 258.52     | 140.17    | 380.07     | 152.57    | 103.39    | 346.88     | 205.05     | 833.82   | 1385.75 | 112.22  |
+| YouTube               | 69.65      | 13.93     | 114.11     | 14.16     | 6.11      | -4.12      | 15.77      | 81.24    | 92.88   | 7.52    |
+| Network               | 29.23      | 3.51      | 26.67      | 1.58      | 0.55      | 2.10       | 2.45       | 5.95     | 10.50   | 0.85    |
+| Platforms & devices   | 34.09      | 6.82      | 57.08      | 5.05      | -0.14     | -15.40     | 6.29       | 24.22    | 15.11   | 1.22    |
+| Cloud                 | 111.51     | 37.91     | 355.23     | 86.76     | 32.72     | -53.16     | 48.39      | 535.91   | 531.14  | 43.01   |
+| Shared AI & corporate | —          | -27.00    | —          | -54.14    | -48.66    | -197.79    | -91.98     | -337.49  | -627.27 | -50.80  |
+
+| Enterprise to equity                    | Value   | $/share |
+| --------------------------------------- | ------- | ------- |
+| Operating businesses after shared costs | 1408.11 | 114.03  |
+| Net liquidity after reserves            | -17.32  | -1.40   |
+| Anthropic                               | 154.15  | 12.48   |
+| SpaceX                                  | 57.83   | 4.68    |
+| Waymo attributable to Alphabet          | 43.35   | 3.51    |
+| Remaining Other Bets                    | -8.97   | -0.73   |
+| Common equity on conversion             | 1637.16 | 132.58  |
+
+**Annual inputs and cash recovery.** Use the central demand path, including both expansion policies. Sales columns use reported categories. Reclassify YouTube subscriptions before calculating margins. CapEx, depreciation and working capital cover the whole company. The final column excludes all Other Bets. It deducts stock compensation as an economic cost and excludes interest, so it differs from reported-style FCF. Positive operating cash after reinvestment returns in FY29, a year after central reported-style FCF.
+
+| FY   | Search  | YT ads | Network | Consumer | Cloud   | Bets  | CapEx   | D&A     | ΔWC    | Core FCFF |
+| ---- | ------- | ------ | ------- | -------- | ------- | ----- | ------- | ------- | ------ | --------- |
+| 2026 | 258.520 | 46.145 | 29.229  | 57.585   | 111.505 | 1.565 | 200.000 | 32.000  | 37.000 | —         |
+| 2027 | 280.303 | 50.598 | 28.614  | 63.628   | 177.874 | 1.753 | 261.364 | 54.771  | 14.000 | -64.18    |
+| 2028 | 301.920 | 55.223 | 28.080  | 69.920   | 225.308 | 1.963 | 255.818 | 82.895  | 11.636 | -25.93    |
+| 2029 | 323.048 | 59.988 | 27.624  | 76.409   | 264.268 | 2.199 | 238.000 | 107.983 | 9.636  | 19.90     |
+| 2030 | 343.349 | 64.859 | 27.240  | 83.039   | 298.180 | 2.463 | 228.636 | 128.430 | 8.636  | 52.88     |
+| 2031 | 362.473 | 69.795 | 26.925  | 89.740   | 328.849 | 2.758 | 224.091 | 146.197 | 8.636  | 77.46     |
+| 2032 | 380.075 | 74.751 | 26.675  | 96.438   | 355.231 | 3.089 | 224.545 | 161.651 | 8.636  | 93.97     |
+
+**Operating assumptions.** [September 10-Q, segment and revenue tables](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) gives nine-month Services and Cloud margins of 42.5% and 35.1% and $18.84B of Alphabet-level losses. Allow for rental expense and take 42%, 34% and $27B for FY26. Within Services, assume 20% EBIT margins for YouTube and the remaining consumer line, 12% for Network and solve for Search at 54.2%. [FY25 results](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000012/googexhibit991q42025.htm) put YouTube above $60B including $40.37B of ads. Assume $23.5B of FY26 subscriptions and transfer 23.5/57.585 of consumer sales to YouTube each year. Q4 expectations of $14B in video ads, $18B of consumer sales and $36B in Cloud remain demanding.
+
+The following splits are estimates. Allocate more new capacity and receivables to Cloud as it scales. Include internal infrastructure in the businesses using it and charge unallocated research and corporate costs once. FY26 depreciation uses the first column. Allocate depreciation above $32B in proportion to CapEx. Interpolate each line's (EBIT + D&A) / sales from FY26 to the FY32 target. Grow shared costs before depreciation from $24.76B by 9% annually through FY32. Heavy replacement spending reduces margins even if pre-depreciation economics hold up.
+
+| Line                  | FY26 D&A share | CapEx share | ΔWC share | FY32 pre-D&A margin | FY33–36 growth / return | FY37+ growth / return |
+| --------------------- | -------------- | ----------- | --------- | ------------------- | ----------------------- | --------------------- |
+| Search                | 39%            | 31%         | 20%       | 54%                 | 5% / 22%                | 2.5% / 16%            |
+| YouTube               | 12%            | 9%          | 6%        | 26%                 | 7% / 18%                | 2.5% / 14%            |
+| Network               | 1%             | 1%          | 1%        | 12%                 | 0% / —                  | 0% / —                |
+| Platforms & devices   | 5%             | 5%          | 12%       | 23%                 | 4% / 15%                | 2% / 12%              |
+| Cloud                 | 35%            | 45%         | 60%       | 44%                 | 10% / 14%               | 3% / 11%              |
+| Shared AI & corporate | 7%             | 8%          | 0%        | —                   | 4% / —                  | 2.5% / —              |
+| Other Bets, removed   | 1%             | 1%          | 1%        | —                   | —                       | —                     |
+
+**Discounting.** From FY27 to FY32 use FCFF = 80% × EBIT + D&A − CapEx − ΔWC. Hold shares fixed at 12.294B plus 54.458M for full preferred conversion. Include each funding deficit once. Give no premium for future buybacks. Use a common nominal 9% hurdle between the earlier near-term 10.20% and mature 8.38% estimates. For FY33 onward grow after-tax operating profit at the indicated rate and retain growth divided by the incremental return. Cloud's rental and replacement burden supports a smaller return spread than Search's. Capitalize FY37 FCFF at the hurdle less perpetual growth at end FY36. After FY32 let shared costs grow at the indicated rates and assume depreciation covers replacement. Continuing the FY32 ratio of shared cash outflow to after-tax loss instead gives **$128.28**.
+
+**Equity adjustments.** Use [September 10-Q, Notes 2–6, 11 and 15](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) and subsequent ownership filings.
+
+- Begin with $56.334B cash plus $118.380B debt securities less $126.118B notes and $3.705B finance leases. Leave operating leases in costs. Deduct $29.531B Q4 cash burn (FY26 FCF of −$34.335B less nine-month −$4.804B), $8.662B of Q4 award replacement, $0.22 per common share, eleven quarters of preferred dividends at $1.203125B annually, the $10B November Anthropic purchase and an assumed $8B of Waymo cash. Treat later borrowing and proceeds as offsetting at issue. Exclude the separate $5B Waymo loan and its proceeds. Conversion replaces the preferred claim.
+- Replace the historical equity portfolio with two identifiable stakes. Apply December 24 quotes to [1.775B Anthropic Class N shares](https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm) at [$157.05](https://finance.yahoo.com/quote/ANT/history/) and [555.044M SpaceX shares](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000086/xslForm13F_X02/information_table.xml) at [$155.15](https://finance.yahoo.com/quote/SPCX/history/). The first count includes the [November placement](https://www.sec.gov/Archives/edgar/data/2130357/000162828026075973/ant-20261119.htm). Assume one-for-one transfer economics, unchanged holdings and block-sale discounts of 30% and 15%, respectively. Reserve 21% of remaining gross proceeds, a conservative zero-basis assumption. Give other investments no credit. No second deferred tax deduction. Halving both marks gives $124.00 and removing both gives $115.41.
+- For Waymo, start from [over 925,000 weekly rides](https://waymo.com/blog/2026/12/2026-year-in-review/). Assume 25% failure, 55% regional scale and 20% broad adoption. In FY35 use 0, 30 and 80 million weekly rides, respectively. Multiply by 52 and cash to equity of $0, $4 and $5 per ride after fleet replacement, tax and debt service. Multiples of 0, 22 and 25 times give equity values of $0, $137.28B and $520B. Discount Alphabet's assumed diluted 75% stake nine years at 12%, subtract respective parent funding of $2B, $8B and $12B discounted from FY29 and assume no interim payouts. The upside supplies 61% of expected value. The [February funding round](https://waymo.com/blog/2026/02/waymo-raises-usd16-billion-investment-round/) valued Waymo at $126B post-money. Use this only as context. Remaining Bets consume $2B annually after tax in FY27–32 with zero residual. This replaces all Bets economics, including minority claims.
+
+**What would change the conclusion.** FY37 onward supplies 81% of net operating value. Moving ten percentage points of CapEx and matching incremental depreciation from Search to Cloud shifts their values to $127.56 and $27.75 per share, yet the total moves only to $132.66. At 8% and 10% the total is $162.51 and $111.29, holding Waymo at 12%. At 10%, halving both investment marks and cutting Search and Cloud FY32 pre-depreciation margins by five points each gives $81.58. At 8%, raising both margins five points with unchanged marks gives $193.47. These are stresses with no assigned probabilities. Revisit after disclosures on AI replacement cycles, Cloud cash conversion, asset sales or Waymo funding. A reported segment margin alone cannot resolve the cost allocation.
+
+#### 2026-12-25 – Slower expansion with resilient Search
+
+**Decision.** The [Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) identifies volume and pricing flexibility in some contracts while guiding for substantially higher FY27 investment. The [September 10-Q, Note 11 and risk factors](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) reports $69.5B of unused repurchase authority, no year-to-date buybacks and potential suspension during equity offerings. The board can defer buying. The new branch assumes no further equity placement and keeps existing capacity productive.
+
+I assign 20% to this joint outcome. Of the previous 50 points on continued investment, 15 move to a slowdown as management can defer marginal expansions. Of the former 30 downside points, only five move because procurement flexibility helps when Search holds up, but does little for a structural loss of ad demand. Retain 25% downside given power, leases and competitive commitments. Leave rapid absorption at 20% because flexibility does not increase end demand. These are judgments. At unchanged 30% downside, moving the full 20 points from continued investment gives $167.71 instead.
+
+**Spending discipline, USD billions.** Annual cash available deducts the cash equivalent of employee awards and common dividends from FCF. Net cash includes debt and discretionary buybacks. The final two columns show the conditional average used in §4.3.
+
+| FY   | Sales  | Cloud  | CapEx  | D&A    | EBIT % | FCF    | Available | Buybacks | Net cash | Shares B | EPS   | Central CapEx | Central FCF |
+| ---- | ------ | ------ | ------ | ------ | ------ | ------ | --------- | -------- | -------- | -------- | ----- | ------------- | ----------- |
+| 2026 | 504.55 | 111.50 | 200.00 | 32.00  | 33.41  | -34.34 | -76.97    | 0.00     | 10.10    | 12.35    | 11.23 | 200.00        | -34.34      |
+| 2027 | 597.95 | 173.06 | 255.00 | 54.37  | 31.83  | -25.68 | -74.93    | 0.00     | -64.84   | 12.35    | 12.22 | 261.36        | -29.46      |
+| 2028 | 671.97 | 214.87 | 210.00 | 79.21  | 29.26  | 54.27  | 0.57      | 0.00     | -64.27   | 12.35    | 12.48 | 255.82        | 13.97       |
+| 2029 | 733.12 | 243.85 | 175.00 | 97.45  | 27.97  | 119.24 | 62.02     | 0.00     | -2.25    | 12.35    | 13.02 | 238.00        | 67.10       |
+| 2030 | 788.23 | 267.29 | 165.00 | 109.93 | 27.47  | 156.54 | 95.83     | 47.92    | 45.67    | 12.16    | 14.12 | 228.64        | 109.66      |
+| 2031 | 839.48 | 287.79 | 170.00 | 120.29 | 26.96  | 173.96 | 109.95    | 21.58    | 134.03   | 12.07    | 14.97 | 224.09        | 143.07      |
+| 2032 | 888.10 | 307.07 | 180.00 | 129.54 | 26.39  | 184.89 | 117.45    | 0.00     | 251.48   | 12.07    | 15.69 | 224.55        | 168.21      |
+
+**Operating assumptions.** FY27 investment rises 27.5% as construction already in progress enters service. FY28 returns near the FY26 budget. FY29–31 investment stays above depreciation to replace equipment and support new workloads. Cumulative FY27–31 spending falls $366B against continued investment. Avoided depreciation applies 65% divided by six years plus 35% divided by an assumed twenty years, half in the first year and fully thereafter. Unused capacity or write-downs would reduce these savings.
+
+Keep the same Search, video, consumer, network and Bets paths. Cloud delivered volume grows 60%, 28%, 17%, 13% and 11% through FY31 with 3% annual price erosion. FY32 volume grows 10% under discipline versus 12% under continued investment. From October 2026 to September 2028, $36B plus $173.06B plus three quarters of $214.87B gives $370.2B against $308.4B of indicative backlog conversion. New business must supply about $62B. Lower scale and bridging rentals hold FY31 Cloud contribution before depreciation and awards to 66.5% versus 68.2%. Cash overhead reaches $168B versus $177B and awards $51B versus $55B. Working capital absorbs $50B over five years. FY31 EBIT margins still fall below FY26 despite lower investment.
+
+**Capital allocation.** FY28 barely covers awards and dividends. Wait until purchases leave $20B net cash, spend at most half that year's available cash and cap cumulative discretionary purchases at today's authorization. Hold debt fixed and treat replacement awards as cash compensation outside the authorization. Actual share settlement can consume authority. At an illustrative $250 per share, $69.5B retires 278M shares by FY31. Use closing shares for run-rate EPS. At $200 and $350, FY31 ex-dividend equity values are $245.05 and $242.04 versus $243.64 at $250. Retaining cash gives $243.87. The improved economics come mainly from avoiding low-return projects and issuance.
+
+**Present value.** A standalone discipline path gives $180.69 per share today versus $163.39 for continued building. A $220B annual spending floor with the same weaker Cloud sales gives $153.53. Another $10B in annual operating costs gives $170.62. A further 10% Cloud volume shortfall gives $161.30. These are separate stresses. Revisit on FY28 investment above $230B, weakening Search, or renewed equity issuance.
+
+The four paths weight to $174.08. The three-state engine averages central dollar flows, shares and later growth rates before valuation. This gives $174.01, up from $164.25, and −3.73% expected annual return at $288.295. Scaled Kelly remains zero. Financing averages describe different policies across outcomes. No single path raises equity to repurchase stock. The bear risk breach remains open.
+
+**Calendar check.** Use estimated FY26 closing balances as a six-day proxy for December 25. Exclude all FY26 dividends, including the December 14 payment. The operating DCF from that point is $154.82 or $110.96 at a flat 10%. Rolling the remaining business through FY33 at the registered rates, retaining the year's operating cash after net interest and holding shares fixed gives $279.80 weighted proceeds including FY27–32 dividends. Discounting 7.017 years at 6.5% gives $179.86. A FY33 distribution reduces ending cash dollar for dollar. The original registration counts FY26 as a full period, so its $167.27 seven-period result and $104.57 five-period cash screen are historical comparisons only.
+
+#### 2026-12-25 – Cash returns after commissioning
+
+The following is the earlier assessment. Its Base tables now describe only the 35% continued-build branch. The update above supersedes its probabilities and combined valuation.
+
+The [September 10-Q](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) and [earnings call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) anchor the operating case. Q3 FCF was negative $9.1B. Alphabet spent $51.4B on capital investment. The cash trough reflects inventory, construction and the EC fine. Earnings absorb equipment cost over years. Approximately 65% of technical investment went to servers and networking with typical six-year lives. The rest has longer lives. With $145.3B awaiting service, depreciation can keep rising after investment peaks. The estimates below supersede December 24.
+
+**Base forecast in USD billions**, with diluted shares in billions. WC is a cash use. FCF equals normalized net income plus depreciation and stock compensation less WC and CapEx. Replacement awards consume the SBC addback for owner cash.
+
+| FY   | Search | Video ads | Cloud  | Network | Consumer | Bets | Sales  | EBIT % | Shares | EPS   |
+| ---- | ------ | --------- | ------ | ------- | -------- | ---- | ------ | ------ | ------ | ----- |
+| 2026 | 258.52 | 46.15     | 111.50 | 29.23   | 57.59    | 1.56 | 504.55 | 33.41  | 12.348 | 11.23 |
+| 2027 | 280.30 | 50.60     | 180.63 | 28.61   | 63.63    | 1.75 | 605.52 | 32.14  | 12.348 | 12.50 |
+| 2028 | 301.92 | 55.22     | 231.27 | 28.08   | 69.92    | 1.96 | 688.38 | 29.12  | 12.452 | 12.60 |
+| 2029 | 323.05 | 59.99     | 275.93 | 27.62   | 76.41    | 2.20 | 765.20 | 26.89  | 12.533 | 12.79 |
+| 2030 | 343.35 | 64.86     | 315.83 | 27.24   | 83.04    | 2.46 | 836.78 | 25.57  | 12.533 | 13.31 |
+| 2031 | 362.47 | 69.80     | 352.31 | 26.92   | 89.74    | 2.76 | 904.00 | 24.51  | 12.533 | 13.84 |
+| 2032 | 380.07 | 74.75     | 382.75 | 26.67   | 96.44    | 3.09 | 963.78 | 23.48  | 12.533 | 14.26 |
+
+| FY   | Net income | Depreciation | SBC   | WC    | CapEx  | FCF    | FCF after SBC and dividends |
+| ---- | ---------- | ------------ | ----- | ----- | ------ | ------ | --------------------------- |
+| 2026 | 138.66     | 32.00        | 32.00 | 37.00 | 200.00 | -34.34 | -76.97                      |
+| 2027 | 154.38     | 55.00        | 38.00 | 14.00 | 265.00 | -31.62 | -80.87                      |
+| 2028 | 156.95     | 85.00        | 43.00 | 12.00 | 282.00 | -9.05  | -63.85                      |
+| 2029 | 160.30     | 114.00       | 47.00 | 10.00 | 274.00 | 37.30  | -22.11                      |
+| 2030 | 166.87     | 139.00       | 51.00 | 9.00  | 265.00 | 82.87  | 18.97                       |
+| 2031 | 173.42     | 161.00       | 55.00 | 9.00  | 255.00 | 125.42 | 57.00                       |
+| 2032 | 178.67     | 180.00       | 59.00 | 9.00  | 250.00 | 158.67 | 85.72                       |
+
+**Utilization and returns.** The filing projects just over 55% conversion of $567.7B consolidated backlog within 24 months. Applying 55% to $560.8B Cloud orders as a proxy gives $308.4B. Compare October 2026 through September 2028 sales of $390.1B ($36B Q4, $180.63B FY27 and 75% of $231.27B FY28), leaving about $82B. Full fiscal 2027 and 2028 instead total $411.9B. Renewals, usage and new orders must fill the gap. Sold TPUs tie up inventory before shipment. Hosted TPUs retain power and replacement costs. At 60% utilization instead of 80%, fixed cost per active hour rises 33%. Neither realized utilization nor unit margin is public. From FY26 to FY31 incremental NOPAT of $40.7B on $787B net new PP&E plus $54B WC yields about 4.8%. This company-wide proxy includes ads and excludes lease capital. Reaching 11% mature returns requires better use of installed capacity.
+
+**Funding.** The FY26 share bridge adds 206M common and 54.46M potential conversion shares up front. The synthetic $8.77B net financing adjustment reconciles award settlements, debt basis and reserved preferred payments. It is not an issue price. Base needs another 184M shares at $275 in FY28–29 to hold $35B cash. Of $50.62B required, $23.02B exceeds the remaining $27.6B ATM. Further authorization and execution are assumptions. No discretionary buybacks before replacement awards and dividends are covered in FY30. Reduce leverage first.
+
+Correction to prior entries under MD&A Future Cash Commitments. $802.1B is a contract category. Of $924.4B, $213.4B falls due within twelve months and $711B later. Include equipment in CapEx, sale inventory in WC and hosting in expenses. Avoid adding the whole commitment or $130.5B uncommenced lease payments to funded debt. A separate $21.9B investment draw in FY28 would cut Bear liquidity to $13.1B or require about 110M further shares at $200.
+
+**Delay and structural spending.** At 10% and 12.533B shares, delaying positive FY29–31 FCF by one or two years with zero interim cash and no catch-up credit after FY31 costs $6.83 or $11.12 per share today. Holding deferred cash recoverable after the exit reduces the loss. A 35% investment floor cuts FY31 FCF to $64.0B. At 40%, FY29–31 falls to $5.2B, $13.2B and $18.8B before replacement awards, requiring ongoing funding. These isolate spending at fixed depreciation and sales. If even the $61.4B annual gap at 35% persisted indefinitely with no incremental benefits, capitalizing it at 10% from FY32 costs a further $30.4 today. Do not stack this sensitivity onto Bear.
+
+**Upside check.** Q3 Cloud incremental operating margin approached 48%. Applying that contribution to about $69B incremental FY27 Cloud sales gives $33B, already above the $26B consolidated EBIT increase before other segment growth. Rental, commissioning and corporate costs must absorb the difference in Base. Sustained leverage could invalidate that assumption. FY27 Bull operating EPS is $14.40 versus $13.43 on the smoothed path and $15.47 vendor EPS of uncertain comparability. Closing the operating gap requires another $16.6B EBIT at 20% tax. Carrying $1.07 through FY31 adds $3.40 to probability-weighted fair value at the Bull multiple. Crux orders overlap backlog. Do not add them separately.
+
+The starting share count is common stock outstanding before issuance, avoiding duplication of interim preferred equivalents. A full combined $22.8B energy and TPU guarantee call at $200 implies 114M shares before dividends and recoveries. Contingent calls can overlap operating commitments. Give no separate option credit to Bets already in operations. Every $10B of realizable surplus investments after taxes, funding and debt adds roughly $0.80 per share before discounting. Private marks are not liquid funding.
+
+**Independent comparison.** The original path was registered before benchmark reveal. The revised plan changes financing and settlement after checking the filings. The [public annual estimates](https://www.finanzen.net/schaetzungen/alphabet) observed December 24 imply FY26–30 FCF of −$13.7B, −$45.4B, −$11.3B, $69.9B and $168.6B. Base reaches positive cash the same year but trails by $85.7B in FY30. The public path assumes $1,040B sales and $380B EBIT versus $837B and $214B here. Common cash screens give $177.03 on public estimates, $236.20 using vendor sales, $197.94 on historical economics and $74.91 on the independent path. These are modeled values, not published price targets. The historical cash growth solve requires 28.85%. The longer operating DCF gives $135.80 or $96.61 at flat 10%. The market implies 6.10% on those flows.
+
+The retrospective quarterly test beat flat 10% (39.6% versus 51.0% absolute percentage error) but materially trailed expanding median P/E (20.5%). All seven holdout observations were underpriced. This exercise cannot show prospective skill. Review again after FY26 results, especially if FY27 depreciation exceeds $65B or operating income for FY26 misses $160B.
 
 #### 2026-12-24 – Funding the gap between profit and cash
 
@@ -441,7 +663,7 @@ The tests leave Bear unchanged. Treating $15.47 as today's earnings and applying
     - **FEP belief-gap audit (`$296.60`) diagnosed a basis-contamination mirage:** Leaving `model.preferences.overrides` empty caused the engine to run on raw TTM GAAP EPS (`$19.15` = Q4 2025 `$2.82` + 9M 2026 `$16.33`), inflating `E[CAGR]` to `12.34%` (`BUY`, `½K 28.3%`). Per the [Q3 2026 Form 10-Q](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) and [FY2025 Form 10-K](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000018/goog-20251231.htm), TTM GAAP pre-tax income (`$287.637B`) includes **`$129.584B` of net equity-securities gains** (`$2.302B` Q4 2025 + `$127.282B` 9M 2026). Stripping those marks at the 21% US statutory DTL rate (`$27.213B`, consistent with Balance Sheet DTL rising `+$26.914B` in 9M 2026) leaves `$158.053B` TTM ex-equity EBT, `$24.730B` operating tax (`15.65%` ETR), and `$133.323B` operating net income; deducting `$1.192B` annualized 6.25% mandatory convertible preferred dividends (`$298M × 4`) across `12,368M` Q3 diluted shares yields **`$10.68` normalized operating EPS** (cross-checks: `$10.73` if-converted with `54.5M` max conversion shares; `$10.68` Q3 annualized ex-equity run rate).
     - **Q3 2026 10-Q and 2026-11-24 8-K findings:**
         - **Moat / operating positives:** Total RPO reached **`$567.7B`** (`$560.8B` Google Cloud, `>55%` expected within 24 months, including `$16.8B` with unconsolidated JV Crux AI); Search paid clicks rose `+8%` YoY (`+11%` 9M) with CPC `+4%` YoY (`+4%` 9M) and 9M Google Services operating margin reached `42.5%`; in September 2026, the E.D. Virginia District Court denied DOJ structural divestitures in the ad tech remedies ruling, ordering behavioral remedies only.
-        - **Capital intensity & financing:** PP&E not yet in service climbed to **`$145.270B`** (from `$122.814B` Q2 / `$78.592B` YE25); off-balance-sheet material purchase commitments reached **`$924.4B`** (`$802.1B` >1yr) alongside **`$130.5B`** uncommenced leases (`+$45.3B` QoQ) and **`$13.308B`** inventory (up `5.46x` YTD, primarily TPU hardware/devices); 2026 external funding totaled `$42.9B` common (`$20.5B` public, `$10.0B` Berkshire private placement, `$12.4B` Q3 ATM), `$19.0B` 6.25% mandatory convertible preferred stock, `$125.102B` LT debt at Sept 30, plus `€6B` ([2026-11-05 8-K](https://www.sec.gov/Archives/edgar/data/1652044/000119312526449835/d174184d8k.htm)) and `C$6B` ([2026-11-24 8-K](https://www.sec.gov/Archives/edgar/data/1652044/000119312526475973/d91615d8k.htm)) senior notes.
+        - **Capital intensity & financing:** PP&E not yet in service climbed to **`$145.270B`** (from `$122.814B` Q2 / `$78.592B` YE25); off-balance-sheet material purchase commitments reached **`$924.4B`** (`$802.1B` multi-year category, `$711B` beyond twelve months, corrected December 25) alongside **`$130.5B`** uncommenced leases (`+$45.3B` QoQ) and **`$13.308B`** inventory (up `5.46x` YTD, primarily TPU hardware/devices); 2026 external funding totaled `$42.9B` common (`$20.5B` public, `$10.0B` Berkshire private placement, `$12.4B` Q3 ATM), `$19.0B` 6.25% mandatory convertible preferred stock, `$125.102B` LT debt at Sept 30, plus `€6B` ([2026-11-05 8-K](https://www.sec.gov/Archives/edgar/data/1652044/000119312526449835/d174184d8k.htm)) and `C$6B` ([2026-11-24 8-K](https://www.sec.gov/Archives/edgar/data/1652044/000119312526475973/d91615d8k.htm)) senior notes.
 - Impact on scenarios and valuation:
     - Pinned `model.preferences.overrides.eps = 10.68`. Held `scenarios` (`0.20 / 0.60 / 0.20`, `14% / 8% / 2%`, `25x / 20x / 15x`) and `thesis_intact_probability` (`0.85`) unchanged: RPO and Search resilience protect the moat, while massive multi-year commitments and dilution offset any upward CAGR revision.
     - At `$296.60`, clean engine outputs shift to **`RICH`**: `E[CAGR] = 5.96%` (`Geo 4.63%`), `V_buy = $170.43`, `V_fair = $281.99`, and `½K = 3.0%` vs `19.6%` current portfolio weight (`+16.6%` sizing gap; `σ* = 12.7%` vs `33.7%` vol). Counterfactuals: SOTP crediting `~$14.46/sh` after-tax equity portfolio (`$282.10` operating price) still yields `6.50%` `E[CAGR]` / `5.1%` `½K`; upgrading Bull/Base to `15% / 10% / 2%` yields `7.40%` `E[CAGR]` / `8.4%` `½K`; only rolled FY2027E consensus `forwardEps` (`$15.30`) reaches `9.84%` `E[CAGR]` / `18.4%` `½K`.
