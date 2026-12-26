@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-26 (competitive duration and cost of capital in §8.2)
+- **Last updated**: 2026-12-26 (investment needs, competitive duration and cost of capital in §8.2)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -327,6 +327,12 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 - Q3 2026 earnings dossier: `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-26 – Investment required for higher sales
+
+[Annual forecast and cash-flow review](../research/tickers/goog-upside-underwriting.md#how-much-of-the-new-capacity-must-alphabet-sell) · Keep the published 7.32% expected CAGR and 0.57% scaled Kelly at $289.20 pending the FY27 budget. S&P Global and FactSet both show roughly $786B FY28 sales with negative free cash flow. Higher sales alone lift CAGR to 8.13%. Using the S&P cash-flow spread as an investment proxy lowers CAGR to 5.64% and scaled Kelly to zero.
+
+At S&P sales, [equal FY27 and FY28 capital budgets](../research/tickers/goog-upside-underwriting.md#what-to-look-for-in-the-next-budget) of about $245B a year absorb the entire return gain. Under the higher spending implied by the cash-flow spread, setting a 75.23% minimum for paid utilization in every Base path in FY29–33 restores the published return. Check the spending schedule, customer equipment transfers and collections at the next call.
 
 #### 2026-12-26 – How long the moat can last and what capital costs
 
