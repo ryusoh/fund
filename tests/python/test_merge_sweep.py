@@ -8,7 +8,7 @@ import yaml  # type: ignore[import-untyped]
 
 from scripts.agents import auto_merge, merge_sweep
 
-ROW = {"number": 1, "headRefName": "agent/one", "isDraft": False}
+ROW = {"number": 1, "draft": False}
 GREEN = {"total_count": 1, "workflow_runs": [{"conclusion": "success"}]}
 
 
@@ -32,7 +32,7 @@ def test_select_one_pinned_preview_after_holds_and_read_failures(monkeypatch, tm
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     monkeypatch.setenv("GITHUB_REPOSITORY", "owner/fund")
     monkeypatch.setattr(merge_sweep.subprocess, "check_output", Mock(return_value="base"))
-    rows = [ROW | {"number": n} for n in range(6, 0, -1)] + [ROW | {"isDraft": True}]
+    rows = [ROW | {"number": n} for n in range(6, 0, -1)] + [ROW | {"draft": True}]
     candidate = {"headRefOid": "head"}
     verify = Mock(
         side_effect=[
@@ -42,11 +42,12 @@ def test_select_one_pinned_preview_after_holds_and_read_failures(monkeypatch, tm
         ]
     )
     monkeypatch.setattr(auto_merge, "check_candidate", verify)
-    api = Mock(side_effect=[{"total_count": 0}, GREEN, rows])
+    api = Mock(side_effect=[{"total_count": 0}, GREEN, [rows[:4], rows[4:]]])
     monkeypatch.setattr(auto_merge, "gh", api)
     merge_sweep.main()
     assert verify.call_args_list == [call("owner/fund", n, "base") for n in range(1, 4)]
     assert output.read_text().splitlines() == ["number=3", "base=base", "head=head"]
+    assert "--paginate" in api.call_args.args and "--slurp" in api.call_args.args
     assert all("PUT" not in c.args for c in api.call_args_list)
 
 
@@ -140,7 +141,7 @@ def test_failed_preview_cannot_starve_next_candidate(monkeypatch, tmp_path):
         monkeypatch.setattr(
             auto_merge,
             "gh",
-            Mock(side_effect=[[ROW | {"number": 2}, ROW]]),
+            Mock(return_value=[[ROW | {"number": 2}], [ROW]]),
         )
         merge_sweep.select("owner/repo", "base")
         assert output.read_text().startswith(f"number={number}\n")

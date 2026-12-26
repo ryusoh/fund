@@ -14,11 +14,17 @@ FIELDS = (
 )
 REQUIRED = {"web-ci", "page-smoke", "diff-coverage", "pr-title", "review", "audit"}
 THREADS = """
-query($owner:String!, $name:String!, $number:Int!) {
+query($owner:String!, $name:String!, $number:Int!, $cursor:String) {
   repository(owner:$owner,name:$name) {
     pullRequest(number:$number) {
       reviewRequests(first:1) { totalCount }
       headRefOid
+      headRef { target { oid } }
+      history: commits(first:100, after:$cursor) {
+        totalCount
+        pageInfo { hasNextPage endCursor }
+        nodes { commit { oid authors(first:1) { totalCount nodes { user { login } } } } }
+      }
       commits(last:1) { nodes { commit { statusCheckRollup { state } } } }
       reviewThreads(first:100) { pageInfo { hasNextPage } nodes { isResolved } }
     }
@@ -53,7 +59,8 @@ def readiness_hold(pr: Row, owner: str, base: str) -> str | None:
         and not pr["isDraft"]
         and not pr["isCrossRepository"]
         and pr["author"]["login"] == owner
-        and pr["headRefName"].startswith(("agent/", "codex/"))
+        and pr["headRefName"]
+        and pr["headRefName"] != "main"
         and pr["baseRefName"] == "main"
     ):
         return "outside the scope of automatic merge"
@@ -170,9 +177,31 @@ def review_hold(
     return f"R{level} current commit needs Codex or human approval"
 
 
+def owner_commit(commit: Row, owner: str) -> bool:
+    authors = commit["authors"]
+    if authors["totalCount"] != 1 or len(authors["nodes"]) != 1:
+        return False
+    return (authors["nodes"][0]["user"] or {}).get("login") == owner
+
+
+def current_and_clear(pr: Row, head: str) -> bool:
+    threads = pr["reviewThreads"]
+    target = (pr["headRef"] or {}).get("target")
+    rollup = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
+    return (
+        pr["headRefOid"] == head
+        and (target or {}).get("oid") == head
+        and pr["reviewRequests"]["totalCount"] == 0
+        and (rollup or {}).get("state") == "SUCCESS"
+        and not threads["pageInfo"]["hasNextPage"]
+        and all(t["isResolved"] is True for t in threads["nodes"])
+    )
+
+
 def resolved(repo: str, number: int, head: str) -> bool:
+    """Verify the live ref and complete owner history at selection and before squash."""
     owner, name = repo.split("/")
-    result = gh(
+    args = (
         "api",
         "graphql",
         "-f",
@@ -184,14 +213,36 @@ def resolved(repo: str, number: int, head: str) -> bool:
         "-F",
         f"number={number}",
     )
-    pr = result["data"]["repository"]["pullRequest"]
-    threads = pr["reviewThreads"]
+    cursors: set[str] = set()
+    commits: list[Row] = []
+    count = None
+    page: tuple[str, ...] = ()
+    while True:
+        result = gh(*args, *page)
+        if result.get("errors"):
+            return False
+        pr = result["data"]["repository"]["pullRequest"]
+        if not pr or not current_and_clear(pr, head):
+            return False
+        history = pr["history"]
+        if count is None:
+            count = history["totalCount"]
+        if count != history["totalCount"] or not history["nodes"]:
+            return False
+        commits.extend(node["commit"] for node in history["nodes"])
+        info = history["pageInfo"]
+        if not info["hasNextPage"]:
+            break
+        cursor = info["endCursor"]
+        if not cursor or cursor in cursors:
+            return False
+        cursors.add(cursor)
+        page = ("-f", f"cursor={cursor}")
     return (
-        pr["headRefOid"] == head
-        and pr["reviewRequests"]["totalCount"] == 0
-        and pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] == "SUCCESS"
-        and not threads["pageInfo"]["hasNextPage"]
-        and all(t["isResolved"] is True for t in threads["nodes"])
+        len(commits) == count
+        and len({c["oid"] for c in commits}) == count
+        and commits[-1]["oid"] == head
+        and all(c["oid"] and owner_commit(c, owner) for c in commits)
     )
 
 
@@ -237,7 +288,7 @@ def check_candidate(repo: str, number: int, base: str) -> Row | str:
     if review_data(repo, number) != (reviews, comments):
         return "reviews or comments changed during verification"
     if not resolved(repo, number, head):
-        return "could not verify current commit, checks, review requests and resolved threads"
+        return "could not verify owner history, current commit, checks, review requests and resolved threads"
     # The PR's recorded base can lag the branch. Pin the live tip used by integration CI.
     if gh("api", f"repos/{repo}/git/ref/heads/main")["object"]["sha"] != base:
         return "main changed since checkout"

@@ -22,24 +22,17 @@ def main_ready(repo: str, base: str) -> bool:
 
 
 def select(repo: str, base: str) -> None:
-    pulls = auto_merge.gh(
-        "pr",
-        "list",
-        "--repo",
-        repo,
-        "--base",
-        "main",
-        "--limit",
-        "100",
-        "--json",
-        "number,headRefName,isDraft",
+    pages = auto_merge.gh(
+        "api",
+        "--paginate",
+        "--slurp",
+        f"repos/{repo}/pulls?state=open&base=main&per_page=100",
     )
+    pulls = [pr for page in pages for pr in page if not pr["draft"]]
     # Rotate the starting point so one broken preview cannot monopolize the queue.
     pulls.reverse()
     start = int(os.environ.get("GITHUB_RUN_NUMBER", "0")) % max(1, len(pulls))
     for pr in pulls[start:] + pulls[:start]:
-        if pr["isDraft"] or not pr["headRefName"].startswith(("agent/", "codex/")):
-            continue
         number = pr["number"]
         try:
             candidate = auto_merge.check_candidate(repo, number, base)
