@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import re
@@ -109,6 +110,24 @@ def _burn_in_reference(model: Row, scenario: Row) -> Row:
     return dict(revenueB=d["derivedRevenueB"], eps=d["derivedEps"], aligned=projected == scenario)
 
 
+# The dated FY2031 operating bridge in docs/thesis/TSM.md at ce36ff4e3
+# predates required driver dates. Only the original complete block qualifies.
+DRIVER_ORIGINS = {
+    (
+        "TSM",
+        "base",
+        "ee090b22627c1ab4e18bd4a60a904630609ace4e27826b27ba29a559ee6fe6b4",
+    ): "2026-12-24",
+}
+
+
+def driver_date(symbol: str, scenario: str, drivers: Row) -> str | None:
+    if "asOf" in drivers:
+        return str(drivers["asOf"])
+    payload = json.dumps(drivers, sort_keys=True, separators=(",", ":")).encode()
+    return DRIVER_ORIGINS.get((symbol, scenario, hashlib.sha256(payload).hexdigest()))
+
+
 def _review_drivers(cfg: Row, today: date) -> None:
     state = cfg["refresh"]
     results = state["drivers"] = {}
@@ -134,7 +153,10 @@ def _review_drivers(cfg: Row, today: date) -> None:
             result = results[s["id"]] = (
                 _burn_in_reference(cfg["model"], s) if operating else rebuild(d)
             )
-            if result["aligned"] and clocks.recent(d.get("asOf"), today, 120):
+            stamp = driver_date(cfg["symbol"], s["id"], d)
+            if stamp and "asOf" not in d:
+                result["sourceDate"] = stamp
+            if result["aligned"] and clocks.recent(stamp, today, 120):
                 continue
         except (ValueError, KeyError, TypeError, ArithmeticError):
             pass

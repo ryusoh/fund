@@ -139,7 +139,9 @@ def record(
     ):
         market.pop("evToEbitda", None)
     market.pop("consensusEpsCagr2y", None)
-    if cfg["symbol"] not in ("VT",) and "enterpriseValue" not in fresh:
+    if cfg["symbol"] != "VT" and (
+        "enterpriseValue" not in fresh or (cfg["symbol"] == "TSM" and not until)
+    ):
         issues.append("enterprise value or currency unverified")
     state = cfg["refresh"] = dict(
         observedAt=now.isoformat(),
@@ -194,14 +196,16 @@ def record(
         state["sizingUntil"] = None
 
 
-def filings(cfg: Row, bundle: Row | None, insider: Row | None, today: date) -> None:
+def filings(
+    cfg: Row, bundle: Row | None, insider: Row | None, today: date, *, share_mismatch: bool = False
+) -> None:
     market = cfg["market"]
     state = cfg["refresh"]
     success = state["lastSuccess"]
     data = bundle or {}
     points = data.get("pitEps") or []
     stamp = points[-1]["d"] if points else None
-    valid = recent(stamp, today, 400 if cfg["symbol"] == "PDD" else 135)
+    valid = not share_mismatch and recent(stamp, today, 400 if cfg["symbol"] == "PDD" else 135)
     for key in FILING_FIELDS:
         if (
             valid
@@ -214,7 +218,15 @@ def filings(cfg: Row, bundle: Row | None, insider: Row | None, today: date) -> N
     if valid:
         state["filingThrough"] = stamp
     elif cfg["symbol"] != "VT":
-        state["issues"].append("filing period or share basis unavailable")
+        if share_mismatch:
+            reason = "share count mismatch"
+        elif bundle is None:
+            reason = "source unavailable"
+        elif not stamp:
+            reason = "no comparable trailing USD EPS"
+        else:
+            reason = "stale or invalid filing date"
+        state["issues"].append(f"filing period or share basis unavailable ({reason})")
     if insider and recent(insider.get("asOf"), today, 1) and insider.get("complete"):
         success["insiderActivity"] = state["observedAt"]
     else:
