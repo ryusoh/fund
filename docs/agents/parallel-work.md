@@ -89,8 +89,17 @@ The human provides the objective. The coordinating agent operates these
 commands, including after compaction. Trusted project hooks in
 [Codex](https://developers.openai.com/codex/hooks/) and
 [Claude Code](https://code.claude.com/docs/en/hooks) invoke `bin/agent session`
-on session start. The context includes active assignments and identifies the
-current checkout. Hosts may require one-time hook trust. When hooks are
+at session start. Each active assignment lists a suggested mode and whether
+it belongs to the current checkout. Check `bin/agent status` for the next
+step and [inspect any pause](feedback.md#live-progress-and-recovery) before
+resuming. A suggested mode grants no additional permissions.
+
+Workers hand off locally. Unless the user requests local-only work, the
+coordinator [verifies the destination](#cloud-publication-checks), pushes
+the verified feature branch to `ryusoh/fund` and opens or updates the review
+PR without asking again. Merge and deployment rules still apply.
+
+Hosts may require one-time hook trust. When hooks are
 unavailable, follow `AGENTS.md` and inspect `bin/agent status` before writes.
 Opening a chat creates no worker. A read-only question needs no reservation.
 
