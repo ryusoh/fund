@@ -287,6 +287,40 @@ def test_source_ownership_registration_and_scoping(universe, monkeypatch):
         run(monkeypatch)
 
 
+def test_stale_source_recovery_preserves_registered_forecasts(universe, monkeypatch):
+    folder, _ = universe
+    path = folder / "ABC.json"
+    source = sources.source_path(path)
+    first = dict(
+        id="a", claim="Sales rise", probability=0.5, target_date="2027-02-01", resolved=False
+    )
+    second = dict(first, id="b", claim="Margins rise", probability=0.6)
+    reviewed = dict(read(source), predictions=[first, second])
+    sources.write_json(source, reviewed)
+    run(monkeypatch)
+    published = snapshot_files(folder)
+    before = read(path)
+    assert set(before["forecastOrigins"]) == {"a", "b"}
+    monkeypatch.setattr(Clock, "instant", NOW + timedelta(days=1))
+
+    sources.write_json(source, dict(reviewed, predictions=[first]))
+    with pytest.raises(ValueError, match="Registered forecasts missing"):
+        run(monkeypatch)
+    assert snapshot_files(folder) == published
+
+    sources.write_json(source, dict(reviewed, predictions=[first, dict(second, probability=0.7)]))
+    with pytest.raises(ValueError, match="Registered forecast changed"):
+        run(monkeypatch)
+    assert snapshot_files(folder) == published
+
+    sources.write_json(source, reviewed)
+    run(monkeypatch)
+    after = read(path)
+    assert after["forecastOrigins"] == before["forecastOrigins"]
+    assert after["predictions"] == before["predictions"]
+    snapshot.verify(folder, snapshot.read_manifest(folder))
+
+
 def test_authoring_tools_target_sources(universe, monkeypatch):
     folder, _ = universe
     run(monkeypatch)
