@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T17:39:17.115682+00:00",
+        "asOf": "2026-12-26T18:15:50.330155+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -36,7 +36,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-26T17:39:16.606784+00:00",
+        "marketDataUpdatedAt": "2026-12-26T18:15:50.026663+00:00",
         "price": 150.92,
         "eps": 10.0845,
         "fiftyDayAverage": 152.0124,
@@ -180,7 +180,7 @@
             },
             "auto": {
                 "alerts": {
-                    "basis": "Review consensus fiscal period and EPS basis"
+                    "basis": "Review paired sponsor portfolio P/E and fund price"
                 },
                 "probabilities": {
                     "prior": {
@@ -300,24 +300,24 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-26T17:39:17.018334+00:00",
+        "observedAt": "2026-12-26T18:15:50.268902+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-26T17:39:17.018334+00:00",
-            "averageVolume": "2026-12-26T17:39:17.018334+00:00",
-            "currency": "2026-12-26T17:39:17.018334+00:00",
-            "dividendYield": "2026-12-26T17:39:17.018334+00:00",
-            "fiftyDayAverage": "2026-12-26T17:39:17.018334+00:00",
-            "fiftyTwoWeekHigh": "2026-12-26T17:39:17.018334+00:00",
-            "fiftyTwoWeekLow": "2026-12-26T17:39:17.018334+00:00",
-            "pe": "2026-12-26T17:39:17.018334+00:00",
-            "price": "2026-12-26T17:39:17.018334+00:00",
-            "twoHundredDayAverage": "2026-12-26T17:39:17.018334+00:00",
+            "averageDailyVolume10Day": "2026-12-26T18:15:50.268902+00:00",
+            "averageVolume": "2026-12-26T18:15:50.268902+00:00",
+            "currency": "2026-12-26T18:15:50.268902+00:00",
+            "dividendYield": "2026-12-26T18:15:50.268902+00:00",
+            "fiftyDayAverage": "2026-12-26T18:15:50.268902+00:00",
+            "fiftyTwoWeekHigh": "2026-12-26T18:15:50.268902+00:00",
+            "fiftyTwoWeekLow": "2026-12-26T18:15:50.268902+00:00",
+            "pe": "2026-12-26T18:15:50.268902+00:00",
+            "price": "2026-12-26T18:15:50.268902+00:00",
+            "twoHundredDayAverage": "2026-12-26T18:15:50.268902+00:00",
             "quote": "2026-12-24T18:00:00+00:00",
             "volatility": "2026-12-24"
         },
         "issues": [
             "forecasts need review (0 unscorable, 2 unsigned)",
-            "review normalized EPS basis and adjustments"
+            "review paired sponsor portfolio P/E and fund price"
         ],
         "valuationUntil": "2026-12-28T22:00:00+00:00",
         "sizingUntil": "2026-12-28T22:00:00+00:00",

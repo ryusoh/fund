@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-26T17:39:18.171802+00:00",
+  "generatedAt": "2026-12-26T18:15:51.496545+00:00",
   "asOf": "2026-12-26",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "31e7f02b9496c66601ca0183f460c5a522b18e553eeee3301edf388a7441e7d8",
-  "dependencyDigest": "eee57b2e9a2dd368e97bdb38b14bca1ce9ff0a602247f9987f9e997229bd14c9",
+  "valuationDigest": "202b84817d75d02a8c1ff27b2f4c2431592b1233069ba3bccad62a1f22702687",
+  "dependencyDigest": "d4c80e9e1ec587f7171093c4a4f36425e30c2b5a6d67f328cec37f6592b340bd",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -36,7 +36,7 @@
       "category": "valuation",
       "ticker": "AEHR",
       "title": "AEHR valuation input review",
-      "detail": "forecasts need review (1 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (1 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable (stale or invalid filing date) · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:ANET",
@@ -60,7 +60,7 @@
       "category": "valuation",
       "ticker": "CBRS",
       "title": "CBRS valuation input review",
-      "detail": "forecasts need review (2 unscorable, 8 unsigned) · retired thesis · filing period or share basis unavailable · confirm thematic cluster membership · valuation unavailable"
+      "detail": "forecasts need review (2 unscorable, 8 unsigned) · retired thesis · filing period or share basis unavailable (no comparable trailing USD EPS) · confirm thematic cluster membership · valuation unavailable"
     },
     {
       "id": "INPUT_REVIEW:CLS",
@@ -116,7 +116,7 @@
       "category": "valuation",
       "ticker": "TSM",
       "title": "TSM valuation input review",
-      "detail": "enterprise value or currency unverified · forecasts need review (0 unscorable, 9 unsigned) · base driver dates, formula or totals require review · review normalized EPS basis and adjustments · filing period or share basis unavailable · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
+      "detail": "forecasts need review (0 unscorable, 9 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable (no comparable trailing USD EPS) · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
     },
     {
       "id": "INPUT_REVIEW:VT",
@@ -124,7 +124,7 @@
       "category": "valuation",
       "ticker": "VT",
       "title": "VT valuation input review",
-      "detail": "forecasts need review (0 unscorable, 2 unsigned) · review normalized EPS basis and adjustments"
+      "detail": "forecasts need review (0 unscorable, 2 unsigned) · review paired sponsor portfolio P/E and fund price"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:ai_capex_boom",
@@ -268,7 +268,7 @@
       "category": "valuation",
       "ticker": "VT",
       "title": "VT automatic valuation · basis",
-      "detail": "Review consensus fiscal period and EPS basis"
+      "detail": "Review paired sponsor portfolio P/E and fund price"
     },
     {
       "id": "INSIDER_CLUSTER:TSM",
