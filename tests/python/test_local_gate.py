@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -142,3 +143,87 @@ def test_full_targets_keep_coverage_and_ci_settings(target):
         ci = commands("CI_PARALLEL=1")
         assert f"-m pytest {shared} -n 2 --dist=loadfile" in ci
         assert "--cov-report=xml:scratch/coverage.xml" in ci
+
+
+def test_readonly_alias_has_only_known_source_readers():
+    import yaml  # type: ignore[import-untyped]
+
+    config = yaml.safe_load(Path(".pre-commit-config.yaml").read_text())
+    hooks = {
+        hook["id"]
+        for repo in config["repos"]
+        for hook in repo["hooks"]
+        if hook.get("alias") == "gate-readonly"
+    }
+    assert hooks == {
+        "eslint",
+        "stylelint",
+        "xenon-complexity",
+        "tsc-js",
+        "tsc-js-tests-ratchet",
+        "dependency-cruiser",
+        "mypy",
+        "bandit",
+    }
+
+
+@pytest.mark.parametrize("failure", ["none", "fixer", "reader", "jest", "pytest", "ci"])
+def test_full_gate_orders_hook_groups_and_propagates_failures(tmp_path, monkeypatch, failure):
+    """Drive the real Make targets and pre-commit selector with offline fixture hooks."""
+    root = Path.cwd()
+    monkeypatch.chdir(tmp_path)
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "MAKEFLAGS", "MAKELEVEL"):
+        monkeypatch.delenv(key, raising=False)
+    subprocess.run(["git", "init", "-q"], check=True)
+    Path(".pre-commit-config.yaml").write_text(
+        "repos:\n- repo: local\n  hooks:\n"
+        + "".join(
+            f"  - id: {name}\n    name: {name}\n    language: system\n"
+            f"    entry: sh probe {name}\n    always_run: true\n    pass_filenames: false\n"
+            + ("    alias: gate-readonly\n" if name.startswith("reader") else "")
+            for name in ("fixer", "reader", "reader2", "jest-related", "prettier")
+        )
+    )
+    Path("probe").write_text(
+        'echo "$1" >> calls\n'
+        'test "$1" != "$FAIL" || exit 1\n'
+        'case "$1" in reader|jest|pytest)\n'
+        '  test -e fixer || exit 2\n'
+        '  touch "$1"\n'
+        '  if test "$FAIL" = none; then\n'
+        '    for i in $(seq 100); do\n'
+        '      if test -e jest && test -e pytest && test -e reader; then exit 0; fi\n'
+        '      sleep 0.05\n'
+        '    done\n'
+        '    exit 3\n'
+        '  fi;;\n'
+        'fixer) touch fixer;; esac\n'
+    )
+    Path("Makefile").write_text(
+        (root / "Makefile").read_text() + "\n"
+        'hooks fmt-check reconcile-holdings docs-check schema-check bot-pr-check '
+        'thinking-check sync-check verify-calendar-build: ; @true\n'
+        '_js-all-tests: ; @sh probe jest\n'
+        '_pytest: ; @sh probe pytest\n'
+    )
+    monkeypatch.setenv("FAIL", failure)
+    monkeypatch.setenv("SKIP", "gate-readonly,fixer")
+    target = "_verify-after-tests" if failure == "ci" else "_locked-precommit-fix"
+    result = subprocess.run(
+        ["make", target, f"PY={sys.executable}", f"CI_PARALLEL={int(failure == 'ci')}"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+    calls = Path("calls").read_text().splitlines()
+    assert calls[0] == "fixer"
+    if failure == "ci":
+        assert result.returncode == 0 and calls == ["fixer", "reader", "reader2"]
+    elif failure == "none":
+        assert result.returncode == 0, result
+        assert sorted(calls) == ["fixer", "jest", "pytest", "reader", "reader2"]
+    else:
+        assert failure in calls and result.returncode != 0
+        if failure == "fixer":
+            assert calls == ["fixer"]
