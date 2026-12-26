@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-26T13:47:37.129304+00:00",
+  "generatedAt": "2026-12-26T14:02:26.407420+00:00",
   "asOf": "2026-12-26",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "9be473c9a48951da7857853ff48421cf725d5d0310927e3a56a51f1a7c481b28",
-  "dependencyDigest": "b45861ab1b3e197b1a98aa88b2b1821b970d894a003c3fdcda4ae23c8fbd12c0",
+  "valuationDigest": "da38b73507f0583cf33615491cbdcd46716dd0ecf8639aff0b323298abb9f350",
+  "dependencyDigest": "16abfd85a703a241d04291e0ce32bd2e7b2e9cf369ee60461e21a85d2fe5294f",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -36,7 +36,7 @@
       "category": "valuation",
       "ticker": "AEHR",
       "title": "AEHR valuation input review",
-      "detail": "review thesis survival and confidence · forecasts need review (1 unscorable, 5 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "review thesis survival and confidence · forecasts need review (1 unscorable, 5 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:ANET",
@@ -44,7 +44,7 @@
       "category": "valuation",
       "ticker": "ANET",
       "title": "ANET valuation input review",
-      "detail": "forecasts need review (3 unscorable, 17 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (3 unscorable, 17 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:AVGO",
@@ -52,7 +52,7 @@
       "category": "valuation",
       "ticker": "AVGO",
       "title": "AVGO valuation input review",
-      "detail": "forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
+      "detail": "forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
     },
     {
       "id": "INPUT_REVIEW:CBRS",
@@ -60,7 +60,7 @@
       "category": "valuation",
       "ticker": "CBRS",
       "title": "CBRS valuation input review",
-      "detail": "forecasts need review (2 unscorable, 8 unsigned) · retired thesis · filing period or share basis unavailable · insider coverage incomplete · confirm thematic cluster membership · valuation unavailable"
+      "detail": "forecasts need review (2 unscorable, 8 unsigned) · retired thesis · filing period or share basis unavailable · confirm thematic cluster membership · valuation unavailable"
     },
     {
       "id": "INPUT_REVIEW:CLS",
@@ -68,7 +68,7 @@
       "category": "valuation",
       "ticker": "CLS",
       "title": "CLS valuation input review",
-      "detail": "forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:GOOG",
@@ -76,7 +76,7 @@
       "category": "valuation",
       "ticker": "GOOG",
       "title": "GOOG valuation input review",
-      "detail": "forecasts need review (1 unscorable, 21 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (1 unscorable, 21 unsigned) · review normalized EPS basis and adjustments · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:MRVL",
@@ -84,7 +84,7 @@
       "category": "valuation",
       "ticker": "MRVL",
       "title": "MRVL valuation input review",
-      "detail": "forecasts need review (0 unscorable, 7 unsigned) · review normalized EPS basis and adjustments · event hold: review branch odds, ownership, distributions and exits · insider coverage incomplete · confirm guidance outcomes at next release · confirm thematic cluster membership · sizing unavailable"
+      "detail": "forecasts need review (0 unscorable, 7 unsigned) · review normalized EPS basis and adjustments · event hold: review branch odds, ownership, distributions and exits · confirm guidance outcomes at next release · confirm thematic cluster membership · sizing unavailable"
     },
     {
       "id": "INPUT_REVIEW:NVDA",
@@ -92,7 +92,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA valuation input review",
-      "detail": "forecasts need review (0 unscorable, 11 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (0 unscorable, 11 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:PDD",
@@ -108,7 +108,7 @@
       "category": "valuation",
       "ticker": "PLAB",
       "title": "PLAB valuation input review",
-      "detail": "forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+      "detail": "forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
     },
     {
       "id": "INPUT_REVIEW:TSM",
@@ -116,7 +116,7 @@
       "category": "valuation",
       "ticker": "TSM",
       "title": "TSM valuation input review",
-      "detail": "enterprise value or currency unverified · forecasts need review (0 unscorable, 9 unsigned) · base driver dates, formula or totals require review · review normalized EPS basis and adjustments · filing period or share basis unavailable · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
+      "detail": "enterprise value or currency unverified · forecasts need review (0 unscorable, 9 unsigned) · base driver dates, formula or totals require review · review normalized EPS basis and adjustments · filing period or share basis unavailable · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
     },
     {
       "id": "INPUT_REVIEW:VT",
@@ -269,6 +269,14 @@
       "ticker": "VT",
       "title": "VT automatic valuation · basis",
       "detail": "Review consensus fiscal period and EPS basis"
+    },
+    {
+      "id": "INSIDER_CLUSTER:TSM",
+      "severity": "OPPORTUNITY",
+      "category": "insider",
+      "ticker": "TSM",
+      "title": "TSM Form 4 cluster buy (5 insiders / 90d)",
+      "detail": "buys90d=7, sells90d=0 (asOf 2026-12-26)"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
