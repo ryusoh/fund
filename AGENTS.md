@@ -41,11 +41,11 @@ Python pipeline (`data/`). Edit configs/deps as needed.
   work with check results. Keep private reports local. Resolve clear base
   conflicts preserving both edits, retest and use `--force-with-lease` pinned to the old SHA.
   Stop on ambiguity or remote edits. Mark complete agent drafts ready
-  for review after local checks pass on the published head, including
-  work needing human sign-off. Respect holds, draft requests, failed checks
-  and open defects. Verify head, state and mergeability. Return the link.
-  Enroll reviewed nonvisual PRs for automatic merge per
-  `docs/agents/parallel-work.md`. Serialize within a repo, test against
+  once local checks pass on the published head, even pending sign-off.
+  Respect holds, draft requests, failed checks and open defects. Verify
+  head, state and mergeability. Run `--check-threads`, link PR and list open threads.
+  Enroll reviewed nonvisual PRs for auto-merge per
+  `docs/agents/parallel-work.md`. Serialize per repo, test against
   current main and stop on red main gates. Keep deployment separate.
   After every merge, automatically remove only your task's scratch files
   and unstaged edits verified byte-for-byte against the merged revision.

@@ -47,7 +47,7 @@ def test_all_pages_and_partial_failure(monkeypatch, capsys):
         ]
     )
     monkeypatch.setattr(subprocess, "check_output", api)
-    assert queue.main() == 1
+    assert queue.main([]) == 1
     error, row = map(json.loads, capsys.readouterr().out.splitlines())
     assert error["number"] == 2 and "error" in error
     assert row["repair_candidate"] and row["draft"]
@@ -104,7 +104,7 @@ def test_review_pagination(monkeypatch, second):
 def test_partial_graphql_response(monkeypatch):
     monkeypatch.setattr(queue, "fetch", Mock(return_value=[dict(errors=["rate limited"])]))
     with pytest.raises(ValueError):
-        queue.main()
+        queue.main([])
 
 
 def test_owner_commit_without_trailer(monkeypatch):
@@ -170,3 +170,79 @@ def test_unlinked_or_multiple_authors(monkeypatch):
     assert not queue.inspect(pr)["repair_candidate"]
     authors.update(totalCount=1, nodes=[dict(user=None)])
     assert not queue.inspect(pr)["repair_candidate"]
+
+
+@pytest.mark.parametrize("resolved", [False, True])
+def test_check_threads_is_independent_of_clean_review(monkeypatch, capsys, resolved):
+    pr = pull(headRefName="analysis/example", isDraft=False, mergeable="MERGEABLE")
+    pr["reviewThreads"]["nodes"][0]["isResolved"] = resolved
+    review = dict(commit_sha="one", status="completed", has_unresolved_findings=False)
+    summary = dict(
+        user=dict(id=199175422, type="Bot", login="chatgpt-codex-connector[bot]"),
+        body="<!-- codex-pull-request-review-summary -->\n<!-- codex-review-state:v1 "
+        + json.dumps(dict(code_review=review))
+        + " -->",
+    )
+    api = Mock(side_effect=[page(pr), json.dumps(summary).encode()])
+    monkeypatch.setattr(subprocess, "check_output", api)
+    result = queue.main(["--check-threads", "1", "one"])
+    row = json.loads(capsys.readouterr().out)
+    assert row["checks"] == "SUCCESS" and row["codex_current_and_clear"] is True
+    assert row["repair_mode"] is None
+    assert row["unresolved"] == ([] if resolved else ["open"])
+    assert result == (0 if resolved else 1)
+
+
+@pytest.mark.parametrize("number,head", [(2, "one"), (1, "other")])
+def test_check_threads_requires_matching_open_pr(monkeypatch, capsys, number, head):
+    pr = pull(reviewThreads=dict(totalCount=0, nodes=[]))
+    api = Mock(return_value=page(pr))
+    monkeypatch.setattr(subprocess, "check_output", api)
+    assert queue.main(["--check-threads", str(number), head]) != 0
+    assert "error" in json.loads(capsys.readouterr().out)
+    assert api.call_count == 1
+
+
+def test_inventory_still_lists_open_threads_without_failing(monkeypatch, capsys):
+    monkeypatch.setattr(subprocess, "check_output", Mock(side_effect=[page(pull()), b""]))
+    assert queue.main([]) == 0
+    assert json.loads(capsys.readouterr().out)["unresolved"] == ["open"]
+
+
+def test_check_threads_fails_on_incomplete_snapshot(monkeypatch, capsys):
+    api = Mock(side_effect=[page(pull()), subprocess.TimeoutExpired("gh", 90)])
+    monkeypatch.setattr(subprocess, "check_output", api)
+    assert queue.main(["--check-threads", "1", "one"]) != 0
+    assert "error" in json.loads(capsys.readouterr().out)
+
+
+def test_check_threads_reads_later_pages_and_skips_unrelated_prs(monkeypatch, capsys):
+    pr = pull(number=2, reviewThreads=dict(totalCount=2, nodes=[]))
+    pages = Mock(
+        side_effect=[
+            [dict(pullRequests=dict(nodes=[pull()])), dict(pullRequests=dict(nodes=[pr]))],
+            [
+                dict(
+                    pullRequest=dict(
+                        headRefOid="one", reviewThreads=dict(nodes=[dict(id=tid, isResolved=done)])
+                    )
+                )
+                for tid, done in (("first", True), ("second", False))
+            ],
+        ]
+    )
+    monkeypatch.setattr(queue, "pages", pages)
+    comments = Mock(return_value=[])
+    monkeypatch.setattr(queue, "fetch", comments)
+    assert queue.main(["--check-threads", "2", "one"]) == 1
+    assert json.loads(capsys.readouterr().out)["unresolved"] == ["second"]
+    comments.assert_called_once_with("repos/ryusoh/fund/issues/2/comments?per_page=100")
+
+
+def test_check_threads_rejects_checks_from_another_commit(monkeypatch, capsys):
+    pr = pull(headRefOid="other", reviewThreads=dict(totalCount=0, nodes=[]))
+    api = Mock(side_effect=[page(pr), b""])
+    monkeypatch.setattr(subprocess, "check_output", api)
+    assert queue.main(["--check-threads", "1", "other"]) != 0
+    row = json.loads(capsys.readouterr().out)
+    assert "error" in row and "checks" not in row

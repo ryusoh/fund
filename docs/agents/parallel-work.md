@@ -54,6 +54,14 @@ and base and lists unresolved thread IDs. A null Codex result means no
 summary. False means the evidence needs inspection. Recheck incomplete
 snapshots directly on GitHub. A partial failure returns a nonzero exit.
 
+Before handoff, run `python3 -m scripts.agents.pr_maintenance --check-threads <PR> <SHA>`
+with the full commit ID you verified. This read-only check covers every branch,
+including those outside the repair scope. It returns nonzero for a missing
+open PR, changed head, incomplete snapshot or unresolved threads. A clean
+Codex summary and green checks can coexist with open conversations. Inspect
+each thread under the repair rules below, rerun after any resolution and
+report what remains. Check CI and approvals separately.
+
 The scheduled coordinator checks the latest diff, holds, reviews and CI
 before acting. Repair PRs targeting main from this repository's `agent/`,
 `codex/` or `research/` branches when GitHub links the PR and every
