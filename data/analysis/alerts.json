@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-26T10:49:38.760667+00:00",
+  "generatedAt": "2026-12-26T11:40:38.080317+00:00",
   "asOf": "2026-12-26",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "69c35409829744cc9a8fadb22b9b2a11613aee4d94f53bf41919d7c7fb4d7dc9",
-  "dependencyDigest": "01c5f3484029f9efcc7f36106c77f12e53f2f129b340b9e37cffb8404cdc17a2",
+  "valuationDigest": "b2400b1b3533484b5dc6cdcf451e9d47c7d5e671f5e3108cf5f3dadc021c6449",
+  "dependencyDigest": "087bacddbb60c21e8fae82923c4c91ee3d98b0e0f831609bb401223e592082b5",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "ANET",
       "title": "ANET cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 12.0% (25% x -48%) > 10%+2%"
+      "detail": "bear NAV hit 12.0201% (25.00% x -48.0804%) > 12.0000% by 2.01 bp"
     },
     {
       "id": "INPUT_REVIEW:AEHR",

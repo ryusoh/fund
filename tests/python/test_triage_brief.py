@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 import sqlite3
 import subprocess
@@ -12,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from scripts.analysis import triage_brief
+from scripts.analysis import research_inbox, risk_alerts, triage_brief
 
 
 def test_extract_triage_triggers_filters_correctly() -> None:
@@ -362,14 +363,19 @@ def test_inbox_replays_each_transition_and_resumes(inbox_repo, tmp_path, capsys)
     assert initial[2]["commit"] == raised
     assert "untrusted text" not in json.dumps(initial)
     assert triage_brief.capture_inbox(journal) == initial
+    (tmp_path / "review.md").write_text("Filing reviewed")
     with pytest.raises(ValueError, match="Unknown research assignment"):
-        triage_brief.finish_research(journal, base, "AAA")
-    triage_brief.finish_research(journal, first, "AAA")
+        research_inbox.record(journal, base, "issuer/AAA", "RESEARCHED_NO_CHANGE", "review.md")
+    research_inbox.record(journal, first, "issuer/AAA", "RESEARCHED_NO_CHANGE", "review.md")
     reopened = save([zone])
     pending = triage_brief.capture_inbox(journal)
     assert pending[:-1] == initial[1:]
     assert pending[-1] == dict(
-        commit=reopened, ticker="AAA", alertIds=[zone["id"]], kind="gap_diagnosis"
+        commit=reopened,
+        scope="issuer/AAA",
+        ticker="AAA",
+        alertIds=[zone["id"]],
+        kind="gap_diagnosis",
     )
     assert triage_brief.capture_inbox(journal, base) == pending
     report = triage_brief.research_history(base)
@@ -458,7 +464,10 @@ def test_inbox_validates_historical_universe(inbox_repo, tmp_path):
     save([dict(id="FILING:NEW:quarter", ticker="NEW", severity="WARN")])
     index.write_text(json.dumps({"tickers": [{"symbol": "LATER"}]}))
     save([dict(id="CAP_BREACH:LATER", ticker="LATER", severity="WARN")])
-    assert [t["ticker"] for t in triage_brief.research_history(base)["tasks"]] == ["NEW"]
+    assert [t["scope"] for t in triage_brief.research_history(base)["tasks"]] == [
+        "issuer/NEW",
+        "risk/LATER",
+    ]
     index.write_text(json.dumps({"tickers": [{"symbol": "--bad"}]}))
     save([])
     with pytest.raises(ValueError, match="symbol"):
@@ -475,7 +484,7 @@ def test_inbox_groups_all_task_kinds_in_priority_order():
     ]
     rows = [dict(id=aid, ticker="AAA", severity="WARN") for aid in reversed(ids)]
     assert triage_brief.research_tasks([], rows + [rows[0]], "a" * 40) == [
-        dict(commit="a" * 40, ticker="AAA", kind="human_review", alertIds=ids)
+        dict(commit="a" * 40, scope="issuer/AAA", ticker="AAA", kind="human_review", alertIds=ids)
     ]
 
 
@@ -507,3 +516,333 @@ def test_inbox_rejects_unusable_head_and_recovers(inbox_repo, tmp_path, bad_inde
     pending = triage_brief.capture_inbox(journal)
     assert [task["commit"] for task in pending] == [origin]
     assert triage_brief.capture_inbox(journal) == pending
+
+
+def test_private_routing_does_not_expand_public_comments(inbox_repo, tmp_path, capsys):
+    git, save, base = inbox_repo
+    rows = [
+        dict(id=aid, ticker=sym, severity="WARN", detail="untrusted output")
+        for aid, sym in [
+            ("CAP_BREACH:AAA", "AAA"),
+            ("CAP_POLICY_DRIFT:AAA", "AAA"),
+            ("INSIDER_CLUSTER:AAA", "AAA"),
+            ("ZONE:AAA:DEEP_VALUE", "AAA"),
+            ("MACRO_STATE_PROB_DRIFT:ai_capex_boom", None),
+            ("MACRO_STATE_PROB_DRIFT:ai_capex_normal", None),
+            ("EDGAR_OUTAGE:SYSTEMIC", None),
+            ("DATA_STALE:FOREX", None),
+            ("INPUT_REVIEW:BBB", "BBB"),
+            ("UNKNOWN:foo", None),
+        ]
+    ]
+    assert list(triage_brief.extract_triage_triggers(rows)) == ["AAA"]
+    rev = save(rows)
+    report = triage_brief.research_history(base)
+    scopes = {t["scope"]: t for t in report["tasks"]}
+    assert len(scopes) == 8
+    assert len(scopes["macro/ai_capex"]["alertIds"]) == 2
+    assert scopes["macro/ai_capex"]["ticker"] is None
+    assert scopes["risk/AAA"]["kind"] == "human_review"
+    assert scopes["issuer/BBB"]["kind"] == "input_review"
+    assert scopes["insider/AAA"]["kind"] == "insider_review"
+    assert scopes["review/UNKNOWN:foo"]["kind"] == "manual_triage"
+    assert "untrusted" not in json.dumps(report)
+    assert triage_brief.main(["--backfill"]) == 2
+    assert triage_brief.main(["--changes-since", rev, "--backfill"]) == 0
+    assert json.loads(capsys.readouterr().out)["tasks"] == report["tasks"]
+    db = tmp_path / "test.sqlite"
+    with pytest.raises(ValueError, match="moved"):
+        triage_brief.capture_inbox(db, rev, backfill=True, expected_head=base)
+    assert triage_brief.capture_inbox(db, rev, backfill=True) == report["tasks"]
+    (tmp_path / "note.md").write_text("Evidence")
+    with pytest.raises(ValueError, match="owner"):
+        research_inbox.record(db, rev, "risk/AAA", "RESEARCHED_NO_CHANGE", "note.md")
+    research_inbox.record(db, rev, "risk/AAA", "HUMAN_DECISION", "note.md")
+    assert len(triage_brief.capture_inbox(db, backfill=True)) == 8
+    research_inbox.record(db, rev, "risk/AAA", "OWNER_REVIEWED", "note.md")
+    assert len(triage_brief.capture_inbox(db, backfill=True)) == 7
+    save([dict(a, detail="changed") for a in rows])
+    assert {t["scope"] for t in triage_brief.research_history(rev)["tasks"]} == {
+        "issuer/BBB",
+        "macro/ai_capex",
+    }
+
+
+def test_legacy_journal_backfill_keeps_outstanding_work(inbox_repo, tmp_path):
+    git, save, base = inbox_repo
+    zone = dict(id="ZONE:AAA:DEEP_VALUE", ticker="AAA", severity="WARN")
+    rev = save([zone, dict(id="INPUT_REVIEW:AAA", ticker="AAA", severity="WARN")])
+    journal = tmp_path / "legacy.sqlite"
+    legacy = dict(commit=rev, ticker="AAA", kind="gap_diagnosis", alertIds=[zone["id"]])
+    with sqlite3.connect(journal) as db:
+        db.execute(
+            "CREATE TABLE tasks (revision TEXT, ticker TEXT, payload TEXT, done INTEGER DEFAULT 0, PRIMARY KEY (revision,ticker))"
+        )
+        db.execute(
+            "INSERT INTO tasks (revision,ticker,payload) VALUES(?,?,?)",
+            (rev, "AAA", json.dumps(legacy)),
+        )
+    pending = triage_brief.capture_inbox(journal, rev, backfill=True)
+    assert len(pending) == 1
+    assert pending[0]["previous"] == legacy
+    assert set(pending[0]["alertIds"]) == {"ZONE:AAA:DEEP_VALUE", "INPUT_REVIEW:AAA"}
+    assert triage_brief.capture_inbox(journal, backfill=True) == pending
+
+
+@pytest.fixture
+def private_publication(inbox_repo, tmp_path, monkeypatch):
+    git, save, base = inbox_repo
+    data = tmp_path / "data"
+    (data / "holdings_details.json").write_text("{}")
+    (data / "fund_data.json").write_text("{}")
+    folder = tmp_path / "private"
+    folder.mkdir(mode=0o700)
+    monkeypatch.setattr(triage_brief, "ROOT", tmp_path)
+    monkeypatch.setenv("FUND_INBOX_DIR", str(folder))
+    monkeypatch.setenv("FUND_INBOX_BASE", base)
+    (folder / "note.md").write_text("Sourced review")
+
+    def publish(alerts, status="adopted", day="2026-12-25", broken=False):
+        auto = dict(alerts={}, consensus=dict(status=status))
+        snap = dict(asOf=day, auto=auto)
+        configs = {
+            "AAA": dict(symbol="AAA", derived=dict(rateSensitivity=snap)),
+            "BBB": dict(symbol="BBB"),
+        }
+        for sym, cfg in configs.items():
+            (data / f"analysis/{sym}.json").write_text(json.dumps(cfg))
+        digest = risk_alerts.valuation_digest(configs, {}, {})
+        report = dict(
+            alerts=alerts,
+            asOf=day,
+            priceBasis="fund_then_snapshot",
+            valuationDigest="bad" if broken else digest,
+        )
+        (data / "analysis/alerts.json").write_text(json.dumps(report))
+        git("add", "data")
+        git("commit", "-qm", "publish")
+        return git("rev-parse", "HEAD")
+
+    return git, folder, publish
+
+
+def test_private_journal_requires_explicit_restricted_directory(
+    private_publication, monkeypatch, tmp_path
+):
+    _, folder, _ = private_publication
+    monkeypatch.delenv("FUND_INBOX_DIR")
+    assert research_inbox.main(["capture"]) == 2
+    monkeypatch.setenv("FUND_INBOX_DIR", str(folder))
+    assert research_inbox.main(["capture"]) == 2
+    monkeypatch.setattr(triage_brief, "ROOT", tmp_path / "checkout")
+    folder.chmod(0o755)
+    assert research_inbox.main(["capture"]) == 2
+    folder.chmod(0o700)
+    (folder / "research.sqlite").symlink_to(tmp_path / "elsewhere")
+    assert research_inbox.main(["capture"]) == 2
+
+
+def test_publication_dates_and_retry(private_publication, monkeypatch, capsys, tmp_path):
+    git, folder, publish = private_publication
+    row = dict(id="REFERENCE:AAA:growth", ticker="AAA", severity="WARN")
+    first = publish([row])
+    # Use a private journal outside the synthetic Git checkout.
+    private = tmp_path.parent / (tmp_path.name + "-state")
+    private.mkdir(mode=0o700)
+    monkeypatch.setenv("FUND_INBOX_DIR", str(private))
+    (private / "note.md").write_text("Checked source")
+    args = ["record", first, "issuer/AAA"]
+
+    def capture():
+        assert research_inbox.main(["capture"]) == 0
+        return json.loads(capsys.readouterr().out)["tasks"]
+
+    assert capture()[0]["references"] == {row["id"]: "adopted"}
+    assert research_inbox.main(args + ["PR_OPEN", "../note.md", "--pr", "1"]) == 2
+    assert research_inbox.main(args + ["PR_OPEN", "absent.md", "--pr", "1"]) == 2
+    assert research_inbox.main(args + ["PR_OPEN", "note.md"]) == 2
+    check = args + ["VERIFIED_FIXED", "note.md"]
+    assert research_inbox.main(check) == 2
+    assert research_inbox.main(args + ["PR_OPEN", "note.md", "--pr", "1"]) == 0
+    assert research_inbox.main(args + ["PR_OPEN", "note.md", "--pr", "2"]) == 2
+    assert research_inbox.main(args + ["PR_OPEN", "note.md", "--pr", "1"]) == 0
+    pending = capture()
+    assert pending[0]["pr"] == 1 and len(pending[0]["receipts"]) == 1
+    git("commit", "--allow-empty", "-qm", "merge")
+    merge = git("rev-parse", "HEAD")
+    check += ["--merge", merge]
+    assert research_inbox.main(check) == 2
+    assert capture()[0]["commit"] == first
+    assert research_inbox.main(check) == 2
+    publish([row], "inconsistent growth", "2026-12-26")
+    assert len(capture()) == 2
+
+    state = "OPEN"
+
+    def mock_view(cmd, **kwargs):
+        assert cmd[:4] == ["gh", "pr", "view", "1"]
+        return subprocess.CompletedProcess(
+            cmd,
+            0,
+            json.dumps(dict(state=state, baseRefName="main", mergeCommit=dict(oid=merge))),
+        )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            research_inbox,
+            "subprocess",
+            types.SimpleNamespace(run=mock_view, TimeoutExpired=subprocess.TimeoutExpired),
+        )
+        assert research_inbox.main(check) == 2
+        state = "MERGED"
+        assert research_inbox.main(check) == 2
+        publish([], "stale consensus", "2026-12-27")
+        capture()
+        assert research_inbox.main(check) == 2
+        publish([], "adopted", "2026-12-28")
+        capture()
+        assert research_inbox.main(check) == 0
+        assert len(capture()) == 1
+    publish([], "adopted", "2026-12-29", broken=True)
+    assert research_inbox.main(["capture"]) == 2
+    assert (private / "research.sqlite").stat().st_mode & 0o077 == 0
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        dict(id="CAP_BREACH:BBB", ticker="AAA", severity="WARN"),
+        dict(id="REFERENCE:AAA:", ticker="AAA", severity="WARN"),
+        dict(id="MACRO_STATE_PROB_DRIFT:ai_capex_boom", ticker="AAA", severity="WARN"),
+        dict(id="MACRO_STATE_PROB_DRIFT:../file", ticker=None, severity="WARN"),
+        dict(id="INSIDER_CLUSTER:CCC", ticker="CCC", severity="WARN"),
+    ],
+)
+def test_inbox_rejects_misrouted_scopes(inbox_repo, bad):
+    _, save, base = inbox_repo
+    save([bad])
+    with pytest.raises(ValueError):
+        triage_brief.research_history(base)
+
+
+def test_missing_parameter_cannot_verify_a_reference_fix(monkeypatch):
+    report = dict(asOf="2026-12-26", priceBasis="snapshot", alerts=[])
+    monkeypatch.setattr(research_inbox, "_read", lambda rev, path: report)
+    task = dict(commit="a" * 40, ticker="AAA", alertIds=["REFERENCE:AAA:base.exitPe"])
+    auto = dict(alerts={}, valuation={"bull.exitPe": {"estimate": 32.0}})
+    snap = dict(asOf=report["asOf"], auto=auto)
+    configs = {"AAA": dict(derived=dict(rateSensitivity=snap))}
+    prior = [dict(id=task["alertIds"][0])]
+    day = datetime.date.fromisoformat(report["asOf"])
+    with pytest.raises(ValueError, match="Reference coverage missing"):
+        research_inbox._check_coverage(task, "b" * 40, report, configs)
+    assert risk_alerts.pending_references(prior, [], configs, day)
+    auto["valuation"]["base.exitPe"] = {"estimate": 25.0}
+    research_inbox._check_coverage(task, "b" * 40, report, configs)
+    assert not risk_alerts.pending_references(prior, [], configs, day)
+
+
+def test_shock_verification_uses_history_at_publication(private_publication, tmp_path):
+    _, _, publish = private_publication
+    path = tmp_path / "data/analysis/AAA.history.json"
+    prices = [dict(d=f"2026-12-{i}", c=c) for i, c in enumerate([100, 101, 100, 101, 120], 20)]
+    path.write_text(json.dumps(dict(symbol="AAA", prices=prices)))
+    first = publish([dict(id="PRICE_SHOCK:AAA", ticker="AAA", severity="WARN")])
+    task = dict(commit=first, ticker="AAA", alertIds=["PRICE_SHOCK:AAA"])
+    path.unlink()
+    missing = publish([], day="2026-12-26")
+    path.write_text(json.dumps(dict(symbol="AAA", prices=prices + [dict(d="2026-12-26", c=121)])))
+    complete = publish([], day="2026-12-27")
+    rev, report, configs = research_inbox._publication(missing)
+    with pytest.raises(ValueError):
+        research_inbox._check_coverage(task, rev, report, configs)
+    research_inbox._check_coverage(task, *research_inbox._publication(complete))
+
+
+def test_shock_requires_comparable_prices_and_a_measured_result(monkeypatch):
+    report = dict(asOf="2026-12-26", priceBasis="snapshot", alerts=[])
+    task = dict(commit="a" * 40, ticker="AAA", alertIds=["PRICE_SHOCK:AAA"])
+    prices = [dict(d=f"2026-12-{i}", c=c) for i, c in enumerate([100, 101, 100, 101, 120], 20)]
+    history = dict(symbol="AAA", prices=prices)
+    for invalid in (
+        dict(symbol="AAA", prices="bad"),
+        dict(symbol="BBB", prices=prices),
+        dict(history, prices=prices[:1]),
+        dict(history, prices=prices + [dict(d="2026-12-26", c=None)]),
+        dict(history, prices=[dict(d=f"2026-11-{i}", c=i) for i in range(10, 14)]),
+        dict(history, prices=prices + [dict(d="2026-12-27", c=121)]),
+        history,
+    ):
+
+        def read(rev, path, candidate=invalid):
+            if path == "analysis/alerts":
+                return report
+            return history if rev == task["commit"] else candidate
+
+        monkeypatch.setattr(research_inbox, "_read", read)
+        with pytest.raises(ValueError):
+            research_inbox._check_coverage(task, "b" * 40, report, {"AAA": {}})
+
+
+def test_missing_coverage_blocks_verification(monkeypatch):
+    day = "2026-12-26"
+    report = dict(asOf=day, priceBasis="snapshot", alerts=[])
+    flags = dict(generatedAt=day, edgarCheckedCount=1)
+    task = dict(
+        commit="a" * 40,
+        ticker="AAA",
+        alertIds=["INSIDER_CLUSTER:AAA", "FILING:AAA:acc", "PRED_OVERDUE:p1"],
+    )
+    monkeypatch.setattr(
+        research_inbox, "_read", lambda rev, path: flags if path.endswith("flags") else report
+    )
+
+    def check(configs):
+        research_inbox._check_coverage(task, "b" * 40, report, configs)
+
+    with pytest.raises(ValueError, match="no longer"):
+        check({})
+    cfg: dict[str, Any] = {"AAA": {}}
+    with pytest.raises(ValueError, match="Insider"):
+        check(cfg)
+    cfg["AAA"]["market"] = dict(insiderActivity=dict(complete=True, asOf=day))
+    flags["edgarSkippedReason"] = "offline"
+    with pytest.raises(ValueError, match="Filing"):
+        check(cfg)
+    del flags["edgarSkippedReason"]
+    with pytest.raises(ValueError, match="Prediction"):
+        check(cfg)
+    cfg["AAA"]["predictions"] = [dict(id="p1", resolved=True, outcome=False)]
+    check(cfg)
+    report["alerts"] = [dict(id="INPUT_REVIEW:AAA")]
+    with pytest.raises(ValueError, match="inputs"):
+        check(cfg)
+    monkeypatch.setattr(
+        research_inbox, "_read", lambda *a: dict(report, priceBasis="fund_then_snapshot")
+    )
+    with pytest.raises(ValueError, match="Incomparable"):
+        check(cfg)
+
+
+def test_guarded_publication_checks_input_digest(private_publication, tmp_path):
+    git, _, publish = private_publication
+    publish([])
+    data = tmp_path / "data"
+    configs = {s: dict(symbol=s, refresh={}) for s in ("AAA", "BBB")}
+    prices = {"AAA": 1.1}
+    for sym, cfg in configs.items():
+        (data / f"analysis/{sym}.json").write_text(json.dumps(cfg))
+    (data / "fund_data.json").write_text(json.dumps(prices))
+    alert_file = data / "analysis/alerts.json"
+    row = json.loads(alert_file.read_text())
+    row.update(
+        priceBasis="snapshot", valuationDigest=risk_alerts.valuation_digest(configs, prices, {})
+    )
+    alert_file.write_text(json.dumps(row))
+    git("commit", "-qam", "guarded")
+    assert research_inbox._publication("HEAD")[1] == row
+    row["priceBasis"] = "unspecified"
+    alert_file.write_text(json.dumps(row))
+    git("commit", "-qam", "unsupported")
+    with pytest.raises(ValueError, match="basis"):
+        research_inbox._publication("HEAD")

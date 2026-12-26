@@ -1177,6 +1177,29 @@ it('prices dated exit cash separately from operating EPS and replaces the market
     expect(outcome(2, NaN).terminalPrice).toBeNull();
 });
 
+test('an event hold without a forecast cannot fall back to ordinary scenarios', () => {
+    const refresh = {
+        observedAt: '2026-11-20T12:00:00Z',
+        sizingUntil: '2026-11-21T18:00:00Z',
+        valuationUntil: '2026-11-21T18:00:00Z',
+        eventHold: false,
+    };
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(SNAPSHOT_NOW_MS);
+    try {
+        const cfg = { ...SNAPSHOT_BASE_CONFIGS.GOOG, refresh };
+        expect(computeMetrics(cfg).expectedMultiple).toEqual(expect.any(Number));
+        refresh.eventHold = true;
+        const held = computeMetrics(cfg);
+        expect(held.expectedMultiple).toBeNull();
+        expect(held.expectedCagr).toBeNull();
+        expect(held.scaledKelly).toBeNull();
+        expect(held.brbKelly).toBeNull();
+        expect(held.eventHold).toBeTruthy();
+    } finally {
+        clock.mockRestore();
+    }
+});
+
 test('independent refresh deadlines suspend sizing before valuation', () => {
     const refresh = {
         observedAt: '2026-11-20T12:00:00Z',

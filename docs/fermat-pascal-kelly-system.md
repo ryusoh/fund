@@ -684,6 +684,10 @@ $$
 ### 5.2 Monitoring, calibration & decision governance
 
 - **Event, Risk-Alert & Calibration Sweeps:**
+    - A refresh with `eventHold` blocks ordinary valuation and sizing.
+      The analysis page may show a validated event forecast for research.
+      Without that forecast the calculation returns no valuation. Both
+      paths withhold Kelly sizing until the event review clears.
     - `scripts/analysis/event_scanner.py` scans EDGAR filings
       (`8-K`, `10-Q`, `10-K`, `S-1`, `424B4`), journal `review_date`s, and
       upcoming `market.nextEarningsDate` (`earnings_upcoming`) to emit
@@ -792,7 +796,11 @@ $$
       buying (`clusterBuySignal` when $\ge 2$ distinct insiders buy), and feeds
       `sync_configs.py` (`market.insiderActivity`) and `triage_brief.py`
       alongside `event_scanner.py`'s `earnings_upcoming` (`market.nextEarningsDate`
-      within 14 days).
+      within 14 days). A repeated accession counts once. Cluster counts use
+      reporting-owner CIKs where available, fall back to normalized names and
+      exclude unknown owners. Linked employee purchase plan rows are excluded.
+      Known depositary ratios convert Form 4 flows to ordinary shares.
+      Incomplete coverage suppresses the opportunity signal.
     - `scripts/analysis/audit_gates.py` (`make audit-gates`) performs the
       read-only quarterly gate-recalibration audit (trailing 12M Ken French `RF`
       vs. `DEFAULT_RISK_FREE_RATE`, `CALIBRATION_ROT` vs. `kellyScale`,
@@ -807,6 +815,13 @@ $$
       2σ move alerts, `market.nextEarningsDate` / `market.insiderActivity`, and
       optional `SEC_USER_AGENT`-gated `filings_adapter` ingest) triggered by
       high-signal alert transitions in `.github/workflows/analysis-sync.yml`.
+      The [private research inbox](agentic-harness-architecture.md#from-a-monitor-alert-to-a-verified-fix)
+      also groups valuation references, source reviews, insider clusters,
+      risk decisions and shared macro families. Compare each reference with
+      the automatic estimator's adoption status at publication. When the next
+      comparison is unavailable, the previous alert stays pending without
+      displaying its stale estimate. The cap-policy report shows the excess
+      in basis points using the same loss calculation as the threshold test.
     - `scripts/analysis/decision_attribution.py` (`make decision-attribution`)
       joins `data/transactions.csv` (including optional `Decision ID` linkage
       from `manage_holdings.py` / `step01_load_transactions.py`) with

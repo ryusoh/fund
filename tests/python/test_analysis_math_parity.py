@@ -221,7 +221,7 @@ def _assert_config_parity(cfg: dict[str, Any], js_out: dict[str, Any]) -> None:
     _assert_parity(py_kelly["scaledKelly"], js_out["scaledKelly"], f"{sym}.scaledKelly")
 
     metrics = sync_configs._compute_scenario_metrics(py_cfg)
-    # The raw scenario solver does not enforce the output clocks used by recompute_derived.
+    # The raw scenario helper bypasses the publication gates in recompute_derived.
     if (
         metrics is None
         or py_cfg.get("refresh", {}).get("eventHold")
