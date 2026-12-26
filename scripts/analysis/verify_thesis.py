@@ -648,8 +648,8 @@ def check_holding_checkpoints(
 
 def _scenario_signature(
     config: dict[str, Any],
-) -> list[tuple[str, float | None, float | None, float | None, float | None, float | None]]:
-    sig: list[tuple[str, float | None, float | None, float | None, float | None, float | None]] = []
+) -> list[tuple[Any, ...]]:
+    sig: list[tuple[Any, ...]] = []
     for scen in config.get("scenarios") or []:
         if not isinstance(scen, dict):
             continue
@@ -663,6 +663,7 @@ def _scenario_signature(
                 _finite_float(scen.get("prob")),
                 _finite_float(growth.get("epsCagr")),
                 _finite_float(val.get("exitPe")),
+                _finite_float(growth.get("firstYearEps")),
                 _finite_float(growth.get("nearTermCagr")),
                 _finite_float(growth.get("nearTermYears")),
             )
@@ -924,7 +925,7 @@ def check_scenario_edit_evidence(
                 "SCENARIO_EDIT_EVIDENCE",
                 "PASS",
                 "HARD",
-                "no scenario prob/epsCagr/exitPe changes vs baseline",
+                "no scenario probability, growth or valuation changes vs baseline",
             )
         ]
         _append_sec_confirm_check(checks, new_active, sec_confirm_threshold)
@@ -936,7 +937,7 @@ def check_scenario_edit_evidence(
                 "SCENARIO_EDIT_EVIDENCE",
                 "FAIL",
                 "HARD",
-                "scenario prob/epsCagr/exitPe modified without a new active *.evidence.jsonl record",
+                "scenario probability, growth or valuation modified without a new active *.evidence.jsonl record",
             )
         ]
 

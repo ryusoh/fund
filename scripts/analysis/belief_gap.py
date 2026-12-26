@@ -336,6 +336,14 @@ def extract_two_stage_growth(
     return near_cagr, near_years
 
 
+def _interim_eps(eps: float, first: float, near_cagr: float, years: float, elapsed: float) -> float:
+    """Interpolate through year one and rejoin the original stage endpoint."""
+    if elapsed <= 1:
+        return eps * math.pow(first / eps, elapsed)
+    end = eps * (1 + near_cagr) ** years
+    return first * math.pow(end / first, (elapsed - 1) / (years - 1))
+
+
 def resolve_scenario_eps_at_time(
     eps: float,
     growth: dict[str, Any] | None,
@@ -361,6 +369,14 @@ def resolve_scenario_eps_at_time(
             * ((1.0 + near_cagr + dg) ** stage1_years)
             * ((1.0 + fade_cagr + dg) ** stage2_years)
         )
+        first = _to_positive_finite(growth.get("firstYearEps"))
+        if first is not None and near_years > 1 and 0 < elapsed_years < near_years:
+            # Preserve the same proportional sensitivity to a parallel growth shock.
+            shock = (1 + near_cagr + dg) / (1 + near_cagr)
+            val = (
+                _interim_eps(eps, first, near_cagr, near_years, elapsed_years)
+                * shock**elapsed_years
+            )
     else:
         val = eps * ((1.0 + fade_cagr + dg) ** elapsed_years)
     return float(val) if math.isfinite(val) and val > 0 else None
@@ -403,6 +419,7 @@ def _parse_single_outcome(
         "epsCagr": cagr + dg,
         "nearTermCagr": (near_cagr + dg) if near_cagr is not None else None,
         "nearTermYears": near_years,
+        "firstYearEps": growth_dict.get("firstYearEps"),
         "terminalEps": terminal_eps,
         "exitPe": exit_pe,
         "terminalTotalValue": tv,
@@ -1207,6 +1224,7 @@ def _check_driver_drift_flags(
             "epsCagr": o["epsCagr"],
             "nearTermCagr": o.get("nearTermCagr"),
             "nearTermYears": o.get("nearTermYears"),
+            "firstYearEps": o.get("firstYearEps"),
         }
         model_eps = resolve_scenario_eps_at_time(float(eps), growth, driver_horizon, model_horizon)
         if model_eps is None:

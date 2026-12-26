@@ -192,7 +192,7 @@ Incremental ROIC divides change in tax-adjusted segment profit after SBC by gros
     - `growth.epsCagr`: 0.091289
     - `valuation.exitPe`: 14
 
-- EPS CAGR rationale (`0.091289`): Two years at 60.1554% reach $26.55. The smoothed first checkpoint of $16.58 understates FY27 operating EPS of $20.05. Use annual operating results for monitoring. Subsequent sales growth of 15%, 9% and 7%, utilization and tax normalization lead to $34.50.
+- EPS CAGR rationale (`0.091289`): FY27 operating EPS of $20.05 rises to $26.55 in FY28, a two-year CAGR of 60.1554% from FY26. Subsequent sales growth of 15%, 9% and 7%, utilization and tax normalization lead to $34.50.
 - Exit PE rationale (`14`): [Flex FY26](https://www.sec.gov/Archives/edgar/data/866374/000086637426000009/flexex991-3312026.htm) earned 6.3% adjusted operating margin and [Jabil FY26](https://investors.jabil.com/news/news-details/2026/Jabil-Posts-Fourth-Quarter-and-Fiscal-Year-2026-Results/default.aspx) earned 5.8% core. Allow about 300 bp over their midpoint for engineering and CCS mix. At 10.5% required return, ten years of 5.5% growth and 80% owner conversion followed by 3% growth and 90% conversion yield roughly 14×. Recent trailing multiples reflect a smaller earnings denominator before the ramp.
 
 ### 4.4 Bear Case – Allocation loss
@@ -284,6 +284,10 @@ Detailed evidence stream is maintained in `data/analysis/CLS.evidence.jsonl`; re
 - Initial deep-research dossier: `docs/research/tickers/cls-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-26 – First-year earnings checkpoints
+
+The FY27 base build gives $21.00 adjusted EPS on $38.15B sales. Deducting $0.95 per share for stock compensation gives $20.05. Applying the same deduction to management’s $21.50 outlook gives $20.55 in Bull. The FY28 targets remain $26.55 and $32.79. That leaves about 32% base growth in FY28 after the roughly 94% FY27 increase.
 
 #### 2026-12-24 – Networking and CCS margin review
 

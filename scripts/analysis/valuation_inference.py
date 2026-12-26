@@ -293,6 +293,7 @@ def _historical(g: Row, sid: str, info: Row, years: float) -> None:
     samples = info["logGrowth"]
     if len(samples) < 3:
         return
+    g.pop("firstYearEps", None)  # This comparison estimates its own initial growth from history.
     center = median(samples)
     spread = median(abs(x - center) for x in samples) * 1.4826
     shock = {"bull": 1, "base": 0, "bear": -1}[sid] * spread

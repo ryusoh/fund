@@ -160,7 +160,8 @@
                 "epsCagrSigma": 0.06,
                 "nearTermCagr": 0.393346,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.09
+                "nearTermCagrSigma": 0.09,
+                "firstYearEps": 16.62
             },
             "valuation": {
                 "exitPe": 28.0,
@@ -233,7 +234,8 @@
                 "epsCagrSigma": 0.06,
                 "nearTermCagr": 0.293067,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.09
+                "nearTermCagrSigma": 0.09,
+                "firstYearEps": 12.66
             },
             "valuation": {
                 "exitPe": 20.0,
@@ -630,15 +632,15 @@
         },
         {
             "id": "checkpoint:NVDA:fy2028:base",
-            "claim": "FY2028 normalized operating EPS >= 11.99 (base-path checkpoint)",
+            "claim": "FY2028 normalized operating EPS >= 12.66 (base-path checkpoint)",
             "target_date": "2028-03-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.99,
+            "modeled_value": 12.66,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'base' adjusted to January fiscal end. Use GAAP operating profit after effective tax divided by diluted shares, excluding non-operating marks. Reapply fiscal offset after calendar-based refresh.",
-            "registered_date": "2026-12-24"
+            "notes": "Reforecast from January FY28 normalized operating EPS. Use $580B sales in Base and test $741B pre-leasing sales in Bull at the same gross margin, expenses, tax rate and share count. Both paths reconnect to their FY29 targets. Use after-tax GAAP operating income per diluted share, exclude non-operating marks and retain the January fiscal offset on refresh.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:NVDA:fy2029:base",
@@ -690,15 +692,15 @@
         },
         {
             "id": "checkpoint:NVDA:fy2028:bull",
-            "claim": "FY2028 normalized operating EPS >= 12.92 (bull-path checkpoint)",
+            "claim": "FY2028 normalized operating EPS >= 16.62 (bull-path checkpoint)",
             "target_date": "2028-03-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.92,
+            "modeled_value": 16.62,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-24 from scenario 'bull' adjusted to January fiscal end. Use GAAP operating profit after effective tax divided by diluted shares, excluding non-operating marks. Reapply fiscal offset after calendar-based refresh.",
-            "registered_date": "2026-12-24"
+            "notes": "Reforecast from January FY28 normalized operating EPS. Use $580B sales in Base and test $741B pre-leasing sales in Bull at the same gross margin, expenses, tax rate and share count. Both paths reconnect to their FY29 targets. Use after-tax GAAP operating income per diluted share, exclude non-operating marks and retain the January fiscal offset on refresh.",
+            "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:NVDA:fy2029:bull",
@@ -874,6 +876,22 @@
                 "Compute or fabric leadership": 0.2,
                 "Scaled inference with substitution": 0.55,
                 "Funding or utilization reset": 0.25
+            },
+            "review_date": "2027-03-05",
+            "artifact_path": "docs/thesis/NVDA.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Use $580B sales in Base and test $741B pre-leasing sales in Bull at the same gross margin, expenses, tax rate and share count. Both paths reconnect to their FY29 targets.",
+            "alternatives_rejected": [
+                "Applying the first-year growth rate again would change the existing second-year earnings target."
+            ],
+            "expected_outcomes": {
+                "bull": 0.2,
+                "base": 0.55,
+                "bear": 0.25
             },
             "review_date": "2027-03-05",
             "artifact_path": "docs/thesis/NVDA.md"
@@ -1131,7 +1149,8 @@
                             "epsCagrSigma": 0.06,
                             "nearTermCagr": 0.393346,
                             "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.09
+                            "nearTermCagrSigma": 0.09,
+                            "firstYearEps": 16.62
                         },
                         "valuation": {
                             "exitPe": 28.0,
@@ -1146,7 +1165,8 @@
                             "epsCagrSigma": 0.06,
                             "nearTermCagr": 0.293067,
                             "nearTermYears": 2.0,
-                            "nearTermCagrSigma": 0.09
+                            "nearTermCagrSigma": 0.09,
+                            "firstYearEps": 12.66
                         },
                         "valuation": {
                             "exitPe": 20.0,

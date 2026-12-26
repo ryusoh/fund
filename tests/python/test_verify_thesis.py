@@ -174,6 +174,18 @@ def test_scenario_edit_evidence_and_sec_confirm_gate() -> None:
     )
     assert [c["status"] for c in unchanged] == ["PASS"]
 
+    # Moving earnings between years also needs a source, even with the same endpoint.
+    staged = _base_config()
+    staged["scenarios"][1]["growth"].update(nearTermYears=2, nearTermCagr=0.2)
+    timed = _base_config()
+    timed["scenarios"][1]["growth"].update(nearTermYears=2, nearTermCagr=0.2, firstYearEps=5)
+    assert (
+        verify_thesis.check_scenario_edit_evidence(
+            timed, base_evid, baseline_config=staged, baseline_evidence=base_evid
+        )[0]["status"]
+        == "FAIL"
+    )
+
     # Changed scenario without new evidence fails.
     edited_cfg = _base_config(prob_bull=0.40, prob_base=0.45)
     no_evid = verify_thesis.check_scenario_edit_evidence(

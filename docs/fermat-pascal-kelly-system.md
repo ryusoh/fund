@@ -594,6 +594,13 @@ Full mathematical derivations and `/grill-me` decisions live in
 
 ### 5.1 Belief-gap and knowledge priors
 
+For a first stage longer than one year, optional `growth.firstYearEps`
+sets the year-one checkpoint on the same per-share basis as starting EPS.
+Interpolate geometrically to that value and then to the original stage target
+`starting EPS × (1 + nearTermCagr)^nearTermYears`. Later growth starts from
+that target. Changing the timing alone leaves terminal returns and Kelly
+unchanged. The historical comparison estimates its own growth when available.
+
 - **Expectations & Kelly Inverter (`scripts/analysis/belief_gap.py`,
   `make belief-gap`):** Read-only, zero-network CLI matching `lab.js` localhost
   parity (`--ticker`, `--all`, `--snapshot-only`, `--json`, `--eps`) with full
