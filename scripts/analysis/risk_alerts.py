@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from scripts.analysis import monitor_warnings
 from scripts.analysis.belief_gap import (
     _parse_single_outcome,
     _resolve_dividend_rate,
@@ -1302,23 +1303,35 @@ def render_issue_body(
             sev: sum(1 for a in ordered if a["severity"] == sev)
             for sev in ("CRITICAL", "OPPORTUNITY", "WARN")
         }
+        groups = monitor_warnings.groups(ordered)
+        rows = counts["WARN"] - (len(ordered) - len(groups))
+        lines.append(
+            f"**Active alerts:** {len(ordered)} "
+            f"(CRITICAL: {counts['CRITICAL']}, OPPORTUNITY: {counts['OPPORTUNITY']}, WARN: {counts['WARN']})"
+        )
+        if counts["WARN"]:
+            lines.extend(
+                [
+                    "",
+                    f"**{counts['WARN']} warning{'s' if counts['WARN'] != 1 else ''} in {rows} review row{'s' if rows != 1 else ''}**",
+                    "Grouped IDs share a diagnostic. `AUTO_FIX` requires a tested repair before review.",
+                ]
+            )
         lines.extend(
             [
-                (
-                    f"**Active alerts:** {len(ordered)} "
-                    f"(CRITICAL: {counts['CRITICAL']}, "
-                    f"OPPORTUNITY: {counts['OPPORTUNITY']}, "
-                    f"WARN: {counts['WARN']})"
-                ),
                 "",
-                "| Severity | ID | Summary | Detail |",
-                "| --- | --- | --- | --- |",
+                "| Severity | Handling | ID | Summary | Detail |",
+                "| --- | --- | --- | --- | --- |",
             ]
         )
-        for a in ordered:
+        for group in groups:
+            a = group[0]
+            route = monitor_warnings.route(a)
+            handling = f"`{route}`" if route else "—"
+            ids = "<br>".join(f"`{item['id']}`" for item in group)
             detail = a["detail"].replace("|", "\\|")
             title = a["title"].replace("|", "\\|")
-            lines.append(f"| `{a['severity']}` | `{a['id']}` | {title} | {detail} |")
+            lines.append(f"| `{a['severity']}` | {handling} | {ids} | {title} | {detail} |")
 
     if snapshot is not None:
         snapshot_md = render_daily_snapshot_markdown(snapshot)

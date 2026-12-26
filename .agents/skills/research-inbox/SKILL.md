@@ -41,12 +41,60 @@ including existing PRs, before starting new work. Always surface every Gate 1,
 critical alert and cap decision first. With no fresh evidence or pending
 decisions, keep the private digest short.
 
+## Recurring warnings
+
+On every hourly pass including weekends, run
+`venv/bin/python -m scripts.analysis.research_inbox warnings` on trusted
+main. It reads the digest-checked publication without touching the journal.
+Compare its commit, date and all WARN IDs with the successful sync and live
+issue. Keep critical checks separate. A missing or mismatched publication
+blocks verification. Do not infer recovery from elapsed time or fewer rows.
+
+- `OWNER_DECISION` includes position and policy limits. Escalate new
+  decisions and unknown types. Never change policy or act on a position.
+- `AUTO_FIX` starts pipeline diagnosis. Confirm a repository defect before
+  proposing a repair. A provider failure stays blocked. Follow pipeline-repair
+  for failed workflows. Coordinate related symptoms with the same incident.
+- `RESEARCH_PENDING` includes unavailable evidence. Compare fiscal ends,
+  earnings methodology, adjustment bridge, analyst coverage and dispersion.
+  Use paired sponsor inputs for funds. Check driver dates and arithmetic,
+  filing periods, split and ADS units, FX session and guidance chronology.
+  Do not annualize a stub period or backdate an unsigned forecast.
+- `MONITOR` requires comparison of scenario definitions, horizons and new
+  observations. Preserve supported differences and explicit research holds.
+
+### Parallel research and separate fixes
+
+At each research slot, include every new `RESEARCH_PENDING` case and
+follow-up with new evidence, unfinished work or a due recheck. Include
+unchanged IDs when their evidence changes. Pin one validated publication
+per batch. Reuse issuer sources but preserve every alert ID, original
+assignment and reason. Deduplicate against earlier work and open PRs.
+
+Use read-only Codex workers in parallel. Fill available slots in waves
+during the same pass. Give each worker only the scoped, sanitized inputs
+needed for its question. Preserve the forecast isolation rules below.
+Workers return dated sources, observations, counterevidence and next checks
+privately. They have no journal, credential, write or publication access.
+If workers are unavailable, run independent read-only source checks
+concurrently and report the constraint. Resume interrupted work from the
+private handoff without restarting completed reviews.
+
+The coordinator alone makes throttled SEC requests, validates evidence
+and serializes journal writes, backups, full gates and publication. Open
+a separate draft PR on a dedicated branch for each independent verified
+factual or code fix within the owner's authorization. Combine a shared
+root cause across issuers in one PR. Sequence edits that overlap. Require
+durable primary evidence, a failing regression, a negative control,
+scoped checks, full gates and independent review. Recheck main and remote
+PRs before each push. Keep unsupported conclusions pending.
+
 ## Investigate
 
 Consider every alert ID within a case. Recheck current sources and later
-thesis changes against the originating revision. Limit a scheduled pass to
-two deep issuer reviews and one new draft per publication. Reconcile related
-pending cases across revisions before spending that budget.
+thesis changes against the originating revision. The limits of two deep
+issuer reviews and one new research draft per publication apply only to
+research outside `RESEARCH_PENDING`. Pipeline repair has its own limit.
 
 - For filings or full underwriting, follow `docs/operations/valuation-research.md`.
   Give an independent forecaster only the issuer and dated primary sources.
@@ -90,12 +138,18 @@ venv/bin/python -m scripts.analysis.research_inbox record <commit> <scope> <outc
 - Publication requires authorization for the patch. Search existing PRs and
   the deterministic branch for the assignment before publishing or retrying.
   Derive the branch suffix from the full commit and a digest of the scope.
+  For independent fixes in the same scope include a stable cause identifier.
   Use one root cause, a regression check, repository generators and the
   verification gates in `AGENTS.md`. Run `/verify` against the actual base.
   Preserve independent review and underwriting holds. Hand a verified draft
   to the existing PR coordinator. Never enroll a hold for automatic merge.
-- Record `PR_OPEN` with `--pr <number>`. On a later successful sync, capture
-  again, inspect the actual effect and record `VERIFIED_FIXED` with
+- Record `PR_OPEN` with `--pr <number>`. Each journal assignment accepts
+  one PR link. Keep it intact. Map all related PRs to their alert IDs and
+  reasons in the private handoff. Verify each contributing merge on main
+  and report partial recovery separately. Keep the assignment pending
+  until all its original conditions clear on comparable inputs.
+- On a later successful sync, capture again and inspect the actual effect.
+  Record `VERIFIED_FIXED` with
   `--merge <full-sha>` only if the original condition has cleared on comparable
   inputs. The command checks the linked GitHub merge and subsequent publication.
   Missing coverage or an active alert blocks verification. Keep the case open
