@@ -3,7 +3,7 @@
     "name": "NVIDIA Corporation",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-25T15:14:50.046047+00:00",
+        "asOf": "2026-12-26T09:06:56.566028+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -49,7 +49,7 @@
         "averageDailyVolume10Day": 263900880.0,
         "fiftyTwoWeekHigh": 243.37,
         "fiftyTwoWeekLow": 118.25,
-        "marketDataUpdatedAt": "2026-12-25T15:14:40.186703+00:00",
+        "marketDataUpdatedAt": "2026-12-26T09:06:55.811458+00:00",
         "evToEbitda": 13.8355,
         "nextEarningsDate": "2027-02-24",
         "consensusEpsCagr2y": 0.7948,
@@ -388,7 +388,8 @@
             "kelly": 0.178662
         },
         "rateSensitivity": {
-            "asOf": "2026-12-25",
+            "asOf": "2026-12-26",
+            "maxAgeDays": 4,
             "rates": {
                 "date": "2026-12-24",
                 "cash": 0.0446,
@@ -402,10 +403,9 @@
                     "twenty": 1.0
                 }
             },
-            "maxAgeDays": 4,
             "held": true,
             "price": 141.83,
-            "priceDate": "2026-12-25",
+            "priceDate": "2026-12-26",
             "horizon": 5.0,
             "cash": 0.04,
             "benchmark": 0.065,
@@ -483,7 +483,8 @@
             "Q4 FY27 outlook (14-week quarter) guides revenue to $130.0B +/- 3% with zero China Data Center compute revenue assumed [Q3 FY27 Ex. 99.1/99.2].",
             "Full-stack ecosystem breadth: Vera Rubin NVL72 ramping into hyperscalers and neoclouds alongside Spectrum-X Ethernet, BlueField-4, and Vera CPUs; FY26 Data Center Networking reached $31,376M (+142% YoY) and Q1 FY27 hit $14.8B (+199% YoY) [FY26 10-K; Q1/Q3 Ex. 99.1].",
             "Strong shareholder capital returns: 9M FY27 repurchased 303M shares for $62.1B ($227.3B authorization remaining) and raised quarterly dividend 25x to $0.25/share ($12.3B paid in 9M) [Q3 FY27 10-Q].",
-            "Official Q3 FY27 IR transcript PDF confirms total networking >$21B, Vera Rubin ~$20B debut quarter, Lambda >10k GB300 CPO deployment, and pre-leasing FY28 outlook of ~75% YoY revenue growth with 72%-73% GM recovery (2026-11-17 call, prior to Dec 9/10 disclosures) [NVDA-3Q27-Earnings-Transcript.pdf]."
+            "Official Q3 FY27 IR transcript PDF confirms total networking >$21B, Vera Rubin ~$20B debut quarter, Lambda >10k GB300 CPO deployment, and pre-leasing FY28 outlook of ~75% YoY revenue growth with 72%-73% GM recovery (2026-11-17 call, prior to Dec 9/10 disclosures) [NVDA-3Q27-Earnings-Transcript.pdf].",
+            "Glean post-trained Nemotron for search planning and Perplexity uses it for routing. A specialist can earn a place alongside general models. NVIDIA reported rising B300 rental rates despite falling token prices [Glean Apr 28, Q3 FY27 call pp. 3–4, NVIDIA Dec 8]."
         ],
         "evidence_against": [
             "Governance and ICFR crisis: CEO Huang resigned Nov 11 ('lack of candor') and was reinstated Nov 22 ($1 salary); Dec 9 Q3 10-Q disclosed 'tone at the top' ICFR material weaknesses, Speak Up Hotline escalation failures, and non-reliance on FY26 ICFR and PwC's FY26 ICFR opinion [Q3 FY27 10-Q Item 4; Dec 9 8-K].",
@@ -494,7 +495,8 @@
             "Thin net liquid cash ex-equities: $53,512M cash & marketable debt minus $32,371M long-term debt ($25B Jun 2026 notes) leaves +$21,141M net liquid cash after $58.1B 9M equity purchases ($109.75B equity/VC portfolio) and $35.5B M&A/licenses (Groq, Poolside, pending Hugging Face) [Q3 FY27 10-Q].",
             "Gross margin step-down and custom-ASIC competition: Q4 FY27 GM guidance drops ~330 bps to 71.0%-72.0% on Rubin ramp; Broadcom raised FY27 AI revenue guidance to $125B (Dec 9) across 4 XPU customers while Google scales external TPU sales and AMD pushes MI400 [Q3 Ex. 99.1; Broadcom Q4 FY26 release].",
             "Portfolio ai_capex overlap: Existing holdings ANET and GOOG already represent >50% direct portfolio exposure to AI hyperscaler capex, creating high downside correlation in ai_capex_bust.",
-            "Cross-ticker custom-ASIC/open-rack competition & downstream working-capital stretch: Celestica's Q3 2026 8-K/10-Q ($40.0B FY27 outlook) and partner releases confirm scaling non-NVIDIA rack deployments (Google TPU U.S. expansion, OpenAI/Broadcom Jalapeno inference racks, AMD Helios MI450 with DS6010 UALoE/UEC switches), while CLS's $4.51B inventory, $700.8M sold A/R factoring, and projected 2027 net use of cash highlight downstream hardware cash-conversion stretch [CLS Q3 2026 10-Q / 8-K Ex. 99.1]."
+            "Cross-ticker custom-ASIC/open-rack competition & downstream working-capital stretch: Celestica's Q3 2026 8-K/10-Q ($40.0B FY27 outlook) and partner releases confirm scaling non-NVIDIA rack deployments (Google TPU U.S. expansion, OpenAI/Broadcom Jalapeno inference racks, AMD Helios MI450 with DS6010 UALoE/UEC switches), while CLS's $4.51B inventory, $700.8M sold A/R factoring, and projected 2027 net use of cash highlight downstream hardware cash-conversion stretch [CLS Q3 2026 10-Q / 8-K Ex. 99.1].",
+            "Specialization can reduce compute per job or move inference elsewhere. Glean reports 25% fewer workflow tokens and Cognition offers a Kimi-based coding model on Cerebras [Glean Apr 28, Cognition Nov 24]."
         ],
         "open_questions": [
             "Outcomes and financial penalties/monitorships from the Board independent investigation, NDCA grand jury subpoena, SEC/DOJ/Commerce probes, and Taiwan deliveries export-control compliance review.",
@@ -503,9 +505,10 @@
             "Standalone counterparty credit quality of OpenAI ($105B SB Energy Ohio guarantee + indirect customer concentration) and neocloud partners ($32B agreements, $109.75B equity book), plus cancelability of $390B supply commitments.",
             "HSR/EU/DOJ antitrust disposition of the pending $11.9B Hugging Face acquisition and DOJ scrutiny of the $17B Groq license/acqui-hire.",
             "Whether the Dec 10 overseas regional-cloud retained-ownership leasing overhaul forces management to revise its pre-leasing Nov 17 FY28 outlook (~75% YoY revenue growth, 72%-73% GM).",
-            "How much overseas hardware remains on the balance sheet, and what fraction of financed capacity is relet to unrelated paying customers?"
+            "How much overseas hardware remains on the balance sheet, and what fraction of financed capacity is relet to unrelated paying customers?",
+            "Do specialist deployments increase paid NVIDIA GPU-hours after efficiency gains and routing to other chips? What return do retained GPUs earn after idle time, financing and replacement?"
         ],
-        "as_of": "2026-12-24T00:00:00Z",
+        "as_of": "2026-12-26T00:00:00Z",
         "thesis_intact_probability": 0.65
     },
     "reviewed_filings": [
@@ -740,6 +743,28 @@
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-24 from scenario 'bull' adjusted to January fiscal end. Use GAAP operating profit after effective tax divided by diluted shares, excluding non-operating marks. Reapply fiscal offset after calendar-based refresh.",
             "registered_date": "2026-12-24"
+        },
+        {
+            "id": "nvda-nemotron4-super",
+            "claim": "NVIDIA publicly releases downloadable Nemotron 4 Super weights by March 31, 2027.",
+            "target_date": "2027-03-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Use an NVIDIA release or official model card. Early 2027 is management’s window. March 31 is our cutoff. A preview, API alone or a different model scores false.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "nvda-nemotron4-specialist",
+            "claim": "At least one of Mistral, Cognition or Perplexity publicly documents a production task using its own post-trained Nemotron 4 variant by September 30, 2027.",
+            "target_date": "2027-09-30",
+            "probability": 0.4,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Require a dated first-party publication naming the Nemotron 4 base, partner customization and live task. Coalition membership, routing an unchanged model or a benchmark alone scores false. No qualifying disclosure by the deadline scores false.",
+            "registered_date": "2026-12-26"
         }
     ],
     "decision_journal": [
@@ -823,6 +848,23 @@
             "alternatives_rejected": [
                 "Using FY28 EPS today duplicates the ramp.",
                 "A further governance haircut to all exit multiples repeats the funding tail."
+            ],
+            "expected_outcomes": {
+                "Compute or fabric leadership": 0.2,
+                "Scaled inference with substitution": 0.55,
+                "Funding or utilization reset": 0.25
+            },
+            "review_date": "2027-03-05",
+            "artifact_path": "docs/thesis/NVDA.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "With Glean’s 25% token saving, task volume must rise by more than one-third to grow GPU-hours at fixed mix and time per token. B300 rental strength supports that possibility but predates the ownership plan and covers all workloads. From Q4 guide ($130B less assumed $9B Edge) × 13/14, four sequential Data Center increases of 8% plus $36B annual Edge give $583B FY28 sales. At 72% gross margin, $47B expenses, 18% tax and 24B shares that earns $12.73 versus the $12.66 operating build ($11.99 smoothed). At 18% growth sales reach Street $727B. At 18.9% they reach about $742B, near management’s implied $741B, and earn Street $16.64 on our basis. Site readiness, tenant funding and lease timing remain unresolved. Keep the sizing hold through the March filing review.",
+            "alternatives_rejected": [
+                "Counting the same GPU as an outright sale and a rental duplicates demand. Model adoption lacks incremental orders or fleet economics.",
+                "Historical 32.3x requires 15.4% annual growth for ten years after exit versus 9% for 20.2x at 95% conversion, 10.5% discount and 3% perpetual growth. The current cash conversion gap makes even Base demanding."
             ],
             "expected_outcomes": {
                 "Compute or fabric leadership": 0.2,
