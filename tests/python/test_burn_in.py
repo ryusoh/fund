@@ -93,7 +93,7 @@ def test_cpo_flows_through_cash_eps_and_live_pricing():
     assert model.cpo_orders(tools | dict(prior=3)) == 0
     assert [x["valueB"] for x in legs] == [0.009, 0.0036, 0.1]
     assert sc["drivers"]["derivedEps"] == pytest.approx(28.3 * 0.8 / 10)
-    assert sc["valuation"]["exitPe"] == pytest.approx(12.303679)
+    assert sc["valuation"]["exitPe"] == pytest.approx(12.611741)
     assert all(x["status"] == "PASS" for x in verify_thesis.check_driver_reconciliation(cfg))
     old = cfg["derived"]["expectedMultiple"]
     tools["winRate"] = 0
@@ -158,7 +158,7 @@ def test_tax_shield_owner_flow_and_distribution_timing():
         + 19.62 / 3
         - 12
         + 18.12 * 2 / 3 / 1.105**0.5
-        + (20.92 + 22.64 * 12.303679259) / 1.105**1.5
+        + (20.92 + 22.64 * 12.611741225) / 1.105**1.5
     )
     assert sc["drivers"]["ownerDcf"] == pytest.approx(pv / 10)
 
@@ -533,7 +533,8 @@ def test_stresses_preserve_the_reference_and_rebuild_both_prices():
     assert prices["FY28 consensus then 20%"][0] > prices["Reference"][0]
     assert prices["Both +25%"][0] > prices["Reference"][0]
     assert prices["Gross margin -3 points"][0] < prices["Reference"][0]
-    assert prices["Exit required return 10.5%"][0] > prices["Reference"][0]
+    assert prices["Exit required return 9.0%"][0] > prices["Reference"][0]
+    assert prices["Exit required return 11.0%"][0] < prices["Exit required return 9.0%"][0]
     assert prices["Prior EPS with exit cash"][0] < prices["Reference"][0]
     assert all(guard <= mean for mean, guard in prices.values())
     base["prob"] = 0.6
@@ -812,3 +813,85 @@ def test_cpo_valuation_replaces_dedicated_revenue_and_preserves_other_sales(caps
     cfg["model"]["preferences"]["fiscalEnds"][-1] = "2032-06-25"
     with pytest.raises(ValueError, match="FY27-31"):
         stress.cpo_scenarios(cfg)
+
+
+def test_operating_pe_starts_year_one_at_initial_growth():
+    # n=1: year 1 grows at initial (10%), year 2+ at perpetual (4%) with 10% CoE and 40% ROIC.
+    fade = dict(years=1, initial=0.10, perpetual=0.04, required=0.10, roic=0.40)
+    y1 = (1.10 / 1.10) * (1 - 0.10 / 0.40)
+    terminal = (1.10 / 1.10) * (1.04 * (1 - 0.04 / 0.40) / (0.10 - 0.04))
+    assert model.operating_pe(fade) == pytest.approx(y1 + terminal)
+    # Constant growth (initial == perpetual) collapses to Gordon growth regardless of n.
+    flat = dict(years=6, initial=0.04, perpetual=0.04, required=0.10, roic=0.40)
+    assert model.operating_pe(flat) == pytest.approx(1.04 * (1 - 0.04 / 0.40) / 0.06)
+
+
+def test_loss_year_interest_offset_83h_tax_benefit_and_liquidation_floor():
+    from scripts.analysis import burn_in_stress as stress
+
+    # 1. Operating losses shield interest income from cash tax (full and partial offsets).
+    cfg = fixture()
+    opening = cfg["model"]["burnIn"]
+    opening.update(**{"yield": 0.04, "tax": 0.25, "shieldM": 0.0})
+    sc = cfg["scenarios"][0]
+    plan = sc["drivers"]["burnIn"]
+    plan.update(
+        remainingOnly=True,
+        reserveM=10,
+        impairmentM=0,
+        nwcRecoveryM=25,
+        fade=dict(years=0, initial=0.0, perpetual=0.0, required=0.10, roic=0.20),
+    )
+    # FY1 run-rate EBIT = 60*0.3 - 28 - 4 - 2 = -16 -> Q2-Q4 EBIT = -12 fully offsets $3M pre-tax interest.
+    plan["years"][0].update(
+        salesM=60, grossMargin=0.3, cashOpexM=28, sbcM=4, daM=2, capexM=2, wcM=0
+    )
+    # FY2 EBIT = 112.6*0.20 - 20 - 3 - 1 = -1.48 partially offsets FY2 pre-tax interest (~$3.56M).
+    plan["years"][1].update(grossMargin=0.2, cashOpexM=20, sbcM=3, daM=1, capexM=1, wcM=0)
+    a, b = model.cash_path(opening, plan, 112.6)
+    assert a["interest"] == pytest.approx(100 * 0.04 * 0.75)
+    pre_int_2 = a["cash"] * 0.04
+    assert b["ebit"] < 0 and abs(b["ebit"]) < pre_int_2
+    assert b["interest"] == pytest.approx(pre_int_2 - (pre_int_2 + b["ebit"]) * 0.25)
+
+    # 2. Liquidation floor binds in both exit_valuation() and burn_in_stress._terminal() when EBIT <= 0.
+    pe, non_op, eq = model.exit_valuation(b, plan)
+    assert pe == pytest.approx(10.0)
+    assert eq == pytest.approx(b["cash"] + 25.0)
+    assert non_op == pytest.approx(eq)
+    assert stress._terminal(opening, sc["drivers"], 112.6) == pytest.approx(eq / 10)
+
+    # When going-concern exceeds liquidation, going-concern controls.
+    plan["years"][1].update(grossMargin=0.5, cashOpexM=10, sbcM=3, daM=1, capexM=1, wcM=0)
+    model.project(cfg["model"], sc)
+    _, b_pos = model.cash_path(opening, plan, 112.6)
+    assert sc["valuation"]["exitCashPerShare"] == pytest.approx((b_pos["cash"] - 10) / 10)
+
+    # Low positive EBIT where going-concern < liquidation lifts exitCashPerShare to hit floor exactly.
+    plan["years"][1].update(grossMargin=0.23, cashOpexM=20, sbcM=3, daM=1, capexM=1, wcM=0)
+    _, b_low = model.project(cfg["model"], sc)
+    assert b_low["nopat"] > 0
+    expected_floor = (b_low["cash"] + 25.0) / 10
+    assert (
+        sc["drivers"]["derivedEps"] * sc["valuation"]["exitPe"]
+        + sc["valuation"]["exitCashPerShare"]
+    ) == pytest.approx(expected_floor)
+
+    # 3. IRC 83(h) cash tax benefit on excess vesting spread above GAAP SBC.
+    cfg2 = fixture()
+    cfg2["model"]["burnIn"].update(tax=0.25, shieldM=0.0, sbcExcessDeductible=0.70)
+    sc2 = cfg2["scenarios"][0]
+    for yr in sc2["drivers"]["burnIn"]["years"]:
+        yr["sbcCashM"] = 9.0  # $4M spread over $5M GAAP SBC -> 4 * 0.25 * 0.70 = $0.70M benefit
+    r1, r2 = model.project(cfg2["model"], sc2)
+    assert r1["sbcTaxBenefit"] == pytest.approx(0.70)
+    assert r2["sbcTaxBenefit"] == pytest.approx(0.70)
+
+    # Fail-closed validation on invalid sbcExcessDeductible and nwcRecoveryM.
+    cfg2["model"]["burnIn"]["sbcExcessDeductible"] = 1.2
+    with pytest.raises(ValueError, match="SBC excess tax"):
+        model.project(cfg2["model"], sc2)
+    cfg2["model"]["burnIn"]["sbcExcessDeductible"] = 0.7
+    sc2["drivers"]["burnIn"]["nwcRecoveryM"] = -5.0
+    with pytest.raises(ValueError, match="liquidation NWC"):
+        model.project(cfg2["model"], sc2)

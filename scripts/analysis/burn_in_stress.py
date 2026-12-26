@@ -10,8 +10,8 @@ from scripts.analysis.burn_in import (
     Row,
     cash_path,
     equipment_sales,
+    exit_valuation,
     fleet_sales,
-    operating_pe,
     project,
 )
 from scripts.analysis.scenario_checkpoints import load_config
@@ -22,10 +22,8 @@ def _terminal(opening: Row, drivers: Row, sales: float) -> float:
     path = cash_path(opening, plan, sales)
     if min(row["cash"] for row in path) < 0:
         raise ValueError("funding gap in stress")
-    end = path[-1]
-    cash = max(0, end["cash"] - plan["reserveM"] - plan["impairmentM"])
-    # A loss exit uses only the recovery ceiling before closure costs.
-    return float((max(0, end["nopat"]) * operating_pe(plan["fade"]) + cash) / drivers["sharesM"])
+    _, _, equity = exit_valuation(path[-1], plan)
+    return float(equity / drivers["sharesM"])
 
 
 def _alternate_base(opening: Row, base: Row, consensus: float, growth: float | None) -> float:
@@ -124,8 +122,8 @@ def sensitivities(config: Row) -> dict[str, tuple[float, float]]:
     for label, margin_delta, rate in (
         ("Gross margin -3 points", -0.03, None),
         ("Gross margin +3 points", 0.03, None),
-        ("Exit required return 10.5%", 0.0, 0.105),
-        ("Exit required return 12.5%", 0.0, 0.125),
+        ("Exit required return 9.0%", 0.0, 0.09),
+        ("Exit required return 11.0%", 0.0, 0.11),
     ):
         variant = values.copy()
         for key in ("bull", "base"):

@@ -194,10 +194,27 @@ def operating_pe(fade: Row) -> float:
         raise ValueError("invalid fade economics")
     multiple, discounted = 0.0, 1.0
     for year in range(1, n + 1):
-        growth = start + (g - start) * year / n
+        # Year 1 starts at initial growth, fading linearly to perpetual at year n + 1.
+        growth = start + (g - start) * (year - 1) / n
         discounted *= (1 + growth) / (1 + k)
         multiple += discounted * (1 - growth / roic)
     return float(multiple + discounted * (1 + g) * (1 - g / roic) / (k - g))
+
+
+def exit_valuation(end: Row, plan: Row) -> tuple[float, float, float]:
+    """Return (exit_pe, non_operating_value_M, terminal_equity_M) with optional liquidation floor."""
+    pe = operating_pe(plan["fade"])
+    op_val = max(0.0, float(end["nopat"])) * pe
+    access_cash = max(0.0, float(end["cash"]) - plan["reserveM"] - plan["impairmentM"])
+    going_concern = op_val + access_cash
+    nwc_recovery = plan.get("nwcRecoveryM")
+    if nwc_recovery is not None:
+        if not is_finite_number(nwc_recovery) or nwc_recovery < 0:
+            raise ValueError("invalid liquidation NWC recovery")
+        liquidation = max(0.0, float(end["cash"]) + float(nwc_recovery) - plan["impairmentM"])
+        if liquidation > going_concern:
+            return pe, liquidation - op_val, liquidation
+    return pe, access_cash, going_concern
 
 
 def _year_operating_inputs(revenue: float, year: Row) -> tuple[float, float]:
@@ -234,6 +251,10 @@ def cash_path(opening: Row, plan: Row, sales: float) -> list[Row]:
     cash = opening["cashM"]
     uncapped = float(opening.get("uncappedShieldM", 0.0))
     shield = float(opening["shieldM"])
+    sbc_deduct = opening.get("sbcExcessDeductible", 0.0)
+    if not is_finite_number(sbc_deduct) or not 0 <= float(sbc_deduct) <= 1:
+        raise ValueError("invalid SBC excess tax deductibility")
+    sbc_deduct = float(sbc_deduct)
     q1_sbc_cash = float(opening["q1SbcCashM"] if "q1SbcCashM" in opening else opening["q1SbcM"])
     result = []
     for i, year in enumerate(plan["years"]):
@@ -244,9 +265,27 @@ def cash_path(opening: Row, plan: Row, sales: float) -> list[Row]:
         used, uncapped, shield = _apply_tax_shield(
             gross_tax, uncapped, shield, opening["shieldCap"]
         )
-        flow = nopat + used + year["daM"] - year["capexM"] - year["wcM"] + year["sbcM"] - sbc_cash
+        # IRC 83(h) cash tax benefit on vesting spread above GAAP SBC, capped at remaining cash tax.
+        rem_tax = max(0.0, gross_tax - used)
+        sbc_tax_benefit = (
+            min(rem_tax, max(0.0, sbc_cash - year["sbcM"]) * tax * sbc_deduct) if ebit > 0 else 0.0
+        )
+        flow = (
+            nopat
+            + used
+            + sbc_tax_benefit
+            + year["daM"]
+            - year["capexM"]
+            - year["wcM"]
+            + year["sbcM"]
+            - sbc_cash
+        )
         period = 1.0 if i else 0.75
-        interest = cash * opening["yield"] * (1 - tax) * period
+        pre_tax_interest = cash * opening["yield"] * period
+        # Operating losses shield interest income on the corporate return before cash tax is levied.
+        ebit_for_interest = ebit * period if (not i and plan.get("remainingOnly")) else ebit
+        taxable_interest = max(0.0, pre_tax_interest + min(0.0, ebit_for_interest))
+        interest = pre_tax_interest - taxable_interest * tax
         if not i:
             if plan.get("remainingOnly"):
                 # Remaining costs and revenue are entered as annual run rates.
@@ -265,6 +304,7 @@ def cash_path(opening: Row, plan: Row, sales: float) -> list[Row]:
                 ebit=ebit,
                 nopat=nopat,
                 shield=used,
+                sbcTaxBenefit=sbc_tax_benefit,
                 flow=flow,
                 interest=interest,
                 cash=cash,
@@ -328,10 +368,8 @@ def project(model: Row, scenario: Row) -> list[Row]:
         interimEps=[round(row["nopat"] / shares, 8) for row in path[:-1]],
         epsCagr=round((eps / prefs["overrides"]["eps"]) ** (1 / horizon) - 1, 9),
     )
-    cash = max(0.0, end["cash"] - plan["reserveM"] - plan["impairmentM"])
-    scenario["valuation"].update(
-        exitPe=round(operating_pe(plan["fade"]), 6), exitCashPerShare=round(cash / shares, 8)
-    )
+    pe, cash, _ = exit_valuation(end, plan)
+    scenario["valuation"].update(exitPe=round(pe, 6), exitCashPerShare=round(cash / shares, 8))
     return path
 
 
