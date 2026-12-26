@@ -1,18 +1,20 @@
 ---
 name: implement-action-items
-description: Execute the work orders in an action-items doc sequentially or with isolated parallel workers, verifying each item without pushing. Use when the user points you at a doc containing tagged work orders (Find/Change/Verify) and asks you to implement them.
+description: Execute verified work orders or accepted recommendations and coordinate delivery through a review PR.
 argument-hint: '[path/to/action-items.md]'
 ---
 
 # Implement action items
 
-Execute the work orders in **{{args}}** (or the doc from the conversation) in
-order by default. For concurrent assignments use the parallel procedure below. You are the implementer: the authoring agent verified
-the anchors and snippets, so apply them literally and report anything that
-doesn't fit rather than redesigning it.
+Execute **{{args}}** or the recommendations accepted in this conversation.
+For a freeform roadmap, first confirm the remaining gaps against the current
+branch and translate them into scoped orders with observable checks using
+the format in `.agents/skills/action-items/SKILL.md`. Keep deferred work out.
+Follow existing tagged orders literally. Work sequentially by default.
 
-Invoking this skill (including via `/goal`) authorizes a local commit per
-verified work order. Pushing stays with the user.
+The coordinator owns delivery through the review PR under `AGENTS.md` and
+`docs/agents/parallel-work.md`. Honor explicit local-only instructions.
+Workers stop at local handoff. Check `bin/agent status` before writing.
 
 ## Concurrent assignments
 
@@ -35,9 +37,8 @@ digest and evidence. Record its verdict from the coordinating checkout.
 Return each reproducible finding to the builder, then verify and review
 the new digest. Stop after two repair rounds and escalate unresolved
 findings. If independent review is unavailable, leave it pending.
-Only the integrator updates the status document and performs step 5 and
-full gates. Record acceptance after the commit reaches the local base.
-Leave pushing to the user.
+Only the integrator updates the status document and runs full gates.
+Record acceptance after the reviewed change reaches the local base.
 
 ## Per work order
 
@@ -61,26 +62,36 @@ Leave pushing to the user.
    `scroll == client` passes vacuously. On failure, apply the item's fallback
    once if it has one; otherwise undo your edit (confirm with `git diff <file>`
    that every hunk is yours), record the failure, and move on.
-5. **Update doc status & commit that item alone.** Set or update
-   `- **Status (<YYYY-MM-DD>):** **Complete** ...` (or **Skipped** / **Failed**)
-   under that work order in the action-items doc inside the same commit (omit
-   self-referential commit hashes; the commit body carries the WO number). Stage
-   explicit file paths (`git add <files> <doc>` — avoid wildcards over
-   partially gitignored directories like `data/analysis/*.json`, which hit
-   gitignored files under `data/` and exit 1); use a Conventional Commits
-   subject (`type(scope): summary`) with the work-order number in the body.
-   Each item gets its own new commit — leave earlier commits and the remote as
-   they are.
+5. **Record the outcome.** The coordinator updates the source document
+   with the date, work order number, outcome and remaining limitations.
+   Keep private plans and evidence local. A successful scoped check alone
+   does not establish acceptance or publication.
+
+## Coordinator delivery
+
+- Integrate reviewed work on a dedicated branch from current `origin/main`.
+  Keep independent concerns in separate PRs. For each PR run the full
+  `make precommit-fix` gate solo, inspect the complete diff, stage explicit
+  paths, check the index and branch, and create one substantive Conventional
+  Commit identifying the included orders. Preserve existing commits.
+- Unless local-only, verify the destination, push the feature branch and
+  open or update a draft PR. Follow the repository's readiness and review
+  rules in `AGENTS.md`. Verify the published head and checks, inspect
+  unresolved threads and address findings. Respect holds and human
+  sign-off requirements, including public UI changes. Enroll only eligible
+  independently reviewed nonvisual PRs under the operating guide.
+- After a merge, verify the accepted commit and follow the guide for
+  base synchronization, registered order reconciliation and cleanup.
+  Keep deployment separate.
 
 ## Final report
 
-Each work order as done (commit hash) / skipped (`[skip]`) / failed (anchor
-mismatch or red verification, with the failing command's output). Report only
-what you verified this run.
+List completed, skipped, blocked and failed orders, verified checks, commit
+IDs and PR links, review status, open threads and required human decisions.
+Link private reports locally. Distinguish local work, open PRs and merges.
 
 ## Resume protocol
 
-For registered orders resume with `bin/agent status <task>` and verify the assigned worktree first. For sequential work after an interruption or compaction, use `git status --short`,
-`git log -n 5 --oneline`, and the doc identify the first work order without a
-commit. State its number, target file, and Verify command before calling
-tools.
+Check `bin/agent status <task>` for registered orders. Confirm the assigned
+worktree, branch, status, recent commits, source document and any existing
+PR before resuming the first unfinished order or delivery step.
