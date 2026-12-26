@@ -63,12 +63,13 @@ each thread under the repair rules below, rerun after any resolution and
 report what remains. Check CI and approvals separately.
 
 The scheduled coordinator checks the latest diff, holds, reviews and CI
-before acting. Repair PRs targeting main from this repository's `agent/`,
-`codex/` or `research/` branches when GitHub links the PR and every
-commit solely to `ryusoh`. Owner edits need no agent trailer. Monitor
-forks, mixed or unknown authorship and incomplete histories without
-writing. Drafts and PRs awaiting human approval can receive repairs.
-Keep draft and research holds intact. Respect explicit
+before acting. Repair PRs targeting main from any other branch in this
+repository when GitHub links the PR and every commit solely to `ryusoh`.
+Branch names and prefixes do not determine eligibility. The source branch
+must still point to the inspected PR head. Owner edits need no agent
+trailer. Monitor forks, mixed or unknown authorship and incomplete
+histories without writing. Drafts and PRs awaiting human approval can
+receive repairs. Keep draft and research holds intact. Respect explicit
 no-edit requests. Regenerate derived financial values from verified inputs
 and retain dated observations. Escalate competing assumptions. The task
 cannot grant merge approval. Its schedule lives in Codex and must be
