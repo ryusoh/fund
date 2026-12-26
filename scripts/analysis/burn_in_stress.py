@@ -84,6 +84,11 @@ def sensitivities(config: Row) -> dict[str, tuple[float, float]]:
     results = {"Reference": _prices(prefs, values, weights)}
     base = states["base"]["drivers"]
     consensus = config["market"]["consensus"]["fy1"]["revAvg"] / 1e6
+    if _fy27_to_fy31(config) and "fleet" in base["burnIn"]:
+        timing = delivery_timing(opening, base, consensus)
+        results["FY28 timing only"] = _prices(
+            prefs, values | dict(base=timing["terminal"]), weights
+        )
     for growth in (0.10, 0.20, 0.25):
         alternative = _alternate_base(opening, base, consensus, growth)
         results[f"FY28 consensus then {growth:.0%}"] = _prices(
@@ -151,6 +156,44 @@ def _reprice_year(row: Row, before: float, after: float, prior_delta: float) -> 
     row["wcM"] += 0.40 * (delta - prior_delta)
     row["capexM"] += 0.05 * delta
     return delta
+
+
+def _package_price(drivers: Row) -> float:
+    terms = {leg["id"]: leg["inputs"] for leg in drivers["revenueBuild"]}
+    kits = drivers["burnIn"]["fleet"]["packageKits"]
+    return float(terms["sonoma"]["unitB"] + kits * terms["contactors"]["unitB"]) * 1000
+
+
+def delivery_timing(opening: Row, base: Row, target_m: float) -> Row:
+    """Move whole systems and first fills between FY28 and FY29 at fixed total volume."""
+    plan = deepcopy(base["burnIn"])
+    years = plan["years"]
+    price = _package_price(base)
+    if not math.isfinite(target_m) or target_m <= 0 or not math.isfinite(price) or price <= 0:
+        raise ValueError("invalid delivery target or package price")
+    units = round((target_m - years[1]["salesM"]) / price)
+    prior = 0.0
+    # Reset the working-capital change when the sales paths rejoin in FY30.
+    for year, shift in zip(years[1:4], (units, -units, 0), strict=True):
+        before = year["salesM"]
+        after = round(before + shift * price, 7)
+        if after < year["otherSalesM"] or after <= 0:
+            raise ValueError("insufficient package orders to shift")
+        prior = _reprice_year(year, before, after, prior)
+        year["salesM"] = after
+    path = cash_path(opening, plan, base["derivedRevenueB"] * 1000)
+    if min(row["cash"] for row in path) < 0:
+        raise ValueError("funding gap in delivery timing case")
+    _, cash, equity = exit_valuation(path[-1], plan)
+    shares = base["sharesM"]
+    return dict(
+        units=units,
+        sales=[row["salesM"] for row in years[:-1]],
+        eps=[row["nopat"] / shares for row in path],
+        ownerFcf=[row["ownerFcf"] for row in path],
+        exitCashPerShare=cash / shares,
+        terminal=equity / shares,
+    )
 
 
 def _package_workload(
@@ -240,11 +283,12 @@ def overlap_sales(drivers: Row, monthly: int, extra_cells: int) -> float:
     """Replace FY28 package deliveries and add only incremental recognized FOX cells."""
     terms = {leg["id"]: leg["inputs"] for leg in drivers["revenueBuild"]}
     plan = drivers["burnIn"]
-    package = terms["sonoma"]["unitB"] + plan["fleet"]["packageKits"] * terms["contactors"]["unitB"]
     cards = terms["ai-wlbi-waferpak"]
     cell = terms["ai-wlbi-fox"]["unitB"] + cards["cardsPerCell"] * cards["unitB"]
     return float(
-        plan["years"][1]["otherSalesM"] + (12 * monthly * package + extra_cells * cell) * 1000
+        plan["years"][1]["otherSalesM"]
+        + 12 * monthly * _package_price(drivers)
+        + extra_cells * cell * 1000
     )
 
 
@@ -340,7 +384,7 @@ def required_bull_weight(
     return float(required) if required <= 1 - bear_weight else math.inf
 
 
-def _cpo_window(config: Row) -> bool:
+def _fy27_to_fy31(config: Row) -> bool:
     dates = config["model"]["preferences"]["fiscalEnds"]
     return [int(d[:4]) for d in dates] == list(range(2027, 2032))
 
@@ -349,7 +393,7 @@ def cpo_scenarios(config: Row) -> dict[str, Row]:
     """Reprice the three states with the same CPO volume curve and different capture."""
     model = config["model"]
     prefs = model["preferences"]
-    if not _cpo_window(config):
+    if not _fy27_to_fy31(config):
         raise ValueError("CPO study requires the FY27-31 forecast")
     states, weights = _project_states(config)
     drivers = {k: s["drivers"] for k, s in states.items()}
@@ -420,7 +464,7 @@ def _print_cpo(config: Row) -> None:
 def main() -> None:
     config = load_config("AEHR")
     _print_opportunity(config)
-    if _cpo_window(config):
+    if _fy27_to_fy31(config):
         _print_cpo(config)
     print("Scenario                      Mean hurdle  Guarded price")
     for name, (mean, boundary) in sensitivities(config).items():

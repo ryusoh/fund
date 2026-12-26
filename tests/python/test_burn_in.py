@@ -625,6 +625,47 @@ def _opportunity_fixture() -> dict[str, Any]:
     return cfg
 
 
+def test_delivery_timing_moves_whole_packages_and_reverses_working_capital():
+    from scripts.analysis import burn_in_stress as stress
+
+    cfg = _opportunity_fixture()
+    cfg["model"]["preferences"].update(
+        horizon=4.5, fiscalEnds=[f"{y}-06-25" for y in range(2027, 2032)]
+    )
+    for scenario in cfg["scenarios"]:
+        years = scenario["drivers"]["burnIn"]["years"]
+        years[2:2] = [years[1] | dict(devicesM=v) for v in (0.07, 0.09)]
+    opening = cfg["model"]["burnIn"]
+    drivers = stress._project_states(cfg)[0]["base"]["drivers"]
+    baseline = drivers["burnIn"]["years"][1]["salesM"]
+    cfg["market"]["consensus"]["fy1"]["revAvg"] = (baseline + 4.3) * 1e6
+    saved = deepcopy(drivers)
+    unchanged = stress.delivery_timing(opening, drivers, baseline)
+    moved = stress.delivery_timing(opening, drivers, baseline + 4.3)
+    assert moved["units"] == 2  # $1M system plus $1M first fill
+    assert moved["sales"] == pytest.approx(
+        [sales + delta for sales, delta in zip(unchanged["sales"], (0, 4, -4, 0), strict=True)]
+    )
+    assert moved["eps"] == pytest.approx(
+        [eps + delta for eps, delta in zip(unchanged["eps"], (0, 0.096, -0.096, 0, 0), strict=True)]
+    )
+    # At zero yield, only timing changes. Working capital and capex fully reverse.
+    no_interest = dict(opening, **{"yield": 0.0})
+    flat = stress.delivery_timing(no_interest, drivers, baseline)
+    shifted = stress.delivery_timing(no_interest, drivers, baseline + 4.3)
+    assert shifted["terminal"] == pytest.approx(flat["terminal"])
+    assert shifted["ownerFcf"][1] < flat["ownerFcf"][1]
+    assert shifted["ownerFcf"][3] == pytest.approx(flat["ownerFcf"][3] - 1.6)
+    assert drivers == saved
+    assert "FY28 timing only" in stress.sensitivities(cfg)
+    with pytest.raises(ValueError, match="insufficient"):
+        stress.delivery_timing(opening, drivers, baseline + 80)
+    with pytest.raises(ValueError, match="invalid delivery"):
+        stress.delivery_timing(opening, drivers, float("nan"))
+    with pytest.raises(ValueError, match="funding gap"):
+        stress.delivery_timing(dict(opening, cashM=-500), drivers, baseline)
+
+
 def test_preinstalled_tools_move_sales_earlier_and_can_earn_refresh_orders():
     from scripts.analysis import burn_in_stress as stress
 
