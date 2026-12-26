@@ -46,6 +46,24 @@ authority. The diagnostic is optional and does not replace the full gate.
 
 ### Local PR repair
 
+The hourly Codex task **Maintain fund pull requests** runs separately from
+the merge workflow. Run `python3 -m scripts.agents.pr_maintenance` on
+trusted main with authenticated `gh` to reproduce its read-only inventory.
+It includes drafts and research branches. Each JSON line pins a PR head
+and base and lists unresolved thread IDs. A null Codex result means no
+summary. False means the evidence needs inspection. Recheck incomplete
+snapshots directly on GitHub. A partial failure returns a nonzero exit.
+
+The scheduled coordinator checks the latest diff, holds, reviews and CI
+before acting. Repair candidates are owner-authored single-commit agent
+PRs targeting main from this repository's `agent/`, `codex/` or
+`research/` branches. Draft or human merge approval requirements alone
+allow maintenance. Keep draft and research holds intact. Respect explicit
+no-edit requests. Regenerate derived financial values from verified inputs
+and retain dated observations. Escalate competing assumptions. The task
+cannot grant merge approval. Its schedule lives in Codex and must be
+managed there independently of GitHub Actions.
+
 The local coordinator checks open PRs in `ryusoh/fund`, including drafts.
 Limit automatic repairs to same-repository agent branches or commits with
 explicit agent attribution. Exclude dependency bots and human-only PRs.
@@ -55,7 +73,8 @@ where applicable, then run affected checks. Skip resolved threads.
 Revisit unresolved findings even when the head is unchanged. An outdated
 line reference alone does not establish that a defect was fixed.
 
-Use a clean checkout and recheck the remote head before pushing. Preserve
+Use a clean worktree outside the repository so Jest cannot index a second
+copy of the manual mocks. Recheck the remote head before pushing. Preserve
 the single-commit PR with a lease pinned to the original SHA. Leave a
 conflicting edit, policy decision or second unsuccessful repair for the
 developer. Resolve a bot thread only after verifying the specific fix on
