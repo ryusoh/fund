@@ -1,3 +1,4 @@
+import { renderDisclosure } from '@pages/calendar/disclosures.js';
 import { CalendarRenderer } from './CalendarRenderer.js';
 import { getValueFieldForCurrency } from '@pages/calendar/colorUtils.js';
 import { ensureEntryDisplay } from '@pages/calendar/displayCache.js';
@@ -140,8 +141,7 @@ function ensureStyles(sub) {
     color: rgba(255,255,255,0.9); line-height: 1.1; overflow: hidden;
     text-shadow: 0 1px 1px rgba(0,0,0,0.6);
 }
-#cal-heatmap .domcal-line0 { font-size: 11px; font-weight: 600; }
-#cal-heatmap .domcal-line1, #cal-heatmap .domcal-line2 { font-size: 8px; opacity: 0.9; }
+#cal-heatmap .domcal-line { font-size: 8px; }
 `;
     document.head.appendChild(style);
 }
@@ -269,9 +269,9 @@ export class DomRenderer extends CalendarRenderer {
     }
 
     #domainPayload() {
-        const start = new Date(Math.floor(this.startIndex / 12), this.startIndex % 12, 1);
+        const start = new Date(Date.UTC(Math.floor(this.startIndex / 12), this.startIndex % 12, 1));
         const lastIndex = this.startIndex + this.range - 1;
-        const end = new Date(Math.floor(lastIndex / 12), (lastIndex % 12) + 1, 0);
+        const end = new Date(Date.UTC(Math.floor(lastIndex / 12), (lastIndex % 12) + 1, 0));
         return { domain: { start, end } };
     }
 
@@ -331,6 +331,7 @@ export class DomRenderer extends CalendarRenderer {
             return this.#navigate(target - this.range + 1);
         }
         this.#fireDomainCallbacks();
+        this.#emit('fill');
         return Promise.resolve();
     }
 
@@ -338,7 +339,7 @@ export class DomRenderer extends CalendarRenderer {
      * Recolour cells for the active currency and render/clear per-cell labels.
      * The DOM backend needs no staggering, so `isInitialLoad` is ignored.
      */
-    renderState({ byDate, state, currencySymbols, onComplete }) {
+    renderState({ byDate, state, currencySymbols, onComplete = undefined }) {
         const root = this.#root();
         if (!root || !state) {
             if (typeof onComplete === 'function') {
@@ -363,6 +364,7 @@ export class DomRenderer extends CalendarRenderer {
     }
 
     #renderCellLabel(cell, entry, state, currencySymbols) {
+        cell.removeAttribute('aria-label');
         if (!state.labelsVisible) {
             if (cell.childElementCount > 0) {
                 cell.replaceChildren();
@@ -370,13 +372,20 @@ export class DomRenderer extends CalendarRenderer {
             }
             return;
         }
+        const display = ensureEntryDisplay(
+            entry,
+            state.selectedCurrency,
+            state.rates,
+            currencySymbols
+        );
+        const items =
+            !display.showDetails || cell.dataset.date === state.today
+                ? state.disclosures?.get(cell.dataset.date)
+                : null;
         const day = Number(cell.dataset.date.slice(8, 10));
-        const display = entry
-            ? ensureEntryDisplay(entry, state.selectedCurrency, state.rates, currencySymbols)
-            : { showDetails: false };
 
         const lines = [{ cls: 'domcal-line0', text: String(day) }];
-        if (display.showDetails) {
+        if (display.showDetails || items) {
             lines.push({ cls: 'domcal-line1', text: display.changeText });
             lines.push({ cls: 'domcal-line2', text: display.totalText });
         }
@@ -388,6 +397,9 @@ export class DomRenderer extends CalendarRenderer {
                 return span;
             })
         );
+        if (items) {
+            renderDisclosure(cell, cell.dataset.date, items, display);
+        }
         cell.classList.add('domcal-cell--labeled');
     }
 

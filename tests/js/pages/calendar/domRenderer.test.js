@@ -59,7 +59,9 @@ describe('DomRenderer', () => {
         const r = new DomRenderer();
         await r.paint(makeConfig());
 
+        /** @type {HTMLElement} */
         const up = document.querySelector('[data-date="2025-01-15"]');
+        /** @type {HTMLElement} */
         const down = document.querySelector('[data-date="2025-01-10"]');
         expect(up.style.backgroundImage).toContain(GREEN);
         expect(down.style.backgroundImage).toContain(RED);
@@ -98,7 +100,7 @@ describe('DomRenderer', () => {
         expect(onDateChange).toHaveBeenCalledTimes(1);
         expect(onFill).toHaveBeenCalledTimes(1);
         const payload = onDateChange.mock.calls[0][0];
-        expect(payload.domain.start.getMonth()).toBe(11); // December
+        expect(payload.domain.start.getUTCMonth()).toBe(11); // December
     });
 
     it('recolours cells for the active currency on renderState (no repaint)', async () => {
@@ -111,6 +113,7 @@ describe('DomRenderer', () => {
         });
         const r = new DomRenderer();
         await r.paint(config);
+        /** @type {HTMLElement} */
         const cell = document.querySelector('[data-date="2025-01-15"]');
         expect(cell.style.backgroundImage).toContain(GREEN); // USD positive
 
@@ -208,4 +211,44 @@ describe('DomRenderer', () => {
         await r.jumpTo(new Date(Date.UTC(2025, 3, 10))); // April
         expect(document.querySelector('.domcal-month-label').textContent).toBe('Apr 2025');
     });
+});
+
+test('rotates a flat P&L with today’s disclosure only when amounts are visible', async () => {
+    document.body.innerHTML = '<div id="cal-heatmap"></div>';
+    const r = new DomRenderer();
+    await r.paint(makeConfig());
+    const date = '2025-01-15';
+    const state = {
+        labelsVisible: false,
+        selectedCurrency: 'USD',
+        rates: { USD: 1 },
+        today: date,
+        disclosures: new Map([[date, [{ symbol: 'TEST', period: 'Q3' }]]]),
+    };
+    const byDate = new Map();
+    const render = () =>
+        r.renderState({ byDate, state, currencySymbols: { USD: '$' }, onComplete: jest.fn() });
+    const cell = document.querySelector('[data-date="2025-01-15"]');
+    render();
+    expect(cell.textContent).toBe('');
+    state.labelsVisible = true;
+    render();
+    expect(cell.textContent).toBe('15TESTQ3');
+    byDate.set(date, { dailyChange: 0, total: 200, isFlat: true });
+    render();
+    expect(cell.textContent).toContain('$');
+    cell.children[1].dispatchEvent(new Event('animationiteration'));
+    expect(cell.textContent).toBe('15TESTQ3');
+    cell.children[1].dispatchEvent(new Event('animationiteration'));
+    expect(cell.textContent).toContain('$');
+    state.labelsVisible = false;
+    render();
+    expect(cell.textContent).toBe('');
+    expect(cell.hasAttribute('aria-label')).toBe(false);
+    state.labelsVisible = true;
+    state.disclosures.clear();
+    render();
+    expect(cell.hasAttribute('aria-label')).toBe(false);
+    expect(cell.textContent).toContain('$');
+    await r.destroy();
 });

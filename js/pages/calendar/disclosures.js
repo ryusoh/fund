@@ -1,11 +1,4 @@
-const labels = new Map([
-    ['earnings_release', 'Earnings release'],
-    ['call', 'Earnings call'],
-    ['10-Q', '10-Q filing'],
-    ['10-K', '10-K filing'],
-    ['20-F', '20-F filing'],
-    ['AGM', 'Annual meeting'],
-]);
+const types = new Set(['earnings_release', 'call', '10-Q', '10-K', '20-F', 'AGM']);
 
 function validDay(value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -15,8 +8,28 @@ function validDay(value) {
     return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value;
 }
 
+// Releases normally follow the close of the fiscal quarter. Prefer the
+// issuer's open quarterly guidance when it is available for the next report.
+function earningsQuarter(config, day) {
+    const guidance = config.guidance_history?.find(
+        (row) => row.period === 'Q' && row.status === 'open'
+    );
+    if ([1, 2, 3, 4].includes(guidance?.fiscalQuarter)) {
+        return `Q${guidance.fiscalQuarter}`;
+    }
+    const fiscalEnd =
+        config.model?.preferences?.fiscalEnds?.[0] ?? config.market?.consensus?.fy0?.fiscalEnd;
+    if (!validDay(fiscalEnd)) {
+        return 'ER';
+    }
+    const month = Number(day.slice(5, 7));
+    const endMonth = Number(fiscalEnd.slice(5, 7));
+    const elapsed = (month - endMonth + 11) % 12;
+    return ['Q4', 'Q1', 'Q2', 'Q3'][Math.floor(elapsed / 3)];
+}
+
 function officialRow(symbol, event) {
-    if (!labels.has(event?.type) || (event.date !== null && !validDay(event.date))) {
+    if (!types.has(event?.type) || (event.date !== null && !validDay(event.date))) {
         throw new Error('Invalid disclosure');
     }
     const source = event.source_url && new URL(event.source_url);
@@ -32,7 +45,7 @@ function officialRow(symbol, event) {
     return {
         symbol,
         day: event.date,
-        title: labels.get(event.type),
+        type: event.type,
         zone: event.timezone,
         link: source?.href,
         status: event.date ? 'Confirmed' : 'Unconfirmed',
@@ -46,22 +59,29 @@ export function disclosureRows(config) {
         rows.push({
             symbol: config.symbol,
             day: estimate,
-            title: 'Earnings release',
+            type: 'earnings_release',
             status: 'Vendor estimate',
         });
     }
-    return rows;
+    return rows.map((row) => ({
+        ...row,
+        period:
+            row.day && ['earnings_release', 'call'].includes(row.type)
+                ? earningsQuarter(config, row.day)
+                : row.type,
+    }));
 }
 
 async function getJson(path) {
-    const response = await fetch(path);
+    const response = await fetch(path, { signal: window.AbortSignal.timeout?.(5000) });
     if (!response.ok) {
         throw new Error('Unavailable');
     }
     return response.json();
 }
 
-async function loadRows() {
+export async function loadDisclosures(today) {
+    const byDay = new Map();
     const { tickers } = await getJson('../data/analysis/index.json');
     const results = await Promise.allSettled(
         tickers.map(async ({ symbol, path }) => {
@@ -72,58 +92,51 @@ async function loadRows() {
             if (config.symbol !== symbol) {
                 throw new Error('Ticker mismatch');
             }
-            return disclosureRows(config);
+            const rows = disclosureRows(config).filter((row) => row.day && row.day >= today);
+            const confirmed = rows.some((row) => row.type === 'earnings_release' && row.link);
+            return rows.filter((row) => !confirmed || row.link);
         })
     );
-    const rows = results.flatMap((item) => (item.status === 'fulfilled' ? item.value : []));
-    rows.sort(
-        (a, b) =>
-            (a.day ?? '9999-12-31').localeCompare(b.day ?? '9999-12-31') ||
-            a.symbol.localeCompare(b.symbol)
-    );
-    return { rows, missing: results.filter((item) => item.status === 'rejected').length };
-}
-
-function renderRow(row) {
-    const item = document.createElement('li');
-    const date = document.createElement('strong');
-    date.textContent = row.day ?? 'Date TBD';
-    const text = document.createElement('span');
-    text.textContent = `${row.symbol} · ${row.title}${row.zone ? ' · ' + row.zone : ''}`;
-    const status = document.createElement(row.link ? 'a' : 'span');
-    if (row.link) {
-        status.setAttribute('href', row.link);
-        status.setAttribute('target', '_blank');
-        status.setAttribute('rel', 'noopener noreferrer');
+    for (const result of results) {
+        if (result.status !== 'fulfilled') {
+            continue;
+        }
+        for (const { day, symbol, period } of result.value) {
+            const items = byDay.get(day) ?? [];
+            if (!items.some((item) => item.symbol === symbol && item.period === period)) {
+                items.push({ symbol, period });
+                byDay.set(day, items);
+            }
+        }
     }
-    status.textContent = row.status;
-    item.append(date, text, status);
-    return item;
+    return byDay;
 }
 
-export async function renderDisclosures(dialog) {
-    const status = dialog.querySelector('[role="status"]');
-    const list = dialog.querySelector('ol');
-    status.textContent = 'Loading dates…';
-    list.replaceChildren();
-    try {
-        const { rows, missing } = await loadRows();
-        const message = rows.length
-            ? 'Issuer dates use local time where available.'
-            : 'No dates published.';
-        status.textContent = missing ? `Incomplete coverage · ${missing} unavailable` : message;
-        list.replaceChildren(...rows.map(renderRow));
-    } catch {
-        status.textContent = 'Disclosure calendar unavailable.';
+// Both renderers use the same pair of detail lines. Advancing on the CSS
+// cycle keeps the two lines together and stops when the cell is removed.
+export function renderDisclosure(cell, date, items, display = null) {
+    const [, ticker, period] = cell.children;
+    ticker.classList.add('disclosure-symbol');
+    period.classList.add('disclosure-period');
+    const frames = items.map(({ symbol, period }) => [symbol, period]);
+    if (display?.showDetails) {
+        frames.unshift([display.changeText, display.totalText]);
     }
-}
-
-const dialog = document.querySelector('#disclosures');
-const trigger = document.querySelector('#open-disclosures');
-if (trigger && dialog instanceof window.HTMLDialogElement) {
-    dialog.addEventListener('keydown', (event) => event.stopPropagation());
-    trigger.addEventListener('click', () => {
-        dialog.showModal();
-        void renderDisclosures(dialog);
-    });
+    let index = 0;
+    const show = () => {
+        const [first, second] = frames[index];
+        ticker.textContent = first;
+        period.textContent = second;
+    };
+    show();
+    if (frames.length > 1) {
+        ticker.classList.add('disclosure-rotating');
+        period.classList.add('disclosure-rotating');
+        ticker.addEventListener('animationiteration', () => {
+            index = (index + 1) % frames.length;
+            show();
+        });
+    }
+    const description = frames.map((frame) => frame.join(' ')).join(', ');
+    cell.setAttribute('aria-label', `${date}, ${description}`);
 }
