@@ -172,6 +172,10 @@ def compatible_curve(outcomes: list[Row]) -> bool:
 
 
 def ticker(config: Row, rates: Row, today: date, data: Path | None = None) -> Row:
+    from scripts.analysis.valuation_freshness import permitted
+
+    if not permitted(config, "valuation") or config.get("refresh", {}).get("eventHold"):
+        return {"error": "Expired inputs or event hold"}
     market = config["market"]
     stamp = date.fromisoformat((market.get("marketDataUpdatedAt") or "0001-01-01")[:10])
     price, source = model._resolve_effective_price(config, {}, True)

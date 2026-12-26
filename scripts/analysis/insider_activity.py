@@ -95,6 +95,21 @@ def _child_text_any_ns(elem: ET.Element, *path: str) -> str:
     return (cur.text or "").strip() if cur is not None and cur.text else ""
 
 
+_PLAN = re.compile(r"employee (?:stock |share )?purchase plan|\bESPP\b", re.IGNORECASE)
+
+
+def _plan_transaction(tx: ET.Element, plan_notes: set[str]) -> bool:
+    """Identify the transaction's plan, ignoring disclosures about remaining holdings."""
+    for field in tx:
+        if field.tag in {"postTransactionAmounts", "ownershipNature"}:
+            continue
+        if _PLAN.search(" ".join(field.itertext())):
+            return True
+        if any(ref.get("id") in plan_notes for ref in field.iter("footnoteId")):
+            return True
+    return False
+
+
 def parse_form4_xml(xml_text: str) -> list[dict[str, Any]]:
     """Parse open-market P/S transactions from a Form 4 XML document."""
     if not isinstance(xml_text, str) or not xml_text.strip():
@@ -106,10 +121,15 @@ def parse_form4_xml(xml_text: str) -> list[dict[str, Any]]:
     root = ET.fromstring(xml_text)  # nosec B314
     reporter = _child_text(root, "reportingOwner", "reportingOwnerId", "rptOwnerName") or "UNKNOWN"
 
+    plan_notes = {
+        note.attrib["id"]
+        for note in root.findall(".//footnote")
+        if note.get("id") and _PLAN.search(" ".join(note.itertext()))
+    }
     transactions: list[dict[str, Any]] = []
     for tx in root.findall(".//nonDerivativeTransaction"):
         code = _child_text(tx, "transactionCoding", "transactionCode").upper()
-        if code not in OPEN_MARKET_CODES:
+        if code not in OPEN_MARKET_CODES or _plan_transaction(tx, plan_notes):
             continue
         tx_date_str = _child_text(tx, "transactionDate", "value")
         if _parse_iso_day(tx_date_str) is None:
@@ -125,6 +145,7 @@ def parse_form4_xml(xml_text: str) -> list[dict[str, Any]]:
         transactions.append(
             {
                 "reporterName": reporter,
+                "security": _child_text(tx, "securityTitle", "value"),
                 "transactionDate": tx_date_str[:10],
                 "transactionCode": code,
                 "shares": round(shares, 4),
@@ -297,22 +318,24 @@ async def _fetch_recent_insider_filings(
         accessions = recent.get("accessionNumber") or []
         docs = recent.get("primaryDocument") or []
 
+        if not forms or len({len(forms), len(dates), len(accessions), len(docs)}) != 1:
+            raise ValueError("Incomplete SEC submissions")
         fetched_4 = 0
         fetched_144 = 0
         for form, fdate_str, acc, doc in zip(forms, dates, accessions, docs, strict=False):
             form_u = str(form).strip().upper()
-            if form_u == "4" and fetched_4 >= _MAX_FORM4_FETCH:
-                continue
-            if form_u == "144" and fetched_144 >= _MAX_FORM144_FETCH:
-                continue
             if form_u not in {"4", "144"}:
                 continue
             fdate = _parse_iso_day(str(fdate_str or ""))
             if fdate is None or fdate < cutoff:
                 continue
+            if (form_u == "4" and fetched_4 >= _MAX_FORM4_FETCH) or (
+                form_u == "144" and fetched_144 >= _MAX_FORM144_FETCH
+            ):
+                raise ValueError("Insider coverage truncated")
             raw_doc = _raw_form4_doc(str(doc or "").strip())
             if not raw_doc.lower().endswith(".xml"):
-                continue
+                raise ValueError("Missing XML")
             acc_clean = str(acc).replace("-", "")
             url = f"{EDGAR_ARCHIVES_BASE}/{int(cik)}/{acc_clean}/{raw_doc}"
             try:
@@ -324,10 +347,8 @@ async def _fetch_recent_insider_filings(
                 else:
                     all_144.extend(parse_form144_xml(decoded, filing_date=fdate.isoformat()))
                     fetched_144 += 1
-            except Exception:  # noqa: BLE001 — skip malformed individual XMLs
-                continue
-            if fetched_4 >= _MAX_FORM4_FETCH and fetched_144 >= _MAX_FORM144_FETCH:
-                break
+            except Exception as exc:
+                raise ValueError("Partial insider window") from exc
     finally:
         await downloader.close()
     return all_tx, all_144
@@ -354,7 +375,18 @@ def fetch_insider_activity(
         )
     except Exception:  # noqa: BLE001 — fail-open for offline/CI resilience
         return None
-    return summarize_form4_transactions(txs, as_of=ref_day, form144_notices=notices_144)
+    from scripts.analysis.xbrl_fundamentals import ADS_RATIOS
+
+    ratio = 5.0 if sym == "TSM" else ADS_RATIOS.get(sym)
+    for tx in txs:
+        title = (tx.get("security") or "").lower()
+        if ratio and ("depositary" in title or "ads" in title or "adr" in title):
+            tx["shares"] *= ratio
+        elif ratio and "ordinary" not in title and "common" not in title:
+            return None
+    return dict(
+        summarize_form4_transactions(txs, as_of=ref_day, form144_notices=notices_144), complete=True
+    )
 
 
 def format_markdown(ticker: str, summary: dict[str, Any]) -> str:

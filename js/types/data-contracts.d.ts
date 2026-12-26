@@ -181,6 +181,20 @@ export interface AnalysisTickerPayload {
     symbol: string;
     name: string;
     industry_thesis?: string | null;
+    refresh?: {
+        observedAt: string;
+        valuationUntil: string | null;
+        sizingUntil: string | null;
+        lastSuccess: Record<string, string>;
+        issues: string[];
+        manualReview: string[];
+        eventHold?: boolean;
+        drivers: Record<string, unknown>;
+        estimates: Record<string, unknown>;
+        [key: string]: unknown;
+    };
+    pendingReports?: string[];
+    forecastOrigins?: Record<string, unknown>;
     meta: {
         schemaVersion: string;
         asOf: string;

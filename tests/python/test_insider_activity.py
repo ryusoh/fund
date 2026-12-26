@@ -164,3 +164,32 @@ def test_summarize_tracks_form144_separately_from_form4() -> None:
     md = insider_activity.format_markdown("PDD", summary)
     assert "Form 144 notices" in md
     assert "950,000" in md
+
+
+def test_plan_footnotes_only_exclude_linked_transactions() -> None:
+    xml = _sample_form4_xml(
+        "Director",
+        [
+            ("2026-11-10", "P", 150, 10),
+            ("2026-11-11", "S", 1000, 15),
+            ("2026-11-12", "P", 200, 12),
+        ],
+    )
+    xml = xml.replace("</transactionShares>", '<footnoteId id="F1"/></transactionShares>', 1)
+    xml = xml.replace(
+        "</nonDerivativeTransaction>",
+        '<postTransactionAmounts><sharesOwnedFollowingTransaction><footnoteId id="F2"/></sharesOwnedFollowingTransaction></postTransactionAmounts></nonDerivativeTransaction>',
+    )
+    xml = xml.replace(
+        "</ownershipDocument>",
+        """
+        <footnotes>
+          <footnote id="F1">Acquired via the Employee Stock Purchase Plan.</footnote>
+          <footnote id="F2">Total includes prior ESPP holdings.</footnote>
+        </footnotes></ownershipDocument>""",
+    )
+    transactions = insider_activity.parse_form4_xml(xml)
+    assert [(tx["transactionCode"], tx["shares"]) for tx in transactions] == [
+        ("S", 1000),
+        ("P", 200),
+    ]

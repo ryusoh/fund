@@ -32,6 +32,10 @@ def _scenario_inputs(
     cfg: Record, now: datetime
 ) -> tuple[datetime, int, float, list[tuple[float, float]]]:
     """Validate a scenario against the registration instant before using its return."""
+    from scripts.analysis.valuation_freshness import permitted
+
+    if not permitted(cfg, "valuation", now) or cfg.get("refresh", {}).get("eventHold"):
+        raise ValueError("Expired valuation or event hold")
     quote = cfg.get("market")
     if not isinstance(quote, dict) or quote.get("currency") != "USD":
         raise ValueError("Missing USD quote")

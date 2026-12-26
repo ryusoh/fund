@@ -203,6 +203,17 @@ def _extract_street_stage1_signal(
     analysts = _to_finite(fy1.get("analysts"))
     if fy1_eps is None or analysts is None or analysts < CONSENSUS_MIN_ANALYSTS:
         return None
+    if "refresh" in config:
+        from scripts.analysis.valuation_freshness import permitted
+
+        base = next((s for s in _active_scenarios(config) if s.get("id") == "base"), None)
+        if (
+            not permitted(config, "valuation")
+            or config["refresh"].get("matchedGrowth") is None
+            or not base
+            or base["growth"].get("nearTermYears") != 2
+        ):
+            return None
     implied_2y_cagr = (fy1_eps / eff_eps) ** 0.5 - 1.0
     dispersion = _to_finite(fy1.get("epsDispersionPct"))
     rev90 = _to_finite(fy1.get("rev90dPct"))
