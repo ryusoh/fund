@@ -14,6 +14,18 @@ generated directory looks fine until the next sync **deletes it**.
   **Never hand-edit.** `scripts/sync_commands.py` regenerates these from
   `.agents/`, so any manual edit is **silently lost**.
 
+## Codex skills and reviewers
+
+Codex discovers repo skills directly under `.agents/skills/`. In clients with
+skill completion, type `$` to find a skill such as `$verify`.
+
+Edit reviewers in `.agents/agents/<name>.md`. Run `python3 scripts/sync_commands.py`
+to refresh both Claude's Markdown and Codex's `.codex/agents/<name>.toml`.
+The generator owns all TOML files directly in that directory and removes
+obsolete ones. Each reviewer gets its name, description and instructions from
+the Markdown and runs with a read-only sandbox. Claude tool lists become
+instructions in Codex. They do not enforce a command allowlist.
+
 ## Session hooks
 
 Claude's session hook comes from [the canonical settings](../../.agents/settings.json).
@@ -55,7 +67,7 @@ For each `.agents/skills/<name>/SKILL.md` it writes `.claude/commands/<name>.md`
 ## Gate enforcement
 
 `make sync-check` runs inside `make verify` and `make precommit-fix`.
-It renders the mirror in a temporary directory using the local Prettier,
+It renders both hosts' files in a temporary directory, formats Claude files with Prettier,
 checks the generated file set, contents and skills symlink, and leaves the
 checkout unchanged. Run `python3 scripts/sync_commands.py` to publish the
 generated files. The check also

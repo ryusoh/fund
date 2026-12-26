@@ -6,8 +6,11 @@ is generated. See docs/agents/command-skill-sync.md.
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 from unittest.mock import patch
+
+import pytest
 
 from scripts.sync_commands import ensure_skills_symlink, main, parse_markdown
 
@@ -204,3 +207,53 @@ def test_check_preserves_stale_files(tmp_path: Path) -> None:
         assert stale.read_text() == "old"
         assert main() == 0
         assert not stale.exists()
+
+
+def test_codex_reviewers_sync_and_drift(tmp_path: Path) -> None:
+    agent = tmp_path / ".agents/agents/reviewer.md"
+    agent.parent.mkdir(parents=True)
+    body = 'Review "quoted" paths.\nCheck C:\\data and 日本語.'
+    agent.write_text(
+        "---\nname: reviewer\ndescription: Check work\ntools: Read, Grep\n---\n" + body,
+        encoding="utf-8",
+    )
+    reviewer = tmp_path / ".codex/agents/reviewer.toml"
+    hooks = tmp_path / ".codex/hooks.json"
+    hooks.parent.mkdir()
+    hooks.write_text("{}")
+    with (
+        patch("scripts.sync_commands.WORKSPACE_ROOT", tmp_path),
+        patch("scripts.sync_commands.format_generated_commands"),
+    ):
+        assert main() == main(check=True) == 0
+        assert tomllib.loads(reviewer.read_text(encoding="utf-8")) == {
+            "name": "reviewer",
+            "description": "Check work",
+            "sandbox_mode": "read-only",
+            "developer_instructions": body + "\n\nLimit tool use to these operations: Read, Grep",
+        }
+        reviewer.unlink()
+        assert main(check=True) == 1
+        assert not reviewer.exists()
+        reviewer.write_text("drift")
+        assert main(check=True) == 1
+        assert reviewer.read_text() == "drift"
+        assert main() == main(check=True) == 0
+        agent.unlink()
+        assert main(check=True) == 1
+        assert reviewer.exists()
+        assert main() == main(check=True) == 0
+        assert not reviewer.exists()
+        assert hooks.read_text() == "{}"
+
+
+def test_invalid_agent_fails_before_sync(tmp_path: Path) -> None:
+    agent = tmp_path / ".agents/agents/reviewer.md"
+    agent.parent.mkdir(parents=True)
+    agent.write_text("---\nname: reviewer\n---\nMissing description")
+    with (
+        patch("scripts.sync_commands.WORKSPACE_ROOT", tmp_path),
+        pytest.raises(ValueError, match="reviewer.md"),
+    ):
+        main()
+    assert not (tmp_path / ".codex").exists()
