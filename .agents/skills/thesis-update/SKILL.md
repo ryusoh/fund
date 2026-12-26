@@ -1,6 +1,6 @@
 ---
 name: thesis-update
-description: Update an investment thesis and scenario analysis from new filings or raw notes directly in chat with zero external API keys, backed by primary-source confirm pass and sequential evidence logging.
+description: Audit an investment thesis for missed upside or update scenarios from filings and notes. Verify primary sources and log evidence in sequence without external API keys.
 ---
 
 # Thesis Update Skill (/thesis-update)
@@ -50,6 +50,16 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
   editing `maxWeight` silently.
 
 ## Protocol
+
+**Upside or alpha audit.** Start with the strongest omitted source of cash
+even if every verifier check passes. After the independent forecast is frozen,
+compare it with what the prior model already credits. Label any price-aware
+review. For each material opportunity show the evidence, incremental cash
+after costs and reinvestment, overlap, dollars per share and reversal trigger.
+Hold probabilities and discount rates fixed for this comparison. Reconcile
+the upside separately from required corrections, rate changes and the net
+revision. A lower total can coexist with missed upside. If the prior already
+credits the cash, show where and count zero additional value.
 
 ### Independent cash-flow check
 
@@ -154,6 +164,13 @@ Present:
    Whenever revising `exitPe` or bear-case durability, sanity-check the 4 QMJ
    quality pillars (profitability & owner-earnings cash conversion vs. accruals,
    profitability growth, balance-sheet safety, and net share issuance/buybacks).
+   For a material exit assumption, test shorter and longer periods of excess
+   returns independently in Bull and Base. Equipment life sets a replacement
+   schedule. Use retention, pricing and returns after replacement to justify
+   competitive duration. Rebuild WACC separately from dated market inputs.
+   Reverse-solve proposed multiples for funded growth, duration or WACC one
+   at a time. Compare the resulting P/Es with basis-matched recent and long-run
+   history where available. Treat outliers as questions, never price targets.
 3. **Scenario impact:** proposed edits to `prob` (summing to 1.0), `epsCagr`,
    exit P/E, `belief_state` (`thesis_intact_probability`, `confidence`,
    `evidence_for`, `evidence_against`, `open_questions`; never overwrite or infer
@@ -277,27 +294,19 @@ shrink the anchor):
    `SCENARIO_EDIT_EVIDENCE` (non-circular), `SEC_CONFIRM_GATE`,
    `RISK_POLICY_IMMUTABLE`, `POSITION_CAP_IMMUTABLE`,
    `PROVENANCE_PRIVACY_GUARD`). Explicitly justify or resolve any calibration
-   `WARN` gates (`PROB_SKEW_GUARD`, `EXIT_PE_ANCHOR_DRIFT`, `EXIT_PE_BELOW_P25`,
-   `TERMINAL_PEG_CONSISTENCY`, `REV_HORIZON_INVERSION`,
-   `BASE_UNDER_GUIDE_CHECK`, `HORIZON_TIER_ALIGNMENT`, `TAIL_TRIPLE_COUNT`,
-   `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`,
-   `DRIVER_HORIZON_IMPLICIT`, `SCENARIO_EVIDENCE_DIRECTION`,
-   `SCENARIO_CONSENSUS_GAP`, `SCENARIO_EDIT_SHOCK`, `PRIOR_SIGMA_MISSING`,
-   `SEC_CONFIRM_HYGIENE`, `UNABSORBED_EVIDENCE_INERTIA`,
-   `CHECKER_VERDICT_RECORDED`) during the Blind Checker pass (note: splitting an
-   already-incorporated evidence row vs `HEAD` trips `UNABSORBED_EVIDENCE_INERTIA`
-   as a diff artifact — audit it via Blind Checker rather than lowering `strength`). When any under-crediting gate (`SCENARIO_CONSENSUS_GAP`,
-   `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, or
-   `TERMINAL_PEG_CONSISTENCY`) fires, **auto-escalate to Clean-Sheet Zero-Base
-   Re-Underwriting** (hide old `epsCagr`/`exitPe` numbers first) rather than
-   writing a prose defense of the existing anchor — keeping the old anchor
-   requires fresh primary-source refutation **and** a Blind Checker `PASS`
-   explicitly auditing under-crediting.
-2. **Blind Checker subagent:** Whenever **(a)** the update touches `scenarios`,
-   `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`, OR
-   **(b)** any inertia/under-crediting gate fires (`UNABSORBED_EVIDENCE_INERTIA`,
-   `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, or
-   `SCENARIO_CONSENSUS_GAP` with zero parameter movement), launch a fresh-context
+   `WARN` during the Blind Checker pass. Include `PROB_SKEW_GUARD`,
+   `EXIT_PE_ANCHOR_DRIFT`, `HORIZON_TIER_ALIGNMENT`, `TAIL_TRIPLE_COUNT`,
+   `BEAR_FLOOR_OPTIMISM`, `CHECKPOINT_SCENARIO_PARITY`, `DRIVER_HORIZON_IMPLICIT`,
+   `SCENARIO_EVIDENCE_DIRECTION`, `SCENARIO_EDIT_SHOCK`, `PRIOR_SIGMA_MISSING`,
+   `SEC_CONFIRM_HYGIENE`, `CHECKER_VERDICT_RECORDED` and all clean-sheet
+   triggers below. Splitting an already-incorporated
+   evidence row vs `HEAD` can trigger `UNABSORBED_EVIDENCE_INERTIA`. Inspect
+   the diff and preserve the evidence strength. Keeping an
+   anchor flagged for under-crediting requires fresh primary-source refutation
+   and a Blind Checker `PASS` explicitly auditing the missing upside.
+2. **Blind Checker subagent:** Whenever the update touches `scenarios`,
+   `drivers`, `belief_state.thesis_intact_probability`, or `overrides.eps`,
+   or a clean-sheet warning fires, launch a fresh-context
    **Blind Checker** subagent (`research` or read-only subagent) with **zero
    maker reasoning prose** — pass only:
     - `git diff data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
@@ -385,7 +394,7 @@ JSON alone:
       guidance realization line, EIG driver sensitivities, and hygiene flags).
     - `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --json`
       (Step 0A-gates: surfaces `REV_HORIZON_INVERSION`,
-      `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`, and
+      `BASE_UNDER_GUIDE_CHECK`, the exit P/E checks and
       `DECISION_JOURNAL_INTEGRITY` up front, before drafting).
     - `venv/bin/python -m scripts.analysis.guidance_calibration --ticker <TICKER>`
       (when reviewing FY/Q beat-rate history and open-guide adjustment).
@@ -408,7 +417,7 @@ JSON alone:
       `UNCOVERED` against Chinese cards.
 
     Triage Step 0A/0A-gates flags (`FWD_EPS_DIVERGENCE`, `SCENARIO_CONSENSUS_GAP`,
-    `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`,
+    `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, the exit P/E checks,
     `DRIVER_SCENARIO_DRIFT`, `EV_MC_DISTORTION`, `CAP_BREACH`,
     `JOURNAL_ACTION_CONFLICT`) against the
     latest 10-Q/10-K/20-F/6-K via `filings_adapter` (or EDGAR for 6-K exhibits)
@@ -449,9 +458,8 @@ JSON alone:
       `decision_journal`.
     - **Unanchored Sizing Drift:** Neither `金融` priors nor primary filings
       justify `σ*` / `Δg_kelly*` → flag governance `TRIM` / cap override without
-      bending scenario parameters solely to chase price (still fix broken
-      anchors flagged by `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, or
-      `EXIT_PE_BELOW_P25`).
+      bending scenario parameters solely to chase price. Still investigate
+      the clean-sheet triggers below.
 
     If `UNMODELED_LEFT_TAIL` or `UNMODELED_RIGHT_TAIL` fires or evidence spans
     multiple un-ingested filings or peers, **ask the user before escalating** to
@@ -488,21 +496,24 @@ JSON alone:
 Use **automatically** (instead of incremental `parameter_posteriors`
 micro-updates) whenever **any** of `SCENARIO_CONSENSUS_GAP`,
 `REV_HORIZON_INVERSION`, `BASE_UNDER_GUIDE_CHECK`, `EXIT_PE_BELOW_P25`,
-`TERMINAL_PEG_CONSISTENCY`, or `UNABSORBED_EVIDENCE_INERTIA` fires, on an
-annual rebuild, or when a holding lacks a bottom-up `drivers` block (without
-`drivers`, `parameter_proposals` echoes old authored anchors as `Drift: none`):
+`EXIT_PE_SCENARIO_RANGE`, `EXIT_PE_ANNUAL_RANGE`, `TERMINAL_PEG_CONSISTENCY`
+or `UNABSORBED_EVIDENCE_INERTIA` warns, on an annual rebuild, or when a holding
+lacks a bottom-up `drivers` block. Without drivers, `parameter_proposals` echoes
+old authored anchors as `Drift: none`.
 
-0. **Steel-Man Bull / Alpha Check first:** Before reviewing downside risks, list
-   every public signal that could make the old model too low (guidance beat rate
-   from `guidance_calibration.py`, open FY guide, FY+1 Street rev/margin,
-   historical P25–median P/E band, and backlog/TAM optionality).
-1. **Hide old top-down anchors** and build a bottom-up segment `drivers` block
+0. **Test missed upside first.** Before reviewing downside, identify the
+   strongest ways cash flows could exceed expectations and what would
+   disprove each. Hide prior `epsCagr`, `exitPe` and the quote for a fresh build.
+1. **Build and freeze** a bottom-up segment `drivers` block
    (`revenueBuild`, `derivedRevenueB`, `netMargin`, `sharesM`, `derivedEps`,
-   `horizonYears`, `falsifiers`) directly from primary 10-Q/10-K/transcript
-   disclosures.
-2. **Reconcile Stage 1 (`nearTermCagr`) and Stage 2 (`epsCagr`)** against both
-   the driver build and basis-matched FY+1 Street consensus (documenting any
-   checkpoint year-label lag).
+   `horizonYears`, `falsifiers`) from primary 10-Q/10-K/transcript disclosures.
+2. **Reconcile Stage 1 (`nearTermCagr`) and Stage 2 (`epsCagr`)** with the
+   driver build and basis-matched FY+1 Street revenue, margins and earnings.
+   Document checkpoint year-label lag. Complete the upside audit above using
+   `guidance_calibration.py`, open FY guidance, backlog and addressable demand.
+   Inspect each P/E warning by scenario and window. Low Bull or Base multiples
+   can miss upside. High Base or Bear multiples can overstate resilience.
+   Check both directions against cash flows. Missing history stays `SKIP`.
 3. **Set `"reanchor": true`** on the `decision_journal` entry so
    `SCENARIO_EDIT_SHOCK` records the clean-sheet `drivers`-backed rebuild as
    `PASS` rather than penalizing large justified recalibrations.
