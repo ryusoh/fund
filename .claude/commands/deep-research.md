@@ -21,12 +21,27 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    first and establish business comprehension from 10-K Item 1 before anchoring
    on valuation multiples (if clearly outside circle of competence or
    structurally unattractive, stop and log via `passed_tickers record`).
-1. **Parallel read-only fan-out (4 subagents):**
-   Give each subagent a distinct angle, time frame, and source scope with a
-   budget of **at most 8–12 web searches or tool steps**; if a worker hits its
-   budget, it must return partial verified findings plus remaining gaps rather
-   than looping. If most subagents finish and one track stalls, cancel the
-   stalled worker and move on to synthesis (note the gap in open questions).
+1. **Rank questions before allocating search time.** For an investment
+   decision follow the blind build in `docs/operations/valuation-research.md`.
+   Start with a provisional segment model. Run
+   `python -m scripts.analysis.valuation_anchors rank --input "$PROPOSAL"`.
+   Prioritize the largest uncertain per-share effects per hour. Record what
+   evidence could reverse the decision and which questions can wait.
+   Run five independent read-only roles in waves as capacity allows. Keep
+   each to 8–12 tool steps at most. Return partial evidence and identify
+   untested assumptions when time runs out. Keep a hold on material gaps.
+    - **Alpha discovery:** Work independently from the adversary and the
+      prior thesis. Look for omitted segments, adoption inflections, pricing,
+      repeat sales or better capital efficiency. Quantify one overlooked
+      mechanism from physical demand through capture, margin, reinvestment
+      and per-share value. Cross-check customer or supplier disclosures,
+      industry forecasts and management commentary for units, timing and
+      overlap. State the observation that would invalidate it.
+    - **Downside analyst:** Independently model the strongest reason those
+      economics might disappoint. Quantify substitution, competitive supply,
+      customer economics, funding or dilution. Give the same evidence,
+      valuation and falsification standard to both sides. Freeze both
+      investigations before revealing the prior, price or consensus.
     - **Filings:** query SEC filings via
       `venv/bin/python -m scripts.analysis.filings_adapter` (`ingest` first
       for new tickers — `docs/data/filings-adapter.md`). Extract financials, risk
@@ -38,18 +53,14 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
       concentration & related-party transactions. For earnings 8-Ks, `ingest`
       often fetches only the body and misses Exhibit 99.1 — inspect the filing
       index and fetch the SEC exhibit directly before confirming earnings numbers.
-    - **Internal state:** run
+    - **Internal state after registration:** Run
       `venv/bin/python -m scripts.analysis.belief_gap --ticker <TICKER>` and
-      `venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`
-      as pre-flight so all workers and the red team anchor on exact
-      market-implied expectations, EIG driver sensitivities, and active
-      cross-ticker lessons (for pre-onboarding tickers without
-      `data/analysis/<TICKER>.json`, pass `--name "<Company>" --query "<topic>"`
-      to `scripts.analysis.anki_prior` and run `belief_gap` only once
-      `<TICKER>.json` exists), then audit `data/analysis/<TICKER>.json`,
-      `*.evidence.jsonl`, and `docs/thesis/**` for prior beliefs, prediction
-      track records, and open questions.
-    - **Web (primary sources only):** regulatory disclosures, IR decks,
+      `venv/bin/python -m scripts.analysis.investment_lessons --ticker <TICKER>`.
+      Compare locked estimates with expectations, sensitivity, prediction
+      history, previous assumptions, evidence and open questions. Defer
+      this step for new tickers until a configuration exists. Challenge
+      the most valuable disagreement in either direction.
+    - **Web (defer multiples and price history until registration):** Use primary regulatory disclosures, IR decks,
       earnings-call transcripts, and standards bodies (skip blogs and
       aggregators). Also build: (a) a **2–3 direct peer comparison table**
       (revenue growth, gross/operating/FCF margins, ROIC, net leverage, valuation
@@ -58,12 +69,10 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
       `venv/bin/python -m scripts.analysis.price_shocks --ticker <TICKER>` if
       `data/analysis/<TICKER>.history.json` exists, or inspect the 2Y chart, and
       attribute top 5–8 large moves to catalysts as noise vs. thesis killer).
-    - **Red team (adversarial):** argue the strongest case against
-      `data/analysis/<TICKER>.json` `belief_state`, attack load-bearing
-      claims, and list concrete falsifiers ranked by thesis-killing potential.
-2. **Synthesis:** merge all four outputs into a claim-to-source map where
-   every quantitative claim carries an exact locator or URL. Preserve the red
-   team's disconfirming case in its own dedicated section, and include the
+2. **Synthesis:** Merge the five reports into a claim-to-source map. Give
+   every number a locator. Show the strongest upside and downside cases
+   separately. Explain why each survives or fails and identify the next
+   discriminating observation. Report the valuation bridge, the
    footnote audit, 2–3 peer comparison table, price-shock reaction function, and
    a secondary non-P/E valuation sanity check (`EV/FCF`, `EV/EBITDA`, or `P/B`
    vs. `ROE`). If workers disagree on verification status, reconcile against the
@@ -74,7 +83,7 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    (threshold confidence ≥ 0.60) and directly inspect critical web citations.
 4. **Persist findings first:** write to `docs/research/tickers/<topic>.md`
    (keeps ticker research separate from engineering docs at `docs/research/`).
-   Sections: executive summary, baseline vs. new evidence, red-team case,
+   Sections: executive summary, baseline vs. new evidence, upside and downside cases,
    claim-by-claim evidence with anchors, open questions / unverified claims,
    and action items. Define every `[S#]` citation label, separate multi-source
    citations as `[S1, S2]` rather than adjacent `[S1][S2]` (avoids markdownlint
@@ -84,9 +93,10 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    `make check-md FILES="docs/research/tickers/<topic>.md"` before downstream
    thesis/config edits. For high-density quantitative dossiers, optionally invoke
    `/research-visuals` to add 1–2 IEEE figures under
-   `docs/research/tickers/visuals/`. Commit findings before updating
-   `docs/thesis/<TICKER>.md` or `data/analysis/*.json`. When updating `data/analysis/<TICKER>.json`
-   afterwards, set `decision_journal[].artifact_path` to the committed
+   `docs/research/tickers/visuals/`. Keep the dossier, evidence,
+   assumptions, thesis and checkpoints for one investment decision in
+   one verified commit. A standalone research request ends with findings.
+   When updating the ticker set `decision_journal[].artifact_path` to the
    `docs/research/tickers/<topic>.md` path and optionally log the local
    session via `venv/bin/python -m scripts.analysis.provenance record`.
 

@@ -583,6 +583,16 @@ def test_git_diff_requires_a_commit(
         if c["gate"] == "POSITION_CAP_IMMUTABLE"
     }
     assert caps == {"TEST": "PASS", "WATCH": "SKIP"}
+    assert [t["researchBaseline"]["initial"] for t in report["tickers"]] == [False, True]
+    ticker_args = ["--ticker", "TEST", *args[2:]]
+    assert verify_thesis.main(ticker_args) == 1
+    assert "RESEARCH HOLD" in capsys.readouterr().out
+    thesis = tmp_path / "docs/thesis/TEST.md"
+    thesis.parent.mkdir(parents=True, exist_ok=True)
+    thesis.write_text("Consider a recurring service business.")
+    assert verify_thesis.main(ticker_args) == 1
+    text = capsys.readouterr().out
+    assert "FAIL" in text and "thesis:" in text and "evidence:" in text
 
     (analysis / "TEST.json").write_text(json.dumps(_base_config(max_weight=0.5)))
     assert verify_thesis.main(args) == 1
@@ -1503,22 +1513,26 @@ def test_prior_sigma_coverage_and_unabsorbed_evidence_inertia() -> None:
         )["status"]
         == "WARN"
     )
-    # Structured numerical likelihood logged -> PASS
-    num_row = dict(strong_row, parameter="epsCagr")
-    assert (
-        verify_thesis.check_unabsorbed_evidence_inertia(
-            cfg_full, [num_row], baseline_config=cfg_full, baseline_evidence=[]
-        )["status"]
-        == "PASS"
+    # A likelihood, a TIP edit and a tiny probability edit each leave the claim open.
+    for cfg, row in (
+        (cfg_full, dict(strong_row, parameter="epsCagr", strength=0.2)),
+        (dict(cfg_full, belief_state={"thesis_intact_probability": 0.65}), strong_row),
+    ):
+        result = verify_thesis.check_unabsorbed_evidence_inertia(
+            cfg, [row], baseline_config=cfg_full, baseline_evidence=[]
+        )
+        assert result["status"] == "WARN"
+        assert [v for k, v in result["requests"].items() if k.startswith("evidence:")] == [
+            "Major new finding"
+        ]
+    # Even a correctly directed, probability-neutral transfer does not settle a claim.
+    tiny = verify_thesis.check_unabsorbed_evidence_inertia(
+        _base_config(prob_bull=0.350001, prob_bear=0.149999),
+        [strong_row],
+        baseline_config=_base_config(),
+        baseline_evidence=[],
     )
-    # thesis_intact_probability changed -> PASS
-    cfg_tip_changed = dict(cfg_full, belief_state={"thesis_intact_probability": 0.65})
-    assert (
-        verify_thesis.check_unabsorbed_evidence_inertia(
-            cfg_tip_changed, [strong_row], baseline_config=cfg_full, baseline_evidence=[]
-        )["status"]
-        == "PASS"
-    )
+    assert "weightedExits" not in tiny["requests"] and tiny["status"] == "WARN"
     # Weak new evidence only -> PASS
     weak_row = dict(strong_row, strength=0.3)
     assert (
@@ -1795,10 +1809,10 @@ def test_evidence_inertia_checks_signed_effect_of_two_stage_edits(direction, sig
         )
 
     cfg["scenarios"][-1]["valuation"]["exitPe"] -= sign * 0.01
-    assert check()["status"] == "WARN"
+    assert "weightedExits" in check()["requests"] and check()["status"] == "WARN"
     cfg["scenarios"][1]["growth"].update(nearTermCagr=0.15 + sign * 0.03, nearTermYears=2)
-    assert check()["status"] == "PASS"
+    assert "weightedExits" not in check()["requests"] and check()["status"] == "WARN"
     cfg["scenarios"][0]["valuation"].clear()
-    assert check()["status"] == "WARN"
+    assert "weightedExits" in check()["requests"] and check()["status"] == "WARN"
     row["direction"] = "neutral"
-    assert check()["status"] == "PASS"
+    assert "weightedExits" not in check()["requests"] and check()["status"] == "WARN"

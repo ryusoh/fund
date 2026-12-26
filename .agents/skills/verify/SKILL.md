@@ -50,12 +50,18 @@ argument adds scope and never narrows the set of affected symbols.
   registration. For a full update require a matching private review of the
   final inputs, including management claims. For new or materially revised
   valuations, include `--underwriting-run <dated-run>` on the individual
-  ticker check before sizing. Missing or failed underwriting means a hold. A diagnostic-only run must be
+  ticker check before sizing. Reconcile every research request against
+  the pre-edit commit. Only `researchStatus=REVIEWED` releases a hold.
+  A diagnostic-only run must be
   labelled as such and cannot clear a full update. After registration or in
   diagnostics run `venv/bin/python -m scripts.analysis.verify_thesis --ticker <SYM> --base-ref <base_sha> --json`
   per affected ticker. For shared logic cover the universe with `--all` in
   place of `--ticker <SYM>`. Require git-diff mode and matching resolvedBaseRef.
   Inspect missing prior data, skips, warnings, policy and position caps.
+  Check upside and downside hypotheses, per-share impact ranking, peer
+  returns and the valuation bridge. Review later paired forecast errors
+  and missed upside and downside alongside engineering outcomes. A
+  successful build or a larger valuation change earns no forecast credit.
   Compare derived expectedCagr and scaledKelly on identical market inputs.
   If inputs differ, isolate the model effect by replay or mark it unknown.
   Run `make schema-check`, `make test-py FILE=tests/python/test_analysis_math_parity.py`,

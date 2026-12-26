@@ -8,6 +8,7 @@ from pathlib import Path
 from statistics import median
 from urllib.parse import urlparse
 
+from scripts.analysis import research_challenge as challenge
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
 from scripts.analysis.valuation_attribution import includes_tax
 from scripts.analysis.valuation_consensus import (
@@ -305,8 +306,10 @@ def _scenario_checks(
     eps = prefs.get("overrides", {}).get("eps", config["market"].get("eps"))
     scenarios = {s["id"]: s for s in config["scenarios"]}
     base = scenarios["base"]
-    if not number(eps) or eps <= 0 or horizon < 5:
-        raise ValueError("five-year reconciliation requires positive model EPS and horizon >= 5")
+    if not number(eps) or eps <= 0 or horizon < (times[-1] if times else 5):
+        raise ValueError(
+            "reconciliation requires positive EPS and coverage through the fifth fiscal close"
+        )
     for t, row in enumerate(path, 1):
         age = times[t - 1] if times else t
         model = resolve_scenario_eps_at_time(eps, base["growth"], age, horizon)
@@ -387,6 +390,10 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
         record = register(reference, config, proposal)
         result["underwriting"] = record
         horizon = str(int(snapshot["horizon"]))
+        if times and snapshot["horizon"] < 5:
+            exits = record["valuation"]["horizons"]
+            horizon = min(exits, key=lambda k: abs(exits[k]["elapsedYears"] - snapshot["horizon"]))
+            gaps["shadow.horizon"] = "reconcile live horizon to the nearest dated operating exit"
         exit_row = record["valuation"]["horizons"].get(horizon, {})
         exit_cases = exit_row.get("cases", {})
         duration = exit_row.get("elapsedYears", int(horizon))
@@ -538,8 +545,10 @@ def _read(path: Path) -> Row:
 
 def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
     archive = Path(args.archive)
+    if args.action == "rank":
+        return {"questions": challenge.rank(_read(Path(args.input))["underwriting"])}
     if args.action == "score":
-        return score_archive(archive, _read(Path(args.drivers))["issuers"], today)
+        return score_archive(archive, _read(Path(args.drivers))["issuers"], today, by_agent=True)
     if not args.symbol or not re.fullmatch("[A-Z][A-Z0-9.-]*", args.symbol):
         raise ValueError("supply a listed ticker")
     symbol = args.symbol
@@ -562,7 +571,11 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
         freeze(ref, reference)
         return {"prepared": symbol}
     if args.action == "register":
-        result = audit(_read(ref), config, _read(Path(args.input)))
+        proposal = _read(Path(args.input))
+        if "underwriting" in proposal:
+            plan = proposal["underwriting"]
+            challenge.questions(plan, {plan["author"]})
+        result = audit(_read(ref), config, proposal)
         result["paths"].update(registration_blends(result))
         freeze(forecast, result)
         return result
@@ -588,7 +601,7 @@ def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["prepare", "register", "review", "score"])
+    parser.add_argument("action", choices=["prepare", "rank", "register", "review", "score"])
     parser.add_argument("--symbol")
     parser.add_argument("--input")
     parser.add_argument("--drivers")

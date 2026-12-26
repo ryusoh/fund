@@ -15,6 +15,10 @@ HORIZONS = (3, 4, 5, 7)
 PROFILES = {"hardware", "semiconductor", "manufacturing", "software", "platform", "industrial"}
 
 
+class CashDeficit(ValueError):
+    """A projected operating path requires additional financing."""
+
+
 def need(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
@@ -211,7 +215,8 @@ def operations(plan: Row, case: Row) -> list[Row]:
         else:
             cash += fcf - y["sbc"] + change * price - payout
         shares = amount(shares + change, 1e-12)
-        need(cash >= 0, "cash deficit requires explicit financing")
+        if not cash >= 0:
+            raise CashDeficit("cash deficit requires explicit financing")
         out.append(
             dict(
                 **allocation,

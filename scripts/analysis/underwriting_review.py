@@ -8,6 +8,7 @@ import math
 from datetime import date
 from pathlib import Path
 
+from scripts.analysis import research_challenge as challenge
 from scripts.analysis.underwriting import CASES, evaluate, fraction, need, validate
 from scripts.analysis.underwriting_replay import reconstruct
 from scripts.analysis.underwriting_validation import (
@@ -83,7 +84,7 @@ def conflicts(plan: Row, shared: list[Row]) -> list[str]:
     return holds
 
 
-def controls_v2(plan: Row, controls: Row) -> list[str]:
+def terminal_peers(plan: Row, controls: Row) -> list[str]:
     holds = []
     peers = controls.get("terminalPeers", [])
     names = {p["symbol"].strip().upper() for p in peers}
@@ -111,6 +112,11 @@ def controls_v2(plan: Row, controls: Row) -> list[str]:
         hi = max(p["roic"] for p in peers)
         if any(not lo <= case["terminal"]["roic"] <= hi for case in plan["cases"].values()):
             holds.append("model: terminal ROIC outside peer range")
+    return holds
+
+
+def controls_v2(plan: Row, controls: Row) -> list[str]:
+    holds = terminal_peers(plan, controls)
     for row in controls["history"]:
         need(
             row["plan"]["version"] == 2 and row["plan"]["asOf"] == row["close"], "unaligned vintage"
@@ -205,7 +211,9 @@ def approvals(reviews: Row, authors: set[str], key: str, fair: float) -> list[st
     return holds
 
 
-def verify(run: Path, config: Row) -> Row:
+def verify(
+    run: Path, config: Row, *, requests: Row | None = None, baseline: Row | None = None
+) -> Row:
     def read(name: str) -> Row:
         return dict(json.loads((run / f"{name}.json").read_text()))
 
@@ -243,11 +251,33 @@ def verify(run: Path, config: Row) -> Row:
         "unresolved anchors",
     )
     result = diagnostics(first, last, config, controls)
+    if last["plan"]["version"] == 1:
+        result["holds"] += terminal_peers(last["plan"], controls)
+    authors = {first["plan"]["author"], last["plan"]["author"]}
+    ranking, targets = challenge.questions(first["plan"], authors)
+    archived = controls.get("requests", {})
+    if requests is not None and requests != archived:
+        result["holds"].append("refresh research requests from the ticker check")
+    needed = challenge.decisions(
+        first["plan"], last["plan"], targets, archived if requests is None else requests
+    )
+    result["holds"] += challenge.reconcile(first["plan"], last["plan"], controls, needed, ranking)
+    pinned = controls.get("baseline", {}) if baseline is None else baseline
+    if not pinned.get("commit") or pinned != controls.get("baseline"):
+        result["holds"].append("refresh pinned research baseline")
+    result.update(
+        baseline=pinned,
+        questions=ranking,
+        requiresDecision=needed,
+        valueBridge=challenge.bridge(pinned.get("prior"), first, last, config),
+    )
+    if not (pinned.get("prior") or pinned.get("initial")) or not result["valueBridge"]["live"]:
+        result["holds"].append("missing prior or live comparison")
     key = digest(dict(original=original, review=reviewed, controls=controls, diagnostics=result))
     horizons = last["valuation"]["horizons"]
     result["holds"] += approvals(
         votes,
-        {first["plan"]["author"], last["plan"]["author"]},
+        authors,
         key,
         horizons["7"]["summary"]["bands"]["fair"],
     )

@@ -57,6 +57,16 @@ def settle(forecast: Row, statement: Row, observed: date) -> list[Row]:
     return result
 
 
+def _misses(errors: list[float]) -> Row:
+    """Unconditional magnitudes sum to MAE, including exact hits in the denominator."""
+    return dict(
+        missedUpside=sum(e < 0 for e in errors),
+        missedDownside=sum(e > 0 for e in errors),
+        upsideMAE=mean(max(-e, 0) for e in errors),
+        downsideMAE=mean(max(e, 0) for e in errors),
+    )
+
+
 def weights(scores: list[Row], today: date, horizon: int, metric: str, control: str) -> Row:
     """Fit a convex minimum squared-error blend shrunk toward equal weighting."""
     pairs: dict[tuple[str, str], tuple[float, float]] = {}
@@ -76,6 +86,9 @@ def weights(scores: list[Row], today: date, horizon: int, metric: str, control: 
     if not pairs:
         return report
     report.update(
+        agentMisses=_misses([a for a, _ in pairs.values()]),
+        controlMisses=_misses([b for _, b in pairs.values()]),
+        wins=sum(abs(a) < abs(b) for a, b in pairs.values()),
         agentMAE=mean(abs(a) for a, b in pairs.values()),
         controlMAE=mean(abs(b) for a, b in pairs.values()),
     )
@@ -86,27 +99,40 @@ def weights(scores: list[Row], today: date, horizon: int, metric: str, control: 
     return report
 
 
-def score_archive(root: Path, issuers: Row, today: date) -> Row:
-    """Freeze each newly observed first filing once, retaining prior scores."""
-    for path in sorted(root.glob("*/*/forecast.json")):
-        forecast = json.loads(path.read_text())
-        for statement in issuers.get(forecast["symbol"], {}).get("statements", []):
-            output = path.parent / f"score-{date.fromisoformat(statement['end'])}.json"
-            if output.exists():
-                continue
-            scores = settle(forecast, statement, today)
-            if scores:
-                freeze(output, dict(forecast=forecast["observed"], scores=scores))
-    results = [json.loads(p.read_text()) for p in root.glob("*/*/score-*.json")]
-    history = [
-        row for record in sorted(results, key=lambda x: x["forecast"]) for row in record["scores"]
-    ]
+def _report(history: list[Row], today: date) -> Row:
     return {
         f"{m}.{i}.{k}": weights(history, today, i, m, k)
         for m in ("revenue", "fcf")
         for i in range(1, 6)
         for k in ("history", "consensus")
     }
+
+
+def score_archive(root: Path, issuers: Row, today: date, *, by_agent: bool = False) -> Row:
+    """Freeze each newly observed first filing once, retaining prior scores."""
+    for path in sorted(root.glob("*/*/forecast.json")):
+        forecast = json.loads(path.read_text())
+        statements = issuers.get(forecast["symbol"], {}).get("statements", [])
+        for statement in sorted(statements, key=lambda s: s["filed"]):
+            output = path.parent / f"score-{date.fromisoformat(statement['end'])}.json"
+            if output.exists():
+                continue
+            scores = settle(forecast, statement, today)
+            if scores:
+                author = forecast.get("underwriting", {}).get("plan", {}).get("author")
+                freeze(output, dict(forecast=forecast["observed"], author=author, scores=scores))
+    results = [json.loads(p.read_text()) for p in root.glob("*/*/score-*.json")]
+    history: list[Row] = []
+    groups: dict[str, list[Row]] = {}
+    for record in sorted(results, key=lambda x: x["forecast"]):
+        history.extend(record["scores"])
+        if by_agent:
+            author = (record.get("author") or "unattributed").strip().casefold()
+            groups.setdefault(author, []).extend(record["scores"])
+    report = _report(history, today)
+    if by_agent:
+        report["byAgent"] = {name: _report(rows, today) for name, rows in groups.items()}
+    return report
 
 
 def apply_weights(paths: Row, fit: Row) -> Row:
