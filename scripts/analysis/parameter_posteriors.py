@@ -1,9 +1,9 @@
 """Compute guarded, offline Bayesian diagnostics for scenario parameters.
 
-Reads ``data/analysis/<TICKER>.json`` and its evidence JSONL without modifying
+Reads ``valuation/assumptions/<TICKER>.json`` and evidence JSONL without modifying
 inputs. Results go to stdout or a caller-selected file under the gitignored
-``.agents/state/parameter_posteriors/`` directory. This prototype never emits
-scenario rewrites, verdicts, or position-sizing fields.
+``.agents/state/parameter_posteriors/`` directory. Use --apply to update accepted
+parameters and mark incorporated evidence.
 """
 
 from __future__ import annotations
@@ -20,6 +20,10 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
+
+from scripts.analysis import burn_in
+from scripts.analysis.valuation_inputs import source_path
+from scripts.utils import strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
 ANALYSIS_DIR = ROOT / "data" / "analysis"
@@ -516,9 +520,12 @@ def apply_report_to_files(
     updates, accepted_lines = _collect_accepted_updates(report)
     applied_params: list[str] = []
     if updates:
-        config = json.loads(config_path.read_text(encoding="utf-8"))
+        config_path = source_path(config_path)
+        config = strict_json.loads(config_path.read_text(encoding="utf-8"))
         if not isinstance(config, dict):
             raise ValueError(f"Expected JSON object in {config_path}")
+        if "burnIn" in config.get("model", {}):
+            raise ValueError("Update operating inputs to change projected parameters")
         for scen in config.get("scenarios") or []:
             if not isinstance(scen, dict):
                 continue
@@ -596,13 +603,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         floors = _collect_floors(args.sigma_floor)
         output_path = _resolve_output(args.output) if args.output else None
-        config_path = args.analysis_dir / f"{ticker}.json"
+        config_path = source_path(args.analysis_dir / f"{ticker}.json")
         evidence_path = args.evidence or args.analysis_dir / f"{ticker}.evidence.jsonl"
         config_raw = config_path.read_bytes()
         evidence_raw = evidence_path.read_bytes() if evidence_path.is_file() else b""
-        config = json.loads(config_raw)
+        config = strict_json.loads(config_raw.decode("utf-8"))
         if not isinstance(config, dict):
             raise ValueError("Config must contain a JSON object")
+        burn_in.rebuild(config)
         evidence_text = evidence_raw.decode("utf-8")
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         parser.error(str(exc))

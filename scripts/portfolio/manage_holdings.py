@@ -450,6 +450,7 @@ def buy_shares(
             f"sync configs, checkpoints, baseline, and alerts, or run manually:\n"
             f"  venv/bin/python -m scripts.data.update_fund_data\n"
             f"  venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker {ticker} --apply\n"
+            f"  venv/bin/python -m scripts.analysis.sync_configs --ticker {ticker}\n"
             f"  venv/bin/python scripts/portfolio/reconcile_holdings.py --create-baseline\n"
             f"  # Add assets/logos/{ticker.lower()}.png and a TICKER_TO_LOGO_MAP entry in js/config.js"
         )
@@ -659,6 +660,7 @@ def graduate_new_holding(
             [
                 ["scripts.analysis.sync_configs", "--ticker", symbol],
                 ["scripts.analysis.scenario_checkpoints", "--ticker", symbol, "--apply"],
+                ["scripts.analysis.sync_configs", "--ticker", symbol],
                 ["scripts.analysis.risk_alerts", "--write"],
             ]
         )

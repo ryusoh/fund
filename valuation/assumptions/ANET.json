@@ -1,0 +1,882 @@
+{
+    "symbol": "ANET",
+    "name": "Arista Networks",
+    "model": {
+        "version": "1.0.0",
+        "engine": {
+            "type": "fermat-pascal-kelly",
+            "useMonteCarlo": false,
+            "paths": 10000,
+            "useBayesianUpdate": false
+        },
+        "preferences": {
+            "horizon": 7,
+            "benchmark": {
+                "type": "annualReturn",
+                "value": 0.065,
+                "name": "SP500"
+            },
+            "kellyScale": 0.35,
+            "targetCagr": 0.12,
+            "overrides": {
+                "eps": 4.04,
+                "epsAsOf": "2026-12-24"
+            }
+        }
+    },
+    "scenarios": [
+        {
+            "id": "bull",
+            "name": "Bull – AI Ethernet Champion",
+            "prob": 0.2,
+            "macroState": "ai_capex_boom",
+            "growth": {
+                "epsCagr": 0.20808675,
+                "epsCagrSigma": 0.05,
+                "nearTermCagr": 0.47724745,
+                "nearTermYears": 1.0,
+                "nearTermCagrSigma": 0.07
+            },
+            "valuation": {
+                "exitPe": 32.24734,
+                "exitPeSigma": 5.0
+            },
+            "notes": "Repeat production wins across multiple accelerators lift FY33 scale-out and Ethernet scale-up shares to 16% and 14%. On $62B sales, 44.62% GAAP operating margin allows rack pricing pressure. Require repeat deployment and EOS retention."
+        },
+        {
+            "id": "base",
+            "name": "Base – Strong but Shared AI Winner",
+            "prob": 0.6,
+            "macroState": "ai_capex_normal",
+            "growth": {
+                "epsCagr": 0.169538,
+                "epsCagrSigma": 0.04,
+                "nearTermCagr": 0.40325,
+                "nearTermYears": 1.0,
+                "nearTermCagrSigma": 0.06
+            },
+            "valuation": {
+                "exitPe": 27.63532,
+                "exitPeSigma": 3.5
+            },
+            "notes": "Fit FY27 and FY33 EPS. Commercial Ethernet racks reach $6.4B and campus $5.1B by FY33. Security influences renewals. Assume 52% scale-up and 65% campus gross margins.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "ai-scale-out",
+                        "label": "EtherLink scale-out",
+                        "formula": "fy2031B + increment2032B + increment2033B",
+                        "inputs": {
+                            "fy2031B": 11.52,
+                            "increment2032B": 1.44,
+                            "increment2033B": 1.44
+                        },
+                        "valueB": 14.4,
+                        "sources": [
+                            "Two-thirds of modeled FY27 fabric revenue. Merchant silicon and bundled Ethernet limit share.",
+                            "FY33 scale-out at 12% of a projected $120B Ethernet pool. Inter-site sales excluded."
+                        ]
+                    },
+                    {
+                        "id": "ai-scale-across",
+                        "label": "Multi-region DCI",
+                        "formula": "fy2031B + increment2032B + increment2033B",
+                        "inputs": {
+                            "fy2031B": 5.2,
+                            "increment2032B": 0.5,
+                            "increment2033B": 0.5
+                        },
+                        "valueB": 6.2,
+                        "sources": [
+                            "Remaining third of FY27 fabrics. Routing and congestion control support higher retention.",
+                            "Inter-site routing and telemetry retention. FY32 and FY33 are estimates in thesis section 4.3."
+                        ]
+                    },
+                    {
+                        "id": "campus-security",
+                        "label": "Campus and Wi-Fi",
+                        "formula": "fy2031B + increment2032B + increment2033B",
+                        "inputs": {
+                            "fy2031B": 4.15,
+                            "increment2032B": 0.5,
+                            "increment2033B": 0.45
+                        },
+                        "valueB": 5.1,
+                        "sources": [
+                            "Arista Q3 deck p16 FY27 target. Component price inflation fades.",
+                            "Scheduled campus refreshes and EOS wins. No incremental PQC box sales."
+                        ]
+                    },
+                    {
+                        "id": "core-services",
+                        "label": "Front-end, other routing and support",
+                        "formula": "fy2031B + increment2032B + increment2033B",
+                        "inputs": {
+                            "fy2031B": 14.7,
+                            "increment2032B": 1.35,
+                            "increment2033B": 1.35
+                        },
+                        "valueB": 17.4,
+                        "sources": [
+                            "Residual after fabrics and campus. Includes service only once.",
+                            "Front-end and support, service counted once. FY32 and FY33 are estimates in thesis section 4.3."
+                        ]
+                    },
+                    {
+                        "id": "ai-scale-up-xpo",
+                        "label": "ESUN rack switching",
+                        "formula": "fy2031B + increment2032B + increment2033B",
+                        "inputs": {
+                            "fy2031B": 4.8,
+                            "increment2032B": 0.8,
+                            "increment2033B": 0.8
+                        },
+                        "valueB": 6.4,
+                        "sources": [
+                            "SU-144 announcement, October 7. Illustrative 2031 volume and switch content, no committed orders assumed.",
+                            "FY33 $80B Ethernet scale-up pool times 8% direct share. See section 4.3."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 49.5,
+                "netMargin": 0.388634,
+                "sharesM": 1326.0,
+                "derivedEps": 14.508,
+                "horizonYears": 7.0,
+                "falsifiers": [
+                    "anet-ai-fabrics-fy26",
+                    "anet-campus-fy26",
+                    "anet-fy26-revenue-guide",
+                    "anet-third-10pct-customer-fy26",
+                    "anet-fy27-revenue-guide",
+                    "anet-fy27-ai-fabrics",
+                    "anet-fy27-campus",
+                    "anet-fy26-sbc-fcf-conversion",
+                    "anet-esun-scaleup-pilots-2027",
+                    "anet-fy27-fcf",
+                    "anet-fy28-product-gm",
+                    "anet-fy27-realization"
+                ],
+                "asOf": "2026-12-24"
+            }
+        },
+        {
+            "id": "bear",
+            "name": "Bear – Capex Hangover & Competition Bite",
+            "prob": 0.2,
+            "macroState": "ai_capex_bust",
+            "growth": {
+                "epsCagr": 0.0466,
+                "epsCagrSigma": 0.04,
+                "nearTermCagr": 0.0601,
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.09
+            },
+            "valuation": {
+                "exitPe": 21.91299,
+                "exitPeSigma": 3.0
+            },
+            "notes": "Customer substitution stalls fabric growth. $24B sales and 34% operating margin by FY33. Cash accumulation supports equity value."
+        }
+    ],
+    "industry_thesis": "docs/thesis/industry/ai-networking.md",
+    "belief_state": {
+        "probability": 0.35,
+        "confidence": 0.75,
+        "evidence_for": [
+            "FY2026 revenue guidance raised a fourth time to ~$13.3B (+48%); initial FY2027 outlook is 38-40% growth (~$18.5B) with AI fabrics ~$7B and campus ~$2B [Q3'26 official captions 1090-1095; Arista 2027 Outlook p15].",
+            "Q3 2026 revenue $3,657.6M (+58.5% YoY, +20.5% QoQ), beating the ~$3.3B guide by 10.8%; GAAP/non-GAAP GM 63.6%/64.0%, op margin 44.9%/49.1%, diluted EPS $1.22/$1.20 [Q3'26 SEC Ex-99.1 pp1,3-4; direct-source confirm pass].",
+            "Demand visibility remains substantial: Q3 RPO was $8.6B with approximately 91% expected within two years; deferred revenue was $6,839.5M (+27.3% from FY2025 year-end), and the Q3 10-Q roll-forward shows $1,715.0M recognized from beginning balance (2.45x Q3'25's $699.7M) alongside $1,688.6M in new Q3 deferrals (+27.5% YoY), confirming accelerated customer acceptances rather than an order stall [Q3 10-Q s_0002_c10; confirm pass 80%].",
+            "Supply planning supports the raised outlook: non-cancellable purchase commitments were $11.4B, of which $9.3B is expected within 12 months; management reports long-term silicon, PCB and memory agreements [Q3 10-Q; official call captions].",
+            "AI breadth and ecosystem: EtherLink exceeded 100 cumulative customers by Q2'26; AMD, Arm, Broadcom, d-Matrix, Meta, Microsoft and Qualcomm are named partners in open rack-scale architectures [Q2'26 call; Q3'26 SEC Ex-99.1 p1].",
+            "EOS NetDL software stickiness demonstrated across top tier-1 cloud titans.",
+            "Ultra Ethernet Consortium (UEC) standardization solidifies multi-vendor Ethernet fabric traction.",
+            "Ecosystem demand corroborated (Dec 2026): at Wells Fargo TMT Summit (2026-12-07), CFO reiterated FY2027 38-40% growth (~$18.5B), ~$7B AI fabrics, 62-64% GM, and ~49% op margin (scale-up excluded from 2027); Broadcom Q4 FY2026 (2026-12-09) reported AI semi revenue $22.3B (+245% YoY), fastest-ever Tomahawk 6 (100T) ramp, and $125B FY2027 AI outlook, reinforcing high-speed Ethernet AI fabric adoption."
+        ],
+        "evidence_against": [
+            "Customer concentration ROSE: top-2 end customers 42% of FY2025 revenue (16% + 26%), up from 35% in FY2024 — management expects at least three and perhaps four 10% customers in FY2026, but this remains shipment-dependent and unconfirmed until the 10-K [10-K s_0003_c09; Q3'26 captions 1488-1509].",
+            "Nvidia Spectrum-X bundling aggressively pushes full-stack networking alongside GPUs — and Spectrum-X IS Ethernet: NVIDIA networking surpassed $21B in a single quarter in Q3 FY27 (reported 2026-11-17) with Meta expanding Spectrum-X Ethernet + BlueField-4 deployments alongside Vera Rubin systems and NVIDIA Photonics CPO entering production (>10k GB300 GPUs at Lambda). Independent Dell'Oro 3Q 2026 AI back-end Ethernet switch rankings confirm Celestica (ODM) and NVIDIA (Spectrum-X) tied for #1 ahead of Arista (#3, +2pp share gain tempered by deferred revenue) and Cisco (#4, strongest quarterly gain) as 1.6Tbps ports exceeded 1M units; Celestica's Q3 2026 CCS Networking ($3,263.2M, +68% YoY; HPS ~$2.3B) and Tomahawk 6 DS6000/DS6005 CPO/DS6010 UALoE scale-up launches show ODMs scaling directly into mission-critical 1.6T back-end and scale-up AI fabrics, breaking the 'Ethernet wins therefore Arista wins' syllogism.",
+            "Gross margin remains below prior year despite sequential recovery: Q3'26 GAAP/non-GAAP 63.6%/64.0% vs 64.6%/65.2% a year earlier; FY2027 non-GAAP guide stays 62-64% [Q3'26 SEC Ex-99.1 p4; Arista 2027 Outlook p15].",
+            "Premium valuation limits margin of safety on capex digestion shocks; the position-size override remains a separate governance risk and must be assessed on pipeline-refreshed market data, not stale pre-print multiples.",
+            "Guidance remains supply-constrained with about two quarters of visibility; not every FY2027 order has been placed, so supply execution remains a direct revenue risk [Q3'26 official call captions].",
+            "Bullwhip exposure increased: Q3 inventory rose 26.6% QoQ to $3,209.8M and purchase commitments rose 17.5% to $11.4B, while deferred revenue slipped 0.4% to $6,839.5M; evaluation inventory reached $874.3M versus $403.7M at FY2025 year-end [Q3'26 SEC Ex-99.1 p5; Q3 10-Q; confirm pass 80%].",
+            "Anchor customers are building exit ramps: Meta extended its Broadcom custom-silicon partnership through 2029; Microsoft-authored SONiC added 800GbE; white-box market growing ~18.5% CAGR (secondary estimate).",
+            "Capital-return pause: zero buybacks in 9M 2026 versus $983.0M in the prior-year period; diluted-share assumptions should remain flat rather than assume 1-2% annual shrinkage [Q3'26 SEC Ex-99.1 pp3,6].",
+            "Quality-of-earnings and insider signals: Q3 10-Q MD&A confirms $144.1M 9M'26 Other income ($135.8M Q3) largely from non-operating strategic-investment gains (after-tax ~$0.09/sh at 19.1% ETR), while 9M SBC totaled $379.4M ($1.7B unamortized) and Form 4 shows zero open-market insider buys (90d 0B/121S, net -2,297,471 sh, including scheduled 10b5-1 sales)."
+        ],
+        "open_questions": [
+            "How much of the $8.6B RPO converts on schedule, and how do evaluation inventory and $9.3B near-term purchase commitments convert into cash without acceptance delays?",
+            "What is the pace of optical migration from 800G DSP to 1.6T LPO / XPO (liquid-cooled pluggable MSA) / CPO?",
+            "Will enterprise/campus segment revenue diversify total revenue beyond 40% non-cloud?",
+            "What do third-party share data (Dell'Oro/Crehan/IDC) show for exact Spectrum-X vs EtherLink port and revenue share percentages in 2026–2027 AI back-end builds after adjusting for Arista's deferred revenue, and how does Meta split Vera Rubin networking between Spectrum-X and EtherLink?",
+            "Does the FY2026 10-K disclose a third >=10% customer (prediction anet-third-10pct-customer-fy26)?"
+        ],
+        "as_of": "2026-12-24T00:00:00Z",
+        "thesis_intact_probability": 0.8
+    },
+    "reviewed_filings": [
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000254/anet-20260930.htm",
+            "reviewed_date": "2026-11-17",
+            "note": "Reviewed Q3 RPO, deferred revenue, evaluation inventory, and purchase commitments; existing demand-visibility and bullwhip mechanisms confirmed."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/anet-20261103.htm",
+            "reviewed_date": "2026-11-04",
+            "note": "Reviewed in the Q3 FY2026 earnings thesis update; revenue beat and guidance raise recorded with scenarios unchanged."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000254/anet-20260930.htm",
+            "reviewed_date": "2026-12-22",
+            "note": "Re-reviewed Q3 EPS, RPO, and inventory disclosures during initial gap audit (no change), then verified TTM Q3'26 OCF/CapEx/SBC/NI cash-flow bridge for clean-sheet FY2031 re-underwrite."
+        }
+    ],
+    "predictions": [
+        {
+            "id": "anet-ai-rev-fy25",
+            "claim": "Arista reports AI-related revenue >= $1.5B in FY2025/2026 filings",
+            "target_date": "2026-11-15",
+            "probability": 0.75,
+            "resolved": true,
+            "outcome": false,
+            "resolved_date": "2026-10-23",
+            "notes": "Resolved FALSE on review 2026-10-23: the FY2025 10-K and FY2026 10-Qs contain no AI-revenue line item (verified via filings adapter) — Arista discloses AI goals only in earnings calls/IR. The prediction was mis-specified (it bet on disclosure behavior, not operations). Superseded by anet-ai-fabrics-fy26, which resolves against the earnings-call goal."
+        },
+        {
+            "id": "anet-top2-cust-conc-fy25",
+            "claim": "Combined revenue share of top 2 customers drops below 38% in FY2025 10-K",
+            "target_date": "2026-12-31",
+            "probability": 0.4,
+            "resolved": true,
+            "outcome": false,
+            "resolved_date": "2026-10-23",
+            "notes": "Resolved FALSE 2026-10-23: FY2025 10-K (filed 2026-02-17) shows the two >10% end customers at 16% and 26% = 42% combined (10-K s_0003_c09, confirm pass 80%). Concentration rose from 35% (FY2024), not fell."
+        },
+        {
+            "id": "anet-ai-fabrics-fy26",
+            "claim": "Arista reports FY2026 AI fabrics revenue >= $3.5B (the implied FY2026 base in the Q3 2026 outlook materials)",
+            "target_date": "2027-02-28",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Falsification driver for the ai-backend leg. The FY2027 target is ~$7B / ~100% growth from the implied $3.5B FY2026 base (Arista 2027 Outlook p15). Resolves on actual FY2026 reporting, not guidance.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-campus-fy26",
+            "claim": "Arista reports FY2026 campus revenue >= $1.25B (the implied FY2026 base in the Q3 2026 outlook materials)",
+            "target_date": "2027-02-28",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Falsification driver for the campus leg. The FY2027 target is ~$2B / ~60% growth from the implied $1.25B FY2026 base (Arista 2027 Outlook p15). Resolves on actual FY2026 reporting.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-fy26-revenue-guide",
+            "claim": "Arista FY2026 revenue lands >= $12.6B (the pre-Q3 full-year guide; subsequently raised to ~$13.3B)",
+            "target_date": "2027-02-28",
+            "probability": 0.9,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Whole-build check. Q3'26 raised the FY guide a fourth time to ~$13.3B / +48%; Q4 guide $3.9-4.0B implies $13.3023-13.4023B FY revenue when added to 9M actual. Keep open until FY2026 actual revenue reports.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-third-10pct-customer-fy26",
+            "claim": "The FY2026 10-K (filed ~Feb 2027) discloses a third >=10% end customer beyond Microsoft and Meta",
+            "target_date": "2027-03-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Q3'26 official captions 1488-1509: management expects at least three and perhaps four 10% customers, dependent on shipping enough product through December 31. This is encouragement, not resolution; tests diversification beyond FY2025's 42% top-2.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-q3-fy26-print",
+            "claim": "Arista reports Q3 FY2026 revenue >= $3.3B (the guidance issued with the Q2 2026 print; earnings 2026-11-03 after close)",
+            "target_date": "2026-11-15",
+            "probability": 0.7,
+            "resolved": true,
+            "outcome": true,
+            "resolved_date": "2026-11-04",
+            "notes": "Resolved TRUE: Q3 revenue $3,657.6M beat the ~$3.3B guide by $357.6M / 10.8%; GAAP GM 63.6%, non-GAAP GM 64.0%, FY guide raised a fourth time to ~$13.3B [Q3'26 SEC Ex-99.1; official captions 1090-1095; direct-source confirm pass]."
+        },
+        {
+            "id": "anet-fy26-gm-guide",
+            "claim": "Arista FY2026 non-GAAP gross margin lands within the maintained 62-64% guidance band (i.e., no structural break below 62%)",
+            "target_date": "2027-02-28",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Basis clarified to non-GAAP, matching official guidance. Q3'26 non-GAAP GM 64.0% and 9M 63.4%; FY2027 guide remains 62-64%. Keep open until FY2026 actual; the re-anchored FY2031 driver build holds 38.5% net margin.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-fy27-revenue-guide",
+            "claim": "Arista reports FY2027 revenue >= $18.5B (the approximate initial outlook issued with Q3 2026 results)",
+            "target_date": "2028-02-29",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Initial FY2027 outlook: 38-40% growth / ~$18.5B [Arista 2027 Outlook p15]. Falsifies the revised whole-company driver trajectory if actual revenue materially undershoots.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-fy27-ai-fabrics",
+            "claim": "Arista reports FY2027 AI fabrics revenue >= $7B (initial target issued with Q3 2026 results)",
+            "target_date": "2028-02-29",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "FY2027 target ~$7B / ~100% growth [Arista 2027 Outlook p15]. Tests the new near-term base for the AI driver; scale-up is not expected to be material until 2028.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-fy27-campus",
+            "claim": "Arista reports FY2027 campus revenue >= $2B (initial target issued with Q3 2026 results)",
+            "target_date": "2028-02-29",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "FY2027 target ~$2B / ~60% growth [Arista 2027 Outlook p15]. Tests the revised campus leg before its modeled post-2027 normalization.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-q4-fy26-deferred-rev",
+            "claim": "Arista FY2026 year-end total deferred revenue finishes above FY2025 year-end ($5,372.4M) with no material inventory reserve write-down in the FY2026 10-K",
+            "target_date": "2027-02-28",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests the bullwhip / acceptance-conversion risk alongside $3,209.8M inventory ($874.3M evaluation) and $11.4B purchase commitments. Q3 10-Q Note 3 confirmed $1,715.0M acceptance recognition and $1,688.6M new deferrals (+27.5% YoY); Q4 tests whether the year-end balance stays above $5,372.4M as management guided.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-esun-scaleup-pilots-2027",
+            "claim": "By the Q4 FY2027 earnings release, Arista confirms commercial/pilot Etherlink SU-144 (ESUN) scale-up design wins converting toward 2028 production orders with FY2027 non-GAAP GM maintained >= 62%",
+            "target_date": "2028-02-29",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tracks the open-Ethernet scale-up option. Following the Dec 22 Option A re-anchor, Base carries a modest probability-weighted $3.0B FY2031 ESUN/XPO leg (~6% of $50B+ TAM); outsized share/margin capture remains in Bull. Arista excludes scale-up from FY2027 guidance (UBS Dec 1, Wells Fargo Dec 7, 2026), targeting H2 2027 pilots and 2028+ production against NVLink Fusion, UALink, and ODM/white-box alternatives (e.g., Celestica DS6010).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-fy26-sbc-fcf-conversion",
+            "claim": "Arista FY2026 SBC-adjusted FCF conversion ((OCF - CapEx - SBC) / GAAP Net Income) lands >= 80% in the FY2026 10-K",
+            "target_date": "2027-02-28",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Monitors true owner-earnings cash conversion through the inventory/commitment build. Verified TTM Q3 FY2026 SBC-adjusted FCF conversion was 94.8% ($4,504.9M / $4,752.0M) and 9M 2026 alone was 89.9% ($3,413.1M / $3,796.2M).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-fy27-fcf",
+            "claim": "FY2027 operating cash flow less cash purchases of property and equipment reaches $6.0B.",
+            "target_date": "2028-02-29",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 6000000000.0,
+            "unit": "USD",
+            "notes": "Check FY2027 cash flow statement. Review acceptance delays and vendor advances on a miss.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-fy28-product-gm",
+            "claim": "FY2028 product gross margin is at least 59% on GAAP product sales and related costs.",
+            "target_date": "2029-02-28",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 0.59642,
+            "unit": "ratio",
+            "notes": "Reassess product pricing and service offset using FY2028 annual statements.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "anet-fy27-realization",
+            "claim": "Reported FY2027 revenue reaches $19.46B, about 5.2% above the initial $18.5B reference.",
+            "target_date": "2028-02-29",
+            "probability": 0.5,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 19.46,
+            "unit": "USD billions",
+            "notes": "Compare reported FY2027 revenue with the calibrated estimate and initial guide separately.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:ANET:fy2027:base",
+            "claim": "FY2027 EPS >= 5.67 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 5.67,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:ANET:fy2028:base",
+            "claim": "FY2028 EPS >= 6.63 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 6.63,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:ANET:fy2029:base",
+            "claim": "FY2029 EPS >= 7.75 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 7.75,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:ANET:fy2030:base",
+            "claim": "FY2030 EPS >= 9.07 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 9.07,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:ANET:fy2031:base",
+            "claim": "FY2031 EPS >= 10.61 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.61,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:ANET:fy2032:base",
+            "claim": "FY2032 EPS >= 12.4 (base-path checkpoint)",
+            "target_date": "2032-12-31",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.4,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:ANET:fy2033:base",
+            "claim": "FY2033 EPS >= 14.51 (base-path checkpoint)",
+            "target_date": "2033-12-31",
+            "probability": 0.8,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 14.51,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:ANET:fy2027:bull",
+            "claim": "FY2027 EPS >= 5.97 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 5.97,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
+        },
+        {
+            "id": "checkpoint:ANET:fy2028:bull",
+            "claim": "FY2028 EPS >= 7.21 (bull-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 7.21,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
+        },
+        {
+            "id": "checkpoint:ANET:fy2029:bull",
+            "claim": "FY2029 EPS >= 8.71 (bull-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 8.71,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
+        },
+        {
+            "id": "checkpoint:ANET:fy2030:bull",
+            "claim": "FY2030 EPS >= 10.52 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.52,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
+        },
+        {
+            "id": "checkpoint:ANET:fy2031:bull",
+            "claim": "FY2031 EPS >= 12.71 (bull-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.71,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
+        },
+        {
+            "id": "checkpoint:ANET:fy2032:bull",
+            "claim": "FY2032 EPS >= 15.36 (bull-path checkpoint)",
+            "target_date": "2032-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 15.36,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
+        },
+        {
+            "id": "checkpoint:ANET:fy2033:bull",
+            "claim": "FY2033 EPS >= 18.55 (bull-path checkpoint)",
+            "target_date": "2033-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 18.55,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
+        }
+    ],
+    "decision_journal": [
+        {
+            "date": "2026-09-29",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "ANET trading at ~64x trailing P/E ($203.44) with forward P/E ~39x amid strong hyperscaler capex commitments.",
+            "alternatives_rejected": [
+                "Trim position to under 2% portfolio weight due to high valuation multiples (rejected: operational momentum and backlog intact; Kelly scaled target still accommodates ~3% position).",
+                "Aggressive buy on recent dip (rejected: risk-reward margin of safety narrower above $200)."
+            ],
+            "expected_outcomes": {
+                "multi-year AI Ethernet dominance sustaining 20%+ EPS growth": 0.7,
+                "hyperscaler capex digestion causing multiple contraction below 30x": 0.3
+            },
+            "review_date": "2026-12-15"
+        },
+        {
+            "date": "2026-10-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Driver-model pilot (WO-4c): base scenario now carries a sourced four-driver revenue build (AI fabrics 45x0.2=9.0B + classic DC 6.2x1.11^4=9.4B + campus 1.25x1.15^4=2.2B + service 1.43x1.15^5=2.9B = $23.5B FY2030, 39% net margin, 1,276M shares -> derived EPS $7.18, ~21% CAGR from FY2025 EPS $2.74 — a cross-check ABOVE the scenario's 0.18, so the scenario params stay conservative and unchanged). Anchors verified this session: FY2025 revenue $9,005.7M (+28.6%), GM 64.1% [10-K, confirm 80%]; Q2'26 $3,035.7M (+37.7%), FY2026 guide raised 3x to $12.6B with AI fabrics >=$3.5B and campus >=$1.25B goals [Q2'26 call]. Two stale predictions resolved FALSE: anet-top2-cust-conc-fy25 (42% actual, concentration ROSE) and anet-ai-rev-fy25 (mis-specified — Arista never discloses AI revenue in SEC filings; superseded by anet-ai-fabrics-fy26 which resolves against the earnings-call goal).",
+            "alternatives_rejected": [
+                "Raise base epsCagr from 0.18 toward the driver-implied ~0.21 (rejected: the driver build is one day old and its inputs rest on guidance-era anchors; let it survive one quarterly reconciliation before promoting it into scenario parameters).",
+                "Keep anet-ai-rev-fy25 open until its 2026-11-15 target date (rejected: the evidence is already dispositive — no AI-revenue line exists in either filing; leaving it open just defers a known-false resolution).",
+                "Add drivers to bull/bear scenarios too (rejected: pilot scope is ANET base only until it survives one reconciliation cycle, per WO-4c guardrail)."
+            ],
+            "expected_outcomes": {
+                "FY2026 guide met, AI fabrics >= $3.5B reported ~Feb 2027; driver build validated at first reconciliation": 0.7,
+                "Supply slip pushes AI/campus goals out but demand intact; driver inputs revised down modestly": 0.2,
+                "Demand-side break (capex digestion) invalidates the 40% guide trajectory": 0.1
+            },
+            "review_date": "2027-02-15"
+        },
+        {
+            "date": "2026-10-28",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Deep-research synthesis (docs/research/tickers/anet-deep-research-2026-10.md; confirm pass 12/12 verified). Operations confirmed strong: Q2'26 $3,035.7M +37.7%, RPO $8.4B at 2026-06-30 (belief_state corrected from stale $6.1B FY25 figure), Q3 guide ~$3.3B for the 2026-11-03 print. Structural evidence turned bear-ward: NVIDIA Spectrum-X is Ethernet and grew 2.6x YoY (NVDA Q2 FY27 call), breaking the 'Ethernet wins therefore Arista wins' bull syllogism; GAAP GM fell to 62.9% from 65.2%; zero buybacks in H1'26; top-2 concentration at 42% with both anchors building exit ramps (Meta-Broadcom custom silicon through 2029, Microsoft SONiC 800GbE). Scenario weights re-weighted bull 0.40->0.35, bear 0.10->0.15 (base 0.50 unchanged); epsCagr/exitPe unchanged pending the driver build's first reconciliation. Derived block recomputed with the lab.js engine (trailing EPS $3.17, price $177.24, horizon 5): expectedMultiple 1.469 (was stale at 28.85, an old weighted-exit-PE snapshot), expectedCagr 8.0% (was 7.28% stale; note the old weights on refreshed market data would have read 9.29%), probability-weighted exit P/E 30.3x. POSITION SIZING OVERRIDE ACKNOWLEDGED: ~26% of portfolio vs ~3% scaled Kelly and $100-130 fair value vs $181 price — a deliberate discretionary override, not model-supported; the October drawdown (~-18% from the 2026-10-09 high) is the market testing exactly that gap.",
+            "alternatives_rejected": [
+                "Trim toward the model-justified ~3% scaled Kelly (rejected for now: demand evidence is verified strong and the Q3 print in 6 days is the designed reconciliation point; the override is documented here with explicit kill conditions instead of an immediate mechanical trim into a sentiment-driven drawdown).",
+                "Raise bear to 0.20+ (rejected: every bear leg is live but none is confirmed — GM is declining within guide, Spectrum-X growth has not shown up as Arista share loss, and the credit-financing crack is macro sentiment, not an observed order change).",
+                "Leave bear at 0.10 until the Q3 print (rejected: two resolved predictions already went bear-direction and the 0.10 weight contradicted the thesis's own evidence_against list; evidence-weighted honesty argues for moving now, modestly)."
+            ],
+            "expected_outcomes": {
+                "Q3 print meets/beats ~$3.3B with FY guide raised a 4th time; driver build reconciles": 0.55,
+                "Q3 in line but GM at/below 62% or deferred-revenue growth stalls (bullwhip early signal)": 0.25,
+                "Q3 miss on supply or acceptance-clause stalls; bear case confirms, re-weight toward 0.25 and cut position toward Kelly": 0.2
+            },
+            "review_date": "2026-11-04",
+            "artifact_path": "docs/research/tickers/anet-deep-research-2026-10.md"
+        },
+        {
+            "date": "2026-11-04",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Q3 FY2026 deep-research and thesis reconciliation (docs/research/tickers/anet-q3-2026-deep-research.md; fresh-context confirm pass verified 10/10 factual and arithmetic claim groups). Revenue $3,657.6M (+58.5% YoY) beat the ~$3.3B guide by 10.8%, resolving anet-q3-fy26-print TRUE; GAAP/non-GAAP GM 63.6%/64.0%, op margin 44.9%/49.1%. FY2026 guide raised a fourth time to ~$13.3B / +48%; initial FY2027 outlook ~$18.5B with AI fabrics ~$7B and campus ~$2B. Base drivers rebased from $23.5B / $7.18 EPS to $24.5849B / $7.49 EPS, with service and core residuals explicitly marked as estimates. Scenario probabilities and epsCagr/exitPe remain unchanged: the driver build's FY2025-FY2030 CAGR is a cross-check, not the engine's rolling-five-year assumption, and independent AI share evidence is still absent. Bear watch increased rather than disappeared: inventory +26.6% QoQ, purchase commitments +17.5% to $11.4B, deferred revenue -0.4% to $6,839.5M, zero 9M buybacks. The discretionary position-size override remains subject to pipeline-refreshed market data and derived Kelly, not pre-print valuation fields.",
+            "alternatives_rejected": [
+                "Raise bull probability or base epsCagr after one exceptional print (rejected: FY2027 figures are guidance, customer concentration and independent share remain unresolved, and the driver CAGR uses a different time base from the engine).",
+                "Lower bear probability because the near-term miss branch failed (rejected: inventory and binding supply commitments rose while deferred revenue stalled; Q3 10-Q churn and inventory detail are still pending).",
+                "Change position size from stale pre-print expected-return fields (rejected: the scoped sync still carried pre-Q3 EPS $3.17 and the pre-release close, producing expectedCagr 8.91%; wait for the pipeline to ingest Q3 actuals and a post-print price before reassessing the documented override)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered and FY2027 ~$18.5B outlook remains credible; revised driver build stays conservative": 0.65,
+                "Demand remains intact but inventory/commitments create margin and cash-conversion volatility": 0.25,
+                "Acceptance or order slowdown triggers the bullwhip branch; bear weight rises toward 0.25 and sizing is reassessed": 0.1
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/research/tickers/anet-q3-2026-deep-research.md"
+        },
+        {
+            "date": "2026-11-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "WO8 explicit thesis-intact probability review: set belief_state.thesis_intact_probability = 0.80 (legacy probability preserved separately). Q3 2026 SEC filings ($3,657.6M +58.5% YoY, 63.6%/64.0% GM, $8.6B RPO, $13.3B FY26 guide) confirm EOS + hyperscale demand execution; ~20% thesis-break hazard reflects NVIDIA Spectrum-X Ethernet bundling, top-2 custom-silicon/SONiC substitution risk (42%), and $11.4B purchase-commitment / $874.3M evaluation-inventory bullwhip exposure.",
+            "alternatives_rejected": [
+                "Copy legacy probability (0.35) or Bull/Base scenario weights into thesis_intact_probability (rejected: legacy value reflects scenario/mixed semantics, whereas Gate 1 measures structural thesis integrity)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered and FY2027 ~$18.5B outlook remains credible; revised driver build stays conservative": 0.65,
+                "Demand remains intact but inventory/commitments create margin and cash-conversion volatility": 0.25,
+                "Acceptance or order slowdown triggers the bullwhip branch; bear weight rises toward 0.25 and sizing is reassessed": 0.1
+            },
+            "review_date": "2027-02-15"
+        },
+        {
+            "date": "2026-12-01",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "FEP Belief-Gap audit (/thesis-update ANET gap) at $182.13 (31.8% portfolio weight vs 30.0% hard cap, 15.0% thesis risk cap, and 7.4% GH-7 Half-Kelly). Price-vs-value surprisal is near zero (V_buy $185.02, E[CAGR] 12.35%, ln(P0/V_buy) -1.6%, implied p_bear* 17.1% vs 15%, g_base* 17.0% vs 18.0%, exitPe* 26.9x vs 28.0x on vendor EPS $3.97; on verified SEC TTM GAAP EPS $3.73 from Q3 10-Q Note 6, V_buy is $173.84, E[CAGR] 10.96%, ½K 5.7%). Step 0 hygiene triage: (1) FWD_EPS_DIVERGENCE (+52.1%): forwardEps $6.04 is late-year rolled FY2027 consensus (FY2026 consensus is $4.38, TTM Non-GAAP $3.91, SEC TTM GAAP $3.73) — rejected substituting $6.04 into 5y rolling model to avoid double-counting ~1.25y growth; (2) DRIVER_SCENARIO_DRIFT (+21.3%, $9.08 vs $7.49): predominantly a 0.75-1.0y horizon mismatch (drivers model FY2030 = 4.25y from Q3'26 vs rolling 5y to late 2031; aligned on GAAP $3.73 x 1.18^4.25 = $7.54 vs $7.49); (3) JOURNAL_ACTION_CONFLICT (+24.4% sizing gap) is the real, non-artifactual surprisal: even on double-counted FY2027E $6.04, ½K(fwdEps) only reaches 19.3% (-12.5% below 31.8%), and justifying the 30% cap requires σ* = 29.8% (half of actual 59.4% vol) or Δg_kelly* = +20.2%/yr across every scenario. New primary evidence since 2026-11-17 is offsetting: Q3 10-Q Note 3 deferred-revenue roll-forward ($1,715.0M recognized, 2.45x YoY; $1,688.6M new deferrals, +27.5% YoY) weakens near-term acceptance-stall fear, while NVIDIA Q3 FY27 networking >$21B/qtr + Meta expanding Spectrum-X/BlueField-4 on Vera Rubin and Dell'Oro ranking Arista #3 in AI back-end Ethernet switches behind Celestica and NVIDIA reinforce the competitive cap on bull share. Scenarios (0.35/0.50/0.15) and thesis_intact_probability (0.80) held unchanged; position-sizing governance breach (31.8% > 30% hard cap, >2x 15% discretionary cap, >4x 7.4% ½K, plus correlated AI-capex factor with GOOG) flagged explicitly for user trim decision.",
+            "alternatives_rejected": [
+                "Set overrides.eps = $6.04 (forwardEps) to narrow the Kelly gap (rejected: $6.04 is FY2027E consensus; inserting it into a 5y rolling CAGR double-counts ~1.25y of growth and still yields only 19.3% ½K vs 31.8% held).",
+                "Raise Bear probability to 0.20 on NVIDIA Q3 FY27 >$21B networking / Meta Spectrum-X + Dell'Oro #3 AI back-end rank (rejected for now: Q3 10-Q deferred-revenue conversion of $1,715M and +27.5% YoY new deferrals offset near-term bullwhip risk, and FY2027 guide ~$7B AI fabrics remains intact; re-evaluate at FY2026 10-K).",
+                "Re-justify the 31.8% weight by lowering volatility or raising scenario CAGRs (rejected: implied σ* 29.8% is half realized 59.4% volatility and Δg_kelly* +20.2%/yr is implausible; the gap is a portfolio risk-override requiring a user trim decision, not a model parameter defect)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered, year-end deferred revenue holds above $5.37B, and FY2027 ~$18.5B outlook stays intact": 0.65,
+                "NVIDIA Spectrum-X / ODM share competition caps post-FY2027 AI growth or compresses margins toward 62%": 0.25,
+                "Acceptance or capex slowdown triggers inventory/commitment bullwhip; bear weight rises toward 0.25": 0.1
+            },
+            "review_date": "2027-02-15"
+        },
+        {
+            "date": "2026-12-02",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "FEP Belief-Gap audit (/thesis-update ANET gap) at $195.71 (+7.5% vs 2026-12-01) on pipeline-refreshed SEC TTM GAAP EPS $3.73 and 59.8% realized vol. Weight rose to 33.2%, tripping CAP_BREACH (>30.0% hard cap + 3.0% deadband) while valuation moved into FAIR (E[CAGR] 9.38%, Geo 6.86%, V_buy $173.84, ln(P0/V_buy) +11.9%, implied p_bear* -1.7% vs 15%, g_base* 24.8% vs 18.0%, exitPe* 37.0x vs 28.0x) and GH-7 Half-Kelly fell to 3.8% (sizing gap +29.3%; σ* 20.9% vs 59.8%, Δg_kelly* +24.4%/yr; counterfactual ½K is 5.0% on $3.91 TTM Non-GAAP, 8.0% on $4.38 FY26E, and 16.9% even on double-counted $6.04 FY27E). Primary check since 2026-12-01: at the Dec 1, 2026 UBS Global Technology & AI Conference, CFO Chantelle Breithaupt reaffirmed the ~$18.5B (38-40%) FY2027 revenue outlook, $7B AI fabrics target, 62-64% GM, and ~49% op margin while noting scale-up Ethernet revenue is de minimis in 2027 — operational reaffirmation with no new SEC filing. Scenarios (0.35/0.50/0.15) and thesis_intact_probability (0.80) held unchanged; active CAP_BREACH + FAIR hurdle shortfall flagged for user TRIM execution back inside the 30% hard cap (or toward the 15% risk cap).",
+            "alternatives_rejected": [
+                "Override risk.volatility down from 59.8% toward σ* 20.9% or raise base epsCagr toward 24.8% after the UBS conference reaffirmation (rejected: UBS remarks reiterated existing Q3 guidance with de minimis 2027 scale-up revenue, and qualitative moat conviction does not justify suppressing realized equity volatility in GH-7 Kelly sizing).",
+                "Substitute forwardEps $6.04 (FY2027E) or FY2026E $4.38 into overrides.eps to resolve the sizing conflict (rejected: $6.04 double-counts growth in a 5y rolling horizon and still yields only 16.9% ½K vs 33.2% held; $4.38 yields 8.0% ½K, leaving a +25.2% gap)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered, year-end deferred revenue holds above $5.37B, and FY2027 ~$18.5B outlook stays intact": 0.65,
+                "NVIDIA Spectrum-X / ODM share competition caps post-FY2027 AI growth or compresses margins toward 62%": 0.25,
+                "Acceptance or capex slowdown triggers inventory/commitment bullwhip; bear weight rises toward 0.25": 0.1
+            },
+            "review_date": "2027-02-15"
+        },
+        {
+            "date": "2026-12-14",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Cross-sectional scenario calibration audit: reconciled Base EPS CAGR (18% -> 15%) with existing $7.49 driver EPS (-0.1% drift, clearing DRIVER_EPS_DRIFT), symmetricized probabilities (35/50/15 -> 25/55/20), and anchored Bull/Base/Bear exit P/Es to 48x/32x/20x against 47.2x historical P25.",
+            "alternatives_rejected": [
+                "Keep 35/50/15 skew and 38x/28x/20x with 18% Base CAGR (rejected: left -12.2% driver EPS drift and compressed Bull multiple below historical P25 47.2x)."
+            ],
+            "expected_outcomes": {
+                "shared_ai_ethernet_winner": 0.55,
+                "ai_ethernet_champion": 0.25,
+                "capex_hangover_odm_bite": 0.2
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/ANET.md"
+        },
+        {
+            "date": "2026-12-21",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "situation": "FEP Belief-Gap audit (/thesis-update ANET gap) — Regime: Unanchored Sizing Drift (logged governance TRIM recommendation pending user execution; no trade executed). At $226.20 static_fund_data ($219.67 Friday sync 2026-12-18; +15.88% / +2.05σ week of 2026-12-07->12-14 alongside CBRS +34.4%, AEHR +22.9%, CLS +18.3% on Broadcom Q4 FY26 Tomahawk 6 / $125B FY27 AI guide and JPMorgan Analyst Focus List $270 PT), ANET sits in OVERVALUED (E[CAGR] 3.23%, Geo -0.14%, V_buy $150.44, V_fair $193.51, ½K 0.0%, Rec wt 0.0%) and weighs 30.9% (CAP_BREACH vs 25.0% cap + 2.5% deadband). 4-quarter SEC operating-EPS bridge confirms Q4'25 $0.75 + 9M'26 $2.98 = $3.73 TTM GAAP diluted EPS (Q3 10-Q Note 6 s_0002_c18), and stripping $144.1M 9M'26 Other income (strategic-investment gains, MD&A s_0003_c04; ~$0.09/sh after-tax at 19.1% ETR) puts operating GAAP EPS at ~$3.64. Counterfactuals at $226.20: TTM Non-GAAP $3.91 -> RICH (4.20%, ½K 0.0%); FY26E $4.38 -> FAIR (6.60%, ½K 0.0%); FY27E forwardEps $6.07 -> BUY (13.79%, ½K 8.0%, but double-counts ~13m growth and triggers FCF_EPS_DIVERGENCE at 43% SBC-adj FCF/EPS). Implied expectations vs 20/55/25 (25/15/5%, 48/32/20x): V_buy requires p_bear* -33.9%, g_base* 32.2%, or exitPe* 64.4x; V_fair requires p_bear* 5.2%, g_base* 21.9%, or exitPe* 42.9x; σ* n/a (E[CAGR] < 6.5% benchmark) and Δg_kelly* +27.2%/yr. CAP_POLICY_DRIFT flagged for human sign-off: even the 25% cap bears 14.2%-14.5% NAV loss in Bear (-56.7% to -57.9% vs $95.21 terminal), breaching risk_policy 10%+2% budget (maxW <=17.3%-20.7% at $226.20). Joint BRB (capped) allocates 0.0% ANET, 15.0% NVDA, 30.0% VT, 35.5% CASH (ai_capex cluster currently 55.8%, -33.9% vs Base in ai_capex_bust). Form 4 90d 0B/121S (-2.30M sh) verified as scheduled 10b5-1 sales (Bechtolsheim trust Feb 2026 plan, Nightingale Sep 2026 plan). Scenarios (0.20/0.55/0.25) and thesis_intact_probability (0.80) unchanged; human-owned maxWeight (0.25) untouched.",
+            "alternatives_rejected": [
+                "Set overrides.eps = $6.07 (FY2027E forwardEps) to move ANET from OVERVALUED to BUY (rejected: double-counts ~13 months of growth in a rolling 5y model, triggers FCF_EPS_DIVERGENCE at 43% SBC-adj FCF/EPS, and still yields only 8.0% ½K vs 30.9% held).",
+                "Raise scenario EPS CAGRs or exit P/Es after Broadcom Q4 FY26 Tomahawk 6 ramp and Wells Fargo TMT Summit (rejected: Wells Fargo reiterated existing Q3 guidance with scale-up excluded from 2027, and FY+1 30d consensus revision is only +0.48%; no new primary Arista filing).",
+                "Silently lower position.constraints.maxWeight from 0.25 to ~0.17 to clear CAP_POLICY_DRIFT (rejected: risk_policy.json and maxWeight are human-owned; surfaced for human sign-off instead).",
+                "Keep action as HOLD while OVERVALUED and CAP_BREACH persist (rejected: every defensible EPS basis yields ½K = 0.0% and E[CAGR] trails the 6.5% benchmark; logging TRIM with shares_changed=0 aligns journal posture with risk gates pending user execution)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered and FY2027 ~$18.5B outlook holds; multiple compresses or grows into price while sizing remains governed by TRIM plan": 0.55,
+                "AI-fabric beat-and-raise / scale-up inflection pulls FY2028+ earnings forward enough to justify >40x forward-free valuation": 0.25,
+                "Capex digestion, ODM/Spectrum-X share bite, or bullwhip triggers >35-55% drawdown against concentrated 30.9% weight": 0.2
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/ANET.md"
+        },
+        {
+            "date": "2026-12-22",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "situation": "FEP Belief-Gap audit (/thesis-update ANET gap) — Regime: Unanchored Sizing Drift (governance TRIM recommendation pending user execution; no trade executed). Scoped sync refreshed price to $230.67 (static_fund_data $230.655), vendor TTM EPS to $3.84, and realized volatility to 60.2%. On the current 7y horizon ANET is FAIR but below the 12% hurdle: E[CAGR] 7.48%, Geo 3.15%, V_buy $172.87, V_fair $245.93, Rec wt 0.0%, ½K 0.0%; 3y/5y/10y E[CAGR] sensitivities are -2.3%/4.2%/10.4%. Weight is 31.1% vs the human-owned 25% cap (CAP_BREACH) and risk_alerts independently flags CAP_POLICY_DRIFT: the cap itself permits a 13.3% Bear NAV hit vs the 10%+2% budget. Joint BRB (capped) allocates 0.0% ANET and the ai_capex cluster is 56.1%. Step 0 EPS-basis triage: FWD_EPS_DIVERGENCE is $6.07 FY+1 consensus vs $3.84 vendor TTM (+58.0%); the previously verified SEC bridge remains $3.73 TTM GAAP. At $230.655 on the same 7y model, SEC GAAP $3.73 gives E[CAGR] 7.03% / ½K 0.0%, TTM Non-GAAP $3.91 gives 7.76% / 0.0%, FY2026E $4.38 gives 9.52% / 1.3%, and rolled FY2027E $6.07 gives BUY at 14.73% / 5.6% but double-counts roughly one year of growth and trips FCF_EPS_DIVERGENCE at 43% SBC-adjusted FCF/EPS. Even that most generous basis leaves a +25.5pp sizing gap. At the 12% V_buy hurdle, implied expectations are p_bear* -10.0% vs 25%, g_base* 22.7% vs the 8.8% fade, or exitPe* 58.2x vs 32x; Δg_kelly* is +32.6%/yr and Prior Sensitivity scaled Kelly remains only 0.0%-2.3%. No new ANET 10-K, 10-Q, or 8-K was ingested; Q3 10-Q re-review reconfirmed 9M diluted EPS $2.98, RPO $8.6B with ~91% due within two years, and inventory $3,209.8M including $874.3M evaluation stock (adapter confirm 80%). Scenarios, drivers, and thesis_intact_probability (0.80) remain unchanged; human-owned maxWeight remains untouched.",
+            "alternatives_rejected": [
+                "Set overrides.eps = $6.07 to turn the zone into BUY (rejected: FY+1 EPS is not a trailing starting basis, double-counts growth in the rolling model, has only 43% SBC-adjusted FCF/EPS, and still supports just 5.6% scaled Kelly vs 31.1% held).",
+                "Apply parameter_proposals mechanically (18%/55%/27% probabilities and 34.7x/23.1x/14.4x exit P/Es, moving E[CAGR] to 1.9%): rejected because there is no new primary evidence for a major re-underwrite. TERMINAL_PEG_CONSISTENCY remains an explicit warning (Base 32x / PEG 3.62 vs H-model 14.2x and 10.7x-17.8x band at q_fcf 68%); strong profitability and net cash argue against a one-day blanket reset, while working-capital intensity and SBC keep the warning open rather than cleared.",
+                "Treat DRIVER_SCENARIO_DRIFT (+18.4%) as a new modeling miss (rejected: it compares the 7y scenario terminal EPS $8.87 with the fixed FY2030 driver EPS $7.49; at the declared drivers.horizonYears=5, the scenario checkpoint is $7.49 and matches the driver build).",
+                "Treat SCENARIO_CONSENSUS_GAP as proof that Base must be raised to Street (rejected for now: FY+1 consensus is $6.07 vs Base Y2 $5.81, only -4.4% in dollars but with a real fiscal-label lag—checkpoints map Y1 to FY2027 $4.72 and Y2 to FY2028 $5.81. The implied Y3-7 fade of ~7.9%/yr is intentional and consistent with post-2027 driver normalization: AI fabrics $7B->$9B (~8.74% CAGR), campus 3.2%, classic DC 11%, and services 15%. Street's 38.6% FY+1 growth is accepted as a plausible near-term Bull/high-end path, not promoted into Base without a new filing or independent share evidence).",
+                "Lower Bear EPS growth or exit P/E solely because BEAR_FLOOR_OPTIMISM fired (rejected: the current 5% / 20x cyclical Bear still implies roughly a 53% price loss; existential security, geopolitical, and alternative-fabric tails are explicitly outside modeled Bear in thesis section 4.4.5 rather than silently triple-counted into the cyclical state).",
+                "Re-fit scenario probabilities from CALIBRATION_OVERCONFIDENCE (rejected: the sample is only three resolved predictions with Brier 0.2708 and +28.3% mean bias, and one miss was a mis-specified disclosure-behavior prediction rather than an operating falsifier; the warning calls for better prediction design and more observations, not a mechanical scenario shift).",
+                "Silently lower position.constraints.maxWeight or keep the journal at HOLD while CAP_BREACH persists (rejected: risk policy and maxWeight are human-owned, and the journal posture must remain aligned with the active sizing gates)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered and FY2027 ~$18.5B outlook holds; multiple compresses or earnings grow into price while sizing is governed by the TRIM plan": 0.55,
+                "AI-fabric beat-and-raise or scale-up conversion pulls FY2028+ earnings forward enough to validate a premium terminal multiple": 0.2,
+                "Capex digestion, ODM/Spectrum-X share pressure, low FCF conversion, or inventory bullwhip produces a material drawdown against the concentrated position": 0.25
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/ANET.md"
+        },
+        {
+            "date": "2026-12-22",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Clean-sheet ANET re-underwrite — Option A (\"reanchor\": true; governance TRIM recommendation pending user execution, no trade executed). Incorporates: (1) Empirical pre-AI XBRL baseline (FY2016-FY2022 zero-AI 25.4% rev / 39.4% NI CAGR; FY2016-FY2025 25.9% rev / 38.8% NI CAGR) and Jayshree Ullal's 4-year initial-guidance sandbagging record (FY23 +7.0%, FY24 +7.7%, FY25 +10.9%, FY26E +18.4% rev beats); (2) TTM Q3'26 owner-FCF reconciliation (OCF $5,239.3M, CapEx $221.9M, FCF $5,017.4M / 105.6% of NI / $3.93/sh, SBC $512.5M, SBC-adj FCF $4,504.9M / $3.53/sh / 94.8% of NI), fixing the prior false 68% q_fcf period-mismatch flag; (3) 10-year trailing P/E context (~37-41x median, ~27.6x 2022 bear avg, 15.5-18.2x 2019 trough) vs the prior 25x floor; and (4) 6-leg FY2031 Base drivers (horizonYears=5.0): ai-scale-out $7.87B ($5.0B x 1.12^4), ai-scale-across $5.04B ($2.6B x 1.18^4), ai-scale-up-xpo $3.00B ($50B TAM x 6% share), classic-dc $11.44B ($6.79B x 1.11^5), campus-security $3.80B ($2.1B x 1.16^4), service $3.70B ($1.76B x 1.16^5) = $34.85B rev x 38.5% net margin / 1,285M diluted shares = $10.44 EPS. Scenarios (7y horizon, probs 0.20/0.55/0.25, thesis_intact_probability 0.80): Bull 42%x2y->24% / 45x; Base 33%x2y->15% / 30x (Y2 $6.79 vs FY+1 Street $6.07, -10.7% PASS; drift +1.1% vs $10.44 driver); Bear 3% / 18x. Weighted exit P/E 30.0x. On static_fund_data $230.66 (vendor EPS $3.84, vol 60.2%): FAIR, E[CAGR] 10.05% (Geo 5.34%), V_buy $204.00, V_fair $290.21, Rec wt 1.7% (0.35xK 1.7%), Prior Sensitivity E[CAGR] 7.7%-12.7% / scaledK 0.0%-5.0%, FY+1 $6.07 counterfactual E[CAGR] 17.5% / 0.35xK 7.8%. On refreshed intraday market.price $223.10 (P/E 58.1x): derived E[CAGR] 10.58%, 0.35xK 2.1% (fullKelly 6.0%), CAP_POLICY_DRIFT 15.5% Bear NAV hit (25% x -61.9%) > 10%+2% (15.8% at $230.66). Terminal PEG PASS (Base 30.0x / PEG 2.00 vs H-model 27.8x [20.8x-34.7x], q_fcf=95%). CAP_BREACH persists (31.1% vs 25% + 2.5%). Human-owned maxWeight (25%) and risk_policy.json untouched.",
+            "alternatives_rejected": [
+                "Keep first clean-sheet draft (25%x2y->12%, 25x Base exit, $0 scale-up): rejected — Stage-1 was below pre-AI Arista (25.4% rev / 39.4% NI CAGR) and official FY2027 guidance (+38-40%), Base 25x sat near 10-year trough multiples (~27.6x in 2022 bear market), and $0 ESUN/XPO through FY2031 under-credited core optionality.",
+                "Adopt aggressive Option B (35%x2y->15%, 48/32/19x): deferred — Option A captures sandbagged Stage-1 and XPO/scale-across/campus-security growth cleanly while keeping a modest margin of safety at 30.0x Base exit P/E (PEG 2.00) and 45x Bull.",
+                "Raise Bull exit P/E above 47.2x solely to clear EXIT_PE_ANCHOR_DRIFT (rejected: 45x reflects FY2033 scale vs 105-week AI-boom P25 47.2x and awards a large premium over NVDA 28x / AVGO 26x / VT 25x).",
+                "Keep Bear at 5% / 20x (rejected: trips BEAR_FLOOR_OPTIMISM at >60% vol; 3% / 18x captures cyclical digestion while keeping existential tails in §4.4.5)."
+            ],
+            "expected_outcomes": {
+                "FY2026 ~$13.3B guide delivered and FY2027 ~$18.5B guide beats modestly; scale-across, campus/security, and early ESUN/XPO ramp compound toward FY2031 $10.44 EPS while sizing is governed by the TRIM plan": 0.55,
+                "ESUN/XPO scale-up converts strongly in 2028+ and sandbagged beats persist, supporting 42%->24% EPS CAGR and 45x exit multiple": 0.2,
+                "Capex digestion, Spectrum-X/ODM share pressure, or inventory bullwhip drives a cyclical slowdown toward 3% EPS growth and 18x multiple": 0.25
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/ANET.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Recalibrate FY27 from 31 quarterly forecasts and three completed annual guides. Let the revenue uplift fade by FY30. Blend pre-generative-AI observations with cash-backed terminal values at FY33. Existing exposure exceeds policy. No trade. MRC implementation and Meta integration support retaining roughly FY26 scale-out penetration. No verified Google TPU bundle or Maia volumes. Use direct Ethernet shares without a second NVLink exclusion. Model SU-144 as a competitor for future accelerator designs. Include campus refresh share gains, haircut incremental margins and allow extra working capital.",
+            "alternatives_rejected": [
+                "Compounding quarterly errors or extending them permanently overstates the evidence. Using only historical P/E or only the 10% return model ignores valuation uncertainty.",
+                "Avoid stacking UALink over Ethernet, XPO, security and PQC on overlapping purchases. No verified year-long optics lead or committed rack volumes."
+            ],
+            "expected_outcomes": [
+                "Test FY27 cash conversion and rack qualifications before increasing exposure."
+            ],
+            "review_date": "2027-02-28",
+            "artifact_path": "docs/thesis/ANET.md"
+        },
+        {
+            "date": "2026-12-25",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Preserve annual operations through FY2053, 20/60/20 and human limits. Reprice annual flows and FY2054 continuation with a calendar discount curve. Add exit cash once. No trade.",
+            "alternatives_rejected": [
+                "The Dec 1 matched Treasury and ERP pair fades over ten years to paired 2006–25 means. Monthly operating beta 1.68 fades to peer median 1.20 by FY43. Terminal cost 9.0696%. Across 28 pre-AI closes the reconstructed DCF improves absolute percentage error to 31.8% from 41.8% but flat 10% scores 29.1%. Guidance duration dominates and the test cannot validate the current forecast.",
+                "FY33 operating value plus cash gives 32.25/27.64/21.91x equity. Lower than recent 47.1x P25 despite explicit adoption cycles. One point lower rates give $295.87 fair. No additional historical rerating. Flat 10% gives $226.55 and 4.3% normalized Treasury with historical ERP gives $204.61.",
+                "At 31.2% exposure bear NAV loss is 14.63%, still 11.72% at the 25% cap against a 10% budget. Continued growth and full cash accessibility could flatter the bear. At 13x bear, fair is $241.34 and scaled Kelly 0.44%."
+            ],
+            "expected_outcomes": [
+                "Recheck matched yields and premia, operating betas, concentration, treasury access and repeat customer wins."
+            ],
+            "review_date": "2027-02-28",
+            "artifact_path": "docs/thesis/ANET.md"
+        }
+    ],
+    "guidance_history": [
+        {
+            "fiscalYear": 2023,
+            "initialGuideGrowth": 0.25,
+            "actualGrowth": 0.338,
+            "initialGuideRevB": 5.4766,
+            "actualRevB": 5.8602,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000013/anet-20251231.htm",
+            "notes": "Initial FY2023 revenue growth guide ~25% vs realized 33.8% ($5.8602B)."
+        },
+        {
+            "fiscalYear": 2024,
+            "initialGuideGrowth": 0.11,
+            "actualGrowth": 0.195,
+            "initialGuideRevB": 6.5048,
+            "actualRevB": 7.0031,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000013/anet-20251231.htm",
+            "notes": "Initial FY2024 revenue growth guide 10-12% (11% midpoint) vs realized 19.5% ($7.0031B)."
+        },
+        {
+            "fiscalYear": 2025,
+            "initialGuideGrowth": 0.16,
+            "actualGrowth": 0.286,
+            "initialGuideRevB": 8.1236,
+            "actualRevB": 9.0057,
+            "status": "actual",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000013/anet-20251231.htm",
+            "notes": "Initial FY2025 revenue growth guide 15-17% (16% midpoint) vs realized 28.6% ($9.0057B)."
+        },
+        {
+            "fiscalYear": 2026,
+            "initialGuideGrowth": 0.25,
+            "actualGrowth": 0.48,
+            "initialGuideRevB": 11.2571,
+            "actualRevB": 13.3,
+            "status": "raised_guide",
+            "sourceUrl": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm",
+            "notes": "Initial FY2026 guide ~25% vs fourth-raised Q3'26 full-year guide ~$13.3B (~48%); weight 0.5 until FY2026 10-K actual."
+        },
+        {
+            "fiscalYear": 2027,
+            "initialGuideGrowth": 0.39,
+            "actualGrowth": null,
+            "initialGuideRevB": 18.5,
+            "actualRevB": null,
+            "status": "open",
+            "sourceUrl": "https://s21.q4cdn.com/861911615/files/doc_financials/2026/q3/Arista_Supplemental_Presentation_2027_Outlook.pdf",
+            "notes": "Initial FY2027 outlook 38-40% growth (~$18.5B, 39% midpoint) from Arista 2027 Outlook presentation p15."
+        }
+    ],
+    "position": {
+        "currentWeight": null,
+        "targetWeight": null,
+        "maxKellyWeight": 0.03,
+        "portfolioId": null,
+        "constraints": {
+            "minWeight": 0.0,
+            "maxWeight": 0.25
+        }
+    },
+    "fairValueRange": null
+}

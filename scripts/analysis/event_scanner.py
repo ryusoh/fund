@@ -27,8 +27,10 @@ from typing import Any, Optional
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
+from scripts.analysis.valuation_inputs import source_path
 from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
 from scripts.filings.fins.downloaders.sec_downloader import SecDownloader
+from scripts.utils import strict_json
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "analysis"
 
@@ -68,7 +70,19 @@ def resolve_filings_workspace(override: Optional[Path | str] = None) -> Path:
 
 
 def tracked_tickers(data_dir: Path) -> list[str]:
-    """Tracked universe: data/analysis/*.json minus non-ticker and history configs."""
+    """Include newly registered sources before the first dashboard build."""
+    watchlist = data_dir / "watchlist.json"
+    if source_path(watchlist) != watchlist:
+        holdings = strict_json.loads(
+            (data_dir.parent / "holdings_details.json").read_text(encoding="utf-8")
+        )
+        watch = (
+            strict_json.loads(watchlist.read_text(encoding="utf-8")) if watchlist.exists() else {}
+        )
+        return sorted(
+            set(holdings)
+            | {str(t).strip().upper() for t in watch.get("tickers", []) if str(t).strip()}
+        )
     if not data_dir.exists() or not data_dir.is_dir():
         return []
     return sorted(
@@ -83,7 +97,7 @@ def reviewed_filing_urls(data_dir: Path, tickers: list[str]) -> set[str]:
     urls: set[str] = set()
     for ticker in tickers:
         try:
-            data = json.loads((data_dir / f"{ticker}.json").read_text(encoding="utf-8"))
+            data = json.loads(source_path(data_dir / f"{ticker}.json").read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
         if not isinstance(data, dict):
@@ -183,7 +197,7 @@ def scan_review_dates(
     """Flag decision_journal review dates that are past or due within warn_days."""
     flags: list[dict[str, Any]] = []
     for ticker in tickers:
-        file_path = data_dir / f"{ticker}.json"
+        file_path = source_path(data_dir / f"{ticker}.json")
         try:
             data = json.loads(file_path.read_text(encoding="utf-8"))
         except Exception as e:

@@ -1178,6 +1178,32 @@ To build prospective history, call `record_quarter(directory, run, observation)`
 
 ## Scheduled valuation refresh
 
+A full guarded sync prepares the universe in memory, checks the input files
+again and replaces each changed file atomically. The final
+`data/analysis/snapshot/manifest.json` records source and engine hashes,
+per-ticker observations, calculation keys, eligibility, the index and output
+hashes. Its revision is the SHA-256 of the canonical record without the
+revision field. File inputs use their raw bytes. JSON results use sorted keys
+and compact separators. The alert dependency digest includes the manifest.
+The publication boundary is the single validated Git commit. Scoped and
+rates-only runs leave the previous publication manifest alone.
+
+Every run fetches observations and checks deadlines, filings and releases.
+Only a matching prior engine and intact ticker and history allow reuse.
+The sync keys valuation and Kelly on model inputs and eligibility, historical
+P/E bands and multiples on prices, EPS and dates, the driver and history
+comparisons on their model and evidence inputs, and rate calculations on the day, rates,
+ticker data, evidence and automatic mode. ANET's automatic curve fetches
+additional sources on every run. History `asOf` marks the last content change.
+Read `refresh.observedAt` for the last observation.
+
+After a full sync, run `venv/bin/python -m scripts.analysis.valuation_snapshot`
+to verify the revision, inputs, outputs and eligibility before publication.
+For a fresh calculation after a damaged manifest, run
+`source scripts/agents/sec_user_agent.sh && venv/bin/python -m scripts.analysis.sync_configs --auto --guarded --full-rebuild`.
+The rebuild bypasses calculation reuse and keeps recorded point-in-time history.
+The scheduled workflow still runs thesis, schema and alert checks.
+
 The [analysis workflow](../../.github/workflows/analysis-sync.yml) scans filings,
 runs `sync_configs --auto --guarded` over holdings and the watchlist, verifies
 theses and schemas, rebuilds alerts and rechecks their inputs before pushing.

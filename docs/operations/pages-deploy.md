@@ -17,6 +17,16 @@ debugging round-trips. Verified 2026-07-05.
   "pages build and deployment (dynamic)" ever reappear, the Pages source
   setting has regressed to branch mode.
 
+## Valuation publication
+
+The Pages workflow waits for a matching valuation manifest. If an assumption,
+holding, policy, event, ticker or history change arrives before the full sync,
+the deploy job skips that revision. The existing site remains live. The
+analysis workflow dispatches a new deployment after validating and pushing
+the complete set. Check `python3 -m scripts.analysis.valuation_snapshot --pages`
+on the checkout to diagnose a deferral. The browser still enforces expiry.
+Independent feed updates such as FX can deploy between valuation refreshes.
+
 ## Bot data commits need an explicit dispatch
 
 The four data workflows (`daily-forex-update`, `twrr-refresh`,

@@ -6,6 +6,8 @@ on:
         branches: [main]
         paths:
             - 'data/analysis/**'
+            - 'valuation/assumptions/**'
+            - 'data/checkpoints/fetched_eps_cache.json'
             - 'data/holdings_details.json'
             - 'data/fund_data.json'
             - 'data/fund_sector_allocations.json'
@@ -69,6 +71,7 @@ jobs:
                     pushed=''
                     for i in 1 2 3; do
                       python -m scripts.analysis.risk_alerts --check-inputs
+                      python -m scripts.analysis.valuation_snapshot
                       if git push origin HEAD:main; then
                         pushed=true
                         echo "changes_detected=true" >> "$GITHUB_OUTPUT"

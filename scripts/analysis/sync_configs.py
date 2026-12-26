@@ -22,6 +22,7 @@ except Exception as e:
 
 from scripts.analysis import burn_in, rate_sensitivity
 from scripts.analysis import valuation_freshness as freshness
+from scripts.analysis import valuation_snapshot as snapshot
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.analysis.insider_activity import fetch_insider_activity
 from scripts.analysis.kelly_math import (
@@ -32,6 +33,7 @@ from scripts.analysis.kelly_math import (
 from scripts.analysis.kelly_math import (
     is_finite_number as _is_finite_number,
 )
+from scripts.analysis.valuation_inputs import compose, source_path, write_json
 from scripts.analysis.xbrl_fundamentals import (
     ADS_RATIOS,
     compute_historical_multiples,
@@ -165,9 +167,7 @@ def load_watchlist(path: Path = WATCHLIST_FILE) -> list[str]:
 
 
 def save_json(path: Path, payload: dict) -> None:
-    with path.open('w', encoding='utf-8') as fh:
-        json.dump(payload, fh, indent=4, ensure_ascii=False)
-        fh.write('\n')
+    write_json(path, payload)
 
 
 def maybe_round(value: Any) -> Any:
@@ -1181,7 +1181,7 @@ def _compute_scenario_metrics(
     return expected_multiple, expected_cagr, scenario_returns
 
 
-def recompute_derived(config: dict) -> bool:
+def recompute_derived(config: dict, stages: snapshot.Stages | None = None) -> bool:
     """Recompute Mean-wealth CAGR, expected multiple, and live GH-7 Kelly.
 
     Scenario terminal values include reinvested dividends. fairValueRange and
@@ -1191,12 +1191,23 @@ def recompute_derived(config: dict) -> bool:
     if not isinstance(derived, dict):
         derived = {}
     changed = burn_in.rebuild(config)
-    metrics = (
-        _compute_scenario_metrics(config)
-        if freshness.permitted(config, "valuation")
-        and not config.get("refresh", {}).get("eventHold")
-        else None
-    )
+    state = freshness.eligibility(config)
+    if stages is not None:
+        stages.eligibility = state.value
+        market_fields = ("price", "eps", "netCashPerShare", "volatility", "dividendYield")
+        market_inputs = {k: config["market"][k] for k in market_fields if k in config["market"]}
+        if stages.unchanged(
+            "valuation",
+            [
+                state.value,
+                config["model"],
+                snapshot.scenario_inputs(config),
+                config["risk"],
+                market_inputs,
+            ],
+        ):
+            return changed
+    metrics = _compute_scenario_metrics(config) if state.standard else None
     if metrics is None:
         expected_multiple = None
         expected_cagr = None
@@ -1232,7 +1243,7 @@ def recompute_derived(config: dict) -> bool:
 
     full_kelly = None
     scaled_kelly = None
-    if scenario_returns is not None and freshness.permitted(config, "sizing"):
+    if scenario_returns is not None and state == freshness.Eligibility.SIZABLE:
         resid_sigma = compute_residual_volatility(sigma, scenario_returns)
         solved = solve_gh7_kelly(scenario_returns, resid_sigma, risk_free_rate)
         if solved is not None and _is_finite_number(kelly_scale) and kelly_scale >= 0:
@@ -1642,16 +1653,12 @@ def build_valuation_history(
                 by_date = {k: v for k, v in by_date.items() if not start <= k <= end}
         by_date = {**_extract_git_valuation_history(symbol), **by_date}
     if isinstance(current_config, dict):
-        bands = (
-            compute_iso_cagr_bands_from_config(current_config, symbol=symbol)
-            if freshness.permitted(current_config, "valuation")
-            and not current_config.get("refresh", {}).get("eventHold")
-            else None
-        )
-        if bands is not None:
-            as_of = _parse_iso_date((current_config.get("meta") or {}).get("asOf"))
-            day_str = (as_of or datetime.now(timezone.utc).date()).isoformat()
-            by_date.setdefault(day_str, {"d": day_str, **bands})
+        as_of = _parse_iso_date((current_config.get("meta") or {}).get("asOf"))
+        day_str = (as_of or datetime.now(timezone.utc).date()).isoformat()
+        if day_str not in by_date and freshness.eligibility(current_config).standard:
+            bands = compute_iso_cagr_bands_from_config(current_config, symbol=symbol)
+            if bands is not None:
+                by_date[day_str] = {"d": day_str, **bands}
     if restated:
         _apply_valuation_restatements(by_date, current_config, symbol)
     return [by_date[d] for d in sorted(by_date)]
@@ -1664,6 +1671,7 @@ def build_ticker_history(
     xbrl_eps: list[dict[str, Any]] | None = None,
     existing_history: dict[str, Any] | None = None,
     valuation_history: list[dict[str, Any]] | None = None,
+    stages: snapshot.Stages | None = None,
 ) -> Dict[str, Any]:
     """Build compact 2Y weekly close + TTM EPS + PIT valuation history."""
     symbol_upper = symbol.upper()
@@ -1722,11 +1730,19 @@ def build_ticker_history(
 
     if pit_eps:
         extended_prices = _build_extended_weekly_prices(symbol_upper, prices)
-        pe_ref_history = compute_pit_pe_reference_bands(
-            extended_prices,
-            pit_eps,
-            target_dates=[pt["d"] for pt in prices],
-        )
+        dates = [pt["d"] for pt in prices]
+        if (
+            stages
+            and stages.unchanged("peBands", [extended_prices, pit_eps, dates])
+            and existing_history
+        ):
+            pe_ref_history = existing_history["peReferenceHistory"]
+        else:
+            pe_ref_history = compute_pit_pe_reference_bands(
+                extended_prices,
+                pit_eps,
+                target_dates=dates,
+            )
     elif isinstance(existing_history, dict) and isinstance(
         existing_history.get("peReferenceHistory"), list
     ):
@@ -1763,6 +1779,7 @@ def _apply_xbrl_fundamentals(
     market: dict[str, Any],
     prices: list[dict[str, Any]],
     xbrl_bundle: dict[str, Any] | None,
+    stages: snapshot.Stages | None = None,
 ) -> bool:
     """Publish only current, unit-checked ownership data alongside the valuation inputs."""
     bundle = xbrl_bundle if isinstance(xbrl_bundle, dict) else {}
@@ -1808,6 +1825,12 @@ def _apply_xbrl_fundamentals(
         return changed
     points = [] if share_unit_mismatch else xbrl_bundle.get("pitEps") or []
     latest = _to_finite_opt(points[-1].get("v")) if points else None
+    if (
+        stages
+        and stages.unchanged("multiples", [prices, points])
+        and market.get("historicalMultiples")
+    ):
+        return changed
     hist_mults = compute_historical_multiples(prices, points) if latest and latest > 0 else None
     if hist_mults is None:
         return market.pop("historicalMultiples", None) is not None or changed
@@ -1831,8 +1854,51 @@ def _remove_orphans(tracked_symbols: list[str]) -> None:
             path.unlink()
 
 
-def _sync_rates(config: dict, report: dict, auto: bool) -> bool:
+def _sync_rates(
+    config: dict, report: dict, auto: bool, stages: snapshot.Stages | None = None
+) -> bool:
     derived = config.setdefault("derived", {})
+    if stages and not (auto and config["symbol"] == "ANET"):
+        # ANET's curve fetches independent annual, monthly and peer observations.
+        market = dict(config["market"])
+        market["marketDataUpdatedAt"] = (market.get("marketDataUpdatedAt") or "")[:10]
+        if market.get("consensus"):
+            market["consensus"] = {k: v for k, v in market["consensus"].items() if k != "asOf"}
+        evidence = ANALYSIS_DIR / f"{config['symbol']}.evidence.jsonl"
+        base = {k: v for k, v in report.items() if k != "symbols"}
+        fields = (
+            "symbol",
+            "model",
+            "position",
+            "risk",
+            "belief_state",
+            "decision_journal",
+            "predictions",
+        )
+        if stages.unchanged(
+            "rates",
+            [
+                base,
+                auto,
+                snapshot.fingerprint(evidence) if auto else None,
+                freshness.eligibility(config).value,
+                config["refresh"].get("matchedGrowth"),
+                market,
+                snapshot.scenario_inputs(config),
+                {k: config.get(k) for k in fields},
+            ],
+        ):
+            if "symbols" in report:
+                row = {k: v for k, v in derived["rateSensitivity"].items() if k not in base}
+                row.update(
+                    {
+                        k: derived[k]
+                        for k in ("fundamental", "marketAdjusted")
+                        if derived[k] is not None
+                    }
+                )
+                report["symbols"][config["symbol"]] = row
+            return False
     updates = rate_sensitivity.snapshot(config, report, ANALYSIS_DIR if auto else None)
     if all(derived.get(k) == v for k, v in updates.items()):
         return False
@@ -1864,6 +1930,9 @@ def main() -> None:
         action="store_true",
         help="Track source clocks and enforce per-output freshness",
     )
+    parser.add_argument(
+        "--full-rebuild", action="store_true", help="Ignore cached computation keys"
+    )
     parser.add_argument("--rates-csv", type=Path, help="Official Treasury CSV in percent units")
     parser.add_argument("--rate-summary", type=Path, help="Append a Markdown rate report")
     parser.add_argument(
@@ -1880,6 +1949,13 @@ def main() -> None:
     if not HOLDINGS_FILE.exists():
         raise SystemExit(f"Missing holdings file: {HOLDINGS_FILE}")
 
+    if source_path(INDEX_FILE) != INDEX_FILE:
+        args.guarded = True
+    publishing = args.guarded and not scoped and not args.rates_only
+    captured = snapshot.inputs(ANALYSIS_DIR) if publishing else {}
+    previous = snapshot.read_manifest(ANALYSIS_DIR) if publishing and not args.full_rebuild else {}
+    entries: dict[str, dict] = {}
+    pending: dict[Path, dict] = {}
     fund_prices = load_json(FUND_FILE)
     holdings = load_json(HOLDINGS_FILE)
     holding_symbols = sorted(holdings.keys())
@@ -1890,9 +1966,6 @@ def main() -> None:
         raise SystemExit(f"--ticker {scoped} is not in holdings ∪ watchlist {tracked_symbols}")
 
     report = rate_sensitivity.start_report(datetime.now(timezone.utc).date(), args.rates_csv)
-    if not args.rates_only:
-        _remove_orphans(tracked_symbols)
-
     updated = 0
     configs_cache: Dict[str, dict] = {}
 
@@ -1903,6 +1976,8 @@ def main() -> None:
                 config = load_json(config_path)
                 if config.get("symbol") != symbol:
                     raise ValueError(f"Symbol mismatch in {config_path}")
+                if compose(config_path, config) != config:
+                    raise ValueError(f"{symbol} assumptions changed. Run a ticker sync first.")
                 if _sync_rates(config, report, args.auto):
                     save_json(config_path, config)
                     updated += 1
@@ -1913,8 +1988,8 @@ def main() -> None:
             if config_path.exists():
                 configs_cache[symbol] = ensure_structure(symbol, load_json(config_path))
             continue
-        if not config_path.exists():
-            default_config = {
+        if not config_path.exists() and source_path(config_path) == config_path:
+            raw_config: dict[str, Any] = {
                 'symbol': symbol,
                 'name': symbol,
                 'meta': {
@@ -1945,9 +2020,18 @@ def main() -> None:
                     'kelly': {'fullKelly': None, 'scaledKelly': None},
                 },
             }
-            save_json(config_path, default_config)
-
-        raw_config = load_json(config_path)
+        else:
+            raw_config = load_json(config_path) if config_path.exists() else {}
+        existing_history = _load_existing_history(symbol)
+        stages = (
+            snapshot.Stages(
+                snapshot.previous_keys(previous, captured["engine"], raw_config, existing_history)
+            )
+            if publishing
+            else None
+        )
+        original = copy.deepcopy(raw_config)
+        raw_config = compose(config_path, raw_config)
         prior_keys = (
             set(raw_config.get("model", {}).get("preferences", {}).get("overrides") or {})
             if args.guarded or "refresh" in raw_config
@@ -1961,7 +2045,7 @@ def main() -> None:
         preferences = config['model']['preferences']
         overrides = preferences.get('overrides', {})
         market = config['market']
-        changed = False
+        changed = config != original
 
         previous_earnings = market.get("nextEarningsDate")
         price_override = overrides.get('price')
@@ -2082,7 +2166,6 @@ def main() -> None:
             except ValueError as e:
                 logging.warning(f"Failed to update shares for {symbol}: {e}")
 
-        existing_history = _load_existing_history(symbol)
         xbrl_bundle = fetch_xbrl_fundamentals(symbol)
         share_mismatch = (
             xbrl_bundle is not None
@@ -2098,7 +2181,7 @@ def main() -> None:
             from scripts.analysis.valuation_refresh import prepare
 
             prepare(config, ANALYSIS_DIR, datetime.now(timezone.utc).date())
-        if recompute_derived(config):
+        if recompute_derived(config, stages):
             changed = True
 
         if changed:
@@ -2114,6 +2197,7 @@ def main() -> None:
             xbrl_eps=xbrl_eps,
             existing_history=existing_history,
             valuation_history=valuation_history,
+            stages=stages,
         )
         if config.get("valuation_restatements"):
             history_payload["restatedValuationHistory"] = build_valuation_history(
@@ -2128,7 +2212,9 @@ def main() -> None:
             xbrl_bundle = {"pitEps": [], "fcfPerShare": None, "sbcAdjustedFcfPerShare": None}
         if guarded:
             market.pop("fundamentalStability", None)
-        if _apply_xbrl_fundamentals(market, history_payload.get("prices") or [], xbrl_bundle):
+        if _apply_xbrl_fundamentals(
+            market, history_payload.get("prices") or [], xbrl_bundle, stages
+        ):
             changed = True
 
         if guarded:
@@ -2141,15 +2227,28 @@ def main() -> None:
             )
             from scripts.analysis.valuation_refresh import estimate
 
-            estimate(config, history_payload, (xbrl_bundle or {}).get("firstFilings"))
+            estimate(
+                config,
+                history_payload,
+                (xbrl_bundle or {}).get("firstFilings"),
+                stages=stages,
+                previous=original.get("refresh", {}).get("estimates"),
+            )
         if changed:
             config['meta']['asOf'] = datetime.now(timezone.utc).isoformat()
-        if _sync_rates(config, report, args.auto) or changed:
-            save_json(config_path, config)
+        if _sync_rates(config, report, args.auto, stages) or changed:
+            pending[config_path] = config
             updated += 1
         configs_cache[symbol] = config
-
-        save_json(ANALYSIS_DIR / f"{symbol}.history.json", history_payload)
+        if (
+            existing_history
+            and dict(history_payload, asOf=existing_history.get("asOf")) == existing_history
+        ):
+            history_payload = existing_history
+        else:
+            pending[ANALYSIS_DIR / f"{symbol}.history.json"] = history_payload
+        if stages:
+            entries[symbol] = snapshot.entry(config, history_payload, stages)
 
     print(f"Updated {updated} analysis config(s)")
 
@@ -2170,7 +2269,14 @@ def main() -> None:
             for symbol in tracked_symbols
         ]
     }
+    if publishing and snapshot.inputs(ANALYSIS_DIR) != captured:
+        raise ValueError("Valuation inputs changed during sync")
+    _remove_orphans(tracked_symbols)
+    for path, payload in pending.items():
+        save_json(path, payload)
     save_json(INDEX_FILE, index_payload)
+    if publishing:
+        snapshot.publish(ANALYSIS_DIR, captured, index_payload, entries)
     if args.rate_summary and args.guarded and not scoped:
         from scripts.analysis.valuation_refresh import review_summary
 

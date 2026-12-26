@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from datetime import date, datetime, timedelta, timezone
+from enum import Enum
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -47,19 +48,49 @@ def quote_deadline(epoch: Any, now: datetime) -> str | None:
     return end.astimezone(timezone.utc).isoformat() if end > now else None
 
 
-def permitted(cfg: Row, output: str, now: datetime | None = None) -> bool:
-    state = cfg.get("refresh")
-    if state is None:  # Older point-in-time snapshots predate the source ledger.
-        return True
+class Eligibility(str, Enum):
+    """Source eligibility. Financial and thesis gates still apply to eligible inputs."""
+
+    BLOCKED = "blocked"
+    EVENT_ONLY = "event_only"
+    VALUATION_ONLY = "valuation_only"
+    SIZABLE = "valuation_and_sizing"
+
+    @property
+    def standard(self) -> bool:
+        return self in (Eligibility.VALUATION_ONLY, Eligibility.SIZABLE)
+
+
+def eligibility(cfg: Row, now: datetime | None = None) -> Eligibility:
+    """Re-evaluate on each observation and deadline, including when no values changed."""
+    if "refresh" not in cfg:  # Legacy point-in-time snapshots predate the source ledger.
+        return Eligibility.SIZABLE
+    state = cfg["refresh"]
+    stamp = now or datetime.now(timezone.utc)
     try:
-        stamp = now or datetime.now(timezone.utc)
-        return bool(
-            datetime.fromisoformat(state["observedAt"])
+        if (
+            not datetime.fromisoformat(state["observedAt"])
             <= stamp
-            < datetime.fromisoformat(state[output + "Until"])
-        )
+            < datetime.fromisoformat(state["valuationUntil"])
+        ):
+            return Eligibility.BLOCKED
     except (KeyError, TypeError, ValueError):
-        return False
+        return Eligibility.BLOCKED
+    if state.get("eventHold"):
+        return Eligibility.EVENT_ONLY
+    try:
+        if stamp < datetime.fromisoformat(state["sizingUntil"]):
+            return Eligibility.SIZABLE
+    except (KeyError, TypeError, ValueError):
+        pass
+    return Eligibility.VALUATION_ONLY
+
+
+def permitted(cfg: Row, output: str, now: datetime | None = None) -> bool:
+    status = eligibility(cfg, now)
+    if output == "valuation":
+        return status != Eligibility.BLOCKED
+    return output == "sizing" and status == Eligibility.SIZABLE
 
 
 def manual_expiry(cfg: Row, today: date, issues: list[str]) -> date:
