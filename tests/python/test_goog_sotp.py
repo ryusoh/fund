@@ -41,7 +41,7 @@ def test_parts_recover_each_central_forecast_year():
     assert sotp.ALLOCATION["Cloud services"][1] == 0.53
 
 
-@pytest.mark.parametrize(("rate", "price"), [(0.085, 286.79), (cash.WACC, 253.16), (0.10, 226.80)])
+@pytest.mark.parametrize(("rate", "price"), [(0.085, 314.62), (cash.WACC, 276.23), (0.10, 246.24)])
 def test_direct_dcf_linearity_and_bets_replacement(rate, price):
     direct = 0.0
     for weight, path in sotp.central_paths():
@@ -71,10 +71,10 @@ def test_direct_dcf_linearity_and_bets_replacement(rate, price):
 
 def test_central_to_all_paths_bridge():
     bridge = sotp.bridge()
-    assert bridge["sotp_85pct"] == pytest.approx(286.79, abs=0.01)
+    assert bridge["sotp_85pct"] == pytest.approx(314.62, abs=0.01)
     assert bridge["sotp_wacc"] == pytest.approx(bridge["central_wacc_dcf"])
-    assert bridge["sotp_10pct"] == pytest.approx(226.80, abs=0.01)
-    assert bridge["all_paths_wacc_dcf"] == pytest.approx(230.39, abs=0.01)
+    assert bridge["sotp_10pct"] == pytest.approx(246.24, abs=0.01)
+    assert bridge["all_paths_wacc_dcf"] == pytest.approx(255.42, abs=0.01)
     assert bridge["central_5y_ex_div"] * (1 + sotp.DIVIDEND_YIELD) ** 5 == pytest.approx(
         bridge["central_canonical"]
     )
@@ -94,7 +94,7 @@ def test_central_to_all_paths_bridge():
     assert bridge["canonical"] == pytest.approx(
         0.12 * prices[0] + 0.08 * prices[1] + 0.55 * central + 0.25 * prices[-1]
     )
-    assert bridge["canonical"] == pytest.approx(259.18, abs=0.01)
+    assert bridge["canonical"] == pytest.approx(288.05, abs=0.01)
     expected = sum(
         p.weight * v * (1.065 / (1 + cash.path_wacc(p.state))) ** 5
         for p, v in zip(cash.PATHS, prices, strict=True)
@@ -104,7 +104,7 @@ def test_central_to_all_paths_bridge():
     assert bridge["rate_effect"] == pytest.approx(
         bridge["proceeds"] * (1 / 1.065**5 - 1 / (1 + cash.WACC) ** 5)
     )
-    assert bridge["cash_flow_effect"] == pytest.approx(-3.39, abs=0.01)
+    assert bridge["cash_flow_effect"] == pytest.approx(-3.01, abs=0.01)
     assert bridge["all_paths_wacc_dcf"] + bridge["cash_flow_effect"] + bridge[
         "spread_effect"
     ] + bridge["rate_effect"] == pytest.approx(bridge["canonical"])
@@ -145,7 +145,13 @@ def test_repricing_shocks_and_reverse_expectations():
     assert stress.evaluate(wacc=points["direct_wacc"])["direct"] == pytest.approx(stress.QUOTE)
     shifted = tuple(stress.search_shift(p, points["search_growth_delta"]) for p in cash.PATHS)
     assert stress.evaluate(shifted)["fair"] == pytest.approx(stress.QUOTE)
-    assert 0.20 < points["bull_weight"] < 0.75 < points["bull_weight_at_12pct"]
+    assert 0.20 < points["bull_weight"] < points["bull_weight_at_12pct"] < 0.75
+    for key, rate in (("bull_weight", cash.BENCHMARK), ("bull_weight_at_12pct", 0.12)):
+        w = points[key]
+        u, b, d = (r["price"] for r in cash.scenarios().values())
+        assert (w * u + (0.75 - w) * b + 0.25 * d) * (1.003 / (1 + rate)) ** 5 == pytest.approx(
+            stress.QUOTE
+        )
     with pytest.raises(ValueError, match="outside"):
         stress.solve(lambda x: x, 0, 1)
 
@@ -153,9 +159,11 @@ def test_repricing_shocks_and_reverse_expectations():
 def test_signed_replay_allocates_interactions_and_separates_resilience():
     from scripts.analysis import goog_sensitivities as stress
 
-    bridge = stress.update_bridge()
-    assert bridge["prior"]["fair"] == pytest.approx(250.9477, abs=0.0001)
-    assert bridge["prior"]["direct"] == pytest.approx(223.0551, abs=0.0001)
+    bridge = stress.update_bridge(cash.POLICY)
+    frozen = stress.update_bridge()
+    assert frozen["prior"]["fair"] == pytest.approx(250.9477, abs=0.0001)
+    assert frozen["prior"]["direct"] == pytest.approx(223.0551, abs=0.0001)
+    assert frozen["updated"] == pytest.approx(stress.evaluate(policy=cash.PREVIOUS))
     assert bridge["updated"] == pytest.approx(stress.evaluate())
     cases = stress.cases()
     for key in ("fair", "direct"):
@@ -176,3 +184,40 @@ def test_signed_replay_allocates_interactions_and_separates_resilience():
         for i in range(3, 7):
             assert reset.search.revenue(i) == pytest.approx(old.search.revenue(i))
             assert reset.non_ai_capex[i] == pytest.approx(old.non_ai_capex[i])
+
+
+def test_duration_replay_and_reverse_multiples():
+    from dataclasses import replace
+
+    from scripts.analysis import goog_sensitivities as stress
+
+    cases = stress.duration_cases()
+    assert cases["prior"]["fair"] == pytest.approx(259.18336, abs=0.0001)
+    assert cases["prior"]["direct"] == pytest.approx(230.38673, abs=0.0001)
+    assert cases["one_cycle"]["fair"] == pytest.approx(sotp.bridge()["canonical"])
+    assert len({r["bear"] for r in cases.values()}) == 1
+    for key in ["bull_pe", "base_pe", "fair", "direct"]:
+        assert (
+            cases["lagged"][key]
+            < cases["half_cycle"][key]
+            < cases["one_cycle"][key]
+            < cases["two_cycles"][key]
+        )
+        assert cases["lower_growth"][key] < cases["one_cycle"][key] < cases["higher_growth"][key]
+    assert cases["two_cycles"]["bull_pe"] == pytest.approx(25, abs=0.01)
+    assert cases["two_cycles"]["base_pe"] < 20
+    pair = stress.target_pair()
+    assert pair["combined"]["fair"] == pytest.approx(330.31, abs=0.01)
+    assert pair["combined"]["cagr"] == pytest.approx(0.09369, abs=0.00001)
+    assert pair["base"]["eps"] < cash.scenarios()["base"]["eps"]
+    for state, target, years in [("bull", 25, 13), ("base", 22, 32)]:
+        answer = pair[state]
+        assert answer["years"] == years
+        assert answer["previous_pe"] < target <= answer["reached_pe"]
+        growth, roi = cash.FADE[state][0]
+        policy = replace(cash.POLICY, growth_delta=answer["growth_target"] - growth)
+        assert cash.scenarios(policy=policy)[state]["exitPe"] == pytest.approx(target)
+        assert answer["retention"] == pytest.approx(answer["growth_target"] / roi)
+        assert cash.scenarios(wacc=answer["wacc"])[state]["exitPe"] == pytest.approx(target)
+    with pytest.raises(ValueError, match="duration"):
+        stress.reverse_exit("base", 1000)

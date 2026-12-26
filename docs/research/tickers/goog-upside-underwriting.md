@@ -1,8 +1,90 @@
 # Alphabet | What would make the stock outperform?
 
-**26 December 2026 · GOOG · PR #977 · USD per share unless specified.** The comparison fixes the seven paths in `03d4a661f`, the 20/55/25 macro odds, capital costs, stake marks and dividend policy. The analyst has seen the price. Evidence and forecast judgments are separated below.
+**26 December 2026 · GOOG · PR #977 · USD per share unless specified.** The growth review starts at `1b06dd932`. The earlier traffic study starts at `03d4a661f`. Both hold the 20/55/25 macro odds, capital costs, stake marks and dividend policy fixed. The analyst has seen the price. Evidence and forecast judgments are separated below.
 
-## Executive summary
+## How much growth must the next fleet earn?
+
+**26 December 2026, current revision.** Bull can reach roughly **25×** if returns survive two more six-year cycles. Base needs **32 years** at its current investment policy to reach **22×** by duration alone. Credit one cycle in the forecast and keep the longer runway as upside. The resulting FY31 exits are **22.18× Bull, 18.70× Base and 15.30× Bear**. Expected annual return at the $289.20 reference rises from 4.19% to **6.42%**. The earlier traffic study below retains its original capital assumptions.
+
+### How productive was the investment?
+
+The [FY22 10-K][k22] and [FY25 10-K][k25] give the following inputs in USD billions. Use the consolidated income and cash flow statements and Note 2. Keep research, compensation and lease costs in operating income. Exclude investment gains. Define net investment as cash purchases of property and equipment less reported depreciation and impairment, plus cash acquisitions and purchases of intangibles, plus operating balance investment. The latter reverses the sign of the cash flow changes in receivables, other assets, payables, accrued expenses and other liabilities, revenue share and deferred revenue. Exclude tax balances. A negative number releases cash.
+
+| FY   | Search and other |    EBIT | Gross capex | Depreciation | Acquisitions | Operating balances | Net investment |
+| ---- | ---------------: | ------: | ----------: | -----------: | -----------: | -----------------: | -------------: |
+| 2020 |          104.062 |  41.224 |      22.281 |       12.905 |        0.738 |             −0.618 |          9.496 |
+| 2021 |          148.951 |  78.714 |      24.640 |       11.555 |        2.618 |              0.898 |         16.601 |
+| 2022 |          162.450 |  74.842 |      31.485 |       15.287 |        6.969 |              2.819 |         25.986 |
+| 2023 |          175.033 |  84.293 |      32.251 |       11.946 |        0.495 |              4.368 |         25.168 |
+| 2024 |          198.084 | 112.390 |      52.535 |       15.311 |        2.931 |              5.988 |         46.143 |
+| 2025 |          224.532 | 129.039 |      91.447 |       21.136 |        1.592 |             −3.844 |         68.059 |
+
+Divide the change in EBIT after a uniform 17% tax by investment **after** the starting year through FY25. Starting at the FY21 profit boom gives 41.77 / 165.36 = **25.3%**. Starting at the FY22 trough gives 44.98 / 139.37 = **32.3%**. FY20 gives 40.1% and FY23 gives 32.5%. Use 25% and 32% as rounded Base and Bull ceilings. The high pandemic rebound is a poor guide to the next dollar.
+
+These overlapping windows measure incremental consolidated profitability. They include operating leverage on prior assets, Other Bets losses and unusually volatile accruals. Dropping the FY25 $12.939B inflow from accrued expenses and other liabilities reduces the two estimates to 23.4% and 29.5%. [The FY23 useful life change][k23] cut that year's depreciation by $3.9B. Gross capex rose from 11.1% of sales in FY22 to 22.7% in FY25. Expensed R&D rose from $39.5B to $61.1B. The historical ratios cannot identify the incremental return on a single TPU contract.
+
+### Why credit six years?
+
+- **Demand.** From FY21 to FY25 Search sales compounded at 10.8% despite a strong starting year. The [Q3 call][call] reported Services operating margin of 40.7%, Cloud margin of 36.2% and signed Cloud business of approximately $561B. Management expected just over 55% of total backlog to convert in two years. This supports near-term deployment. FY34 renewal remains a judgment.
+- **Capacity.** Management attributed about 65% of Q3 infrastructure spend to generally six-year equipment and 35% to data centers with 7–40 year lives. Reusing buildings, distribution and trained customer workflows can preserve returns as servers turn over. The equipment life gives a useful test interval. It provides no guarantee of customer retention. Q3 free cash flow was negative $9.1B and third-party bridging costs were just starting. Inventory absorbs cash before system transfers.
+- **Growth.** FY31–33 revenue outside hosted AI, system sales and Other Bets compounds at 9.1% Bull and 6.3% Base. Core after-tax operating profit grows only 5.8% and 3.5% as depreciation and price pressure catch up. Retain 8.5% and 6% as prospective growth targets for funded investments. Attaining those targets needs a recovery in incremental profitability. Halving the six-year interval reduces the valuation by $11.93. Cutting both growth targets two points costs $15.89.
+- **Timing.** The previous return proxy put FY33 construction in the denominator and left out FY26 plant already producing earnings. Use FY26–32 net capital spending at the 99% core share plus FY27–33 core operating balance changes. FY26 uses $200B gross spending, the midpoint of management's $195–205B guidance, and $32B estimated depreciation. This one-year commissioning approximation lowers the weighted return from 40.9% to 32.7% in Bull and from 33.0% to 24.3% in Base. The return calculation only calibrates productivity. It creates no second cash charge.
+
+**Funding the next dollar.** Start FY34 with FY33 core profit plus the return on positive FY33 net investment, already paid. In FY34–39, retain 8.5 / 32 = 26.56% of Bull operating profit and 6 / 25 = 24% of Base. Apply the lower of the path's earned return and the target to that budget. Overbuild therefore earns 18.5% on new capital and grows 4.44% even though its target is 6%. When returns fail to cover WACC, stop discretionary growth investment. Bear remains flat after FY33. From FY40 through FY46 fade target growth and returns linearly to 3.5% / 14% Bull and 3% / 12% Base. Each year's investment funds the following year, including the first perpetual cash flow in FY47. Maintain the 9.25% operating hurdle and 150 bp Bear spread.
+
+| Path      | Earned return | Applied FY34 return | FY33 net investment, B | FY34 profit growth | FY34 net investment, B | FY35 growth |
+| --------- | ------------: | ------------------: | ---------------------: | -----------------: | ---------------------: | ----------: |
+| Hosted    |        34.80% |              32.00% |                  12.01 |              0.87% |                 118.79 |       8.50% |
+| Systems   |        29.65% |              29.65% |                  18.44 |              1.56% |                  94.43 |       7.88% |
+| Build     |        23.58% |              23.58% |                  15.02 |              1.20% |                  71.80 |       5.66% |
+| Restraint |        26.66% |              25.00% |                  20.05 |              1.75% |                  69.78 |       6.00% |
+| Overbuild |        18.51% |              18.51% |                  14.82 |              1.04% |                  63.75 |       4.44% |
+| Tight     |        29.73% |              25.00% |                  19.94 |              1.65% |                  73.84 |       6.00% |
+| Erosion   |       -14.45% |               0.00% |                  11.99 |              0.00% |                   0.00 |       0.00% |
+
+FY34 net investment rises to $109.05B Bull and $70.04B Base from $14.59B and $16.96B in FY33. Assuming maintenance equal to FY33 core depreciation, that implies roughly $263B and $198B of gross spending plus working capital combined. Maintenance is already expensed via depreciation. The continuation is a net cash model after FY33, with no separate gross fleet forecast. Faster obsolescence, higher power costs and lower resale values could make that proxy inadequate. Four-year refreshes at matched capacity in the explicit forecast give $271.69. Seven-year lives give $297.35. The duration test holds the physical replacement schedule fixed and the asset-life test holds the duration assumption fixed.
+
+### Reverse the proposed exits
+
+[Maturity and discount-rate calculations](../../../scripts/analysis/goog_sensitivities.py) change one lever at a time and solve the funding loop on every path. Targets include cash, stakes and Waymo exactly once. Growth is the target before the path-specific return cap. Each row keeps the seven-year transition and perpetual assumptions intact.
+
+| Independent test                             |        Bull, 25× |        Base, 22× |
+| -------------------------------------------- | ---------------: | ---------------: |
+| Underwritten six-year result                 |           22.18× |           18.70× |
+| Twelve years of reinvestment                 |          24.994× |          19.743× |
+| First full year count clearing target        | 13 years, 25.45× | 32 years, 22.05× |
+| Six-year target growth needed                |           11.49% |           11.36% |
+| Share of core profit to reinvest             |           35.91% |           45.44% |
+| FY34 net investment needed at that rate      |         $147.41B |         $132.59B |
+| Alternative operating WACC at current growth |            8.54% |            8.12% |
+
+Together, the two growth solutions give **$330.31** and **9.37% annualized**, still below 12%. The fixed-EPS shortcut at the previous share count gave $330.62. Repricing repurchases lowers Base FY31 EPS to $22.24 in the target case. Two cycles for **both** states instead give $309.93. The stronger Bull outcome is plausible if Search economics and contracted compute returns survive a second refresh. Base at 22× would require nearly doubling its initial reinvestment share at attractive returns or a material change in funding costs. Neither a short backlog conversion window nor the existing fleet demonstrates that runway.
+
+### Check against public P/E history
+
+The [annual inputs](../../../data/analysis/GOOG.json) under `exitPeHistory` match split-adjusted final trading closes to diluted EPS subsequently reported for that same year. This is a retrospective check, separate from the weekly point-in-time feed. Use [legacy Class A closes][pa] through 2013 and [Class C][pc] from 2014. Adjust old per-share figures for the 2014 distribution and 2022 split once. Use the [2006][a06], [2010][a10], [2012][a12], [2014][a14] and [2015][a15] annual reports, including the class-specific adjustment in 2015, [Macrotrends][mtpe] for 2016–19 and the two 10-Ks above for 2020–25.
+
+| Window                                   |    Low | Lower quartile | Median |
+| ---------------------------------------- | -----: | -------------: | -----: |
+| 2004–25 year-ends, 22                    | 19.46× |         23.69× | 27.46× |
+| 2018–25 year-ends, 8                     | 19.46× |         23.70× | 25.04× |
+| [Q1 2017–Q3 2026 quarter-ends][mtpe], 39 | 17.44× |         22.64× | 25.27× |
+| 2020–25 year-ends on normalized proxy, 6 | 18.35× |         24.52× | 27.08× |
+
+For the last row, use 83% of operating profit plus net interest, taxing both, divided by diluted shares. This removes investment marks. Annual readings are 33.76×, 29.58×, 18.35×, 24.59×, 24.49× and 34.86×. The current $289.20 price is 15.10× reported trailing earnings but 25.75× the $11.22931 normalized FY26 estimate. Reported, estimated and historical normalized EPS differ. Rate regimes, the IPO period, tax charges and increased capital intensity limit direct comparisons. Year-end observations miss temporary lows. The unusually low exits warrant monitoring cash returns through replacement, especially if spending moderates while conversion stays high.
+
+[k22]: https://s206.q4cdn.com/479360582/files/doc_financials/2022/q4/goog-10-k-q4-2022.pdf
+[k25]: https://s206.q4cdn.com/479360582/files/doc_financials/2025/q4/GOOG-10-K-2025.pdf
+[pa]: https://query1.finance.yahoo.com/v8/finance/chart/GOOGL?period1=1092873600&period2=1798243200&interval=1d
+[pc]: https://query1.finance.yahoo.com/v8/finance/chart/GOOG?period1=1092873600&period2=1798243200&interval=1d
+[a06]: https://www.annualreports.com/HostedData/AnnualReportArchive/g/NASDAQ_GOOG_2006.pdf
+[a10]: https://www.annualreportowl.com/Google/2010/Annual%20Report?p=37
+[a12]: https://www.annualreportowl.com/Google/2012/Annual%20Report?p=53
+[a14]: https://www.annualreportowl.com/Google/2014/Annual%20Report?p=47
+[a15]: https://www.annualreportowl.com/Google/2015/Annual%20Report?p=92
+[mtpe]: https://www.macrotrends.net/stocks/charts/GOOG/alphabet/pe-ratio
+
+## Earlier traffic and usage review at `1b06dd932`
 
 **Paid Search is the largest omission.** The prior Base assumed clicks and price both slowed immediately below their weakest readings of 2026. More commercial surfaces are opening while advertiser economics have held up. Let some of the improvement persist, pay for the traffic and test losing that lead. Cloud orders deserve a smaller update because power and installed machines limit billable usage.
 
@@ -15,7 +97,7 @@
 | **Updated**                                              |                      **259.183** |          **230.387** |
 | Equal input changes in the opposite direction from prior |                          242.760 |              215.690 |
 
-Run `python -m scripts.analysis.goog_sensitivities` for the bridge, cases and hurdles. Each contribution averages marginal dollars across all six orders of applying the three updates. That allocates funding, repurchase and terminal interactions once. Differences in the last decimal reflect rounding. Reverse the signed distances from each old input to its new level with the same cost and utilization rules. The two changes are +8.24 and −8.19 on unrounded figures. Similar magnitude checks the plumbing. It cannot establish that the estimates are unbiased.
+Run `python -m scripts.analysis.goog_sensitivities` for the frozen traffic bridge and the current cases, duration tests and hurdles. For the earlier case table use revision `1b06dd932`. Each contribution averages marginal dollars across all six orders of applying the three updates. That allocates funding, repurchase and terminal interactions once. Differences in the last decimal reflect rounding. Reverse the signed distances from each old input to its new level with the same cost and utilization rules. The two changes are +8.24 and −8.19 on unrounded figures. Similar magnitude checks the plumbing. It cannot establish that the estimates are unbiased.
 
 At the frozen 289.20 quote, expected proceeds imply **4.19% annualized** including dividends. The 12% entry price is 201.50. The interesting upside is **duration plus pricing**. Sustaining Q3 paid metrics through FY33 and halving the pace of hosted yield erosion produces 306.41 at the benchmark, 271.52 direct and a 7.74% annualized return. This clears one hurdle. Neither customer commitments nor chip benchmarks establish both conditions.
 
@@ -133,12 +215,12 @@ A separate historical check asks how often a forecast **moved**, irrespective of
 
 Growth moved with the signal 5/14 versus 4/12 times. These similar rates give little evidence of a universal tilt. The two opposite moves after favorable evidence ([AVGO](https://github.com/ryusoh/fund/commit/dbe73c928) and [PDD](https://github.com/ryusoh/fund/commit/3cf98e0f2)) are candidates for review. Evidence can also affect margins, duration, multiples or risk. Multiple commits per issuer, changes of fiscal basis, bundled revisions and missing attribution to individual agents prevent a causal inference. The [December 22 and 23 lessons](../../../data/analysis/lessons.jsonl) also identify conservative starting assumptions and excessive conditions on Bull outcomes. These are recurring failure modes worth testing individually.
 
-Two controlled checks on the [existing thesis verifier](../../../scripts/analysis/verify_thesis.py) explain how an asymmetric review can pass.
+Two controlled checks on the [thesis verifier](../../../scripts/analysis/verify_thesis.py) at `1b06dd932` explain how an asymmetric review can pass.
 
 - In `check_calibration_overconfidence`, ten hypothetical eligible forecasts of 80% with no occurrences give +80 percentage points of event-probability error and a warning. Ten at 20% with all occurring give −80 points and pass. Both have a 0.64 Brier score. Flipping the event from a beat to a shortfall leaves the check unchanged. This check had no scorable observations in GOOG, so it did not drive this revision.
 - In `check_unabsorbed_evidence_inertia`, appending this evidence to an unchanged forecast warns. Changing only Bear exit P/E by −0.01× clears that warning with no change in Search or Cloud. A parameter edit alone cannot establish that the specific omission was fixed.
 
-Treat these as workflow limitations. For prospective monitoring, compute **sign × (outcome − original probability)** where the sign is +1 for a favorable event and −1 for an adverse event. Positive values mean outcomes were better than expected. The [proposal code](../../../scripts/analysis/parameter_proposals.py) already does this for signed events. Group correlated observations, show sample sizes and flag large errors of either sign. Keep unsigned legacy forecasts separate. A direction mismatch between evidence and revisions should require a reason and a dollar reconciliation, never an automatic uplift or a target price. No shared gate thresholds or portfolio rules change here.
+Treat these as workflow limitations. For prospective monitoring, compute **sign × (outcome − original probability)** where the sign is +1 for a favorable event and −1 for an adverse event. Positive values mean outcomes were better than expected. The [proposal code](../../../scripts/analysis/parameter_proposals.py) already does this for signed events. Group correlated observations, show sample sizes and flag large errors of either sign. Keep unsigned legacy forecasts separate. A direction mismatch between evidence and revisions should require a reason and a dollar reconciliation, never an automatic uplift or a target price. The verifier now tests event errors of both signs and averages signed surprises within each independence group before weighting groups equally. It also flags strong one-way evidence when the revised weighted exit per unit of starting EPS moves against it or stays flat. This diagnostic includes both EPS stages and P/E. It cannot attribute a favorable aggregate change to an individual claim. Review offsets and mixed evidence manually. The multiple checks compare weekly and annual samples independently. All are advisory. Portfolio rules remain unchanged.
 
 Register two public tests now. The thresholds sit between the old and new levels in the affected paths. The probabilities are sums of scenario weights, not empirically calibrated frequencies.
 

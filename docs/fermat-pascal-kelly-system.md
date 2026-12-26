@@ -825,6 +825,22 @@ $$
       `CHECKER_VERDICT_RECORDED`) and logs Blind Checker verdicts
       (`PASS`/`REVISE`/`REJECT`) locally in gitignored
       `.agents/state/checker_verdicts.jsonl`.
+    - The verifier checks Base against the reported P25 and P75 for samples
+      of at least 24, Bull below the median and Bear above it. The lower
+      bound has its own `EXIT_PE_BELOW_P25` warning. `EXIT_PE_SCENARIO_RANGE`
+      covers the other bounds. `EXIT_PE_ANNUAL_RANGE` independently tests
+      all four against optional `exitPeHistory` with a source and at least
+      ten consecutive `annual` rows of year, split-consistent close and
+      positive dilutedEps ending one or two years before the snapshot.
+      These retrospective observations stay separate from point-in-time
+      history. Missing coverage yields SKIP. Reconcile differences in EPS
+      basis, funding and growth duration before accepting an outlier.
+    - Calibration flags large event errors of either sign and tests signed
+      surprises grouped by independenceGroup. Positive surprise means a
+      better investment outcome than forecast. Strong one-way evidence
+      with a flat or opposite change in weighted exit per unit of starting
+      EPS prompts a review of offsets. These diagnostics never adjust prices
+      or probabilities automatically.
     - `scripts/analysis/screener.py` (`make screen`, `make screen-market`,
       `make screen-public`) and `scripts/analysis/anki_screener_seed.py`
       (`--diagnose` / `make anki-diag`, `--refresh-sec`) combine curated buckets

@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T11:43:15.342749+00:00",
+        "asOf": "2026-12-26T12:21:41+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -146,10 +146,10 @@
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 18.968867,
+                "exitPe": 22.180422,
                 "exitPeSigma": 4.0
             },
-            "notes": "12% Hosted and 8% Systems. Finite paid-hour demand capped at 85% of capacity. Systems substitutes customer-hosted TPU transfers for some owned buildout. FY27 Search volume and CPC follow nine-month growth, fading to prior rates by FY30. Hosted requests rise 20% for two years and then fade. 9.25% operating WACC."
+            "notes": "12% Hosted and 8% Systems. Finite paid-hour demand capped at 85% of capacity. Systems substitutes customer-hosted TPU transfers for some owned buildout. FY27 Search volume and CPC follow nine-month growth, fading to prior rates by FY30. Hosted requests rise 20% for two years and then fade. 9.25% operating WACC. Apply one six-year renewal cycle before the seven-year fade. Cap returns at the lower of commissioned capital productivity and 32%."
         },
         {
             "id": "base",
@@ -157,17 +157,17 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.10015146,
+                "epsCagr": 0.09991832,
                 "epsCagrSigma": 0.035,
                 "nearTermCagr": 0.22056581,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 17.075115,
+                "exitPe": 18.699368,
                 "exitPeSigma": 4.0
             },
-            "notes": "19.8% Build, 13.2% Overbuild, 13.2% Tight and 8.8% Restraint. Independent 60/40 plan and order splits within Normal. FY27 Search uses 8% click growth and 3% CPC growth with added serving and capital costs. Build and Tight request 10% more hours for two years, fading to prior demand in FY31. Six-year server refresh and 9.25% WACC. Annual checkpoints interpolate FY28 and FY31.",
+            "notes": "19.8% Build, 13.2% Overbuild, 13.2% Tight and 8.8% Restraint. Independent 60/40 plan and order splits within Normal. FY27 Search uses 8% click growth and 3% CPC growth with added serving and capital costs. Build and Tight request 10% more hours for two years, fading to prior demand in FY31. Six-year server refresh and 9.25% WACC. Annual checkpoints interpolate FY28 and FY31. Apply one six-year renewal cycle before the seven-year fade. Cap returns at the lower of commissioned capital productivity and 25%.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -264,8 +264,8 @@
                 ],
                 "derivedRevenueB": 969.509256,
                 "netMargin": 0.2819573778,
-                "sharesM": 12271.637,
-                "derivedEps": 22.2757798,
+                "sharesM": 12279.442,
+                "derivedEps": 22.2616207,
                 "horizonYears": 5,
                 "falsifiers": [
                     "goog-search-rev-growth-fy25",
@@ -311,21 +311,21 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0419,
-        "expectedMultiple": 1.2279,
+        "expectedCagr": 0.0642,
+        "expectedMultiple": 1.3646,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
         },
         "fundamental": {
-            "fair": 259.18,
-            "cagr": 0.041913,
+            "fair": 288.05,
+            "cagr": 0.064153,
             "kelly": 0.0
         },
         "marketAdjusted": {
-            "fair": 259.18,
-            "cagr": 0.041913,
+            "fair": 288.05,
+            "cagr": 0.064153,
             "kelly": 0.0
         },
         "rateSensitivity": {
@@ -353,32 +353,32 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 271.7
+                    "fair": 301.97
                 },
                 {
                     "bp": -50,
-                    "fair": 265.35
+                    "fair": 294.91
                 },
                 {
                     "bp": -25,
-                    "fair": 262.25
+                    "fair": 291.46
                 },
                 {
                     "bp": 25,
-                    "fair": 256.16
+                    "fair": 284.69
                 },
                 {
                     "bp": 50,
-                    "fair": 253.18
+                    "fair": 281.38
                 },
                 {
                     "bp": 100,
-                    "fair": 247.35
+                    "fair": 274.9
                 }
             ],
             "ratesOnly": {
-                "fair": 259.18,
-                "cagr": 0.041913,
+                "fair": 288.05,
+                "cagr": 0.064153,
                 "kelly": 0.0
             },
             "auto": {
@@ -421,7 +421,8 @@
             "Q3 2026 10-Q Note 15 confirms Cloud operating leverage: Cloud employee compensation fell to 23.1% of revenue (+$1.50B YoY on +$15.55B revenue growth), yielding 48.4% incremental GAAP EBIT margin.",
             "Q3 2026 10-Q Note 8 confirms strategic 2026 M&A: Wiz ($29.5B, multicloud security inside Cloud), Intersect Power ($5.9B, co-located clean energy) and pending GFiber divestiture ($1.5B cash + $2.0B note + 49.99% equity); FY25 10-K Note 14 confirms 13.9%-16.8% GAAP ETR and OBBBA accelerated depreciation cash-tax float.",
             "Paid clicks grew 13%, 13% and 8% in Q1–Q3 2026 and CPC grew 5%, 3% and 4% (10-Q pp. 41, 48 and 51 respectively). Google announced AI Mode ad expansion in ten countries and US follow-up ads on October 28.",
-            "Google Cloud backlog rose from $462.3B in March to $513.9B in June and $560.8B in September (2026 10-Qs, Note 2). The Q2 call reported existing customers exceeding commitments by over 50%. Actual billings depend on available capacity."
+            "Google Cloud backlog rose from $462.3B in March to $513.9B in June and $560.8B in September (2026 10-Qs, Note 2). The Q2 call reported existing customers exceeding commitments by over 50%. Actual billings depend on available capacity.",
+            "The FY21–25 and FY22–25 increases in tax-normalized operating profit imply roughly 25% and 32% incremental returns after net PP&E, operating balance changes and cash acquisitions. Apply a separate commissioning cap to each forward path."
         ],
         "evidence_against": [
             "Q3 2026 FCF was negative $9.065 billion and YTD FCF was negative $4.804 billion as 9M capex reached $131.953 billion; Q3 depreciation rose 49.153% YoY to $8.369 billion while PP&E not yet in service climbed to $145.270 billion at Sept 30 (from $122.814 billion Q2 and $78.592 billion YE25).",
@@ -444,7 +445,8 @@
             "How much delivered TPU capacity qualifies as Alphabet product sales? Compare inventory collection with hosted utilization, cash returns and external equity needs.",
             "What share of FY27–31 purchases is fixed by delivery date, volume and price, and what share is inventory, energy or content? Reconcile new orders, collections and related-party backstops with backlog conversion.",
             "Can internal replacement and growth budgets support Search, Gemini and video at unchanged contribution margins? Track refresh cost separately from new capacity.",
-            "Do paid clicks and CPC retain their gains after the rollout, and does realized revenue per comparable productive hour validate slower Cloud yield erosion after rebates and costs?"
+            "Do paid clicks and CPC retain their gains after the rollout, and does realized revenue per comparable productive hour validate slower Cloud yield erosion after rebates and costs?",
+            "Will paid Search, non-compute Cloud and renewed equipment sustain 6% Base or 8.5% Bull core growth through FY40 at the modeled net reinvestment rates? Verify replacement costs, collections and net capital returns."
         ],
         "as_of": "2026-12-26",
         "thesis_intact_probability": 0.85
@@ -752,24 +754,24 @@
         },
         {
             "id": "checkpoint:GOOG:fy2030:base",
-            "claim": "FY2030 EPS >= 20.25 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 20.24 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 20.25,
+            "modeled_value": 20.24,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2031:base",
-            "claim": "FY2031 EPS >= 22.28 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 22.26 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 22.28,
+            "modeled_value": 22.26,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
@@ -1146,6 +1148,29 @@
             },
             "review_date": "2027-02-15",
             "artifact_path": "docs/research/tickers/goog-upside-underwriting.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "One funded renewal cycle and revised marginal returns raise benchmark value from $259.18 to $288.05 at $289.20. The 25x Bull and 22x Base combination requires stronger growth or cheaper capital. The joint stress still exceeds the loss budget at 18%. Keep the trim and financing review open. No trade.",
+            "alternatives_rejected": [
+                "Set exit P/E directly from trailing reported multiples that include investment gains.",
+                "Assume three decades of reinvestment at the Base economics.",
+                "Carry the FY33 net spending trough through perpetuity."
+            ],
+            "expected_outcomes": {
+                "Hosted": 0.12,
+                "Systems": 0.08,
+                "Build": 0.198,
+                "Restraint": 0.088,
+                "Overbuild": 0.132,
+                "Tight": 0.132,
+                "Erosion": 0.25
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/research/tickers/goog-upside-underwriting.md"
         }
     ],
     "refresh": {
@@ -1213,7 +1238,7 @@
         "drivers": {
             "base": {
                 "revenueB": 969.509256,
-                "eps": 22.27578,
+                "eps": 22.261621,
                 "aligned": true
             }
         },
@@ -1248,10 +1273,10 @@
             "exCash": null,
             "pairedVendorGrowth": 0.201778,
             "drivers": {
-                "point": 0.04820179973637151,
+                "point": 0.07090706844708738,
                 "values": [
-                    0.16854668903841485,
-                    0.05949908810132443,
+                    0.20567915334594766,
+                    0.07879274996061358,
                     -0.1753711796703813
                 ],
                 "mass": [
@@ -1271,7 +1296,7 @@
                             "nearTermCagrSigma": 0.05
                         },
                         "valuation": {
-                            "exitPe": 18.968867,
+                            "exitPe": 22.180422,
                             "exitPeSigma": 4.0
                         }
                     },
@@ -1279,14 +1304,14 @@
                         "id": "base",
                         "prob": 0.55,
                         "growth": {
-                            "epsCagr": 0.10015147001256608,
+                            "epsCagr": 0.09991832961032876,
                             "epsCagrSigma": 0.035,
                             "nearTermCagr": 0.22056581,
                             "nearTermYears": 2.0,
                             "nearTermCagrSigma": 0.05
                         },
                         "valuation": {
-                            "exitPe": 17.075115,
+                            "exitPe": 18.699368,
                             "exitPeSigma": 4.0
                         }
                     },
@@ -1308,10 +1333,10 @@
                 ]
             },
             "history": {
-                "point": 0.05069292473616005,
+                "point": 0.07303002029438788,
                 "values": [
-                    0.15113630603330996,
-                    0.0726229861295622,
+                    0.1877155272127915,
+                    0.09211505352018867,
                     -0.1753711796703813
                 ],
                 "mass": [
@@ -1331,7 +1356,7 @@
                             "nearTermCagrSigma": 0.05
                         },
                         "valuation": {
-                            "exitPe": 18.968867,
+                            "exitPe": 22.180422,
                             "exitPeSigma": 4.0
                         }
                     },
@@ -1339,14 +1364,14 @@
                         "id": "base",
                         "prob": 0.55,
                         "growth": {
-                            "epsCagr": 0.13515146,
+                            "epsCagr": 0.13491832,
                             "epsCagrSigma": 0.035,
                             "nearTermCagr": 0.27056581,
                             "nearTermYears": 1.0,
                             "nearTermCagrSigma": 0.05
                         },
                         "valuation": {
-                            "exitPe": 17.075115,
+                            "exitPe": 18.699368,
                             "exitPeSigma": 4.0
                         }
                     },
@@ -1618,7 +1643,122 @@
         {
             "from": "2026-12-26",
             "to": "2026-12-26",
-            "reason": "December 26 seven-path revision. Separate plans from orders and Search from Cloud, fund replacements, recognize tax at commissioning and reverse the remaining float. Apply a temporary uplift to paid click and CPC growth and capacity-limited demand with incremental traffic costs."
+            "reason": "December 26 seven-path revision. Separate plans from orders and Search from Cloud, fund replacements, recognize tax at commissioning and reverse the remaining float. Apply a temporary uplift to paid click and CPC growth and capacity-limited demand with incremental traffic costs. Extend reinvestment by one six-year cycle and cap returns using lagged growth capital and historical operating results."
         }
-    ]
+    ],
+    "exitPeHistory": {
+        "source": "docs/research/tickers/goog-upside-underwriting.md",
+        "annual": [
+            {
+                "year": 2004,
+                "close": 4.82457,
+                "dilutedEps": 0.0365
+            },
+            {
+                "year": 2005,
+                "close": 10.38188,
+                "dilutedEps": 0.1255
+            },
+            {
+                "year": 2006,
+                "close": 11.52352,
+                "dilutedEps": 0.2485
+            },
+            {
+                "year": 2007,
+                "close": 17.3043,
+                "dilutedEps": 0.33225
+            },
+            {
+                "year": 2008,
+                "close": 7.69895,
+                "dilutedEps": 0.33275
+            },
+            {
+                "year": 2009,
+                "close": 15.51501,
+                "dilutedEps": 0.51025
+            },
+            {
+                "year": 2010,
+                "close": 14.86411,
+                "dilutedEps": 0.65775
+            },
+            {
+                "year": 2011,
+                "close": 16.16366,
+                "dilutedEps": 0.744
+            },
+            {
+                "year": 2012,
+                "close": 17.7022,
+                "dilutedEps": 0.80775
+            },
+            {
+                "year": 2013,
+                "close": 28.0458,
+                "dilutedEps": 0.9535
+            },
+            {
+                "year": 2014,
+                "close": 26.24794,
+                "dilutedEps": 1.051
+            },
+            {
+                "year": 2015,
+                "close": 37.944,
+                "dilutedEps": 1.217
+            },
+            {
+                "year": 2016,
+                "close": 38.591,
+                "dilutedEps": 1.3925
+            },
+            {
+                "year": 2017,
+                "close": 52.32,
+                "dilutedEps": 0.9
+            },
+            {
+                "year": 2018,
+                "close": 51.7805,
+                "dilutedEps": 2.185
+            },
+            {
+                "year": 2019,
+                "close": 66.851,
+                "dilutedEps": 2.458
+            },
+            {
+                "year": 2020,
+                "close": 87.594,
+                "dilutedEps": 2.93
+            },
+            {
+                "year": 2021,
+                "close": 144.6795,
+                "dilutedEps": 5.61
+            },
+            {
+                "year": 2022,
+                "close": 88.73,
+                "dilutedEps": 4.56
+            },
+            {
+                "year": 2023,
+                "close": 140.92999,
+                "dilutedEps": 5.8
+            },
+            {
+                "year": 2024,
+                "close": 190.44,
+                "dilutedEps": 8.04
+            },
+            {
+                "year": 2025,
+                "close": 313.79999,
+                "dilutedEps": 10.81
+            }
+        ]
+    }
 }

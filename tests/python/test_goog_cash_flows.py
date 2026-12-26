@@ -234,7 +234,7 @@ def test_no_jump_at_hurdle_and_first_growth_uses_funded_investment():
     profit = rows[-1]["core_nopat"]
     baseline = sum(model.post_fy33_multiplier("bull", model.core_return(rows)))
     assert profit * sum(model.tail_multipliers(path, rows)) == pytest.approx(
-        (profit + 0.25 * max(0.0, rows[-1]["core_invested"])) * baseline
+        (profit + 0.32 * max(0.0, rows[-1]["core_invested"])) * baseline
     )
 
 
@@ -267,15 +267,15 @@ def test_exits_smooth_fade_and_residual_sensitivity():
     exp_m, res_m = model.post_fy33_multiplier("bear", bear_comp["earned"])
     assert exp_m + res_m == pytest.approx(1.0 / bear_rate)
     for options, expected in [
-        ({}, 259.18),
-        ({"wacc": 0.0825}, 297.25),
-        ({"wacc": 0.1025}, 231.85),
-        ({"terminal_rate": 0.0825}, 282.93),
-        ({"terminal_rate": 0.1025}, 243.54),
-        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 261.15),
-        ({"stakes_scale": 0.0}, 238.63),
-        ({"product_margin": 0.28}, 249.90),
-        ({"server_life": 4}, 245.38),
+        ({}, 288.05),
+        ({"wacc": 0.0825}, 333.71),
+        ({"wacc": 0.1025}, 255.42),
+        ({"terminal_rate": 0.0825}, 308.88),
+        ({"terminal_rate": 0.1025}, 274.52),
+        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 290.02),
+        ({"stakes_scale": 0.0}, 267.50),
+        ({"product_margin": 0.28}, 275.33),
+        ({"server_life": 4}, 271.69),
     ]:
         buckets = model.scenarios(**options)
         price = sum(r["price"] * r["prob"] for r in buckets.values())
@@ -437,3 +437,40 @@ def test_higher_orders_fill_only_available_hours_and_expire():
             if i == 1:
                 assert row["billed"] > base["billed"]
                 assert row["variable_cost"] > base["variable_cost"]
+
+
+@pytest.mark.parametrize("path", model.PATHS, ids=lambda p: p.name)
+def test_earned_return_matches_commissioned_capital_and_current_working_capital(path):
+    rows = model.forecast(path)
+    net_ppe = 200 - 32 + sum(row["capex"] - row["da"] for row in rows[:-1])
+    wc = sum(row["wc"] - 0.01 * row["other_wc"] for row in rows)
+    profit = rows[-1]["core_nopat"] - (168.59 + 8 + 0.32) * 0.83
+    assert model.core_return(rows) == pytest.approx(profit / (net_ppe * 0.99 + wc))
+    # Additional FY33 plant earns its first return next year.
+    new = [
+        *rows[:-1],
+        dict(rows[-1], capex=rows[-1]["capex"] + 10, core_invested=rows[-1]["core_invested"] + 9.9),
+    ]
+    assert model.core_return(new) == pytest.approx(model.core_return(rows))
+    with pytest.raises(model.FundingError, match="growth capital"):
+        model.core_return([dict(rows[-1], core_invested=-500)])
+
+
+def test_reinvestment_budget_and_fade_timing():
+    # Earn 20% against the 25% Base target. Reconstruct every investment and cash distribution.
+    earned = 0.20
+    level = 1 + 0.10 * earned
+    pv = 0.0
+    for year in range(2034, 2047):
+        t = max(0, year - 2039) / 7
+        roi = 0.25 - 0.13 * t
+        investment = level * (0.06 - 0.03 * t) / roi
+        pv += (level - investment) / (1.0925 ** (year - 2033))
+        level += investment * min(earned, roi)
+    residual = level * 0.75 / (0.0925 - 0.03) / 1.0925**13
+    assert model.post_fy33_multiplier("base", earned, opening_reinvestment=0.10) == pytest.approx(
+        (pv, residual)
+    )
+    for invalid in [model.Continuation(renewal_years=-1), model.Continuation(growth_delta=0.2)]:
+        with pytest.raises(ValueError, match="renewal"):
+            model.post_fy33_multiplier("base", earned, policy=invalid)

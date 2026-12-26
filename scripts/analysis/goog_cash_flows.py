@@ -83,13 +83,30 @@ PRODUCT_COST_RATIO = 0.55
 PRODUCT_MARGIN = 0.45
 SERVER_LIFE = 6
 
-# Smooth linear fade from FY34 (start_g, start_roi) to FY41 terminal (end_g, end_roi).
-# Nominal 3.0% Base perpetual growth keeps Fisher consistency with 5.25% UST / 9.25% WACC.
+# Opening target NOPAT growth and incremental return, then perpetual economics.
+# The FY21/22–25 historical return checks are in goog-upside-underwriting.md.
 FADE = {
-    "bull": ((0.085, 0.25), (0.035, 0.14)),
-    "base": ((0.060, 0.16), (0.030, 0.12)),
+    "bull": ((0.085, 0.32), (0.035, 0.14)),
+    "base": ((0.060, 0.25), (0.030, 0.12)),
     "bear": ((0.030, 0.10), (0.020, 0.08)),
 }
+FADE_YEARS = 7
+FY26_CAPEX = 200.0
+FY26_DA = 32.0
+
+
+@dataclass(frozen=True)
+class Continuation:
+    """Post-FY33 investment policy. The seven-year transition follows the renewal years."""
+
+    renewal_years: int = SERVER_LIFE
+    growth_delta: float = 0.0
+    old_returns: bool = False
+    lag_capex: bool = True
+
+
+POLICY = Continuation()
+PREVIOUS = Continuation(renewal_years=0, old_returns=True, lag_capex=False)
 
 Series = tuple[float, ...]
 
@@ -554,10 +571,17 @@ def checkpoints(row: dict[str, float]) -> dict[str, bool]:
     }
 
 
-def core_return(rows: list[dict[str, float]]) -> float:
+def core_return(rows: list[dict[str, float]], policy: Continuation = POLICY) -> float:
     """Incremental return on core capital, with Other Bets removed on both dates."""
-    opening = (168.59 + 8.0 + BETS_SHARE * 32.0) * (1 - TAX_RATE)
-    return (rows[-1]["core_nopat"] - opening) / sum(r["core_invested"] for r in rows)
+    opening = (168.59 + 8.0 + BETS_SHARE * FY26_DA) * (1 - TAX_RATE)
+    capital = sum(r["core_invested"] for r in rows)
+    if policy.lag_capex:
+        # FY26-32 net PP&E drives FY27-33 operations. Working capital moves with sales.
+        last = rows[-1]
+        capital += (1 - BETS_SHARE) * (FY26_CAPEX - FY26_DA - last["capex"] + last["da"])
+    if capital <= 0:
+        raise FundingError("Nonpositive growth capital cannot establish an incremental return")
+    return (rows[-1]["core_nopat"] - opening) / capital
 
 
 def post_fy33_multiplier(
@@ -568,30 +592,39 @@ def post_fy33_multiplier(
     prior_returns: bool = False,
     *,
     opening_reinvestment: float = 0.0,
+    policy: Continuation = POLICY,
 ) -> tuple[float, float]:
-    """FY34-40 and FY41+ PV per dollar of FY33 core NOPAT, as of FY33 close.
+    """Transition and perpetual PV per dollar of FY33 core NOPAT, as of FY33 close.
 
-    FY33 investment is already paid. FY34-40 each fund next year's growth.
+    FY33 investment is already paid. FY34 onward, each year funds next year's growth.
     At the hurdle, a new dollar of investment has exactly zero net PV.
     """
     disc = path_wacc(state) if discount_rate is None else discount_rate
     term_r = disc if terminal_rate is None else terminal_rate
     (g_start, r_start), (g_end, r_end) = FADE[state]
+    years = 0 if state == "bear" else policy.renewal_years
+    if state != "bear":
+        g_start += policy.growth_delta
+        if policy.old_returns:
+            r_start = 0.25 if state == "bull" else 0.16
+    if years < 0 or not 0 <= g_start <= r_start:
+        raise ValueError("Invalid renewal period or unfunded growth target")
     cap = r_start if prior_returns else max(0.0, earned)
     level = 1 + max(0.0, opening_reinvestment) * min(r_start, cap)
     explicit = 0.0
-    for step in range(1, 8):
-        w = step / 7
+    horizon = years + FADE_YEARS
+    for step in range(1, horizon + 1):
+        w = max(0, step - years) / FADE_YEARS
         target = g_start + (g_end - g_start) * w
         roi = r_start + (r_end - r_start) * w
-        # The FY40 retention fraction also funds the first perpetual cash flow.
+        # Fix the budget before applying the earned return cap. No free catch-up.
         retention = target / roi if min(roi, cap) > disc or prior_returns else 0.0
         growth = retention * min(roi, cap)
         explicit += level * (1 - retention) / (1 + disc) ** step
         level *= 1 + growth
     if term_r <= growth:
         raise ValueError("Terminal discount rate must exceed growth")
-    residual = level * (1 - retention) / (term_r - growth) / (1 + disc) ** 7
+    residual = level * (1 - retention) / (term_r - growth) / (1 + disc) ** horizon
     return explicit, residual
 
 
@@ -605,17 +638,19 @@ def tail_multipliers(
     discount_rate: float | None = None,
     terminal_rate: float | None = None,
     prior_returns: bool = False,
+    policy: Continuation = POLICY,
 ) -> tuple[float, float]:
     last = rows[-1]
     if last["core_nopat"] <= 0:
         raise FundingError("Nonpositive continuing profit requires a restructuring case")
     return post_fy33_multiplier(
         path.state,
-        core_return(rows),
+        core_return(rows, policy),
         discount_rate,
         terminal_rate,
         prior_returns,
         opening_reinvestment=last["core_invested"] / last["core_nopat"],
+        policy=policy,
     )
 
 
@@ -646,6 +681,7 @@ class Sensitivities(TypedDict, total=False):
     bear_recovery: float
     bear_uncorr: float
     prior_returns: bool
+    policy: Continuation
 
 
 def _simulate_funding(
@@ -794,6 +830,7 @@ def exit_components(
     bear_recovery: float = 0.5,
     bear_uncorr: float = BEAR_UNCORR_RECOVERY,
     prior_returns: bool = False,
+    policy: Continuation = POLICY,
 ) -> dict[str, float]:
     """FY31 ex-dividend proceeds. Strips consolidated Bets after FY31 and adds Waymo."""
     closing = rows[4]
@@ -805,8 +842,10 @@ def exit_components(
         for t, r in enumerate(rows[5:], 1)
     )
     profit = rows[-1]["core_nopat"]
-    earned = core_return(rows)
-    explicit_mult, residual_mult = tail_multipliers(path, rows, rate_p, term_r, prior_returns)
+    earned = core_return(rows, policy)
+    explicit_mult, residual_mult = tail_multipliers(
+        path, rows, rate_p, term_r, prior_returns, policy
+    )
     tax_tail = (1 - BETS_SHARE) * tax_tail_pv(rows, rate_p)
     explicit = explicit_32_33 + (profit * explicit_mult + tax_tail) / (1 + rate_p) ** 2
     residual = profit * residual_mult / (1 + rate_p) ** 2
@@ -881,20 +920,21 @@ def direct_operating_dcf(
     rows: list[dict[str, float]] | None = None,
     *,
     discount_rate: float | None = None,
+    policy: Continuation = POLICY,
     bear_recovery: float = 0.5,
     bear_uncorr: float = BEAR_UNCORR_RECOVERY,
     stakes_scale: float = 1.0,
 ) -> float:
     """Single-rate FY26-close intrinsic value per share (eliminates the 6.5% vs WACC wedge)."""
     rate_p = path_wacc(path.state) if discount_rate is None else discount_rate
-    sim = forecast(path) if rows is None else rows
+    sim = forecast(path, policy=policy) if rows is None else rows
     pv_27_33 = sum(
         (r["core_nopat"] - r["core_invested"] + r["core_deferred_tax"] - path.guarantee_calls[i])
         / (1 + rate_p) ** (i + 1)
         for i, r in enumerate(sim)
     )
     profit = sim[-1]["core_nopat"]
-    exp_m, res_m = tail_multipliers(path, sim, rate_p)
+    exp_m, res_m = tail_multipliers(path, sim, rate_p, policy=policy)
     tax_tail = (1 - BETS_SHARE) * tax_tail_pv(sim, rate_p)
     pv_34_on = (profit * (exp_m + res_m) + tax_tail) / (1 + rate_p) ** 7
     if path.state == "bull":

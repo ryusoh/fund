@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-26 (paid Search and Cloud upside in §8.2)
+- **Last updated**: 2026-12-26 (growth duration and reinvestment in §8.2)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -205,27 +205,29 @@ Limit paid hours to the smaller of explicit orders and 85% of available chip-hou
 
 The [upside review](../research/tickers/goog-upside-underwriting.md) compares paid clicks and CPC with the prior curves. Apply all, two-thirds and one-third of the gap to each annual rate through FY29, then resume prior growth on the larger base. Incremental volume at old CPC bears ten additional points of serving expense against 54% pre-depreciation contribution and fifteen points of capital budget. Auction gains alone add no traffic cost. Strong hosted requests rise for two years, then retain two-thirds and one-third of that increment in FY29–30. Bill only available hours. Keep weak orders, delivery schedules and the joint loss stress intact.
 
+The FY31 exit P/E follows from future cash flows. Use one six-year renewal cycle in Bull and Base, followed by a seven-year fade. Charge reinvestment before crediting growth. Cap the return at the lower of the path's incremental return on commissioned core capital and 32% Bull or 25% Base. Retain 26.56% or 24% of core profit to target 8.5% or 6% growth. By FY47 use 3.5% growth on 14% returns or 3% on 12%. In Bear the earned return is negative. Allow no growth premium. Compare the resulting multiples with reported and normalized earnings separately.
+
 ### 4.2 Bull Case – Hosted demand or system deliveries
 
 - JSON mapping:
     - `prob`: 0.20
     - `growth.epsCagr`: 0.14921652
     - `growth.nearTermCagr`: 0.32470166 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 18.968867
+    - `valuation.exitPe`: 22.180422
 
 - EPS CAGR rationale (14.921652%) — Paid clicks and CPC start at 11% and 4%, the nine-month observations. Hosted requests rise 20% above the original curve for two years before fading to 91B hours in FY31. Systems transfers 5.2 GW in FY31 while requesting 47B hosted hours. Neither path issues common equity. FY28 EPS is $19.71. FY31 Search reaches $446.36B, Cloud services $432.56B and systems $96.00B. Sales of $1,219.10B at a 30.29% net margin on 12.3485B shares imply $29.91 EPS.
-- Exit PE rationale (18.968867x) — At 9.25% operating WACC, core flows through FY40 contribute $166.35 per share, the residual $286.44, liquidity $66.05, stakes $37.30 and Waymo net of remaining Bets $11.19. The FY31 exit is $567.33 before dividends.
+- Exit PE rationale (22.180422x) — At 9.25% operating WACC, core flows through FY46 contribute $276.68 per share, the residual $272.17, liquidity $66.05, stakes $37.30 and Waymo net of remaining Bets $11.19. The FY31 exit is $663.38 before dividends.
 
 ### 4.3 Base Case – Four combinations of spending and orders
 
 - JSON mapping:
     - `prob`: 0.55
-    - `growth.epsCagr`: 0.10015146
+    - `growth.epsCagr`: 0.09991832
     - `growth.nearTermCagr`: 0.22056581 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 17.075115
+    - `valuation.exitPe`: 18.699368
 
-- EPS CAGR rationale (10.015146%) — Click and CPC growth begin at the respective quarterly lows of 8% and 3%. Build and Tight request 10% more hours for two years before fading. Build and Overbuild share one spending plan. Tight and Restraint share the lean plan and may repurchase stock at discounted intrinsic value. Orders vary independently. FY28 EPS is $16.73. FY31 Search reaches $390.36B, Cloud services $313.77B and systems $68.16B. Sales of $969.51B at a 28.20% net margin on 12.2716B shares imply $22.28 EPS.
-- Exit PE rationale (17.075115x) — At 9.25% operating WACC, core flows through FY40 contribute $112.78 per share, the residual $171.93, liquidity $54.88, stakes $31.00 and Waymo net of remaining Bets $9.77. The FY31 exit is $380.36 before dividends.
+- EPS CAGR rationale (9.991832%) — Click and CPC growth begin at the respective quarterly lows of 8% and 3%. Build and Tight request 10% more hours for two years before fading. Build and Overbuild share one spending plan. Tight and Restraint share the lean plan and may repurchase stock at discounted intrinsic value. Orders vary independently. FY28 EPS is $16.73. FY31 Search reaches $390.36B, Cloud services $313.77B and systems $68.16B. Sales of $969.51B at a 28.20% net margin on 12.2794B shares imply $22.26 EPS.
+- Exit PE rationale (18.699368x) — At 9.25% operating WACC, core flows through FY46 contribute $180.95 per share, the residual $139.74, liquidity $54.84, stakes $30.98 and Waymo net of remaining Bets $9.76. The FY31 exit is $416.28 before dividends.
 
 ### 4.4 Bear Case – Persistent underutilization
 
@@ -335,7 +337,49 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
-#### 2026-12-26 – More monetized Search traffic and higher paid Cloud usage
+#### 2026-12-26 – What Alphabet earns after the first equipment refresh
+
+**Decision.** At $289.20, one additional cycle of profitable reinvestment raises five-year benchmark value from $259.18 to **$288.05**, direct operating DCF from $230.39 to **$255.42** and annualized expected wealth from 4.19% to **6.42%**. Expected proceeds including reinvested dividends reach $394.66 versus $396.23 required for 6.5%. That small gap is within model uncertainty. The 12% entry price is **$223.94**. Full and scaled Kelly remain zero. Retain the loss-budget and financing review. No trade, odds, policy or holding change.
+
+**Where the upside comes from.** The [filing reconciliation and investment schedules](../research/tickers/goog-upside-underwriting.md#how-much-growth-must-the-next-fleet-earn) support higher incremental returns. They also show why timing matters. In the [cash model](../../scripts/analysis/goog_cash_flows.py) the FY26 build contributes to FY27 earnings, while FY33 construction first contributes in FY34. Aligning capital with these earnings reduces the return estimate. The greatest change is allowing the firm to renew its advantage once before it fades. There is no change to the explicit order curves or perpetual economics.
+
+| Cumulative change from `1b06dd932`                        |   Bull P/E |   Base P/E | Five-year value |  Direct DCF |
+| --------------------------------------------------------- | ---------: | ---------: | --------------: | ----------: |
+| Prior                                                     |     18.97× |     17.08× |         $259.18 |     $230.39 |
+| Raise opening return ceilings from 25% / 16% to 32% / 25% |     19.22× |     17.48× |         $263.97 |     $234.54 |
+| Match returns to commissioned capital                     |     19.22× |     17.43× |         $263.45 |     $234.08 |
+| Retain those economics for six years before fading        | **22.18×** | **18.70×** |     **$288.05** | **$255.42** |
+
+**Are 25× Bull and 22× Base justified?** Roughly 25× is plausible with two successful renewal cycles in Bull. After the same twelve years Base reaches 19.74×. With six years of reinvestment, hitting the pair would require core growth targets of 11.49% and 11.36% before each path's return cap. That consumes 35.9% and 45.4% of profit. Alternatively, holding growth fixed requires separate operating discount rates of 8.54% and 8.12%. Today's evidence supports neither a three-decade Base advantage nor that lower cost of capital. The growth sensitivity yields $330.31 and 9.37% annualized after repricing buybacks. Exclude it from the central forecast. The [reverse calculations](../../scripts/analysis/goog_sensitivities.py) test one change at a time.
+
+| FY31 path | Weight | Core return, FY26–33 | Price before dividends | Direct DCF today |
+| --------- | -----: | -------------------: | ---------------------: | ---------------: |
+| Hosted    |    12% |               34.80% |                $721.68 |          $470.39 |
+| Systems   |     8% |               29.65% |                $575.95 |          $376.97 |
+| Build     |  19.8% |               23.58% |                $425.26 |          $281.84 |
+| Restraint |   8.8% |               26.66% |                $425.35 |          $282.35 |
+| Overbuild |  13.2% |               18.51% |                $362.57 |          $241.14 |
+| Tight     |  13.2% |               29.73% |                $450.46 |          $298.83 |
+| Erosion   |    25% |              -14.45% |                $108.64 |           $67.56 |
+
+The [parts](../../scripts/analysis/goog_sotp.py) and central direct DCF both give $276.23 at 9.25%. Search contributes $146.43, Cloud services $80.72 and systems $20.28. Across all paths the $255.42 direct DCF changes by −$3.01 for timing, financing and ownership, +$1.17 for removing the Bear spread on the first five years and +$34.47 for using the 6.5% five-year benchmark. The $288.05 total comprises $121.80 of explicit operating flows and tax runoff, $102.40 of continuing value, $36.08 of liquidity, $20.62 of stakes and $7.16 of Waymo net of other Bets. Rounded components can differ by a cent.
+
+**What remains conservative.** Across 22 fiscal year-ends since IPO, reported P/E had a 23.69× lower quartile and 27.46× median. The six-year normalized proxy had an 18.35× low in 2022 and a 27.08× median. Our Bull exit still falls below both historical medians. Base is close to the normalized low. Even the 105-observation weekly P25 of 18.72× is slightly higher. These warnings are intentional. Higher replacement spending, 9.25% capital costs and limited visibility into future net pricing justify a discount. Stronger returns after replacing the initial fleet would narrow it.
+
+| Experiment                                                                           |   Benchmark value |        Direct DCF |
+| ------------------------------------------------------------------------------------ | ----------------: | ----------------: |
+| Three / twelve years before the fade                                                 | $276.12 / $309.93 | $245.07 / $274.40 |
+| Two points less / more target growth through renewal                                 | $272.16 / $306.10 | $241.64 / $271.08 |
+| Q3 paid Search growth through FY33 and 2.5% annual hosted yield erosion outside Bear |           $346.64 |           $306.40 |
+| Cloud EBIT capped at Q3's 36.2%                                                      |           $275.73 |           $244.44 |
+| Four-year server replacements                                                        |           $271.69 |           $241.15 |
+| Prior Normal Search during AI bust with traffic funded                               |           $301.73 |           $266.71 |
+
+**Updating the estimate.** Compare FY27–33 results with the dated operating schedules below. Higher repurchase prices in the two lean paths leave 12.2794B conditional Base shares in FY31. The pooled Base operating EPS series is $14.15 / $16.73 / $18.98 / $20.80 / $22.26. Smoothed checkpoints are $13.71 / $16.73 / $18.40 / $20.24 / $22.26. Preserve the published $310.84 historical observation. Replaying that date with its original $10.4231 EPS yields $267.37. Current normalized EPS is $11.22931.
+
+Review after each major renewal. Extend toward two cycles if paid usage survives replacement, cohort collections cover full refresh costs and marginal returns still approach 32% Bull or 25% Base over a cycle. Shorten toward three years if returns regress toward 25% Bull or 16% Base, idle machines persist or serving costs rise faster than paid yield. Reconcile unit economics separately for Search, hosted services and system deliveries. A quarter of backlog growth alone cannot settle duration. Keep the February 15, 2027 review. The $108.64 Bear exit still costs 11.24% of NAV at 18% exposure versus the 10% budget. Three years of delayed spending cuts still exceed 12% tolerance. This revision was price-aware.
+
+#### 2026-12-26 – More monetized Search traffic and higher paid Cloud usage (superseded valuation)
 
 **Upside revision.** At the $289.20 reference, benchmark value rises from $250.95 to $259.18. Direct DCF rises from $223.06 to $230.39. Both the fundamental and automatic estimates retain the original 20/55/25 odds. The evidence log marks the new observations as incorporated to avoid a second probability adjustment. Expected FY31 wealth including dividends rises from $343.82 to $355.10. Annualized return improves from 3.52% to **4.19%**, just above the 4% cash assumption. The average of the seven individual annualized returns is 1.81%. The 6.5% benchmark and 12% target still require $396.23 and $509.67 of wealth. The 12% entry price is $201.50. Both Kelly outputs remain zero.
 

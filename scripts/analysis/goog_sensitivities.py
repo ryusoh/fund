@@ -56,6 +56,7 @@ def evaluate(
     cost: float = cash.PRODUCT_COST_RATIO,
     yields: cash.Series = cash.YIELD,
     life: int = cash.SERVER_LIFE,
+    policy: cash.Continuation = cash.POLICY,
     non_bear_decay: float | None = None,
 ) -> dict[str, float]:
     """Re-run funding and the return cap on every path before weighting."""
@@ -73,22 +74,25 @@ def evaluate(
                 else yields
             ),
             server_life=life,
+            policy=policy,
         )
-        exit_price = cash.exit_components(path, rows, wacc=wacc)["price"]
+        exit_price = cash.exit_components(path, rows, wacc=wacc, policy=policy)["price"]
         fair += path.weight * exit_price * ((1 + cash.DIVIDEND_YIELD) / (1 + cash.BENCHMARK)) ** 5
         direct += path.weight * cash.direct_operating_dcf(
-            path, rows, discount_rate=cash.path_wacc(path.state, wacc)
+            path, rows, discount_rate=cash.path_wacc(path.state, wacc), policy=policy
         )
         if path.state == "bear":
             bear = exit_price
     return dict(fair=fair, direct=direct, bear=bear, nav_loss=0.18 * (1 - bear / QUOTE))
 
 
-def update_bridge() -> dict[str, dict[str, float]]:
+def update_bridge(policy: cash.Continuation = cash.PREVIOUS) -> dict[str, dict[str, float]]:
     """Attribute the change over all six orders, including interactions in funding and fade."""
     factors = ("clicks", "cpc", "orders")
     values = {
-        flags: evaluate(cash.reforecast(clicks=flags[0], cpc=flags[1], orders=flags[2]))
+        flags: evaluate(
+            cash.reforecast(clicks=flags[0], cpc=flags[1], orders=flags[2]), policy=policy
+        )
         for flags in product((0, 1), repeat=3)
     }
     delta = {name: dict(fair=0.0, direct=0.0) for name in factors}
@@ -104,7 +108,7 @@ def update_bridge() -> dict[str, dict[str, float]]:
         "prior": values[0, 0, 0],
         **delta,
         "updated": values[1, 1, 1],
-        "matched_reverse": evaluate(cash.reforecast(clicks=-1, cpc=-1, orders=-1)),
+        "matched_reverse": evaluate(cash.reforecast(clicks=-1, cpc=-1, orders=-1), policy=policy),
     }
 
 
@@ -202,17 +206,91 @@ def cases() -> dict[str, dict[str, float]]:
     }
 
 
-def solve(fn: Callable[[float], float], lo: float, hi: float) -> float:
+def solve(fn: Callable[[float], float], lo: float, hi: float, target: float = QUOTE) -> float:
     """Bisection for a bracketed, increasing present value."""
-    if not fn(lo) <= QUOTE <= fn(hi):
-        raise ValueError("Quote outside sensitivity range")
+    if not fn(lo) <= target <= fn(hi):
+        raise ValueError("Target outside sensitivity range")
     for _ in range(32):
         mid = (lo + hi) / 2
-        if fn(mid) < QUOTE:
+        if fn(mid) < target:
             lo = mid
         else:
             hi = mid
     return (lo + hi) / 2
+
+
+def duration_cases() -> dict[str, dict[str, float]]:
+    """Reprice buybacks and cash flows for each change, holding the Bear policy fixed."""
+    policies = {
+        "prior": cash.PREVIOUS,
+        "return_caps": replace(cash.PREVIOUS, old_returns=False),
+        "lagged": replace(cash.POLICY, renewal_years=0),
+        "half_cycle": replace(cash.POLICY, renewal_years=3),
+        "one_cycle": cash.POLICY,
+        "two_cycles": replace(cash.POLICY, renewal_years=12),
+        "lower_growth": replace(cash.POLICY, growth_delta=-0.02),
+        "higher_growth": replace(cash.POLICY, growth_delta=0.02),
+        "old_returns": replace(cash.POLICY, old_returns=True),
+    }
+    results = {}
+    for name, policy in policies.items():
+        states = cash.scenarios(policy=policy)
+        results[name] = {
+            **evaluate(policy=policy),
+            **{k + "_pe": v["exitPe"] for k, v in states.items()},
+        }
+    return results
+
+
+def reverse_exit(state: str, multiple: float) -> dict[str, float]:
+    """Solve one lever at a time. Targets are whole-equity P/Es, including non-core assets."""
+
+    def pe(policy: cash.Continuation) -> float:
+        return cash.scenarios(policy=policy)[state]["exitPe"]
+
+    def by_year(years: int) -> float:
+        return pe(replace(cash.POLICY, renewal_years=years))
+
+    # Duration is discrete. Return both adjacent model outputs at the crossing.
+    lo, hi = 0, 60
+    if not by_year(lo) < multiple <= by_year(hi):
+        raise ValueError("Target outside duration range")
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if by_year(mid) < multiple:
+            lo = mid
+        else:
+            hi = mid
+    delta = solve(lambda x: pe(replace(cash.POLICY, growth_delta=x)), -0.03, 0.10, multiple)
+    growth, roi = cash.FADE[state][0]
+    rate = -solve(lambda x: cash.scenarios(wacc=-x)[state]["exitPe"], -0.11, -0.06, multiple)
+    return dict(
+        target_pe=multiple,
+        years=hi,
+        previous_pe=by_year(lo),
+        reached_pe=by_year(hi),
+        growth_target=growth + delta,
+        retention=(growth + delta) / roi,
+        wacc=rate,
+    )
+
+
+def target_pair() -> dict[str, dict[str, float]]:
+    """Reprice each state's buybacks at the funded growth targets before aggregating."""
+    result = {}
+    proceeds = 0.0
+    for state, target in (("bull", 25.0), ("base", 22.0)):
+        answer = reverse_exit(state, target)
+        policy = replace(cash.POLICY, growth_delta=answer["growth_target"] - cash.FADE[state][0][0])
+        row = cash.scenarios(policy=policy)[state]
+        result[state] = dict(answer, eps=row["eps"], price=row["price"])
+        proceeds += row["prob"] * row["price"]
+    bear = cash.scenarios()["bear"]
+    wealth = (proceeds + bear["prob"] * bear["price"]) * (1 + cash.DIVIDEND_YIELD) ** 5
+    result["combined"] = dict(
+        fair=wealth / (1 + cash.BENCHMARK) ** 5, cagr=(wealth / QUOTE) ** 0.2 - 1
+    )
+    return result
 
 
 def break_even() -> dict[str, float]:
@@ -238,6 +316,13 @@ def break_even() -> dict[str, float]:
 if __name__ == "__main__":
     print(
         json.dumps(
-            {"bridge": update_bridge(), "cases": cases(), "break_even": break_even()}, indent=2
+            {
+                "bridge": update_bridge(),
+                "cases": cases(),
+                "break_even": break_even(),
+                "duration": duration_cases(),
+                "targets": target_pair(),
+            },
+            indent=2,
         )
     )
