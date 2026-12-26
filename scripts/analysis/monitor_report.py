@@ -651,7 +651,7 @@ def _build_single_parameter_row(
     return {
         "symbol": sym,
         "currentWeight": current_weight,
-        "horizon": int(round(horizon)),
+        "horizon": horizon,
         "probs": _format_probs_compact(cfg),
         "basePath": _format_base_path_compact(base_scen, horizon),
         "baseExitPe": metrics.get("baseExitPe"),

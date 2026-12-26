@@ -305,8 +305,9 @@ def _scenario_checks(
     eps = prefs.get("overrides", {}).get("eps", config["market"].get("eps"))
     scenarios = {s["id"]: s for s in config["scenarios"]}
     base = scenarios["base"]
-    if not number(eps) or eps <= 0 or horizon < 5:
-        raise ValueError("five-year reconciliation requires positive model EPS and horizon >= 5")
+    required = times[-1] if times else 5
+    if not number(eps) or eps <= 0 or horizon + 1e-6 < required:
+        raise ValueError("positive model EPS and coverage through the fifth fiscal end required")
     for t, row in enumerate(path, 1):
         age = times[t - 1] if times else t
         model = resolve_scenario_eps_at_time(eps, base["growth"], age, horizon)
@@ -343,6 +344,17 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
             (date.fromisoformat(e) - date.fromisoformat(reference["observed"])).days / 365.2425
             for e in reference["ends"]
         ]
+    prefs = config["model"]["preferences"]
+    if prefs.get("fiscalEnds"):
+        ends = prefs["fiscalEnds"]
+        if ends[:5] != reference["ends"]:
+            raise ValueError("live and reference fiscal ends differ")
+        duration = (
+            date.fromisoformat(ends[-1]) - date.fromisoformat(reference["observed"])
+        ).days / 365.2425
+        if abs(duration - prefs["horizon"]) > 0.03:
+            raise ValueError("live horizon misses fiscal exit")
+        times = [prefs["horizon"] - len(ends) + i for i in range(1, 6)]
     snapshot = _scenario_checks(config, path, gaps, times)
     settings = reference["settings"]
     agent = cash_value(path, settings["required"], settings["perpetual"])
@@ -386,10 +398,21 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
 
         record = register(reference, config, proposal)
         result["underwriting"] = record
-        horizon = str(int(snapshot["horizon"]))
-        exit_row = record["valuation"]["horizons"].get(horizon, {})
+        horizons = record["valuation"]["horizons"]
+        horizon = snapshot["horizon"]
+        if prefs.get("fiscalEnds"):
+            exit_row: Row = next(
+                (
+                    row
+                    for row in horizons.values()
+                    if row.get("exitDate") == prefs["fiscalEnds"][-1]
+                ),
+                {},
+            )
+        else:
+            exit_row = horizons.get(f"{horizon:g}", {})
         exit_cases = exit_row.get("cases", {})
-        duration = exit_row.get("elapsedYears", int(horizon))
+        duration = float(exit_row["elapsedYears"]) if "elapsedYears" in exit_row else horizon
         loss = record["plan"].get("totalLossProbability", 0)
         if loss:
             gaps["shadow.totalLossProbability"] = "no standalone live wipeout state"
@@ -408,15 +431,31 @@ def audit(reference: Row, config: Row, proposal: Row) -> Row:
             )
             pe = exit_cases[case]["pe"]
             key = f"shadow.{case}.exitPe"
-            if pe is None:
-                gaps[key] = "nonpositive EPS: reconcile remaining cash flows"
-            else:
-                _gap(gaps, key, pe, live["valuation"]["exitPe"], 0.05)
+            valuation = live["valuation"]
             eps = resolve_scenario_eps_at_time(
-                snapshot["eps"], live["growth"], duration, snapshot["horizon"]
+                snapshot["eps"],
+                live["growth"],
+                horizon if prefs.get("fiscalEnds") else duration,
+                horizon,
             )
             if eps is None:
                 raise ValueError("invalid live exit EPS")
+            if "exitCashPerShare" in valuation:
+                shadow = exit_cases[case]
+                _gap(
+                    gaps, f"shadow.{case}.cash", shadow["cash"], valuation["exitCashPerShare"], 0.05
+                )
+                _gap(
+                    gaps,
+                    f"shadow.{case}.operations",
+                    shadow["equity"] - shadow["cash"],
+                    eps * valuation["exitPe"] / (1 + snapshot["dilution"]) ** duration,
+                    0.05,
+                )
+            elif pe is None:
+                gaps[key] = "nonpositive EPS: reconcile remaining cash flows"
+            else:
+                _gap(gaps, key, pe, valuation["exitPe"], 0.05)
             _gap(
                 gaps,
                 f"shadow.{case}.eps",

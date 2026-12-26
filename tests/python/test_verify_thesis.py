@@ -1723,16 +1723,19 @@ def test_reanchor_unincorporated_evidence_and_fractional_horizon_checkpoint() ->
     assert "SCENARIO_EVIDENCE_UNINCORPORATED" not in res_clean
 
     # 2. Fractional horizon (4.5y) evaluates first annual checkpoint at t = 0.5y
-    frac_cfg = _base_config()
+    frac_cfg = _base_config(base_cagr=0.44)
+    frac_cfg["scenarios"][0]["growth"]["epsCagr"] = 0.60
     frac_cfg["model"]["preferences"]["horizon"] = 4.5
     frac_cfg["market"] = {"eps": 4.0, "price": 100.0}
-    # Base cagr=0.15 -> t=0.5 gives 4.0 * 1.15**0.5 = 4.2895
+    # A full year would give 5.76, outside the 10% tolerance.
     frac_cfg["predictions"] = [
         {
             "id": "checkpoint:TEST:fy2027:base",
             "probability": 0.85,
-            "modeled_value": 4.29,
+            "modeled_value": 4.80,
             "resolved": False,
         }
     ]
     assert verify_thesis.check_checkpoint_scenario_parity(frac_cfg)["status"] == "PASS"
+    frac_cfg["predictions"][0]["modeled_value"] = 5.76
+    assert verify_thesis.check_checkpoint_scenario_parity(frac_cfg)["status"] == "WARN"

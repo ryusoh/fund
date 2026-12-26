@@ -13,7 +13,7 @@ import argparse
 import json
 import math
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -42,17 +42,17 @@ def _positive_float(value: Any) -> float | None:
     return val if math.isfinite(val) and val > 0 else None
 
 
-def _scenario_terminal_eps(scenario: dict[str, Any], eps: float, horizon: int) -> float:
+def _scenario_terminal_eps(scenario: dict[str, Any], eps: float, horizon: float) -> float:
     projected = resolve_scenario_eps_at_time(
         eps, scenario.get("growth"), float(horizon), float(horizon)
     )
     if projected is not None:
         return projected
-    return eps * (1.0 + float(scenario["growth"]["epsCagr"])) ** horizon
+    return float(eps * (1.0 + float(scenario["growth"]["epsCagr"])) ** horizon)
 
 
 def _extract_valid_scenarios(
-    config: dict[str, Any], *, eps: float = 1.0, horizon: int = 5
+    config: dict[str, Any], *, eps: float = 1.0, horizon: float = 5
 ) -> list[dict[str, Any]]:
     raw_scenarios = config.get("scenarios")
     if not isinstance(raw_scenarios, list):
@@ -75,6 +75,11 @@ def _extract_valid_scenarios(
             or float(cagr) <= -1.0
         ):
             continue
+        if (
+            "interimEps" in growth
+            and resolve_scenario_eps_at_time(max(eps, 1e-6), growth, 0, horizon) is None
+        ):
+            raise ValueError("invalid interim EPS schedule")
         scenarios.append(scenario)
 
     scenarios.sort(key=lambda s: _scenario_terminal_eps(s, max(eps, 1e-6), horizon))
@@ -142,6 +147,31 @@ def _make_checkpoint_entry(
     }
 
 
+def fiscal_ends(prefs: dict[str, Any], horizon: float) -> list[date]:
+    ends = [date.fromisoformat(d) for d in prefs.get("fiscalEnds", [])]
+    if ends and (
+        len(ends) != math.ceil(horizon)
+        or any(not 350 <= (b - a).days <= 380 for a, b in zip(ends, ends[1:], strict=False))
+    ):
+        raise ValueError("fiscal ends must cover the scenario horizon annually")
+    return ends
+
+
+def _fiscal_quarters(
+    ends: list[date], as_of: date, count: int, horizon: float
+) -> list[tuple[int, int, date, float]]:
+    """52/53-week calendar. The extra week belongs to the last quarter."""
+    rows = []
+    for i, end in enumerate(ends):
+        start = ends[i - 1] if i else end - timedelta(weeks=52)
+        for q in range(1, 5):
+            day = end if q == 4 else start + timedelta(weeks=13 * q)
+            age = horizon - len(ends) + i + q / 4
+            if day > as_of and age > 0:
+                rows.append((end.year, q, day, age))
+    return rows[:count]
+
+
 def _build_scenario_proposals(
     scenario: dict[str, Any],
     idx: int,
@@ -149,17 +179,27 @@ def _build_scenario_proposals(
     total_prob: float,
     eps: float,
     symbol: str,
-    horizon: int,
+    horizon: float,
     as_of: date,
     existing_ids: set[str],
+    ends: list[date],
+    basis: str,
 ) -> list[dict[str, Any]]:
     proposals = []
     growth = scenario["growth"]
     g = float(growth["epsCagr"])
     prob = sum(float(s.get("prob") or 0) for s in scenarios[idx:]) / total_prob
     sid = str(scenario.get("id") or scenario.get("name") or f"s{idx}")
-    for t in range(1, horizon + 1):
-        year = as_of.year + t
+    for index in range(math.ceil(horizon)):
+        t = horizon - math.ceil(horizon) + index + 1
+        year = ends[index].year if ends else as_of.year + index + 1
+        target = date(year, 12, 31)
+        if ends:
+            # Resolve at the end of the reporting quarter after the fiscal close.
+            year_offset, month = divmod(ends[index].month + 3, 12)
+            target = date(year + year_offset, month + 1, 1) - timedelta(days=1)
+            if target < as_of:
+                continue
         projected = resolve_scenario_eps_at_time(eps, growth, float(t), float(horizon))
         checkpoint = round(projected if projected is not None else eps * (1 + g) ** t, 2)
         pred_id = f"checkpoint:{symbol}:fy{year}:{sid}"
@@ -168,8 +208,8 @@ def _build_scenario_proposals(
         proposals.append(
             _make_checkpoint_entry(
                 pred_id=pred_id,
-                claim=f"FY{year} EPS >= {checkpoint} ({sid}-path checkpoint)",
-                target_date=f"{year}-12-31",
+                claim=f"FY{year} {basis}EPS >= {checkpoint} ({sid}-path checkpoint)",
+                target_date=target.isoformat(),
                 prob=prob,
                 checkpoint=checkpoint,
                 notes=f"auto-proposed {as_of.isoformat()} from scenario '{sid}'",
@@ -204,23 +244,33 @@ def _build_quarterly_proposals(
     quarters: int,
     as_of: date,
     existing_ids: set[str],
-    horizon: int = 5,
+    horizon: float,
+    ends: list[date],
+    basis: str,
 ) -> list[dict[str, Any]]:
     proposals = []
     growth = scenario["growth"]
     g = float(growth["epsCagr"])
     prob = sum(float(s.get("prob") or 0) for s in scenarios[idx:]) / total_prob
     sid = str(scenario.get("id") or scenario.get("name") or f"s{idx}")
-    for step, (year, q_num, q_end) in enumerate(_upcoming_quarter_ends(as_of, quarters), start=1):
-        projected = resolve_scenario_eps_at_time(eps, growth, step / 4.0, float(horizon))
-        checkpoint = round(projected if projected is not None else eps * (1 + g) ** (step / 4.0), 2)
+    calendar = (
+        _fiscal_quarters(ends, as_of, quarters, horizon)
+        if ends
+        else [
+            (*row, step / 4.0)
+            for step, row in enumerate(_upcoming_quarter_ends(as_of, quarters), 1)
+        ]
+    )
+    for year, q_num, q_end, age in calendar:
+        projected = resolve_scenario_eps_at_time(eps, growth, age, horizon)
+        checkpoint = round(projected if projected is not None else eps * (1 + g) ** age, 2)
         pred_id = f"checkpoint:{symbol}:q{q_num}fy{year}:{sid}"
         if pred_id in existing_ids:
             continue
         proposals.append(
             _make_checkpoint_entry(
                 pred_id=pred_id,
-                claim=f"Q{q_num} FY{year} TTM EPS >= {checkpoint} ({sid}-path quarterly checkpoint)",
+                claim=f"Q{q_num} FY{year} TTM {basis}EPS >= {checkpoint} ({sid}-path quarterly checkpoint)",
                 target_date=q_end.isoformat(),
                 prob=prob,
                 checkpoint=checkpoint,
@@ -230,7 +280,7 @@ def _build_quarterly_proposals(
     return proposals
 
 
-def _extract_config_params(config: dict[str, Any]) -> tuple[str, float, int]:
+def _extract_config_params(config: dict[str, Any]) -> tuple[str, float, float, list[date], str]:
     symbol = str(config.get("symbol", "?")).upper()
     preferences = (config.get("model") or {}).get("preferences") or {}
     overrides = preferences.get("overrides") or {}
@@ -239,17 +289,18 @@ def _extract_config_params(config: dict[str, Any]) -> tuple[str, float, int]:
     raw_horizon = preferences.get("horizon", 5)
     if raw_horizon is None:
         raw_horizon = 5
-    if isinstance(raw_horizon, bool) or not isinstance(raw_horizon, int) or raw_horizon <= 0:
-        raise ValueError("Scenario horizon must be a positive integer")
-    horizon = raw_horizon
-    return symbol, eps, horizon
+    horizon = _positive_float(raw_horizon)
+    if not horizon or (not horizon.is_integer() and not preferences.get("fiscalEnds")):
+        raise ValueError("Scenario horizon must be positive with fiscal ends for a stub")
+    basis = "taxed operating " if overrides.get("epsBasis") == "taxedOperating" else ""
+    return symbol, eps, horizon, fiscal_ends(preferences, horizon), basis
 
 
 def build_checkpoints(
     config: dict[str, Any], as_of: date, *, refresh: bool = False
 ) -> list[dict[str, Any]]:
     """Build annual EPS checkpoints above the worst-case scenario."""
-    symbol, eps, horizon = _extract_config_params(config)
+    symbol, eps, horizon, ends, basis = _extract_config_params(config)
 
     scenarios = _extract_valid_scenarios(config, eps=eps, horizon=horizon)
     if eps <= 0 or not scenarios:
@@ -266,7 +317,17 @@ def build_checkpoints(
     for idx, scenario in enumerate(scenarios[1:], start=1):
         proposals.extend(
             _build_scenario_proposals(
-                scenario, idx, scenarios, total_prob, eps, symbol, horizon, as_of, existing_ids
+                scenario,
+                idx,
+                scenarios,
+                total_prob,
+                eps,
+                symbol,
+                horizon,
+                as_of,
+                existing_ids,
+                ends,
+                basis,
             )
         )
     return proposals
@@ -280,7 +341,7 @@ def build_quarterly_checkpoints(
     refresh: bool = False,
 ) -> list[dict[str, Any]]:
     """Build upcoming quarterly TTM EPS path checkpoints above the worst-case scenario."""
-    symbol, eps, horizon = _extract_config_params(config)
+    symbol, eps, horizon, ends, basis = _extract_config_params(config)
     scenarios = _extract_valid_scenarios(config, eps=eps, horizon=horizon)
     if eps <= 0 or not scenarios or quarters <= 0:
         return []
@@ -305,6 +366,8 @@ def build_quarterly_checkpoints(
                 as_of,
                 existing_ids,
                 horizon=horizon,
+                ends=ends,
+                basis=basis,
             )
         )
     return proposals

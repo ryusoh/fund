@@ -20,7 +20,7 @@ except Exception as e:
     logging.warning(f"Error: {e}")
     yf = None
 
-from scripts.analysis import rate_sensitivity
+from scripts.analysis import burn_in, rate_sensitivity
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.analysis.insider_activity import fetch_insider_activity
 from scripts.analysis.kelly_math import (
@@ -858,7 +858,10 @@ def ensure_structure(symbol: str, config: dict) -> dict:
                 if _is_finite_number(opt_val):
                     growth_entry[opt_key] = float(opt_val)
 
-        entry = {
+            if 'interimEps' in growth_raw:
+                growth_entry['interimEps'] = growth_raw['interimEps']
+
+        entry: dict[str, Any] = {
             'id': scenario_id,
             'name': name,
             'prob': prob,
@@ -870,6 +873,8 @@ def ensure_structure(symbol: str, config: dict) -> dict:
             },
             'notes': notes,
         }
+        if isinstance(valuation_raw, dict) and 'exitCashPerShare' in valuation_raw:
+            entry['valuation']['exitCashPerShare'] = valuation_raw['exitCashPerShare']
         if scenario.get('drivers') is not None:
             entry['drivers'] = scenario['drivers']
         normalized.append(entry)
@@ -1019,7 +1024,11 @@ def _compute_scenario_metrics(
         if terminal_eps is None:
             return None
         terminal_eps /= dilution_factor
-        terminal_price = terminal_eps * float(exit_pe) + cash_credit
+        # A dated scenario balance replaces any current market cash credit.
+        cash = valuation.get('exitCashPerShare', cash_credit)
+        if not _is_finite_number(cash):
+            return None
+        terminal_price = terminal_eps * float(exit_pe) + cash
         if not math.isfinite(terminal_price) or terminal_price <= 0:
             return None
         multiple = terminal_price / price_value * (1 + dividend_rate) ** horizon_value
@@ -1044,6 +1053,7 @@ def recompute_derived(config: dict) -> bool:
     derived = config.get('derived')
     if not isinstance(derived, dict):
         derived = {}
+    changed = burn_in.rebuild(config)
     metrics = _compute_scenario_metrics(config)
     if metrics is None:
         expected_multiple = None
@@ -1088,7 +1098,8 @@ def recompute_derived(config: dict) -> bool:
             scaled_kelly = round(solved * kelly_scale, 4)
     kelly = {'fullKelly': full_kelly, 'scaledKelly': scaled_kelly}
 
-    changed = False
+    if overrides.get('epsBasis') == 'taxedOperating':
+        changed |= market.pop('consensusEpsCagr2y', None) is not None
     rounded_multiple = round(expected_multiple, 4) if expected_multiple is not None else None
     rounded_cagr = round(expected_cagr, 4) if expected_cagr is not None else None
     for key, value in (('expectedCagr', rounded_cagr), ('expectedMultiple', rounded_multiple)):
@@ -1832,7 +1843,8 @@ def main() -> None:
         )
         fwd_eps = market.get('forwardEps')
         if (
-            _is_finite_number(eff_eps)
+            overrides.get('epsBasis') != 'taxedOperating'
+            and _is_finite_number(eff_eps)
             and float(eff_eps) > 0
             and _is_finite_number(fwd_eps)
             and float(fwd_eps) > 0

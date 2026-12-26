@@ -342,6 +342,22 @@ def resolve_scenario_eps_at_time(
     fade_cagr = _to_finite(growth.get("epsCagr"))
     if fade_cagr is None or 1.0 + fade_cagr + dg <= 0:
         return None
+    # Signed fiscal observations can cross zero. Interpolate only between
+    # observations. The final point still responds to the authored CAGR.
+    interim = growth.get("interimEps")
+    if interim is not None and elapsed_years < horizon:
+        if (
+            not isinstance(interim, list)
+            or len(interim) != math.ceil(horizon) - 1
+            or not all(_is_finite_number(v) for v in interim)
+        ):
+            return None
+        start, left = 0.0, eps
+        for i, right in enumerate([*interim, eps * (1 + fade_cagr + dg) ** horizon]):
+            end = horizon - len(interim) + i
+            if elapsed_years <= end:
+                return float(left + (right - left) * (elapsed_years - start) / (end - start))
+            start, left = end, right
     near_cagr, near_years = extract_two_stage_growth(growth, horizon)
     if near_cagr is not None and near_years is not None:
         if 1.0 + near_cagr + dg <= 0:
@@ -381,6 +397,9 @@ def _parse_single_outcome(
         return None
     dilution, cash = adjustments
     terminal_eps /= dilution
+    cash = _dict(scenario, "valuation").get("exitCashPerShare", cash)
+    if not _is_finite_number(cash):
+        return None
     dividend_factor = (1 + div_rate) ** horizon
     tv = (terminal_eps * exit_pe + cash) * dividend_factor
     if not math.isfinite(tv) or tv <= 0:
@@ -650,6 +669,9 @@ def _compute_horizon_sensitivity(
         return []
     r_rf = float(inputs["riskFreeRate"])
     out: list[dict[str, Any]] = []
+    # An explicit exit balance is valid only at the authored fiscal end.
+    if any("exitCashPerShare" in _dict(s, "valuation") for s in _active_scenarios(config)):
+        return []
     for horizon_val in horizons:
         outcomes = _build_scenario_outcomes(
             config,
@@ -1065,6 +1087,12 @@ def evaluate_scenario_consensus_gap(
         eff_eps = _to_positive_finite(_dict(prefs, "overrides").get("eps")) or _to_positive_finite(
             market.get("eps")
         )
+    if _dict(prefs, "overrides").get("epsBasis") == "taxedOperating":
+        return {
+            "status": "SKIP",
+            "detail": "operating and consensus EPS bases differ",
+            "flag": None,
+        }
     base_growth = _extract_base_growth(config)
     base_cagr = _to_finite(base_growth.get("epsCagr")) if base_growth else None
     consensus = _dict(market, "consensus")
@@ -1997,7 +2025,7 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             f"Price: {_fmt_price(report['price'])} ({report['priceSource']}) | "
             f"Eff EPS: {_fmt_price(report['effectiveEps'])} | "
             f"Fwd EPS: {_fmt_price(report['forwardEps'])} | "
-            f"Horizon: {int(report['horizon'])}y | "
+            f"Horizon: {report['horizon']:g}y | "
             f"Weight: {report['currentWeight']:.1%} (cap {report['maxWeight']:.0%})"
         ),
     ]

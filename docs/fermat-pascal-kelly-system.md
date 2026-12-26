@@ -252,6 +252,17 @@ the credit is zero. The Python calculation divides dividend percentage
 points by 100 and clamps the rate to $[0,0.25]$. Missing yield defaults
 to zero. Invalid or nonpositive terminal prices invalidate the calculation.
 
+When a scenario supplies `valuation.exitCashPerShare`, that amount replaces
+the market cash credit, including when the amount is zero. Use an operating
+multiple and operating EPS with interest removed. The scenario balance is
+already per diluted share at the stated exit. Rerun the cash schedule for
+a different horizon. A dated model can set `preferences.fiscalEnds` and
+`growth.interimEps` for signed interim observations. The first observation
+falls after the fractional stub, followed by annual steps. The terminal
+CAGR still determines the final EPS. Annual checkpoints preserve fiscal
+years after resolution. Quarterly monitoring interpolates the observations
+on the modeled 52/53-week calendar.
+
 - `terminalPrice` stays price-only ($P_{i,T}$); `terminalTotalValue` ($TV_{i,T}$),
   CAGRs, and Kelly sizing compound reinvested dividends ($d$).
 - **Expected terminal wealth & Mean-wealth CAGR (`expectedCagr`):**

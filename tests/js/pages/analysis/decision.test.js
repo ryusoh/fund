@@ -1155,3 +1155,24 @@ it('withholds new exposure on stale marks and excludes unregistered outcomes', (
     expect(dec.targetWeight).toBeNull();
     expect(buildDecisionSnapshot(cfg, dec, metrics).text).not.toContain('Brier ');
 });
+
+it('prices dated exit cash separately from operating EPS and replaces the market credit', () => {
+    const outcome = (eps, exitCashPerShare) =>
+        computeMetrics({
+            market: { price: 30, eps, netCashPerShare: 100 },
+            model: { preferences: { horizon: 4.5, cashHaircut: 0.5 } },
+            scenarios: [
+                {
+                    id: 'base',
+                    prob: 1,
+                    growth: { epsCagr: 0 },
+                    valuation: { exitPe: 12, exitCashPerShare },
+                },
+            ],
+        }).outcomes[0];
+    expect(outcome(1, 5).terminalPrice).toBe(17);
+    expect(outcome(2, 5).terminalPrice).toBe(29);
+    expect(outcome(2, 6).terminalPrice).toBe(30);
+    expect(outcome(2, 0).terminalPrice).toBe(24);
+    expect(outcome(2, NaN).terminalPrice).toBeNull();
+});

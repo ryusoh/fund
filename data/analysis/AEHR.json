@@ -26,8 +26,27 @@
             "targetCagr": 0.12,
             "overrides": {
                 "eps": 0.57,
-                "epsAsOf": "2026-12-26"
-            }
+                "epsAsOf": "2026-12-26",
+                "epsBasis": "taxedOperating"
+            },
+            "fiscalEnds": [
+                "2027-06-25",
+                "2028-06-30",
+                "2029-06-29",
+                "2030-06-28",
+                "2031-06-27"
+            ]
+        },
+        "burnIn": {
+            "cashM": 104.902,
+            "shieldM": 13.9,
+            "tax": 0.21,
+            "shieldCap": 0.8,
+            "q1OwnerM": -4.983,
+            "q1SbcM": 1.88,
+            "q1InterestM": 0.899,
+            "q1EbitM": 6.047,
+            "yield": 0.03
         }
     },
     "market": {
@@ -77,7 +96,6 @@
             "form144Shares365d": 157539.0,
             "form144Value365d": 19170466.76
         },
-        "consensusEpsCagr2y": 1.9518,
         "consensus": {
             "fy0": {
                 "epsAvg": 1.0033,
@@ -145,14 +163,21 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.4395,
-                "epsCagrSigma": 0.09
+                "epsCagr": 0.439510133,
+                "epsCagrSigma": 0.09,
+                "interimEps": [
+                    0.68347255,
+                    0.9898568,
+                    1.42350835,
+                    2.05159606
+                ]
             },
             "valuation": {
-                "exitPe": 19.93,
-                "exitPeSigma": 3.0
+                "exitPe": 16.973764,
+                "exitPeSigma": 3.0,
+                "exitCashPerShare": 6.21572976
             },
-            "notes": "Several qualified AI customers sustain production orders and higher contactor usage. 16.97x operating P/E (8y fade 16%->3.5% at 10.5% CoE, 28% ROIC) plus 2.95x FY31 excess accessible cash ($8.68/sh on 33.52M flat shares).",
+            "notes": "Several qualified customers sustain production. Cash covers the initial build, the finite tax shield enters operating flow once, and the 8-year fade capitalizes operating earnings only.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -184,7 +209,7 @@
                     {
                         "id": "cpo-fox",
                         "label": "Dedicated CPO FOX-XP",
-                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) + siteBuffer - shared - prior) * unitB",
+                        "formula": "cpo_orders(inputs) * unitB",
                         "inputs": {
                             "endsM": 28.0,
                             "integrated": 0.2,
@@ -202,13 +227,13 @@
                         },
                         "valueB": 0.009,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, 36 mm^2 die area with 3 mm edge exclusion, multi-site buffer, and ASP modeled in thesis §4.1.",
+                            "OpenLight, Dec 1 2026, up to nine slots. Workload, assumed 36 mm² die, yield, site buffer, shared capacity and pricing per thesis §4.1.",
                             "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and 300 mm sensitivity."
                         ]
                     },
                     {
                         "id": "sic",
-                        "label": "Sic",
+                        "label": "SiC",
                         "formula": "equivalents * unitB",
                         "inputs": {
                             "equivalents": 10.0,
@@ -235,12 +260,13 @@
                     {
                         "id": "cpo-waferpak",
                         "label": "CPO WaferPaks (initial and design sets)",
-                        "formula": "(newCells + designSets) * cardsPerCell * unitB",
+                        "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
                             "newCells": 3,
                             "designSets": 1,
                             "cardsPerCell": 9,
-                            "unitB": 0.0001
+                            "unitB": 0.0001,
+                            "paidDesignSets": 1
                         },
                         "valueB": 0.0036,
                         "sources": [
@@ -262,9 +288,9 @@
                     }
                 ],
                 "derivedRevenueB": 0.46,
-                "netMargin": 0.214,
+                "netMargin": 0.213986957,
                 "sharesM": 33.52,
-                "derivedEps": 2.9368,
+                "derivedEps": 2.93657518,
                 "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
@@ -273,7 +299,65 @@
                     "aehr-second-ai-supplier",
                     "aehr-cpo-production"
                 ],
-                "asOf": "2026-12-26"
+                "asOf": "2026-12-26",
+                "burnIn": {
+                    "years": [
+                        {
+                            "grossMargin": 0.47,
+                            "cashOpexM": 30.5,
+                            "sbcM": 8,
+                            "daM": 3,
+                            "capexM": 5,
+                            "wcM": 24,
+                            "salesM": 150
+                        },
+                        {
+                            "grossMargin": 0.48,
+                            "cashOpexM": 40,
+                            "sbcM": 10,
+                            "daM": 4,
+                            "capexM": 8,
+                            "wcM": 20,
+                            "salesM": 200
+                        },
+                        {
+                            "grossMargin": 0.49,
+                            "cashOpexM": 50,
+                            "sbcM": 12,
+                            "daM": 5,
+                            "capexM": 11,
+                            "wcM": 24,
+                            "salesM": 260
+                        },
+                        {
+                            "grossMargin": 0.49,
+                            "cashOpexM": 61,
+                            "sbcM": 15,
+                            "daM": 6,
+                            "capexM": 14,
+                            "wcM": 34,
+                            "salesM": 345
+                        },
+                        {
+                            "grossMargin": 0.5,
+                            "cashOpexM": 80.4,
+                            "sbcM": 18,
+                            "daM": 7,
+                            "capexM": 17,
+                            "wcM": 46
+                        }
+                    ],
+                    "reserveM": 25,
+                    "impairmentM": 0,
+                    "fade": {
+                        "years": 8,
+                        "initial": 0.16,
+                        "perpetual": 0.035,
+                        "required": 0.105,
+                        "roic": 0.28
+                    }
+                },
+                "ownerDcf": 36.66799
             }
         },
         {
@@ -282,17 +366,21 @@
             "prob": 0.5,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.2512,
+                "epsCagr": 0.196205992,
                 "epsCagrSigma": 0.09,
-                "nearTermCagr": -0.165,
-                "nearTermYears": 0.5,
-                "nearTermCagrSigma": 0.12
+                "interimEps": [
+                    0.52085322,
+                    0.743571,
+                    0.96911695,
+                    1.14540573
+                ]
             },
             "valuation": {
-                "exitPe": 16.79,
-                "exitPeSigma": 3.0
+                "exitPe": 12.303679,
+                "exitPeSigma": 3.0,
+                "exitCashPerShare": 5.74926725
             },
-            "notes": "Two existing programs expand before a third qualifies. 12.30x operating P/E (5y fade 8%->3.0% at 10.5% CoE, 20% ROIC) plus 4.49x FY31 excess accessible cash ($5.73/sh on 33.52M flat shares after $13.9M federal NOL/credit shield and SBC cash replacement).",
+            "notes": "Measured deployments with contactor reuse. Taxed operating EPS follows explicit annual costs. The 5-year fade and DCF use the same 20% incremental ROIC and 3% mature growth.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -324,7 +412,7 @@
                     {
                         "id": "cpo-fox",
                         "label": "Dedicated CPO FOX-XP",
-                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) + siteBuffer - shared - prior) * unitB",
+                        "formula": "cpo_orders(inputs) * unitB",
                         "inputs": {
                             "endsM": 14.0,
                             "integrated": 0.05,
@@ -342,13 +430,13 @@
                         },
                         "valueB": 0.0,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, 36 mm^2 die area with 3 mm edge exclusion, and ASP modeled in thesis §4.1.",
+                            "OpenLight, Dec 1 2026, up to nine slots. Workload, assumed 36 mm² die, yield, site buffer, shared capacity and pricing per thesis §4.1.",
                             "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and 300 mm sensitivity."
                         ]
                     },
                     {
                         "id": "sic",
-                        "label": "Sic",
+                        "label": "SiC",
                         "formula": "equivalents * unitB",
                         "inputs": {
                             "equivalents": 5.0,
@@ -375,12 +463,13 @@
                     {
                         "id": "cpo-waferpak",
                         "label": "CPO WaferPaks (initial and design sets)",
-                        "formula": "(newCells + designSets) * cardsPerCell * unitB",
+                        "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
                             "newCells": 0,
                             "designSets": 0,
                             "cardsPerCell": 9,
-                            "unitB": 0.0001
+                            "unitB": 0.0001,
+                            "paidDesignSets": 0
                         },
                         "valueB": 0.0,
                         "sources": [
@@ -402,9 +491,9 @@
                     }
                 ],
                 "derivedRevenueB": 0.242,
-                "netMargin": 0.1768033,
+                "netMargin": 0.176803306,
                 "sharesM": 33.52,
-                "derivedEps": 1.2764,
+                "derivedEps": 1.27644391,
                 "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
@@ -413,7 +502,65 @@
                     "aehr-second-ai-supplier",
                     "aehr-cpo-production"
                 ],
-                "asOf": "2026-12-26"
+                "asOf": "2026-12-26",
+                "burnIn": {
+                    "years": [
+                        {
+                            "grossMargin": 0.46,
+                            "cashOpexM": 29,
+                            "sbcM": 8,
+                            "daM": 3,
+                            "capexM": 5,
+                            "wcM": 24,
+                            "salesM": 135
+                        },
+                        {
+                            "grossMargin": 0.47,
+                            "cashOpexM": 33.5,
+                            "sbcM": 9,
+                            "daM": 3.5,
+                            "capexM": 6,
+                            "wcM": 13,
+                            "salesM": 165
+                        },
+                        {
+                            "grossMargin": 0.48,
+                            "cashOpexM": 38,
+                            "sbcM": 10,
+                            "daM": 4,
+                            "capexM": 7,
+                            "wcM": 12,
+                            "salesM": 194
+                        },
+                        {
+                            "grossMargin": 0.48,
+                            "cashOpexM": 41.5,
+                            "sbcM": 11,
+                            "daM": 4.5,
+                            "capexM": 8,
+                            "wcM": 10,
+                            "salesM": 220
+                        },
+                        {
+                            "grossMargin": 0.48,
+                            "cashOpexM": 45,
+                            "sbcM": 12,
+                            "daM": 5,
+                            "capexM": 9,
+                            "wcM": 9
+                        }
+                    ],
+                    "reserveM": 20,
+                    "impairmentM": 0,
+                    "fade": {
+                        "years": 5,
+                        "initial": 0.08,
+                        "perpetual": 0.03,
+                        "required": 0.105,
+                        "roic": 0.2
+                    }
+                },
+                "ownerDcf": 14.586076
             }
         },
         {
@@ -422,14 +569,21 @@
             "prob": 0.3,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.1856,
-                "epsCagrSigma": 0.09
+                "epsCagr": -0.496797923,
+                "epsCagrSigma": 0.09,
+                "interimEps": [
+                    -0.19325776,
+                    -0.49821002,
+                    -0.49821002,
+                    0.02592482
+                ]
             },
             "valuation": {
-                "exitPe": 13.68,
-                "exitPeSigma": 3.0
+                "exitPe": 8.695652,
+                "exitPeSigma": 3.0,
+                "exitCashPerShare": 0.66486258
             },
-            "notes": "Three-year $60M-sales downturn burns $13.7M/yr (self-funded from $104.9M cash, zero debt), recovering to $80M sales / 9.48% net margin ($0.226 EPS on 33.52M shares). 8.70x operating P/E (g=0%, 100% payout, 11.5% CoE) plus 4.98x FY31 accessible net cash ($1.13/sh after $20M operating and $15M obsolescence reserves).",
+            "notes": "Design loss after Q1. Replace awards with cash, cut cash OpEx from $28M to $24M in FY30, then hold maintenance capex equal to depreciation. Without the cost cut, use a loss recovery stress.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -461,7 +615,7 @@
                     {
                         "id": "cpo-fox",
                         "label": "Dedicated CPO FOX-XP",
-                        "formula": "max(0, ceil(endsM * 1000000 * integrated * screened * winRate * hours / (endsPerPic * goodPerWafer * slots * 8760 * utilization)) + siteBuffer - shared - prior) * unitB",
+                        "formula": "cpo_orders(inputs) * unitB",
                         "inputs": {
                             "endsM": 14.0,
                             "integrated": 0.0,
@@ -479,13 +633,13 @@
                         },
                         "valueB": 0.0,
                         "sources": [
-                            "Aehr and OpenLight, Dec 1 2026, production configuration. FY31 CPO share, 36 mm^2 die area with 3 mm edge exclusion, and ASP modeled in thesis §4.1.",
+                            "OpenLight, Dec 1 2026, up to nine slots. Workload, assumed 36 mm² die, yield, site buffer, shared capacity and pricing per thesis §4.1.",
                             "NVIDIA, Aug 26 2025, external laser source modules. See §4.1 for architecture mix and 300 mm sensitivity."
                         ]
                     },
                     {
                         "id": "sic",
-                        "label": "Sic",
+                        "label": "SiC",
                         "formula": "equivalents * unitB",
                         "inputs": {
                             "equivalents": 2.0,
@@ -512,12 +666,13 @@
                     {
                         "id": "cpo-waferpak",
                         "label": "CPO WaferPaks (initial and design sets)",
-                        "formula": "(newCells + designSets) * cardsPerCell * unitB",
+                        "formula": "(newCells + paidDesignSets) * cardsPerCell * unitB",
                         "inputs": {
                             "newCells": 0,
                             "designSets": 0,
                             "cardsPerCell": 9,
-                            "unitB": 0.0001
+                            "unitB": 0.0001,
+                            "paidDesignSets": 0
                         },
                         "valueB": 0.0,
                         "sources": [
@@ -539,9 +694,9 @@
                     }
                 ],
                 "derivedRevenueB": 0.08,
-                "netMargin": 0.0948,
+                "netMargin": 0.0108625,
                 "sharesM": 33.52,
-                "derivedEps": 0.2263,
+                "derivedEps": 0.02592482,
                 "horizonYears": 4.5,
                 "falsifiers": [
                     "aehr-fy27-margin",
@@ -550,29 +705,87 @@
                     "aehr-second-ai-supplier",
                     "aehr-cpo-production"
                 ],
-                "asOf": "2026-12-26"
+                "asOf": "2026-12-26",
+                "burnIn": {
+                    "years": [
+                        {
+                            "grossMargin": 0.33,
+                            "cashOpexM": 28,
+                            "sbcM": 6,
+                            "daM": 2.5,
+                            "capexM": 2.5,
+                            "wcM": 3,
+                            "salesM": 60
+                        },
+                        {
+                            "grossMargin": 0.33,
+                            "cashOpexM": 28,
+                            "sbcM": 6,
+                            "daM": 2.5,
+                            "capexM": 2.5,
+                            "wcM": 3,
+                            "salesM": 60
+                        },
+                        {
+                            "grossMargin": 0.33,
+                            "cashOpexM": 28,
+                            "sbcM": 6,
+                            "daM": 2.5,
+                            "capexM": 2.5,
+                            "wcM": 3,
+                            "salesM": 60
+                        },
+                        {
+                            "grossMargin": 0.42,
+                            "cashOpexM": 24,
+                            "sbcM": 6,
+                            "daM": 2.5,
+                            "capexM": 2.5,
+                            "wcM": 4,
+                            "salesM": 80
+                        },
+                        {
+                            "grossMargin": 0.42,
+                            "cashOpexM": 24,
+                            "sbcM": 6,
+                            "daM": 2.5,
+                            "capexM": 2.5,
+                            "wcM": 0
+                        }
+                    ],
+                    "reserveM": 20,
+                    "impairmentM": 15,
+                    "fade": {
+                        "years": 0,
+                        "initial": 0,
+                        "perpetual": 0,
+                        "required": 0.115,
+                        "roic": 0.2
+                    },
+                    "remainingOnly": true
+                }
             }
         }
     ],
     "derived": {
-        "expectedCagr": -0.1583,
-        "expectedMultiple": 0.4605,
+        "expectedCagr": -0.1676,
+        "expectedMultiple": 0.438,
         "fairValueRange": [
             11,
-            15
+            16
         ],
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
         },
         "fundamental": {
-            "fair": 17.59,
-            "cagr": -0.158271,
+            "fair": 16.73,
+            "cagr": -0.167611,
             "kelly": 0.0
         },
         "marketAdjusted": {
-            "fair": 17.59,
-            "cagr": -0.158271,
+            "fair": 16.73,
+            "cagr": -0.167611,
             "kelly": 0.0
         },
         "rateSensitivity": {
@@ -600,32 +813,32 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 18.35
+                    "fair": 17.45
                 },
                 {
                     "bp": -50,
-                    "fair": 17.96
+                    "fair": 17.08
                 },
                 {
                     "bp": -25,
-                    "fair": 17.77
+                    "fair": 16.9
                 },
                 {
                     "bp": 25,
-                    "fair": 17.4
+                    "fair": 16.55
                 },
                 {
                     "bp": 50,
-                    "fair": 17.22
+                    "fair": 16.38
                 },
                 {
                     "bp": 100,
-                    "fair": 16.86
+                    "fair": 16.04
                 }
             ],
             "ratesOnly": {
-                "fair": 17.59,
-                "cagr": -0.158271,
+                "fair": 16.73,
+                "cagr": -0.167611,
                 "kelly": 0.0
             },
             "auto": {
@@ -766,7 +979,7 @@
             "resolved": false,
             "outcome": null,
             "resolved_date": null,
-            "notes": "Resolve against FY2027 annual financial statements for the year ending June 25. Base models +$3.17M GAAP FCF including $3.71M federal NOL/credit cash tax shield."
+            "notes": "Resolve against reported operating cash flow less PP&E for the year ending June 25. Entry also requires positive owner FCF after stock compensation."
         },
         {
             "id": "aehr-fy27-attach",
@@ -791,122 +1004,122 @@
         },
         {
             "id": "checkpoint:AEHR:fy2027:base",
-            "claim": "FY2027 EPS >= 0.52 (base-path checkpoint)",
+            "claim": "FY2027 taxed operating EPS >= 0.52 (base-path checkpoint)",
             "target_date": "2027-09-30",
             "probability": 0.7,
             "resolved": false,
             "outcome": null,
             "modeled_value": 0.52,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2028:base",
-            "claim": "FY2028 EPS >= 0.74 (base-path checkpoint)",
+            "claim": "FY2028 taxed operating EPS >= 0.74 (base-path checkpoint)",
             "target_date": "2028-09-30",
             "probability": 0.7,
             "resolved": false,
             "outcome": null,
             "modeled_value": 0.74,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2029:base",
-            "claim": "FY2029 EPS >= 0.97 (base-path checkpoint)",
+            "claim": "FY2029 taxed operating EPS >= 0.97 (base-path checkpoint)",
             "target_date": "2029-09-30",
             "probability": 0.7,
             "resolved": false,
             "outcome": null,
             "modeled_value": 0.97,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2030:base",
-            "claim": "FY2030 EPS >= 1.15 (base-path checkpoint)",
+            "claim": "FY2030 taxed operating EPS >= 1.15 (base-path checkpoint)",
             "target_date": "2030-09-30",
             "probability": 0.7,
             "resolved": false,
             "outcome": null,
             "modeled_value": 1.15,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2031:base",
-            "claim": "FY2031 EPS >= 1.28 (base-path checkpoint)",
+            "claim": "FY2031 taxed operating EPS >= 1.28 (base-path checkpoint)",
             "target_date": "2031-09-30",
             "probability": 0.7,
             "resolved": false,
             "outcome": null,
             "modeled_value": 1.28,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with §4.1 Base operating table (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2027:bull",
-            "claim": "FY2027 EPS >= 0.68 (bull-path checkpoint)",
+            "claim": "FY2027 taxed operating EPS >= 0.68 (bull-path checkpoint)",
             "target_date": "2027-09-30",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 0.68,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2028:bull",
-            "claim": "FY2028 EPS >= 0.98 (bull-path checkpoint)",
+            "claim": "FY2028 taxed operating EPS >= 0.99 (bull-path checkpoint)",
             "target_date": "2028-09-30",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 0.98,
+            "modeled_value": 0.99,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2029:bull",
-            "claim": "FY2029 EPS >= 1.42 (bull-path checkpoint)",
+            "claim": "FY2029 taxed operating EPS >= 1.42 (bull-path checkpoint)",
             "target_date": "2029-09-30",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 1.42,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2030:bull",
-            "claim": "FY2030 EPS >= 2.04 (bull-path checkpoint)",
+            "claim": "FY2030 taxed operating EPS >= 2.05 (bull-path checkpoint)",
             "target_date": "2030-09-30",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 2.04,
+            "modeled_value": 2.05,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:AEHR:fy2031:bull",
-            "claim": "FY2031 EPS >= 2.94 (bull-path checkpoint)",
+            "claim": "FY2031 taxed operating EPS >= 2.94 (bull-path checkpoint)",
             "target_date": "2031-09-30",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 2.94,
             "unit": "USD/share",
-            "notes": "Aligned 2026-12-26 with Bull 4.5y ramp (33.52M flat shares, June FY).",
+            "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         }
     ],
@@ -1000,7 +1213,7 @@
             "action": "WATCH",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "Cash-inclusive 4.5-year rebuild ($0.57 taxed Q1 operating EPS, 33.52M flat shares with SBC cash replacement, $13.9M federal NOL/credit shield, excess FY31 net cash in exitPe, unified 10.5% fade multiples, filing-grounded cash-funded Bear downturn, and 36 mm^2 multi-site CPO allocation). At $50.70, fair value is $17.59 and 12% hurdle $14.02; Kelly remains zero.",
+            "situation": "Rebuilt annual taxed operating EPS, FY31 operating multiples and retained cash separately. The downturn replaces equity awards and requires cost reductions to recover. At $50.70, fair value is $16.73 and 12% hurdle $13.34. Keep zero exposure until owner cash flow, qualification and underwriting reviews support reassessment.",
             "alternatives_rejected": [
                 "Excluding opening $104.9M net cash and 5-year retained FCF while stripping interest income from EPS understates equity value.",
                 "Double-counting SBC via GAAP OpEx plus 2% dilution with zero cash credit understates per-share earnings.",

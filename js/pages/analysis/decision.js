@@ -275,7 +275,13 @@ function buildDerivedOutcome(
     }
 
     const rawTerminalEps = resolveScenarioTerminalEps(eps, growth, epsCagr, safeHorizon);
-    const cashCredit = computeCashCredit(netCashPerShare, cashHaircut);
+    const cashCredit =
+        'exitCashPerShare' in valuation
+            ? valuation.exitCashPerShare
+            : computeCashCredit(netCashPerShare, cashHaircut);
+    if (!isFiniteNumber(cashCredit)) {
+        return buildInvalidDerivedOutcome(base, epsCagr);
+    }
     const terminalEps =
         rawTerminalEps !== null ? rawTerminalEps / (1 + dilutionRate) ** safeHorizon : null;
     const terminalPrice = terminalEps !== null ? terminalEps * exitPe + cashCredit : null;
