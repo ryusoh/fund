@@ -9,6 +9,7 @@ import {
     getEffectiveVolatility,
 } from './decision.js';
 import { attachDecisionChartInteractions, renderDecisionChart } from './decisionChart.js';
+import { fetchBenchmarkQuotes as fetchMarketQuotes } from '../../services/dataService.js';
 import { fetchRealTimeData } from '../../transactions/realtimeData.js';
 import { isLocalhost } from '../../utils/host.js';
 import { readRateSnapshot, rateComparison } from '../../utils/valuationRates.js';
@@ -37,6 +38,7 @@ const state = {
     riskPolicy: null,
     portfolioTotalValue: 0,
     lastNowMs: null,
+    nextDeadline: 0,
 };
 
 const DATA_CACHE_BUST = Date.now().toString();
@@ -305,18 +307,35 @@ function unavailableHistory(symbol) {
     };
 }
 
-function resolvePriceSourceAndApplyLive(config, realTimeData) {
+// Portfolio prices can be static fallbacks and the portfolio date is a session label.
+// Only the worker's /quotes response pairs a live price with its own observation time.
+function priceObservations(config, realTimeData, live) {
+    if (!config.refresh) {
+        return {
+            marketUpdatedAt: config.market.marketDataUpdatedAt || null,
+            rtPrice: toFiniteNumber(realTimeData?.prices?.[config.symbol]),
+            asOf: realTimeData?.date,
+        };
+    }
+    const marketUpdatedAt = config.refresh.lastSuccess?.quote;
+    const ms = live?.marketTime * 1000;
+    const eligible = Date.parse(marketUpdatedAt) < ms && ms <= Date.now();
+    return {
+        marketUpdatedAt,
+        rtPrice: eligible ? toFiniteNumber(live.price) : null,
+        asOf: eligible ? new Date(ms).toISOString() : null,
+    };
+}
+
+function resolvePriceSourceAndApplyLive(config, realTimeData, live) {
     const prefs = config.model.preferences || {};
     const overrides = prefs.overrides || {};
     const hasPriceOverride = toFiniteNumber(overrides.price) !== null;
-    const sym = config.symbol;
-    const rtPrices = realTimeData && realTimeData.prices ? realTimeData.prices : {};
-    const rtPrice = toFiniteNumber(rtPrices[sym]);
-    const marketUpdatedAt = config.market.marketDataUpdatedAt || null;
+    const { marketUpdatedAt, rtPrice, asOf } = priceObservations(config, realTimeData, live);
 
     if (hasPriceOverride) {
         config.priceSource = 'override';
-        config.priceAsOf = config.meta.asOf || null;
+        config.priceAsOf = overrides.priceAsOf || config.meta.asOf || null;
         return;
     }
 
@@ -326,7 +345,7 @@ function resolvePriceSourceAndApplyLive(config, realTimeData) {
             typeof window !== 'undefined' && window.location ? window.location.hostname || '' : '';
         const local = typeof window === 'undefined' || isLocalhost(host);
         config.priceSource = local ? 'static_fund_data' : 'realtime_feed';
-        config.priceAsOf = realTimeData.date || marketUpdatedAt;
+        config.priceAsOf = asOf || marketUpdatedAt;
         return;
     }
 
@@ -389,12 +408,9 @@ async function buildConfigs() {
         fetchJson('../data/analysis/risk_policy.json').catch(() => null),
         fetchRealTimeData().catch(() => null),
     ]);
-    const nowMs = Date.now();
-    state.lastNowMs = nowMs;
-    state.eventFlags = eventFlags;
-    state.riskPolicy = riskPolicy;
 
     const entries = Array.isArray(analysisIndex?.tickers) ? analysisIndex.tickers : [];
+    const liveQuotes = fetchMarketQuotes(entries.map((entry) => entry.symbol)).catch(() => null);
     const loaded = await Promise.all(
         entries.map(async (entry) => {
             try {
@@ -417,7 +433,11 @@ async function buildConfigs() {
                 if (forecast !== undefined) {
                     config.eventForecast = forecast;
                 }
-                resolvePriceSourceAndApplyLive(config, realTimeData);
+                resolvePriceSourceAndApplyLive(
+                    config,
+                    realTimeData,
+                    (await liveQuotes)?.[config.symbol]
+                );
                 config.marketValue =
                     (Number(config.position?.shares) || 0) * getEffectivePrice(config);
                 return config;
@@ -435,20 +455,52 @@ async function buildConfigs() {
         rtBalance !== null && rtBalance > 0 ? rtBalance : fallbackTotalValue;
 
     const compWeightMap = buildCompositionWeightMap(realTimeData);
-    const flagsBySymbol = groupFlagsBySymbol(eventFlags);
-
     validConfigs.forEach((cfg) => {
         cfg.weight = resolveNormalizedWeight(cfg, realTimeData, compWeightMap, fallbackTotalValue);
+    });
+    state.configs = validConfigs;
+    state.eventFlags = eventFlags;
+    state.riskPolicy = riskPolicy;
+    state.nextDeadline = 0;
+    revalidateDecisions();
+}
+
+// Reprice the loaded universe together when an input expires, including after a suspended tab resumes.
+function revalidateDecisions() {
+    const nowMs = Date.now();
+    if (state.lastNowMs <= nowMs && nowMs < state.nextDeadline) {
+        return;
+    }
+    const flags = groupFlagsBySymbol(state.eventFlags);
+    state.lastNowMs = nowMs;
+    state.nextDeadline = Infinity;
+    for (const cfg of state.configs) {
         cfg.metrics = computeMetrics(cfg);
         cfg.decision = evaluateTickerDecision(cfg, cfg.metrics, {
             currentWeight: cfg.weight,
-            eventFlags: flagsBySymbol.get(cfg.symbol) || [],
-            flagsGeneratedAt: eventFlags?.generatedAt || null,
+            eventFlags: flags.get(cfg.symbol) || [],
+            flagsGeneratedAt: state.eventFlags?.generatedAt || null,
             nowMs,
         });
-    });
+        if (cfg.refresh) {
+            const { observedAt, sizingUntil, valuationUntil } = cfg.refresh;
+            for (const stamp of [observedAt, sizingUntil, valuationUntil]) {
+                const deadline = Date.parse(stamp);
+                if (deadline > nowMs) {
+                    state.nextDeadline = Math.min(state.nextDeadline, deadline);
+                }
+            }
+        }
+    }
+}
 
-    state.configs = validConfigs;
+function showRateComparison(config) {
+    return (
+        config.derived?.rateSensitivity &&
+        !config.decision.gate1Broken &&
+        !config.metrics?.eventHold &&
+        (!config.refresh || Number.isFinite(config.metrics?.scaledKelly))
+    );
 }
 
 function buildPaneDom(rootEl) {
@@ -571,6 +623,7 @@ function formatBoardVerdict(decision) {
 }
 
 function renderDecisionBoard() {
+    revalidateDecisions();
     const board = buildBoardSnapshot(
         state.configs.map((cfg) => ({ symbol: cfg.symbol, config: cfg, decision: cfg.decision })),
         {
@@ -607,11 +660,7 @@ function renderDecisionBoard() {
             verdictCell.title = decision.verdictDisplay;
         }
         const sparkCell = makeEl('span', 'board-cell board-val-cell');
-        if (
-            !config.metrics?.eventHold &&
-            config.derived?.rateSensitivity &&
-            !decision.gate1Broken
-        ) {
+        if (showRateComparison(config)) {
             sparkCell.title = rateComparison(readRateSnapshot(config.derived));
         }
         sparkCell.appendChild(createValuationSpark(decision, config.metrics?.price));
@@ -646,6 +695,7 @@ function renderDecisionBoard() {
 }
 
 function currentChartPayload() {
+    revalidateDecisions();
     const config = state.configs.find((c) => c.symbol === state.activeSymbol);
     if (!config) {
         return null;
@@ -692,6 +742,7 @@ function renderDecisionLegend(legendEl, colors) {
 }
 
 function renderTickerDecision(config, snapshot) {
+    revalidateDecisions();
     if (!config) {
         return;
     }
@@ -782,6 +833,7 @@ export function showDecisionBoard() {
 }
 
 function buildConfigSnapshot(config) {
+    revalidateDecisions();
     const delta = config.decision?.weightDelta;
     const deltaUsd =
         !config.decision?.kellyUnavailable &&
@@ -797,11 +849,7 @@ function buildConfigSnapshot(config) {
         deltaUsdFormatted,
         formatPrice: formatSnapshotPrice,
     });
-    if (
-        !config.metrics?.eventHold &&
-        config.derived?.rateSensitivity &&
-        !config.decision.gate1Broken
-    ) {
+    if (showRateComparison(config)) {
         snapshot.text += '\n' + rateComparison(readRateSnapshot(config.derived));
     }
     return snapshot;
@@ -859,6 +907,7 @@ export function getValuationSymbols() {
 }
 
 export function getActiveAnalysisConfig() {
+    revalidateDecisions();
     if (state.activeSection === 'board') {
         return null;
     }

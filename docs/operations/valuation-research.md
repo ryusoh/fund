@@ -1028,3 +1028,43 @@ Call `distribution(tree, plans, config, price)` for unsized diagnostics. Each an
 Call `reviewed(tree, runs, config)` with a mapping of run names to private archive paths. Review the branch evidence and conditional weights independently. Supply a fourth argument with reviewer name, digest, verdict and reason. Changing the tree or a branch digest requires fresh review. Any unresolved branch holds back the joint Kelly calculation. A total-loss event requires specialist review.
 
 To build prospective history, call `record_quarter(directory, run, observation)` with the original forecast archive directory and the quarterly control fields above on a common closing date. Use a separate private directory per issuer and branch. The first observation for each quarter is exclusive. Load those rows in order into the existing validation history. Never fill missing vintages from the current forecast.
+
+## Scheduled valuation refresh
+
+The [analysis workflow](../../.github/workflows/analysis-sync.yml) scans filings,
+runs `sync_configs --auto --guarded` over holdings and the watchlist, verifies
+theses and schemas, rebuilds alerts and rechecks their inputs before pushing.
+The job summary lists review dates and exceptions. Look up `INPUT_REVIEW` in
+the monitor issue and `refresh.manualReview` in each ticker for the underlying
+fields. The thesis owner reviews assumptions and the portfolio owner reviews
+exposure limits and hurdle rates. A separate weekday watchdog checks publication.
+
+A refresh records retrieval time, last successful observations and distinct
+valuation and sizing deadlines in UTC. A US quote expires at 5 pm New York time
+on the next trading day. A missed feed can suppress an output sooner. Historical
+snapshots remain in Git. A missing volatility series or filing scan stops sizing.
+An expired thesis, unreconciled earnings release or new periodic report stops
+valuation. Verify the report, record its exact URL and review date in
+`reviewed_filings`, and reconcile the decision journal and any EPS override
+after earnings or a split. Price, volatility and EPS overrides need corresponding
+`AsOf` dates and have maximum ages of 1, 7 and 120 days. A belief older than
+30 days gets a review reminder. The sync never advances a human review date.
+
+The authored case stays available for comparison. The separate automatic case
+uses capped changes from at least two independent, consistent evidence groups.
+It can update growth, exit multiples and their uncertainty. A fiscal growth
+anchor needs a dated `overrides.baseEnd`, explicit `epsBasis`, and a reviewed
+`model.preferences.consensusAnchor` with matching `basis`, USD `currency`,
+`source`, `reviewed` date and vendor-confirmed `fiscalEnd`. The horizon must
+agree, with at least five analysts, dispersion at most 30% and a change no
+larger than five percentage points. Unmapped FY labels remain comparisons.
+
+Inspect `refresh.drivers` for rebuilt revenue and EPS, and `refresh.estimates`
+for guidance-independent growth, historical multiples, annual margins,
+issuance and alternative valuations where available. Reported multiples
+require reported earnings. An ex-cash comparison provides no automatic cash
+credit. Segment separation, nonrecurring items, event branch weights and
+policy limits need documented judgment. The event model supersedes generic
+scenarios during a hold. Preserve registered predictions and use a new ID
+for a changed forecast. Record the public outcome date separately from the
+date of resolution. Automatic registration only covers open future claims.

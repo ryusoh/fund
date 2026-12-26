@@ -21,6 +21,7 @@ except Exception as e:
     yf = None
 
 from scripts.analysis import burn_in, rate_sensitivity
+from scripts.analysis import valuation_freshness as freshness
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
 from scripts.analysis.insider_activity import fetch_insider_activity
 from scripts.analysis.kelly_math import (
@@ -226,7 +227,7 @@ def convert_financial_currency(
         fx_rates: FX rates with USD as base (e.g., {'CNY': 7.2, 'USD': 1.0})
 
     Returns:
-        Converted value or original value if conversion not possible
+        Converted value or None if the currency pair is unavailable
 
     Note:
         fx_rates are quoted as USD/base, so CNY=7.2 means 1 USD = 7.2 CNY
@@ -253,7 +254,7 @@ def convert_financial_currency(
         if rate and rate > 0:
             return value * rate
 
-    return value
+    return None
 
 
 def normalize_benchmark(value: Any) -> Dict[str, Any]:
@@ -330,7 +331,7 @@ def _convert_consensus_amount(
     converted = convert_financial_currency(value, src, dst, fx_rates_cache["rates"])
     if isinstance(converted, (int, float)) and math.isfinite(float(converted)):
         return maybe_round(float(converted))  # type: ignore[no-any-return]
-    return maybe_round(value)  # type: ignore[no-any-return]
+    return None
 
 
 def _validated_period(row: dict[str, Any]) -> dict[str, Any]:
@@ -386,6 +387,9 @@ def _build_consensus_period(
     eps_high = _convert_consensus_amount(
         _to_finite_opt(earn.get("high")), earn_curr, trading_currency, fx_rates_cache
     )
+    fiscal_end = _parse_iso_date(str(earn.get("endDate", "")))
+    if fiscal_end:
+        out["fiscalEnd"] = str(fiscal_end)
     if eps_avg is not None:
         out["epsAvg"] = eps_avg
     if eps_low is not None:
@@ -560,6 +564,10 @@ def fetch_market_metadata(
     ):
         result_metadata['marketDataUpdatedAt'] = datetime.now(timezone.utc).isoformat()
 
+    if info.get("regularMarketTime"):
+        result_metadata["quoteEpoch"] = info["regularMarketTime"]
+    if info.get("lastSplitDate"):
+        result_metadata["splitEpoch"] = info["lastSplitDate"]
     earnings_day = _next_earnings_date(info)
     if earnings_day:
         result_metadata["nextEarningsDate"] = earnings_day
@@ -579,10 +587,22 @@ def fetch_market_metadata(
         try:
             history = ticker.history(period='1y', interval='1d', auto_adjust=True)
             closes = history['Close'].pct_change(fill_method=None).dropna()
-            if not closes.empty:
-                result_metadata['volatility'] = float(
-                    closes.std() * (252**0.5)
-                )  # Assigned to new variable
+            if len(closes) > 1:
+                result_metadata["volatilityThrough"] = str(closes.index[-1].date())
+                if (
+                    "dividendYield" not in result_metadata
+                    and freshness.recent(
+                        result_metadata["volatilityThrough"], datetime.now(timezone.utc).date(), 7
+                    )
+                    and len(closes) >= 245
+                    and "Dividends" in history
+                    and (history["Dividends"] == 0).all()
+                ):
+                    result_metadata["dividendYield"] = 0.0
+                result_metadata["volatilitySamples"] = len(closes)
+                result_metadata["volatility"], result_metadata["volatilityMethod"] = (
+                    freshness.volatility(closes.tolist())
+                )
         except Exception as e:
             logging.warning(f"Failed to calculate volatility for {ticker}: {e}")
 
@@ -610,6 +630,7 @@ def fetch_market_metadata(
             market_cap = result_metadata.get('marketCap')
             total_cash = info.get('totalCash')
             total_debt = info.get('totalDebt')
+            result_metadata.pop("enterpriseValue", None)
             if market_cap is not None:
                 cash_usd = convert_financial_currency(
                     total_cash, local_currency, trading_currency, fx_rates
@@ -617,9 +638,8 @@ def fetch_market_metadata(
                 debt_usd = convert_financial_currency(
                     total_debt, local_currency, trading_currency, fx_rates
                 )
-                cash_usd_val = cash_usd if isinstance(cash_usd, (int, float)) else 0.0
-                debt_usd_val = debt_usd if isinstance(debt_usd, (int, float)) else 0.0
-                result_metadata['enterpriseValue'] = market_cap + debt_usd_val - cash_usd_val
+                if _is_finite_number(cash_usd) and _is_finite_number(debt_usd):
+                    result_metadata["enterpriseValue"] = market_cap + debt_usd - cash_usd
 
     trading_curr_str = str(result_metadata.get('currency') or 'USD').strip().upper()
     consensus_payload = _extract_yfinance_consensus(
@@ -628,6 +648,16 @@ def fetch_market_metadata(
         fallback_currency=CURRENCY_CONVERSION_TICKERS.get(symbol_upper),
         info=info if isinstance(info, dict) else None,
     )
+    reporting = info.get("financialCurrency")
+    if symbol_upper == "TSM" or (
+        reporting
+        and reporting != trading_curr_str
+        and symbol_upper not in CURRENCY_CONVERSION_TICKERS
+    ):
+        for key in ("enterpriseValue", "ebitda"):
+            result_metadata.pop(key, None)
+        for period in ("fy0", "fy1"):
+            consensus_payload.get(period, {}).pop("revAvg", None)
     if consensus_payload:
         result_metadata['consensus'] = consensus_payload
 
@@ -645,12 +675,16 @@ def _normalize_belief_state(belief_state: dict[str, Any]) -> dict[str, Any]:
         'thesis_intact_probability',
     }
     normalized: dict[str, Any] = {
-        'probability': float(belief_state.get('probability', 0.5) or 0.5),
-        'confidence': float(belief_state.get('confidence', 0.5) or 0.5),
+        'probability': float(
+            belief_state['probability'] if belief_state.get('probability') is not None else 0.5
+        ),
+        'confidence': float(
+            belief_state['confidence'] if belief_state.get('confidence') is not None else 0.5
+        ),
         'evidence_for': list(belief_state.get('evidence_for', [])),
         'evidence_against': list(belief_state.get('evidence_against', [])),
         'open_questions': list(belief_state.get('open_questions', [])),
-        'as_of': str(belief_state.get('as_of', datetime.now(timezone.utc).isoformat())),
+        **({"as_of": belief_state["as_of"]} if "as_of" in belief_state else {}),
     }
     if (
         'thesis_intact_probability' in belief_state
@@ -710,7 +744,11 @@ def ensure_structure(symbol: str, config: dict) -> dict:
             overrides.setdefault(field, legacy_manual[field])
     norm_overrides: dict[str, Any] = {}
     for key, value in overrides.items():
-        if key in ('epsAsOf', 'epsBasis') and isinstance(value, str) and value.strip():
+        if (
+            key in ('epsAsOf', 'epsBasis', 'priceAsOf', 'volatilityAsOf', 'baseEnd')
+            and isinstance(value, str)
+            and value.strip()
+        ):
             norm_overrides[key] = value.strip()
         elif key == 'epsBridge' and isinstance(value, list):
             norm_overrides[key] = value
@@ -849,6 +887,7 @@ def ensure_structure(symbol: str, config: dict) -> dict:
         notes = scenario.get('notes')
 
         growth_entry: dict[str, Any] = {
+            **(growth_raw if isinstance(growth_raw, dict) else {}),
             'epsCagr': eps_cagr,
             'epsCagrSigma': eps_cagr_sigma,
         }
@@ -862,12 +901,14 @@ def ensure_structure(symbol: str, config: dict) -> dict:
                 growth_entry['interimEps'] = growth_raw['interimEps']
 
         entry: dict[str, Any] = {
+            **scenario,
             'id': scenario_id,
             'name': name,
             'prob': prob,
             'macroState': scenario.get('macroState'),
             'growth': growth_entry,
             'valuation': {
+                **(valuation_raw if isinstance(valuation_raw, dict) else {}),
                 'exitPe': exit_pe,
                 'exitPeSigma': exit_pe_sigma,
             },
@@ -889,15 +930,11 @@ def ensure_structure(symbol: str, config: dict) -> dict:
     else:
         kelly = {'fullKelly': kelly.get('fullKelly'), 'scaledKelly': kelly.get('scaledKelly')}
     config['derived'] = {
+        **derived,
         'expectedCagr': derived.get('expectedCagr'),
         'expectedMultiple': derived.get('expectedMultiple'),
         'fairValueRange': derived.get('fairValueRange'),
         'kelly': kelly,
-        **{
-            key: derived[key]
-            for key in ('fundamental', 'marketAdjusted', 'rateSensitivity')
-            if key in derived
-        },
     }
 
     if 'industry_thesis' in config and config['industry_thesis'] is not None:
@@ -1054,7 +1091,12 @@ def recompute_derived(config: dict) -> bool:
     if not isinstance(derived, dict):
         derived = {}
     changed = burn_in.rebuild(config)
-    metrics = _compute_scenario_metrics(config)
+    metrics = (
+        _compute_scenario_metrics(config)
+        if freshness.permitted(config, "valuation")
+        and not config.get("refresh", {}).get("eventHold")
+        else None
+    )
     if metrics is None:
         expected_multiple = None
         expected_cagr = None
@@ -1090,7 +1132,7 @@ def recompute_derived(config: dict) -> bool:
 
     full_kelly = None
     scaled_kelly = None
-    if scenario_returns is not None:
+    if scenario_returns is not None and freshness.permitted(config, "sizing"):
         resid_sigma = compute_residual_volatility(sigma, scenario_returns)
         solved = solve_gh7_kelly(scenario_returns, resid_sigma, risk_free_rate)
         if solved is not None and _is_finite_number(kelly_scale) and kelly_scale >= 0:
@@ -1500,7 +1542,12 @@ def build_valuation_history(
                 by_date = {k: v for k, v in by_date.items() if not start <= k <= end}
         by_date = {**_extract_git_valuation_history(symbol), **by_date}
     if isinstance(current_config, dict):
-        bands = compute_iso_cagr_bands_from_config(current_config, symbol=symbol)
+        bands = (
+            compute_iso_cagr_bands_from_config(current_config, symbol=symbol)
+            if freshness.permitted(current_config, "valuation")
+            and not current_config.get("refresh", {}).get("eventHold")
+            else None
+        )
         if bands is not None:
             as_of = _parse_iso_date((current_config.get("meta") or {}).get("asOf"))
             day_str = (as_of or datetime.now(timezone.utc).date()).isoformat()
@@ -1700,6 +1747,11 @@ def main() -> None:
         action="store_true",
         help="Refresh rates on existing snapshots without refreshing market data or history",
     )
+    parser.add_argument(
+        "--guarded",
+        action="store_true",
+        help="Track source clocks and enforce per-output freshness",
+    )
     parser.add_argument("--rates-csv", type=Path, help="Official Treasury CSV in percent units")
     parser.add_argument("--rate-summary", type=Path, help="Append a Markdown rate report")
     parser.add_argument(
@@ -1783,15 +1835,42 @@ def main() -> None:
             }
             save_json(config_path, default_config)
 
-        config = ensure_structure(symbol, load_json(config_path))
+        raw_config = load_json(config_path)
+        prior_keys = (
+            set(raw_config.get("model", {}).get("preferences", {}).get("overrides") or {})
+            if args.guarded or "refresh" in raw_config
+            else set()
+        )
+        config = ensure_structure(symbol, raw_config)
+        if prior_keys - set(config["model"]["preferences"]["overrides"]):
+            raise ValueError(
+                f"{symbol} has unsupported override metadata. Register the field before sync."
+            )
         preferences = config['model']['preferences']
         overrides = preferences.get('overrides', {})
         market = config['market']
         changed = False
 
+        previous_earnings = market.get("nextEarningsDate")
         price_override = overrides.get('price')
         price = fund_prices.get(symbol)
-        market_metadata = fetch_market_metadata(symbol)
+        guarded = args.guarded or "refresh" in config
+        try:
+            market_metadata = fetch_market_metadata(symbol)
+        except Exception:
+            logging.exception("Market refresh failed for %s", symbol)
+            market_metadata = {}
+        if (
+            guarded
+            and symbol in CURRENCY_CONVERSION_TICKERS
+            and not freshness.recent(
+                load_json(FX_FILE).get("last_updated") if FX_FILE.exists() else None,
+                datetime.now(timezone.utc).date(),
+                3,
+            )
+        ):
+            for field in ("enterpriseValue", "ebitda", "consensus"):
+                market_metadata.pop(field, None)
 
         if price_override not in (None, 0):
             manual_price = maybe_round(float(price_override))
@@ -1811,6 +1890,14 @@ def main() -> None:
         ):
             market["consensus"].setdefault("asOf", market.get("marketDataUpdatedAt"))
         for key, value in market_metadata.items():
+            if key in (
+                "splitEpoch",
+                "quoteEpoch",
+                "volatilityThrough",
+                "volatilitySamples",
+                "volatilityMethod",
+            ):
+                continue
             if value in (None, 'None'):
                 continue
             normalized = maybe_round(value)
@@ -1862,7 +1949,16 @@ def main() -> None:
                 market['evToEbitda'] = ratio
                 changed = True
 
-        shares_value = holdings.get(symbol, {}).get('shares')
+        if guarded:
+            freshness.record(
+                config,
+                market_metadata,
+                set(MARKET_FIELD_MAP) | {"consensus", "fiftyTwoWeekHigh", "fiftyTwoWeekLow"},
+                datetime.now(timezone.utc),
+                previous_earnings,
+            )
+            changed = True
+        shares_value = holdings.get(symbol, {}).get('shares') if symbol in holdings else 0
         if shares_value is not None:
             try:
                 shares = float(shares_value)
@@ -1885,6 +1981,10 @@ def main() -> None:
             market["insiderActivity"] = insider_summary
             changed = True
 
+        if guarded:
+            from scripts.analysis.valuation_refresh import prepare
+
+            prepare(config, ANALYSIS_DIR, datetime.now(timezone.utc).date())
         if recompute_derived(config):
             changed = True
 
@@ -1913,9 +2013,21 @@ def main() -> None:
         ):
             # An offline run must not preserve ordinary-share multiples or cash flows.
             xbrl_bundle = {"pitEps": [], "fcfPerShare": None, "sbcAdjustedFcfPerShare": None}
+        if guarded:
+            market.pop("fundamentalStability", None)
         if _apply_xbrl_fundamentals(market, history_payload.get("prices") or [], xbrl_bundle):
             changed = True
 
+        if guarded:
+            freshness.filings(
+                config,
+                xbrl_bundle if xbrl_eps else None,
+                insider_summary,
+                datetime.now(timezone.utc).date(),
+            )
+            from scripts.analysis.valuation_refresh import estimate
+
+            estimate(config, history_payload, (xbrl_bundle or {}).get("firstFilings"))
         if changed:
             config['meta']['asOf'] = datetime.now(timezone.utc).isoformat()
         if _sync_rates(config, report, args.auto) or changed:
@@ -1945,6 +2057,11 @@ def main() -> None:
         ]
     }
     save_json(INDEX_FILE, index_payload)
+    if args.rate_summary and args.guarded and not scoped:
+        from scripts.analysis.valuation_refresh import review_summary
+
+        with args.rate_summary.open("a", encoding="utf-8") as output:
+            print(review_summary(ANALYSIS_DIR), file=output)
 
 
 if __name__ == "__main__":

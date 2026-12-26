@@ -203,11 +203,15 @@ def build_freshness_rows(
         scr = _load_json_dict(scr_path)
         candidates.append(("Screener", _parse_iso_date(scr.get("generatedAt"))))
 
+    sources = {k for k, _ in candidates}
+    candidates.extend(
+        (k, None) for k in ("TWRR", "Forex", "Analysis", "Screener") if k not in sources
+    )
     rows: list[dict[str, Any]] = []
     for source, dt in candidates:
         sla = int(sla_map.get(source, 5))
         age_days = (as_of - dt).days if dt is not None else None
-        is_stale = age_days is not None and age_days > sla
+        is_stale = age_days is None or not 0 <= age_days <= sla
         rows.append(
             {
                 "source": source,

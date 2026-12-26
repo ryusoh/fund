@@ -32,6 +32,7 @@ from scripts.analysis.kelly_math import (
 )
 from scripts.analysis.kelly_math import is_finite_number as _is_finite_number
 from scripts.analysis.valuation_consensus import eps_issue
+from scripts.analysis.valuation_freshness import permitted
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DATA_DIR = ROOT / "data" / "analysis"
@@ -150,7 +151,12 @@ def _resolve_effective_price(
         return override_price, "override"
 
     symbol = str(config.get("symbol") or "").upper()
-    live_price = None if snapshot_only else _to_positive_finite(fund_prices.get(symbol))
+    # The bare fund price map has no observation time to compare to the session.
+    live_price = (
+        None
+        if snapshot_only or "refresh" in config
+        else _to_positive_finite(fund_prices.get(symbol))
+    )
     if live_price is not None:
         return live_price, "static_fund_data"
 
@@ -279,7 +285,9 @@ def _extract_model_inputs(config: dict[str, Any], price: float | None) -> dict[s
         "kellyScale": _finite_or(prefs.get("kellyScale"), 0.5),
         "maxDrawdown": _finite_or(prefs.get("maxDrawdown"), DEFAULT_MAX_DRAWDOWN),
         "drawdownTolerance": _finite_or(prefs.get("drawdownTolerance"), DEFAULT_DRAWDOWN_TOLERANCE),
-        "volatility": _resolve_volatility(overrides, risk, market),
+        "volatility": (
+            _resolve_volatility(overrides, risk, market) if permitted(config, "sizing") else None
+        ),
         "divRate": _resolve_dividend_rate(market),
         "maxWeight": w_max,
         "deadband": max(0.005, 0.10 * w_max),
@@ -1120,6 +1128,12 @@ def evaluate_scenario_consensus_gap(
     h = float(
         horizon if horizon is not None else (_to_positive_finite(prefs.get("horizon")) or 5.0)
     )
+    if "refresh" in config and (
+        config["refresh"].get("matchedGrowth") is None
+        or base_growth.get("nearTermYears") != 2
+        or not permitted(config, "valuation")
+    ):
+        return {"status": "SKIP", "detail": "No verified two-year consensus anchor", "flag": None}
     y2_eps = resolve_scenario_eps_at_time(eff_eps, base_growth, 2.0, h)
     term_eps = resolve_scenario_eps_at_time(eff_eps, base_growth, h, h)
     if y2_eps is None or term_eps is None:
@@ -1771,7 +1785,13 @@ def analyze_ticker_gap(
     price_inversions: list[dict[str, Any]] = []
     horizon_sensitivity: list[dict[str, Any]] = []
     prior_sensitivity: dict[str, Any] | None = None
-    if not gate1_broken and price is not None and inputs["eps"] is not None:
+    if (
+        permitted(config, "valuation")
+        and not config.get("refresh", {}).get("eventHold")
+        and not gate1_broken
+        and price is not None
+        and inputs["eps"] is not None
+    ):
         outcomes = _build_scenario_outcomes(
             config,
             float(inputs["eps"]),

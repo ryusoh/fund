@@ -1176,3 +1176,22 @@ it('prices dated exit cash separately from operating EPS and replaces the market
     expect(outcome(2, 0).terminalPrice).toBe(24);
     expect(outcome(2, NaN).terminalPrice).toBeNull();
 });
+
+test('independent refresh deadlines suspend sizing before valuation', () => {
+    const refresh = {
+        observedAt: '2026-11-20T12:00:00Z',
+        sizingUntil: '2026-11-20T18:00:00Z',
+        valuationUntil: '2026-11-21T18:00:00Z',
+    };
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(SNAPSHOT_NOW_MS);
+    try {
+        const cfg = { ...SNAPSHOT_BASE_CONFIGS.GOOG, refresh };
+        expect(computeMetrics(cfg).expectedCagr).toEqual(expect.any(Number));
+        expect(computeMetrics(cfg).scaledKelly).toBeNull();
+        clock.mockReturnValue(Date.parse(refresh.valuationUntil));
+        expect(computeMetrics(cfg).expectedCagr).toBeNull();
+        expect(computeMetrics(cfg).scaledKelly).toBeNull();
+    } finally {
+        clock.mockRestore();
+    }
+});

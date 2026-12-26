@@ -245,23 +245,30 @@ def update_growth(config: Row, cases: Row, path: Path, today: date, auto: Row) -
     blocked = {(r["scenarioId"], r["parameter"]) for r in conflicts}
     for key, result in posteriors.items():
         sid, field = key
-        if field not in ("nearTermCagr", "epsCagr") or sid not in cases:
+        if field not in ("nearTermCagr", "epsCagr", "exitPe") or sid not in cases:
             continue
-        growth = cases[sid]["growth"]
+        growth = cases[sid]["valuation" if field == "exitPe" else "growth"]
         prior = growth.get(field)
         if not number(prior) or key in blocked or result["acceptedGroupCount"] < 2:
             continue
         candidate = result["posterior"]["mean"]
-        limit = 0.05 if field == "nearTermCagr" else 0.02
+        limit = {"nearTermCagr": 0.05, "epsCagr": 0.02, "exitPe": 1.0}[field]
+        if not number(candidate) or (field == "exitPe" and candidate <= 0):
+            continue
         change = candidate - prior
         if abs(change) >= limit:
-            auto["alerts"][f"{sid}.{field}"] = f"{sid} {field} {candidate:.1%} vs {prior:.1%}"
+            auto["alerts"][f"{sid}.{field}"] = f"{sid} {field} {candidate:.3g} vs {prior:.3g}"
         growth[field] = round(prior + max(-limit, min(limit, change)), 8)
-        auto.setdefault("growth", {})[f"{sid}.{field}"] = dict(
-            prior=prior,
-            estimate=candidate,
-            applied=growth[field],
-            groups=result["acceptedGroupCount"],
+        sigma = result["posterior"].get("sigma")
+        if number(sigma) and sigma > 0 and abs(change) <= limit:
+            growth[field + "Sigma"] = sigma
+        auto.setdefault("valuation" if field == "exitPe" else "growth", {})[f"{sid}.{field}"] = (
+            dict(
+                prior=prior,
+                estimate=candidate,
+                applied=growth[field],
+                groups=result["acceptedGroupCount"],
+            )
         )
     if blocked:
         auto["alerts"]["evidence"] = "Conflicting parameter observations excluded"
@@ -269,7 +276,16 @@ def update_growth(config: Row, cases: Row, path: Path, today: date, auto: Row) -
         "base.nearTermCagr" not in auto.get("growth", {})
         and ("base", "nearTermCagr") not in blocked
     ):
-        consensus_growth(config["market"], cases["base"]["growth"], auto)
+        if "refresh" in config:
+            street = config["refresh"].get("matchedGrowth")
+            if street is not None:
+                growth = cases["base"]["growth"]
+                growth["nearTermCagr"] = street
+                auto["consensus"] = {"status": "matched fiscal anchor", "applied": street}
+            else:
+                auto["alerts"]["basis"] = "Review consensus fiscal period and EPS basis"
+        else:
+            consensus_growth(config["market"], cases["base"]["growth"], auto)
 
 
 def update_probabilities(config: Row, cases: Row, path: Path, today: date, auto: Row) -> None:

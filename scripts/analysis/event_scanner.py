@@ -2,7 +2,7 @@
 
 Flags thesis-relevant events on the tracked universe (data/analysis/*.json):
 
-1. EDGAR leg — filings in {8-K, 10-Q, 10-K, 20-F, 6-K, S-1, 424B4} filed within a rolling
+1. EDGAR leg — filings in {8-K, 10-Q, 10-K, 20-F, 40-F, 6-K, S-1, 424B4} filed within a rolling
    lookback window (stateless; the weekly cadence overlaps safely).
 2. Review-date leg — the latest decision_journal entry's review_date, flagged
    when past or within N days.
@@ -32,7 +32,7 @@ from scripts.filings.fins.downloaders.sec_downloader import SecDownloader
 
 DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "analysis"
 
-WATCH_FORMS = ("8-K", "10-Q", "10-K", "20-F", "6-K", "S-1", "424B4")
+WATCH_FORMS = ("8-K", "10-Q", "10-K", "20-F", "40-F", "6-K", "S-1", "424B4")
 SKIP_FILES = NON_TICKER_ANALYSIS_FILES
 DEFAULT_LOOKBACK_DAYS = 14
 REVIEW_WARN_DAYS = 14

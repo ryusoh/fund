@@ -826,6 +826,11 @@ def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> di
         logging.warning("No reliable USD earnings per ADS for %s.", sym)
         pit_eps = []
     annuals = extract_annual_fundamentals(companyfacts, symbol=sym, split_events=splits)
+    from scripts.analysis.valuation_drivers import statements
+
+    annuals["firstFilings"] = (
+        statements(companyfacts, date.today(), splits) if sym not in ADS_RATIOS else []
+    )
     return {
         "symbol": sym,
         "pitEps": pit_eps,
