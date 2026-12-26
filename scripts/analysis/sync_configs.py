@@ -86,6 +86,7 @@ MARKET_EXTRA_KEYS = [
     "fiftyTwoWeekHigh",
     "fiftyTwoWeekLow",
     "marketDataUpdatedAt",
+    "enterpriseFx",
     "evToEbitda",
     "nextEarningsDate",
     "consensusEpsCagr2y",
@@ -516,6 +517,65 @@ def _next_earnings_date(info: dict[str, Any]) -> str | None:
     return None
 
 
+def _twd_per_usd(session: date) -> float | None:
+    """Require a unique close from the same session as the USD quote."""
+    try:
+        fx = yf.Ticker("TWD=X")
+        frame = fx.history(period="5d", interval="1d", auto_adjust=False)
+        meta = fx.history_metadata
+        if (meta.get("symbol"), meta.get("currency"), meta.get("instrumentType")) != (
+            "TWD=X",
+            "TWD",
+            "CURRENCY",
+        ):
+            return None
+        rates = frame.loc[frame.index.date == session, "Close"]
+        return _to_positive_float(rates.iloc[0]) if len(rates) == 1 else None
+    except Exception:
+        logging.warning("No comparable TWD close for %s", session)
+        return None
+
+
+def _tsm_enterprise(info: dict[str, Any], market: dict[str, Any]) -> None:
+    """Use aggregate USD market cap and TWD financials. No per-share conversion."""
+    if market.get("currency") != "USD" or info.get("financialCurrency") != "TWD":
+        return
+    epoch = _to_positive_float(market.get("quoteEpoch"))
+    quarter = _to_positive_float(info.get("mostRecentQuarter"))
+    if not epoch or epoch > 253402300799 or not quarter or not 0 <= epoch - quarter <= 135 * 86400:
+        return
+    shares = _to_positive_float(info.get("sharesOutstanding"))
+    price = _to_positive_float(market.get("price"))
+    cap = _to_positive_float(market.get("marketCap"))
+    if not shares or not price or not cap or not math.isclose(price * shares, cap, rel_tol=0.02):
+        return
+    cash = _to_finite_opt(info.get("totalCash"))
+    debt = _to_finite_opt(info.get("totalDebt"))
+    ebitda = _to_positive_float(info.get("ebitda"))
+    if cash is None or cash < 0 or debt is None or debt < 0 or not ebitda:
+        return
+    session = datetime.fromtimestamp(epoch, freshness.NY).date()
+    rate = _twd_per_usd(session)
+    if not rate:
+        return
+    ev = cap + (debt - cash) / rate
+    if not _to_positive_float(ev) or not _to_positive_float(ebitda / rate):
+        return
+    market.update(
+        enterpriseValue=ev,
+        ebitda=ebitda / rate,
+        enterpriseFx=dict(
+            date=str(session),
+            symbol="TWD=X",
+            twdPerUsd=rate,
+            quarterEnd=datetime.fromtimestamp(quarter, timezone.utc).date().isoformat(),
+            cashTwd=cash,
+            debtTwd=debt,
+            ebitdaTwd=ebitda,
+        ),
+    )
+
+
 def fetch_market_metadata(
     symbol: str, dividend_yield_unit: str = 'percentage-points'
 ) -> Dict[str, Any]:  # type: ignore[no-any-return]
@@ -659,6 +719,8 @@ def fetch_market_metadata(
             result_metadata.pop(key, None)
         for period in ("fy0", "fy1"):
             consensus_payload.get(period, {}).pop("revAvg", None)
+    if symbol_upper == "TSM":
+        _tsm_enterprise(info, result_metadata)
     if consensus_payload:
         result_metadata['consensus'] = consensus_payload
 
@@ -1966,7 +2028,8 @@ def main() -> None:
             freshness.record(
                 config,
                 market_metadata,
-                set(MARKET_FIELD_MAP) | {"consensus", "fiftyTwoWeekHigh", "fiftyTwoWeekLow"},
+                set(MARKET_FIELD_MAP)
+                | {"consensus", "fiftyTwoWeekHigh", "fiftyTwoWeekLow", "enterpriseFx"},
                 datetime.now(timezone.utc),
                 previous_earnings,
             )
@@ -2036,9 +2099,10 @@ def main() -> None:
         if guarded:
             freshness.filings(
                 config,
-                xbrl_bundle if xbrl_eps else None,
+                xbrl_bundle,
                 insider_summary,
                 datetime.now(timezone.utc).date(),
+                share_mismatch=bool(xbrl_bundle and _share_unit_mismatch(market, xbrl_bundle)),
             )
             from scripts.analysis.valuation_refresh import estimate
 

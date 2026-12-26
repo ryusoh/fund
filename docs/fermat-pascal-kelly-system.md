@@ -124,6 +124,17 @@ before comparing two reports.
   multiples, and engine outputs belong only in pipeline-owned fields and dated
   historical logs (`decision_journal` and thesis §8.2), never in `belief_state`,
   scenario notes, or evidence prose.
+- TSM enterprise value uses USD market capitalization plus TWD debt less
+  cash converted at the matching session's TWD per USD close. The same
+  rate converts EBITDA. Inspect `market.enterpriseFx` for inputs. Require a
+  recent quarter and agreement between quoted ADS price times share count
+  and market capitalization. Per-share filing evidence is a separate check.
+  Missing comparable trailing earnings, stale periods and inconsistent
+  share counts each leave filing coverage pending.
+- The original [TSM bridge](thesis/TSM.md) has a dated source in the
+  December 24 review. Its exact driver block can carry that date into
+  `refresh.drivers.base.sourceDate`. A modified model needs its own
+  date. The usual 120-day expiry and model reconciliation still apply.
 - **Author-owned (Human / `/thesis-update`):** `scenarios[]` (`prob`,
   `growth.epsCagr`, `valuation.exitPe`), optional `drivers`, `belief_state`,
   `predictions[]`, `decision_journal[]` (including optional git-tracked
