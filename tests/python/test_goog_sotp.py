@@ -35,13 +35,13 @@ def test_parts_recover_each_central_forecast_year():
         prior_product_wc = group["product_wc"]
     assert [
         y["Cloud services"]["sales"] + y["TPU systems"]["sales"] for y in years[4:6]
-    ] == pytest.approx([381.931, 396.876], abs=0.01)
+    ] == pytest.approx([387.650, 403.483], abs=0.01)
     assert sotp.ALLOCATION["YouTube"][1] == 0.04
     assert sotp.ALLOCATION["Platforms and devices"][1] == 0.02
     assert sotp.ALLOCATION["Cloud services"][1] == 0.53
 
 
-@pytest.mark.parametrize(("rate", "price"), [(0.085, 314.62), (cash.WACC, 276.23), (0.10, 246.24)])
+@pytest.mark.parametrize(("rate", "price"), [(0.085, 335.91), (cash.WACC, 294.38), (0.10, 261.96)])
 def test_direct_dcf_linearity_and_bets_replacement(rate, price):
     direct = 0.0
     for weight, path in sotp.central_paths():
@@ -71,10 +71,10 @@ def test_direct_dcf_linearity_and_bets_replacement(rate, price):
 
 def test_central_to_all_paths_bridge():
     bridge = sotp.bridge()
-    assert bridge["sotp_85pct"] == pytest.approx(314.62, abs=0.01)
+    assert bridge["sotp_85pct"] == pytest.approx(335.91, abs=0.01)
     assert bridge["sotp_wacc"] == pytest.approx(bridge["central_wacc_dcf"])
-    assert bridge["sotp_10pct"] == pytest.approx(246.24, abs=0.01)
-    assert bridge["all_paths_wacc_dcf"] == pytest.approx(266.24, abs=0.01)
+    assert bridge["sotp_10pct"] == pytest.approx(261.96, abs=0.01)
+    assert bridge["all_paths_wacc_dcf"] == pytest.approx(294.09, abs=0.01)
     assert bridge["central_5y_ex_div"] * (1 + sotp.DIVIDEND_YIELD) ** 5 == pytest.approx(
         bridge["central_canonical"]
     )
@@ -88,23 +88,27 @@ def test_central_to_all_paths_bridge():
             for p, price in zip(cash.PATHS, prices, strict=True)
             if p.state == "base"
         )
-        / 0.55
+        / 0.58
     )
     assert bridge["central_canonical"] == pytest.approx(central)
     assert bridge["canonical"] == pytest.approx(
-        0.12 * prices[0] + 0.08 * prices[1] + 0.55 * central + 0.25 * prices[-1]
+        0.12 * prices[0]
+        + 0.08 * prices[1]
+        + 0.58 * central
+        + 0.0781 * (prices[6] + prices[8])
+        + 0.0319 * (prices[7] + prices[9])
     )
-    assert bridge["canonical"] == pytest.approx(300.52, abs=0.01)
+    assert bridge["canonical"] == pytest.approx(332.45, abs=0.01)
     expected = sum(
         p.weight * v * (1.065 / (1 + cash.path_wacc(p.state))) ** 5
         for p, v in zip(cash.PATHS, prices, strict=True)
     )
     assert bridge["five_year_wacc"] == pytest.approx(expected)
-    assert bridge["spread_effect"] == pytest.approx(1.17, abs=0.01)
+    assert bridge["spread_effect"] == pytest.approx(1.21, abs=0.01)
     assert bridge["rate_effect"] == pytest.approx(
         bridge["proceeds"] * (1 / 1.065**5 - 1 / (1 + cash.WACC) ** 5)
     )
-    assert bridge["cash_flow_effect"] == pytest.approx(-2.85, abs=0.01)
+    assert bridge["cash_flow_effect"] == pytest.approx(-2.64, abs=0.01)
     assert bridge["all_paths_wacc_dcf"] + bridge["cash_flow_effect"] + bridge[
         "spread_effect"
     ] + bridge["rate_effect"] == pytest.approx(bridge["canonical"])
@@ -136,6 +140,8 @@ def test_repricing_shocks_and_reverse_expectations():
     assert cases["two_years_and_paired"]["nav_loss"] > 0.12
     assert cases["search_flat_in_bear"]["bear"] > cases["reference"]["bear"]
     assert cases["cloud_30"]["fair"] < cases["cloud_q3"]["fair"] < cases["reference"]["fair"]
+    assert cases["bull_build_hours"]["fair"] == pytest.approx(311.91, abs=0.01)
+    assert cases["bull_build_hours"]["direct"] == pytest.approx(276.21, abs=0.01)
     assert cases["half_systems_after_27"]["fair"] < cases["reference"]["fair"]
     points = stress.break_even()
     assert stress.evaluate(price=points["hosted_price_factor"])["fair"] == pytest.approx(
@@ -149,7 +155,7 @@ def test_repricing_shocks_and_reverse_expectations():
     for key, rate in (("bull_weight", cash.BENCHMARK), ("bull_weight_at_12pct", 0.12)):
         w = points[key]
         u, b, d = (r["price"] for r in cash.scenarios().values())
-        assert (w * u + (0.75 - w) * b + 0.25 * d) * (1.003 / (1 + rate)) ** 5 == pytest.approx(
+        assert (w * u + (0.78 - w) * b + 0.22 * d) * (1.003 / (1 + rate)) ** 5 == pytest.approx(
             stress.QUOTE
         )
     with pytest.raises(ValueError, match="outside"):
@@ -163,8 +169,10 @@ def test_signed_replay_allocates_interactions_and_separates_resilience():
     frozen = stress.update_bridge()
     assert frozen["prior"]["fair"] == pytest.approx(250.9477, abs=0.0001)
     assert frozen["prior"]["direct"] == pytest.approx(223.0551, abs=0.0001)
-    assert frozen["updated"] == pytest.approx(stress.evaluate(policy=cash.PREVIOUS))
-    assert bridge["updated"] == pytest.approx(stress.evaluate())
+    assert frozen["updated"] == pytest.approx(
+        stress.evaluate(cash.JOINT_PATHS, policy=cash.PREVIOUS)
+    )
+    assert bridge["updated"] == pytest.approx(stress.evaluate(cash.JOINT_PATHS))
     cases = stress.cases()
     for key in ("fair", "direct"):
         start = bridge["prior"][key]
@@ -173,13 +181,13 @@ def test_signed_replay_allocates_interactions_and_separates_resilience():
             end - start
         )
         assert bridge["matched_reverse"][key] < start < end
-        assert start < cases["search_reset_fy30"][key] < end
+        assert start < cases["search_reset_fy30"][key] < cases["reference"][key]
         assert (
             end < cases["funded_normal_search_in_bust"][key] < cases["normal_search_in_bust"][key]
         )
         assert end < cases["search_q3_through_fy33"][key] < cases["search_and_slow_decay"][key]
     assert bridge["prior"]["bear"] == bridge["matched_reverse"]["bear"] == bridge["updated"]["bear"]
-    for path, old in zip(cash.PATHS, cash.PRIOR_PATHS, strict=True):
+    for path, old in zip(cash.JOINT_PATHS, cash.PRIOR_PATHS, strict=True):
         reset = stress.search_duration(path, old, sustain=False)
         for i in range(3, 7):
             assert reset.search.revenue(i) == pytest.approx(old.search.revenue(i))
@@ -192,10 +200,10 @@ def test_duration_replay_and_reverse_multiples():
     from scripts.analysis import goog_sensitivities as stress
 
     cases = stress.duration_cases()
-    assert cases["prior"]["fair"] == pytest.approx(259.18336, abs=0.0001)
-    assert cases["prior"]["direct"] == pytest.approx(230.38673, abs=0.0001)
-    assert cases["one_cycle"]["fair"] == pytest.approx(288.05217, abs=0.0001)
-    assert cases["one_cycle"]["direct"] == pytest.approx(255.42297, abs=0.0001)
+    assert cases["prior"]["fair"] == pytest.approx(283.39775, abs=0.0001)
+    assert cases["prior"]["direct"] == pytest.approx(251.54792, abs=0.0001)
+    assert cases["one_cycle"]["fair"] == pytest.approx(318.04618, abs=0.0001)
+    assert cases["one_cycle"]["direct"] == pytest.approx(281.59645, abs=0.0001)
     assert cases["underwritten"]["fair"] == pytest.approx(sotp.bridge()["canonical"])
     assert cases["underwritten"]["bull_pe"] == cases["two_cycles"]["bull_pe"]
     assert cases["underwritten"]["base_pe"] == cases["one_cycle"]["base_pe"]
@@ -212,13 +220,13 @@ def test_duration_replay_and_reverse_multiples():
             < cases["two_cycles"][key]
         )
         assert cases["lower_growth"][key] < cases["underwritten"][key] < cases["higher_growth"][key]
-    assert cases["two_cycles"]["bull_pe"] == pytest.approx(25, abs=0.01)
-    assert cases["two_cycles"]["base_pe"] < 20
+    assert cases["two_cycles"]["bull_pe"] == pytest.approx(25.56, abs=0.01)
+    assert cases["two_cycles"]["base_pe"] == pytest.approx(20.19, abs=0.01)
     pair = stress.target_pair()
-    assert pair["combined"]["fair"] == pytest.approx(330.31, abs=0.01)
-    assert pair["combined"]["cagr"] == pytest.approx(0.09369, abs=0.00001)
+    assert pair["combined"]["fair"] == pytest.approx(359.87, abs=0.01)
+    assert pair["combined"]["cagr"] == pytest.approx(0.11260, abs=0.00001)
     assert pair["base"]["eps"] < cash.scenarios()["base"]["eps"]
-    for state, target, years in [("bull", 25, 13), ("base", 22, 32)]:
+    for state, target, years in [("bull", 25, 11), ("base", 22, 24)]:
         answer = pair[state]
         assert answer["years"] == years
         assert answer["previous_pe"] < target <= answer["reached_pe"]
@@ -249,9 +257,11 @@ def test_operating_hurdle_and_duration_sensitivities():
             assert case["fair"] > case["one_cycle"]
     assert stress.evaluate(terminal_wacc=capital.WACC) == pytest.approx(stress.evaluate())
     limited = stress.franchise_only()
-    assert (limited["Hosted"], limited["Systems"]) == pytest.approx((0.45053, 0.59578), abs=0.00001)
-    assert limited["fair"] == pytest.approx(294.22, abs=0.01)
-    assert limited["direct"] == pytest.approx(260.77, abs=0.01)
+    assert (limited["Hosted"], limited["Systems"]) == pytest.approx(
+        (0.457064, 0.609161), abs=0.00001
+    )
+    assert limited["fair"] == pytest.approx(325.38, abs=0.01)
+    assert limited["direct"] == pytest.approx(287.96, abs=0.01)
     old = stress.evaluate(policy=cash.ONE_CYCLE)
     for key in ("fair", "direct"):
         assert old[key] < limited[key] < current[key]
@@ -260,4 +270,98 @@ def test_operating_hurdle_and_duration_sensitivities():
             < current[key]
             < rates["mature_perpetuity"][key]
             < rates["paired_long_beta"][key]
+        )
+
+
+def test_dependence_grid_preserves_severe_loss_and_unpooled_risk():
+    from scripts.analysis import goog_sensitivities as stress
+
+    grid = stress.dependence_grid()
+    joint = grid["bust_25_erosion_100"]
+    resilient = grid["bust_25_erosion_0"]
+    assert joint == pytest.approx(stress.evaluate(cash.JOINT_PATHS))
+    assert joint["fair"] == pytest.approx(300.52, abs=0.01)
+    assert resilient["fair"] == pytest.approx(307.14, abs=0.01)
+    assert resilient["bear"] == pytest.approx(144.38, abs=0.01)
+    previous = grid["bust_25_erosion_50"]
+    assert previous["fair"] == pytest.approx(303.83, abs=0.01)
+    assert previous["direct"] == pytest.approx(268.97, abs=0.01)
+    assert stress.evaluate() == pytest.approx(stress.evaluate(tuple(reversed(cash.PATHS))))
+    assert stress.evaluate()["bear"] == pytest.approx(cash.spending_stress(2)["price"])
+    assert previous["nav_loss"] == pytest.approx(joint["nav_loss"])
+    for key in ("fair", "direct"):
+        assert previous[key] == pytest.approx((resilient[key] + joint[key]) / 2)
+        assert grid["bust_15_erosion_50"][key] > previous[key] > grid["bust_35_erosion_50"][key]
+    assert "bear" not in stress.evaluate(cash.scenario_paths(bust=0))
+    assert stress.path_risk() == pytest.approx(dict(geometric=0.059227, scaled=0.077196), abs=1e-6)
+    assert stress.path_risk(0.0446)["scaled"] == pytest.approx(0.063857, abs=1e-6)
+    with pytest.raises(ValueError, match="risk"):
+        stress.path_risk(float("nan"))
+
+
+def test_probability_bridge_and_search_reset_preserve_mass():
+    from scripts.analysis import goog_sensitivities as stress
+
+    bridge = stress.cycle_bridge()
+    assert bridge["current"]["nav_loss"] == pytest.approx(0.181 * cash.spending_stress(2)["loss"])
+    assert bridge["previous"]["nav_loss"] < 0.12 < bridge["current"]["nav_loss"]
+    assert bridge["previous"] == pytest.approx(stress.dependence_grid()["bust_25_erosion_50"])
+    for metric in ("fair", "direct"):
+        assert bridge["adverse"][metric] < bridge["policy_bust"][metric] < bridge["current"][metric]
+        assert (
+            bridge["previous"][metric] < bridge["search_only"][metric] < bridge["all_early"][metric]
+        )
+        assert (
+            bridge["equal_search"][metric]
+            < bridge["current"][metric]
+            < bridge["all_early"][metric]
+            < bridge["no_late"][metric]
+        )
+    for path, prior in zip(cash.PATHS[:6], cash.PRIOR_PATHS[:6], strict=True):
+        assert stress.search_duration(path, prior, sustain=True).weight == path.weight
+
+
+def test_separate_search_and_cloud_contributions_and_price_thresholds():
+    from scripts.analysis import goog_sensitivities as stress
+
+    bridge = stress.monetization_bridge()
+    assert bridge["prior"] == pytest.approx(stress.cycle_bridge()["current"])
+    assert bridge["current"] == pytest.approx(stress.evaluate())
+    points = stress.break_even()
+    for key, root in [("fair", "non_bear_decay"), ("direct", "direct_decay")]:
+        assert stress.evaluate(non_bear_decay=points[root])[key] == pytest.approx(stress.QUOTE)
+        assert (
+            bridge["prior"][key]
+            < bridge["cloud_only"][key]
+            < bridge["search_only"][key]
+            < bridge["current"][key]
+        )
+        assert (
+            bridge["deep_discount"][key]
+            < bridge["half_reset"][key]
+            < bridge["current"][key]
+            < bridge["no_reset"][key]
+        )
+        assert (
+            bridge["ownership_parity"][key] < bridge["half_premium"][key] < bridge["current"][key]
+        )
+        assert (
+            bridge["nine_percent"][key]
+            < stress.QUOTE
+            < bridge["pooled_quotes"][key]
+            < bridge["all_flat"][key]
+        )
+    assert len({case["bear"] for case in bridge.values()}) == 1
+
+
+def test_one_year_target_implies_less_price_erosion_than_buyer_cost():
+    from scripts.analysis import goog_sensitivities as stress
+
+    erosion = stress.target_price_erosion()
+    assert erosion == pytest.approx(dict(calibrated_search=0.0084443, sustained_q3=0.0335057))
+    roll = (1 + cash.BENCHMARK) / (1 + cash.DIVIDEND_YIELD)
+    for decline in (0.00, 0.05):
+        target = stress.evaluate(non_bear_decay=decline)["fair"] * roll
+        assert stress.target_price_erosion(target)["calibrated_search"] == pytest.approx(
+            decline, abs=1e-7
         )

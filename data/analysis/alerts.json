@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-26T18:15:51.496545+00:00",
+  "generatedAt": "2026-12-26T18:16:55.772163+00:00",
   "asOf": "2026-12-26",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "202b84817d75d02a8c1ff27b2f4c2431592b1233069ba3bccad62a1f22702687",
-  "dependencyDigest": "d4c80e9e1ec587f7171093c4a4f36425e30c2b5a6d67f328cec37f6592b340bd",
+  "valuationDigest": "e168571922f89f2403a3db940663a9f22dea000440dbf59b3943d6e6b6f6706e",
+  "dependencyDigest": "fef915ed0ee0599990b60659f154d4a2e475fd4dc510954205a2843606a7b725",
   "priceBasis": "snapshot",
   "alerts": [
     {
@@ -28,7 +28,7 @@
       "category": "sizing",
       "ticker": "GOOG",
       "title": "GOOG cap 25% exceeds core_compounder policy",
-      "detail": "bear NAV hit 15.4669% (25.00% x -61.8677%) > 12.0000% by 346.69 bp; at current weight 18.1004%, bear NAV hit 11.1983%"
+      "detail": "bear NAV hit 13.7383% (25.00% x -54.9531%) > 12.0000% by 173.83 bp; at current weight 18.1004%, bear NAV hit 9.9467%"
     },
     {
       "id": "INPUT_REVIEW:AEHR",
@@ -140,7 +140,7 @@
       "category": "macro-coherence",
       "ticker": null,
       "title": "Shared macroState 'ai_capex_bust' probability diverges (8% spread)",
-      "detail": "AEHR=25%, ANET=20%, AVGO=25%, CLS=25%, GOOG=25%, MRVL=28%, NVDA=25%, TSM=25%"
+      "detail": "AEHR=25%, ANET=20%, AVGO=25%, CLS=25%, GOOG=22%, MRVL=28%, NVDA=25%, TSM=25%"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:ai_capex_normal",
@@ -148,7 +148,7 @@
       "category": "macro-coherence",
       "ticker": null,
       "title": "Shared macroState 'ai_capex_normal' probability diverges (10% spread)",
-      "detail": "AEHR=55%, ANET=60%, AVGO=55%, CLS=55%, GOOG=55%, MRVL=50%, NVDA=55%, TSM=50%"
+      "detail": "AEHR=55%, ANET=60%, AVGO=55%, CLS=55%, GOOG=58%, MRVL=50%, NVDA=55%, TSM=50%"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:global_expansion",

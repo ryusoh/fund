@@ -1,7 +1,7 @@
 """GOOG independent business shocks and reverse valuations on the December 26 inputs.
 
 Run python -m scripts.analysis.goog_sensitivities. Values in USD per share.
-Scenario weights are fixed. Break-even tests change one assumption at a time.
+The joint replay and dependence grid retain the original single cut date.
 """
 
 from __future__ import annotations
@@ -15,8 +15,10 @@ from math import prod
 from scripts.analysis import goog_capital as capital
 from scripts.analysis import goog_cash_flows as cash
 from scripts.analysis import goog_sotp as sotp
+from scripts.analysis import kelly_math
 
 QUOTE = 289.20
+PORTFOLIO_WEIGHT = 0.181  # December 26 belief gap, rounded to 18.1%
 Paths = tuple[cash.Path, ...]
 
 
@@ -57,14 +59,17 @@ def evaluate(
     terminal_wacc: float | None = None,
     margin: float = cash.PRODUCT_MARGIN,
     cost: float = cash.PRODUCT_COST_RATIO,
-    yields: cash.Series = cash.YIELD,
+    yields: cash.Series | None = None,
     life: int = cash.SERVER_LIFE,
     policy: cash.Continuation = cash.POLICY,
     non_bear_decay: float | None = None,
 ) -> dict[str, float]:
     """Re-run funding and the return cap on every path before weighting."""
-    fair = direct = bear = 0.0
+    fair = direct = 0.0
+    downside = []
     for path in paths:
+        if not path.weight:
+            continue
         terminal = None if terminal_wacc is None else cash.path_wacc(path.state, terminal_wacc)
         rows = cash.forecast(
             path,
@@ -74,7 +79,7 @@ def evaluate(
             product_margin=margin,
             cost_ratio=cost,
             yield_series=(
-                tuple(cash.YIELD[0] * (1 - non_bear_decay) ** i for i in range(len(yields)))
+                tuple(cash.YIELD[0] * (1 - non_bear_decay) ** i for i in range(len(cash.YIELD)))
                 if non_bear_decay is not None and path.state != "bear"
                 else yields
             ),
@@ -93,8 +98,88 @@ def evaluate(
             terminal_rate=terminal,
         )
         if path.state == "bear":
-            bear = exit_price
-    return dict(fair=fair, direct=direct, bear=bear, nav_loss=0.18 * (1 - bear / QUOTE))
+            downside.append(exit_price)
+    # Preserve the worst funded downside for the loss test, regardless of path order.
+    result = dict(fair=fair, direct=direct)
+    if downside:
+        bear = min(downside)
+        result.update(bear=bear, nav_loss=PORTFOLIO_WEIGHT * (1 - bear / QUOTE))
+    return result
+
+
+def dependence_grid() -> dict[str, dict[str, float]]:
+    """Reprice bust frequency separately from Search impairment conditional on bust."""
+    return {
+        f"bust_{bust}_erosion_{loss}": evaluate(
+            cash.scenario_paths(bust=bust / 100, erosion_given_bust=loss / 100)
+        )
+        for bust in (15, 25, 35)
+        for loss in (0, 25, 50, 75, 100)
+    }
+
+
+def cycle_bridge() -> dict[str, dict[str, float]]:
+    """Separate Search, cumulative probability and the funding effect of a later cut."""
+    return {
+        "previous": evaluate(cash.cycle_paths(early=0.25, bust=0.25, erosion_given_bust=0.50)),
+        "search_only": evaluate(cash.cycle_paths(early=0.25, bust=0.25)),
+        "all_early": evaluate(cash.cycle_paths(early=cash.cycles.CUT_BY_FY29)),
+        "current": evaluate(cash.CYCLE_PATHS),
+        "no_late": evaluate(cash.cycle_paths(bust=cash.cycles.CUT_FY28)),
+        "policy_bust": evaluate(cash.cycle_paths(bust=0.25)),
+        "equal_search": evaluate(cash.cycle_paths(erosion_given_bust=0.50)),
+        "adverse": evaluate(cash.cycle_paths(bust=0.35, erosion_given_bust=0.50)),
+    }
+
+
+def monetization_bridge() -> dict[str, dict[str, float]]:
+    """Isolate auction changes, hourly prices and repricing risk at fixed cycle weights."""
+
+    def competition(share: float) -> Paths:
+        # Fraction of the whole non-Bear fleet forced down to modeled buyer cost.
+        return tuple(
+            (
+                replace(
+                    p,
+                    hosted_prices=tuple(
+                        (1 - share) * rate + share * cash.ownership_cost(i) / p.price_factor
+                        for i, rate in enumerate(p.hosted_prices)
+                    ),
+                )
+                if p.state != "bear"
+                else p
+            )
+            for p in cash.PATHS
+        )
+
+    return {
+        "half_premium": evaluate(competition(0.5)),
+        "ownership_parity": evaluate(competition(1)),
+        "prior": evaluate(cash.CYCLE_PATHS),
+        "search_only": evaluate(cash.monetized_paths(cloud=False)),
+        "cloud_only": evaluate(cash.monetized_paths(search=False)),
+        "current": evaluate(),
+        "no_reset": evaluate(cash.monetized_paths(reset_share=0)),
+        "half_reset": evaluate(cash.monetized_paths(reset_share=0.5)),
+        "deep_discount": evaluate(cash.monetized_paths(reset_share=0.5, discount=0.30)),
+        "pooled_quotes": evaluate(cash.monetized_paths(discount=0.0634)),
+        "all_flat": evaluate(non_bear_decay=0),
+        "nine_percent": evaluate(non_bear_decay=0.09),
+    }
+
+
+def path_risk(cash_rate: float = 0.04) -> dict[str, float]:
+    """December 24 diagnostic before grouping paths into three dashboard scenarios."""
+    returns = []
+    for path in cash.PATHS:
+        price = cash.exit_components(path, cash.forecast(path))["price"]
+        annual = (price / QUOTE) ** 0.2 * (1 + cash.DIVIDEND_YIELD) - 1
+        returns.append((path.weight, annual))
+    residual = kelly_math.compute_residual_volatility(0.3422, returns)
+    kelly = kelly_math.solve_gh7_kelly(returns, residual, cash_rate)
+    if kelly is None:
+        raise ValueError("Invalid path risk inputs")
+    return dict(geometric=prod((1 + r) ** w for w, r in returns) - 1, scaled=0.35 * kelly)
 
 
 def update_bridge(policy: cash.Continuation = cash.PREVIOUS) -> dict[str, dict[str, float]]:
@@ -137,7 +222,7 @@ def search_duration(path: cash.Path, prior: cash.Path, *, sustain: bool) -> cash
         return (*updated[:3], catch_up, *original[4:])
 
     return cash.with_search(
-        prior,
+        replace(prior, weight=path.weight, hosted_prices=path.hosted_prices),
         curve(path.search.clicks, old.clicks, 0.08),
         curve(path.search.cpc, old.cpc, 0.04),
         path.ai_demand,
@@ -146,40 +231,46 @@ def search_duration(path: cash.Path, prior: cash.Path, *, sustain: bool) -> cash
 
 def cases() -> dict[str, dict[str, float]]:
     paths = cash.PATHS
-    persistent = tuple(
-        search_duration(p, old_path, sustain=True)
-        for p, old_path in zip(paths, cash.PRIOR_PATHS, strict=True)
-    )
+    non_bust = tuple(p for p in paths if p.state != "bear")
+    joints = cash.cycle_paths(erosion_given_bust=1.0)
+    weak = tuple(p for p in joints if p.state == "bear" and p.weight)
+    # Only non-bust paths have a traffic revision in the original forecast.
+    prior = {p.name: p for p in cash.PRIOR_PATHS}
+
+    def duration(sustain: bool) -> Paths:
+        return tuple(search_duration(p, prior.get(p.name, p), sustain=sustain) for p in paths)
+
+    persistent = duration(True)
     old = tuple(map(prior_plan, paths))
-    adds, other = cash.delayed_spend(2)
-    delayed = replace(cash.EROSION, ai_gw_adds=adds, non_ai_capex=other)
+    build_orders = tuple(
+        replace(p, ai_demand=cash.BUILD.ai_demand) if p.state == "bull" else p for p in paths
+    )
     return {
         "reference": evaluate(),
-        "search_reset_fy30": evaluate(
-            tuple(
-                search_duration(p, old_path, sustain=False)
-                for p, old_path in zip(paths, cash.PRIOR_PATHS, strict=True)
-            )
-        ),
+        "joint_bust": evaluate(cash.JOINT_PATHS),
+        "search_reset_fy30": evaluate(duration(False)),
         "search_q3_through_fy33": evaluate(persistent),
         "search_and_slow_decay": evaluate(persistent, non_bear_decay=0.025),
         "normal_search_in_bust": evaluate(
-            (*paths[:-1], replace(cash.EROSION, search=cash.NORMAL_SEARCH))
+            (*non_bust, *(replace(p, search=cash.NORMAL_SEARCH) for p in weak))
         ),
         "funded_normal_search_in_bust": evaluate(
             (
-                *paths[:-1],
-                cash.with_search(
-                    cash.EROSION,
-                    cash.NORMAL_SEARCH.clicks,
-                    cash.NORMAL_SEARCH.cpc,
-                    cash.EROSION.ai_demand,
+                *non_bust,
+                *(
+                    cash.with_search(
+                        joint,
+                        cash.NORMAL_SEARCH.clicks,
+                        cash.NORMAL_SEARCH.cpc,
+                        joint.ai_demand,
+                    )
+                    for joint in weak
                 ),
             )
         ),
         "slow_decay_non_bear": evaluate(non_bear_decay=0.025),
         "flat_yield_non_bear": evaluate(non_bear_decay=0.0),
-        "search_flat_in_bear": evaluate((*paths[:-1], search_shift(cash.EROSION, 0.04))),
+        "search_flat_in_bear": evaluate((*non_bust, *(search_shift(p, 0.04) for p in weak))),
         "search_weaker_in_boom": evaluate(
             tuple(search_shift(p, -0.04) if p.state == "bull" else p for p in paths)
         ),
@@ -191,12 +282,7 @@ def cases() -> dict[str, dict[str, float]]:
                 for p in paths
             )
         ),
-        "bull_build_hours": evaluate(
-            tuple(
-                replace(p, ai_demand=cash.BUILD.ai_demand) if p.state == "bull" else p
-                for p in paths
-            )
-        ),
+        "bull_build_hours": evaluate(cash.monetized_paths(build_orders, search=False)),
         "half_systems_after_27": evaluate(
             tuple(
                 replace(p, delivered=(p.delivered[0], *(v / 2 for v in p.delivered[1:])))
@@ -210,7 +296,9 @@ def cases() -> dict[str, dict[str, float]]:
         "lower_pod_cost": evaluate(margin=0.55, cost=0.45),
         "prior_plan": evaluate(old),
         "prior_plan_and_paired": evaluate(old, margin=0.28, cost=0.72),
-        "two_years_and_paired": evaluate((*paths[:-1], delayed), margin=0.28, cost=0.72),
+        "two_years_and_paired": evaluate(
+            cash.monetized_paths(cash.scenario_paths(delay=2)), margin=0.28, cost=0.72
+        ),
         "fast_decay": evaluate(yields=(4.25, 3.91, 3.60, 3.31, 3.04, 2.80, 2.58)),
         "short_life": evaluate(life=4),
         "long_life": evaluate(life=7),
@@ -347,19 +435,34 @@ def cost_of_capital() -> dict[str, dict[str, float]]:
     return results
 
 
+def target_price_erosion(target: float = 389.20) -> dict[str, float]:
+    """Solve the uniform hosted decline outside Bear for a one-year Class C target."""
+    prior = {p.name: p for p in cash.PRIOR_PATHS}
+    sustained = tuple(search_duration(p, prior.get(p.name, p), sustain=True) for p in cash.PATHS)
+    present = target * (1 + cash.DIVIDEND_YIELD) / (1 + cash.BENCHMARK)
+
+    def erosion(paths: Paths) -> float:
+        return -solve(lambda x: evaluate(paths, non_bear_decay=-x)["fair"], -0.12, 0.02, present)
+
+    return {"calibrated_search": erosion(cash.PATHS), "sustained_q3": erosion(sustained)}
+
+
 def break_even() -> dict[str, float]:
     states = cash.scenarios()
     bull, base, bear = (states[key]["price"] for key in ("bull", "base", "bear"))
 
     def bull_weight(rate: float) -> float:
         exit_price = QUOTE * ((1 + rate) / (1 + cash.DIVIDEND_YIELD)) ** 5
-        return (exit_price - 0.25 * bear - 0.75 * base) / (bull - base)
+        downside = states["bear"]["prob"]
+        return (exit_price - downside * bear - (1 - downside) * base) / (bull - base)
 
     return {
         "search_growth_delta": solve(
             lambda x: evaluate(tuple(search_shift(p, x) for p in cash.PATHS))["fair"], -0.04, 0.10
         ),
-        "hosted_price_factor": solve(lambda x: evaluate(price=x)["fair"], 0.85, 2),
+        "hosted_price_factor": solve(lambda x: evaluate(price=x)["fair"], 0.70, 2),
+        "non_bear_decay": -solve(lambda x: evaluate(non_bear_decay=-x)["fair"], -0.12, 0.02),
+        "direct_decay": -solve(lambda x: evaluate(non_bear_decay=-x)["direct"], -0.12, 0.02),
         "wacc": -solve(lambda x: evaluate(wacc=-x)["fair"], -0.11, -0.06),
         "direct_wacc": -solve(lambda x: evaluate(wacc=-x)["direct"], -0.10, -0.06),
         "bull_weight": bull_weight(cash.BENCHMARK),
@@ -373,7 +476,12 @@ if __name__ == "__main__":
             {
                 "bridge": update_bridge(),
                 "cases": cases(),
+                "dependence": dependence_grid(),
+                "cycles": cycle_bridge(),
+                "monetization": monetization_bridge(),
+                "path_risk": path_risk(),
                 "break_even": break_even(),
+                "target_price_erosion": target_price_erosion(),
                 "duration": duration_cases(),
                 "capital": cost_of_capital(),
                 "franchise_only": franchise_only(),

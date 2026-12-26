@@ -11,6 +11,8 @@ from math import isfinite, prod
 from typing import TypedDict, Unpack
 
 from scripts.analysis import goog_capital as capital
+from scripts.analysis import goog_cycles as cycles
+from scripts.analysis import goog_monetization as monetization
 
 EPS0 = 11.22931
 SHARES = 12.348458
@@ -61,7 +63,7 @@ CHIP_HOURS = 921_600 * 8760 / 1e9
 RENTAL = (0.37, 0.42, 0.33, 0.20, 0.10, 0.0, 0.0)
 # Sticky operating lease opex on $130.5B uncommenced 1-26yr DC/energy leases (Q3 10-Q Note 4).
 LEASE_OPEX = (3.0, 5.5, 7.5, 8.5, 9.0, 9.0, 9.0)
-# -5%/yr net AI compute yield deflation per Ironwood-equivalent chip-hour (vintage/competition).
+# Original hourly curve retained for the previous forecast and the Bear stress.
 YIELD = (4.25, 4.04, 3.84, 3.65, 3.47, 3.30, 3.13)
 # Cap sustained paid fleet utilization at 85% across 8,760 annual hours.
 PAID = (0.85, 0.85, 0.85, 0.85, 0.85, 0.85, 0.85)
@@ -72,6 +74,8 @@ OTHER_CLOUD_MARGIN = (0.48, 0.50, 0.52, 0.53, 0.54, 0.55, 0.55)
 OWNED_FIXED_PER_GW = 3.60
 RENTED_FIXED_PER_GW = 10.00
 HOSTED_VAR_RATIO = 0.18
+# Freeze the physical cost schedule through price and renewal sensitivities.
+UNIT_COST = tuple(rate * HOSTED_VAR_RATIO for rate in YIELD)
 # Note 7 YE25 Net PP&E is $246.60B ($157.33B gross land, offices and buildings).
 # FY26 ($32B) plus FY27-33 legacy D&A ($147B) totals $179B, leaving $67.6B NBV in 2033.
 LEGACY_DA = (34.5, 31.0, 26.5, 21.5, 16.0, 10.5, 7.0)
@@ -201,6 +205,7 @@ class Path:
     buybacks: bool = False
     cloud_margin_cap: float | None = None
     guarantee_calls: Series = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    hosted_prices: Series = YIELD
 
 
 # Planned GW additions (commissioned following year; FY26=1.82 GW, pre-FY26=1.05 GW).
@@ -232,7 +237,7 @@ def delayed_spend(years: int) -> tuple[Series, Series]:
 
 
 # Macro-state weights align with risk_policy.json (20% boom / 55% normal / 25% bust).
-_HOSTED, _SYSTEMS, _BUILD, _RESTRAINT, EROSION = (
+_HOSTED, _SYSTEMS, _BUILD, _RESTRAINT, _JOINT_BUST = (
     Path(
         "Hosted",
         "bull",
@@ -319,7 +324,7 @@ PRIOR_PATHS = (
         ai_demand=_BUILD.ai_demand,
         delivered=_BUILD.delivered,
     ),
-    EROSION,
+    _JOINT_BUST,
 )
 
 
@@ -369,8 +374,62 @@ def reforecast(*, clicks: float = 1, cpc: float = 1, orders: float = 1) -> tuple
     return tuple(paths)
 
 
-PATHS = reforecast()
-HOSTED, SYSTEMS, BUILD, RESTRAINT, OVERBUILD, TIGHT, _ = PATHS
+# Preserve the original traffic and order bridge with the entire bust in Erosion.
+JOINT_PATHS = reforecast()
+RESILIENT_SEARCH = Search((0.04,) + (0.02,) * 6, (0.0,) * 7)
+EROSION_GIVEN_BUST = cycles.SEARCH_LOSS
+
+
+def scenario_paths(
+    *,
+    bust: float = cycles.CUT_BY_FY29,
+    erosion_given_bust: float = EROSION_GIVEN_BUST,
+    delay: int = 1,
+) -> tuple[Path, ...]:
+    """Hold boom fixed, transfer mass between normal and bust, then split bust.
+
+    Fund incremental clicks at the Erosion auction price. A longer spending
+    commitment applies before traffic investment on both downside paths.
+    """
+    normal = sum(p.weight for p in JOINT_PATHS if p.state == "base")
+    available = normal + _JOINT_BUST.weight
+    if not 0 <= bust <= available or not 0 <= erosion_given_bust <= 1:
+        raise ValueError("Invalid bust or conditional Search probability")
+    non_bust = tuple(
+        replace(p, weight=p.weight * ((available - bust) / normal)) if p.state == "base" else p
+        for p in JOINT_PATHS
+        if p.state != "bear"
+    )
+    adds, other = delayed_spend(delay)
+    erosion = replace(
+        _JOINT_BUST, ai_gw_adds=adds, non_ai_capex=other, weight=bust * erosion_given_bust
+    )
+    resilient = with_search(
+        erosion, RESILIENT_SEARCH.clicks, RESILIENT_SEARCH.cpc, erosion.ai_demand
+    )
+    return (*non_bust, replace(resilient, name="Resilient", weight=bust - erosion.weight), erosion)
+
+
+def cycle_paths(
+    *,
+    early: float = cycles.CUT_FY28,
+    bust: float = cycles.CUT_BY_FY29,
+    erosion_given_bust: float = EROSION_GIVEN_BUST,
+) -> tuple[Path, ...]:
+    """Preserve weak orders when commitments defer the first sharp cut to FY29."""
+    if not 0 <= early <= bust <= 0.80:
+        raise ValueError("Invalid cumulative cut probabilities")
+    immediate = scenario_paths(bust=early, erosion_given_bust=erosion_given_bust)
+    delayed = scenario_paths(bust=bust, erosion_given_bust=erosion_given_bust, delay=2)
+    late = tuple(
+        replace(p, name="Delayed " + p.name, weight=p.weight * (bust - early) / bust)
+        for p in delayed[-2:]
+        if bust > early
+    )
+    return (*delayed[:-2], *late, *immediate[-2:])
+
+
+CYCLE_PATHS = cycle_paths()
 
 
 @dataclass(frozen=True)
@@ -459,6 +518,56 @@ def capacity(assets: tuple[Vintage, ...], year: int) -> float:
     return RENTAL[year] + (opening + assets[year].active_gw) / 2
 
 
+def ownership_cost(i: int) -> float:
+    """Illustrative USD per paid chip-hour if a buyer finances a system and a site."""
+
+    def annual_cost(amount: float, life: int) -> float:
+        return amount * WACC / (1 - (1 + WACC) ** -life)
+
+    fixed = annual_cost(28 - i, SERVER_LIFE) + annual_cost(SHELL_COST, 20) + OWNED_FIXED_PER_GW
+    return fixed / (CHIP_HOURS * PAID[i]) + UNIT_COST[i]
+
+
+def monetized_paths(
+    paths: tuple[Path, ...] = CYCLE_PATHS,
+    *,
+    search: bool = True,
+    cloud: bool = True,
+    reset_share: float = monetization.RESET_SHARE,
+    discount: float = monetization.RESET_DISCOUNT,
+) -> tuple[Path, ...]:
+    """Rebuild traffic from the original budget once. Keep the distress paths intact."""
+    original = {p.name: p for p in PRIOR_PATHS}
+    result = []
+    for path in paths:
+        if path.state == "bear":
+            result.append(path)
+            continue
+        if search:
+            bull = path.state == "bull"
+            path = with_search(
+                replace(original[path.name], weight=path.weight),
+                monetization.BULL_CLICKS if bull else monetization.BASE_CLICKS,
+                monetization.BULL_CPC if bull else monetization.BASE_CPC,
+                path.ai_demand,
+            )
+        if cloud:
+            assets = vintages(path)
+            billed = tuple(
+                min(demand, capacity(assets, i) * CHIP_HOURS * PAID[i])
+                for i, demand in enumerate(path.ai_demand)
+            )
+            outside = tuple(ownership_cost(i) for i in range(len(billed)))
+            prices = monetization.blended_prices(billed, outside, YIELD[0], reset_share, discount)
+            path = replace(path, hosted_prices=prices)
+        result.append(path)
+    return tuple(result)
+
+
+PATHS = monetized_paths()
+HOSTED, SYSTEMS, BUILD, RESTRAINT, OVERBUILD, TIGHT, _, _, RESILIENT, EROSION = PATHS
+
+
 def non_compute(state: str, i: int) -> Series:
     """Video, network, subscriptions/devices (+Gemini AI), Bets and non-AI Cloud (+Wiz)."""
     if state == "bull":
@@ -496,7 +605,7 @@ def operating(
     product_margin: float = PRODUCT_MARGIN,
     cost_ratio: float = PRODUCT_COST_RATIO,
     server_life: int = SERVER_LIFE,
-    yield_series: Series = YIELD,
+    yield_series: Series | None = None,
 ) -> dict[str, float]:
     """FY27 is index zero. Physical hosted opex, sticky Note 4 leases and OBBBA tax float."""
     search = path.search.revenue(i)
@@ -505,13 +614,13 @@ def operating(
     gw = capacity(assets, i)
     owned_gw = max(0.0, gw - RENTAL[i])
     potential = gw * CHIP_HOURS
-    rate = yield_series[i] * path.price_factor
+    rate = (path.hosted_prices if yield_series is None else yield_series)[i] * path.price_factor
     ceiling = potential * PAID[i]
     demand = path.ai_demand[i]
     billed = min(ceiling, max(0.0, min(ceiling, demand) + potential * hours))
     ai = billed * rate * price
     fixed = owned_gw * OWNED_FIXED_PER_GW + RENTAL[i] * RENTED_FIXED_PER_GW + LEASE_OPEX[i]
-    variable = billed * YIELD[i] * HOSTED_VAR_RATIO
+    variable = billed * UNIT_COST[i]
     services = other * OTHER_CLOUD_MARGIN[i] + ai - fixed - variable
     systems = path.delivered[i] * (28 - i)
     forward = min(i + 1, 6)
@@ -708,7 +817,7 @@ def _simulate_funding(
     product_margin: float = PRODUCT_MARGIN,
     cost_ratio: float = PRODUCT_COST_RATIO,
     server_life: int = SERVER_LIFE,
-    yield_series: Series = YIELD,
+    yield_series: Series | None = None,
     wacc: float = WACC,
     stakes_scale: float = 1.0,
     bear_recovery: float = 0.5,
@@ -894,7 +1003,7 @@ def forecast(
     product_margin: float = PRODUCT_MARGIN,
     cost_ratio: float = PRODUCT_COST_RATIO,
     server_life: int = SERVER_LIFE,
-    yield_series: Series = YIELD,
+    yield_series: Series | None = None,
     **options: Unpack[Sensitivities],
 ) -> list[dict[str, float]]:
     """Annual operating and funding forecast with self-consistent equity pricing."""
@@ -975,7 +1084,7 @@ def scenarios(
     product_margin: float = PRODUCT_MARGIN,
     cost_ratio: float = PRODUCT_COST_RATIO,
     server_life: int = SERVER_LIFE,
-    yield_series: Series = YIELD,
+    yield_series: Series | None = None,
     **options: Unpack[Sensitivities],
 ) -> dict[str, dict[str, float]]:
     """Preserve the probability-weighted path prices when grouping for the dashboard."""
@@ -1012,7 +1121,7 @@ def scenarios(
 def spending_stress(years: int, quote: float = 289.20) -> dict[str, float]:
     """Keep all Erosion assumptions except the timing of spending cuts."""
     gw_adds, other = delayed_spend(years)
-    path = replace(PATHS[-1], ai_gw_adds=gw_adds, non_ai_capex=other)
+    path = replace(EROSION, ai_gw_adds=gw_adds, non_ai_capex=other)
     rows = forecast(path)
     exit_price = exit_components(path, rows)["price"]
     loss = 1 - exit_price / quote

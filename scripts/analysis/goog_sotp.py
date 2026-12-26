@@ -1,4 +1,4 @@
-"""December 2026 GOOG sum of the parts and bridge to the seven-path model.
+"""December 2026 GOOG sum of the parts and bridge to the ten-path model.
 
 Run python -m scripts.analysis.goog_sotp. USD billions except per-share values.
 """
