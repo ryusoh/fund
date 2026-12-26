@@ -83,6 +83,7 @@
                     "additionalProperties": true,
                     "properties": {
                         "horizon": { "type": "number", "exclusiveMinimum": 0 },
+                        "researchHold": { "type": "string", "minLength": 1 },
                         "fiscalEnds": {
                             "type": "array",
                             "items": { "type": "string", "format": "date" },

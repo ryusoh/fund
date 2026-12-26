@@ -215,6 +215,7 @@ export interface AnalysisTickerPayload {
         };
         preferences: {
             horizon: number;
+            researchHold?: string;
             fiscalEnds?: string[];
             benchmark: {
                 type: string;

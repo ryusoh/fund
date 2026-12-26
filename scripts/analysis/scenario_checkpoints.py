@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
+from scripts.analysis.burn_in import rolling_eps
 
 ANALYSIS_DIR = Path(__file__).resolve().parents[2] / "data" / "analysis"
 _QUARTER_END_MONTH_DAYS: tuple[tuple[int, int], ...] = (
@@ -248,6 +249,7 @@ def _build_quarterly_proposals(
     ends: list[date],
     basis: str,
     ttm_start_eps: float | None = None,
+    rolling: dict[tuple[int, int], float] | None = None,
 ) -> list[dict[str, Any]]:
     proposals = []
     growth = scenario["growth"]
@@ -263,7 +265,14 @@ def _build_quarterly_proposals(
         ]
     )
     for year, q_num, q_end, age in calendar:
-        projected = resolve_scenario_eps_at_time(eps, growth, age, horizon, start_eps=ttm_start_eps)
+        if rolling is not None:
+            if (year, q_num) not in rolling:
+                continue
+            projected: float | None = rolling[year, q_num]
+        else:
+            projected = resolve_scenario_eps_at_time(
+                eps, growth, age, horizon, start_eps=ttm_start_eps
+            )
         checkpoint = round(projected if projected is not None else eps * (1 + g) ** age, 2)
         pred_id = f"checkpoint:{symbol}:q{q_num}fy{year}:{sid}"
         if pred_id in existing_ids:
@@ -355,7 +364,11 @@ def build_quarterly_checkpoints(
     symbol, eps, horizon, ends, basis = _extract_config_params(config)
     overrides = ((config.get("model") or {}).get("preferences") or {}).get("overrides") or {}
     ttm_start_eps = _finite_float(overrides.get("ttmEps"))
+    model = config.get("model") or {}
+    use_rolling = "priorQ4EbitM" in (model.get("burnIn") or {})
     scenarios = _extract_valid_scenarios(config, eps=eps, horizon=horizon)
+    if basis and not use_rolling and ttm_start_eps is None:
+        return []
     if eps <= 0 or not scenarios or quarters <= 0:
         return []
 
@@ -382,6 +395,7 @@ def build_quarterly_checkpoints(
                 ends=ends,
                 basis=basis,
                 ttm_start_eps=ttm_start_eps,
+                rolling=rolling_eps(model, scenario) if use_rolling else None,
             )
         )
     return proposals

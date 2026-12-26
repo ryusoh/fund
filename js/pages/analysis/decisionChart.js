@@ -348,6 +348,7 @@ function resolveBandOptions(config, metrics) {
         benchmark,
         riskFreeRate,
         strongCagr: targetCagr + 0.05,
+        geometricTerminalTotalValue: metrics?.geometricTerminalTotalValue,
         horizon: horizon > 0 ? horizon : 5,
         expectedTerminalTotalValue,
     };
@@ -1698,7 +1699,7 @@ function buildChartAriaLabel(config, decision, metrics, geometry) {
     const trig = decision?.nextTrigger
         ? `${decision.nextTrigger.label} ${formatPriceValue(decision.nextTrigger.price)}`
         : 'n/a';
-    return `${symbol} decision chart: ${verdict}, price ${priceStr}, Buy entry ${buyVal}, trigger ${trig}, Mean-wealth CAGR ${meanStr}`;
+    return `${symbol} decision chart: ${verdict}, price ${priceStr}, Buy boundary ${buyVal}, trigger ${trig}, Mean-wealth CAGR ${meanStr}`;
 }
 
 export function renderDecisionChart(canvas, payload, colors = {}, crosshairHit = null) {

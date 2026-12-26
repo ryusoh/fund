@@ -262,7 +262,9 @@ def build_universe_rows(
                 "currentWeight": float(report.get("currentWeight") or 0.0),
                 "targetWeight": val.get("recommendedWeight"),
                 "maxWeight": report.get("maxWeight"),
-                "zone": str(val.get("zone") or "N/A"),
+                "zone": (
+                    "RESEARCH HOLD" if val.get("researchHold") else str(val.get("zone") or "N/A")
+                ),
                 "expectedCagr": val.get("expectedCagr"),
                 "geometricCagr": val.get("geometricCagr"),
                 "latestMove": latest_move,

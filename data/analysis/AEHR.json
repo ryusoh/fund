@@ -27,8 +27,7 @@
             "overrides": {
                 "eps": 0.541,
                 "epsAsOf": "2026-12-26",
-                "epsBasis": "taxedOperating",
-                "ttmEps": 0.165
+                "epsBasis": "taxedOperating"
             },
             "fiscalEnds": [
                 "2027-06-25",
@@ -36,7 +35,8 @@
                 "2029-06-29",
                 "2030-06-28",
                 "2031-06-27"
-            ]
+            ],
+            "researchHold": "Require positive full-year FCF before and after SBC, evidence of repeat orders and a fresh underwriting review."
         },
         "burnIn": {
             "cashM": 104.902,
@@ -49,7 +49,8 @@
             "q1SbcCashM": 4.474,
             "q1InterestM": 0.899,
             "q1EbitM": 6.047,
-            "yield": 0.04
+            "yield": 0.04,
+            "priorQ4EbitM": -1.206
         }
     },
     "market": {
@@ -167,7 +168,8 @@
                         },
                         "valueB": 0.114,
                         "sources": [
-                            "Aehr FY27 Q1 release (>12/mo pace) moderated for Advantest 6037 (3 kW), Teradyne Titan HP, AEM and Chroma competition plus WLBI overlap per thesis §4"
+                            "Aehr FY27 Q1 release (>12/mo pace) moderated for Advantest 6037 (3 kW), Teradyne Titan HP, AEM and Chroma competition plus WLBI overlap per thesis §4",
+                            "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
                         ]
                     },
                     {
@@ -299,7 +301,8 @@
                         },
                         "valueB": 0.115,
                         "sources": [
-                            "Sonoma package burn-in boards/sockets plus photonics, power and memory contactors per thesis §4"
+                            "Sonoma package burn-in boards/sockets plus photonics, power and memory contactors per thesis §4",
+                            "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
                         ]
                     },
                     {
@@ -326,7 +329,10 @@
                     "aehr-fy27-cash",
                     "aehr-fy27-attach",
                     "aehr-second-ai-supplier",
-                    "aehr-cpo-production"
+                    "aehr-cpo-production",
+                    "aehr-fy27-owner-cash",
+                    "aehr-ai-volume-order",
+                    "aehr-ai-reorder"
                 ],
                 "asOf": "2026-12-26",
                 "burnIn": {
@@ -341,7 +347,10 @@
                             "daM": 3.0,
                             "cogsDaM": 1.5,
                             "capexM": 5,
-                            "wcM": 26
+                            "wcM": 26,
+                            "devicesM": 2.65,
+                            "retired": 0,
+                            "otherSalesM": 93.0
                         },
                         {
                             "salesM": 215,
@@ -353,7 +362,10 @@
                             "daM": 4.0,
                             "cogsDaM": 2.0,
                             "capexM": 8,
-                            "wcM": 16
+                            "wcM": 16,
+                            "devicesM": 6.5,
+                            "retired": 0,
+                            "otherSalesM": 125.8
                         },
                         {
                             "salesM": 290,
@@ -365,7 +377,10 @@
                             "daM": 5.0,
                             "cogsDaM": 2.5,
                             "capexM": 11,
-                            "wcM": 20
+                            "wcM": 20,
+                            "devicesM": 11.7,
+                            "retired": 0,
+                            "otherSalesM": 169.2
                         },
                         {
                             "salesM": 385,
@@ -377,7 +392,10 @@
                             "daM": 6.0,
                             "cogsDaM": 3.0,
                             "capexM": 14,
-                            "wcM": 26
+                            "wcM": 26,
+                            "devicesM": 17.46,
+                            "retired": 0,
+                            "otherSalesM": 251.0
                         },
                         {
                             "grossMargin": 0.495,
@@ -388,7 +406,8 @@
                             "daM": 7.0,
                             "cogsDaM": 3.5,
                             "capexM": 17,
-                            "wcM": 31
+                            "wcM": 31,
+                            "retired": 0
                         }
                     ],
                     "reserveM": 25,
@@ -399,6 +418,22 @@
                         "perpetual": 0.04,
                         "required": 0.115,
                         "roic": 0.4
+                    },
+                    "fleet": {
+                        "openingTools": 0,
+                        "sites": 22,
+                        "hours": 24,
+                        "utilization": 0.75,
+                        "packageOnly": 0.45,
+                        "dual": 0.05,
+                        "winRate": 0.7,
+                        "packageKits": 1,
+                        "foxKits": 9,
+                        "powerKits": 18,
+                        "packageDesign": 157,
+                        "packageWear": 78,
+                        "waferDesign": 118,
+                        "waferWear": 39
                     }
                 },
                 "ownerDcf": 38.718034
@@ -437,7 +472,8 @@
                         },
                         "valueB": 0.066,
                         "sources": [
-                            "Lead hyperscaler multi-generation Sonoma fleet moderated for Advantest 6037 / Teradyne Titan HP / AEM / Chroma competition per thesis §4"
+                            "Lead hyperscaler multi-generation Sonoma fleet moderated for Advantest 6037 / Teradyne Titan HP / AEM / Chroma competition per thesis §4",
+                            "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
                         ]
                     },
                     {
@@ -568,7 +604,8 @@
                         },
                         "valueB": 0.08,
                         "sources": [
-                            "Sonoma package burn-in boards/sockets plus photonics and power WaferPaks per thesis §4"
+                            "Sonoma package burn-in boards/sockets plus photonics and power WaferPaks per thesis §4",
+                            "Scenario fleet math in thesis §4.1. Workload, utilization, repeat mix and prices are assumptions."
                         ]
                     },
                     {
@@ -595,7 +632,10 @@
                     "aehr-fy27-cash",
                     "aehr-fy27-attach",
                     "aehr-second-ai-supplier",
-                    "aehr-cpo-production"
+                    "aehr-cpo-production",
+                    "aehr-fy27-owner-cash",
+                    "aehr-ai-volume-order",
+                    "aehr-ai-reorder"
                 ],
                 "asOf": "2026-12-26",
                 "burnIn": {
@@ -610,7 +650,10 @@
                             "daM": 3.0,
                             "cogsDaM": 1.5,
                             "capexM": 5,
-                            "wcM": 24
+                            "wcM": 24,
+                            "devicesM": 2.61,
+                            "retired": 0,
+                            "otherSalesM": 85.0
                         },
                         {
                             "salesM": 175,
@@ -622,7 +665,10 @@
                             "daM": 3.5,
                             "cogsDaM": 1.75,
                             "capexM": 6,
-                            "wcM": 9
+                            "wcM": 9,
+                            "devicesM": 5.48,
+                            "retired": 0,
+                            "otherSalesM": 109.4
                         },
                         {
                             "salesM": 200,
@@ -634,7 +680,10 @@
                             "daM": 4.0,
                             "cogsDaM": 2.0,
                             "capexM": 7,
-                            "wcM": 7.5
+                            "wcM": 7.5,
+                            "devicesM": 8.62,
+                            "retired": 0,
+                            "otherSalesM": 128.0
                         },
                         {
                             "salesM": 222,
@@ -646,7 +695,10 @@
                             "daM": 4.5,
                             "cogsDaM": 2.25,
                             "capexM": 8,
-                            "wcM": 6.5
+                            "wcM": 6.5,
+                            "devicesM": 12.16,
+                            "retired": 0,
+                            "otherSalesM": 140.8
                         },
                         {
                             "grossMargin": 0.475,
@@ -657,7 +709,8 @@
                             "daM": 5.0,
                             "cogsDaM": 2.5,
                             "capexM": 9,
-                            "wcM": 6.5
+                            "wcM": 6.5,
+                            "retired": 0
                         }
                     ],
                     "reserveM": 20,
@@ -668,6 +721,22 @@
                         "perpetual": 0.035,
                         "required": 0.115,
                         "roic": 0.32
+                    },
+                    "fleet": {
+                        "openingTools": 0,
+                        "sites": 22,
+                        "hours": 24,
+                        "utilization": 0.75,
+                        "packageOnly": 0.45,
+                        "dual": 0.05,
+                        "winRate": 0.69,
+                        "packageKits": 1,
+                        "foxKits": 9,
+                        "powerKits": 18,
+                        "packageDesign": 160,
+                        "packageWear": 80,
+                        "waferDesign": 120,
+                        "waferWear": 40
                     }
                 },
                 "ownerDcf": 14.382107
@@ -864,7 +933,10 @@
                     "aehr-fy27-cash",
                     "aehr-fy27-attach",
                     "aehr-second-ai-supplier",
-                    "aehr-cpo-production"
+                    "aehr-cpo-production",
+                    "aehr-fy27-owner-cash",
+                    "aehr-ai-volume-order",
+                    "aehr-ai-reorder"
                 ],
                 "asOf": "2026-12-26",
                 "burnIn": {
@@ -1116,7 +1188,8 @@
             "China Supreme People's Court appeal outcome against Suzhou Semight Instruments and its impact on Asia SiC and photonics WLBI pricing.",
             "Inventory obsolescence exposure within the $53.120M balance ($37.53M raw materials) and whether Q2-Q4 cash conversion turns positive on both reported and owner-FCF bases.",
             "Whether AI WLBI, HBM4 base-die, NAND flash, GaN 800V DC power, or external-laser CW InP stabilization convert into multi-system production orders.",
-            "Official audio/caption confirmation of transcript-only consumables, margin, capacity, and market-opportunity claims, plus Section 382 NOL testing after FY26 ATM turnover."
+            "Official audio/caption confirmation of transcript-only consumables, margin, capacity, and market-opportunity claims, plus Section 382 NOL testing after FY26 ATM turnover.",
+            "Which designs require package-only, wafer-only or dual screening? Verify powered sites, hours, reuse, paid upgrades and repeat kits per route."
         ],
         "as_of": "2026-12-26T00:00:00Z",
         "thesis_intact_probability": 0.6
@@ -1363,6 +1436,45 @@
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'"
         },
         {
+            "id": "aehr-fy27-owner-cash",
+            "claim": "FY2027 operating cash flow less PP&E purchases and cash remitted for net share settlement exceeds zero.",
+            "target_date": "2027-09-30",
+            "probability": 0.4,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "registered_date": "2026-12-26",
+            "notes": "Exclude the June 2026 transition month. Q2–Q4 combined must exceed $7.577M. Track payables, deposits, inventory and collections separately.",
+            "direction": "bullish",
+            "independenceGroup": "aehr-fy27-cash"
+        },
+        {
+            "id": "aehr-ai-volume-order",
+            "claim": "Aehr or the second AI supplier publicly confirms an order for at least two new FOX-XP systems for volume production at that supplier.",
+            "target_date": "2028-06-30",
+            "probability": 0.3,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "registered_date": "2026-12-26",
+            "notes": "Exclude evaluation and pilot units, upgrades, and bundled accessories. Require a disclosed production commitment after Taiwan validation.",
+            "direction": "bullish",
+            "independenceGroup": "aehr-second-ai-supplier"
+        },
+        {
+            "id": "aehr-ai-reorder",
+            "claim": "After the multi-system production order, Aehr or the second AI supplier publicly confirms a separate paid repeat order for new FOX-XP production systems or replacement WaferPaks for that program.",
+            "target_date": "2029-06-30",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "registered_date": "2026-12-26",
+            "notes": "Exclude first fills, warranty items and previously booked deliveries. Resolve false without both disclosures.",
+            "direction": "bullish",
+            "independenceGroup": "aehr-second-ai-supplier"
+        },
+        {
             "id": "aehr-fy27-revised-guide-dec26",
             "claim": "FY2027 revenue lands >= $150M and non-GAAP net income lands >= $30M",
             "target_date": "2027-07-31",
@@ -1479,7 +1591,7 @@
             "action": "WATCH",
             "shares_changed": 0,
             "reanchor": true,
-            "situation": "Audit-reconciled burn-in model across physical AI WLBI and CPO workloads, named multi-kW SLT competition (Advantest 6037, Teradyne Titan HP, AEM, Chroma), China Semight patent dismissal, and Meta VP board appointment. Corrected COGS SBC/D&A double-counting, vesting-price SBC cash cost, 25% federal+CA tax, Bear AR unwind/non-cash impairment, TTM quarterly anchor, and coupled rate curve. At $50.70, fair value is $18.09 and 12% entry $14.42. Keep zero exposure pending positive owner FCF and production qualification.",
+            "situation": "Audit-reconciled burn-in model across physical AI WLBI and CPO workloads, named multi-kW SLT competition (Advantest 6037, Teradyne Titan HP, AEM, Chroma), China Semight patent dismissal, and Meta VP board appointment. Corrected COGS SBC/D&A double-counting, vesting-price SBC cash cost, 25% federal+CA tax, Bear AR unwind/non-cash impairment, TTM quarterly anchor, and coupled rate curve. At $50.70, fair value is $18.09 and 12% mean hurdle $14.42, with a $10.5206 geometric limit. Keep zero exposure pending positive owner FCF and production qualification. Recheck Taiwan installation and Q2 results. Require a fresh review before releasing the hold.",
             "alternatives_rejected": [
                 "Leaving Sonoma uncontested at 300-600 units/yr while ignoring Dec 2026 Advantest 6037 (3 kW) and Teradyne Titan HP multi-kW burn-in convergence.",
                 "Modeling CPO from 12 physical parameters while leaving AI processor WLBI, HBM/NAND, GaN 800V DC and ELS unmodeled.",
@@ -1492,7 +1604,7 @@
                 "measured_deployments": 0.5,
                 "design_loss_downturn": 0.3
             },
-            "review_date": "2027-07-31",
+            "review_date": "2027-01-31",
             "artifact_path": "docs/thesis/AEHR.md"
         }
     ],
@@ -1632,6 +1744,39 @@
                 "independenceGroup": null
             }
         },
+        "aehr-fy27-owner-cash": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 operating cash flow less PP&E purchases and cash remitted for net share settlement exceeds zero.",
+                "probability": 0.4,
+                "target_date": "2027-09-30",
+                "direction": "bullish",
+                "independenceGroup": "aehr-fy27-cash"
+            }
+        },
+        "aehr-ai-volume-order": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "Aehr or the second AI supplier publicly confirms an order for at least two new FOX-XP systems for volume production at that supplier.",
+                "probability": 0.3,
+                "target_date": "2028-06-30",
+                "direction": "bullish",
+                "independenceGroup": "aehr-second-ai-supplier"
+            }
+        },
+        "aehr-ai-reorder": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "After the multi-system production order, Aehr or the second AI supplier publicly confirms a separate paid repeat order for new FOX-XP production systems or replacement WaferPaks for that program.",
+                "probability": 0.2,
+                "target_date": "2029-06-30",
+                "direction": "bullish",
+                "independenceGroup": "aehr-second-ai-supplier"
+            }
+        },
         "aehr-fy27-revised-guide-dec26": {
             "observed": "2026-12-26",
             "registered": "2026-12-26",
@@ -1683,12 +1828,6 @@
             "filing period or share basis unavailable",
             "insider coverage incomplete",
             "forecasts need review (1 unscorable, 9 unsigned)",
-            "unclassified scenario fields",
-            "bull driver dates, formula or totals require review",
-            "unclassified scenario fields",
-            "base driver dates, formula or totals require review",
-            "unclassified scenario fields",
-            "bear driver dates, formula or totals require review",
             "review normalized EPS basis and adjustments",
             "confirm guidance outcomes at next release",
             "verify consensus fiscal year and earnings basis"
@@ -1711,7 +1850,6 @@
             "model.preferences.overrides.eps",
             "model.preferences.overrides.epsAsOf",
             "model.preferences.overrides.epsBasis",
-            "model.preferences.overrides.ttmEps",
             "scenarios.bull.drivers.revenueBuild",
             "scenarios.bull.drivers.netMargin",
             "scenarios.bull.drivers.sharesM",
@@ -1738,7 +1876,23 @@
             "predictions",
             "guidance_history"
         ],
-        "drivers": {},
+        "drivers": {
+            "bull": {
+                "revenueB": 0.497,
+                "eps": 3.14398121,
+                "aligned": true
+            },
+            "base": {
+                "revenueB": 0.2439,
+                "eps": 1.25639544,
+                "aligned": true
+            },
+            "bear": {
+                "revenueB": 0.082,
+                "eps": 0.05526551,
+                "aligned": true
+            }
+        },
         "eps": {
             "reported": -0.23,
             "base": 0.541,
@@ -1772,6 +1926,78 @@
             },
             "exCash": null,
             "pairedVendorGrowth": 0.676966,
+            "drivers": {
+                "point": -0.15301004041441024,
+                "values": [
+                    0.04441729105743608,
+                    -0.17022063328809833,
+                    -0.4897974761866488
+                ],
+                "mass": [
+                    0.2,
+                    0.5,
+                    0.3
+                ],
+                "parameters": [
+                    {
+                        "id": "bull",
+                        "prob": 0.2,
+                        "growth": {
+                            "epsCagr": 0.4785655900625554,
+                            "epsCagrSigma": 0.09,
+                            "interimEps": [
+                                0.68802208,
+                                1.10307279,
+                                1.6009099,
+                                2.29005072
+                            ]
+                        },
+                        "valuation": {
+                            "exitPe": 17.337932,
+                            "exitPeSigma": 3.0,
+                            "exitCashPerShare": 7.14101996
+                        }
+                    },
+                    {
+                        "id": "base",
+                        "prob": 0.5,
+                        "growth": {
+                            "epsCagr": 0.20591743532053042,
+                            "epsCagrSigma": 0.09,
+                            "interimEps": [
+                                0.58901402,
+                                0.80548926,
+                                0.98672434,
+                                1.11649761
+                            ]
+                        },
+                        "valuation": {
+                            "exitPe": 12.588,
+                            "exitPeSigma": 3.0,
+                            "exitCashPerShare": 6.07923471
+                        }
+                    },
+                    {
+                        "id": "bear",
+                        "prob": 0.3,
+                        "growth": {
+                            "epsCagr": -0.3976694733838968,
+                            "epsCagrSigma": 0.09,
+                            "interimEps": [
+                                -0.1149463,
+                                -0.44301909,
+                                -0.44301909,
+                                0.05526551
+                            ]
+                        },
+                        "valuation": {
+                            "exitPe": 8.0,
+                            "exitPeSigma": 3.0,
+                            "exitCashPerShare": 2.01173528
+                        }
+                    }
+                ]
+            },
             "history": {
                 "point": -0.1530100405150766,
                 "values": [

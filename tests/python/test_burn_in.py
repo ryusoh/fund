@@ -10,6 +10,7 @@ from scripts.analysis import belief_gap as bg
 from scripts.analysis import burn_in as model
 from scripts.analysis import (
     parameter_proposals,
+    portfolio_kelly,
     rate_sensitivity,
     scenario_checkpoints,
     sync_configs,
@@ -217,10 +218,17 @@ def test_dated_checkpoint_refresh_and_rollover():
     assert [p["target_date"] for p in rows] == ["2027-09-30", "2028-09-30"]
     assert [p["modeled_value"] for p in rows] == [1.36, 2.26]
     assert all("taxed operating EPS" in p["claim"] for p in rows)
+    assert scenario_checkpoints.build_quarterly_checkpoints(cfg, day) == []
+    cfg["model"]["burnIn"]["priorQ4EbitM"] = -1.2
     quarters = scenario_checkpoints.build_quarterly_checkpoints(cfg, day)
     assert quarters[0]["id"] == "checkpoint:X:q3fy2027:base"
     assert quarters[0]["target_date"] == "2027-03-26"
-    assert [p["modeled_value"] for p in quarters[:2]] == [1.18, 1.36]
+    assert [p["modeled_value"] for p in quarters[:2]] == [0.97, 1.36]
+    # Prior Q4 drops out, then each subsequent quarter replaces the prior year's quarter.
+    assert quarters[2]["modeled_value"] == round((17 - 6 + 28.3 / 4) * 0.8 / 10, 2)
+    assert scenario_checkpoints.build_quarterly_checkpoints(cfg, date(2027, 7, 1))[0] == quarters[
+        2
+    ] | dict(notes="auto-proposed 2027-07-01 quarterly from scenario 'base'")
     cfg["predictions"] = rows
     check = verify_thesis.check_checkpoint_scenario_parity
     assert check(cfg)["status"] == "PASS"
@@ -359,3 +367,191 @@ def test_quarterly_ttm_start_anchor_and_coupled_burn_in_rate_curve():
     model.rebuild(cfg_tight)
     tight_row = rate_sensitivity.ticker(cfg_tight, rates, day)
     assert tight_row["curve"]["breakEvenBp"] is None
+
+
+def test_research_hold_preserves_value_and_blocks_mixed_basis_sizing():
+    cfg = fixture()
+    cfg["market"].update(forwardEps=4.5, price=2)
+    cfg["risk"] = dict(volatility=0.4)
+    cfg["model"]["preferences"]["researchHold"] = "Await collections"
+    model.rebuild(cfg)
+    cfg["decision_journal"] = [dict(date="2026-12-26", action="WATCH")]
+    with pytest.raises(ValueError, match="Research hold"):
+        portfolio_kelly._select_active_tickers({"X": cfg}, {}, ["X"])
+    report = bg.analyze_ticker_gap("X", {"X": cfg}, {}, {}, snapshot_only=True)
+    assert report["valuation"]["recommendedWeight"] is None
+    assert report["valuation"]["researchHold"] == "Await collections"
+    assert report["valuation"]["expectedCagr"] > 0.12
+    assert report["kellyInversion"]["forwardEpsHalfKelly"] is None
+    assert "FWD_EPS_DIVERGENCE" not in str(report["hygieneFlags"])
+    assert "Await collections" in bg.format_ticker_report(report)
+    assert "RESEARCH" in bg.format_portfolio_summary([report])
+    assert "JOURNAL_ACTION_CONFLICT" not in str(report["hygieneFlags"])
+    del cfg["model"]["preferences"]["researchHold"]
+    cfg["model"]["preferences"]["overrides"].pop("epsBasis")
+    current = bg.analyze_ticker_gap("X", {"X": cfg}, {}, {}, snapshot_only=True)
+    assert current["valuation"]["recommendedWeight"] > 0
+    assert current["kellyInversion"]["forwardEpsHalfKelly"] is not None
+    assert "FWD_EPS_DIVERGENCE" in str(current["hygieneFlags"])
+
+
+def test_geometric_guard_binds_below_mean_wealth_price():
+    cfg = fixture()
+    cfg["model"]["preferences"]["horizon"] = 4.5
+    cfg["market"].update(price=13.33, netCashPerShare=0)
+    cfg["scenarios"] = [
+        dict(id=sid, prob=p, valuation=dict(exitPe=v), growth=dict(epsCagr=0))
+        for sid, p, v in [("bull", 0.2, 56.06), ("base", 0.5, 21.45), ("bear", 0.3, 0.89)]
+    ]
+    report = bg.analyze_ticker_gap("X", {"X": cfg}, {}, {}, snapshot_only=True)
+    v = report["valuation"]
+    assert v["zone"] == "FAIR"
+    assert v["bands"]["buy"] == pytest.approx(13.33, abs=0.01)
+    assert v["buyBoundary"] == pytest.approx(7.54, abs=0.01)
+    assert "BUY boundary $7.54" in bg.format_ticker_report(report)
+
+
+def test_fleet_carries_capacity_and_prices_initial_and_repeat_kits_once():
+    cfg = fixture()
+    sc = cfg["scenarios"][0]
+    drivers = sc["drivers"]
+    legs = drivers["revenueBuild"]
+    legs[0]["inputs"]["winRate"] = 0
+    ai = dict(
+        acceleratorsM=0.05,
+        diesPerPkg=1,
+        wlbiShare=0.4,
+        winRate=0,
+        utilization=0.75,
+        slots=9,
+        goodPerWafer=50,
+        hours=24,
+        siteBuffer=0,
+        shared=0,
+        prior=0,
+        unitB=0.003,
+    )
+    legs[2:] = [dict(id="ai-wlbi-fox", inputs=ai)] + [
+        dict(id=k, inputs=dict(equivalents=q, unitB=0.001))
+        for k, q in [
+            ("photonics-fox", 1),
+            ("memory-wlbi", 1),
+            ("power-wlbi", 1),
+            ("sonoma", 0),
+            ("service", 20),
+            ("contactors", 0),
+        ]
+    ]
+    plan = drivers["burnIn"]
+    fleet = plan["fleet"] = dict(
+        openingTools=10,
+        sites=10,
+        utilization=0.5,
+        hours=43.8,
+        packageOnly=0.6,
+        dual=0.4,
+        winRate=0.5,
+        packageKits=1,
+        foxKits=9,
+        powerKits=18,
+        packageWear=1,
+        packageDesign=2,
+        waferWear=3,
+        waferDesign=4,
+    )
+    plan["years"][0].update(devicesM=0.04, retired=0, otherSalesM=69)
+    plan["years"][-1]["retired"] = 0
+    path = model.project(cfg["model"], sc)
+    # 1,000 tests per tool. Need 20 then 25. Buy 10 then 5. 46 kits independent of new Sonoma.
+    assert plan["years"][0]["salesM"] == 89
+    assert drivers["derivedRevenueB"] == 0.079
+    assert legs[-1]["inputs"]["equivalents"] == 51
+    plan["years"][-1]["retired"] = 3
+    assert model.project(cfg["model"], sc)[-1]["cash"] > path[-1]["cash"]
+    assert drivers["derivedRevenueB"] == 0.085
+    fleet.update(dual=0, openingTools=20)
+    model.project(cfg["model"], sc)
+    assert drivers["derivedRevenueB"] == 0.069
+    assert legs[6]["inputs"]["equivalents"] == 0
+    for bad in (
+        dict(utilization=0),
+        dict(winRate=1.1),
+        dict(dual=0.9),
+        dict(packageKits=-1),
+        dict(openingTools=-1),
+    ):
+        with pytest.raises(ValueError):
+            model.fleet_sales(plan | dict(fleet=fleet | bad), legs)
+    plan["years"][0]["devicesM"] = -1
+    with pytest.raises(ValueError, match="demand"):
+        model.fleet_sales(plan, legs)
+
+
+def test_gaap_gross_profit_to_ebit_charges_allocated_expenses_once():
+    cfg = fixture()
+    sc = cfg["scenarios"][0]
+    year = sc["drivers"]["burnIn"]["years"][0]
+    year.update(
+        salesM=33.007,
+        grossMargin=15.663 / 33.007,
+        cashOpexM=9.616 - 1.709 - 0.507,
+        sbcM=1.88,
+        daM=0.707,
+        cogsSbcM=0.171,
+        cogsDaM=0.2,
+    )
+    row = model.project(cfg["model"], sc)[0]
+    assert row["ebit"] == pytest.approx(6.047)
+    assert row["reportedFcf"] - row["ownerFcf"] == pytest.approx(1.88)
+    year.update(sbcM=0, daM=0, cogsSbcM=0, cogsDaM=0, cashOpexM=9.616)
+    other = model.project(cfg["model"], sc)[0]
+    assert row["ownerFcf"] - other["ownerFcf"] == pytest.approx(0.707)
+
+
+def test_stresses_preserve_the_reference_and_rebuild_both_prices():
+    from scripts.analysis import burn_in_stress as stress
+
+    cfg = fixture()
+    cfg["model"]["preferences"].update(benchmark={"value": 0.065}, targetCagr=0.12)
+    cfg["market"]["consensus"] = {"fy1": {"revAvg": 150e6}}
+    base = cfg["scenarios"][0]
+    base["prob"] = 0.5
+    base["drivers"]["burnIn"]["fade"]["required"] = 0.115
+    legs = base["drivers"]["revenueBuild"]
+    legs[2]["id"] = "sonoma"
+    legs.append(dict(id="contactors", inputs=dict(equivalents=10, unitB=0.001)))
+    cfg["scenarios"].extend(
+        [deepcopy(base) | dict(id="bull", prob=0.2), deepcopy(base) | dict(id="bear", prob=0.3)]
+    )
+    frozen = deepcopy(cfg)
+    prices = stress.sensitivities(cfg)
+    assert cfg == frozen
+    assert prices["Both -25%"][0] < prices["Sonoma -25%"][0] < prices["Reference"][0]
+    assert prices["No dedicated CPO"][1] < prices["Reference"][1]
+    assert prices["Half of bear weight to delay"][0] < prices["Reference"][0]
+    assert prices["No cuts in downturn"] == prices["Reference"]
+    assert prices["FY28 consensus then 20%"][0] > prices["Reference"][0]
+    assert prices["Both +25%"][0] > prices["Reference"][0]
+    assert prices["Gross margin -3 points"][0] < prices["Reference"][0]
+    assert prices["Exit required return 10.5%"][0] > prices["Reference"][0]
+    assert prices["Prior EPS with exit cash"][0] < prices["Reference"][0]
+    assert all(guard <= mean for mean, guard in prices.values())
+    base["prob"] = 0.6
+    with pytest.raises(ValueError, match="weighted"):
+        stress.sensitivities(cfg)
+
+
+def test_refresh_checks_physical_drivers_without_mutating_stale_inputs():
+    from scripts.analysis import valuation_refresh
+
+    cfg = fixture()
+    cfg["refresh"] = dict(issues=[])
+    cfg["scenarios"][0]["drivers"]["asOf"] = "2026-12-26"
+    model.rebuild(cfg)
+    valuation_refresh._review_drivers(cfg, date(2026, 12, 26))
+    assert cfg["refresh"]["issues"] == []
+    cfg["scenarios"][0]["drivers"]["burnIn"]["years"][1]["wcM"] += 5
+    valuation_refresh._review_drivers(cfg, date(2026, 12, 26))
+    assert cfg["refresh"]["drivers"]["base"]["aligned"] is False
+    assert "require review" in cfg["refresh"]["issues"][0]
+    assert model.rebuild(cfg)

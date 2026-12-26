@@ -85,6 +85,64 @@ def _link_contactor_leg(
     units[card_id] = (orders + designs) * cards["cardsPerCell"]
 
 
+def fleet_sales(plan: Row, legs: list[Row]) -> None:
+    """Reconcile the surviving package fleet and paid non-CPO kits to sales.
+
+    Volumes describe a pool of interchangeable tools. The same device may need
+    both screens, but wafer-only routes create no package hours.
+    """
+    fleet = plan["fleet"]
+    for key in ("packageOnly", "dual", "winRate", "utilization"):
+        if not 0 <= fleet[key] <= 1:
+            raise ValueError(f"invalid fleet fraction: {key}")
+    for key in (
+        "packageKits",
+        "foxKits",
+        "powerKits",
+        "packageDesign",
+        "packageWear",
+        "waferDesign",
+        "waferWear",
+    ):
+        if not is_finite_number(fleet[key]) or fleet[key] < 0:
+            raise ValueError(f"invalid kit attachment: {key}")
+    share = fleet["packageOnly"] + fleet["dual"]
+    capacity = fleet["sites"] * fleet["utilization"] * 8760
+    if share > 1 or not math.isfinite(capacity) or capacity <= 0 or not 0 < fleet["hours"] <= 8760:
+        raise ValueError("invalid screening mix or fleet capacity")
+    installed = fleet["openingTools"]
+    terms = {leg["id"]: leg["inputs"] for leg in legs}
+    for year in plan["years"]:
+        retired = year["retired"]
+        if type(installed) is not int or type(retired) is not int or not 0 <= retired <= installed:
+            raise ValueError("invalid fleet retirements")
+        installed -= retired
+        devices = (
+            year.get("devicesM")
+            if year is not plan["years"][-1]
+            else terms["ai-wlbi-fox"]["acceleratorsM"]
+        )
+        if not is_finite_number(devices) or devices < 0:
+            raise ValueError("invalid package demand")
+        load = devices * 1e6 * share * fleet["winRate"] * fleet["hours"]
+        new = max(0, math.ceil(load / capacity) - installed)
+        installed += new
+        if year is plan["years"][-1]:
+            terms["sonoma"]["equivalents"] = new
+        else:
+            unit = terms["sonoma"]["unitB"] + fleet["packageKits"] * terms["contactors"]["unitB"]
+            year["salesM"] = round(year["otherSalesM"] + new * unit * 1000, 7)
+    # Dedicated AI and CPO WaferPaks are already linked to their own tool orders.
+    fills = (
+        terms["sonoma"]["equivalents"] * fleet["packageKits"]
+        + (terms["photonics-fox"]["equivalents"] + terms["memory-wlbi"]["equivalents"])
+        * fleet["foxKits"]
+        + terms["power-wlbi"]["equivalents"] * fleet["powerKits"]
+    )
+    repeat = sum(fleet[k] for k in ("packageDesign", "packageWear", "waferDesign", "waferWear"))
+    terms["contactors"]["equivalents"] = fills + repeat
+
+
 def equipment_sales(legs: list[Row]) -> float:
     """Rebuild the value of each line from physical quantities, never formula strings."""
     by_id = {leg["id"]: leg for leg in legs}
@@ -230,6 +288,8 @@ def project(model: Row, scenario: Row) -> list[Row]:
     horizon = prefs["horizon"]
     drivers = scenario["drivers"]
     plan = drivers["burnIn"]
+    if "fleet" in plan:
+        fleet_sales(plan, drivers["revenueBuild"])
     sales = equipment_sales(drivers["revenueBuild"])
     years = plan["years"]
     if (
@@ -264,6 +324,24 @@ def project(model: Row, scenario: Row) -> list[Row]:
         exitPe=round(operating_pe(plan["fade"]), 6), exitCashPerShare=round(cash / shares, 8)
     )
     return path
+
+
+def rolling_eps(model: Row, scenario: Row) -> dict[tuple[int, int], float]:
+    """Roll four quarterly EBIT observations. Only prior Q4 and current Q1 are realized."""
+    opening = model["burnIn"]
+    path = project(model, deepcopy(scenario))
+    q1 = opening["q1EbitM"]
+    quarters = [opening["priorQ4EbitM"], q1] + [(path[0]["ebit"] - q1) / 3] * 3
+    for row in path[1:]:
+        quarters.extend([row["ebit"] / 4] * 4)
+    values = {}
+    for end in range(3, len(quarters)):
+        ebit = math.fsum(quarters[end - 3 : end + 1])
+        fiscal = model["preferences"]["fiscalEnds"][(end - 1) // 4]
+        values[(int(fiscal[:4]), (end - 1) % 4 + 1)] = (
+            ebit - max(0, ebit) * opening["tax"]
+        ) / scenario["drivers"]["sharesM"]
+    return values
 
 
 def rebuild(config: Row) -> bool:

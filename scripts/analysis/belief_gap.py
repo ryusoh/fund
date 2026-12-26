@@ -277,7 +277,13 @@ def _extract_model_inputs(config: dict[str, Any], price: float | None) -> dict[s
     return {
         "price": price,
         "eps": _resolve_effective_eps(overrides, market),
-        "forwardEps": _to_finite(market.get("forwardEps")),
+        # A forward sell-side estimate cannot replace the operating run rate at t=0.
+        "forwardEps": (
+            None
+            if overrides.get("epsBasis") == "taxedOperating"
+            else _to_finite(market.get("forwardEps"))
+        ),
+        "researchHold": prefs.get("researchHold"),
         "horizon": _positive_or(prefs.get("horizon"), 5.0),
         "targetCagr": _finite_or(prefs.get("targetCagr"), 0.12),
         "benchmark": _resolve_benchmark(prefs),
@@ -562,7 +568,11 @@ def _compute_valuation_summary(
         "brbKelly": brb_k,
         "brbDrawdownBound": brb_dd_bound,
         "persistentBearBrbBound": persistent_bear_brb_bound,
-        "recommendedWeight": w_rec,
+        "buyBoundary": min(
+            bands["buy"], price * ((1 + geo_cagr) / (1 + float(inputs["benchmark"]))) ** horizon
+        ),
+        "researchHold": inputs.get("researchHold"),
+        "recommendedWeight": None if inputs.get("researchHold") else w_rec,
     }
 
 
@@ -1309,7 +1319,7 @@ def _build_journal_conflict_flag(
     conflicts = [
         item
         for item in (
-            _watch_conflict_text(action, val.get("zone")),
+            None if val.get("researchHold") else _watch_conflict_text(action, val.get("zone")),
             _sizing_conflict_text(action, w_curr, val.get("recommendedWeight"), deadband),
             _stale_belief_text(belief_age),
         )
@@ -2067,10 +2077,14 @@ def format_ticker_report(report: dict[str, Any]) -> str:
             )
         lines.append(
             f"Zone: {val['zone']} | E[CAGR] {val['expectedCagr']:.2%} (Geo {val['geometricCagr']:.2%}) | "
-            f"V_buy {_fmt_price(val['bands']['buy'])} | V_fair {_fmt_price(val['bands']['fair'])} | "
+            f"Mean hurdle V_buy {_fmt_price(val['bands']['buy'])} | V_fair {_fmt_price(val['bands']['fair'])} | "
             f"Rec wt {_fmt_pct(val['recommendedWeight'])} ({kelly_label} {_fmt_pct(val['scaledKelly'])})"
             f"{brb_bit}"
         )
+        if val.get("buyBoundary") is not None:
+            lines.append(f"BUY boundary {_fmt_price(val['buyBoundary'])} including geometric guard")
+        if val.get("researchHold"):
+            lines.append(f"Research hold — {val['researchHold']}")
         hs = report.get("horizonSensitivity") or []
         if hs:
             hs_bits = [
@@ -2165,7 +2179,9 @@ def _format_portfolio_row(r: dict[str, Any]) -> str:
     val = r["valuation"] or {}
     bands = val.get("bands") or {}
     inv = r["priceInversions"][0] if r["priceInversions"] else {}
-    zone = "BROKEN" if r["gate1Broken"] else val.get("zone", "N/A")
+    zone = "RESEARCH" if val.get("researchHold") else val.get("zone", "N/A")
+    if r["gate1Broken"]:
+        zone = "BROKEN"
     codes = [f["code"] for f in r["hygieneFlags"]] + list(inv.get("tailFlags") or [])
     return (
         f"{r['symbol']:<6} {zone:<11} {_fmt_price(r['price']):>8} {_fmt_price(bands.get('buy')):>8} "

@@ -263,7 +263,12 @@ CAGR still determines the final EPS. Annual checkpoints preserve fiscal
 years after resolution. Quarterly monitoring interpolates the observations
 on the modeled 52/53-week calendar, using optional `overrides.ttmEps` as the
 starting trailing-four-quarter anchor when `overrides.eps` is an annualized
-run rate. For models with `model.burnIn`, rate-sensitivity curves shift the
+run rate. A taxed operating forecast without a trailing anchor skips quarterly
+proposals. With `burnIn.priorQ4EbitM`, roll four quarters of EBIT before tax
+using prior Q4 and current Q1 actuals, equal remaining quarters in the first
+year and even quarterly allocations thereafter. This takes precedence over
+interpolation. Suppress forward EPS counterfactuals on the operating basis.
+For models with `model.burnIn`, rate-sensitivity curves shift the
 operating fade required return, cash yield, and benchmark in parallel.
 
 - `terminalPrice` stays price-only ($P_{i,T}$); `terminalTotalValue` ($TV_{i,T}$),
@@ -576,6 +581,13 @@ rate in BUY, but requires a finite value for DEEP_VALUE.
 Directional trigger readout tracks the Buy/Fair boundary ($V_{\text{buy}} = V(r_{\text{tgt}}, 0)$):
 `Fair > V_buy` when $P_0 \le V_{\text{buy}}$, `Buy < V_buy` otherwise, with
 `triggerDistancePct = V_buy / P_0 - 1` and `nearBoundary = |triggerDistancePct| < 0.02`.
+
+For taxed operating forecasts, the dashboard also discounts probability-weighted
+geometric terminal wealth at the benchmark for BUY and at the target for DEEP_VALUE.
+Each trigger and chart boundary uses the lower of its mean and geometric prices.
+The mean hurdle remains separate for reverse valuation. A nonempty
+`preferences.researchHold` explains what remains to verify. Keep the valuation
+zone visible, label the threshold for review and withhold sizing until cleared.
 
 ### Gate 3 — Sizing Synthesis (Proportional Constantinides Deadband)
 

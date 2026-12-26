@@ -745,7 +745,7 @@ export function computeMetrics(config) {
         return buildEmptyMetrics(baseMeta, []);
     }
 
-    if ('eventForecast' in config) {
+    if (refresh.eventHold || 'eventForecast' in config) {
         const view = eventView(config, activeScenarios, baseMeta);
         if (!view) {
             return { ...buildEmptyMetrics(baseMeta, []), eventHold: 'Event forecast unavailable' };
@@ -774,7 +774,7 @@ export function computeMetrics(config) {
 function summarizeMetrics(
     baseMeta,
     preferences,
-    { outcomes, displayOutcomes = outcomes, hold: eventHold = null }
+    { outcomes, displayOutcomes = outcomes, hold = null }
 ) {
     const {
         price,
@@ -824,12 +824,17 @@ function summarizeMetrics(
         expectedMultiple,
         expectedCagr,
         geometricCagr,
+        geometricTerminalTotalValue:
+            preferences.overrides?.epsBasis === 'taxedOperating' && isFiniteNumber(geometricCagr)
+                ? price * (1 + geometricCagr) ** safeHorizon
+                : null,
         edge: expectedCagr - benchmark,
-        eventHold,
-        fullKelly: eventHold ? null : fullKelly,
-        scaledKelly: eventHold ? null : scaledKelly,
-        brbKelly: eventHold ? null : brbKelly,
-        brbDrawdownBound: eventHold ? null : brbDrawdownBound,
+        // Research holds block recommendations in Gate 3 while preserving the diagnostic solver.
+        eventHold: preferences.researchHold || hold,
+        fullKelly: hold ? null : fullKelly,
+        scaledKelly: hold ? null : scaledKelly,
+        brbKelly: hold ? null : brbKelly,
+        brbDrawdownBound: hold ? null : brbDrawdownBound,
         scenarioVolatility,
         residualVolatility,
         kellyReturns,
@@ -851,13 +856,19 @@ function areValidBandRates(rates) {
 /**
  * @param {number | null | undefined} expectedTerminalTotalValue
  * @param {number | null | undefined} horizon
- * @param {{ targetCagr?: number | null, benchmark?: number | null, riskFreeRate?: number | null, strongCagr?: number | null }} [rates]
+ * @param {{ targetCagr?: number | null, benchmark?: number | null, riskFreeRate?: number | null, strongCagr?: number | null, geometricTerminalTotalValue?: number | null }} [rates]
  * @param {number} [t]
  */
 export function computeIsoCagrBands(
     expectedTerminalTotalValue,
     horizon,
-    { targetCagr, benchmark, riskFreeRate = DEFAULT_RISK_FREE_RATE, strongCagr } = {},
+    {
+        targetCagr,
+        benchmark,
+        riskFreeRate = DEFAULT_RISK_FREE_RATE,
+        strongCagr,
+        geometricTerminalTotalValue,
+    } = {},
     t = 0
 ) {
     const validHorizon = isFiniteNumber(horizon) && horizon > 0;
@@ -875,9 +886,18 @@ export function computeIsoCagrBands(
     }
 
     const remaining = horizon - t;
+    const geo = isFiniteNumber(geometricTerminalTotalValue)
+        ? geometricTerminalTotalValue
+        : Infinity;
     return {
-        strongBuy: expectedTerminalTotalValue / (1 + strong) ** remaining,
-        buy: expectedTerminalTotalValue / (1 + target) ** remaining,
+        strongBuy: Math.min(
+            expectedTerminalTotalValue / (1 + strong) ** remaining,
+            geo / (1 + target) ** remaining
+        ),
+        buy: Math.min(
+            expectedTerminalTotalValue / (1 + target) ** remaining,
+            geo / (1 + bench) ** remaining
+        ),
         fair: expectedTerminalTotalValue / (1 + bench) ** remaining,
         sell: expectedTerminalTotalValue / (1 + rf) ** remaining,
     };
@@ -1383,6 +1403,49 @@ function eligibleKelly(flagState, scaled, current, cap) {
     return scaled;
 }
 
+function evaluateValuationAndSizing(config, metrics, flagState, wCurr, safeMaxWeight) {
+    const inputs = resolveBandInputs(config, metrics);
+    const bands = computeIsoCagrBands(
+        inputs.expectedTerminalTotalValue,
+        inputs.horizon,
+        {
+            targetCagr: inputs.targetCagr,
+            benchmark: inputs.benchmark,
+            riskFreeRate: inputs.riskFreeRate,
+            strongCagr: inputs.targetCagr + 0.05,
+            geometricTerminalTotalValue: metrics?.geometricTerminalTotalValue,
+        },
+        0
+    );
+    const gate2 = classifyGate2Zone(
+        inputs.price,
+        bands,
+        inputs.geometricCagr,
+        inputs.targetCagr,
+        inputs.benchmark
+    );
+    const researchHold = getPreferences(config).researchHold;
+    if (researchHold && gate2.nextTrigger) {
+        gate2.nextTrigger.label = 'Review at';
+    }
+    const gate3 = synthesizeGate3Verdict({
+        zone: gate2.zone,
+        bands,
+        currentWeight: wCurr,
+        maxWeight: safeMaxWeight,
+        scaledKelly: researchHold
+            ? null
+            : eligibleKelly(flagState, inputs.scaledKelly, wCurr, safeMaxWeight),
+        nextTrigger: gate2.nextTrigger,
+    });
+
+    if (researchHold) {
+        gate3.verdictLabel = wCurr > 0 ? 'HOLD · RESEARCH' : 'WATCH · RESEARCH';
+        gate3.verdictDisplay = gate3.verdictLabel;
+    }
+    return { bands, gate2, gate3 };
+}
+
 /**
  * @param {AnalysisTickerPayload | Record<string, any>} config
  * @param {Record<string, any> | null | undefined} metrics
@@ -1426,34 +1489,13 @@ export function evaluateTickerDecision(
         });
     }
 
-    const inputs = resolveBandInputs(config, metrics);
-    const bands = computeIsoCagrBands(
-        inputs.expectedTerminalTotalValue,
-        inputs.horizon,
-        {
-            targetCagr: inputs.targetCagr,
-            benchmark: inputs.benchmark,
-            riskFreeRate: inputs.riskFreeRate,
-            strongCagr: inputs.targetCagr + 0.05,
-        },
-        0
+    const { bands, gate2, gate3 } = evaluateValuationAndSizing(
+        config,
+        metrics,
+        flagState,
+        wCurr,
+        safeMaxWeight
     );
-    const gate2 = classifyGate2Zone(
-        inputs.price,
-        bands,
-        inputs.geometricCagr,
-        inputs.targetCagr,
-        inputs.benchmark
-    );
-    const gate3 = synthesizeGate3Verdict({
-        zone: gate2.zone,
-        bands,
-        currentWeight: wCurr,
-        maxWeight: safeMaxWeight,
-        scaledKelly: eligibleKelly(flagState, inputs.scaledKelly, wCurr, safeMaxWeight),
-        nextTrigger: gate2.nextTrigger,
-    });
-
     const tickerWarnings = gate3.kellyUnavailable
         ? [...flagState.tickerWarnings, sizingWarning(metrics)]
         : [...flagState.tickerWarnings];
@@ -1488,7 +1530,7 @@ function formatTriggerSummary(nextTrigger) {
     if (!nextTrigger) {
         return 'n/a';
     }
-    return `${nextTrigger.label} $${nextTrigger.price.toFixed(1)} (${formatSignedDeltaPct(nextTrigger.distancePct)})`;
+    return `${nextTrigger.label} $${nextTrigger.price.toFixed(nextTrigger.label === 'Review at' ? 2 : 1)} (${formatSignedDeltaPct(nextTrigger.distancePct)})`;
 }
 
 function orNull(value) {
@@ -1679,7 +1721,12 @@ function formatSnapshotText(
         ? `${(metrics.expectedCagr * 100).toFixed(1)}%`
         : 'n/a';
     const triggerStr = formatTriggerSummary(dec.nextTrigger);
-    const headline = `${symbol}: ${verdict} · Mean ${meanStr} · ${triggerStr}`;
+    const hurdle =
+        isFiniteNumber(metrics.geometricTerminalTotalValue) &&
+        isFiniteNumber(metrics.entryPriceForTarget)
+            ? ` · Mean hurdle $${metrics.entryPriceForTarget.toFixed(2)}`
+            : '';
+    const headline = `${symbol}: ${verdict} · Mean ${meanStr}${hurdle} · ${triggerStr}`;
     // Gate 1 (thesis broken) no longer has its own chart mode; it is stated here.
     const gateLine = formatBrokenThesisLine(dec);
     const scenariosLine = formatSnapshotScenarios(metrics, dec, formatPrice);
