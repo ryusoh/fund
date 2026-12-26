@@ -3,7 +3,7 @@
     "name": "Aehr Test Systems",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T13:46:15.813109+00:00",
+        "asOf": "2026-12-26T13:57:21.901559+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -62,7 +62,7 @@
         "beta": 3.361,
         "marketCap": 1662695936.0,
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-26T13:46:09.158227+00:00",
+        "marketDataUpdatedAt": "2026-12-26T13:56:35.636091+00:00",
         "enterpriseValue": 1567597952.0,
         "ebitda": -11344000.0,
         "dividendYield": 0.0,
@@ -116,7 +116,25 @@
                 "median": 120.0,
                 "high": 140.0
             },
-            "asOf": "2026-12-26T13:46:09.509176+00:00"
+            "asOf": "2026-12-26T13:56:35.886413+00:00"
+        },
+        "insiderActivity": {
+            "asOf": "2026-12-26",
+            "buys90d": 0,
+            "sells90d": 0,
+            "netShares90d": 0.0,
+            "clusterBuys90d": 0,
+            "clusterBuySignal": false,
+            "buys365d": 0,
+            "sells365d": 69,
+            "netShares365d": -693893.0,
+            "form144Count90d": 0,
+            "form144Shares90d": 0.0,
+            "form144Value90d": 0.0,
+            "form144Count365d": 54,
+            "form144Shares365d": 720396.0,
+            "form144Value365d": 61813225.69,
+            "complete": true
         }
     },
     "risk": {
@@ -1658,183 +1676,35 @@
             "notes": "FY2027 initial guide $130M-$150M ($140M midpoint, Jul 2026); lifted to $150M (Nov 2026). FY2026 had no initial guide (withdrawn Jul 2025)."
         }
     ],
-    "pendingReports": [],
-    "forecastOrigins": {
-        "aehr-fy27-revenue-guide": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "FY2027 revenue (year ending 2027-06-25) lands >= $130M, the guidance low end",
-                "probability": 0.65,
-                "target_date": "2027-07-31",
-                "direction": null,
-                "independenceGroup": null
-            }
-        },
-        "aehr-fy27-revised-guide": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "FY2027 revenue lands >= $150M and non-GAAP net income lands >= $30M",
-                "probability": 0.7,
-                "target_date": "2027-07-31",
-                "direction": null,
-                "independenceGroup": null
-            }
-        },
-        "aehr-fy27-concentration": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "No single customer exceeds 30% of revenue in the FY2027 10-K",
-                "probability": 0.6,
-                "target_date": "2027-08-31",
-                "direction": null,
-                "independenceGroup": null
-            }
-        },
-        "aehr-second-ai-supplier": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "The benchmarked 'major supplier of AI accelerators, CPUs, and network processors' places a production (pilot or volume) order by mid-2027",
-                "probability": 0.4,
-                "target_date": "2027-06-30",
-                "direction": null,
-                "independenceGroup": null
-            }
-        },
-        "aehr-fy27-margin": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "FY2027 reported GAAP gross margin reaches at least 45%.",
-                "probability": 0.6,
-                "target_date": "2027-09-30",
-                "direction": null,
-                "independenceGroup": null
-            }
-        },
-        "aehr-fy27-cash": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "FY2027 operating cash flow less PP&E purchases exceeds zero, excluding the June 2026 transition month.",
-                "probability": 0.58,
-                "target_date": "2027-09-30",
-                "direction": null,
-                "independenceGroup": null
-            }
-        },
-        "aehr-fy27-attach": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "FY2027 contactor revenue reaches $45M.",
-                "probability": 0.6,
-                "target_date": "2027-09-30",
-                "direction": null,
-                "independenceGroup": null
-            }
-        },
-        "aehr-cpo-production": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "By June 30, 2030 Aehr or a customer publicly announces a production FOX-XP order specifically for wafer burn-in of integrated-laser PICs for co-packaged optics.",
-                "probability": 0.15,
-                "target_date": "2030-06-30",
-                "direction": null,
-                "independenceGroup": null
-            }
-        },
-        "aehr-fy27-owner-cash": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "FY2027 operating cash flow less PP&E purchases and cash remitted for net share settlement exceeds zero.",
-                "probability": 0.4,
-                "target_date": "2027-09-30",
-                "direction": "bullish",
-                "independenceGroup": "aehr-fy27-cash"
-            }
-        },
-        "aehr-ai-volume-order": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "Aehr or the second AI supplier publicly confirms an order for at least two new FOX-XP systems for volume production at that supplier.",
-                "probability": 0.3,
-                "target_date": "2028-06-30",
-                "direction": "bullish",
-                "independenceGroup": "aehr-second-ai-supplier"
-            }
-        },
-        "aehr-ai-reorder": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "After the multi-system production order, Aehr or the second AI supplier publicly confirms a separate paid repeat order for new FOX-XP production systems or replacement WaferPaks for that program.",
-                "probability": 0.2,
-                "target_date": "2029-06-30",
-                "direction": "bullish",
-                "independenceGroup": "aehr-second-ai-supplier"
-            }
-        },
-        "aehr-fy27-revised-guide-dec26": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "FY2027 revenue lands >= $150M and non-GAAP net income lands >= $30M",
-                "probability": 0.55,
-                "target_date": "2027-07-31",
-                "direction": "bullish",
-                "independenceGroup": "aehr-fy27-revised-guide"
-            }
-        },
-        "aehr-fy27-concentration-dec26": {
-            "observed": "2026-12-26",
-            "registered": "2026-12-26",
-            "fields": {
-                "claim": "No single customer exceeds 30% of revenue in the FY2027 10-K",
-                "probability": 0.15,
-                "target_date": "2027-08-31",
-                "direction": "bullish",
-                "independenceGroup": "aehr-fy27-concentration"
-            }
-        }
-    },
     "refresh": {
-        "observedAt": "2026-12-26T13:46:09.509176+00:00",
+        "observedAt": "2026-12-26T13:56:35.886413+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-26T13:46:09.509176+00:00",
-            "averageVolume": "2026-12-26T13:46:09.509176+00:00",
-            "beta": "2026-12-26T13:46:09.509176+00:00",
-            "consensus": "2026-12-26T13:46:09.509176+00:00",
-            "currency": "2026-12-26T13:46:09.509176+00:00",
-            "dividendYield": "2026-12-26T13:46:09.509176+00:00",
-            "ebitda": "2026-12-26T13:46:09.509176+00:00",
-            "enterpriseValue": "2026-12-26T13:46:09.509176+00:00",
-            "eps": "2026-12-26T13:46:09.509176+00:00",
-            "fiftyDayAverage": "2026-12-26T13:46:09.509176+00:00",
-            "fiftyTwoWeekHigh": "2026-12-26T13:46:09.509176+00:00",
-            "fiftyTwoWeekLow": "2026-12-26T13:46:09.509176+00:00",
-            "forwardEps": "2026-12-26T13:46:09.509176+00:00",
-            "forwardPe": "2026-12-26T13:46:09.509176+00:00",
-            "marketCap": "2026-12-26T13:46:09.509176+00:00",
-            "price": "2026-12-26T13:46:09.509176+00:00",
-            "twoHundredDayAverage": "2026-12-26T13:46:09.509176+00:00",
+            "averageDailyVolume10Day": "2026-12-26T13:56:35.886413+00:00",
+            "averageVolume": "2026-12-26T13:56:35.886413+00:00",
+            "beta": "2026-12-26T13:56:35.886413+00:00",
+            "consensus": "2026-12-26T13:56:35.886413+00:00",
+            "currency": "2026-12-26T13:56:35.886413+00:00",
+            "dividendYield": "2026-12-26T13:56:35.886413+00:00",
+            "ebitda": "2026-12-26T13:56:35.886413+00:00",
+            "enterpriseValue": "2026-12-26T13:56:35.886413+00:00",
+            "eps": "2026-12-26T13:56:35.886413+00:00",
+            "fiftyDayAverage": "2026-12-26T13:56:35.886413+00:00",
+            "fiftyTwoWeekHigh": "2026-12-26T13:56:35.886413+00:00",
+            "fiftyTwoWeekLow": "2026-12-26T13:56:35.886413+00:00",
+            "forwardEps": "2026-12-26T13:56:35.886413+00:00",
+            "forwardPe": "2026-12-26T13:56:35.886413+00:00",
+            "marketCap": "2026-12-26T13:56:35.886413+00:00",
+            "price": "2026-12-26T13:56:35.886413+00:00",
+            "twoHundredDayAverage": "2026-12-26T13:56:35.886413+00:00",
             "quote": "2026-12-24T18:00:01+00:00",
-            "volatility": "2026-12-24"
+            "volatility": "2026-12-24",
+            "insiderActivity": "2026-12-26T13:56:35.886413+00:00"
         },
         "issues": [
             "review thesis survival and confidence",
             "filing period or share basis unavailable",
-            "insider coverage incomplete",
             "forecasts need review (1 unscorable, 9 unsigned)",
             "review normalized EPS basis and adjustments",
-            "confirm guidance outcomes at next release",
-            "verify consensus fiscal year and earnings basis",
             "confirm guidance outcomes at next release",
             "verify consensus fiscal year and earnings basis"
         ],
@@ -2075,6 +1945,152 @@
                         }
                     }
                 ]
+            }
+        }
+    },
+    "pendingReports": [],
+    "forecastOrigins": {
+        "aehr-fy27-revenue-guide": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 revenue (year ending 2027-06-25) lands >= $130M, the guidance low end",
+                "probability": 0.65,
+                "target_date": "2027-07-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "aehr-fy27-revised-guide": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 revenue lands >= $150M and non-GAAP net income lands >= $30M",
+                "probability": 0.7,
+                "target_date": "2027-07-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "aehr-fy27-concentration": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "No single customer exceeds 30% of revenue in the FY2027 10-K",
+                "probability": 0.6,
+                "target_date": "2027-08-31",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "aehr-second-ai-supplier": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "The benchmarked 'major supplier of AI accelerators, CPUs, and network processors' places a production (pilot or volume) order by mid-2027",
+                "probability": 0.4,
+                "target_date": "2027-06-30",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "aehr-fy27-margin": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 reported GAAP gross margin reaches at least 45%.",
+                "probability": 0.6,
+                "target_date": "2027-09-30",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "aehr-fy27-cash": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 operating cash flow less PP&E purchases exceeds zero, excluding the June 2026 transition month.",
+                "probability": 0.58,
+                "target_date": "2027-09-30",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "aehr-fy27-attach": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 contactor revenue reaches $45M.",
+                "probability": 0.6,
+                "target_date": "2027-09-30",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "aehr-cpo-production": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "By June 30, 2030 Aehr or a customer publicly announces a production FOX-XP order specifically for wafer burn-in of integrated-laser PICs for co-packaged optics.",
+                "probability": 0.15,
+                "target_date": "2030-06-30",
+                "direction": null,
+                "independenceGroup": null
+            }
+        },
+        "aehr-fy27-owner-cash": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 operating cash flow less PP&E purchases and cash remitted for net share settlement exceeds zero.",
+                "probability": 0.4,
+                "target_date": "2027-09-30",
+                "direction": "bullish",
+                "independenceGroup": "aehr-fy27-cash"
+            }
+        },
+        "aehr-ai-volume-order": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "Aehr or the second AI supplier publicly confirms an order for at least two new FOX-XP systems for volume production at that supplier.",
+                "probability": 0.3,
+                "target_date": "2028-06-30",
+                "direction": "bullish",
+                "independenceGroup": "aehr-second-ai-supplier"
+            }
+        },
+        "aehr-ai-reorder": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "After the multi-system production order, Aehr or the second AI supplier publicly confirms a separate paid repeat order for new FOX-XP production systems or replacement WaferPaks for that program.",
+                "probability": 0.2,
+                "target_date": "2029-06-30",
+                "direction": "bullish",
+                "independenceGroup": "aehr-second-ai-supplier"
+            }
+        },
+        "aehr-fy27-revised-guide-dec26": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 revenue lands >= $150M and non-GAAP net income lands >= $30M",
+                "probability": 0.55,
+                "target_date": "2027-07-31",
+                "direction": "bullish",
+                "independenceGroup": "aehr-fy27-revised-guide"
+            }
+        },
+        "aehr-fy27-concentration-dec26": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "No single customer exceeds 30% of revenue in the FY2027 10-K",
+                "probability": 0.15,
+                "target_date": "2027-08-31",
+                "direction": "bullish",
+                "independenceGroup": "aehr-fy27-concentration"
             }
         }
     }

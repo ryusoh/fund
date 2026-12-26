@@ -32,8 +32,6 @@ EDGAR_ARCHIVES_BASE = "https://www.sec.gov/Archives/edgar/data"
 EDGAR_SKIP_TICKERS: frozenset[str] = frozenset({"VT"})
 OPEN_MARKET_CODES: frozenset[str] = frozenset({"P", "S"})
 _UNSAFE_XML_RE = re.compile(r"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
-_MAX_FORM4_FETCH = 25
-_MAX_FORM144_FETCH = 15
 
 
 def _resolve_workspace(override: Path | None = None) -> Path:
@@ -119,6 +117,8 @@ def parse_form4_xml(xml_text: str) -> list[dict[str, Any]]:
 
     # Safe: _UNSAFE_XML_RE rejects DOCTYPE and ENTITY declarations above.
     root = ET.fromstring(xml_text)  # nosec B314
+    if root.tag != "ownershipDocument":
+        raise ValueError("Expected a Form 4 ownership document")
     reporter = _child_text(root, "reportingOwner", "reportingOwnerId", "rptOwnerName") or "UNKNOWN"
     reporter_cik = _child_text(root, "reportingOwner", "reportingOwnerId", "rptOwnerCik")
 
@@ -166,6 +166,8 @@ def parse_form144_xml(xml_text: str, *, filing_date: str = "") -> list[dict[str,
 
     # Safe: _UNSAFE_XML_RE rejects DOCTYPE and ENTITY declarations above.
     root = ET.fromstring(xml_text)  # nosec B314
+    if root.tag.split("}")[-1] != "edgarSubmission":
+        raise ValueError("Expected a Form 144 submission")
     reporter = (
         _child_text_any_ns(
             root,
@@ -306,6 +308,61 @@ def _raw_form4_doc(primary_doc: str) -> str:
     return primary_doc
 
 
+async def _submission_pages(
+    downloader: SecDownloader, cik10: str, cutoff: date, as_of: date
+) -> list[dict[str, Any]]:
+    """Include historical index pages when EDGAR rolled part of the window off recent."""
+    filings = (await downloader.fetch_submissions(cik10))["filings"]
+    pages = [filings["recent"]]
+    for archive in filings.get("files", []):
+        first = date.fromisoformat(archive["filingFrom"])
+        last = date.fromisoformat(archive["filingTo"])
+        if first > last:
+            raise ValueError("Invalid SEC filing interval")
+        if last < cutoff or first > as_of:
+            continue
+        name = archive["name"]
+        if not re.fullmatch(rf"CIK{re.escape(cik10)}-submissions-[0-9]+[.]json", name):
+            raise ValueError("Unexpected SEC submissions file")
+        page = await downloader.fetch_json(f"https://data.sec.gov/submissions/{name}")
+        if len(page["form"]) != archive["filingCount"]:
+            raise ValueError("Incomplete SEC history")
+        pages.append(page)
+    return pages
+
+
+def _window_documents(
+    pages: list[dict[str, Any]], cutoff: date, as_of: date
+) -> dict[str, tuple[str, date, str]]:
+    """Index every eligible filing by accession before downloading any XML."""
+    documents: dict[str, tuple[str, date, str]] = {}
+    for page in pages:
+        columns = [
+            page[key] for key in ("form", "filingDate", "accessionNumber", "primaryDocument")
+        ]
+        if not all(isinstance(col, list) and col for col in columns):
+            raise ValueError("Incomplete SEC submissions")
+        for form, filed, accession, doc in zip(*columns, strict=True):
+            if not isinstance(form, str) or not form.strip():
+                raise ValueError("Missing SEC form type")
+            form = form.strip().upper()
+            if form not in {"4", "144"}:
+                continue
+            day = date.fromisoformat(filed)
+            if not cutoff <= day <= as_of:
+                continue
+            key = accession.replace("-", "")
+            raw = _raw_form4_doc(doc.strip())
+            if not re.fullmatch("[0-9]+", key) or not re.fullmatch(
+                r"[a-zA-Z0-9_.-]+[.]xml", raw, re.IGNORECASE
+            ):
+                raise ValueError("Invalid insider filing reference")
+            entry = (form, day, raw)
+            if documents.setdefault(key, entry) != entry:
+                raise ValueError("Conflicting insider accession")
+    return documents
+
+
 async def _fetch_recent_insider_filings(
     ticker: str, workspace: Path, *, days: int, as_of: date
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -316,48 +373,22 @@ async def _fetch_recent_insider_filings(
     try:
         normalized = downloader.normalize_ticker(ticker)
         cik, _name, cik10 = await downloader.resolve_company(normalized)
-        submissions = await downloader.fetch_submissions(cik10)
-        recent = (submissions.get("filings") or {}).get("recent") or {}
-        forms = recent.get("form") or []
-        dates = recent.get("filingDate") or []
-        accessions = recent.get("accessionNumber") or []
-        docs = recent.get("primaryDocument") or []
-
-        if not forms or len({len(forms), len(dates), len(accessions), len(docs)}) != 1:
-            raise ValueError("Incomplete SEC submissions")
-        fetched_4 = 0
-        fetched_144 = 0
-        seen_accessions: set[str] = set()
-        for form, fdate_str, acc, doc in zip(forms, dates, accessions, docs, strict=False):
-            form_u = str(form).strip().upper()
-            if form_u not in {"4", "144"}:
-                continue
-            fdate = _parse_iso_day(str(fdate_str or ""))
-            if fdate is None or fdate < cutoff:
-                continue
-            acc_clean = str(acc).replace("-", "")
-            if acc_clean in seen_accessions:
-                continue
-            seen_accessions.add(acc_clean)
-            if (form_u == "4" and fetched_4 >= _MAX_FORM4_FETCH) or (
-                form_u == "144" and fetched_144 >= _MAX_FORM144_FETCH
-            ):
-                raise ValueError("Insider coverage truncated")
-            raw_doc = _raw_form4_doc(str(doc or "").strip())
-            if not raw_doc.lower().endswith(".xml"):
-                raise ValueError("Missing XML")
-            url = f"{EDGAR_ARCHIVES_BASE}/{int(cik)}/{acc_clean}/{raw_doc}"
-            try:
-                raw_bytes = await downloader.fetch_file_bytes(url)
-                decoded = raw_bytes.decode("utf-8", errors="replace")
-                if form_u == "4":
-                    all_tx.extend(parse_form4_xml(decoded))
-                    fetched_4 += 1
-                else:
-                    all_144.extend(parse_form144_xml(decoded, filing_date=fdate.isoformat()))
-                    fetched_144 += 1
-            except Exception as exc:
-                raise ValueError("Partial insider window") from exc
+        pages = await _submission_pages(downloader, cik10, cutoff, as_of)
+        documents = _window_documents(pages, cutoff, as_of)
+        # Keep requests serial under the shared SEC throttle. A partial window
+        # must never be returned to the caller as a complete observation.
+        for accession, (form, filed, doc) in documents.items():
+            url = f"{EDGAR_ARCHIVES_BASE}/{int(cik)}/{accession}/{doc}"
+            xml = (await downloader.fetch_file_bytes(url)).decode("utf-8")
+            if not xml.strip():
+                raise ValueError("Empty insider filing")
+            if form == "4":
+                all_tx.extend(parse_form4_xml(xml))
+            else:
+                notices = parse_form144_xml(xml, filing_date=filed.isoformat())
+                if not notices:
+                    raise ValueError("Missing Form 144 notice")
+                all_144.extend(notices)
     finally:
         await downloader.close()
     return all_tx, all_144

@@ -3,7 +3,7 @@
     "name": "Taiwan Semiconductor Manufacturing Company Limited",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T13:47:34.711799+00:00",
+        "asOf": "2026-12-26T14:02:24.459575+00:00",
         "timezone": "UTC",
         "source": "watchlist-add"
     },
@@ -32,7 +32,7 @@
     },
     "market": {
         "currency": "USD",
-        "marketDataUpdatedAt": "2026-12-26T13:47:28.513158+00:00",
+        "marketDataUpdatedAt": "2026-12-26T14:01:14.757858+00:00",
         "price": 348.11,
         "eps": 15.43,
         "forwardEps": 23.4245,
@@ -90,7 +90,25 @@
                 "median": 560.0,
                 "high": 1000.0
             },
-            "asOf": "2026-12-26T13:47:28.894878+00:00"
+            "asOf": "2026-12-26T14:01:15.000794+00:00"
+        },
+        "insiderActivity": {
+            "asOf": "2026-12-26",
+            "buys90d": 7,
+            "sells90d": 0,
+            "netShares90d": 19575.0,
+            "clusterBuys90d": 5,
+            "clusterBuySignal": true,
+            "buys365d": 43,
+            "sells365d": 2,
+            "netShares365d": -146765.0,
+            "form144Count90d": 0,
+            "form144Shares90d": 0.0,
+            "form144Value90d": 0.0,
+            "form144Count365d": 0,
+            "form144Shares365d": 0.0,
+            "form144Value365d": 0.0,
+            "complete": true
         }
     },
     "risk": {
@@ -711,27 +729,28 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-26T13:47:28.894878+00:00",
+        "observedAt": "2026-12-26T14:01:15.000794+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-26T13:47:28.894878+00:00",
-            "averageVolume": "2026-12-26T13:47:28.894878+00:00",
-            "beta": "2026-12-26T13:47:28.894878+00:00",
-            "consensus": "2026-12-26T13:47:28.894878+00:00",
-            "currency": "2026-12-26T13:47:28.894878+00:00",
-            "dividendYield": "2026-12-26T13:47:28.894878+00:00",
-            "eps": "2026-12-26T13:47:28.894878+00:00",
-            "fiftyDayAverage": "2026-12-26T13:47:28.894878+00:00",
-            "fiftyTwoWeekHigh": "2026-12-26T13:47:28.894878+00:00",
-            "fiftyTwoWeekLow": "2026-12-26T13:47:28.894878+00:00",
-            "forwardEps": "2026-12-26T13:47:28.894878+00:00",
-            "forwardPe": "2026-12-26T13:47:28.894878+00:00",
-            "marketCap": "2026-12-26T13:47:28.894878+00:00",
-            "pe": "2026-12-26T13:47:28.894878+00:00",
-            "pegRatio": "2026-12-26T13:47:28.894878+00:00",
-            "price": "2026-12-26T13:47:28.894878+00:00",
-            "twoHundredDayAverage": "2026-12-26T13:47:28.894878+00:00",
+            "averageDailyVolume10Day": "2026-12-26T14:01:15.000794+00:00",
+            "averageVolume": "2026-12-26T14:01:15.000794+00:00",
+            "beta": "2026-12-26T14:01:15.000794+00:00",
+            "consensus": "2026-12-26T14:01:15.000794+00:00",
+            "currency": "2026-12-26T14:01:15.000794+00:00",
+            "dividendYield": "2026-12-26T14:01:15.000794+00:00",
+            "eps": "2026-12-26T14:01:15.000794+00:00",
+            "fiftyDayAverage": "2026-12-26T14:01:15.000794+00:00",
+            "fiftyTwoWeekHigh": "2026-12-26T14:01:15.000794+00:00",
+            "fiftyTwoWeekLow": "2026-12-26T14:01:15.000794+00:00",
+            "forwardEps": "2026-12-26T14:01:15.000794+00:00",
+            "forwardPe": "2026-12-26T14:01:15.000794+00:00",
+            "marketCap": "2026-12-26T14:01:15.000794+00:00",
+            "pe": "2026-12-26T14:01:15.000794+00:00",
+            "pegRatio": "2026-12-26T14:01:15.000794+00:00",
+            "price": "2026-12-26T14:01:15.000794+00:00",
+            "twoHundredDayAverage": "2026-12-26T14:01:15.000794+00:00",
             "quote": "2026-12-24T18:00:02+00:00",
-            "volatility": "2026-12-24"
+            "volatility": "2026-12-24",
+            "insiderActivity": "2026-12-26T14:01:15.000794+00:00"
         },
         "issues": [
             "enterprise value or currency unverified",
@@ -739,7 +758,6 @@
             "base driver dates, formula or totals require review",
             "review normalized EPS basis and adjustments",
             "filing period or share basis unavailable",
-            "insider coverage incomplete",
             "confirm guidance outcomes at next release",
             "verify consensus fiscal year and earnings basis"
         ],

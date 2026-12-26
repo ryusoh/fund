@@ -3,7 +3,7 @@
     "name": "Vanguard Total World Index Fund",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T13:47:35.715842+00:00",
+        "asOf": "2026-12-26T14:02:25.257993+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -36,7 +36,7 @@
         "currency": "USD",
         "fiftyTwoWeekHigh": 162.71,
         "fiftyTwoWeekLow": 133.65,
-        "marketDataUpdatedAt": "2026-12-26T13:47:35.033913+00:00",
+        "marketDataUpdatedAt": "2026-12-26T14:02:24.729442+00:00",
         "price": 150.92,
         "eps": 10.0845,
         "fiftyDayAverage": 152.0124,
@@ -300,18 +300,18 @@
         }
     ],
     "refresh": {
-        "observedAt": "2026-12-26T13:47:35.580676+00:00",
+        "observedAt": "2026-12-26T14:02:25.135147+00:00",
         "lastSuccess": {
-            "averageDailyVolume10Day": "2026-12-26T13:47:35.580676+00:00",
-            "averageVolume": "2026-12-26T13:47:35.580676+00:00",
-            "currency": "2026-12-26T13:47:35.580676+00:00",
-            "dividendYield": "2026-12-26T13:47:35.580676+00:00",
-            "fiftyDayAverage": "2026-12-26T13:47:35.580676+00:00",
-            "fiftyTwoWeekHigh": "2026-12-26T13:47:35.580676+00:00",
-            "fiftyTwoWeekLow": "2026-12-26T13:47:35.580676+00:00",
-            "pe": "2026-12-26T13:47:35.580676+00:00",
-            "price": "2026-12-26T13:47:35.580676+00:00",
-            "twoHundredDayAverage": "2026-12-26T13:47:35.580676+00:00",
+            "averageDailyVolume10Day": "2026-12-26T14:02:25.135147+00:00",
+            "averageVolume": "2026-12-26T14:02:25.135147+00:00",
+            "currency": "2026-12-26T14:02:25.135147+00:00",
+            "dividendYield": "2026-12-26T14:02:25.135147+00:00",
+            "fiftyDayAverage": "2026-12-26T14:02:25.135147+00:00",
+            "fiftyTwoWeekHigh": "2026-12-26T14:02:25.135147+00:00",
+            "fiftyTwoWeekLow": "2026-12-26T14:02:25.135147+00:00",
+            "pe": "2026-12-26T14:02:25.135147+00:00",
+            "price": "2026-12-26T14:02:25.135147+00:00",
+            "twoHundredDayAverage": "2026-12-26T14:02:25.135147+00:00",
             "quote": "2026-12-24T18:00:00+00:00",
             "volatility": "2026-12-24"
         },
