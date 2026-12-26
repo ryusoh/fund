@@ -120,6 +120,7 @@ def parse_form4_xml(xml_text: str) -> list[dict[str, Any]]:
     # Safe: _UNSAFE_XML_RE rejects DOCTYPE and ENTITY declarations above.
     root = ET.fromstring(xml_text)  # nosec B314
     reporter = _child_text(root, "reportingOwner", "reportingOwnerId", "rptOwnerName") or "UNKNOWN"
+    reporter_cik = _child_text(root, "reportingOwner", "reportingOwnerId", "rptOwnerCik")
 
     plan_notes = {
         note.attrib["id"]
@@ -144,6 +145,7 @@ def parse_form4_xml(xml_text: str) -> list[dict[str, Any]]:
         )
         transactions.append(
             {
+                "reporterCik": reporter_cik,
                 "reporterName": reporter,
                 "security": _child_text(tx, "securityTitle", "value"),
                 "transactionDate": tx_date_str[:10],
@@ -232,7 +234,9 @@ def summarize_form4_transactions(
         if tx_day is None or shares is None or tx_day > ref_day:
             continue
         signed_shares = shares if code == "P" else -shares
-        reporter = str(tx.get("reporterName") or "").strip() or "UNKNOWN"
+        cik = str(tx.get("reporterCik") or "").strip().lstrip("0")
+        name = " ".join(str(tx.get("reporterName") or "").casefold().split())
+        reporter = f"cik:{cik}" if cik.isdecimal() else name
 
         if tx_day >= cutoff_365:
             if code == "P":
@@ -244,7 +248,8 @@ def summarize_form4_transactions(
         if tx_day >= cutoff_90:
             if code == "P":
                 buys_90 += 1
-                buy_reporters_90.add(reporter)
+                if reporter and reporter != "unknown":
+                    buy_reporters_90.add(reporter)
             else:
                 sells_90 += 1
             net_90 += signed_shares
@@ -322,6 +327,7 @@ async def _fetch_recent_insider_filings(
             raise ValueError("Incomplete SEC submissions")
         fetched_4 = 0
         fetched_144 = 0
+        seen_accessions: set[str] = set()
         for form, fdate_str, acc, doc in zip(forms, dates, accessions, docs, strict=False):
             form_u = str(form).strip().upper()
             if form_u not in {"4", "144"}:
@@ -329,6 +335,10 @@ async def _fetch_recent_insider_filings(
             fdate = _parse_iso_day(str(fdate_str or ""))
             if fdate is None or fdate < cutoff:
                 continue
+            acc_clean = str(acc).replace("-", "")
+            if acc_clean in seen_accessions:
+                continue
+            seen_accessions.add(acc_clean)
             if (form_u == "4" and fetched_4 >= _MAX_FORM4_FETCH) or (
                 form_u == "144" and fetched_144 >= _MAX_FORM144_FETCH
             ):
@@ -336,7 +346,6 @@ async def _fetch_recent_insider_filings(
             raw_doc = _raw_form4_doc(str(doc or "").strip())
             if not raw_doc.lower().endswith(".xml"):
                 raise ValueError("Missing XML")
-            acc_clean = str(acc).replace("-", "")
             url = f"{EDGAR_ARCHIVES_BASE}/{int(cik)}/{acc_clean}/{raw_doc}"
             try:
                 raw_bytes = await downloader.fetch_file_bytes(url)

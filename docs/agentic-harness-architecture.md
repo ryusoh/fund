@@ -58,6 +58,45 @@ next steps from assignment changes, interruptions and lease expiry. Session
 hooks and the local event stream expose those suggestions without changing
 review or publication authority.
 
+## From a monitor alert to a verified fix
+
+The [analysis workflow](../.github/workflows/analysis-sync.yml) owns the rolling
+monitor issue. Its committed alert snapshots drive the private
+[research inbox](../.agents/skills/research-inbox/SKILL.md). A successful
+publication can precede later ticker edits, so the coordinator reads the
+valuation inputs at the commit that published the alerts. It checks the
+valuation digest there and rechecks current research before proposing a patch.
+
+The [replay code](../scripts/analysis/triage_brief.py) follows first-parent
+history. Each assignment pairs a publication commit with a scope. Issuer
+diagnostics can share one investigation while cap decisions, insider evidence
+and shared macro regimes have their own scopes. The private SQLite transaction
+saves assignments and the cursor together. A one-time backfill can include
+the baseline. The journal and supporting notes require durable private storage
+outside the checkout. A preview needs only Git history.
+
+The [coordinator](../scripts/analysis/research_inbox.py) records evidence
+receipts and links a case to its PR. The [PR maintenance coordinator](agents/parallel-work.md#local-pr-repair)
+handles eligible repairs. A supported disagreement can finish research while
+the warning stays visible. Verifying a fix requires the linked merge into
+main, a later comparable publication and clearance of the original conditions.
+Missing observations leave verification pending. Price-shock cases require
+a recent, measurable move in the ticker history at the publication commit.
+Gate 1 and position limits remain owner decisions. The inbox commands
+neither schedule runs nor publish to GitHub.
+
+### When a pipeline fails before publication
+
+The [failure watcher](../.github/workflows/pipeline-failure-alert.yml) posts
+to the same rolling issue. A separate [pipeline repair coordinator](operations/github-actions-run-triage.md#7-scheduled-pipeline-repair)
+checks the six producers and watchdog directly through Actions. This path
+can run even when the research cursor has no new snapshot. The inventory
+pins the run, attempt, commit and failed step. Codex can propose a tested
+PR for an isolated, reproducible defect when authorized. It waits for
+in-flight work and the scheduled TWRR recovery window, and routes approval
+or provider problems to the operator. Recovery requires a subsequent
+successful run and verification of the expected output on main.
+
 ## What can reach main
 
 Fig. 2 separates a request for review from permission to merge. The
