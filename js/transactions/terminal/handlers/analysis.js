@@ -192,7 +192,7 @@ function formatBoardMessage(board) {
                 decision.verdictLabel || decision.verdictDisplay || 'HOLD',
                 formatBoardValuation(decision),
                 formatBoardPercent(row.config?.metrics?.expectedCagr),
-                formatBoardSizing(decision),
+                row.config?.metrics?.eventHold ? 'Research hold' : formatBoardSizing(decision),
                 formatBoardProbabilities(decision),
             ],
             warnings,

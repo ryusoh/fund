@@ -400,9 +400,12 @@ async function buildConfigs() {
             try {
                 const histPath =
                     entry.historyPath || `../data/analysis/${entry.symbol}.history.json`;
-                const [raw, history] = await Promise.all([
+                const [raw, history, forecast] = await Promise.all([
                     fetchJson(entry.path),
                     fetchJson(histPath).catch(() => unavailableHistory(entry.symbol)),
+                    entry.symbol === 'MRVL'
+                        ? fetchJson('../data/analysis/events/MRVL.json').catch(() => null)
+                        : undefined,
                 ]);
                 const config = normalizeConfig(
                     { ...raw, symbol: raw.symbol || entry.symbol, name: raw.name || entry.name },
@@ -411,6 +414,9 @@ async function buildConfigs() {
                 config.symbol = String(entry.symbol).toUpperCase();
                 config.name = raw.name || entry.name || config.symbol;
                 config.history = history;
+                if (forecast !== undefined) {
+                    config.eventForecast = forecast;
+                }
                 resolvePriceSourceAndApplyLive(config, realTimeData);
                 config.marketValue =
                     (Number(config.position?.shares) || 0) * getEffectivePrice(config);
@@ -601,7 +607,11 @@ function renderDecisionBoard() {
             verdictCell.title = decision.verdictDisplay;
         }
         const sparkCell = makeEl('span', 'board-cell board-val-cell');
-        if (config.derived?.rateSensitivity && !decision.gate1Broken) {
+        if (
+            !config.metrics?.eventHold &&
+            config.derived?.rateSensitivity &&
+            !decision.gate1Broken
+        ) {
             sparkCell.title = rateComparison(readRateSnapshot(config.derived));
         }
         sparkCell.appendChild(createValuationSpark(decision, config.metrics?.price));
@@ -611,7 +621,12 @@ function renderDecisionBoard() {
             formatPlainPercent(config.metrics?.expectedCagr)
         );
         const sizeCell = makeEl('span', 'board-cell board-size-cell');
-        sizeCell.appendChild(createMiniSizingBullet(decision));
+        if (config.metrics?.eventHold) {
+            sizeCell.appendChild(makeEl('span', 'mini-bullet-na', 'Research hold'));
+            sizeCell.title = config.metrics.eventHold;
+        } else {
+            sizeCell.appendChild(createMiniSizingBullet(decision));
+        }
 
         const probsCell = makeEl('span', 'board-cell board-probs');
         const confText = decision.confidencePct !== null ? ` · c${decision.confidencePct}%` : '';
@@ -782,7 +797,11 @@ function buildConfigSnapshot(config) {
         deltaUsdFormatted,
         formatPrice: formatSnapshotPrice,
     });
-    if (config.derived?.rateSensitivity && !config.decision.gate1Broken) {
+    if (
+        !config.metrics?.eventHold &&
+        config.derived?.rateSensitivity &&
+        !config.decision.gate1Broken
+    ) {
         snapshot.text += '\n' + rateComparison(readRateSnapshot(config.derived));
     }
     return snapshot;

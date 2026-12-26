@@ -3,6 +3,18 @@ jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
     showDecisionBoard: jest.fn(() => ({
         rows: [
             {
+                symbol: 'MRVL',
+                config: {
+                    metrics: { expectedCagr: 0.12, eventHold: 'Quarterly validation pending' },
+                },
+                decision: {
+                    verdictLabel: 'WATCH',
+                    kellyUnavailable: true,
+                    scenarioSplit: '22/50/28',
+                },
+            },
+
+            {
                 symbol: 'CBRS',
                 config: { metrics: { expectedCagr: null } },
                 decision: {
@@ -125,6 +137,7 @@ describe('handleAnalysisCommand (via plot valuation / p val)', () => {
         expect(output).toContain('VALUATION');
         expect(output).toContain('CBRS');
         expect(output).toContain('Kelly n/a');
+        expect(output).toContain('Research hold');
         expect(output).toContain('GOOG');
         expect(output).toContain('ADD');
         expect(output).toContain('Buy <');

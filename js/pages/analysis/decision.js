@@ -1,3 +1,4 @@
+import { eventView } from './eventModel.js';
 import { computeBrierScore } from './bayes.js';
 
 /** @typedef {import('@js/types/data-contracts').AnalysisTickerPayload} AnalysisTickerPayload */
@@ -729,6 +730,13 @@ export function computeMetrics(config) {
         return buildEmptyMetrics(baseMeta, []);
     }
 
+    if ('eventForecast' in config) {
+        const view = eventView(config, activeScenarios, baseMeta);
+        if (!view) {
+            return { ...buildEmptyMetrics(baseMeta, []), eventHold: 'Event forecast unavailable' };
+        }
+        return summarizeMetrics({ ...baseMeta, horizon: view.horizon }, preferences, view);
+    }
     const market = getObjectField(config, 'market');
     const dilutionRate = pickFiniteNumber([preferences.dilutionRate], 0);
     const cashHaircut = pickFiniteNumber([preferences.cashHaircut], 0);
@@ -745,6 +753,23 @@ export function computeMetrics(config) {
             cashHaircut,
         })
     );
+    return summarizeMetrics(baseMeta, preferences, { outcomes });
+}
+
+function summarizeMetrics(
+    baseMeta,
+    preferences,
+    { outcomes, displayOutcomes = outcomes, hold: eventHold = null }
+) {
+    const {
+        price,
+        horizon: safeHorizon,
+        benchmark,
+        volatility,
+        riskFreeRate,
+        kellyScale,
+        targetCagr,
+    } = baseMeta;
     const agg = aggregateOutcomes(outcomes);
     if (!agg) {
         return buildEmptyMetrics(baseMeta, outcomes);
@@ -779,15 +804,17 @@ export function computeMetrics(config) {
 
     return {
         ...baseMeta,
-        outcomes,
+        // Only the chart and snapshot use the blended cases. Risk and EV use the full distribution.
+        outcomes: displayOutcomes,
         expectedMultiple,
         expectedCagr,
         geometricCagr,
         edge: expectedCagr - benchmark,
-        fullKelly,
-        scaledKelly,
-        brbKelly,
-        brbDrawdownBound,
+        eventHold,
+        fullKelly: eventHold ? null : fullKelly,
+        scaledKelly: eventHold ? null : scaledKelly,
+        brbKelly: eventHold ? null : brbKelly,
+        brbDrawdownBound: eventHold ? null : brbDrawdownBound,
         scenarioVolatility,
         residualVolatility,
         kellyReturns,
@@ -1250,6 +1277,19 @@ function summarizeScenarioSplit(scenarios, allRetired) {
     return active.map((s) => Math.round((toFiniteNumber(s.prob) ?? 0) * 100)).join('/');
 }
 
+function describeSplit(metrics, gate1, scenarios) {
+    if (metrics?.eventHold && !gate1.allScenariosRetired) {
+        return metrics.outcomes.length
+            ? summarizeScenarioSplit(metrics.outcomes, false)
+            : 'No forecast';
+    }
+    return summarizeScenarioSplit(scenarios, gate1.allScenariosRetired);
+}
+
+function sizingWarning(metrics) {
+    return metrics?.eventHold || 'KELLY UNAVAILABLE';
+}
+
 function resolveBandInputs(config, metrics) {
     const prefs = getPreferences(config);
     const m = metrics && typeof metrics === 'object' ? metrics : {};
@@ -1353,7 +1393,7 @@ export function evaluateTickerDecision(
     const constraints = getObjectField(getObjectField(config, 'position'), 'constraints');
     const maxWeight = pickFiniteNumber([constraints.maxWeight], 0.3);
     const safeMaxWeight = maxWeight >= 0 ? maxWeight : 0.3;
-    const scenarioSplit = summarizeScenarioSplit(scenarios, gate1.allScenariosRetired);
+    const scenarioSplit = describeSplit(metrics, gate1, scenarios);
     const confidencePct =
         flagState.confidence !== null ? Math.round(flagState.confidence * 100) : null;
     const symbol = config && config.symbol ? config.symbol : '';
@@ -1400,7 +1440,7 @@ export function evaluateTickerDecision(
     });
 
     const tickerWarnings = gate3.kellyUnavailable
-        ? [...flagState.tickerWarnings, 'KELLY UNAVAILABLE']
+        ? [...flagState.tickerWarnings, sizingWarning(metrics)]
         : [...flagState.tickerWarnings];
     const hasTickerFlag = tickerWarnings.length > 0;
 
@@ -1636,7 +1676,7 @@ function formatSnapshotText(
     );
     const qualityLine = qualitySummary ? `Quality: ${qualitySummary}` : '';
     const refLine = latestArtifactPath ? `Ref: ${latestArtifactPath}` : '';
-    return [headline, gateLine, scenariosLine, sizingLine, qualityLine, refLine]
+    return [headline, gateLine, metrics.eventHold, scenariosLine, sizingLine, qualityLine, refLine]
         .filter(Boolean)
         .join('\n');
 }
