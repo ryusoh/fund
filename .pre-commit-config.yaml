@@ -13,6 +13,7 @@ exclude: |
     ^data/|
     ^ai/status/
 
+# Only gate-readonly hooks can run alongside tests in the local full gate.
 repos:
     - repo: https://github.com/pre-commit/pre-commit-hooks
       rev: v6.0.0
@@ -82,6 +83,7 @@ repos:
     - repo: local
       hooks:
           - id: eslint
+            alias: gate-readonly
             name: eslint (staged JS)
             entry: bash -lc 'BIN=./node_modules/.bin/eslint; if [ -x "$BIN" ]; then "$BIN" --cache --cache-location node_modules/.cache/eslintcache --max-warnings=0 --no-warn-ignored -- "$@"; elif command -v npx >/dev/null 2>&1; then npx --yes eslint --max-warnings=0 --no-warn-ignored -- "$@"; else echo "eslint/npx missing; skipping ESLint"; fi' --
             language: system
@@ -91,6 +93,7 @@ repos:
     - repo: local
       hooks:
           - id: stylelint
+            alias: gate-readonly
             name: stylelint (staged CSS)
             entry: bash -lc 'BIN=./node_modules/.bin/stylelint; if [ -x "$BIN" ]; then "$BIN" --cache --cache-location node_modules/.cache/stylelintcache --formatter=unix --config-basedir "$(pwd)" -- "$@"; elif command -v npx >/dev/null 2>&1; then npx --yes -p @stylistic/stylelint-plugin stylelint --formatter=unix --config-basedir "$(pwd)" -- "$@"; else echo "stylelint/npx missing; skipping Stylelint"; fi' --
             language: system
@@ -100,6 +103,7 @@ repos:
     - repo: local
       hooks:
           - id: xenon-complexity
+            alias: gate-readonly
             name: xenon (Python complexity ratchet)
             entry: bash -lc 'PY=venv/bin/python; [ -x "$PY" ] || PY=python3; if ! "$PY" -c "import xenon" >/dev/null 2>&1; then echo "xenon missing; skipping"; exit 0; fi; "$PY" -m xenon --max-average C --max-modules F --max-absolute F scripts tests'
             language: system
@@ -109,6 +113,7 @@ repos:
     - repo: local
       hooks:
           - id: tsc-js
+            alias: gate-readonly
             name: tsc (JS type check on whitelist)
             entry: bash -lc 'BIN=./node_modules/typescript5/bin/tsc; if [ -x "$BIN" ]; then "$BIN" -p jsconfig.json; elif command -v npx >/dev/null 2>&1; then npx --yes typescript@5.9 -p jsconfig.json; else echo "tsc missing; skipping"; fi'
             language: system
@@ -116,6 +121,7 @@ repos:
             always_run: true
 
           - id: tsc-js-tests-ratchet
+            alias: gate-readonly
             name: tsc (jest type-error ratchet)
             entry: bash -lc 'if command -v node >/dev/null 2>&1; then node scripts/agents/check_js_test_types.js; else echo "node missing; skipping"; fi'
             language: system
@@ -125,6 +131,7 @@ repos:
     - repo: local
       hooks:
           - id: dependency-cruiser
+            alias: gate-readonly
             name: dependency-cruiser (JS dependency structure)
             entry: bash -lc 'BIN=./node_modules/.bin/dependency-cruiser; if [ -x "$BIN" ]; then "$BIN" js sw.js worker/src --config .dependency-cruiser.cjs; elif command -v npx >/dev/null 2>&1; then npx --yes dependency-cruiser js sw.js worker/src --config .dependency-cruiser.cjs; else echo "dependency-cruiser/npx missing; skipping"; fi'
             language: system
@@ -176,12 +183,14 @@ repos:
       rev: v1.18.2
       hooks:
           - id: mypy
+            alias: gate-readonly
             files: '^scripts/|^tests/python/'
             additional_dependencies: ['types-requests', 'types-pytz']
 
     - repo: local
       hooks:
           - id: bandit
+            alias: gate-readonly
             name: bandit (Python security lint)
             entry: bash -lc 'PY=venv/bin/python; [ -x "$PY" ] || PY=python3; if ! "$PY" -c "import bandit" >/dev/null 2>&1; then echo "bandit missing; skipping"; exit 0; fi; "$PY" -m bandit -q -r scripts -lll'
             language: system

@@ -15,9 +15,11 @@ def _git(repo: Path, *args: str) -> None:
 
 
 @pytest.fixture()
-def repo(tmp_path: Path) -> Path:
+def repo(tmp_path: Path, monkeypatch) -> Path:
     """A git repo with one committed tracked file."""
+    monkeypatch.delenv("GATE_WAIT_SECONDS", raising=False)
     _git(tmp_path, "init")
+    (tmp_path / ".git/info/exclude").write_text("calls\nresult\n")
     (tmp_path / "tracked.txt").write_text("v1\n")
     _git(tmp_path, "add", "tracked.txt")
     _git(
@@ -145,7 +147,8 @@ def test_gate_lock_shared_by_linked_worktrees(repo: Path) -> None:
     assert not (linked / "fund-gate.lock").exists()
 
 
-def test_waiting_gate_reports_contention_before_execution(repo: Path) -> None:
+@pytest.mark.parametrize("wait_args", [[], ["--wait-seconds", "10"]])
+def test_waiting_gate_reports_contention_before_execution(repo: Path, wait_args) -> None:
     import fcntl
     import json
     import select
@@ -156,7 +159,15 @@ def test_waiting_gate_reports_contention_before_execution(repo: Path) -> None:
     linked = repo.parent / (repo.name + "-queued")
     _git(repo, "worktree", "add", "--detach", str(linked))
     (linked / "Makefile").write_text("_locked-test:\n\t@echo ran >> calls\n")
-    command = [sys.executable, gate_guard.__file__, "run", "test", "--repo", str(linked)]
+    command = [
+        sys.executable,
+        gate_guard.__file__,
+        "run",
+        "test",
+        "--repo",
+        str(linked),
+        *wait_args,
+    ]
     with (repo / ".git/fund-gate.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         with subprocess.Popen(command, stderr=subprocess.PIPE, text=True) as child:
@@ -239,3 +250,132 @@ def test_common_gate_history_survives_checkout_removal(repo):
     assert len({r["checkout"] for r in rows}) == 1
     assert rows == [{k: v for k, v in r.items() if k != "reason"} for r in local]
     assert "private" not in shared.read_text() and str(linked) not in shared.read_text()
+
+
+def test_index_only_change_hidden_by_same_worktree_diff(repo: Path) -> None:
+    tracked = repo / "tracked.txt"
+    tracked.write_text("one")
+    _git(repo, "add", "tracked.txt")
+    tracked.write_text("worktree")
+    before = worktree_fingerprint(repo)
+    tracked.write_text("two")
+    _git(repo, "add", "tracked.txt")
+    tracked.write_text("worktree")
+    assert worktree_fingerprint(repo) != before
+
+
+def test_same_commit_on_different_branch_invalidates_snapshot(repo: Path) -> None:
+    before = worktree_fingerprint(repo)
+    _git(repo, "switch", "-c", "other")
+    assert worktree_fingerprint(repo) != before
+
+
+@pytest.mark.parametrize("old,new", [("missing", "also-missing"), ("tracked.txt", "tracked.txt/")])
+def test_untracked_link_identity_does_not_follow_target(repo: Path, old, new) -> None:
+    link = repo / "link"
+    link.symlink_to(old)
+    before = worktree_fingerprint(repo)
+    link.unlink()
+    link.symlink_to(new)
+    assert worktree_fingerprint(repo) != before
+
+
+@pytest.mark.parametrize("limit", ["0", "0.02"])
+def test_bound_wait_does_not_start_make_or_record_a_run(repo, limit, monkeypatch, capsys):
+    import fcntl
+
+    from scripts.agents.gate_guard import DEFAULT_TELEMETRY_REL
+
+    (repo / "Makefile").write_text("_locked-test:\n\t@touch calls\n")
+    monkeypatch.setenv("GATE_WAIT_SECONDS", limit)
+    with (repo / ".git/fund-gate.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert main(["run", "test", "--repo", str(repo)]) != 0
+    assert "did not run" in capsys.readouterr().err
+    assert not (repo / "calls").exists()
+    assert not (repo / DEFAULT_TELEMETRY_REL).exists()
+    assert main(["run", "test", "--repo", str(repo)]) == 0
+    assert (repo / "calls").exists()
+
+
+@pytest.mark.parametrize("limit", ["-1", "nan", "inf", "wrong"])
+def test_invalid_gate_wait_is_rejected(repo, monkeypatch, limit):
+    monkeypatch.setenv("GATE_WAIT_SECONDS", limit)
+    with pytest.raises(SystemExit, match="2"):
+        main(["run", "verify", "--repo", str(repo)])
+
+
+def test_queued_fixer_does_not_apply_to_another_patch(repo):
+    import fcntl
+    import select
+    import sys
+
+    from scripts.agents import gate_guard
+
+    linked = repo.parent / "other-checkout"
+    _git(repo, "worktree", "add", "--detach", str(linked))
+    (linked / "Makefile").write_text(
+        "_gate-fix:\n\t@echo fixed > tracked.txt\n_locked-precommit-fix:\n\t@touch calls\n"
+    )
+    command = [
+        sys.executable,
+        "-m",
+        "scripts.agents.gate_guard",
+        "run",
+        "precommit-fix",
+        "--repo",
+        str(linked),
+    ]
+    with (repo / ".git/fund-gate.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with subprocess.Popen(command, stderr=subprocess.PIPE, text=True) as child:
+            try:
+                assert child.stderr and select.select([child.stderr], [], [], 10)[0]
+                assert "waiting" in child.stderr.readline()
+                (linked / "tracked.txt").write_text("new patch")
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+            _, err = child.communicate(timeout=10)
+    assert child.returncode and "changed while waiting" in err
+    assert (linked / "tracked.txt").read_text() == "new patch"
+    assert not (linked / "calls").exists()
+    assert not (linked / gate_guard.DEFAULT_TELEMETRY_REL).exists()
+
+
+@pytest.mark.parametrize("target", ["verify", "test", "precommit", "precommit-fix"])
+def test_edits_during_verification_invalidate_success(repo, target, capsys):
+    import json
+
+    from scripts.agents.gate_guard import DEFAULT_TELEMETRY_REL
+
+    (repo / "Makefile").write_text(
+        f"_gate-fix:\n\t@true\n_locked-{target}:\n\t@echo concurrent > tracked.txt\n"
+    )
+    assert main(["run", target, "--repo", str(repo)]) != 0
+    assert "changed during verification" in capsys.readouterr().err
+    row = json.loads((repo / DEFAULT_TELEMETRY_REL).read_text())
+    assert row["status"] == "fail"
+    if target == "precommit-fix":
+        assert "Failed" in (repo / "scratch/agent-review.html").read_text()
+
+
+@pytest.mark.parametrize("fix", ["echo fixed > tracked.txt", "false"])
+def test_fixer_may_edit_but_failure_stops_before_tests(repo, fix):
+    (repo / "Makefile").write_text(
+        f"_gate-fix:\n\t@{fix}\n_locked-precommit-fix:\n\t@grep fixed tracked.txt > result\n"
+    )
+    code = main(["run", "precommit-fix", "--repo", str(repo)])
+    assert (code == 0) == (fix != "false")
+    assert (repo / "result").exists() == (fix != "false")
+    html = (repo / "scratch/agent-review.html").read_text()
+    assert ("Passed" if code == 0 else "Failed") in html
+
+
+def test_staging_during_fixes_aborts_before_verification(repo, capsys):
+    (repo / "Makefile").write_text(
+        "_gate-fix:\n\t@echo edit > tracked.txt && git add tracked.txt\n"
+        "_locked-precommit-fix:\n\t@touch calls\n"
+    )
+    assert main(["run", "precommit-fix", "--repo", str(repo)]) != 0
+    assert "index changed during fixes" in capsys.readouterr().err
+    assert not (repo / "calls").exists()
