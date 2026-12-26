@@ -68,7 +68,7 @@ jobs:
                     pushed=''
                     for i in 1 2 3; do
                       python -m scripts.analysis.risk_alerts --check-inputs
-                      if git push HEAD:main; then
+                      if git push origin HEAD:main; then
                         pushed=true
                         echo "changes_detected=true" >> "$GITHUB_OUTPUT"
                         break

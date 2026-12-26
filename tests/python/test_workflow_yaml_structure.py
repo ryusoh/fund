@@ -86,3 +86,12 @@ def test_strict_loader_rejects_duplicate_keys() -> None:
     """Guard the loader itself: the gate is worthless if PyYAML tolerates duplicates."""
     with pytest.raises(DuplicateKeyError):
         yaml.load("jobs:\n  a: 1\n  a: 2\n", Loader=StrictLoader)
+
+
+def test_analysis_sync_pushes_to_checkout_remote() -> None:
+    """A lone HEAD:main argument is interpreted as an SSH destination."""
+    steps = _load(WORKFLOWS_DIR / "analysis-sync.yml")["jobs"]["sync"]["steps"]
+    script = next(step["run"] for step in steps if step.get("id") == "autocommit")
+    push = "git push origin HEAD:main"
+    assert push in script
+    assert script.index("risk_alerts --check-inputs") < script.index(push)
