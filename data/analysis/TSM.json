@@ -24,7 +24,10 @@
             },
             "kellyScale": 0.35,
             "targetCagr": 0.12,
-            "overrides": {}
+            "overrides": {
+                "eps": 17.1381,
+                "epsAsOf": "2026-12-24"
+            }
         }
     },
     "market": {
@@ -48,7 +51,7 @@
         "fiftyTwoWeekHigh": 487.47,
         "fiftyTwoWeekLow": 298.52,
         "nextEarningsDate": "2027-01-14",
-        "consensusEpsCagr2y": 0.5181,
+        "consensusEpsCagr2y": 0.3668,
         "consensus": {
             "fy0": {
                 "epsAvg": 17.5043,
@@ -132,38 +135,93 @@
         {
             "id": "bull",
             "name": "Bull – Durable AI Ramp & Capital Efficiency",
-            "prob": 0.2,
+            "prob": 0.25,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.2,
+                "epsCagr": 0.125,
                 "epsCagrSigma": 0.05,
-                "nearTermCagr": 0.3,
+                "nearTermCagr": 0.24,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.07
             },
             "valuation": {
-                "exitPe": 28.0,
+                "exitPe": 23.0,
                 "exitPeSigma": 4.0
             },
-            "notes": "AI/HPC demand remains structurally strong; N2/N2P/A16/A14 and advanced packaging execute on schedule, utilization and yield defend margins, and the elevated capital program earns strong incremental returns. Two years of 30% EPS growth reach approximately the current analyst-high FY2027 region, followed by 20% annual growth and a 28x terminal P/E requiring durable excess returns."
+            "notes": "Accelerator die area and CoWoS content sustain utilization and premium mix across two ramps."
         },
         {
             "id": "base",
-            "name": "Base – Consensus Ramp Then Profitable Normalization",
-            "prob": 0.55,
+            "name": "Base – Process Ramp Then Normalization",
+            "prob": 0.5,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.1,
+                "epsCagr": 0.081261,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": 0.235727646436,
+                "nearTermCagr": 0.163501,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
-                "exitPe": 22.0,
+                "exitPe": 18.0,
                 "exitPeSigma": 3.0
             },
-            "notes": "The exact two-year EPS CAGR reaches FY2027 consensus, followed by a deliberate 10% annual fade as AI/HPC growth normalizes and new-node depreciation plus overseas dilution constrain peak margins. Leading-edge share, through-cycle gross margin of at least 56%, net cash, and modest dilution support a 22x terminal P/E, a modest quality premium to broad-equity anchors."
+            "notes": "N2 yields improve as packaging constraints ease. Overseas costs and lower loading normalize margins.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "leading",
+                        "label": "Advanced wafer revenue",
+                        "formula": "baseB * (1 + cagr)^5",
+                        "inputs": {
+                            "baseB": 120,
+                            "cagr": 0.14773951
+                        },
+                        "valueB": 239,
+                        "sources": [
+                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis §4.1",
+                            "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf"
+                        ]
+                    },
+                    {
+                        "id": "other",
+                        "label": "Other wafers",
+                        "formula": "baseB * (1 + cagr)^5",
+                        "inputs": {
+                            "baseB": 32,
+                            "cagr": 0.03496753
+                        },
+                        "valueB": 38,
+                        "sources": [
+                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis §4.1",
+                            "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf"
+                        ]
+                    },
+                    {
+                        "id": "services",
+                        "label": "Packaging and other services",
+                        "formula": "baseB * (1 + cagr)^5",
+                        "inputs": {
+                            "baseB": 24,
+                            "cagr": 0.20510175
+                        },
+                        "valueB": 61,
+                        "sources": [
+                            "Modeled FY26 split using Q3 wafer mix and CoWoS roadmap, see thesis §4.1",
+                            "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf"
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 338,
+                "netMargin": 0.45,
+                "sharesM": 5186.12,
+                "derivedEps": 29.3283,
+                "horizonYears": 5,
+                "falsifiers": [
+                    "tsm-27-cash",
+                    "tsm-27-sales"
+                ]
+            }
         },
         {
             "id": "bear",
@@ -171,40 +229,39 @@
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.02,
+                "epsCagr": 0.045,
                 "epsCagrSigma": 0.04,
-                "nearTermCagr": 0.15,
+                "nearTermCagr": -0.04,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.06
             },
             "valuation": {
-                "exitPe": 15.0,
+                "exitPe": 13.0,
                 "exitPeSigma": 2.5
             },
-            "notes": "Near-term demand remains firm, but AI orders or leading-edge pricing normalize after capacity is committed. Lower utilization, fixed depreciation, overseas dilution, and customer bargaining compress EPS at 2% annually in Years 3-5 after 15% near-term growth; a 15x terminal P/E reflects a slower, more capital-intensive earnings stream without embedding an extreme supply-interruption tail."
+            "notes": "Order digestion or price competition leaves new tools underloaded. Excludes Taiwan interruption."
         }
     ],
     "derived": {
-        "expectedCagr": 0.1646,
-        "expectedMultiple": 2.1419,
+        "expectedCagr": 0.1037,
+        "expectedMultiple": 1.6381,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.4217,
-            "scaledKelly": 0.1476
+            "fullKelly": 0.186,
+            "scaledKelly": 0.0651
         },
         "fundamental": {
-            "fair": 544.21,
-            "cagr": 0.164552,
-            "kelly": 0.147602
+            "fair": 416.2,
+            "cagr": 0.103739,
+            "kelly": 0.065084
         },
         "marketAdjusted": {
-            "fair": 565.35,
-            "cagr": 0.173462,
-            "kelly": 0.153788
+            "fair": 433.58,
+            "cagr": 0.112808,
+            "kelly": 0.072012
         },
         "rateSensitivity": {
             "asOf": "2026-12-25",
-            "maxAgeDays": 4,
             "rates": {
                 "date": "2026-12-24",
                 "cash": 0.0446,
@@ -218,6 +275,7 @@
                     "twenty": 1.0
                 }
             },
+            "maxAgeDays": 4,
             "held": false,
             "price": 348.11,
             "priceDate": "2026-12-25",
@@ -227,59 +285,59 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 570.49
+                    "fair": 436.3
                 },
                 {
                     "bp": -50,
-                    "fair": 557.16
+                    "fair": 426.11
                 },
                 {
                     "bp": -25,
-                    "fair": 550.64
+                    "fair": 421.12
                 },
                 {
                     "bp": 25,
-                    "fair": 537.86
+                    "fair": 411.35
                 },
                 {
                     "bp": 50,
-                    "fair": 531.61
+                    "fair": 406.56
                 },
                 {
                     "bp": 100,
-                    "fair": 519.36
+                    "fair": 397.2
                 }
             ],
             "ratesOnly": {
-                "fair": 544.21,
-                "cagr": 0.164552,
-                "kelly": 0.140335
+                "fair": 416.2,
+                "cagr": 0.103739,
+                "kelly": 0.058245
             },
             "auto": {
                 "alerts": {
-                    "growth": "FY1 EPS growth 33.8% vs base 23.6%",
+                    "growth": "FY1 EPS growth 33.8% vs base 16.4%",
                     "odds": "Scenario weight gap 2.0%"
                 },
                 "consensus": {
-                    "prior": 0.235727646436,
+                    "prior": 0.163501,
                     "fy1Growth": 0.338214,
-                    "applied": 0.24847272,
+                    "applied": 0.18513893,
                     "status": "adopted"
                 },
                 "probabilities": {
                     "prior": {
-                        "bull": 0.2,
-                        "base": 0.55,
+                        "bull": 0.25,
+                        "base": 0.5,
                         "bear": 0.25
                     },
                     "estimate": {
-                        "bull": 0.22,
-                        "base": 0.55,
+                        "bull": 0.27,
+                        "base": 0.5,
                         "bear": 0.23
                     },
                     "applied": {
-                        "bull": 0.22,
-                        "base": 0.55,
+                        "bull": 0.27,
+                        "base": 0.5,
                         "bear": 0.23
                     },
                     "groups": 4,
@@ -310,7 +368,8 @@
             "How much of the November authorization turns into cash CapEx in 2027 and beyond, and what utilization, FCF conversion and incremental ROIC follow after overseas dilution and N2/A14 depreciation?",
             "How durable are leading-node pricing and advanced-packaging margins if customers multi-source or AI accelerator orders digest?",
             "What customer identities and contractual protections sit behind the 19%/17% FY2025 concentration disclosures?",
-            "What are the final IFRS 18 effects beyond presentation and the indirect cash-flow starting point, and what is the Marlin contingency outcome?"
+            "What are the final IFRS 18 effects beyond presentation and the indirect cash-flow starting point, and what is the Marlin contingency outcome?",
+            "Can FY2027 cash conversion exceed 30% through the N2 build without investment credits or temporary receipts?"
         ],
         "as_of": "2026-12-24T00:00:00Z",
         "thesis_intact_probability": 0.8
@@ -355,6 +414,11 @@
             "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000884/tsm-monthend6kx20261223.htm",
             "reviewed_date": "2026-12-24",
             "note": "November monthly report, items 1 and 4–6. The appropriation breakdown reconciles to the November 10 board release. Bond issuance and reclaimed awards leave the investment case unchanged."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000201/tsm_20260416.htm",
+            "reviewed_date": "2026-12-24",
+            "note": "April 16 separate reporting bases. Keep Taiwan quarterly economics distinct from IASB annual history."
         }
     ],
     "predictions": [
@@ -429,114 +493,144 @@
             "notes": "Quarter only. At the annual CapEx guide midpoint and NT$31.8/US$, this needs roughly NT$1,029bn of Q4 operating cash flow. Exclude other investing inflows. Resolve from the Q4 management report, sections IV–V."
         },
         {
+            "id": "tsm-27-cash",
+            "claim": "FY2027 operating cash less gross PP&E payments exceeds NT$1.59tn",
+            "target_date": "2028-04-30",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Resolve against FY2027 consolidated annual statements. Fixed NT$ thresholds avoid FX hindsight."
+        },
+        {
+            "id": "tsm-27-sales",
+            "claim": "FY2027 consolidated revenue exceeds NT$6.7tn",
+            "target_date": "2028-04-30",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Resolve against FY2027 consolidated annual statements. Fixed NT$ thresholds avoid FX hindsight."
+        },
+        {
             "id": "checkpoint:TSM:fy2027:base",
-            "claim": "FY2027 EPS >= 18.96 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 19.94 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 18.96,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:TSM:fy2028:base",
-            "claim": "FY2028 EPS >= 23.42 (base-path checkpoint)",
-            "target_date": "2028-12-31",
-            "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 23.42,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:TSM:fy2029:base",
-            "claim": "FY2029 EPS >= 25.77 (base-path checkpoint)",
-            "target_date": "2029-12-31",
-            "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 25.77,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:TSM:fy2030:base",
-            "claim": "FY2030 EPS >= 28.34 (base-path checkpoint)",
-            "target_date": "2030-12-31",
-            "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 28.34,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:TSM:fy2031:base",
-            "claim": "FY2031 EPS >= 31.18 (base-path checkpoint)",
-            "target_date": "2031-12-31",
-            "probability": 0.75,
-            "resolved": false,
-            "outcome": null,
-            "modeled_value": 31.18,
-            "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'base'"
-        },
-        {
-            "id": "checkpoint:TSM:fy2027:bull",
-            "claim": "FY2027 EPS >= 19.94 (bull-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.2,
             "resolved": false,
             "outcome": null,
             "modeled_value": 19.94,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:TSM:fy2028:base",
+            "claim": "FY2028 EPS >= 23.2 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 23.2,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:TSM:fy2029:base",
+            "claim": "FY2029 EPS >= 25.09 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 25.09,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:TSM:fy2030:base",
+            "claim": "FY2030 EPS >= 27.12 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 27.12,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:TSM:fy2031:base",
+            "claim": "FY2031 EPS >= 29.33 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 29.33,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:TSM:fy2027:bull",
+            "claim": "FY2027 EPS >= 21.25 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.25,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 21.25,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:TSM:fy2028:bull",
-            "claim": "FY2028 EPS >= 25.92 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 26.35 (bull-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.2,
+            "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 25.92,
+            "modeled_value": 26.35,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:TSM:fy2029:bull",
-            "claim": "FY2029 EPS >= 31.11 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 29.65 (bull-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.2,
+            "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 31.11,
+            "modeled_value": 29.65,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:TSM:fy2030:bull",
-            "claim": "FY2030 EPS >= 37.33 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 33.35 (bull-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.2,
+            "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 37.33,
+            "modeled_value": 33.35,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         },
         {
             "id": "checkpoint:TSM:fy2031:bull",
-            "claim": "FY2031 EPS >= 44.8 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 37.52 (bull-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.2,
+            "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 44.8,
+            "modeled_value": 37.52,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-21 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
         }
     ],
     "decision_journal": [
@@ -570,6 +664,24 @@
             "expected_outcomes": {
                 "durable_ai_ramp_capital_efficiency": 0.2,
                 "consensus_ramp_then_profitable_normalization": 0.55,
+                "capacity_digestion_margin_reversion": 0.25
+            },
+            "review_date": "2027-01-22",
+            "artifact_path": "docs/thesis/TSM.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Reset time zero to FY2026E $17.1381 per ADS. FY2027 independent $20.69 versus $23.42 indicative. Keep zero shares pending cash validation. Separate normal utilization from unpriced Taiwan interruption. See §8.2. sync_configs computes consensusEpsCagr2y as forward / effective EPS minus one (36.68% one-year gap). FY2027 smooth checkpoint $19.94. Vendor sales appear TWD. N2 mix and historical guidance beats motivate a subjective five-point Bull increase.",
+            "alternatives_rejected": [
+                "FY2027 at inception prepays a growth year.",
+                "Mixed-unit vendor EV and unlabeled revenue cannot anchor dollar cash flows."
+            ],
+            "expected_outcomes": {
+                "durable_ai_ramp_capital_efficiency": 0.25,
+                "process_ramp_then_normalization": 0.5,
                 "capacity_digestion_margin_reversion": 0.25
             },
             "review_date": "2027-01-22",
