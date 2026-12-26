@@ -267,7 +267,9 @@ def test_review_alerts(tmp_path: Path) -> None:
 
 
 def test_insiders_and_volatility() -> None:
-    assert not insider_activity.parse_form4_xml("<root>Employee Stock Purchase Plan</root>")
+    assert not insider_activity.parse_form4_xml(
+        "<ownershipDocument>Employee Stock Purchase Plan</ownershipDocument>"
+    )
     assert clocks.volatility([0.1, -0.1] * 100)[1] == "annual"
     assert clocks.volatility([0.1, -0.1] * 63 + [0.01, -0.01] * 60)[1] == "validated_42_126"
     assert sync_configs._convert_consensus_amount(5, "TWD", "USD", {"rates": {"USD": 1}}) is None
@@ -362,7 +364,7 @@ def test_insider_coverage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert fetch() is None
     data.update(primaryDocument=["file.xml"])
     assert fetch() is None
-    monkeypatch.setattr(insider_activity, "_MAX_FORM4_FETCH", 0)
+    data.update(accessionNumber=[])
     assert fetch() is None
     tx = dict(
         security="ADS", reporterName="Name", transactionCode="P", shares=2, transactionDate=str(DAY)

@@ -85,6 +85,13 @@ a recent, measurable move in the ticker history at the publication commit.
 Gate 1 and position limits remain owner decisions. The inbox commands
 neither schedule runs nor publish to GitHub.
 
+For [insider coverage](../scripts/analysis/insider_activity.py), check the
+filing window separately from the corporate event scan. After a repair, match
+a successful analysis sync to its published inputs and the rolling report.
+For each affected issuer, require fresh, complete insider data and confirm
+the coverage warning is absent in both places. Other input concerns can
+keep the issuer review open.
+
 ### When a pipeline fails before publication
 
 The [failure watcher](../.github/workflows/pipeline-failure-alert.yml) posts
