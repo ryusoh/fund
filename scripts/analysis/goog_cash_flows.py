@@ -14,8 +14,11 @@ EPS0 = 11.22931
 SHARES = 12.348458
 NET_CASH = 174.714 - 129.823 - 29.531 - 8.662 - 2.705 - 3.309 - 10
 DEBT = 141.118
+RESERVE = 20.0
 # Restricted investments, after selling discounts and tax. No cash yield or funding credit.
-STAKES = (1.775 * 157.05 * 0.70 + 0.555044 * 155.15 * 0.85) * 0.79
+ANTHROPIC = 1.775 * 157.05 * 0.70 * 0.79
+SPACEX = 0.555044 * 155.15 * 0.85 * 0.79
+STAKES = ANTHROPIC + SPACEX
 WACC = 0.0838
 CHIP_HOURS = 921_600 * 8760 / 1e9
 RENTAL = (0.37, 0.42, 0.33, 0.20, 0.10, 0, 0)
@@ -190,9 +193,11 @@ def operating(
     product_wc = (45 * systems + (90 - 45) * inventory_cost) / 365
     ads = search + video + network + consumer
     margin = {"bull": min(0.48, 0.46 + 0.005 * i), "base": 0.46, "bear": 0.44}[path.state]
-    shared = 24.76 * 1.09 ** (i + 1) + 8 * 1.04 ** (i + 1)
+    corporate = 24.76 * 1.09 ** (i + 1)
+    bets_loss = 8 * 1.04 ** (i + 1)
+    systems_profit = systems * (product_margin - 0.08)
     da = LEGACY_DA[i] + depreciation((200, *path.capex[:i]))
-    ebit = ads * margin + services + systems * (product_margin - 0.08) - shared - da
+    ebit = ads * margin + services + systems_profit - (corporate + bets_loss) - da
     return dict(
         search=search,
         video=video,
@@ -208,6 +213,11 @@ def operating(
         da=da,
         ebit=ebit,
         product_wc=product_wc,
+        google_services_profit=ads * margin,
+        cloud_services_profit=services,
+        systems_profit=systems_profit,
+        corporate=corporate,
+        bets_loss=bets_loss,
     )
 
 
@@ -237,7 +247,7 @@ def forecast(path: Path, **shocks: float) -> list[dict[str, float]]:
         issue = max(0.0, 35 - DEBT - cash)
         buyback = 0.0
         if path.name == "Restraint" and i >= 3:
-            buyback = max(0.0, min(0.5 * available, cash - 20, authority))
+            buyback = max(0.0, min(0.5 * available, cash - RESERVE, authority))
         authority -= buyback
         cash += issue - buyback
         shares += issue / path.issue_price - buyback / 250
@@ -296,7 +306,7 @@ def exit_components(
     residual = (
         profit * (1 + growth) * (1 - growth / roi) / (terminal_rate - growth) / (1 + WACC) ** 9
     )
-    liquidity = closing["cash"] - 20
+    liquidity = closing["cash"] - RESERVE
     if path.state == "bear":
         stakes *= bear_recovery
     return dict(
