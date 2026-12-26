@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T10:53:40.353145+00:00",
+        "asOf": "2026-12-26T11:36:47+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -139,17 +139,17 @@
             "prob": 0.2,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.15303049,
+                "epsCagr": 0.14921652,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": 0.28870085,
+                "nearTermCagr": 0.32470166,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 18.997624,
+                "exitPe": 18.968867,
                 "exitPeSigma": 4.0
             },
-            "notes": "12% Hosted and 8% Systems. Finite paid-hour demand capped at 85% of capacity. Systems substitutes customer-hosted TPU transfers for some owned buildout. Strong Search, 9.25% operating WACC."
+            "notes": "12% Hosted and 8% Systems. Finite paid-hour demand capped at 85% of capacity. Systems substitutes customer-hosted TPU transfers for some owned buildout. FY27 Search volume and CPC follow nine-month growth, fading to prior rates by FY30. Hosted requests rise 20% for two years and then fade. 9.25% operating WACC."
         },
         {
             "id": "base",
@@ -157,17 +157,17 @@
             "prob": 0.55,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.10586752,
+                "epsCagr": 0.10015146,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": 0.19148701,
+                "nearTermCagr": 0.22056581,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 17.113585,
+                "exitPe": 17.075115,
                 "exitPeSigma": 4.0
             },
-            "notes": "19.8% Build, 13.2% Overbuild, 13.2% Tight and 8.8% Restraint. Independent 60/40 plan and order splits within Normal. Six-year server refresh, separate Search contribution, 9.25% WACC. Annual checkpoints interpolate FY28 and FY31.",
+            "notes": "19.8% Build, 13.2% Overbuild, 13.2% Tight and 8.8% Restraint. Independent 60/40 plan and order splits within Normal. FY27 Search uses 8% click growth and 3% CPC growth with added serving and capital costs. Build and Tight request 10% more hours for two years, fading to prior demand in FY31. Six-year server refresh and 9.25% WACC. Annual checkpoints interpolate FY28 and FY31.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -176,9 +176,9 @@
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
                             "fy26EstB": 258.52,
-                            "cagr": 0.073075666
+                            "cagr": 0.0859114077
                         },
-                        "valueB": 367.828927,
+                        "valueB": 390.360733,
                         "sources": [
                             "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
                         ]
@@ -262,10 +262,10 @@
                         ]
                     }
                 ],
-                "derivedRevenueB": 946.97745,
-                "netMargin": 0.2793351394,
-                "sharesM": 12269.425,
-                "derivedEps": 21.5596153,
+                "derivedRevenueB": 969.509256,
+                "netMargin": 0.2819573778,
+                "sharesM": 12271.637,
+                "derivedEps": 22.2757798,
                 "horizonYears": 5,
                 "falsifiers": [
                     "goog-search-rev-growth-fy25",
@@ -284,7 +284,9 @@
                     "goog-util-cash-31",
                     "goog-util-q4-26",
                     "goog-billed-compute-27",
-                    "goog-systems-27"
+                    "goog-systems-27",
+                    "goog-paid-search-fy27",
+                    "goog-cloud-shortfall-fy28"
                 ],
                 "asOf": "2026-12-26"
             }
@@ -309,21 +311,21 @@
         }
     ],
     "derived": {
-        "expectedCagr": 0.0352,
-        "expectedMultiple": 1.1889,
+        "expectedCagr": 0.0419,
+        "expectedMultiple": 1.2279,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
         },
         "fundamental": {
-            "fair": 250.95,
-            "cagr": 0.035206,
+            "fair": 259.18,
+            "cagr": 0.041913,
             "kelly": 0.0
         },
         "marketAdjusted": {
-            "fair": 250.95,
-            "cagr": 0.035206,
+            "fair": 259.18,
+            "cagr": 0.041913,
             "kelly": 0.0
         },
         "rateSensitivity": {
@@ -351,32 +353,32 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 263.07
+                    "fair": 271.7
                 },
                 {
                     "bp": -50,
-                    "fair": 256.92
+                    "fair": 265.35
                 },
                 {
                     "bp": -25,
-                    "fair": 253.91
+                    "fair": 262.25
                 },
                 {
                     "bp": 25,
-                    "fair": 248.02
+                    "fair": 256.16
                 },
                 {
                     "bp": 50,
-                    "fair": 245.14
+                    "fair": 253.18
                 },
                 {
                     "bp": 100,
-                    "fair": 239.49
+                    "fair": 247.35
                 }
             ],
             "ratesOnly": {
-                "fair": 250.95,
-                "cagr": 0.035206,
+                "fair": 259.18,
+                "cagr": 0.041913,
                 "kelly": 0.0
             },
             "auto": {
@@ -417,7 +419,9 @@
             "In September 2026, the E.D. Virginia District Court denied the DOJ's request for structural divestitures in the ad tech remedies ruling and imposed behavioral remedies only (mirroring the Search judgment, both under appeal).",
             "The Q3 call ties TPU inventory to signed contracts. A sale transfers the system, allowing a second route to Cloud growth without Alphabet funding the entire deployment.",
             "Q3 2026 10-Q Note 15 confirms Cloud operating leverage: Cloud employee compensation fell to 23.1% of revenue (+$1.50B YoY on +$15.55B revenue growth), yielding 48.4% incremental GAAP EBIT margin.",
-            "Q3 2026 10-Q Note 8 confirms strategic 2026 M&A: Wiz ($29.5B, multicloud security inside Cloud), Intersect Power ($5.9B, co-located clean energy) and pending GFiber divestiture ($1.5B cash + $2.0B note + 49.99% equity); FY25 10-K Note 14 confirms 13.9%-16.8% GAAP ETR and OBBBA accelerated depreciation cash-tax float."
+            "Q3 2026 10-Q Note 8 confirms strategic 2026 M&A: Wiz ($29.5B, multicloud security inside Cloud), Intersect Power ($5.9B, co-located clean energy) and pending GFiber divestiture ($1.5B cash + $2.0B note + 49.99% equity); FY25 10-K Note 14 confirms 13.9%-16.8% GAAP ETR and OBBBA accelerated depreciation cash-tax float.",
+            "Paid clicks grew 13%, 13% and 8% in Q1–Q3 2026 and CPC grew 5%, 3% and 4% (10-Q pp. 41, 48 and 51 respectively). Google announced AI Mode ad expansion in ten countries and US follow-up ads on October 28.",
+            "Google Cloud backlog rose from $462.3B in March to $513.9B in June and $560.8B in September (2026 10-Qs, Note 2). The Q2 call reported existing customers exceeding commitments by over 50%. Actual billings depend on available capacity."
         ],
         "evidence_against": [
             "Q3 2026 FCF was negative $9.065 billion and YTD FCF was negative $4.804 billion as 9M capex reached $131.953 billion; Q3 depreciation rose 49.153% YoY to $8.369 billion while PP&E not yet in service climbed to $145.270 billion at Sept 30 (from $122.814 billion Q2 and $78.592 billion YE25).",
@@ -439,7 +443,8 @@
             "Will commissioned capacity earn its capital charge after idle time, power and replacement costs? Track inventory turns and incremental after-tax operating profit against cumulative net investment.",
             "How much delivered TPU capacity qualifies as Alphabet product sales? Compare inventory collection with hosted utilization, cash returns and external equity needs.",
             "What share of FY27–31 purchases is fixed by delivery date, volume and price, and what share is inventory, energy or content? Reconcile new orders, collections and related-party backstops with backlog conversion.",
-            "Can internal replacement and growth budgets support Search, Gemini and video at unchanged contribution margins? Track refresh cost separately from new capacity."
+            "Can internal replacement and growth budgets support Search, Gemini and video at unchanged contribution margins? Track refresh cost separately from new capacity.",
+            "Do paid clicks and CPC retain their gains after the rollout, and does realized revenue per comparable productive hour validate slower Cloud yield erosion after rebates and costs?"
         ],
         "as_of": "2026-12-26",
         "thesis_intact_probability": 0.85
@@ -682,121 +687,149 @@
             "notes": "Registered 2026-12-26 at 0.10; retained unmodified for calibration scoring. Systems weight aligned to 8% under 20/55/25 macro coherence. Leave unresolved without separate transfer revenue."
         },
         {
+            "id": "goog-paid-search-fy27",
+            "claim": "FY2027 Google Search and other revenue reaches at least $285 billion.",
+            "probability": 0.75,
+            "target_date": "2027-12-31",
+            "direction": "bullish",
+            "independenceGroup": "goog-search-fy27",
+            "modeled_value": 287.578,
+            "notes": "FY27 Base revenue in USD billions. Resolve on the annual disaggregated revenue table. The prior Base was 280.060. Compare signed errors to both forecasts. This tests sales, not causation by AI.",
+            "registered_date": "2026-12-26",
+            "resolved": false,
+            "outcome": null,
+            "unit": "USD billion"
+        },
+        {
+            "id": "goog-cloud-shortfall-fy28",
+            "claim": "FY2028 Google Cloud segment revenue falls below $265 billion including TPU systems.",
+            "probability": 0.47,
+            "target_date": "2028-12-31",
+            "direction": "bearish",
+            "independenceGroup": "goog-cloud-fy28",
+            "modeled_value": 261.814,
+            "notes": "FY28 conditional Base in USD billions versus prior 255.836. Resolve on annual segment sales including transfers. Separately test service usage and cash collections. Leave unresolved if the perimeter becomes incomparable.",
+            "registered_date": "2026-12-26",
+            "resolved": false,
+            "outcome": null,
+            "unit": "USD billion"
+        },
+        {
             "id": "checkpoint:GOOG:fy2027:base",
-            "claim": "FY2027 EPS >= 13.38 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 13.71 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.38,
+            "modeled_value": 13.71,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2028:base",
-            "claim": "FY2028 EPS >= 15.94 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 16.73 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 15.94,
+            "modeled_value": 16.73,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2029:base",
-            "claim": "FY2029 EPS >= 17.63 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 18.4 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 17.63,
+            "modeled_value": 18.4,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2030:base",
-            "claim": "FY2030 EPS >= 19.5 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 20.25 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 19.5,
+            "modeled_value": 20.25,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2031:base",
-            "claim": "FY2031 EPS >= 21.56 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 22.28 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 21.56,
+            "modeled_value": 22.28,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2027:bull",
-            "claim": "FY2027 EPS >= 14.47 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 14.88 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.47,
+            "modeled_value": 14.88,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2028:bull",
-            "claim": "FY2028 EPS >= 18.65 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 19.71 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 18.65,
+            "modeled_value": 19.71,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2029:bull",
-            "claim": "FY2029 EPS >= 21.5 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 22.65 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 21.5,
+            "modeled_value": 22.65,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2030:bull",
-            "claim": "FY2030 EPS >= 24.79 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 26.03 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 24.79,
+            "modeled_value": 26.03,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2031:bull",
-            "claim": "FY2031 EPS >= 28.59 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 29.91 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.2,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 28.59,
+            "modeled_value": 29.91,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'. Smoothed two-stage EPS checkpoint. Compare annual operating EPS separately in thesis §8.2.",
             "registered_date": "2026-12-26"
@@ -1090,6 +1123,29 @@
             },
             "review_date": "2027-02-15",
             "artifact_path": "docs/thesis/GOOG.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Paid clicks, CPC and hosted usage lift benchmark value from $250.95 to $259.18 at the unchanged $289.20 reference. Incremental traffic consumes cash and capacity. The original joint loss stress remains above budget at 18%. Keep the trim and financing reviews open. No trade.",
+            "alternatives_rejected": [
+                "Extrapolate Q3 click and CPC growth through FY33 before observing durable ad economics.",
+                "Add signed TPU volume to both hosted usage and delivered systems.",
+                "Infer a change in retained hourly yield from customer inference benchmarks."
+            ],
+            "expected_outcomes": {
+                "Hosted": 0.12,
+                "Systems": 0.08,
+                "Build": 0.198,
+                "Restraint": 0.088,
+                "Overbuild": 0.132,
+                "Tight": 0.132,
+                "Erosion": 0.25
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/research/tickers/goog-upside-underwriting.md"
         }
     ],
     "refresh": {
@@ -1156,8 +1212,8 @@
         ],
         "drivers": {
             "base": {
-                "revenueB": 946.97745,
-                "eps": 21.559615,
+                "revenueB": 969.509256,
+                "eps": 22.27578,
                 "aligned": true
             }
         },
@@ -1192,10 +1248,10 @@
             "exCash": null,
             "pairedVendorGrowth": 0.201778,
             "drivers": {
-                "point": 0.041363482257819495,
+                "point": 0.04820179973637151,
                 "values": [
-                    0.1583215736339585,
-                    0.053071051540385605,
+                    0.16854668903841485,
+                    0.05949908810132443,
                     -0.1753711796703813
                 ],
                 "mass": [
@@ -1208,14 +1264,14 @@
                         "id": "bull",
                         "prob": 0.2,
                         "growth": {
-                            "epsCagr": 0.18803049,
+                            "epsCagr": 0.18421652,
                             "epsCagrSigma": 0.035,
-                            "nearTermCagr": 0.28870085,
+                            "nearTermCagr": 0.32470166,
                             "nearTermYears": 2.0,
                             "nearTermCagrSigma": 0.05
                         },
                         "valuation": {
-                            "exitPe": 18.997624,
+                            "exitPe": 18.968867,
                             "exitPeSigma": 4.0
                         }
                     },
@@ -1223,14 +1279,14 @@
                         "id": "base",
                         "prob": 0.55,
                         "growth": {
-                            "epsCagr": 0.10586751643657899,
+                            "epsCagr": 0.10015147001256608,
                             "epsCagrSigma": 0.035,
-                            "nearTermCagr": 0.19148701,
+                            "nearTermCagr": 0.22056581,
                             "nearTermYears": 2.0,
                             "nearTermCagrSigma": 0.05
                         },
                         "valuation": {
-                            "exitPe": 17.113585,
+                            "exitPe": 17.075115,
                             "exitPeSigma": 4.0
                         }
                     },
@@ -1252,10 +1308,10 @@
                 ]
             },
             "history": {
-                "point": 0.04978567552551816,
+                "point": 0.05069292473616005,
                 "values": [
-                    0.14834008320392145,
-                    0.07244912115740454,
+                    0.15113630603330996,
+                    0.0726229861295622,
                     -0.1753711796703813
                 ],
                 "mass": [
@@ -1268,14 +1324,14 @@
                         "id": "bull",
                         "prob": 0.2,
                         "growth": {
-                            "epsCagr": 0.18803049,
+                            "epsCagr": 0.18421652,
                             "epsCagrSigma": 0.035,
-                            "nearTermCagr": 0.33870085,
+                            "nearTermCagr": 0.37470166,
                             "nearTermYears": 1.0,
                             "nearTermCagrSigma": 0.05
                         },
                         "valuation": {
-                            "exitPe": 18.997624,
+                            "exitPe": 18.968867,
                             "exitPeSigma": 4.0
                         }
                     },
@@ -1283,14 +1339,14 @@
                         "id": "base",
                         "prob": 0.55,
                         "growth": {
-                            "epsCagr": 0.14086752000000002,
+                            "epsCagr": 0.13515146,
                             "epsCagrSigma": 0.035,
-                            "nearTermCagr": 0.24148701,
+                            "nearTermCagr": 0.27056581,
                             "nearTermYears": 1.0,
                             "nearTermCagrSigma": 0.05
                         },
                         "valuation": {
-                            "exitPe": 17.113585,
+                            "exitPe": 17.075115,
                             "exitPeSigma": 4.0
                         }
                     },
@@ -1534,13 +1590,35 @@
                 "direction": null,
                 "independenceGroup": null
             }
+        },
+        "goog-paid-search-fy27": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2027 Google Search and other revenue reaches at least $285 billion.",
+                "probability": 0.75,
+                "target_date": "2027-12-31",
+                "direction": "bullish",
+                "independenceGroup": "goog-search-fy27"
+            }
+        },
+        "goog-cloud-shortfall-fy28": {
+            "observed": "2026-12-26",
+            "registered": "2026-12-26",
+            "fields": {
+                "claim": "FY2028 Google Cloud segment revenue falls below $265 billion including TPU systems.",
+                "probability": 0.47,
+                "target_date": "2028-12-31",
+                "direction": "bearish",
+                "independenceGroup": "goog-cloud-fy28"
+            }
         }
     },
     "valuation_restatements": [
         {
             "from": "2026-12-26",
             "to": "2026-12-26",
-            "reason": "December 26 seven-path revision. Separate plans from orders and Search from Cloud, fund replacements, recognize tax at commissioning and reverse the remaining float."
+            "reason": "December 26 seven-path revision. Separate plans from orders and Search from Cloud, fund replacements, recognize tax at commissioning and reverse the remaining float. Apply a temporary uplift to paid click and CPC growth and capacity-limited demand with incremental traffic costs."
         }
     ]
 }

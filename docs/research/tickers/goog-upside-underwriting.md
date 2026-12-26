@@ -77,6 +77,8 @@ Credit only strong hosted orders. Assume one-fifth of the 50% excess translates 
 | Flat Search in AI bust                                                |    264.13 | 234.49 | Test ad resilience during infrastructure retrenchment                                    |
 | Prior Normal Search in AI bust                                        |    275.77 | 244.12 | Hold Erosion capex fixed as a diagnostic only, then check whether it can support traffic |
 
+Charging the same incremental traffic opex and capex as in the main revision lowers the Normal-in-bust diagnostic to **272.92 benchmark, 241.72 direct and a 182.81 Bear exit**. The resulting 13.74 per share of potential benchmark upside depends on Search resilience, with all other stresses retained.
+
 The last two diagnostics expose a structural assumption. The entire 25% bust bucket carries seven annual 4% declines in Search. A regime probability does not prove a joint failure probability. Restoring prior Normal traffic raises the Bear exit from 108.64 to 198.19 before funding additional traffic. Retain the joint loss stress for risk review. Estimate a conditional ad split separately when evidence supports it. Do not silently use the loss test to set the most likely operating forecast.
 
 ## Accounting and peer checks
@@ -117,6 +119,35 @@ Weekly labels from the GOOG and VT history files, returns in percent. Event wind
 | 2025-02-03 | −8.98 / +0.18  | Possible earnings reaction. Repeated deterioration in paid share would matter              |
 
 **Next review by February 15, 2027.** Recalculate paid metrics on each release. Two consecutive prints at or above 8% clicks and 4% CPC with stable Search TAC and Services margin ≥40% warrant testing another year of carry. Two below 6% and 2.2% respectively, or persistent margin loss, warrant unwinding it. Require evidence of billed volume beyond existing orders, replenishment excluding related parties and collections before extending usage. Remove the overlay if commitments rise while comparable paid usage stalls. Ask for comparable yield after mix, powered capacity, and cash cost per query. When unavailable, leave repricing conditional. Issuer copies were used. EDGAR adapter confirmation and a fresh price-blind run remain outstanding.
+
+## Can the review process detect a downward bias?
+
+As of December 26 the [calibration report](../../../scripts/analysis/calibration_report.py) has **zero eligible manual resolutions** for GOOG and for the portfolio. It excludes seven portfolio resolutions lacking usable timing or verification. This identifies a measurement gap. It gives no estimate of realized portfolio bias.
+
+A separate historical check asks how often a forecast **moved**, irrespective of eventual accuracy. On the first-parent history of `3360ef5e3` since September 1, 2026, compare each changed ticker evidence file to its parent. Require an existing Base scenario on both dates. Keep newly added claims with strength ≥0.50, no end date and a bullish or bearish direction. Drop mixed-sign sets. Compare Base near-term EPS growth, falling back to the single-stage rate, with changes rounded to one basis point.
+
+| New evidence in a ticker and commit | Higher growth | Unchanged | Lower growth |
+| ----------------------------------- | ------------: | --------: | -----------: |
+| Bullish only, 14 observations       |             5 |         7 |            2 |
+| Bearish only, 12 observations       |             0 |         8 |            4 |
+
+Growth moved with the signal 5/14 versus 4/12 times. These similar rates give little evidence of a universal tilt. The two opposite moves after favorable evidence ([AVGO](https://github.com/ryusoh/fund/commit/dbe73c928) and [PDD](https://github.com/ryusoh/fund/commit/3cf98e0f2)) are candidates for review. Evidence can also affect margins, duration, multiples or risk. Multiple commits per issuer, changes of fiscal basis, bundled revisions and missing attribution to individual agents prevent a causal inference. The [December 22 and 23 lessons](../../../data/analysis/lessons.jsonl) also identify conservative starting assumptions and excessive conditions on Bull outcomes. These are recurring failure modes worth testing individually.
+
+Two controlled checks on the [existing thesis verifier](../../../scripts/analysis/verify_thesis.py) explain how an asymmetric review can pass.
+
+- In `check_calibration_overconfidence`, ten hypothetical eligible forecasts of 80% with no occurrences give +80 percentage points of event-probability error and a warning. Ten at 20% with all occurring give −80 points and pass. Both have a 0.64 Brier score. Flipping the event from a beat to a shortfall leaves the check unchanged. This check had no scorable observations in GOOG, so it did not drive this revision.
+- In `check_unabsorbed_evidence_inertia`, appending this evidence to an unchanged forecast warns. Changing only Bear exit P/E by −0.01× clears that warning with no change in Search or Cloud. A parameter edit alone cannot establish that the specific omission was fixed.
+
+Treat these as workflow limitations. For prospective monitoring, compute **sign × (outcome − original probability)** where the sign is +1 for a favorable event and −1 for an adverse event. Positive values mean outcomes were better than expected. The [proposal code](../../../scripts/analysis/parameter_proposals.py) already does this for signed events. Group correlated observations, show sample sizes and flag large errors of either sign. Keep unsigned legacy forecasts separate. A direction mismatch between evidence and revisions should require a reason and a dollar reconciliation, never an automatic uplift or a target price. No shared gate thresholds or portfolio rules change here.
+
+Register two public tests now. The thresholds sit between the old and new levels in the affected paths. The probabilities are sums of scenario weights, not empirically calibrated frequencies.
+
+| Event and source for resolution                            | Direction | Prior → revised probability | Prior → revised Base level |
+| ---------------------------------------------------------- | --------- | --------------------------: | -------------------------: |
+| FY27 Search & other ≥285B, annual revenue table            | Favorable |                    20 → 75% |         280.060 → 287.578B |
+| FY28 Cloud <265B including transfers, annual segment table | Adverse   |                    80 → 47% |         255.836 → 261.814B |
+
+Only Bull exceeded the Search threshold before. All four central paths now do too. Build and Tight move above the Cloud threshold, removing 33 points of shortfall probability. Retain the original point forecasts and score both vintages at the first comparable release. Changes in reported sales alone cannot identify traffic quality or hosted yield.
 
 ## Repeatable review against directional bias
 

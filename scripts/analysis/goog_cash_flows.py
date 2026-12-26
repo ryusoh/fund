@@ -136,6 +136,8 @@ class Search:
     cpc: Series
     extra_tac: float = 0.0
     extra_inference: float = 0.0
+    # Charge incremental monetized traffic only, at the pre-update CPC curve.
+    incremental_volume_sales: Series = (0.0,) * 7
 
     def revenue(self, i: int) -> float:
         return 258.52 * prod(
@@ -190,7 +192,7 @@ EROSION_DEMAND_HOURS = (12.5, 16.5, 19.0, 20.0, 21.0, 22.0, 22.5)
 
 
 def delayed_spend(years: int) -> tuple[Series, Series]:
-    """Keep Build GW additions and non-AI outlays for committed years, then cut to Erosion."""
+    """Keep the committed Build budget before incremental traffic spend, then cut to Erosion."""
     if not 0 <= years <= len(BUILD_GW_ADDS):
         raise ValueError("Spending delay outside the explicit forecast")
     return (
@@ -200,7 +202,7 @@ def delayed_spend(years: int) -> tuple[Series, Series]:
 
 
 # Macro-state weights align with risk_policy.json (20% boom / 55% normal / 25% bust).
-HOSTED, SYSTEMS, BUILD, RESTRAINT, EROSION = (
+_HOSTED, _SYSTEMS, _BUILD, _RESTRAINT, EROSION = (
     Path(
         "Hosted",
         "bull",
@@ -268,23 +270,77 @@ HOSTED, SYSTEMS, BUILD, RESTRAINT, EROSION = (
 
 # Conditional on Normal, cross 60/40 plan and 60/40 orders independently.
 # Staffing, buyback policy and gross capex follow the plan. Sales follow orders.
-PATHS = (
-    HOSTED,
-    SYSTEMS,
-    BUILD,
-    RESTRAINT,
+PRIOR_PATHS = (
+    _HOSTED,
+    _SYSTEMS,
+    _BUILD,
+    _RESTRAINT,
     replace(
-        BUILD,
+        _BUILD,
         name="Overbuild",
         weight=0.132,
-        ai_demand=RESTRAINT.ai_demand,
-        delivered=RESTRAINT.delivered,
+        ai_demand=_RESTRAINT.ai_demand,
+        delivered=_RESTRAINT.delivered,
     ),
     replace(
-        RESTRAINT, name="Tight", weight=0.132, ai_demand=BUILD.ai_demand, delivered=BUILD.delivered
+        _RESTRAINT,
+        name="Tight",
+        weight=0.132,
+        ai_demand=_BUILD.ai_demand,
+        delivered=_BUILD.delivered,
     ),
     EROSION,
 )
+
+
+# Signed revisions to the frozen seven-path prior. See docs/research/tickers/goog-upside-underwriting.md.
+# Interpolate growth rates toward the Q1–Q3 low (Base) or nine-month print (Bull).
+SEARCH_CARRY = (1.0, 2 / 3, 1 / 3, 0.0, 0.0, 0.0, 0.0)
+ORDER_CARRY = (1.0, 1.0, 2 / 3, 1 / 3, 0.0, 0.0, 0.0)
+TRAFFIC_OPEX = 0.10
+TRAFFIC_CAPEX = 0.15
+
+
+def with_search(prior: Path, volume: Series, pricing: Series, demand: Series) -> Path:
+    """Use prior pricing to separate incremental traffic costs from the ad auction."""
+    volume_only = replace(prior.search, clicks=volume)
+    extra = tuple(volume_only.revenue(i) - prior.search.revenue(i) for i in range(len(volume)))
+    search = replace(volume_only, cpc=pricing, incremental_volume_sales=extra)
+    budget = tuple(v + TRAFFIC_CAPEX * d for v, d in zip(prior.non_ai_capex, extra, strict=True))
+    return replace(prior, search=search, non_ai_capex=budget, ai_demand=demand)
+
+
+def reforecast(*, clicks: float = 1, cpc: float = 1, orders: float = 1) -> tuple[Path, ...]:
+    """Apply signed fractions of the evidence to the frozen Dec 26 seven-path prior.
+
+    The joint Erosion stress stays intact. Only strong hosted order books get
+    the usage overlay. Both plans facing the same orders see the same requests.
+    """
+    paths = []
+    for path in PRIOR_PATHS:
+        if path.state == "bear":
+            paths.append(path)
+            continue
+        bull = path.state == "bull"
+        target_clicks, target_cpc = (0.11, 0.04) if bull else (0.08, 0.03)
+        old = path.search
+        volume = tuple(
+            x + clicks * w * (target_clicks - x)
+            for x, w in zip(old.clicks, SEARCH_CARRY, strict=True)
+        )
+        pricing = tuple(
+            x + cpc * w * (target_cpc - x) for x, w in zip(old.cpc, SEARCH_CARRY, strict=True)
+        )
+        demand = path.ai_demand
+        if path.name in ("Hosted", "Build", "Tight"):
+            gain = orders * (0.20 if bull else 0.10)
+            demand = tuple(v * (1 + gain * w) for v, w in zip(demand, ORDER_CARRY, strict=True))
+        paths.append(with_search(path, volume, pricing, demand))
+    return tuple(paths)
+
+
+PATHS = reforecast()
+HOSTED, SYSTEMS, BUILD, RESTRAINT, OVERBUILD, TIGHT, _ = PATHS
 
 
 @dataclass(frozen=True)
@@ -433,6 +489,7 @@ def operating(
     product_wc = (45 * systems + (90 - 45) * inventory_cost) / 365
     ads = search + video + network + consumer
     search_profit = search * (0.54 - path.search.extra_tac - path.search.extra_inference)
+    search_profit -= TRAFFIC_OPEX * path.search.incremental_volume_sales[i]
     services_profit = search_profit + (video + network + consumer) * OTHER_SERVICES_MARGIN
     corp_growth = {"bull": 1.08, "base": 1.05, "bear": 1.00}[path.state]
     corporate = 24.76 * corp_growth ** (i + 1)

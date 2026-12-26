@@ -88,7 +88,13 @@ def test_committed_spend_delay_and_loss_limits():
     stresses = [model.spending_stress(n) for n in range(4)]
     assert [s["price"] for s in stresses] == pytest.approx([124.00, 108.64, 97.29, 87.52], abs=0.01)
     assert model.PATHS[-1].ai_gw_adds[:1] == model.PATHS[2].ai_gw_adds[:1]
-    assert model.PATHS[-1].non_ai_capex[:1] == model.PATHS[2].non_ai_capex[:1]
+    # The committed Build budget predates the traffic-dependent expansion.
+    assert model.EROSION.non_ai_capex[:1] == model.PRIOR_PATHS[2].non_ai_capex[:1]
+    traffic = model.BUILD.search.incremental_volume_sales[0]
+    assert model.BUILD.non_ai_capex[0] == pytest.approx(
+        model.EROSION.non_ai_capex[0] + 0.15 * traffic
+    )
+    assert traffic > 0
     for s in stresses:
         assert s["budget"] * (1 - s["price"] / 289.20) == pytest.approx(0.10)
         assert s["tolerance"] * s["loss"] == pytest.approx(0.12)
@@ -261,15 +267,15 @@ def test_exits_smooth_fade_and_residual_sensitivity():
     exp_m, res_m = model.post_fy33_multiplier("bear", bear_comp["earned"])
     assert exp_m + res_m == pytest.approx(1.0 / bear_rate)
     for options, expected in [
-        ({}, 250.95),
-        ({"wacc": 0.0825}, 287.73),
-        ({"wacc": 0.1025}, 224.53),
-        ({"terminal_rate": 0.0825}, 273.92),
-        ({"terminal_rate": 0.1025}, 235.86),
-        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 252.92),
-        ({"stakes_scale": 0.0}, 230.40),
-        ({"product_margin": 0.28}, 241.66),
-        ({"server_life": 4}, 237.01),
+        ({}, 259.18),
+        ({"wacc": 0.0825}, 297.25),
+        ({"wacc": 0.1025}, 231.85),
+        ({"terminal_rate": 0.0825}, 282.93),
+        ({"terminal_rate": 0.1025}, 243.54),
+        ({"bear_recovery": 1.0, "bear_uncorr": 1.0}, 261.15),
+        ({"stakes_scale": 0.0}, 238.63),
+        ({"product_margin": 0.28}, 249.90),
+        ({"server_life": 4}, 245.38),
     ]:
         buckets = model.scenarios(**options)
         price = sum(r["price"] * r["prob"] for r in buckets.values())
@@ -371,9 +377,63 @@ def test_plan_order_independence_and_search_costs():
 
 
 def test_annual_earnings_are_distinct_from_dashboard_interpolation():
-    for state, annual_eps, checkpoint in (("base", 13.9145, 13.38), ("bull", 15.2218, 14.47)):
+    for state, annual_eps, checkpoint in (("base", 14.1519, 13.71), ("bull", 15.6335, 14.88)):
         case = model.scenarios()[state]
         paths = [p for p in model.PATHS if p.state == state]
         annual = sum(p.weight * model.forecast(p)[0]["eps"] for p in paths) / case["prob"]
         assert annual == pytest.approx(annual_eps, abs=0.0001)
         assert model.EPS0 * (1 + case["nearTermCagr"]) == pytest.approx(checkpoint, abs=0.005)
+
+
+def test_paid_volume_and_price_are_costed_once_and_fade_separately():
+    prior = model.PRIOR_PATHS
+    assert model.reforecast(clicks=0, cpc=0, orders=0) == prior
+    pricing = model.reforecast(clicks=0, orders=0)
+    volume = model.reforecast(cpc=0, orders=0)
+    for old, new, auction, traffic in zip(prior, model.PATHS, pricing, volume, strict=True):
+        assert (new.weight, new.state, new.delivered, new.ai_gw_adds) == (
+            old.weight,
+            old.state,
+            old.delivered,
+            old.ai_gw_adds,
+        )
+        assert new.search.clicks[3:] == old.search.clicks[3:]
+        assert new.search.cpc[3:] == old.search.cpc[3:]
+        assert auction.non_ai_capex == old.non_ai_capex
+        assert new.non_ai_capex == traffic.non_ai_capex
+        if new.state == "bear":
+            assert new == old
+            continue
+        v, p = (0.11, 0.04) if new.state == "bull" else (0.08, 0.03)
+        assert new.search.revenue(0) == pytest.approx(258.52 * (1 + v) * (1 + p))
+        for i in range(7):
+            base = model.operating(old, i)
+            for path, margin in ((traffic, 0.44), (auction, 0.54)):
+                row = model.operating(path, i)
+                increment = row["search"] - base["search"]
+                assert row["search_profit"] - base["search_profit"] == pytest.approx(
+                    margin * increment
+                )
+            assert new.non_ai_capex[i] - old.non_ai_capex[i] == pytest.approx(
+                0.15 * (traffic.search.revenue(i) - old.search.revenue(i))
+            )
+
+
+def test_higher_orders_fill_only_available_hours_and_expire():
+    for old, new in zip(model.PRIOR_PATHS, model.reforecast(clicks=0, cpc=0), strict=True):
+        assert model.vintages(old) == model.vintages(new)
+        if old.name not in {"Hosted", "Build", "Tight"}:
+            assert old == new
+            continue
+        for i in range(7):
+            base = model.operating(old, i)
+            row = model.operating(new, i)
+            assert row["billed"] == pytest.approx(
+                min(new.ai_demand[i], row["gw"] * model.CHIP_HOURS * 0.85)
+            )
+            assert row["systems"] == base["systems"]
+            if i == 0 or i >= 4:
+                assert row == base
+            if i == 1:
+                assert row["billed"] > base["billed"]
+                assert row["variable_cost"] > base["variable_cost"]

@@ -41,7 +41,7 @@ def test_parts_recover_each_central_forecast_year():
     assert sotp.ALLOCATION["Cloud services"][1] == 0.53
 
 
-@pytest.mark.parametrize(("rate", "price"), [(0.085, 278.22), (cash.WACC, 245.62), (0.10, 220.08)])
+@pytest.mark.parametrize(("rate", "price"), [(0.085, 286.79), (cash.WACC, 253.16), (0.10, 226.80)])
 def test_direct_dcf_linearity_and_bets_replacement(rate, price):
     direct = 0.0
     for weight, path in sotp.central_paths():
@@ -71,10 +71,10 @@ def test_direct_dcf_linearity_and_bets_replacement(rate, price):
 
 def test_central_to_all_paths_bridge():
     bridge = sotp.bridge()
-    assert bridge["sotp_85pct"] == pytest.approx(278.22, abs=0.01)
+    assert bridge["sotp_85pct"] == pytest.approx(286.79, abs=0.01)
     assert bridge["sotp_wacc"] == pytest.approx(bridge["central_wacc_dcf"])
-    assert bridge["sotp_10pct"] == pytest.approx(220.08, abs=0.01)
-    assert bridge["all_paths_wacc_dcf"] == pytest.approx(223.06, abs=0.01)
+    assert bridge["sotp_10pct"] == pytest.approx(226.80, abs=0.01)
+    assert bridge["all_paths_wacc_dcf"] == pytest.approx(230.39, abs=0.01)
     assert bridge["central_5y_ex_div"] * (1 + sotp.DIVIDEND_YIELD) ** 5 == pytest.approx(
         bridge["central_canonical"]
     )
@@ -94,7 +94,7 @@ def test_central_to_all_paths_bridge():
     assert bridge["canonical"] == pytest.approx(
         0.12 * prices[0] + 0.08 * prices[1] + 0.55 * central + 0.25 * prices[-1]
     )
-    assert bridge["canonical"] == pytest.approx(250.95, abs=0.01)
+    assert bridge["canonical"] == pytest.approx(259.18, abs=0.01)
     expected = sum(
         p.weight * v * (1.065 / (1 + cash.path_wacc(p.state))) ** 5
         for p, v in zip(cash.PATHS, prices, strict=True)
@@ -104,7 +104,7 @@ def test_central_to_all_paths_bridge():
     assert bridge["rate_effect"] == pytest.approx(
         bridge["proceeds"] * (1 / 1.065**5 - 1 / (1 + cash.WACC) ** 5)
     )
-    assert bridge["cash_flow_effect"] == pytest.approx(-3.31, abs=0.01)
+    assert bridge["cash_flow_effect"] == pytest.approx(-3.39, abs=0.01)
     assert bridge["all_paths_wacc_dcf"] + bridge["cash_flow_effect"] + bridge[
         "spread_effect"
     ] + bridge["rate_effect"] == pytest.approx(bridge["canonical"])
@@ -148,3 +148,31 @@ def test_repricing_shocks_and_reverse_expectations():
     assert 0.20 < points["bull_weight"] < 0.75 < points["bull_weight_at_12pct"]
     with pytest.raises(ValueError, match="outside"):
         stress.solve(lambda x: x, 0, 1)
+
+
+def test_signed_replay_allocates_interactions_and_separates_resilience():
+    from scripts.analysis import goog_sensitivities as stress
+
+    bridge = stress.update_bridge()
+    assert bridge["prior"]["fair"] == pytest.approx(250.9477, abs=0.0001)
+    assert bridge["prior"]["direct"] == pytest.approx(223.0551, abs=0.0001)
+    assert bridge["updated"] == pytest.approx(stress.evaluate())
+    cases = stress.cases()
+    for key in ("fair", "direct"):
+        start = bridge["prior"][key]
+        end = bridge["updated"][key]
+        assert sum(bridge[k][key] for k in ("clicks", "cpc", "orders")) == pytest.approx(
+            end - start
+        )
+        assert bridge["matched_reverse"][key] < start < end
+        assert start < cases["search_reset_fy30"][key] < end
+        assert (
+            end < cases["funded_normal_search_in_bust"][key] < cases["normal_search_in_bust"][key]
+        )
+        assert end < cases["search_q3_through_fy33"][key] < cases["search_and_slow_decay"][key]
+    assert bridge["prior"]["bear"] == bridge["matched_reverse"]["bear"] == bridge["updated"]["bear"]
+    for path, old in zip(cash.PATHS, cash.PRIOR_PATHS, strict=True):
+        reset = stress.search_duration(path, old, sustain=False)
+        for i in range(3, 7):
+            assert reset.search.revenue(i) == pytest.approx(old.search.revenue(i))
+            assert reset.non_ai_capex[i] == pytest.approx(old.non_ai_capex[i])
