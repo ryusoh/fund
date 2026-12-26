@@ -1,9 +1,10 @@
-"""Read-only inventory for the scheduled ryusoh/fund maintenance coordinator.
+"""Read-only inventory and review thread check for ryusoh/fund.
 
 Run python3 -m scripts.agents.pr_maintenance on trusted main. Each JSON line
 identifies a snapshot to inspect, never authorization to push, resolve or merge.
 """
 
+import argparse
 import json
 import subprocess
 from typing import Any
@@ -84,7 +85,7 @@ def threads(pr: Row) -> list[str]:
             if current["headRefOid"] != pr["headRefOid"]:
                 raise ValueError("head changed during pagination")
             rows.extend(current["reviewThreads"]["nodes"])
-    if len({r["id"] for r in rows}) != connection["totalCount"]:
+    if len(rows) != connection["totalCount"] or len({r["id"] for r in rows}) != len(rows):
         raise ValueError("thread count changed")
     return [r["id"] for r in rows if r["isResolved"] is not True]
 
@@ -129,8 +130,10 @@ def repair_mode(pr: Row, commit: Row) -> str | None:
     return None
 
 
-def inspect(pr: Row) -> Row:
+def inspect(pr: Row, *, require_current_commit: bool = False) -> Row:
     commit = pr["commits"]["nodes"][0]["commit"]
+    if require_current_commit and commit["oid"] != pr["headRefOid"]:
+        raise ValueError("checks belong to a different commit")
     mode = repair_mode(pr, commit)
     comments = fetch(f"repos/{REPO}/issues/{pr['number']}/comments?per_page=100")
     return dict(
@@ -149,16 +152,35 @@ def inspect(pr: Row) -> Row:
     )
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--check-threads",
+        nargs=2,
+        metavar=("PR", "HEAD"),
+        help="Require an open PR at the specified full commit SHA with no unresolved threads.",
+    )
+    target = parser.parse_args(argv).check_threads
     failed = False
     for page in pages(OPEN):
         for pr in page["pullRequests"]["nodes"]:
+            if target and str(pr["number"]) != target[0]:
+                continue
+            if target and pr["headRefOid"] != target[1]:
+                row = dict(number=pr["number"], head=pr["headRefOid"], error="head changed")
+                print(json.dumps(row))
+                return 1
             try:
-                row = inspect(pr)
+                row = inspect(pr, require_current_commit=target is not None)
             except (subprocess.SubprocessError, ValueError, KeyError, TypeError, IndexError):
                 failed = True
                 row = dict(number=pr["number"], error="incomplete snapshot, recheck before repair")
             print(json.dumps(row), flush=True)
+            if target:
+                return int(failed or bool(row["unresolved"]))
+    if target:
+        print(json.dumps(dict(number=target[0], error="open PR not found")))
+        return 1
     return int(failed)
 
 
