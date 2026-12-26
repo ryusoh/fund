@@ -152,79 +152,351 @@
         {
             "id": "bull",
             "name": "Bull – Custom AI & Optics Operating Leverage",
-            "prob": 0.2,
+            "prob": 0.22,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.45,
-                "epsCagrSigma": 0.08,
-                "nearTermCagr": 0.65,
+                "epsCagr": 0.489476617,
+                "epsCagrSigma": 0.07,
+                "nearTermCagr": 0.550950017,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.1
             },
             "valuation": {
-                "exitPe": 30.0,
-                "exitPeSigma": 5.0
+                "exitPe": 19.244037,
+                "exitPeSigma": 3.0
             },
-            "notes": "Custom silicon and scale-up/scale-out optics exceed the current FY2028 outlook, Celestial/XConn/Lumentum execute, and operating leverage produces durable per-share economics despite warrants and SBC. Two years of 65% EPS growth exceed the dated analyst-high region, followed by 45% annual growth and a 30x terminal P/E requiring still-exceptional terminal growth and returns."
+            "notes": "High optical content or more XPU sockets sustain share gains. Mix 75% completion and 25% standalone per share. The FY31 adjusted EPS denominator carries a five-year equivalent multiple from the dated FY32 total payoff. See §4.1.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "custom",
+                        "label": "Custom XPU and attach net of customer warrants",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 26.4
+                        },
+                        "valueB": 26.4,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "optical",
+                        "label": "Scale-out and coherent DSP",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 29.0
+                        },
+                        "valueB": 29.0,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "electro-optics",
+                        "label": "Discrete analog and scale-up optical engines",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 9.0
+                        },
+                        "valueB": 9.0,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "network",
+                        "label": "Switching and storage",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 9.0
+                        },
+                        "valueB": 9.0,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "legacy",
+                        "label": "Communications and other",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 2.6
+                        },
+                        "valueB": 2.6,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "lite-external",
+                        "label": "Lumentum external sales weighted by completion",
+                        "inputs": {
+                            "close": 0.75,
+                            "externalB": 23.2656
+                        },
+                        "formula": "close * externalB",
+                        "valueB": 17.4492,
+                        "sources": [
+                            "Q1 FY27 Lumentum results and merger S-4. See §4.1 for internal sales and integration assumptions."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 93.4492,
+                "netMargin": 0.392987775,
+                "sharesM": 1265.8,
+                "derivedEps": 29.012793,
+                "horizonYears": 5.0,
+                "falsifiers": [
+                    "mrvl-q4-cash",
+                    "mrvl-fy28-revenue-eps",
+                    "mrvl-scale-up-optics-fy28",
+                    "mrvl-lumentum-close-2027",
+                    "mrvl-lumentum-cost-synergies",
+                    "lite-q2-sales"
+                ],
+                "asOf": "2026-12-25"
+            }
         },
         {
             "id": "base",
             "name": "Base – FY2028 Ramp Then Per-Share Normalization",
-            "prob": 0.55,
+            "prob": 0.5,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.18,
-                "epsCagrSigma": 0.06,
-                "nearTermCagr": 0.540849258804,
+                "epsCagr": 0.311143306,
+                "epsCagrSigma": 0.07,
+                "nearTermCagr": 0.439764125,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.08
+                "nearTermCagrSigma": 0.1
             },
             "valuation": {
-                "exitPe": 22.0,
-                "exitPeSigma": 3.5
+                "exitPe": 16.271992,
+                "exitPeSigma": 3.0
             },
-            "notes": "The exact two-year EPS CAGR reaches dated FY2028 vendor consensus from sourced trailing non-GAAP EPS, followed by a deliberate 18% annual fade as customer programs normalize and warrants, SBC, acquisition dilution, and supply commitments constrain per-share owner earnings. Interconnect/custom execution remains sound, supporting a 22x terminal P/E without extrapolating S-4 projections."
+            "notes": "Two optical ramps and design reuse, partly offset by foundry commitments. Mix 75% completion and 25% standalone per share. The FY31 adjusted EPS denominator carries a five-year equivalent multiple from the dated FY32 total payoff. See §4.1.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "custom",
+                        "label": "Custom XPU and attach net of customer warrants",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 13.45
+                        },
+                        "valueB": 13.45,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "optical",
+                        "label": "Scale-out and coherent DSP",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 20.0
+                        },
+                        "valueB": 20.0,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "electro-optics",
+                        "label": "Discrete analog and scale-up optical engines",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 6.0
+                        },
+                        "valueB": 6.0,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "network",
+                        "label": "Switching and storage",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 6.4
+                        },
+                        "valueB": 6.4,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "legacy",
+                        "label": "Communications and other",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 2.4
+                        },
+                        "valueB": 2.4,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "lite-external",
+                        "label": "Lumentum external sales weighted by completion",
+                        "inputs": {
+                            "close": 0.75,
+                            "externalB": 15.72
+                        },
+                        "formula": "close * externalB",
+                        "valueB": 11.79,
+                        "sources": [
+                            "Q1 FY27 Lumentum results and merger S-4. See §4.1 for internal sales and integration assumptions."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 60.04,
+                "netMargin": 0.359542683,
+                "sharesM": 1265.8,
+                "derivedEps": 17.053992,
+                "horizonYears": 5.0,
+                "falsifiers": [
+                    "mrvl-q4-cash",
+                    "mrvl-fy28-revenue-eps",
+                    "mrvl-scale-up-optics-fy28",
+                    "mrvl-lumentum-close-2027",
+                    "mrvl-lumentum-cost-synergies",
+                    "lite-q2-sales"
+                ],
+                "asOf": "2026-12-25"
+            }
         },
         {
             "id": "bear",
             "name": "Bear – Customer Economics & Cycle Digestion",
-            "prob": 0.25,
+            "prob": 0.28,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.05,
-                "epsCagrSigma": 0.06,
-                "nearTermCagr": 0.35,
+                "epsCagr": -0.001461843,
+                "epsCagrSigma": 0.07,
+                "nearTermCagr": 0.314106134,
                 "nearTermYears": 2.0,
-                "nearTermCagrSigma": 0.08
+                "nearTermCagrSigma": 0.1
             },
             "valuation": {
-                "exitPe": 14.0,
+                "exitPe": 12.893931,
                 "exitPeSigma": 3.0
             },
-            "notes": "Near-term demand remains strong, but customer programs, pricing, or integration disappoint after capacity is committed. Warrant revenue reductions, recurring SBC, acquisition dilution, customer concentration, and supply commitments compress per-share economics; EPS declines 5% annually after 35% near-term growth, and a 14x terminal P/E reflects lower quality and cyclical normalization without embedding an extreme catastrophe."
+            "notes": "Dual sourcing and underutilized fabs cut gross profit. Mix 75% completion and 25% standalone per share. The FY31 adjusted EPS denominator carries a five-year equivalent multiple from the dated FY32 total payoff. See §4.1.",
+            "drivers": {
+                "revenueBuild": [
+                    {
+                        "id": "custom",
+                        "label": "Custom XPU and attach net of customer warrants",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 4.5
+                        },
+                        "valueB": 4.5,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "optical",
+                        "label": "Scale-out and coherent DSP",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 11.0
+                        },
+                        "valueB": 11.0,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "electro-optics",
+                        "label": "Discrete analog and scale-up optical engines",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 2.0
+                        },
+                        "valueB": 2.0,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "network",
+                        "label": "Switching and storage",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 3.4
+                        },
+                        "valueB": 3.4,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "legacy",
+                        "label": "Communications and other",
+                        "formula": "netB",
+                        "inputs": {
+                            "netB": 2.1
+                        },
+                        "valueB": 2.1,
+                        "sources": [
+                            "MRVL FY31 standalone build in §4.1, net of customer consideration."
+                        ]
+                    },
+                    {
+                        "id": "lite-external",
+                        "label": "Lumentum external sales weighted by completion",
+                        "inputs": {
+                            "close": 0.75,
+                            "externalB": 8.9604
+                        },
+                        "formula": "close * externalB",
+                        "valueB": 6.7203,
+                        "sources": [
+                            "Q1 FY27 Lumentum results and merger S-4. See §4.1 for internal sales and integration assumptions."
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 29.7203,
+                "netMargin": 0.267275806,
+                "sharesM": 1265.8,
+                "derivedEps": 6.275491,
+                "horizonYears": 5.0,
+                "falsifiers": [
+                    "mrvl-q4-cash",
+                    "mrvl-fy28-revenue-eps",
+                    "mrvl-scale-up-optics-fy28",
+                    "mrvl-lumentum-close-2027",
+                    "mrvl-lumentum-cost-synergies",
+                    "lite-q2-sales"
+                ],
+                "asOf": "2026-12-25"
+            }
         }
     ],
     "derived": {
-        "expectedCagr": 0.186,
-        "expectedMultiple": 2.3462,
+        "expectedCagr": 0.1226,
+        "expectedMultiple": 1.7831,
         "fairValueRange": null,
         "kelly": {
-            "fullKelly": 0.0802,
-            "scaledKelly": 0.0281
+            "fullKelly": 0.0384,
+            "scaledKelly": 0.0135
         },
         "fundamental": {
-            "fair": 275.04,
-            "cagr": 0.18597,
-            "kelly": 0.028066
+            "fair": 209.02,
+            "cagr": 0.122621,
+            "kelly": 0.013457
         },
         "marketAdjusted": {
-            "fair": 275.04,
-            "cagr": 0.18597,
-            "kelly": 0.026407
+            "fair": 205.51,
+            "cagr": 0.118824,
+            "kelly": 0.010721
         },
         "rateSensitivity": {
             "asOf": "2026-12-25",
-            "maxAgeDays": 4,
             "rates": {
                 "date": "2026-12-24",
                 "cash": 0.0446,
@@ -238,6 +510,7 @@
                     "twenty": 1.0
                 }
             },
+            "maxAgeDays": 4,
             "held": false,
             "price": 160.61,
             "priceDate": "2026-12-25",
@@ -247,63 +520,63 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 288.32
+                    "fair": 219.12
                 },
                 {
                     "bp": -50,
-                    "fair": 281.59
+                    "fair": 214.0
                 },
                 {
                     "bp": -25,
-                    "fair": 278.29
+                    "fair": 211.49
                 },
                 {
                     "bp": 25,
-                    "fair": 271.83
+                    "fair": 206.58
                 },
                 {
                     "bp": 50,
-                    "fair": 268.67
+                    "fair": 204.18
                 },
                 {
                     "bp": 100,
-                    "fair": 262.48
+                    "fair": 199.48
                 }
             ],
             "ratesOnly": {
-                "fair": 275.04,
-                "cagr": 0.18597,
-                "kelly": 0.026407
+                "fair": 209.02,
+                "cagr": 0.122621,
+                "kelly": 0.011979
             },
             "auto": {
                 "alerts": {
-                    "growth": "FY1 EPS growth 99.5% vs base 54.1%"
+                    "growth": "FY1 EPS growth 99.5% vs base 44.0%"
                 },
                 "consensus": {
-                    "prior": 0.540849258804,
+                    "prior": 0.439764125,
                     "fy1Growth": 0.995004,
-                    "applied": 0.540849258804,
+                    "applied": 0.439764125,
                     "status": "inconsistent growth"
                 },
                 "probabilities": {
                     "prior": {
-                        "bull": 0.2,
-                        "base": 0.55,
-                        "bear": 0.25
+                        "bull": 0.22,
+                        "base": 0.5,
+                        "bear": 0.28
                     },
                     "estimate": {
-                        "bull": 0.2,
-                        "base": 0.55,
-                        "bear": 0.25
+                        "bull": 0.21,
+                        "base": 0.5,
+                        "bear": 0.29
                     },
                     "applied": {
-                        "bull": 0.2,
-                        "base": 0.55,
-                        "bear": 0.25
+                        "bull": 0.21,
+                        "base": 0.5,
+                        "bear": 0.29
                     },
-                    "groups": 1,
+                    "groups": 4,
                     "resolved": 0,
-                    "status": "baseline"
+                    "status": "adopted"
                 }
             }
         }
@@ -324,16 +597,18 @@
             "Customer A was 22% of Q3 revenue, distributor A 46%, and four customers 72% of gross AR, creating customer and channel concentration [Q3 FY2027 10-Q].",
             "Q3 foundry/test/assembly commitments were US$12.0912bn versus US$2.6658bn at FY2026 year-end; commitments and inventory amplify downside if customer programs normalize [FY2026 10-K; Q3 FY2027 10-Q].",
             "Broadcom has superior current scale, margins, cash generation, and lower dated forward P/E, making it a potentially better core risk-adjusted alternative [issuer annual filings and dated vendor snapshot].",
-            "FY2026 GAAP EPS includes the automotive Ethernet divestiture gain, while non-GAAP EPS excludes recurring SBC; neither basis alone represents owner earnings [FY2026 10-K; Q3 FY2027 earnings exhibit]."
+            "FY2026 GAAP EPS includes the automotive Ethernet divestiture gain, while non-GAAP EPS excludes recurring SBC; neither basis alone represents owner earnings [FY2026 10-K; Q3 FY2027 earnings exhibit].",
+            "Lumentum Q1 FY27 equipment spending consumed $229.8M of $267.7M operating cash. Integration must improve cash per issued share."
         ],
         "open_questions": [
             "What revenue, margin, and fully diluted per-share economics attach to each customer-warrant tranche, and how will ASU 2025-04 change presentation?",
             "How much of the US$12.0912bn foundry/test/assembly commitment is covered by firm customer orders versus exposed to delays or cancellation?",
             "Can Celestial AI, XConn, and Lumentum produce attractive incremental ROIC without materially greater dilution or manufacturing underperformance?",
             "What normalized FCF and SBC-adjusted FCF will accompany FY2028 non-GAAP EPS near management's outlook?",
-            "What customer identities, program durations, second-source arrangements, and pricing terms sit behind the customer/distributor concentrations?"
+            "What customer identities, program durations, second-source arrangements, and pricing terms sit behind the customer/distributor concentrations?",
+            "Can FY2029 custom revenue reach $8.5B and standalone FCF clear $8B without extending payables or increasing factoring?"
         ],
-        "as_of": "2026-12-22T00:00:00Z",
+        "as_of": "2026-12-25",
         "thesis_intact_probability": 0.72
     },
     "reviewed_filings": [
@@ -376,6 +651,11 @@
             "url": "https://www.sec.gov/Archives/edgar/data/1835632/000162828026078397/mrvl-20261210.htm",
             "reviewed_date": "2026-12-22",
             "note": "December 10 8-K: routine US$0.06 quarterly dividend declaration with no scenario change."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1633978/000162828026069615/lite-20260926.htm",
+            "reviewed_date": "2026-12-25",
+            "note": "Target cash flows, convertible dilution and customer reservations."
         }
     ],
     "predictions": [
@@ -430,114 +710,142 @@
             "notes": "Conditional test of the official transaction target; if the closing condition is not met, mark not applicable rather than counting a hit or miss."
         },
         {
-            "id": "checkpoint:MRVL:fy2027:base",
-            "claim": "FY2027 EPS >= 5.62 (base-path checkpoint)",
-            "target_date": "2027-12-31",
-            "probability": 0.75,
+            "id": "mrvl-q4-cash",
+            "claim": "Q4 FY2027 operating cash flow less purchases of property and equipment reaches $750m before acquisitions.",
+            "target_date": "2027-03-31",
+            "probability": 0.6,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 5.62,
+            "notes": "Tests capacity prepayments and working capital during the ramp."
+        },
+        {
+            "id": "lite-q2-sales",
+            "claim": "Lumentum Q2 FY2027 revenue reaches $1.575B.",
+            "target_date": "2027-03-31",
+            "probability": 0.72,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Lower end of November guidance."
+        },
+        {
+            "id": "checkpoint:MRVL:fy2027:base",
+            "claim": "FY2027 EPS >= 5.26 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.72,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 5.26,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2028:base",
-            "claim": "FY2028 EPS >= 8.67 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 7.57 (base-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.75,
+            "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 8.67,
+            "modeled_value": 7.57,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2029:base",
-            "claim": "FY2029 EPS >= 10.23 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 9.92 (base-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.75,
+            "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 10.23,
+            "modeled_value": 9.92,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2030:base",
-            "claim": "FY2030 EPS >= 12.07 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 13.01 (base-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.75,
+            "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.07,
+            "modeled_value": 13.01,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2031:base",
-            "claim": "FY2031 EPS >= 14.24 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 17.05 (base-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.75,
+            "probability": 0.72,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.24,
+            "modeled_value": 17.05,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'base'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'base'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2027:bull",
-            "claim": "FY2027 EPS >= 6.02 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 5.66 (bull-path checkpoint)",
             "target_date": "2027-12-31",
-            "probability": 0.2,
+            "probability": 0.22,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 6.02,
+            "modeled_value": 5.66,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2028:bull",
-            "claim": "FY2028 EPS >= 9.94 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 8.78 (bull-path checkpoint)",
             "target_date": "2028-12-31",
-            "probability": 0.2,
+            "probability": 0.22,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 9.94,
+            "modeled_value": 8.78,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2029:bull",
-            "claim": "FY2029 EPS >= 14.41 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 13.08 (bull-path checkpoint)",
             "target_date": "2029-12-31",
-            "probability": 0.2,
+            "probability": 0.22,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.41,
+            "modeled_value": 13.08,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2030:bull",
-            "claim": "FY2030 EPS >= 20.89 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 19.48 (bull-path checkpoint)",
             "target_date": "2030-12-31",
-            "probability": 0.2,
+            "probability": 0.22,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 20.89,
+            "modeled_value": 19.48,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         },
         {
             "id": "checkpoint:MRVL:fy2031:bull",
-            "claim": "FY2031 EPS >= 30.29 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 29.01 (bull-path checkpoint)",
             "target_date": "2031-12-31",
-            "probability": 0.2,
+            "probability": 0.22,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 30.29,
+            "modeled_value": 29.01,
             "unit": "USD/share",
-            "notes": "auto-proposed 2026-12-22 from scenario 'bull'"
+            "notes": "auto-proposed 2026-12-25 from scenario 'bull'",
+            "registered_date": "2026-12-25"
         }
     ],
     "decision_journal": [
@@ -559,6 +867,22 @@
             },
             "review_date": "2027-03-15",
             "artifact_path": "docs/research/tickers/mrvl-initial-thesis.md"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Clean-sheet standalone FY2027–31 build. Retain trailing adjusted $3.65. Match fiscal Y2 and Y5, not a FY2028 spot substitution. Smoothed Y1 overstates FY2027 $4.33. FY2028 $7.70 on $20.9B is below $8.6659 consensus, but custom attach and optical reuse justify a higher later growth path. Treat Lumentum separately at 67% retained ownership. Review Q4 cash and FY2028 gross margin.",
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-25",
+            "action": "WATCH",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Rebuild the three operating regimes with close and standalone branches. Use 75% eventual completion, 458M incremental equivalents and cash-derived equity. Keep $3.65 trailing adjusted EPS and reconcile FY28 and FY31, with FY27 smoothed. Research hold pending historical validation and cross-checks. No position or policy change. Use the January 2032 payoff at 5.101 years with explicit noncash consideration and discounted cash access. No incremental CPO win in Base.",
+            "review_date": "2027-03-15"
         }
     ],
     "guidance_history": [
