@@ -8,6 +8,11 @@ Investigate a question thoroughly against **primary sources** and capture the
 findings as a single cited Markdown file, so the answer is durable and
 re-checkable instead of living only in chat.
 
+For an investment thesis, valuation audit or alpha blind spot, follow
+`deep-research` and the independent underwriting steps in `thesis-update`.
+Use the ticker dossier and keep a research-only request read-only with
+respect to live forecasts.
+
 ## Run it in the background
 
 Delegate the investigation to a background subagent so you can keep working

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import math
 import re
@@ -43,6 +44,7 @@ from scripts.analysis.provenance import (
     validate_artifact_path,
     validate_thesis_commit,
 )
+from scripts.analysis.research_challenge import live_value
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -1808,8 +1810,9 @@ def _has_new_research_artifact(config: dict[str, Any], baseline_config: dict[str
     base_journal = baseline_config.get("decision_journal")
     if not isinstance(curr_journal, list):
         return False
-    base_len = len(base_journal) if isinstance(base_journal, list) else 0
-    for entry in curr_journal[base_len:]:
+    for entry in curr_journal:
+        if isinstance(base_journal, list) and entry in base_journal:
+            continue
         rel = entry.get("artifact_path") if isinstance(entry, dict) else None
         if isinstance(rel, str) and rel.startswith("docs/research/"):
             return True
@@ -1835,7 +1838,7 @@ def _evidence_move_issue(
     new: list[dict[str, Any]], config: dict[str, Any], prior: dict[str, Any]
 ) -> str:
     directions = {
-        r["direction"] for r in new if r["strength"] >= 0.50 and r["direction"] != "neutral"
+        r["direction"] for r in new if float(r["strength"]) >= 0.50 and r["direction"] != "neutral"
     }
     if len(directions) != 1:
         return ""
@@ -1859,7 +1862,7 @@ def check_unabsorbed_evidence_inertia(
     baseline_config: dict[str, Any] | None = None,
     baseline_evidence: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Warn when substantive new evidence or research dossiers leave all parameters unchanged."""
+    """A parameter edit alone cannot resolve new evidence."""
     if baseline_config is None or baseline_evidence is None:
         return _make_check(
             "UNABSORBED_EVIDENCE_INERTIA",
@@ -1867,43 +1870,65 @@ def check_unabsorbed_evidence_inertia(
             "WARN",
             "no baseline diff available for inertia check",
         )
-    curr_tip = _as_dict(config.get("belief_state")).get("thesis_intact_probability")
-    base_tip = _as_dict(baseline_config.get("belief_state")).get("thesis_intact_probability")
     new_active = [
         r
         for r in _find_new_evidence_records(current_evidence, baseline_evidence)
         if _is_valid_active_evidence(r)
     ]
-    changed = _scenario_signature(config) != _scenario_signature(baseline_config)
-    if changed or curr_tip != base_tip:
-        issue = _evidence_move_issue(new_active, config, baseline_config) if changed else ""
-        return _make_check(
+    requests = {}
+    for row in new_active:
+        if float(row["strength"]) < 0.50 and row.get("parameter") is None:
+            continue
+        token = hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()[:16]
+        requests[f"evidence:{token}"] = row["claim"]
+    if _scenario_signature(config) != _scenario_signature(baseline_config):
+        issue = _evidence_move_issue(new_active, config, baseline_config)
+        if issue:
+            requests["weightedExits"] = issue
+    if _has_new_research_artifact(config, baseline_config):
+        requests["dossier"] = "reconcile the new research with operating assumptions"
+    return dict(
+        _make_check(
             "UNABSORBED_EVIDENCE_INERTIA",
-            "WARN" if issue else "PASS",
+            "WARN" if requests else "PASS",
             "WARN",
-            issue or "scenario or thesis_intact_probability updated",
-        )
-    if any(r.get("parameter") is not None for r in new_active):
-        return _make_check(
-            "UNABSORBED_EVIDENCE_INERTIA",
-            "PASS",
-            "WARN",
-            "structured numerical likelihood logged",
-        )
-    strong_new = any((_finite_float(r.get("strength")) or 0.0) >= 0.50 for r in new_active)
-    if strong_new or _has_new_research_artifact(config, baseline_config):
-        return _make_check(
-            "UNABSORBED_EVIDENCE_INERTIA",
-            "WARN",
-            "WARN",
-            "substantive new evidence/dossier added with zero scenario or thesis_intact_probability updates — run parameter_posteriors or audit for price-anchoring/status-quo bias",
-        )
-    return _make_check(
-        "UNABSORBED_EVIDENCE_INERTIA",
-        "PASS",
-        "WARN",
-        "no unabsorbed substantive evidence",
+            (
+                f"{len(requests)} evidence decisions required {requests.get('weightedExits','')}".strip()
+                if requests
+                else "no new material evidence"
+            ),
+        ),
+        requests=requests,
     )
+
+
+def _credit_checks(config: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        check_exit_pe_below_p25(config),
+        check_exit_pe_range(config),
+        check_exit_pe_range(config, annual=True),
+        check_terminal_peg_consistency(config),
+        check_rev_horizon_inversion(config),
+        check_base_under_guide(config),
+        check_scenario_consensus_gap(config),
+    ]
+
+
+def _forecast_inputs(config: dict[str, Any]) -> tuple[Any, ...]:
+    return (
+        _scenario_signature(config),
+        [_as_dict(s).get("drivers") for s in config.get("scenarios") or []],
+        _as_dict(config.get("model")).get("preferences"),
+        _as_dict(config.get("belief_state")).get("thesis_intact_probability"),
+    )
+
+
+def _research_requests(
+    credit: list[dict[str, Any]], baseline: dict[str, Any] | None
+) -> dict[str, str]:
+    """A revision must still address the warning that prompted it."""
+    prior = _credit_checks(baseline) if baseline else []
+    return {r["gate"]: r["detail"] for r in (*prior, *credit) if r["status"] == "WARN"}
 
 
 def check_scenario_edit_shock(
@@ -2314,6 +2339,7 @@ def verify_ticker(
             rolling_base_cfg = None
 
     is_held = sym in holdings
+    credit = _credit_checks(config)
     checks: list[dict[str, Any]] = [
         check_scenario_prob_sum(config),
         check_scenario_monotonicity(config),
@@ -2352,18 +2378,12 @@ def verify_ticker(
         ),
         check_prob_skew_guard(config),
         check_exit_pe_anchor_drift(config),
-        check_exit_pe_below_p25(config),
-        check_exit_pe_range(config),
-        check_exit_pe_range(config, annual=True),
-        check_terminal_peg_consistency(config),
-        check_rev_horizon_inversion(config),
-        check_base_under_guide(config),
+        *credit,
         check_horizon_tier_alignment(config, current_policy),
         check_tail_triple_count(config),
         check_bear_floor_optimism(config),
         check_override_eps_staleness(config),
         *check_eps_adjustments(config),
-        check_scenario_consensus_gap(config),
         check_scenario_edit_shock(
             config, baseline_config=base_cfg, rolling_baseline_config=rolling_base_cfg
         ),
@@ -2371,18 +2391,43 @@ def verify_ticker(
         check_unabsorbed_evidence_inertia(
             config,
             current_evidence,
-            baseline_config=base_cfg,
-            baseline_evidence=base_evid,
+            baseline_config=(base_cfg or {}) if use_git_diff else base_cfg,
+            baseline_evidence=(base_evid or []) if use_git_diff else base_evid,
         ),
         check_checker_verdict_recorded(sym, config, base_cfg, use_git_diff=use_git_diff),
         check_decision_journal_integrity(config),
     ]
 
+    requests = _research_requests(credit, base_cfg)
+    for row in checks:
+        requests.update(row.get("requests", {}))
+    if use_git_diff and (
+        base_cfg is None or _forecast_inputs(config) != _forecast_inputs(base_cfg)
+    ):
+        requests["forecast"] = (
+            "reconcile the proposed scenarios with the independent operating build"
+        )
+    if use_git_diff:
+        rel = f"docs/thesis/{sym}.md"
+        thesis = repo_root / rel
+        if thesis.is_file() and thesis.read_text() != load_git_file(rel, base_ref, repo_root):
+            token = hashlib.sha256(thesis.read_bytes()).hexdigest()[:16]
+            requests[f"thesis:{token}"] = "map the thesis revision to its principal assumption"
     hard_failures = [c["gate"] for c in checks if c["status"] == "FAIL"]
     warnings = [c["gate"] for c in checks if c["status"] == "WARN"]
     return {
         "ticker": sym,
         "found": True,
+        "researchRequests": requests,
+        "researchBaseline": (
+            dict(
+                commit=base_ref,
+                initial=base_cfg is None,
+                prior=live_value(base_cfg) if base_cfg else None,
+            )
+            if use_git_diff
+            else None
+        ),
         "isHeld": is_held,
         "passed": len(hard_failures) == 0,
         "hardFailures": hard_failures,
@@ -2451,6 +2496,8 @@ def verify_universe(
 def format_verification_report(report: dict[str, Any]) -> str:
     """Format verification results as a concise, grep-friendly report."""
     verdict = "PASS" if report["passed"] else "FAIL"
+    if report.get("researchStatus") == "HOLD" and not report["hardFailureCount"]:
+        verdict = "RESEARCH HOLD"
     mode = report["mode"]
     ref_suffix = f" vs {report['baseRef']}" if report.get("baseRef") else ""
     lines = [
@@ -2463,7 +2510,11 @@ def format_verification_report(report: dict[str, Any]) -> str:
     for item in report["tickers"]:
         role = "held" if item["isHeld"] else "watchlist"
         status = "PASS" if item["passed"] else "FAIL"
+        if status == "PASS" and report.get("researchStatus") == "HOLD":
+            status = "RESEARCH HOLD"
         lines.append(f"\n[{item['ticker']}] ({role}) -> {status}")
+        if item.get("researchRequests"):
+            lines.append("  Research review required: " + ", ".join(item["researchRequests"]))
         for chk in item["checks"]:
             lines.append(f"  - {chk['status']:<4} {chk['gate']}: {chk['detail']}")
     return "\n".join(lines) + "\n"
@@ -2764,6 +2815,9 @@ def _handle_check(args: argparse.Namespace) -> int:
         sys.stderr.write(f"Error: {exc}\n")
         return 2
 
+    requests: dict[str, str] = next(
+        (r.get("researchRequests", {}) for r in report.get("tickers", [])), {}
+    )
     if getattr(args, "underwriting_run", None):
         from scripts.analysis.underwriting_review import verify
 
@@ -2771,11 +2825,19 @@ def _handle_check(args: argparse.Namespace) -> int:
             if not args.ticker or not args.json:
                 raise ValueError("private verification requires --ticker and --json")
             config = json.loads((args.data_dir / f"{args.ticker}.json").read_text())
-            check = verify(args.underwriting_run, config)
+            if report.get("mode") == "static":
+                raise ValueError("private review requires a git baseline")
+            check = verify(
+                args.underwriting_run,
+                config,
+                requests=requests,
+                baseline=report["tickers"][0]["researchBaseline"],
+            )
             report["passed"] = report["passed"] and not check["holds"]
             if not report["passed"]:
                 check.pop("shadowHorizons", None)
             report["underwriting"] = check
+            report["researchStatus"] = "REVIEWED" if report["passed"] else "HOLD"
         except (
             OSError,
             ValueError,
@@ -2787,6 +2849,8 @@ def _handle_check(args: argparse.Namespace) -> int:
         ) as exc:
             sys.stderr.write(f"Underwriting hold: {exc}\n")
             return 2
+    elif args.ticker and requests and not args.no_git_diff:
+        report.update(passed=False, researchStatus="HOLD")
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
     else:

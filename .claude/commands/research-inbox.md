@@ -49,8 +49,14 @@ pending cases across revisions before spending that budget.
 
 - For filings or full underwriting, follow `docs/operations/valuation-research.md`.
   Give an independent forecaster only the issuer and dated primary sources.
+  Rank operating questions by uncertain per-share impact per hour before
+  allocating the deep review budget. Commission independent alpha and
+  downside investigations as in `deep-research`. Preserve both falsifiers.
   Freeze the operating forecast before disclosing alerts, prices, consensus
   or valuation diagnostics. Keep any subsequent zone diagnosis separate.
+  For proposed changes require the pinned `thesis-update` comparison,
+  including evidence for retained assumptions. Group related findings and
+  the decision together. Score prior calls against new first filings.
 - For references, distinguish automatic adoption from a rejected estimate.
   Check period, EPS basis, dilution, input coverage and independent evidence.
   Inspect input review reasons first. Never copy an automatic adjustment into
