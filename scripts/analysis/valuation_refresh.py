@@ -163,6 +163,28 @@ def _review_drivers(cfg: Row, today: date) -> None:
         state["issues"].append(f"{s['id']} driver dates, formula or totals require review")
 
 
+def _fund_basis(prefs: Row, today: date) -> bool:
+    """Reproduce look-through units from one dated fund snapshot."""
+    ov = prefs["overrides"]
+    pair = prefs.get("fundSnapshot")
+    if not isinstance(pair, dict):
+        return False
+    day = clocks.day(pair.get("asOf"))
+    reviewed = clocks.day(pair.get("reviewed"))
+    price, pe, units = pair.get("price"), pair.get("portfolioPe"), ov.get("eps")
+    return bool(
+        day
+        and reviewed
+        and day <= reviewed <= today
+        and clocks.recent(day, today, 95)
+        and day == clocks.day(pair.get("priceDate")) == clocks.day(ov.get("epsAsOf"))
+        and pair.get("currency") == "USD"
+        and all(isinstance(pair.get(k), str) and pair[k].strip() for k in ("source", "priceSource"))
+        and all(finite(n) and n > 0 for n in (price, pe, units))
+        and math.isclose(pair["price"] / pair["portfolioPe"], units, abs_tol=0.000001)
+    )
+
+
 def _review_basis(cfg: Row, today: date) -> None:
     state = cfg["refresh"]
     prefs = cfg["model"]["preferences"]
@@ -184,7 +206,12 @@ def _review_basis(cfg: Row, today: date) -> None:
         state["issues"].append("unreconciled EPS or cash recovery")
         clocks.constrain(state, today)
         return
-    if state["eps"]["status"] == "review":
+    if cfg["symbol"] == "VT":
+        if _fund_basis(prefs, today):
+            state["eps"]["status"] = "paired sponsor inputs"
+        else:
+            state["issues"].append("review paired sponsor portfolio P/E and fund price")
+    elif state["eps"]["status"] == "review":
         state["issues"].append("review normalized EPS basis and adjustments")
 
 
@@ -272,7 +299,7 @@ def estimate(cfg: Row, history: Row, annual: list[Row] | None = None) -> None:
 
     estimate["exCash"] = _compute_ex_cash_sotp(cfg, m["price"])
     street = fiscal_anchor(cfg, today)
-    if not street and m.get("consensus"):
+    if not street and m.get("consensus") and cfg["symbol"] != "VT":
         state["issues"].append("verify consensus fiscal year and earnings basis")
     for arm in ("drivers", "history"):
         if arm == "drivers" and any("driver dates" in msg for msg in state["issues"]):
@@ -293,6 +320,9 @@ def estimate(cfg: Row, history: Row, annual: list[Row] | None = None) -> None:
 
 def fiscal_anchor(cfg: Row, today: date) -> Row:
     """An issuer-reviewed mapping must agree with the current vendor period."""
+    cfg["refresh"].pop("matchedGrowth", None)
+    if cfg["symbol"] == "VT":
+        return {}
     prefs = cfg["model"]["preferences"]
     ov = prefs["overrides"]
     market = cfg["market"]
@@ -313,6 +343,12 @@ def fiscal_anchor(cfg: Row, today: date) -> Row:
         and clocks.recent(ov.get("epsAsOf"), today, 120)
         and contract.get("basis")
         and contract["basis"] == ov.get("epsBasis")
+        and fy.get("vendorMethodology") in (None, "gaap", "normalized")
+        and fy.get("vendorMethodology") == contract.get("vendorMethodology")
+        and (
+            fy.get("vendorMethodology") != "normalized"
+            or cfg["refresh"].get("eps", {}).get("status") == "reconciled"
+        )
         and contract.get("currency") == market["currency"] == "USD"
         and contract.get("source")
         and clocks.recent(contract.get("reviewed"), today, 120)
