@@ -1,9 +1,10 @@
 {
-  "generatedAt": "2026-12-25T15:15:22.243834+00:00",
-  "asOf": "2026-12-25",
+  "generatedAt": "2026-12-26T10:49:38.760667+00:00",
+  "asOf": "2026-12-26",
   "consecutiveEdgarErrors": {},
-  "valuationDigest": "a74fcd5172824ad4398aba646b6f07fc6b849c415c3c98ce5e4c25711d99e1cf",
-  "priceBasis": "fund_then_snapshot",
+  "valuationDigest": "69c35409829744cc9a8fadb22b9b2a11613aee4d94f53bf41919d7c7fb4d7dc9",
+  "dependencyDigest": "01c5f3484029f9efcc7f36106c77f12e53f2f129b340b9e37cffb8404cdc17a2",
+  "priceBasis": "snapshot",
   "alerts": [
     {
       "id": "CAP_BREACH:ANET",
@@ -30,20 +31,116 @@
       "detail": "bear NAV hit 12.0% (25% x -48%) > 10%+2%"
     },
     {
+      "id": "INPUT_REVIEW:AEHR",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "AEHR",
+      "title": "AEHR valuation input review",
+      "detail": "review thesis survival and confidence · forecasts need review (1 unscorable, 5 unsigned) · review normalized EPS basis and adjustments · filing period or share basis unavailable · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+    },
+    {
+      "id": "INPUT_REVIEW:ANET",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "ANET",
+      "title": "ANET valuation input review",
+      "detail": "forecasts need review (3 unscorable, 17 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+    },
+    {
+      "id": "INPUT_REVIEW:AVGO",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "AVGO",
+      "title": "AVGO valuation input review",
+      "detail": "forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
+    },
+    {
+      "id": "INPUT_REVIEW:CBRS",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "CBRS",
+      "title": "CBRS valuation input review",
+      "detail": "forecasts need review (2 unscorable, 8 unsigned) · retired thesis · filing period or share basis unavailable · insider coverage incomplete · confirm thematic cluster membership · valuation unavailable"
+    },
+    {
+      "id": "INPUT_REVIEW:CLS",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "CLS",
+      "title": "CLS valuation input review",
+      "detail": "forecasts need review (0 unscorable, 10 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+    },
+    {
+      "id": "INPUT_REVIEW:GOOG",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "GOOG",
+      "title": "GOOG valuation input review",
+      "detail": "forecasts need review (1 unscorable, 13 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · verify consensus fiscal year and earnings basis"
+    },
+    {
+      "id": "INPUT_REVIEW:MRVL",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "MRVL",
+      "title": "MRVL valuation input review",
+      "detail": "forecasts need review (0 unscorable, 7 unsigned) · review normalized EPS basis and adjustments · event hold: review branch odds, ownership, distributions and exits · insider coverage incomplete · confirm guidance outcomes at next release · confirm thematic cluster membership · sizing unavailable"
+    },
+    {
+      "id": "INPUT_REVIEW:NVDA",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "NVDA",
+      "title": "NVDA valuation input review",
+      "detail": "forecasts need review (0 unscorable, 11 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+    },
+    {
+      "id": "INPUT_REVIEW:PDD",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "PDD",
+      "title": "PDD valuation input review",
+      "detail": "forecasts need review (0 unscorable, 14 unsigned) · review normalized EPS basis and adjustments · verify consensus fiscal year and earnings basis"
+    },
+    {
+      "id": "INPUT_REVIEW:PLAB",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "PLAB",
+      "title": "PLAB valuation input review",
+      "detail": "forecasts need review (0 unscorable, 8 unsigned) · review normalized EPS basis and adjustments · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis"
+    },
+    {
+      "id": "INPUT_REVIEW:TSM",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "TSM",
+      "title": "TSM valuation input review",
+      "detail": "enterprise value or currency unverified · forecasts need review (0 unscorable, 9 unsigned) · base driver dates, formula or totals require review · review normalized EPS basis and adjustments · filing period or share basis unavailable · insider coverage incomplete · confirm guidance outcomes at next release · verify consensus fiscal year and earnings basis · confirm thematic cluster membership"
+    },
+    {
+      "id": "INPUT_REVIEW:VT",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "VT",
+      "title": "VT valuation input review",
+      "detail": "forecasts need review (0 unscorable, 2 unsigned) · review normalized EPS basis and adjustments"
+    },
+    {
       "id": "MACRO_STATE_PROB_DRIFT:ai_capex_boom",
       "severity": "WARN",
       "category": "macro-coherence",
       "ticker": null,
       "title": "Shared macroState 'ai_capex_boom' probability diverges (5% spread)",
-      "detail": "AEHR=20%, ANET=20%, AVGO=20%, CLS=20%, GOOG=25%, MRVL=20%, NVDA=20%, TSM=20%"
+      "detail": "AEHR=20%, ANET=20%, AVGO=20%, CLS=20%, GOOG=25%, MRVL=22%, NVDA=20%, TSM=25%"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:ai_capex_bust",
       "severity": "WARN",
       "category": "macro-coherence",
       "ticker": null,
-      "title": "Shared macroState 'ai_capex_bust' probability diverges (5% spread)",
-      "detail": "AEHR=25%, ANET=20%, AVGO=25%, CLS=25%, GOOG=25%, MRVL=25%, NVDA=25%, TSM=25%"
+      "title": "Shared macroState 'ai_capex_bust' probability diverges (8% spread)",
+      "detail": "AEHR=25%, ANET=20%, AVGO=25%, CLS=25%, GOOG=25%, MRVL=28%, NVDA=25%, TSM=25%"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:ai_capex_normal",
@@ -51,7 +148,7 @@
       "category": "macro-coherence",
       "ticker": null,
       "title": "Shared macroState 'ai_capex_normal' probability diverges (10% spread)",
-      "detail": "AEHR=55%, ANET=60%, AVGO=55%, CLS=55%, GOOG=50%, MRVL=55%, NVDA=55%, TSM=55%"
+      "detail": "AEHR=55%, ANET=60%, AVGO=55%, CLS=55%, GOOG=50%, MRVL=50%, NVDA=55%, TSM=50%"
     },
     {
       "id": "MACRO_STATE_PROB_DRIFT:global_expansion",
@@ -70,6 +167,30 @@
       "detail": "PLAB=55%, VT=50%"
     },
     {
+      "id": "REFERENCE:AEHR:basis",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "AEHR",
+      "title": "AEHR automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
+    },
+    {
+      "id": "REFERENCE:ANET:basis",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "ANET",
+      "title": "ANET automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
+    },
+    {
+      "id": "REFERENCE:AVGO:basis",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "AVGO",
+      "title": "AVGO automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
+    },
+    {
       "id": "REFERENCE:AVGO:odds",
       "severity": "WARN",
       "category": "valuation",
@@ -78,12 +199,12 @@
       "detail": "Scenario weight gap 2.0%"
     },
     {
-      "id": "REFERENCE:CLS:growth",
+      "id": "REFERENCE:CLS:basis",
       "severity": "WARN",
       "category": "valuation",
       "ticker": "CLS",
-      "title": "CLS automatic valuation · growth",
-      "detail": "FY1 EPS growth 88.2% vs base 60.2%"
+      "title": "CLS automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
       "id": "REFERENCE:CLS:odds",
@@ -94,52 +215,44 @@
       "detail": "Scenario weight gap 2.0%"
     },
     {
-      "id": "REFERENCE:GOOG:growth",
+      "id": "REFERENCE:GOOG:basis",
       "severity": "WARN",
       "category": "valuation",
       "ticker": "GOOG",
-      "title": "GOOG automatic valuation · growth",
-      "detail": "FY1 EPS growth 20.2% vs base 9.6%"
+      "title": "GOOG automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
-      "id": "REFERENCE:MRVL:growth",
-      "severity": "WARN",
-      "category": "valuation",
-      "ticker": "MRVL",
-      "title": "MRVL automatic valuation · growth",
-      "detail": "FY1 EPS growth 99.5% vs base 54.1%"
-    },
-    {
-      "id": "REFERENCE:NVDA:growth",
+      "id": "REFERENCE:NVDA:basis",
       "severity": "WARN",
       "category": "valuation",
       "ticker": "NVDA",
-      "title": "NVDA automatic valuation · growth",
-      "detail": "FY1 EPS growth 72.4% vs base 31.5%"
+      "title": "NVDA automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
-      "id": "REFERENCE:PDD:growth",
+      "id": "REFERENCE:PDD:basis",
       "severity": "WARN",
       "category": "valuation",
       "ticker": "PDD",
-      "title": "PDD automatic valuation · growth",
-      "detail": "FY1 EPS growth 17.1% vs base 11.6%"
+      "title": "PDD automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
-      "id": "REFERENCE:PLAB:growth",
+      "id": "REFERENCE:PLAB:basis",
       "severity": "WARN",
       "category": "valuation",
       "ticker": "PLAB",
-      "title": "PLAB automatic valuation · growth",
-      "detail": "FY1 EPS growth -14.9% vs base -21.5%"
+      "title": "PLAB automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
-      "id": "REFERENCE:TSM:growth",
+      "id": "REFERENCE:TSM:basis",
       "severity": "WARN",
       "category": "valuation",
       "ticker": "TSM",
-      "title": "TSM automatic valuation · growth",
-      "detail": "FY1 EPS growth 33.8% vs base 23.6%"
+      "title": "TSM automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
       "id": "REFERENCE:TSM:odds",
@@ -150,12 +263,12 @@
       "detail": "Scenario weight gap 2.0%"
     },
     {
-      "id": "INSIDER_CLUSTER:TSM",
-      "severity": "OPPORTUNITY",
-      "category": "insider",
-      "ticker": "TSM",
-      "title": "TSM Form 4 cluster buy (23 insiders / 90d)",
-      "detail": "buys90d=26, sells90d=0 (asOf 2026-12-25)"
+      "id": "REFERENCE:VT:basis",
+      "severity": "WARN",
+      "category": "valuation",
+      "ticker": "VT",
+      "title": "VT automatic valuation · basis",
+      "detail": "Review consensus fiscal period and EPS basis"
     },
     {
       "id": "ZONE:NVDA:DEEP_VALUE",
@@ -163,7 +276,7 @@
       "category": "valuation",
       "ticker": "NVDA",
       "title": "NVDA entered DEEP_VALUE zone",
-      "detail": "weight 6.8%, E[CAGR] 24.5%, Geo 19.0%"
+      "detail": "weight 6.8%, E[CAGR] 25.2%, Geo 21.1%"
     },
     {
       "id": "ZONE:PDD:DEEP_VALUE",
