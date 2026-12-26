@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T07:05:00.000000+00:00",
+        "asOf": "2026-12-26T07:45:22.419941+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -156,17 +156,17 @@
             "prob": 0.25,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.19597678,
+                "epsCagr": 0.19880528,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": 0.16856663,
+                "nearTermCagr": 0.17717459,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 22.006287,
+                "exitPe": 21.382648,
                 "exitPeSigma": 4.0
             },
-            "notes": "Two routes to scale with own TPU-COGS hosted cost, 20-year shell reuse, investment-grade bridge debt, and smooth post-FY33 fade. Exit credits basis-adjusted public stakes and standalone Waymo."
+            "notes": "Hosted and Systems price the same operating fleet at different yields. The common cost schedule, 85% utilization ceiling, server replacement basis and prior-year investment determine earnings and post-FY33 growth."
         },
         {
             "id": "base",
@@ -174,17 +174,17 @@
             "prob": 0.5,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.06278165,
+                "epsCagr": 0.06236487,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": 0.04752437,
+                "nearTermCagr": 0.03991554,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 18.827014,
+                "exitPe": 18.453296,
                 "exitPeSigma": 4.0
             },
-            "notes": "3:2 mix of Build and Restraint with book-value legacy D&A, TPU-COGS hosted builds, shell reuse, and explicit hardware transfer economics. Credits basis-adjusted public stakes and standalone Waymo.",
+            "notes": "60% Build and 40% Restraint. Value each path separately after removing Other Bets earnings and investment. Core free cash flow reconciles to segment values at a common discount rate.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -280,9 +280,9 @@
                     }
                 ],
                 "derivedRevenueB": 878.1930647,
-                "netMargin": 0.2061140517,
+                "netMargin": 0.2028917671,
                 "sharesM": 12237.258,
-                "derivedEps": 14.7915432,
+                "derivedEps": 14.5602996,
                 "horizonYears": 5,
                 "falsifiers": [
                     "goog-search-rev-growth-fy25",
@@ -312,35 +312,35 @@
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.10536286,
+                "epsCagr": -0.24138922,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": -0.18886606,
+                "nearTermCagr": -0.25005862,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 16.405189,
+                "exitPe": 18.097124,
                 "exitPeSigma": 4.0
             },
-            "notes": "Search erosion, idle capacity, and $15B correlated credit/repurchase backstop calls. Replacement only after FY33; impaired public stakes and Waymo at 50%. Loss-budget hold remains active."
+            "notes": "Erosion carries Build spending through FY28, $15B of guarantee calls, and equity issuance when net debt reaches 1× EBITDA. Apply 50% recovery to public stakes and Waymo proceeds. Loss-budget hold remains active."
         }
     ],
     "derived": {
-        "expectedCagr": 0.0139,
-        "expectedMultiple": 1.0714,
+        "expectedCagr": 0.0036,
+        "expectedMultiple": 1.0184,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
         },
         "fundamental": {
-            "fair": 226.16,
-            "cagr": 0.013896,
+            "fair": 214.96,
+            "cagr": 0.003644,
             "kelly": 0.0
         },
         "marketAdjusted": {
-            "fair": 226.16,
-            "cagr": 0.013896,
+            "fair": 214.96,
+            "cagr": 0.003644,
             "kelly": 0.0
         },
         "rateSensitivity": {
@@ -368,42 +368,42 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 237.08
+                    "fair": 225.34
                 },
                 {
                     "bp": -50,
-                    "fair": 231.55
+                    "fair": 220.07
                 },
                 {
                     "bp": -25,
-                    "fair": 228.83
+                    "fair": 217.5
                 },
                 {
                     "bp": 25,
-                    "fair": 223.52
+                    "fair": 212.45
                 },
                 {
                     "bp": 50,
-                    "fair": 220.93
+                    "fair": 209.98
                 },
                 {
                     "bp": 100,
-                    "fair": 215.84
+                    "fair": 205.14
                 }
             ],
             "ratesOnly": {
-                "fair": 226.16,
-                "cagr": 0.013896,
+                "fair": 214.96,
+                "cagr": 0.003644,
                 "kelly": 0.0
             },
             "auto": {
                 "alerts": {
-                    "growth": "FY1 EPS growth 20.2% vs base 4.8%"
+                    "growth": "FY1 EPS growth 20.2% vs base 4.0%"
                 },
                 "consensus": {
-                    "prior": 0.04752437,
+                    "prior": 0.03991554,
                     "fy1Growth": 0.201778,
-                    "applied": 0.04752437,
+                    "applied": 0.03991554,
                     "status": "thin or dispersed consensus"
                 },
                 "probabilities": {
@@ -600,7 +600,7 @@
             "probability": 0.55,
             "resolved": false,
             "outcome": null,
-            "notes": "Registered 2026-12-24 at 0.55; retained unmodified for calibration scoring. Under the 2026-12-26 audit-corrected CapEx and legacy D&A schedules, 100% of modeled path weight exceeds $50B FY29 FCF."
+            "notes": "Registered 2026-12-24 at 0.55; retained unmodified for calibration scoring. The revised paths give 100% probability weight above $50B in FY2029."
         },
         {
             "id": "goog-conversion-fy31",
@@ -655,7 +655,7 @@
             "registered_date": "2026-12-26",
             "resolved": false,
             "outcome": null,
-            "notes": "Registered 2026-12-26 at 0.45; retained unmodified for calibration scoring. Under the audit-corrected CapEx schedule, Hosted, Systems, Build and Restraint (75%) clear $160B FY31 FCF."
+            "notes": "Registered 2026-12-26 at 0.45; retained unmodified for calibration scoring. The revised paths give 75% probability weight above $160B in FY2031."
         },
         {
             "id": "goog-util-q4-26",
@@ -688,120 +688,120 @@
         },
         {
             "id": "checkpoint:GOOG:fy2027:base",
-            "claim": "FY2027 EPS >= 11.76 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 11.68 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.76,
+            "modeled_value": 11.68,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2028:base",
-            "claim": "FY2028 EPS >= 12.32 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 12.14 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.32,
+            "modeled_value": 12.14,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2029:base",
-            "claim": "FY2029 EPS >= 13.1 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 12.9 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.1,
+            "modeled_value": 12.9,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2030:base",
-            "claim": "FY2030 EPS >= 13.92 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 13.71 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.92,
+            "modeled_value": 13.71,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2031:base",
-            "claim": "FY2031 EPS >= 14.79 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 14.56 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.79,
+            "modeled_value": 14.56,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2027:bull",
-            "claim": "FY2027 EPS >= 13.12 (bull-path checkpoint)",
+            "claim": "FY2027 EPS >= 13.22 (bull-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.12,
+            "modeled_value": 13.22,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2028:bull",
-            "claim": "FY2028 EPS >= 15.33 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 15.56 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 15.33,
+            "modeled_value": 15.56,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2029:bull",
-            "claim": "FY2029 EPS >= 18.34 (bull-path checkpoint)",
+            "claim": "FY2029 EPS >= 18.65 (bull-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 18.34,
+            "modeled_value": 18.65,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2030:bull",
-            "claim": "FY2030 EPS >= 21.93 (bull-path checkpoint)",
+            "claim": "FY2030 EPS >= 22.36 (bull-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 21.93,
+            "modeled_value": 22.36,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2031:bull",
-            "claim": "FY2031 EPS >= 26.23 (bull-path checkpoint)",
+            "claim": "FY2031 EPS >= 26.81 (bull-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 26.23,
+            "modeled_value": 26.81,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
@@ -1031,13 +1031,33 @@
             },
             "review_date": "2027-02-15",
             "artifact_path": "docs/thesis/GOOG.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Revalue the same five paths after allowing two years of spending commitments in Erosion. Decouple hosted costs from pricing, depreciate actual server and shell vintages, enforce leverage and equity pricing, fund growth from prior investment and reconcile core cash flows. Keep the loss-budget hold. No trade.",
+            "alternatives_rejected": [
+                "Immediate cancellation of planned investment assumes flexibility that has not been demonstrated.",
+                "A fixed share placement floor would transfer value from hypothetical new investors."
+            ],
+            "expected_outcomes": {
+                "Higher hosted yield": 0.15,
+                "System deliveries": 0.1,
+                "Continued construction": 0.3,
+                "Spending restraint": 0.2,
+                "Structural erosion": 0.25
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/GOOG.md"
         }
     ],
     "valuation_restatements": [
         {
             "from": "2026-12-26",
             "to": "2026-12-26",
-            "reason": "Audit-corrected December 26 model: aligned hosted GW cost/shell reuse, non-AI CapEx, Note 7 legacy D&A, Q4 OCF addbacks, bridge-debt/self-consistent funding, basis-adjusted public stakes, Waymo separation, and SOTP CapEx attribution."
+            "reason": "December 26 five-path correction for committed spending, hosted pricing, asset lives, financing constraints, lagged reinvestment and core operating cash flows."
         }
     ]
 }

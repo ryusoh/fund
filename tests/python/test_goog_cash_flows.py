@@ -9,8 +9,11 @@ from scripts.analysis import sync_configs
 
 
 def test_commissioning_shell_reuse_and_legacy_da():
-    # A dollar is fully expensed over its life, including the two half charges.
-    assert sum(model.depreciation((1.0,) + (0.0,) * i) for i in range(22)) == pytest.approx(1.0)
+    for vintage in (model.Vintage(0, 1, 0), model.Vintage(0, 0, 1)):
+        charges = [
+            model.depreciation((vintage,) + (model.Vintage(0, 0, 0),) * i) for i in range(22)
+        ]
+        assert sum(charges) == pytest.approx(1.0)
     # Note 7 YE25 Net PP&E is $246.60B; FY26 ($32B) + FY27-33 legacy D&A leaves $67.6B NBV.
     assert 246.597 - (32.0 + sum(model.LEGACY_DA)) == pytest.approx(67.597)
     # Hosted server cost tracks external TPU pod COGS (+15% host/storage) plus $14B/GW shell.
@@ -19,10 +22,40 @@ def test_commissioning_shell_reuse_and_legacy_da():
     assert model.greenfield_cost_per_gw(6) < model.greenfield_cost_per_gw(0)
     # Shell reuse on FY32/FY33 retirements yields strictly more GW than greenfield-only replacement.
     hosted = model.PATHS[0]
-    cohorts = model.cohorts_gw(hosted)
+    assets = model.vintages(hosted)
     greenfield_fy33 = hosted.ai_capex[5] / model.greenfield_cost_per_gw(5)
-    assert cohorts[7] > greenfield_fy33
-    assert model.capacity(hosted, 0) == pytest.approx(1.05 + 1.82 / 2 + 0.37)
+    assert assets[6].gw > greenfield_fy33
+    assert model.capacity(assets, 0) == pytest.approx(1.05 + 1.82 / 2 + 0.37)
+    for path in model.PATHS:
+        for asset, spend in zip(model.vintages(path)[1:], path.capex, strict=True):
+            assert asset.servers + asset.buildings == pytest.approx(spend)
+    bear = model.PATHS[-1]
+    refresh = model.vintages(bear)[5]
+    assert refresh.buildings == pytest.approx(0.35 * bear.non_ai_capex[4])
+    assert refresh.servers == pytest.approx(15 + 0.65 * bear.non_ai_capex[4])
+
+
+@pytest.mark.parametrize("path", model.PATHS, ids=lambda p: p.name)
+def test_repricing_does_not_change_cost_or_demand(path):
+    neutral = replace(path, price_factor=1.0)
+    for i in range(7):
+        row = model.operating(path, i)
+        assert row == pytest.approx(model.operating(neutral, i, price=path.price_factor))
+        cheaper = model.operating(replace(path, price_factor=path.price_factor - 0.05), i)
+        assert cheaper["paid"] == row["paid"]
+        assert cheaper["ebit"] - row["ebit"] == pytest.approx(cheaper["ai"] - row["ai"])
+        assert model.operating(path, i, hours=0.5)["paid"] <= 0.85 + 1e-12
+
+
+def test_committed_spend_delay_and_loss_limits():
+    stresses = [model.spending_stress(n) for n in range(3)]
+    assert [s["price"] for s in stresses] == pytest.approx([76.68, 65.36, 49.90], abs=0.005)
+    assert model.PATHS[-1].capex[:2] == model.PATHS[2].capex[:2]
+    for s in stresses:
+        assert s["budget"] * (1 - s["price"] / 289.20) == pytest.approx(0.10)
+        assert s["tolerance"] * s["loss"] == pytest.approx(0.12)
+    with pytest.raises(ValueError):
+        model.delayed_spend(8)
 
 
 @pytest.mark.parametrize("path", model.PATHS, ids=lambda p: p.name)
@@ -81,6 +114,7 @@ def test_funding_bridge_debt_and_equity_bridge(path):
         assert r["cash"] == pytest.approx(cash)
         assert r["shares"] == pytest.approx(shares)
         assert cash + r["gross_debt"] >= 35.0 - 1e-8
+        assert -cash <= r["ebit"] + r["da"] + 1e-8
         assert not (r["issue"] and r["buyback"])
     priced = model.exit_components(path, rows)
     stripped = model.exit_components(path, rows, stakes=0.0)
@@ -101,10 +135,61 @@ def test_self_consistent_equity_issuance_has_no_phantom_subsidy():
     issued = [(i, r["issue"], r["issue_price"]) for i, r in enumerate(rows[:5]) if r["issue"] > 0]
     assert issued
     for idx, _, issue_px in issued:
-        expected_px = max(10.0, 0.95 * comp["price"] / (1 + model.WACC) ** (4 - idx))
+        expected_px = 0.95 * comp["price"] / (1 + model.WACC) ** (4 - idx)
         assert issue_px == pytest.approx(expected_px, rel=1e-4)
-        # Never issue above intrinsic exit price (eliminates the old $200 Bear subsidy).
         assert issue_px < comp["price"]
+
+
+def test_falling_ebitda_and_distressed_financing():
+    high, _, build, _, bear = model.PATHS
+    sticky = replace(
+        bear,
+        ai_capex=high.ai_capex[:2] + bear.ai_capex[2:],
+        non_ai_capex=high.non_ai_capex[:2] + bear.non_ai_capex[2:],
+    )
+    rows = model.forecast(sticky)
+    assert rows[2]["issue"] > 0
+    for row in rows:
+        assert -row["cash"] <= row["ebit"] + row["da"] + 1e-8
+        assert row["cash"] + row["gross_debt"] >= 35 - 1e-8
+    severe = replace(bear, guarantee_calls=(0, 156, 156, 0, 0, 0, 0))
+    rows = model.forecast(severe)
+    exit_price = model.exit_components(severe, rows)["price"]
+    assert rows[1]["issue"] > 0
+    assert 0 < rows[1]["issue_price"] < 10
+    assert rows[1]["issue_price"] == pytest.approx(0.95 * exit_price / (1 + model.WACC) ** 3)
+    for path in (build, high):
+        with pytest.raises(model.FundingError):
+            model.forecast(replace(bear, ai_capex=path.ai_capex, non_ai_capex=path.non_ai_capex))
+
+
+def test_no_jump_at_hurdle_and_first_growth_uses_funded_investment():
+    for rate in [0.08, model.WACC, 0.10]:
+        for earned in [rate - 1e-10, rate, rate + 1e-10]:
+            pv = sum(model.post_fy33_multiplier("base", earned, rate, opening_reinvestment=0.20))
+            assert pv == pytest.approx((1 + 0.20 * rate) / rate, abs=1e-7)
+    path = model.PATHS[0]
+    rows = model.forecast(path)
+    profit = rows[-1]["core_nopat"]
+    baseline = sum(model.post_fy33_multiplier("bull", model.core_return(rows)))
+    assert profit * sum(model.tail_multipliers(path, rows)) == pytest.approx(
+        (profit + 0.25 * rows[-1]["core_invested"]) * baseline
+    )
+
+
+def test_recovery_applies_to_assets_only_and_sensitivity_reprices_issuance():
+    bear = model.PATHS[-1]
+    rows = model.forecast(bear, bear_recovery=0.0)
+    exit_values = model.exit_components(bear, rows, bear_recovery=0.0)
+    assert exit_values["waymo"] * rows[4]["shares"] == pytest.approx(-2 / (1 + model.WACC))
+    assert rows[2]["issue_price"] == pytest.approx(
+        0.95 * exit_values["price"] / (1 + model.WACC) ** 2
+    )
+    full = model.direct_operating_dcf(bear, rows, bear_recovery=1.0)
+    impaired = model.direct_operating_dcf(bear, rows, bear_recovery=0.0)
+    assert (full - impaired) * model.SHARES == pytest.approx(
+        model.STAKES / (1 + model.WACC) ** 5 + model.waymo_value_fy31() / 1.12**5
+    )
 
 
 def test_exits_smooth_fade_and_residual_sensitivity():
@@ -122,11 +207,11 @@ def test_exits_smooth_fade_and_residual_sensitivity():
     exp_m, res_m = model.post_fy33_multiplier("bear", bear_comp["earned"])
     assert exp_m + res_m == pytest.approx(1.0 / model.WACC)
     for options, expected in [
-        ({}, 226.16),
-        ({"terminal_rate": 0.0738}, 252.94),
-        ({"terminal_rate": 0.0938}, 207.43),
-        ({"bear_recovery": 1.0}, 228.46),
-        ({"stakes": 0.0}, 210.69),
+        ({}, 214.96),
+        ({"terminal_rate": 0.0738}, 240.58),
+        ({"terminal_rate": 0.0938}, 197.06),
+        ({"bear_recovery": 1.0}, 217.27),
+        ({"stakes": 0.0}, 199.48),
     ]:
         buckets = model.scenarios(**options)
         price = sum(r["price"] * r["prob"] for r in buckets.values())

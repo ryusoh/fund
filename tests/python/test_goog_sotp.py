@@ -36,25 +36,27 @@ def test_parts_recover_each_central_forecast_year():
     assert sotp.ALLOCATION["Cloud services"][1] == 0.53
 
 
-@pytest.mark.parametrize(("rate", "price"), [(0.08, 207.37), (0.09, 173.47), (0.10, 148.87)])
+@pytest.mark.parametrize(
+    ("rate", "price"), [(0.08, 199.00), (cash.WACC, 185.46), (0.09, 166.85), (0.10, 143.49)]
+)
 def test_direct_dcf_linearity_and_bets_replacement(rate, price):
-    # Independently price consolidated Core cash flows using the same smooth post-FY33 multiplier.
-    years = sotp.central_years()
-    roic = sotp.central_earned_roic()
-    assert roic > cash.WACC
-    exp_m, res_m = cash.post_fy33_multiplier("base", roic, discount_rate=rate)
-    core_mult = (exp_m + res_m) / (1 + rate) ** len(years)
-
-    core_fcff_pv = sum(
-        sum(p["fcff"] for name, p in y.items() if name != "Other Bets") / (1 + rate) ** t
-        for t, y in enumerate(years, 1)
-    )
-    core_nopat_33 = sum(p["nopat"] for name, p in years[-1].items() if name != "Other Bets")
-    consolidated_core = core_fcff_pv + core_nopat_33 * core_mult
-
-    parts = sotp.segment_pv(years, rate)
-    adjustments = sotp.equity(parts, rate)
-    assert adjustments["core"] == pytest.approx(consolidated_core)
+    direct = 0.0
+    for weight, path in sotp.central_paths():
+        rows = cash.forecast(path)
+        for row, wc in zip(rows, path.other_wc, strict=True):
+            parts = sotp.split_year(row, wc)
+            core = [p for k, p in parts.items() if k != "Other Bets"]
+            assert sum(p["nopat"] for p in core) == pytest.approx(row["core_nopat"])
+            assert sum(p["fcff"] for p in core) == pytest.approx(
+                row["core_nopat"] - row["core_invested"]
+            )
+        path_dcf = cash.direct_operating_dcf(path, rows, discount_rate=rate)
+        assert sum(
+            sotp.equity(sotp.path_pv(path, rate), rate).values()
+        ) / cash.SHARES == pytest.approx(path_dcf)
+        direct += weight * path_dcf
+    adjustments = sotp.equity(sotp.segment_pv(rate), rate)
+    assert sum(adjustments.values()) / cash.SHARES == pytest.approx(direct)
     assert adjustments["net_cash"] == pytest.approx(cash.NET_CASH - cash.RESERVE - cash.WAYMO_CASH)
     assert adjustments["anthropic"] + adjustments["spacex"] == pytest.approx(cash.STAKES)
     assert adjustments["waymo"] == pytest.approx(cash.waymo_value_fy26())
@@ -63,11 +65,10 @@ def test_direct_dcf_linearity_and_bets_replacement(rate, price):
 
 
 def test_central_to_all_paths_bridge():
-    bridge = sotp.bridge(sotp.central_years())
-    assert bridge["sotp_9pct"] == pytest.approx(173.47, abs=0.01)
-    assert bridge["sotp_wacc"] == pytest.approx(193.09, abs=0.01)
-    assert bridge["central_wacc_dcf"] == pytest.approx(191.48, abs=0.01)
-    assert bridge["all_paths_wacc_dcf"] == pytest.approx(208.93, abs=0.01)
+    bridge = sotp.bridge()
+    assert bridge["sotp_9pct"] == pytest.approx(166.85, abs=0.005)
+    assert bridge["sotp_wacc"] == pytest.approx(bridge["central_wacc_dcf"])
+    assert bridge["all_paths_wacc_dcf"] == pytest.approx(198.87, abs=0.005)
     assert bridge["central_5y_ex_div"] * (1 + sotp.DIVIDEND_YIELD) ** 5 == pytest.approx(
         bridge["central_canonical"]
     )
@@ -80,6 +81,11 @@ def test_central_to_all_paths_bridge():
     assert bridge["canonical"] == pytest.approx(
         0.15 * prices[0] + 0.10 * prices[1] + 0.50 * central + 0.25 * prices[4]
     )
-    assert bridge["canonical"] == pytest.approx(226.16, abs=0.01)
-    # Two-rate discounting wedge (6.5% benchmark vs 8.38% WACC) is explicitly positive and isolated.
-    assert bridge["canonical"] > bridge["all_paths_wacc_dcf"]
+    assert bridge["canonical"] == pytest.approx(214.96, abs=0.005)
+    assert bridge["rate_effect"] == pytest.approx(
+        bridge["proceeds"] * (1 / 1.065**5 - 1 / 1.0838**5)
+    )
+    assert bridge["cash_flow_effect"] == pytest.approx(-1.92, abs=0.005)
+    assert bridge["all_paths_wacc_dcf"] + bridge["cash_flow_effect"] + bridge[
+        "rate_effect"
+    ] == pytest.approx(bridge["canonical"])

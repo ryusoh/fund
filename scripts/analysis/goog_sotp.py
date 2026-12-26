@@ -14,8 +14,7 @@ BENCHMARK = cash.BENCHMARK
 DIVIDEND_YIELD = cash.DIVIDEND_YIELD
 WAYMO_CASH = cash.WAYMO_CASH
 # FY26 D&A, incremental D&A and capex, and non-product working capital.
-# Reallocate 8pp of AI data-center capex from YouTube (9%->4%) and Platforms/Devices (5%->2%)
-# to Cloud services (45%->53%) while keeping consolidated totals identical.
+# Capital shares apply to group spending. Delivered systems use working capital only.
 ALLOCATION = {
     "Search": (0.39, 0.31, 0.20),
     "YouTube": (0.12, 0.04, 0.06),
@@ -24,7 +23,7 @@ ALLOCATION = {
     "Cloud services": (0.35, 0.53, 0.60),
     "TPU systems": (0.0, 0.0, 0.0),
     "Shared AI and corporate": (0.07, 0.08, 0.0),
-    "Other Bets": (0.01, 0.01, 0.01),
+    "Other Bets": (cash.BETS_SHARE, cash.BETS_SHARE, cash.BETS_SHARE),
 }
 Row = dict[str, float]
 
@@ -105,27 +104,31 @@ def waymo_value() -> float:
     return cash.waymo_value_fy26()
 
 
-def segment_pv(
-    years: list[dict[str, Row]],
-    rate: float,
-    *,
-    earned: float | None = None,
-) -> dict[str, Row]:
-    """End-FY26 value using the same linear post-FY33 fade multiplier across core lines.
-
-    Linearity guarantees sum(core segment values) == consolidated core DCF exactly.
-    """
-    roic = central_earned_roic() if earned is None else earned
-    exp_m, res_m = cash.post_fy33_multiplier("base", roic, discount_rate=rate)
-    core_mult = (exp_m + res_m) / (1 + rate) ** len(years)
-    bets_mult = 1.0 / rate / (1 + rate) ** len(years)
+def path_pv(path: cash.Path, rate: float) -> dict[str, Row]:
+    """Value each business using its path's funded FY34 earnings and subsequent fade."""
+    rows = cash.forecast(path)
+    years = [split_year(row, wc) for row, wc in zip(rows, path.other_wc, strict=True)]
+    core_mult = sum(cash.tail_multipliers(path, rows, rate)) / (1 + rate) ** len(years)
     parts = {}
     for name in ALLOCATION:
         flows = sum(year[name]["fcff"] / (1 + rate) ** t for t, year in enumerate(years, 1))
-        mult = bets_mult if name == "Other Bets" else core_mult
+        # The consolidated Bets counterfactual is excluded from common equity.
+        mult = 1.0 / rate / (1 + rate) ** len(years) if name == "Other Bets" else core_mult
         residual = years[-1][name]["nopat"] * mult
         parts[name] = dict(explicit=flows, residual=residual, value=flows + residual)
     return parts
+
+
+def segment_pv(rate: float) -> dict[str, Row]:
+    """Apply the nonlinear return cap before weighting Build and Restraint."""
+    values = [(weight, path_pv(path, rate)) for weight, path in central_paths()]
+    return {
+        name: {
+            k: sum(w * parts[name][k] for w, parts in values)
+            for k in ("explicit", "residual", "value")
+        }
+        for name in ALLOCATION
+    }
 
 
 def equity(parts: dict[str, Row], rate: float) -> Row:
@@ -140,12 +143,11 @@ def equity(parts: dict[str, Row], rate: float) -> Row:
     }
 
 
-def bridge(years: list[dict[str, Row]], rate: float = HURDLE) -> Row:
-    """Cumulative dollars per share from 9% Central SOTP to 5-year canonical and Direct WACC DCF."""
-    sotp_9 = sum(equity(segment_pv(years, rate), rate).values()) / cash.SHARES
-    sotp_wacc = sum(equity(segment_pv(years, cash.WACC), cash.WACC).values()) / cash.SHARES
+def bridge() -> Row:
+    """Separate changes in cash flows, scenario weights and the five-year rate."""
+    sotp_9 = sum(equity(segment_pv(HURDLE), HURDLE).values()) / cash.SHARES
+    sotp_wacc = sum(equity(segment_pv(cash.WACC), cash.WACC).values()) / cash.SHARES
 
-    # Direct single-rate WACC DCF across central paths vs all 5 paths (zero horizon wedge).
     central_wacc_dcf = sum(
         weight * cash.direct_operating_dcf(path, discount_rate=cash.WACC)
         for weight, path in central_paths()
@@ -161,11 +163,11 @@ def bridge(years: list[dict[str, Row]], rate: float = HURDLE) -> Row:
     )
     central_5y_ex_div = central_exit / discount
     central_canonical = central_5y_ex_div * (1 + DIVIDEND_YIELD) ** 5
-    canonical = (
-        sum(r["prob"] * r["price"] for r in cash.scenarios().values())
-        * (1 + DIVIDEND_YIELD) ** 5
-        / discount
+    proceeds = (
+        sum(r["prob"] * r["price"] for r in cash.scenarios().values()) * (1 + DIVIDEND_YIELD) ** 5
     )
+    five_year_wacc = proceeds / (1 + cash.WACC) ** 5
+    canonical = proceeds / discount
     return {
         "sotp_9pct": sotp_9,
         "sotp_wacc": sotp_wacc,
@@ -173,20 +175,24 @@ def bridge(years: list[dict[str, Row]], rate: float = HURDLE) -> Row:
         "all_paths_wacc_dcf": all_paths_wacc_dcf,
         "central_5y_ex_div": central_5y_ex_div,
         "central_canonical": central_canonical,
+        "proceeds": proceeds,
+        "five_year_wacc": five_year_wacc,
+        "cash_flow_effect": five_year_wacc - all_paths_wacc_dcf,
+        "rate_effect": canonical - five_year_wacc,
         "canonical": canonical,
     }
 
 
 if __name__ == "__main__":
     forecast = central_years()
-    values = segment_pv(forecast, HURDLE)
+    values = segment_pv(HURDLE)
     print(
         json.dumps(
             dict(
                 earned_roic=central_earned_roic(),
                 parts=values,
                 equity=equity(values, HURDLE),
-                bridge=bridge(forecast),
+                bridge=bridge(),
                 annual=dict(enumerate(forecast, 2027)),
             ),
             indent=2,

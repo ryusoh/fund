@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-26 (corrected cash flows and refreshed sum of the parts, §8.2)
+- **Last updated**: 2026-12-26 (spending commitments, funded growth and valuation reconciliation in §8.2)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -199,40 +199,40 @@ Use $11.22931 of normalized FY26 earnings. Start with $168.59B EBIT plus $2.60B 
 
 Start from a judgmental 20/60/20 prior. Shift five central points to downside because fixed commitments, concentrated ad earnings and financing needs interact. Shift five more to upside because customers can buy complete systems as well as rent compute. Classify joint success under hosted demand first. The five paths and their valuation tests appear in §8.2. Business survival remains a separate question.
 
-For each path, value post-FY31 Core operating cash flows (excluding consolidated Other Bets losses), add net cash after the $20B operating reserve, basis-adjusted public equity stakes and standalone FY31 Waymo value, then divide by closing shares. Weight these prices within each state. Fit the exit multiple to the resulting price and pooled FY31 EPS. Post-FY33 growth fades smoothly to FY41 where full-cycle Core returns exceed WACC. See the December 26 audit-corrected model in §8.2 for annual assumptions, bridge-debt funding and rate sensitivity.
+Weight FY31 ex-dividend prices within each state. Add post-FY31 core operating value, closing liquidity after a $20B reserve, public stakes and standalone Waymo less remaining Bets costs. Divide by each path’s closing shares after financing. Fit the exit multiple to the weighted price and pooled earnings per share. The latest December 26 entry in §8.2 shows the spending delay, capital funding and discount rates.
 
 ### 4.2 Bull Case – High utilization and system deliveries
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: 0.19597678
-    - `growth.nearTermCagr`: 0.16856663 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 22.006287
+    - `growth.epsCagr`: 0.19880528
+    - `growth.nearTermCagr`: 0.17717459 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 21.382648
 
-- EPS CAGR rationale (19.597678%) — Hosted IT builds scale at own TPU COGS plus $14B/GW shell with 20-year shell reuse and 85% capped paid utilization. Cloud services reach $511.26B and delivered systems $84B. At $1,226.37B sales, 26.41% net margin and 12.348B shares (temporary bridge debt, zero equity issuance), FY31 EPS reaches $26.23.
-- Exit PE rationale (22.006287x) — Core operating flows through FY40 add $173.54 per share, residual value $349.20, net cash after reserves $23.06, benchmark-compounded public stakes $24.68 and standalone Waymo $6.78. The weighted exit is $577.26 before dividends.
+- EPS CAGR rationale (19.880528%) — Both routes fill 85% of available hosted hours. FY31 Cloud services reach $511.27B and delivered systems $84B. Neither route issues common equity. On $1,226.37B sales, a 26.99% net margin and 12.348B shares give FY31 EPS of $26.81.
+- Exit PE rationale (21.382648x) — Per share, core flows through FY40 contribute $174.89, the residual $342.36, liquidity after reserves $24.53, public stakes $24.68 and Waymo less remaining Bets $6.78. The exit is $573.25 before dividends.
 
 ### 4.3 Base Case – Two paths to cash recovery
 
 - JSON mapping:
     - `prob`: 0.50
-    - `growth.epsCagr`: 0.06278165
-    - `growth.nearTermCagr`: 0.04752437 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 18.827014
+    - `growth.epsCagr`: 0.06236487
+    - `growth.nearTermCagr`: 0.03991554 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 18.453296
 
-- EPS CAGR rationale (6.278165%) — A 3 to 2 mix of Build and Restraint gives FY31 sales of $878.19B, including $362.47B Search, $269.50B Cloud services and $57B delivered systems. At 20.61% net margin on 12.237B shares (Restraint buybacks only), FY31 EPS reaches $14.79.
-- Exit PE rationale (18.827014x) — Core flows through FY40 contribute $83.86 per share, residual value $146.97, net cash after reserves $15.89, public stakes $24.91 and standalone Waymo $6.84. Both central paths earn above the 8.38% WACC (11.80% and 12.92%). The weighted exit is $278.48.
+- EPS CAGR rationale (6.236487%) — Weight Build and Restraint 60/40. FY31 Search reaches $362.47B, Cloud services $269.50B and delivered systems $57B. Only Restraint repurchases shares. On $878.19B sales, a 20.29% net margin and 12.237B shares give FY31 EPS of $14.56.
+- Exit PE rationale (18.453296x) — Per share, core flows through FY40 contribute $82.66, the residual $139.49, liquidity after reserves $14.79, public stakes $24.91 and Waymo less remaining Bets $6.84. The exit is $268.69 before dividends.
 
 ### 4.4 Bear Case – Persistent underutilization
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: -0.10536286
-    - `growth.nearTermCagr`: -0.18886606 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 16.405189
+    - `growth.epsCagr`: -0.24138922
+    - `growth.nearTermCagr`: -0.25005862 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 18.097124
 
-- EPS CAGR rationale (-10.536286%) — Search erosion, idle compute and $15B of correlated credit and repurchase backstop calls leave a 15.24% EBIT margin. FY31 sales of $547.75B at 11.93% net margin on 12.348B shares give $5.29 EPS.
-- Exit PE rationale (16.405189x) — Negative full-cycle returns collapse post-FY33 core operations to a flat perpetuity. Core flows add $36.98 per share, residual value $34.18, net cash after reserves $3.23, 50%-impaired public stakes $9.01 and 50%-impaired Waymo $3.39 for an $86.79 exit.
+- EPS CAGR rationale (-24.138922%) — Weaker Search and idle capacity coincide with $435B of FY27–28 spending and $15B of guarantee calls. FY29 requires $6.67B of common equity. Core profit stays flat after FY33. On $547.75B sales, a 6.30% net margin and 12.514B shares give FY31 EPS of $2.76.
+- Exit PE rationale (18.097124x) — Per share, core flows through FY40 contribute $25.80, the residual $22.05, liquidity after reserves −$10.12, public stakes $8.89 and Waymo less remaining Bets $3.27. The exit is $49.90 before dividends.
 
 ## 5. Quantitative Summary & Model Check
 
@@ -242,7 +242,7 @@ The canonical scenario engine uses diluted earnings, with zero additional diluti
 
 ### 6.1 Position policy
 
-The December 26 stress breaches the single-name loss budget including the two-point tolerance. At the dated reference price in §8.2, a 69.99% loss before dividends limits weight to about 14.29% under the 10% NAV loss budget (17.15% including tolerance). This stress ceiling is separate from the 25% hard cap and zero scaled Kelly. Keep the trim decision under review. No trade or change in policy.
+The December 26 stress breaches the loss budget even with the two-point tolerance. At $289.20, the $49.90 bear exit implies an 82.75% loss before dividends. The 10% NAV loss budget limits weight to 12.09% (14.50% with tolerance). The 25% hard cap and zero scaled Kelly are separate constraints. Keep the trim decision on hold for review. No trade or policy change.
 
 - Target weight range:
     - Normal target: 5–10% of portfolio.
@@ -330,7 +330,75 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
-#### 2026-12-26 – Refreshed sum of the parts and reconciliation
+#### 2026-12-26 – Spending commitments, funded growth and reconciled valuation
+
+**Decision.** At $289.20, five-year fair value falls from $226.16 to **$214.96** at the 6.5% benchmark. Expected wealth is 1.0184× including the 0.30% reinvested yield, or **+0.36% annualized**. The 12% hurdle price is **$167.11**. Full and scaled Kelly remain zero. The position remains overvalued and above the loss budget. Keep the hold pending human review. No trade. This entry supersedes the earlier December 26 calculations below.
+
+**How much spending can be deferred?** The [Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) anticipates higher FY27 investment. The [10-Q](https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm) reports $213.4B of purchase commitments due within twelve months. These include equipment, inventory and services, with flexibility on some agreements. Count them through plant purchases, product working capital and expenses. The two-year delay tests the risk of slower cancellations. The filing does not quantify how quickly Alphabet can cut spending. Within the existing 25% Erosion path, use Build spending for FY27–28, then Erosion’s original FY29–33 amounts. Hold all other path weights and operating assumptions fixed. The shorter delays below are sensitivities with no extra weight.
+
+| Years at Build spending | FY27 / FY28 CapEx | Bear exit | Loss before dividends | Weight at 10% NAV loss | With tolerance |
+| ----------------------- | ----------------: | --------: | --------------------: | ---------------------: | -------------: |
+| 0                       |     $190B / $145B |    $76.68 |                73.48% |                 13.61% |         16.33% |
+| 1                       |     $230B / $145B |    $65.36 |                77.40% |                 12.92% |         15.50% |
+| 2                       |     $230B / $205B |    $49.90 |                82.75% |                 12.09% |         14.50% |
+
+**Five paths.** Run `python -m scripts.analysis.goog_cash_flows` for the [cash-flow model](../../scripts/analysis/goog_cash_flows.py). FY31 figures in USD billions except ratios and per-share values. FCF includes the noncash award addback. Owner cash deducts replacement awards, common dividends and any guarantee payments. Issuance and peak leverage cover FY27–31. Return measures the FY26–33 increase in core after-tax operating profit (NOPAT) divided by cumulative net core investment.
+
+| Path      | Weight | Cloud services | TPU sales |  Paid | CapEx |    D&A |   ΔWC |    FCF | Issued | Peak net debt / EBITDA |   EPS |  Return |   Exit | Direct DCF |
+| --------- | -----: | -------------: | --------: | ----: | ----: | -----: | ----: | -----: | -----: | ---------------------: | ----: | ------: | -----: | ---------: |
+| Hosted    |    15% |          521.9 |      60.0 | 85.0% |   238 | 151.30 | 13.01 | 288.28 |   0.00 |                  0.37× | 27.21 |  29.34% | 583.48 |     395.78 |
+| Systems   |    10% |          495.3 |     120.0 | 85.0% |   238 | 151.30 | 13.61 | 275.32 |   0.00 |                  0.39× | 26.21 |  27.04% | 557.90 |     378.48 |
+| Build     |    30% |          292.3 |      60.0 | 58.9% |   175 | 130.22 |  7.70 | 177.60 |   0.00 |                  0.25× | 14.83 |  11.32% | 268.79 |     185.29 |
+| Restraint |    20% |          235.3 |      52.5 | 49.1% |   138 | 114.52 |  7.96 | 182.39 |   0.00 |                  0.16× | 14.15 |  12.46% | 268.52 |     185.73 |
+| Erosion   |    25% |          160.9 |      28.8 | 30.6% |   100 | 117.03 |  5.16 |  83.38 |   6.67 |                  1.00× |  2.76 | -29.85% |  49.90 |      35.70 |
+
+##### Operating and financing assumptions
+
+- Freeze the original demand estimates in chip-hours. Cap billed hours at 85% even under positive shocks. Fixed hosted costs depend on installed hours at the common reference yield and target contribution margin. Variable cost equals 20% of the reference yield per paid hour. A change in realized price now flows through to EBIT at fixed volume. Transferred systems remain separate, with a 28% gross margin less 8% direct costs and their own working capital.
+- The same purchases determine commissioning and depreciation. Refreshes reuse surviving shells and add only six-year server basis. New capacity adds a $14B/GW shell depreciated over 20 years. Retain 65/35 for FY26 and non-hosted purchases. Commissioning starts the following year with half charges at both ends.
+- Maintain at least $35B of gross cash and retest the 1× net debt / EBITDA limit every year. Pay down temporary debt before discretionary repurchases. In Erosion, FY29 requires $6.67B at $40.36 per new share, about 165M shares. Price any new equity at 95% of the path’s WACC-discounted exit, solving again for dilution in each sensitivity. Flag infeasible funding or nonconvergence for restructuring review. No assumed placement floor.
+- Remove all Other Bets depreciation, investment and non-product working capital at the same 1% share when valuing core operations. Consolidated funding absorbs Bets through FY31. At exit, value standalone Waymo and deduct the remaining $2B FY32 cost at present value. The direct valuation separates Waymo at FY26, deducts its $8B cash and parent funding, and charges remaining Bets through FY32. Erosion halves public stakes and Waymo proceeds while retaining those costs.
+- FY33 investment funds FY34 incremental profit. Hosted invests $55.48B net in core assets, supporting $13.87B of additional FY34 NOPAT at 25%. From FY34 each year funds the next year’s growth. Retain target growth divided by target incremental return, with realized returns capped by earned core returns. The Bull growth and return targets fade from 8% and 25% in FY34 to 3% and 14% in FY41. Base fades from 5.5% and 14% to 2.5% and 11%. Stop new growth investment when returns fail to clear the discount rate. Erosion maintains flat profit with replacement investment.
+
+**Central operating forecast.** Weight annual Build and Restraint figures 60/40. Free cash flow to the firm (FCFF) deducts replacement compensation and excludes financing. USD billions.
+
+| FY   | Cloud services | TPU sales | Total Cloud |   CapEx |     D&A |    ΔWC | Group FCFF | Core FCFF |
+| ---- | -------------: | --------: | ----------: | ------: | ------: | -----: | ---------: | --------: |
+| 2027 |        145.957 |    31.360 |     177.317 | 222.000 |  47.083 | 10.172 |    -38.181 |   -29.309 |
+| 2028 |        186.910 |    37.800 |     224.710 | 189.000 |  70.025 |  9.916 |     23.901 |    32.659 |
+| 2029 |        219.418 |    43.680 |     263.098 | 172.000 |  91.168 |  8.975 |     69.972 |    78.785 |
+| 2030 |        245.414 |    51.000 |     296.414 | 162.000 | 108.662 |  8.435 |    105.894 |   114.854 |
+| 2031 |        269.502 |    57.000 |     326.502 | 160.200 | 123.943 |  7.805 |    133.502 |   142.713 |
+| 2032 |        294.748 |    57.730 |     352.478 | 163.000 | 138.955 |  7.121 |    152.773 |   162.293 |
+| 2033 |        318.600 |    58.080 |     376.680 | 165.000 | 145.962 |  7.043 |    171.513 |   181.363 |
+
+**Sum of the parts.** Run `python -m scripts.analysis.goog_sotp` for the [business values and reconciliation](../../scripts/analysis/goog_sotp.py). Apply each path’s return cap and discount its cash flows before weighting the two valuations. At 9%, the following values use USD billions except per-share amounts. Keep the SOTP as a cross-check without extra weight.
+
+| Business                | PV FY27–33 | PV FY34 onward |   Total | Per share |
+| ----------------------- | ---------: | -------------: | ------: | --------: |
+| Search                  |     515.54 |         968.24 | 1483.78 |    120.16 |
+| YouTube                 |      74.87 |         135.71 |  210.58 |     17.05 |
+| Network                 |       5.65 |          10.31 |   15.96 |      1.29 |
+| Platforms and devices   |      27.18 |          59.27 |   86.45 |      7.00 |
+| Cloud services          |     -20.97 |         467.44 |  446.47 |     36.16 |
+| TPU systems             |      32.51 |          62.68 |   95.19 |      7.71 |
+| Shared AI and corporate |    -203.25 |        -305.67 | -508.91 |    -41.21 |
+| Core after shared costs |     431.54 |        1397.98 | 1829.52 |    148.16 |
+
+After reserves and Waymo separation, deduct $26.03B of net debt. Add $164.66B of Anthropic, $57.83B of SpaceX and $43.35B of Waymo. Deduct $8.97B of remaining Bets costs. This gives $2,060.35B of common equity on 12.348458B converted shares. Central SOTP is **$199.00 at 8%, $166.85 at 9% and $143.49 at 10%**. Hold Waymo at 12%.
+
+**What changes between methods?** At 8.38% WACC both central methods give $185.46 per share. The direct DCF discounts operating cash flows as they arise. The five-year calculation carries liquidity to exit, uses closing shares, reflects funding and the different timing of non-operating assets, and reinvests dividends at the dashboard yield. Isolate the rate change by holding expected proceeds fixed at $294.51.
+
+| Valuation step                                                                 |   Per share |
+| ------------------------------------------------------------------------------ | ----------: |
+| Central SOTP and central direct DCF at 8.38%                                   |     $185.46 |
+| Direct DCF across five paths at 8.38%                                          |     $198.87 |
+| Five-year proceeds discounted at 8.38% (cash-flow and ownership effect −$1.92) |     $196.95 |
+| Same proceeds discounted at 6.5% (rate effect +$18.01)                         | **$214.96** |
+
+**Sensitivities and checkpoints.** Moving only the perpetual discount rate to 7.38% or 9.38% gives $240.58 or $197.06. Full recovery of public stakes and Waymo in Erosion gives $217.27. Removing public stakes gives $199.48. Base exit P/E of 18.45× falls below the historical 18.72× lower quartile. The cash-flow valuation sets that multiple. Check FY27 billed hours and pricing separately from TPU transfer revenue. All five paths clear $50B FY29 reported-style FCF and the four non-erosion paths clear $160B FY31 FCF. Preserve the original registered probabilities for scoring.
+
+#### 2026-12-26 – Refreshed sum of the parts and reconciliation (superseded)
 
 **The central sum of the parts (SOTP) is $173.47 per diluted share at a 9% hurdle ($193.09 at the 8.38% WACC).** The single-rate Direct Operating DCF at 8.38% gives **$191.48** centrally and **$208.93** across all five paths. The canonical five-year engine discounts exits at the 6.5% benchmark to give **$206.32** centrally and **$226.16** across all five paths (`+$17.23/sh` from the 8.38%-vs.-6.5% two-rate discounting wedge). Keep the SOTP as a cross-check with no additional scenario weight. The loss-budget hold remains.
 
@@ -389,7 +457,7 @@ These business splits preserve consolidated totals in every year. Keep the YouTu
 
 At 8% and 10% hurdles, the central SOTP is **$207.37** and **$148.87**, holding Waymo at 12%.
 
-#### 2026-12-26 – Audit-corrected cash flows and equity value
+#### 2026-12-26 – Audit-corrected cash flows and equity value (superseded)
 
 **Decision.** At the same $289.20 snapshot, the audit-corrected five-year model gives **$226.16 canonical fair value** (and **$208.93** single-rate Direct Operating DCF at 8.38% WACC), **+1.39% mean-wealth CAGR** (`1.0714×` expected multiple) and **zero full and scaled Kelly**. The 12% hurdle buy price is **$175.82**. The Bear exit (`$86.79`) implies a **69.99% pre-dividend loss**, capping weight at **14.29%** under the 10% NAV loss budget (`17.15%` with tolerance). Keep the trim stance and loss-budget hold; no trade.
 
