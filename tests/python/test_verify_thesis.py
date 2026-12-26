@@ -320,7 +320,7 @@ def test_calibration_overconfidence_warning() -> None:
     ok_cfg = _base_config(
         predictions=[{"id": "p1", "probability": 0.50, "resolved": True, "outcome": True}]
     )
-    assert verify_thesis.check_calibration_overconfidence(ok_cfg)["status"] == "PASS"
+    assert verify_thesis.check_calibration_overconfidence(ok_cfg)["status"] == "SKIP"
 
 
 def test_load_git_file_safety_and_mock(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -1645,10 +1645,10 @@ def test_under_crediting_gates_rev_horizon_guide_and_exit_pe() -> None:
     }
     pe_res = verify_thesis.check_exit_pe_below_p25(pe_warn_cfg)
     assert pe_res["status"] == "WARN"
-    assert "38%" in pe_res["detail"]
+    assert "38.08%" in pe_res["detail"]
 
     pe_pass_cfg: dict[str, Any] = {
-        "market": {"historicalMultiples": {"peP25": 21.0, "sampleCount": 105}},
+        "market": {"historicalMultiples": {"peP25": 20.0, "sampleCount": 105}},
         "scenarios": [{"id": "base", "valuation": {"exitPe": 20.0}}],
     }
     assert verify_thesis.check_exit_pe_below_p25(pe_pass_cfg)["status"] == "PASS"
@@ -1739,3 +1739,123 @@ def test_reanchor_unincorporated_evidence_and_fractional_horizon_checkpoint() ->
     assert verify_thesis.check_checkpoint_scenario_parity(frac_cfg)["status"] == "PASS"
     frac_cfg["predictions"][0]["modeled_value"] = 5.76
     assert verify_thesis.check_checkpoint_scenario_parity(frac_cfg)["status"] == "WARN"
+
+
+def test_exit_pe_checks_catch_compression_and_expansion_without_spot():
+    cfg = _base_config()
+    hm = {"peP25": 18.72, "peMedian": 24.82, "peP75": 27.89, "sampleCount": 105}
+    cfg["market"]["historicalMultiples"] = hm
+    bull, base, bear = [s["valuation"] for s in cfg["scenarios"]]
+    bull["exitPe"], base["exitPe"] = 18.97, 17.08
+    assert verify_thesis.check_exit_pe_below_p25(cfg)["status"] == "WARN"
+    result = verify_thesis.check_exit_pe_range(cfg)
+    assert result["status"] == "WARN" and "Bull" in result["detail"]
+    bull["exitPe"], base["exitPe"], bear["exitPe"] = 35, 28, 25
+    detail = verify_thesis.check_exit_pe_range(cfg)["detail"]
+    assert "Base" in detail and "Bear" in detail
+    bull["exitPe"], base["exitPe"], bear["exitPe"] = 24.82, 27.89, 24.82
+    assert verify_thesis.check_exit_pe_range(cfg)["status"] == "PASS"
+    for n in [None, True, float('inf'), 23, 24.5]:
+        hm["sampleCount"] = n
+        assert verify_thesis.check_exit_pe_below_p25(cfg)["status"] == "SKIP"
+        assert verify_thesis.check_exit_pe_range(cfg)["status"] == "SKIP"
+    hm["sampleCount"] = 24
+    assert verify_thesis.check_exit_pe_range(cfg)["status"] == "PASS"
+    cfg["scenarios"][0]["name"] = "RETIRED Bull"
+    assert verify_thesis.check_exit_pe_range(cfg)["status"] == "SKIP"
+    hm["peMedian"] = 999
+    assert verify_thesis.check_exit_pe_range(cfg)["status"] == "SKIP"
+
+
+def test_exit_pe_annual_history_independent_of_recent_quartiles():
+    cfg = _base_config()
+    cfg["meta"] = {"asOf": "2026-12-26"}
+    rows = [dict(year=2016 + i, close=40 + i * 2, dilutedEps=2) for i in range(10)]
+
+    def check(sample):
+        cfg["exitPeHistory"] = {"annual": sample, "source": "research"}
+        return verify_thesis.check_exit_pe_range(cfg, annual=True)
+
+    assert check(rows[::-1])["status"] == "PASS"
+    cfg["scenarios"][1]["valuation"]["exitPe"] = 20
+    result = check(rows)
+    assert result["status"] == "WARN" and "22.25-26.75" in result["detail"]
+    for bad in [
+        [],
+        rows[:-1],
+        rows + [rows[-1]],
+        rows + [dict(rows[-1], year=2026)],
+        [dict(rows[0], year=2010), *rows[1:]],
+        [dict(rows[0], dilutedEps=0), *rows[1:]],
+    ]:
+        assert check(bad)["status"] == "SKIP"
+    cfg["meta"]["asOf"] = "2028-01-01"
+    assert check(rows)["status"] == "SKIP"
+
+
+def test_calibration_flags_both_signs_and_separates_event_from_investment_bias():
+    def forecast(name, p, outcome, direction):
+        return dict(
+            id=name,
+            probability=p,
+            outcome=outcome,
+            direction=direction,
+            resolved=True,
+            registered_date="2024-01-01",
+            outcome_available_date="2024-01-02",
+            resolved_date="2024-01-03",
+        )
+
+    beat = forecast("beat", 0.2, True, "bullish")
+    miss = forecast("miss", 0.8, False, "bearish")
+    for pred in [beat, miss]:
+        result = verify_thesis.check_calibration_overconfidence(_base_config(predictions=[pred]))
+        assert result["status"] == "WARN" and "Brier=0.6400" in result["detail"]
+    cfg = _base_config(
+        predictions=[beat, miss, dict(beat, id="checkpoint:bull:fy2024")], base_cagr=0.10
+    )
+    result = verify_thesis.check_calibration_overconfidence(cfg, baseline_config=_base_config())
+    assert result["status"] == "WARN"
+    assert "meanBias=+0.0%" in result["detail"] and "surprise=+80.0%" in result["detail"]
+    assert "bearish weighted" in result["detail"]
+    opposite = [dict(beat, direction="bearish"), dict(miss, direction="bullish")]
+    result = verify_thesis.check_calibration_overconfidence(_base_config(predictions=opposite))
+    assert result["status"] == "WARN" and "surprise=-80.0%" in result["detail"]
+    pairs = (
+        [dict(p, independenceGroup="one") for p in (beat, miss)]
+        + opposite[:1]
+        + [dict(miss, direction=None)]
+    )
+    assert verify_thesis._signed_surprises(pairs) == pytest.approx([0.8, -0.8])
+    assert (
+        verify_thesis.check_calibration_overconfidence(
+            _base_config(predictions=[beat, miss, *opposite])
+        )["status"]
+        == "PASS"
+    )
+
+
+@pytest.mark.parametrize("direction,sign", [("bullish", 1), ("bearish", -1)])
+def test_evidence_inertia_checks_signed_effect_of_two_stage_edits(direction, sign):
+    row = dict(
+        date="2026-12-22",
+        claim="new fact",
+        source_url="https://example.com/filing",
+        direction=direction,
+        strength=0.7,
+    )
+    cfg = _base_config()
+
+    def check():
+        return verify_thesis.check_unabsorbed_evidence_inertia(
+            cfg, [row], baseline_config=_base_config(), baseline_evidence=[]
+        )
+
+    cfg["scenarios"][-1]["valuation"]["exitPe"] -= sign * 0.01
+    assert check()["status"] == "WARN"
+    cfg["scenarios"][1]["growth"].update(nearTermCagr=0.15 + sign * 0.03, nearTermYears=2)
+    assert check()["status"] == "PASS"
+    cfg["scenarios"][0]["valuation"].clear()
+    assert check()["status"] == "WARN"
+    row["direction"] = "neutral"
+    assert check()["status"] == "PASS"

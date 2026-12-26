@@ -1194,7 +1194,8 @@ test('an event hold without a forecast cannot fall back to ordinary scenarios', 
         expect(held.expectedCagr).toBeNull();
         expect(held.scaledKelly).toBeNull();
         expect(held.brbKelly).toBeNull();
-        expect(held.eventHold).toBeTruthy();
+        expect(held.brbDrawdownBound).toBeNull();
+        expect(held.eventHold).toBe('Event forecast unavailable');
     } finally {
         clock.mockRestore();
     }

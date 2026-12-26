@@ -23,6 +23,7 @@ from typing import Any
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.belief_gap import (
+    _parse_single_outcome,
     _resolve_dividend_rate,
     _resolve_effective_eps,
     _to_finite,
@@ -31,6 +32,7 @@ from scripts.analysis.belief_gap import (
     load_analysis_universe,
 )
 from scripts.analysis.calibration_report import compute_brier_summary
+from scripts.analysis.kelly_math import _resolve_balance_adjustments
 from scripts.analysis.monitor_report import (
     build_daily_snapshot,
     build_freshness_rows,
@@ -234,30 +236,20 @@ def _compute_bear_drawdown(config: dict[str, Any]) -> float | None:
     prefs = _as_dict(model.get("preferences"))
     overrides = _as_dict(prefs.get("overrides"))
 
-    price = _to_positive_finite(market.get("price"))
+    override = overrides.get("price")
+    price = _to_positive_finite(market.get("price") if override in (None, "") else override)
     eps = _resolve_effective_eps(overrides, market)
-    horizon = float(_to_positive_finite(prefs.get("horizon")) or 5.0)
-    div_rate = _resolve_dividend_rate(market)
-    growth = _as_dict(bear.get("growth"))
-    valuation = _as_dict(bear.get("valuation"))
-    eps_cagr = _to_finite(growth.get("epsCagr"))
-    exit_pe = _to_positive_finite(valuation.get("exitPe"))
-    if (
-        price is None
-        or eps is None
-        or eps <= 0.0
-        or eps_cagr is None
-        or 1.0 + eps_cagr <= 0.0
-        or exit_pe is None
-    ):
+    horizon = _to_positive_finite(prefs.get("horizon", 5))
+    if not price or not eps or eps <= 0 or not horizon:
         return None
-    terminal_price = (
-        float(eps)
-        * ((1.0 + float(eps_cagr)) ** horizon)
-        * float(exit_pe)
-        * ((1.0 + div_rate) ** horizon)
+    adjustments = _resolve_balance_adjustments(prefs, market, horizon)
+    if adjustments is None:
+        return None
+    # The cap test is conditional on Bear, independent of its prior probability.
+    outcome = _parse_single_outcome(
+        {**bear, "prob": 1.0}, eps, price, horizon, _resolve_dividend_rate(market), 0.0, adjustments
     )
-    return float(max(0.0, 1.0 - (terminal_price / float(price))))
+    return None if outcome is None else max(0.0, 1.0 - float(outcome["multiple"]))
 
 
 def evaluate_cap_policy_alerts(
@@ -292,6 +284,11 @@ def evaluate_cap_policy_alerts(
                         f"bear NAV hit {nav_hit:.4%} ({w_max:.2%} x -{bear_dd:.4%}) "
                         f"> {limit:.4%} by {(nav_hit - limit) * 10000:.2f} bp"
                     )
+                    current = _to_finite(report.get("currentWeight"))
+                    if current is not None and current >= 0:
+                        reasons.append(
+                            f"at current weight {current:.4%}, bear NAV hit {current * bear_dd:.4%}"
+                        )
         if reasons:
             alerts.append(
                 _make_alert(

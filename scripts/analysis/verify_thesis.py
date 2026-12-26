@@ -14,6 +14,7 @@ import datetime
 import json
 import math
 import re
+import statistics
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +30,11 @@ from scripts.analysis.belief_gap import (
     load_analysis_universe,
     resolve_scenario_eps_at_time,
 )
-from scripts.analysis.calibration_report import _effective_eps, compute_brier_summary
+from scripts.analysis.calibration_report import (
+    _effective_eps,
+    _resolved_predictions,
+    compute_brier_summary,
+)
 from scripts.analysis.guidance_calibration import evaluate_guidance_calibration
 from scripts.analysis.provenance import (
     find_social_source_url,
@@ -1290,38 +1295,52 @@ def _weighted_eps_cagr(config: dict[str, Any] | None) -> float | None:
     return total if used > 0 else None
 
 
+def _signed_surprises(predictions: list[dict[str, Any]]) -> list[float]:
+    """Equal weight per independent group. Positive means better than forecast."""
+    groups: dict[tuple[str, str], list[float]] = {}
+    for i, pred in enumerate(_resolved_predictions(predictions, include_checkpoints=False)):
+        sign = {"bullish": 1, "bearish": -1}.get(str(pred.get("direction")).lower())
+        if sign is None:
+            continue
+        group = pred.get("independenceGroup")
+        key = ("group", str(group)) if group else ("single", str(i))
+        error = sign * (float(pred["outcome"]) - float(pred["probability"]))
+        groups.setdefault(key, []).append(error)
+    return [statistics.fmean(values) for values in groups.values()]
+
+
 def check_calibration_overconfidence(
     config: dict[str, Any],
     *,
     baseline_config: dict[str, Any] | None = None,
     bias_warn_threshold: float = DEFAULT_BIAS_WARN_THRESHOLD,
 ) -> dict[str, Any]:
-    """Warn when resolved prediction bias exceeds threshold (especially on bullish growth lifts)."""
+    """Separate two-sided event calibration from the investment direction of the miss."""
     preds = [p for p in (config.get("predictions") or []) if isinstance(p, dict)]
     summary = compute_brier_summary(preds)
-    mean_bias = summary.get("meanBias")
-    if mean_bias is None or float(mean_bias) <= bias_warn_threshold:
-        bias_text = f"{float(mean_bias):+.1%}" if mean_bias is not None else "n/a"
-        return _make_check(
-            "CALIBRATION_OVERCONFIDENCE",
-            "PASS",
-            "WARN",
-            f"meanBias={bias_text} (resolved={summary['count']})",
-        )
+    gate = "CALIBRATION_OVERCONFIDENCE"
+    if summary["meanBias"] is None:
+        return _make_check(gate, "SKIP", "WARN", "no eligible resolved manual forecasts")
 
+    groups = _signed_surprises(preds)
+    signed = round(statistics.fmean(groups), 4) if groups else None
+    event = summary["meanBias"]
+    detail = (
+        f"resolved={summary['count']} Brier={summary['brierScore']:.4f} "
+        f"meanBias={event:+.1%} signed groups={len(groups)}"
+    )
+    if signed is not None:
+        detail += f" favorable surprise={signed:+.1%}"
+    warn = max(abs(event), abs(signed or 0)) > bias_warn_threshold
     curr_g = _weighted_eps_cagr(config)
     base_g = _weighted_eps_cagr(baseline_config)
-    lift_note = ""
-    if curr_g is not None and base_g is not None and curr_g > base_g + 1e-4:
-        lift_note = f"; bullish weighted epsCagr lifted {base_g:.1%} -> {curr_g:.1%}"
+    if curr_g is not None and base_g is not None and abs(curr_g - base_g) > 1e-4:
+        move = (
+            "bullish weighted epsCagr lifted" if curr_g > base_g else "bearish weighted epsCagr cut"
+        )
+        detail += f"; {move} {base_g:.1%} -> {curr_g:.1%}"
     return _make_check(
-        "CALIBRATION_OVERCONFIDENCE",
-        "WARN",
-        "WARN",
-        (
-            f"resolved={summary['count']} Brier={summary['brierScore']:.4f} "
-            f"meanBias={mean_bias:+.1%} (> +{bias_warn_threshold:.1%}){lift_note}"
-        ),
+        gate, "WARN" if warn else "PASS", "WARN", detail + f" (±{bias_warn_threshold:.1%})"
     )
 
 
@@ -1616,36 +1635,103 @@ def check_base_under_guide(config: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def check_exit_pe_below_p25(config: dict[str, Any]) -> dict[str, Any]:
-    """Warn when Base exitPe sits >10% below historical 25th-percentile P/E (n >= 24)."""
+def _pe_sample(config: dict[str, Any]) -> dict[str, Any]:
     hm = _as_dict(_as_dict(config.get("market")).get("historicalMultiples"))
-    pe_p25 = _positive_float(hm.get("peP25"))
-    samples = _finite_float(hm.get("sampleCount"))
-    _, _, base_pe = _extract_scenario_nums(_scenario_map(config).get("base"))
-    if pe_p25 is None or base_pe is None or (samples is not None and samples < 24):
+    n = _positive_float(hm.get("sampleCount"))
+    return hm if n is not None and n.is_integer() and n >= 24 else {}
+
+
+def check_exit_pe_below_p25(config: dict[str, Any]) -> dict[str, Any]:
+    """Warn at the lower quartile itself, independent of the spot P/E."""
+    hm = _pe_sample(config)
+    p25 = _positive_float(hm.get("peP25"))
+    _, _, base = _extract_scenario_nums(_scenario_map(config).get("base"))
+    gate = "EXIT_PE_BELOW_P25"
+    if p25 is None or base is None:
+        return _make_check(gate, "SKIP", "WARN", "need Base, P25 and at least 24 observations")
+    detail = f"Base {base:.2f}x vs reported P25 {p25:.2f}x (n={hm['sampleCount']})"
+    if base < p25:
         return _make_check(
-            "EXIT_PE_BELOW_P25",
-            "SKIP",
+            gate,
             "WARN",
-            "missing Base exitPe or historicalMultiples.peP25 (n >= 24)",
+            "WARN",
+            f"{detail}, {1-base/p25:.2%} below. Reconcile earnings basis and fade.",
         )
-    if base_pe < pe_p25 * 0.90:
-        disc = (pe_p25 - base_pe) / pe_p25
+    return _make_check(gate, "PASS", "WARN", detail)
+
+
+def _annual_pe_band(config: dict[str, Any]) -> tuple[float, float, float, str] | None:
+    """Independent retrospective fiscal closes. Never append to point-in-time prices."""
+    history = _as_dict(config.get("exitPeHistory"))
+    rows = history.get("annual")
+    as_of = _parse_iso_day(_as_dict(config.get("meta")).get("asOf"))
+    if not isinstance(rows, list) or len(rows) < 10 or not as_of or not history.get("source"):
+        return None
+    years: dict[int, float] = {}
+    for row in rows:
+        item = _as_dict(row)
+        year = item.get("year")
+        close = _positive_float(item.get("close"))
+        eps = _positive_float(item.get("dilutedEps"))
+        if (
+            type(year) is not int
+            or not close
+            or not eps
+            or year in years
+            or not math.isfinite(close / eps)
+        ):
+            return None
+        years[year] = close / eps
+    first, last = min(years), max(years)
+    if not 1 <= as_of.year - last <= 2 or last - first + 1 != len(years):
+        return None
+    low, med, high = statistics.quantiles(years.values(), n=4, method="inclusive")
+    return low, med, high, f"FY{first}-{last} retrospective diluted P/E (n={len(years)})"
+
+
+def check_exit_pe_range(config: dict[str, Any], *, annual: bool = False) -> dict[str, Any]:
+    """Test each window separately. Preserve the weekly Base lower-bound gate."""
+    gate = "EXIT_PE_ANNUAL_RANGE" if annual else "EXIT_PE_SCENARIO_RANGE"
+    low: float | None
+    median: float | None
+    high: float | None
+    if annual:
+        band = _annual_pe_band(config)
+        if band is None:
+            return _make_check(
+                gate,
+                "SKIP",
+                "WARN",
+                "need 10+ recent consecutive years of sourced positive diluted EPS and prices",
+            )
+        low, median, high, label = band
+    else:
+        hm = _pe_sample(config)
+        low = _positive_float(hm.get("peP25"))
+        median = _positive_float(hm.get("peMedian"))
+        high = _positive_float(hm.get("peP75"))
+        if not low or not median or not high or not low <= median <= high:
+            return _make_check(gate, "SKIP", "WARN", "need ordered reported quartiles and n >= 24")
+        label = f"reported P/E (n={hm['sampleCount']})"
+    smap = _scenario_map(config)
+    bull, base, bear = (_extract_scenario_nums(smap.get(k))[2] for k in ("bull", "base", "bear"))
+    issues = []
+    if bull is not None and bull < median:
+        issues.append(f"Bull {bull:.2f}x below median {median:.2f}x")
+    if bear is not None and bear > median:
+        issues.append(f"Bear {bear:.2f}x above median {median:.2f}x")
+    if base is not None and (base > high or (annual and base < low)):
+        issues.append(f"Base {base:.2f}x outside P25-P75 {low:.2f}-{high:.2f}x")
+    if issues:
         return _make_check(
-            "EXIT_PE_BELOW_P25",
+            gate,
             "WARN",
             "WARN",
-            (
-                f"Base exitPe {base_pe:.1f}x sits {disc:.0%} below historical P25 "
-                f"{pe_p25:.1f}x — confirm structural decay or governance discount"
-            ),
+            f"{label}: {'; '.join(issues)}. Reconcile earnings basis, growth duration and reinvestment.",
         )
-    return _make_check(
-        "EXIT_PE_BELOW_P25",
-        "PASS",
-        "WARN",
-        f"Base exitPe {base_pe:.1f}x vs historical P25 {pe_p25:.1f}x",
-    )
+    if None in (bull, base, bear):
+        return _make_check(gate, "SKIP", "WARN", f"{label}, incomplete live scenarios")
+    return _make_check(gate, "PASS", "WARN", label)
 
 
 def check_decision_journal_integrity(config: dict[str, Any]) -> dict[str, Any]:
@@ -1785,6 +1871,42 @@ def _has_new_research_artifact(config: dict[str, Any], baseline_config: dict[str
     return False
 
 
+def _scenario_proceeds(config: dict[str, Any]) -> float | None:
+    """Weighted exit dollars per unit of starting EPS, isolating scenario edits."""
+    prefs = _as_dict(_as_dict(config.get("model")).get("preferences"))
+    horizon = _positive_float(prefs.get("horizon")) or 5.0
+    total = weight = 0.0
+    for scen in _scenario_map(config).values():
+        prob, _, multiple = _extract_scenario_nums(scen)
+        eps = resolve_scenario_eps_at_time(1.0, _as_dict(scen.get("growth")), horizon, horizon)
+        if prob is None or prob < 0 or multiple is None or eps is None:
+            return None
+        total += prob * multiple * eps
+        weight += prob
+    return total / weight if weight else None
+
+
+def _evidence_move_issue(
+    new: list[dict[str, Any]], config: dict[str, Any], prior: dict[str, Any]
+) -> str:
+    directions = {
+        r["direction"] for r in new if r["strength"] >= 0.50 and r["direction"] != "neutral"
+    }
+    if len(directions) != 1:
+        return ""
+    direction = directions.pop()
+    old, now = _scenario_proceeds(prior), _scenario_proceeds(config)
+    if old is None or now is None:
+        return "Cannot reconcile strong evidence to weighted exits. Check the scenario bridge."
+    sign = 1 if direction == "bullish" else -1
+    if sign * (now - old) <= 0:
+        return (
+            f"Strong {direction} evidence, weighted exit per unit EPS {old:.4f} -> {now:.4f}. "
+            "Explain offsets or prior credit in the valuation bridge."
+        )
+    return ""
+
+
 def check_unabsorbed_evidence_inertia(
     config: dict[str, Any],
     current_evidence: list[dict[str, Any]],
@@ -1802,19 +1924,20 @@ def check_unabsorbed_evidence_inertia(
         )
     curr_tip = _as_dict(config.get("belief_state")).get("thesis_intact_probability")
     base_tip = _as_dict(baseline_config.get("belief_state")).get("thesis_intact_probability")
-    if _scenario_signature(config) != _scenario_signature(baseline_config) or curr_tip != base_tip:
-        return _make_check(
-            "UNABSORBED_EVIDENCE_INERTIA",
-            "PASS",
-            "WARN",
-            "scenario or thesis_intact_probability updated",
-        )
-
     new_active = [
         r
         for r in _find_new_evidence_records(current_evidence, baseline_evidence)
         if _is_valid_active_evidence(r)
     ]
+    changed = _scenario_signature(config) != _scenario_signature(baseline_config)
+    if changed or curr_tip != base_tip:
+        issue = _evidence_move_issue(new_active, config, baseline_config) if changed else ""
+        return _make_check(
+            "UNABSORBED_EVIDENCE_INERTIA",
+            "WARN" if issue else "PASS",
+            "WARN",
+            issue or "scenario or thesis_intact_probability updated",
+        )
     if any(r.get("parameter") is not None for r in new_active):
         return _make_check(
             "UNABSORBED_EVIDENCE_INERTIA",
@@ -2285,6 +2408,8 @@ def verify_ticker(
         check_prob_skew_guard(config),
         check_exit_pe_anchor_drift(config),
         check_exit_pe_below_p25(config),
+        check_exit_pe_range(config),
+        check_exit_pe_range(config, annual=True),
         check_terminal_peg_consistency(config),
         check_rev_horizon_inversion(config),
         check_base_under_guide(config),
