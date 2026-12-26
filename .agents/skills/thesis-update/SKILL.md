@@ -33,6 +33,24 @@ context: `docs/fermat-pascal-kelly-system.md`, `docs/research/compounding-resear
   (especially with negative trailing GAAP EPS), set
   `model.preferences.overrides.eps` from a sourced calculation rather than
   substituting vendor `market.forwardEps`.
+- For a normalized EPS bridge, record each reviewed item under
+  `model.preferences.eps_adjustments[]` with a stable `id`, `item`, `period`,
+  `direction` (add or subtract), per-share `amount`, `as_of` and `adjust`.
+  Mark sourced facts `fact_status: complete` with `source_kind` (reported
+  or derived), a primary HTTPS deep link in `source_ref`, a verbatim `quote`
+  and the `formula` for derived amounts. Use `adjust: false` for items
+  deliberately retained and for unresolved facts (`fact_status: gap`).
+  Reconcile to market EPS and revisit the entries after each filing.
+- Use sibling `accounting_notes[]` for changes in comparability. Record
+  `id`, `item`, `period` and `source_ref`. For `kind: basis_change` include the
+  verbatim `quote` and inclusive ISO dates `comparable_from` and
+  `comparable_to`. For `kind: not_disclosed` cite the document searched
+  and leave the window absent. Keep missing amounts out of the arithmetic.
+- Record issuer-confirmed dates in top-level `disclosures[]`. Use
+  `type` (`earnings_release`, `10-Q`, `20-F`, `10-K`, `call` or `AGM`),
+  ISO `date`, IANA `timezone` and a primary HTTPS `source_url`. Keep
+  unknown dates, timezones and sources null. Never copy a vendor estimate
+  from `market.nextEarningsDate` into the official schedule.
 - **Primary-source anchor:** verify empirical SEC claims via the confirm pass
   (confidence ≥ 0.60 with primary text spans) before promoting them.
 - **Public primary sources only:** Git-tracked research dossiers,

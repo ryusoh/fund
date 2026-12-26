@@ -20,6 +20,8 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis import burn_in
@@ -47,6 +49,7 @@ from scripts.analysis.provenance import (
 )
 from scripts.analysis.research_challenge import live_value
 from scripts.analysis.scenario_checkpoints import fiscal_ends
+from scripts.utils import strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -117,8 +120,8 @@ def _load_json_dict(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        data = strict_json.loads(path.read_text(encoding="utf-8"))
+    except OSError:
         return None
     return data if isinstance(data, dict) else None
 
@@ -188,7 +191,7 @@ def parse_evidence_jsonl(raw: str) -> tuple[list[dict[str, Any]], list[str]]:
         if not stripped:
             continue
         try:
-            obj = json.loads(stripped)
+            obj = strict_json.loads(stripped)
         except json.JSONDecodeError as exc:
             errors.append(f"evidence line {idx}: invalid JSON ({exc})")
             continue
@@ -207,10 +210,7 @@ def _load_git_json(
     raw = load_git_file(rel_path, base_ref, repo_root=repo_root)
     if raw is None:
         return None
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError:
-        return None
+    parsed = strict_json.loads(raw)
     return parsed if isinstance(parsed, dict) else None
 
 
@@ -2051,7 +2051,7 @@ def check_checker_verdict_recorded(
     cutoff = datetime.datetime.now(datetime.timezone.utc).date() - datetime.timedelta(days=1)
     for raw in verdict_log.read_text(encoding="utf-8").splitlines():
         try:
-            obj = json.loads(raw)
+            obj = strict_json.loads(raw)
         except json.JSONDecodeError:
             continue
         if (
@@ -2128,14 +2128,130 @@ def check_override_eps_staleness(
     )
 
 
+def _has_text(row: dict[str, Any], *keys: str) -> bool:
+    return all(isinstance(row.get(k), str) and row[k].strip() for k in keys)
+
+
+def _primary_link(ref: Any) -> bool:
+    if not isinstance(ref, str) or not re.fullmatch(r"https://[^/\s]+/\S+", ref):
+        return False
+    try:
+        source = urlsplit(ref)
+        return bool(
+            source.hostname
+            and source.username is None
+            and source.path.strip("/")
+            and not find_social_source_url(ref)
+        )
+    except ValueError:
+        return False
+
+
+DISCLOSURE_TYPES = ("earnings_release", "10-Q", "20-F", "10-K", "call", "AGM")
+
+
+def valid_disclosure(entry: Any) -> bool:
+    """A dated disclosure requires its own primary document. Unknown dates stay null."""
+    if not isinstance(entry, dict) or set(entry) != {"date", "type", "timezone", "source_url"}:
+        return False
+    if entry["type"] not in DISCLOSURE_TYPES:
+        return False
+    day, zone, url = entry["date"], entry["timezone"], entry["source_url"]
+    if day is not None and (
+        not isinstance(day, str) or not ISO_DATE_RE.fullmatch(day) or not _parse_iso_day(day)
+    ):
+        return False
+    if (day is not None or url is not None) and not _primary_link(url):
+        return False
+    if zone is not None:
+        if not isinstance(zone, str):
+            return False
+        try:
+            ZoneInfo(zone)
+        except (ValueError, ZoneInfoNotFoundError):
+            return False
+    return True
+
+
+def check_disclosures(config: dict[str, Any]) -> dict[str, Any]:
+    rows = config.get("disclosures", [])
+    if not isinstance(rows, list) or not all(valid_disclosure(row) for row in rows):
+        return _make_check(
+            "DISCLOSURES", "FAIL", "HARD", "invalid disclosure date, type, source or timezone"
+        )
+    return _make_check(
+        "DISCLOSURES", "PASS" if rows else "SKIP", "HARD", f"{len(rows)} disclosure entries"
+    )
+
+
+def _valid_adjustment(row: dict[str, Any]) -> bool:
+    if not _has_text(row, "id", "item", "period") or not isinstance(row.get("adjust"), bool):
+        return False
+    if row.get("direction") not in ("add", "subtract"):
+        return False
+    if row.get("fact_status") == "gap":
+        return not row["adjust"]
+    kind = row.get("source_kind")
+    return (
+        row.get("fact_status") == "complete"
+        and kind in ("reported", "derived")
+        and (kind != "derived" or _has_text(row, "formula"))
+        and _has_text(row, "quote")
+        and _primary_link(row.get("source_ref"))
+    )
+
+
+def _valid_note(row: Any) -> bool:
+    if not isinstance(row, dict) or not _has_text(row, "id", "item", "period"):
+        return False
+    if not _primary_link(row.get("source_ref")):
+        return False
+    if row.get("kind") == "not_disclosed":
+        return "comparable_from" not in row and "comparable_to" not in row
+    if row.get("kind") != "basis_change" or not _has_text(row, "quote"):
+        return False
+    dates = [row.get(k) for k in ("comparable_from", "comparable_to")]
+    return all(
+        isinstance(d, str) and ISO_DATE_RE.fullmatch(d) and _parse_iso_day(d) for d in dates
+    ) and str(dates[0]) <= str(dates[1])
+
+
+def check_accounting_notes(config: dict[str, Any]) -> dict[str, Any]:
+    """Check comparability windows independently of any EPS override."""
+    prefs = _as_dict(_as_dict(config.get("model")).get("preferences"))
+    rows = prefs.get("accounting_notes", [])
+    gate = "ACCOUNTING_NOTES"
+    if not isinstance(rows, list):
+        return _make_check(gate, "FAIL", "HARD", "accounting_notes must be an array")
+    seen: set[str] = set()
+    gaps: list[str] = []
+    for idx, row in enumerate(rows):
+        if not _valid_note(row) or row["id"] in seen:
+            return _make_check(
+                gate, "FAIL", "HARD", f"invalid or duplicate accounting_notes[{idx}]"
+            )
+        seen.add(row["id"])
+        if row["kind"] == "not_disclosed":
+            gaps.append(row["id"])
+    if gaps:
+        return _make_check(gate, "WARN", "WARN", "not_disclosed: " + ", ".join(gaps))
+    return _make_check(gate, "PASS" if rows else "SKIP", "HARD", f"{len(rows)} accounting notes")
+
+
 def check_eps_adjustments(
     config: dict[str, Any], *, max_age_days: int = 120
 ) -> list[dict[str, Any]]:
     """Reconcile model.preferences.eps_adjustments[] against overrides.eps and check staleness."""
     model = _as_dict(config.get("model"))
     prefs = _as_dict(model.get("preferences"))
-    raw_adj = prefs.get("eps_adjustments")
-    if not isinstance(raw_adj, list) or not raw_adj:
+    raw_adj = prefs.get("eps_adjustments", [])
+    if not isinstance(raw_adj, list):
+        return [
+            _make_check(
+                "EPS_ADJUSTMENTS_RECONCILIATION", "FAIL", "HARD", "eps_adjustments must be an array"
+            )
+        ]
+    if not raw_adj:
         return [
             _make_check(
                 "EPS_ADJUSTMENTS_RECONCILIATION",
@@ -2189,7 +2305,9 @@ def check_eps_adjustments(
         adjust = raw_entry.get("adjust")
         direction = raw_entry.get("direction")
         amount = _finite_float(raw_entry.get("amount"))
-        if adjust is True:
+        if not _valid_adjustment(raw_entry):
+            invalid_items.append(f"{adj_id} (check status, source, quote and formula)")
+        elif adjust is True:
             active_count += 1
             if direction not in {"add", "subtract"} or amount is None or amount < 0:
                 invalid_items.append(adj_id)
@@ -2209,7 +2327,7 @@ def check_eps_adjustments(
             part
             for part in (
                 f"duplicate ids: {', '.join(dup_ids)}" if dup_ids else "",
-                f"invalid active adjustments: {', '.join(invalid_items)}" if invalid_items else "",
+                f"invalid adjustments: {', '.join(invalid_items)}" if invalid_items else "",
             )
             if part
         )
@@ -2343,6 +2461,7 @@ def verify_ticker(
             analysis_dir,
             fund_file=root_data_dir / "fund_data.json",
             holdings_file=root_data_dir / "holdings_details.json",
+            strict=True,
         )
         config = configs.get(sym)
 
@@ -2440,6 +2559,8 @@ def verify_ticker(
         check_bear_floor_optimism(config),
         check_override_eps_staleness(config),
         *check_eps_adjustments(config),
+        check_accounting_notes(config),
+        check_disclosures(config),
         check_scenario_edit_shock(
             config, baseline_config=base_cfg, rolling_baseline_config=rolling_base_cfg
         ),
@@ -2512,6 +2633,7 @@ def verify_universe(
         analysis_dir,
         fund_file=root_data_dir / "fund_data.json",
         holdings_file=root_data_dir / "holdings_details.json",
+        strict=True,
     )
     symbols = [ticker.upper()] if ticker else sorted(configs)
     ticker_reports = [
@@ -2660,7 +2782,7 @@ def list_checker_lessons(
         if not stripped:
             continue
         try:
-            obj = json.loads(stripped)
+            obj = strict_json.loads(stripped)
         except json.JSONDecodeError:
             continue
         if not isinstance(obj, dict):
@@ -2700,7 +2822,7 @@ def compute_verdict_stats(
             if not stripped:
                 continue
             try:
-                obj = json.loads(stripped)
+                obj = strict_json.loads(stripped)
             except json.JSONDecodeError:
                 continue
             if not isinstance(obj, dict):
@@ -2880,7 +3002,7 @@ def _handle_check(args: argparse.Namespace) -> int:
         try:
             if not args.ticker or not args.json:
                 raise ValueError("private verification requires --ticker and --json")
-            config = json.loads((args.data_dir / f"{args.ticker}.json").read_text())
+            config = strict_json.loads((args.data_dir / f"{args.ticker}.json").read_text())
             if report.get("mode") == "static":
                 raise ValueError("private review requires a git baseline")
             check = verify(

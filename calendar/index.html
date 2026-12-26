@@ -150,6 +150,15 @@
                 </button>
             </div>
         </main>
+        <button id="open-disclosures" type="button" aria-haspopup="dialog">Disclosures</button>
+        <dialog id="disclosures" aria-labelledby="disclosure-title">
+            <form method="dialog">
+                <h2 id="disclosure-title">Disclosure calendar</h2>
+                <button type="submit">Close</button>
+            </form>
+            <p role="status"></p>
+            <ol></ol>
+        </dialog>
 
         <footer>
             <a
@@ -167,6 +176,7 @@
         <!-- Main script for the calendar page -->
         <script src="../js/ambient/config.js"></script>
         <script type="module" src="../js/pages/calendar/index.js"></script>
+        <script type="module" src="../js/pages/calendar/disclosures.js"></script>
         <script defer src="../js/ui/nav_current_page.js"></script>
         <script defer src="../js/ui/nav_prefetch.js"></script>
         <script type="module" src="../js/ui/magnetic_nav.js"></script>

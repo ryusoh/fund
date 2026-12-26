@@ -11,6 +11,7 @@ from typing import Any
 import jsonschema  # type: ignore[import-untyped]
 
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
+from scripts.utils import strict_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SCHEMAS_DIR = REPO_ROOT / "schemas"
@@ -86,8 +87,8 @@ def resolve_schema_targets(
 
 def validate_file(schema_path: Path, data_path: Path) -> list[str]:
     """Validate one JSON file against a JSON Schema. Return formatted error strings."""
-    schema: dict[str, Any] = json.loads(schema_path.read_text(encoding="utf-8"))
-    payload: Any = json.loads(data_path.read_text(encoding="utf-8"))
+    schema: dict[str, Any] = strict_json.loads(schema_path.read_text(encoding="utf-8"))
+    payload: Any = strict_json.loads(data_path.read_text(encoding="utf-8"))
 
     validator = jsonschema.Draft202012Validator(schema)
     errors: list[str] = []

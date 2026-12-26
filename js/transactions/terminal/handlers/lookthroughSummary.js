@@ -5,6 +5,9 @@ const HOLDINGS_DETAILS_URL = '../data/holdings_details.json';
 const ANALYSIS_INDEX_URL = '../data/analysis/index.json';
 
 function finiteOrNull(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) {
+        return null;
+    }
     const num = Number(value);
     return value !== null && value !== undefined && Number.isFinite(num) ? num : null;
 }
@@ -35,19 +38,100 @@ function fmtOwnPct(fraction) {
     return `${bps.toFixed(2)}bp`;
 }
 
+const flows = ['revenue', 'operatingIncome', 'netIncome', 'operatingCashFlow', 'freeCashFlow'];
+
+function reportedResults(symbol, shares, market, info) {
+    const report = market.lookthrough;
+    const category = String(info.assetType ?? market.quoteType ?? '').toUpperCase();
+    const excluded = symbol === 'VT' || ['ETF', 'PRE-IPO', 'PRE_IPO'].includes(category);
+    const eligible =
+        !excluded &&
+        market.currency === 'USD' &&
+        report?.currency === 'USD' &&
+        Number.isFinite(report.dilutedShares) &&
+        report.dilutedShares >= shares;
+    const fraction = eligible ? shares / report.dilutedShares : null;
+    const results = flows.map((key) => {
+        const value = report?.[key];
+        return [key, fraction !== null && Number.isFinite(value) ? fraction * value : null];
+    });
+    return {
+        fraction,
+        periodEnd: eligible ? report.periodEnd : null,
+        ...Object.fromEntries(results),
+    };
+}
+
+function reportedTable(rows) {
+    const total = (key) => {
+        const covered = rows.filter((row) => row.reported[key] !== null);
+        return covered.length
+            ? fmtUsd(covered.reduce((sum, row) => sum + row.reported[key], 0))
+            : 'n/a';
+    };
+    const coverage = (key) => rows.filter((row) => row.reported[key] !== null).length;
+    const body = rows
+        .filter((row) => row.reported.fraction !== null)
+        .map((row) => [
+            row.symbol,
+            row.reported.periodEnd,
+            fmtOwnPct(row.reported.fraction),
+            ...flows.map((key) => fmtUsd(row.reported[key])),
+        ]);
+    const missing = rows.filter((row) => row.reported.fraction === null).map((row) => row.symbol);
+    const lines = [];
+    if (body.length) {
+        body.push(['TOTAL', '-', '-', ...flows.map(total)]);
+        body.push(['COVERED', '-', '-', ...flows.map((key) => `${coverage(key)}/${rows.length}`)]);
+        lines.push(
+            renderAsciiTable({
+                title: 'REPORTED LTM · USD · HELD SHARES / REPORTED DILUTED SHARES',
+                headers: [
+                    'Ticker',
+                    'Period end',
+                    'Own (bp)',
+                    'Revenue',
+                    'Op profit',
+                    'Net income',
+                    'OCF',
+                    'FCF',
+                ],
+                rows: body,
+                alignments: ['left', 'left', ...Array(6).fill('right')],
+                compact: true,
+            })
+        );
+    } else {
+        lines.push('Reported LTM (USD) unavailable for all holdings.');
+    }
+    lines.push(
+        'Reported totals exclude ETFs and pre-IPO holdings. Coverage counts holdings per metric.'
+    );
+    if (missing.length) {
+        lines.push(`No eligible XBRL report: ${missing.join(', ')}`);
+    }
+    return lines;
+}
+
+function usdInputs(config) {
+    const market = config?.market || {};
+    if (market.currency && market.currency !== 'USD') {
+        return { market: {}, overrides: {} };
+    }
+    return { market, overrides: config?.model?.preferences?.overrides || {} };
+}
+
 function buildHoldingLookthroughRow(rawSym, info, tickerConfigs) {
     const symbol = String(rawSym).toUpperCase();
     const shares = finiteOrNull(info?.shares);
     if (shares === null || shares <= 0) {
         return null;
     }
-    const cfg = tickerConfigs?.[symbol] || {};
-    const market = cfg.market || {};
-    const overrides = cfg.model?.preferences?.overrides || {};
+    const { market, overrides } = usdInputs(tickerConfigs?.[symbol]);
 
     const price = finiteOrNull(market.price);
     const marketCap = finiteOrNull(market.marketCap);
-    const mv = price !== null ? shares * price : null;
+    const mv = price !== null && price > 0 ? shares * price : null;
     const ownershipFrac =
         mv !== null && marketCap !== null && marketCap > 0 ? mv / marketCap : null;
 
@@ -61,6 +145,7 @@ function buildHoldingLookthroughRow(rawSym, info, tickerConfigs) {
         shares,
         mv,
         ownershipFrac,
+        reported: reportedResults(symbol, shares, market, info),
         ltmEarnings: effEps !== null ? shares * effEps : null,
         fwdEarnings: fwdEps !== null ? shares * fwdEps : null,
         ebitda: ownershipFrac !== null && ebitdaTotal !== null ? ownershipFrac * ebitdaTotal : null,
@@ -87,7 +172,8 @@ export function formatLookthroughSummaryText(holdingsDetails, tickerConfigs) {
 
     let totalMv = 0;
     const totals = { ltmEarnings: 0, fwdEarnings: 0, ebitda: 0, fcf: 0 };
-    const coveredMv = { ltmEarnings: 0, fwdEarnings: 0, ebitda: 0, fcf: 0 };
+    const coveredMv = { ...totals };
+    const coveredAmounts = { ...totals };
     const missingByMetric = { ltmEarnings: [], fwdEarnings: [], ebitda: [], fcf: [] };
 
     for (const r of rows) {
@@ -99,6 +185,7 @@ export function formatLookthroughSummaryText(holdingsDetails, tickerConfigs) {
                 totals[key] += r[key];
                 if (r.mv !== null) {
                     coveredMv[key] += r.mv;
+                    coveredAmounts[key] += r[key];
                 }
             } else {
                 missingByMetric[key].push(r.symbol);
@@ -120,16 +207,16 @@ export function formatLookthroughSummaryText(holdingsDetails, tickerConfigs) {
         totalMv > 0 ? `${((coveredMv[key] / totalMv) * 100).toFixed(0)}%` : '0%';
     tableRows.push([
         'TOTAL',
-        fmtUsd(totalMv),
+        fmtUsd(totalMv || null),
         '-',
-        fmtUsd(totals.ltmEarnings),
-        fmtUsd(totals.fwdEarnings),
-        fmtUsd(totals.ebitda),
-        fmtUsd(totals.fcf),
+        fmtUsd(rows.some((r) => r.ltmEarnings !== null) ? totals.ltmEarnings : null),
+        fmtUsd(rows.some((r) => r.fwdEarnings !== null) ? totals.fwdEarnings : null),
+        fmtUsd(rows.some((r) => r.ebitda !== null) ? totals.ebitda : null),
+        fmtUsd(rows.some((r) => r.fcf !== null) ? totals.fcf : null),
     ]);
 
     const table = renderAsciiTable({
-        title: 'LOOK-THROUGH HOLDING COMPANY (USD)',
+        title: 'LOOK-THROUGH HOLDING COMPANY (USD) · MARKET AND MODEL ESTIMATES',
         headers: ['Ticker', 'MV', 'Own (bp)', 'LTM Earn', 'Fwd Earn', 'EBITDA', 'FCF'],
         rows: tableRows,
         alignments: ['left', 'right', 'right', 'right', 'right', 'right', 'right'],
@@ -137,10 +224,10 @@ export function formatLookthroughSummaryText(holdingsDetails, tickerConfigs) {
 
     const earnYield =
         coveredMv.ltmEarnings > 0
-            ? `${((totals.ltmEarnings / coveredMv.ltmEarnings) * 100).toFixed(2)}%`
+            ? `${((coveredAmounts.ltmEarnings / coveredMv.ltmEarnings) * 100).toFixed(2)}%`
             : 'n/a';
     const fcfYield =
-        coveredMv.fcf > 0 ? `${((totals.fcf / coveredMv.fcf) * 100).toFixed(2)}%` : 'n/a';
+        coveredMv.fcf > 0 ? `${((coveredAmounts.fcf / coveredMv.fcf) * 100).toFixed(2)}%` : 'n/a';
 
     const lines = [
         table,
@@ -153,6 +240,7 @@ export function formatLookthroughSummaryText(holdingsDetails, tickerConfigs) {
     if (missingByMetric.ebitda.length > 0) {
         lines.push(`Missing EBITDA: ${missingByMetric.ebitda.join(', ')}`);
     }
+    lines.push('', ...reportedTable(rows));
     return `\n${lines.join('\n')}\n`;
 }
 

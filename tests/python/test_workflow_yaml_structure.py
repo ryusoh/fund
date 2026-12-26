@@ -95,3 +95,13 @@ def test_analysis_sync_pushes_to_checkout_remote() -> None:
     push = "git push origin HEAD:main"
     assert push in script
     assert script.index("risk_alerts --check-inputs") < script.index(push)
+
+
+def test_analysis_validates_inputs_before_any_rewrite_and_after_sync() -> None:
+    steps = _load(WORKFLOWS_DIR / "analysis-sync.yml")["jobs"]["sync"]["steps"]
+    script = next(
+        step["run"] for step in steps if "scripts.analysis.sync_configs" in step.get("run", "")
+    )
+    validation = "python -m scripts.agents.validate_data_schemas"
+    assert script.index(validation) < script.index("scripts.analysis.event_scanner")
+    assert script.index("scripts.analysis.sync_configs") < script.rindex(validation)

@@ -13,6 +13,7 @@ Pillow>=13.0.0
 # Vendored SEC filings toolkit (scripts/vendor/filings)
 httpx
 beautifulsoup4
+pypdf>=7.4.2
 edgartools>=6.7.0
 # TWRR chart generation (scripts/twrr/step07_plot_twrr.py)
 plotly>=7.2.0,<8

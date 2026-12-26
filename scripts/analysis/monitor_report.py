@@ -23,7 +23,7 @@ from scripts.analysis.belief_gap import (
 from scripts.analysis.calibration_report import compute_brier_summary
 from scripts.analysis.parameter_proposals import propose_ticker_parameters
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
-from scripts.analysis.verify_thesis import check_thesis_md_scenario_parity
+from scripts.analysis.verify_thesis import check_thesis_md_scenario_parity, valid_disclosure
 
 DEFAULT_FRESHNESS_SLAS: dict[str, int] = {
     "TWRR": 5,
@@ -456,7 +456,7 @@ def build_catalyst_calendar(
                     "daysUntil": days_until,
                     "ticker": sym,
                     "kind": "Earnings",
-                    "detail": f"nextEarningsDate ({days_until}d)",
+                    "detail": f"Vendor estimate · nextEarningsDate ({days_until}d)",
                 }
             )
         elif kind == "review-date" and 0 <= days_until <= window_days:
@@ -473,6 +473,21 @@ def build_catalyst_calendar(
     for sym, cfg in sorted(configs.items()):
         if not isinstance(cfg, dict):
             continue
+        disclosures = cfg.get("disclosures")
+        for event in disclosures if isinstance(disclosures, list) else []:
+            if not valid_disclosure(event) or event["date"] is None:
+                continue
+            days = (datetime.date.fromisoformat(event["date"]) - as_of).days
+            if 0 <= days <= window_days:
+                items.append(
+                    {
+                        "date": event["date"],
+                        "daysUntil": days,
+                        "ticker": sym,
+                        "kind": event["type"],
+                        "detail": f"Confirmed · {event['timezone'] or 'timezone unknown'} ({days}d)",
+                    }
+                )
         market = cfg.get("market") if isinstance(cfg.get("market"), dict) else {}
         dt = _parse_iso_date(market.get("nextEarningsDate")) if isinstance(market, dict) else None
         if dt is None or (sym, dt.isoformat()) in seen_earnings:
@@ -485,7 +500,7 @@ def build_catalyst_calendar(
                     "daysUntil": days_until,
                     "ticker": sym,
                     "kind": "Earnings",
-                    "detail": f"nextEarningsDate ({days_until}d)",
+                    "detail": f"Vendor estimate · nextEarningsDate ({days_until}d)",
                 }
             )
 

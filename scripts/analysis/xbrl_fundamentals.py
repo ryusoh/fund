@@ -18,9 +18,9 @@ import math
 import os
 import statistics
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.filings.contracts.env_keys import SEC_USER_AGENT_ENV
@@ -804,6 +804,163 @@ def _usable_ads_eps(facts: dict[str, Any], points: list[dict[str, Any]]) -> bool
     return True
 
 
+class _Period(NamedTuple):
+    start: date
+    end: date
+    filed: date
+    accession: str
+    form: str
+
+
+_FLOW_CONCEPTS = {
+    "revenue": REVENUE_CONCEPTS,
+    "operatingIncome": ("OperatingIncomeLoss",),
+    "netIncome": NET_INCOME_CONCEPTS,
+    "operatingCashFlow": OCF_CONCEPTS,
+    "capex": CAPEX_CONCEPTS,
+}
+_Cells = dict[_Period, dict[str, set[float | None]]]
+
+
+def _statement_period(fact: dict[str, Any], through: date) -> _Period | None:
+    form, accn = fact.get("form"), fact.get("accn")
+    if (
+        not isinstance(form, str)
+        or form not in QUARTERLY_FORMS
+        or not isinstance(accn, str)
+        or not accn
+    ):
+        return None
+    start, end, filed = (_parse_iso_day(fact.get(k)) for k in ("start", "end", "filed"))
+    if not (start and end and filed and start < end <= filed <= through):
+        return None
+    days = (end - start).days + 1
+    if form in ANNUAL_FORMS:
+        if not 350 <= days <= 380:
+            return None
+    elif not any(abs(days - 91 * q) <= 10 for q in (1, 2, 3)):
+        return None
+    return _Period(start, end, filed, accn, form)
+
+
+def _statement_cells(companyfacts: dict[str, Any], through: date) -> _Cells:
+    """Keep conflicting values visible and never join different filing accessions."""
+    gaap = (companyfacts.get("facts") or {}).get("us-gaap") or {}
+    cells: _Cells = {}
+    concepts = [c for group in _FLOW_CONCEPTS.values() for c in group]
+    for concept in (*concepts, *SHARES_CONCEPTS):
+        units = ("shares",) if concept in SHARES_CONCEPTS else ("USD", "CNY")
+        for unit in units:
+            key = concept if unit != "CNY" else "CNY:" + concept
+            for fact in _concept_unit_entries(gaap, concept, (unit,)):
+                period = _statement_period(fact, through)
+                if period:
+                    cells.setdefault(period, {}).setdefault(key, set()).add(
+                        _to_finite(fact.get("val"))
+                    )
+    return cells
+
+
+def _lookthrough_periods(cells: _Cells, through: date) -> list[_Period]:
+    """Use the latest FY or bridge FY and consecutive YTDs from one 10-Q."""
+    if not cells:
+        return []
+    latest = max(p.end for p in cells)
+    candidates = [p for p in cells if p.end == latest]
+    if len({p.accession for p in candidates}) != 1:
+        return []
+    current = min(candidates, key=lambda p: p.start)
+    if (through - current.filed).days > (400 if current.form == "20-F" else 135):
+        return []
+    if (current.filed - current.end).days > 180:
+        return []
+    if current.form in ANNUAL_FORMS:
+        return [current]
+    annuals = [
+        p
+        for p in cells
+        if p.form == "10-K" and (current.start - p.end).days == 1 and p.filed < current.filed
+    ]
+    if len(annuals) != 1:
+        return []
+    annual = annuals[0]
+    prior = [
+        p
+        for p in cells
+        if p.start == annual.start
+        and p.accession == current.accession
+        and p.filed == current.filed
+        and p.form == "10-Q"
+        and abs((current.end - p.end).days - 365) <= 8
+    ]
+    return [current, annual, prior[0]] if len(prior) == 1 else []
+
+
+def _lookthrough_flow(
+    cells: _Cells, periods: list[_Period], concepts: tuple[str, ...]
+) -> float | None:
+    """A flow needs the same USD concept on all legs, with one value per leg."""
+    concept = next((c for c in concepts if all(c in cells[p] for p in periods)), None)
+    if not concept:
+        return None
+    amounts: list[float] = []
+    for period in periods:
+        values = cells[period][concept]
+        usd = next(iter(values)) if len(values) == 1 else None
+        if usd is None:
+            return None
+        # A repeated local amount or a reversed sign is not a reliable USD translation.
+        local = cells[period].get("CNY:" + concept, set())
+        if any(v and (v == usd or v * usd <= 0) for v in local):
+            return None
+        amounts.append(abs(usd) if concepts == CAPEX_CONCEPTS else usd)
+    return _to_finite(amounts[0] if len(amounts) == 1 else amounts[0] + amounts[1] - amounts[2])
+
+
+def extract_lookthrough(
+    companyfacts: dict[str, Any],
+    *,
+    symbol: str,
+    through: date,
+    split_events: list[tuple[date, float]],
+) -> dict[str, Any] | None:
+    """LTM flows and the latest reported YTD/FY diluted count on the traded basis."""
+    cells = _statement_cells(companyfacts, through)
+    periods = _lookthrough_periods(cells, through)
+    if not periods:
+        return None
+    current = periods[0]
+    if (current.form == "20-F") != (symbol in ADS_RATIOS):
+        return None
+    shares = cells[current].get(SHARES_CONCEPTS[0], set())
+    reported = next(iter(shares)) if len(shares) == 1 else None
+    if reported is None or reported <= 0:
+        return None
+    diluted = _traded_shares(
+        {"val": reported, "form": current.form, "_latestFiled": current.filed.isoformat()},
+        symbol,
+        [(d, m) for d, m in split_events if d <= through],
+    )
+    flows = {
+        key: _lookthrough_flow(cells, periods, concepts) for key, concepts in _FLOW_CONCEPTS.items()
+    }
+    capex, ocf = flows.pop("capex"), flows["operatingCashFlow"]
+    if not any(v is not None for v in flows.values()) or not math.isfinite(diluted) or diluted <= 0:
+        return None
+    flows["freeCashFlow"] = (
+        _to_finite(ocf - capex) if ocf is not None and capex is not None and capex >= 0 else None
+    )
+    start = current.start if len(periods) == 1 else periods[-1].end + timedelta(days=1)
+    return {
+        "currency": "USD",
+        "periodStart": start.isoformat(),
+        "periodEnd": current.end.isoformat(),
+        "filed": current.filed.isoformat(),
+        "dilutedShares": diluted,
+        **flows,
+    }
+
+
 def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> dict[str, Any] | None:
     """Fail-open SEC EDGAR XBRL fundamentals bundle for one ticker."""
     sym = ticker.strip().upper()
@@ -826,6 +983,10 @@ def fetch_xbrl_fundamentals(ticker: str, *, workspace: Path | None = None) -> di
         logging.warning("No reliable USD earnings per ADS for %s.", sym)
         pit_eps = []
     annuals = extract_annual_fundamentals(companyfacts, symbol=sym, split_events=splits)
+    if sym not in ADS_RATIOS or pit_eps:
+        annuals["lookthrough"] = extract_lookthrough(
+            companyfacts, symbol=sym, through=date.today(), split_events=splits
+        )
     from scripts.analysis.valuation_drivers import statements
 
     annuals["firstFilings"] = (

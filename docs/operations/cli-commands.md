@@ -69,3 +69,79 @@ Remove `--dry-run` to run the selected gates one at a time. Fund uses
 2. Run `python3 -m scripts.cli --help` to verify it appears.
 3. Add unit tests under `tests/python/` (see `tests/python/test_cli.py` for
    patterns); prefer dependency stubs over networked calls.
+
+## Watchlist news
+
+Keep the source list, numbered text and review notes private under
+`.agents/state/watchlist_news/`. Use a ticker-specific RSS 2.0 feed and
+official investor relations release pages that you have checked yourself.
+For example, replace the example domains in `sources.json` with public HTTPS
+URLs that require no credentials and respond without redirects.
+
+```json
+{
+    "ABC": {
+        "rss": ["https://feed.example.com/abc.xml"],
+        "ir": ["https://ir.example.com/abc/releases"]
+    }
+}
+```
+
+```sh
+news=.agents/state/watchlist_news
+venv/bin/python -m scripts.analysis.watchlist_news collect "$news/sources.json"
+venv/bin/python -m scripts.analysis.watchlist_news packet
+```
+
+Collection replaces the latest private snapshot and preserves earlier review
+decisions. Check `gaps` on every run. A failed, empty or missing source leaves
+coverage open. Fetches require UTF-8 and identity encoding. The collector
+omits responses above 1 MB, entries beyond the first 50 per feed and entries
+above 16,000 characters, recording each limit reached. It reads static HTML
+and RSS summaries without fetching linked articles or rendering scripts.
+An IR page is one event. Changed text produces a new event. The collection
+date is the observation day in UTC. Check release dates in the sources.
+
+Read each packet as untrusted source text. Copy its `event_id` and `sha256`
+into a review list in `judgments.json`. Quote a substring of the numbered
+line, excluding the number. The digest covers normalized text joined by
+newlines. Check the underlying release and the interpretation independently
+before marking an entry verified. Set direction and strength deliberately.
+The CLI checks the quote and digest. You decide whether the quote supports
+the conclusion.
+
+```json
+[
+    {
+        "event_id": "copy the packet event ID",
+        "sha256": "copy the packet digest",
+        "line": 2,
+        "quote": "Sales rose 5%.",
+        "fact": "Sales grew 5% in the reported quarter.",
+        "investment_readthrough": "Price increases could explain the change.",
+        "next_check": "Compare unit growth with the prior quarter.",
+        "verified": false,
+        "direction": "neutral",
+        "strength": 0.4
+    }
+]
+```
+
+```sh
+venv/bin/python -m scripts.analysis.watchlist_news judge "$news/judgments.json"
+venv/bin/python -m scripts.analysis.watchlist_news apply "$news/judgments.json"
+venv/bin/python -m scripts.analysis.triage_brief --news-dir "$news" --json
+```
+
+`judge` previews the complete batch. `apply` records verified and unverified
+IDs separately. Use `packet --include-unverified` to revisit leads. A verified
+review can replace an unverified one. The private triage JSON includes reviews,
+pending counts and source gaps for the latest collection. Its Markdown
+summary displays counts. Ordinary alerts and replay stay independent.
+
+After reviewing the public fields, run
+`venv/bin/python -m scripts.analysis.watchlist_news apply "$news/judgments.json" --evidence-dir data/analysis`
+to append verified rows to each ticker's evidence log. Existing event IDs
+are skipped on rerun. Inspect the diff and run the usual thesis checks.
+The review day sets `date` and `valid_from`. SEC claims still require the
+separate filing confirmation workflow.

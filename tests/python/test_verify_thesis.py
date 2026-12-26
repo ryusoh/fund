@@ -674,7 +674,8 @@ def test_git_diff_baseline_resolution_and_edge_branches(
 
     bad_file = tmp_path / "bad.json"
     bad_file.write_text("{broken", encoding="utf-8")
-    assert verify_thesis._load_json_dict(bad_file) is None
+    with pytest.raises(json.JSONDecodeError):
+        verify_thesis._load_json_dict(bad_file)
     assert verify_thesis._load_json_dict(tmp_path / "none.json") is None
     assert verify_thesis.check_scenario_prob_sum({"scenarios": ["not-a-dict"]})["status"] == "FAIL"
 
@@ -1093,6 +1094,9 @@ def test_eps_adjustments_reconciliation_and_carry_forward() -> None:
             "amount": 1.0,
             "adjust": True,
             "fact_status": "complete",
+            "source_kind": "reported",
+            "source_ref": "https://example.org/report#eps",
+            "quote": "SBC was $1 and the equity gain was $0.25 per share.",
             "as_of": "2026-12-01",
         },
         {
@@ -1103,6 +1107,9 @@ def test_eps_adjustments_reconciliation_and_carry_forward() -> None:
             "amount": 0.25,
             "adjust": True,
             "fact_status": "complete",
+            "source_kind": "reported",
+            "source_ref": "https://example.org/report#eps",
+            "quote": "SBC was $1 and the equity gain was $0.25 per share.",
             "as_of": "2026-12-01",
         },
     ]
@@ -1885,3 +1892,75 @@ def test_evidence_inertia_checks_signed_effect_of_two_stage_edits(direction, sig
     assert "weightedExits" in check()["requests"] and check()["status"] == "WARN"
     row["direction"] = "neutral"
     assert "weightedExits" not in check()["requests"] and check()["status"] == "WARN"
+
+
+def test_accounting_note_windows_and_gaps() -> None:
+    cfg = _base_config()
+    prefs = cfg["model"]["preferences"]
+    check = verify_thesis.check_accounting_notes
+    assert check(cfg)["status"] == "SKIP"
+    note = dict(
+        id="segment", item="segment mix", period="FY26", source_ref="https://example.org/report"
+    )
+    window = dict(
+        **note,
+        kind="basis_change",
+        quote="We recast FY25",
+        comparable_from="2025-01-01",
+        comparable_to="2026-12-31",
+    )
+    prefs["accounting_notes"] = [window]
+    assert check(cfg)["status"] == "PASS"
+    for bad in (
+        None,
+        [None],
+        [window, window],
+        [dict(window, comparable_to="2026-02-30")],
+        [dict(window, comparable_to="2024-01-01")],
+        [dict(window, source_ref="https://example.org/")],
+        [dict(window, kind="not_disclosed")],
+        [dict(window, quote=" ")],
+    ):
+        prefs["accounting_notes"] = bad
+        assert check(cfg)["status"] == "FAIL"
+    prefs["accounting_notes"] = [dict(note, kind="not_disclosed")]
+    assert check(cfg)["status"] == "WARN"
+    assert "segment" in check(cfg)["detail"]
+
+
+def test_adjustment_provenance_required_before_reconciliation() -> None:
+    cfg = _base_config()
+    prefs = cfg["model"]["preferences"]
+    prefs["overrides"] = {"eps": 5.0}
+    entry = dict(
+        id="a",
+        item="cost",
+        period="Q1",
+        adjust=True,
+        direction="add",
+        amount=1.0,
+        source_kind="derived",
+        formula="2 / 2",
+        fact_status="complete",
+        quote="The cost was two dollars.",
+        source_ref="https://example.org/report",
+    )
+    check = verify_thesis.check_eps_adjustments
+    for bad in (
+        False,
+        [dict(entry, source_ref="https://reddit.com/post")],
+        [dict(entry, quote=" ")],
+        [dict(entry, formula=None)],
+        [dict(entry, source_kind="guess")],
+        [dict(entry, fact_status="gap")],
+        [dict(entry, adjust=1)],
+    ):
+        prefs["eps_adjustments"] = bad
+        assert check(cfg)[0]["status"] == "FAIL"
+    prefs["eps_adjustments"] = [entry]
+    assert check(cfg)[0]["status"] == "PASS"
+    prefs["eps_adjustments"] = [dict(entry, fact_status="gap", adjust=False)]
+    prefs["overrides"] = {"eps": 4.0}
+    checks = check(cfg)
+    assert checks[0]["status"] == "PASS"
+    assert "fact_status=gap" in checks[1]["detail"]

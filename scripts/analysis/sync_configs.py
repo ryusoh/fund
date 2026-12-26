@@ -94,6 +94,7 @@ MARKET_EXTRA_KEYS = [
     "fcfConversion",
     "netShareChange3y",
     "fundamentalStability",
+    "lookthrough",
     "historicalMultiples",
     "insiderActivity",
     "consensus",
@@ -1649,14 +1650,14 @@ def build_ticker_history(
     }
 
 
-def _share_unit_mismatch(market: dict[str, Any], bundle: dict[str, Any]) -> bool:
-    """Use the share-count check only to reject inconsistent units, never to infer a ratio."""
-    shares = _to_positive_float(bundle.get("ttmShares"))
+def _share_units_match(market: dict[str, Any], count: Any) -> bool | None:
+    """Return None when the reported share basis cannot be checked against market units."""
+    shares = _to_positive_float(count)
     cap = _to_positive_float(market.get("marketCap"))
     price = _to_positive_float(market.get("price"))
     if shares is None or cap is None or price is None:
-        return False
-    return not 0.67 <= shares * price / cap <= 1.5
+        return None
+    return 0.67 <= shares * price / cap <= 1.5
 
 
 def _apply_xbrl_fundamentals(
@@ -1664,11 +1665,23 @@ def _apply_xbrl_fundamentals(
     prices: list[dict[str, Any]],
     xbrl_bundle: dict[str, Any] | None,
 ) -> bool:
-    """Merge non-None SEC XBRL owner-earnings, stability, and multiple-band fields."""
+    """Publish only current, unit-checked ownership data alongside the valuation inputs."""
+    bundle = xbrl_bundle if isinstance(xbrl_bundle, dict) else {}
+    share_unit_mismatch = _share_units_match(market, bundle.get("ttmShares")) is False
+    report = bundle.get("lookthrough")
+    if (
+        isinstance(report, dict)
+        and report.get("currency") == market.get("currency") == "USD"
+        # Cash flow can lag the latest disclosure, leaving ttmShares on a prior period.
+        and _share_units_match(market, report.get("dilutedShares"))
+    ):
+        changed = market.get("lookthrough") != report
+        market["lookthrough"] = report
+    else:
+        changed = "lookthrough" in market
+        market.pop("lookthrough", None)
     if not isinstance(xbrl_bundle, dict):
-        return False
-    changed = False
-    share_unit_mismatch = _share_unit_mismatch(market, xbrl_bundle)
+        return changed
 
     for key in ("fcfPerShare", "sbcAdjustedFcfPerShare", "fcfConversion", "netShareChange3y"):
         if share_unit_mismatch and key in ("fcfPerShare", "sbcAdjustedFcfPerShare"):
@@ -1974,7 +1987,9 @@ def main() -> None:
         xbrl_eps = None
         if xbrl_bundle is not None:
             xbrl_eps = (
-                [] if _share_unit_mismatch(market, xbrl_bundle) else xbrl_bundle.get("pitEps")
+                []
+                if _share_units_match(market, xbrl_bundle.get("ttmShares")) is False
+                else xbrl_bundle.get("pitEps")
             )
         insider_summary = fetch_insider_activity(symbol)
         if isinstance(insider_summary, dict) and market.get("insiderActivity") != insider_summary:
