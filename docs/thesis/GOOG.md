@@ -2,7 +2,7 @@
 
 - **Ticker / Name**: GOOG – Alphabet Inc.
 - **Date**: 2025-11-15
-- **Last updated**: 2026-12-26 (AI utilization, TPU sales and the cost of funding, §8.2)
+- **Last updated**: 2026-12-26 (corrected cash flows, equity stakes and exit assumptions, §8.2)
 - **Time Horizon**: 5 years
 - **Benchmark (annual)**: 6.5% (approx. long-run equity market return)
 - **Target CAGR (Hurdle)**: 12%
@@ -199,40 +199,40 @@ Use $11.22931 of normalized FY26 earnings. Start with $168.59B EBIT plus $2.60B 
 
 Start from a judgmental 20/60/20 prior. Shift five central points to downside because fixed commitments, concentrated ad earnings and financing needs interact. Shift five more to upside because customers can buy complete systems as well as rent compute. Classify joint success under hosted demand first. The five paths and their valuation tests appear in §8.2. Business survival remains a separate question.
 
-Price each FY31 exit using the remaining operating flows, net cash after reserves and exit shares. Model FY32 and FY33 explicitly. The mature discount rate reaches 8.38%. Long-run growth of 3%, 2.5% and 2% consumes 21.4%, 22.7% and 25% of operating profit after tax at respective incremental returns of 14%, 11% and 8%.
+For each path, value operating cash after FY31, add net cash after reserves and realizable outside stakes, then divide by closing shares. Weight these prices within each state. Fit the exit multiple to the resulting price and pooled FY31 EPS. Growth after FY33 depends on incremental returns through FY33. See the December 26 correction in §8.2 for the annual assumptions and rate sensitivity.
 
 ### 4.2 Bull Case – High utilization and system deliveries
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: 0.15922479
-    - `growth.nearTermCagr`: 0.11956599 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 18.399856
+    - `growth.epsCagr`: 0.15922531
+    - `growth.nearTermCagr`: 0.11955081 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 17.499479
 
-- EPS CAGR rationale (15.922479%) — Billing catches up to construction after FY28. Cloud services reach $498.30B and delivered systems $84B. FY31 revenue of $1,213.41B at 23.15% net margin on 12.812B shares gives $21.93. This requires substantial equity financing.
-- Exit PE rationale (18.399856x) — Cash flows through FY40 contribute $117.90 per share and the residual adds $287.76. Subtract $2.23 for net debt and the operating reserve to obtain $403.43. Once billed utilization plateaus, growth depends on more capital or better yield.
+- EPS CAGR rationale (15.922531%) — Cloud services reach $498.30B and systems $84B. At $1,213.41B sales, 23.15% net margin and 12.813B shares, FY31 EPS reaches $21.93.
+- Exit PE rationale (17.499479x) — Operating flows through FY40 add $111.58 per share, residual value $257.78 and stakes $16.54. Deduct $2.23 for debt net of cash after reserves. The weighted exit is $383.68 before dividends.
 
 ### 4.3 Base Case – Two paths to cash recovery
 
 - JSON mapping:
     - `prob`: 0.50
-    - `growth.epsCagr`: 0.04460020
-    - `growth.nearTermCagr`: 0.05368454 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 15.923798
+    - `growth.epsCagr`: 0.02085262
+    - `growth.nearTermCagr`: 0.00716314 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 14.062855
 
-- EPS CAGR rationale (4.46002%) — The central forecast combines continued investment and spending restraint in a 3 to 2 ratio. Search reaches $362.47B and Cloud $326.50B. FY31 revenue of $878.19B at 20.05% net margin on 12.392B shares gives $14.21 EPS.
-- Exit PE rationale (15.923798x) — Discounted flows contribute $70.48 per share, the residual $155.28 and net cash $0.53. The $226.29 exit reflects slower Cloud growth under restraint and continuing depreciation under expansion.
+- EPS CAGR rationale (2.085262%) — A 3 to 2 mix of continued building and restraint gives FY31 sales of $878.19B, including $362.47B Search, $269.50B Cloud services and $57B systems. At 17.23% net margin on 12.484B shares, EPS reaches $12.12.
+- Exit PE rationale (14.062855x) — Cash flows contribute $76.50 per share, residual value $78.93 and stakes $16.99. Deduct $2.00 for funding and reserves. The weighted exit is $170.42.
 
 ### 4.4 Bear Case – Persistent underutilization
 
 - JSON mapping:
     - `prob`: 0.25
-    - `growth.epsCagr`: -0.14798753
-    - `growth.nearTermCagr`: -0.18742969 (`nearTermYears`: 2)
-    - `valuation.exitPe`: 10.238115
+    - `growth.epsCagr`: -0.18985753
+    - `growth.nearTermCagr`: -0.24532067 (`nearTermYears`: 2)
+    - `valuation.exitPe`: 13.924608
 
-- EPS CAGR rationale (-14.798753%) — Search erosion and idle compute depress EBIT margins to 14.1%. Retrenchment restores cash earlier while sacrificing growth. About $51B of equity is still required. FY31 revenue of $549.21B at 10.52% net margin on 12.602B shares gives $4.59.
-- Exit PE rationale (10.238115x) — Replacement earns less than the cost of capital. Operating flows add $19.47, residual value $32.93 and funding subtracts $5.45 for a $46.95 exit.
+- EPS CAGR rationale (-18.985753%) — Erosion and idle compute leave a 10.66% EBIT margin. FY31 sales of $547.75B at 7.83% net margin on 12.610B shares give $3.40 EPS. Funding requires $52.4B new equity.
+- Exit PE rationale (13.924608x) — Cash flows contribute $24.07 per share, residual value $20.81 and impaired stakes $8.41. Deduct $5.94 for funding and reserves. The exit is $47.35.
 
 ## 5. Quantitative Summary & Model Check
 
@@ -242,7 +242,7 @@ The canonical scenario engine uses diluted earnings, with zero additional diluti
 
 ### 6.1 Position policy
 
-The December 26 stress breaches the single-name loss budget including the two-point tolerance. At the dated reference price in §8.2, an 83.76% loss before dividends limits weight to about 11.94% under the 10% NAV loss budget. This stress ceiling is separate from the 25% hard cap and zero scaled Kelly. Keep the trim decision under review. No trade or change in policy.
+The December 26 stress breaches the single-name loss budget including the two-point tolerance. At the dated reference price in §8.2, an 83.63% loss before dividends limits weight to about 11.96% under the 10% NAV loss budget. This stress ceiling is separate from the 25% hard cap and zero scaled Kelly. Keep the trim decision under review. No trade or change in policy.
 
 - Target weight range:
     - Normal target: 5–10% of portfolio.
@@ -330,7 +330,52 @@ Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
 
 ### 8.2 High-level update entries (reverse chronological)
 
-#### 2026-12-26 – Hosted compute and delivered TPU systems
+#### 2026-12-26 – Corrected cash flows and equity value
+
+**Decision.** At the same $289.20 snapshot, the five-year model gives **$142.97 fair value, −7.50% mean-wealth CAGR and zero full and scaled Kelly**. The hurdle value is $111.15. The downside exit implies an 83.63% price loss. Keep the research and loss-budget holds. The previous private review covered a different model. This correction uses the public assumptions below and reconstructs missing annual inputs. It does not inherit that review.
+
+**What changed.** The comparison starts at the actual merge base, `8ec4b671`. The $173.84 figure in the first draft was an intermediate calculation. It never represented the base branch. All rows use the same price, five years, 25/50/25 weights, 0.30% reinvested yield and 6.5% benchmark. The first three rows isolate the original draft's earnings and multiple changes. The remaining rows isolate this correction. Attribution depends on order.
+
+| Calculation                                                                        |  Fair value |
+| ---------------------------------------------------------------------------------- | ----------: |
+| Main before this PR, 8.05% CAGR and 6.91% scaled Kelly                             |     $310.84 |
+| Original draft earnings at main's 28/22/15× multiples                              |     $242.27 |
+| Original draft at its own exit multiples                                           |     $167.25 |
+| Rebuilt operating and funding paths with the draft's growth and returns, no stakes |     $154.27 |
+| Limit reinvestment to demonstrated returns, still excluding stakes                 |     $132.05 |
+| Add net Anthropic and SpaceX interests at exit                                     | **$142.97** |
+
+**Five paths.** Figures are FY31 USD billions except percentages and per-share values. Issuance is cumulative FY27–31. Return measures the FY26–33 increase in after-tax operating profit divided by FY27–33 net investment. Exit is the FY31 ex-dividend share price. The [annual model](../../scripts/analysis/goog_cash_flows.py) contains each year's inputs. Run `venv/bin/python -m scripts.analysis.goog_cash_flows` to reproduce the scenario parameters. Run `venv/bin/python -m scripts.analysis.belief_gap --ticker GOOG --price 289.20` on this revision to check the dashboard return and Kelly. The prior high-path capacity and system pricing assumptions are retained.
+
+| Path      | Weight | Cloud services | Systems | Paid hours | Capex |    D&A |   ΔWC |    FCF | Issuance |   EPS |  Return |   Exit |
+| --------- | -----: | -------------: | ------: | ---------: | ----: | -----: | ----: | -----: | -------: | ----: | ------: | -----: |
+| Hosted    |    15% |          508.6 |    60.0 |      88.0% |   360 | 193.25 | 13.01 | 173.93 |   150.14 | 21.99 |  13.83% | 388.62 |
+| Systems   |    10% |          482.9 |   120.0 |      88.0% |   360 | 193.25 | 13.61 | 171.42 |   152.09 | 21.83 |  13.35% | 376.27 |
+| Build     |    30% |          292.3 |    60.0 |      61.6% |   255 | 169.15 |  7.70 | 113.32 |   107.44 | 11.92 |   3.51% | 159.40 |
+| Restraint |    20% |          235.3 |    52.5 |      50.9% |   170 | 140.08 |  7.96 | 163.53 |     0.00 | 12.43 |   6.76% | 186.94 |
+| Erosion   |    25% |          160.9 |    28.8 |      42.5% |   125 | 131.27 |  5.16 |  84.00 |    52.40 |  3.40 | −25.30% |  47.35 |
+
+**Why cash changes.** The [Q3 call](https://abc.xyz/investor/events/event-details/2026/2026-Q3-Earnings-Call-2026-Ujou16CTw9/default.aspx) identifies six-year equipment lives, a longer facility life, inventory before shipment and near-term rental expense. Management does not disclose product margins or billed hours. The following estimates test the economics of the prior demand paths.
+
+- Allocate 36% of prior capital spending to hosted AI in both high paths, 28% in Build, 24% in Restraint and 18% in Erosion. Use the same $48B/GW and rental schedule below. Cap paid hours at available capacity times 86%, 87.5%, then 88%. Apply 108%, 100%, 95%, 95% and 80% of the annual yield schedule respectively. For the two central paths, split previously forecast Cloud sales into other services, estimated transfers and residual hosted demand. Freeze that demand before testing price or volume. By FY31 this gives $135B of other services in both and $157.31B and $100.29B of hosted demand. These inputs are conditional on earlier forecasts.
+- At normal loading, service contribution before depreciation rises from 46% to 56% including rentals and awards. For each dollar lost to idle capacity assume $0.20 of avoided variable costs. A price cut at unchanged volume saves nothing. Non-Cloud Services contributes 46–48% in the high paths, 46% centrally and 44% under erosion. In erosion Search loses 4% annually, other Cloud services grow 8%, and cash capex falls from $240B in FY27 to $125B in FY31. These are stress judgments.
+- Charge 72% product cost plus 8% direct expense on systems transferred. Fund 45 days of product sales and 45 net days of forward product cost, holding cost flat after FY33. Add the change to other working capital uses. Sold systems never enter hosted hours, PP&E or depreciation. Cash investment in the group's fleet depreciates starting the next year with half charges at both ends of the six- and twenty-year lives. Build and Restraint both record $53.58B D&A in FY27. The FY31 saving under Restraint becomes $29.07B, down from $40.71B.
+- Start every path with −$9.32B net cash after the November investment and preferred reserve. Use 20% tax, 3.2% cash yield and 4.6% on $141.118B debt. Pay the cash equivalent of recurring awards once and grow $0.88 dividends 4% a year, flat in Erosion. Raise equity at $325 in the high paths, $275 centrally and $200 in Erosion to maintain $35B closing cash. These are assumed placement prices. Interim funding must be arranged before the trough. Only Restraint repurchases shares, spending $12.00B, $49.68B and $7.82B in FY30–32 at $250 under the previous limits.
+- At FY31 add net cash less one $20B operating reserve and the two restricted investments from the SOTP below. Hold the $211.98B after-tax, block-discounted value flat in nominal dollars. In Erosion use the SOTP's half-value stress because a compute bust can impair the equity portfolio too. No sale proceeds enter funding. No marks enter EPS. At full recovery in all five paths fair value is $144.53. Waymo and the other consolidated businesses remain in operations.
+
+**After commissioning.** Discount FY32–40 operating cash at 8.38% back to FY31. During FY32–33 deduct capex less depreciation plus working capital from after-tax EBIT. Normalize FY26 EBIT to the same 20% tax for the return comparison. The return proxy includes Search and infrastructure still under construction, so it can understate future productivity and cannot establish standalone TPU returns.
+
+In FY34–36 and FY37–40 the high paths reinvest 40% and 34.375% of profit. Limit returns to the lower of the previous stage assumptions and each path's measured return. The same limit applies to the 14% terminal return supporting 3% growth. Where the measured return falls below 8.38%, assume replacement capex equals depreciation, flat working capital and no nominal profit growth after FY33. This values expansion at zero incremental franchise value. Neither central path demonstrated the 17% return previously assumed. A later recovery from underutilization is the main upside risk. Restoring all prior growth and returns with revised operating paths and stakes gives **$165.18**.
+
+Cash after FY40 supplies **56.5%** of weighted value, down from 69.9%. Varying only the perpetual discount rate to 7.38%, 8.38% and 9.38% gives **$158.35, $142.97 and $131.96**. These sensitivities hold interim discount factors and the investment policy fixed. The separate $132.58 SOTP below uses older inputs and receives no extra weight.
+
+**Checks.** Test FY27 hosted demand against at least 85% paid hours and $4.50 realized per paid equivalent chip-hour (15%). Test transferred systems separately against $75B revenue (10%). Leave either unresolved if management does not disclose enough to measure it. Hosted clears its own test with $196.05B combined Cloud sales. Systems clears the old $200B sales and $275B capex thresholds with $235.35B of sales, and still clears them at $221.28B after ten points less utilization and a 10% price cut. That threshold measures scale alone. The FY31 $160B FCF test also admits Restraint.
+
+The first two years of Base EPS grow 0.72% annually on the smoothed path. Operational FY27 EPS is about $11.44 versus vendor $15.47 on an uncertain basis. The FY27 demand and spending assumptions already produce $53.58B depreciation and idle capacity. Compare Base's later 2.09% growth and 14.06× multiple with VT's 4.92% and 18.36× and ANET's 16.95% and 27.64×. The Bull and Base multiples fall below historical P25 because exit value charges replacement and dilution. The trailing cash conversion screen also penalizes the build period. Do not apply it again. A five-year exit leaves later replacement economics inside discounted cash flows. Revisit the low growth assumption if billed hours or contribution margins materially exceed the path.
+
+#### 2026-12-26 – Hosted compute and delivered TPU systems (superseded draft)
+
+The correction above replaces this calculation, its utilization checkpoint and all earlier schedules for the current decision. The record below preserves the original assumptions.
 
 **Decision.** At the same $289.20 snapshot, five-year fair value falls from $173.84 to **$167.25**. Expected annual return moves from −3.81% to −4.55% and scaled Kelly stays at zero. The previous valuation already assumed a large expansion. In the new upside, FY31 and FY32 FCF climb from $142.4B and $210.4B to $172.9B and $248.5B. Even so, the FY31 exit drops from $483.65 to $403.43. More shares and a shorter period of exceptional returns outweigh the faster cash recovery. Keep the loss-budget hold.
 
@@ -394,7 +439,7 @@ Hold gross debt at $141.118B with a 4.6% coupon and earn 3.2% on cash. Issue at 
 
 **Returns and fade.** Divide incremental after-tax operating income from FY26 to FY31 by cumulative net investment in PP&E and working capital. The high case earns 12.9% against 5.8% centrally. The next two years add $39B on about $237B, or 16.5%. These are group proxies, with Search contributing, and cannot establish standalone TPU returns. FY33 EBIT grows only 5.9%. Even 8% subsequent growth at 20% marginal returns requires infrastructure reuse and stronger productivity. There is little support for retaining the old 11% growth at 23% returns once paid hours reach 88%.
 
-For FY34–36 then FY37–40, use the following pairs of annual operating profit growth and incremental returns. Reinvestment equals growth divided by return times after-tax operating profit. Terminal assumptions follow §4.1.
+For FY34–36 then FY37–40, use the following pairs of annual operating profit growth and incremental returns. Reinvestment equals growth divided by return times after-tax operating profit. The superseded perpetual growth and return assumptions were 3% at 14%, 2.5% at 11% and 2% at 8%, respectively.
 
 | Case    | FY34–36     | FY37–40     |
 | ------- | ----------- | ----------- |

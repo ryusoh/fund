@@ -3,7 +3,7 @@
     "name": "Alphabet",
     "meta": {
         "schemaVersion": "1.1.0",
-        "asOf": "2026-12-26T06:01:22.718269+00:00",
+        "asOf": "2026-12-26T06:37:21.532713+00:00",
         "timezone": "UTC",
         "source": "analysis-sync"
     },
@@ -156,17 +156,17 @@
             "prob": 0.25,
             "macroState": "ai_capex_boom",
             "growth": {
-                "epsCagr": 0.15922479,
+                "epsCagr": 0.15922531,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": 0.11956599,
+                "nearTermCagr": 0.11955081,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 18.399856,
+                "exitPe": 17.499479,
                 "exitPeSigma": 4.0
             },
-            "notes": "Two paths to absorption. Higher service yield or faster external hardware deliveries support scale. Deduct the inventory cycle, power, replacement awards and placement dilution. Financing remains contingent. See §8.2."
+            "notes": "Two routes to scale. Price paid hours and deliveries separately. Growth after FY33 is limited by the full-cycle return. Exit includes discounted, tax-reserved outside investments."
         },
         {
             "id": "base",
@@ -174,17 +174,17 @@
             "prob": 0.5,
             "macroState": "ai_capex_normal",
             "growth": {
-                "epsCagr": 0.0446002,
+                "epsCagr": 0.02085262,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": 0.05368454,
+                "nearTermCagr": 0.00716314,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 15.923798,
+                "exitPe": 14.062855,
                 "exitPeSigma": 4.0
             },
-            "notes": "Conditional 3:2 mix of continued construction and discipline. Only discipline funds discretionary repurchases after awards, dividends and the liquidity floor. Average issuance and buybacks describe different outcomes.",
+            "notes": "Build and restraint use the same depreciation clock. Idle capacity and inventory consume cash. Credit the exit stakes once and assume replacement only after FY33.",
             "drivers": {
                 "revenueBuild": [
                     {
@@ -193,9 +193,9 @@
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
                             "fy26EstB": 258.52,
-                            "cagr": 0.0699323521
+                            "cagr": 0.0699323109
                         },
-                        "valueB": 362.4730697,
+                        "valueB": 362.473,
                         "sources": [
                             "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
                         ]
@@ -206,9 +206,9 @@
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
                             "fy26EstB": 46.145,
-                            "cagr": 0.0862760557
+                            "cagr": 0.0862753693
                         },
-                        "valueB": 69.7952205,
+                        "valueB": 69.795,
                         "sources": [
                             "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
                         ]
@@ -219,9 +219,9 @@
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
                             "fy26EstB": 29.229,
-                            "cagr": -0.0162907105
+                            "cagr": -0.0162871354
                         },
-                        "valueB": 26.9245107,
+                        "valueB": 26.925,
                         "sources": [
                             "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
                         ]
@@ -232,9 +232,9 @@
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
                             "fy26EstB": 57.585,
-                            "cagr": 0.0927863943
+                            "cagr": 0.0927865443
                         },
-                        "valueB": 89.7399384,
+                        "valueB": 89.74,
                         "sources": [
                             "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2, nine months to September 2026. FY26 seasonal estimate and FY31 assumptions in thesis §4.3."
                         ]
@@ -245,11 +245,11 @@
                         "formula": "fy26EstB * (1 + cagr)^5",
                         "inputs": {
                             "fy26EstB": 101.505,
-                            "cagr": 0.2156679859
+                            "cagr": 0.2156677942
                         },
-                        "valueB": 269.5022126,
+                        "valueB": 269.502,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and revenue recognition. Estimated mix within combined Cloud. FY26–31 decomposition in §8.2."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and revenue recognition. Modeled units, service yield and transfer economics in §8.2, December 26 correction."
                         ]
                     },
                     {
@@ -262,7 +262,7 @@
                         },
                         "valueB": 57.0,
                         "sources": [
-                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and revenue recognition. Estimated mix within combined Cloud. FY26–31 decomposition in §8.2."
+                            "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000084/goog-20260930.htm Note 2 and revenue recognition. Modeled units, service yield and transfer economics in §8.2, December 26 correction."
                         ]
                     },
                     {
@@ -279,10 +279,10 @@
                         ]
                     }
                 ],
-                "derivedRevenueB": 878.193017,
-                "netMargin": 0.2005287195,
-                "sharesM": 12392.015687,
-                "derivedEps": 14.2109989,
+                "derivedRevenueB": 878.1930647,
+                "netMargin": 0.1722709367,
+                "sharesM": 12484.183853,
+                "derivedEps": 12.1183045,
                 "horizonYears": 5,
                 "falsifiers": [
                     "goog-search-rev-growth-fy25",
@@ -298,9 +298,10 @@
                     "goog-replay-fcf-2028",
                     "goog-replay-fcf-2030",
                     "goog-disciplined-buybacks-2030",
-                    "goog-util-cloud-27",
                     "goog-util-cash-31",
-                    "goog-util-q4-26"
+                    "goog-util-q4-26",
+                    "goog-billed-compute-27",
+                    "goog-systems-27"
                 ],
                 "asOf": "2026-12-26"
             }
@@ -311,38 +312,39 @@
             "prob": 0.25,
             "macroState": "ai_capex_bust",
             "growth": {
-                "epsCagr": -0.14798753,
+                "epsCagr": -0.18985753,
                 "epsCagrSigma": 0.035,
-                "nearTermCagr": -0.18742969,
+                "nearTermCagr": -0.24532067,
                 "nearTermYears": 2.0,
                 "nearTermCagrSigma": 0.05
             },
             "valuation": {
-                "exitPe": 10.238115,
+                "exitPe": 13.924608,
                 "exitPeSigma": 4.0
             },
-            "notes": "Search erosion and idle compute impair returns. Retrenchment restores cash earlier at the cost of operating profit. The standing loss budget remains breached. Guarantees are contingent."
+            "notes": "Search erosion and idle capacity. Replacement only after FY33. Halve the net outside stakes for correlated losses. The standing loss budget remains breached."
         }
     ],
     "derived": {
-        "expectedCagr": -0.0455,
-        "expectedMultiple": 0.7924,
+        "expectedCagr": -0.075,
+        "expectedMultiple": 0.6773,
         "fairValueRange": null,
         "kelly": {
             "fullKelly": 0.0,
             "scaledKelly": 0.0
         },
         "fundamental": {
-            "fair": 167.25,
-            "cagr": -0.045483,
+            "fair": 142.97,
+            "cagr": -0.074965,
             "kelly": 0.0
         },
         "marketAdjusted": {
-            "fair": 167.25,
-            "cagr": -0.045483,
+            "fair": 142.97,
+            "cagr": -0.074965,
             "kelly": 0.0
         },
         "rateSensitivity": {
+            "asOf": "2026-12-26",
             "maxAgeDays": 4,
             "rates": {
                 "date": "2026-12-24",
@@ -357,7 +359,6 @@
                     "twenty": 1.0
                 }
             },
-            "asOf": "2026-12-26",
             "held": true,
             "price": 289.2,
             "priceDate": "2026-12-25",
@@ -367,42 +368,42 @@
             "benchmarkStress": [
                 {
                     "bp": -100,
-                    "fair": 175.33
+                    "fair": 149.87
                 },
                 {
                     "bp": -50,
-                    "fair": 171.23
+                    "fair": 146.37
                 },
                 {
                     "bp": -25,
-                    "fair": 169.23
+                    "fair": 144.66
                 },
                 {
                     "bp": 25,
-                    "fair": 165.3
+                    "fair": 141.3
                 },
                 {
                     "bp": 50,
-                    "fair": 163.38
+                    "fair": 139.66
                 },
                 {
                     "bp": 100,
-                    "fair": 159.62
+                    "fair": 136.44
                 }
             ],
             "ratesOnly": {
-                "fair": 167.25,
-                "cagr": -0.045483,
+                "fair": 142.97,
+                "cagr": -0.074965,
                 "kelly": 0.0
             },
             "auto": {
                 "alerts": {
-                    "growth": "FY1 EPS growth 20.2% vs base 5.4%"
+                    "growth": "FY1 EPS growth 20.2% vs base 0.7%"
                 },
                 "consensus": {
-                    "prior": 0.05368454,
+                    "prior": 0.00716314,
                     "fy1Growth": 0.201778,
-                    "applied": 0.05368454,
+                    "applied": 0.00716314,
                     "status": "thin or dispersed consensus"
                 },
                 "probabilities": {
@@ -638,11 +639,12 @@
         {
             "id": "goog-util-cloud-27",
             "claim": "FY2027 Google Cloud revenue reaches at least $200B and consolidated cash PP&E purchases reach at least $275B.",
-            "probability": 0.25,
+            "probability": 0.1,
             "target_date": "2027-12-31",
             "registered_date": "2026-12-26",
             "resolved": false,
-            "outcome": null
+            "outcome": null,
+            "notes": "Scale check only. The original draft assigned 25%. Only the 10% delivery path passes both thresholds. This does not validate billed utilization."
         },
         {
             "id": "goog-util-cash-31",
@@ -651,7 +653,8 @@
             "target_date": "2031-12-31",
             "registered_date": "2026-12-26",
             "resolved": false,
-            "outcome": null
+            "outcome": null,
+            "notes": "Both high paths and spending restraint qualify. Cash recovery alone cannot identify the source of demand."
         },
         {
             "id": "goog-util-q4-26",
@@ -663,61 +666,81 @@
             "outcome": null
         },
         {
+            "id": "goog-billed-compute-27",
+            "claim": "FY2027 paid hours reach 85% of available hosted AI chip-hours and realized service revenue reaches $4.50 per paid Ironwood-equivalent chip-hour.",
+            "probability": 0.15,
+            "target_date": "2027-12-31",
+            "registered_date": "2026-12-26",
+            "resolved": false,
+            "outcome": null,
+            "notes": "Use reported service billings and comparable paid and available hours. Exclude hardware, support and other services. Leave unresolved if either measure is undisclosed."
+        },
+        {
+            "id": "goog-systems-27",
+            "claim": "FY2027 revenue from transferred TPU hardware and embedded software reaches $75B.",
+            "probability": 0.1,
+            "target_date": "2027-12-31",
+            "registered_date": "2026-12-26",
+            "resolved": false,
+            "outcome": null,
+            "notes": "Exclude rentals and support. Leave unresolved without separate transfer revenue. Do not infer it from total Cloud revenue."
+        },
+        {
             "id": "checkpoint:GOOG:fy2027:base",
-            "claim": "FY2027 EPS >= 11.83 (base-path checkpoint)",
+            "claim": "FY2027 EPS >= 11.31 (base-path checkpoint)",
             "target_date": "2027-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 11.83,
+            "modeled_value": 11.31,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2028:base",
-            "claim": "FY2028 EPS >= 12.47 (base-path checkpoint)",
+            "claim": "FY2028 EPS >= 11.39 (base-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 12.47,
+            "modeled_value": 11.39,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2029:base",
-            "claim": "FY2029 EPS >= 13.02 (base-path checkpoint)",
+            "claim": "FY2029 EPS >= 11.63 (base-path checkpoint)",
             "target_date": "2029-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.02,
+            "modeled_value": 11.63,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2030:base",
-            "claim": "FY2030 EPS >= 13.6 (base-path checkpoint)",
+            "claim": "FY2030 EPS >= 11.87 (base-path checkpoint)",
             "target_date": "2030-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 13.6,
+            "modeled_value": 11.87,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
         },
         {
             "id": "checkpoint:GOOG:fy2031:base",
-            "claim": "FY2031 EPS >= 14.21 (base-path checkpoint)",
+            "claim": "FY2031 EPS >= 12.12 (base-path checkpoint)",
             "target_date": "2031-12-31",
             "probability": 0.75,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.21,
+            "modeled_value": 12.12,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'base'",
             "registered_date": "2026-12-26"
@@ -736,12 +759,12 @@
         },
         {
             "id": "checkpoint:GOOG:fy2028:bull",
-            "claim": "FY2028 EPS >= 14.08 (bull-path checkpoint)",
+            "claim": "FY2028 EPS >= 14.07 (bull-path checkpoint)",
             "target_date": "2028-12-31",
             "probability": 0.25,
             "resolved": false,
             "outcome": null,
-            "modeled_value": 14.08,
+            "modeled_value": 14.07,
             "unit": "USD/share",
             "notes": "auto-proposed 2026-12-26 from scenario 'bull'",
             "registered_date": "2026-12-26"
@@ -986,6 +1009,34 @@
             },
             "review_date": "2027-02-15",
             "artifact_path": "docs/thesis/GOOG.md"
+        },
+        {
+            "date": "2026-12-26",
+            "action": "TRIM",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "Rebuild five paths with separate service and hardware economics, common capital vintages and explicit outside stakes. Limit post-FY33 expansion to earned returns. Keep the research and loss-budget holds. No trade.",
+            "alternatives_rejected": [
+                "Crediting marks as cash would lower issuance before a sale.",
+                "Group revenue cannot establish paid hours or realized yield.",
+                "The prior central return jump lacks support in the commissioning cycle."
+            ],
+            "expected_outcomes": {
+                "Higher hosted yield": 0.15,
+                "System deliveries": 0.1,
+                "Continued construction": 0.3,
+                "Spending restraint": 0.2,
+                "Structural erosion": 0.25
+            },
+            "review_date": "2027-02-15",
+            "artifact_path": "docs/thesis/GOOG.md"
+        }
+    ],
+    "valuation_restatements": [
+        {
+            "from": "2026-12-26",
+            "to": "2026-12-26",
+            "reason": "Correct the same-day draft for commissioning, delivered TPU economics and net investment stakes. Preserve earlier vintages."
         }
     ]
 }
