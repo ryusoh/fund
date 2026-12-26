@@ -46,8 +46,9 @@ authority. The diagnostic is optional and does not replace the full gate.
 
 ### Local PR repair
 
-The hourly Codex task **Maintain fund pull requests** runs separately from
-the merge workflow. Run `python3 -m scripts.agents.pr_maintenance` on
+The hourly Codex task **Maintain fund pull requests** repairs PRs, enrolls
+eligible heads and follows the separate merge workflow through delivery.
+Run `python3 -m scripts.agents.pr_maintenance` on
 trusted main with authenticated `gh` to reproduce its read-only inventory.
 It includes drafts and research branches. Each JSON line pins a PR head
 and base and lists unresolved thread IDs. A null Codex result means no
@@ -377,14 +378,21 @@ findings so all readers understand the additional registry field.
 
 ### Automatic merge for nonvisual agent PRs
 
-Unless the user opts out, the coordinator enrolls eligible owner-authored
-`agent/` and `codex/` PRs to main after checking the full diff, completing
-review and addressing feedback. Check for changes to public UI, including
-indirect changes to rendered content. Never resolve a thread just to pass
+Unless the user opts out, the coordinator checks every open PR for enrollment
+on each run, including unchanged heads. A ready PR targeting main can come
+from any other live branch in this repository. At selection and again before
+squash, verify the PR and every commit belong solely to the owner. Check all
+pages for distinct commit IDs, a stable count and a final commit matching the
+live head. Skip incomplete or mixed histories. Inspect the full diff, complete
+review and address feedback before enrolling. Check for changes to public UI,
+including indirect changes to rendered content. Never resolve a thread just to pass
 this gate. Keep public UI or ambiguous work out. Enroll a reviewed, ready PR
 by adding a standalone line `<!-- agent-merge: nonvisual HEAD_SHA -->`
 to the PR body with the full reviewed commit ID substituted for `HEAD_SHA`.
-Remove the line to withdraw. Recheck and renew it after any new commit.
+Remove the line to withdraw. Respect withdrawals. After a new commit, wait
+for fresh checks and independent review before renewing a stale marker.
+Preserve the rest of the body. Track the integration result and confirm the
+merged commit on GitHub.
 
 Keep explicit holds out of enrollment. Remove the marker for a hold, or use
 the `hold`, `do not merge`, `do-not-merge`, `manual` or `no-auto-merge` label.

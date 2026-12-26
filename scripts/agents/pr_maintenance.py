@@ -9,7 +9,7 @@ import json
 import subprocess
 from typing import Any
 
-from scripts.agents.auto_merge import codex_review
+from scripts.agents.auto_merge import codex_review, owner_commit
 from scripts.agents.release import attributed_body
 
 REPO = "ryusoh/fund"
@@ -91,13 +91,6 @@ def threads(pr: Row) -> list[str]:
     return [r["id"] for r in rows if r["isResolved"] is not True]
 
 
-def owner_commit(commit: Row) -> bool:
-    authors = commit["authors"]
-    if authors["totalCount"] != 1 or len(authors["nodes"]) != 1:
-        return False
-    return (authors["nodes"][0]["user"] or {}).get("login") == "ryusoh"
-
-
 def owner_history(pr: Row) -> bool:
     """Check every commit against the same PR head, including earlier pages."""
     count = pr["commits"]["totalCount"]
@@ -111,7 +104,7 @@ def owner_history(pr: Row) -> bool:
         raise ValueError("incomplete commit history")
     if commits[-1]["oid"] != pr["headRefOid"]:
         raise ValueError("unexpected commit at head")
-    return all(map(owner_commit, commits))
+    return all(owner_commit(c, "ryusoh") for c in commits)
 
 
 def repair_mode(pr: Row, commit: Row) -> str | None:
@@ -124,7 +117,7 @@ def repair_mode(pr: Row, commit: Row) -> str | None:
         and pr["headRef"] is not None
         and pr["headRef"]["target"]["oid"] == pr["headRefOid"]
         and commit["oid"] == pr["headRefOid"]
-        and owner_commit(commit)
+        and owner_commit(commit, "ryusoh")
     ):
         return None
     if pr["commits"]["totalCount"] == 1:

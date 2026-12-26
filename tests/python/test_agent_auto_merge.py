@@ -31,6 +31,15 @@ def candidate():
     )
 
 
+def history_page(sha="abc", count=1, cursor=None):
+    authors = dict(totalCount=1, nodes=[dict(user=dict(login="owner"))])
+    return dict(
+        totalCount=count,
+        pageInfo=dict(hasNextPage=cursor is not None, endCursor=cursor),
+        nodes=[dict(commit=dict(oid=sha, authors=authors))],
+    )
+
+
 def threads(done=True, more=False, head="abc", state="SUCCESS", requests=0):
     results = dict(pageInfo={"hasNextPage": more}, nodes=[{"isResolved": done}])
     commits = {"nodes": [{"commit": {"statusCheckRollup": {"state": state}}}]}
@@ -40,6 +49,8 @@ def threads(done=True, more=False, head="abc", state="SUCCESS", requests=0):
                 "pullRequest": dict(
                     reviewRequests={"totalCount": requests},
                     headRefOid=head,
+                    headRef=dict(target=dict(oid=head)),
+                    history=history_page(head),
                     reviewThreads=results,
                     commits=commits,
                 )
@@ -64,6 +75,7 @@ def decision(state, head="abc", user=1):
         dict(isCrossRepository=True),
         dict(author={"login": "other"}),
         dict(headRefName="main"),
+        dict(headRefName=""),
         dict(baseRefOid=""),
         dict(baseRefName="other"),
         dict(headRefOid="new"),
@@ -547,3 +559,64 @@ def test_skill_review_through_merge(monkeypatch, extra, resolved, expected):
     monkeypatch.setattr(merge, "gh", api)
     assert merge.attempt("owner/repo", 8, "base", "abc") is expected
     assert ("PUT" in api.call_args.args) is expected
+
+
+@pytest.mark.parametrize("branch", ["fix/one", "research/two", "release", "feature/$(foo)"])
+def test_eligible_branch_is_data(branch):
+    pr = candidate() | {"headRefName": branch}
+    assert merge.readiness_hold(pr, "owner", "base") is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"headRefOid": "changed"},
+        {"headRef": None},
+        {"headRef": {"target": {"oid": "moved"}}},
+        {"history": history_page("abc", 3)},
+        {"history": history_page("abc", 2, "next")},
+        {"history": history_page("first", 2)},
+        {"history": history_page("wrong", 2)},
+        {"history": history_page("abc", 2) | {"nodes": []}},
+        {},
+    ],
+)
+def test_owner_history_across_pages(monkeypatch, change):
+    pages = [threads(), threads()]
+    first, last = [p["data"]["repository"]["pullRequest"] for p in pages]
+    first["history"] = history_page("first", 2, "next")
+    last["history"] = history_page("abc", 2)
+    last.update(change)
+    api = Mock(side_effect=pages)
+    monkeypatch.setattr(merge, "gh", api)
+    assert merge.resolved("owner/repo", 8, "abc") is (not change)
+    assert "cursor=next" in api.call_args.args
+
+
+@pytest.mark.parametrize(
+    "authors",
+    [
+        dict(totalCount=1, nodes=[]),
+        dict(totalCount=1, nodes=[dict(user=dict(login="other"))]),
+        dict(totalCount=1, nodes=[dict(user=None)]),
+        dict(totalCount=2, nodes=[dict(user=dict(login="owner"))]),
+    ],
+)
+def test_earlier_commit_must_be_solely_owner_authored(monkeypatch, authors):
+    pages = [threads(), threads()]
+    first, last = [p["data"]["repository"]["pullRequest"] for p in pages]
+    first["history"] = history_page("first", 2, "next")
+    first["history"]["nodes"][0]["commit"]["authors"] = authors
+    last["history"] = history_page("abc", 2)
+    monkeypatch.setattr(merge, "gh", Mock(side_effect=pages))
+    assert not merge.resolved("owner/repo", 8, "abc")
+
+
+def test_incomplete_graphql_response(monkeypatch):
+    result = threads()
+    monkeypatch.setattr(merge, "gh", Mock(return_value=result))
+    result["errors"] = [{"message": "partial"}]
+    assert not merge.resolved("owner/repo", 8, "abc")
+    del result["errors"]
+    result["data"]["repository"]["pullRequest"]["history"]["pageInfo"]["hasNextPage"] = True
+    assert not merge.resolved("owner/repo", 8, "abc")
