@@ -24,6 +24,8 @@ NODE_BIN = $(if $(wildcard ./node_modules/.bin/$(1)),./node_modules/.bin/$(1),np
 PRETTIER_CACHE := --cache --cache-location node_modules/.cache/prettiercache
 STYLELINT_CACHE := --cache --cache-location node_modules/.cache/stylelintcache
 ESLINT_CACHE := --cache --cache-location node_modules/.cache/eslintcache
+# Local suites share the host with pytest and the verification hooks.
+LOCAL_JEST_WORKERS := $(or $(JEST_WORKERS),34%)
 JEST_WORKERS ?= 50%
 TWRR_STEPS := scripts/twrr/step01_load_transactions.py \
 		 scripts/twrr/step02_apply_splits.py \
@@ -137,7 +139,10 @@ verify:
 HOOK_RUN = $(PY) -m pre_commit run --all-files --show-diff-on-failure --color never
 # The full gate already formats Markdown and runs the entire Jest suite.
 FULL_GATE_DUPLICATES := jest-related,prettier,md-box-align,md-latex-fix,markdownlint-cli2
-_locked-precommit: hooks fmt-check reconcile-holdings docs-check schema-check
+.PHONY: _gate-preflight
+_locked-precommit: schema-check
+_gate-preflight: schema-check thinking-check bot-pr-check sync-check
+_locked-precommit _gate-preflight: hooks fmt-check reconcile-holdings docs-check
 	@# Run pre-commit only if a config exists
 	@if [ -f .pre-commit-config.yaml ]; then \
 		$(HOOK_RUN); \
@@ -148,7 +153,7 @@ _locked-precommit: hooks fmt-check reconcile-holdings docs-check schema-check
 # ⚠️ CI PARITY NOTE: This target is called by GitHub Actions CI (.github/workflows/ci.yml)
 # Any new checks added here must work in CI (no local-only tools/paths)
 # The guard keeps the same lock across both makes and snapshots the fixed tree.
-.PHONY: _gate-fix _gate-checks _verify-after-tests _readonly-hooks _ci-verify ci-browser ci-diff-coverage
+.PHONY: _gate-fix _verify-after-tests _readonly-hooks _ci-verify ci-browser ci-diff-coverage
 _gate-fix:
 	@# Phase 1: Format (black + prettier touch different file types)
 	@$(MAKE) -j2 _fmt-black _fmt-prettier
@@ -164,10 +169,9 @@ ifeq ($(CI_PARALLEL),1)
 	@$(MAKE) -j3 _js-all-tests _pytest _ci-verify
 else
 	@# Run all potential writers before starting readers in this checkout.
-	@$(MAKE) _gate-checks
 	@echo "Deferring read-only hooks to run alongside Jest and pytest."
-	@$(MAKE) -j2 _locked-precommit SKIP=$(FULL_GATE_DUPLICATES),gate-readonly
-	@$(MAKE) -j3 _js-all-tests _pytest _readonly-hooks
+	@$(MAKE) -j3 _gate-preflight SKIP=$(FULL_GATE_DUPLICATES),gate-readonly
+	@$(MAKE) -j3 _js-all-tests _pytest _readonly-hooks JEST_WORKERS=$(LOCAL_JEST_WORKERS)
 endif
 
 _readonly-hooks:
@@ -177,11 +181,8 @@ _readonly-hooks:
 _ci-verify:
 	$(PY) -m scripts.agents.ci_gate
 
-_gate-checks:
-	@$(MAKE) -j2 bot-pr-check thinking-check sync-check
-
-_verify-after-tests: _gate-checks
-	@$(MAKE) -j2 _locked-precommit SKIP=$(FULL_GATE_DUPLICATES)
+_verify-after-tests:
+	@$(MAKE) -j2 _gate-preflight SKIP=$(FULL_GATE_DUPLICATES)
 
 _fmt-black:
 	$(PY) -m black .
@@ -379,7 +380,7 @@ _js-all-tests:
 	@$(MAKE) js-test && $(MAKE) test-tz
 
 _locked-test:
-	@$(MAKE) -j2 js-test _pytest
+	@$(MAKE) -j2 js-test _pytest JEST_WORKERS=$(LOCAL_JEST_WORKERS)
 
 _locked-verify:
 	@$(MAKE) -j2 lint type sec sync-check thinking-check bot-pr-check
