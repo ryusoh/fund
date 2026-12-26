@@ -18,6 +18,7 @@ from scripts.analysis import valuation_inference as inference
 from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
 from scripts.analysis.guidance_calibration import evaluate_guidance_calibration
 from scripts.analysis.kelly_math import is_finite_number as finite
+from scripts.analysis.valuation_snapshot import Stages
 from scripts.analysis.verify_thesis import check_eps_adjustments
 
 Row = dict[str, Any]
@@ -263,7 +264,14 @@ def prepare(cfg: Row, directory: Path, today: date) -> None:
         state["issues"].append("retired thesis")
 
 
-def estimate(cfg: Row, history: Row, annual: list[Row] | None = None) -> None:
+def estimate(
+    cfg: Row,
+    history: Row,
+    annual: list[Row] | None = None,
+    *,
+    stages: Stages | None = None,
+    previous: Row | None = None,
+) -> None:
     state = cfg["refresh"]
     today = date.fromisoformat(state["observedAt"][:10])
     guide = evaluate_guidance_calibration(cfg, include_raised=False)
@@ -312,6 +320,14 @@ def estimate(cfg: Row, history: Row, annual: list[Row] | None = None) -> None:
             logGrowth=samples,
             fit=estimate["persistence"],
         )
+        if (
+            stages
+            and stages.unchanged(arm, [stages.keys["valuation"], info, pe])
+            and previous
+            and arm in previous
+        ):
+            estimate[arm] = previous[arm]
+            continue
         try:
             estimate[arm] = inference.challenger(cfg, info, arm)
         except (ValueError, KeyError, TypeError, ArithmeticError):

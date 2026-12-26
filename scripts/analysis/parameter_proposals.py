@@ -4,7 +4,7 @@ Synthesizes deterministic, evidence-backed candidate proposals for scenario
 parameters (horizon, 2-stage nearTermCagr/nearTermYears, fade epsCagr, exitPe,
 and Macro x Execution scenario probabilities). Read-only by default; pass
 ``--interactive`` to review drifted proposals with y/n/q prompts and persist
-explicitly accepted edits to ``data/analysis/<SYM>.json`` (never mutates
+explicitly accepted edits to ``valuation/assumptions/<SYM>.json`` (never mutates
 ``risk_policy.json`` or ``docs/thesis/*.md`` automatically).
 
 All outputs are privacy-safe (rates, multiples, probabilities, and ratios only;
@@ -49,6 +49,8 @@ from scripts.analysis.parameter_posteriors import (
 from scripts.analysis.parameter_posteriors import (
     parse_evidence as parse_posterior_evidence,
 )
+from scripts.analysis.valuation_inputs import compose, source_path
+from scripts.utils import strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_RISK_POLICY_PATH = DEFAULT_DATA_DIR / "risk_policy.json"
@@ -920,6 +922,7 @@ def propose_universe_parameters(
         fund_file=data_root / "fund_data.json",
         holdings_file=data_root / "holdings_details.json",
     )
+    configs = {sym: compose(analysis_dir / f"{sym}.json", cfg) for sym, cfg in configs.items()}
     policy = _load_json_dict(analysis_dir / "risk_policy.json")
     out = [
         propose_ticker_parameters(
@@ -1031,12 +1034,14 @@ def format_universe_summary(proposals: list[dict[str, Any]]) -> str:
 def apply_proposal_to_config(
     proposal: dict[str, Any], analysis_dir: Path = DEFAULT_DATA_DIR
 ) -> bool:
-    """Persist an explicitly accepted proposal to <analysis_dir>/<SYM>.json."""
+    """Persist an explicitly accepted proposal to the reviewed assumptions."""
     sym = str(proposal["symbol"]).upper()
-    config_path = analysis_dir / f"{sym}.json"
-    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config_path = source_path(analysis_dir / f"{sym}.json")
+    config = strict_json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError(f"Expected JSON object in {config_path}")
+    if "burnIn" in config.get("model", {}):
+        raise ValueError("Update operating inputs to change projected parameters")
     changed = _apply_proposal_fields(
         config,
         proposal["horizon"]["proposed"],
@@ -1077,6 +1082,7 @@ def _format_followup_command(accepted: list[str]) -> str:
     parts = [
         f"venv/bin/python -m scripts.analysis.sync_configs --ticker {sym}"
         f" && venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker {sym} --apply --refresh"
+        f" && venv/bin/python -m scripts.analysis.sync_configs --ticker {sym}"
         f" && venv/bin/python -m scripts.analysis.verify_thesis --ticker {sym}"
         for sym in accepted
     ]
@@ -1120,7 +1126,7 @@ def run_interactive_review(
             wrote = apply_proposal_to_config(prop, analysis_dir=analysis_dir)
             accepted.append(sym)
             status_txt = "Updated" if wrote else "No field changes needed for"
-            output_fn(f"{status_txt} {analysis_dir / f'{sym}.json'}.")
+            output_fn(f"{status_txt} {source_path(analysis_dir / f'{sym}.json')}.")
         else:
             refused.append(sym)
             output_fn(f"Refused {sym} (no changes written).")
@@ -1133,8 +1139,8 @@ def run_interactive_review(
     )
     if accepted:
         output_fn(
-            "Reminder: accepted edits update data/analysis/<SYM>.json only; "
-            "reconcile docs/thesis/<SYM>.md before committing so THESIS_MD_SCENARIO_PARITY stays green."
+            "Accepted edits update the assumption files. "
+            "Reconcile docs/thesis/<SYM>.md before committing so THESIS_MD_SCENARIO_PARITY stays green."
         )
         output_fn("Next (sync derived metrics, refresh checkpoints, verify parity):")
         output_fn(f"  {_format_followup_command(accepted)}")
@@ -1153,12 +1159,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--interactive",
         action="store_true",
-        help="Prompt y/n/q for each drifted proposal and write accepted changes to <SYM>.json.",
+        help="Prompt y/n/q for each drifted proposal and write accepted changes to valuation/assumptions/<SYM>.json.",
     )
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="Apply proposed parameters to <SYM>.json without interactive prompts (requires --ticker).",
+        help="Apply proposed parameters to valuation/assumptions/<SYM>.json without interactive prompts (requires --ticker).",
     )
     return parser
 
@@ -1194,6 +1200,7 @@ def main(argv: list[str] | None = None) -> int:
     if sym not in configs:
         sys.stderr.write(f"Error: ticker {sym} not found in {args.analysis_dir}\n")
         return 1
+    configs = {key: compose(args.analysis_dir / f"{key}.json", cfg) for key, cfg in configs.items()}
     proposal = propose_ticker_parameters(
         sym,
         configs,

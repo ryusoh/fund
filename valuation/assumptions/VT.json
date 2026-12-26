@@ -1,0 +1,179 @@
+{
+    "symbol": "VT",
+    "name": "Vanguard Total World Index Fund",
+    "model": {
+        "version": "1.0.0",
+        "engine": {
+            "type": "fermat-pascal-kelly",
+            "useMonteCarlo": false,
+            "paths": 10000,
+            "useBayesianUpdate": false
+        },
+        "preferences": {
+            "horizon": 10,
+            "benchmark": {
+                "type": "annualReturn",
+                "value": 0.05,
+                "name": "SP500"
+            },
+            "kellyScale": 0.35,
+            "targetCagr": 0.08,
+            "overrides": {
+                "eps": 7.347304,
+                "epsAsOf": "2026-09-30"
+            }
+        }
+    },
+    "scenarios": [
+        {
+            "id": "bull",
+            "name": "Bull",
+            "prob": 0.25,
+            "macroState": "global_expansion",
+            "growth": {
+                "epsCagr": 0.07409491,
+                "epsCagrSigma": 0.02
+            },
+            "valuation": {
+                "exitPe": 23.46,
+                "exitPeSigma": 2.0
+            },
+            "notes": "Productivity spreads across regions. Net share retirement and a weaker dollar lift per-unit growth. Portfolio valuation expands 15% over a decade."
+        },
+        {
+            "id": "base",
+            "name": "Base",
+            "prob": 0.5,
+            "macroState": "global_normal",
+            "growth": {
+                "epsCagr": 0.04923334,
+                "epsCagrSigma": 0.015
+            },
+            "valuation": {
+                "exitPe": 18.36,
+                "exitPeSigma": 1.5
+            },
+            "notes": "Steady real profit growth, modest net share retirement and neutral FX. Portfolio valuation falls 10% over a decade."
+        },
+        {
+            "id": "bear",
+            "name": "Bear",
+            "prob": 0.25,
+            "macroState": "global_recession",
+            "growth": {
+                "epsCagr": 0.00352409,
+                "epsCagrSigma": 0.02
+            },
+            "valuation": {
+                "exitPe": 13.26,
+                "exitPeSigma": 1.5
+            },
+            "notes": "Real profits stagnate, issuance exceeds repurchases and the dollar strengthens. Portfolio valuation falls 35% over a decade."
+        }
+    ],
+    "belief_state": {
+        "probability": 0.5,
+        "confidence": 0.9,
+        "evidence_for": [
+            "FTSE Global All Cap exposure spans developed and emerging markets across capitalization tiers.",
+            "Annual fund expenses are 0.06%."
+        ],
+        "evidence_against": [
+            "US exposure exceeds three fifths of assets. Large technology holdings overlap active positions.",
+            "Broad equity risk premium sensitive to global central bank interest rate trajectory."
+        ],
+        "open_questions": [
+            "How much of gross repurchasing survives issuance across the index?",
+            "Can productivity gains offset a higher required earnings yield?"
+        ],
+        "as_of": "2026-12-24T00:00:00Z",
+        "thesis_intact_probability": 0.95
+    },
+    "predictions": [
+        {
+            "id": "vt-global-cagr-5y",
+            "claim": "VT annualized 5-year total return matches or exceeds 6.5% benchmark",
+            "target_date": "2029-12-31",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests global equity risk premium baseline.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "checkpoint:VT:tracking:2027",
+            "claim": "Absolute difference between calendar 2027 VT NAV total return and its published FTSE benchmark return is below 0.50 percentage point.",
+            "target_date": "2027-12-31",
+            "probability": 0.9,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Compare Vanguard annual USD returns including distributions. Review sampling, withholding and costs on a miss."
+        },
+        {
+            "id": "vt-usd-decade-2036",
+            "claim": "VT USD NAV total return with reinvestment exceeds 5% annualized from year-end 2026 through year-end 2036.",
+            "target_date": "2036-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Two of three discrete states clear this threshold by scenario weight. Use Vanguard NAV returns.",
+            "registered_date": "2026-12-26"
+        }
+    ],
+    "decision_journal": [
+        {
+            "date": "2026-09-29",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "VT held as core portfolio risk anchor and beta baseline.",
+            "alternatives_rejected": [
+                "Reallocate to single-stock ideas (rejected: baseline index allocation protects against idiosyncratic failures)."
+            ],
+            "expected_outcomes": {
+                "long-term global compound growth ~6-8%": 0.85
+            },
+            "review_date": "2026-12-31"
+        },
+        {
+            "date": "2026-11-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "WO8 explicit thesis-intact probability review: set belief_state.thesis_intact_probability = 0.95 (legacy probability preserved separately). Global FTSE All Cap index replication (~9,800 stocks, 0.06%-0.07% fee) remains structurally intact; 5% residual hazard reflects only extreme multi-decade deglobalization or cross-border capital-control shocks.",
+            "alternatives_rejected": [
+                "Reuse legacy probability (0.5) as thesis_intact_probability (rejected: 0.5 reflects US-vs-ex-US macro uncertainty, not the structural viability of global equity indexation)."
+            ],
+            "expected_outcomes": {
+                "long-term global compound growth ~6-8%": 0.85
+            },
+            "review_date": "2026-12-31"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "reanchor": true,
+            "situation": "VT total-return reset. Repository fund price 149.885 divided by Sep 30 Vanguard portfolio P/E 20.4 gives 7.347304 look-through earnings units, replacing an incompatible vendor 14.78x basis. Rebase when fresh paired data arrive. Prior mean-wealth CAGR 10.43%. See thesis §8.2 for return decomposition. https://workplace.vanguard.com/assets/corp/fund_communications/pdf_publish/us-products/fact-sheet/F3141.pdf",
+            "alternatives_rejected": [
+                "Capitalizing provider EPS as a single issuer or assuming a permanent US valuation premium."
+            ],
+            "expected_outcomes": {
+                "Ten-year annualized NAV total return above 5%": 0.75
+            },
+            "review_date": "2027-03-31"
+        }
+    ],
+    "position": {
+        "currentWeight": null,
+        "targetWeight": null,
+        "maxKellyWeight": null,
+        "portfolioId": null,
+        "constraints": {
+            "minWeight": 0.0,
+            "maxWeight": 0.3
+        }
+    },
+    "fairValueRange": null
+}

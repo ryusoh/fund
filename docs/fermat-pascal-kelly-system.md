@@ -115,6 +115,21 @@ before comparing two reports.
 
 ### 1.2 Field Ownership & Schema Contracts
 
+Edit [reviewed assumptions](../valuation/assumptions/) in
+`valuation/assumptions/<SYM>.json`. Each file holds the full authored sections
+for one company. The sync replaces those sections together, so deleting a
+reviewed override clears it. It preserves registered forecast origins and
+unreviewed filing obligations across runs. Keep `position.constraints` in the
+source and put a discretionary range in top-level `fairValueRange`. The sync
+projects it to `derived.fairValueRange`. For operating models, edit the fleet
+and equipment inputs. The sync calculates the exit economics and EPS path.
+Other driver schedules keep the author's check totals for reconciliation.
+
+Run the ticker sync after any source edit or accepted parameter or checkpoint
+update. Review both the source and the generated `data/analysis/<SYM>.json`.
+Register new symbols and create their source first. Removing an investment
+from the tracked universe leaves its reviewed assumptions available.
+
 - **Pipeline-owned (`sync_configs.py`):** `market.*` (including
   `nextEarningsDate`, `consensusEpsCagr2y`, `fcfPerShare`,
   `sbcAdjustedFcfPerShare`, `fcfConversion`, `netShareChange3y`,
@@ -157,6 +172,24 @@ before comparing two reports.
   and is the sole field eligible for Decision Gate 1's `< 0.15` kill check.
   Legacy `belief_state.probability` is preserved untouched and never copied or
   inferred from scenario probabilities or `confidence`.
+
+#### Eligibility and publication
+
+[Source eligibility](../scripts/analysis/valuation_freshness.py) is evaluated
+at observation time and again at use. Deadlines are exclusive. The first
+matching row applies, and every new observation re-evaluates all conditions.
+
+| Condition                                              | State                  | Available outputs                                        |
+| ------------------------------------------------------ | ---------------------- | -------------------------------------------------------- |
+| Missing, future or expired valuation clock             | `blocked`              | Neither                                                  |
+| Current valuation with an event hold                   | `event_only`           | Reviewed event case only                                 |
+| Current valuation with missing or expired sizing clock | `valuation_only`       | Standard valuation                                       |
+| Both clocks current                                    | `valuation_and_sizing` | Standard valuation and sizing subject to financial gates |
+
+Legacy research snapshots without a refresh ledger retain their original
+behavior. The current sync always applies the clocks to reviewed sources.
+See [the refresh procedure](operations/valuation-research.md#scheduled-valuation-refresh)
+for incremental rebuilds and publication checks.
 
 ### 1.3 Sequential Evidence Log (`<SYM>.evidence.jsonl`)
 

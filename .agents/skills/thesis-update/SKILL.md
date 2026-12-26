@@ -5,7 +5,7 @@ description: Audit missed upside and downside independently, challenge valuation
 
 # Thesis Update Skill (/thesis-update)
 
-Update `docs/thesis/<TICKER>.md`, `data/analysis/<TICKER>.json`, and
+Update `docs/thesis/<TICKER>.md`, `valuation/assumptions/<TICKER>.json`, and
 `data/analysis/<TICKER>.evidence.jsonl` directly in chat with local repo tools
 (no external LLM APIs). Usage:
 `/thesis-update <TICKER> [optional: filing ref, topic, or clip]` or
@@ -244,7 +244,7 @@ Present:
 Patch the smallest unique block in each file (if a match fails, re-read and
 shrink the anchor):
 
-1. **`data/analysis/<TICKER>.json`:**
+1. **`valuation/assumptions/<TICKER>.json`:**
     - For watchlist / initial coverage outside current holdings, register
       `<TICKER>` in `data/analysis/watchlist.json` first (`sync_configs`
       prunes configs outside holdings ∪ watchlist — `docs/fermat-pascal-kelly-system.md`
@@ -265,7 +265,7 @@ shrink the anchor):
       `venv/bin/python -m scripts.analysis.event_scanner --json-out data/analysis/event_flags.json`
       (run `source scripts/agents/sec_user_agent.sh` first), and report any
       `edgarSkippedReason` as skipped EDGAR coverage, not a clean no-filings result.
-    - If `scenarios`, `drivers`, or `overrides.eps` changed, re-run
+    - After editing assumptions or applying checkpoints, proposals or posteriors, regenerate `data/analysis/<TICKER>.json` with
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`
       (run `source scripts/agents/sec_user_agent.sh` before refreshing SEC XBRL
       fundamentals such as `fcfPerShare`, `netShareChange3y`,
@@ -276,7 +276,7 @@ shrink the anchor):
       incidental refreshes separately as `chore(data)`).
     - When correcting a past scenario-calibration error (rather than a genuine
       thesis change), add a `{from, to, reason}` entry to
-      `valuation_restatements` in `data/analysis/<TICKER>.json` so
+      `valuation_restatements` in `valuation/assumptions/<TICKER>.json` so
       `sync_configs.py` restates that date window in `valuationHistory` without
       rewriting git history.
     - Inspect `market.eps`, `marketDataUpdatedAt`, and price timeliness
@@ -304,7 +304,7 @@ shrink the anchor):
    deep-linked numerical observations (`scenarioId`, `parameter`, `estimate`,
    `standardError`, `independenceGroup`), run
    `venv/bin/python -m scripts.analysis.parameter_posteriors --ticker <TICKER> --sigma-floor epsCagr=0.01 --sigma-floor exitPe=1.0 --sigma-floor nearTermCagr=0.02 --apply`
-   to write accepted posteriors directly to `<TICKER>.json` and stamp
+   to write accepted posteriors directly to `valuation/assumptions/<TICKER>.json` and stamp
    `"incorporated_at": "<YYYY-MM-DD>"` onto accepted rows so future runs do not
    double-count them.
 
@@ -343,7 +343,7 @@ shrink the anchor):
    or `overrides.eps`, launch a fresh-context
    **Blind Checker** subagent (`research` or read-only subagent) with **zero
    maker reasoning prose** — pass only:
-    - `git diff data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
+    - `git diff valuation/assumptions/<TICKER>.json data/analysis/<TICKER>.json data/analysis/<TICKER>.evidence.jsonl`
       (for brand-new untracked files such as `/watchlist-add`, pass the full file
       contents or `git diff --no-index /dev/null <file>`)
     - `verify_thesis --ticker <TICKER> --base-ref <sha> --json` output
@@ -435,7 +435,7 @@ JSON alone:
       (when reviewing FY/Q beat-rate history and open-guide adjustment).
     - `venv/bin/python -m scripts.analysis.parameter_proposals --ticker <TICKER>`
       (Step 0A-prop: read-only candidate proposal card; `--apply --ticker <TICKER>`
-      applies non-interactively to `<SYM>.json` for human `git diff` review, and
+      applies non-interactively to `valuation/assumptions/<SYM>.json` for human `git diff` review, and
       `--interactive` prompts `y`/`n`/`q` — after an accepted run, run
       `verify_thesis --ticker <TICKER>` first to reconcile `THESIS_MD_SCENARIO_PARITY`, `CHECKPOINT_SCENARIO_PARITY`, and
       any `TERMINAL_PEG_CONSISTENCY` warning).
@@ -486,7 +486,7 @@ JSON alone:
       `exitPe` anchors, or `thesis_intact_probability` (keep `risk.volatility`
       market-derived — never lower `volatility` from qualitative conviction).
     - **Falsified Legacy Prior:** Market + recent primary disclosures refute a
-      causal rule in a pre-system `金融` card → update `<TICKER>.json` **and**
+      causal rule in a pre-system `金融` card → update `valuation/assumptions/<TICKER>.json` **and**
       stage a human-gated `金融` reconsolidation action.
     - **High-Precision Market Mispricing:** Both `q_anki` and `q_json` align and
       survive the "Prove Market Right" confirm pass → log conviction in
@@ -511,7 +511,7 @@ JSON alone:
    `UNABSORBED_EVIDENCE_INERTIA` measures genuine evidence inertia.
     - **Model missed evidence / basis drift / uncompiled prior:** Patch
       `scenarios`, `drivers`, `overrides.eps`, `exitPe`, or
-      `thesis_intact_probability` in `data/analysis/<TICKER>.json`, update
+      `thesis_intact_probability` in `valuation/assumptions/<TICKER>.json`, update
       `docs/thesis/<TICKER>.md` and `*.evidence.jsonl`, add new falsifiers to
       `predictions[]`, and run
       `venv/bin/python -m scripts.analysis.sync_configs --ticker <TICKER>`.

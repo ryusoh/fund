@@ -111,7 +111,7 @@ coverage through that workflow:
   fields (`` `prob`: ``, `` `growth.epsCagr`: ``, `` `valuation.exitPe`: ``). Any
   `drivers` block must align `horizonYears` within `±5%` and register every
   `falsifiers` ID in `predictions[]`.
-- `data/analysis/<TICKER>.json`, including the real company name, optional
+- `valuation/assumptions/<TICKER>.json`, including the real company name, optional
   `industry_thesis` path when a matching `docs/thesis/industry/*.md` exists,
   model preferences, three sourced scenarios with probabilities summing to 1.0
   (anchored to an explicit outside-view base rate for tail/cycle risk — do not
@@ -133,6 +133,7 @@ complete `WATCH` onboarding. Do not bend assumptions to justify entry.
 1. Run the ticker-scoped `sync_configs` step specified by `thesis-update`,
    then seed annual EPS checkpoints via
    `venv/bin/python -m scripts.analysis.scenario_checkpoints --ticker <TICKER> --apply`.
+   Repeat the ticker sync to publish the new predictions to the generated config.
 2. Run an early
    `venv/bin/python -m scripts.analysis.verify_thesis --ticker <TICKER> --base-ref <sha> --json`
    before finalizing dated engine-output snapshots in thesis §8.2 and
@@ -168,7 +169,7 @@ Required authored artifacts:
 - Initial confirmed dossier in `docs/research/tickers/`.
 - Watchlist registration in `data/analysis/watchlist.json`.
 - `docs/thesis/<TICKER>.md`.
-- `data/analysis/<TICKER>.json`.
+- `valuation/assumptions/<TICKER>.json`.
 - `data/analysis/<TICKER>.evidence.jsonl` with at least one relevant confirmed
   record.
 

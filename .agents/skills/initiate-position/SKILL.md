@@ -51,7 +51,7 @@ and prints remaining manual/agent follow-ups.
 
 ### 3. Update author-owned thesis & journal state
 
-1. **`data/analysis/<TICKER>.json`:**
+1. **`valuation/assumptions/<TICKER>.json`:**
     - Append a `BUY` entry to `decision_journal` with `date`, `shares_changed`,
       cost basis / funding source (e.g., trims), rationale for lifting any `WATCH`
       override, `alternatives_rejected`, `expected_outcomes`, `review_date`, and

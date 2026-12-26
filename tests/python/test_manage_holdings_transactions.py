@@ -438,6 +438,7 @@ class TestPostBuyInitiation:
             ["scripts.portfolio.reconcile_holdings", "--create-baseline"],
             ["scripts.analysis.sync_configs", "--ticker", "CLS"],
             ["scripts.analysis.scenario_checkpoints", "--ticker", "CLS", "--apply"],
+            ["scripts.analysis.sync_configs", "--ticker", "CLS"],
             ["scripts.analysis.risk_alerts", "--write"],
         ]
         assert json.loads(watchlist.read_text(encoding="utf-8")) == {"tickers": ["AEHR"]}

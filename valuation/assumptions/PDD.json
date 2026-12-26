@@ -1,0 +1,867 @@
+{
+    "symbol": "PDD",
+    "name": "Pinduoduo",
+    "model": {
+        "version": "1.0.0",
+        "engine": {
+            "type": "fermat-pascal-kelly",
+            "useMonteCarlo": false,
+            "paths": 10000,
+            "useBayesianUpdate": false
+        },
+        "preferences": {
+            "horizon": 5,
+            "benchmark": {
+                "type": "annualReturn",
+                "value": 0.065,
+                "name": "SP500"
+            },
+            "kellyScale": 0.35,
+            "targetCagr": 0.12,
+            "overrides": {
+                "eps": 8.7166,
+                "epsAsOf": "2026-12-24"
+            }
+        }
+    },
+    "scenarios": [
+        {
+            "id": "bull",
+            "name": "Bull",
+            "prob": 0.2,
+            "macroState": "china_stimulus",
+            "growth": {
+                "epsCagr": 0.17448,
+                "epsCagrSigma": 0.04,
+                "nearTermCagr": 0.17332,
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.05
+            },
+            "valuation": {
+                "exitPe": 17.99,
+                "exitPeSigma": 1.92
+            },
+            "notes": "Domestic 6300 at 6.5%, Temu 1490 at 24%, first-party 45. Margins of 46/14/6% require repeat demand and better ad yields. 96% conversion and 3.5% growth require durable ad share and distribution density. FY2031 RMB bn (operating PV at exit 2395.91 + accessible funds 1074.5) / after-tax EBIT 192.9072 = 17.99x including cash. No investment income in operating EPS.",
+            "drivers": {
+                "asOf": "2026-12-24",
+                "horizonYears": 5,
+                "revenueBuild": [
+                    {
+                        "id": "domestic",
+                        "label": "Domestic marketplace incl. grocery",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 6300,
+                            "rate": 0.065,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 61.0784,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    },
+                    {
+                        "id": "temu",
+                        "label": "Temu",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 1490,
+                            "rate": 0.24,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 53.3373,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    },
+                    {
+                        "id": "other",
+                        "label": "First-party incremental sales",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 45,
+                            "rate": 1,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 6.7119,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 121.1276,
+                "netMargin": 0.237541,
+                "sharesM": 1480,
+                "derivedEps": 19.4411,
+                "falsifiers": [
+                    "pdd-fy27-ad-floor",
+                    "pdd-fy27-margin-floor",
+                    "pdd-fy27-transaction-growth"
+                ]
+            }
+        },
+        {
+            "id": "base",
+            "name": "Base",
+            "prob": 0.55,
+            "macroState": "china_normal",
+            "growth": {
+                "epsCagr": 0.0952,
+                "epsCagrSigma": 0.0203,
+                "nearTermCagr": 0.11617,
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.04
+            },
+            "valuation": {
+                "exitPe": 17.815,
+                "exitPeSigma": 1.56
+            },
+            "notes": "The annual table requires 2028 Temu breakeven and slowing domestic volume. The segment perpetuities above imply 11.27× operations and 6.55× accumulated funds. FY2031 RMB bn (operating PV at exit 1616.84 + accessible funds 939.01) / after-tax EBIT 143.4676 = 17.815x including cash. No investment income in operating EPS.",
+            "drivers": {
+                "asOf": "2026-12-24",
+                "horizonYears": 5,
+                "revenueBuild": [
+                    {
+                        "id": "domestic",
+                        "label": "Domestic marketplace incl. grocery",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 5780,
+                            "rate": 0.063,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 54.3128,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    },
+                    {
+                        "id": "temu",
+                        "label": "Temu",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 1180,
+                            "rate": 0.225,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 39.6003,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    },
+                    {
+                        "id": "other",
+                        "label": "First-party incremental sales",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 34,
+                            "rate": 1,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 5.0712,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 98.9843,
+                "netMargin": 0.216183,
+                "sharesM": 1500,
+                "derivedEps": 14.2658,
+                "falsifiers": [
+                    "pdd-fy27-ad-floor",
+                    "pdd-fy27-margin-floor",
+                    "pdd-fy27-transaction-growth"
+                ]
+            }
+        },
+        {
+            "id": "bear",
+            "name": "Bear",
+            "prob": 0.25,
+            "macroState": "china_deflation",
+            "growth": {
+                "epsCagr": 0.01114,
+                "epsCagrSigma": 0.0257,
+                "nearTermCagr": -0.13646,
+                "nearTermYears": 2.0,
+                "nearTermCagrSigma": 0.08
+            },
+            "valuation": {
+                "exitPe": 12.109,
+                "exitPeSigma": 1.5
+            },
+            "notes": "Domestic 4800 at 5.6%, Temu 830 at 21%, first-party 17. Margins of 36/−3/−25% reflect competitive spend and underutilization. 85% cash conversion and 1% growth. Discount 669.10 of accumulated funds for ten extra years at (1.02/1.115)^10. This is a delay on the stock only. FY2031 RMB bn (operating PV at exit 570.951 + accessible funds 274.63) / after-tax EBIT 69.8312 = 12.109x including cash. No investment income in operating EPS.",
+            "drivers": {
+                "asOf": "2026-12-24",
+                "horizonYears": 5,
+                "revenueBuild": [
+                    {
+                        "id": "domestic",
+                        "label": "Domestic marketplace incl. grocery",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 4800,
+                            "rate": 0.056,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 40.0925,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    },
+                    {
+                        "id": "temu",
+                        "label": "Temu",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 830,
+                            "rate": 0.21,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 25.9975,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    },
+                    {
+                        "id": "other",
+                        "label": "First-party incremental sales",
+                        "formula": "volumeRmbB * rate / rmbPerUsd",
+                        "inputs": {
+                            "volumeRmbB": 17,
+                            "rate": 1,
+                            "rmbPerUsd": 6.7045
+                        },
+                        "valueB": 2.5356,
+                        "sources": [
+                            "https://investor.pddholdings.com/news-releases/news-release-details/pdd-holdings-announces-third-quarter-2026-unaudited-financial",
+                            "FY2031 analyst assumptions in docs/thesis/PDD.md §4.1"
+                        ]
+                    }
+                ],
+                "derivedRevenueB": 68.6256,
+                "netMargin": 0.151774,
+                "sharesM": 1550,
+                "derivedEps": 6.7197,
+                "falsifiers": [
+                    "pdd-fy27-ad-floor",
+                    "pdd-fy27-margin-floor",
+                    "pdd-fy27-transaction-growth"
+                ]
+            }
+        }
+    ],
+    "belief_state": {
+        "probability": 0.35,
+        "confidence": 0.7,
+        "evidence_for": [
+            "Domestic Pinduoduo ad monetization remains resilient and share-gaining: Q3 2026 Online Marketing & others grew +12.1% YoY to RMB 59.82B (beating consensus) on the same day Alibaba reported China e-commerce revenue down -5% YoY.",
+            "Operating leverage and discretionary spend control proved real in Q3 2026: slashing S&M -16.6% YoY lifted GAAP operating profit +24.5% YoY to RMB 31.16B (28.8% GAAP / 30.1% Non-GAAP operating margin) and gross margin expanded +150 bps YoY to 58.2%.",
+            "Fortress consolidated cash generation with zero financial debt: 9M 2026 OCF reached RMB 85.13B (+2.8% YoY; Q3 RMB 43.02B), lifting cash & ST investments to RMB 455.38B plus RMB 115.75B in long-term deposits/debt securities (RMB 571.13B total) after retiring the 2025 convertible notes.",
+            "Decree No. 810 tax-reporting transition trough validated and capital-allocation discipline confirmed: Online Marketing & others re-accelerated from +2.49% YoY (Q1 2026) and +3.47% YoY (Q2 2026) to +12.13% YoY (Q3 2026); PDD sat out the 2025 China instant-retail subsidy war; and ~RMB 5B reported outright cash office purchases in Xiong'an and Shanghai (Lujiazui DBS Tower ~RMB 3.3B, Hongqiao T5 ~RMB 1.3B) explain most of the +386% YTD net PP&E/software surge (pending FY2026 20-F audit)."
+        ],
+        "evidence_against": [
+            "Consolidated Q3 2026 revenue stalled at +0.06% YoY (RMB 108.34B, -3.58% QoQ) as Transaction Services plunged -11.7% YoY (-11.3% QoQ) to RMB 48.52B immediately following the EU July 1 €3 flat duty and US CBP June 24 $800 postal de minimis suspension, with the EU €2 per-item handling fee stacking on Nov 1.",
+            "FY2025 Form 20-F Note 15 (ASU 2023-09) revealed Non-PRC pre-tax profit swung from +RMB 6.38B (FY24) to a -RMB 6.12B loss (FY25) with a RMB 1.83B valuation allowance charge (RMB 2.55B ending balance), while PRC pre-tax profit already plateaued at -0.5% YoY.",
+            "Escalating EU regulatory pincer: following a €200M DSA Art. 34 fine on May 28, 2026 (IP/26/1178), the European Commission issued preliminary DSA Art. 35 breach findings on Nov 17, 2026 (IP/26/2463) carrying fine exposure up to 6% of global annual turnover.",
+            "Below-the-line earnings erosion and tax cliff: 9M 2026 GAAP net income fell -7.4% YoY (Non-GAAP -9.2%), Q3 Non-GAAP net income fell -1.2% YoY, ETR jumped to 18.2% in Q3 (19.5% in 9M), and both core PRC 15% HNTE certificates (RMB 9.60B FY25 tax benefit) expire in 2026.",
+            "Cash black box and governance discount: financing cash flow was <RMB 1M in 9M 2026 (zero buybacks/dividends), Cayman parent held only RMB 45.99M cash at YE25 vs RMB 232.57B inside the VIE and RMB 125.92B legally restricted net assets (plus up to 10% PRC dividend withholding tax), the Dec 18 2026 AGM (Form 6-K 0001104659-26-138825; 99.7% voting power) passed only five routine director re-elections with zero capital-return resolution (12.07% Against Haifeng Lin; 7.47% Against Jiazhen Zhao), and net PP&E/software surged +386% YTD without cash-flow line disclosure.",
+            "Finance leadership transition and founder-trust share sale notice: Form 6-K (2026-12-09, 0001104659-26-135944) disclosed VP of Finance Jun Liu resigning for personal reasons effective Dec 31, 2026, succeeded internally by Financial Director Jiong Li (no CFO title); separately, founder-affiliated Walnut Street Investment, Ltd. filed Form 144 (2026-12-11, 0002155119-26-000002) noticing proposed sale of 950,000 ADSs ($83.09M market value, ~0.067% of ordinary shares; intent only, outside Form 4/director-RSU feed).",
+            "Stage 3 Xinpinmu 1P risk and post-Sept 2026 regulatory/earnings deterioration: March 2026 RMB 100B 3-year Xinpinmu self-operated/supply-chain push introduces 1P inventory and execution risk amid overseas merchant-supply scarcity vs. Amazon, while post-Sept 2026 Q3 Transaction Services -11.7% YoY, Nov 1 EU €2 handling fee, Nov 17 EC DSA Art. 35 breach notice, and Dec 18 zero-capital-return AGM contradict mid-2026 bull expectations of 2H26 Temu breakeven."
+        ],
+        "open_questions": [
+            "Will Q4 2026 Transaction Services contract further (>15% YoY) once the Nov 1 EU €2 handling fee stacks on top of the July 1 €3 duty?",
+            "Was Q3's -16.6% YoY S&M cut sustainable domestic discipline or temporary Temu ad pullback that reverses during Q4 promotions?",
+            "Will Shanghai Xunmeng and Walnut Street Shanghai successfully renew 15% HNTE tax status post-2026, or does ETR structurally step up toward 22-25%?",
+            "What final penalty and structural remediation will the European Commission impose under DSA Article 35?",
+            "Will FY2026 20-F Cash Flows confirm the ~RMB 5B Xiong'an/Shanghai office purchases behind the +386% YTD PP&E/software jump (RMB 1.31B to RMB 6.35B), and what drove the RMB 9.50B 9M 2026 Other loss?",
+            "How will Stage 3 Xinpinmu 1P/self-operated expansion and rural logistics subsidies affect consolidated gross margin, inventory balances, and overseas fulfillment unit economics?",
+            "Can the Temu research assumptions be corroborated: roughly RMB 100B cumulative investment, 2027 breakeven, average annual US$5B profit in 2028-2030, and full payback by 2030?",
+            "Does domestic Pinduoduo actually sustain 1-2pp annual market-share gains toward ~40%, and does Xinpinmu establish repeatable private-label unit economics within five years?",
+            "Can Duoduo Grocery's raw-research claims of RMB 350B annual GMV, category leadership, and >30% 2026 growth be corroborated, and can its traffic benefit coexist with positive contribution margin after fulfillment?",
+            "Did low-ROI smart-coupon contraction and reallocation to impressions drive Q3/Q4 domestic ad growth, and is any Q4 overseas ad recovery independently observable rather than inferred from DSA remediation?",
+            "Can a consistent GMV series reconcile the US$78B vs US$90B 2025 bases? Test seller selection with matched monthly GMV per active merchant, top-decile order share, seller exits by SKU breadth and contribution per order after subsidies, fulfillment and returns by region and management model.",
+            "Will Xinpinmu launch domestically by 2027 Q2/Q3, is the current brand/white-label mix really 45%/55%, and what caused the poor Bemuno trials in Canada and Japan?",
+            "Can PDD validate the demand-aggregation/channel-brand framework through post-subsidy repeat purchase, threshold-quality/return outcomes, high inventory turnover, and predictable merchant production without structurally rising acquisition or fulfillment costs?",
+            "What threshold of balance-sheet cash will trigger an inaugural buyback or dividend policy?",
+            "Does the same merchant cohort support the 70/20/10 semi-managed, full-managed and POP mix hypothesis, and how do regional conversion, order frequency and basket size translate MAU into gross profit?"
+        ],
+        "as_of": "2026-12-24",
+        "thesis_intact_probability": 0.6
+    },
+    "reviewed_filings": [
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1737806/000110465926135944/tm2631562d1_6k.htm",
+            "reviewed_date": "2026-12-21",
+            "note": "Reviewed Dec 9 Form 6-K in the Dec 21 thesis update: VP Finance Jun Liu resigned for personal reasons effective Dec 31; internal CPA successor Jiong Li preserves finance continuity. Neutral thesis impact; scenarios unchanged."
+        },
+        {
+            "url": "https://www.sec.gov/Archives/edgar/data/1737806/000110465926138825/tm2632309d1_6k.htm",
+            "reviewed_date": "2026-12-21",
+            "note": "Reviewed Dec 18 Form 6-K in the Dec 21 thesis update: AGM passed five routine director re-elections with no buyback or dividend resolution. Neutral thesis impact with mild governance/capital-return conservatism reinforcement; scenarios unchanged."
+        }
+    ],
+    "predictions": [
+        {
+            "id": "pdd-temu-profitability-2026",
+            "claim": "Temu achieves EBITDA breakeven across major developed markets by end of 2026",
+            "target_date": "2026-12-31",
+            "probability": 0.15,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Slashed from 0.55 to 0.15 after FY2025 20-F Note 15 revealed a -RMB 6.12B Non-PRC pre-tax loss, Q3 2026 Transaction Services fell -11.7% YoY post-EU €3 duty / US CBP suspension, EU €2 handling fee stacked Nov 1, and EC issued DSA Art. 35 breach notice Nov 17. Single-segment opacity means final resolution will proxy via FY2026 20-F Note 15 Non-PRC PBT.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-q4-2026-rev-growth-positive",
+            "claim": "PDD consolidated YoY revenue growth returns above 0.0% and Transaction Services YoY decline stays shallower than -15.0% in Q4 2026",
+            "target_date": "2027-03-31",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Falsifier #1 from Q3 2026 deep research: Q4 2026 is the first full quarter with both the EU €3 flat duty and Nov 1 €2 handling fee.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-fy2026-nonprc-pbt-loss",
+            "claim": "FY2026 Form 20-F Note 15 reports a second consecutive Non-PRC pre-tax loss worse than -RMB 3.0B or a DTA valuation allowance increase above RMB 1.5B",
+            "target_date": "2027-05-15",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Falsifier #2 from Q3 2026 deep research: tracks whether Temu's local-to-local pivot stops overseas losses after FY2025's -RMB 6.12B Non-PRC PBT.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-capital-return-by-fy26",
+            "claim": "PDD announces an inaugural share repurchase program or cash dividend by the release of its FY2026 annual report",
+            "target_date": "2027-05-15",
+            "probability": 0.15,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Lowered from 0.25 to 0.15 following the Dec 18 2026 AGM Form 6-K (0001104659-26-138825; zero buyback/dividend resolution) and March 2026 Stage 3 3-year RMB 100B Xinpinmu reinvestment commitment.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-hnte-renewal-etr-cap",
+            "claim": "PDD renews 15% HNTE preferential tax status for core PRC entities and keeps consolidated effective tax rate below 22.0% in Q1 2027",
+            "target_date": "2027-06-30",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Falsifier #5 from Q3 2026 deep research: both Shanghai Xunmeng and Walnut Street Shanghai 15% HNTE certificates expire in 2026 (RMB 9.60B FY25 benefit).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-q4-2026-online-mktg-growth",
+            "claim": "PDD Q4 2026 Online Marketing & others revenue grows >= +8.0% YoY",
+            "target_date": "2027-03-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether domestic ad monetization sustains HSD+ growth after Q3 2026's +12.1% YoY. The 2026-12-23 raw-research central estimate is ~+10%, with an unverified hypothesis that smart-coupon contraction and overseas ad recovery help; the registered >=8% threshold and model-assigned p=0.65 are unchanged.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-q4-2026-gaap-opm-floor",
+            "claim": "PDD Q4 2026 GAAP operating margin stays >= 22.0% despite seasonal promotions",
+            "target_date": "2027-03-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Quarterly micro-forecast to accelerate manual calibration: tests whether Q3 2026's 28.8% GAAP OPM / S&M discipline holds through Q4 peak promotion spend.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-q4-2026-operating-profit-growth",
+            "claim": "PDD Q4 2026 GAAP operating profit grows >= 20.0% YoY",
+            "target_date": "2027-03-31",
+            "probability": 0.6,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Raw research on 2026-12-23 estimates ~20% YoY growth on ~10% Online Marketing growth and lower marketing expense. The >=20% threshold and p=0.60 are model-assigned calibration choices, not company guidance; the separate >=22% GAAP OPM forecast remains active.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-temu-breakeven-2027",
+            "claim": "Temu achieves annual EBITDA breakeven across major developed markets in FY2027",
+            "target_date": "2027-12-31",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Raw research says 2026 remains loss-making, 2027 reaches breakeven, 2028 begins profit contribution, and 2030 recovers cumulative investment since 2022. Probability p=0.55 is model-assigned rather than user-supplied or company guidance. Single-segment opacity requires resolution from explicit management disclosure or a clearly labeled FY2027 20-F Non-PRC proxy.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-xinpinmu-domestic-launch-2027",
+            "claim": "PDD commercially launches Xinpinmu self-operated/private-label retail in mainland China by 2027-09-30",
+            "target_date": "2027-09-30",
+            "probability": 0.55,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Raw research gives a 2027 Q2/Q3 domestic launch window and positions self-operation as the long-term domestic/overseas focus. Probability p=0.55 is model-assigned; poor Bemuno tests in Canada and Japan are explicit execution counter-evidence. A limited test without commercial availability does not resolve this as true.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-q4-2026-gm-xinpinmu-floor",
+            "claim": "PDD Q4 2026 GAAP gross margin stays >= 55.0% despite Stage 3 Xinpinmu self-operated ramp and rural logistics subsidies",
+            "target_date": "2027-03-31",
+            "probability": 0.65,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Tests whether Stage 3 Xinpinmu 1P/private-label ramp and rural transit subsidies compress gross margin below 55% after Q3 2026's 58.24% (9M 57.13%).",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-fy27-transaction-growth",
+            "claim": "PDD consolidated Transaction Services revenue grows at least 10% YoY in FY2027 in reported RMB.",
+            "target_date": "2028-04-30",
+            "probability": 0.5,
+            "resolved": false,
+            "outcome": null,
+            "resolved_date": null,
+            "notes": "Analyst estimate. Compare FY2027 with the comparable FY2026 line in PDD's annual results. Double-digit growth tests recovery toward the Base 12% path. Domestic activity and gross vs net presentation can move this independently of Temu GMV. Leave unresolved if no comparable line is available.",
+            "registered_date": "2026-12-26"
+        },
+        {
+            "id": "pdd-fy27-ad-floor",
+            "claim": "FY2027 online marketing services and others revenue reaches RMB225B.",
+            "target_date": "2027-12-31",
+            "registered_date": "2026-12-24",
+            "probability": 0.78,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Resolve from FY2027 full-year release. Rebuild the segment allocation on a miss."
+        },
+        {
+            "id": "pdd-fy27-margin-floor",
+            "claim": "FY2027 consolidated GAAP operating margin reaches 19%.",
+            "target_date": "2027-12-31",
+            "registered_date": "2026-12-24",
+            "probability": 0.7,
+            "resolved": false,
+            "outcome": null,
+            "notes": "Resolve from FY2027 full-year release. Rebuild the segment allocation on a miss."
+        },
+        {
+            "id": "checkpoint:PDD:fy2027:base",
+            "claim": "FY2027 EPS >= 9.73 (base-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 9.73,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2028:base",
+            "claim": "FY2028 EPS >= 10.86 (base-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.86,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2029:base",
+            "claim": "FY2029 EPS >= 11.89 (base-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 11.89,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2030:base",
+            "claim": "FY2030 EPS >= 13.03 (base-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 13.03,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2031:base",
+            "claim": "FY2031 EPS >= 14.27 (base-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.75,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 14.27,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'base'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2027:bull",
+            "claim": "FY2027 EPS >= 10.23 (bull-path checkpoint)",
+            "target_date": "2027-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 10.23,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2028:bull",
+            "claim": "FY2028 EPS >= 12.0 (bull-path checkpoint)",
+            "target_date": "2028-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 12.0,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2029:bull",
+            "claim": "FY2029 EPS >= 14.09 (bull-path checkpoint)",
+            "target_date": "2029-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 14.09,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2030:bull",
+            "claim": "FY2030 EPS >= 16.55 (bull-path checkpoint)",
+            "target_date": "2030-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 16.55,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        },
+        {
+            "id": "checkpoint:PDD:fy2031:bull",
+            "claim": "FY2031 EPS >= 19.44 (bull-path checkpoint)",
+            "target_date": "2031-12-31",
+            "probability": 0.2,
+            "resolved": false,
+            "outcome": null,
+            "modeled_value": 19.44,
+            "unit": "USD/share",
+            "notes": "auto-proposed 2026-12-24 from scenario 'bull'",
+            "registered_date": "2026-12-24"
+        }
+    ],
+    "decision_journal": [
+        {
+            "date": "2026-09-29",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "PDD trades at deep value multiples (~10x P/E) reflecting China country risk and capex redeployment.",
+            "alternatives_rejected": [
+                "Exit position (rejected: cash generation and Temu optionality offer asymmetric upside).",
+                "Increase to overweight (rejected: macro volatility and capital allocation opacity justify controlled sizing)."
+            ],
+            "expected_outcomes": {
+                "domestic cash flow stability + international contribution": 0.6,
+                "regulatory/tariff compression": 0.4
+            },
+            "review_date": "2026-12-15"
+        },
+        {
+            "date": "2026-11-19",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Post-Q3 2026 earnings (pre-release close $77.53, ~8.7x TTM P/E; +9% to +11% premarket reaction). Q3 revenue stalled at +0.06% YoY (Transaction Services -11.7% YoY) while S&M cuts (-16.6% YoY) drove a +24.5% GAAP operating profit beat (28.8% OPM) and Online Marketing grew +12.1% YoY vs Alibaba China -5%. Recalibrated 5-year scenarios after FY2025 20-F Note 15 (-RMB 6.12B Non-PRC loss, 2026 HNTE expirations, $6.6M Cayman cash vs RMB 232.6B in VIE) and Nov 17 EC DSA Art. 35 preliminary breach findings.",
+            "alternatives_rejected": [
+                "Add to position (rejected: recalibrated 5-year expected CAGR falls below 12% hurdle; Q4 EU €2 handling fee, DSA Art. 35 fine risk, and 2026 HNTE renewal create near-term downside without capital-return support).",
+                "Exit or trim immediately (rejected: domestic Pinduoduo ad growth +12.1% YoY vs Alibaba -5%, 28.8% GAAP OPM, RMB 85.1B 9M OCF, and zero debt provide strong fundamental downside floor at single-digit P/E)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets flat/breakeven Temu": 0.5,
+                "regulatory/tariff & cash-black-box value trap": 0.35,
+                "capital return + Temu stabilization re-rating": 0.15
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-11-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "WO8 explicit thesis-intact probability review: set belief_state.thesis_intact_probability = 0.55 (legacy probability preserved separately). Domestic Pinduoduo monetization (+12.1% YoY Online Marketing, 28.8% GAAP OPM, RMB 85.13B 9M OCF) sustains the core cash engine above Gate 1's 0.15 kill threshold, but Non-PRC losses (-RMB 6.12B FY25), US/EU de minimis abolition (Transaction Services -11.7%), Nov 17 EC DSA Art. 35 breach findings, RMB 45.99M Cayman cash with zero capital return, and 2026 HNTE expirations create substantial impairment hazard.",
+            "alternatives_rejected": [
+                "Copy legacy probability (0.35) or drop below 0.15 pre-emptively before Q4/FY2026 triggers resolve (rejected: domestic cash generation remains resilient and Q3 consolidated revenue stayed non-negative)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets flat/breakeven Temu": 0.5,
+                "regulatory/tariff & cash-black-box value trap": 0.35,
+                "capital return + Temu stabilization re-rating": 0.15
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-01",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "FEP Belief Gap Audit at $88.16 (FAIR zone: V_buy $70.10, V_fair $90.17, E[CAGR] 6.98%, w_curr 20.0% vs w_rec 2.9%, Δ +17.1% on refreshed $9.07 trailingEps). Step 0 basis audit against SEC EDGAR Q3 2026 6-K (0001104659-26-130116, 100% parity) and Q4 2025 6-K (0001104659-26-034813) resolved FWD_EPS_DIVERGENCE ($12.61 vs $9.07, +39.1%) as a fiscal-year + Non-GAAP + FX mismatch: exact TTM GAAP EPADS is RMB 63.44 ($9.55 at 6.6406 spot FX -> ½K 6.7%), TTM Non-GAAP is RMB 67.54 ($10.17 -> ½K 11.4%), FY26E Non-GAAP consensus is ~$10.78 (½K 14.9% at 4.75y), while Yahoo forwardEps $12.61 is FY27E Non-GAAP consensus (6.99x, double-counting 1.25y growth and assuming HNTE renewal + no major DSA fine). EV/MC = 0.46x reflects $68.6B cash+ST ($86.0B broad liquid, 2.8x-7.4x ex-cash EV/NOPAT across 0%-50% cash haircuts), but Nov 24 AGM Form 6-K (0001104659-26-131295, Dec 18 meeting) lists only five director re-elections with zero capital-return agenda. Rejected market-implied 12% hurdle expectations (g_base* 15.7%, p_bear* 3.7%, exitPe* 15.5x above capital-returning BABA 10.5x-13.6x) and kept scenarios unchanged. Pragmatic sizing conflict (+17.1% overweight vs 2.9% GAAP ½K and above 5-10% normal policy target) remains unresolved: PDD is an active TRIM candidate toward 5-12% on strength unless Q4 2026 (Mar 2027) proves Transaction Services stability, HNTE renewal, or inaugural capital return.",
+            "alternatives_rejected": [
+                "Override model.preferences.overrides.eps to vendor forwardEps $12.61 (rejected: FY27E Non-GAAP consensus double-counts 1.25y of growth and embeds unverified HNTE/DSA assumptions).",
+                "Raise Base growth/exit P/E to justify 20.0% weight (rejected: requires +4.8%/yr uniform growth shift or 15.5x exit P/E without capital return, contradicting Nov 24 AGM 6-K and Q3 revenue stall).",
+                "Execute immediate unprompted trim in journal without user trade execution (rejected: logged as HOLD with explicit TRIM-candidate flag for user portfolio rebalancing review)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets flat/breakeven Temu": 0.5,
+                "regulatory/tariff & cash-black-box value trap": 0.35,
+                "capital return + Temu stabilization re-rating": 0.15
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-14",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "situation": "Scenario calibration audit against falsifiers and balance-sheet parity ($67.5B net cash / 51.8% of market cap, EV/EBITDA 3.99x). Eliminated double-counted cash/governance discount in exit multiples (Bull 15x, Base 12x, Bear 8.5x embedding haircutted net cash credit rather than zero value) and rebalanced scenario weights (20% / 55% / 25%) to align Bear tail weight with active falsifier odds (55% Q4 revenue positive, 60% HNTE renewal) and Bull weight with 25% capital-return probability.",
+            "alternatives_rejected": [
+                "Keep Nov 19 15%/50%/35% and 7x Bear P/E (rejected: triple-counted tariff/governance risks, implied negative operating equity value against $47/share net cash, and overstated Bear odds relative to registered falsifiers).",
+                "Credit 100% of onshore VIE cash at 1.0x (rejected: PRC SAFE/10% withholding tax and zero buyback/dividend resolution in Nov 24 AGM 6-K still warrant a substantial net-cash haircut)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.25,
+                "capital return + Temu stabilization re-rating": 0.2
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-21",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Reviewed two Dec 2026 Form 6-K triggers plus an unflagged Dec 11 Form 144 directly on SEC EDGAR. (1) 2026-12-09 Form 6-K (0001104659-26-135944): VP of Finance Jun Liu resigned for personal reasons effective Dec 31, 2026, succeeded internally by Financial Director Jiong Li (CPA, ex-KPMG Advisory); preserves finance continuity without adding an external CFO title. (2) 2026-12-18 Form 6-K (0001104659-26-138825): 2026 AGM (5.68B votes, 99.7% of outstanding voting power) passed all five routine director re-elections (For: Lei Chen 94.60%, Jiazhen Zhao 92.34%, Anthony Kam Ping Leung 96.47%, Haifeng Lin 87.74% / 12.07% Against, George Yong-Boon Yeo 93.15%) with zero share-repurchase or dividend resolution. (3) 2026-12-11 Form 144 (0002155119-26-000002): founder-affiliated Walnut Street Investment, Ltd. (10% stockholder; FY2025 20-F Item 6.E ties to Zheng Huang family trust via Steam Water Limited) noticed proposed sale of 950,000 ADSs ($83.09M at $87.46 Dec 10 close, 3.80M Class A founder shares, ~0.067% of ordinary shares; intent only, outside Form 4/RSU feed). Dated snapshot at $87.51 (refreshed trailingEps $9.20): BUY zone post-Dec 14 calibration (E[CAGR] 13.09%, Geo 11.26%, V_buy $91.87, V_fair $118.17, 1/2K 28.3%), weight 17.9% vs human-owned 15.0% maxWeight cap (CAP_BREACH +2.9%, JOURNAL_ACTION_CONFLICT). Active hygiene flags FWD_EPS_DIVERGENCE ($12.61 FY27E Non-GAAP vs $9.20 TTM GAAP, +37.1%) and EV_MC_DISTORTION (0.46x) / FCF_EPS_DIVERGENCE (9%, CNY/USD basis mismatch) remain as audited on 2026-12-01. Scenarios (20/55/25, 14%/8%/0%, 15x/12x/8.5x) and thesis_intact_probability (0.55) unchanged.",
+            "alternatives_rejected": [
+                "Cut scenarios or exitPe on Dec 9 VP Finance transition or Dec 11 Form 144 (rejected: internal CPA succession preserves operational continuity, and 950,000 ADS Form 144 is ~0.067% of shares and a notice of intent rather than confirmed liquidation).",
+                "Raise position.constraints.maxWeight above 15.0% to clear CAP_BREACH (rejected: maxWeight is human-owned; portfolio weight 17.9% remains a human-reviewed trim candidate to <=15.0% rather than altering risk limits).",
+                "Override model.preferences.overrides.eps to vendor forwardEps $12.61 (rejected: FY27E Non-GAAP consensus rollover per Dec 1 basis audit and PORTFOLIO/earnings-basis lesson)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.25,
+                "capital return + Temu stabilization re-rating": 0.2
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-22",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Outside-view base-rate scenario probability update (20/55/25 -> 15/55/30) and portfolio-wide kellyScale haircut (0.50 -> 0.35 matching risk_policy.json recommendedKellyScale while manual resolved N=7 < 10). Kept Dec 14 ex-cash parity epsCagr (14%/8%/0%), nearTermCagr (18.44%/12.44%), exitPe (15x/12x/8.5x), thesis_intact_probability (0.55), and human-owned maxWeight (0.15) unchanged. Rationale: Bull (0.20 -> 0.15) requires joint HNTE renewal (60%), Temu post-tariff stabilization (15% 2026 breakeven), and inaugural capital return (25%, constrained after Dec 18 AGM Form 6-K 0001104659-26-138825 passed zero buyback/dividend resolution with 99.7% voting power). Bear (0.25 -> 0.30) reflects China VIE governance opacity, active EU DSA Art. 35 breach notice, permanent US/EU de minimis abolition (Q3 Transaction Services -11.7% YoY, FY25 Non-PRC PBT -RMB 6.12B), and expiring 15% PRC HNTE certificates. Base stays 0.55 on resilient domestic ad monetization (+12.1% YoY Online Marketing in Q3, 28.8% GAAP OPM). Dated post-sync snapshot at $87.74 static_fund_data (refreshed trailingEps $9.07): BUY zone (E[CAGR] 12.89%, Geo 10.77%, V_buy $91.29, V_fair $117.42, 0.35x Kelly 18.8%, fullK 53.8%, Rec wt 15.0% capped), BRB(30%,5%) 34.9%. Prior Sensitivity (p_bear +/-10pp, g_base +/-3pp): E[CAGR] 10.0%-16.3%, scaledK 10.6%-28.2% [FRAGILE]. Market-implied V_buy: p_bear* 35.2% (vs 30%), g_base* 5.6% (vs 8.0%), exitPe* 11.2x. Portfolio weight 17.7% vs 15.0% cap (CAP_BREACH +2.7%, JOURNAL_ACTION_CONFLICT). Intentional PROB_SKEW_GUARD WARN (p_bull=15% vs p_bear=30%, |delta|=15% > 10%) justified by asymmetric regulatory/tax/VIE left-tail risk and active falsifier odds. Added 2 Q4 2026 binary micro-forecasts (pdd-q4-2026-online-mktg-growth p=0.65, pdd-q4-2026-gaap-opm-floor p=0.60, due 2027-03-31) to accelerate manual calibration. Active hygiene flags FWD_EPS_DIVERGENCE ($12.61 vs $9.07, +39.1%), EV_MC_DISTORTION (0.46x), and FCF_EPS_DIVERGENCE (9%) remain per Dec 1 basis audit ([PORTFOLIO/earnings-basis], [PORTFOLIO/fx-currency]).",
+            "alternatives_rejected": [
+                "Keep 20/55/25 template monoculture (rejected: failed to differentiate PDD's VIE/DSA/customs/HNTE left-tail risk from mature monopolies like GOOG and contradicted active falsifier odds).",
+                "Revert to pre-Dec 14 15/50/35 with -2% Bear growth and 7x exit P/E (rejected: triple-counts cash/tariff discounts and implies negative operating equity value against ~$67.5B net cash).",
+                "Raise position.constraints.maxWeight above 15.0% (rejected: maxWeight is human-owned; 17.7% weight stays a human-reviewed trim candidate to <=15.0%).",
+                "Override model.preferences.overrides.eps to vendor forwardEps $12.61 (rejected: FY27E Non-GAAP consensus rollover per Dec 1 basis audit and PORTFOLIO/earnings-basis lesson)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.3,
+                "capital return + Temu stabilization re-rating": 0.15
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-22",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/research/tickers/pdd-2026q4-structural-update.md",
+            "situation": "Structural & conjugate Normal-Normal Bayesian posterior update (parameter_posteriors.py; revised after Blind Checker REVISE caught bare homepage URLs, bundled 20-F attribution, and narrow SE on unaudited office buys). Populated prior sigmas across all scenarios (previously null across 11/11 tickers) and added 5 deep-linked numerical evidence rows (lines 11-15 in PDD.evidence.jsonl), yielding exact posteriors adopted to close grid values: (1) base.epsCagr 0.08+/-0.03 -> 0.0857+/-0.0203 (adopted 0.086, sigma 0.0203; official Shanghai Tax Bureau Decree No. 810 notice explaining Q1 +2.49% / Q2 +3.47% -> Q3 +12.13% snap-back vs. Xinpinmu 1P drag); (2) bear.epsCagr 0.00+/-0.03 -> 0.0066+/-0.0257 (adopted 0.007, sigma 0.0257; SE widened to 0.05 pending FY2026 20-F cash-flow audit of Xiong'an/Shanghai cash office buys and GAAP depreciation drag); (3) base.exitPe 12.0+/-2.0 -> 11.41+/-1.56 (adopted 11.4, sigma 1.56; Dec 18 zero-return AGM [shared governance event with lines 7-8, do not triple-weight] + RMB 100B 3-yr Xinpinmu reinvestment); (4) bull.exitPe 15.0+/-2.5 -> 14.39+/-1.92 (adopted 14.4, sigma 1.92; FY25 20-F Note 18 s_0023_c69 PRC dividend restrictions, 95% verify). Probabilities 15/55/30 -> 13/59/28; thesis_intact_probability 0.55 -> 0.60 (tracks domestic-core survival 1 - p_bear = 0.72 and Decree No. 810 trough validation, distinct from capital-return odds or E[CAGR]; cyclical_or_discount tier and maxWeight 0.15 untouched); pdd-capital-return-by-fy26 0.25 -> 0.15; added pdd-q4-2026-gm-xinpinmu-floor (>=55.0%, p=0.65). Post-sync snapshot at $87.74 (trailingEps $9.07): BUY zone (E[CAGR] 12.26%, Geo 10.55%, V_buy $88.76, V_fair $114.17, 0.35xK 18.0%, fullK 51.4%, Rec wt 15.0% capped), BRB(30%,5%) 34.6%, Prior Sensitivity E[CAGR] 9.3%-15.7% / scaledK 9.9%-27.3% [FRAGILE], Terminal PEG Base 11.4x (PEG 1.33) vs H-model 12.3x [9.2x-15.3x]. Market-implied V_buy: p_bear* 29.7% (vs 28%), g_base* 7.9% (vs 8.6%), exitPe* 11.2x. Intentional PROB_SKEW_GUARD WARN (13% vs 28%, |delta|=15%) justified by asymmetric regulatory/tax/VIE left-tail risk. Portfolio weight 17.7% vs 15.0% cap (CAP_BREACH +2.7%, human-reviewed trim candidate); monitor pdd-temu-profitability-2026 due 2026-12-31.",
+            "alternatives_rejected": [
+                "Keep prior sigmas null and leave scenarios untouched despite new primary evidence (rejected: parameter_posteriors.py skips all rows without prior sigmas and numerical evidence fields, causing false status-quo neutrality).",
+                "Raise Bull probability or terminal multiple (rejected: Dec 18 AGM passed zero capital return and Stage 3 commits RMB 100B over 3 years to Xinpinmu 1P reinvestment alongside continued HK dual-listing deferral)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.59,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "capital return + Temu stabilization re-rating": 0.13
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "FEP Belief Gap Audit (/thesis-update PDD gap) with zero new SEC filings since the Dec 18 AGM Form 6-K (0001104659-26-138825) and no scenario/probability changes to the Dec 22 conjugate posterior update (13/59/28, 14%/8.6%/0.7%, 14.4x/11.4x/8.5x, thesis_intact 0.60). Live vs static price split: PDD.json synced to $89.02 (FAIR zone: E[CAGR] 11.93%, Geo 10.23%, V_buy $88.76, V_fair $114.17, 0.35xK 17.2% [exact 17.17%], fullK 49.1% [exact 49.07%], Rec wt 15.0% capped), crossing V_buy by +$0.26, while belief_gap defaults to static fund_data.json $87.74 (BUY: E[CAGR] 12.26%, 0.35xK 18.0%). At $89.02, market-implied V_buy (12.0%) parameters sit virtually on top of our model (p_bear* 27.6% vs 28.0%, g_base* 8.8% vs 8.6%, exitPe* 11.5x vs 11.4x, delta_g* +0.1%, ln(P0/V) +0.3%), whereas V_fair (6.5%) still implies severe distress (p_bear* 60.4%, g_base* -5.9%, exitPe* 7.4x). Completed primary FY2025 20-F footnote audit: (1) Note 8 (s_0023_c49): RMB 70.30B of RMB 104.72B FY25 Other non-current assets is long-term time deposits/HTM debt securities plus RMB 32.15B AFS government bonds (RMB 1.87B equity-method LP funds; RMB 61.37B sits in VIE vs RMB 0 at Cayman parent); (2) Note 4 (Short-term Investments) & Note 11 (Fair Value): inside YE25 ST investments (RMB 313.41B), RMB 66.03B ($6.68/ADS at 6.7045 FX; 21.1% of ST inv, 14.5% of Q3 Cash+ST) is Level 1 marked-to-market equity securities (cost RMB 47.24B, net unrealized gain RMB 18.79B / $1.90/ADS, main source of FY25's RMB 10.41B fair-value gain), alongside RMB 6.86B loan investments and RMB 14.65B HTM debt lent out (RMB 155.6M collateral); (3) Cash Flows (s_0023_c17) + Q3 2026 6-K: exact TTM SBC is RMB 6,064M ($0.61/ADS), TTM SBC-adjusted FCF/NI is 110.6% excl. office buys (106.0% incl. ~RMB 5.33B capex proxy), and FY25 ex-WC/ex-FV-gain owner cash earnings net of RMB 2.12B cash lease-liability payments are RMB 87.18B (89.1% of NI; RMB 88.37B / 90.3% incl. all non-WC non-cash items less SBC/capex/lease), explaining why H-model rose to 19.6x [14.7x-24.5x] under the new assumed_default q_fcf=80% — though 0% payout + VIE/Note 18 restricted net assets (RMB 125.92B) + RMB 100B Xinpinmu reinvestment justify retaining Base 11.4x (~12.3x H-model at q_fcf=0.50 governance haircut); (4) Ex-cash SOTP at $89.02 (1,474.25M diluted ADS, FX 6.7045): Cash+ST RMB 455.38B ($46.07/ADS), ex-equity Cash+ST $39.39/ADS, unencumbered Cash+ST (less leases & $4.92/ADS merchant-payable float gap) $40.66/ADS ($33.98/ADS ex-equity); using actual TTM ETR of 21.48% (not prior-FY 18.5%), core ex-interest NOPAT is $8.32/ADS -> 5.16x (Cash+ST h=0%), 5.96x (ex-equity h=0%), 5.81x (unenc h=0%), 6.61x (unenc ex-equity h=0%), 7.93x-8.66x (h=50%), and 9.87x-10.09x (h=85%); (5) Dilution & starting-EPS buffer: FY25 20-F Note 14/17 disclose 3.0%/yr evergreen SBC cap and 125M ordinary shares (31.25M ADSs, ~2.1%) issued to depositary bank in 2025 (78.48M escrowed/excluded; realized netShareChange3y +0.96%). Steel-Man Bull/Street bottom-up check: starting effective EPS $9.07 (stale-FX TTM GAAP) lags FY26E $10.74 (+18.4%; rev $67.21B, 22 up / 2 down in 30d) and FY27E $12.58 Non-GAAP (+38.7%; ~$11.97 GAAP vs Base Y2 $11.47, 4% gap; wide 42.4% spread $9.26-$14.59); OM +8.5% / TS +3.0% at normalized 24.0% GAAP NM (incl. net interest income) and +0.6%/yr SBC dilution (~1,519M ADS) yields Y5 rev $89.64B and Y5 EPS $14.16 (flat shares $14.59; vs Base $14.69). EXIT_PE_BELOW_P25 WARN (11.4x vs 37.1x) is explained by P25 reflecting 2018-2022 hyper-growth vs current zero-payout China ADR regime (JD ~5.7x-6.3x fwd P/E), and PROB_SKEW_GUARD (13%/59%/28%) reflects asymmetric regulatory/tax/VIE left-tail risk. Sizing classification: policy CAP_BREACH relative to human-owned maxWeight 15.0% (w_curr 17.7% at $87.74 / 17.95% at $89.02, +2.7pp to +2.95pp over cap; Prior Sensitivity [FRAGILE] 9.0%-15.4% / scaledK 9.1%-26.5%) even though uncapped 0.35xK at $89.02 is 17.2%. Keep HOLD with explicit human-reviewed trim candidate to <=15.0%.",
+            "alternatives_rejected": [
+                "Re-edit scenario parameters or add unverified Pinduoduo/Temu margin splits inside drivers 1 day after the Dec 22 posterior update with zero new filings (rejected: single-segment reporting precludes fabricated segment margins; avoid noisy valuationHistory churn).",
+                "Raise position.constraints.maxWeight above 15.0% to clear CAP_BREACH (rejected: maxWeight is human-owned; cyclical_or_discount tier matches thesis_intact_probability 0.60).",
+                "Override overrides.eps to vendor forwardEps $12.61 or rely on assumed_default q_fcf=80% H-model 19.6x (rejected: FY27E Non-GAAP rollover per Dec 1 basis audit and 0% payout/VIE trapping warrant haircut)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.59,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "capital return + Temu stabilization re-rating": 0.13
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Fixed conjunctive-AND framing error in Bull scenario: prior 13%/59%/28% prose required HNTE renewal AND Temu profitability AND capital return simultaneously (Dec 22 posterior moved Bull 15%->13%; note registered FY26/2026 falsifiers are 0.60/0.15/0.15, joint 1.35% 1-yr), understating 5-year P(Bull) for the ~$271 FY2031 outcome bucket. Reframed Bull as two OR paths — (A) growth re-acceleration (~16%-18% EPS CAGR, $0 dividend required) OR (B) ~12%+ growth + Cayman buybacks/dividends unlocking h->0.85+ and ~15.2x-17.0x headline exit P/E (Base 2-stage 12.44%x2y + 8.6%x3y @ 14.4x = ~$211.50 upper Base, not $271). Reallocated strictly between Bull and Base to 17%/55%/28% (keeping Bear untouched at 28% with zero Bear risk resolved vs china macro prior 30%, intentional PROB_SKEW_GUARD 11% WARN; EPS CAGRs/exit P/Es 14%/8.6%/0.7%, 14.4x/11.4x/8.5x, thesis_intact 0.60, maxWeight 0.15 untouched), lifting E[TV_Y5] $156.43 -> $160.59. Note: monolithic reporting leaves Temu unseparated (FY2025 20-F Note 15 Non-PRC PBT was -RMB 6.12B; pdd-temu-profitability-2026 remains open at 15% ahead of 2026-12-31), and FY0 rev30dPct flipped to -0.23%. Position remains HOLD with human-owned 15% maxWeight CAP_BREACH (~18.0% vs 15.0% cap) trim discipline.",
+            "alternatives_rejected": [
+                "Keep conjunctive 13%/59%/28% (rejected: under-counts union probability P(A OR B) for reaching ~$271 TV over 5 years).",
+                "Trim Bear 28%->25% (rejected: zero Bear-risk filings resolved since Dec 18 AGM; china macro prior is 30% Bear).",
+                "Jump Bull to 25%-30% (rejected: Base 2-stage @ 14.4x lands ~$211.50 upper Base rather than ~$271, and FY25 Note 15 Non-PRC PBT loss -RMB 6.12B keeps execution risk real).",
+                "Raise maxWeight above 15% (rejected: human-owned risk cap remains untouched)."
+            ],
+            "expected_outcomes": {
+                "domestic cash cow resilience offsets breakeven Temu": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "growth re-acceleration OR capital return unlocks ~$271 TV": 0.17
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Author raw-note three-business-ladder re-underwriting: domestic Pinduoduo annual share gains of 1-2pp toward ~40% contribute 3%-5% growth plus ~2% industry growth (5%-7% total); Temu is assumed to reach 2027 breakeven after roughly RMB 100B cumulative investment, then earn average annual US$5B in 2028-2030 (low early, high later) and recover the investment by 2030 (~5% revenue / ~7% profit growth contribution); Xinpinmu receives a five-year private-label investment window before material profit. From estimated domestic main-site operating profit of US$19B-20B, consolidated author ranges are 10%-12% revenue and 12%-15% operating-profit growth. Base near-term/fade EPS CAGR moves 12.44%/8.6% -> 13.5%/12.0% (low-end conversion after tax, dilution, Xinpinmu drag, and no buyback), Bull fade moves 14% -> 15%; probabilities 17%/55%/28%, exit P/Es 14.4x/11.4x/8.5x, Bear growth 0.7%, thesis_intact 0.60, and human-owned maxWeight 0.15 remain unchanged. Bull FY2031 TV is ~$278.65 (~$279); Base FY2031 EPS is ~$16.42 ($187.14 at 11.4x; $236.38 at Bull 14.4x). Refreshed checkpoints: Base FY2027-2031 $10.29/$11.68/$13.09/$14.66/$16.42; Bull $10.74/$12.72/$14.63/$16.83/$19.35. Cross-holding sanity check: Base 12% exceeds VT 5% and GOOG 10% but remains below ANET 15%; Bull 15% matches GOOG and stays below ANET 24%, while PDD retains much lower exit multiples and a 28% Bear tail. Phase B post-sync PDD.json at $89.35: E[CAGR] 14.08%, expectedMultiple 1.9323x, 0.35xK 22.12%; static_fund_data belief_gap at $87.74: BUY, E[CAGR] 14.50%, Geo 12.45%, V_buy $97.97, V_fair $126.01, 0.35xK 23.2%, Rec wt 15.0% capped, Prior Sensitivity E[CAGR] 11.5%-18.0% / scaledK 14.8%-32.4% [FRAGILE]. At static price, market-implied V_buy requires p_bear* 42.0% vs 28%, g_base* 5.0% vs 12%, or exitPe* 9.4x vs 11.4x. parameter_proposals suggested macro-tilted probabilities 14%/55%/31% and H-model exit P/Es 30.6x/24.3x/18.1x (Base PEG 0.95 vs H-model 26.9x [20.2x-33.6x, assumed q_fcf=80%]); both rejected because no new filing resolves Bear risk, and Dec 18 zero-return AGM plus FY2025 20-F Note 18 PRC dividend restrictions and RMB 100B Xinpinmu reinvestment continue to warrant a deep governance/cash haircut. Raw-note Temu dates/amounts, domestic share path, US$19B-20B starting profit, and SHEIN margin analogy are explicitly unverified author assumptions rather than company guidance or reported segment disclosures; no fabricated drivers block was added under monolithic single-segment reporting. Existing CAP_BREACH (17.7% vs 15.0%) remains a human-reviewed trim candidate.",
+            "alternatives_rejected": [
+                "Keep Base 12.44%/8.6% after the explicit author three-business-ladder update (rejected: stale fade omitted Temu's assumed 2028-2030 profit-recovery layer and domestic 5%-7% compounding framework).",
+                "Apply parameter_proposals H-model exit P/Es or macro probability tilt (rejected: assumed_default q_fcf=80% over-credits cash conversion for a zero-payout VIE, and no new Bear-risk resolution justifies changing 17%/55%/28%).",
+                "Promote Temu research estimates, SHEIN margins, or domestic share estimates into verified segment drivers (rejected: no new primary segment disclosure; retained as labeled author assumptions and open research questions).",
+                "Raise position.constraints.maxWeight above 15% (rejected: human-owned risk boundary remains untouched despite higher expected CAGR)."
+            ],
+            "expected_outcomes": {
+                "three-business ladder executes with domestic share gains and Temu payback": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "high-end three-business execution OR capital return unlocks ~$279 TV": 0.17
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Operating-research update without another valuation uplift after the same-day three-business-ladder re-underwriting. Added Duoduo Grocery as a traffic-frequency feeder rather than a profit engine (raw claims: category leadership, ~RMB 350B annual GMV, >30% 2026 growth); standard-product subsidies as a trust/habit flywheel with diminishing acquisition efficiency and gradual-exit conditions; and the unverified hypothesis that low-ROI smart-coupon contraction shifted Q3 merchant budgets to impressions. Raw Q4 central estimates are ~10% Online Marketing growth and ~20% GAAP operating-profit growth. EC primary evidence verifies only the Oct 26 five-part DSA risk-assessment action plan, four-month implementation and independent audit—not an ad suspension/restoration; Nov 17 Art. 35 preliminary findings remain active. Temu raw targets are US$78B/US$100B/US$120B GMV in 2025/2026/2027, FY2027 developed-market breakeven and 70%/20%/10% semi-/full-managed/POP mix. A single European merchant's ~12% ad budget, 45%/55% paid/natural orders, Y1/Y2 fulfillment economics and 16% normal returns are directional only; semi-managed shifts inventory, returns and ad costs to merchants. Xinpinmu receives a raw 2027 Q2/Q3 domestic launch checkpoint, while poor Bemuno Canada/Japan trials remain direct execution counter-evidence. Added model-assigned forecasts pdd-q4-2026-operating-profit-growth (>=20%, p=0.60), pdd-temu-breakeven-2027 (p=0.55), and pdd-xinpinmu-domestic-launch-2027 (by 2027-09-30, p=0.55); retained Q4 Online Marketing >=8% at p=0.65 with ~10% raw central estimate. Scenarios 17%/55%/28%, EPS CAGRs 15%/12%/0.7%, Base nearTermCagr 13.5%, exit P/Es 14.4x/11.4x/8.5x, thesis_intact_probability 0.60 and human-owned maxWeight 0.15 are unchanged.",
+            "alternatives_rejected": [
+                "Raise growth, scenario probabilities, or exit P/Es again on undisclosed research targets and a single merchant sample (rejected: the prior same-day update already capitalized the three-business ladder; these observations need company-level corroboration).",
+                "Treat the EC's acceptance of Temu's DSA action plan as proof that advertising was restored or Article 35 risk was resolved (rejected: the official release covers risk-assessment remediation only, and the separate preliminary findings remain active).",
+                "Ignore Bemuno's poor trials, Duoduo Grocery's fulfillment economics, or semi-managed merchants' inventory/return/ad burdens (rejected: these are direct two-sided tests of private-label execution and sustainable Temu monetization).",
+                "Raise position.constraints.maxWeight above 15% (rejected: human-owned risk boundary remains untouched)."
+            ],
+            "expected_outcomes": {
+                "three-business ladder executes with domestic share gains and Temu payback": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "high-end three-business execution OR capital return unlocks ~$279 TV": 0.17
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-23",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "situation": "Retail-framework review of the supplied public research note, with no new primary financial evidence and no valuation change. The note frames PDD's mechanism as pooling fragmented demand into predictable order batches, then using focused selection, direct procurement, high turnover, and channel-brand trust to deliver low prices after clearing threshold quality. Applied to the existing ladder: the domestic moat must show post-subsidy repeat purchase and demand-supply matching; Temu's supplier-value hypothesis is lower demand, distribution, and fulfillment uncertainty; Xinpinmu private label must prove inventory turns, SKU productivity, quality/returns, and repeat purchase before profit credit. Added these KPIs to monitoring and open questions. Cross-retailer comparisons and unverified margin/GMV assertions were not promoted to PDD facts. Scenarios 17%/55%/28%, EPS CAGRs 15%/12%/0.7%, Base nearTermCagr 13.5%, exit P/Es 14.4x/11.4x/8.5x, thesis_intact_probability 0.60, and human-owned maxWeight 0.15 are unchanged. No new binary prediction is warranted by an interpretive framework.",
+            "alternatives_rejected": [
+                "Raise growth, scenario probabilities, or exit P/Es on a conceptual retail framework (rejected: the note supplies no new primary company-level financial observation).",
+                "Treat cheapness, private label, or demand aggregation as a durable moat without threshold quality, high turnover, repeat purchase, and merchant economics (rejected: those KPIs are the falsification tests, not assumed outcomes).",
+                "Import the note's cross-retailer comparisons or margin/GMV assertions as verified PDD evidence (rejected: they remain unverified research claims).",
+                "Raise position.constraints.maxWeight above 15% (rejected: human-owned risk boundary remains untouched)."
+            ],
+            "expected_outcomes": {
+                "three-business ladder executes with domestic share gains and Temu payback": 0.55,
+                "regulatory/tariff & cash-black-box value trap": 0.28,
+                "high-end three-business execution OR capital return unlocks ~$279 TV": 0.17
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "reanchor": true,
+            "situation": "Temu tracker review and first FY2031 service-line build. A higher 2025 base explains much of the lower growth estimate. A monthly merchant decline cannot establish higher sales per seller, traffic concentration or margin recovery. Check FY2027 Transaction Services and developed-market EBITDA separately. Keep the existing EPS paths and scenario weights. FY2027 Base EPS of $10.24 trails FY+1 consensus of $12.59 even after a $0.61 illustrative SBC adjustment. FY2028 is Year 2. Replaying PDD.history.json matched 18, 53 and 34 ADS prices to FY2023-25 diluted EPS of $1.45, $2.60 and $2.36 per ordinary share. Applying the 4:1 ratio throughout gives a 9.28x historical P/E lower quartile vs the raw 37.12x. At an 18% stressed margin Bear EPS would fall to $8.45. The H-model assumes cash conversion without establishing distributions. Weight 18.1% vs 15% cap requires human review for a trim. No trade or cap change.",
+            "alternatives_rejected": [
+                "Translate GMV growth into EPS before reconciling take rate, revenue recognition and contribution per order.",
+                "Apply the historical P/E screen without converting ordinary-share earnings to ADS units or give full value to retained onshore assets."
+            ],
+            "expected_outcomes": {
+                "Temu payback and domestic growth": 0.55,
+                "Regulatory and reinvestment drag": 0.28,
+                "Faster growth or capital return": 0.17
+            },
+            "review_date": "2027-03-31"
+        },
+        {
+            "date": "2026-12-24",
+            "action": "HOLD",
+            "shares_changed": 0,
+            "artifact_path": "docs/thesis/PDD.md",
+            "reanchor": true,
+            "situation": "Independent FY2026–30 registration and FY2031 exit. Replace the provisional immediate-distribution DCF with retained cash earning 2% until exit. Separate after-tax operations from investment income. Delayed Temu payback and incremental first-party capital reduce operating value. Hold sizing for cash-access and policy review. FY27 smoothed operating EPS $9.73 versus annual $9.67 plus $1.61 treasury = $11.28 GAAP. Even adding $0.60 SBC leaves $0.71 to vendor $12.59. Automatic 44.71% mixes bases. Weight 18.1% exceeds 15% cap. Flag 3.1pp trim for human review. HOLD logs zero execution.",
+            "alternatives_rejected": "Counting treasury income plus full cash, assuming 2030 Temu cost recovery or using ordinary-share P/E as an ADS multiple.",
+            "expected_outcomes": {
+                "Repeat purchase upside": 0.2,
+                "Domestic compounding and delayed Temu recovery": 0.55,
+                "Subsidy pressure and prolonged cash retention": 0.25
+            },
+            "review_date": "2027-03-31"
+        }
+    ],
+    "valuation_restatements": [
+        {
+            "from": "2026-11-19",
+            "to": "2026-12-13",
+            "reason": "Restate Nov 19 Q3-2026 scenario calibration error to Dec 14 ex-cash/falsifier-aligned parameters"
+        }
+    ],
+    "position": {
+        "currentWeight": null,
+        "targetWeight": null,
+        "maxKellyWeight": null,
+        "portfolioId": null,
+        "constraints": {
+            "minWeight": 0.0,
+            "maxWeight": 0.15
+        }
+    },
+    "fairValueRange": null
+}

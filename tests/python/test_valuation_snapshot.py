@@ -1,0 +1,374 @@
+"""Offline publication, transition and incremental rebuild regression checks."""
+
+import json
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+
+from scripts.analysis import (
+    event_scanner,
+    parameter_posteriors,
+    parameter_proposals,
+    risk_alerts,
+    scenario_checkpoints,
+    valuation_inference,
+)
+from scripts.analysis import sync_configs as sync
+from scripts.analysis import valuation_freshness as clocks
+from scripts.analysis import valuation_inputs as sources
+from scripts.analysis import valuation_snapshot as snapshot
+
+NOW = datetime(2026, 12, 26, 12, tzinfo=timezone.utc)
+
+
+class Clock(datetime):
+    instant = NOW
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.instant.astimezone(tz)
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def test_all_tracked_assumptions_reproduce_dashboard_inputs(capsys):
+    folder = sources.ROOT / "data/analysis"
+    for ticker in read(folder / "index.json")["tickers"]:
+        output = folder / (ticker["symbol"] + ".json")
+        previous = read(output)
+        src = read(sources.source_path(output))
+        assert not {"market", "refresh", "derived", "risk", "forecastOrigins"} & src.keys()
+        assert "shares" not in src["position"]
+        assert sources.compose(output, previous) == previous, ticker["symbol"]
+        if "burnIn" in src["model"]:
+            assert parameter_posteriors.main(["--ticker", ticker["symbol"]]) == 0
+            priors = json.loads(capsys.readouterr().out)["results"]
+            for row in priors:
+                if row["parameter"] in ("epsCagr", "exitPe"):
+                    assert row["prior"]["mean"] is not None
+
+
+def test_clock_transitions_are_ordered_and_half_open():
+    status = clocks.Eligibility
+    start, sizing, expiry = (NOW + timedelta(hours=i) for i in range(3))
+    state = dict(
+        observedAt=start.isoformat(),
+        valuationUntil=expiry.isoformat(),
+        sizingUntil=sizing.isoformat(),
+    )
+    cfg = dict(refresh=state)
+    assert clocks.eligibility(cfg, start - timedelta(seconds=1)) == status.BLOCKED
+    assert clocks.eligibility(cfg, start) == status.SIZABLE
+    assert clocks.eligibility(cfg, sizing) == status.VALUATION_ONLY
+    assert clocks.eligibility(cfg, expiry) == status.BLOCKED
+    state["eventHold"] = True
+    assert clocks.eligibility(cfg, start) == status.EVENT_ONLY
+    assert not clocks.permitted(cfg, "sizing", start)
+    state["valuationUntil"] = None
+    assert not clocks.permitted(cfg, "sizing", start)
+    assert clocks.eligibility({"refresh": None}) == status.BLOCKED
+    assert clocks.permitted({}, "valuation", start)
+
+
+@pytest.fixture
+def universe(sync_sandbox, monkeypatch):
+    folder = sync_sandbox
+    for module in (sync, clocks, snapshot):
+        monkeypatch.setattr(module, "datetime", Clock)
+    monkeypatch.setattr(Clock, "instant", NOW)
+    (folder.parent.parent / "valuation/assumptions").mkdir(parents=True)
+    sync.WATCHLIST_FILE.write_text('{"tickers":["ABC"]}')
+    (folder / "event_flags.json").write_text(
+        json.dumps(dict(generatedAt=NOW.isoformat(), flags=[]))
+    )
+    for symbol in ("ABC", "VT"):
+        cfg = sync.ensure_structure(
+            symbol,
+            dict(
+                name=symbol,
+                decision_journal=[{"date": "2026-12-01", "review_date": "2027-01-03"}],
+                predictions=[],
+                belief_state={"as_of": "2026-12-25"},
+            ),
+        )
+        sources.write_json(sources.source_path(folder / f"{symbol}.json"), sources.authored(cfg))
+    feeds = {
+        symbol: dict(
+            currency="USD",
+            price=100,
+            eps=5,
+            dividendYield=1.0,
+            volatility=0.3,
+            volatilityThrough="2026-12-24",
+            volatilitySamples=245,
+            volatilityMethod="annual",
+            quoteEpoch=datetime(2026, 12, 24, 18, tzinfo=timezone.utc).timestamp(),
+        )
+        for symbol in ("ABC", "VT")
+    }
+    monkeypatch.setattr(
+        sync,
+        "fetch_market_metadata",
+        lambda s: dict(feeds[s], marketDataUpdatedAt=Clock.instant.isoformat()),
+    )
+    monkeypatch.setattr(
+        sync, "fetch_xbrl_fundamentals", lambda s: {"pitEps": [{"d": "2026-12-01", "v": 5}]}
+    )
+    monkeypatch.setattr(
+        sync, "_load_legacy_weekly_prices", lambda s: [{"d": "2026-12-23", "c": 98}]
+    )
+    monkeypatch.setattr(sync, "_build_extended_weekly_prices", lambda s, p: p)
+    return folder, feeds
+
+
+def run(monkeypatch, *opts):
+    monkeypatch.setattr(sys, "argv", ["sync", "--guarded", *opts])
+    sync.main()
+
+
+def snapshot_files(folder):
+    return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*.json")}
+
+
+def test_incremental_and_full_publications_are_identical(universe, monkeypatch):
+    folder, feeds = universe
+    summary = folder.parent / "summary.md"
+    run(monkeypatch, "--rate-summary", str(summary))
+    cfg = read(folder / "VT.json")
+    assert cfg["derived"]["expectedMultiple"] and cfg["derived"]["kelly"]["fullKelly"] is not None
+    history = folder / "VT.history.json"
+    before = history.stat().st_mtime_ns
+    manifest = folder / snapshot.MANIFEST
+    first = read(manifest)
+    saved = summary.read_text()
+    summary.write_text("")
+    solve = Mock(wraps=sync.solve_gh7_kelly)
+    rates = Mock(wraps=sync.rate_sensitivity.snapshot)
+    comparisons = Mock(wraps=valuation_inference.challenger)
+    monkeypatch.setattr(valuation_inference, "challenger", comparisons)
+    bands = Mock(wraps=sync.compute_pit_pe_reference_bands)
+    monkeypatch.setattr(sync, "solve_gh7_kelly", solve)
+    monkeypatch.setattr(sync.rate_sensitivity, "snapshot", rates)
+    monkeypatch.setattr(sync, "compute_pit_pe_reference_bands", bands)
+    Clock.instant += timedelta(minutes=3)
+    run(monkeypatch, "--rate-summary", str(summary))
+    assert not solve.called and not rates.called and not bands.called
+    assert not comparisons.called
+    assert summary.read_text() == saved
+    assert before == history.stat().st_mtime_ns
+    assert read(manifest)["revision"] != first["revision"]
+    assert read(folder / "VT.json")["refresh"]["observedAt"] == Clock.instant.isoformat()
+    feeds["ABC"]["price"] = 101
+    run(monkeypatch)
+    assert solve.call_count == 1 and rates.call_count == 1 and not bands.called
+    assert rates.call_args.args[0]["symbol"] == "ABC"
+    assert comparisons.call_count == 2
+    expected = snapshot_files(folder)
+    run(monkeypatch, "--full-rebuild")
+    assert solve.call_count == 3 and rates.call_count == 3 and bands.call_count == 2
+    assert comparisons.call_count == 6
+    assert snapshot_files(folder) == expected
+
+
+def test_dependency_edits_and_feed_failures(universe, monkeypatch):
+    folder, feeds = universe
+    run(monkeypatch)
+    path = folder / "ABC.json"
+    source = sources.source_path(path)
+    cfg = read(source)
+    cfg["scenarios"][0]["growth"]["epsCagr"] += 0.05
+    sources.write_json(source, cfg)
+    old = read(path)["derived"]["expectedCagr"]
+    with pytest.raises(ValueError, match="assumptions changed"):
+        run(monkeypatch, "--rates-only")
+    run(monkeypatch)
+    assert read(path)["derived"]["expectedCagr"] != old
+    stages = snapshot.read_manifest(folder)["tickers"]["ABC"]["stages"]
+    (folder / "ABC.evidence.jsonl").write_text("\n")
+    run(monkeypatch)
+    new = snapshot.read_manifest(folder)["tickers"]["ABC"]["stages"]
+    assert new["rates"] != stages["rates"] and new["valuation"] == stages["valuation"]
+    feeds["ABC"]["volatility"] = None
+    run(monkeypatch)
+    derived = read(path)["derived"]
+    assert derived["expectedCagr"] is not None and derived["kelly"]["fullKelly"] is None
+    feeds["ABC"].clear()
+    run(monkeypatch)
+    assert read(path)["derived"]["expectedCagr"] is None
+    assert snapshot.read_manifest(folder)["tickers"]["ABC"]["eligibility"] == "blocked"
+    assert read(folder / "VT.json")["derived"]["expectedCagr"] is not None
+
+
+def test_publication_rejects_races_and_mixed_revisions(universe, monkeypatch):
+    folder, _ = universe
+    run(monkeypatch)
+    manifest = snapshot.read_manifest(folder)
+    snapshot.verify(folder, manifest)
+    before = snapshot_files(folder)
+
+    def change(_):
+        sync.FUND_FILE.write_text('{"VT":55}')
+        return None
+
+    monkeypatch.setattr(sync, "fetch_insider_activity", change)
+    with pytest.raises(ValueError, match="during sync"):
+        run(monkeypatch)
+    assert snapshot_files(folder) == before
+    with pytest.raises(ValueError, match="inputs changed"):
+        snapshot.verify(folder, manifest)
+    monkeypatch.setattr(sync, "fetch_insider_activity", lambda _: None)
+    sync.FUND_FILE.write_text("{}")
+    Clock.instant += timedelta(days=5)
+    with pytest.raises(ValueError, match="eligibility"):
+        snapshot.verify(folder, manifest)
+    Clock.instant = NOW
+    sync.INDEX_FILE.write_text('{"tickers":[]}')
+    with pytest.raises(ValueError, match="index"):
+        snapshot.verify(folder, manifest)
+    sync.INDEX_FILE.write_bytes(before[Path("index.json")])
+    cfg = read(folder / "ABC.json")
+    cfg["derived"]["expectedCagr"] = 999
+    sources.write_json(folder / "ABC.json", cfg)
+    with pytest.raises(ValueError, match="ABC"):
+        snapshot.verify(folder, manifest)
+    run(monkeypatch)
+    assert read(folder / "ABC.json")["derived"]["expectedCagr"] != 999
+    file = folder / snapshot.MANIFEST
+    prior = risk_alerts.dependency_digest(
+        folder, folder.parent, file.parent, file.parent, file.parent
+    )
+    file.write_text("{}")
+    assert prior != risk_alerts.dependency_digest(
+        folder, folder.parent, file.parent, file.parent, file.parent
+    )
+    with pytest.raises(ValueError, match="revision"):
+        run(monkeypatch)
+    run(monkeypatch, "--full-rebuild")
+    snapshot.verify(folder, snapshot.read_manifest(folder))
+
+
+def test_source_ownership_registration_and_scoping(universe, monkeypatch):
+    folder, _ = universe
+    path = folder / "ABC.json"
+    source = sources.source_path(path)
+    src = read(source)
+    pred = dict(
+        id="a", claim="Sales rise", probability=0.5, target_date="2027-02-01", resolved=False
+    )
+    src["predictions"] = [pred]
+    src["reviewed_filings"] = [dict(url="test", reviewed_date="2026-12-01")]
+    src["model"]["preferences"]["overrides"] = {"eps": 4, "epsAsOf": "2026-12-01"}
+    sources.write_json(source, src)
+    run(monkeypatch)
+    assert read(source) == src
+    assert read(path)["predictions"][0]["registered_date"] == "2026-12-26"
+    vt = (folder / "VT.json").read_bytes()
+    src["model"]["preferences"]["overrides"] = {}
+    sources.write_json(source, src)
+    run(monkeypatch, "--ticker", "ABC")
+    assert (folder / "VT.json").read_bytes() == vt
+    assert not read(path)["model"]["preferences"]["overrides"]
+    assert read(path)["forecastOrigins"]["a"]["registered"] == "2026-12-26"
+    assert event_scanner.reviewed_filing_urls(folder, ["ABC"]) == {"test"}
+    for extra in ({"market": {}}, {"position": {"shares": 50}}, {"symbol": "VT"}):
+        sources.write_json(source, dict(src, **extra))
+        with pytest.raises(ValueError, match="assumptions"):
+            run(monkeypatch)
+    sources.write_json(source, dict(src, predictions=[]))
+    with pytest.raises(ValueError, match="Registered forecasts"):
+        run(monkeypatch)
+    source.unlink()
+    with pytest.raises(FileNotFoundError):
+        run(monkeypatch)
+
+
+def test_authoring_tools_target_sources(universe, monkeypatch):
+    folder, _ = universe
+    run(monkeypatch)
+    path = folder / "ABC.json"
+    before = path.read_bytes()
+    assert parameter_proposals.apply_proposal_to_config(
+        dict(symbol="ABC", horizon={"proposed": 6}), folder
+    )
+    assert scenario_checkpoints.load_config("ABC", folder)["model"]["preferences"]["horizon"] == 6
+    assert scenario_checkpoints.apply_checkpoints("ABC", [dict(id="test")], folder) == 1
+    monkeypatch.setattr(
+        parameter_posteriors,
+        "_collect_accepted_updates",
+        lambda r: ({("base", "epsCagr"): (0.1, 0.03)}, set()),
+    )
+    parameter_posteriors.apply_report_to_files({}, path, folder / "ABC.evidence.jsonl")
+    src = read(sources.source_path(path))
+    assert src["predictions"][0]["id"] == "test"
+    assert next(s for s in src["scenarios"] if s["id"] == "base")["growth"]["epsCagr"] == 0.1
+    assert path.read_bytes() == before
+
+
+def test_pages_waits_for_consistent_files_without_blocking_other_feeds(universe, monkeypatch):
+    folder, _ = universe
+    assert not snapshot.pages_ready(folder)
+    run(monkeypatch)
+    assert snapshot.pages_ready(folder)
+    Clock.instant += timedelta(days=5)
+    (folder.parent / "fx_data.json").write_text("{}")
+    assert snapshot.pages_ready(folder)
+    sync.HOLDINGS_FILE.write_text("{}")
+    assert not snapshot.pages_ready(folder)
+    run(monkeypatch)
+    assert snapshot.pages_ready(folder)
+    (folder / "ABC.history.json").unlink()
+    assert not snapshot.pages_ready(folder)
+
+
+def test_assumptions_reject_ambiguous_keys_and_allow_disclosures(universe, monkeypatch):
+    folder, _ = universe
+    path = sources.source_path(folder / "ABC.json")
+    src = read(path)
+    src["disclosures"] = []
+    sources.write_json(path, src)
+    run(monkeypatch)
+    assert read(folder / "ABC.json")["disclosures"] == []
+    path.write_text('{"symbol":"ABC","symbol":"ABC"}')
+    with pytest.raises(ValueError, match="duplicate key"):
+        run(monkeypatch)
+
+
+def test_scan_uses_registered_universe_before_sync(universe):
+    folder, _ = universe
+    retired = folder / "OLD.json"
+    retired.write_text("{}")
+    sources.source_path(retired).write_text("{}")
+    assert event_scanner.tracked_tickers(folder) == ["ABC", "VT"]
+    cmd = parameter_proposals._format_followup_command(["ABC"])
+    assert (
+        cmd.index("scenario_checkpoints") < cmd.rindex("sync_configs") < cmd.index("verify_thesis")
+    )
+
+
+def test_filing_units_must_match_before_reuse(universe, monkeypatch):
+    folder, feeds = universe
+    feeds["ABC"]["marketCap"] = 1000
+    points = [{"d": "2026-12-01", "v": 5}]
+    bundle = {"pitEps": points, "ttmShares": 10, "fcfPerShare": 3}
+    monkeypatch.setattr(sync, "fetch_xbrl_fundamentals", lambda _: bundle)
+    monkeypatch.setattr(
+        sync,
+        "_load_legacy_weekly_prices",
+        lambda _: [{"d": f"2026-12-{i}", "c": 90 + i} for i in range(10, 16)],
+    )
+    run(monkeypatch)
+    path = folder / "ABC.json"
+    assert "historicalMultiples" in read(path)["market"]
+    assert read(path)["refresh"]["filingThrough"] == "2026-12-01"
+    run(monkeypatch)
+    bundle["ttmShares"] = 1000
+    run(monkeypatch)
+    config = read(path)
+    assert "historicalMultiples" not in config["market"]
+    assert "filingThrough" not in config["refresh"]
+    assert any("share count mismatch" in issue for issue in config["refresh"]["issues"])

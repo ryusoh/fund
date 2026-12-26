@@ -46,6 +46,7 @@ from scripts.analysis.prediction_sweeper import scan_predictions
 from scripts.analysis.price_shocks import compute_latest_move, load_price_series
 from scripts.analysis.valuation_consensus import number
 from scripts.analysis.valuation_freshness import permitted, recent
+from scripts.analysis.valuation_snapshot import MANIFEST
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOT_DATA_DIR = ROOT / "data"
@@ -1448,6 +1449,8 @@ def dependency_digest(analysis: Path, root: Path, policy: Path, events: Path, fa
         analysis / "index.json",
         analysis / "watchlist.json",
     ]
+    if (analysis / MANIFEST).is_file():
+        paths.append(analysis / MANIFEST)
     for pattern in ("*.history.json", "*.evidence.jsonl", "events/*.json"):
         paths.extend(sorted(analysis.glob(pattern)))
     digest = hashlib.sha256()

@@ -15,7 +15,23 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    valuation:
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+        outputs:
+            ready: ${{ steps.snapshot.outputs.ready }}
+        steps:
+            - uses: actions/checkout@v7
+            - id: snapshot
+              name: Check dashboard files against the last valuation publication
+              run: python3 -m scripts.analysis.valuation_snapshot --pages >> "$GITHUB_OUTPUT"
+            - if: steps.snapshot.outputs.ready != 'true'
+              run: echo "Deferring publication until analysis-sync dispatches the complete snapshot."
+
     deploy:
+        needs: valuation
+        if: needs.valuation.outputs.ready == 'true'
         runs-on: ubuntu-latest
         env:
             FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true

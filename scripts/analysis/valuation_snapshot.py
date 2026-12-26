@@ -1,0 +1,181 @@
+"""Content-addressed valuation publications and per-ticker computation keys."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from scripts.analysis.valuation_freshness import eligibility
+from scripts.analysis.valuation_inputs import ROOT, source_path, write_json
+from scripts.utils import strict_json
+
+Row = dict[str, Any]
+MANIFEST = Path("snapshot/manifest.json")
+
+
+def digest(value: Any) -> str:
+    raw = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def fingerprint(path: Path) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+def inputs(folder: Path) -> Row:
+    """Capture file membership as well as contents, including optional inputs."""
+    data = folder.parent
+    paths = [
+        data / name
+        for name in (
+            "fund_data.json",
+            "holdings_details.json",
+            "historical_prices.json",
+            "fx_data.json",
+            "checkpoints/fetched_eps_cache.json",
+            "fund_sector_allocations.json",
+            "ticker_metadata.json",
+            "output/performance_series.json",
+        )
+    ]
+    paths.extend(
+        folder / name
+        for name in (
+            "watchlist.json",
+            "risk_policy.json",
+            "event_flags.json",
+            "screener_public.json",
+        )
+    )
+    paths.extend(folder.glob("events/*.json"))
+    paths.extend(folder.glob("*.evidence.jsonl"))
+    sources = source_path(folder / "index.json").parent
+    if sources != folder:
+        paths.extend(sources.glob("*.json"))
+    result = {p.relative_to(data.parent).as_posix(): fingerprint(p) for p in sorted(paths)}
+    result["engine"] = digest({p.name: fingerprint(p) for p in Path(__file__).parent.glob("*.py")})
+    return result
+
+
+def read_manifest(folder: Path) -> Row:
+    path = folder / MANIFEST
+    if not path.exists():
+        return {}
+    record: Row = strict_json.loads(path.read_text(encoding="utf-8"))
+    revision = record.pop("revision", None)
+    if digest(record) != revision:
+        raise ValueError("Invalid valuation manifest revision")
+    return record
+
+
+def scenario_inputs(config: Row) -> list[Row]:
+    return [{k: v for k, v in scenario.items() if k != "notes"} for scenario in config["scenarios"]]
+
+
+class Stages:
+    """Only reuse results from a verified prior ticker and identical stage dependencies."""
+
+    def __init__(self, prior: Row) -> None:
+        self.eligibility = ""
+        self.prior = prior
+        self.keys: dict[str, str] = {}
+
+    def unchanged(self, stage: str, values: Any) -> bool:
+        self.keys[stage] = digest(values)
+        return self.prior.get(stage) == self.keys[stage]
+
+
+def previous_keys(previous: Row, engine: str, cfg: Row, history: Row | None) -> Row:
+    ticker = previous.get("tickers", {}).get(cfg.get("symbol"), {})
+    if (
+        previous.get("inputs", {}).get("engine") == engine
+        and ticker.get("config") == digest(cfg)
+        and ticker.get("history") == digest(history)
+    ):
+        return dict(ticker["stages"])
+    return {}
+
+
+def entry(cfg: Row, history: Row, stages: Stages) -> Row:
+    refresh = cfg["refresh"]
+    return {
+        "observedAt": refresh["observedAt"],
+        "eligibility": stages.eligibility,
+        "observations": digest([cfg["market"], cfg["risk"], refresh]),
+        "stages": stages.keys,
+        "config": digest(cfg),
+        "history": digest(history),
+    }
+
+
+def _dashboard_inputs(values: Row) -> Row:
+    """Unrelated publications such as standalone FX updates can deploy independently."""
+    return {
+        k: v
+        for k, v in values.items()
+        if k.startswith(("valuation/assumptions/", "data/analysis/events/"))
+        or k
+        in (
+            "data/holdings_details.json",
+            "data/analysis/event_flags.json",
+            "data/analysis/risk_policy.json",
+            "data/analysis/watchlist.json",
+        )
+    }
+
+
+def verify(folder: Path, record: Row, *, pages: bool = False) -> None:
+    current, expected_inputs = inputs(folder), record.get("inputs", {})
+    if pages:
+        current, expected_inputs = _dashboard_inputs(current), _dashboard_inputs(expected_inputs)
+    if not record or current != expected_inputs:
+        raise ValueError("Valuation inputs changed. Run a full guarded sync.")
+    index = strict_json.loads((folder / "index.json").read_text(encoding="utf-8"))
+    if digest(index) != record["index"] or [r["symbol"] for r in index["tickers"]] != sorted(
+        record["tickers"]
+    ):
+        raise ValueError("Valuation index changed")
+    now = datetime.now(timezone.utc)
+    for symbol, expected in record["tickers"].items():
+        cfg = strict_json.loads((folder / f"{symbol}.json").read_text(encoding="utf-8"))
+        history = strict_json.loads((folder / f"{symbol}.history.json").read_text(encoding="utf-8"))
+        if (
+            cfg["symbol"] != symbol
+            or history["symbol"] != symbol
+            or digest(cfg) != expected["config"]
+            or digest(history) != expected["history"]
+            or (not pages and eligibility(cfg, now).value != expected["eligibility"])
+        ):
+            raise ValueError(f"{symbol} output or eligibility changed. Run a full guarded sync.")
+
+
+def publish(folder: Path, captured: Row, index: Row, tickers: Row) -> None:
+    record = {"version": 1, "inputs": captured, "index": digest(index), "tickers": tickers}
+    verify(folder, record)
+    path = folder / MANIFEST
+    path.parent.mkdir(exist_ok=True)
+    write_json(path, dict(record, revision=digest(record)))
+
+
+def pages_ready(directory: Path) -> bool:
+    """Leave the last coherent release online while analysis-sync builds a replacement."""
+    record = read_manifest(directory)
+    try:
+        verify(directory, record, pages=True)
+    except (FileNotFoundError, ValueError):
+        return False
+    return True
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--pages", action="store_true")
+    directory = ROOT / "data" / "analysis"
+    if parser.parse_args().pages:
+        print("ready=" + str(pages_ready(directory)).lower())
+    else:
+        verify(directory, read_manifest(directory))

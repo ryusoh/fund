@@ -1,6 +1,6 @@
 """Propose (and optionally apply) dated EPS-checkpoint predictions from scenario configs.
 
-Reads ``data/analysis/<TICKER>.json`` and prints proposed prediction entries as
+Combines reviewed assumptions with ``data/analysis/<TICKER>.json`` and prints proposed prediction entries as
 JSON to stdout. Remains read-only by default; pass ``--apply`` to append new
 non-duplicate checkpoints to ``predictions[]`` and ``--quarterly`` to generate
 upcoming quarter-end TTM EPS milestones. Design:
@@ -19,6 +19,8 @@ from typing import Any
 
 from scripts.analysis.belief_gap import resolve_scenario_eps_at_time
 from scripts.analysis.burn_in import rolling_eps
+from scripts.analysis.valuation_inputs import compose, source_path
+from scripts.utils import strict_json
 
 ANALYSIS_DIR = Path(__file__).resolve().parents[2] / "data" / "analysis"
 _QUARTER_END_MONTH_DAYS: tuple[tuple[int, int], ...] = (
@@ -33,7 +35,7 @@ def load_config(ticker: str, analysis_dir: Path | None = None) -> dict[str, Any]
     directory = analysis_dir or ANALYSIS_DIR
     with open(directory / f"{ticker.upper()}.json", encoding="utf-8") as f:
         config: dict[str, Any] = json.load(f)
-    return config
+    return compose(directory / f"{ticker.upper()}.json", config)
 
 
 def _positive_float(value: Any) -> float | None:
@@ -429,8 +431,8 @@ def apply_checkpoints(
 ) -> int:
     """Append non-duplicate proposed checkpoints into <TICKER>.json predictions[]."""
     directory = analysis_dir or ANALYSIS_DIR
-    config_path = directory / f"{ticker.upper()}.json"
-    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config_path = source_path(directory / f"{ticker.upper()}.json")
+    config = strict_json.loads(config_path.read_text(encoding="utf-8"))
     if not isinstance(config, dict):
         raise ValueError(f"Expected JSON object in {config_path}")
 
@@ -474,7 +476,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--apply",
         action="store_true",
-        help="Append non-duplicate proposals into data/analysis/<TICKER>.json.",
+        help="Append non-duplicate proposals into valuation/assumptions/<TICKER>.json.",
     )
     parser.add_argument(
         "--refresh",
@@ -492,7 +494,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.apply:
         added = apply_checkpoints(args.ticker, proposals, refresh=args.refresh)
         sys.stderr.write(
-            f"Applied {added} checkpoint(s) to {(ANALYSIS_DIR / f'{args.ticker.upper()}.json').name}\n"
+            f"Applied {added} checkpoint(s) to {source_path(ANALYSIS_DIR / f'{args.ticker.upper()}.json')}\n"
         )
     json.dump(proposals, sys.stdout, indent=2, ensure_ascii=False)
     sys.stdout.write("\n")
