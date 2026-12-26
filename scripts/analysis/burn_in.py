@@ -20,17 +20,21 @@ def _validate_workload(inputs: Row, fraction_keys: tuple[str, ...]) -> None:
             raise ValueError(f"invalid equipment count: {key}")
 
 
-def _orders_from_load(load: float, capacity: float, inputs: Row, label: str) -> int:
+def _cell_load(load: float, capacity: float, label: str) -> float:
     if capacity <= 0 or load < 0:
         raise ValueError(f"invalid {label} capacity or demand")
-    if not load:
+    return load / capacity
+
+
+def _orders_from_cells(cells: float, inputs: Row) -> int:
+    if not cells:
         return 0
-    needed = math.ceil(load / capacity) + inputs["siteBuffer"]
+    needed = math.ceil(cells) + inputs["siteBuffer"]
     return int(max(0, needed - inputs["shared"] - inputs["prior"]))
 
 
-def cpo_orders(inputs: Row) -> int:
-    """Apply redundancy only to qualified demand, then deduct available equipment."""
+def cpo_cells(inputs: Row) -> float:
+    """Return fractional CPO cell demand before site spares and tool reuse."""
     _validate_workload(inputs, ("integrated", "screened", "winRate", "utilization"))
     capacity = (
         inputs["endsPerPic"]
@@ -47,7 +51,12 @@ def cpo_orders(inputs: Row) -> int:
         * inputs["winRate"]
         * inputs["hours"]
     )
-    return _orders_from_load(load, capacity, inputs, "CPO")
+    return _cell_load(load, capacity, "CPO")
+
+
+def cpo_orders(inputs: Row) -> int:
+    """Apply redundancy only to qualified demand, then deduct available equipment."""
+    return _orders_from_cells(cpo_cells(inputs), inputs)
 
 
 def wlbi_orders(inputs: Row) -> int:
@@ -62,7 +71,7 @@ def wlbi_orders(inputs: Row) -> int:
         * inputs["winRate"]
         * inputs["hours"]
     )
-    return _orders_from_load(load, capacity, inputs, "WLBI")
+    return _orders_from_cells(_cell_load(load, capacity, "WLBI"), inputs)
 
 
 def _link_contactor_leg(

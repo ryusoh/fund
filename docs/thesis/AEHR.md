@@ -89,7 +89,7 @@ Valuation-relevant context after Q1 FY2027 (reported 2026-11-02):
 ### 3.1 Core value drivers (next 5 years)
 
 - AI processor burn-in intensity: wafer-level KGD migration for reticle-limit custom ASICs/GPUs (lead hyperscaler ramping; second supplier evaluating FOX-XP at Taiwan OSAT; Meta/AMD board network via Vijay Rao).
-- Silicon photonics and optical I/O: OpenLight (Dec 2026 production cell), networking leader, external-laser CW InP stabilization, and longer-dated integrated-laser CPO.
+- Silicon photonics and optical I/O depend on where customers screen for early failures. OpenLight validates integrated-laser wafer screening. A separate paid test on externally lit chips could expand the opportunity beyond laser stabilization. See §4.1 and §8.2.
 - Power & memory WLBI optionality: ex-China 200mm SiC + 800V DC AI rack GaN power, plus HBM4 logic base-die and NAND flash WLBI engagements.
 
 ### 3.2 Risk map and thesis killers
@@ -183,6 +183,25 @@ The [network capacity check](../../scripts/analysis/optical_constraints.py) give
 
 With `shared = 1` (OpenLight site) and `siteBuffer = 1` in FY31+ Bull, Bull buys 3 dedicated CPO FOX-XP tools ($9.0M) and 36 CPO WaferPaks ($3.6M = $12.6M total, 2.5% of $497.0M FY31 Bull revenue); Base and Bear buy zero dedicated cells. Eight effective slots raise FY31 Bull load to 3.07 cells (4 tools); 300 mm migration (`1,332` good PICs/wafer) drops load to 1.15 cells (2 tools).
 
+#### Five-year market for CPO production burn-in
+
+The [equipment model](../../scripts/analysis/cpo_burn_in.py) estimates **$72.12M of worldwide spending over calendar 2027–31**, reaching $32.27M in 2031. It covers new laser screening capacity, wafer systems and contactors. It excludes pluggables, near-package optics, optical alignment, routine functional tests, qualification studies, final module and switch testing, and outsourced testing fees. Existing non-CPO capacity could absorb some of the modeled demand.
+
+| Calendar year  | 1.6T endpoints M | External laser equipment $M | Wafer tools and contactors $M |  Total $M |
+| -------------- | ---------------: | --------------------------: | ----------------------------: | --------: |
+| 2027           |             1.49 |                        1.93 |                          0.02 |      1.95 |
+| 2028           |             4.76 |                        5.21 |                          0.14 |      5.34 |
+| 2029           |            11.90 |                       10.95 |                          0.62 |     11.57 |
+| 2030           |            25.00 |                       18.96 |                          2.02 |     20.98 |
+| 2031           |            45.24 |                       28.22 |                          4.05 |     32.27 |
+| **Five years** |        **88.39** |                   **65.26** |                      **6.86** | **72.12** |
+
+**Port speed determines the workload.** [Cignal AI](https://cignal.ai/2026/04/cpo-and-elsfp-1q26-update/) sees potential for over 25M CPO ports annually by 2030. The public summary leaves their speed mix open. Use 25M ports averaging 1.6T, with no further doubling for link ends. At 800G or 3.2T the same port count represents 12.5M or 50M equivalent ends. Scale the FY27–32 bull volume curve above by selected 2030 ends divided by 21M, the average of FY30 and FY31. Average each adjacent pair of fiscal workloads to estimate a calendar year. Assume zero FY26 and half of FY27 capacity at the CY26 starting point. FY32 enters the CY31 market estimate only. Aehr valuation stops in June 2031.
+
+**External laser sources (ELS) account for 90.5% of central spending.** [NVIDIA](https://developer.nvidia.com/blog/how-industry-collaboration-fosters-nvidia-co-packaged-optics/) describes eight lasers serving 32 transmit lanes at 200G each, equivalent to two lasers per 1.6T end. [Lumentum](https://www.lumentum.com/en/products/data-center/cw-lasers/uhp-lasers-cpo) describes multiple optical engines sharing an external source. Multiply externally lit ends by two lasers, 90% screening and 24 hours, then divide by 6,570 available hours per channel. Price newly required channels at an assumed $250 each. A [2,048-device production rack](https://www.yelo.co.uk/index.php/products/laser-diode-testing/laser-diode-burn-in/y1000p-low-power-laser-diode-burn-in-system) illustrates the scale. Its implied $512k cost, applicability to high-power CPO lasers and production test time are unverified. At $125–500 per channel, five-year total spending spans **$39.49M–$137.38M**. Aehr needs a paid win beyond its $24M base or $42M bull broad photonics equipment line for this price sensitivity to affect valuation.
+
+**The larger upside for Aehr is a separate screen on the PIC itself.** The central industry estimate assumes 10% integrated lasers in FY31 and 24 hours per wafer. Integrated shares in FY27–32 are 0%, 1.5%, 3%, 6%, 10% and 12.5%. Use the die yield above, 90% screening, 75% utilization and [nine parallel blades](https://www.aehr.com/2026/08/aehr-test-systems-expands-silicon-photonics-production-momentum-with-follow-on-production-order-from-lead-customer/). Count capacity added above the installed fleet at $3M per tool plus nine $100k contactors. Allow one extra contactor set per four opening tools annually. Industry capacity is pooled before vendor share. The upside cases add wafer testing on some externally lit engines only if customers also pay to screen that distinct component. See §8.2 for the order and valuation implications.
+
 ### 4.2 Bull Case – Multiple production wins
 
 - JSON mapping — `prob`: 0.20, `growth.epsCagr`: 0.478566, `valuation.exitPe`: 17.337932, `valuation.exitCashPerShare`: 7.141020
@@ -265,6 +284,7 @@ Review January 31, 2027 and again on Q2 results (calendar estimate February 4). 
 ### 7.2 Scenario update triggers
 
 - Check OpenLight installation by June 2027. Resolve the 15% public CPO production order prediction by June 30, 2030 (ahead of modeled FY31 shipments). Exclude evaluations and generic photonics orders. Without such disclosure, revisit the bull mix and remove the three FY31 CPO tool sales if cumulative qualified load stays at or below one cell. Require evidence of new tools and paid initial/design-set contactors before adding sales above plan.
+- At the central volume, integrated designs alone need over 18.45% share in FY31 to exhaust one shared cell at base throughput and win rate. Check laser channels per port, wafer duration and paid redesigns. Raise CPO sales on qualified production orders above the photonics budget. Retire the extra PIC cases if customers confirm laser-only screening. Keep those signals separate from the registered integrated-laser prediction.
 - Check the second processor’s share of package tests and powered positions per system at each print. Separate new deliveries from upgrades and tools released by the first program. Track both FOX and Sonoma orders by design to distinguish additional testing from substitution. See §8.2 for the FY28 sales thresholds.
 - Toward Bull: second AI supplier HVM production order; HBM/memory WLBI win; SiC orders from a second device maker; FY2028 guide consistent with the Bull path; strong cash conversion. The FY2027 guide raise fired, but was insufficient alone to raise Bull probability.
 - Toward Bear: official FY2027 guide cut; nine-month revenue below ~$105M without identified Q4 coverage; backlog decline QoQ; lead-customer pause/insourcing; persistent negative cash conversion; new dilution without per-share earnings momentum.
@@ -307,6 +327,27 @@ Source: `docs/research/tickers/aehr-initial-thesis.md` (2026-10-12).
     - Governance watch: severance paid "due to the passing of an officer" (unnamed); securities class action stayed pending Lucid litigation; CEO ~40k-share sale Aug 2026 (Form 4, secondary source — unverified).
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-26 – How much CPO spending reaches Aehr?
+
+**A higher port forecast adds about $0.05 per share to the 12% hurdle price.** A second paid test on externally lit PICs matters more. The high-intensity sensitivity adds $0.96 per share. Keep the existing reference and research hold pending evidence of customer test times, spare capacity and repeat orders.
+
+Run `python -m scripts.analysis.burn_in_stress` using the [valuation model](../../scripts/analysis/burn_in_stress.py). The first column of amounts is cumulative industry spending under the market assumptions in §4.1. The next two columns are annual Aehr sales assigned to CPO in the respective operating scenarios. Prices use unrounded inputs.
+
+| Scenario              | CY27–31 TAM $M | FY31 base sales $M | FY31 bull sales $M | Bull exit | Value at 6.5% | 12% hurdle | Guarded price |
+| --------------------- | -------------: | -----------------: | -----------------: | --------: | ------------: | ---------: | ------------: |
+| Existing forecast     |              — |               0.00 |              12.60 |    $61.65 |        $18.09 |     $14.42 |        $10.52 |
+| 800G average port     |          36.06 |               0.00 |               8.70 |    $61.22 |        $18.02 |     $14.37 |        $10.51 |
+| Central, 1.6T         |          72.12 |               0.00 |              16.50 |    $62.08 |        $18.15 |     $14.47 |        $10.54 |
+| 3.2T average port     |         144.24 |               0.00 |              19.50 |    $62.45 |        $18.21 |     $14.52 |        $10.55 |
+| 10% net ELS win       |          72.12 |               2.55 |              18.47 |    $62.31 |        $18.27 |     $14.56 |        $10.59 |
+| Broader PIC screening |         132.29 |              11.70 |              19.50 |    $62.51 |        $18.58 |     $14.82 |        $10.78 |
+| High intensity        |         199.31 |              23.40 |              39.00 |    $64.75 |        $19.29 |     $15.38 |        $11.09 |
+
+- **Translate the market into orders.** Apply the same volume curve to both states. Keep 5%/20% FY31 integrated shares, 24/48 hours and 50%/75% win rates in base/bull for the central case. Scale each integrated share through time in proportion to the industry path. At 33.33M FY31 equivalent ends, base needs 0.27 cells and bull needs 3.25. The shared cell absorbs base demand. Once its capacity is exhausted, round up, add one spare, deduct the shared cell and earlier purchases, and charge one design set at first expansion. Central bull buys four tools and 45 cards. Only **$3.90M** is incremental to the three tools and 36 cards already modeled.
+- **Reconcile the apparent mismatch.** The $6.86M central wafer market uses 10% integration and 24 hours. Bull doubles both assumptions. At those settings the five-year industry wafer opportunity is **$27.42M** before capture. Site spares, whole orders and dedicated contactors also affect purchase timing. Calendar spending and fiscal orders need not coincide.
+- **Test the upside separately.** Apply 10% net ELS capture only to incremental channel spending beyond the existing photonics budget, with half of FY27 remaining. Broader PIC screening assumes 48 hours in both states and a separate paid screen for half of externally lit PICs. High intensity also moves from two 1.6T ends per PIC to one. Both PIC cases assume zero incremental ELS capture. High-intensity bull buys 0/2/2/6/10 new cells over FY27–31, so just ten of the twenty systems enter FY31 revenue.
+- **Reprice the cash flows.** Replace the dedicated FY31 tool and contactor lines once. Apply 30% incremental EBIT margin, 5% capex and 40% working capital on changes in incremental sales. Recompute shield usage, interest and cash each year. Preserve bear, 20/50/30 weights, shares, multiples and 4.5 years. Capitalizing FY31 earnings assumes sustainable demand. For comparison, zero CPO volume under these variable costs gives a $14.25 hurdle. The earlier $14.11 removal test holds costs and investment fixed.
 
 #### 2026-12-26 – What would make the long work?
 

@@ -697,3 +697,118 @@ def test_opportunity_report_is_read_only(monkeypatch, capsys):
     assert "FY28 Sonoma" in report and "2x, 36h, substitution" in report
     assert "minimum bull weight" in report
     assert cfg == saved
+
+
+def _cpo_fixture() -> dict[str, Any]:
+    cfg = fixture()
+    cfg["model"]["preferences"].update(
+        benchmark={"value": 0.065},
+        targetCagr=0.12,
+        horizon=4.5,
+        fiscalEnds=[f"{y}-06-25" for y in range(2027, 2032)],
+    )
+    bull = cfg["scenarios"][0]
+    bull.update(id="bull", prob=0.2)
+    years = bull["drivers"]["burnIn"]["years"]
+    years[:1] = [deepcopy(years[0]) for _ in range(4)]
+    base = deepcopy(bull) | dict(id="base", prob=0.5)
+    tools, cards = base["drivers"]["revenueBuild"][:2]
+    tools["inputs"].update(integrated=0.05, hours=24, winRate=0.5, siteBuffer=0)
+    cards["inputs"]["designSets"] = 0
+    bear = deepcopy(base) | dict(id="bear", prob=0.3)
+    bear["drivers"]["revenueBuild"][0]["inputs"]["winRate"] = 0
+    cfg["scenarios"] = [base, bull, bear]
+    return cfg
+
+
+def test_cpo_market_prices_net_additions_before_customer_share():
+    from scripts.analysis import cpo_burn_in as cpo
+
+    tools, cards = [
+        leg["inputs"] for leg in fixture()["scenarios"][0]["drivers"]["revenueBuild"][:2]
+    ]
+    central = cpo.industry_spend(cpo.Market(), tools, cards)
+    assert [r.year for r in central] == list(range(2027, 2032))
+    assert central[-2].ends_m == pytest.approx(25)
+    assert central[-1].ends_m == pytest.approx(25 * 38 / 21)
+    assert [r.total_m for r in central] == pytest.approx(
+        [1.95024, 5.34265, 11.56965, 20.98479, 32.27242], abs=1e-5
+    )
+    # Cost of the FY31/32 average required fleet less the half FY27 opening fleet.
+    end_external = (28 * 0.90 + 48 * 0.875) * 0.5
+    channels_m = (end_external - 0.25) * 25 / 21 * 2 * 0.9 * 24 / 6570
+    assert sum(r.external_m for r in central) == pytest.approx(channels_m * 250)
+    assert sum(r.wafer_m for r in central) == pytest.approx(6.855556, abs=1e-5)
+    assert (
+        cpo.industry_spend(cpo.Market(net_els_share=0.1), tools | dict(winRate=0), cards) == central
+    )
+    assert all(r.wafer_m == 0 for r in cpo.industry_spend(cpo.Market(integrated=0), tools, cards))
+    for bad in (
+        dict(ends_2030_m=-1),
+        dict(net_els_share=1.1),
+        dict(extra_pic_share=-0.1),
+        dict(wafer_hours=0),
+        dict(channel_usd=float("nan")),
+    ):
+        with pytest.raises(ValueError):
+            cpo.Market(**bad)
+    with pytest.raises(ValueError, match="utilization"):
+        cpo.industry_spend(cpo.Market(), tools | dict(utilization=0), cards)
+
+
+def test_cpo_expansion_uses_prior_cells_first_fills_and_one_design_set():
+    from scripts.analysis import cpo_burn_in as cpo
+
+    tools, cards = [
+        leg["inputs"] for leg in fixture()["scenarios"][0]["drivers"]["revenueBuild"][:2]
+    ]
+    rows = cpo.aehr_orders(cpo.CASES["High intensity"], tools, cards)
+    assert [r.new_cells for r in rows] == [0, 2, 2, 6, 10]
+    assert [r.wafer_m for r in rows] == pytest.approx([0, 8.7, 7.8, 23.4, 39])
+    assert sum(r.wafer_m for r in rows) == pytest.approx(20 * 3.9 + 0.9)
+    assert all(r.external_m == 0 for r in rows)
+    assert all(r.total_m == 0 for r in cpo.aehr_orders(cpo.Market(), tools | dict(shared=4), cards))
+    assert all(r.total_m == 0 for r in cpo.aehr_orders(cpo.Market(), tools | dict(prior=4), cards))
+    net = cpo.aehr_orders(cpo.Market(net_els_share=0.1), tools, cards)
+    assert net[0].external_m == pytest.approx(0.5 * 25 / 21 * 2 * 0.9 * 24 / 6570 * 250 * 0.1 * 0.5)
+    assert net[-1].external_m == pytest.approx(1.972603, abs=1e-6)
+    assert net[-1].wafer_m == 16.5
+
+
+def test_cpo_valuation_replaces_dedicated_revenue_and_preserves_other_sales(capsys):
+    from scripts.analysis import burn_in_stress as stress
+
+    cfg = _cpo_fixture()
+    saved = deepcopy(cfg)
+    results = stress.cpo_scenarios(cfg)
+    central = results["Central"]
+    for label, total in (
+        ("800G ports", 36.06),
+        ("Central", 72.12),
+        ("3.2T ports", 144.24),
+        ("Broader PIC screening", 132.29),
+        ("High intensity", 199.31),
+    ):
+        assert results[label]["tamM"] == pytest.approx(total, abs=0.005)
+    assert results["ELS channel $500"]["terminal"] == central["terminal"]
+    assert results["10% net ELS win"]["tamM"] == central["tamM"]
+    assert results["10% net ELS win"]["hurdle"] > central["hurdle"]
+    assert results["High intensity"]["guarded"] > central["guarded"]
+    assert all(r["terminal"]["bear"] == central["terminal"]["bear"] for r in results.values())
+    # Only one more $3.9M cell bundle than the three already modeled in bull.
+    bull = deepcopy(cfg["scenarios"][1])
+    model.project(cfg["model"], bull)
+    d = bull["drivers"]
+    reference = stress._terminal(cfg["model"]["burnIn"], d, 112.6)
+    extra_profit = 3.9 * 0.30 * 0.8
+    extra_value = extra_profit * (1 + bull["valuation"]["exitPe"]) - 3.9 * (0.40 + 0.05)
+    assert central["terminal"]["bull"] == pytest.approx(reference + extra_value / 10)
+    assert central["orders"]["base"][-1].total_m == 0
+    assert central["benchmark"] == pytest.approx(central["hurdle"] * (1.12 / 1.065) ** 4.5)
+    stress._print_cpo(cfg)
+    report = capsys.readouterr().out
+    assert "CY2031" in report and "High intensity" in report and "72.12" in report
+    assert cfg == saved
+    cfg["model"]["preferences"]["fiscalEnds"][-1] = "2032-06-25"
+    with pytest.raises(ValueError, match="FY27-31"):
+        stress.cpo_scenarios(cfg)

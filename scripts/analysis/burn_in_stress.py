@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from copy import deepcopy
 
+from scripts.analysis import cpo_burn_in as cpo
 from scripts.analysis.burn_in import (
     Row,
     cash_path,
@@ -61,18 +62,25 @@ def _prices(prefs: Row, values: dict[str, float], weights: dict[str, float]) -> 
     return hurdle, min(hurdle, guard)
 
 
+def _project_states(config: Row) -> tuple[dict[str, Row], dict[str, float]]:
+    """Recompute physical sales and cash in an isolated copy of the reference."""
+    states = {s["id"]: s for s in deepcopy(config["scenarios"])}
+    weights = {key: s["prob"] for key, s in states.items()}
+    if set(states) != {"bull", "base", "bear"} or not math.isclose(sum(weights.values()), 1):
+        raise ValueError("expected three weighted burn-in paths")
+    for state in states.values():
+        project(config["model"], state)
+    return states, weights
+
+
 def sensitivities(config: Row) -> dict[str, tuple[float, float]]:
     """Return mean hurdle and guarded price without modifying the reference cases."""
     model = config["model"]
     opening = model["burnIn"]
     prefs = model["preferences"]
-    states = {s["id"]: s for s in deepcopy(config["scenarios"])}
-    weights = {key: s["prob"] for key, s in states.items()}
-    if set(states) != {"bull", "base", "bear"} or not math.isclose(sum(weights.values()), 1):
-        raise ValueError("expected three weighted burn-in paths")
+    states, weights = _project_states(config)
     values = {}
     for key, sc in states.items():
-        project(model, sc)
         d = sc["drivers"]
         values[key] = _terminal(opening, d, d["derivedRevenueB"] * 1000)
     results = {"Reference": _prices(prefs, values, weights)}
@@ -260,13 +268,10 @@ def customer_cost(drivers: Row, hours: float) -> float:
 
 
 def _print_opportunity(config: Row) -> None:
-    states = {s["id"]: s for s in deepcopy(config["scenarios"])}
-    for state in states.values():
-        project(config["model"], state)
+    states, weights = _project_states(config)
     base, bull = (states[k]["drivers"] for k in ("base", "bull"))
     prefs, opening = config["model"]["preferences"], config["model"]["burnIn"]
     spot = config["market"]["price"]
-    weights = {k: s["prob"] for k, s in states.items()}
     bear = states["bear"]["drivers"]
     loss = _terminal(opening, bear, bear["derivedRevenueB"] * 1000)
     print("FY28 Sonoma/month  Extra FOX   Base $M  Bull $M")
@@ -337,9 +342,88 @@ def required_bull_weight(
     return float(required) if required <= 1 - bear_weight else math.inf
 
 
+def _cpo_window(config: Row) -> bool:
+    dates = config["model"]["preferences"]["fiscalEnds"]
+    return [int(d[:4]) for d in dates] == list(range(2027, 2032))
+
+
+def cpo_scenarios(config: Row) -> dict[str, Row]:
+    """Reprice the three states with the same CPO volume curve and different capture."""
+    model = config["model"]
+    prefs = model["preferences"]
+    if not _cpo_window(config):
+        raise ValueError("CPO study requires the FY27-31 forecast")
+    states, weights = _project_states(config)
+    drivers = {k: s["drivers"] for k, s in states.items()}
+    terms = {leg["id"]: leg["inputs"] for leg in drivers["base"]["revenueBuild"]}
+    bear = drivers["bear"]
+    loss = _terminal(model["burnIn"], bear, bear["derivedRevenueB"] * 1000)
+    results = {}
+    for label, market in cpo.CASES.items():
+        spend = cpo.industry_spend(market, terms["cpo-fox"], terms["cpo-waferpak"])
+        values = {"bear": loss}
+        orders = {}
+        for key in ("bull", "base"):
+            d = deepcopy(drivers[key])
+            legs = {leg["id"]: leg for leg in d["revenueBuild"]}
+            tools, cards = legs["cpo-fox"], legs["cpo-waferpak"]
+            orders[key] = cpo.aehr_orders(market, tools["inputs"], cards["inputs"])
+            # Interim budgets include broad photonics only. Replace the dedicated exit
+            # tools and contactors together, after refreshing both physical quantities.
+            baseline = 1000 * (tools["valueB"] + cards["valueB"])
+            sales = d["derivedRevenueB"] * 1000
+            prior_delta = 0.0
+            years = d["burnIn"]["years"]
+            for year, order in zip(years, orders[key], strict=True):
+                before = year.get("salesM", sales)
+                after = before + order.total_m - (baseline if year is years[-1] else 0)
+                prior_delta = _reprice_year(year, before, after, prior_delta)
+                year["salesM"] = after
+            values[key] = _terminal(model["burnIn"], d, years[-1].pop("salesM"))
+        mean, guard = _prices(prefs, values, weights)
+        expected = sum(weights[k] * v for k, v in values.items())
+        results[label] = dict(
+            annual=spend,
+            tamM=sum(y.total_m for y in spend),
+            orders=orders,
+            terminal=values,
+            benchmark=expected / (1 + prefs["benchmark"]["value"]) ** prefs["horizon"],
+            hurdle=mean,
+            guarded=guard,
+        )
+    return results
+
+
+def _print_cpo(config: Row) -> None:
+    results = cpo_scenarios(config)
+    print("CPO industry, USD M   Ends M   External   Wafer    Total")
+    for yr in results["Central"]["annual"]:
+        print(
+            f"CY{yr.year} {yr.ends_m:>21.2f} {yr.external_m:>10.2f} {yr.wafer_m:>7.2f} {yr.total_m:>8.2f}"
+        )
+    annual = results["Central"]["annual"]
+    print(
+        f"Total {sum(y.ends_m for y in annual):>22.2f}"
+        f" {sum(y.external_m for y in annual):>10.2f} {sum(y.wafer_m for y in annual):>7.2f}"
+        f" {sum(y.total_m for y in annual):>8.2f}"
+    )
+    print(
+        "CPO case              CY27-31 TAM  FY31 CPO base/bull   Bull exit  Benchmark  Hurdle   Guard"
+    )
+    for name, result in results.items():
+        base, bull = (result["orders"][k][-1] for k in ("base", "bull"))
+        print(
+            f"{name:<22} {result['tamM']:>10.2f} {base.total_m:>12.2f} / {bull.total_m:>5.2f}"
+            f" {result['terminal']['bull']:>10.2f} {result['benchmark']:>10.2f}"
+            f" {result['hurdle']:>7.2f} {result['guarded']:>7.2f}"
+        )
+
+
 def main() -> None:
     config = load_config("AEHR")
     _print_opportunity(config)
+    if _cpo_window(config):
+        _print_cpo(config)
     print("Scenario                      Mean hurdle  Guarded price")
     for name, (mean, boundary) in sensitivities(config).items():
         print(f"{name:<30} ${mean:>10.4f}   ${boundary:>10.4f}")
