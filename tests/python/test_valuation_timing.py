@@ -277,3 +277,72 @@ def test_incremental_alpha_requires_history_and_removes_market_exposure():
     for row in history:
         row["benchmark"] = 1
     assert books._alpha(history, "base") is None
+
+
+def test_verified_history_learned_registration_and_legacy_rollover(tmp_path, universe, monkeypatch):
+    universe(config("AAA"))
+    folder = tmp_path / "data/analysis"
+    day = ENTRY + timing.DAY
+    report = timing.run(tmp_path, lambda: NOW, prices)
+    path = tmp_path / STATE / "plans" / f"{ENTRY}_{ENTRY}.json"
+    legacy = read_plan(tmp_path)
+    del legacy["posterior"]
+    for lane in books.RATES:
+        del legacy["schedules"][lane + "E"]
+    timing._save(path, legacy, replace=True)
+    assert not timing.run(tmp_path, lambda: NOW, prices)["learning"]["registered"]
+    assert report["learning"]["registered"]
+    bars = [
+        {"d": str(d), "c": 100 + i, "weekEnd": d.weekday() == 4}
+        for i, d in enumerate(timing._sessions(date(2025, 6, 1), ENTRY))
+    ]
+    volume = {"daily": {"bars": bars, "openAt": str(day)}}
+    h = folder / "AAA.history.json"
+    h.write_text(json.dumps(volume))
+    record = timing.snapshot.read_manifest(folder)
+    record["tickers"]["AAA"]["history"] = timing.snapshot.digest(volume)
+    monkeypatch.setattr(timing.snapshot, "read_manifest", lambda _: record)
+    upgraded = timing.run(tmp_path, lambda: NOW + timing.DAY, prices)
+    assert upgraded["learning"]["missingTechnicals"] == []
+    assert "baseE" not in read_score(tmp_path)["books"]
+    assert "adaptive" not in upgraded["summary"]["base"]
+    plan = read_plan(tmp_path, day)
+    assert plan["signals"]["AAA"]["technicals"]["daily"]["rsi"] == 100
+    assert plan["signals"]["AAA"]["adaptive"]["base"]["action"] is None
+    assert "trial" not in plan
+    assert plan["schedules"]["baseE"]["pending"]["AAA"]["parent"] == f"{ENTRY}/AAA/baseC"
+    settled = timing.run(tmp_path, lambda: NOW + 2 * timing.DAY, prices)
+    assert settled["summary"]["base"]["adaptive"]["since"] == str(day)
+    assert settled["summary"]["base"]["adaptive"]["incrementBps"]["E-C"] == pytest.approx(0)
+    h.write_text("{}")
+    with pytest.raises(ValueError, match="History changed"):
+        timing._universe(folder)
+
+
+def test_trial_flows_from_frozen_features_to_settled_scores(tmp_path, universe, monkeypatch):
+    universe(config("AAA"))
+    folder = tmp_path / "data/analysis"
+    bars = [
+        {"d": str(d), "c": 100 + i, "weekEnd": d.weekday() == 4}
+        for i, d in enumerate(timing._sessions(date(2025, 6, 1), ENTRY - timing.DAY))
+    ]
+    history = {"daily": {"bars": bars, "openAt": str(ENTRY)}}
+    (folder / "AAA.history.json").write_text(json.dumps(history))
+    record = timing.snapshot.read_manifest(folder)
+    record["tickers"]["AAA"]["history"] = timing.snapshot.digest(history)
+    monkeypatch.setattr(timing.snapshot, "read_manifest", lambda _: record)
+    days = timing._sessions(ENTRY, date(2026, 1, 20))
+    for day in days:
+        result = timing.run(tmp_path, lambda d=day: NOW.replace(day=d.day), prices)
+        assert result["learning"]["trialDue"] == "2026-01-20"
+        assert result["learning"]["posterior"]["trials"] == 0
+        if day == days[1]:
+            midday = timing.run(tmp_path, lambda: NOW.replace(day=13, hour=18), prices)
+            assert midday["learning"]["trialDue"] == str(days[-1])
+    close = NOW.replace(day=20, hour=23)
+    settled = timing.run(tmp_path, lambda: close, prices)
+    assert settled["learning"]["posterior"]["trials"] == 1
+    assert settled["summary"]["base"]["adaptive"]["incrementBps"]["E-C"] == 0
+    assert read_score(tmp_path, days[-1])["completedTrial"]["trained"]
+    replay = timing.run(tmp_path, lambda: close, prices)
+    assert replay == {**settled, "registration": "already registered"}

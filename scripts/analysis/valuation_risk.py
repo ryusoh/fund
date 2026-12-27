@@ -28,7 +28,8 @@ Caps = list[tuple[tuple[int, ...], float]]
 
 def _cov(sample: np.ndarray, shrink: float) -> np.ndarray:
     cov = np.cov(sample, rowvar=False)
-    return (1 - shrink) * cov + shrink * np.diag(np.diag(cov))
+    estimate: np.ndarray = (1 - shrink) * cov + shrink * np.diag(np.diag(cov))
+    return estimate
 
 
 def forecast(past: np.ndarray) -> Row:
