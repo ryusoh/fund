@@ -158,13 +158,42 @@ venv/bin/python -m scripts.analysis.valuation_opportunities run --discover
 
 Inspect `latest.json` under `snapshot`. Reports have a separate immutable
 copy in `reports/`. The first successful supplemental screen each ISO week
-combines the recent public screen membership with two Yahoo queries of up to
-20 US-region names each, sorted by trading volume. One searches $250M–$5B
-capitalizations. The other looks for operating cash flow and a P/E below 15. Neither is exhaustive. Candidates include US-listed international
+combines the recent public membership and event seeds with the
+[bulk screen](../../scripts/analysis/opportunity_universe.py) and two
+volume-ranked Yahoo searches of up to 20 US-region names each. The latter
+cover $250M–$5B capitalizations and positive operating cash flow with a
+P/E below 15. Candidates include US-listed international
 businesses, drawdown recoveries and possible reinvestment cycles. A cash
 deficit alone cannot establish the completion of a capital program.
 Check reporting currency, debt, maturity schedule, cash runway, dilution,
 customer dependencies and governance before closing research.
+
+The bulk screen requests US exchange listings from $250M through $10B in
+pages of 250. It checks provider totals and offsets, duplicate symbols,
+quote times, USD prices, size and the $5M daily dollar-volume floor.
+Name and symbol filters catch common fund, acquisition vehicle and preferred
+issues. Verify the issuer and share class before underwriting. Counts are
+listings and can include more than one share class. A broken page or a
+provider total above 10,000 leaves a partial run and no new weekly freeze.
+
+Each size band (below $2B and $2B or more) gets up to 12 selections below
+its median ratio of dollar volume to market cap and eight from the remainder.
+Low turnover is a proxy for limited attention. Material cash changes still
+take priority. Within each group, roughly two thirds of slots favor lower
+earnings growth required to hit a **40% five-year price CAGR** at 15×
+terminal earnings. The calculation uses price times 1.4 to the fifth power
+divided by 15 for target EPS and only compares positive USD trailing EPS.
+Drawdowns supply other leads, including businesses with losses.
+The 15× assumption is a sensitivity. The investment hurdle remains 40%+
+annualized base total return over five years, subject to independent
+underwriting, downside, costs and liquidity checks. A lead can fail.
+
+Inspect `screen.breadth` for the provider count, eligible count and up to
+40 selections. The private `screens/<ISO-week>.json` stores the full
+`snapshot.universe` with exclusion reasons. Replays use the frozen week.
+Old weeks remain intact. The Python screen makes no model calls. The
+separate scheduled research task controls reviewer volume. Measure its
+actual usage against the shared weekly allowance separately.
 
 The original and expanded groups share the same exchange eligibility rules.
 For original-screen over-the-counter listings, `screen.venueExclusions`
@@ -220,8 +249,9 @@ extra directed links. The following synthetic example illustrates the shape.
   `researchQueue` excludes active cases, decisions from the last week,
   blocked names and the control screen. It prioritizes the largest absolute
   change in owner cash per share relative to price, scaled by the fraction
-  of the 5× lot executable in one stressed day. It breaks ties by screening
-  score, stressed 20× capacity and symbol. Inspect the sign of each change.
+  of the 5× lot executable in one stressed day. It breaks ties by giving
+  lower-turnover bulk selections priority, then using screening score,
+  stressed 20× capacity and symbol. Inspect the sign of each change.
   The priority measures investigative value, including adverse changes.
 - [The graph](../../scripts/analysis/opportunity_economics.py) groups active
   evidence by source URL without fragments. It traces one shortest review
