@@ -101,14 +101,11 @@ def collect(control: set[str], seeds: set[str], clock: Callable[[], datetime]) -
     return quotes, errors
 
 
-def candidate(s: str, quote: Row, triggers: list[Row], now: datetime, control: bool) -> Row:
+def _observed(s: str, quote: Row, now: datetime) -> tuple[datetime, datetime]:
     info = quote["info"]
     require(
-        ticker(s) == info["symbol"]
-        and info["quoteType"] == "EQUITY"
-        and info["currency"] == "USD"
-        and info.get("exchange") in {"NMS", "NYQ", "NGM", "NCM", "ASE", "BTS"},
-        "Need a matching exchange-listed US equity or ADR in USD",
+        ticker(s) == info["symbol"] and info["quoteType"] == "EQUITY" and info["currency"] == "USD",
+        "Need a matching equity in USD",
     )
     fetched = datetime.fromisoformat(quote["fetched"])
     market = _number(info["regularMarketTime"])
@@ -118,6 +115,16 @@ def candidate(s: str, quote: Row, triggers: list[Row], now: datetime, control: b
         fetched.tzinfo
         and (now - WEEK).timestamp() <= market <= fetched.timestamp() <= now.timestamp(),
         "Stale or future quote",
+    )
+    return datetime.fromtimestamp(market, timezone.utc), fetched
+
+
+def candidate(s: str, quote: Row, triggers: list[Row], now: datetime, control: bool) -> Row:
+    market, fetched = _observed(s, quote, now)
+    info = quote["info"]
+    require(
+        info.get("exchange") in {"NMS", "NYQ", "NGM", "NCM", "ASE", "BTS"},
+        "Need a US exchange listing",
     )
     m = screener.extract_metrics(s, {**info, "currentPrice": None})
     cap, adv, price = m["marketCap"], m["avgDollarVolume"], m["price"]
@@ -160,7 +167,7 @@ def candidate(s: str, quote: Row, triggers: list[Row], now: datetime, control: b
         disqualifiers=flags,
         lanes=sorted(lanes),
         originalScreen=control,
-        marketTime=datetime.fromtimestamp(market, timezone.utc).isoformat(),
+        marketTime=market.isoformat(),
         marketFetchedAt=fetched.isoformat(),
         daysAtFivePercent=capacity,
         stressedDays=capacity["1"] * 2,
@@ -171,13 +178,29 @@ def candidate(s: str, quote: Row, triggers: list[Row], now: datetime, control: b
 def screen(quotes: Row, triggers: list[Row], now: datetime, control: set[str]) -> Row:
     results: list[Row] = []
     excluded: Row = {}
+    venues: Row = {}
     for name, quote in sorted(quotes.items()):
         try:
+            info = quote["info"]
+            if name in control and info["exchange"] in {"PNK", "OQX"}:
+                market, fetched = _observed(name, quote, now)
+                price = _number(info["regularMarketPrice"])
+                require(price is not None and price > 0, "Missing OTC price")
+                venues[name] = dict(
+                    exchange=info["exchange"],
+                    marketTime=market.isoformat(),
+                    marketFetchedAt=fetched.isoformat(),
+                    price=price,
+                )
+                excluded[name] = "OTC outside exchange-listed study"
+                continue
             results.append(candidate(name, quote, triggers, now, name in control))
         except (ValueError, KeyError, TypeError) as exc:
             excluded[name] = str(exc)
     results.sort(key=lambda r: (bool(r["disqualifiers"]), -r["compositeScore"], r["symbol"]))
-    return dict(generatedAt=now.isoformat(), candidates=results, excluded=excluded)
+    return dict(
+        generatedAt=now.isoformat(), candidates=results, excluded=excluded, venueExclusions=venues
+    )
 
 
 def priorities(
