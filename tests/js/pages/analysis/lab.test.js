@@ -577,6 +577,75 @@ describe('analysis lab 2-view controller (WO5)', () => {
         ).toBe(true);
     });
 
+    it('paints the requested valuation while its history is in flight, then fills it in once', async () => {
+        let finish = () => {};
+        const history = new Promise((resolve) => {
+            finish = () => resolve(makeFixtureHistory('GOOG', 300));
+        });
+        const { root } = await setupLab({ hidden: true, histories: { GOOG: history } });
+        lab.showDecisionBoard();
+        const warming = lab.prepareTickerDecision('GOOG');
+        root.classList.remove('is-hidden');
+        const canvas = root.querySelector('canvas');
+        const snapshot = lab.showTickerDecision('GOOG');
+        expect(snapshot.text).toContain('GOOG');
+        expect(canvas.getAttribute('aria-label')).toContain('GOOG decision chart');
+        expect(canvas.getAttribute('aria-label')).not.toContain('Loading');
+        expect(mockCtx.stroke).toHaveBeenCalled();
+        expect(
+            mockCtx.fillText.mock.calls.some(([text]) => /UNVERIFIED|Loading/.test(String(text)))
+        ).toBe(false);
+        expect(historyRequests()).toEqual(['/data/analysis/GOOG.history.json']);
+        finish();
+        await warming;
+        const complete = await snapshot.historyReady;
+        expect(complete.text).toEqual(lab.getTickerDecisionSnapshot('GOOG').text);
+        expect(canvas.getAttribute('aria-label')).not.toContain('Loading');
+        expect(lab.showTickerDecision('GOOG').historyReady).toBeUndefined();
+        expect(historyRequests()).toHaveLength(1);
+    });
+
+    it('keeps only the latest chart when an earlier ticker or horizon finishes loading', async () => {
+        const { root } = await setupLab({ hidden: true });
+        root.classList.remove('is-hidden');
+        const goog = lab.showTickerDecision('GOOG');
+        const first = lab.showTickerDecision('ANET');
+        const latest = lab.showTickerDecision('ANET', { horizonMode: 'full' });
+        await expect(goog.historyReady).resolves.toBeNull();
+        await expect(first.historyReady).resolves.toBeNull();
+        await expect(latest.historyReady).resolves.toMatchObject({ symbol: 'ANET' });
+        expect(root.querySelector('canvas').getAttribute('aria-label')).toContain('ANET');
+        expect(lab.getActiveAnalysisHorizonMode()).toBe('full');
+        expect(historyRequests()).toHaveLength(2);
+    });
+
+    it('never repaints a hidden chart after clear or a pane switch', async () => {
+        const { root } = await setupLab({ hidden: true });
+        root.classList.remove('is-hidden');
+        const snapshot = lab.showTickerDecision('GOOG');
+        root.classList.add('is-hidden');
+        mockCtx.clearRect.mockClear();
+        await expect(snapshot.historyReady).resolves.toBeNull();
+        expect(mockCtx.clearRect).not.toHaveBeenCalled();
+    });
+
+    it('distinguishes a pending historical filter from an empty range', async () => {
+        const { root } = await setupLab({ hidden: true });
+        root.classList.remove('is-hidden');
+        const snapshot = lab.showTickerDecision('GOOG', {
+            dateRange: { from: '2026-01-01', to: '2026-06-30' },
+        });
+        expect(snapshot.text).toBe('');
+        const canvas = root.querySelector('canvas');
+        expect(canvas.getAttribute('aria-label')).toBe('GOOG decision chart');
+        expect(
+            mockCtx.fillText.mock.calls.some(([text]) => /No data|Loading/.test(String(text)))
+        ).toBe(false);
+        const complete = await snapshot.historyReady;
+        expect(complete.text).toContain('2026-06-01');
+        expect(canvas.getAttribute('aria-label')).toContain(complete.text);
+    });
+
     it('starts the requested history and configs before portfolio data settles', async () => {
         let finish = () => {};
         const realTimeData = new Promise((resolve) => {
@@ -598,17 +667,32 @@ describe('analysis lab 2-view controller (WO5)', () => {
         ).toBeCloseTo(0.35);
     });
 
-    it('retains the unverified fallback when a requested history fails', async () => {
-        await setupLab({ hidden: true });
-        jest.mocked(global.fetch).mockRejectedValueOnce(new Error('offline'));
-        await lab.prepareTickerDecision('ANET');
-        expect(lab.showTickerDecision('ANET').text).not.toContain('Weekly');
-        expect(lab.getActiveAnalysisConfig().history).toMatchObject({
-            priceBasisVerified: false,
-            priceBasis: 'unavailable',
-            prices: [],
-        });
-    });
+    it.each(['offline', 'null'])(
+        'retains the unverified fallback for %s history',
+        async (failure) => {
+            const { root } = await setupLab({ hidden: true });
+            root.classList.remove('is-hidden');
+            if (failure === 'offline') {
+                jest.mocked(global.fetch).mockRejectedValueOnce(new Error('offline'));
+            } else {
+                jest.mocked(global.fetch).mockResolvedValueOnce(
+                    /** @type {Response} */ ({ ok: true, json: async () => null })
+                );
+            }
+            const result = await lab.showTickerDecision('ANET').historyReady;
+            expect(result.text).not.toContain('Weekly');
+            expect(
+                mockCtx.fillText.mock.calls.some(([text]) =>
+                    String(text).includes('PRICE BASIS UNVERIFIED')
+                )
+            ).toBe(true);
+            expect(lab.getActiveAnalysisConfig().history).toMatchObject({
+                priceBasisVerified: false,
+                priceBasis: 'unavailable',
+                prices: [],
+            });
+        }
+    );
 
     it('puts paper details in the summary and retires the marker at the cutoff', async () => {
         jest.useFakeTimers();
@@ -842,33 +926,44 @@ describe('analysis lab 2-view controller (WO5)', () => {
         expect(lab.showTickerDecision('UNKNOWN')).toBeNull();
     });
 
-    it('keeps the filtered snapshot scoped to its dates and lets a pinch exit the filter', async () => {
-        const { root } = await setupLab();
-        const dateRange = { from: '2026-04-01', to: '2026-06-30' };
-        const snapshot = lab.showTickerDecision('GOOG', { dateRange });
-        expect(snapshot.text).toContain('Week of 2026-06-01');
-        expect(snapshot.text).not.toContain('Mean');
-        const canvas = root.querySelector('#decisionChartCanvas');
-        for (const [type, distance] of [
-            ['touchstart', 200],
-            ['touchmove', 90],
-            ['touchend', 0],
-        ]) {
-            const event = /** @type {any} */ (new Event(String(type), { cancelable: true }));
-            event.touches = distance
-                ? [
-                      { clientX: 0, clientY: 0 },
-                      { clientX: distance, clientY: 0 },
-                  ]
-                : [];
-            canvas.dispatchEvent(event);
+    it.each([false, true])(
+        'keeps the snapshot scoped to its dates when a pinch exits the filter (pending %s)',
+        async (pending) => {
+            const { root } = await setupLab({ hidden: pending });
+            root.classList.remove('is-hidden');
+            const dateRange = { from: '2026-04-01', to: '2026-06-30' };
+            const snapshot = lab.showTickerDecision('GOOG', { dateRange });
+            if (!pending) {
+                expect(snapshot.text).toContain('Week of 2026-06-01');
+            }
+            expect(snapshot.text).not.toContain('Mean');
+            const canvas = root.querySelector('#decisionChartCanvas');
+            for (const [type, distance] of [
+                ['touchstart', 200],
+                ['touchmove', 90],
+                ['touchend', 0],
+            ]) {
+                const event = /** @type {any} */ (new Event(String(type), { cancelable: true }));
+                event.touches = distance
+                    ? [
+                          { clientX: 0, clientY: 0 },
+                          { clientX: distance, clientY: 0 },
+                      ]
+                    : [];
+                canvas.dispatchEvent(event);
+            }
+            expect(lab.__analysisLabTesting.state.dateRange).toBeNull();
+            expect(lab.getActiveAnalysisHorizonMode()).toBe('full');
+            if (pending) {
+                await expect(snapshot.historyReady).resolves.toBeNull();
+                expect(canvas.getAttribute('aria-label')).toContain('Mean-wealth CAGR');
+                expect(canvas.getAttribute('aria-label')).not.toContain('Loading');
+            }
+            expect(
+                require('../../../../js/transactions/state.js').setChartDateRange
+            ).toHaveBeenCalledWith({ from: null, to: null }, { preset: true });
         }
-        expect(lab.__analysisLabTesting.state.dateRange).toBeNull();
-        expect(lab.getActiveAnalysisHorizonMode()).toBe('full');
-        expect(
-            require('../../../../js/transactions/state.js').setChartDateRange
-        ).toHaveBeenCalledWith({ from: null, to: null }, { preset: true });
-    });
+    );
 
     it('switches and preserves the discrete valuation horizon through canvas gestures', async () => {
         const { root } = await setupLab();
@@ -1078,6 +1173,37 @@ describe('analysis lab 2-view controller (WO5)', () => {
             }
         }
     );
+
+    it('refreshes live quotes without refetching a pending history', async () => {
+        jest.useFakeTimers();
+        try {
+            jest.setSystemTime(Date.parse('2026-11-24T15:00Z'));
+            let finish = () => {};
+            const history = new Promise((resolve) => {
+                finish = () => resolve(makeFixtureHistory('GOOG', 300));
+            });
+            const quotes = { GOOG: { price: 300, marketTime: Date.now() / 1000 } };
+            const { root } = await setupLab({
+                hostname: 'fund.example.com',
+                guarded: true,
+                hidden: true,
+                histories: { GOOG: history },
+                quotes,
+            });
+            root.classList.remove('is-hidden');
+            const snapshot = lab.showTickerDecision('GOOG');
+            quotes.GOOG = { price: 320, marketTime: Date.now() / 1000 + 41 };
+            await jest.advanceTimersByTimeAsync(60000);
+            expect(lab.getActiveAnalysisConfig().market.price).toBe(320);
+            expect(historyRequests()).toEqual(['/data/analysis/GOOG.history.json']);
+            finish();
+            await snapshot.historyReady;
+            expect(lab.getActiveAnalysisConfig().market.price).toBe(320);
+            lab.showDecisionBoard();
+        } finally {
+            jest.useRealTimers();
+        }
+    });
 
     it('updates a visible decision price and portfolio weights without accepting old or future ticks', async () => {
         jest.useFakeTimers();

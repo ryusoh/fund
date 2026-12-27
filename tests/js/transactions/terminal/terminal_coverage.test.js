@@ -216,6 +216,24 @@ describe('initTerminal command processing and events', () => {
         expect(commands.executeCommand).toHaveBeenCalled();
     });
 
+    it('updates only the original message and ignores a cleared transcript', async () => {
+        outputContainer.replaceChildren();
+        let update = jest.fn();
+        jest.mocked(commands.executeCommand).mockImplementationOnce(async (_command, context) => {
+            update = context.appendMessage('GOOG');
+            context.appendMessage('Help');
+        });
+        await terminalObj.processCommand('p dec GOOG');
+        update('GOOG with history');
+        expect([...outputContainer.querySelectorAll('pre')].map((pre) => pre.textContent)).toEqual([
+            'GOOG with history',
+            'Help',
+        ]);
+        outputContainer.replaceChildren();
+        update('late');
+        expect(outputContainer.textContent).toBe('');
+    });
+
     it('handles unknown command with hint', async () => {
         jest.mocked(commands.executeCommand).mockImplementationOnce(async (command, context) => {
             context.appendMessage('Command not found: ' + command);

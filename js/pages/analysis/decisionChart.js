@@ -624,9 +624,15 @@ function packRightEdgeLabels(scenarioRays, yScale, plotTop, plotBottom) {
     return items;
 }
 
+export const PENDING_HISTORY = Object.freeze({});
+
 // Gate 1 (thesis broken) is a verdict/summary fact, not a chart mode: the chart
 // keeps its normal price/band frame and paints the state as a status line.
-function resolveChartMode(pitBands, epsAll, todayMs, config, bandToday) {
+function resolveChartMode(pitBands, epsAll, todayMs, config, bandToday, history) {
+    // Reserve the usual history window while loading so TODAY stays in place.
+    if (history === PENDING_HISTORY) {
+        return 'loading';
+    }
     if (pitBands.length >= 1 && bandToday) {
         return 'pit-valuation';
     }
@@ -844,7 +850,7 @@ export function buildDecisionChartGeometry({
     const pitBands = extractSortedValuationHistory(history, todayMs);
     const peRefPoints = extractSortedPeReference(history, todayMs);
     const epsAll = extractSortedEps(history, todayMs);
-    const mode = resolveChartMode(pitBands, epsAll, todayMs, config, bandToday);
+    const mode = resolveChartMode(pitBands, epsAll, todayMs, config, bandToday, history);
     const { prices, latest } = technicalHistory(history, todayMs, todayPrice, config);
     const view = chartWindow({
         mode,
@@ -1463,11 +1469,7 @@ function paintAxesAndGrid(ctx, geometry, colors) {
 
 function paintStatusNotice(ctx, geometry, colors) {
     const { plotLeft, priceBasisVerified } = geometry;
-    const warnings = [];
-    if (!priceBasisVerified) {
-        warnings.push('⚑ PRICE BASIS UNVERIFIED');
-    }
-    if (warnings.length === 0) {
+    if (priceBasisVerified || geometry.mode === 'loading') {
         return;
     }
     ctx.save();
@@ -1475,7 +1477,7 @@ function paintStatusNotice(ctx, geometry, colors) {
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
     ctx.fillStyle = colors.muted || '#8b949e';
-    ctx.fillText(warnings.join(' · '), plotLeft + 4, 2);
+    ctx.fillText('⚑ PRICE BASIS UNVERIFIED', plotLeft + 4, 2);
     ctx.restore();
 }
 
@@ -2335,7 +2337,11 @@ function paperLabel(payload, geometry) {
         : null;
 }
 
-function paintEmptyRange(ctx, canvas, rect, colors) {
+function paintEmptyRange(ctx, canvas, rect, colors, payload) {
+    if (payload.history === PENDING_HISTORY) {
+        canvas.setAttribute('aria-label', payload.config.symbol + ' decision chart');
+        return;
+    }
     const message = decisionRangeSummary(null);
     ctx.fillStyle = colors.muted || '#8b949e';
     ctx.font = CHART_FONT_FAMILY;
@@ -2377,7 +2383,7 @@ export function renderDecisionChart(canvas, payload, colors = {}, crosshairHit =
     });
     if (!geometry) {
         if (payload.dateRange) {
-            paintEmptyRange(ctx, canvas, rect, colors);
+            paintEmptyRange(ctx, canvas, rect, colors, payload);
         }
         return null;
     }
@@ -2415,6 +2421,7 @@ function buildPayloadKey(args, rect) {
     return [
         config?.priceAsOf,
         config?.refreshTick,
+        payload?.history === PENDING_HISTORY,
         range?.from,
         range?.to,
         config?.symbol,

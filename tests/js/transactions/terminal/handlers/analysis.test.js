@@ -55,6 +55,7 @@ jest.mock('../../../../../js/pages/analysis/lab.js', () => ({
     })),
     showTickerDecision: jest.fn(),
     prepareTickerDecision: jest.fn(async () => null),
+    getTickerDecisionSnapshot: jest.fn(),
     getAnalysisSymbols: jest.fn(() => ['AEHR', 'ANET', 'CBRS', 'GOOG', 'PDD', 'VT']),
     getValuationSymbols: jest.fn(() => ['ANET', 'GOOG', 'PDD', 'VT', 'AEHR']),
     getActiveAnalysisConfig: jest.fn(() => null),
@@ -95,10 +96,8 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
     let appendMessage;
     let sharedState;
     let executeCommand;
-    const originalIdleCallback = window.requestIdleCallback;
 
     beforeEach(() => {
-        window.requestIdleCallback = jest.fn(() => 1);
         jest.isolateModules(() => {
             ({
                 handleAnalysisCommand,
@@ -120,10 +119,6 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         jest.clearAllMocks();
         jest.mocked(labModule.getActiveAnalysisConfig).mockReturnValue(null);
         jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue('2y');
-    });
-
-    afterEach(() => {
-        window.requestIdleCallback = originalIdleCallback;
     });
 
     it.each(['val', 'valuation'])(
@@ -542,31 +537,22 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         expect(tableContainer.classList.contains('is-hidden')).toBe(false);
     });
 
-    it('prints the board before warming histories once during idle time', async () => {
+    it('starts warming histories once as soon as the board prints', async () => {
         await handleAnalysisCommand([], { appendMessage });
+        expect(appendMessage.mock.invocationCallOrder[0]).toBeLessThan(
+            jest.mocked(labModule.prepareTickerDecision).mock.invocationCallOrder[0]
+        );
+        expect(jest.mocked(labModule.prepareTickerDecision).mock.calls).toEqual([
+            ['ANET'],
+            ['GOOG'],
+            ['PDD'],
+            ['VT'],
+            ['AEHR'],
+        ]);
+        expect(labModule.prepareTickerDecision).not.toHaveBeenCalledWith('CBRS');
         await handleAnalysisCommand([], { appendMessage });
         expect(appendMessage).toHaveBeenCalledTimes(2);
-        expect(labModule.prepareTickerDecision).not.toHaveBeenCalled();
-        expect(window.requestIdleCallback).toHaveBeenCalledTimes(1);
-        expect(window.requestIdleCallback).toHaveBeenCalledWith(expect.any(Function), {
-            timeout: 250,
-        });
-        jest.mocked(window.requestIdleCallback).mock.calls[0][0](/** @type {any} */ ({}));
-        await Promise.resolve();
         expect(labModule.prepareTickerDecision).toHaveBeenCalledTimes(5);
-    });
-
-    it('warms histories after a short delay on browsers without idle callbacks', async () => {
-        jest.useFakeTimers();
-        delete window.requestIdleCallback;
-        try {
-            await handleAnalysisCommand([], { appendMessage });
-            expect(labModule.prepareTickerDecision).not.toHaveBeenCalled();
-            await jest.advanceTimersByTimeAsync(250);
-            expect(labModule.prepareTickerDecision).toHaveBeenCalledTimes(5);
-        } finally {
-            jest.useRealTimers();
-        }
     });
 
     it('uses only requested histories when data saving is enabled', async () => {
@@ -574,14 +560,13 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         window.navigator.connection = { saveData: true };
         try {
             await handleAnalysisCommand([], { appendMessage });
-            expect(window.requestIdleCallback).not.toHaveBeenCalled();
             expect(labModule.prepareTickerDecision).not.toHaveBeenCalled();
         } finally {
             window.navigator.connection = previous;
         }
     });
 
-    it('keeps the newest chart when ticker histories arrive out of order', async () => {
+    it('switches immediately while the board warmup and first ticker are pending', async () => {
         let finish = () => {};
         const pending = new Promise((resolve) => {
             finish = () => resolve(null);
@@ -590,31 +575,48 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
             await pending;
             return null;
         });
-        jest.mocked(labModule.showTickerDecision).mockReturnValue(tickerSnapshot('ANET: HOLD'));
-        const first = handleAnalysisCommand(['GOOG'], { appendMessage });
-        await handleAnalysisCommand(['ANET'], { appendMessage });
+        const replace = jest.fn();
+        await handleAnalysisCommand([], { appendMessage });
+        appendMessage.mockClear().mockReturnValueOnce(replace);
+        jest.mocked(labModule.showTickerDecision)
+            .mockReturnValueOnce({ ...tickerSnapshot('GOOG'), historyReady: pending })
+            .mockReturnValueOnce(tickerSnapshot('ANET: HOLD'));
+        await executeCommand('p dec GOOG', { appendMessage });
+        expect(appendMessage).toHaveBeenCalledWith('GOOG');
+        await executeCommand('ANET', { appendMessage });
+        expect(appendMessage).toHaveBeenLastCalledWith('ANET: HOLD');
         finish();
-        await first;
-        expect(labModule.showTickerDecision).toHaveBeenCalledTimes(1);
-        expect(labModule.showTickerDecision).toHaveBeenCalledWith('ANET', { horizonMode: '2y' });
-        expect(appendMessage).toHaveBeenCalledTimes(1);
+        await pending;
+        expect(replace).not.toHaveBeenCalled();
+        expect(labModule.showTickerDecision).toHaveBeenCalledTimes(2);
+        expect(labModule.prepareTickerDecision).toHaveBeenCalledTimes(5);
     });
 
-    it('keeps the terminal cleared when a pending ticker history arrives', async () => {
-        await handleAnalysisCommand([], { appendMessage });
-        appendMessage.mockClear();
+    it('fills in a pending date selection in place without printing another message', async () => {
+        const replace = jest.fn();
+        appendMessage.mockReturnValueOnce(replace);
+        jest.mocked(labModule.showTickerDecision).mockReturnValueOnce({
+            ...tickerSnapshot(''),
+            historyReady: Promise.resolve(tickerSnapshot('Week of 2026-08-03 $295')),
+        });
+        await executeCommand('p dec GOOG 2026q3', { appendMessage });
+        expect(appendMessage).toHaveBeenCalledTimes(1);
+        expect(replace).toHaveBeenCalledWith(
+            appendMessage.mock.calls[0][0] + '\nWeek of 2026-08-03 $295'
+        );
+    });
+
+    it('keeps the terminal cleared when pending initialization completes', async () => {
         let finish = () => {};
-        const pending = new Promise((resolve) => {
+        const loading = new Promise((resolve) => {
             finish = () => resolve(null);
         });
-        jest.mocked(labModule.prepareTickerDecision).mockImplementationOnce(async () => {
-            await pending;
-            return null;
+        jest.mocked(labModule.initAnalysisPane).mockImplementationOnce(async () => {
+            await loading;
         });
-        jest.mocked(labModule.showTickerDecision).mockReturnValue(tickerSnapshot('GOOG'));
         const chart = executeCommand('p dec GOOG 2026q3', { appendMessage });
         await new Promise((resolve) => setTimeout(resolve, 0));
-        expect(labModule.prepareTickerDecision).toHaveBeenCalledWith('GOOG');
+        expect(labModule.initAnalysisPane).toHaveBeenCalledTimes(1);
         await executeCommand('clear', {
             clearOutput: jest.fn(),
             closeAllFilterDropdowns: jest.fn(),
@@ -730,7 +732,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
     );
 
     it('treats Gate 1 (thesis broken) tickers like a stats command without opening the pane', async () => {
-        jest.mocked(labModule.prepareTickerDecision).mockResolvedValueOnce(
+        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce(
             /** @type {any} */ ({
                 symbol: 'CBRS',
                 gate1Broken: true,
@@ -741,7 +743,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         await handlePlotCommand(['dec', 'cbrs'], { appendMessage });
 
         expect(labModule.initAnalysisPane).toHaveBeenCalledTimes(1);
-        expect(labModule.prepareTickerDecision).toHaveBeenCalledWith('CBRS');
+        expect(labModule.getTickerDecisionSnapshot).toHaveBeenCalledWith('CBRS');
         expect(labModule.showTickerDecision).not.toHaveBeenCalled();
         expect(document.getElementById('analysisSection').classList.contains('is-hidden')).toBe(
             true
@@ -755,7 +757,7 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
 
         // Repeating the explicit Gate 1 command remains text-only after portfolio output.
         await handlePlotCommand(['dec'], { appendMessage });
-        jest.mocked(labModule.prepareTickerDecision).mockResolvedValueOnce(
+        jest.mocked(labModule.getTickerDecisionSnapshot).mockReturnValueOnce(
             /** @type {any} */ ({
                 symbol: 'CBRS',
                 gate1Broken: true,

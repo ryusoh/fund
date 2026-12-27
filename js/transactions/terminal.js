@@ -420,6 +420,20 @@ export function initTerminal({
         outputContainer.appendChild(pre);
         outputContainer.scrollTop = outputContainer.scrollHeight;
         requestFadeUpdate(outputContainer);
+        // A chart can finish loading after the user has entered another command.
+        return (text) => {
+            if (pre.parentNode !== outputContainer) {
+                return;
+            }
+            const atBottom =
+                outputContainer.scrollHeight - outputContainer.scrollTop <=
+                outputContainer.clientHeight + 1;
+            pre.textContent = text;
+            if (atBottom) {
+                outputContainer.scrollTop = outputContainer.scrollHeight;
+            }
+            requestFadeUpdate(outputContainer);
+        };
     }
     async function processCommand(command) {
         if (!outputContainer) {

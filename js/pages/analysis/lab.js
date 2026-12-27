@@ -11,6 +11,7 @@ import {
 import { watchQuotes } from './decisionRefresh.js';
 import { timingCue } from './decisionTiming.js';
 import {
+    PENDING_HISTORY,
     attachDecisionChartInteractions,
     decisionRangeSummary,
     renderDecisionChart,
@@ -40,6 +41,7 @@ let detachChartInteractions = null;
 let paperExpiryTimer = null;
 let stopQuotes = null;
 let lastQuoteCheck = 0;
+let pendingSnapshot = null;
 
 const state = {
     configs: [],
@@ -695,7 +697,7 @@ function currentChartPayload() {
     }
     return {
         config,
-        history: config.history || unavailableHistory(config.symbol),
+        history: config.history || PENDING_HISTORY,
         decision: config.decision,
         metrics: config.metrics,
         paper: state.paper,
@@ -766,7 +768,7 @@ function renderTickerDecision(config, snapshot) {
         decisionChartCanvas,
         {
             config,
-            history: config.history || unavailableHistory(config.symbol),
+            history: config.history || PENDING_HISTORY,
             decision: config.decision,
             metrics: config.metrics,
             paper: state.paper,
@@ -776,7 +778,7 @@ function renderTickerDecision(config, snapshot) {
         PANE_CHART_COLORS
     );
     if (state.dateRange && snapshot) {
-        snapshot.text = decisionRangeSummary(geometry);
+        snapshot.text = config.history ? decisionRangeSummary(geometry) : '';
     }
     if (!detachChartInteractions) {
         detachChartInteractions = attachDecisionChartInteractions(decisionChartCanvas, () => ({
@@ -868,8 +870,7 @@ function buildConfigSnapshot(config) {
     return snapshot;
 }
 
-// Return text only for a broken thesis. The chart builds its snapshot after
-// the history arrives, using the selected date range and currency.
+// Background preloading and a visible ticker share the history request.
 export async function prepareTickerDecision(symbol) {
     const norm = String(symbol || '')
         .trim()
@@ -883,7 +884,8 @@ export async function prepareTickerDecision(symbol) {
         return buildConfigSnapshot(config);
     }
     if (!config.history) {
-        config.history = await config.loadHistory();
+        const history = await config.loadHistory();
+        config.history ??= history ?? unavailableHistory(config.symbol);
     }
     return null;
 }
@@ -936,7 +938,7 @@ function resumeTickerQuotes(config) {
         const [quotes, portfolio, history] = await Promise.all([
             fetchMarketQuotes(symbols),
             fetchRealTimeData().catch(() => null),
-            refreshDaily(config),
+            config.history ? refreshDaily(config) : null,
         ]);
         return { quotes, portfolio, history };
     };
@@ -1031,7 +1033,32 @@ export function showTickerDecision(symbol, { horizonMode = '2y', dateRange = nul
     renderTickerDecision(config, snapshot);
     resumeTickerQuotes(config);
     checkPaneViewportFit();
-    return snapshot;
+    if (config.history || config.decision.gate1Broken) {
+        pendingSnapshot = null;
+        return snapshot;
+    }
+    pendingSnapshot = snapshot;
+    return { ...snapshot, historyReady: completeTicker(config, snapshot) };
+}
+
+async function completeTicker(config, snapshot) {
+    const requestedRange = state.dateRange;
+    await prepareTickerDecision(config.symbol);
+    // A new range or a second visit to the same symbol owns a different snapshot.
+    if (
+        pendingSnapshot !== snapshot ||
+        paneRoot.classList.contains('is-hidden') ||
+        getActiveAnalysisConfig() !== config
+    ) {
+        return null;
+    }
+    pendingSnapshot = null;
+    const complete = buildConfigSnapshot(config);
+    renderTickerDecision(config, complete);
+    resumeTickerQuotes(config);
+    decisionChartCanvas?.dispatchEvent(new CustomEvent('decisionDataChanged'));
+    // A pinch can clear the filter without changing the active ticker.
+    return state.dateRange === requestedRange ? complete : null;
 }
 
 export function getAnalysisSymbols() {
@@ -1045,6 +1072,7 @@ export function getAnalysisSymbols() {
  * summary is a desktop/terminal surface.
  */
 export function getValuationSymbols() {
+    revalidateDecisions();
     const held = [];
     const watchlist = [];
     for (const cfg of state.configs) {
