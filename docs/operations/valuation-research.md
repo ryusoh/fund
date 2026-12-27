@@ -588,6 +588,14 @@ $[2/3,1.5]$ can break comparability. A late comparative may establish a
 current input without establishing the original forecast history. Never
 treat a reconstructed input as an observed prediction.
 
+After a Companyfacts 404, the driver study checks the issuer again against
+SEC submissions. It records `no XBRL filings` only for a matching identity,
+a complete nonempty filing history and zero XBRL and inline XBRL flags.
+The report preserves the CIK, filing count, latest filing date and submissions
+digest. This exclusion supplies no estimate or outcome. A conflicting identity,
+archived history beyond the response, failed check or outstanding forecast
+keeps the study partial. The next run checks for new filings again.
+
 Four consecutive annual rows give three transitions. Compare the median
 driver with the latest transition (trend). The adaptive estimate combines
 them using prior scaled absolute-error improvements clipped to $[-1,1]$.

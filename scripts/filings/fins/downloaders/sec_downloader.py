@@ -1470,7 +1470,9 @@ class SecDownloader:
                 )
                 await self._retry_backoff(attempt_index)
                 attempt_index += 1
-        raise RuntimeError(f"{failure_prefix}: url={url} error={last_exception}")
+        raise RuntimeError(
+            f"{failure_prefix}: url={url} error={last_exception}"
+        ) from last_exception
 
     async def _http_download_if_modified(
         self,

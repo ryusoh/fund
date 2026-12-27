@@ -2,6 +2,7 @@ import asyncio
 import json
 from datetime import date
 
+import httpx
 import pytest
 
 from scripts.analysis import valuation_drivers as vd
@@ -115,6 +116,106 @@ def test_collector_fails_closed_without_identity_and_tracks_missing(tmp_path, mo
     assert set(results) == {"TEST", "MISS", "OTHER"}
     assert results["OTHER"]["status"] == "unmapped"
     assert results["MISS"] == {"status": "unavailable", "error": "TimeoutError"}
+
+
+def submissions():
+    return dict(
+        cik="0000000123",
+        name="Example",
+        tickers=[],
+        filings=dict(
+            files=[],
+            recent=dict(
+                accessionNumber=["a", "b"],
+                filingDate=["2025-01-01", "2024-01-01"],
+                isXBRL=[0, 0],
+                isInlineXBRL=[0, 0],
+            ),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"isXBRL": [0, 1]},
+        {"isInlineXBRL": [1, 0]},
+        {"isXBRL": [0]},
+        {"isInlineXBRL": [0, False]},
+        {"accessionNumber": ["a", "a"]},
+        {"filingDate": ["2025-01-01", "2026-01-01"]},
+    ],
+)
+def test_no_exclusion_on_ambiguous_or_tagged_history(change):
+    data = submissions()
+    data["filings"]["recent"].update(change)
+    with pytest.raises(ValueError):
+        vd._filing_history(data, date(2025, 1, 1))
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    ["deregistered", "mapped", "pending", "archive", "conflict", "changed", "outage", "failed"],
+)
+def test_driver_requires_confirmed_absence_after_http_failure(tmp_path, monkeypatch, scenario):
+    folder = tmp_path / "data/analysis"
+    folder.mkdir(parents=True)
+    (folder / "index.json").write_text('{"tickers":[{"symbol":"TEST"}]}')
+    monkeypatch.setattr(vd, "ROOT", tmp_path)
+    monkeypatch.setattr(vd.sec, "_resolve_workspace", lambda _: tmp_path)
+    monkeypatch.setenv(vd.sec.SEC_USER_AGENT_ENV, "offline fixture")
+    if scenario == "pending":
+        monkeypatch.setattr(vd.forward, "outstanding", lambda _: {"TEST"})
+    data = submissions()
+    if scenario == "archive":
+        data["filings"]["files"] = [{"name": "more.json"}]
+    if scenario == "conflict":
+        data["cik"] = "0000000124"
+    if scenario == "mapped":
+        data["tickers"] = ["TEST"]
+    paths = []
+
+    async def get(self, url, **kwargs):
+        paths.append(url)
+        request = httpx.Request("GET", url)
+        if url.endswith("/company_tickers.json"):
+            cik = 124 if scenario == "changed" and len(paths) > 1 else 123
+            row = dict(ticker="TEST", cik_str=cik, title="Example")
+            return httpx.Response(200, request=request, json={"0": row})
+        if "/companyfacts/" in url:
+            return httpx.Response(500 if scenario == "outage" else 404, request=request)
+        assert "/submissions/" in url
+        return httpx.Response(403 if scenario == "failed" else 200, request=request, json=data)
+
+    async def skip_sleep(self, *args):
+        pass
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", get)
+    monkeypatch.setattr(vd.sec.SecDownloader, "_rate_limit", skip_sleep)
+    monkeypatch.setattr(vd.sec.SecDownloader, "_retry_backoff", skip_sleep)
+    verified = scenario in {"mapped", "deregistered"}
+    if verified:
+        vd.main()
+    else:
+        with pytest.raises(SystemExit, match="1"):
+            vd.main()
+    report = json.loads(
+        next((tmp_path / ".agents/state/valuation_drivers").glob("*.json")).read_text()
+    )
+    item = report["issuers"]["TEST"]
+    if verified:
+        assert item == dict(
+            status="no XBRL filings",
+            cik=data["cik"],
+            latestFiled="2025-01-01",
+            filingCount=2,
+            submissionsDigest=vd._hash(data),
+        )
+    else:
+        assert item["status"] == "unavailable"
+    if scenario in {"pending", "outage", "changed"}:
+        assert all("/submissions/" not in url for url in paths)
+    assert not report["international"] and not report["prospective"]["pending"]
 
 
 def test_reject_inconsistent_share_scale_and_keep_eps_without_capex():
