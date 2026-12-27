@@ -21,7 +21,7 @@
  * (thesis broken) tickers are absent, and the order is holdings first then
  * watchlist (computed from `data/analysis/index.json` + `data/holdings_details.json`,
  * not from the app). The final valuation view also exercises real CDP discrete
- * horizon gestures, long-press label toggles at both horizons, all eight plot
+ * horizon gestures, long-press label toggles at all three horizons, all twelve plot
  * range × prior valuation horizon round trips, immediate external-Balance swipe
  * synchronization, and ordinary swipe navigation.
  * `--only` skips valuation passes.
@@ -350,6 +350,7 @@ async function readValuationState(page) {
         return {
             active,
             horizon,
+            description: canvas.getAttribute('aria-label'),
             showLabels,
             painted,
             noteVisible: Boolean(note && !note.classList.contains('is-hidden')),
@@ -506,9 +507,13 @@ async function checkCrossChartStateMatrix(page, symbol) {
     const rangeCases = await page.evaluate(async () => {
         const { INITIAL_CHART_DATE_RANGE } = await import('/js/config.js');
         return [
-            { name: 'all-time/full', range: { from: null, to: null } },
-            { name: 'default', range: { ...INITIAL_CHART_DATE_RANGE } },
-            { name: 'YTD', range: { from: `${new Date().getFullYear()}-01-01`, to: null } },
+            { name: 'all-time/full', horizon: 'full', range: { from: null, to: null } },
+            { name: 'default', horizon: '2y', range: { ...INITIAL_CHART_DATE_RANGE } },
+            {
+                name: 'YTD',
+                horizon: '1y',
+                range: { from: `${new Date().getFullYear()}-01-01`, to: null },
+            },
             { name: 'custom', range: { from: '2025-02-03', to: '2025-11-19' } },
         ];
     });
@@ -524,13 +529,14 @@ async function checkCrossChartStateMatrix(page, symbol) {
         failures.push('could not align the state matrix to the Balance chart');
     }
 
-    for (const { name, range } of rangeCases) {
-        for (const priorHorizon of ['full', '2y']) {
-            const expectedEntryHorizon = name === 'all-time/full' ? 'full' : priorHorizon;
+    const priorHorizons = ['full', '1y', '2y'];
+    for (const { name, range, horizon } of rangeCases) {
+        for (const priorHorizon of priorHorizons) {
+            const expectedEntryHorizon = horizon || priorHorizon;
             const label = `${name} + prior valuation ${priorHorizon} → valuation ${expectedEntryHorizon}`;
             const caseFailures = [];
             await page.evaluate(
-                async ({ ticker, horizonMode, plotRange }) => {
+                async ({ ticker, horizonMode, plotRange, preset }) => {
                     const { openTickerValuation } =
                         await import('/js/transactions/terminal/handlers/analysis.js');
                     const { setActiveChart, setChartDateRange } =
@@ -540,12 +546,17 @@ async function checkCrossChartStateMatrix(page, symbol) {
                     const { showOnlyTerminalPane } =
                         await import('/js/transactions/paneVisibility.js');
                     await openTickerValuation(ticker, { horizonMode });
-                    setChartDateRange(plotRange);
+                    setChartDateRange(plotRange, { preset });
                     updateContextYearFromRange(plotRange);
                     setActiveChart('contribution');
                     showOnlyTerminalPane('plot');
                 },
-                { ticker: symbol, horizonMode: priorHorizon, plotRange: range }
+                {
+                    ticker: symbol,
+                    horizonMode: priorHorizon,
+                    plotRange: range,
+                    preset: Boolean(horizon),
+                }
             );
             await sleep(150);
 
@@ -591,11 +602,82 @@ async function checkCrossChartStateMatrix(page, symbol) {
             );
         }
     }
-    return { failures, passed, total: rangeCases.length * 2 };
+    return { failures, passed, total: rangeCases.length * priorHorizons.length };
+}
+
+/** Spread on the ticker, verify YTD on Balance, then repeat from Balance. */
+async function checkShortRoundTrip(page, symbol, neighbor, points, errors) {
+    const ytd = await page.evaluate(() => `${new Date().getFullYear()}-01-01`);
+    const checkShort = async (ticker) => {
+        const view = await readValuationState(page);
+        const range = await readChartDateRange(page);
+        const dates = view.description?.match(/(\d{4})-(\d\d-\d\d) to (\d{4})-(\d\d-\d\d)/);
+        if (
+            view.active !== ticker ||
+            view.horizon !== '1y' ||
+            !view.painted ||
+            range.from !== ytd ||
+            range.to !== null ||
+            !dates ||
+            Number(dates[3]) - Number(dates[1]) !== 2 ||
+            dates[2] !== dates[4]
+        ) {
+            errors.push(`expected ±1 year and YTD: ${JSON.stringify({ view, range })}`);
+        }
+    };
+    await dispatchTouchGesture(page, points(50), points(100));
+    await checkShort(symbol);
+    if (neighbor) {
+        await swipeRight(page);
+        await sleep(500);
+        await checkShort(neighbor);
+        await swipeLeft(page);
+        await sleep(500);
+        await checkShort(symbol);
+    }
+    for (const visible of [false, true]) {
+        await dispatchTouchGesture(page, [points(0)[0]], null, 550);
+        if ((await readValuationState(page)).showLabels !== visible) {
+            errors.push('long press did not toggle labels at the short horizon');
+        }
+    }
+    await swipeLeft(page);
+    await sleep(500);
+    const returned = await readPlotTimeLayout(page, 'contribution');
+    if (
+        (await readActiveChart(page)) !== 'contribution' ||
+        (await readChartDateRange(page)).from !== ytd
+    ) {
+        errors.push('short horizon did not return to Balance at YTD');
+    }
+    await dispatchTouchGesture(page, points(100), points(50));
+    await sleep(500);
+    const wider = await readPlotTimeLayout(page, 'contribution');
+    await dispatchTouchGesture(page, points(50), points(100));
+    await sleep(500);
+    const direct = await readPlotTimeLayout(page, 'contribution');
+    if (
+        !returned ||
+        !wider ||
+        !direct ||
+        wider.minTime >= returned.minTime ||
+        returned.minTime !== direct.minTime ||
+        returned.maxTime !== direct.maxTime
+    ) {
+        errors.push(`YTD time axes differ: ${JSON.stringify({ returned, wider, direct })}`);
+    }
+    await swipeRight(page);
+    await sleep(500);
+    await checkShort(symbol);
+    await dispatchTouchGesture(page, points(100), points(50));
+    if ((await readValuationState(page)).horizon !== '2y') {
+        errors.push('pinch from the short horizon skipped the default');
+    }
 }
 
 /** Exercise valuation interactions and state parity after the real carousel pass. */
-async function checkValuationTouchParity(page, symbol, errors) {
+async function checkValuationTouchParity(page, symbols, errors) {
+    const symbol = symbols[symbols.length - 1];
     errors.length = 0;
     const failures = [];
     await page.evaluate(async () => {
@@ -668,6 +750,8 @@ async function checkValuationTouchParity(page, symbol, errors) {
     if (labelsRestored.showLabels !== true) {
         failures.push('second long press did not restore valuation labels');
     }
+
+    await checkShortRoundTrip(page, symbol, symbols[symbols.length - 2], points, failures);
 
     await dispatchTouchGesture(page, points(100), points(50));
     await sleep(150);
@@ -979,11 +1063,7 @@ async function main() {
                     }
                     failures += stepFailures.length;
                 }
-                const interactionFailures = await checkValuationTouchParity(
-                    page,
-                    symbols[symbols.length - 1],
-                    errors
-                );
+                const interactionFailures = await checkValuationTouchParity(page, symbols, errors);
                 failures += interactionFailures.length;
             }
         }

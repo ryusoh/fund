@@ -25,13 +25,8 @@ import {
     formatCurrency as formatInSelectedCurrency,
     formatCurrencyCompact as formatCompactInSelectedCurrency,
 } from '../../transactions/utils.js';
-import { INITIAL_CHART_DATE_RANGE } from '../../config.js';
-import { updateContextYearFromRange } from '../../transactions/terminal/dateUtils.js';
-import {
-    getSelectedCurrency,
-    setChartDateRange,
-    whenTransactionDataReady,
-} from '../../transactions/state.js';
+import { selectMobileHorizon } from '../../transactions/chart/mobileTimeline.js';
+import { getSelectedCurrency, whenTransactionDataReady } from '../../transactions/state.js';
 
 let paneRoot = null;
 let decisionBoardEl = null;
@@ -825,16 +820,9 @@ function renderTickerDecision(config, snapshot) {
             payload: currentChartPayload(),
             colors: PANE_CHART_COLORS,
             onHorizonChange: (horizonMode) => {
-                state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
-                if (state.dateRange) {
-                    const next =
-                        state.horizonMode === 'full'
-                            ? { from: null, to: null }
-                            : INITIAL_CHART_DATE_RANGE;
-                    state.dateRange = null;
-                    setChartDateRange(next);
-                    updateContextYearFromRange(next);
-                }
+                state.horizonMode = horizonMode;
+                state.dateRange = null;
+                selectMobileHorizon(horizonMode);
             },
         }));
     }
@@ -937,7 +925,7 @@ export function showTickerDecision(symbol, { horizonMode = '2y', dateRange = nul
     }
     state.activeSymbol = config.symbol;
     state.dateRange = dateRange;
-    state.horizonMode = horizonMode === 'full' ? 'full' : '2y';
+    state.horizonMode = horizonMode === 'full' || horizonMode === '1y' ? horizonMode : '2y';
     toggleSectionVisibility('ticker');
     const snapshot = buildConfigSnapshot(config);
     renderTickerDecision(config, snapshot);

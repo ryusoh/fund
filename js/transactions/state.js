@@ -125,9 +125,9 @@ export function setHistoricalPrices(prices) {
     transactionState.historicalPrices = prices && typeof prices === 'object' ? prices : {};
 }
 
-export function setChartDateRange(range) {
-    // An explicit 'from' filter may have exactly the same dates as the boot preset.
-    transactionState.chartDateRangeIsPreset = range === INITIAL_CHART_DATE_RANGE;
+export function setChartDateRange(range, { preset = range === INITIAL_CHART_DATE_RANGE } = {}) {
+    // An explicit 'from' filter may have exactly the same dates as a gesture or boot preset.
+    transactionState.chartDateRangeIsPreset = preset;
     const { from, to } = range;
     transactionState.chartDateRange = { from, to };
 }

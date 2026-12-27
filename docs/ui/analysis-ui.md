@@ -58,33 +58,28 @@ and [docs/research/terminal-analysis-merge.md](../research/terminal-analysis-mer
       `handlers/analysis.js`) and calls `setValuationCharts(symbols)` so the
       first valuation swipe does not stall on a fetch; entries are replaced, not
       duplicated, when the symbol list is re-registered.
-    - On `#decisionChartCanvas`, pinching fingers together selects the full
-      horizon and spreading them selects the `2y` horizon. The two discrete
-      states use ratio thresholds of `<= 0.8` and `>= 1.2`, one transition per
-      gesture; boundary gestures are no-ops. Valuation charts have no
-      continuous zoom or pan state, so ordinary one-finger horizontal swipes on
-      `#analysisSection` always navigate the carousel. The active horizon is
-      shared by valuation charts and survives ticker switches. Entering
-      valuation from an all-time/full plot explicitly selects the full
-      valuation horizon, even when valuation was previously `2y`; entering from
-      a default, YTD, or custom plot range preserves the existing valuation
-      horizon. YTD and custom dates take precedence over this horizon when
-      rendering. Swiping back retains the selection. Pinching or spreading
-      inside a filtered decision chart exits the calendar filter for the full
-      or default view respectively. `make chart-mobile-check` enumerates all
-      eight plot range × prior valuation horizon pairings with real two-way
-      swipes and separately reproduces full → valuation full → full using only
-      real pinch/swipe gestures, comparing the plot's rendered time layout
-      before and after. On the plot pane, pinch/spread cycles
-      `chartDateRange` through the 3-step ladder:
-      all-time (`{ from: null, to: null }`) ↔ default
-      (`INITIAL_CHART_DATE_RANGE`) ↔ YTD (`${year}-01-01` to `null`), one step
-      per gesture; boundary gestures are no-ops, and custom ranges spread to YTD
-      and pinch to all-time.
+    - Spread two fingers on either chart to narrow the time window. Pinch
+      them together to widen it. A gesture changes one step when the distance
+      reaches 120% or 80% of the starting distance. Further movement and
+      gestures beyond either endpoint leave the window unchanged. A one-finger
+      horizontal swipe still moves through the carousel.
+    - The shared steps, from widest to narrowest, are
+        - **All time** on a portfolio chart and the full forecast horizon on a ticker.
+        - **Default** (`INITIAL_CHART_DATE_RANGE`) on a portfolio chart and the
+          usual `2y` forecast on a ticker.
+        - **YTD** (January 1 through today) on a portfolio chart and **one year
+          either side of TODAY** on a ticker. The ticker view centers the
+          snapshot date, uses calendar anniversaries (February 28 for a leap
+          day), and projects one year without changing the model horizon.
+    - Swiping between plots and tickers preserves the selected step in both
+      directions. A typed date filter keeps its calendar bounds, even if
+      they match a preset. Spreading from a custom range selects the shortest
+      step and pinching selects the widest. `make chart-mobile-check` checks
+      all 12 combinations of plot ranges and prior ticker horizons. It also
+      compares the time axes after gesture-only round trips at both endpoints.
     - A valuation entry sets `activeChart = null` and reveals
-      `#analysisSection` via `openTickerValuation()` (selecting full from an
-      all-time plot and otherwise preserving the active horizon), i.e. no
-      terminal snapshot is printed. Gate 1
+      `#analysisSection` via `openTickerValuation()` without printing a
+      terminal snapshot. Gate 1
       (thesis broken) tickers are
       **excluded from the carousel** — no forward valuation to chart, and their
       summary text is a desktop/terminal surface.

@@ -3,6 +3,7 @@
 const mockTransactionState = {
     activeChart: 'contribution',
     chartDateRange: { from: '2024-01-01', to: null },
+    chartDateRangeIsPreset: true,
     showChartLabels: true,
 };
 
@@ -21,8 +22,9 @@ jest.mock('../../../../js/transactions/state.js', () => ({
     setActiveChart: jest.fn((chart) => {
         mockTransactionState.activeChart = chart;
     }),
-    setChartDateRange: jest.fn((range) => {
+    setChartDateRange: jest.fn((range, { preset }) => {
         mockTransactionState.chartDateRange = range;
+        mockTransactionState.chartDateRangeIsPreset = preset;
     }),
     getShowChartLabels: jest.fn(() => mockTransactionState.showChartLabels !== false),
     setShowChartLabels: jest.fn((enabled) => {
@@ -48,6 +50,10 @@ jest.mock('../../../../js/transactions/layout.js', () => ({
 
 jest.mock('../../../../js/transactions/terminal/dateUtils.js', () => ({
     updateContextYearFromRange: jest.fn(),
+}));
+
+jest.mock('../../../../js/transactions/terminal/handlers/analysis.js', () => ({
+    openTickerValuation: jest.fn(async (symbol) => ({ symbol })),
 }));
 
 // Chart activation awaits the lazy data gate, so a switch settles a few
@@ -87,6 +93,7 @@ describe('mobileControls', () => {
         jest.clearAllMocks();
         mockTransactionState.activeChart = 'contribution';
         mockTransactionState.chartDateRange = { from: '2024-01-01', to: null };
+        mockTransactionState.chartDateRangeIsPreset = true;
         mockTransactionState.showChartLabels = true;
         mockCrosshairState.active = false;
         mockCrosshairState.dragging = false;
@@ -186,16 +193,18 @@ describe('mobileControls', () => {
             expect(controller.getChartCount()).toBe(20);
         });
 
-        test('swiping past the last plot chart opens the ticker valuation pane', async () => {
-            const openValuation = jest.fn().mockResolvedValue({ symbol: 'GOOG' });
+        test('swiping past the last plot chart lets the lazy ticker handler read the shared range', async () => {
             const chartManager = { update: jest.fn() };
-            const controller = initMobileControls({ chartManager, openValuation });
+            const controller = initMobileControls({ chartManager });
             controller.setValuationCharts([{ symbol: 'GOOG' }]);
 
             controller.switchToChart(19);
             await flushMicrotasks();
 
-            expect(openValuation).toHaveBeenCalledWith('GOOG');
+            const {
+                openTickerValuation,
+            } = require('../../../../js/transactions/terminal/handlers/analysis.js');
+            expect(openTickerValuation).toHaveBeenCalledWith('GOOG');
             expect(setActiveChart).toHaveBeenLastCalledWith(null);
             expect(chartManager.update).not.toHaveBeenCalled();
         });
@@ -242,11 +251,7 @@ describe('mobileControls', () => {
             await flushMicrotasks();
 
             expect(controller.getCurrentChart().key).toBe('valuation:GOOG');
-            if (range.from === null && range.to === null) {
-                expect(openValuation).toHaveBeenCalledWith('GOOG', 'full');
-            } else {
-                expect(openValuation).toHaveBeenCalledWith('GOOG');
-            }
+            expect(openValuation).toHaveBeenCalledWith('GOOG');
             expect(mockTransactionState.chartDateRange).toEqual(range);
 
             swipe(analysis, { fromX: 90, toX: 160 });
@@ -432,7 +437,10 @@ describe('mobileControls', () => {
             await flushChartUpdate();
 
             expect(moveEvent.defaultPrevented).toBe(true);
-            expect(setChartDateRange).toHaveBeenCalledWith({ from: null, to: null });
+            expect(setChartDateRange).toHaveBeenCalledWith(
+                { from: null, to: null },
+                { preset: true }
+            );
             expect(updateContextYearFromRange).toHaveBeenCalledWith({ from: null, to: null });
             expect(chartManager.update).toHaveBeenCalledTimes(1);
             expect(adjustMobilePanels).toHaveBeenCalled();
@@ -460,7 +468,7 @@ describe('mobileControls', () => {
             await flushChartUpdate();
 
             expect(setChartDateRange).toHaveBeenCalledTimes(1);
-            expect(setChartDateRange).toHaveBeenCalledWith(ytdRange);
+            expect(setChartDateRange).toHaveBeenCalledWith(ytdRange, { preset: true });
             expect(chartManager.update).toHaveBeenCalledTimes(1);
         });
 
@@ -485,7 +493,10 @@ describe('mobileControls', () => {
             await flushChartUpdate();
 
             expect(setChartDateRange).toHaveBeenCalledTimes(1);
-            expect(setChartDateRange).toHaveBeenCalledWith({ from: '2024-01-01', to: null });
+            expect(setChartDateRange).toHaveBeenCalledWith(
+                { from: '2024-01-01', to: null },
+                { preset: true }
+            );
             expect(chartManager.update).toHaveBeenCalledTimes(1);
         });
 
@@ -507,7 +518,10 @@ describe('mobileControls', () => {
             await flushChartUpdate();
 
             expect(setChartDateRange).toHaveBeenCalledTimes(1);
-            expect(setChartDateRange).toHaveBeenCalledWith({ from: '2024-01-01', to: null });
+            expect(setChartDateRange).toHaveBeenCalledWith(
+                { from: '2024-01-01', to: null },
+                { preset: true }
+            );
             expect(chartManager.update).toHaveBeenCalledTimes(1);
         });
 
@@ -546,14 +560,18 @@ describe('mobileControls', () => {
             expect(chartManager.update).not.toHaveBeenCalled();
         });
 
-        test('custom ranges spread to YTD and pinch to all-time', async () => {
+        test.each([
+            { from: '2025-01-01', to: '2025-12-31' },
+            { from: `${new Date().getFullYear()}-01-01`, to: null },
+        ])('typed range %j spreads to YTD and pinches to all-time', async (range) => {
             const chartManager = { update: jest.fn() };
             initMobileControls({ chartManager });
             const section = document.getElementById('runningAmountSection');
             const { setChartDateRange } = require('../../../../js/transactions/state.js');
             const ytdRange = { from: `${new Date().getFullYear()}-01-01`, to: null };
 
-            mockTransactionState.chartDateRange = { from: '2025-01-01', to: '2025-12-31' };
+            mockTransactionState.chartDateRange = range;
+            mockTransactionState.chartDateRangeIsPreset = false;
             dispatchTouch(section, 'touchstart', [
                 { clientX: 100, clientY: 100 },
                 { clientX: 200, clientY: 100 },
@@ -564,7 +582,8 @@ describe('mobileControls', () => {
             ]);
             dispatchTouch(section, 'touchend', []);
 
-            mockTransactionState.chartDateRange = { from: '2025-01-01', to: '2025-12-31' };
+            mockTransactionState.chartDateRange = range;
+            mockTransactionState.chartDateRangeIsPreset = false;
             dispatchTouch(section, 'touchstart', [
                 { clientX: 100, clientY: 100 },
                 { clientX: 200, clientY: 100 },
@@ -575,8 +594,12 @@ describe('mobileControls', () => {
             ]);
             await flushChartUpdate();
 
-            expect(setChartDateRange).toHaveBeenNthCalledWith(1, ytdRange);
-            expect(setChartDateRange).toHaveBeenNthCalledWith(2, { from: null, to: null });
+            expect(setChartDateRange).toHaveBeenNthCalledWith(1, ytdRange, { preset: true });
+            expect(setChartDateRange).toHaveBeenNthCalledWith(
+                2,
+                { from: null, to: null },
+                { preset: true }
+            );
             expect(chartManager.update).toHaveBeenCalledTimes(2);
         });
 

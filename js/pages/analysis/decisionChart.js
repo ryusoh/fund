@@ -13,6 +13,7 @@ import {
     formatCurrencyCompact as formatCompactInSelectedCurrency,
 } from '../../transactions/utils.js';
 import { getSelectedCurrency, getShowChartLabels } from '../../transactions/state.js';
+import { pinchHorizon } from '../../transactions/chart/mobileTimeline.js';
 
 import {
     centeredLabelY,
@@ -60,8 +61,6 @@ const EPS_BASIS_MISMATCH_THRESHOLD = 0.15;
 const WATCH_COLOR = '#89d8ff';
 const HIGH_COLOR = '#ffae91';
 const LOW_COLOR = '#89d8ff';
-const PINCH_IN_RATIO = 1.2;
-const PINCH_OUT_RATIO = 0.8;
 
 function isMobileLayout() {
     return typeof window !== 'undefined' && window.innerWidth <= 768;
@@ -617,13 +616,25 @@ function resolveChartMode(pitBands, epsAll, todayMs, config, bandToday) {
 }
 
 function resolveChartSplits(mode, horizonMode, horizon, plotLeft, plotRight) {
-    const pastYears = mode === 'horizontal-bands' ? 1 : 2;
-    const futureYears = horizonMode === 'full' ? horizon : Math.min(2, horizon);
+    const pastYears = horizonMode === '1y' || mode === 'horizontal-bands' ? 1 : 2;
+    const futureYears =
+        horizonMode === 'full' ? horizon : Math.min(horizonMode === '1y' ? 1 : 2, horizon);
     const naturalSplit = pastYears / (pastYears + futureYears);
     const splitRatio = clamp(naturalSplit, 0.3, 0.6);
     const hasScaleBreak = Math.abs(splitRatio - naturalSplit) > 0.02;
     const xToday = plotLeft + (plotRight - plotLeft) * splitRatio;
     return { pastYears, futureYears, splitRatio, hasScaleBreak, xToday };
+}
+
+function adjacentYear(ms, offset) {
+    const date = new Date(ms);
+    const month = date.getUTCMonth();
+    date.setUTCFullYear(date.getUTCFullYear() + offset);
+    // Feb 29 rolls into March in a non-leap year.
+    if (date.getUTCMonth() !== month) {
+        date.setUTCDate(0);
+    }
+    return date.getTime();
 }
 
 // Calendar filters are a viewport over the original price history and model.
@@ -640,13 +651,17 @@ function chartWindow({
     const split = resolveChartSplits(mode, horizonMode, horizon, plotLeft, plotRight);
     if (!dateRange) {
         const { pastYears, futureYears, xToday } = split;
-        const minPastMs = todayMs - pastYears * YEAR_MS;
-        const maxFutureMs = todayMs + futureYears * YEAR_MS;
+        const short = horizonMode === '1y';
+        const minPastMs = short ? adjacentYear(todayMs, -1) : todayMs - pastYears * YEAR_MS;
+        const maxFutureMs =
+            short && futureYears === 1 ? adjacentYear(todayMs, 1) : todayMs + futureYears * YEAR_MS;
         const xPastScale = (ms) =>
             plotLeft + ((ms - minPastMs) / (todayMs - minPastMs)) * (xToday - plotLeft);
         const xFutureScale = (t) => xToday + (t / futureYears) * (plotRight - xToday);
         const xTimeScale = (ms) =>
-            ms <= todayMs ? xPastScale(ms) : xFutureScale((ms - todayMs) / YEAR_MS);
+            ms <= todayMs
+                ? xPastScale(ms)
+                : xToday + ((ms - todayMs) / (maxFutureMs - todayMs)) * (plotRight - xToday);
         return {
             ...split,
             minPastMs,
@@ -1384,9 +1399,10 @@ function paintAxesAndGrid(ctx, geometry, colors) {
     });
 
     const axisPadding = { left: plotLeft, top: plotTop };
-    const yearTicks = geometry.dateRange
-        ? calendarTicks(minPastMs, maxFutureMs)
-        : generateYearBasedTicks(minPastMs, maxFutureMs);
+    const yearTicks =
+        geometry.dateRange || geometry.horizonMode === '1y'
+            ? calendarTicks(minPastMs, maxFutureMs)
+            : generateYearBasedTicks(minPastMs, maxFutureMs);
     ctx.fillStyle = colors.muted || '#8b949e';
     renderXAxis(
         ctx,
@@ -2180,8 +2196,11 @@ function buildChartAriaLabel(config, decision, metrics, geometry, hit) {
         ? `${decision.nextTrigger.label} ${formatPriceValue(decision.nextTrigger.price)}`
         : 'n/a';
     const study = studyDescription(geometry.latest, formatPriceValue);
+    const windowSummary =
+        geometry.horizonMode === '1y' ? '. ' + decisionRangeSummary(geometry) : '';
     return (
         `${symbol} decision chart: ${verdict}, price ${priceStr}, Buy boundary ${buyVal}, trigger ${trig}, Mean-wealth CAGR ${meanStr}` +
+        windowSummary +
         (study ? '. ' + study : '') +
         selected
     );
@@ -2405,15 +2424,14 @@ export function attachDecisionChartInteractions(canvas, getRenderArgs) {
         if (pinchHandled) {
             return;
         }
-        const ratio = distance / pinchStartDistance;
-        const nextHorizon =
-            ratio >= PINCH_IN_RATIO ? '2y' : ratio <= PINCH_OUT_RATIO ? 'full' : null;
+        const args = getArgs();
+        const current = args?.payload?.dateRange ? null : args?.payload?.horizonMode || '2y';
+        const nextHorizon = pinchHorizon(current, distance / pinchStartDistance);
         if (!nextHorizon) {
             return;
         }
         pinchHandled = true;
-        const args = getArgs();
-        if (!args?.payload?.dateRange && args?.payload?.horizonMode === nextHorizon) {
+        if (current === nextHorizon) {
             return;
         }
         if (typeof args?.onHorizonChange === 'function') {

@@ -567,13 +567,32 @@ describe('handleAnalysisCommand (via plot decision / p dec)', () => {
         ]);
     });
 
-    it.each(['2y', 'full'])(
-        'preserves the %s valuation horizon across plot entry and ticker switches',
-        async (horizonMode) => {
+    it('retains a typed calendar filter even when its dates match YTD', async () => {
+        const year = new Date().getFullYear();
+        jest.mocked(labModule.showTickerDecision).mockReturnValue(tickerSnapshot('dates'));
+        await executeCommand('p dec GOOG f:' + year, { appendMessage });
+        await openTickerValuation('ANET');
+        expect(labModule.showTickerDecision).toHaveBeenLastCalledWith('ANET', {
+            horizonMode: '2y',
+            dateRange: { from: year + '-01-01', to: null },
+        });
+    });
+
+    it.each([
+        ['1y', `${new Date().getFullYear()}-01-01`],
+        ['2y', '2024-01-01'],
+        ['full', null],
+    ])(
+        'maps the plot preset to %s on entry and ticker switches regardless of prior horizon',
+        async (horizonMode, from) => {
             jest.mocked(labModule.showTickerDecision).mockImplementation(
                 (symbol) => /** @type {any} */ ({ symbol, text: `${symbol}: HOLD` })
             );
-            jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue(horizonMode);
+            sharedState.chartDateRange = { from, to: null };
+            sharedState.chartDateRangeIsPreset = true;
+            jest.mocked(labModule.getActiveAnalysisHorizonMode).mockReturnValue(
+                horizonMode === 'full' ? '2y' : 'full'
+            );
 
             const snapshot = await openTickerValuation('GOOG');
             expect(snapshot).toEqual({ symbol: 'GOOG', text: 'GOOG: HOLD' });
