@@ -140,7 +140,7 @@ pending counts and source gaps for the latest collection. Its Markdown
 summary displays counts. Ordinary alerts and replay stay independent.
 
 After reviewing the public fields, run
-`venv/bin/python -m scripts.analysis.watchlist_news apply "$news/judgments.json" --evidence-dir data/analysis`
+`venv/bin/python -m scripts.analysis.watchlist_news apply "$news/judgments.json" --evidence-dir valuation/evidence`
 to append verified rows to each ticker's evidence log. Existing event IDs
 are skipped on rerun. Inspect the diff and run the usual thesis checks.
 The review day sets `date` and `valid_from`. SEC claims still require the

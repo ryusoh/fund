@@ -358,11 +358,11 @@ Pipeline-owned outputs computed by `scripts/analysis/sync_configs.py --ticker AV
 
 ## 8. Evidence Log & Updates
 
-Machine-readable confirmed records live in `data/analysis/AVGO.evidence.jsonl`; dated research dossiers live under `docs/research/tickers/`.
+Machine-readable confirmed records live in `valuation/evidence/AVGO.jsonl`; dated research dossiers live under `docs/research/tickers/`.
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/AVGO.evidence.jsonl`
+- Confirmed primary evidence JSONL: `valuation/evidence/AVGO.jsonl`
 - Initial deep-research dossier: `docs/research/tickers/avgo-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)

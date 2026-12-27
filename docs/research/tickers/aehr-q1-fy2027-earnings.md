@@ -138,6 +138,6 @@ Scenario calculations were independently reproduced using the repository formula
 
 1. Update `data/analysis/AEHR.json`: set `model.preferences.overrides.eps` to 0.895; reweight Bull/Base/Bear to 0.25/0.50/0.25; keep growth and exit multiples unchanged; resolve the Q1 revenue prediction TRUE; preserve the second-supplier prediction as open; append a dated WATCH decision-journal entry.
 2. Update `docs/thesis/AEHR.md` surgically: revised guide/EPS baseline, Q1 evidence and red-team section, refreshed monitoring thresholds, dated §8.2 entry, and open questions.
-3. Append dated primary-source records to `data/analysis/AEHR.evidence.jsonl`; preserve old guidance as historical evidence rather than deleting it.
+3. Append dated primary-source records to `valuation/evidence/AEHR.jsonl`; preserve old guidance as historical evidence rather than deleting it.
 4. Re-run the filings ingest when the Q1 10-Q posts; verify concentration, inventory, receivables, equity, and backlog timing before any further probability change.
 5. Maintain **WATCH / zero shares**. Do not chase the post-print move; recheck only near the recalculated hurdle-clearing zone or after evidence materially raises per-share scenario value.

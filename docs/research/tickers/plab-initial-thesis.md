@@ -346,7 +346,7 @@ Additional falsifiers for later reviews:
 
 1. Persist this dossier and run its scoped Markdown check before downstream thesis/config edits.
 2. Register PLAB in sorted `data/analysis/watchlist.json`; keep holdings, transactions, TWRR data, and risk policy untouched.
-3. Author `docs/thesis/PLAB.md`, `data/analysis/PLAB.json`, and `data/analysis/PLAB.evidence.jsonl` from the confirmed record.
+3. Author `docs/thesis/PLAB.md`, `data/analysis/PLAB.json`, and `valuation/evidence/PLAB.jsonl` from the confirmed record.
 4. Run ticker-scoped sync, checkpoints, deterministic verification, belief-gap/calibration diagnostics, and the required two-sided fresh-context Blind Checker.
 5. Record the final engine-generated valuation/Kelly snapshot only in thesis §8.2 and `decision_journal`; do not hand-copy generated fields into authored market/risk/derived blocks.
 6. Review first against the Q1 FY2027 print, targeting 2027-03-15 for prediction resolution.

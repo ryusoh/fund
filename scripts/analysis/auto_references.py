@@ -18,6 +18,7 @@ from bs4 import BeautifulSoup
 from scripts.analysis import belief_gap as model
 from scripts.analysis import parameter_proposals as proposals
 from scripts.analysis.valuation_consensus import eps_issue, number
+from scripts.analysis.valuation_inputs import evidence_dir
 from scripts.utils.yf_cache import configure_yfinance_cache
 
 Row = dict[str, Any]
@@ -337,7 +338,7 @@ def scenario_outcomes(
     if len(active) != 3 or set(cases) != {"bear", "base", "bull"}:
         auto["alerts"]["cases"] = "Unrecognized scenario set, using baseline"
         return outcomes
-    path = data / f"{config['symbol']}.evidence.jsonl"
+    path = evidence_dir(data) / f"{config['symbol']}.jsonl"
     try:
         update_growth(config, cases, path, today, auto)
         update_probabilities(config, cases, path, today, auto)

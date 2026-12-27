@@ -409,11 +409,11 @@ Pipeline-owned model outputs (`expectedCagr`, `expectedMultiple`, and Kelly sizi
 ## 8. Evidence Log & Updates
 
 Append-only log of new information and how it affects Bull/Base/Bear.
-Machine-readable records: `data/analysis/PDD.evidence.jsonl`.
+Machine-readable records: `valuation/evidence/PDD.jsonl`.
 
 ### 8.1 Log index
 
-- Evidence log with primary sources, press estimates and analyst judgments: `data/analysis/PDD.evidence.jsonl`
+- Evidence log with primary sources, press estimates and analyst judgments: `valuation/evidence/PDD.jsonl`
 - Q3 2026 earnings dossier: `docs/research/tickers/pdd-2026q3-earnings.md`
 - Q4 2026 structural & Bayesian posterior update: `docs/research/tickers/pdd-2026q4-structural-update.md`
 
@@ -505,7 +505,7 @@ At [September 2026](https://investor.pddholdings.com/news-releases/news-release-
 
 - Research dossier: `docs/research/tickers/pdd-2026q4-structural-update.md` (100% primary-source / official-disclosure backed; zero third-party blog/social references).
 - Dated post-sync market & portfolio snapshot: `$87.74` (`static_fund_data`, `trailingEps $9.07`), `BUY` zone (`E[CAGR] 12.26%`, `Geo 10.55%`, `V_buy $88.76`, `V_fair $114.17`, `0.35×` Kelly `18.0%` / `fullK 51.4%`, `Rec wt 15.0%` capped), `BRB(30%,5%) 34.6%`, held weight `17.7%` vs. human-owned `15.0%` `maxWeight` cap (`CAP_BREACH +2.7%`, `JOURNAL_ACTION_CONFLICT`). `Prior Sensitivity` (`p_bear ±10pp`, `g_base ±3pp`): `E[CAGR] 9.3%–15.7%`, `scaledK 9.9%–27.3%` **`[FRAGILE]`**. Terminal PEG: Base `11.4×` (`PEG 1.33`) vs. H-model `12.3×` `[9.2×–15.3×, q_fcf=50%]`. Market-implied `V_buy` (`12.0%` hurdle): `p_bear* 29.7%` (vs. `28%`), `g_base* 7.9%` (vs. `8.6%`), `exitPe* 11.2×`.
-- Conjugate Normal-Normal Bayesian posterior update (`scripts/analysis/parameter_posteriors.py`; populated prior sigmas + 5 deep-linked numerical rows in `PDD.evidence.jsonl` lines 11–15, revised per fresh-context Blind Checker review):
+- Conjugate Normal-Normal Bayesian posterior update (`scripts/analysis/parameter_posteriors.py`; populated prior sigmas + 5 deep-linked numerical rows in `valuation/evidence/PDD.jsonl` lines 11–15, revised per fresh-context Blind Checker review):
     - **`base.epsCagr` `8.0% ± 3.0% → 8.57% ± 2.03%` (adopted `8.6%`, `σ = 0.0203`):** Official Shanghai Tax Bureau Decree No. 810 notice (Jan 2026 RMB 100k penalty on `Shanghai Xunmeng`) explains the 1H 2026 ad trough (`+2.49%` Q1 / `+3.47%` Q2) before Q3's `+12.13% YoY` snap-back and instant-retail restraint (`+10.0% ± 3.5%`), offset by Stage 3 RMB 100B 3-year `新拼姆` 1P reinvestment drag (`+7.5% ± 4.5%`).
     - **`bear.epsCagr` `0.0% ± 3.0% → 0.66% ± 2.57%` (adopted `0.7%`, `σ = 0.0257`):** Financial-press reports of cash office acquisitions in Xiong'an and Shanghai (Lujiazui DBS Bank Tower ~RMB 3.3B, Hongqiao T5 ~RMB 1.3B) lower hidden operational capex-burn risk (`+2.5% ± 5.0%`; `SE` widened to `0.05` pending FY2026 20-F cash-flow audit and incremental GAAP depreciation drag).
     - **`base.exitPe` `12.0× ± 2.0× → 11.41× ± 1.56×` (adopted `11.4×`, `σ = 1.56`) & `bull.exitPe` `15.0× ± 2.5× → 14.39× ± 1.92×` (adopted `14.4×`, `σ = 1.92`):** Dec 18 AGM (`0001104659-26-138825`, zero buyback/dividend resolution; cross-row governance event shared with lines 7–8, do not triple-weight), 3-year RMB 100B `新拼姆` reinvestment, and FY2025 20-F Note 18 PRC dividend restrictions (`s_0023_c69`, `95%` verify; distinct from Jiazhen Zhao's Dec 2025 Co-Chairman elevation in Item 6.A) compress terminal multiples.

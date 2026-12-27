@@ -234,7 +234,7 @@ USD millions except EPS and percentages. IC and display columns show high-end / 
 
 #### 4.2.4 Evidence & supporting material (Bull)
 
-- FY2026 high-end IC +12.4%, Q4 high-end IC USD 72.2M, strong liquidity, clean audits, identifiable expansion paths, and FY2025 repurchases. See `data/analysis/PLAB.evidence.jsonl` and the [initial dossier](../research/tickers/plab-initial-thesis.md).
+- FY2026 high-end IC +12.4%, Q4 high-end IC USD 72.2M, strong liquidity, clean audits, identifiable expansion paths, and FY2025 repurchases. See `valuation/evidence/PLAB.jsonl` and the [initial dossier](../research/tickers/plab-initial-thesis.md).
 
 ---
 
@@ -377,11 +377,11 @@ The terminal margin test and spending test isolate different risks. A weaker rec
 
 ## 8. Evidence Log & Updates
 
-Machine-readable records live in `data/analysis/PLAB.evidence.jsonl`; the dated research record is [plab-initial-thesis.md](../research/tickers/plab-initial-thesis.md).
+Machine-readable records live in `valuation/evidence/PLAB.jsonl`; the dated research record is [plab-initial-thesis.md](../research/tickers/plab-initial-thesis.md).
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/PLAB.evidence.jsonl`
+- Confirmed primary evidence JSONL: `valuation/evidence/PLAB.jsonl`
 - Initial deep-research dossier: `docs/research/tickers/plab-initial-thesis.md`
 - Dated manual predictions: `plab-q1fy27-guide`, `plab-q1fy27-high-end-ic`, `plab-fy27-capex-range`, `plab-fy27-ocf-exceeds-capex`, `plab-fy27-us-share`, and `plab-fy27-bear-eps`.
 

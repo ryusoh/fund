@@ -456,16 +456,39 @@ def _setup_synthetic_repo(tmp_path: Path) -> tuple[Path, Path]:
         encoding="utf-8",
     )
     (analysis_dir / "TEST.json").write_text(json.dumps(_base_config()), encoding="utf-8")
-    (analysis_dir / "TEST.evidence.jsonl").write_text(
+    (tmp_path / "valuation/evidence").mkdir(parents=True)
+    (tmp_path / "valuation/evidence/TEST.jsonl").write_text(
         json.dumps(_active_evidence()) + "\n", encoding="utf-8"
     )
     watch_cfg = _base_config(predictions=[])
     watch_cfg["symbol"] = "WATCH"
     (analysis_dir / "WATCH.json").write_text(json.dumps(watch_cfg), encoding="utf-8")
-    (analysis_dir / "WATCH.evidence.jsonl").write_text(
+    (tmp_path / "valuation/evidence/WATCH.jsonl").write_text(
         json.dumps(_active_evidence()) + "\n", encoding="utf-8"
     )
     return analysis_dir, root_data
+
+
+def test_moving_evidence_does_not_count_as_new_support(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    analysis_dir, root_data = _setup_synthetic_repo(tmp_path)
+    baseline = json.dumps(_base_config())
+    (analysis_dir / "TEST.json").write_text(json.dumps(_base_config(prob_bull=0.4, prob_base=0.45)))
+    previous = {
+        "data/analysis/TEST.json": baseline,
+        "data/analysis/TEST.evidence.jsonl": json.dumps(
+            _active_evidence(source_url="data/analysis/TEST.evidence.jsonl line 1")
+        ),
+    }
+    (tmp_path / "valuation/evidence/TEST.jsonl").write_text(
+        json.dumps(_active_evidence(source_url="valuation/evidence/TEST.jsonl line 1")) + "\n"
+    )
+    monkeypatch.setattr(verify_thesis, "load_git_file", lambda path, *a, **kw: previous.get(path))
+    result = verify_thesis.verify_ticker(
+        "TEST", analysis_dir=analysis_dir, root_data_dir=root_data, repo_root=tmp_path
+    )
+    assert "SCENARIO_EDIT_EVIDENCE" in result["hardFailures"]
 
 
 def test_cli_check_record_and_stats(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -637,7 +660,7 @@ def test_git_diff_baseline_resolution_and_edge_branches(
     # Mutate TEST scenario on disk and append non-SEC evidence + reorder baseline to exercise set-diff.
     edited_cfg = _base_config(prob_bull=0.40, prob_base=0.45)
     (analysis_dir / "TEST.json").write_text(json.dumps(edited_cfg), encoding="utf-8")
-    (analysis_dir / "TEST.evidence.jsonl").write_text(
+    (tmp_path / "valuation/evidence/TEST.jsonl").write_text(
         json.dumps(_active_evidence(claim="New non-SEC claim"))
         + "\n"
         + json.dumps(base_evid)
@@ -649,7 +672,7 @@ def test_git_diff_baseline_resolution_and_edge_branches(
         target = cmd[-1]
         if target.endswith("TEST.json"):
             return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(base_cfg), stderr="")
-        if target.endswith("TEST.evidence.jsonl"):
+        if target.endswith("valuation/evidence/TEST.jsonl"):
             return subprocess.CompletedProcess(
                 cmd, 0, stdout=json.dumps(base_evid) + "\n", stderr=""
             )

@@ -178,6 +178,6 @@ def test_cli_show_record_verify_and_live_file(
     assert len(parsed) == 1
     assert "RULE:" in investment_lessons.format_lessons(parsed, ticker="ANET")
 
-    # Live committed data/analysis/lessons.jsonl validation.
+    # Live committed valuation/lessons.jsonl validation.
     assert investment_lessons.main(["verify"]) == 0
     assert len(investment_lessons.load_lessons(ticker="ANET")) >= 3

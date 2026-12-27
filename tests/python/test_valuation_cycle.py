@@ -120,7 +120,7 @@ def test_cli(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["cycle", "--round-trip-bps", "25"])
     now = datetime.now(timezone.utc)
     setup(tmp_path, now)
-    registry = tmp_path / "docs/research/parameter-evaluations.json"
+    registry = tmp_path / "valuation/parameter-evaluations.json"
     registry.parent.mkdir(parents=True)
     registry.write_text('{"evaluations":[]}')
     monkeypatch.setattr(

@@ -151,7 +151,7 @@ def test_check_rejects_thesis_ticker_subdirs_and_jekyll_relics(tmp_path: Path) -
 
     assert (
         'docs/thesis/GOOG/GOOG-base-evidence.md: '
-        'unexpected thesis subdirectory: GOOG (use data/analysis/*.evidence.jsonl)'
+        'unexpected thesis subdirectory: GOOG (use valuation/evidence/*.jsonl)'
     ) in errors
     assert 'docs/thesis/ANET.md: empty YAML front matter (legacy Jekyll relic)' in errors
     assert 'docs/thesis/ANET.md: Liquid raw/endraw tag (legacy Jekyll relic)' in errors

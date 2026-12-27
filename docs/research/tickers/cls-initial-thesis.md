@@ -158,7 +158,7 @@ Primary IR & partner sources: [Q3 2026 IR Release](https://corporate.celestica.c
 
 ## 9. Action Items & Cross-Ticker Read-Throughs (Follow-Ups Only)
 
-- **CLS Onboarding (this task):** Register `CLS` in `data/analysis/watchlist.json`, author `data/analysis/CLS.json`, `data/analysis/CLS.evidence.jsonl`, and `docs/thesis/CLS.md`, run `sync_configs --ticker CLS` and `scenario_checkpoints --ticker CLS --apply`, and pass `verify_thesis` + Blind Checker.
+- **CLS Onboarding (this task):** Register `CLS` in `data/analysis/watchlist.json`, author `data/analysis/CLS.json`, `valuation/evidence/CLS.jsonl`, and `docs/thesis/CLS.md`, run `sync_configs --ticker CLS` and `scenario_checkpoints --ticker CLS --apply`, and pass `verify_thesis` + Blind Checker.
 - **Cross-Ticker Follow-Ups (out of scope for this PR; do not modify other tickers now):**
     - `ANET` / `docs/thesis/industry/ai-networking.md`: Incorporate Dell'Oro 3Q 2026 update (`Celestica` and `NVIDIA` tied `#1`, `1.6T` >1M ports) and CLS's `DS6000`/`DS6005` CPO / `DS6010` UALoE launches into the next `ANET` review.
     - `GOOG` / `NVDA`: Monitor CLS's `$4.51B` inventory / negative 2027 FCF trajectory and Broadcom/OpenAI `Jalapeño` + AMD `Helios` ramps as real-time read-throughs on custom ASIC vs. GPU share.

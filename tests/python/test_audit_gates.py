@@ -124,7 +124,8 @@ def _setup_audit_repo(
         ],
     }
     (analysis_dir / "AAA.json").write_text(json.dumps(cfg), encoding="utf-8")
-    (analysis_dir / "AAA.evidence.jsonl").write_text(
+    (tmp_path / "valuation/evidence").mkdir(parents=True)
+    (tmp_path / "valuation/evidence/AAA.jsonl").write_text(
         json.dumps(
             {
                 "date": "2026-01-05",

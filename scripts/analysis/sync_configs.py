@@ -33,7 +33,14 @@ from scripts.analysis.kelly_math import (
 from scripts.analysis.kelly_math import (
     is_finite_number as _is_finite_number,
 )
-from scripts.analysis.valuation_inputs import compose, source_path, write_json
+from scripts.analysis.valuation_inputs import (
+    compose,
+    event_plans,
+    evidence_dir,
+    publish_events,
+    source_path,
+    write_json,
+)
 from scripts.analysis.xbrl_fundamentals import (
     ADS_RATIOS,
     compute_historical_multiples,
@@ -1864,7 +1871,7 @@ def _sync_rates(
         market["marketDataUpdatedAt"] = (market.get("marketDataUpdatedAt") or "")[:10]
         if market.get("consensus"):
             market["consensus"] = {k: v for k, v in market["consensus"].items() if k != "asOf"}
-        evidence = ANALYSIS_DIR / f"{config['symbol']}.evidence.jsonl"
+        evidence = evidence_dir(ANALYSIS_DIR) / f"{config['symbol']}.jsonl"
         base = {k: v for k, v in report.items() if k != "symbols"}
         fields = (
             "symbol",
@@ -2269,8 +2276,11 @@ def main() -> None:
             for symbol in tracked_symbols
         ]
     }
+    plans = event_plans(ANALYSIS_DIR, {scoped} if scoped else set(tracked_symbols))
     if publishing and snapshot.inputs(ANALYSIS_DIR) != captured:
         raise ValueError("Valuation inputs changed during sync")
+    if source_path(INDEX_FILE) != INDEX_FILE:
+        publish_events(ANALYSIS_DIR, plans, scoped)
     _remove_orphans(tracked_symbols)
     for path, payload in pending.items():
         save_json(path, payload)

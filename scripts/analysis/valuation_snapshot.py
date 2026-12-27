@@ -10,7 +10,14 @@ from pathlib import Path
 from typing import Any
 
 from scripts.analysis.valuation_freshness import eligibility
-from scripts.analysis.valuation_inputs import ROOT, source_path, write_json
+from scripts.analysis.valuation_inputs import (
+    ROOT,
+    event_plans,
+    evidence_dir,
+    source_path,
+    valuation_dir,
+    write_json,
+)
 from scripts.utils import strict_json
 
 Row = dict[str, Any]
@@ -51,8 +58,8 @@ def inputs(folder: Path) -> Row:
             "screener_public.json",
         )
     )
-    paths.extend(folder.glob("events/*.json"))
-    paths.extend(folder.glob("*.evidence.jsonl"))
+    paths.extend(valuation_dir(folder).glob("events/*.json"))
+    paths.extend(evidence_dir(folder).glob("*.jsonl"))
     sources = source_path(folder / "index.json").parent
     if sources != folder:
         paths.extend(sources.glob("*.json"))
@@ -117,7 +124,7 @@ def _dashboard_inputs(values: Row) -> Row:
     return {
         k: v
         for k, v in values.items()
-        if k.startswith(("valuation/assumptions/", "data/analysis/events/"))
+        if k.startswith(("valuation/assumptions/", "valuation/events/", "valuation/evidence/"))
         or k
         in (
             "data/holdings_details.json",
@@ -139,6 +146,12 @@ def verify(folder: Path, record: Row, *, pages: bool = False) -> None:
         record["tickers"]
     ):
         raise ValueError("Valuation index changed")
+    published = {
+        path.name: strict_json.loads(path.read_text(encoding="utf-8"))
+        for path in folder.glob("events/*.json")
+    }
+    if digest(published) != digest(event_plans(folder, set(record["tickers"]))):
+        raise ValueError("Published event plans changed. Run a full guarded sync.")
     now = datetime.now(timezone.utc)
     for symbol, expected in record["tickers"].items():
         cfg = strict_json.loads((folder / f"{symbol}.json").read_text(encoding="utf-8"))

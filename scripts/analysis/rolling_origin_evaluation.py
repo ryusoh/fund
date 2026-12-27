@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
-REGISTRY_PATH = ROOT / "docs" / "research" / "parameter-evaluations.json"
+REGISTRY_PATH = ROOT / "valuation" / "parameter-evaluations.json"
 OUTPUT_DIR = ROOT / ".agents" / "state" / "parameter_evaluations"
 CONFLICT_Z_THRESHOLD = 3.0
 INTERVAL_Z_SCORE = 1.959963984540054

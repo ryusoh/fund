@@ -106,7 +106,7 @@ Modules (`js/pages/analysis/`):
 Data dependencies (relative fetches, `lab.js:36–57`):
 `../data/analysis/index.json`, `../data/holdings_details.json`, per-ticker
 `../data/analysis/<SYM>.json`, `../docs/thesis/<SYM>.md`,
-`../data/analysis/<SYM>.evidence.jsonl`. Currency: hardcoded `$` formatting
+`../valuation/evidence/<SYM>.jsonl`. Currency: hardcoded `$` formatting
 (`lab.js:68–73`) — USD-only.
 
 CSS footprint (`css/analysis-proto.css`, 599 lines): matrix palette on `:root`

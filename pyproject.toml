@@ -61,7 +61,7 @@ also_copy = [
   "data/",
   "js/",
   "schemas/",
-  "valuation/assumptions/",
+  "valuation/",
   "index.html",
   "calendar/",
   "position/",

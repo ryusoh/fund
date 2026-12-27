@@ -322,11 +322,11 @@ Keep the governance trim review open. Test the actual portfolio weight and the p
 ## 8. Evidence Log & Updates
 
 Append-only log of new information and how it affects Bull/Base/Bear.
-Machine-readable records: `data/analysis/GOOG.evidence.jsonl`.
+Machine-readable records: `valuation/evidence/GOOG.jsonl`.
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/GOOG.evidence.jsonl`
+- Confirmed primary evidence JSONL: `valuation/evidence/GOOG.jsonl`
 - Q3 2026 earnings dossier: `docs/research/tickers/goog-q3-2026-earnings.md`
 
 ### 8.2 High-level update entries (reverse chronological)

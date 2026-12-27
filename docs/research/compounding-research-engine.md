@@ -38,7 +38,7 @@ artifacts behind.**
             ┌─────────────────────────────────────────────────────┐
             │              COMMIT (durable artifacts)             │
             │  findings docs · thesis patches (md+json) ·         │
-            │  belief-state JSON · evidence.jsonl ·               │
+            │  belief-state JSON · evidence logs ·                │
             │  decision-journal entries  — all git-reviewed       │
             └──────────────┬──────────────────────────────────────┘
                            ▼
@@ -87,7 +87,7 @@ artifacts behind.**
 | Card pipeline (validator, density, dedup, AnkiConnect) | networking        | **Exists**; ad-hoc path usable from fund today                      |
 | PageRank graph + bridge                                | anki + networking | **Exists**; rebuild already hooked to anki's `precommit-fix YOLO=1` |
 | Fund `/anki-capture` skill + finance tags              | fund + networking | **Implemented** (`.agents/skills/anki-capture/`)                    |
-| Belief-state schema + evidence.jsonl                   | fund              | **Implemented** (`data/analysis/*.evidence.jsonl`, BLF schema)      |
+| Belief-state schema + evidence logs                    | fund              | **Implemented** (`valuation/evidence/*.jsonl`, BLF schema)          |
 | Lab page revival (read-only derived views)             | fund              | **Implemented** (repaired, inverted, consensus visuals, nav links)  |
 | Filings layer (vendored subset)                        | fund              | **Unevaluated** — appliance test first (evaluation §6.1)            |
 | Filings→cards manifest adapter + confirm pass          | fund + networking | **Missing** (evaluation §7)                                         |
@@ -102,7 +102,7 @@ artifacts behind.**
 - **Phase 1 — the skill.** Fund `/anki-capture` (JSONL schema + card-format
   contract + invocation of networking's gates); add finance tags to
   `CANONICAL_TAGS` in networking.
-- **Phase 2 — the feedback surface.** Belief-state schema + `evidence.jsonl`
+- **Phase 2 — the feedback surface.** Belief-state schema + `valuation/evidence/*.jsonl`
   in `data/analysis/`; Lab page renders probability history, Kelly curves,
   calibration; resolution criteria added to thesis template.
 - **Phase 3 — the data plane.** Appliance-test the external filings project on
@@ -370,7 +370,7 @@ canonical; run `make sync-check` after adding.
 Completed. Spec: `docs/research/analysis-lab-revival.md` §5 items 1–8.
 
 - BLF semi-structured belief state (`belief_state`: probability, confidence, evidence_for, evidence_against, open_questions, as_of) in `data/analysis/<TICKER>.json`.
-- Per-ticker sequential evidence logs: `data/analysis/<TICKER>.evidence.jsonl`.
+- Per-ticker sequential evidence logs: `valuation/evidence/<TICKER>.jsonl`.
 - Dated falsifiable predictions with binary resolution criteria and live Brier score tracking.
 - Farnam Street decision journal entries (`decision_journal` array: action, situation, alternatives_rejected, review_date).
 - Bayesian replay engine (`js/pages/analysis/bayes.js`) replaying JSONL logs to compute historical posterior trajectories.
@@ -598,9 +598,9 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
 - **Locked Design Decisions (2026-12-08):**
     1. **Public-git vs. local-only provenance boundary:**
         - **Git-tracked (`data/analysis/<TICKER>.json` `decision_journal[]` and
-          `*.evidence.jsonl`):** optional `artifact_path` (repo-relative `docs/...` Markdown path)
+          `valuation/evidence/*.jsonl`):** optional `artifact_path` (repo-relative `docs/...` Markdown path)
           and optional `thesis_commit` on `decision_journal[]` (`7–40` char lowercase git SHA;
-          existing `thesis_commit_ref` in `*.evidence.jsonl` stays untouched for backward
+          existing `thesis_commit_ref` in `valuation/evidence/*.jsonl` stays untouched for backward
           compatibility).
         - **Local-only in gitignored `.agents/state/session_index.json` (never committed):**
           `{ticker, date, artifact_path, agent_provider, session_id, resume_hint}` managed via
@@ -616,7 +616,7 @@ identifying five concrete gaps where passive diagnostics or manual steps leave t
               exist on disk.
             - When `thesis_commit` is present, it must match `^[0-9a-f]{7,40}$`.
             - Privacy guard: reject any `session_id` or `agent_provider` keys inside git-tracked
-              `data/analysis/*.json` or `*.evidence.jsonl`.
+              `data/analysis/*.json` or `valuation/evidence/*.jsonl`.
     3. **Terminal UI (`plot valuation`), `belief_gap`, & skills:**
         - `js/pages/analysis/decision.js` (`buildDecisionSnapshot`): resolve `latestArtifactPath`
           from the latest `decision_journal` entry carrying `artifact_path` (or `null`), expose
@@ -1227,7 +1227,7 @@ trading mechanics are **explicit non-goals**:
       `calibration_report` bias, `filings_adapter verify` spans, and `data/analysis/risk_policy.json`—backed
       by a proposed deterministic thesis verifier script enforcing hard inequalities:
         - `|driverEPS - scenEPS| / scenEPS <= 0.05` (blocks silent driver-to-scenario drift).
-        - Every `prob`, `epsCagr`, or `exitPe` change cites an active `*.evidence.jsonl` record with
+        - Every `prob`, `epsCagr`, or `exitPe` change cites an active `valuation/evidence/*.jsonl` record with
           a primary-source locator (`verify >= 0.60` for SEC claims).
         - Every held ticker carries active `checkpoint:*` predictions.
         - `data/analysis/risk_policy.json` and `position.constraints.maxWeight` remain untouched
@@ -1265,7 +1265,7 @@ trading mechanics are **explicit non-goals**:
       start of every `/thesis-update` and `/deep-research` run. Require a brief Maker + Checker
       retrospective whenever (1) a prediction resolves wrong with `|p - outcome| >= 0.65`, (2) a
       position is trimmed or exited, or (3) a `gap` audit uncovers a repeatable modeling trap.
-    - **Implemented (2026-12-09):** Added `data/analysis/lessons.jsonl` (seeded with four
+    - **Implemented (2026-12-09):** Added `valuation/lessons.jsonl` (seeded with four
       publicly sourced modeling rules) and `scripts/analysis/investment_lessons.py` (`make lessons`,
       `show` / `record` / `verify`, `tests/python/test_investment_lessons.py`), and wired pre-flight
       reads plus post-mortem capture into `.agents/skills/thesis-update/SKILL.md` and

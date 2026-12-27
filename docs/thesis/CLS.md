@@ -276,11 +276,11 @@ Score FY28 owner cash above $1B independently. A miss triggers a review of custo
 
 ## 8. Evidence Log & Updates
 
-Detailed evidence stream is maintained in `data/analysis/CLS.evidence.jsonl`; research dossier in [cls-initial-thesis.md](../research/tickers/cls-initial-thesis.md).
+Detailed evidence stream is maintained in `valuation/evidence/CLS.jsonl`; research dossier in [cls-initial-thesis.md](../research/tickers/cls-initial-thesis.md).
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/CLS.evidence.jsonl`
+- Confirmed primary evidence JSONL: `valuation/evidence/CLS.jsonl`
 - Initial deep-research dossier: `docs/research/tickers/cls-initial-thesis.md`
 
 ### 8.2 High-level update entries (reverse chronological)

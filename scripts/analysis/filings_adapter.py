@@ -3,7 +3,7 @@
 Bridges the SEC filings toolkit (`scripts.filings`, Apache-2.0 — see its
 PROVENANCE.md) with:
 1. The Anki card-generation chunks manifest (`parse_chunks.py` contract).
-2. The portfolio research evidence log (`data/analysis/<TICKER>.evidence.jsonl`).
+2. The portfolio research evidence log (`valuation/evidence/<TICKER>.jsonl`).
 3. Factuality verification / confirm-pass tool queries against primary filing text.
 """
 

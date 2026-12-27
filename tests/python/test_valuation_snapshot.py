@@ -189,7 +189,10 @@ def test_dependency_edits_and_feed_failures(universe, monkeypatch):
     run(monkeypatch)
     assert read(path)["derived"]["expectedCagr"] != old
     stages = snapshot.read_manifest(folder)["tickers"]["ABC"]["stages"]
-    (folder / "ABC.evidence.jsonl").write_text("\n")
+    evidence = folder.parent.parent / "valuation/evidence/ABC.jsonl"
+    evidence.parent.mkdir()
+    evidence.write_text("\n")
+    assert not snapshot.pages_ready(folder)
     run(monkeypatch)
     new = snapshot.read_manifest(folder)["tickers"]["ABC"]["stages"]
     assert new["rates"] != stages["rates"] and new["valuation"] == stages["valuation"]
@@ -202,6 +205,36 @@ def test_dependency_edits_and_feed_failures(universe, monkeypatch):
     assert read(path)["derived"]["expectedCagr"] is None
     assert snapshot.read_manifest(folder)["tickers"]["ABC"]["eligibility"] == "blocked"
     assert read(folder / "VT.json")["derived"]["expectedCagr"] is not None
+
+
+def test_reviewed_events_are_published_and_verified_by_ticker(universe, monkeypatch):
+    folder, _ = universe
+    source = folder.parent.parent / "valuation/events/ABC.json"
+    source.parent.mkdir()
+    output = folder / "events/ABC.json"
+    plan = dict(symbol="ABC", eps=5, reviewBy="2027-01-15")
+    sources.write_json(source, plan)
+    sources.write_json(source.with_name("OLD.json"), dict(symbol="OLD"))
+    run(monkeypatch)
+    assert read(output) == plan
+    assert not (output.parent / "OLD.json").exists()
+    refresh = read(folder / "ABC.json")["refresh"]
+    assert refresh["eventHold"] and "valuation/events/ABC.json" in refresh["manualReview"]
+    assert snapshot.pages_ready(folder)
+    output.write_text("{}")
+    assert not snapshot.pages_ready(folder)
+    run(monkeypatch, "--ticker", "ABC")
+    assert read(output) == plan
+    sources.write_json(source, dict(plan, symbol="XYZ"))
+    assert not snapshot.pages_ready(folder)
+    with pytest.raises(ValueError, match="Invalid event plan"):
+        run(monkeypatch)
+    assert read(output) == plan
+    source.unlink()
+    run(monkeypatch, "--ticker", "VT")
+    assert read(output) == plan
+    run(monkeypatch)
+    assert not output.exists() and snapshot.pages_ready(folder)
 
 
 def test_publication_rejects_races_and_mixed_revisions(universe, monkeypatch):
@@ -336,7 +369,7 @@ def test_authoring_tools_target_sources(universe, monkeypatch):
         "_collect_accepted_updates",
         lambda r: ({("base", "epsCagr"): (0.1, 0.03)}, set()),
     )
-    parameter_posteriors.apply_report_to_files({}, path, folder / "ABC.evidence.jsonl")
+    parameter_posteriors.apply_report_to_files({}, path, sources.evidence_dir(folder) / "ABC.jsonl")
     src = read(sources.source_path(path))
     assert src["predictions"][0]["id"] == "test"
     assert next(s for s in src["scenarios"] if s["id"] == "base")["growth"]["epsCagr"] == 0.1

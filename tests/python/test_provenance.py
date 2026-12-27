@@ -63,14 +63,15 @@ def test_scan_forbidden_keys_and_validation_catches_leaks(tmp_path: Path) -> Non
         ),
         encoding="utf-8",
     )
-    (analysis_dir / "ANET.evidence.jsonl").write_text(
+    (tmp_path / "valuation/evidence").mkdir(parents=True)
+    (tmp_path / "valuation/evidence/ANET.jsonl").write_text(
         json.dumps({"date": "2026-12-08", "artifact_path": "docs/missing.md"}) + "\n",
         encoding="utf-8",
     )
 
     errors = provenance.validate_analysis_provenance(analysis_dir=analysis_dir, repo_root=tmp_path)
     assert any("session_id" in e for e in errors)
-    assert any("ANET.evidence.jsonl" in e and "does not exist" in e for e in errors)
+    assert any("ANET.jsonl" in e and "does not exist" in e for e in errors)
 
 
 def test_record_session_upsert_and_cli_roundtrip(

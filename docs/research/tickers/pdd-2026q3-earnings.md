@@ -20,7 +20,7 @@ PDD's Q3 2026 print splits the business cleanly down the middle: **domestic Pind
 
 ## Baseline vs. new evidence
 
-Internal baseline audited from `data/analysis/PDD.json` (last `belief_state` update `2026-09-30`), `data/analysis/PDD.evidence.jsonl`, and `docs/thesis/PDD.md` (last updated `2025-11-15`; Q3 2025 through Q2 2026 were never logged). Position: `3,138.4802` shares (`$106.48` avg cost in `data/holdings_details.json` vs. `$77.53` close on 2026-11-18).
+Internal baseline audited from `data/analysis/PDD.json` (last `belief_state` update `2026-09-30`), `valuation/evidence/PDD.jsonl`, and `docs/thesis/PDD.md` (last updated `2025-11-15`; Q3 2025 through Q2 2026 were never logged). Position: `3,138.4802` shares (`$106.48` avg cost in `data/holdings_details.json` vs. `$77.53` close on 2026-11-18).
 
 | Load-bearing baseline (`PDD.json` / `PDD.md`)                                                                                                                       | New evidence (Q3 2026 & FY2025 20-F)                                                                                                                                                                                                                                                                             | Assessment                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -164,7 +164,7 @@ Because the 7:30 AM ET earnings call ended shortly before this sweep, no human-v
 1. **Execute `/thesis-update` for `PDD`:**
     - Repair `data/analysis/PDD.json` structural bugs (scenario probabilities summing to `1.00`, align `maxWeight: 0.25`, align `docs/thesis/PDD.md` to 5-year horizon).
     - Recalibrate scenarios (`Bull 0.15 / 14% / 14.0x`, `Base 0.50 / 7% / 10.5x`, `Bear 0.35 / -2% / 7.0x`), refresh `belief_state` (`probability: 0.35`, `confidence: 0.70`, remove live price/multiple prose), cut `pdd-temu-profitability-2026` probability from `0.55` to `0.15`, register four dated falsifier predictions, append a `2026-11-19` `HOLD` entry in `decision_journal`, and run `venv/bin/python -m scripts.analysis.sync_configs --ticker PDD`.
-    - Update `docs/thesis/PDD.md` (§1.2, §2.2–2.3, §3.2, §4.1–4.4, §5, §6.1, §8.2 dated Q3 2026 log, §9 open questions) and append a dated, primary-anchored record to `data/analysis/PDD.evidence.jsonl` with `valid_from` / `valid_to`.
+    - Update `docs/thesis/PDD.md` (§1.2, §2.2–2.3, §3.2, §4.1–4.4, §5, §6.1, §8.2 dated Q3 2026 log, §9 open questions) and append a dated, primary-anchored record to `valuation/evidence/PDD.jsonl` with `valid_from` / `valid_to`.
 2. **Follow-up verification (post-transcript & EDGAR 6-K):** Once the Q3 2026 Form 6-K lands on EDGAR and a verbatim transcript is published, verify the quarantined call Q&A items and inspect any 6-K footnote detail.
 
 ---

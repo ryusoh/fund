@@ -268,6 +268,36 @@ def test_bot_zero_content_file_flagged(repo: Path) -> None:
     assert any("placeholder" in v and "dummy_file.txt" in v for v in violations)
 
 
+def test_nonempty_rename_is_not_a_placeholder(repo: Path) -> None:
+    _git(repo, "mv", "README.md", "guide.md")
+    _commit(repo, "move the guide")
+    assert find_violations(repo, "main") == []
+
+
+def test_rename_checks_the_destination_and_empty_files(repo: Path) -> None:
+    _git(repo, "mv", "README.md", "pr_body.txt")
+    _write_and_commit(repo, "empty.md", "", "move a draft and add a placeholder")
+    violations = find_violations(repo, "main")
+    assert any("stray artifact: pr_body.txt" in v for v in violations)
+    assert any("placeholder change: empty.md" in v for v in violations)
+
+
+def test_rename_out_of_test_suite_is_a_deletion(repo: Path) -> None:
+    _seed_file_on_main(repo, "tests/test_math.py", "def test_math():\n    assert True\n")
+    _git(repo, "mv", "tests/test_math.py", "notes.txt")
+    _commit(repo, "move test out of suite")
+    assert any("test deletion: tests/test_math.py" in v for v in find_violations(repo, "main"))
+
+
+def test_moving_source_does_not_permit_deleting_its_tests(repo: Path) -> None:
+    _seed_file_on_main(repo, "js/math.js", "export const x = 1;\n")
+    _seed_file_on_main(repo, "tests/js/math.test.js", "it('x', () => expect(x).toBe(1));\n")
+    _git(repo, "mv", "js/math.js", "js/other.js")
+    _git(repo, "rm", "tests/js/math.test.js")
+    _commit(repo, "move source and drop tests")
+    assert any("test deletion: tests/js/math.test.js" in v for v in find_violations(repo, "main"))
+
+
 def test_bot_stray_artifact_flagged(repo: Path) -> None:
     _write_and_commit(repo, "pr_body.txt", "Some PR body text\n", "perf(transactions): test")
     violations = find_violations(repo, "main")

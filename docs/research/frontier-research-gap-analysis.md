@@ -46,9 +46,9 @@ Repo-cited characterization of the current pipeline.
   (`.agents/skills/thesis-update/SKILL.md`) is the incremental path: interpret new
   material in-chat, run the confirm pass on empirical claims, apply surgical patches to
   `docs/thesis/<TICKER>.md` + `data/analysis/<TICKER>.json`, append to
-  `<TICKER>.evidence.jsonl`, gate on tests.
+  `valuation/evidence/<TICKER>.jsonl`, gate on tests.
 - **Design invariant:** "LLM authors, code gates" — every durable artifact (findings
-  docs, thesis patches, belief-state JSON, evidence.jsonl, decision-journal entries) is
+  docs, thesis patches, belief-state JSON, evidence logs, decision-journal entries) is
   git-reviewed; the UI never writes state (`docs/research/compounding-research-engine.md`).
 - **Durable state per ticker** (`data/analysis/CBRS.json` as the concrete instance):
   `belief_state` (probability, confidence, evidence_for/against, open_questions,
@@ -56,7 +56,7 @@ Repo-cited characterization of the current pipeline.
   `cbrs-q3-2026-core-revenue`, P=0.55, target 2026-11-30), `decision_journal`
   (action/situation/alternatives_rejected/expected_outcomes/review_date), and
   three-scenario valuation (bull/base/bear with `epsCagr` and `exitPe`). The Lab page
-  replays evidence.jsonl into posterior trajectories and renders Brier/fan/Kelly views
+  replays evidence logs into posterior trajectories and renders Brier/fan/Kelly views
   (`js/pages/analysis/bayes.js`, per `docs/research/compounding-research-engine.md` WO-7).
 - **Filings tooling** (`scripts/analysis/filings_adapter.py`, 684 lines;
   `docs/data/filings-adapter.md`): verbs `ingest, list, sections, read, export-manifest,
@@ -318,7 +318,7 @@ Verdicts: **CLOSABLE** = feasible for a one-person agentic fund this quarter;
   systemization of research into strategies); SemiAnalysis ships "update notes" with
   every model release — a versioned research memory.
 - **We have:** genuinely strong primitives — git-versioned findings/thesis docs,
-  `belief_state`, sequential `*.evidence.jsonl` with valid_from/valid_to, decision
+  `belief_state`, sequential `valuation/evidence/*.jsonl` with valid_from/valid_to, decision
   journals, Anki distillation with PageRank ranking
   (`docs/research/compounding-research-engine.md`). Missing: _procedural_ memory
   (sessions produce docs, not reusable skill deltas — the ACE/AWM gap identified in
@@ -573,7 +573,7 @@ Not a mechanical work order — one thesis session with the main agent:
    `predictions` array (which the sweeper already scans).
 3. Update `docs/thesis/ANET.md` §4.3 so the base-case note presents the derivation
    (driver build → revenue → margin → EPS) instead of the bare assertion, and append
-   the evidence to `data/analysis/ANET.evidence.jsonl`.
+   the evidence to `valuation/evidence/ANET.jsonl`.
 4. Run `sync_configs --ticker ANET` and confirm the `drivers` block survives — the
    end-to-end test of WO-4a.
 

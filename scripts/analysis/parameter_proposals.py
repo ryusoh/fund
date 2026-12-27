@@ -49,7 +49,7 @@ from scripts.analysis.parameter_posteriors import (
 from scripts.analysis.parameter_posteriors import (
     parse_evidence as parse_posterior_evidence,
 )
-from scripts.analysis.valuation_inputs import compose, source_path
+from scripts.analysis.valuation_inputs import compose, evidence_dir, source_path
 from scripts.utils import strict_json
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -835,7 +835,7 @@ def propose_ticker_parameters(
     )
     price, price_source = _resolve_effective_price(config, fund_prices, snapshot_only)
     inputs = _extract_model_inputs(config, price)
-    evidence_path = analysis_dir / f"{sym}.evidence.jsonl"
+    evidence_path = evidence_dir(analysis_dir) / f"{sym}.jsonl"
 
     horizon_prop = _propose_horizon(config, inputs, risk_policy)
     tpeg_eval = evaluate_terminal_peg(config)

@@ -1,7 +1,7 @@
 """Artifact & Local Session Provenance CLI (scripts/analysis/provenance.py).
 
 Separates public git-tracked provenance (optional ``artifact_path`` and
-``thesis_commit`` on decision_journal[] / evidence.jsonl) from local-only agent
+``thesis_commit`` on decision_journal[] / valuation/evidence/*.jsonl) from local-only agent
 session indexes stored in gitignored ``.agents/state/session_index.json``.
 """
 
@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 from scripts.analysis.constants import NON_TICKER_ANALYSIS_FILES
+from scripts.analysis.valuation_inputs import evidence_dir
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ANALYSIS_DIR = ROOT / "data" / "analysis"
@@ -180,7 +181,7 @@ def validate_analysis_provenance(
     analysis_dir: Path = DEFAULT_ANALYSIS_DIR,
     repo_root: Path = ROOT,
 ) -> list[str]:
-    """Validate artifact_path, thesis_commit, and privacy boundaries under analysis_dir."""
+    """Validate artifact_path, thesis_commit, and privacy boundaries in configs and evidence logs."""
     if not analysis_dir.is_dir():
         return [f"Analysis directory does not exist: {analysis_dir}"]
 
@@ -190,7 +191,7 @@ def validate_analysis_provenance(
             continue
         errors.extend(_validate_ticker_json(path, repo_root))
 
-    for ev_path in sorted(analysis_dir.glob("*.evidence.jsonl")):
+    for ev_path in sorted(evidence_dir(analysis_dir).glob("*.jsonl")):
         errors.extend(_validate_evidence_jsonl(ev_path, repo_root))
     return errors
 

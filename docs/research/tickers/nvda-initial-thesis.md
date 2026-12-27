@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-11
 **Method:** `/watchlist-add NVDA` orchestrating `/deep-research NVDA` (SEC filings, internal repo state, primary web sources, and adversarial red team) + fresh-context confirm pass (`scripts.analysis.filings_adapter verify` and direct SEC EDGAR Exhibit 99.1/99.2/99.3 cross-checks).
-**Status:** Findings dossier persisted prior to authoring canonical thesis (`docs/thesis/NVDA.md`), config (`data/analysis/NVDA.json`), and evidence log (`data/analysis/NVDA.evidence.jsonl`).
+**Status:** Findings dossier persisted prior to authoring canonical thesis (`docs/thesis/NVDA.md`), config (`data/analysis/NVDA.json`), and evidence log (`valuation/evidence/NVDA.jsonl`).
 
 ## Identification
 
@@ -56,7 +56,7 @@ Sources: FY2026 Form 10-K (`fil_0001045810-26-000021`), Q3 FY2027 Form 10-Q (`fi
 
 ### 4-Quarter Operating Non-GAAP EPS Bridge (`$8.36` vs. GAAP `$9.31` / Vendor `$9.52`)
 
-Per `data/analysis/lessons.jsonl` #2, when non-operating equity-securities mark-to-market gains inflate trailing GAAP EPS, we build a 4-quarter SEC operating-EPS bridge and pin normalized operating EPS in `model.preferences.overrides.eps`. Beginning Q1 FY27, NVIDIA's Non-GAAP financial measures **include stock-based compensation** (and Q4 FY26 comparative Non-GAAP EPS was recast from `$1.62` ex-SBC to **`$1.59` incl-SBC** in Q1 FY27 Ex. 99.2).
+Per `valuation/lessons.jsonl` #2, when non-operating equity-securities mark-to-market gains inflate trailing GAAP EPS, we build a 4-quarter SEC operating-EPS bridge and pin normalized operating EPS in `model.preferences.overrides.eps`. Beginning Q1 FY27, NVIDIA's Non-GAAP financial measures **include stock-based compensation** (and Q4 FY26 comparative Non-GAAP EPS was recast from `$1.62` ex-SBC to **`$1.59` incl-SBC** in Q1 FY27 Ex. 99.2).
 
 | Quarter (Ended)        | SEC Filing Exhibit                   | Revenue ($M) | GAAP Net Income ($M) | GAAP Diluted EPS | Equity Securities Pre-Tax Gains ($M) | Non-GAAP Operating Net Income ($M) | Operating Non-GAAP Diluted EPS (incl. SBC) |     FCF ($M) |
 | ---------------------- | ------------------------------------ | -----------: | -------------------: | ---------------: | -----------------------------------: | ---------------------------------: | -----------------------------------------: | -----------: |
@@ -172,7 +172,7 @@ All 11 SEC claim groups **PASSED** independent `scripts.analysis.filings_adapter
 ## Action Items
 
 1. Register `NVDA` in `data/analysis/watchlist.json` (`["AEHR", "CBRS", "NVDA"]`).
-2. Author `data/analysis/NVDA.json` (with `overrides.eps: 8.36`, `horizon: 5`, `position.shares: 0`, `maxWeight: 0.05`, `macroState: ai_capex_*`, `drivers` on `base` scenario, `WATCH` journal entry), `data/analysis/NVDA.evidence.jsonl` (with `confirm_confidence >= 0.60` on all SEC records), and `docs/thesis/NVDA.md` (with QMJ scorecard and matching scenarios).
+2. Author `data/analysis/NVDA.json` (with `overrides.eps: 8.36`, `horizon: 5`, `position.shares: 0`, `maxWeight: 0.05`, `macroState: ai_capex_*`, `drivers` on `base` scenario, `WATCH` journal entry), `valuation/evidence/NVDA.jsonl` (with `confirm_confidence >= 0.60` on all SEC records), and `docs/thesis/NVDA.md` (with QMJ scorecard and matching scenarios).
 3. Run `venv/bin/python -m scripts.analysis.sync_configs --ticker NVDA` to populate live `market`, `risk`, `derived`, `NVDA.history.json`, and `index.json`, then backfill the exact dated valuation snapshot into `decision_journal[0].situation` and thesis §8.2.
 4. Run `verify_thesis --ticker NVDA --json`, `belief_gap --ticker NVDA`, `calibration_report --ticker NVDA`, the fresh-context Blind Checker pass, focused Jest/Pytest suites, and `make precommit-fix`.
 5. **Cross-ticker follow-up (completed `2026-12-11`):** Added `"NVDA"` to `data/analysis/risk_policy.json` (`ai_capex` cluster, commit `5f35abceb`) and audited `ANET`'s Q3 NVDA networking `>$21B` / Lambda CPO `>10,000 GB300` citation against NVIDIA's official `q4cdn.com` Q3 FY27 transcript PDF (confirmed verbatim).

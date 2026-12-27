@@ -140,7 +140,7 @@ See §5.2 for the Q3 funding bridge and §8.2 for the December review. Historica
 
 #### 4.2.3 Evidence & supporting material (Bull)
 
-- `data/analysis/CBRS.evidence.jsonl`; §8.1 below (folded Bull evidence); findings doc §2 (RPO, guidance), §3 (OpenAI/AWS/AMD).
+- `valuation/evidence/CBRS.jsonl`; §8.1 below (folded Bull evidence); findings doc §2 (RPO, guidance), §3 (OpenAI/AWS/AMD).
 
 ---
 
@@ -158,7 +158,7 @@ See §5.2 for the Q3 funding bridge and §8.2 for the December review. Historica
 
 #### 4.3.3 Evidence & supporting material (Base)
 
-- `data/analysis/CBRS.evidence.jsonl`; §8.1 below (folded Base evidence); findings doc §2, §4.
+- `valuation/evidence/CBRS.jsonl`; §8.1 below (folded Base evidence); findings doc §2, §4.
 
 ---
 
@@ -176,7 +176,7 @@ See §5.2 for the Q3 funding bridge and §8.2 for the December review. Historica
 
 #### 4.4.3 Evidence & supporting material (Bear)
 
-- `data/analysis/CBRS.evidence.jsonl`; §8.1 below (folded Bear evidence); findings doc §3 (entanglement), §5 (overhang).
+- `valuation/evidence/CBRS.jsonl`; §8.1 below (folded Bear evidence); findings doc §3 (entanglement), §5 (overhang).
 
 #### 4.4.4 Tail risks beyond modeled Bear
 
@@ -278,7 +278,7 @@ Start from 243.29M outstanding across A/B/N at September end. Grow prior shares 
 
 ## 8. Evidence Log & Updates
 
-Append-only log. Machine-readable records: `data/analysis/CBRS.evidence.jsonl`.
+Append-only log. Machine-readable records: `valuation/evidence/CBRS.jsonl`.
 
 ### 8.1 Consolidated scenario evidence (folded from retired `docs/thesis/CBRS/`)
 

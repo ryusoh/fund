@@ -130,6 +130,11 @@ update. Review both the source and the generated `data/analysis/<SYM>.json`.
 Register new symbols and create their source first. Removing an investment
 from the tracked universe leaves its reviewed assumptions available.
 
+Keep reviewed event plans in `valuation/events/<SYM>.json`. Sync publishes
+plans for tracked tickers to `data/analysis/events/<SYM>.json` for the
+dashboard. A ticker sync updates only that ticker's plan. A full sync
+removes obsolete exports and verifies the published plans against their sources.
+
 - **Pipeline-owned (`sync_configs.py`):** `market.*` (including
   `nextEarningsDate`, `consensusEpsCagr2y`, `fcfPerShare`,
   `sbcAdjustedFcfPerShare`, `fcfConversion`, `netShareChange3y`,
@@ -191,9 +196,9 @@ behavior. The current sync always applies the clocks to reviewed sources.
 See [the refresh procedure](operations/valuation-research.md#scheduled-valuation-refresh)
 for incremental rebuilds and publication checks.
 
-### 1.3 Sequential Evidence Log (`<SYM>.evidence.jsonl`)
+### 1.3 Sequential Evidence Log (`valuation/evidence/<SYM>.jsonl`)
 
-Each `data/analysis/<SYM>.evidence.jsonl` is an append-only JSONL stream of
+Each `valuation/evidence/<SYM>.jsonl` is an append-only JSONL stream of
 evidence entries (`date`, `claim`, `source_url`, `direction`, `strength`,
 `valid_from`, `valid_to`, optional `thesis_commit_ref`, and optional
 `artifact_path`), validated by `tests/python/test_evidence_jsonl.py`
@@ -201,7 +206,7 @@ evidence entries (`date`, `claim`, `source_url`, `direction`, `strength`,
 mutating history). Primary SEC filings are ingested and claim-verified via
 `scripts/analysis/filings_adapter.py` (`ingest` before `list` / `verify`; see
 [docs/data/filings-adapter.md](data/filings-adapter.md)), whose confirm-pass
-confidence feeds `<SYM>.evidence.jsonl` and `verify_thesis.py`'s
+confidence feeds `valuation/evidence/<SYM>.jsonl` and `verify_thesis.py`'s
 `SEC_CONFIRM_GATE`. Prediction Brier scoring is implemented by
 `computeBrierScore()` in `js/pages/analysis/bayes.js` and surfaced in
 `buildDecisionSnapshot()` (`js/pages/analysis/decision.js`).
@@ -811,13 +816,13 @@ $$
       correlated-evidence caps, conflict review, and disclosed variance floors.
       It cannot modify scenarios, verdicts, or sizing.
     - `scripts/analysis/rolling_origin_evaluation.py` evaluates frozen origins in
-      `docs/research/parameter-evaluations.json` at historical cutoffs. Resolved
+      `valuation/parameter-evaluations.json` at historical cutoffs. Resolved
       records score baseline, diagnostic, and eligible posterior errors and
       interval coverage; unresolved or uncertainty-free records remain pending
       or point-estimate-only. No report automatically authorizes promotion.
     - `scripts/analysis/investment_lessons.py` (`make lessons`, `show` /
       `record` / `verify`) maintains the git-tracked cross-ticker investment
-      post-mortem ledger (`data/analysis/lessons.jsonl`), loaded at the start
+      post-mortem ledger (`valuation/lessons.jsonl`), loaded at the start
       of `/thesis-update` and `/deep-research`.
     - `scripts/analysis/price_shocks.py` (`make price-shocks`, `--ticker` /
       `--all` / `--history-file`) ranks the largest historical price moves in

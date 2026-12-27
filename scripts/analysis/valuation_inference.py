@@ -16,6 +16,7 @@ from scripts.analysis import parameter_proposals as proposals
 from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
 from scripts.analysis.sync_configs import _compute_scenario_metrics, _is_retired_scenario
 from scripts.analysis.valuation_cycle import _read
+from scripts.analysis.valuation_inputs import evidence_dir
 from scripts.analysis.valuation_learning import Row
 from scripts.analysis.valuation_replay import _hash
 
@@ -250,7 +251,7 @@ def inputs(directory: Path, cfg: Row, now: datetime, panel: Row) -> Row:
         raise ValueError("Mismatched or future history")
     samples = growth_samples(history, day)
     filings = economics(panel.get(symbol, {}).get("statements", []), day)
-    path = directory / f"{symbol}.evidence.jsonl"
+    path = evidence_dir(directory) / f"{symbol}.jsonl"
     post, conflicts = proposals._collect_posterior_map(cfg, path, day)
     tilt, signals = proposals._compute_evidence_and_checkpoint_tilt(cfg, path, day)
     return dict(

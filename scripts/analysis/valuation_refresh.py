@@ -18,6 +18,7 @@ from scripts.analysis import valuation_inference as inference
 from scripts.analysis.calibration_report import is_checkpoint_prediction, is_scorable_forecast
 from scripts.analysis.guidance_calibration import evaluate_guidance_calibration
 from scripts.analysis.kelly_math import is_finite_number as finite
+from scripts.analysis.valuation_inputs import valuation_dir
 from scripts.analysis.valuation_snapshot import Stages
 from scripts.analysis.verify_thesis import check_eps_adjustments
 
@@ -249,12 +250,12 @@ def prepare(cfg: Row, directory: Path, today: date) -> None:
     _review_drivers(cfg, today)
     _review_basis(cfg, today)
     symbol = cfg["symbol"]
-    event_path = directory / "events" / f"{symbol}.json"
+    event_path = valuation_dir(directory) / "events" / f"{symbol}.json"
     if event_path.exists() or symbol == "MRVL":
         plan = json.loads(event_path.read_text()) if event_path.exists() else {}
         deadline = clocks.day(plan.get("reviewBy"))
         valid = plan.get("symbol") == symbol and plan.get("eps") == state.get("eps", {}).get("base")
-        state["manualReview"].append(f"events/{symbol}.json")
+        state["manualReview"].append(f"valuation/events/{symbol}.json")
         state["eventHold"] = True
         clocks.constrain(state, deadline if valid and deadline else today)
         clocks.constrain(state, today, sizing_only=True)

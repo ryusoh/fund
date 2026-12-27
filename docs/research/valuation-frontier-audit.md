@@ -31,7 +31,7 @@ I interpret mid-to-low frequency as monthly or quarterly portfolio decisions wit
 
 Re-running `compute_brier_summary` without only those IDs moves Brier loss from **0.2311 to 0.2835** and skill against 0.25 from **+7.57% to −13.40%**. This is a sensitivity check. The remaining five have not all been certified prospective. Neither sample establishes skill or lack of skill. The reported hit rate is the fraction of true outcomes, irrespective of the predicted probabilities. Label it as event prevalence. Keep retrospective research questions in their own category.
 
-The [rolling-origin evaluator](../../scripts/analysis/rolling_origin_evaluation.py) has [one registered numerical forecast](parameter-evaluations.json), an ANET FY2030 endpoint, with no scored observations. [Gate audit](../../scripts/analysis/audit_gates.py#L290) scored three directional journal entries. These measure different things. None tests whether high estimated valuation gaps predict subsequent excess returns.
+The [rolling-origin evaluator](../../scripts/analysis/rolling_origin_evaluation.py) has [one registered numerical forecast](../../valuation/parameter-evaluations.json), an ANET FY2030 endpoint, with no scored observations. [Gate audit](../../scripts/analysis/audit_gates.py#L290) scored three directional journal entries. These measure different things. None tests whether high estimated valuation gaps predict subsequent excess returns.
 
 ### 2. Historical revisions can change the side of a threshold
 

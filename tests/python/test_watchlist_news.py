@@ -75,7 +75,7 @@ def test_collection_to_evidence_and_triage(
     a = _judgment(rss, quote="Signed today", fact="Contract signed", verified=False)
     b = _judgment(ir, date="2000-01-01", source_url="https://malformed", session_id="private")
     judgment_file.write_text(json.dumps([a, b]))
-    ledger = tmp_path / "ABC.evidence.jsonl"
+    ledger = tmp_path / "ABC.jsonl"
     original = '{"date":"2001-01-01"}\n'
     ledger.write_text(original)
     preview = run("judge", str(judgment_file))
@@ -263,8 +263,8 @@ def test_pin_public_destination_and_bound_download(monkeypatch: pytest.MonkeyPat
 def test_evidence_preflight_does_not_change_an_earlier_log_when_later_log_is_invalid(
     tmp_path: Path,
 ) -> None:
-    first = tmp_path / "ABC.evidence.jsonl"
-    second = tmp_path / "DEF.evidence.jsonl"
+    first = tmp_path / "ABC.jsonl"
+    second = tmp_path / "DEF.jsonl"
     original = b'{"date":"2001-01-01"}\r\n'
     first.write_bytes(original)
     second.write_text("{}")

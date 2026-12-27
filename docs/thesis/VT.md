@@ -260,11 +260,11 @@ Assign half the probability to normal conditions and a quarter to each joint tai
 
 ## 8. Evidence Log & Updates
 
-Machine-readable records: `data/analysis/VT.evidence.jsonl`.
+Machine-readable records: `valuation/evidence/VT.jsonl`.
 
 ### 8.1 Log index
 
-- Confirmed primary evidence JSONL: `data/analysis/VT.evidence.jsonl`
+- Confirmed primary evidence JSONL: `valuation/evidence/VT.jsonl`
 
 ### 8.2 High-level update entries (reverse chronological)
 

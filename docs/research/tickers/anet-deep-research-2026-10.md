@@ -173,11 +173,11 @@ still need merchant-silicon Ethernet fabrics, which is the thesis's actual claim
 
 ## Open questions / unverified claims
 
-- `ANET.evidence.jsonl:1` (2026-02-15) claims "FY2025 AI networking revenue $850M, 800G
+- `valuation/evidence/ANET.jsonl:1` (2026-02-15) claims "FY2025 AI networking revenue $850M, 800G
   shipments +120%" sourced to investors.arista.com — **irreconcilable with the filings**
   (no AI line item exists) and with the later log entry saying Arista never discloses AI
   revenue. Likely contaminated; needs correction or re-sourcing.
-- `ANET.evidence.jsonl:3` (2026-07-20) says "Nvidia launches Spectrum-X" — Spectrum-X
+- `valuation/evidence/ANET.jsonl:3` (2026-07-20) says "Nvidia launches Spectrum-X" — Spectrum-X
   launched in 2024; the entry is misdated and its bearish weight never propagated.
 - Quarterly (>10%) customer concentration is not disclosed in 10-Qs — no intra-year
   read on the 42% exists until the FY2026 10-K.
@@ -198,7 +198,7 @@ still need merchant-silicon Ethernet fabrics, which is the thesis's actual claim
 2. **Reconcile position sizing in the decision journal**: ~26% actual vs 3% scaled
    Kelly / $100–130 fair value — either document the discretionary override with
    explicit conditions, or trim toward model-justified size.
-3. **Fix the evidence log**: correct or quarantine `ANET.evidence.jsonl` entries 1 and 3.
+3. **Fix the evidence log**: correct or quarantine `valuation/evidence/ANET.jsonl` entries 1 and 3.
 4. **Update stale belief_state fields**: RPO $6.1B → $8.4B (2026-06-30); label GM
    citations GAAP vs non-GAAP in `docs/thesis/ANET.md`.
 5. **Q3 print checklist for 2026-11-03**: revenue vs ~$3.3B guide; GAAP GM vs 62–64%
