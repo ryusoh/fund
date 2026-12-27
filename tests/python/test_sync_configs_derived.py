@@ -231,7 +231,6 @@ def test_etf_eps_derivation_preserves_fresh_eps_and_rejects_invalid_pe():
 def test_dividend_yield_is_normalized_at_ingestion(monkeypatch, source_unit, source_value):
     ticker = SimpleNamespace(
         info={"regularMarketPrice": 144.96, "trailingPE": 18.0755, "dividendYield": source_value},
-        fast_info={"last_price": 144.96},
     )
     monkeypatch.setattr(sync_configs, "yf", SimpleNamespace(Ticker=lambda _symbol: ticker))
     metadata = sync_configs.fetch_market_metadata("VT", dividend_yield_unit=source_unit)

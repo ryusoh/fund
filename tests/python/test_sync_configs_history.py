@@ -18,8 +18,15 @@ class _FakeTicker:
         self.calls: list[dict] = []
         self._history_df = history_df
         self._error = error
-        self.info = {"regularMarketPrice": 100.0}
-        self.fast_info = {"last_price": 100.0}
+        self.info = {
+            "regularMarketPrice": 100.0,
+            "fiftyTwoWeekHigh": 110.0,
+            "fiftyTwoWeekLow": 90.0,
+        }
+
+    @property
+    def fast_info(self) -> None:
+        raise AssertionError("deprecated fast_info must not be accessed")
 
     def history(self, **kwargs):
         self.calls.append(kwargs)
@@ -86,6 +93,9 @@ def test_fetch_market_metadata_uses_explicit_auto_adjust_true(monkeypatch):
     metadata = sync_configs.fetch_market_metadata("GOOG")
 
     assert fake_ticker.calls == [{"period": "1y", "interval": "1d", "auto_adjust": True}]
+    assert metadata["price"] == 100.0
+    assert metadata["fiftyTwoWeekHigh"] == 110.0
+    assert metadata["fiftyTwoWeekLow"] == 90.0
     assert metadata["volatility"] > 0
 
 
