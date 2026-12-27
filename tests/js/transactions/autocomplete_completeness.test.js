@@ -13,6 +13,12 @@
 /* eslint-disable no-undef */
 // __dirname is provided by Jest
 
+import {
+    autocompleteCommand,
+    autocompleteState,
+    resetAutocompleteState,
+} from '../../../js/transactions/terminal/autocomplete.js';
+
 const fs = require('fs');
 const path = require('path');
 
@@ -173,34 +179,36 @@ describe('Autocomplete Completeness', () => {
             expect(hasHelpHandling).toBe(true);
         });
 
+        // Exercise the prefix filter even when Stryker rewrites the callback source.
+        function completeNewCommand(commands, prefix) {
+            const originalLength = commands.length;
+            const input = document.createElement('input');
+            try {
+                commands.push('other-probe', 'probe-new');
+                input.value = prefix + 'probe';
+                autocompleteCommand(input);
+                expect(autocompleteState.matches).toEqual(['probe-new']);
+                return input.value;
+            } finally {
+                commands.length = originalLength;
+                resetAutocompleteState();
+            }
+        }
+
         test('any new command added to COMMAND_ALIASES will be automatically autocompletable', () => {
-            // This test verifies the autocomplete logic uses COMMAND_ALIASES directly
-            // without hardcoding specific commands, ensuring future commands work automatically
-            const usesFilterLogic = /COMMAND_ALIASES\.filter\(\(cmd\)\s*=>\s*cmd\.startsWith/.test(
-                autocompleteCode
-            );
-            expect(usesFilterLogic).toBe(true);
+            expect(completeNewCommand(COMMAND_ALIASES, '')).toBe('probe-new ');
         });
 
         test('any new subcommand added to PLOT_SUBCOMMANDS will be automatically autocompletable', () => {
-            // Verify PLOT_SUBCOMMANDS is filtered dynamically, not hardcoded
-            const usesFilterLogic = /PLOT_SUBCOMMANDS\.filter\(\(cmd\)\s*=>\s*cmd\.startsWith/.test(
-                autocompleteCode
-            );
-            expect(usesFilterLogic).toBe(true);
+            expect(completeNewCommand(PLOT_SUBCOMMANDS, 'plot ')).toBe('plot probe-new ');
         });
 
         test('any new subcommand added to STATS_SUBCOMMANDS will be automatically autocompletable', () => {
-            const usesFilterLogic =
-                /STATS_SUBCOMMANDS\.filter\(\(cmd\)\s*=>\s*cmd\.startsWith/.test(autocompleteCode);
-            expect(usesFilterLogic).toBe(true);
+            expect(completeNewCommand(STATS_SUBCOMMANDS, 'stats ')).toBe('stats probe-new ');
         });
 
         test('any new subcommand added to HELP_SUBCOMMANDS will be automatically autocompletable', () => {
-            const usesFilterLogic = /HELP_SUBCOMMANDS\.filter\(\(cmd\)\s*=>\s*cmd\.startsWith/.test(
-                autocompleteCode
-            );
-            expect(usesFilterLogic).toBe(true);
+            expect(completeNewCommand(HELP_SUBCOMMANDS, 'help ')).toBe('help probe-new ');
         });
     });
 
