@@ -174,8 +174,9 @@ describe('calendarMonthLabelManager', () => {
 
     beforeEach(() => {
         jest.useFakeTimers();
-        window.requestAnimationFrame = (callback) => setTimeout(() => callback(Date.now()), 16);
-        window.cancelAnimationFrame = (handle) => clearTimeout(handle);
+        window.requestAnimationFrame = (callback) =>
+            window.setTimeout(() => callback(Date.now()), 16);
+        window.cancelAnimationFrame = (handle) => window.clearTimeout(handle);
         document.body.innerHTML = `
             <div class="page-center-wrapper">
                 <div id="cal-heatmap"></div>
@@ -187,6 +188,7 @@ describe('calendarMonthLabelManager', () => {
     });
 
     afterEach(() => {
+        jest.restoreAllMocks();
         document
             .querySelectorAll('[data-thinking-active="true"]')
             .forEach((node) => setThinkingHighlight(node, false));
@@ -209,7 +211,7 @@ describe('calendarMonthLabelManager', () => {
         }
     });
 
-    it('renders detailed month labels with frosted background for positive change', () => {
+    it('keeps the latest month’s percentage and P&L static and colored', () => {
         const monthlyPnl = new Map([
             [
                 '2025-06',
@@ -224,6 +226,7 @@ describe('calendarMonthLabelManager', () => {
             labelsVisible: true,
             rates: { USD: 1 },
             monthlyPnl,
+            highlightMonthKey: '2025-06',
         };
 
         updateMonthLabels(d3Stub, state, CURRENCY_SYMBOLS);
@@ -236,6 +239,8 @@ describe('calendarMonthLabelManager', () => {
         expect(percentSpan.textContent).toBe('+5.00%');
         expect(changeSpan.textContent).toBe('+$500.00');
         expect(percentSpan.getAttribute('fill')).toBe(COLORS.POSITIVE_PNL);
+        expect(changeSpan.getAttribute('fill')).toBe(COLORS.POSITIVE_PNL);
+        expect(text.querySelector('[data-thinking-active="true"], .text-thinking-char')).toBeNull();
         expect(background).toBeNull();
     });
 
@@ -291,7 +296,8 @@ describe('calendarMonthLabelManager', () => {
         expect(background).toBeNull();
     });
 
-    it('applies rolling grey highlight to the most recent month label', () => {
+    it('applies the rolling highlight to the latest monthly P&L when enabled', () => {
+        jest.replaceProperty(CALENDAR_MONTH_LABEL_HIGHLIGHT, 'pnlEnabled', true);
         const monthlyPnl = new Map([
             [
                 '2025-06',
@@ -356,12 +362,13 @@ describe('calendarMonthLabelManager', () => {
     });
 
     it('falls back to neutral highlight when configuration values are invalid', () => {
+        jest.replaceProperty(CALENDAR_MONTH_LABEL_HIGHLIGHT, 'pnlEnabled', true);
         const originalColor = COLORS.POSITIVE_PNL;
         const originalFactor = CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlLightenFactor;
         const originalAlpha = CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlLightAlpha;
         COLORS.POSITIVE_PNL = 'not-a-hex';
-        CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlLightenFactor = 'invalid';
-        CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlLightAlpha = 'invalid';
+        CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlLightenFactor = NaN;
+        CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlLightAlpha = NaN;
 
         const monthlyPnl = new Map([
             [
@@ -400,6 +407,7 @@ describe('calendarMonthLabelManager', () => {
     });
 
     it('lightens three-digit hex colors correctly for highlight tinting', () => {
+        jest.replaceProperty(CALENDAR_MONTH_LABEL_HIGHLIGHT, 'pnlEnabled', true);
         const originalColor = COLORS.POSITIVE_PNL;
         COLORS.POSITIVE_PNL = '#0f0';
 
@@ -438,6 +446,7 @@ describe('calendarMonthLabelManager', () => {
     });
 
     it('uses default lighten factor when configuration value is invalid', () => {
+        jest.replaceProperty(CALENDAR_MONTH_LABEL_HIGHLIGHT, 'pnlEnabled', true);
         const originalColor = COLORS.POSITIVE_PNL;
         const originalFactor = CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlLightenFactor;
         const originalAlpha = CALENDAR_MONTH_LABEL_HIGHLIGHT.pnlLightAlpha;
