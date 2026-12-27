@@ -398,6 +398,7 @@ describe('analysis lab 2-view controller (WO5)', () => {
         guarded = false,
         deadlines = {},
         quotes = null,
+        histories = {},
         paper = null,
     } = {}) {
         jest.resetModules();
@@ -503,7 +504,8 @@ describe('analysis lab 2-view controller (WO5)', () => {
                     if (url.includes(`${sym}.history.json`)) {
                         return {
                             ok: true,
-                            json: async () => makeFixtureHistory(sym, cfg.market.price),
+                            json: async () =>
+                                histories[sym] || makeFixtureHistory(sym, cfg.market.price),
                         };
                     }
                     if (url.includes(`${sym}.json`)) {
@@ -962,6 +964,116 @@ describe('analysis lab 2-view controller (WO5)', () => {
             expect(anet.config.metrics.expectedCagr).toBeNull();
         } finally {
             clock.mockRestore();
+        }
+    });
+
+    it.each(['weekly', 'daily'])(
+        'rolls %s history to verified daily prices at a bounded interval',
+        async (source) => {
+            jest.useFakeTimers();
+            try {
+                jest.setSystemTime(Date.parse('2026-11-24T22:00Z'));
+                const previous = {
+                    ...makeFixtureHistory('GOOG', 300),
+                    daily:
+                        source === 'weekly'
+                            ? undefined
+                            : { closeAt: '2026-11-24T21:00Z', bars: [{ d: '2026-11-23', c: 300 }] },
+                };
+                const histories = { GOOG: previous };
+                await setupLab({ hostname: 'fund.example.com', guarded: true, histories });
+                lab.showTickerDecision('GOOG');
+                const cfg = lab.getActiveAnalysisConfig();
+                histories.GOOG = {
+                    ...previous,
+                    priceBasisVerified: false,
+                    daily: { closeAt: '2026-11-25T21:00Z', bars: [{ d: '2026-11-24', c: 305 }] },
+                };
+                await jest.advanceTimersByTimeAsync(60000);
+                expect(cfg.history).toEqual(previous);
+                histories.GOOG = {
+                    ...previous,
+                    asOf: '2026-11-20T22:15Z',
+                    daily: { closeAt: '2026-11-23T21:00Z', bars: [{ d: '2026-11-20', c: 300 }] },
+                };
+                await jest.advanceTimersByTimeAsync(15 * 60000);
+                expect(cfg.history).toEqual(previous);
+                histories.GOOG = {
+                    ...previous,
+                    asOf: '2026-11-24T22:01Z',
+                    daily: { closeAt: '2026-11-25T21:00Z', bars: [{ d: '2026-11-24', c: 305 }] },
+                };
+                await jest.advanceTimersByTimeAsync(14 * 60000);
+                expect(cfg.history).toEqual(previous);
+                await jest.advanceTimersByTimeAsync(60000);
+                expect(cfg.history).toEqual(histories.GOOG);
+                lab.showDecisionBoard();
+            } finally {
+                jest.useRealTimers();
+            }
+        }
+    );
+
+    it('updates a visible decision price and portfolio weights without accepting old or future ticks', async () => {
+        jest.useFakeTimers();
+        try {
+            jest.setSystemTime(Date.parse('2026-11-24T15:00Z'));
+            const quotes = { GOOG: { price: 300, marketTime: Date.now() / 1000 } };
+            await setupLab({
+                hostname: 'fund.example.com',
+                guarded: true,
+                quotes,
+                realTimeData: { balance: 3000, composition: [{ ticker: 'GOOG', percent: 10 }] },
+            });
+            lab.showTickerDecision('GOOG');
+            const cfg = lab.getActiveAnalysisConfig();
+            expect(cfg.market.price).toBe(300);
+            quotes.GOOG = { price: 320, marketTime: Date.now() / 1000 + 41 };
+            mockFetchRealTimeData.mockResolvedValue({
+                balance: 3300,
+                holdings: { GOOG: { shares: '1.25' }, ANET: { shares: '2' } },
+                composition: [
+                    { ticker: 'GOOG', percent: 12 },
+                    { ticker: 'ANET', percent: 88 },
+                ],
+            });
+            await jest.advanceTimersByTimeAsync(60000);
+            expect(cfg.market.price).toBe(320);
+            expect(cfg.metrics.price).toBe(320);
+            expect(cfg.weight).toBeCloseTo(0.12);
+            expect(cfg.position.shares).toBe(1.25);
+            expect(cfg.marketValue).toBeCloseTo(400);
+            // A partial feed must not change the portfolio basis.
+            mockFetchRealTimeData.mockResolvedValue({
+                balance: 2904,
+                holdings: { GOOG: { shares: '1.25' }, ANET: { shares: '2' } },
+                composition: [{ ticker: 'ANET', percent: 100 }],
+            });
+            await jest.advanceTimersByTimeAsync(60000);
+            expect(cfg.weight).toBeCloseTo(0.12);
+            expect(lab.__analysisLabTesting.state.portfolioTotalValue).toBe(3300);
+            // A complete replacement after a sale must clear the position.
+            mockFetchRealTimeData.mockResolvedValue({
+                balance: 2904,
+                holdings: { ANET: { shares: '2' } },
+                composition: [{ ticker: 'ANET', percent: 100 }],
+            });
+            await jest.advanceTimersByTimeAsync(60000);
+            expect(cfg.weight).toBe(0);
+            expect(cfg.marketValue).toBe(0);
+            expect(cfg.position.shares).toBe(0);
+            expect(lab.__analysisLabTesting.state.portfolioTotalValue).toBe(2904);
+            for (const offset of [-185, 120]) {
+                quotes.GOOG = { price: 4, marketTime: Date.now() / 1000 + offset };
+                await jest.advanceTimersByTimeAsync(60000);
+                expect(cfg.market.price).toBe(320);
+            }
+            lab.showDecisionBoard();
+            const count = mockFetchRealTimeData.mock.calls.length;
+            await jest.advanceTimersByTimeAsync(120000);
+            expect(mockFetchRealTimeData).toHaveBeenCalledTimes(count);
+        } finally {
+            jest.useRealTimers();
         }
     });
 

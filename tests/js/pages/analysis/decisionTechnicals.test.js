@@ -1,6 +1,7 @@
 import {
     logChannel,
     weeklyStudies,
+    dailyStudies,
     watchLevels,
     studyDescription,
 } from '../../../../js/pages/analysis/decisionTechnicals.js';
@@ -155,5 +156,88 @@ describe('weekly technical context', () => {
             expect(end).toBeCloseTo(100 * 1.01 ** 51 * Math.exp(sigma * 0.1), 9);
         }
         expect(position).toBeCloseTo(1, 9);
+    });
+});
+
+describe('daily studies at the close and during a regular session', () => {
+    const ms = Date.parse('2026-11-27T16:12:00Z');
+    const today = Date.parse('2026-11-27');
+    const values = [105, 104, 103, 102, 101, 106, 107, 108, 109, 110, 111, 112, 113];
+    const bars = values.map((c, i) => ({
+        d: new Date(Date.UTC(2026, 10, 9 + i)).toISOString().slice(0, 10),
+        c,
+    }));
+    const config = {
+        symbol: 'X',
+        priceSource: 'realtime_feed',
+        priceAsOf: new Date(ms).toISOString(),
+    };
+    const daily = {
+        openAt: '2026-11-27T09:30:00-05:00',
+        closeAt: '2026-11-27T13:00:00-05:00',
+        bars,
+    };
+    const history = { symbol: 'X', asOf: '2026-11-27T10:00Z', daily };
+
+    beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(ms));
+    afterEach(() => jest.restoreAllMocks());
+
+    it('replaces the same unfinished session and retracts a provisional nine', () => {
+        const first = dailyStudies(history, config, today, 114);
+        expect(first.latest.daily).toMatchObject({ provisional: true, daySetup: 1, setup: 0 });
+        const next = dailyStudies(history, config, today, 105);
+        expect(next.latest.daily.daySetup).toBe(0);
+        expect(next.prices).toHaveLength(14);
+        expect(bars).toHaveLength(13);
+        expect(first.prices.slice(0, -1)).toEqual(next.prices.slice(0, -1));
+    });
+
+    it('rejects provisional prices outside regular hours, stale, future or overridden', () => {
+        for (const priceAsOf of [ms - 120000, ms + 1, ms - 36000000]) {
+            const quote = { ...config, priceAsOf: new Date(priceAsOf).toISOString() };
+            expect(dailyStudies(history, quote, today, 115).prices).toHaveLength(13);
+        }
+        expect(
+            dailyStudies(history, { ...config, priceSource: 'override' }, today, 114).prices
+        ).toHaveLength(13);
+        const stamp = '2026-11-27T18:01:00Z';
+        jest.spyOn(Date, 'now').mockReturnValue(Date.parse(stamp));
+        expect(
+            dailyStudies(history, { ...config, priceAsOf: stamp }, today, 112).prices
+        ).toHaveLength(13);
+    });
+
+    it('rejects wrong symbols, future and duplicate daily bars', () => {
+        expect(dailyStudies(history, { ...config, symbol: 'Y' }, today, 125)).toBeNull();
+        for (const d of ['2026-11-28', bars[12].d]) {
+            const h = { ...history, daily: { ...daily, bars: [...bars, { d, c: 10 }] } };
+            expect(dailyStudies(h, config, today, 121)).toBeNull();
+        }
+    });
+
+    it('uses the last 20 completed weeks for every daily point including the live preview', () => {
+        const series = Array.from({ length: 280 }, (_, i) => ({
+            d: new Date(Date.UTC(2025, 9, 27 + 7 * Math.floor(i / 5) + (i % 5)))
+                .toISOString()
+                .slice(0, 10),
+            c: 100 + i,
+            weekEnd: i % 5 === 4,
+        }));
+        const h = { ...history, daily: { ...daily, bars: series } };
+        const result = dailyStudies(h, config, today, 380);
+        const last = result.latest.daily;
+        expect(last.rsi).toBe(100);
+        expect(result.prices[98].study.bands).toBeNull();
+        expect(result.prices[99].study.bands.mean).toBeCloseTo(151.5);
+        expect(result.prices[103].study.bands).toEqual(result.prices[99].study.bands);
+        expect(result.prices[104].study.bands.mean).toBeCloseTo(156.5);
+        expect(last.bands.mean).toBe(331.5);
+        expect(last.bands.upper).toBeCloseTo(331.5 + 10 * Math.sqrt(33.25));
+        const shock = dailyStudies(h, config, today, 220);
+        expect(shock.latest.daily.rsi).toBeLessThan(last.rsi);
+        expect(shock.latest.daily.bands).toEqual(last.bands);
+        expect(shock.prices[279].study.bands).toEqual(last.bands);
+        expect(studyDescription(result.latest, String)).toContain('Live · RSI 14D 100.0');
+        expect(result.prices.filter((p) => p.weekly)).toHaveLength(56);
     });
 });

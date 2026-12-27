@@ -35,6 +35,22 @@
             "items": {
                 "$ref": "#/$defs/PeReferenceHistoryPoint"
             }
+        },
+        "daily": {
+            "type": "object",
+            "description": "Verified regular-session OHLC and the next session in exchange time.",
+            "required": ["bars", "openAt", "closeAt"],
+            "properties": {
+                "openAt": { "type": "string", "format": "date-time" },
+                "closeAt": { "type": "string", "format": "date-time" },
+                "bars": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                        "$ref": "#/$defs/DailyPriceBar"
+                    }
+                }
+            }
         }
     },
     "$defs": {
@@ -78,6 +94,18 @@
                 "p25": { "type": ["number", "null"] },
                 "median": { "type": ["number", "null"] },
                 "p75": { "type": ["number", "null"] }
+            }
+        },
+        "DailyPriceBar": {
+            "type": "object",
+            "required": ["d", "o", "h", "l", "c"],
+            "properties": {
+                "d": { "type": "string", "format": "date" },
+                "o": { "type": "number", "exclusiveMinimum": 0 },
+                "h": { "type": "number", "exclusiveMinimum": 0 },
+                "l": { "type": "number", "exclusiveMinimum": 0 },
+                "c": { "type": "number", "exclusiveMinimum": 0 },
+                "weekEnd": { "type": "boolean" }
             }
         }
     }

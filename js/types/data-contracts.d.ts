@@ -31,6 +31,16 @@ export interface PeReferenceHistoryPoint {
     [key: string]: unknown;
 }
 
+export interface DailyPriceBar {
+    d: string;
+    o: number;
+    h: number;
+    l: number;
+    c: number;
+    weekEnd?: boolean;
+    [key: string]: unknown;
+}
+
 /** Point-in-time historical price, EPS, and valuation band series for an analysis ticker. */
 export interface AnalysisHistoryPayload {
     symbol: string;
@@ -42,6 +52,12 @@ export interface AnalysisHistoryPayload {
     eps: HistoryEpsPoint[];
     valuationHistory: ValuationHistoryPoint[];
     peReferenceHistory?: PeReferenceHistoryPoint[];
+    daily?: {
+        openAt: string;
+        closeAt: string;
+        bars: DailyPriceBar[];
+        [key: string]: unknown;
+    };
     [key: string]: unknown;
 }
 

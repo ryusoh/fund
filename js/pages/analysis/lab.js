@@ -8,6 +8,7 @@ import {
     getEffectivePrice,
     getEffectiveVolatility,
 } from './decision.js';
+import { watchQuotes } from './decisionRefresh.js';
 import { fetchPaperTiming, timingCue } from './decisionTiming.js';
 import {
     attachDecisionChartInteractions,
@@ -36,6 +37,8 @@ let decisionChartLegend = null;
 let decisionChartNote = null;
 let detachChartInteractions = null;
 let paperExpiryTimer = null;
+let stopQuotes = null;
+let lastQuoteCheck = 0;
 
 const state = {
     configs: [],
@@ -477,6 +480,7 @@ async function buildConfigs() {
         })
     );
 
+    lastQuoteCheck = Date.now();
     const validConfigs = loaded.filter(Boolean);
     const fallbackTotalValue = validConfigs.reduce((sum, cfg) => sum + cfg.marketValue, 0);
     const rtBalance = toFiniteNumber(realTimeData?.balance);
@@ -864,6 +868,7 @@ export function checkPaneViewportFit() {
 }
 
 export function showDecisionBoard() {
+    stopQuotes?.();
     state.activeSymbol = 'PORT';
     toggleSectionVisibility('board');
     const board = renderDecisionBoard();
@@ -915,6 +920,122 @@ export function getTickerDecisionSnapshot(symbol) {
     return buildConfigSnapshot(config);
 }
 
+async function refreshDaily(config) {
+    const stamp = Date.now();
+    const due = Date.parse(config.history?.daily?.closeAt);
+    if ((Number.isFinite(due) && stamp < due + 3600000) || stamp < config.nextHistoryCheck) {
+        return null;
+    }
+    config.nextHistoryCheck = stamp + 15 * 60000;
+    const updated = await fetchJson('../data/analysis/' + config.symbol + '.history.json').catch(
+        () => null
+    );
+    const published = Date.parse(updated?.asOf);
+    const current = Date.parse(config.history?.asOf);
+    if (
+        updated?.symbol === config.symbol &&
+        updated.priceBasis === 'rawClose' &&
+        updated.priceBasisVerified &&
+        Array.isArray(updated.daily?.bars) &&
+        updated.daily.bars.length > 0 &&
+        Date.parse(updated.daily.closeAt) > (Number.isFinite(due) ? due : 0) &&
+        (!Number.isFinite(current) || published >= current) &&
+        published <= Date.now()
+    ) {
+        return updated;
+    }
+    return null;
+}
+
+function resumeTickerQuotes(config) {
+    stopQuotes?.();
+    if (!paneRoot || isLocalhost(window.location.hostname) || config.decision?.gate1Broken) {
+        return;
+    }
+    const symbols = state.configs.map((c) => c.symbol);
+    const load = async () => {
+        const [quotes, portfolio, history] = await Promise.all([
+            fetchMarketQuotes(symbols),
+            fetchRealTimeData().catch(() => null),
+            refreshDaily(config),
+        ]);
+        return { quotes, portfolio, history };
+    };
+    stopQuotes = watchQuotes(
+        paneRoot,
+        lastQuoteCheck,
+        load,
+        (result) => {
+            if (result?.history) {
+                config.history = result.history;
+            }
+            if (result?.quotes) {
+                lastQuoteCheck = Date.now();
+                applyQuotes(result.quotes, result.portfolio);
+            }
+            config.refreshTick = Date.now();
+            state.nextDeadline = 0;
+            renderTickerDecision(config);
+            decisionChartCanvas?.dispatchEvent(new CustomEvent('decisionDataChanged'));
+        },
+        config
+    );
+}
+
+// The portfolio endpoint omits unpriced holdings from composition. Do not
+// replace a coherent sizing basis with the surviving subset of a partial feed.
+function applyPortfolio(portfolio) {
+    if (!Number.isFinite(portfolio?.balance) || portfolio.balance <= 0 || !portfolio.holdings) {
+        return;
+    }
+    const weights = buildCompositionWeightMap(portfolio);
+    const shares = new Map();
+    let total = 0;
+    for (const [symbol, holding] of Object.entries(portfolio.holdings)) {
+        const quantity = toFiniteNumber(holding?.shares);
+        if (quantity === null || quantity < 0) {
+            return;
+        }
+        if (quantity > 0) {
+            const weight = weights.get(symbol);
+            if (!(weight > 0)) {
+                return;
+            }
+            total += weight;
+            shares.set(symbol, quantity);
+        }
+    }
+    if (weights.size !== shares.size || Math.abs(total - 1) > 1e-6) {
+        return;
+    }
+    state.portfolioTotalValue = portfolio.balance;
+    for (const cfg of state.configs) {
+        cfg.weight = weights.get(cfg.symbol) ?? 0;
+        cfg.position.shares = shares.get(cfg.symbol) ?? 0;
+    }
+}
+
+function applyQuotes(quotes, portfolio) {
+    applyPortfolio(portfolio);
+    for (const cfg of state.configs) {
+        const live = quotes[cfg.symbol];
+        const at = live?.marketTime * 1000;
+        if (
+            cfg.priceSource !== 'override' &&
+            Number.isFinite(live?.price) &&
+            live.price > 0 &&
+            Number.isFinite(at) &&
+            at <= Date.now() &&
+            at > Date.parse(cfg.priceAsOf)
+        ) {
+            cfg.market.price = live.price;
+            cfg.priceSource = 'realtime_feed';
+            cfg.priceAsOf = new Date(at).toISOString();
+        }
+        cfg.marketValue = (Number(cfg.position?.shares) || 0) * getEffectivePrice(cfg);
+    }
+}
+
 export function showTickerDecision(symbol, { horizonMode = '2y', dateRange = null } = {}) {
     const norm = String(symbol || '')
         .trim()
@@ -929,6 +1050,7 @@ export function showTickerDecision(symbol, { horizonMode = '2y', dateRange = nul
     toggleSectionVisibility('ticker');
     const snapshot = buildConfigSnapshot(config);
     renderTickerDecision(config, snapshot);
+    resumeTickerQuotes(config);
     checkPaneViewportFit();
     return snapshot;
 }
@@ -969,6 +1091,7 @@ export function getActiveAnalysisHorizonMode() {
 }
 
 export async function initAnalysisPane(rootEl, { autoLoad = true } = {}) {
+    stopQuotes?.();
     if (detachChartInteractions) {
         detachChartInteractions();
         detachChartInteractions = null;

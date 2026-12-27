@@ -167,7 +167,7 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
   `CHART_FONT_SIZE = 11` desktop / `9px` mobile, FX conversion via
   `LATEST_FX_DATE = '9999-12-31'`) inside a `1px` `rgba(128, 128, 128, 0.5)`
   4-sided outer plot rectangle matching `plot composition`.
-    - Visible weekly closes, the quote when in range, and scenario values
+    - Visible closes, the quote when in range, and scenario values
       over the visible period set the core log-price span. Include a valuation
       curve in the scale calculation only if its entire visible segment stays
       within an extra 30% of that span on each side. Apply 8% padding to each
@@ -189,31 +189,41 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
       `generateYearBasedTicks` + `renderXAxis` (`js/transactions/chart/core.js`)
       over the piecewise `xTimeScale` (`minPastMs` to `maxFutureMs`), matching
       `plot composition` and other terminal charts.
-- **Left side (Past — `data/analysis/<SYM>.history.json`, weekly closes
-  `auto_adjust=False`):**
-    - The weekly price line uses verified raw closes for display-only studies
-      (`decisionTechnicals.js`). Unverified series retain the price trace.
-      A missing week resets the studies. Values use only samples through each
-      bar. The summary skips samples older than ten days.
+- **Left side (Past — `data/analysis/<SYM>.history.json`)**
+    - Use verified daily regular-session closes when available. Keep the
+      pre-window bars for warm-up. Derive weekly studies from the last
+      completed session in each exchange week, including short weeks.
+      With only verified weekly history, keep weekly studies. Unverified
+      histories show the price trace alone.
+    - An open ticker checks the existing quote feed every minute and when
+      the tab becomes visible. Hidden charts pause. A quote from the next
+      published regular session, under two minutes old, can preview one
+      daily close. Each update replaces that preview. Static prices, overrides
+      and extended-hours quotes never produce a preview. After the session
+      ends the chart checks for a new verified publication, starting one
+      hour after close and retrying every 15 minutes. A weekly-only chart
+      checks for its first daily publication at the same 15-minute interval.
+      Preview quotes never enter history or train the timing model.
     - The silver Bollinger envelope spans two population standard deviations
-      around the 20-week simple average. A dotted line marks the average.
-      A log axis cannot display a nonpositive lower edge, so those bars have
-      no envelope. The band starts after 20 observations.
+      around the last 20 completed weekly closes. A dotted line marks the
+      average. Each daily point uses the most recent completed week, including
+      during a live preview. Desktop hover shows `BB 20W`. The envelope starts
+      after 20 weeks. A log axis omits nonpositive lower edges.
     - The blue logarithmic linear regression channel (QSTDD) fits 52
       consecutive completed weeks. Regress natural log price on bar number.
       The dashed trend sits between lighter ±1σ guides and stronger ±2σ
       boundaries. Each step is one population standard deviation of the log
       residuals. The `QSTDD` row shows the five prices from low to high in
-      the same slash-separated format as `BB 20`. When the full row would
+      the same slash-separated format as `BB 20W`. When the full row would
       wrap, keep the outer ±2σ prices and the trend price. The chart still
       draws all five lines. The accessible chart description includes the
       close's signed distance in σ. An exact fit shows just the
       trend and its price. The channel has no fill and ends at
       the last completed week. Moving the crosshair over history refits it
       through that week. It disappears when fewer than 52 bars qualify.
-    - The weekly data uses Monday labels. A Monday-stamped bar contributes
+    - The weekly fallback uses Monday labels. A Monday-stamped bar contributes
       to technicals from Saturday UTC, subject to both the history capture
-      date and the decision date. The price trace can show the partial week.
+      date and the decision date. Missing weeks reset the studies.
     - Two higher swing highs and two higher swing lows establish a rising
       trend. A close below the latest confirmed swing low marks a top with
       a peach downward triangle. Two lower highs and lower lows followed by
@@ -221,15 +231,17 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
       triangle. Swings require two closes on each side. The break week
       receives the mark and hovering reveals the crossed price. These
       describe changes in price structure, with no claim about future returns.
-    - The weekly price line turns peach when Wilder RSI(14) reaches 70
-      or above and ice blue at 30 or below. Read the value in the desktop
-      crosshair or weekly summary. Price uses the full height of the chart.
-    - A hollow diamond marks the ninth consecutive close above or below
-      the close four weeks earlier, following a strict reversal of that
-      comparison. The peach diamond above the close marks an upward setup.
-      The ice-blue diamond below it marks a downward setup. The matching
-      desktop reading shows `Setup 9 · 1W` and its direction. Only the
-      weekly setup is counted.
+    - The price line turns peach when Wilder RSI(14) reaches 70 or above
+      and ice blue at 30 or below. Read `RSI 14D` on desktop hover or in
+      the summary. Price uses the full height of the chart.
+    - Count the ninth consecutive close above or below the close four
+      bars earlier after a strict reversal. A solid diamond marks a daily
+      setup and an outlined diamond a weekly one. Nest the two on a
+      same-direction coincidence. Peach above the close indicates an
+      upward setup and ice blue below it a downward setup. Desktop hover
+      shows `Setup 9 · 1D` or `Setup 9 · 1W`. A provisional ninth day adds
+      a ring to the current price and shows `9? · 1D` until it expires,
+      reverses or a confirmed bar replaces it.
     - A single column beside the scenario prices shows up to four Square
       of Nine references, the next half and whole turns above and below the
       quote. Starting at twelve o'clock, fill the right half clockwise
@@ -285,7 +297,7 @@ Gate 1 tickers print the snapshot in the terminal and skip the chart.
     - The decision chart keeps the color legend available to assistive
       technology. The visible plot uses prices and bands without a legend row.
 - **Desktop crosshair (`attachDecisionChartInteractions`)** — Hover over
-  history for weekly prices and indicators on the left and available valuation
+  history for prices and indicators on the left and available valuation
   data on the right. Collapse to one column when either group has just one
   row, such as a historical P/E reference. On narrow desktops, use the
   available side margins, then stack whole groups if the remaining three

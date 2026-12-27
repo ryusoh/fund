@@ -1,4 +1,4 @@
-// Display-only studies. Each sample uses verified weekly closes through that bar.
+// Chart studies use only observations available through each bar.
 const DAY = 86_400_000;
 const PERIOD = 20;
 const RSI_PERIOD = 14;
@@ -130,7 +130,7 @@ export function weeklyStudies(prices, todayMs, price, asOfMs = todayMs) {
     let state = emptyWindow();
     let previous;
     for (const point of prices) {
-        if (availableDay(point.dMs) > Math.min(asOfMs, todayMs)) {
+        if ((point.daily ? point.dMs : availableDay(point.dMs)) > Math.min(asOfMs, todayMs)) {
             continue;
         }
         const days = (point.dMs - previous?.dMs) / DAY;
@@ -149,7 +149,10 @@ export function weeklyStudies(prices, todayMs, price, asOfMs = todayMs) {
         };
         previous = point;
     }
-    if (!previous || todayMs - availableDay(previous.dMs) > 10 * DAY) {
+    if (
+        !previous ||
+        todayMs - (previous.daily ? previous.dMs : availableDay(previous.dMs)) > 10 * DAY
+    ) {
         return null;
     }
     return {
@@ -157,6 +160,95 @@ export function weeklyStudies(prices, todayMs, price, asOfMs = todayMs) {
         up: nextTurns(state.low, price, 1),
         down: nextTurns(state.high, price, -1),
     };
+}
+
+export function previewExpiresAt(daily, priceAsOf) {
+    return Math.min(Date.parse(daily?.closeAt), Date.parse(priceAsOf) + 120000);
+}
+
+function preview(daily, config, todayMs, price) {
+    const stamp = Date.parse(config?.priceAsOf);
+    const open = Date.parse(daily.openAt);
+    const expires = previewExpiresAt(daily, config?.priceAsOf);
+    const now = Date.now();
+    if (
+        config?.priceSource !== 'realtime_feed' ||
+        !Number.isFinite(price) ||
+        price <= 0 ||
+        !(open <= stamp && stamp <= now && now < expires) ||
+        Math.floor(open / DAY) * DAY !== todayMs
+    ) {
+        return null;
+    }
+    return { d: daily.openAt.slice(0, 10), dMs: todayMs, close: price, provisional: true };
+}
+
+function addDailyStudies(prices) {
+    const state = emptyWindow();
+    let bands = null;
+    for (const point of prices) {
+        // Carry only completed weeks forward. A live tick cannot move the envelope.
+        if (point.weekly) {
+            bands = point.weekly.bands;
+        }
+        const count = state.closes.length;
+        const last = state.closes[count - 1];
+        state.closes.push(point.close);
+        state.run = setupCount(state.closes, state.run);
+        point.study = {
+            daily: true,
+            bands,
+            rsi: count ? updateRsi(state, point.close - last, count) : null,
+            setup: point.weekly?.setup || 0,
+            daySetup: Math.abs(state.run) === 9 ? Math.sign(state.run) : 0,
+            provisional: Boolean(point.provisional),
+            structure: point.weekly?.structure || null,
+        };
+    }
+}
+
+// A fresh calculation always starts with the last published close. The temporary
+// quote is never written to history or counted as another completed session.
+export function dailyStudies(history, config, todayMs, price) {
+    const daily = history.daily;
+    if (!Array.isArray(daily?.bars) || !daily.bars.length || history.symbol !== config?.symbol) {
+        return null;
+    }
+    const cutoff = Math.min(todayMs, Date.parse(history.asOf));
+    /** @typedef {{d:string, dMs:number, close:number, daily:boolean, provisional?:boolean, weekly?:object, study?:object}} SessionPoint */
+    /** @type {SessionPoint[]} */
+    const prices = [];
+    /** @type {(SessionPoint & {source: SessionPoint})[]} */
+    const weeks = [];
+    for (const bar of daily.bars) {
+        const dMs = Date.parse(bar?.d);
+        if (!(
+            dMs <= cutoff &&
+            dMs > (prices[prices.length - 1]?.dMs ?? 0) &&
+            Number.isFinite(bar.c) &&
+            bar.c > 0
+        )) {
+            return null;
+        }
+        const point = { d: bar.d, dMs, close: bar.c, daily: true };
+        prices.push(point);
+        if (bar.weekEnd) {
+            weeks.push({ ...point, source: point });
+        }
+    }
+    const weekly = weeklyStudies(weeks, todayMs, price);
+    for (const week of weeks) {
+        week.source.weekly = week.study;
+    }
+    const live = preview(daily, config, todayMs, price);
+    if (live && live.dMs > prices[prices.length - 1].dMs) {
+        prices.push({ ...live, daily: true });
+    }
+    addDailyStudies(prices);
+    const last = prices[prices.length - 1];
+    const latest =
+        todayMs - last.dMs <= 5 * DAY ? { ...weekly, daily: last.study, through: last.d } : weekly;
+    return { prices, latest };
 }
 
 export function watchLevels(latest) {
@@ -186,7 +278,15 @@ export function studyDescription(latest, formatPrice) {
             );
         }
     }
-    return fields.length ? 'Weekly · ' + fields.join(' · ') : '';
+    const weekly = fields.length ? 'Weekly · ' + fields.join(' · ') : '';
+    const d = latest?.daily;
+    if (!Number.isFinite(d?.rsi)) {
+        return weekly;
+    }
+    const label = d.provisional ? 'Live' : latest.through;
+    const setup = d.daySetup ? ' · ' + (d.daySetup > 0 ? 'Up 9' : 'Down 9') : '';
+    const reading = label + ' · RSI 14D ' + d.rsi.toFixed(1) + setup;
+    return [reading, weekly].filter(Boolean).join(' · ');
 }
 
 // Least-squares fit to 52 contiguous weekly log closes. Only the displayed endpoint
