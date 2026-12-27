@@ -50,6 +50,7 @@ A comparison is informative about learning only when the predictions differ.
 | 10. `interim`                                        | Does a 10-Q improve the annual forecast beyond a simple update?                                                                      | `margin`, `perShareScaledByForecastSales`, `salesRevisionsScaledByOriginalForecastSales` |
 | 11. [`opportunities`](#private-opportunity-research) | Do new candidates and independent forecasts improve net returns?                                                                     | `screen`, `newDisclosures`, `cohorts`, `cases`, `fills`, `monitor`                       |
 | 12. `risk`                                           | How did covariance policies behave in a replay of today's universe?                                                                  | Dated report, including `base.unresolved.start`. Monthly when due.                       |
+| 13. [`timing`](#tier-2-timing-portfolios)            | Do conditional entry delays beat immediate execution, fixed staging and valuation depth after costs?                                 | `registration`, `sessions`, `gap`, `summary`                                             |
 
 ### What changes when a result arrives?
 
@@ -470,6 +471,86 @@ $\mathbb E[S_t\mid\mathcal F_{t-1}]\le0$ with the selected observations
 and prior information represented by $\mathcal F_{t-1}$. It concerns
 direction. It cannot establish a positive mean return. A delayed eligible
 observation blocks the later overlay history.
+
+### Tier 2 timing portfolios
+
+The [timing runner](../../scripts/analysis/valuation_timing.py) asks how much
+wealth a different purchase schedule adds to the same valuation policy.
+The daily run includes this study. To inspect it separately, run
+`venv/bin/python -m scripts.analysis.valuation_timing` from the repository root
+with Node 24 available. Keep `.agents/state/valuation_timing/` private and backed
+up with the other research ledgers. The study has no live order or policy output.
+
+Each portfolio starts with one dollar of cash earning zero. The
+[decision adapter](../../scripts/analysis/timing_decisions.mjs) uses the verified
+publication and the dashboard's `computeMetrics` and `evaluateTickerDecision`
+with each portfolio's own weights. A quote in the BUY zone can still produce
+a trim. Only a final initiate or add verdict can increase exposure. New orders
+require USD inputs, no hypothetical price and valid sizing through 4 pm New York
+time. A broken thesis exits even if sizing is unavailable.
+
+| Portfolio             | Rule for a new approved purchase                                                       |
+| --------------------- | -------------------------------------------------------------------------------------- |
+| A · Immediate         | Request the entire increase at the next eligible close.                                |
+| B · Fixed             | Request half at that close and the balance five scheduled US sessions later.           |
+| C · Relative strength | Use B if the stock trailed its sector over the preceding 20 sessions. Otherwise use A. |
+| D · Valuation         | Use B in BUY and A in DEEP_VALUE.                                                      |
+
+C uses 21 consecutive adjusted closes ending before the entry session. The
+sector comes from ticker metadata and the fixed ETF mapping in the runner.
+The AI networking silicon group uses XLK when sector metadata is absent.
+A tie uses A. Missing sectors or incomplete signal histories also use A and
+appear under `fallbacks`. Review the actual signal and proxy for each parent in
+the frozen plan. A ticker with missing data is never removed from the comparison.
+
+**When decisions become effective.** Before noon New York time, register for
+that session's close. From noon until 5 pm on session days, wait for the next
+run. From 5 pm or on a market holiday, register for the following session.
+These conservative cutoffs include early closes. The first plan per entry
+and UTC registration date is immutable. A newer UTC day's pre-cutoff review
+supersedes a prior weekend plan. Settlement uses the latest eligible plan.
+No new decision uses an unsettled portfolio. A missing registration means
+hold, mark the portfolio and cancel outstanding purchases. Inspect `unplanned`.
+A missing adjusted mark blocks all four books and new plans until the gap
+is reconciled. A security that leaves the valuation universe remains marked
+and appears in `missingHoldings`. Never infer a historical sale from removal.
+
+**How fills work.** The [execution model](../../scripts/analysis/timing_books.py)
+rechecks each deferred purchase against fresh verdicts without restarting its
+clock. A smaller approved gap reduces the remainder. Holds, trims and loss of
+eligibility cancel it. A trim to cap, over-Kelly trim or rich trim goes directly
+to its specific target, including `richTargetWeight`. An unquantified
+`SELL_TRIM` waits for review in every arm. Inspect `review`.
+
+The simulator marks the previous holdings first using matched USD adjusted
+close ratios, including distributions. Buy amounts are ceilings in units of
+starting capital. Sell amounts are indicative because the approved weight
+determines the sale at the close. A price gap cannot reverse an order.
+The model solves for targets after fees, limits new purchases to available
+cash including sale proceeds, and scales competing buys proportionally under
+the same thematic warning caps as the joint optimizer. It assumes fractional
+shares and idealized closing trades. Base and stress portfolios independently
+charge 12.5 and 25 basis points per dollar bought or sold. These are illustrative
+all-in trading costs. There are no taxes or assumed terminal liquidations.
+
+**Reading the result.** Open `latest.json` and read its `snapshot`. Check
+`gap`, `sessions` and `through` first. An empty summary means no settled session.
+Match `planDigest` with `plans/`, then follow `scores/` for the plan reference,
+prior score digest, observed time, ratios, actual fills, pending balances and
+portfolio wealth. Check both `summary.base` and `summary.stress`.
+
+- `incrementBps.C-A` is the primary difference in cumulative net returns in
+  basis points. C minus B isolates the benefit over fixed staging. C minus D
+  compares technical timing with valuation depth. Check costs, traded value,
+  drawdown and differences in cash before interpreting a gain.
+- `marketAdjusted` needs at least 252 close-to-close returns and variation in VT.
+  For each control, regress the daily net return difference on VT's return
+  with an intercept. Include inception costs in the first interval.
+  `annualAlphaBps` scales the intercept by 252 and 10,000. `hacSEAnnualBps`
+  applies the same scaling to the Newey–West standard error. This controls
+  only for the linear VT exposure. Inspect `differentDays` because similar
+  schedules can leave very few informative observations. No estimate or
+  significance level authorizes a live change.
 
 ### Returns, fees and covariance
 

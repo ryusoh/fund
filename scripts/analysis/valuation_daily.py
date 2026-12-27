@@ -34,6 +34,7 @@ STEPS = (
     "interim",
     "opportunities",
     "risk",
+    "timing",
 )
 ARGS = {
     "opportunities": ("run", "--discover"),
