@@ -889,6 +889,14 @@ Do not sum overlapping tests or interpret the ranking as a statistical
 estimate of information value. Add a missing business line with a defensible
 range before ranking. A driver absent from all paths cannot surface here.
 
+The `rank` command adds operating questions in `checks`. It uses the
+underwriting profile by default. On a driver, optionally set
+`businessModel` to `foundry` or `fabless` for a semiconductor company,
+`marketplace` for a platform or `subscription` for software. Add a
+`constraints` list using `regulation`, `concentration` or `funding`.
+An unknown model or mismatch needs specialist review. These questions
+supplement the required checks and leave the ranking arithmetic intact.
+
 Have two analysts independently look for omitted upside and downside.
 Give both the same opportunity to disprove the model. Compare industry
 forecasts and management claims with physical capacity, revenue capture,
@@ -919,7 +927,96 @@ segment must add value in the bull test or subtract it in the bear test,
 respectively. There is no minimum change to the live valuation. Preserve
 the strongest conflicting evidence even when the final forecast is flat.
 
+### Resume a private research run
+
+Use the [inbox](../../.agents/skills/research-inbox/SKILL.md) for the
+coordinator's files. Keep `FUND_INBOX_DIR` outside the checkout with mode 0700. Workers receive sanitized assignments only. The coordinator checks
+the identity, content and publication time of each primary source. A
+digest can catch a changed file but cannot establish those facts.
+
+Create `plan.json` there. Set `symbol`, `as_of` (YYYY-MM-DD), `cutoff`
+(inclusive UTC timestamp ending in `Z`) and `revision` (full Git commit
+for the prior notes). For an inbox case include `assignment` with the
+exact `commit` and `scope` from capture. Set `roles` to an object with
+seven entries named `alpha`, `downside`, `filings`, `web`, `internal`,
+`synthesis` and `review`. Each names a distinct worker and a versioned
+question. An example entry for the web researcher follows.
+
+```json
+{
+    "worker": "industry-analyst",
+    "version": "1",
+    "question": "Which deployments have reached production?",
+    "sources": [
+        {
+            "file": "release.txt",
+            "url": "https://example.org/quarterly-results",
+            "published": "2026-04-20T16:00:00Z"
+        }
+    ]
+}
+```
+
+Use plain filenames in the private directory. The first four roles
+require at least one dated source each. The other three can start with
+`"sources": []`. Never include prior valuations, inbox alerts or other
+workers' answers in the blind inputs. Use the coordinator commands below
+from the checkout.
+
+```sh
+venv/bin/python -m scripts.analysis.research_inbox work plan.json status
+venv/bin/python -m scripts.analysis.research_inbox work plan.json packet web
+venv/bin/python -m scripts.analysis.research_inbox work plan.json observe web call.json
+venv/bin/python -m scripts.analysis.research_inbox work plan.json submit web answer.json
+```
+
+- Copy the current packet's `key` into each submission. Put the worker's
+  findings, citations, counterevidence and next test in `text` and set
+  `complete` to true only for finished work. After an interruption,
+  `packet` also returns the role's saved answer. Retry ready roles.
+  Changed sources, questions or workers invalidate affected results and
+  downstream reviews. A different date or cutoff starts a new run.
+- Use `observe` with `key`, `tool`, `arguments` and the full `result`
+  to check repeated retrievals. Set `pending` to true for a nonterminal
+  poll. The checkpoint stores a fingerprint. A warning leaves the call
+  available. External agent calls are visible only when reported.
+- After freezing both investigations and registering the forecast, put
+  a private copy of `forecast.json` in the directory and add
+  `"registration": "forecast.json"` to the plan. The internal packet now
+  includes prior commitments for that ticker. Check each milestone with
+  dated primary evidence. An earlier thesis is only a lead.
+- Submit the draft Markdown as the synthesis text. The independent reviewer
+  receives it through `packet review`. Keep all required confirmation steps.
+  Submit an `objections` array identifying each exact `heading`, single-line
+  `passage` and `remedy`. Use `correct_citation` with `correction`,
+  `withdraw`, or `reopen` with `driver`. Clarify ambiguous matches,
+  correct the draft or assumptions and submit the revision for a fresh
+  review. The tool never edits the thesis or valuation.
+- After independent confirmation, submit the review with its `key`,
+  `complete`, `text`, `"verdict": "PASS"`, `"objections": []`,
+  `overviewLines` (one to eight one-based line numbers from the reviewed
+  draft) and `decision`. Supply a research `action` of `continue`, `pause`
+  or `stop`, its `reason`, the strongest `blocker`, a concrete `trigger`
+  to reconsider and a boolean `conflict`. Conflicts mark the recommendation
+  tentative. Run `venv/bin/python -m scripts.analysis.research_inbox work plan.json note`.
+  Preserve the returned filename and plan for receipt replay. Choose the
+  journal outcome separately. Owner decisions and holds still apply.
+
 ### After registration
+
+Search committed notes by phrase or heading, or retrieve a company's
+quarterly tracker. Supply the original research revision for replay.
+
+```sh
+venv/bin/python -m scripts.analysis.research_notes --revision "$REV" --query "N2 execution"
+venv/bin/python -m scripts.analysis.research_notes --revision "$REV" --path docs/thesis/TSM.md --commitments
+```
+
+The reader searches prose and cells in `docs/thesis` and
+`docs/research/tickers`. Use `--section` for a heading substring.
+Cite the returned commit, path, heading and line. Inspect the original
+row whenever the reader reports a gap. A commitment records what the
+note said. Recheck every condition and date before revising any outlook.
 
 Review the public, analyst, history and reverse anchors. Attribute revisions
 in fixed order to operations, duration, terminal economics, probabilities and

@@ -15,7 +15,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from scripts.analysis import monitor_warnings
+from scripts.analysis import monitor_warnings, research_run
 from scripts.analysis import triage_brief as triage
 from scripts.analysis.price_shocks import compute_latest_move, parse_price_series
 from scripts.analysis.risk_alerts import reference_status, valuation_digest
@@ -203,6 +203,7 @@ def record(
         if not row or outcome not in PENDING + COMPLETE:
             raise ValueError("Unknown research assignment or outcome")
         task = json.loads(row[0])
+        research_run.validate_receipt(source, commit, scope, task.get("ticker", ""))
         if task["kind"] == "human_review" and outcome not in ("HUMAN_DECISION", "OWNER_REVIEWED"):
             raise ValueError("Requires an owner decision")
         receipt: Row = dict(
@@ -251,6 +252,9 @@ def _rank(task: Row) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    research_run.arguments(
+        commands.add_parser("work", help="Resume private, dated research assignments")
+    )
     commands.add_parser(
         "warnings",
         help="Read active WARNs at the last validated publication without opening the journal.",
@@ -282,6 +286,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         journal = _journal()
+        if args.command == "work":
+            print(json.dumps(research_run.run(journal.parent, args), indent=2))
+            return 0
         if args.command == "capture":
             head = triage._git("rev-parse", "HEAD")
             rev, report, _ = _publication(head)

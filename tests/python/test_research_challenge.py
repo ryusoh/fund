@@ -229,3 +229,32 @@ def test_mixed_synthetic_failures_are_not_reported_as_zero():
     service = next(r for r in challenge.rank(p) if r["driver"] == "service")
     assert service["bearDelta"] is None
     assert service["bearContext"] == "infeasible"
+
+
+def test_rank_tailors_checks_without_changing_economics(tmp_path):
+    p = plan()
+    p["profile"] = "semiconductor"
+    p["drivers"]["service"].update(businessModel="foundry", constraints=["regulation"])
+    source = tmp_path / "proposal.json"
+    source.write_text(json.dumps(dict(underwriting=p)))
+    result = valuation_anchors._run(
+        Namespace(action="rank", input=source, archive=tmp_path), tmp_path, date.today()
+    )
+    ranked = result["questions"]
+    checks = ranked[0].pop("checks")
+    assert "yield" in checks[0] and "utilization" in checks[0] and "regulatory" in checks[1]
+    assert "bank" not in str(checks) and "subsidies" not in str(checks)
+    assert len(next(r for r in ranked if r["driver"] == "box").pop("checks")) == 1
+    assert ranked == challenge.rank(p)
+    p["profile"] = "platform"
+    p["drivers"]["service"]["businessModel"] = "marketplace"
+    assert "subsidies" in challenge.brief(p)[0]["checks"][0]
+    p["drivers"]["service"]["businessModel"] = "foundry"
+    with pytest.raises(ValueError, match="specialist"):
+        challenge.brief(p)
+    p["drivers"]["service"].update(businessModel="bank", constraints=["regulation"])
+    with pytest.raises(ValueError, match="specialist"):
+        challenge.brief(p)
+    p["drivers"]["service"].update(businessModel="marketplace", constraints=["unknown"])
+    with pytest.raises(ValueError, match="constraint"):
+        challenge.brief(p)

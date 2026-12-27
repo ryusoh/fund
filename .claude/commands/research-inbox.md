@@ -102,6 +102,14 @@ research outside `RESEARCH_PENDING`. Pipeline repair has its own limit.
   downside investigations as in `deep-research`. Preserve both falsifiers.
   Freeze the operating forecast before disclosing alerts, prices, consensus
   or valuation diagnostics. Keep any subsequent zone diagnosis separate.
+  For multi-role underwriting, follow “Resume a private research run” in
+  `docs/operations/valuation-research.md`. Check
+  `venv/bin/python -m scripts.analysis.research_inbox work "$PLAN" status`
+  before assigning work. Save each complete result with `submit`. Use
+  `observe` for repeated retrievals and `note` after independent review.
+  Pass the returned evidence filename unchanged to `record`. Choose the
+  journal outcome separately. A decision to stop spending research time
+  cannot clear a hold or substitute for owner review.
   For proposed changes require the pinned `thesis-update` comparison,
   including evidence for retained assumptions. Group related findings and
   the decision together. Score prior calls against new first filings.
