@@ -585,7 +585,7 @@ def _read(path: Path) -> Row:
 def _run(args: argparse.Namespace, root: Path, today: date) -> Row:
     archive = Path(args.archive)
     if args.action == "rank":
-        return {"questions": challenge.rank(_read(Path(args.input))["underwriting"])}
+        return {"questions": challenge.brief(_read(Path(args.input))["underwriting"])}
     if args.action == "score":
         return score_archive(archive, _read(Path(args.drivers))["issuers"], today, by_agent=True)
     if not args.symbol or not re.fullmatch("[A-Z][A-Z0-9.-]*", args.symbol):

@@ -34,6 +34,11 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    `python -m scripts.analysis.valuation_anchors rank --input "$PROPOSAL"`.
    Prioritize the largest uncertain per-share effects per hour. Record what
    evidence could reverse the decision and which questions can wait.
+   Use the returned driver `checks` alongside the universal evidence tests.
+   For a resumable underwriting run, follow “Resume a private research run”
+   in `docs/operations/valuation-research.md`. Only the coordinator handles
+   `research_inbox work` packets, checkpoints and repeated-call warnings.
+   Share only the assigned question and its permitted dated inputs.
    Run five independent read-only roles in waves as capacity allows. Keep
    each to 8–12 tool steps at most. Return partial evidence and identify
    untested assumptions when time runs out. Keep a hold on material gaps.
@@ -67,6 +72,10 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
       history, previous assumptions, evidence and open questions. Defer
       this step for new tickers until a configuration exists. Challenge
       the most valuable disagreement in either direction.
+      After registration, run
+      `venv/bin/python -m scripts.analysis.research_notes --revision "$REV" --path "docs/thesis/$TICKER.md" --commitments`.
+      Compare each milestone separately against dated issuer evidence.
+      Keep missing, ambiguous and future outcomes open.
     - **Web (defer multiples and price history until registration):** Use primary regulatory disclosures, IR decks,
       earnings-call transcripts, and standards bodies (skip blogs and
       aggregators). Also build: (a) a **2–3 direct peer comparison table**
@@ -88,6 +97,11 @@ single-agent chat turn. Design context: `docs/research/frontier-enhancements.md`
    synthesis) to verify every quantitative SEC claim via
    `venv/bin/python -m scripts.analysis.filings_adapter verify --ticker <T> --claim "<claim>"`
    (threshold confidence ≥ 0.60) and directly inspect critical web citations.
+   Pin each objection to the exact heading and passage. Correct a citation,
+   withdraw the unsupported claim or reopen the driver. Recheck the revised
+   synthesis. Build the overview only from independently reviewed lines.
+   Recommend whether to continue, pause or stop the investigation. Record
+   the reason, blocker and trigger. Keep conflicting conclusions tentative.
 4. **Persist findings first:** write to `docs/research/tickers/<topic>.md`
    (keeps ticker research separate from engineering docs at `docs/research/`).
    Sections: executive summary, baseline vs. new evidence, upside and downside cases,

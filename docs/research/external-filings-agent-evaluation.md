@@ -258,7 +258,33 @@ before adding a heavier PDF conversion pipeline.
 The 2026-12-27 review tested three Python modules offline against Fund
 `83652751c`. Module paths below are relative to the inspected package at
 `2115c86d5`. The review also examined the writing workflow and prompts.
-The changes below are proposals.
+
+**Implementation, 2026-12-27.** The [private research workflow](../operations/valuation-research.md#resume-a-private-research-run)
+now covers the five recommendations. The observations below describe the
+original trials. Fund's implementation differs in the following ways.
+
+1. [Note search](../../scripts/analysis/research_notes.py) reads committed
+   text and table rows. On Fund `d84ea818e` it found 25 tracker rows across
+   five issuers. It retained the raw text and warned on seven rows with
+   unnamed columns in the AEHR dossier and six TSM operating rows with a
+   mismatched separator. No milestone closes automatically.
+2. [Question ranking](../../scripts/analysis/research_challenge.py) adds
+   business checks to the analyst's display. Analysts specify the model.
+3. [Review](../../scripts/analysis/research_review.py) locates objections
+   and extracts a reviewed overview and a research decision. Analysts
+   remain responsible for corrections and the truth of the claims.
+4. [Private checkpoints](../../scripts/analysis/research_run.py) track
+   dependencies and revalidate generated evidence at inbox intake.
+5. [News collection](../../scripts/analysis/watchlist_news.py) reports
+   clear access screens as gaps. The coordinator can record repeated
+   tool calls and receive warnings without suppressing evidence.
+
+The Markdown and repeated-call adaptations use source revision
+`2115c86d5a9027bb51cbbc8a4d0175080732e4e6`. Their module headers record
+the source paths and modifications. Redistribute them with the unmodified
+[Apache 2.0 license](../../scripts/filings/LICENSE) and
+[notice](../../scripts/filings/NOTICE). Both files matched the source
+revision byte for byte. Fund maintains the modules under its Python gates.
 
 ### 9.1 Check management commitments against subsequent results
 

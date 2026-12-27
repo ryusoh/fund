@@ -110,6 +110,25 @@ def _clean(text: str) -> str:
     return " ".join(text.split())
 
 
+class _AccessScreen(ValueError):
+    """The IR response contains only access instructions."""
+
+
+def _access_screen(lines: list[str]) -> bool:
+    # Require the whole visible message to look like an access gate. Disclosure
+    # language such as "unusual activity" also occurs in legitimate announcements.
+    message = _clean(" ".join(lines)).casefold().strip(" .…!")
+    return bool(
+        re.fullmatch(
+            r"(?:just a moment[. …]*|attention required[. …]*)?"
+            r"(?:verify (?:that )?you are (?:a )?human|checking your browser(?: before accessing (?:the |this )?site)?"
+            r"|access denied(?:[. ]+request blocked)?|please enable javascript to continue)"
+            r"|(?:please )?(?:sign in|log in)(?: to continue| (?:enter your email address to continue|password))",
+            message,
+        )
+    )
+
+
 def _entries(kind: str, url: str, raw: bytes) -> list[tuple[str, list[str]]]:
     body = raw.decode("utf-8-sig")
     if kind == "ir":
@@ -117,9 +136,12 @@ def _entries(kind: str, url: str, raw: bytes) -> list[tuple[str, list[str]]]:
         for unwanted in html.select("script, style, nav, header, footer, aside, noscript"):
             unwanted.decompose()
         parts = (html.main or html).select("h1, h2, h3, h4, p, li, tr, time")
+        lines = [_clean(tag.get_text(" ")) for tag in parts]
+        if _access_screen(lines):
+            raise _AccessScreen()
         if not any(tag.name in {"li", "p", "tr"} for tag in parts):
             return []
-        return [(url, [_clean(tag.get_text(" ")) for tag in parts])]
+        return [(url, lines)]
     if "<!DOCTYPE" in body or "<!ENTITY" in body:
         raise ValueError("RSS declarations are unsupported")
     items = ElementTree.fromstring(body).findall("./channel/item")
@@ -167,6 +189,9 @@ def _collect_source(ticker: str, kind: str, url: str, events: Row, gaps: list[Ro
             gap("truncated response")
             return
         entries = _entries(kind, url, raw)
+    except _AccessScreen:
+        gap("IR access screen")
+        return
     except (OSError, ValueError, ElementTree.ParseError, urllib3.exceptions.HTTPError) as exc:
         gap(f"fetch/parse failure: {type(exc).__name__}")
         return

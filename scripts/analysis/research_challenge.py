@@ -161,6 +161,56 @@ def rank(plan: Row) -> list[Row]:
     return sorted(ranked, key=lambda r: (-r["priority"], r["driver"]))
 
 
+_PROFILE_CHECKS = {
+    "semiconductor": "Do node mix, utilization and yield support the assumed wafer costs?",
+    "hardware": "Do shipments and channel inventory reconcile with customer deployments?",
+    "manufacturing": "What utilization and scrap rates are needed to recover fixed costs?",
+    "industrial": "Which backlog converts to deliveries and cash after cancellations?",
+    "platform": "Do take rates net of subsidies hold as transaction volume grows?",
+    "software": "Do cohort retention and expansion cover acquisition and hosting costs?",
+}
+_SPECIALTIES = {
+    "foundry": ("semiconductor", "Do wafer utilization and yield cover new fab depreciation?"),
+    "fabless": ("semiconductor", "How much foundry capacity is committed beyond customer orders?"),
+    "marketplace": ("platform", "Are take rates sustainable after buyer and seller subsidies?"),
+    "subscription": (
+        "software",
+        "What renewal rate is implied by contracted and recurring revenue?",
+    ),
+}
+_CONSTRAINTS = {
+    "regulation": "Which regulatory decision changes the timing or reachable market?",
+    "concentration": "What volume survives the loss of the largest customer?",
+    "funding": "Which purchase obligations require external funding under the downside case?",
+}
+
+
+def brief(plan: Row) -> list[Row]:
+    """Supplement operating questions only in the blind analyst's display."""
+    ranking = rank(plan)
+    profile = plan["profile"]
+    for row in ranking:
+        driver = plan["drivers"].get(row["driver"])
+        if driver is None:
+            continue
+        model = driver.get("businessModel", profile)
+        if model == profile:
+            question = _PROFILE_CHECKS[profile]
+        else:
+            need(
+                model in _SPECIALTIES and _SPECIALTIES[model][0] == profile,
+                "unmatched business model: specialist review required",
+            )
+            question = _SPECIALTIES[model][1]
+        constraints = driver.get("constraints", [])
+        need(
+            isinstance(constraints, list) and all(c in _CONSTRAINTS for c in constraints),
+            "unmatched research constraint",
+        )
+        row["checks"] = [question, *(_CONSTRAINTS[c] for c in dict.fromkeys(constraints))]
+    return ranking
+
+
 def _assumption(plan: Row, driver: str) -> object:
     if driver == "probabilities":
         return [plan.get("totalLossProbability", 0), *(c["prob"] for c in _cases(plan))]

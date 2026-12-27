@@ -328,3 +328,36 @@ def test_partial_ir_response_is_a_gap_and_chunked_responses_are_bounded(
             decode_content=False,
         )
         assert news._fetch(IR) == raw[: limit + 1]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<h1>Just a moment...</h1><p>Verify you are human</p>",
+        "<h1>Sign in</h1><p>Enter your email address to continue.</p>",
+        "<main><h2>Log in</h2><input type='password'><p>Password</p></main>",
+        "<h1>Access denied</h1><p>Request blocked.</p>",
+        "<p>Checking your browser before accessing the site.</p>",
+    ],
+)
+def test_ir_access_screen_is_a_coverage_gap(monkeypatch, html):
+    monkeypatch.setattr(news, "_fetch", lambda url: html.encode() if url == IR else FEED)
+    batch = news.collect({"ABC": {"rss": [RSS], "ir": [IR]}})
+    assert [v["kind"] for v in batch["events"].values()] == ["rss"]
+    assert [g["reason"] for g in batch["gaps"]] == ["IR access screen"]
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<main><h1>Issuer statement</h1><p>We are aware of unusual activity in our stock.</p></main>",
+        "<h1>Results</h1><p>Revenue doubled.</p><p>Sign in to continue</p>",
+        "<h1>Access denied to competitor</h1><p>Market update</p>",
+        "<h1>Sign in</h1><p>Revenue doubled.</p>",
+    ],
+)
+def test_ir_ambiguous_pages_still_reach_review(monkeypatch, html):
+    monkeypatch.setattr(news, "_fetch", lambda url: html.encode())
+    events, gaps = {}, []
+    news._collect_source("ABC", "ir", IR, events, gaps)
+    assert not gaps and len(events) == 1
