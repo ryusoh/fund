@@ -74,8 +74,9 @@ old behavior from the requested behavior. List
 repository-relative paths separated by commas, including tests and generated
 outputs owned by this order. Use `- **Depends:** 1, 2` for prerequisites and
 omit the field for independent work. Order numbers are unique positive integers.
-Keep the status document with the integrator. Verify the parsed count, scopes
-and dependencies against `docs/agents/parallel-work.md` before dispatch.
+Keep the status document with the integrator. After formatting, compare the
+parsed order count, write scopes, protected paths and dependencies with the
+plan before dispatch. See `docs/agents/parallel-work.md`.
 
 ## Finish
 

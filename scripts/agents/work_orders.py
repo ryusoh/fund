@@ -151,7 +151,8 @@ def _parse(number: int, title: str, body: str) -> GateItem:
                 path
                 for key in ("protect", "protected")
                 if key in fields
-                for path in re.split(r"[,\n]", fields[key])
+                # A comma and its line wrap form one separator. Keep empty entries invalid.
+                for path in re.split(r",[ \t]*\r?\n|[,\n]", fields[key])
             ]
         ),
         acceptance=[
