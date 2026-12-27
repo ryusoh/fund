@@ -73,7 +73,9 @@ jobs:
               run: |
                   git config user.name "github-actions[bot]"
                   git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-                  git add data/fund_sector_allocations.json data/fund_country_allocations.json data/fund_marketcap_breakdown.json data/etf_hhi.json data/benchmark_history.json data/output/figures/geography.json data/output/figures/geography_summary.txt data/output/figures/geography_aggregated.json data/output/figures/pe_ratio.json
+                  git add data/fund_sector_allocations.json data/fund_country_allocations.json data/fund_marketcap_breakdown.json data/etf_hhi.json data/benchmark_history.json data/output/figures/geography.json data/output/figures/geography_summary.txt data/output/figures/geography_aggregated.json
+                  git add data/output/figures/pe_ratio.json data/output/figures/forward_pe.json
+                  python -m scripts.figures.check_forward_pe --staged
                   if git diff --cached --quiet; then
                     echo 'No changes to commit.'
                   else
@@ -88,6 +90,7 @@ jobs:
                       fi
                       echo "Push failed (attempt $i), rebasing and retrying..."
                       git pull --rebase
+                      python -m scripts.figures.check_forward_pe
                     done
                     if [ -z "$pushed" ]; then
                       echo 'Push failed after 3 attempts.'
