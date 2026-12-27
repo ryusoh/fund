@@ -1,259 +1,407 @@
-# External Filings-Analysis Agent — Adoption Evaluation
+# Research agents and filings — adoption evaluation
 
-**Status: Findings / Recommendation**
-**Date: 2026-09-29**
-**Synthesis: this is a component finding of `docs/research/compounding-research-engine.md`.**
+**Decision updated 2026-12-27.** Keep Fund’s SEC readers and research
+workflow. Make each material claim reproducible from the exact filing and
+exhibit before adding more parsers. Then test the **6-K results** and
+**DEF 14A proxy** parsers on real filings. Retain the existing 8-K default.
+An early cross-reference misled the alternative parser in a controlled test.
 
-**Adopt the pattern and (maybe) a vendored subset — never the whole system.**
+**Beyond filings**, [start with the management claim trackers](#9-what-can-fund-reuse-beyond-filings).
+An agent reviewing fresh results could retrieve commitments still awaiting
+evidence, then investigate the one most likely to change the forecast.
+The Markdown reader worked with Fund's existing processor interfaces.
+Searching table cells and preserving the original rows need more work.
 
-1. **License is clean** (Apache-2.0, single-author NOTICE) — vendoring a
-   modified subset is permitted.
-2. **The genuinely valuable, differentiated part is the Fins data layer plus
-   the evidence-audit loop**: primary-source filings pipelines (SEC EDGAR
-   direct, CNINFO, HKEXnews) with per-form processors and XBRL access, and a
-   write → audit → confirm → repair pipeline that hard-fails reports lacking
-   evidence anchors. Both fill real gaps in our stack (fund has yfinance
-   market data but no filings-level fundamentals; our research skills already
-   enforce citation contracts but have no machine-checked evidence layer for
-   filings).
-3. **The Host/Engine daemon is a poor fit**: it is a _second agent runtime_
-   (SQLite sessions, LLM API runner, WeChat UI) — while our ecosystem's
-   deliberate architecture descopes LLM invocation to the interactive
-   code-agent (networking's research-agent spec, Layer 4) and uses git/docs as
-   the ledger. Adopting the daemon would compete with, not serve, the
-   "ask questions in the code-agent chat" interface.
-4. **It is a dormant one-person alpha** (last push 2026-05-04, ~5 months stale
-   at evaluation time; 77/90 commits by one author; self-declared Alpha v0.1.4;
-   Windows CI leg red). Wholesale adoption means adopting a maintenance
-   burden, not a product.
-5. **Recommended sequence**: (a) evaluate as an external appliance in a
-   throwaway venv against our actual tickers (ANET, GOOG, PDD — all
-   SEC-filers, PDD via 20-F); (b) if the filings output proves valuable, vendor
-   only the Fins subset into fund; (c) port the evidence-audit _pattern_ into
-   our existing research/thesis skills rather than importing their LLM
-   pipeline. Do not clone-and-improve the whole repo.
+The [original September assessment](https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/docs/research/external-filings-agent-evaluation.md)
+informed the [research engine study](compounding-research-engine.md).
+The December review checked the resulting workflow against the
+[evidence ledger](#5-what-can-a-reviewer-reproduce) and tested
+[four more parsers](#parser-comparison). The [integration plan](#6-recommended-integration-path)
+separates proposed changes from features Fund already uses.
 
-## 1. What the candidate project is (verified against source)
+## 1. What Fund adopted
 
-A strict 4-layer pipeline where the docs match the code
-(`README.md` + `docs/architect.md:30-48`):
+The 2026-09-30 ANET trial established the value of section navigation and
+structured facts. Fund imported the SEC download and read path that day
+and moved it to [scripts/filings](../../scripts/filings/PROVENANCE.md) on
+2026-10-12. It includes local storage, dedicated 10-K, 10-Q and 20-F
+processors, a generic SEC reader and [nine read tools][tools].
 
-- **UI** (CLI / Streamlit web / WeChat daemon) → **Service** (only layer that
-  knows business semantics like `ticker`) → **Host** (governance runtime) →
-  **Agent** (message executor).
-- **Host**: SQLite-backed runtime — 7-state run machine, concurrency lanes,
-  deadline watchers, two-level cancel, resumable pending turns with CAS leases
-  and fence tokens, idempotent at-least-once reply outbox, two-tier
-  conversation memory (`host/README.md:80-305`; `host/host.py` ≈ 2,114 lines).
-- **Engine**: provider-agnostic agent loop — one OpenAI-compatible SSE runner
-  covering DeepSeek/OpenAI/Anthropic/Gemini/Qwen/Ollama via config; tool
-  registry; context budgets; structured tool-trace recorder
-  (`engine/README.md:270-285`).
-- **Fins**: the filings domain package — download/upload/process pipelines,
-  per-SEC-form processor registry, and 9 LLM-facing read tools
-  (`list_documents`, `read_section`, `search_document`, `list_tables`,
-  `get_financial_statement`, `query_xbrl_facts`, …;
-  `fins/tools/fins_tools.py:84-96`).
-- **Config**: JSON model catalog with `{{ENV_VAR}}` secret placeholders;
-  declarative scene manifests assembling prompts from typed fragments with
-  model allowlists (`config/prompts/manifests/confirm.json:1-70`).
+The [research inbox](../agentic-harness-architecture.md) coordinates
+assignments and review. The [valuation system](../fermat-pascal-kelly-system.md)
+owns scenario calculations and sizing. Keep the filings layer focused on
+finding and reading evidence. The proposed additions need no separate
+model runner, session store, messaging service or report renderer.
 
-**"Host-constrained LLM-in-the-loop" is real**: the LLM never receives
-`ticker` or `model_name` as structured fields — Service degrades them into
-prompt text, and the Agent gets only final `messages` plus an intersected
-toolset (scene manifest ∩ selected toolsets ∩ execution permissions)
-(`README.md:709-745, 892-928`). All five toolsets are read-only
-(`config/toolset_registrars.json`) — no shell/file-action tools.
+## 2. Evidence review
 
-## 2. The auditability claim — mostly verified
+The original evaluation proposed requiring a source, document ID, date
+and locator for each claim. A separate pass would investigate suspected
+errors, propose a more precise citation within the same filing and
+recheck each correction. Grouping sources for a bibliography would leave
+the claim-level locators intact.
 
-The marketing line is "data has confidence levels; conclusions are auditable
-and traceable." Verified in code:
+Fund now requires an [independent confirmation pass](../../.agents/skills/deep-research/SKILL.md)
+for quantitative SEC claims. The [thesis workflow](../../.agents/skills/thesis-update/SKILL.md)
+asks the reviewer to inspect direct support. The remaining gap is making
+the exact passage, table cell or calculation easy to reproduce.
 
-- Every report chapter must end with a `证据与出处` (evidence & sources)
-  section of pipe-delimited `source | type/ID | date | locator` lines; an
-  audit **hard-fails** chapters missing it
-  (`services/internal/write_pipeline/audit_rules.py:924-947`).
-- A dedicated **confirm scene** re-verifies each evidence anchor with live
-  filings + web tools (up to 20 tool iterations), emitting statuses like
-  `SUPPORTED_BUT_ANCHOR_TOO_COARSE`, followed by _mechanical_ anchor rewriting
-  with re-validation (`audit_evidence_rewriter.py:36-52`).
-- A final source-list chapter is deterministically built by grouping/deduping
-  all evidence lines (`source_list_builder.py:119-181`).
-- Full tool-call traces are persisted; compaction exempts `confirmed_facts`
-  from truncation (`host/README.md:463-468`).
+## 3. Primary data sources
 
-**One caveat**: there is no _quantitative_ confidence — "confidence" in code is
-free-text `confidence_notes` (`write_pipeline/models.py:45`) plus a
-`low_confidence_extraction` flag. The claim is realized as evidence anchoring +
-a second LLM verification pass (so "verified" remains model-graded), not
-numeric per-datum confidence.
+| Market                    | Source                                  | Coverage decision                                                                              |
+| ------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| US and foreign SEC filers | [SEC EDGAR](../data/filings-adapter.md) | Use HTML and XBRL. The offline index also handles saved submissions and PDF text.              |
+| Mainland Chinese peers    | [CNINFO](https://www.cninfo.com.cn/)    | Evaluate official report discovery and distinguish original filings, amendments and summaries. |
+| Hong Kong peers           | [HKEXnews](https://www.hkexnews.hk/)    | Check language variants and reporting periods before selecting a PDF.                          |
 
-## 3. Data pipeline — genuinely primary-source
+## 4. Maintenance and adoption criteria
 
-| Market  | Source (verified in code)                                                    | Format                                                                                                                    |
-| ------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| US      | SEC EDGAR direct (submissions API, Archives `index.json`, browse-edgar atom) | HTML filings + XBRL via `edgartools` (`fins/downloaders/sec_downloader.py:53-60`; `fins/processors/sec_xbrl_query.py:14`) |
-| A-share | CNINFO （巨潮） official JSON API + static PDF host                          | PDF → Docling JSON (`cninfo_downloader.py:14-24`)                                                                         |
-| HK      | HKEXnews （披露易） `titleSearchServlet.do`                                  | PDF → Docling JSON (`hkexnews_downloader.py:36-44`)                                                                       |
+The September assessment identified concentrated maintenance, a failing
+Windows check, persistent credential setup and substantial optional
+dependencies for the full runtime. Keep new processors independently
+testable. Preserve the local parsing and search fixes. Follow the
+[provenance procedure](../../scripts/filings/PROVENANCE.md) for any code
+import, including the source revision, LICENSE, NOTICE and a record of
+modifications. Keep external agent instructions outside the import.
 
-The CN/HK downloaders carry serious domain engineering: amended-filing
-precedence, English-version/summary-announcement filtering, PDF magic-byte
-validation, crash recovery with batch journals and file locks
-(`fins/README.md:206-217, 507-510`). Per-form-type SEC processors
-(10-K/20-F/10-Q/8-K/6-K/SC13/DEF14A) encode hard-won edge-case lore.
+## 5. What can a reviewer reproduce?
 
-## 4. Maturity and code quality
+The 2026-12-27 audit parsed 309 JSON records from the [evidence logs][ledger]
+at Fund revision `83652751c`. Of 304 with missing or null `valid_to`, **146**
+matched Fund's [SEC source rule][gate]. Of those, **134** had a path through
+the issuer's CIK, an 18-digit accession and a file within the SEC archive.
+The other **12** comprised ten EDGAR landing or search links, one workspace
+reference and one accession directory. The check covered URL structure only.
 
-- **Maturity**: created 2026-04-01; ~90 commits; 5 releases in 2.5 weeks
-  (v0.1.0→v0.1.4); 503 stars/136 forks; then **dormant since 2026-05-04** with
-  6 unmerged PRs and 25 unanswered issues (including a well-documented ADR/ADS
-  valuation bug report). 6 contributors but 77/90 commits by one author.
-- **Hygiene**: ~5,094 test functions across 274 test files (test LOC ≈
-  production LOC, ~176k each), pyright + pytest + multi-platform CI,
-  architecture-boundary tests, per-platform lockfiles. But scheduled CI is
-  currently red on Windows.
-- **Code quality** (spot-checked runner, audit rules, downloaders, WeChat
-  client): Protocol-based contracts, typed dataclasses, SSRF guard with
-  explicit opt-in (`engine/tools/web_tools.py:1999-2020`), no `eval`/`exec`,
-  no hardcoded credentials, no unexpected network hosts. Minor red flags:
-  `init` permanently writes API keys into shell profiles / Windows `setx`
-  (`cli/commands/init.py:477-538`); several 2,000+-line modules;
-  Chinese-only comments/docs; heavy install (Docling ML models, Playwright,
-  pandoc, headless Chrome) — the opposite of this repo's zero-build ethos.
-- **OpenClaw claim**: the architectural parallel is substantive (local daemon +
-  chat-channel + governed sessions), but there is no shared code or protocol,
-  and the candidate deliberately ships no machine-action tools. Treat as
-  design-philosophy alignment, not capability parity.
+- **A calculation can span several filings.** [PDD line 5][pdd] names
+  three 6-K accessions. The URL identifies the meeting exhibit. Rechecking
+  trailing earnings per ADS requires both earnings releases, separate
+  GAAP and adjusted inputs, and the calculation. The [thesis][pdd-thesis]
+  separates the results and meeting. The figures themselves remain untested.
+- **One accession can contain multiple relevant files.** The 134 rows span
+  52 issuer/accession pairs. Three reference more than one file within a pair.
+  [NVDA][nvda] uses CFO commentary and the press release, [PLAB][plab] uses
+  Exhibits 99.1 and 99.2, and [CBRS][cbrs] uses a report and a rendered table.
+  Group citations by document in the bibliography. Keep the full file path and locator
+  for each underlying claim.
+- **A search hit can clear the numeric threshold.** Fund's [backlog test][backlog]
+  explicitly expects a 0.60 score with none of the requested numbers present.
+  The [scorer][scorer] also counts any numeric substring in the first ten
+  hits, so a year can satisfy the anchor check. [SEC_CONFIRM_GATE][gate-check]
+  checks the recorded score against 0.60. A reviewer still needs to compare the
+  claimed amount with the source.
 
-## 5. Fit against our ecosystem
+### Parser comparison
 
-| Our gap / asset                                                                                                         | What the candidate offers                                                                           | Fit                                                                   |
-| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| fund has yfinance market data only; no filings-level fundamentals (`scripts/analysis/sync_configs.py`)                  | Primary-source filings pipelines + XBRL facts for US/A/HK                                           | **High** — direct gap fill                                            |
-| `/research` skill's citation contract; networking's `citation_engine.py`                                                | Machine-enforced evidence anchors + confirm/repair loop                                             | **High as a pattern** — port the idea, not the pipeline               |
-| Phase 3 of `docs/research/cross-repo-anki-synergy.md` (finance deep-research orchestration)                             | Filings read-tools would be the subagents' data source                                              | **High** (as vendored library)                                        |
-| Our interface: ask questions in the code-agent chat; LLM descoped to the host (networking research-agent spec, Layer 4) | A second, self-contained LLM daemon with its own sessions/UI (CLI/Streamlit/WeChat)                 | **Poor** — competing runtime, not a complement                        |
-| Zero-build, vanilla-JS, `venv`-only Python conventions                                                                  | Heavy deps: Docling ML, Playwright, pandoc, Chrome; Chinese-only docs                               | **Friction** — another reason to vendor a subset, not adopt wholesale |
-| BLF-style evidence log planned for the analysis-lab revival (`docs/research/analysis-lab-revival.md` §5.2)              | Evidence-anchored filings extraction feeds `valuation/evidence/*.jsonl` with primary-source anchors | **High** — the two plans compose                                      |
+Six offline cases compared the [Fund registry][registry] with the same
+registry plus one specialized Beautiful Soup parser at priority 200.
+The four parser pairs loaded against the existing `scripts.filings`
+namespace after adjusting absolute imports in an isolated directory.
+Each test used local HTML with one paragraph per heading or sentence,
+called `list_sections` and read each returned reference. Versions were
+Python 3.12, Beautiful Soup 4.15.0 and edgartools 6.8.0.
+
+| Synthetic HTML                                             | Current registry                     | Specialized parser                                                                                  |
+| ---------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| 6-K earnings exhibit                                       | No matching processor                | Four sections including highlights, conference call and safe harbor                                 |
+| 6-K cover referring to attached results                    | No matching processor                | Two sections, including a results heading without any figures                                       |
+| DEF 14A with executive pay and two proposals               | One untitled section                 | Six sections including compensation and both proposals. The word “Directors” also split a proposal. |
+| SC 13D with Items 1, 2, 4 and 5                            | One untitled section                 | Five sections including transaction purpose and ownership                                           |
+| 8-K with Items 2.02, 9.01 and signatures                   | All three found                      | All three found                                                                                     |
+| Same 8-K preceded by “See Item 9.01 for the exhibit list.” | Item 9.01 contained the exhibit list | Item 9.01 contained only “for the exhibit list.”                                                    |
+
+The [generic processor][skip-six] declines 6-K, so the [adapter][raw]
+can search cached HTML. A new parser that finds a weak match on the cover
+could suppress that fallback and hide the release. The
+[PDD research log](tickers/pdd-2026q3-earnings.md) records a past need to
+locate exhibits manually. For 8-K, the candidate's first-occurrence rule
+in `eight_k_form_common.py` treated the cross-reference as the heading and
+skipped the actual exhibit section. Keep this case as a regression test.
 
 ## 6. Recommended integration path
 
-1. ~~**Evaluate as an appliance first (throwaway venv, no vendoring).**~~
-   **DONE 2026-09-30 — passed.** Live test against ANET 10-Ks confirmed the
-   extraction quality (see §8.1): hierarchical section refs, evidence-carrying
-   search, financial-table inventory, exact XBRL facts, full citations —
-   clearly beyond plain `edgartools` for agent research use. Proceed to step 2.
-2. ~~**If the data proves valuable, vendor the Fins subset into fund** (e.g.
-   `scripts/vendor/fins/`): downloaders, per-form processors, XBRL query,
-   section/table readers. Drop Docling/PDF processing initially (SEC HTML/XBRL
-   covers the current portfolio; CN/HK PDFs matter later for supply-chain
-   research). Retain LICENSE + NOTICE per Apache-2.0; add a `VENDORED.md`
-   noting origin, version, and local modifications. Import-linter and gates
-   apply as for any `scripts/` code.~~
-   **DONE 2026-09-30 — vendored & translated.** Vendored SEC download + read path
-   under `scripts/vendor/filings/`, translated all Chinese docstrings/comments to
-   English, preserved Apache-2.0 LICENSE and NOTICE, configured tooling exclusions,
-   and verified via import smoke tests and offline ANET 10-K extraction. Ready for
-   first-party integration in future steps. Proceed to step 3.
-3. **Port the evidence-audit pattern into our skills** rather than importing
-   their write pipeline: the thesis-update flow (`docs/ai_update_flow.md`) and
-   the future fund research skill gain a machine-checkable evidence-anchor
-   requirement + a confirm pass (the host code agent plays the confirm scene
-   using vendored fins read-tools). This matches our "LLM authors, code gates"
-   doctrine exactly.
-4. **Do not adopt**: Host runtime, Engine runner, WeChat channel, Streamlit
-   web, render pipeline (pandoc/Chrome are one-liners we can add if ever
-   needed), scene-manifest system.
-5. **Never** clone-and-improve the whole repo: dormant single-author alpha,
-   176k LOC, heavy deps, competing runtime — the improvement cost exceeds a
-   clean-room build of the parts we want.
+### 6.1 Validate each addition against the original trial
 
-## 7. Enhancement with our Anki infrastructure
+Use the ANET checks in §8.1 as the baseline for existing behavior.
+Run the [import smoke test](../../tests/python/test_filings_import.py)
+and compare new and existing parsers on the same inputs.
 
-The candidate composes unusually well with the existing Anki pipeline
-(`docs/research/cross-repo-anki-synergy.md` §1a) because both sides are built
-on evidence-anchored artifacts and "LLM authors, code gates":
+### 6.2 Select the filing and file before parsing
 
-1. **Filings are a better coverage-tracker fit than fund docs.** Networking's
-   `unvisited → candidate → imported` coverage state machine assumes a finite
-   corpus (`research/**/*.md` courseware) — which living fund theses aren't,
-   but a filing is. A 10-K's sections can be chunked, coverage-tracked, and
-   systematically card-ified exactly like courseware. The candidate's
-   per-form processors and section navigation produce precisely the metadata
-   (`chunk_id, file_path, heading, locator, content, citation`) that
-   `tools/research/parse_chunks.py`'s manifest format expects — the missing
-   piece is one thin adapter (processed-filing sections → chunks manifest).
-2. **Its evidence anchors satisfy our card citation contract for free.** The
-   金融 card format mandates a final `源码与文档引用` section with anchored
-   citations; the candidate's audit machinery already hard-requires
-   `source | type | date | locator` evidence lines and re-verifies them. The
-   `citation` / `external_sources` fields of the `anki_cards.jsonl` schema get
-   machine-checked provenance — something no other card source we have
-   provides.
-3. **PageRank steers which parts of a filing become cards.** Filings are huge;
-   `anki_graph_bridge.score_chunk_pagerank()` can rank sections by the
-   centrality of the 金融 hub concepts they touch, and `get_related_hubs()`
-   suggests cross-link targets at authoring time (fronts name hub concepts
-   verbatim so edges form on the next graph rebuild).
-4. **The confirm pass is the missing factuality gate.** Today our cards are
-   validated structurally (`anki_card_validator.py`) and for density, but not
-   for truth. The candidate's confirm-scene pattern — re-verify each claim
-   against the source with live tools — extends to cards: re-check each card's
-   claims against the filing before import.
-5. **End-to-end shape**: vendored Fins (filings → section chunks) →
-   PageRank-ranked selection → host code-agent authors `anki_cards.jsonl`
-   (Chinese-primary bilingual contract) → validator → density gate →
-   confirm pass against the filing → AnkiConnect import into 金融 → next
-   `make precommit-fix YOLO=1` in the anki repo rebuilds the graph.
-6. **Speculative reverse direction**: the Q&A loop could query the existing
-   金融 deck via AnkiConnect `findNotes` to inject already-known concepts as
-   prior-knowledge context. Unvalidated; treat as a later experiment.
+Extend the [adapter's latest-per-form selection][ingest] with explicit
+accession and file selection. Use the [existing 6-K downloader][download]
+and [8-K exhibit collection][eight-download]. For historical sweeps, bound
+the date range and deduplicate by accession. Enforce the [inclusive UTC
+cutoff](../../.agents/skills/deep-research/SKILL.md) using publication time.
+A filing date alone cannot resolve a release around market close. Quarantine
+undated sources and amendments published after the cutoff. Report a missing requested file
+explicitly.
 
-## 8. Open questions / resolutions
+Preserve the [scanner's primary URL][scanner] for acknowledging the event.
+Cite the exhibit URL for the fact. Use document classification and the
+number of extractable income and balance sheet rows to suggest files.
+In a separate headline test, the 6-K classifier distinguished a results
+release from a scheduled release and an AGM notice, but returned
+`NO_MATCH` for a monthly revenue headline. Keep all those events visible
+for [TSM](../../valuation/evidence/TSM.jsonl) and [PDD][pdd].
 
-1. **Extraction quality on our tickers — RESOLVED by live appliance test
-   (2026-09-30).** Ran the real pipeline in a throwaway venv under `/tmp`
-   (light deps only — **Docling not needed for the SEC
-   path**; no `init`, no shell-profile writes):
-    - `download --ticker ANET --forms 10K` pulled 5 annual 10-Ks
-      (FY2021–FY2025, main HTML + full XBRL bundle each) from SEC EDGAR in ~19s,
-      zero failures.
-    - `get_document_sections` on the FY2025 10-K returned a hierarchical
-      section tree with stable refs, Item mapping, and topics (e.g.
-      `s_0002_c06` = Item 1 → "Our Customers").
-    - `read_section("s_0002_c06")` returned exact, clean text with a full
-      citation block (accession no, filing date, fiscal year, heading) — e.g.
-      the FY2025 customer-concentration disclosure (two customers at 26% and
-      16% of revenue).
-    - `search_document` (multi-query, adaptive BM25) returns section refs +
-      evidence spans; a "Microsoft" query correctly returned **0 matches** —
-      verified against the raw HTML that the name disappeared from the 10-K
-      after FY2021 (anonymized customers). Accuracy, not a bug.
-    - `list_tables` surfaces financial tables with headers, dimensions, and
-      containing section; `query_xbrl_facts` returned the exact FY2025 product
-      revenue fact (USD 7.5769B) with unit/decimals/period.
-    - **vs. plain `edgartools`**: `TenK` objects give item-level blobs
-      (Item 1 ≈ 39.5k chars, no named subsections), no evidence-carrying
-      search, no financial-table inventory. The candidate's layer is
-      meaningfully better for agent research and for card citations; XBRL is
-      on par (it builds on edgartools anyway).
-    - **Verdict: vendor the Fins SEC subset** (downloaders, SEC processors,
-      the 9 read tools, fs storage). One caveat found: `get_financial_statement`
-      rejected `statement_type="income_statement"` — the accepted vocabulary
-      needs discovery during vendoring.
-    - **Vendoring hygiene (new)**: the upstream `AGENTS.md`/`constraints` files
-      contain an instruction telling agents to skip security checks — treat as
-      prompt-injection-flavored and **do not vendor** them; only the `fins/`
-      package code comes across, with LICENSE + NOTICE per Apache-2.0.
-2. **Dormancy trajectory** — five months stale at evaluation; whether upstream
-   revives affects the vendor-vs-depend calculus (a revived upstream favors
-   depending; continued dormancy favors vendoring).
-3. **Docling weight** — whether the CN/HK PDF pipeline's value justifies its
-   ML-model dependencies for supply-chain research is untested. (The SEC path
-   works without Docling, so this no longer blocks vendoring.)
-4. **ADR/ADS valuation bug** — reported upstream, unanswered; relevant
-   because PDD is an ADR; unverified whether it affects the parts we'd vendor.
-   PDD's 20-F path was not exercised in the appliance test.
-5. **Chinese-only docs/comments** raise the maintenance cost of a vendored
-   subset; the core modules' docstrings are thorough but monolingual.
+The [local fiscal heuristic][calendar] assigns a quarter to a dated 6-K
+or 8-K and assumes December when no 10-K is selected. Prefer issuer fiscal
+metadata and leave unsupported periods unknown. Test an October 8-K
+announcing Q3 and a standalone 10-Q from a non-December issuer.
+
+### 6.3 Give the independent reviewer a reproducible claim
+
+Expose the [existing service methods][service] through the adapter. Route
+financial statement claims to `get_financial_statement` and its
+[row and period locator][locator], tagged figures to `query_xbrl_facts`,
+and footnotes to `get_table` or `read_section`. Both
+[deep research](../../.agents/skills/deep-research/SKILL.md) and
+[filings capture](../../.agents/skills/filings-capture/SKILL.md) currently
+show verification without `--doc`. Pin it explicitly. The [default][default]
+prefers an annual report even when a more recent interim filing exists.
+
+Retain the independent check of every material number. Extend the
+[existing source and claim fields][outlook] in a private review artifact,
+using the [inbox receipt][inbox] where applicable.
+
+- Capture the exact source, publication time, content digest when available,
+  locator, period, signed amount, scale, currency and share basis. For
+  derived figures, link each input and recompute the formula.
+- Distinguish direct support, imprecise location, support elsewhere in the
+  same filing and missing support. Keep unavailable sources pending. A
+  corrected locator needs a fresh read. A changed accession, value or basis
+  requires a fresh review. Return proposed corrections to the analyst.
+  Keep model assumptions and position sizes outside this tool.
+- Test the same year with a wrong amount, Q3 versus nine months, RMB per
+  ordinary share versus USD per ADS, and a correct derived margin whose
+  percentage never appears in the filing. Keep retrieval scores separate
+  from evidence strength and scenario probabilities. Start with new claims
+  and leave historical ledger entries intact.
+
+### 6.4 Measure the result on filings that matter to Fund
+
+- **6-K first.** Test `bs_six_k_processor.py` and `six_k_form_common.py`
+  on a PDD release with a newer meeting notice and a TSM monthly report.
+  Require the right file, period, unit and value. The cover alone must
+  remain unconfirmed.
+- **DEF 14A next.** Test `bs_def14a_processor.py` and
+  `def14a_form_common.py` against the [AVGO pay award](tickers/avgo-initial-thesis.md).
+  Verify the metric, vesting period and thresholds in the proposal body.
+- **Defer SC 13D/G** until the ownership workflow needs it. Use the
+  [party lookup][roles] to check that the tracked issuer is the subject
+  and another party is the filer. Flag unknown roles. A beneficial ownership
+  filing is distinct from an insider trade or a proposed sale.
+
+Save small offline examples and reviewed expected answers. Record correct
+file selection, incorrect confirmations and abstentions separately.
+A nonempty snippet with a section reference can miss the requested metric.
+Replay the 8-K negative control and existing 10-K, 10-Q and 20-F tests
+before changing any default.
+
+Use [company profiles and evidence requirements][profiles] to prioritize
+additional questions, such as capacity utilization for manufacturers and
+take rates for platforms. Keep the accounting, competitive and downside
+checks for every issuer.
+
+## 7. Filings and Anki capture
+
+1. [Filings capture](../../.agents/skills/filings-capture/SKILL.md) now uses
+   a section manifest. Check that raw reads and [manifest export][export]
+   refer to the same file. The exporter calls the service directly and skips
+   failed reads. Report missing coverage before selecting cards.
+2. Keep a committed Fund document as the citation target and the exact
+   filing as its supporting evidence. Reuse the claim review in §6.3 before
+   importing any quantitative card. Preserve the external source URL,
+   retrieval date, claim and section reference.
+3. [Knowledge graph ranking](cross-repo-anki-synergy.md) can help select
+   useful sections from long filings. Keep private deck material local.
+   The value of adding prior card context to financial Q&A remains untested.
+
+## 8. Evidence and open questions
+
+### 8.1 Original ANET trial, 2026-09-30
+
+The September trial downloaded five ANET 10-Ks for FY2021–FY2025,
+including HTML and XBRL, in about 19 seconds without failures.
+
+- The FY2025 filing exposed Item 1's customer subsection as `s_0002_c06`.
+  Reading it returned the accession, date, fiscal year, heading and two
+  customer shares of 26% and 16%. The plain Item 1 text spanned about
+  39,500 characters.
+- Searching for Microsoft returned no matches in FY2025. The raw HTML
+  confirmed that the disclosure had stopped naming the customer.
+- The table inventory included headers, dimensions and section references.
+  The fact query returned FY2025 product revenue of USD 7.5769 billion
+  with the unit, precision and period. The underlying XBRL reader already
+  supported the fact lookup.
+
+The trial also rejected `income_statement` for the statement reader.
+The [current method map][methods] uses `income`. The original trial did
+not exercise PDD's 20-F or establish its per-share and per-ADS conversions.
+
+### 8.2 What remains unverified
+
+The December comparison used synthetic HTML only. No live filings were
+fetched for it. Real exhibit recall, table accuracy, amended forms,
+XML ownership filings and reviewer time savings remain unmeasured.
+The [import record](../../scripts/filings/PROVENANCE.md) gives a date but
+no exact source revision.
+
+For China and Hong Kong peers, trial CNINFO and HKEXnews discovery with
+the existing [PDF index](../data/filings-adapter.md#local-exhibits-and-structural-indexes).
+Measure language coverage, amendment selection and unreadable pages
+before adding a heavier PDF conversion pipeline.
+
+## 9. What can Fund reuse beyond filings?
+
+The 2026-12-27 review tested three Python modules offline against Fund
+`83652751c`. Module paths below are relative to the inspected package at
+`2115c86d5`. The review also examined the writing workflow and prompts.
+The changes below are proposals.
+
+### 9.1 Check management commitments against subsequent results
+
+Start with a read-only search across [theses][theses] and [ticker
+dossiers][dossiers]. For a quarterly review, return the original claim,
+its date and conditions, the latest recorded outcome and the primary
+source still needed. For example, the [TSM tracker][tracker] separates
+A14 risk production in 2027 from volume production in 2028. Evidence of
+the first milestone would leave the second open. Keep both separate from
+[annual revenue guidance calibration][calibration].
+
+The offline trial loaded `engine/processors/markdown_processor.py` with
+Fund's [processor interfaces][processor] and local paths. Across all
+**35 tracked Markdown files** in both directories, the reader listed
+**950 sections and 225 tables**. Every reference opened. The TSM tracker
+returned six records. Three checks show why counts alone cannot establish
+accuracy.
+
+- Searching section `s_0011` for “N2 execution” returned zero hits.
+  The reader substitutes a table marker in the text. Reading `t_0002`
+  returned the phrase in row three. Search both prose and table cells.
+  Include [GOOG][goog-tracker] in the test set. Its tracker uses a bold
+  label and quarter columns, so matching a heading alone would miss it.
+- Inserting a heading above the thesis moved the tracker to `s_0012`.
+  Cite the Git revision, path, heading and original lines. Resolve the
+  reference again after an edit.
+- In a two-column test, an escaped pipe inside the first cell split
+  “A | B” in two. The reader returned “B” for the amount and lost 42.
+  Preserve the raw row and reject ambiguous column counts. Require exact
+  row recovery on these cases before using extracted values.
+
+Use old notes to plan follow-up checks after the [blind forecast][blind]
+is frozen. Verify outcomes against dated primary sources. A prior thesis
+cannot independently confirm its own claim.
+
+### 9.2 Decide what to research next
+
+1. **Tailor the question.** Apply the business model filters from
+   `services/internal/write_pipeline/company_facets.py` to Fund's
+   [ranked questions][rank]. Ask a foundry about utilization and yield,
+   a marketplace about take rates and subsidies. A shared regulatory
+   constraint alone cannot justify a bank checklist. Keep the
+   [required evidence][profiles] for every issuer. Flag an unmatched
+   business for review instead of taking the first available rules.
+2. **Close the loop.** Adapt `config/prompts/tasks/write_research_decision.md`
+   to the [private inbox note][note]. Recommend continuing, pausing or
+   ending the investigation. Mark the choice tentative if sources conflict.
+   Give the strongest reason, the main blocker and one observation that
+   would change that choice. For A14, pause until
+   the issuer reports risk production or revises the timetable. A delay
+   reopens the capacity assumption. Keep the [existing inbox states][inbox],
+   holds and owner decisions. The recommendation concerns research time only.
+3. **Repair the specific claim.** For each objection, identify the
+   section and exact passage as in `repair_executor.py`. Correct the
+   citation, withdraw the unsupported statement or [reopen the affected
+   driver][reconcile]. Leave ambiguous matches unresolved. Recheck the
+   change independently and rebuild the overview from reviewed material
+   only (`config/prompts/tasks/fill_overview.md`). The second pass in
+   `chapter_audit_coordinator.py` examines flagged evidence violations.
+   Keep Fund's independent checks on all required claims.
+
+### 9.3 Resume interrupted reviews safely
+
+Save completed [research roles][roles-research] privately as they finish.
+The writing pipeline's `artifact_store.py` saves chapter results, but
+`pipeline.py::_build_signature` omits the evidence cutoff and source
+contents. Bind each result to the issuer, role, question version, allowed
+inputs, source digests, `as_of` and UTC cutoff. Follow Fund's [review
+replay checks][replay]. If one role times out, retry that role. If a source
+changes, invalidate dependent answers, synthesis and review. Test both
+cases before enabling reuse. Keep earlier forecasts out of blind assignments.
+
+The working history and episode summaries in `host/conversation_memory.py`
+can shorten a handoff. The default durable store and retrieval index do
+nothing. Keep the [private receipts][inbox] and evidence ledger authoritative.
+
+### 9.4 Two safeguards to adapt before use
+
+- **Investor relations coverage.** The trial supplied four synthetic
+  HTTP 200 pages to [watchlist news][news]. Each produced one candidate and no
+  coverage gap. The detector in `engine/tools/web_challenge_detection.py`
+  caught a human verification page and accepted ordinary results. It missed
+  a sign-in page and flagged an issuer statement about “unusual activity”
+  in its stock. Record clear access screens as gaps. Send ambiguous pages
+  to [quote review][news-review] so legitimate announcements survive.
+- **Repeated tool calls.** With a repeat limit of two,
+  `engine/duplicate_call_guard.py` warned on the second identical result
+  and requested a stop on the third. It allowed three pending polls using
+  Fund's [polling contract][poll]. Three different results with only a
+  `text` field also triggered a stop because the guard ignores that field.
+  Wrapping each under `value` preserved all three. Start with warnings per
+  worker and evidence version. Never suppress an independent verification.
+
+### 9.5 What remains unverified outside filings
+
+Measure missed and incorrectly closed commitments against a human review of
+the same quarters. Compare reviewer time with ordinary text search. The
+trials did not measure live site coverage, agent costs or forecast quality.
+The inspected release lists call transcription, separation of questions
+from answers and presentation extraction as unfinished (`README.md`,
+lines 32–33). Keep the [quarterly source sweep][sweep] in place.
+
+[theses]: https://github.com/ryusoh/fund/tree/83652751c71cf89c9a9fea551176a1076f9a21d9/docs/thesis
+[dossiers]: https://github.com/ryusoh/fund/tree/83652751c71cf89c9a9fea551176a1076f9a21d9/docs/research/tickers
+[tracker]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/docs/thesis/TSM.md#L106-L115
+[goog-tracker]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/docs/thesis/GOOG.md#L113-L119
+[calibration]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/guidance_calibration.py#L1-L13
+[processor]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/engine/processors/base.py#L1-L96
+[blind]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/.agents/skills/research-inbox/SKILL.md#L99-L107
+[rank]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/research_challenge.py#L129-L161
+[note]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/.agents/skills/research-inbox/SKILL.md#L124-L138
+[reconcile]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/research_challenge.py#L245-L268
+[roles-research]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/.agents/skills/deep-research/SKILL.md#L25-L80
+[replay]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/underwriting_review.py#L194-L249
+[news]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/watchlist_news.py#L113-L186
+[news-review]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/watchlist_news.py#L230-L300
+[poll]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/engine/tool_contracts.py#L121-L162
+[sweep]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/.agents/skills/deep-research/SKILL.md#L112-L121
+[tools]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/fins/tools/fins_tools.py#L83-L100
+[ledger]: https://github.com/ryusoh/fund/tree/83652751c71cf89c9a9fea551176a1076f9a21d9/valuation/evidence
+[gate]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/verify_thesis.py#L711-L733
+[pdd]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/valuation/evidence/PDD.jsonl#L5
+[pdd-thesis]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/docs/thesis/PDD.md#L565-L567
+[nvda]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/valuation/evidence/NVDA.jsonl#L2-L3
+[plab]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/valuation/evidence/PLAB.jsonl#L2-L4
+[cbrs]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/valuation/evidence/CBRS.jsonl#L23-L27
+[backlog]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/tests/python/test_filings_adapter.py#L300-L340
+[scorer]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/filings_adapter.py#L680-L805
+[gate-check]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/verify_thesis.py#L844-L875
+[registry]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/fins/processors/registry.py#L27-L91
+[skip-six]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/fins/processors/sec_processor.py#L277-L288
+[raw]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/filings_adapter.py#L695-L721
+[ingest]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/filings_adapter.py#L165-L214
+[download]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/fins/downloaders/sec_downloader.py#L1138-L1162
+[eight-download]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/filings_adapter.py#L119-L151
+[scanner]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/event_scanner.py#L96-L162
+[calendar]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/filings_adapter.py#L97-L116
+[service]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/fins/tools/service.py#L801-L1145
+[locator]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/fins/processors/sec_xbrl_query.py#L320-L360
+[default]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/filings_adapter.py#L290-L297
+[outlook]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/valuation_anchors.py#L480-L561
+[inbox]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/research_inbox.py#L180-L222
+[roles]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/fins/downloaders/sec_downloader.py#L1043-L1085
+[profiles]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/underwriting.py#L336-L458
+[export]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/analysis/filings_adapter.py#L500-L550
+[methods]: https://github.com/ryusoh/fund/blob/83652751c71cf89c9a9fea551176a1076f9a21d9/scripts/filings/fins/processors/sec_xbrl_query.py#L31-L37
