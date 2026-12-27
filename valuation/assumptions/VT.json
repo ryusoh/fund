@@ -19,8 +19,18 @@
             "kellyScale": 0.35,
             "targetCagr": 0.08,
             "overrides": {
-                "eps": 7.347304,
-                "epsAsOf": "2026-09-30"
+                "eps": 8.113978,
+                "epsAsOf": "2026-11-30"
+            },
+            "fundSnapshot": {
+                "asOf": "2026-11-30",
+                "priceDate": "2026-11-30",
+                "reviewed": "2026-12-27",
+                "currency": "USD",
+                "price": 150.92,
+                "portfolioPe": 18.6,
+                "source": "https://investor.vanguard.com/irr/funds/profile/VT",
+                "priceSource": "https://advisors.vanguard.com/investments/products/api/market-data/historical?ticker=VT&intradayDates=2026-12-24"
             }
         }
     },

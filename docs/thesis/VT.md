@@ -155,9 +155,9 @@ US and foreign are real aggregate profit growth at constant composition. FX is f
 | Gross repurchases                     |   2% | 1.5% |    1% |
 | Issuance                              | 0.9% |   1% |  1.5% |
 | FX                                    |   1% |   0% |   −2% |
-| Ending / starting portfolio valuation | 1.15 | 0.90 |  0.65 |
+| Ending / original portfolio valuation | 1.15 | 0.90 |  0.65 |
 
-The engine stores G minus one in growth.epsCagr. The EPS override converts the reference fund price into look-through units at the sponsor portfolio P/E. The exitPe field stores that same P/E times the valuation ratio. These fields encode the return identity. The override is a dated proxy and drifts as prices change. Refresh against a paired price and portfolio snapshot each quarter. Ignore issuer valuation bands and automated EPS checkpoints for fund decisions.
+The engine stores G minus one in `growth.epsCagr`. The EPS override is a proxy for look-through earnings per unit, calculated from a same-day fund close and sponsor portfolio P/E. The ratios in the table, scenario notes and earnings yield changes below refer to the original September calibration in §8.2. Keep the absolute `exitPe` assumptions fixed when refreshing earnings. For a purchase at a different price, the valuation ratio in the formula is `exitPe × earnings per unit / purchase price`. Refresh against a paired price and portfolio snapshot each quarter. Ignore issuer valuation bands and automated EPS checkpoints for fund decisions.
 
 ### 4.2 Bull Case – Broad productivity gains
 
@@ -267,6 +267,12 @@ Machine-readable records: `valuation/evidence/VT.jsonl`.
 - Confirmed primary evidence JSONL: `valuation/evidence/VT.jsonl`
 
 ### 8.2 High-level update entries (reverse chronological)
+
+#### 2026-12-27 – Paired portfolio earnings
+
+[Vanguard VT fund characteristics](https://investor.vanguard.com/irr/funds/profile/VT) report a trailing portfolio P/E of 18.6× on November 30, 2026. Use the fund column, `equityCharacteristic.fund.priceEarningsRatio`, with its own date. [Vanguard market history](https://advisors.vanguard.com/investments/products/api/market-data/historical?ticker=VT&intradayDates=2026-12-24) gives USD 150.92 for the November 30 daily close (`price` in the daily OHLC series). The query date selects the intraday series. The November close independently matches the −2.84% market return from October 30 at USD 155.33, with no intervening distribution. November 30 NAV was USD 150.98. The December 24 quote happens to equal the November close.
+
+USD 150.92 / 18.6 = 8.113978 earnings units, replacing the mixed-date 7.347304 proxy. Vanguard reports a weighted portfolio multiple, so the change in this proxy does not measure realized earnings growth. Keep the absolute exit multiples, growth, dividends, probabilities and required returns fixed. Apply the correction from review onward and preserve earlier observations.
 
 #### 2026-12-25 – Market refresh
 
