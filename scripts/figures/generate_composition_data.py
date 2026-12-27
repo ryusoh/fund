@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate portfolio composition data for stacked area chart."""
+"""Generate composition.json and sectors.json for the portfolio charts."""
 
 import bisect
 import json

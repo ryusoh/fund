@@ -6,6 +6,7 @@ import csv
 import functools
 import json
 import shutil
+import sys
 import tempfile
 from collections import defaultdict
 from pathlib import Path
@@ -13,6 +14,9 @@ from typing import Dict, FrozenSet, Optional
 
 import pandas as pd
 import yfinance as yf
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 METADATA_PATH = Path('data/ticker_metadata.json')
 DELISTED_TICKERS_FILE = Path('data/delisted_tickers.csv')
@@ -845,11 +849,7 @@ def main() -> None:
             if latest_pct >= 0.01:  # Only include if >= 0.01%
                 latest_country_data[country] = latest_pct
 
-    # Import continent/region aggregation
-    import sys
-
-    sys.path.insert(0, str(Path(__file__).parent))
-    from analysis.continent_regions import (
+    from scripts.analysis.continent_regions import (
         aggregate_by_continent,
         aggregate_by_subregion,
         format_summary_report,

@@ -28,13 +28,16 @@ import tempfile
 import urllib.parse
 from datetime import date, datetime, timedelta
 from pathlib import Path
-
-sys.path.append(str(Path(__file__).resolve().parent))
 from typing import Any, Dict, List, Optional, cast
 
 import pandas as pd
 import requests
-from utils.security_utils import scrub_secrets
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if not __package__:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from scripts.utils.security_utils import scrub_secrets  # noqa: E402
 
 try:
     import yfinance as yf
@@ -46,7 +49,6 @@ try:
 except ImportError as exc:
     raise SystemExit("yfinance is required. Install with: pip install yfinance") from exc
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 OUTPUT_DIR = DATA_DIR / "output" / "figures"
 

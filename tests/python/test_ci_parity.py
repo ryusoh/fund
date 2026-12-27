@@ -9,6 +9,7 @@ This ensures CI parity with local development - any checks added to
 import ast
 import csv
 import re
+import runpy
 import sys
 from collections.abc import Callable, Iterable
 from pathlib import Path
@@ -134,9 +135,9 @@ class TestCIParity:
         content = get_makefile_content()
 
         required_scripts = [
-            "scripts/generate_composition_data.py",
-            "scripts/generate_geography_data.py",
-            "scripts/generate_marketcap_from_composition.py",
+            "scripts/figures/generate_composition_data.py",
+            "scripts/figures/generate_geography_data.py",
+            "scripts/figures/generate_marketcap_from_composition.py",
         ]
         for script in required_scripts:
             assert script in content, (
@@ -196,9 +197,11 @@ class TestCIParity:
 
         from scripts.data.fetch_market_caps import load_delisted_tickers as load_mcaps_delisted
         from scripts.data.fetch_ticker_metadata import load_delisted_tickers as load_meta_delisted
-        from scripts.generate_geography_data import load_delisted_tickers as load_geo_delisted
-        from scripts.generate_pe_data import load_delisted_tickers as load_pe_delisted
-        from scripts.generate_yield_data import load_delisted_tickers as load_yield_delisted
+        from scripts.figures.generate_geography_data import (
+            load_delisted_tickers as load_geo_delisted,
+        )
+        from scripts.figures.generate_pe_data import load_delisted_tickers as load_pe_delisted
+        from scripts.figures.generate_yield_data import load_delisted_tickers as load_yield_delisted
         from scripts.twrr.step_validate import load_delisted_tickers as load_validate_delisted
         from scripts.twrr.utils import load_delisted_tickers as load_twrr_delisted
 
@@ -476,3 +479,27 @@ def test_twrr_steps_resolve_scripts_imports() -> None:
             f"{step}:{imp_line} imports `scripts.*` without adding repo root to `sys.path` "
             f"beforehand; `make twrr-refresh` invokes `$(PYTHON_BIN) {step}` directly."
         )
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "scripts/data/update_vt_hhi.py",
+        "scripts/data/update_vt_marketcap.py",
+        "scripts/data/update_vt_sectors.py",
+        "scripts/data/fetch_etf_country_allocations.py",
+        "scripts/figures/generate_pe_data.py",
+        "scripts/figures/generate_geography_data.py",
+        "scripts/figures/generate_yield_data.py",
+        "scripts/figures/generate_deploy_figures.py",
+        "scripts/figures/validate_frontend_figures.py",
+    ],
+)
+def test_direct_pipeline_imports(script, monkeypatch):
+    """Load workflow scripts without pytest's repo path or running live-data main functions."""
+    root = Path.cwd()
+    monkeypatch.setattr(sys, "path", [p for p in sys.path if Path(p).resolve() != root])
+    module = runpy.run_path(script)
+    assert str(root) in sys.path
+    if "PROJECT_ROOT" in module:
+        assert module["PROJECT_ROOT"] == root

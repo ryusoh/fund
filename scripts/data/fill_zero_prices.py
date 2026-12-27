@@ -3,7 +3,7 @@
 Fill missing executed prices in transactions.csv using Yahoo Finance closes.
 
 Example:
-    python scripts/fill_zero_prices.py \
+    python scripts/data/fill_zero_prices.py \
         --input data/transactions.csv \
         --output data/transactions_with_prices.csv
 

@@ -9,7 +9,7 @@ import pandas as pd
 # Add project root to path so we can import scripts
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.append(str(PROJECT_ROOT))
-from scripts.generate_composition_data import calculate_daily_composition  # noqa: E402
+from scripts.figures.generate_composition_data import calculate_daily_composition  # noqa: E402
 
 
 def generate_benchmark_data(num_dates=5000, num_tickers=50, price_sparsity=0.9):

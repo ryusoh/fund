@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 
-import scripts.watch_transactions as swt
+import scripts.twrr.watch_transactions as swt
 
 
 @patch('subprocess.call')
@@ -12,7 +12,7 @@ def test_run_make(mock_call):
 
 
 @patch('time.sleep')
-@patch('scripts.watch_transactions.run_make')
+@patch('scripts.twrr.watch_transactions.run_make')
 @patch('pathlib.Path.stat')
 @patch('pathlib.Path.exists')
 def test_poll_change_detected(mock_exists, mock_stat, mock_run_make, mock_sleep):
@@ -42,7 +42,7 @@ def test_poll_change_detected(mock_exists, mock_stat, mock_run_make, mock_sleep)
 
 
 @patch('time.sleep')
-@patch('scripts.watch_transactions.run_make')
+@patch('scripts.twrr.watch_transactions.run_make')
 @patch('pathlib.Path.stat')
 @patch('pathlib.Path.exists')
 def test_poll_file_not_found(mock_exists, mock_stat, mock_run_make, mock_sleep):
@@ -61,7 +61,7 @@ def test_poll_file_not_found(mock_exists, mock_stat, mock_run_make, mock_sleep):
     mock_run_make.assert_not_called()
 
 
-@patch('scripts.watch_transactions.poll')
+@patch('scripts.twrr.watch_transactions.poll')
 @patch('sys.argv', ['watch_transactions.py', '--interval', '2.5'])
 def test_main(mock_poll):
     swt.main()
@@ -70,7 +70,7 @@ def test_main(mock_poll):
 
 def test_main_block_actual():
     with patch('sys.argv', ['watch_transactions.py']):
-        with open('scripts/watch_transactions.py') as f:
+        with open('scripts/twrr/watch_transactions.py') as f:
             code = f.read()
         import re
 

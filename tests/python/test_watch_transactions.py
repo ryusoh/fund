@@ -3,22 +3,22 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
-import scripts.watch_transactions as wt
-from scripts.watch_transactions import MAKE_TARGET, poll, run_make
+import scripts.twrr.watch_transactions as wt
+from scripts.twrr.watch_transactions import MAKE_TARGET, poll, run_make
 
 
 class TestWatchTransactions(unittest.TestCase):
-    @patch('scripts.watch_transactions.subprocess.call')
+    @patch('scripts.twrr.watch_transactions.subprocess.call')
     def test_run_make(self, mock_call):
         mock_call.return_value = 0
         result = run_make("test-target")
         mock_call.assert_called_once_with(['make', 'test-target'])
         self.assertEqual(result, 0)
 
-    @patch('scripts.watch_transactions.time.sleep')
-    @patch('scripts.watch_transactions.run_make')
-    @patch('scripts.watch_transactions.Path.stat')
-    @patch('scripts.watch_transactions.Path.exists')
+    @patch('scripts.twrr.watch_transactions.time.sleep')
+    @patch('scripts.twrr.watch_transactions.run_make')
+    @patch('scripts.twrr.watch_transactions.Path.stat')
+    @patch('scripts.twrr.watch_transactions.Path.exists')
     def test_poll_detects_changes(self, mock_exists, mock_stat, mock_run_make, mock_sleep):
         mock_exists.return_value = True
 
@@ -38,10 +38,10 @@ class TestWatchTransactions(unittest.TestCase):
         mock_run_make.assert_called_once_with(MAKE_TARGET)
         mock_sleep.assert_called_once_with(5.0)
 
-    @patch('scripts.watch_transactions.time.sleep')
-    @patch('scripts.watch_transactions.run_make')
-    @patch('scripts.watch_transactions.Path.stat')
-    @patch('scripts.watch_transactions.Path.exists')
+    @patch('scripts.twrr.watch_transactions.time.sleep')
+    @patch('scripts.twrr.watch_transactions.run_make')
+    @patch('scripts.twrr.watch_transactions.Path.stat')
+    @patch('scripts.twrr.watch_transactions.Path.exists')
     def test_poll_file_not_found(self, mock_exists, mock_stat, mock_run_make, mock_sleep):
         mock_exists.return_value = False
 
@@ -53,7 +53,7 @@ class TestWatchTransactions(unittest.TestCase):
 
         mock_run_make.assert_not_called()
 
-    @patch('scripts.watch_transactions.poll')
+    @patch('scripts.twrr.watch_transactions.poll')
     def test_main(self, mock_poll):
         with patch.object(sys, 'argv', ['watch_transactions.py', '--interval', '10.0']):
             wt.main()
@@ -62,7 +62,7 @@ class TestWatchTransactions(unittest.TestCase):
     def test_main_block(self):
         with patch.object(sys, 'argv', ['watch_transactions.py', '--interval', '10.0']):
             with patch('time.sleep', side_effect=KeyboardInterrupt()):
-                runpy.run_path("scripts/watch_transactions.py", run_name="__main__")
+                runpy.run_path("scripts/twrr/watch_transactions.py", run_name="__main__")
 
 
 if __name__ == '__main__':

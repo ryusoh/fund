@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Watch transaction inputs and trigger the TWRR refresh target."""
+"""Watch transactions.csv and split_history.csv and trigger make twrr-refresh."""
 
 from __future__ import annotations
 

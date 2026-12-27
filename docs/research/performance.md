@@ -28,9 +28,9 @@ runs; no network fetches.
 4. **Pipeline writes the largest chart JSONs pretty-printed (`indent=2`)**:
    `composition.json` is 4.94 MB on disk vs 2.18 MB compact (measured, ~56%
    saving); `geography.json` 2.73 MB vs 1.93 MB —
-   `scripts/generate_composition_data.py:199`,
-   `scripts/generate_geography_data.py:744,809`,
-   `scripts/generate_marketcap_from_composition.py:99`.
+   `scripts/figures/generate_composition_data.py:199`,
+   `scripts/figures/generate_geography_data.py:744,809`,
+   `scripts/figures/generate_marketcap_from_composition.py:99`.
 5. **Three `TableGlassEffect` instances on the terminal page redraw all canvas
    layers every animation frame, even when idle** (no visibility/idle gating) —
    `js/ui/tableGlassEffect.js:507-514,578-615`; instantiated at
@@ -53,19 +53,19 @@ All findings except F6 were implemented on `main` in the commits below. The
 original, line-numbered work orders lived in `docs/performance-action-items.md`;
 that doc has been consolidated into this file now that the work is done.
 
-| Finding                                              | Commit      | Scope                                                                                                                |
-| :--------------------------------------------------- | :---------- | :------------------------------------------------------------------------------------------------------------------- |
-| F4 — compact chart JSONs                             | `d2ead8dc`  | `scripts/generate_composition_data.py`, `generate_geography_data.py`, `generate_marketcap_from_composition.py`       |
-| F9 — share `balance_series.json` fetch               | `436489ca`  | `js/transactions/dataLoader.js`                                                                                      |
-| F3 — `forward_pe.json` sidecar                       | `3c365328`  | `scripts/generate_pe_data.py`, `js/services/dataService.js`                                                          |
-| F1 — drop timestamp cache-busting                    | `328cfcf4`  | `js/services/dataService.js`, `js/transactions/realtimeData.js`, `js/transactions/terminal/stats/financial.js`       |
-| F2 — single-flight `fetchRealTimeData` + PE cache    | `111fe831`  | `js/transactions/realtimeData.js`, `js/services/dataService.js`                                                      |
-| F10 — batch yfinance downloads                       | `28489ccf`  | `scripts/pnl/update_daily_pnl.py`                                                                                    |
-| F11 — `groupby('symbol')` in `prepare_frontend_data` | `46619aea`  | `scripts/prepare_frontend_data.py`                                                                                   |
-| F5 — idle-gate `TableGlassEffect`                    | `2f79530c`  | `js/ui/tableGlassEffect.js`                                                                                          |
-| F8 — `toBlob()` + debounced resize rebuilds          | `22d9330f`  | `js/ui/liquidGlassRefraction.js`                                                                                     |
-| F7 — event-driven caustics + idle sim pause          | `33b8e962`  | `js/ui/webglCaustics.js`                                                                                             |
-| F6 — marquee per-char culling                        | **Removed** | Dead code (`MARQUEE_CONFIG.enabled` was `false`); `js/ui/marquee.js`, `css/marquee.css`, markup, and config deleted. |
+| Finding                                              | Commit      | Scope                                                                                                                  |
+| :--------------------------------------------------- | :---------- | :--------------------------------------------------------------------------------------------------------------------- |
+| F4 — compact chart JSONs                             | `d2ead8dc`  | `scripts/figures/generate_composition_data.py`, `generate_geography_data.py`, `generate_marketcap_from_composition.py` |
+| F9 — share `balance_series.json` fetch               | `436489ca`  | `js/transactions/dataLoader.js`                                                                                        |
+| F3 — `forward_pe.json` sidecar                       | `3c365328`  | `scripts/figures/generate_pe_data.py`, `js/services/dataService.js`                                                    |
+| F1 — drop timestamp cache-busting                    | `328cfcf4`  | `js/services/dataService.js`, `js/transactions/realtimeData.js`, `js/transactions/terminal/stats/financial.js`         |
+| F2 — single-flight `fetchRealTimeData` + PE cache    | `111fe831`  | `js/transactions/realtimeData.js`, `js/services/dataService.js`                                                        |
+| F10 — batch yfinance downloads                       | `28489ccf`  | `scripts/pnl/update_daily_pnl.py`                                                                                      |
+| F11 — `groupby('symbol')` in `prepare_frontend_data` | `46619aea`  | `scripts/frontend/prepare_frontend_data.py`                                                                            |
+| F5 — idle-gate `TableGlassEffect`                    | `2f79530c`  | `js/ui/tableGlassEffect.js`                                                                                            |
+| F8 — `toBlob()` + debounced resize rebuilds          | `22d9330f`  | `js/ui/liquidGlassRefraction.js`                                                                                       |
+| F7 — event-driven caustics + idle sim pause          | `33b8e962`  | `js/ui/webglCaustics.js`                                                                                               |
+| F6 — marquee per-char culling                        | **Removed** | Dead code (`MARQUEE_CONFIG.enabled` was `false`); `js/ui/marquee.js`, `css/marquee.css`, markup, and config deleted.   |
 
 Additional commits shipped with this batch:
 
@@ -139,7 +139,7 @@ The bulk is the historical series (`dates`, `portfolio_pe`, `ticker_pe`,
 PER column never uses. The terminal PE chart (`js/transactions/chart/renderers/pe.js:186`)
 and terminal stats (`js/transactions/terminal/stats/financial.js:91`) do need
 the full file, so only the position-page path can slim down. The file is
-already written compactly by `scripts/generate_pe_data.py:1714`
+already written compactly by `scripts/figures/generate_pe_data.py:1714`
 (`separators=(",", ":")`), so there is no formatting win left — the win is
 splitting the payload.
 
@@ -148,10 +148,10 @@ splitting the payload.
 
 ### F4. Largest chart JSONs are written pretty-printed (`indent=2`)
 
-**What/where.** `save_json_data` in `scripts/generate_composition_data.py:199`
+**What/where.** `save_json_data` in `scripts/figures/generate_composition_data.py:199`
 does `json.dump(data, f, indent=2)`; same in
-`scripts/generate_geography_data.py:744,809` and
-`scripts/generate_marketcap_from_composition.py:99`.
+`scripts/figures/generate_geography_data.py:744,809` and
+`scripts/figures/generate_marketcap_from_composition.py:99`.
 
 **Why it costs.** These are consumed verbatim by the frontend
 (`js/transactions/dataLoader.js:4,18,32,352`). Measured on the generated
@@ -159,7 +159,7 @@ files: `composition.json` is 4,943,344 bytes on disk vs 2,182,092 compact
 (~56% smaller); `geography.json` 2,725,361 vs 1,931,609 (~29% smaller).
 Whitespace-only overhead — no consumer needs the indentation. In-repo
 precedent for compact output already exists: `scripts/ratios/calculate_ratios.py:681-815`
-and `scripts/generate_pe_data.py:1714` write without indentation.
+and `scripts/figures/generate_pe_data.py:1714` write without indentation.
 
 **Suggested change.** Drop `indent=2` (or use `separators=(",", ":")`) in the
 three writers. This compounds with F1/F2: smaller files also parse faster
@@ -284,7 +284,7 @@ actual values (line 244).
 **Why it costs.** One network round-trip per holding, serialized, on every
 daily update — the dominant cost of that workflow. In-repo precedent for the
 fix exists: `scripts/twrr/step03_fetch_prices.py:122` batches with
-`yf.download(batch)`, and `scripts/generate_pe_data.py:707,1121,1501` uses
+`yf.download(batch)`, and `scripts/figures/generate_pe_data.py:707,1121,1501` uses
 `ThreadPoolExecutor(max_workers=10)`.
 
 **Suggested change.** Replace the loop with a single `yf.download(tickers,
@@ -293,7 +293,7 @@ and compute the header from the same fetch result instead of fetching twice.
 
 ### F11. Pipeline: per-symbol full-frame rescan in `prepare_frontend_data.py`
 
-**What/where.** `scripts/prepare_frontend_data.py:66-68` loops over unique
+**What/where.** `scripts/frontend/prepare_frontend_data.py:66-68` loops over unique
 symbols and filters the full melted price frame per symbol
 (`prices_df[prices_df['symbol'] == symbol]`), an O(symbols × rows) scan.
 
@@ -307,7 +307,7 @@ line 22), so impact is low; the fix is a one-liner.
 - `tests/python/benchmark_composition_data.py` and `benchmark_fx_json.py`
   benchmark the two historical hot spots. Measured this session: composition
   calc runs 0.28 s on 5000 days × 50 tickers synthetic data (the O(N) date scan
-  is already replaced by `bisect` at `scripts/generate_composition_data.py:78`);
+  is already replaced by `bisect` at `scripts/figures/generate_composition_data.py:78`);
   the FX-JSON `itertuples` → `to_dict(orient='index')` rewrite measured 1.74×
   (0.0137 s → 0.0079 s on 5000 rows) and is already shipped in
   `scripts/ratios/calculate_ratios.py:55-60`.
@@ -328,7 +328,7 @@ line 22), so impact is low; the fix is a one-liner.
 - Monte Carlo analysis already runs in a Web Worker
   (`js/pages/analysis/monte_carlo.worker.js`).
 - Pipeline concurrency precedent: `ThreadPoolExecutor` in
-  `scripts/generate_pe_data.py`, batched `yf.download` in
+  `scripts/figures/generate_pe_data.py`, batched `yf.download` in
   `scripts/twrr/step03_fetch_prices.py`.
 
 ## Open questions / what I couldn't verify

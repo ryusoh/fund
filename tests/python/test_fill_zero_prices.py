@@ -1,7 +1,7 @@
 import datetime as dt
 from unittest.mock import patch
 
-from scripts.fill_zero_prices import (
+from scripts.data.fill_zero_prices import (
     _is_valid_zero_price,
     _parse_trade_date,
     _process_zero_price_row,
@@ -42,8 +42,8 @@ def test_is_valid_zero_price():
     assert _is_valid_zero_price({}) is False
 
 
-@patch("scripts.fill_zero_prices.fetch_close_price")
-@patch("scripts.fill_zero_prices.compute_split_adjustment")
+@patch("scripts.data.fill_zero_prices.fetch_close_price")
+@patch("scripts.data.fill_zero_prices.compute_split_adjustment")
 def test_process_zero_price_row_valid(mock_adj, mock_fetch):
     mock_fetch.return_value = 150.0
     mock_adj.return_value = 1.0
@@ -62,7 +62,7 @@ def test_process_zero_price_row_valid(mock_adj, mock_fetch):
     assert mod["Security"] == "AAPL"
 
 
-@patch("scripts.fill_zero_prices.fetch_close_price")
+@patch("scripts.data.fill_zero_prices.fetch_close_price")
 def test_process_zero_price_row_fetch_fails(mock_fetch):
     mock_fetch.return_value = None
     row = {"Security": "AAPL", "Trade Date": "01/02/2023", "Price": "0"}
@@ -85,7 +85,7 @@ def test_process_zero_price_row_not_zero():
     assert mod is None
 
 
-@patch("scripts.fill_zero_prices._process_zero_price_row")
+@patch("scripts.data.fill_zero_prices._process_zero_price_row")
 def test_update_transactions(mock_process):
     mock_process.return_value = ({"Price": "150.0000"}, {"Security": "AAPL"})
     rows = [{"Price": "0"}]
@@ -94,7 +94,7 @@ def test_update_transactions(mock_process):
     assert len(mods) == 1
 
 
-@patch("scripts.fill_zero_prices._process_zero_price_row")
+@patch("scripts.data.fill_zero_prices._process_zero_price_row")
 def test_update_transactions_no_mod(mock_process):
     mock_process.return_value = ({"Price": "150"}, None)
     rows = [{"Price": "150"}]

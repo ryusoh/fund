@@ -319,7 +319,7 @@ make smoke
 
 #### AI-2A [low] — Add the deploy-only shard generator
 
-- **Files:** new `scripts/prepare_historical_price_shards.py` and existing
+- **Files:** new `scripts/frontend/prepare_historical_price_shards.py` and existing
   `tests/python/test_prepare_frontend_data.py`.
 - **Find:** `def test_prepare_historical_prices_missing_parquet(self, mock_exists):`
   in the test file.
@@ -450,7 +450,7 @@ make smoke
 
 #### AI-4A [low] — Add figure validation and semantic comparison
 
-- **Files:** new `scripts/validate_frontend_figures.py` and existing
+- **Files:** new `scripts/figures/validate_frontend_figures.py` and existing
   `tests/python/test_generate_composition_data.py`.
 - **Find:** `def test_save_json_data_writes_compact_json(tmp_path):` in the test
   file.
@@ -478,7 +478,7 @@ make smoke
 
 #### AI-4B [low] — Make marketcap generation fail closed
 
-- **Files:** `scripts/generate_marketcap_from_composition.py` and
+- **Files:** `scripts/figures/generate_marketcap_from_composition.py` and
   `tests/python/test_generate_marketcap_from_composition.py`.
 - **Find:** `if not composition_path.exists():`,
   `if not fund_mc_path.exists():`, and
@@ -494,9 +494,9 @@ make smoke
 
 #### AI-4C [low] — Add the dual-mode deploy orchestrator
 
-- **Files:** new `scripts/generate_deploy_figures.py`, existing
-  `scripts/generate_composition_data.py`,
-  `scripts/validate_frontend_figures.py`, and
+- **Files:** new `scripts/figures/generate_deploy_figures.py`, existing
+  `scripts/figures/generate_composition_data.py`,
+  `scripts/figures/validate_frontend_figures.py`, and
   `tests/python/test_generate_composition_data.py`.
 - **Find:** `def main():` in the composition generator and
   `def test_save_json_data_writes_compact_json(tmp_path):` in the test file.

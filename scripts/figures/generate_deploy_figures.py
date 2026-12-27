@@ -14,7 +14,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from validate_frontend_figures import (
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.figures.validate_frontend_figures import (
     FIGURE_FILENAMES,
     compare_figures,
     validate_figure,

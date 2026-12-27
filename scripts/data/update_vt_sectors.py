@@ -8,8 +8,9 @@ from pathlib import Path
 
 import requests
 
-sys.path.append(str(Path(__file__).resolve().parent))
-from utils.security_utils import scrub_secrets
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.utils.security_utils import scrub_secrets
 
 
 def _build_fetch_url(target_url, scraper_api_key):
@@ -156,12 +157,14 @@ def main():
             try:
                 python_exe = sys.executable
                 if "venv" not in python_exe:
-                    project_root = Path(__file__).parent.parent
+                    project_root = Path(__file__).resolve().parents[2]
                     venv_python = project_root / "venv" / "bin" / "python3"
                     if venv_python.exists():
                         python_exe = str(venv_python)
 
-                subprocess.run([python_exe, "scripts/generate_composition_data.py"], check=True)
+                subprocess.run(
+                    [python_exe, "scripts/figures/generate_composition_data.py"], check=True
+                )
                 print("Successfully updated and regenerated all data.")
             except Exception as e:
                 print(f"Error regenerating data: {e}")

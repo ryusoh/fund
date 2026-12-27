@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -10,7 +11,7 @@ def prepare_historical_prices():
     Reads historical price data from Parquet files, combines them,
     and saves the result as a JSON file for the frontend.
     """
-    base_path = os.path.join(os.path.dirname(__file__), '..')
+    base_path = Path(__file__).resolve().parents[2]
     prices_path = os.path.join(base_path, 'data', 'historical_prices.parquet')
     overrides_path = os.path.join(base_path, 'data', 'historical_prices_overrides.parquet')
     output_path = os.path.join(base_path, 'data', 'historical_prices.json')

@@ -67,6 +67,7 @@ Not individually indexed here (not required by `docs-check`), separated into
 | `index.html`, `terminal/`, `position/`, `calendar/`                 | Static HTML page entries (no build step; ES modules loaded via import maps)                          |
 | `js/`, `css/`                                                       | Frontend ES modules (`js/pages/<page>/`, `js/ui/`, `js/config.js`) and page-scoped stylesheets       |
 | `scripts/data/`, `scripts/pnl/`, `scripts/twrr/`, `scripts/ratios/` | Data fetchers, daily P&L/history, TWRR pipeline, and valuation ratio generators                      |
+| `scripts/figures/`, `scripts/frontend/`                             | Chart generation and validation, historical prices and per-ticker shards                             |
 | `scripts/analysis/`, `scripts/filings/`                             | Kelly sizing, screener, Anki prior, belief-gap, thesis verification, and vendored SEC filings engine |
 | `scripts/portfolio/`, `scripts/commands/`, `bin/`                   | Holdings/transaction ledger, `fund` CLI subcommands, and local launchers                             |
 | `scripts/agents/`                                                   | Worktree coordination, patch review, agent evaluations, quality gates and documentation checks       |

@@ -95,10 +95,7 @@ describe('Composition Chart Feature Parity', () => {
             );
 
             COMPOSITION_CHARTS.forEach((chartKey) => {
-                expect(registeredInConstants).toContain(
-                    chartKey,
-                    `Chart "${chartKey}" is in COMPOSITION_CHARTS but missing from PLOT_SUBCOMMANDS in constants.js`
-                );
+                expect(registeredInConstants).toContain(chartKey);
             });
         });
 
@@ -110,20 +107,14 @@ describe('Composition Chart Feature Parity', () => {
                     __dirname,
                     `../../../js/transactions/chart/renderers/${baseChart}.js`
                 );
-                expect(fs.existsSync(rendererPath)).toBe(
-                    true,
-                    `Renderer file missing for "${baseChart}" at ${rendererPath}`
-                );
+                expect(fs.existsSync(rendererPath)).toBe(true);
             });
         });
 
         test('All composition charts must be registered in chart.js render frame', () => {
             COMPOSITION_CHARTS.forEach((chartKey) => {
                 const jsName = CHART_NAME_MAPPING[chartKey];
-                expect(chartContent).toContain(
-                    `activeChart === '${jsName}'`,
-                    `Chart "${jsName}" not handled in chart.js render frame`
-                );
+                expect(chartContent).toContain(`activeChart === '${jsName}'`);
             });
         });
 
@@ -132,10 +123,7 @@ describe('Composition Chart Feature Parity', () => {
 
             baseCharts.forEach((baseChart) => {
                 const functionName = `load${baseChart.charAt(0).toUpperCase() + baseChart.slice(1)}SnapshotData`;
-                expect(dataLoaderContent).toContain(
-                    `export async function ${functionName}`,
-                    `Data loader ${functionName} not exported from dataLoader.js`
-                );
+                expect(dataLoaderContent).toContain(`export async function ${functionName}`);
             });
         });
 
@@ -144,10 +132,7 @@ describe('Composition Chart Feature Parity', () => {
 
             baseCharts.forEach((baseChart) => {
                 const functionName = `get${baseChart.charAt(0).toUpperCase() + baseChart.slice(1)}SnapshotLine`;
-                expect(snapshotsContent).toContain(
-                    `export async function ${functionName}`,
-                    `Snapshot function ${functionName} not exported from snapshots.js`
-                );
+                expect(snapshotsContent).toContain(`export async function ${functionName}`);
             });
         });
     });
@@ -162,10 +147,7 @@ describe('Composition Chart Feature Parity', () => {
 
             COMPOSITION_CHARTS.forEach((chartKey) => {
                 const jsName = CHART_NAME_MAPPING[chartKey];
-                expect(isCompositionLayoutSection).toContain(
-                    `'${jsName}'`,
-                    `Chart "${chartKey}" (${jsName}) is missing from isCompositionLayout check - crosshair panel will not work`
-                );
+                expect(isCompositionLayoutSection).toContain(`'${jsName}'`);
             });
         });
 
@@ -173,10 +155,7 @@ describe('Composition Chart Feature Parity', () => {
             // Range selection should be disabled for composition charts
             COMPOSITION_CHARTS.forEach((chartKey) => {
                 const jsName = CHART_NAME_MAPPING[chartKey];
-                expect(interactionContent).toContain(
-                    `${jsName}`,
-                    `Chart "${chartKey}" (${jsName}) is missing from range skip check`
-                );
+                expect(interactionContent).toContain(`${jsName}`);
             });
         });
 
@@ -185,8 +164,7 @@ describe('Composition Chart Feature Parity', () => {
             COMPOSITION_CHARTS.forEach((chartKey) => {
                 const jsName = CHART_NAME_MAPPING[chartKey];
                 expect(interactionContent).toContain(
-                    `transactionState.activeChart !== '${jsName}'`,
-                    `Chart "${chartKey}" (${jsName}) is missing from legend click skip check`
+                    `transactionState.activeChart !== '${jsName}'`
                 );
             });
         });
@@ -199,10 +177,7 @@ describe('Composition Chart Feature Parity', () => {
 
             COMPOSITION_CHARTS.forEach((chartKey) => {
                 const jsName = CHART_NAME_MAPPING[chartKey];
-                expect(getActiveChartKeySection).toContain(
-                    `'${jsName}'`,
-                    `Chart "${chartKey}" (${jsName}) is missing from getActiveChartKey or VALID_CHART_KEYS`
-                );
+                expect(getActiveChartKeySection).toContain(`'${jsName}'`);
             });
         });
     });
@@ -217,10 +192,7 @@ describe('Composition Chart Feature Parity', () => {
             );
 
             registeredInConstants.forEach((chart) => {
-                expect(COMPOSITION_CHARTS).toContain(
-                    chart,
-                    `Chart "${chart}" is in PLOT_SUBCOMMANDS but NOT in COMPOSITION_CHARTS array - add it to enable feature parity tests`
-                );
+                expect(COMPOSITION_CHARTS).toContain(chart);
             });
         });
 
@@ -247,38 +219,20 @@ describe('Composition Chart Feature Parity', () => {
                     rendererContent.includes(`draw${jsName}AbsoluteChart`) ||
                     rendererContent.includes(`function draw${jsName}AbsoluteChart`);
 
-                expect(hasDrawFunction).toBe(
-                    true,
-                    `Renderer ${baseChart}.js missing draw${jsName}Chart export`
-                );
-                expect(hasDrawAbsFunction).toBe(
-                    true,
-                    `Renderer ${baseChart}.js missing draw${jsName}AbsoluteChart export`
-                );
+                expect(hasDrawFunction).toBe(true);
+                expect(hasDrawAbsFunction).toBe(true);
 
                 // Check data loader
-                expect(dataLoaderContent).toContain(
-                    `load${jsName}SnapshotData`,
-                    `Data loader load${jsName}SnapshotData missing`
-                );
+                expect(dataLoaderContent).toContain(`load${jsName}SnapshotData`);
 
                 // Check snapshot function
-                expect(snapshotsContent).toContain(
-                    `get${jsName}SnapshotLine`,
-                    `Snapshot function get${jsName}SnapshotLine missing`
-                );
+                expect(snapshotsContent).toContain(`get${jsName}SnapshotLine`);
 
                 // Check viewUtils integration (needed for standalone date filters)
                 const viewJsName = CHART_NAME_MAPPING[baseChart];
                 const viewAbsName = CHART_NAME_MAPPING[`${baseChart}-abs`];
-                expect(viewUtilsContent).toContain(
-                    `'${viewJsName}'`,
-                    `Chart '${viewJsName}' not in viewUtils.js (needed for standalone date filters)`
-                );
-                expect(viewUtilsContent).toContain(
-                    `'${viewAbsName}'`,
-                    `Chart '${viewAbsName}' not in viewUtils.js (needed for standalone date filters)`
-                );
+                expect(viewUtilsContent).toContain(`'${viewJsName}'`);
+                expect(viewUtilsContent).toContain(`'${viewAbsName}'`);
             });
         });
 
@@ -306,14 +260,8 @@ describe('Composition Chart Feature Parity', () => {
                     const section = interactionContent.match(location.pattern);
                     if (section) {
                         const sectionContent = section[0];
-                        expect(sectionContent).toContain(
-                            `'${jsName}'`,
-                            `Chart '${jsName}' (${baseChart}) missing from ${location.name} in interaction.js`
-                        );
-                        expect(sectionContent).toContain(
-                            `'${absName}'`,
-                            `Chart '${absName}' (${baseChart}-abs) missing from ${location.name} in interaction.js`
-                        );
+                        expect(sectionContent).toContain(`'${jsName}'`);
+                        expect(sectionContent).toContain(`'${absName}'`);
                     }
                 });
             });
@@ -332,10 +280,7 @@ describe('Composition Chart Feature Parity', () => {
             const dispatchList = dispatchMatch[1];
 
             baseCharts.forEach((baseChart) => {
-                expect(dispatchList).toContain(
-                    `'${baseChart}'`,
-                    `Chart "${baseChart}" is missing from handleCompositionStyleChart dispatch list`
-                );
+                expect(dispatchList).toContain(`'${baseChart}'`);
             });
         });
 
@@ -361,42 +306,24 @@ describe('Composition Chart Feature Parity', () => {
                 const rendererContent = fs.readFileSync(rendererPath, 'utf8');
 
                 // Must read chartDateRange from transactionState
-                expect(rendererContent).toContain(
-                    'chartDateRange',
-                    `Renderer ${baseChart} must read chartDateRange from transactionState`
-                );
+                expect(rendererContent).toContain('chartDateRange');
 
                 // Must parse filterFrom and filterTo dates
-                expect(rendererContent).toContain(
-                    'filterFrom',
-                    `Renderer ${baseChart} must have filterFrom variable for date filtering`
-                );
-                expect(rendererContent).toContain(
-                    'filterTo',
-                    `Renderer ${baseChart} must have filterTo variable for date filtering`
-                );
+                expect(rendererContent).toContain('filterFrom');
+                expect(rendererContent).toContain('filterTo');
 
                 // Must filter indices based on date range
-                expect(rendererContent).toContain(
-                    'filteredIndices',
-                    `Renderer ${baseChart} must filter indices based on date range`
-                );
+                expect(rendererContent).toContain('filteredIndices');
 
                 // Must use filterFrom/filterTo in filter logic
-                expect(rendererContent).toMatch(
-                    /filterFrom|filterTo/,
-                    `Renderer ${baseChart} must use date filters`
-                );
+                expect(rendererContent).toMatch(/filterFrom|filterTo/);
             });
         });
 
         test('all composition charts must be in isActiveChartVisible for standalone date filters', () => {
             COMPOSITION_CHARTS.forEach((chartKey) => {
                 const jsName = CHART_NAME_MAPPING[chartKey];
-                expect(viewUtilsContent).toContain(
-                    `'${jsName}'`,
-                    `Chart "${jsName}" must be in isActiveChartVisible() for standalone date filter commands to work`
-                );
+                expect(viewUtilsContent).toContain(`'${jsName}'`);
             });
         });
 
@@ -416,10 +343,7 @@ describe('Composition Chart Feature Parity', () => {
     describe('Autocomplete Support', () => {
         test('all composition charts must be in PLOT_SUBCOMMANDS', () => {
             COMPOSITION_CHARTS.forEach((chartKey) => {
-                expect(constantsContent).toContain(
-                    `'${chartKey}'`,
-                    `Chart "${chartKey}" is missing from PLOT_SUBCOMMANDS - autocomplete will not work`
-                );
+                expect(constantsContent).toContain(`'${chartKey}'`);
             });
         });
     });
@@ -431,10 +355,7 @@ describe('Composition Chart Feature Parity', () => {
                 '../../../js/transactions/chart/renderers/marketcap.js'
             );
 
-            expect(marketcapContent).toContain(
-                'COLOR_PALETTES.COMPOSITION_CHART_COLORS',
-                'marketcap.js must use COLOR_PALETTES.COMPOSITION_CHART_COLORS for consistent colors'
-            );
+            expect(marketcapContent).toContain('COLOR_PALETTES.COMPOSITION_CHART_COLORS');
         });
 
         test('all composition charts must have chart renderer registered in chart.js', () => {
@@ -450,16 +371,10 @@ describe('Composition Chart Feature Parity', () => {
                     : `draw${capName}Chart`;
 
                 // Check import
-                expect(chartContent).toContain(
-                    rendererFunction,
-                    `Chart "${chartKey}" renderer ${rendererFunction} not imported in chart.js`
-                );
+                expect(chartContent).toContain(rendererFunction);
 
                 // Check usage in render frame
-                expect(chartContent).toContain(
-                    `activeChart === '${jsName}'`,
-                    `Chart "${chartKey}" not handled in render frame`
-                );
+                expect(chartContent).toContain(`activeChart === '${jsName}'`);
             });
         });
     });
@@ -476,10 +391,7 @@ describe('Composition Chart Feature Parity', () => {
             ];
 
             expectedLoaders.forEach((loader) => {
-                expect(dataLoaderContent).toContain(
-                    `export async function ${loader}`,
-                    `Data loader ${loader} not exported from dataLoader.js`
-                );
+                expect(dataLoaderContent).toContain(`export async function ${loader}`);
             });
         });
     });
@@ -498,10 +410,7 @@ describe('Composition Chart Feature Parity', () => {
             ];
 
             expectedSnapshots.forEach((snapshot) => {
-                expect(snapshotsContent).toContain(
-                    `export async function ${snapshot}`,
-                    `Snapshot function ${snapshot} not exported from snapshots.js`
-                );
+                expect(snapshotsContent).toContain(`export async function ${snapshot}`);
             });
         });
     });
@@ -516,7 +425,7 @@ describe('New Chart Feature Parity Checklist', () => {
 When adding a new composition-style chart, ensure ALL of the following:
 
 1. DATA LAYER:
-   - [ ] Create data generation script (scripts/generate_*_data.py)
+   - [ ] Create data generation script (scripts/figures/generate_*_data.py)
    - [ ] Output data to data/output/figures/*.json
    - [ ] Add load*SnapshotData() to js/transactions/dataLoader.js
 

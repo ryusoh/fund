@@ -459,7 +459,10 @@ def test_newly_enrolled_head_cannot_reuse_integration(monkeypatch):
         ".github/workflows/ci.yml",
         "worker/auth.js",
         "AGENTS.md",
-        "scripts/generate_deploy_figures.py",
+        "scripts/figures/generate_deploy_figures.py",
+        "scripts/figures/validate_frontend_figures.py",
+        "scripts/frontend/prepare_historical_price_shards.py",
+        "scripts/frontend/prepare_frontend_data.py",
         "docs/agents/parallel-work.md",
     ],
 )

@@ -4,13 +4,13 @@ The position-page table's **PER** column shows `trailing/forward` P/E per holdin
 The forward number is produced by a Python scrape, written into a generated JSON,
 and **derived again on the frontend**. The two ends are coupled by one field name,
 and a missing value degrades **silently** (trailing-only, no error) — so read this
-before touching forward-PE in either `scripts/generate_pe_data.py` or
+before touching forward-PE in either `scripts/figures/generate_pe_data.py` or
 `js/services/dataService.js`.
 
 ## Data flow (Python writes → JS reads)
 
 ```text
-scripts/generate_pe_data.py  ──writes──►  data/output/figures/pe_ratio.json
+scripts/figures/generate_pe_data.py  ──writes──►  data/output/figures/pe_ratio.json
         (fetch_forward_pe)                        forward_pe.msci_pe_ratio
                                                           │
                                                           ▼

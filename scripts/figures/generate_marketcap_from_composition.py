@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate market cap composition from composition percentages.
+Generate marketcap.json from portfolio composition percentages.
 Uses composition.json data and fund_marketcap_breakdown.json to calculate market cap distribution.
 """
 

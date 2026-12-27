@@ -33,11 +33,11 @@ TWRR_STEPS := scripts/twrr/step01_load_transactions.py \
 		 scripts/twrr/step04_compute_holdings.py \
 	 scripts/data/fetch_ticker_metadata.py \
 	 scripts/data/fetch_market_caps.py \
-	 scripts/generate_composition_data.py \
-	 scripts/generate_geography_data.py \
-	 scripts/generate_marketcap_from_composition.py \
-	 scripts/generate_pe_data.py \
-	 scripts/generate_yield_data.py \
+	 scripts/figures/generate_composition_data.py \
+	 scripts/figures/generate_geography_data.py \
+	 scripts/figures/generate_marketcap_from_composition.py \
+	 scripts/figures/generate_pe_data.py \
+	 scripts/figures/generate_yield_data.py \
 	 scripts/twrr/step05_cashflows.py \
 	 scripts/twrr/step06_compute_twrr.py \
 	 scripts/data/fetch_rf_rates.py \
@@ -525,8 +525,8 @@ chart-mobile-check:
 #   make chart-data-fixtures
 chart-data-fixtures:
 	@mkdir -p data/output/figures
-	$(PYTHON_BIN) scripts/generate_composition_data.py
-	$(PYTHON_BIN) scripts/generate_marketcap_from_composition.py
+	$(PYTHON_BIN) scripts/figures/generate_composition_data.py
+	$(PYTHON_BIN) scripts/figures/generate_marketcap_from_composition.py
 
 # Install the Playwright Chromium binary required by `make screenshot` and by
 # any headless browser measurement (e.g. counting DOM nodes for perf work).
@@ -590,7 +590,7 @@ twrr-validate:
 	@# (held ticker without recent prices, coverage regression vs HEAD,
 	@# historical/real-time seam gap). Run after twrr-refresh, before committing.
 	$(PYTHON_BIN) scripts/twrr/step_validate.py
-	$(PYTHON_BIN) scripts/validate_frontend_figures.py data/output/figures
+	$(PYTHON_BIN) scripts/figures/validate_frontend_figures.py data/output/figures
 	@$(MAKE) reconcile-holdings
 
 reconcile-holdings:

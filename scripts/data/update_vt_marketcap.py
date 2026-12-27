@@ -17,8 +17,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parent))
-from update_vt_hhi import ETFRC_URL, _fetch
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.data.update_vt_hhi import ETFRC_URL, _fetch
 
 BREAKDOWN_PATH = Path('data/fund_marketcap_breakdown.json')
 
