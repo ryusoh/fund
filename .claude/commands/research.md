@@ -29,6 +29,11 @@ output location decided below.
 
 ## Document
 
+Fold follow-up findings into the existing evaluation when the question is
+the same. Date new observations and preserve earlier results. Omit names and
+links for repositories used only as inspiration. Keep factual citations and
+required attribution.
+
 Compile findings into **one Markdown file** with a source citation for each
 claim (URL, file path, or spec section). Structure: the question, the answer,
 then claim-by-claim evidence with citations, and an explicit "open questions /
